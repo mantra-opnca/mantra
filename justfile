@@ -21,8 +21,8 @@ check:
     python3 validation/scripts/check_evidence_tiers.py .
     python3 validation/scripts/check_test_rules.py .
     python3 validation/scripts/test_compare_validation_reports.py
+    python3 validation/scripts/test_render_all.py
     just check-renders
-    python3 validation/scripts/render_validation_index.py . --check
     cargo clippy --workspace --all-targets -- -D warnings
     cargo test --workspace --lib --bins --tests
     cargo test -p mantra-fit --example generic_ode_admissibility
@@ -32,17 +32,12 @@ check:
 # committed stating numbers its reports do not hold. `just validation` renders the every-commit pages
 # in write mode, and its gate reports what moved.
 check-renders:
-    python3 validation/scripts/render_basic.py . --check
-    python3 validation/scripts/render_optimizers.py . --check
-    python3 validation/scripts/render_uncertainty_failure.py . --mode full --check
-    python3 validation/scripts/render_joint_simultaneous_step.py . --check
-    python3 validation/scripts/render_generic_ode_admissibility.py . --check
-    python3 validation/scripts/render_parallel_readmes.py . --check
-    python3 validation/r_cli_parity/generate_fixtures.py . --check
-    python3 validation/scripts/render_r_cli_parity.py . --check
-    python3 validation/scripts/render_cli_progress.py . --check
-    python3 validation/scripts/model_composition_evidence.py . --check
-    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/laplace_curvature_evidence.py . --check
+    python3 validation/scripts/render_all.py . --check
+
+# Issue #174: rewrite every README block from its reports (`validation/renderers.json`). `just validation`
+# does this itself; run it after an on-demand study that wrote reports.
+render:
+    python3 validation/scripts/render_all.py .
 
 # Issue #279: every on-demand report (one `just validation` does not rewrite), the revision it was
 # computed at and how many commits have touched crates/*/src since, oldest first. A listing, not a
@@ -1008,6 +1003,7 @@ validation:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_population_mixture.py . --mode smoke
     ./target/release/examples/mixture_geometry_evidence
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_mixture_geometry.py .
+    python3 validation/scripts/render_all.py .
     python3 validation/scripts/check_evidence_tiers.py .
     python3 validation/scripts/evidence_age.py . --record-validation
     python3 validation/scripts/compare_validation_reports.py . --gate
