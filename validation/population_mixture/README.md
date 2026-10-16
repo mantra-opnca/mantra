@@ -1,143 +1,128 @@
 # Population mixture / N-cohort models (issue #175)
 
-`population_mixture` is a population-level finite mixture over K discrete subject classes; a
-subject's marginal Laplace NLL sums (in log-space) each class's own conditional-mode evaluation,
-weighted by that class's mixing probability. `gauss_hermite_cohort` is a compact convenience
-sugar (citing Krzyzanski 2026, *Cohort population analysis of sparse data*, JPKPD,
-[`refs/Krzyzanski-2026-Mixture.pdf`](../../refs/Krzyzanski-2026-Mixture.pdf)) that discretizes one
-or more continuous log-normal random effects into a Gauss-Hermite-quadrature "N-cohort" population
-— a `population_mixture` whose classes sit at the exact quadrature nodes and whose weights are the
-exact quadrature weights, desugared at compile time.
+This layer validates `population_mixture`, a population-level finite mixture over K discrete subject
+classes in which a subject's marginal Laplace NLL sums (in log-space) each class's own
+conditional-mode evaluation, weighted by that class's mixing probability; and
+`gauss_hermite_cohort`, a convenience sugar that discretizes one or more continuous log-normal random
+effects into a Gauss-Hermite "N-cohort" population (a `population_mixture` whose classes sit at the
+exact quadrature nodes with the exact quadrature weights, desugared at compile time), following
+Krzyzanski 2026, *Cohort population analysis of sparse data*, JPKPD
+([`refs/Krzyzanski-2026-Mixture.pdf`](../../refs/Krzyzanski-2026-Mixture.pdf)). The evidence has to
+show that the class-marginalized derivatives, every optimizer's wiring and the weight-simplex chart
+actually separate classes that exist, and do not invent separation where there is none.
 
 **MANTRA has no NONMEM integration and does not reproduce NONMEM's FOCE/IMP/SAEM estimation
-methods.** Where this directory's evidence echoes the cited paper's own comparison of those methods
-against cohort estimation, it substitutes MANTRA's own default continuous-Omega `Rtr` population
-fit as the reference estimator instead — see "Study I reproduction" below for exactly what that
-does and does not claim.
+methods.** Where this directory echoes the cited paper's comparison of those methods against cohort
+estimation, it substitutes MANTRA's own default continuous-Omega `Rtr` population fit as the
+reference estimator (see "Study I reproduction").
 
-| Stage | Scope | Status |
-|---|---|---|
+## Status
+
+| Capability | Status |
+|---|---|
 | Grammar/compiler (`population_mixture`, `mixture_select`/`mixture_condition`, `gauss_hermite_cohort` desugaring) | Complete |
 | Point evaluation/reporting (class-marginalized `evaluate_subject_seeded`, `mantra classify`, simulation) | Complete |
-| Fitting: `Rtr`, `Bfgs`, `Lbfgs`, `Euclidean`, `Rbfgs`, `NaturalGradient`, `Fisher` (`FullImplicitClosure` backend, `eta_predictor::Off` only) | Complete |
-| Fitting: `Bfgs`/`Lbfgs`/`Rtr` under the `ImplicitAdjoint` gradient backend | Complete (`Bfgs`/`Lbfgs` gradient-only; `Rtr` additionally via `PopulationMixtureLaplaceHessianVectorOperator`, a Louis'-identity rank-K matrix-free Hessian-vector operator — complete this session) |
-| Fitting: `eta_predictor` (`AcceptedStep`/`AcceptedStepAndLineSearch`) + `Rtr`/`Bfgs`/`Lbfgs`/`Euclidean`/`Rbfgs`/`NaturalGradient`/`Fisher` (`FullImplicitClosure` backend), `MixtureWeights::Fixed` | Complete (each class's own already-computed `d(eta_hat)/d(theta)` is reused independently per class, plus a cross-outer-iteration per-class mode cache — see `mixture_information.rs`'s own doc comment; extended from `Rtr`-only to all seven optimizers via one shared closure branch, `full_gradient_with_sensitivities`) |
-| Fitting: `eta_predictor` + `MixtureWeights::Fit`, all seven profiled optimizers | Complete (the weight block's own `d(eta_hat)/d(theta)` doesn't exist by the envelope theorem, but its `d+w`-sized gradient/Hessian is carried through `full_gradient_and_hessian_with_sensitivities`/`full_gradient_with_sensitivities`, and the weight coordinates are stripped before any per-class predictor lookup — extended from `Rtr`-only to all seven this session) |
-| Rho-test per-class seeding: each mixture class's trial-candidate evaluation warm-starts from its own predicted/last-accepted mode, not one seed blended across classes | Complete (`MixtureModeCache` threaded into `evaluate_population_with_predicted_seed`/`evaluate_subject_seeded_mixture` and every optimizer's rho-test/line-search call site, plus `finalize_result`'s own final re-evaluation) |
-| Fitting: `JointSimultaneous`, `MixtureWeights::Fixed` and `Fit` | Complete. `Fit`'s weight-simplex hub block (`combine_mixture_classes_with_weight_block`, `crates/mantra-fit/src/joint_simultaneous.rs`) chains the same natural-weight quotient-rule derivatives `mixture_information.rs` uses for the profiled path through the additive-log-ratio chart, plus a genuinely new `d²/d(w)d(eta)` cross-block the profiled path has no counterpart for (it profiles `eta` out before this point; `JointSimultaneous` carries it as a live joint coordinate) — FD-oracle-verified end to end (natural formulas, chart chaining, and hub embedding together), `combine_mixture_classes_with_weight_block_matches_finite_differences_off_mode`. See `validation/joint_simultaneous_step/README.md` §13 for the Fixed-weight derivation/correctness evidence and its honest recovery-robustness finding (needs a more informative starting point than the profiled optimizers on this fixture when class separation itself is being fit — not a bug, matches this optimizer's own already-documented convergence characteristics); the weight-only recovery case (class-typical clearances already at truth) converges cleanly within the same iteration budget as the other seven optimizers' own `MixtureWeights::Fit` recovery tests. |
-| Fisher/expected-information for `MixtureWeights::Fit`'s weight block | Complete (BHHH/empirical-score metric, `mixture_weight_bhhh_metric`) |
+| Fitting: `Rtr`, `Bfgs`, `Lbfgs`, `Euclidean`, `Rbfgs`, `NaturalGradient`, `Fisher` (`FullImplicitClosure` backend) | Complete |
+| Fitting: `Bfgs`/`Lbfgs`/`Rtr` under the `ImplicitAdjoint` gradient backend | Complete (`Bfgs`/`Lbfgs` gradient-only; `Rtr` additionally via `PopulationMixtureLaplaceHessianVectorOperator`, a Louis'-identity rank-K matrix-free Hessian-vector operator) |
+| `eta_predictor` (`AcceptedStep`/`AcceptedStepAndLineSearch`) on all seven profiled optimizers, `MixtureWeights::Fixed` | Complete: each class's own `d(eta_hat)/d(theta)` is reused independently per class, with a cross-outer-iteration per-class mode cache (`mixture_information.rs`'s doc comment), through one shared closure branch, `full_gradient_with_sensitivities` |
+| `eta_predictor` + `MixtureWeights::Fit`, all seven profiled optimizers | Complete: the weight block has no `d(eta_hat)/d(theta)` (envelope theorem), but its `d+w`-sized gradient/Hessian is carried through `full_gradient_and_hessian_with_sensitivities`/`full_gradient_with_sensitivities`, and the weight coordinates are stripped before any per-class predictor lookup |
+| Per-class rho-test seeding | Complete: each class's trial-candidate evaluation warm-starts from its own predicted/last-accepted mode, not one seed blended across classes (`MixtureModeCache`, threaded into `evaluate_population_with_predicted_seed`/`evaluate_subject_seeded_mixture`, every optimizer's rho-test/line-search call site and `finalize_result`'s final re-evaluation) |
+| `JointSimultaneous`, `MixtureWeights::Fixed` and `Fit` | Complete (see below) |
+| Fisher/expected information for `MixtureWeights::Fit`'s weight block | Complete (BHHH/empirical-score metric, `mixture_weight_bhhh_metric`) |
 | Uncertainty-aware simulation for a fitted mixture (`ObservedLaplaceHessian` metric) | Complete |
-| `ExpectedBlockProduct` uncertainty metric for a mixture plan | Complete — this session (fixed/Omega/residual via the same Monte Carlo score-outer-product estimator `monte_carlo_metric` every profiled optimizer's own fitting metric already used for a mixture plan; weight block via `mixture_weight_bhhh_metric` — see "Uncertainty reporting" below) |
-| Validation evidence, incl. checked-in `fixtures/` (now including a standalone `MixtureWeights::Fit` fixture) and a combined dense+sparse (`mixed`) Study I scenario | Complete |
+| `ExpectedBlockProduct` uncertainty metric for a mixture plan | Complete: fixed/Omega/residual via the Monte Carlo score-outer-product estimator `monte_carlo_metric` (the profiled optimizers' fitting metric for a mixture plan); weight block via `mixture_weight_bhhh_metric` |
+| Validation evidence: checked-in `fixtures/` (including a standalone `MixtureWeights::Fit` fixture) and the dense, sparse and combined (`mixed`) Study I designs | Complete |
 
-## Freestanding 2-class recovery — the primary evidence
+**`JointSimultaneous` with fitted weights.** The weight-simplex hub block
+(`combine_mixture_classes_with_weight_block`, `crates/mantra-fit/src/joint_simultaneous.rs`) chains
+the natural-weight quotient-rule derivatives `mixture_information.rs` uses for the profiled path
+through the additive-log-ratio chart, plus a `d²/d(w)d(eta)` cross-block the profiled path has no
+counterpart for (it profiles `eta` out first; `JointSimultaneous` carries `eta` as a live joint
+coordinate). It is verified against a finite-difference oracle end to end (natural formulas, chart
+chaining and hub embedding together):
+`combine_mixture_classes_with_weight_block_matches_finite_differences_off_mode`.
 
-`crates/mantra-fit/tests/population_mixture_recovery.rs` (heavy: `#[ignore]`d in `just check` and
-run by `just check-heavy`) is the primary evidence: a 2-class oral one-compartment model where `CL_i`
-picks between two real, independently fittable fixed parameters (`CL_SLOW = 2.0 L/h`,
-`CL_FAST = 8.0 L/h`) by mixture class, fit to 10 synthetic subjects (5 generated under each class)
-from a shared/near-shared, uninformative starting guess.
+**Open characteristic (not an implementation gap).** `JointSimultaneous` needs a more informative
+starting point than the profiled optimizers on this fixture when class separation itself is being
+fit. Independent finite-difference oracle tests confirm the math is exact, including the cross-class
+and weight-eta Hessian terms; this is consistent with that optimizer's own documented
+convergence-budget gap (`validation/joint_simultaneous_step/README.md` §13, which also holds the
+Fixed-weight derivation and correctness evidence). It does not block `MixtureWeights::Fit`: the
+weight-only recovery case (class-typical clearances at truth,
+`fit_joint_simultaneous_recovers_unbalanced_mixture_weights`) converges within the same iteration
+budget the other seven optimizers' `MixtureWeights::Fit` recovery tests use.
 
-- **`Rtr`** separates `CL_SLOW`/`CL_FAST` back toward their true, well-separated values, starting
-  both at their exact shared midpoint (5.0). At that exact point the class-marginalized gradient's
-  separating component is *exactly* zero (every subject's two hypothetical per-class predictions
-  are numerically identical, so every posterior class probability is exactly 0.5/0.5) — a genuine
-  saddle, not a numerical fluke. `Rtr` escapes it because its trust-region step uses the exact
-  Hessian's negative curvature along the separating direction.
-- **`Lbfgs`** (this session's newly wired second optimizer) is gradient-only and has no such
-  mechanism, so it is started from a slightly asymmetric point instead (`4.8`/`5.2`) — still a
-  materially wrong, shared-looking guess — and separates from there.
-- **Label switching.** Because the marginal likelihood is invariant under swapping which named
-  parameter holds which true value at a symmetric start, which of `CL_SLOW`/`CL_FAST` ends up
-  holding the lower vs. higher true value is decided by essentially arbitrary numerical
-  tie-breaking. The tests check the *sorted* pair of fitted values against `{2.0, 8.0}`, which is
-  the scientifically correct claim regardless of which label landed where.
-- **`MixtureWeights::Fit`** recovers an unbalanced true `0.3`/`0.7` class split from a misspecified
-  `0.5`/`0.5` starting guess, through `Rtr`.
-- **The naive control**: fitting a single shared `CL` (no `population_mixture` at all) to the
-  *same* two-class data cannot separate anything there is no structure to separate. One log-normal
-  clearance over two balanced classes belongs at their geometric mean (`sqrt(2 x 8) = 4.0`), with
-  the class gap absorbed into the `ETA_CL` variance (`(ln 2)^2`, each class sitting `ln 2` from
-  that mean on the log scale), and that is where the default `Rtr` puts it. A test that only
-  checked "the mixture fit recovers" would be weak evidence without this: it is what shows the
-  mixture's separation is doing real work, not an artifact of always drifting toward
-  informed-looking starting classes.
+## Freestanding 2-class recovery (primary evidence)
 
-Every parameter of these models is estimated: the class clearances, `V`, `Ka`, both residual scales
-and the full 3x3 Omega. Nothing is held.
+`crates/mantra-fit/tests/population_mixture_recovery.rs` is the primary evidence: a 2-class oral
+one-compartment model where `CL_i` picks between two independently fittable fixed parameters
+(`CL_SLOW = 2.0 L/h`, `CL_FAST = 8.0 L/h`) by mixture class, fit to 10 synthetic subjects (5 per
+class) from a shared or near-shared, uninformative start. Every parameter is estimated: the class
+clearances, `V`, `Ka`, both residual scales and the full 3x3 Omega.
 
-### How these fits end
+- **`Rtr`** starts both clearances at their exact shared midpoint (5.0). There the separating
+  component of the class-marginalized gradient is exactly zero (every subject's two per-class
+  predictions are identical, so every posterior class probability is 0.5/0.5): a genuine saddle.
+  `Rtr` escapes it through the exact Hessian's negative curvature along the separating direction.
+- **`Lbfgs`** is gradient-only and has no such mechanism, so it starts from a slightly asymmetric
+  point (`4.8`/`5.2`), still a materially wrong, shared-looking guess.
+- **Label switching.** The marginal likelihood is invariant under swapping which named parameter
+  holds which true value at a symmetric start, so the tests check the *sorted* pair of fitted values
+  against `{2.0, 8.0}`.
+- **`MixtureWeights::Fit`** recovers an unbalanced true `0.3`/`0.7` split from a `0.5`/`0.5` start,
+  through `Rtr`.
+- **Naive control.** A single shared `CL` (no mixture) fit to the same data has nothing to separate.
+  One log-normal clearance over two balanced classes belongs at their geometric mean
+  (`sqrt(2 x 8) = 4.0`), with the class gap absorbed into the `ETA_CL` variance (`(ln 2)^2`), and the
+  default `Rtr` puts it there. This is what shows the mixture's separation is doing real work rather
+  than drifting toward informed-looking starting classes.
 
-The second table below reads each fit's ending off its result. It is there because recovering the
-clearances and converging are different claims.
+A broken class-marginalized gradient/Hessian, `Lbfgs` wiring or weight-simplex chart shows up here as
+a fit that does not move, does not separate, or diverges.
 
-The 10 subjects were generated with within-class etas of at most 0.1 and a perturbation that is the
-same five values at the same five times for every subject, so two of the three variances have
-almost nothing to explain. Every fit drives Omega toward a singular matrix, and every result says
-so (`Omega is near-singular`). Two things had to be right for a fit to end properly there, and
-neither was when this evidence was first checked in.
+**How the fits end.** The 10 subjects were generated with within-class etas of at most 0.1 and the
+same five-value perturbation at the same five times for every subject, so two of the three variances
+have almost nothing to explain: every fit drives Omega toward a singular matrix, and every result
+says so (`Omega is near-singular`). Ending properly there depends on two rules:
 
-- **The derivatives (issue #280).** The Laplace closure reached its Omega-coordinate gradient and
-  Hessian through `Omega^-1` and `Omega^-1 (dOmega) Omega^-1`, whose entries grow as the inverse
-  and inverse square of Omega's smallest eigenvalue, and the analytic gradient in those coordinates
-  was wrong by an error growing the same way (`validation/omega_conditioning/`). A fit that reached
-  a nearly singular Omega with other coordinates still moving was given steps the objective did
-  not follow: the two-class `Rtr` fit ended with its trust region collapsed at objective `-53.41`,
-  seven units above where it ends now. The closure now works in the basis of the random effects
-  where Omega is the identity, and the two `Rtr` mixture fits converge by the gradient tolerance.
-- **The metric of a coordinate the data do not inform (issues #272, #280).** The log of a
-  Cholesky pivot that is going to zero has negligible expected information and negligible
-  empirical scores. Its Omega metric block stays the expected information (issue #272, below),
-  and that one coordinate's own entry is the information the random effects themselves would
-  carry if they were observed, `(N/2) tr(S S)` in the basis where Omega is the identity: the
-  covariance manifold's own metric, an upper bound on what the data can hold. Left to the metric
-  ridge instead, the coordinate's vanishing gradient dominated the gradient norm and the step,
-  and the control, once its derivatives were right, followed the variance down until the plan
-  refused Omega's matrix and ended unconverged. That refusal was an accident of the
-  representation: an absolute pivot test on a factor recovered from `L L^T`. Since issue #278 a
-  plan carries the factor and the test is relative, so nothing of that kind stops a fit, and one
-  that follows a variance down is refused by name at `FitConfig::covariance_pivot_floor` and says
-  so in its boundary diagnostics (`validation/positive_definiteness/README.md`).
+- **Derivatives in the whitened basis (issue #280).** The Laplace closure works in the basis of the
+  random effects where Omega is the identity. Reached through `Omega^-1`, the Omega-coordinate
+  gradient and Hessian carry errors growing as the inverse and inverse square of Omega's smallest
+  eigenvalue (`validation/omega_conditioning/`), and a fit nearing a singular Omega is given steps
+  the objective does not follow. In the whitened basis the two `Rtr` mixture fits converge by the
+  gradient tolerance.
+- **The metric of a coordinate the data do not inform (issues #272, #280).** The log of a Cholesky
+  pivot going to zero has negligible expected information and negligible empirical scores. Its Omega
+  metric block stays the expected information, and that coordinate's own entry is the information
+  the random effects would carry if observed, `(N/2) tr(S S)` in the whitened basis: the covariance
+  manifold's own metric, an upper bound on what the data can hold. The empirical block replaces the
+  expected one only where it informs a coordinate the expected one does not
+  (`expected_block_or_empirical_repair`, `crates/mantra-fit/src/metric_blocks.rs`), one rule for the
+  Omega and residual blocks; a block that keeps an uninformed coordinate is counted and reported in
+  the fit's boundary diagnostics. A fit that follows a variance down is refused by name at
+  `FitConfig::covariance_pivot_floor` and says so in its boundary diagnostics (issue #278,
+  `validation/positive_definiteness/README.md`).
 
-`Lbfgs` is gradient-only under the identity metric and is at its 60-iteration budget, still
-descending; it had not reached the singular region.
+`Lbfgs` is gradient-only under the identity metric and ends at its 60-iteration budget, still
+descending; it has not reached the singular region.
 
-### The control's history (issue #272)
-
-The control reported `CL = 4.015`, converged, in every report checked in through `8b1c5b56`, and
-`CL = 4.873`, not converged, at the next regeneration (`a38277e3`). The third table below is the control built and run
-at historical commits (`validation/scripts/issue272_bisect.sh`, recorded in
+**The control's regression (issue #272).** The third table below is the control built and run at
+historical commits (`validation/scripts/issue272_bisect.sh`, recorded in
 `reports/issue272_bisect.json`; the same bits at one and at the default thread count).
-
-- **`c9347b6d` changed it.** That commit gave the Omega metric block the fallback the residual
-  block already had: when a diagonal entry of the expected information is negligible, replace the
-  whole block by the outer product of the subjects' finite-difference scores. It was written for a
-  random effect that only a residual-effect binding reads, whose mean sensitivity is exactly zero
-  while its scores are not. A variance going to zero meets the same test for a different reason:
-  its expected information decays, and so do its scores. There the replacement repairs nothing —
-  the coordinate is still left to the metric ridge — and exchanges the rest of the block for an
-  outer product of ten subjects' scores, which for a misspecified model is not an estimate of the
-  expected information. The fit then stalled at `CL = 4.873` with every step rejected.
-- **`3ac4ed67` moved the stalled fit** to `CL = 4.466` (issue #273's rounding floor for the
-  conditional-mode search). Still not converged.
-- **The fix** is one rule for both blocks (`expected_block_or_empirical_repair`,
-  `crates/mantra-fit/src/metric_blocks.rs`): the empirical block replaces the expected one only
-  where it informs a coordinate the expected one does not. With it, and nothing else changed, the
-  control was bit for bit the fit it had been before `c9347b6d` (`CL = 4.0149`, converged by the
-  objective plateau in 36 iterations). A block that keeps an uninformed coordinate is counted and
-  reported in the fit result's boundary diagnostics, as a replacement already was.
-- **Issue #280 then changed how that fit ends**, not where: with correct derivatives and the
-  uninformed coordinate's own metric entry it converges by the gradient tolerance, at the same
-  clearance. The last row of the table is the working tree.
-
-The control's old check — its `CL` more than 1 from either class — could not have caught any of
-this: the start value, 5.0, passes it, and so do both stalled fits. The checks declared in
-`validation/scripts/plot_population_mixture.py` and asserted by the heavy test are the ones under
-the tables.
-
-A broken class-marginalized gradient/Hessian, a broken `Lbfgs` wiring, or a broken weight-simplex
-chart would each show up here as a fit that doesn't move, doesn't separate, or diverges — not as a
-subtler numerical discrepancy a finite/no-panic assertion would miss.
+`c9347b6d` gave the Omega metric block the residual block's fallback (replace the whole block by the
+outer product of the subjects' finite-difference scores when a diagonal entry of the expected
+information is negligible). That fallback was written for a random effect only a residual-effect
+binding reads, whose mean sensitivity is exactly zero while its scores are not. A variance going to
+zero meets the same test for a different reason (both its expected information and its scores
+decay), so the replacement repaired nothing and exchanged the rest of the block for an outer product
+of ten subjects' scores, which for a misspecified model is not an estimate of the expected
+information; the fit stalled with every step rejected. `3ac4ed67` (issue #273's rounding floor for
+the conditional-mode search) moved the stalled fit but did not make it converge. With the one-rule
+fix and nothing else changed the control is bit for bit its pre-`c9347b6d` fit; issue #280 then
+changed how it ends (by the gradient tolerance), not where. The control's earlier check (its `CL`
+more than 1 from either class) could not have caught this: the start value 5.0 and both stalled fits
+pass it. The checks declared in `validation/scripts/plot_population_mixture.py` and asserted by the
+heavy test are the ones under the tables.
 
 <!-- evidence:start -->
 | Fit | Lower class-typical CL | Higher class-typical CL | Separation |
@@ -181,59 +166,51 @@ Result: **passed** (control `CL = 4.015`, `ETA_CL` variance `0.479`, objective `
 
 ## Study I reproduction: N-cohort vs. continuous-Omega, dense vs. sparse vs. mixed
 
-This section reproduces the **qualitative** finding of the cited paper's Study I — that N-cohort
+This study reproduces the **qualitative** finding of the cited paper's Study I, that N-cohort
 discretization is more robust than continuous random-effect estimation under sparse
-(one-observation-per-subject) data — using two estimation paths native to MANTRA on both sides of
-the comparison. **It is not a reproduction of the paper's NONMEM FOCE/IMP/SAEM results and makes no
-claim of parity with those specific methods.** The paper's own "standard estimation methods" side
-of the comparison is replaced here by MANTRA's own default continuous-Omega `Rtr` population fit —
-a different, non-NONMEM estimator, chosen because it is what MANTRA actually implements, not
-because it is expected to numerically match FOCE/IMP/SAEM.
+(one-observation-per-subject) data, with estimators native to MANTRA on both sides. **It is not a
+reproduction of the paper's NONMEM FOCE/IMP/SAEM results and claims no parity with them.** The
+paper's "standard estimation methods" side is replaced by MANTRA's default continuous-Omega `Rtr`
+population fit, chosen because it is what MANTRA implements, not because it is expected to match
+FOCE/IMP/SAEM numerically.
 
-**Model** (paper's Study I, Section "Study I: Proof of concept"): one-compartment IV bolus, dose
-100 mg, 20 subjects, true `CL = 0.3 L/h` (lognormal, `omega_CL = 0.2`), true `V = 3 L` (lognormal,
+**Model** (the paper's "Study I: Proof of concept"): one-compartment IV bolus, dose 100 mg, 20
+subjects, true `CL = 0.3 L/h` (lognormal, `omega_CL = 0.2`), true `V = 3 L` (lognormal,
 `omega_V = 0.3`), proportional residual error `CV = 0.1`, observation times `t = {1, 2, 4, 8, 16} h`.
-**Dense**: all 5 times per subject (100 total observations). **Sparse**: exactly 1 observation per
-subject, each of the 5 times shared by 4 of the 20 subjects — the paper's own sparse design, and
-its stress case (20 total observations). **Mixed** (issue #175): a single population combining both
-sampling densities — the first 10 subjects (by the same seeded per-subject `CL_i`/`V_i` draw as
-`dense`/`sparse`, so a given replicate's mixed population shares its per-subject truths with that
-same replicate's dense/sparse populations) keep the full dense grid, the remaining 10 keep exactly
-1 observation each, round-robin across the 5 times (60 total observations) — demonstrating N-cohort
-robustness on a single, realistically heterogeneous sampling design, rather than only on two
-separately-sampled all-dense/all-sparse extremes.
 
-**Mechanism**: `gauss_hermite_cohort` applied jointly to `log(CL)`/`log(V)` (same quadrature order
-`N` for both) is the direct, already-implemented match for the paper's `N x N`-cohort construction
-— an `N^2`-class `population_mixture` with Gauss-Hermite product weights. The paper's own
-"1-cohort = naive pooled" baseline is **not** expressed via this mechanism at `N = 1`: jointly
-discretizing two parameters at order 1 each would produce exactly `1 x 1 = 1` class, and
-`population_mixture` requires at least 2 — the 1-cohort baseline is genuinely a separate, simpler,
-non-mixture structure (no between-subject variability at all; only the residual scale explains
-spread), matching how the paper itself describes it.
+- **Dense**: all 5 times per subject (100 observations).
+- **Sparse**: exactly 1 observation per subject, each of the 5 times shared by 4 of the 20 subjects:
+  the paper's sparse design and its stress case (20 observations).
+- **Mixed**: one population combining both densities. The first 10 subjects (from the same seeded
+  per-subject `CL_i`/`V_i` draw as `dense`/`sparse`, so a replicate's mixed population shares its
+  per-subject truths with that replicate's dense and sparse populations) keep the full dense grid;
+  the other 10 keep 1 observation each, round-robin across the 5 times (60 observations). It shows
+  N-cohort robustness on one realistically heterogeneous design rather than only on two
+  all-dense/all-sparse extremes.
 
-**Scaled-down grid.** The paper's own grid is 100 replicate datasets x 5 cohort configurations
-(`N = 1, 2, 3, 4, 5`) x 2 designs (dense/sparse), under NONMEM. Reproducing that scale here is
-unnecessary for this suite's purpose — confirming that MANTRA's N-cohort mechanism reproduces the
-paper's qualitative finding, not re-deriving its Monte Carlo error bars — and would cost minutes per
-`just validation` run. This directory therefore uses a two-tier reduction:
+**Mechanism.** `gauss_hermite_cohort` applied jointly to `log(CL)`/`log(V)` (the same quadrature order
+`N` for both) is the direct match for the paper's `N x N`-cohort construction: an `N^2`-class
+`population_mixture` with Gauss-Hermite product weights. The paper's "1-cohort = naive pooled"
+baseline is not this mechanism at `N = 1` (that would give `1 x 1 = 1` class, and
+`population_mixture` requires at least 2); it is a separate non-mixture structure with no
+between-subject variability, where only the residual scale explains spread, as the paper describes it.
 
-- **Smoke tier** (part of the default `just validation`, dense and mixed only): 2 replicate
-  datasets, cohort configurations `N = 1` (naive pooled), `2x2`, `3x3`, plus the continuous-Omega
-  reference. Written to [`README.smoke.md`](README.smoke.md), `reports/evidence_smoke.json` and
-  `-smoke` figures, never to this page.
+**Scaled-down grid.** The paper's grid is 100 replicate datasets x 5 cohort configurations
+(`N = 1, 2, 3, 4, 5`) x 2 designs under NONMEM. This directory confirms the qualitative finding rather
+than re-deriving the paper's Monte Carlo error bars, in two tiers:
+
+- **Smoke tier** (in `just validation`; dense and mixed only): 2 replicate datasets, configurations
+  `N = 1` (naive pooled), `2x2`, `3x3`, plus the continuous-Omega reference. Written to
+  [`README.smoke.md`](README.smoke.md), `reports/evidence_smoke.json` and `-smoke` figures, never to
+  this page.
 - **Full tier** (`just validation-population-mixture-full`, on demand): 10 replicate datasets, the
-  same four configurations, across dense, sparse, and mixed. This page, `reports/evidence.json` and
+  same four configurations, across dense, sparse and mixed. This page, `reports/evidence.json` and
   the unmarked figures are the full tier's.
 
-Both tiers drop `N = 4, 5` — the paper reports diminishing returns at higher `N` (its own text: a
-4x4-cohort already sufficed to estimate `CL`, `V`, `omega_CL`, `omega_V` to within 13% accuracy and
-precision for the dense dataset, and stark differences from continuous methods persisted only up
-through 5x5, implying a higher `N` still would be needed to fully resemble them), a trend `1/2/3`
-already demonstrates. A reader wanting a closer-to-paper-scale grid or tighter Monte Carlo error
-bars can raise the evidence binary's replicate count directly
-(`cargo run --release -p mantra-fit --example population_mixture_evidence -- --mode full`) and
-rerun the plot script with `--mode full`.
+Both tiers drop `N = 4, 5`. The paper reports diminishing returns at higher `N` (a 4x4-cohort already
+estimated `CL`, `V`, `omega_CL`, `omega_V` to within 13% accuracy and precision on the dense dataset,
+and stark differences from continuous methods persisted only up through 5x5), a trend `1/2/3` already
+shows.
 
 <!-- study1-evidence:start -->
 Truth: `CL = 0.3`, `V = 3.0`, `omega_CL = 0.2`, `omega_V = 0.3`, `CV = 0.1`. `full` mode, 10 replicate seed(s): `[1, 2, 3, 4, 5, 6, 7, 8, 9, 10]`.
@@ -260,63 +237,58 @@ On the sparse design, the qualitative finding the paper reports — continuous-O
 ![Study I recovery](assets/population-mixture-study1.png)
 <!-- study1-evidence:end -->
 
-## Uncertainty reporting: how a fitted mixture weight's standard error is documented
+## Uncertainty reporting for a fitted mixture weight
 
-A fitted `MixtureWeights::Fit` model's mixing probabilities get their own entries in
-`estimate_parameter_uncertainty`'s `ParameterUncertaintyReport.parameter_summaries`, one per
-class, alongside the ordinary fixed/residual/Omega entries — there is no separate report or
-output shape for the weight block, and no narrative documentation of it existed anywhere before
-this note (not in `docs/model-ir.md`, not here, and the "atomic" run bundle in
-`mantra-interop` is a generic hash-verified file wrapper around whatever JSON the CLI already
-wrote, not a typed serializer of its own — so this is the only place the shape is spelled out for
-a reader rather than the Rust source). Each class gets a `NaturalParameterKind::MixtureWeight`
-descriptor on the additive-log-ratio simplex chart (`mantra_manifolds::ProbabilitySimplexPoint`);
-every class but one gets `ParameterDerivation::Independent` with its own free chart coordinate
-(`mixture_weight_phi_<k>`), and the held-out reference class gets
-`ParameterDerivation::MixtureWeightReference { mixture }` with no coordinate of its own (its value
-and standard error are a genuine nonlinear function of every other class's coordinate via the
-simplex's own `w_K = 1 - sum_k w_k`, not a copy or a suppressed value) — both a class's own
-natural-scale point estimate and its standard deviation are always reported, never suppressed, for
-either derivation. Both `ObservedLaplaceHessian` (default) and `ExpectedBlockProduct` metrics
-report this block identically in shape; only the estimator behind the numbers differs (the exact
-observed Hessian's weight sub-block including its cross curvature with theta, vs. the
-observed-data BHHH estimator, `mixture_weight_bhhh_metric`). A real two-class example (`Rtr`,
-`ExpectedBlockProduct`, true split `0.3`/`0.7`, from a `0.5`/`0.5` starting guess) reported:
+A `MixtureWeights::Fit` model's mixing probabilities get their own entries in
+`estimate_parameter_uncertainty`'s `ParameterUncertaintyReport.parameter_summaries`, one per class,
+alongside the fixed/residual/Omega entries; there is no separate report shape for the weight block.
+This section is the narrative documentation of that shape (it is not in `docs/model-ir.md`, and the
+run bundle in `mantra-interop` is a generic hash-verified wrapper around the CLI's JSON, not a typed
+serializer of its own).
+
+- Each class gets a `NaturalParameterKind::MixtureWeight` descriptor on the additive-log-ratio simplex
+  chart (`mantra_manifolds::ProbabilitySimplexPoint`).
+- Every class but one gets `ParameterDerivation::Independent` with its own free chart coordinate
+  (`mixture_weight_phi_<k>`). The held-out reference class gets
+  `ParameterDerivation::MixtureWeightReference { mixture }` with no coordinate of its own: its value
+  and standard error are a nonlinear function of every other class's coordinate through
+  `w_K = 1 - sum_k w_k`, not a copy or a suppressed value.
+- A class's natural-scale point estimate and standard deviation are always reported, for either
+  derivation.
+- `ObservedLaplaceHessian` (default) and `ExpectedBlockProduct` report the block in the same shape;
+  only the estimator differs (the exact observed Hessian's weight sub-block, including its cross
+  curvature with theta, vs. the observed-data BHHH estimator `mixture_weight_bhhh_metric`).
+
+A two-class example (`Rtr`, `ExpectedBlockProduct`, true split `0.3`/`0.7`, from a `0.5`/`0.5` start):
 
 | Class | Parameter | Coordinate chart | Derivation | Natural estimate | Natural SD | Relative SE |
 |---|---|---|---|---|---|---|
 | SLOW | `mixture_weight[SLOW]` | `mixture_weight_phi_0` (additive-log-ratio) | `Independent` | 0.300 | 0.145 | 48.3% |
 | FAST | `mixture_weight[FAST]` | `mixture_weight_reference_1` | `MixtureWeightReference { mixture: "COHORT" }` | 0.700 | 0.145 | 20.7% |
 
-The two classes' natural-scale standard deviations are identical here (both derived from the same
-underlying simplex coordinate's variance via the delta method), while the relative SE differs
-because it is scaled by each class's own point estimate (`SD / estimate`) — the same 0.145 natural
-SD reads as a wide 48.3% RSE against SLOW's smaller 0.300 share and a tighter 20.7% RSE against
-FAST's larger 0.700 share.
+The two natural-scale standard deviations are identical (both are the delta-method image of the same
+simplex coordinate's variance); the relative SE differs because it is `SD / estimate`.
 
-## Known limitations
+## Regenerating
 
-Every capability item previously listed here has been resolved — see the stage table above.
-`eta_predictor` + `MixtureWeights::Fit` works for all seven profiled optimizers,
-`ExpectedBlockProduct` supports a `population_mixture` plan, and `JointSimultaneous` fits a
-`population_mixture` plan under both `MixtureWeights::Fixed` and `Fit`. A previous session's own
-scoping note claimed the weight-simplex block's derivatives "don't involve `eta`" — that turned
-out not to be quite right: a genuinely new `d²/d(w)d(eta)` cross-block was required (see the
-stage table row above and `combine_mixture_classes_with_weight_block`'s own doc comment for the
-derivation), not merely a chart-chaining exercise over the existing theta/eta blocks.
+- Two-class recovery and the naive control (heavy tests, `#[ignore]`d in `just check`):
+  `just check-heavy`, or
+  `cargo test --release -p mantra-fit --test population_mixture_recovery -- --ignored`. The tables in
+  the `evidence` block come from `crates/mantra-fit/examples/population_mixture_evidence.rs` through
+  `validation/scripts/plot_population_mixture.py`.
+- Control bisection: `validation/scripts/issue272_bisect.sh` (writes `reports/issue272_bisect.json`).
+- Study I smoke tier: part of `just validation` (`population_mixture_evidence --mode smoke`).
+- Study I full tier (this page): `just validation-population-mixture-full` (about 3 minutes). For a
+  closer-to-paper grid or tighter error bars, raise the evidence binary's replicate count
+  (`cargo run --release -p mantra-fit --example population_mixture_evidence -- --mode full`) and rerun
+  the plot script with `--mode full`.
 
-One item remains, documented rather than silently left as a gap — a measured numerical
-characteristic, not an implementation gap:
+## History
 
-- **`JointSimultaneous`'s mixture recovery needs a more informative starting point than the
-  profiled optimizers do on this fixture, when class separation itself is being fit.** Verified as
-  a genuine convergence characteristic, not a derivation or wiring bug (independent
-  finite-difference oracle tests confirm the math is exact, including the novel cross-class and
-  weight-eta Hessian terms) — see `validation/joint_simultaneous_step/README.md` §13 for the full
-  finding. Consistent with, not contradicting, that optimizer's own already-documented
-  Tier-2-style convergence-budget gap. This does not block `MixtureWeights::Fit` specifically: the
-  weight-only recovery case (class-typical clearances already at truth,
-  `fit_joint_simultaneous_recovers_unbalanced_mixture_weights`) converges cleanly within the same
-  iteration budget the other seven optimizers' own `MixtureWeights::Fit` recovery tests use.
+- 2026-09-24 (`5c230062`, `261cc74b`): Study I reproduction added, then the mixed dense+sparse design.
+- 2026-09-24 (`a5d72a10`): `JointSimultaneous`, `ExpectedBlockProduct` and `eta_predictor` on every optimizer; an earlier note that the weight-simplex block does not involve `eta` was wrong (the `d²/d(w)d(eta)` cross-block is required).
+- 2026-09-28 (`c9347b6d`): the naive control regressed from `CL = 4.015` (converged) to `4.873` (not converged), and `3ac4ed67` moved it to `4.466`; fixed by the one-rule metric repair (`2c58ef53`, issue #272); the bisection table is the record.
+- 2026-10-10 (`31c7687d`, issue #280): before the whitened closure the two-class `Rtr` fit ended with its trust region collapsed at objective `-53.41`.
+- 2026-10-11 to 2026-10-12 (issue #278): an absolute pivot test on a factor recovered from `L L^T` could refuse Omega mid-fit; replaced by the carried factor and a relative test.
 
 <!-- evidence-tier: full -->
