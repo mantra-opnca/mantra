@@ -6,11 +6,11 @@ Issue #154 was filed while benchmarking #153
 (`validation/laplace_joint_hessian_vector_spike/README.md`'s `q` axis): on
 `support::synthetic_generic_ode`'s decoy-eta chain fixture, whose extra random effects are
 deliberately exchangeable (all of them, the "carrier" `ETA_0` included, multiply together into one
-carrier individual parameter), `DampedNewton`'s conditional-mode search went from 8 iterations at
-`q=2` to 108/164 iterations at `q=3`/`q=4`, returning `converged=false` with gradient norm just
-above the `1e-5` default tolerance. The issue asked whether this is the same stall class commit
-d121881 (issue #150) fixed, a related-but-distinct pathology, or a benchmark-fixture artifact that
-only needed documenting.
+carrier individual parameter), `DampedNewton`'s conditional-mode search stopped converging once the
+fixture carried three or more etas, returning `converged=false` with a gradient norm just above the
+`1e-5` default tolerance. The issue asked whether this is the same stall class commit d121881
+(issue #150) fixed, a related-but-distinct pathology, or a benchmark-fixture artifact that only needed
+documenting.
 
 By hand: the data term depends only on the sum of all `q` etas (since they enter as
 `exp(eta_0)*...*exp(eta_{q-1})`), so its eta-eta Hessian is exactly rank-one; the prior contributes
@@ -33,41 +33,50 @@ axis):
    exposes `gradient_norm`/`iterations`/`converged`. Sweeping `eta_max_iterations` caps over the
    same deterministic cold-started search reconstructs the iterations-vs-gradient-norm trajectory
    without touching `damped_newton_eta_search`'s production source with temporary instrumentation.
-2. **Independent curvature oracle at the true mode.** `FisherScoring` converges reliably at every
-   `q` tested (unlike `DampedNewton` at `q>=3` before the fix below); its converged `eta_hat` is
-   used as `eta_star`, and `conditional_nll_gradient_hessian` (which already includes the
+2. **Independent curvature oracle at the true mode.** `FisherScoring`'s `eta_hat` is used as
+   `eta_star` (whether it reported convergence is recorded per `q` in the table below), and `conditional_nll_gradient_hessian` (which already includes the
    `Omega^-1` prior, not just the data term — see its own doc comment) gives the exact eta-eta
    Hessian there. `mantra_manifolds::symmetric_eigenvalues` on that matrix is checked against the
    hand-analysis above.
 
 ## Results
 
-Curvature oracle, `reports/spike.json` (post-fix rerun):
+Curvature oracle (`reports/spike.json`):
 
-| `q` | eigenvalues (ascending) | eigenvalues at prior-only `25.0` |
-|---:|---|---:|
-| 1 | `[131.2]` | 0/1 (no orthogonal subspace to test) |
-| 2 | `[25.0, 164.0]` | 1/2 |
-| 3 | `[25.0, 25.0, 182.7]` | 2/3 |
-| 4 | `[25.0, 25.0, 25.0, 195.6]` | 3/4 |
+<!-- curvature:start -->
+| `q` | eigenvalues (ascending) | `FisherScoring` converged | eigenvalues at prior-only `25.0` |
+|---:|---|---|---:|
+| 1 | `[131.2]` | **no** | 0/1 (no orthogonal subspace to test) |
+| 2 | `[25.0, 164.0]` | yes | 1/2 |
+| 3 | `[25.0, 25.0, 182.7]` | yes | 2/3 |
+| 4 | `[25.0, 25.0, 25.0, 195.6]` | yes | 3/4 |
+<!-- curvature:end -->
 
-Exactly matches the hand-analysis: `q-1` eigenvalues at prior-only `25.0`, one larger data-term
-eigenvalue, condition number under 8 at every `q` — **not** remotely singular or ill-conditioned.
+<!-- curvature-summary:start -->
+For every `q` the oracle finds `q-1` eigenvalues at the prior-only `25.0` and one larger data-term eigenvalue, as the hand analysis predicts; the largest condition number is 7.8, so the surface is not remotely singular or ill-conditioned. `FisherScoring` did not report convergence at `q = 1` (there `eta_star` is its last iterate, so that row is the Hessian at an unconverged point; at `q = 1` it has one eigenvalue and tests nothing about the prior-only direction).
+<!-- curvature-summary:end -->
 
-`DampedNewton` iteration trace (pre-fix; `eta_max_iterations` cap swept from 1 to 200):
+`DampedNewton` iteration trace (`eta_max_iterations` cap swept from 1 to 200), run against the
+search as it stands after the fix below:
 
-| `q` | converges by iteration | stalls at (pre-fix) |
+<!-- trace:start -->
+| `q` | converges by iteration | gradient norm at cap 200 |
 |---:|---:|---:|
-| 1 | 7 | — |
-| 2 | 8 | — |
-| 3 | never within 200 | 108 (gradient norm frozen at `1.145e-5` for every cap `>=108`) |
-| 4 | never within 200 | 164 (gradient norm frozen at `3.772e-5` for every cap `>=164`) |
+| 1 | 7 | 1.242e-08 |
+| 2 | 8 | 6.135e-12 |
+| 3 | 8 | 4.416e-09 |
+| 4 | 8 | 1.960e-07 |
+<!-- trace:end -->
 
-The frozen gradient norm at a fixed iteration count regardless of how much higher the cap goes is
-the key signal: the search was not running out of budget, it was hitting an **early exit** inside
-`damped_newton_eta_search` (`damping > DAMPED_NEWTON_DAMPING_CEILING || radius <=
+<!-- trace-summary:start -->
+With the fix, `DampedNewton` converges at every `q` in `[1, 2, 3, 4]` within 8 iterations, and a larger cap (up to 200) changes nothing, because the search stops on its own tolerance.
+<!-- trace-summary:end -->
+
+Before the fix the search did not run out of budget: its gradient norm stayed frozen at a fixed
+iteration count regardless of how much higher the cap went, which is the signature of an **early exit**
+inside `damped_newton_eta_search` (`damping > DAMPED_NEWTON_DAMPING_CEILING || radius <=
 DAMPED_NEWTON_RADIUS_MIN`) well before the budget, on a surface the curvature oracle above says is
-mildly conditioned.
+mildly conditioned (see [History](#history) for that run).
 
 ## Root cause and fix
 
@@ -93,8 +102,8 @@ specifically exposed by dense (not diagonally-dominant) curvature, which #150's 
 `mm_stiff` fixture never exercised (a 1x1 matrix has no off-diagonal terms to make Gershgorin
 pessimistic).
 
-Post-fix: `q=3` and `q=4` (and `q=6`, tested in the permanent regression below) converge in 8
-iterations, matching `q=1,2`. Verified against #150's own regression tests
+Post-fix, every `q` in the trace above converges within the same handful of iterations (and `q=6`
+is tested in the permanent regression below). Verified against #150's own regression tests
 (`damped_newton_converges_on_genuinely_stiff_conditional_mode`,
 `damped_newton_converges_across_stiff_schedule_variants`) with no change in behavior — that fixture
 has no off-diagonal structure for the floor-ordering change to affect.
@@ -108,7 +117,24 @@ in `crates/mantra-engine/src/ode.rs`, using a minimal self-contained one-compart
 exchangeable-decoy fixture (built directly in that test module rather than depending on
 `mantra-fit`'s example-support module across a crate boundary), asserting convergence within 20
 iterations at `q` in `[1, 2, 3, 4, 6]` — tight enough to fail under the pre-fix implementation
-(which stalled at 108/164 iterations without converging at all).
+(which never converged at `q >= 3`).
 
-`validation/laplace_joint_hessian_vector_spike/README.md`'s `q` axis has been rerun and updated to
-record the resolution; its `†`-marked fixture-artifact rows are gone.
+The `q` axis of [`validation/laplace_joint_hessian_vector_spike`](../laplace_joint_hessian_vector_spike/README.md)
+records the resolution.
+
+## Regenerating
+
+```sh
+just damped-newton-exchangeable-decoys-spike
+python3 validation/scripts/render_damped_newton_exchangeable_decoys_spike.py
+```
+
+On demand, not part of `just validation`. Every table and number in Results is rendered from
+`reports/spike.json` by the second command (`--check` fails when the page is out of date).
+
+## History
+
+- 2026-09-12 (`0e9ca46e`, #154): the pre-fix iteration trace. `DampedNewton` converged in 7 and 8
+  iterations at `q = 1` and `q = 2`, and at `q = 3` and `q = 4` never converged within 200: it stopped
+  at 108 and 164 iterations, with a gradient norm frozen at `1.145e-5` and `3.772e-5` for every cap at
+  or above those counts. Superseded by the post-fix trace in Results; see git history at `0e9ca46e`.
