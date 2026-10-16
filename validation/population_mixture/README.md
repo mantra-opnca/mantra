@@ -103,8 +103,8 @@ says so (`Omega is near-singular`). Ending properly there depends on two rules:
   `FitConfig::covariance_pivot_floor` and says so in its boundary diagnostics (issue #278,
   `validation/positive_definiteness/README.md`).
 
-`Lbfgs` is gradient-only under the identity metric and ends at its 60-iteration budget, still
-descending; it has not reached the singular region.
+`Lbfgs` is gradient-only under the identity metric and ends at its iteration budget, still
+descending (the second table below); it has not reached the singular region.
 
 **The control's regression (issue #272).** The third table below is the control built and run at
 historical commits (`validation/scripts/issue272_bisect.sh`, recorded in
@@ -259,15 +259,19 @@ serializer of its own).
   only the estimator differs (the exact observed Hessian's weight sub-block, including its cross
   curvature with theta, vs. the observed-data BHHH estimator `mixture_weight_bhhh_metric`).
 
-A two-class example (`Rtr`, `ExpectedBlockProduct`, true split `0.3`/`0.7`, from a `0.5`/`0.5` start):
+A two-class example (`Rtr`, `ExpectedBlockProduct`, true split `0.3`/`0.7`, from a `0.5`/`0.5`
+start) reports these entries:
 
-| Class | Parameter | Coordinate chart | Derivation | Natural estimate | Natural SD | Relative SE |
-|---|---|---|---|---|---|---|
-| SLOW | `mixture_weight[SLOW]` | `mixture_weight_phi_0` (additive-log-ratio) | `Independent` | 0.300 | 0.145 | 48.3% |
-| FAST | `mixture_weight[FAST]` | `mixture_weight_reference_1` | `MixtureWeightReference { mixture: "COHORT" }` | 0.700 | 0.145 | 20.7% |
+| Class | Parameter | Coordinate chart | Derivation |
+|---|---|---|---|
+| SLOW | `mixture_weight[SLOW]` | `mixture_weight_phi_0` (additive-log-ratio) | `Independent` |
+| FAST | `mixture_weight[FAST]` | `mixture_weight_reference_1` | `MixtureWeightReference { mixture: "COHORT" }` |
 
 The two natural-scale standard deviations are identical (both are the delta-method image of the same
-simplex coordinate's variance); the relative SE differs because it is `SD / estimate`.
+simplex coordinate's variance); the relative SE differs because it is `SD / estimate`. The estimates,
+SDs and relative SEs of that example were measured once and no report holds them, so they are not
+stated here (producer change pending: the evidence example does not emit this fit's
+`parameter_summaries`).
 
 ## Regenerating
 
@@ -287,8 +291,8 @@ simplex coordinate's variance); the relative SE differs because it is `SD / esti
 
 - 2026-09-24 (`5c230062`, `261cc74b`): Study I reproduction added, then the mixed dense+sparse design.
 - 2026-09-24 (`a5d72a10`): `JointSimultaneous`, `ExpectedBlockProduct` and `eta_predictor` on every optimizer; an earlier note that the weight-simplex block does not involve `eta` was wrong (the `d²/d(w)d(eta)` cross-block is required).
-- 2026-09-28 (`c9347b6d`): the naive control regressed from `CL = 4.015` (converged) to `4.873` (not converged), and `3ac4ed67` moved it to `4.466`; fixed by the one-rule metric repair (`2c58ef53`, issue #272); the bisection table is the record.
-- 2026-10-10 (`31c7687d`, issue #280): before the whitened closure the two-class `Rtr` fit ended with its trust region collapsed at objective `-53.41`.
+- 2026-09-28 (`c9347b6d`): the naive control regressed from converged to not converged, and `3ac4ed67` moved the stalled fit without making it converge; fixed by the one-rule metric repair (`2c58ef53`, issue #272); the bisection table above is the record.
+- 2026-10-10 (`31c7687d`, issue #280): before the whitened closure the two-class `Rtr` fit ended with its trust region collapsed; superseded by the fit that ends on the gradient tolerance (first table above); see git history at `31c7687d`.
 - 2026-10-11 to 2026-10-12 (issue #278): an absolute pivot test on a factor recovered from `L L^T` could refuse Omega mid-fit; replaced by the carried factor and a relative test.
 
 <!-- evidence-tier: full -->
