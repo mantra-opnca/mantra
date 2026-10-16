@@ -1,0 +1,272 @@
+#!/usr/bin/env python3
+"""Run the `validation-serial` recipe's lines in parallel, in dependency order (issue #174).
+
+`just validation` was one flat list of ~280 commands run one after another, and most of them are
+single-threaded studies on a machine with many cores. A command must wait for an earlier one only when
+the earlier one wrote what the later one reads or writes (or the later one overwrites what the earlier
+one read); otherwise the two are independent. This reads those dependencies from a plan, runs a
+command as soon as the ones it waits for are done, longest remaining path first, and keeps the lines
+that bracket the run (the build, the gate) alone and in order.
+
+    run_validation.py [ROOT] [--jobs N] [--serial] [--recipe validation-serial]
+    run_validation.py [ROOT] --plan FOOTPRINT.json    rewrite validation/dag.json from an audit
+    run_validation.py [ROOT] --check-plan             fail when the recipe and the plan disagree
+
+The plan, `validation/dag.json`, is made from a serial audit that records which files each line wrote
+(`time_recipe.py --footprint`). Files are matched by layer (`validation/<dir>`, or one file under
+`fixtures/`): a line depends on the latest earlier line that wrote a layer it names or writes, and on every
+earlier line that named a layer it writes. A line that wrote nothing and names nothing (a `verify_*` of what
+the line before it made) depends on the line before it. The plan is committed, so a reader sees what runs
+beside what, and `--check-plan` (in `just check`) fails when the recipe gained, lost or changed a line,
+until the plan is made again. `--serial` runs the recipe in its own order (the same evidence: the
+gate holds both to the committed reports).
+
+Commands share the machine: each gets `RAYON_NUM_THREADS = cores // jobs`, and a thread count never
+changes a result (the execution layer's contract). Output goes to `target/validation-logs/NNN.log`, one
+per command; the first failing command stops new ones and the run exits non-zero naming it, with the
+epilogue (the gate) not run.
+"""
+
+import argparse
+import concurrent.futures
+import json
+import os
+import re
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+PLAN = "validation/dag.json"
+# Lines that bracket the run and run alone, in order: before the lanes, after them.
+PROLOGUE = ("--begin-validation", "compare_validation_reports.py . --begin", "build_validation_examples.py", "cargo build ")
+EPILOGUE = ("render_all.py", "check_evidence_tiers.py", "--record-validation", "compare_validation_reports.py . --gate")
+LAYER = re.compile(r"(?:\$PWD/|\./)?(validation/[A-Za-z0-9_-]+|fixtures/[A-Za-z0-9_.-]+)")
+
+
+def dump(root):
+    return json.loads(
+        subprocess.run(["just", "--dump", "--dump-format", "json"], cwd=root, check=True, capture_output=True, text=True).stdout
+    )
+
+
+def lines_of(dumped, name):
+    """The command lines of recipe `name`, as `time_recipe.py` sees them: a `just X` line is one
+    command (the recipe it calls runs serially inside it), so a footprint audit lines up with the plan."""
+    recipe = dumped["recipes"].get(name)
+    if recipe is None:
+        raise SystemExit(f"no recipe `{name}`")
+    if recipe["parameters"] or recipe["dependencies"]:
+        raise SystemExit(f"`{name}` takes parameters or has dependencies")
+    out = []
+    for fragments in recipe["body"]:
+        if any(not isinstance(fragment, str) for fragment in fragments):
+            raise SystemExit(f"`{name}` interpolates a value")
+        text = "".join(fragments).strip()
+        if not text or text.startswith("#"):
+            continue
+        out.append(text.lstrip("@-"))
+    return out
+
+
+def layers_of(text):
+    return {match.group(1) for match in LAYER.finditer(text)}
+
+
+def written_layers(paths):
+    return {"/".join(Path(path).parts[:2]) if path.startswith("validation/") else path for path in paths}
+
+
+def split(lines):
+    """(prologue, middle, epilogue) of the flat command list."""
+    start = 0
+    while start < len(lines) and any(token in lines[start] for token in PROLOGUE):
+        start += 1
+    end = len(lines)
+    while end > start and any(token in lines[end - 1] for token in EPILOGUE):
+        end -= 1
+    return lines[:start], lines[start:end], lines[end:]
+
+
+def build_plan(lines, footprint):
+    """The dependency graph of the middle lines, from a serial audit's writes."""
+    prologue, middle, epilogue = split(lines)
+    rows = {row["command"]: row for row in footprint["lines"]}
+    wrote = {line: written_layers(rows.get(line, {}).get("writes", [])) for line in middle}
+    seconds = {line: rows.get(line, {}).get("seconds", 0.0) for line in middle}
+    last_writer = {}  # layer -> index of the latest line that wrote it
+    readers = {}  # layer -> indices that named it since it was last written
+    nodes = []
+    for index, line in enumerate(middle):
+        mentioned = layers_of(line)
+        touched = wrote[line] | mentioned
+        deps = set()
+        for layer in touched:
+            if layer in last_writer:
+                deps.add(last_writer[layer])  # read after write, write after write
+        for layer in wrote[line]:
+            deps.update(readers.get(layer, ()))  # write after read
+        if not touched and index:
+            deps.add(index - 1)  # a verify of what the line before it made
+        deps.discard(index)
+        for layer in mentioned - wrote[line]:
+            readers.setdefault(layer, set()).add(index)
+        for layer in wrote[line]:
+            last_writer[layer] = index
+            readers[layer] = set()
+        nodes.append({"command": line, "seconds": round(seconds[line], 1), "after": sorted(deps)})
+    return {"prologue": prologue, "nodes": nodes, "epilogue": epilogue}
+
+
+def critical_path(nodes):
+    """Seconds of the longest chain starting at each node (its own time included)."""
+    successors = {index: [] for index in range(len(nodes))}
+    for index, node in enumerate(nodes):
+        for dependency in node["after"]:
+            successors[dependency].append(index)
+    length = [0.0] * len(nodes)
+    for index in range(len(nodes) - 1, -1, -1):
+        length[index] = nodes[index]["seconds"] + max((length[s] for s in successors[index]), default=0.0)
+    return length
+
+
+def plan_matches(plan, lines):
+    flat = plan["prologue"] + [node["command"] for node in plan["nodes"]] + plan["epilogue"]
+    return flat == lines or sorted(flat) == sorted(lines)
+
+
+def environment(dumped, jobs):
+    env = dict(os.environ)
+    for name, assignment in dumped.get("assignments", {}).items():
+        if assignment.get("export") and isinstance(assignment["value"], str):
+            env[name] = assignment["value"]
+    cores = os.cpu_count() or 1
+    if jobs > 1 and "RAYON_NUM_THREADS" not in os.environ:
+        env["RAYON_NUM_THREADS"] = str(max(1, cores // jobs))
+    return env
+
+
+class Failure(Exception):
+    pass
+
+
+def run_one(root, shell, env, line, log_path, stop):
+    if stop.is_set():
+        return 0.0
+    started = time.monotonic()
+    with open(log_path, "w") as log:
+        log.write(f"### {line}\n")
+        log.flush()
+        code = subprocess.run([*shell, line], cwd=root, env=env, stdout=log, stderr=log).returncode
+    if code != 0:
+        stop.set()
+        raise Failure(f"exit {code}: {line}  (log: {log_path})")
+    return time.monotonic() - started
+
+
+def run_graph(root, shell, env, nodes, jobs, logs, stop):
+    """Run `nodes` with at most `jobs` at once; returns the seconds each took."""
+    priority = critical_path(nodes)
+    waiting = {index: set(node["after"]) for index, node in enumerate(nodes)}
+    dependents = {index: [] for index in range(len(nodes))}
+    for index, node in enumerate(nodes):
+        for dependency in node["after"]:
+            dependents[dependency].append(index)
+    ready = sorted((i for i, deps in waiting.items() if not deps), key=lambda i: -priority[i])
+    took = {}
+    running = {}
+    failure = None
+    with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
+        while ready or running:
+            while ready and len(running) < jobs and not stop.is_set():
+                index = ready.pop(0)
+                future = pool.submit(run_one, root, shell, env, nodes[index]["command"], logs / f"{index:03d}.log", stop)
+                running[future] = index
+            if not running:
+                break
+            done, _ = concurrent.futures.wait(running, return_when=concurrent.futures.FIRST_COMPLETED)
+            for future in done:
+                index = running.pop(future)
+                try:
+                    took[index] = future.result()
+                except Failure as error:
+                    failure = failure or error
+                    continue
+                for follower in dependents[index]:
+                    waiting[follower].discard(index)
+                    if not waiting[follower]:
+                        ready.append(follower)
+            ready.sort(key=lambda i: -priority[i])
+    if failure:
+        raise failure
+    return took
+
+
+def run_sequence(root, shell, env, lines, logs, stop, name):
+    """Run `lines` one after another (the prologue and the epilogue)."""
+    started = time.monotonic()
+    for number, line in enumerate(lines):
+        run_one(root, shell, env, line, logs / f"{name}-{number}.log", stop)
+    return time.monotonic() - started
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("root", nargs="?", default=".")
+    parser.add_argument("--recipe", default="validation-serial")
+    parser.add_argument("--jobs", type=int, default=0)
+    parser.add_argument("--serial", action="store_true")
+    parser.add_argument("--plan", metavar="FOOTPRINT", help="rewrite the plan from a time_recipe.py --footprint report")
+    parser.add_argument("--check-plan", action="store_true")
+    arguments = parser.parse_args()
+    root = Path(arguments.root).resolve()
+    dumped = dump(root)
+    lines = lines_of(dumped, arguments.recipe)
+    if arguments.plan:
+        footprint = json.loads(Path(arguments.plan).read_text())
+        plan = build_plan(lines, footprint)
+        (root / PLAN).write_text(json.dumps(plan, indent=1) + "\n")
+        nodes = plan["nodes"]
+        path = max(critical_path(nodes), default=0.0)
+        total = sum(node["seconds"] for node in nodes)
+        edges = sum(len(node["after"]) for node in nodes)
+        print(f"{len(nodes)} commands, {edges} dependencies; serial {total / 60:.1f} min, longest chain {path / 60:.1f} min")
+        return
+    plan = json.loads((root / PLAN).read_text())
+    if not plan_matches(plan, lines):
+        sys.exit(f"{PLAN} does not match `{arguments.recipe}`: make it again (time_recipe.py --footprint, then --plan)"
+                 + ("" if arguments.check_plan else ", or run with --serial"))
+    if arguments.check_plan:
+        print(f"run_validation: {PLAN} matches the {len(lines)} lines of `{arguments.recipe}`")
+        return
+    shell = dumped["settings"]["shell"]
+    shell = [shell["command"], *shell["arguments"]] if shell else ["sh", "-cu"]
+    jobs = 1 if arguments.serial else (arguments.jobs or min(6, max(2, (os.cpu_count() or 2) // 2)))
+    env = environment(dumped, jobs)
+    logs = root / "target" / "validation-logs"
+    logs.mkdir(parents=True, exist_ok=True)
+    for old in logs.glob("*.log"):
+        old.unlink()
+    stop = threading.Event()
+    started = time.monotonic()
+    try:
+        took = run_sequence(root, shell, env, plan["prologue"], logs, stop, "prologue")
+        print(f"prologue: {took / 60:.1f} min", flush=True)
+        studies = time.monotonic()
+        nodes = plan["nodes"]
+        if arguments.serial:
+            for index, node in enumerate(nodes):
+                run_one(root, shell, env, node["command"], logs / f"{index:03d}.log", stop)
+        else:
+            run_graph(root, shell, env, nodes, jobs, logs, stop)
+        print(f"studies ({len(nodes)} commands, {1 if arguments.serial else jobs} at a time): "
+              f"{(time.monotonic() - studies) / 60:.1f} min", flush=True)
+        run_sequence(root, shell, env, plan["epilogue"], logs, stop, "epilogue")
+    except Failure as failure:
+        sys.exit(f"run_validation: {failure}")
+    print(f"run_validation: {(time.monotonic() - started) / 60:.1f} min")
+
+
+if __name__ == "__main__":
+    main()

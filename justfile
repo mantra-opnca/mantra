@@ -22,6 +22,7 @@ check:
     python3 validation/scripts/check_test_rules.py .
     python3 validation/scripts/test_compare_validation_reports.py
     python3 validation/scripts/test_render_all.py
+    python3 validation/scripts/run_validation.py . --check-plan
     just check-renders
     cargo clippy --workspace --all-targets -- -D warnings
     cargo test --workspace --lib --bins --tests
@@ -711,6 +712,12 @@ pediatric-ads-combined-error:
     python3 validation/scripts/pediatric_ads_combined_error.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_pediatric_ads.py . --tier smoke
 
+# Issue #174: the every-commit evidence, its studies run as parallel lanes of dependent commands
+# (`validation/lanes.json`, from a serial audit of `validation-serial`; `validation/scripts/run_validation.py`),
+# then the gate. `--serial` runs the recipe in its own order. Logs: target/validation-logs/.
+validation *args:
+    python3 validation/scripts/run_validation.py . {{args}}
+
 # Regenerates the every-commit evidence and holds it to the committed copy (issue #174): the first and
 # last lines are `compare_validation_reports.py --begin` and `--gate`. The gate puts back every file
 # that differs only in a timing or machine field, and fails, listing the leaves, on anything else.
@@ -719,10 +726,10 @@ pediatric-ads-combined-error:
 # `validation/` while it runs (a file written during the run is read as the run's). Measured at
 # 95.6 min with a cold build of every example (41.6 min of it) and about 54 min of studies, on the
 # 14-core development machine; issue #174 tracks bringing that under the budget.
-validation:
+validation-serial:
     python3 validation/scripts/evidence_age.py . --begin-validation
     python3 validation/scripts/compare_validation_reports.py . --begin
-    cargo build --release --workspace --bins --examples
+    python3 validation/scripts/build_validation_examples.py .
     # Reports read by recipes and scripts throughout this recipe (the derived-metric, decision,
     # SIR and simulation layers): written first, so a report-schema change cannot trip a reader
     # that runs before its producer.
