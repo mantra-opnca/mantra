@@ -356,8 +356,8 @@ Building the gate turned up a crash in delivered code: `mantra design-sampling` 
 simulation-estimation request aborted with a stack overflow when `--threads` was at least 2. Each
 replicate fit fanned out into thread pools from a worker of the pool that held the other
 replicates, and a rayon worker that waits on nested work keeps executing its own pool's queued
-jobs, so the next replicate fit started on top of the waiting one; the backtrace showed 124 fits
-nested on one worker stack. Replicates now run on independent workers, each with a private pool
+jobs, so the next replicate fit started on top of the waiting one; the backtrace showed the replicate
+fits nested on one worker stack. Replicates now run on independent workers, each with a private pool
 holding its share of the thread budget (`mantra-design/src/sampling/simest.rs`,
 `map_replicates`), and its unit tests include the shared-pool arrangement as a control that still
 nests. The report is bitwise unchanged at every thread count.
@@ -631,8 +631,8 @@ walking the result. Those answers depend on the body alone, so they are now scan
 shared by every plan on that body, and dropped by any write to it. Stage 0's sampler pointed at
 binding and its shares are withdrawn (section 3); that the serialization was the larger cost is
 a timing result: on one thread a covariate fit took 332 ms, 309 ms with the plan shared, and
-269 ms with the scan made once (measured by hand at that step, not regenerated; the table at
-the end of this section is the regenerated total).
+269 ms with the scan made once (measured by hand at that step, not regenerated; producer change
+pending; the table at the end of this section is the regenerated total).
 
 | Property | Where it is tested | Control |
 |---|---|---|
@@ -681,7 +681,7 @@ the plans and the errors it would have produced itself, in the same order.
 
 The compilation and scan cells of the table above are the same fits before and after that
 change. The bindings are identical in both, as they must be: the fits compute the same thing. One recompilation costs about 50 microseconds on the models of the first three rows
-(measured once by hand, not regenerated).
+(measured once by hand, not regenerated; producer change pending).
 
 ### One function for each repeated shape
 
@@ -732,9 +732,9 @@ its own scheduler over the stream it is handed.
 
 ### Sums of derivative tensors of different gradings replay a plan
 
-Before this change the wall-clock attribution of section 3 put 23% of the 300-subject fit's
-working samples, and 28% of the 48-subject fit's, in the arithmetic that locates a derivative
-tensor's entries. Most of it was in one place. A third- or fourth-order derivative tensor is
+Before this change the wall-clock attribution of section 3 put a large share of the
+300-subject fit's working samples, and of the 48-subject fit's, in the arithmetic that locates a
+derivative tensor's entries (the shares of that sample are in History). Most of it was in one place. A third- or fourth-order derivative tensor is
 stored packed, and where an entry sits depends on the tensor's grading (which mixed theta and eta
 slots it retains). Adding or subtracting two tensors of the same grading was already a
 slot-for-slot loop. Two tensors of different gradings, which is every sum of a model quantity and
@@ -814,10 +814,10 @@ Baseline `27c9e5af36` against a dirty working tree on `27c9e5af36`, 14 logical c
 
 After the sum plan the closure of the 300-subject cohort was faster at every thread count, and
 the parallel-scaling verifier of `validation/parallel` failed: the fitted parallel fraction fell
-from 0.962 to 0.9496, under its 0.95 floor. The fitted serial time had not grown (0.067 s to
-0.062 s); the parallel part had shrunk around it. Sampling the closure on eight threads showed
-what that serial time was: for 5.6% of the wall time the calling thread worked alone while the
-eight workers slept, and what it did was free per-record report entries.
+under its 0.95 floor (the figures are in History). The fitted serial time had not grown; the
+parallel part had shrunk around it. Sampling the closure on eight threads showed what that serial
+time was: for a few percent of the wall time the calling thread worked alone while the eight
+workers slept, and what it did was free per-record report entries.
 
 - **What the entries are.** An information report names every source record, so that none is
   silently dropped. An operator that attributes nothing below the subject (the closures, the
@@ -1583,8 +1583,8 @@ it), endpoint, the record's amount, rate or value, its censoring limits, and eac
 order. `StreamColumns::buckets` groups the subjects at the three levels of section 2.
 
 Their first reader was the shape census of section 2, which counted from its own keys built over
-the records and now counts from these columns and buckets; its report over 146 fixtures was byte
-for byte what it had been. The lane passes of section 10 read them since.
+the records and now counts from these columns and buckets; its report over the fixtures then
+checked in was byte for byte what it had been. The lane passes of section 10 read them since.
 
 Why no result can move: a stream read from a prepared population is built by the function that
 built it for each pass, from a subject that cannot have changed.
@@ -3916,3 +3916,15 @@ just validation                                      # the shape census, checks,
   fits at every derivative order took 14% and 11% less processor time (108.4 s to 93.1 s and 49.0 s
   to 43.4 s), run once; one profile of one fit had about 45% of the stepper's samples in allocating,
   freeing and copying.
+- 2026-10-07 (`ee949bae`): before the sum plan, the section 3 attribution put 23% of the
+  300-subject fit's working samples, and 28% of the 48-subject fit's, in the arithmetic that
+  locates a derivative tensor's entries (a superseded sample, not kept).
+- 2026-10-07 (`24ec1c4d`): after the sum plan the fitted parallel fraction of the 300-subject
+  closure fell from 0.962 to 0.9496, under the 0.95 floor then in force; the fitted serial time had
+  not grown (0.067 s to 0.062 s), and for 5.6% of the wall time on eight threads the calling thread
+  worked alone building per-record report entries. The floor was replaced by a bound in seconds
+  (`validation/parallel/README.md`).
+- 2026-10-07 (`b7b76f1b`): the shape census's report over 146 fixtures was byte for byte what it
+  had been after it read the stream columns; 162 fixtures are checked in now.
+- 2026-10-06 (`f400702a`): the stack overflow of `mantra design-sampling` at two or more threads was
+  traced to 124 replicate fits nested on one worker stack (a one-off backtrace).
