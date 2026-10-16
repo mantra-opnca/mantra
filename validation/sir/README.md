@@ -34,21 +34,26 @@ equivalence claim: PsN-associated behaviours exist only as separately named comp
 
 ## Evidence
 
+<!-- study-design:start -->
 Fixtures are the qualified #39 populations (48 subjects, block CL/V IIV, D = 8, converged fit, all
 subjects evaluated, no boundary diagnostics, eta-SD shrinkage below 20%); the harness refuses to run
 otherwise. Full study: 10 seeds x 9 arms x 2 charts on a (1000,200)/(1000,400)/(1000,500) schedule
-(`just sir-full`); `just validation` runs a 3-seed two-iteration smoke slice. Every arm shares the fitted
+(`just sir-full`); `just validation` runs a 3-seed 2-iteration smoke slice on (200,50)/(200,100). Every arm shares the fitted
 point, normal streams, candidate counts, measure and failure handling; an arm differs only in what its
 name says.
+<!-- study-design:end -->
 
+<!-- df-intro:start -->
 **Per-iteration apparent df (PsN-style).** The empirical df of a sample is `mean(dOFV)`, reported as a
 ratio to `D`. Table cells are `proposal df -> resample df (share of seeds with resample below proposal)`.
 For every proposal at least as wide as the target the SIR resample has lower apparent df than the proposal
 at every iteration (the oracle gates this at >= 90% of seeds per iteration), and the relation reverses for
 the under-dispersed control, where the weights pull the resample outward and the proposal never reaches
-chi-square. The conventional block-covariance proposal is *not* under-dispersed on these fixtures
-(df ratio 1.17 at iteration 1).
+chi-square (proposal df 0.05). The conventional block-covariance proposal is *not* under-dispersed on these fixtures
+(df ratio 1.17 (positive-only), 1.16 (mixed real/bounded) at iteration 1).
+<!-- df-intro:end -->
 
+<!-- arm-tables:start -->
 ### positive_only_well_characterized_oral (D = 8, 48 subjects)
 
 Per-iteration apparent df ratio `mean(dOFV)/D` (mean over seeds) — proposal → SIR resample, and the share of seeds whose resample df is below the proposal's:
@@ -108,31 +113,34 @@ Final-iteration summary over seeds:
 | Under-dispersed + inflation | 100% | 1.01 [0.90, 1.07] | 0% | 183 | 0.059 |
 | Under-dispersed + first-proposal screening | 100% | 1.00 [0.92, 1.08] | 30% | 207 | 0.051 |
 | Omega SD x1.5 | 90% | 1.06 [1.00, 1.19] | 0% | 384 | 0.018 |
+<!-- arm-tables:end -->
 
 ### Observations and limits
 
-* Weighted second-moment adaptation raises the *next proposal's* df to ~2x (it absorbs the heavy tail of
-  the weights) while the resample stays near 1.0; unadapted reuse of the conventional proposal is
-  steadier (proposal ~1.15, resample ~1.0).
-* The expected-product proposal is under-dispersed on both charts (df 0.90 at iteration 1, ESS ~40 of
-  1000) and is correctly flagged; it is not a better initializer here. Full-observed geometry matches the
-  conventional block covariance (resample df 1.02-1.05, ESS ~310 under the same adaptation). Judged on the
+<!-- observations:start -->
+* Weighted second-moment adaptation raises the *next proposal's* df to 1.92-2.07 after iteration 1 (it absorbs the heavy tail of
+  the weights) while the resample stays at 1.02-1.04; unadapted reuse of the conventional proposal is
+  steadier (proposal 1.15-1.17, resample 0.98-1.03).
+* The expected-product proposal is under-dispersed on both charts (df 0.90 at iteration 1, final mean ESS 40 of
+  1000, final proposal flagged in 100% of seeds) and is correctly flagged; it is not a better initializer here. Full-observed geometry matches the
+  conventional block covariance (resample df 1.02-1.05, final mean ESS 309-318 against 310-315 under the same adaptation). Judged on the
   resampled-dOFV and summary criteria, no geometry proposal is *better* than the conventional one.
 * The PsN-compatibility arm (capped no-replacement + Box-Cox + correlation cap 0.8) produces a resample
-  systematically narrower than chi-square (df 0.90) and flags its own proposal as under-dispersed in ~70%
+  systematically narrower than chi-square (final df 0.90) and flags its own proposal as under-dispersed in 70% (positive-only), 60% (mixed real/bounded)
   of seeds. That is a property of the named policy as implemented here, and is not compared with PsN
   itself (no versioned direct comparison has been run).
-* The under-dispersed control passes the forward at-or-below rule at every seed (df ~0.15) while being
+* The under-dispersed control passes the forward at-or-below rule in 100% of seed-iterations (resample df 0.14-0.15) while being
   wrong; only the df ratio, the reverse statistic and the proposal flag expose it. `first_proposal =
   screen_and_inflate` widens the 5% start until the first proposal is not significantly below chi-square
-  (df 1.29 at iteration 1), and the `InflateWhenUnderDispersed` width policy recovers by iteration 2.
-  Screening redraws candidates, and all screened candidates stay in the denominators. After screening, ~20%
+  (df 1.29 (positive-only), 1.22 (mixed real/bounded) at iteration 1), and the `InflateWhenUnderDispersed` width policy recovers by iteration 2 (proposal df 1.15).
+  Screening redraws candidates, and all screened candidates stay in the denominators. After screening, 20% (positive-only), 30% (mixed real/bounded)
   of seeds still flag the final proposal, consistent with the DKW test's own false-positive rate at
   alpha = 0.01 across three iterations plus a marginal width.
-* Per-type inflation (Omega SD x1.5) puts the first proposal at df ~2.9 (well above chi-square) and the
-  resample returns to ~1.06; 90% of seeds pass the final-iteration adequacy test.
+* Per-type inflation (Omega SD x1.5) puts the first proposal at df 2.95 (well above chi-square) and the
+  final resample returns to 1.06; 90% of seeds pass the final-iteration adequacy test.
 * Not established: agreement with PsN's SIR; behaviour on sparse or dense-Omega problems; coverage of the
   resample as a confidence region (it is a dOFV-calibrated sample, not a coverage claim).
+<!-- observations:end -->
 
 ## Simulation from SIR uncertainty is the same command as from geometry uncertainty
 
@@ -150,10 +158,12 @@ mantra simulate MODEL EVENTS --replicates 20 --seed 20260901 --parameter-uncerta
 qualified and consumed without opt-in, replicate `i` consumes draw `i` unmodified, every record simulated
 once per replicate, and comparable ensemble spread.
 
+<!-- parity:start -->
 | provider | draw construction | replicates | records | median prediction CV across replicates |
 |---|---|---|---|---|
 | geometry | `affine` | 20 | 240 | 0.208 |
 | SIR | `sampling_importance_resampling` | 20 | 240 | 0.190 |
+<!-- parity:end -->
 
 The SIR request needs `resamples` equal to the replicate count (the same exactly-N contract every
 provider has). R does the same through `mantra_sir()` then `mantra_sir_uncertainty_report()` then
