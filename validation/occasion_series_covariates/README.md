@@ -42,32 +42,44 @@ second):
 ## Recovery
 
 `crates/mantra-fit/tests/occasion_series_covariate_recovery.rs`, `#[ignore]`d (run with
-`just check-heavy`, about 30 s in release). 40 subjects, a one-compartment IV bolus, a weight that
-changes at t = 6, 18 and 30 (in the middle of the occasions opened by doses at 0, 12, 24) by an
-independent log-normal step. The data come from the closed-form solution and a plain xorshift RNG.
-Fit through `fit_trust_region_occasion_experimental`:
+`just check-heavy`). 40 subjects, a one-compartment IV bolus, a weight that changes at t = 6, 18
+and 30 (in the middle of the occasions opened by doses at 0, 12, 24) by an independent log-normal
+step, with true values `CL` 4, `theta` 0.75, `SIGMA` 0.15, `Omega` 0.04 and occasion variance 0.09.
+The data come from the closed-form solution and a plain xorshift RNG. The exact-weight fit and two
+controls on the same observations (the baseline weight only, and the weight change moved to the
+next dose, i.e. reseeding at occasion boundaries only) go through
+`fit_trust_region_occasion_experimental`.
 
-| fit | converged | objective | CL (4) | theta (0.75) | SIGMA (0.15) | Omega (0.04) | occasion variance (0.09) |
-|---|---|---|---|---|---|---|---|
-| exact weights | yes | 194.1 | 4.26 | 0.703 | 0.161 | 0.026 | 0.107 |
-| baseline weight only (control) | yes | 470.9 | 4.12 | 0.715 | 0.322 | 0.038 | 0.170 |
-| change moved to next dose (control) | yes | 444.0 | 4.22 | 0.673 | 0.322 | 0.026 | 0.107 |
-
-Both controls double the residual SD and are worse by 250-280 objective units: the within-occasion
-swing they never see has nowhere to go but the residual. Their `theta` is *not* reliably worse (the
-between-subject baselines also inform it), so none is claimed.
+The test asserts that the exact-weight fit converges with `theta` within 0.15 of the truth, `CL`
+within 12% and `SIGMA` within 25%, and that each control's residual SD is more than 1.5 times the
+exact fit's and its objective more than 100 units worse: the within-occasion swing a control never
+sees has nowhere to go but the residual. Their `theta` is *not* reliably worse (the between-subject
+baselines also inform it), so none is claimed. The test prints each fit's estimates but writes no
+report, so the estimates are not stated here (producer pending).
 
 **Start sensitivity (issue #246, resolved).** The occasion fit used to stop at start-dependent
-objectives (203 from a `CL` start 30% high, 194 from the true `CL`; `CL` 5.07 against 4.26) and report
-converged, with gradient norms near 0.1 against the 1e-3 tolerance. Two causes: its plateau stop had no
-step-size gate (it now shares `rtr_plateau_converged` with `fit_rtr`), and the quadratic model omitted
-the Laplace log-determinant's curvature, so honest fits crawled along the `CL`-`Omega` valley for
-thousands of iterations (a secant correction now supplies it). From every start tried (`CL` 2.8-5.2,
-`theta` 0.3-0.75) the fit converges on the gradient test in 12-25 iterations to objective 193.759
-(`CL` 4.179, `Omega` 0.0261), asserted by `the_occasion_fit_reaches_the_same_optimum_from_different_starts`.
+objectives and report converged (see History). Two causes: its plateau stop had no step-size gate
+(it now shares `rtr_plateau_converged` with `fit_rtr`), and the quadratic model omitted the Laplace
+log-determinant's curvature, so honest fits crawled along the `CL`-`Omega` valley for thousands of
+iterations (a secant correction now supplies it). From the starts `(CL, theta)` = (5.2, 0.3),
+(5.2, 0.75), (4.0, 0.3) and (2.8, 0.5) the fit converges on the gradient test to one optimum
+(objectives within 0.05, `CL` within 0.05 and `Omega` within 0.005 of the first start's), asserted
+by `the_occasion_fit_reaches_the_same_optimum_from_different_starts`.
 
 ## Not covered
 
 - `generic_ode`'s directional and adjoint drivers (Stage 2 of issue #60), and the one-compartment
   directed third-order pass beyond what `iov_lumped` exercises.
 - Execution-time dose resolution (`dose_values`) reading a series is rejected at binding, as before.
+
+## History
+
+- 02516d5b (2026-09-30): a recovery table printed by the heavy test before issue #246 (exact-weight
+  objective 194.1, `CL` 4.26; controls 470.9 and 444.0 with residual SD 0.322 against 0.161),
+  hand-copied and left unchanged when 419814d0 moved the exact fit's optimum; superseded by the
+  test's assertions above; see the page's history at 419814d0.
+- 419814d0 (2026-09-30): before the #246 fix the fit stopped at objective 203 (`CL` 5.07) from a
+  `CL` start 30% high against 194 (`CL` 4.26) from the true `CL`, at gradient norms near 0.1 against
+  the 1e-3 tolerance; after it, every start reached objective 193.759 (`CL` 4.179, `Omega` 0.0261)
+  in 12-25 iterations, as printed by the test once; superseded by the start-agreement assertion;
+  see the page's history at 419814d0.
