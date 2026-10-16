@@ -70,10 +70,12 @@ State across the full two-dose trajectory (including the revival); `[log K0, log
 sensitivities on the first segment (`t < 10`) — see the example's module doc comment for the
 closed-form `log V` identity and the exponential-fixed-point `K0`/`eta` cluster mapping.
 
-| | max abs error |
+<!-- first-order:start -->
+|  | max abs error |
 |---|---:|
 | state (full two-dose trajectory, including revival) | 0 |
 | sensitivity (first segment) | 0 |
+<!-- first-order:end -->
 
 Exact to the bit, including at both straddled elimination times — not merely machine-precision
 close, unlike the Lambert-W-based `michaelis_menten` comparison, because both this component's
@@ -88,10 +90,12 @@ Regenerate with `cargo run --release -p mantra-engine --example zero_order_elimi
 First segment (`t < 10`), nontrivial `eta_K0 = 0.15` so eta-direction Hessian entries are
 exercised:
 
-| | max abs error |
+<!-- second-order:start -->
+|  | max abs error |
 |---|---:|
 | gradient | 0 |
 | Hessian | 0 |
+<!-- second-order:end -->
 
 ## Unit-level checks
 

@@ -39,7 +39,7 @@ its scope stops at 2nd order: `log z` is not linear in `log Km` (the `1/Km` fact
 the "pure exponential of a linear functional" trick the linear-kernel fixtures use for free
 higher-order validation doesn't transfer, and a 3rd-/4th-order oracle would need a fresh,
 undesigned multivariate Faà-di-Bruno expansion of `d³W/dz³`/`d⁴W/dz⁴` — deferred as disproportionate
-effort for this pass (`mantra-fit`'s `DampedNewton`, the only current consumer, doesn't need past
+effort (`mantra-fit`'s `DampedNewton`, the only current consumer, doesn't need past
 the Hessian). Instead, `crates/mantra-engine/src/michaelis_menten.rs`'s
 `tests::lambert_w0_higher_order_derivatives_are_converged_not_just_the_value` unit test confirms
 3rd-/4th-order output is *converged* (stable as the Halley iteration count grows) — necessary
@@ -62,10 +62,12 @@ first segment (t < 8) — see the example's module doc comment for the closed-fo
 and the exponential-fixed-point `Vmax`/`eta` cluster mapping (both independent of the Lambert-W
 oracle itself).
 
-| | max abs error |
+<!-- first-order:start -->
+|  | max abs error |
 |---|---:|
 | state (full two-dose trajectory) | 2.1e-17 |
 | sensitivity (first segment) | 3.3e-16 |
+<!-- first-order:end -->
 
 ## Joint second-order (Hessian) comparison
 
@@ -74,14 +76,18 @@ Regenerate with `cargo run --release -p mantra-engine --example michaelis_menten
 `validation/michaelis_menten/reports/one_compartment_michaelis_menten_multi_dose_second_order.json`.
 First segment (t < 8), nontrivial `eta_Vmax = 0.15` so eta-direction Hessian entries are exercised:
 
-| | max abs error |
+<!-- second-order:start -->
+|  | max abs error |
 |---|---:|
 | gradient | 6.7e-16 |
 | Hessian | 1.1e-15 |
+<!-- second-order:end -->
 
 Both land at machine precision — tighter than `validation/ode/`'s diffsol-backed comparison for
-the same kinetics (1e-7-1e-9), since both sides of this comparison evaluate the same closed-form
-identity directly, with no adaptive-solver tolerance in the loop on either side.
+the same kinetics
+([`validation/ode/README.md`, Michaelis-Menten](../ode/README.md#nonlinear-genericode-fixture-michaelis-menten-elimination)),
+since both sides of this comparison evaluate the same closed-form identity directly, with no
+adaptive-solver tolerance in the loop on either side.
 
 ## Unit-level checks
 
@@ -103,6 +109,5 @@ identity directly, with no adaptive-solver tolerance in the loop on either side.
   repository's analytical-kernel fixtures that isn't closed by an independent closed-form check,
   only by iteration-convergence self-consistency; hand-deriving `d³W/dz³`/`d⁴W/dz⁴` (or finding
   another independent method) is a natural follow-up if a future consumer needs beyond the Hessian.
-- **Population-level fit/parameter-recovery evidence**: not built for this component in this first
-  slice — the same gap `validation/mammillary/README.md` documents for `mammillary_linear` and
-  `generic_ode`.
+- **Population-level fit/parameter-recovery evidence**: not built for this component — the same gap
+  `validation/mammillary/README.md` documents for `mammillary_linear` and `generic_ode`.
