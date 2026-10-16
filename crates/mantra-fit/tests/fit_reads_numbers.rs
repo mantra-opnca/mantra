@@ -3,8 +3,7 @@
 //! Every closure and metric block used to enumerate one report entry per source record on every
 //! call, a matrix each, and the caller freed them on one thread however many threads computed the
 //! numbers. This holds every fit family to zero entries, with the report of one operator as the
-//! positive control of the counter. The execution counters are process-global, so this file
-//! holds exactly one test.
+//! positive control of the counter.
 
 #[path = "support/group_chain.rs"]
 mod chain;
@@ -41,11 +40,10 @@ fn population(bytes: &[u8]) -> SegmentedPopulation {
 
 /// The report entries `operation` enumerated.
 fn entries(operation: impl FnOnce()) -> u64 {
-    telemetry::reset();
-    telemetry::enable();
-    operation();
-    telemetry::disable();
-    telemetry::execution_snapshot().record_report_entries
+    telemetry::record(operation)
+        .1
+        .execution()
+        .record_report_entries
 }
 
 #[test]

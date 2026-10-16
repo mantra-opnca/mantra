@@ -48,12 +48,13 @@
 
 pub mod backend;
 pub mod progress;
+pub mod recording;
 pub mod reduce;
 
 use mantra_types::{MantraError, ReductionOrder, Result};
 use rayon::prelude::*;
 use std::cell::{Cell, RefCell};
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
 /// Stack reserved for each worker of a pool built here.
@@ -156,39 +157,7 @@ thread_local! {
     static ENTERED: RefCell<Option<(usize, Arc<rayon::ThreadPool>)>> = const { RefCell::new(None) };
 }
 
-static COUNTING: AtomicBool = AtomicBool::new(false);
-static POOL_BUILDS: AtomicU64 = AtomicU64::new(0);
-static REGIONS_ENTERED: AtomicU64 = AtomicU64::new(0);
-static REGIONS_INHERITED: AtomicU64 = AtomicU64::new(0);
-static REGIONS_AMBIENT: AtomicU64 = AtomicU64::new(0);
-static REQUESTS_NOT_HONOURED: AtomicU64 = AtomicU64::new(0);
-static OUTER_MAPS: AtomicU64 = AtomicU64::new(0);
-static OUTER_WORKERS: AtomicU64 = AtomicU64::new(0);
-static LEAF_MAPS: AtomicU64 = AtomicU64::new(0);
-static LEAF_MAPS_OUTSIDE_REGIONS: AtomicU64 = AtomicU64::new(0);
-static REGIONS_INSIDE_LEAF_TASKS: AtomicU64 = AtomicU64::new(0);
-static REDUCTIONS_LEFT_FOLD: AtomicU64 = AtomicU64::new(0);
-static REDUCTIONS_PAIRWISE_TREE: AtomicU64 = AtomicU64::new(0);
-#[allow(clippy::declare_interior_mutable_const)]
-const ZERO: AtomicU64 = AtomicU64::new(0);
-static LEAF_TASKS: [AtomicU64; Axis::ALL.len()] = [ZERO; Axis::ALL.len()];
-
-const COUNTERS: [&AtomicU64; 12] = [
-    &REDUCTIONS_LEFT_FOLD,
-    &REDUCTIONS_PAIRWISE_TREE,
-    &LEAF_MAPS,
-    &LEAF_MAPS_OUTSIDE_REGIONS,
-    &REGIONS_INSIDE_LEAF_TASKS,
-    &POOL_BUILDS,
-    &REGIONS_ENTERED,
-    &REGIONS_INHERITED,
-    &REGIONS_AMBIENT,
-    &REQUESTS_NOT_HONOURED,
-    &OUTER_MAPS,
-    &OUTER_WORKERS,
-];
-
-/// What the execution layer did since the last [`reset_counters`], while counting was on.
+/// What the execution layer did inside a [`recording::Recording`]'s runs.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ExecutionCounters {
     /// Thread pools built.
@@ -232,50 +201,14 @@ impl ExecutionCounters {
     }
 }
 
-/// Turns counting on or off. Off by default; the counters are process-global.
-pub fn set_counting(on: bool) {
-    COUNTING.store(on, Ordering::Relaxed);
-}
-
-pub fn reset_counters() {
-    for counter in COUNTERS.into_iter().chain(&LEAF_TASKS) {
-        counter.store(0, Ordering::Relaxed);
-    }
-}
-
-pub fn counters() -> ExecutionCounters {
-    let load = |counter: &AtomicU64| counter.load(Ordering::Relaxed);
-    ExecutionCounters {
-        pool_builds: load(&POOL_BUILDS),
-        regions_entered: load(&REGIONS_ENTERED),
-        regions_inherited: load(&REGIONS_INHERITED),
-        regions_ambient: load(&REGIONS_AMBIENT),
-        requests_not_honoured: load(&REQUESTS_NOT_HONOURED),
-        outer_maps: load(&OUTER_MAPS),
-        outer_workers: load(&OUTER_WORKERS),
-        leaf_maps: load(&LEAF_MAPS),
-        leaf_maps_outside_regions: load(&LEAF_MAPS_OUTSIDE_REGIONS),
-        leaf_tasks: std::array::from_fn(|axis| load(&LEAF_TASKS[axis])),
-        regions_inside_leaf_tasks: load(&REGIONS_INSIDE_LEAF_TASKS),
-        reductions_left_fold: load(&REDUCTIONS_LEFT_FOLD),
-        reductions_pairwise_tree: load(&REDUCTIONS_PAIRWISE_TREE),
-    }
-}
-
 fn count_reduction(order: ReductionOrder) {
-    count(
-        match order {
-            ReductionOrder::OrderedLeftFold => &REDUCTIONS_LEFT_FOLD,
-            ReductionOrder::PairwiseTree => &REDUCTIONS_PAIRWISE_TREE,
+    recording::count(
+        |cells| match order {
+            ReductionOrder::OrderedLeftFold => &cells.reductions_left_fold,
+            ReductionOrder::PairwiseTree => &cells.reductions_pairwise_tree,
         },
         1,
     );
-}
-
-fn count(counter: &AtomicU64, by: u64) {
-    if COUNTING.load(Ordering::Relaxed) {
-        counter.fetch_add(by, Ordering::Relaxed);
-    }
 }
 
 /// One installed context value and the ones installed around it.
@@ -365,6 +298,22 @@ fn find_any_context<R>(
     None
 }
 
+/// Calls `f` with every context of type `T` installed for the task the calling thread is running,
+/// innermost first, without taking a reference to any of them: for a count on a hot path. `f` must
+/// not install a context.
+fn for_each_context<T: 'static>(mut f: impl FnMut(&T)) {
+    let _ = CONTEXT.try_with(|context| {
+        let chain = context.borrow();
+        let mut node = chain.as_deref();
+        while let Some(current) = node {
+            if let Some(value) = current.value.downcast_ref::<T>() {
+                f(value);
+            }
+            node = current.outer.as_deref();
+        }
+    });
+}
+
 /// Marks the calling thread as running a leaf task until dropped.
 struct LeafTask;
 
@@ -383,8 +332,8 @@ impl Drop for LeafTask {
 
 /// Counts a region, leaf axis or outer axis that a leaf task is opening.
 fn count_if_inside_leaf_task() {
-    if COUNTING.load(Ordering::Relaxed) && LEAF_DEPTH.with(Cell::get) > 0 {
-        REGIONS_INSIDE_LEAF_TASKS.fetch_add(1, Ordering::Relaxed);
+    if recording::is_recorded() && LEAF_DEPTH.with(Cell::get) > 0 {
+        recording::count(|cells| &cells.regions_inside_leaf_tasks, 1);
     }
 }
 
@@ -398,7 +347,7 @@ pub fn in_region() -> bool {
 }
 
 fn build_pool(threads: usize, name: &'static str) -> Result<rayon::ThreadPool> {
-    count(&POOL_BUILDS, 1);
+    recording::count(|cells| &cells.pool_builds, 1);
     rayon::ThreadPoolBuilder::new()
         .num_threads(threads)
         .stack_size(WORKER_STACK_BYTES)
@@ -436,21 +385,21 @@ pub fn scope<R: Send>(threads: Option<usize>, work: impl FnOnce() -> R + Send) -
     count_if_inside_leaf_task();
     if on_pool_thread() {
         if in_region() {
-            count(&REGIONS_INHERITED, 1);
+            recording::count(|cells| &cells.regions_inherited, 1);
         } else if threads.is_some() {
-            count(&REQUESTS_NOT_HONOURED, 1);
+            recording::count(|cells| &cells.requests_not_honoured, 1);
         } else {
-            count(&REGIONS_AMBIENT, 1);
+            recording::count(|cells| &cells.regions_ambient, 1);
         }
         return Ok(work());
     }
     let Some(threads) = threads else {
-        count(&REGIONS_AMBIENT, 1);
+        recording::count(|cells| &cells.regions_ambient, 1);
         let _ambient = AmbientRegion::enter();
         return Ok(work());
     };
     let pool = entered_pool(threads)?;
-    count(&REGIONS_ENTERED, 1);
+    recording::count(|cells| &cells.regions_entered, 1);
     let chain = context_chain();
     Ok(pool.install(move || {
         let _context = ContextInForce::enter(chain);
@@ -501,8 +450,8 @@ pub fn map_outer<R: Send>(
     };
     let budget = thread_budget(threads);
     let workers = budget.min(count);
-    self::count(&OUTER_MAPS, 1);
-    self::count(&OUTER_WORKERS, workers as u64);
+    recording::count(|cells| &cells.outer_maps, 1);
+    recording::count(|cells| &cells.outer_workers, workers as u64);
     if workers == 1 {
         // One worker is the caller's own region: nothing can be queued beside the loop.
         let in_order = || (0..count).map(&task).collect::<Vec<R>>();
@@ -580,16 +529,16 @@ impl Drop for AmbientRegion {
 
 fn count_leaf(axes: Axes, tasks: usize) {
     count_if_inside_leaf_task();
-    if COUNTING.load(Ordering::Relaxed) {
+    if recording::is_recorded() {
         // A leaf axis mapped by a thread that is in no pool and in no region runs on the ambient
         // pool whatever thread count its caller was asked for: some entry point above it forgot
         // to open a region.
         if !on_pool_thread() && AMBIENT_DEPTH.with(Cell::get) == 0 {
-            LEAF_MAPS_OUTSIDE_REGIONS.fetch_add(1, Ordering::Relaxed);
+            recording::count(|cells| &cells.leaf_maps_outside_regions, 1);
         }
-        LEAF_MAPS.fetch_add(1, Ordering::Relaxed);
+        recording::count(|cells| &cells.leaf_maps, 1);
         for axis in axes.0 {
-            LEAF_TASKS[axis.index()].fetch_add(tasks as u64, Ordering::Relaxed);
+            recording::count(|cells| &cells.leaf_tasks[axis.index()], tasks as u64);
         }
     }
 }
@@ -692,6 +641,7 @@ pub fn current_threads() -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::AtomicBool;
 
     thread_local! {
         static DEPTH: Cell<usize> = const { Cell::new(0) };
@@ -1046,29 +996,37 @@ mod tests {
     }
 
     /// A leaf task that opens a region, a leaf axis or an outer axis is counted, once per opening;
-    /// regions opened beside a leaf axis are not. No other test in this binary opens anything
-    /// from inside a leaf task, so the count is this test's alone.
+    /// regions opened beside a leaf axis are not.
     #[test]
     fn regions_opened_inside_leaf_tasks_are_counted() {
-        set_counting(true);
-        let before = counters().regions_inside_leaf_tasks;
-        scope(Some(2), || {
-            map_indexed(Axis::Subject, 8, |_| scope(Some(2), || ()).unwrap());
-            map_indexed(Axis::Subject, 8, |_| map(Axis::Node, &[1, 2, 3], |x| *x));
-            map_indexed(Axis::Subject, 8, |_| {
-                map_outer(Axis::Draw, None, 2, |index| index).unwrap()
-            });
-        })
-        .unwrap();
-        let nested = counters().regions_inside_leaf_tasks - before;
-        scope(Some(2), || {
-            scope(Some(2), || map(Axis::Subject, &[1, 2, 3], |x| *x))
-        })
-        .unwrap()
-        .unwrap();
-        let beside = counters().regions_inside_leaf_tasks - before - nested;
-        set_counting(false);
-        assert_eq!((nested, beside), (24, 0));
+        let nested = recording::Recording::new();
+        nested
+            .run(|| {
+                scope(Some(2), || {
+                    map_indexed(Axis::Subject, 8, |_| scope(Some(2), || ()).unwrap());
+                    map_indexed(Axis::Subject, 8, |_| map(Axis::Node, &[1, 2, 3], |x| *x));
+                    map_indexed(Axis::Subject, 8, |_| {
+                        map_outer(Axis::Draw, None, 2, |index| index).unwrap()
+                    });
+                })
+            })
+            .unwrap();
+        let beside = recording::Recording::new();
+        beside
+            .run(|| {
+                scope(Some(2), || {
+                    scope(Some(2), || map(Axis::Subject, &[1, 2, 3], |x| *x))
+                })
+            })
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            (
+                nested.counters().regions_inside_leaf_tasks,
+                beside.counters().regions_inside_leaf_tasks
+            ),
+            (24, 0)
+        );
     }
 
     #[test]

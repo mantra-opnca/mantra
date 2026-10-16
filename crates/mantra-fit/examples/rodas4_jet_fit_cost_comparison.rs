@@ -255,12 +255,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     for &method in &methods {
         let policy = policy_for(method);
-        telemetry::reset();
-        telemetry::enable();
-        let start = Instant::now();
-        let result = fit_natural_gradient(&initial, &population, &policy, &config)?;
-        let wall_time_ms = start.elapsed().as_secs_f64() * 1000.0;
-        telemetry::disable();
+        let recorder = telemetry::Recorder::new();
+        let (result, wall_time_ms) = recorder.run(|| {
+            let start = Instant::now();
+            let result = fit_natural_gradient(&initial, &population, &policy, &config);
+            (result, start.elapsed().as_secs_f64() * 1000.0)
+        });
+        let result = result?;
 
         let fitted_parameters: Vec<f64> = result.model.parameters.iter().map(|p| p.value).collect();
         let diff = baseline_coordinates.as_ref().map(|baseline| {

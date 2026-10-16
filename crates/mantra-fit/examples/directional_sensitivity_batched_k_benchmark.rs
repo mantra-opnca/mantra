@@ -112,11 +112,14 @@ fn main() {
         // measure augmented width/iteration telemetry in a separate, unmeasured pass first, then
         // time both series with telemetry off throughout, so `batched` and `k_separate_solves`
         // face identical conditions.
-        telemetry::reset();
-        telemetry::enable();
-        simulate_subject_with_directional_sensitivities(&plan, &subject, &eta, directions, policy)
+        let recorder = telemetry::Recorder::new();
+        recorder.run(|| {
+            simulate_subject_with_directional_sensitivities(
+                &plan, &subject, &eta, directions, policy,
+            )
             .expect("telemetry-only directional solve");
-        let directional_telemetry = telemetry::snapshot();
+        });
+        let directional_telemetry = recorder.snapshot();
         let directional_order = directional_telemetry
             .by_order
             .iter()
@@ -127,7 +130,6 @@ fn main() {
         let mean_steps_per_solve = directional_order.mean_steps_per_solve;
         let mean_directional_jac_closure_calls_per_solve =
             directional_telemetry.mean_directional_jac_closure_calls_per_solve;
-        telemetry::disable();
 
         let batched_wall_time_us = time_repeated(
             || {
@@ -174,11 +176,12 @@ fn main() {
         });
     }
 
-    telemetry::reset();
-    telemetry::enable();
-    simulate_subject_with_sensitivities(&plan, &subject, &eta, policy)
-        .expect("telemetry-only dense solve");
-    let dense_telemetry = telemetry::snapshot();
+    let recorder = telemetry::Recorder::new();
+    recorder.run(|| {
+        simulate_subject_with_sensitivities(&plan, &subject, &eta, policy)
+            .expect("telemetry-only dense solve");
+    });
+    let dense_telemetry = recorder.snapshot();
     let dense_order = dense_telemetry
         .by_order
         .iter()
@@ -189,7 +192,6 @@ fn main() {
     let dense_mean_steps_per_solve = dense_order.mean_steps_per_solve;
     let dense_mean_native_sens_closure_calls_per_solve =
         dense_telemetry.mean_native_sens_closure_calls_per_solve;
-    telemetry::disable();
     let dense_wall_time_us = time_repeated(
         || {
             simulate_subject_with_sensitivities(&plan, &subject, &eta, policy)

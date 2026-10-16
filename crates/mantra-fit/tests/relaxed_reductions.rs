@@ -30,10 +30,6 @@ use mantra_model::{
 };
 use mantra_types::{ExecutionPolicy, NumericalMode, ReductionOrder};
 use serde_json::json;
-use std::sync::Mutex;
-
-static COUNTERS: Mutex<()> = Mutex::new(());
-
 fn fixture() -> (ExecutableModelPlan, SegmentedPopulation) {
     let plan = load_model_package(include_bytes!(
         "../../../validation/basic/fixtures/simple_initial.model.json"
@@ -145,9 +141,6 @@ fn relative_difference(left: &[f64], right: &[f64]) -> f64 {
 
 #[test]
 fn the_laplace_objective_and_its_derivatives_are_summed_in_the_declared_order() {
-    let _counters = COUNTERS
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
     let (plan, whole) = fixture();
     // Eight subjects is a full tree; seven carries an unpaired term up two levels.
     for count in [8, 7] {
@@ -156,159 +149,167 @@ fn the_laplace_objective_and_its_derivatives_are_summed_in_the_declared_order() 
         let mut strict_results: Option<Vec<Vec<f64>>> = None;
         for (mode, order) in MODES {
             let policy = policy(mode, 2);
-            mantra_exec::reset_counters();
-            mantra_exec::set_counting(true);
+            let recording = mantra_exec::recording::Recording::new();
+            let results = recording.run(|| {
+                let evaluation = evaluate_population(&plan, &population, &policy).unwrap();
+                let terms: Vec<Vec<f64>> = evaluation
+                    .subjects
+                    .iter()
+                    .map(|subject| vec![subject.laplace_nll])
+                    .collect();
+                let objective = [evaluation.objective.unwrap()];
+                discriminating += assert_summed(order, &objective, &terms, "objective");
+                // The evaluation that keeps a failed subject in its report sums on a path of its own.
+                let capturing = RuntimePolicy {
+                    capture_subject_failures: true,
+                    ..policy.clone()
+                };
+                assert_eq!(
+                    evaluate_population(&plan, &population, &capturing)
+                        .unwrap()
+                        .objective
+                        .unwrap()
+                        .to_bits(),
+                    objective[0].to_bits()
+                );
 
-            let evaluation = evaluate_population(&plan, &population, &policy).unwrap();
-            let terms: Vec<Vec<f64>> = evaluation
-                .subjects
-                .iter()
-                .map(|subject| vec![subject.laplace_nll])
-                .collect();
-            let objective = [evaluation.objective.unwrap()];
-            discriminating += assert_summed(order, &objective, &terms, "objective");
-            // The evaluation that keeps a failed subject in its report sums on a path of its own.
-            let capturing = RuntimePolicy {
-                capture_subject_failures: true,
-                ..policy.clone()
-            };
-            assert_eq!(
-                evaluate_population(&plan, &population, &capturing)
-                    .unwrap()
-                    .objective
-                    .unwrap()
-                    .to_bits(),
-                objective[0].to_bits()
-            );
-
-            let (gradient, hessian) = population_laplace_nll_implicit_function_theorem_closure(
-                &plan,
-                &population,
-                &policy,
-            )
-            .unwrap();
-            let terms: Vec<Vec<f64>> = gradient
-                .subjects
-                .iter()
-                .map(|subject| subject.values.clone())
-                .collect();
-            discriminating +=
-                assert_summed(order, &gradient.gradient.values, &terms, "closure gradient");
-            let terms: Vec<Vec<f64>> = hessian
-                .subjects
-                .iter()
-                .map(|subject| flat(&subject.values))
-                .collect();
-            let hessian_values = flat(&hessian.information.values);
-            discriminating += assert_summed(order, &hessian_values, &terms, "closure Hessian");
-
-            // The closure of the conditional term alone, which leaves the log-determinant out.
-            let (conditional_gradient, conditional_hessian) =
-                population_conditional_nll_implicit_function_theorem_closure(
+                let (gradient, hessian) = population_laplace_nll_implicit_function_theorem_closure(
                     &plan,
                     &population,
                     &policy,
                 )
                 .unwrap();
-            let terms: Vec<Vec<f64>> = conditional_gradient
-                .subjects
-                .iter()
-                .map(|subject| subject.values.clone())
-                .collect();
-            discriminating += assert_summed(
-                order,
-                &conditional_gradient.gradient.values,
-                &terms,
-                "conditional closure gradient",
-            );
-            let terms: Vec<Vec<f64>> = conditional_hessian
-                .subjects
-                .iter()
-                .map(|subject| flat(&subject.values))
-                .collect();
-            discriminating += assert_summed(
-                order,
-                &flat(&conditional_hessian.information.values),
-                &terms,
-                "conditional closure Hessian",
-            );
+                let terms: Vec<Vec<f64>> = gradient
+                    .subjects
+                    .iter()
+                    .map(|subject| subject.values.clone())
+                    .collect();
+                discriminating +=
+                    assert_summed(order, &gradient.gradient.values, &terms, "closure gradient");
+                let terms: Vec<Vec<f64>> = hessian
+                    .subjects
+                    .iter()
+                    .map(|subject| flat(&subject.values))
+                    .collect();
+                let hessian_values = flat(&hessian.information.values);
+                discriminating += assert_summed(order, &hessian_values, &terms, "closure Hessian");
 
-            let adjoint =
-                population_laplace_nll_implicit_adjoint_gradient(&plan, &population, &policy)
+                // The closure of the conditional term alone, which leaves the log-determinant out.
+                let (conditional_gradient, conditional_hessian) =
+                    population_conditional_nll_implicit_function_theorem_closure(
+                        &plan,
+                        &population,
+                        &policy,
+                    )
                     .unwrap();
-            let terms: Vec<Vec<f64>> = adjoint
-                .gradient
-                .subjects
-                .iter()
-                .map(|subject| subject.values.clone())
-                .collect();
-            discriminating += assert_summed(
-                order,
-                &adjoint.gradient.gradient.values,
-                &terms,
-                "adjoint gradient",
-            );
+                let terms: Vec<Vec<f64>> = conditional_gradient
+                    .subjects
+                    .iter()
+                    .map(|subject| subject.values.clone())
+                    .collect();
+                discriminating += assert_summed(
+                    order,
+                    &conditional_gradient.gradient.values,
+                    &terms,
+                    "conditional closure gradient",
+                );
+                let terms: Vec<Vec<f64>> = conditional_hessian
+                    .subjects
+                    .iter()
+                    .map(|subject| flat(&subject.values))
+                    .collect();
+                discriminating += assert_summed(
+                    order,
+                    &flat(&conditional_hessian.information.values),
+                    &terms,
+                    "conditional closure Hessian",
+                );
 
-            let observed =
-                population_observed_hessian_decomposition(&plan, &population, &policy, 1e-4)
+                let adjoint =
+                    population_laplace_nll_implicit_adjoint_gradient(&plan, &population, &policy)
+                        .unwrap();
+                let terms: Vec<Vec<f64>> = adjoint
+                    .gradient
+                    .subjects
+                    .iter()
+                    .map(|subject| subject.values.clone())
+                    .collect();
+                discriminating += assert_summed(
+                    order,
+                    &adjoint.gradient.gradient.values,
+                    &terms,
+                    "adjoint gradient",
+                );
+
+                let observed =
+                    population_observed_hessian_decomposition(&plan, &population, &policy, 1e-4)
+                        .unwrap();
+                let terms: Vec<Vec<f64>> = observed
+                    .subjects
+                    .iter()
+                    .map(|subject| flat(&subject.values))
+                    .collect();
+                let observed_values = flat(&observed.information.values);
+                discriminating +=
+                    assert_summed(order, &observed_values, &terms, "observed Hessian");
+
+                // The Hessian-vector product: each subject's own product is the operator of a
+                // population of that subject alone.
+                let operator = |population: &SegmentedPopulation| {
+                    PopulationLaplaceHessianVectorOperator::new_with_scope(
+                        &plan,
+                        population,
+                        &policy,
+                        None,
+                        HessianVectorScope::JointClosureOrder,
+                    )
+                    .unwrap()
+                };
+                let whole_operator = operator(&population);
+                let direction: Vec<f64> = (0..whole_operator.dimension())
+                    .map(|index| 0.3 - 0.11 * index as f64)
+                    .collect();
+                let product = whole_operator
+                    .apply_with_logdet_directional_trace(&direction)
                     .unwrap();
-            let terms: Vec<Vec<f64>> = observed
-                .subjects
-                .iter()
-                .map(|subject| flat(&subject.values))
-                .collect();
-            let observed_values = flat(&observed.information.values);
-            discriminating += assert_summed(order, &observed_values, &terms, "observed Hessian");
-
-            // The Hessian-vector product: each subject's own product is the operator of a
-            // population of that subject alone.
-            let operator = |population: &SegmentedPopulation| {
-                PopulationLaplaceHessianVectorOperator::new_with_scope(
-                    &plan,
-                    population,
-                    &policy,
-                    None,
-                    HessianVectorScope::JointClosureOrder,
-                )
-                .unwrap()
-            };
-            let whole_operator = operator(&population);
-            let direction: Vec<f64> = (0..whole_operator.dimension())
-                .map(|index| 0.3 - 0.11 * index as f64)
-                .collect();
-            let product = whole_operator
-                .apply_with_logdet_directional_trace(&direction)
-                .unwrap();
-            let single: Vec<_> = population
-                .subjects
-                .iter()
-                .map(|subject| {
-                    let alone = SegmentedPopulation {
-                        total_records: subject.events.len(),
-                        subjects: vec![subject.clone()],
-                        declarations: population.declarations.clone(),
-                    };
-                    operator(&alone)
-                        .apply_with_logdet_directional_trace(&direction)
-                        .unwrap()
-                })
-                .collect();
-            let terms: Vec<Vec<f64>> = single.iter().map(|one| one.hvp.clone()).collect();
-            discriminating += assert_summed(order, &product.hvp, &terms, "Hessian-vector product");
-            let terms: Vec<Vec<f64>> = single
-                .iter()
-                .map(|one| vec![one.log_determinant_directional_trace])
-                .collect();
-            discriminating += assert_summed(
-                order,
-                &[product.log_determinant_directional_trace],
-                &terms,
-                "log-determinant trace",
-            );
-
+                let single: Vec<_> = population
+                    .subjects
+                    .iter()
+                    .map(|subject| {
+                        let alone = SegmentedPopulation {
+                            total_records: subject.events.len(),
+                            subjects: vec![subject.clone()],
+                            declarations: population.declarations.clone(),
+                        };
+                        operator(&alone)
+                            .apply_with_logdet_directional_trace(&direction)
+                            .unwrap()
+                    })
+                    .collect();
+                let terms: Vec<Vec<f64>> = single.iter().map(|one| one.hvp.clone()).collect();
+                discriminating +=
+                    assert_summed(order, &product.hvp, &terms, "Hessian-vector product");
+                let terms: Vec<Vec<f64>> = single
+                    .iter()
+                    .map(|one| vec![one.log_determinant_directional_trace])
+                    .collect();
+                discriminating += assert_summed(
+                    order,
+                    &[product.log_determinant_directional_trace],
+                    &terms,
+                    "log-determinant trace",
+                );
+                vec![
+                    objective.to_vec(),
+                    gradient.gradient.values.clone(),
+                    hessian_values,
+                    adjoint.gradient.gradient.values.clone(),
+                    observed_values,
+                    product.hvp.clone(),
+                ]
+            });
             // Every sum these calls opened was opened in the order the policy declares.
-            mantra_exec::set_counting(false);
-            let counted = mantra_exec::counters();
+            let counted = recording.counters();
             let (declared, other) = match order {
                 ReductionOrder::OrderedLeftFold => (
                     counted.reductions_left_fold,
@@ -323,14 +324,6 @@ fn the_laplace_objective_and_its_derivatives_are_summed_in_the_declared_order() 
             assert_eq!(other, 0, "{mode:?}: {counted:?}");
 
             // A relaxed result does not depend on the thread count either.
-            let results = vec![
-                objective.to_vec(),
-                gradient.gradient.values.clone(),
-                hessian_values,
-                adjoint.gradient.gradient.values.clone(),
-                observed_values,
-                product.hvp.clone(),
-            ];
             for threads in [1, 5] {
                 let policy = self::policy(mode, threads);
                 let (gradient, hessian) = population_laplace_nll_implicit_function_theorem_closure(
@@ -371,9 +364,6 @@ fn the_laplace_objective_and_its_derivatives_are_summed_in_the_declared_order() 
 
 #[test]
 fn the_quadrature_and_mixture_closures_are_summed_in_the_declared_order() {
-    let _counters = COUNTERS
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
     let (plan, whole) = fixture();
     let population = first(&whole, 7);
     let mixture_plan =
@@ -382,143 +372,145 @@ fn the_quadrature_and_mixture_closures_are_summed_in_the_declared_order() {
     let mut discriminating = 0;
     for (mode, order) in MODES {
         let policy = policy(mode, 2);
-        mantra_exec::reset_counters();
-        mantra_exec::set_counting(true);
+        let recording = mantra_exec::recording::Recording::new();
+        recording.run(|| {
+            // Adaptive Gauss-Hermite: the objective's own value, and the closure's.
+            let approximation = MarginalApproximation::from_nodes(3).unwrap();
+            let evaluation = evaluate_population_with_approximation(
+                &plan,
+                &population,
+                &policy,
+                approximation,
+                None,
+                None,
+            )
+            .unwrap();
+            let terms: Vec<Vec<f64>> = evaluation
+                .subjects
+                .iter()
+                .map(|subject| vec![subject.laplace_nll])
+                .collect();
+            let objective = evaluation.objective.unwrap();
+            discriminating += assert_summed(order, &[objective], &terms, "AGQ objective");
+            let closure =
+                population_agq_nll_observed_hessian_cached(&plan, &population, &policy, 3, None)
+                    .unwrap();
+            // The closure sums the marginal values of its own node pass, which are the evaluation's
+            // to rounding.
+            assert!((closure.objective - objective).abs() < 1e-12 * objective.abs());
+            let terms: Vec<Vec<f64>> = closure
+                .gradient
+                .subjects
+                .iter()
+                .map(|subject| subject.values.clone())
+                .collect();
+            discriminating += assert_summed(
+                order,
+                &closure.gradient.gradient.values,
+                &terms,
+                "AGQ gradient",
+            );
+            let hessian = closure.hessian.unwrap();
+            let terms: Vec<Vec<f64>> = hessian
+                .subjects
+                .iter()
+                .map(|subject| flat(&subject.values))
+                .collect();
+            discriminating += assert_summed(
+                order,
+                &flat(&hessian.information.values),
+                &terms,
+                "AGQ Hessian",
+            );
 
-        // Adaptive Gauss-Hermite: the objective's own value, and the closure's.
-        let approximation = MarginalApproximation::from_nodes(3).unwrap();
-        let evaluation = evaluate_population_with_approximation(
-            &plan,
-            &population,
-            &policy,
-            approximation,
-            None,
-            None,
-        )
-        .unwrap();
-        let terms: Vec<Vec<f64>> = evaluation
-            .subjects
-            .iter()
-            .map(|subject| vec![subject.laplace_nll])
-            .collect();
-        let objective = evaluation.objective.unwrap();
-        discriminating += assert_summed(order, &[objective], &terms, "AGQ objective");
-        let closure =
-            population_agq_nll_observed_hessian_cached(&plan, &population, &policy, 3, None)
-                .unwrap();
-        // The closure sums the marginal values of its own node pass, which are the evaluation's
-        // to rounding.
-        assert!((closure.objective - objective).abs() < 1e-12 * objective.abs());
-        let terms: Vec<Vec<f64>> = closure
-            .gradient
-            .subjects
-            .iter()
-            .map(|subject| subject.values.clone())
-            .collect();
-        discriminating += assert_summed(
-            order,
-            &closure.gradient.gradient.values,
-            &terms,
-            "AGQ gradient",
-        );
-        let hessian = closure.hessian.unwrap();
-        let terms: Vec<Vec<f64>> = hessian
-            .subjects
-            .iter()
-            .map(|subject| flat(&subject.values))
-            .collect();
-        discriminating += assert_summed(
-            order,
-            &flat(&hessian.information.values),
-            &terms,
-            "AGQ Hessian",
-        );
+            // A population mixture with fitted weights: the class-marginalized closure, its
+            // gradient-only form and its Hessian-vector operator.
+            let closure = population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
+                &mixture_plan,
+                &mixture_population,
+                &policy,
+                None,
+            )
+            .unwrap();
+            let gradient_terms: Vec<Vec<f64>> = closure
+                .gradient
+                .subjects
+                .iter()
+                .map(|subject| subject.values.clone())
+                .collect();
+            discriminating += assert_summed(
+                order,
+                &closure.gradient.gradient.values,
+                &gradient_terms,
+                "mixture gradient",
+            );
+            let terms: Vec<Vec<f64>> = closure
+                .hessian
+                .subjects
+                .iter()
+                .map(|subject| flat(&subject.values))
+                .collect();
+            discriminating += assert_summed(
+                order,
+                &flat(&closure.hessian.information.values),
+                &terms,
+                "mixture Hessian",
+            );
+            let adjoint = population_mixture_laplace_nll_implicit_adjoint_gradient_cached(
+                &mixture_plan,
+                &mixture_population,
+                &policy,
+            )
+            .unwrap();
+            let terms: Vec<Vec<f64>> = adjoint
+                .gradient
+                .subjects
+                .iter()
+                .map(|subject| subject.values.clone())
+                .collect();
+            discriminating += assert_summed(
+                order,
+                &adjoint.gradient.gradient.values,
+                &terms,
+                "mixture adjoint gradient",
+            );
 
-        // A population mixture with fitted weights: the class-marginalized closure, its
-        // gradient-only form and its Hessian-vector operator.
-        let closure = population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
-            &mixture_plan,
-            &mixture_population,
-            &policy,
-            None,
-        )
-        .unwrap();
-        let gradient_terms: Vec<Vec<f64>> = closure
-            .gradient
-            .subjects
-            .iter()
-            .map(|subject| subject.values.clone())
-            .collect();
-        discriminating += assert_summed(
-            order,
-            &closure.gradient.gradient.values,
-            &gradient_terms,
-            "mixture gradient",
-        );
-        let terms: Vec<Vec<f64>> = closure
-            .hessian
-            .subjects
-            .iter()
-            .map(|subject| flat(&subject.values))
-            .collect();
-        discriminating += assert_summed(
-            order,
-            &flat(&closure.hessian.information.values),
-            &terms,
-            "mixture Hessian",
-        );
-        let adjoint = population_mixture_laplace_nll_implicit_adjoint_gradient_cached(
-            &mixture_plan,
-            &mixture_population,
-            &policy,
-        )
-        .unwrap();
-        let terms: Vec<Vec<f64>> = adjoint
-            .gradient
-            .subjects
-            .iter()
-            .map(|subject| subject.values.clone())
-            .collect();
-        discriminating += assert_summed(
-            order,
-            &adjoint.gradient.gradient.values,
-            &terms,
-            "mixture adjoint gradient",
-        );
-
-        let operator = |population: &SegmentedPopulation| {
-            PopulationMixtureLaplaceHessianVectorOperator::new(&mixture_plan, population, &policy)
+            let operator = |population: &SegmentedPopulation| {
+                PopulationMixtureLaplaceHessianVectorOperator::new(
+                    &mixture_plan,
+                    population,
+                    &policy,
+                )
                 .unwrap()
-        };
-        let whole_operator = operator(&mixture_population);
-        let theta = closure.gradient.gradient.values.len();
-        // The theta block only: the weight block of the product is not a sum over subjects.
-        let mut direction = vec![0.0; whole_operator.dimension()];
-        for (index, value) in direction.iter_mut().take(theta).enumerate() {
-            *value = 0.2 + 0.07 * index as f64;
-        }
-        let product = whole_operator.apply(&direction).unwrap();
-        let terms: Vec<Vec<f64>> = mixture_population
-            .subjects
-            .iter()
-            .map(|subject| {
-                let alone = SegmentedPopulation {
-                    total_records: subject.events.len(),
-                    subjects: vec![subject.clone()],
-                    declarations: mixture_population.declarations.clone(),
-                };
-                operator(&alone).apply(&direction).unwrap()[..theta].to_vec()
-            })
-            .collect();
-        discriminating += assert_summed(
-            order,
-            &product[..theta],
-            &terms,
-            "mixture Hessian-vector product",
-        );
-
-        mantra_exec::set_counting(false);
-        let counted = mantra_exec::counters();
+            };
+            let whole_operator = operator(&mixture_population);
+            let theta = closure.gradient.gradient.values.len();
+            // The theta block only: the weight block of the product is not a sum over subjects.
+            let mut direction = vec![0.0; whole_operator.dimension()];
+            for (index, value) in direction.iter_mut().take(theta).enumerate() {
+                *value = 0.2 + 0.07 * index as f64;
+            }
+            let product = whole_operator.apply(&direction).unwrap();
+            let terms: Vec<Vec<f64>> = mixture_population
+                .subjects
+                .iter()
+                .map(|subject| {
+                    let alone = SegmentedPopulation {
+                        total_records: subject.events.len(),
+                        subjects: vec![subject.clone()],
+                        declarations: mixture_population.declarations.clone(),
+                    };
+                    operator(&alone).apply(&direction).unwrap()[..theta].to_vec()
+                })
+                .collect();
+            discriminating += assert_summed(
+                order,
+                &product[..theta],
+                &terms,
+                "mixture Hessian-vector product",
+            );
+        });
+        let counted = recording.counters();
         let other = match order {
             ReductionOrder::OrderedLeftFold => counted.reductions_pairwise_tree,
             ReductionOrder::PairwiseTree => counted.reductions_left_fold,
@@ -533,9 +525,6 @@ fn the_quadrature_and_mixture_closures_are_summed_in_the_declared_order() {
 /// count. The strict fit's result says nothing, so it is the result it was before the mode existed.
 #[test]
 fn a_relaxed_fit_names_its_mode_and_ends_where_the_strict_fit_does() {
-    let _counters = COUNTERS
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
     let (plan, population) = fixture();
     let config = FitConfig {
         max_iterations: 300,
@@ -565,11 +554,9 @@ fn a_relaxed_fit_names_its_mode_and_ends_where_the_strict_fit_does() {
             .unwrap()
             .contains("execution"));
 
-        mantra_exec::reset_counters();
-        mantra_exec::set_counting(true);
-        let relaxed = fit(NumericalMode::Relaxed, 2);
-        mantra_exec::set_counting(false);
-        let counted = mantra_exec::counters();
+        let recording = mantra_exec::recording::Recording::new();
+        let relaxed = recording.run(|| fit(NumericalMode::Relaxed, 2));
+        let counted = recording.counters();
         assert!(counted.reductions_pairwise_tree > 0, "{counted:?}");
         assert_eq!(counted.reductions_left_fold, 0, "{counted:?}");
 
@@ -636,9 +623,6 @@ fn a_relaxed_fit_names_its_mode_and_ends_where_the_strict_fit_does() {
 #[test]
 fn the_host_backend_reproduces_a_closure_from_its_subject_terms() {
     use mantra_exec::backend::{dispatch, BatchOperation, BatchRequest, Fallback, HostBackend};
-    let _counters = COUNTERS
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
     let (plan, whole) = fixture();
     let population = first(&whole, 7);
     for (mode, order) in MODES {

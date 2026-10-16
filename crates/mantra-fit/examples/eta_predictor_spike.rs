@@ -135,13 +135,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             ..base_policy.clone()
         };
 
-        telemetry::reset();
-        telemetry::enable();
-        let start = Instant::now();
-        let result = fit_natural_gradient(&initial_plan, &replicate_population, &policy, &config);
-        let wall = start.elapsed();
-        let snapshot = telemetry::snapshot();
-        telemetry::disable();
+        let recorder = telemetry::Recorder::new();
+        let (result, wall) = recorder.run(|| {
+            let start = Instant::now();
+            let result =
+                fit_natural_gradient(&initial_plan, &replicate_population, &policy, &config);
+            (result, start.elapsed())
+        });
+        let snapshot = recorder.snapshot();
 
         match result {
             Ok(result) => {

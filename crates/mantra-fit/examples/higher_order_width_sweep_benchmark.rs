@@ -49,15 +49,15 @@ fn measure(policy_name: &'static str, policy: GradingPolicy, spec: SyntheticChai
         .expect("higher-order solve");
     };
     run(); // warm up
-    telemetry::reset();
-    telemetry::enable();
-    let start = Instant::now();
-    for _ in 0..REPEATS {
-        run();
-    }
-    let wall_time_ms = start.elapsed().as_secs_f64() * 1e3 / REPEATS as f64;
-    let snapshot = telemetry::snapshot();
-    telemetry::disable();
+    let recorder = telemetry::Recorder::new();
+    let wall_time_ms = recorder.run(|| {
+        let start = Instant::now();
+        for _ in 0..REPEATS {
+            run();
+        }
+        start.elapsed().as_secs_f64() * 1e3 / REPEATS as f64
+    });
+    let snapshot = recorder.snapshot();
     let higher = snapshot
         .by_order
         .iter()

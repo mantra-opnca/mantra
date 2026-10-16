@@ -1,7 +1,5 @@
 //! What binding a subject's covariates costs a fit, and how often a fit compiles its model
 //! (issue #17, stage 2).
-//!
-//! The execution and plan counters are process-global, so this file holds exactly one test.
 
 use mantra_data::{compile_event_document, load_event_document, SegmentedPopulation};
 use mantra_engine::telemetry::{self, ExecutionTelemetry};
@@ -25,11 +23,8 @@ fn population(bytes: &[u8]) -> SegmentedPopulation {
 }
 
 fn counted<R>(operation: impl FnOnce() -> R) -> (R, ExecutionTelemetry) {
-    telemetry::reset();
-    telemetry::enable();
-    let result = operation();
-    telemetry::disable();
-    (result, telemetry::execution_snapshot())
+    let (result, recorder) = telemetry::record(operation);
+    (result, recorder.execution())
 }
 
 #[test]

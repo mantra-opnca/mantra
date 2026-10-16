@@ -326,13 +326,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ("analytical", &initial_analytical),
         ("generic_ode", &initial_generic_ode),
     ] {
-        telemetry::reset();
-        telemetry::enable();
-        let start = Instant::now();
-        let result = fit_natural_gradient(initial, &population, &policy, &config)?;
-        let wall_time_ms = start.elapsed().as_secs_f64() * 1000.0;
-        let snapshot = telemetry::snapshot();
-        telemetry::disable();
+        let recorder = telemetry::Recorder::new();
+        let (result, wall_time_ms) = recorder.run(|| {
+            let start = Instant::now();
+            let result = fit_natural_gradient(initial, &population, &policy, &config);
+            (result, start.elapsed().as_secs_f64() * 1000.0)
+        });
+        let result = result?;
+        let snapshot = recorder.snapshot();
 
         println!(
             "{label:<11} fit: {:>3} iterations, {:>8.2} ms wall, converged={}, final NLL={:.4}",

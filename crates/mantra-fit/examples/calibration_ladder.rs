@@ -622,12 +622,9 @@ fn run_replicate(
     };
     // Issue #141: per-replicate solver telemetry (mean conditional-mode/eta iterations, total BDF
     // steps, predictor seed attempts/fallback rate) for the broader eta_predictor cost/benefit
-    // evaluation #138's spike asked for. Safe to reset/enable/snapshot/disable per replicate
-    // because `run_tier`'s replicate loop is strictly sequential (no rayon/threading in this
-    // file) — a concurrent evaluation would make these process-global counters cross-contaminate
-    // between replicates.
-    telemetry::reset();
-    telemetry::enable();
+    // evaluation #138's spike asked for. One `telemetry::Recorder` per replicate counts only that
+    // replicate's fit.
+    let recorder = telemetry::Recorder::new();
     // Issue #21 round 2, step 4: `JointSimultaneous` routes through the joint step instead of
     // `tier.optimizer`, at the same tolerances, and re-evaluates its own final theta as an
     // ordinary `FitResult` (`JointSimultaneousResult::fit`) so every downstream consumer here
@@ -638,7 +635,7 @@ fn run_replicate(
     let (fit_outcome, joint_extra): (
         Result<FitResult, mantra_types::MantraError>,
         Option<serde_json::Value>,
-    ) = match population_optimizer {
+    ) = recorder.run(|| match population_optimizer {
         PopulationOptimizer::Rtr => (
             fit_with_optimizer(
                 tier.optimizer,
@@ -684,9 +681,8 @@ fn run_replicate(
                 Err(error) => (Err(error), None),
             }
         }
-    };
-    let solver_telemetry = telemetry::snapshot();
-    telemetry::disable();
+    });
+    let solver_telemetry = recorder.snapshot();
     let fit_result = fit_outcome.map_err(|error| error.to_string())?;
 
     // Issues #132/#134: a naive symmetric Wald interval (`estimate +/- 1.96 * standard_error`) on

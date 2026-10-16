@@ -5,7 +5,7 @@
 //!
 //! * the default run (`--release`) sweeps thread counts over seeded in-memory cohorts of 300, 1,000
 //!   and 10,000 subjects built on the #16 pooled design, and records medians with raw samples, the
-//!   execution counters (`mantra_engine::telemetry::execution_snapshot`), measured unit costs of the
+//!   execution counters (`mantra_engine::telemetry::Recorder::execution`), measured unit costs of the
 //!   per-call structural work, a longest-processing-time scheduling ceiling from per-subject costs,
 //!   and a calibrated machine ceiling from a pure parallel microbenchmark;
 //! * `--workload NAME --seconds S` (`--profile profiling`) loops one workload, an evaluation, a
@@ -375,12 +375,10 @@ fn lpt_makespan(costs: &[f64], workers: usize) -> f64 {
 }
 
 fn counters(operation: impl FnOnce()) -> Value {
-    telemetry::reset();
-    telemetry::enable();
-    operation();
-    telemetry::disable();
-    let execution = telemetry::execution_snapshot();
-    let solver = telemetry::snapshot();
+    let recorder = telemetry::Recorder::new();
+    recorder.run(operation);
+    let execution = recorder.execution();
+    let solver = recorder.snapshot();
     json!({
         "execution": execution,
         "subject_evaluations": solver.subject_evaluations,

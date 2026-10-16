@@ -76,11 +76,12 @@ fn measure(stiff: bool, dosing: &'static str, subject: &SubjectEvents) -> GridPo
     let policy = integrator();
     let dimension = plan.fixed_parameter_ids.len() + plan.eta_ids.len();
 
-    telemetry::reset();
-    telemetry::enable();
-    simulate_subject_with_sensitivities(&plan, subject, &eta, policy)
-        .expect("telemetry-only dense solve");
-    let dense_stats = telemetry::snapshot();
+    let recorder = telemetry::Recorder::new();
+    recorder.run(|| {
+        simulate_subject_with_sensitivities(&plan, subject, &eta, policy)
+            .expect("telemetry-only dense solve");
+    });
+    let dense_stats = recorder.snapshot();
     let dense_order = dense_stats
         .by_order
         .iter()
@@ -91,7 +92,6 @@ fn measure(stiff: bool, dosing: &'static str, subject: &SubjectEvents) -> GridPo
         dense_order.newton_iterations,
         dense_order.error_test_failures,
     );
-    telemetry::disable();
     let dense_wall_time_us = time_repeated(
         || {
             simulate_subject_with_sensitivities(&plan, subject, &eta, policy)
@@ -101,17 +101,18 @@ fn measure(stiff: bool, dosing: &'static str, subject: &SubjectEvents) -> GridPo
     );
 
     let direction = vec![1.0; dimension];
-    telemetry::reset();
-    telemetry::enable();
-    simulate_subject_with_directional_sensitivities(
-        &plan,
-        subject,
-        &eta,
-        std::slice::from_ref(&direction),
-        policy,
-    )
-    .expect("telemetry-only directional solve");
-    let directional_stats = telemetry::snapshot();
+    let recorder = telemetry::Recorder::new();
+    recorder.run(|| {
+        simulate_subject_with_directional_sensitivities(
+            &plan,
+            subject,
+            &eta,
+            std::slice::from_ref(&direction),
+            policy,
+        )
+        .expect("telemetry-only directional solve");
+    });
+    let directional_stats = recorder.snapshot();
     let directional_order = directional_stats
         .by_order
         .iter()
@@ -122,7 +123,6 @@ fn measure(stiff: bool, dosing: &'static str, subject: &SubjectEvents) -> GridPo
         directional_order.newton_iterations,
         directional_order.error_test_failures,
     );
-    telemetry::disable();
     let directional_k1_wall_time_us = time_repeated(
         || {
             simulate_subject_with_directional_sensitivities(

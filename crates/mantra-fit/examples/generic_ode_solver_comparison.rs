@@ -526,7 +526,7 @@ struct Report {
 /// order names (`GenericOdeSolverPolicy`'s field names) are `"value_only"/"first_order"/
 /// "second_order"/"higher_order"` — translate rather than rename either, since each name is
 /// already the established convention in its own module.
-fn order_telemetry(order_label: &str) -> telemetry::OrderTelemetry {
+fn order_telemetry(recorder: &telemetry::Recorder, order_label: &str) -> telemetry::OrderTelemetry {
     let telemetry_label = match order_label {
         "value_only" => "value",
         "first_order" => "first",
@@ -534,7 +534,8 @@ fn order_telemetry(order_label: &str) -> telemetry::OrderTelemetry {
         "higher_order" => "higher",
         other => unreachable!("unknown order label {other}"),
     };
-    telemetry::snapshot()
+    recorder
+        .snapshot()
         .by_order
         .into_iter()
         .find(|entry| entry.order == telemetry_label)
@@ -564,15 +565,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let mut baseline_hess: Option<Vec<f64>> = None;
                 for &method in &METHODS {
                     let policy = policy_for(order, method);
-                    telemetry::reset();
-                    telemetry::enable();
-                    let single = $run_once(policy);
-                    telemetry::disable();
+                    let recorder = telemetry::Recorder::new();
+                    let single = recorder.run(|| $run_once(policy));
 
                     let (ok, error, pred, grad, hess, telem) = match &single {
                         Ok(value) => {
                             let (pred, grad, hess) = $extract(value);
-                            (true, None, Some(pred), grad, hess, Some(order_telemetry(order)))
+                            (true, None, Some(pred), grad, hess, Some(order_telemetry(&recorder, order)))
                         }
                         Err(e) => (false, Some(e.to_string()), None, None, None, None),
                     };

@@ -112,25 +112,26 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ..FitConfig::default()
     };
 
-    telemetry::reset();
-    telemetry::enable();
+    let recorder = telemetry::Recorder::new();
+    let (fit, before, after) = recorder.run(|| {
+        println!(
+            "Counting allocations for Rtr fit on tier6_mm_oral_sparse (single-thread, {} iterations)...",
+            config.max_iterations
+        );
+        let before = allocation_snapshot();
+        let fit = fit_with_optimizer(
+            OptimizerKind::Rtr,
+            &initial_plan,
+            &replicate_population,
+            &policy,
+            &config,
+        );
+        let after = allocation_snapshot();
+        (fit, before, after)
+    });
+    let fit = fit?;
 
-    println!(
-        "Counting allocations for Rtr fit on tier6_mm_oral_sparse (single-thread, {} iterations)...",
-        config.max_iterations
-    );
-    let before = allocation_snapshot();
-    let fit = fit_with_optimizer(
-        OptimizerKind::Rtr,
-        &initial_plan,
-        &replicate_population,
-        &policy,
-        &config,
-    )?;
-    let after = allocation_snapshot();
-
-    let snapshot = telemetry::snapshot();
-    telemetry::disable();
+    let snapshot = recorder.snapshot();
 
     let total_allocations = after.0 - before.0;
     let total_allocated_bytes = after.1 - before.1;

@@ -609,8 +609,9 @@ struct Report {
     failures: Vec<FixtureFailure>,
 }
 
-fn higher_order_telemetry() -> telemetry::OrderTelemetry {
-    telemetry::snapshot()
+fn higher_order_telemetry(recorder: &telemetry::Recorder) -> telemetry::OrderTelemetry {
+    recorder
+        .snapshot()
         .by_order
         .into_iter()
         .find(|entry| entry.order == "higher")
@@ -676,19 +677,19 @@ fn run_fixture_point(
     for (chart_label, chart_plan) in [("native", native_plan), ("charted", &charted_plan)] {
         for &method in &METHODS {
             let ode_policy = policy_for(method);
-            telemetry::reset();
-            telemetry::enable();
-            let single = simulate_subject_with_joint_higher_order_sensitivities(
-                chart_plan,
-                subject,
-                &scale_result.eta_hat,
-                GradingPolicy::Dense,
-                ode_policy,
-            );
-            telemetry::disable();
+            let recorder = telemetry::Recorder::new();
+            let single = recorder.run(|| {
+                simulate_subject_with_joint_higher_order_sensitivities(
+                    chart_plan,
+                    subject,
+                    &scale_result.eta_hat,
+                    GradingPolicy::Dense,
+                    ode_policy,
+                )
+            });
 
             let (ok, error, telem) = match &single {
-                Ok(_) => (true, None, Some(higher_order_telemetry())),
+                Ok(_) => (true, None, Some(higher_order_telemetry(&recorder))),
                 Err(e) => (false, Some(e.to_string()), None),
             };
 

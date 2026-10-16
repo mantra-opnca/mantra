@@ -1132,7 +1132,6 @@ mod tests {
 
     #[test]
     fn generic_ode_matches_the_analytical_kernel() {
-        let _guard = crate::telemetry::test_guard();
         let (omega, pi) = (0.2, 0.3);
         let analytical = iv_iov_plan(
             Kernel::Analytical,

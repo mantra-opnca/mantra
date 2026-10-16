@@ -255,7 +255,7 @@ milliseconds and a fit makes thousands of them, it is not. Median wall time of o
 
 ### What one evaluation repeats
 
-Counters from `mantra_engine::telemetry::execution_snapshot`, one thread. They are identical at
+Counters from `mantra_engine::telemetry::Recorder::execution`, one thread. They are identical at
 the widest thread count; the script fails if they are not.
 
 <!-- generated:baseline-counters:begin -->

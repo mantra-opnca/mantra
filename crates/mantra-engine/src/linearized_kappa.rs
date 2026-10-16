@@ -693,7 +693,6 @@ mod tests {
 
     #[test]
     fn both_variants_are_exact_for_a_model_linear_in_kappa_with_additive_error() {
-        let _guard = crate::telemetry::test_guard();
         let (omega, pi, sigma) = (0.4, 0.3, 0.5);
         let plan = linear_ramp_plan(omega, pi, sigma);
         let subject = ramp_subject();
@@ -992,7 +991,6 @@ mod tests {
 
     #[test]
     fn generic_ode_matches_the_analytical_kernel() {
-        let _guard = crate::telemetry::test_guard();
         let pi = vec![vec![0.3 * 0.3]];
         let analytical = iv_iov_plan(Kernel::Analytical, 0.2, &pi, Residual::Additive(0.05));
         let ode = iv_iov_plan(Kernel::GenericOde, 0.2, &pi, Residual::Additive(1.0));

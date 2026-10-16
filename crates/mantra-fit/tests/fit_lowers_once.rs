@@ -4,8 +4,7 @@
 //! runs thousands of passes over each subject. A population-level operation now opens its region
 //! through `mantra_engine::prepared::region`, the outermost one keeps the streams, and a pass
 //! reads its subject's. This holds every fit family to one lowering per subject, with a count of
-//! passes as the control. The execution counters are process-global, so this file holds exactly
-//! one test.
+//! passes as the control.
 
 #[path = "support/group_chain.rs"]
 mod chain;
@@ -42,11 +41,7 @@ fn population(bytes: &[u8]) -> SegmentedPopulation {
 
 /// The event-stream lowerings and the conditional-objective calls of `operation`.
 fn lowered(operation: impl FnOnce()) -> (u64, u64) {
-    telemetry::reset();
-    telemetry::enable();
-    operation();
-    telemetry::disable();
-    let snapshot = telemetry::execution_snapshot();
+    let snapshot = telemetry::record(operation).1.execution();
     (
         snapshot.event_stream_lowerings,
         snapshot.conditional_nll_value_calls

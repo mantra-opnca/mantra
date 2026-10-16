@@ -62,24 +62,27 @@ fn main() {
     let evaluation = evaluate_population(&plan, &population, &policy).expect("evaluate population");
 
     // Solves by order: the mode search alone (`evaluate_population`, run once per subject here) against the full closure.
-    let counts = || -> Vec<(String, u64)> {
-        telemetry::snapshot()
+    let counts = |recorder: &telemetry::Recorder| -> Vec<(String, u64)> {
+        recorder
+            .snapshot()
             .by_order
             .iter()
             .map(|o| (o.order.to_string(), o.solves))
             .collect()
     };
-    telemetry::enable();
-    telemetry::reset();
-    evaluate_population(&plan, &population, &policy).expect("evaluate population");
-    let search_counts = counts();
-    telemetry::reset();
-    for subject in &population.subjects {
-        subject_laplace_implicit_function_theorem_closure(&plan, subject, &policy)
-            .expect("closure");
-    }
-    let closure_counts = counts();
-    telemetry::disable();
+    let search = telemetry::Recorder::new();
+    search.run(|| {
+        evaluate_population(&plan, &population, &policy).expect("evaluate population");
+    });
+    let search_counts = counts(&search);
+    let closure = telemetry::Recorder::new();
+    closure.run(|| {
+        for subject in &population.subjects {
+            subject_laplace_implicit_function_theorem_closure(&plan, subject, &policy)
+                .expect("closure");
+        }
+    });
+    let closure_counts = counts(&closure);
 
     let mut rows = Vec::new();
     for (subject, evaluated) in population.subjects.iter().zip(&evaluation.subjects) {

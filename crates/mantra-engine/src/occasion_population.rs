@@ -892,7 +892,6 @@ mod tests {
     /// population parameters it starts converged, so the search ends on its first check.
     #[test]
     fn warm_start_from_the_cache_reaches_the_same_mode_in_fewer_iterations() {
-        let _guard = crate::telemetry::test_guard();
         let plan = oral_ka_iov_plan(0.3);
         let cohort = cohort();
         // A tolerance every subject of this cohort reaches cold (the module's 1e-8 default leaves

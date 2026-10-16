@@ -240,13 +240,13 @@ fn solve(request: &Value) -> Value {
         let policy = single_order_policy(method, order, run);
 
         // One watched call with telemetry on: what the stepper did.
-        telemetry::reset();
-        telemetry::enable();
-        let (outcome, watch) = step_trace::watched_states(compartments, || {
-            solve_order(order, &plan, subject, &eta, policy)
+        let recorder = telemetry::Recorder::new();
+        let (outcome, watch) = recorder.run(|| {
+            step_trace::watched_states(compartments, || {
+                solve_order(order, &plan, subject, &eta, policy)
+            })
         });
-        telemetry::disable();
-        let snapshot = telemetry::snapshot();
+        let snapshot = recorder.snapshot();
         let row = snapshot
             .by_order
             .iter()
@@ -323,21 +323,21 @@ fn objective(request: &Value) -> Value {
             cache
         });
 
-        telemetry::reset();
-        telemetry::enable();
-        let started = Instant::now();
-        // The state watch is thread-local: the evaluation runs in a one-thread region entered
-        // here, whose thread `mantra_exec` then works on in place (a thread count never changes
-        // a result).
-        let (outcome, watch) = mantra_exec::scope(Some(1), || {
-            step_trace::watched_states(compartments, || {
-                evaluate_population_with_cache(&plan, &population, &policy, cache.as_ref())
+        let recorder = telemetry::Recorder::new();
+        let (outcome, watch, first_ms) = recorder.run(|| {
+            let started = Instant::now();
+            // The state watch is thread-local: the evaluation runs in a one-thread region entered
+            // here, whose thread `mantra_exec` then works on in place (a thread count never
+            // changes a result).
+            let (outcome, watch) = mantra_exec::scope(Some(1), || {
+                step_trace::watched_states(compartments, || {
+                    evaluate_population_with_cache(&plan, &population, &policy, cache.as_ref())
+                })
             })
-        })
-        .expect("a one-thread region");
-        let first_ms = started.elapsed().as_secs_f64() * 1e3;
-        telemetry::disable();
-        let snapshot = telemetry::snapshot();
+            .expect("a one-thread region");
+            (outcome, watch, started.elapsed().as_secs_f64() * 1e3)
+        });
+        let snapshot = recorder.snapshot();
         let mut times = vec![first_ms];
         for _ in 1..repeats {
             let started = Instant::now();

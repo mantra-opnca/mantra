@@ -1986,7 +1986,6 @@ nonzero under real carry-over"
 
     #[test]
     fn a_lookahead_covering_every_segment_equals_the_full_carrier() {
-        let _guard = crate::telemetry::test_guard();
         // 12h spacing: strong carry-over, so any slot or shift mistake shows. Two kappa per group
         // (r = 2) so the shift moves whole blocks, not single slots.
         let two_kappa = |kernel| {
@@ -2720,7 +2719,6 @@ nonzero under real carry-over"
 
     #[test]
     fn the_jacobian_direction_agrees_across_kernels() {
-        let _guard = crate::telemetry::test_guard();
         let analytical = clearance_plan(Kernel::Analytical);
         let ode = clearance_plan(Kernel::GenericOde);
         let subject = off_profile_iv_subject(&analytical, 2.0);
@@ -2753,7 +2751,6 @@ nonzero under real carry-over"
 
     #[test]
     fn generic_ode_matches_the_analytical_kernel() {
-        let _guard = crate::telemetry::test_guard();
         let analytical = clearance_plan(Kernel::Analytical);
         let ode = clearance_plan(Kernel::GenericOde);
         let subject = repeated_occasions_subject(3, 24.0, 4);

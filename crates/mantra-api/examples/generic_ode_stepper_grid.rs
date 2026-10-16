@@ -161,13 +161,14 @@ fn main() {
         policy.tolerances.validate().expect("tolerances");
         for subject in &population.subjects {
             for order in ["value_only", "first_order", "second_order", "higher_order"] {
-                telemetry::reset();
-                telemetry::enable();
-                let started = Instant::now();
-                let first = run_order(order, &plan, subject, &eta, policy);
-                let first_ms = started.elapsed().as_secs_f64() * 1000.0;
-                telemetry::disable();
-                let snapshot = telemetry::snapshot()
+                let recorder = telemetry::Recorder::new();
+                let (first, first_ms) = recorder.run(|| {
+                    let started = Instant::now();
+                    let first = run_order(order, &plan, subject, &eta, policy);
+                    (first, started.elapsed().as_secs_f64() * 1000.0)
+                });
+                let snapshot = recorder
+                    .snapshot()
                     .by_order
                     .into_iter()
                     .find(|entry| entry.order == telemetry_label(order))

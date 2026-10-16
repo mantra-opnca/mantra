@@ -378,37 +378,37 @@ fn run_population(
     let mut policy = RuntimePolicy::default();
     policy.generic_ode_solver.backend = mantra_model::GenericOdeBackendChoice::Integrator;
 
-    telemetry::reset();
-    telemetry::enable();
-    let start = Instant::now();
-    let eval = evaluate_population(&truth, pop, &policy).expect("evaluate_population succeeds");
-    let _ = eval.objective_value().expect("objective value available");
-    let evaluate_population_ms = start.elapsed().as_secs_f64() * 1000.0;
-    let evaluate_population_telemetry = telemetry::snapshot();
-    telemetry::disable();
+    let recorder = telemetry::Recorder::new();
+    let evaluate_population_ms = recorder.run(|| {
+        let start = Instant::now();
+        let eval = evaluate_population(&truth, pop, &policy).expect("evaluate_population succeeds");
+        let _ = eval.objective_value().expect("objective value available");
+        start.elapsed().as_secs_f64() * 1000.0
+    });
+    let evaluate_population_telemetry = recorder.snapshot();
 
-    telemetry::reset();
-    telemetry::enable();
-    let start = Instant::now();
-    let _ = population_laplace_nll_implicit_function_theorem_closure(&truth, pop, &policy)
-        .expect("gradient closure succeeds");
-    let gradient_ms = start.elapsed().as_secs_f64() * 1000.0;
-    let gradient_telemetry = telemetry::snapshot();
-    telemetry::disable();
+    let recorder = telemetry::Recorder::new();
+    let gradient_ms = recorder.run(|| {
+        let start = Instant::now();
+        let _ = population_laplace_nll_implicit_function_theorem_closure(&truth, pop, &policy)
+            .expect("gradient closure succeeds");
+        start.elapsed().as_secs_f64() * 1000.0
+    });
+    let gradient_telemetry = recorder.snapshot();
 
     let initial = generic_ode_model(TRUTH_CL * 0.6, 0.04, TRUTH_SIGMA_ADD * 0.6);
     let config = FitConfig {
         max_iterations: 10,
         ..FitConfig::default()
     };
-    telemetry::reset();
-    telemetry::enable();
-    let start = Instant::now();
-    let result =
-        fit_natural_gradient(&initial, pop, &policy, &config).expect("fit_natural_gradient runs");
-    let fit_wall_time_ms = start.elapsed().as_secs_f64() * 1000.0;
-    let fit_telemetry = telemetry::snapshot();
-    telemetry::disable();
+    let recorder = telemetry::Recorder::new();
+    let (result, fit_wall_time_ms) = recorder.run(|| {
+        let start = Instant::now();
+        let result = fit_natural_gradient(&initial, pop, &policy, &config)
+            .expect("fit_natural_gradient runs");
+        (result, start.elapsed().as_secs_f64() * 1000.0)
+    });
+    let fit_telemetry = recorder.snapshot();
 
     let order = dominant_order(&evaluate_population_telemetry);
     // Every candidate-eta trajectory pass re-solves the whole subject from scratch (a new eta

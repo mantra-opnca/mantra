@@ -5,7 +5,6 @@ use std::cell::Cell;
 use std::fs;
 use std::path::Path;
 use std::rc::Rc;
-use std::sync::Mutex;
 
 use mantra_data::{compile_event_document, load_event_document, SubjectEvents};
 use mantra_engine::step_trace::{traced, under_shared_error, RunTrace};
@@ -14,9 +13,6 @@ use mantra_engine::{simulate_subject, simulate_subject_with_joint_second_order_s
 use mantra_model::{
     load_model_package, ExecutableModelPlan, GenericOdeSolverMethod, GenericOdeSolverPolicy,
 };
-
-/// The telemetry counters are one per process: the tests here take turns.
-static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
 
 fn fixture() -> (ExecutableModelPlan, SubjectEvents) {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
@@ -90,14 +86,10 @@ fn attempts(runs: &[RunTrace]) -> u64 {
 
 #[test]
 fn a_trace_holds_every_attempt_of_every_run_at_the_times_it_wrote_out() {
-    let _turn = ONE_AT_A_TIME.lock().unwrap();
     let (plan, subject) = fixture();
     for (name, pass, order) in PASSES {
-        telemetry::enable();
-        telemetry::reset();
-        let ((times, _), runs) = traced(|| pass(&plan, &subject));
-        let counted = telemetry::snapshot();
-        telemetry::disable();
+        let (((times, _), runs), recorder) = telemetry::record(|| traced(|| pass(&plan, &subject)));
+        let counted = recorder.snapshot();
 
         assert!(!runs.is_empty(), "{name}");
         assert!(runs.iter().all(|run| run.order == order), "{name}");
@@ -139,7 +131,6 @@ fn a_trace_holds_every_attempt_of_every_run_at_the_times_it_wrote_out() {
 
 #[test]
 fn a_shared_error_norm_steers_every_attempt_and_a_runs_own_changes_nothing() {
-    let _turn = ONE_AT_A_TIME.lock().unwrap();
     let (plan, subject) = fixture();
     for (name, pass, _) in PASSES {
         let (alone, alone_runs) = traced(|| pass(&plan, &subject));

@@ -1105,7 +1105,7 @@ where
     Eqn: diffsol::OdeEquations + diffsol::Op<T = f64>,
 {
     let domain_rollbacks = DOMAIN_ROLLBACKS.with(|count| count.replace(0));
-    if !telemetry::is_enabled() {
+    if !telemetry::is_recording() {
         return result;
     }
     let operator = diffsol::Op::statistics(&problem.eqn);
@@ -11547,19 +11547,6 @@ fn push_observation_prediction(
 
 #[cfg(test)]
 mod tests {
-    // Every test here acquires `telemetry::test_guard()` first (issue #124): a few tests below
-    // turn solver telemetry on for their duration to assert observation-run batching by solve
-    // count, and `crate::telemetry`'s counters are process-global — without this, any other test
-    // in this module running its own `GenericOde` solve concurrently (`cargo test`'s default)
-    // would get silently counted into that window. Taking the same lock everywhere, not just in
-    // the telemetry-reading tests, is what actually rules that out: it forces every test whose
-    // solve could otherwise land inside that window to wait its turn instead.
-    //
-    // `occasion_execution::tests` has its own `GenericOde`-driving tests and must take the same
-    // lock for the same reason (issue #173 found it hadn't, which is what let an occasion-aware
-    // solve running here concurrently inflate this module's own batching-count assertions).
-    // `test_guard()` (not a bare `.lock().unwrap()`) also recovers from mutex poisoning, so one
-    // unrelated panic while holding the guard doesn't cascade into every later test that took it.
     use super::*;
     use crate::{
         simulate_subject, simulate_subject_with_joint_higher_order_sensitivities,
@@ -11785,7 +11772,6 @@ mod tests {
     /// accepted and written-out amount is the trajectory.
     #[test]
     fn a_state_watch_sees_the_trials_and_changes_no_result() {
-        let _guard = crate::telemetry::test_guard();
         let (cl, v, dose) = (40.0, 1.0, 1.0e6);
         let plan = sqrt_guarded_elimination_model(cl, v, 2);
         let subject = bolus_then_observations(dose, &[0.1, 2.0]);
@@ -11864,27 +11850,25 @@ mod tests {
     /// `2 sqrt(A0) / k` (5 h here) and has no right-hand side past it, so a solve to 10 h fails.
     #[test]
     fn telemetry_records_a_failed_solve_with_its_work_and_kind() {
-        let _guard = crate::telemetry::test_guard();
         let plan = sqrt_guarded_elimination_model(4.0, 1.0, 1);
         let subject = bolus_then_observations(100.0, &[10.0]);
         for method in [GenericOdeSolverMethod::Bdf, GenericOdeSolverMethod::Rodas4] {
-            telemetry::reset();
-            telemetry::enable();
-            let error = crate::simulate_subject(
-                &plan,
-                &subject,
-                &[0.0],
-                GenericOdeSolverPolicy {
-                    value_only: method,
-                    ..Default::default()
-                },
-            )
-            .expect_err("no right-hand side past the time the amount empties");
-            telemetry::disable();
+            let (error, recorder) = telemetry::record(|| {
+                crate::simulate_subject(
+                    &plan,
+                    &subject,
+                    &[0.0],
+                    GenericOdeSolverPolicy {
+                        value_only: method,
+                        ..Default::default()
+                    },
+                )
+                .expect_err("no right-hand side past the time the amount empties")
+            });
             let MantraError::OdeSolverFailure { kind, .. } = error else {
                 panic!("{method:?}: expected a typed solver failure, got {error:?}");
             };
-            let snapshot = telemetry::snapshot();
+            let snapshot = recorder.snapshot();
             let value = &snapshot.by_order[0];
             assert_eq!(value.order, "value");
             assert_eq!(value.solves, 0, "{method:?}");
@@ -11912,7 +11896,12 @@ mod tests {
         }
         // Every order has a row, `hessian_vector` included.
         assert_eq!(
-            telemetry::snapshot().by_order.last().unwrap().order,
+            telemetry::Recorder::new()
+                .snapshot()
+                .by_order
+                .last()
+                .unwrap()
+                .order,
             "hessian_vector"
         );
     }
@@ -11924,7 +11913,6 @@ mod tests {
     /// failure, and `auto` falls back from it to `bdf`, whose corrector refuses the step.
     #[test]
     fn an_explicit_step_into_a_nan_state_is_a_typed_failure_and_auto_falls_back() {
-        let _guard = crate::telemetry::test_guard();
         let state = |id: &str| serde_json::json!({"op": "state", "id": id});
         let hill = serde_json::json!({"op": "pow", "base": state("Central"), "exponent": {"op": "fixed", "id": "H"}});
         let rate = serde_json::json!({"op": "divide",
@@ -12007,7 +11995,6 @@ mod tests {
     /// closed form `A = Km W((A0/Km) exp((A0 - Vmax t)/Km))`, evaluated here in log space.
     #[test]
     fn rosenbrock_steppers_do_not_take_a_whole_segment_on_trust() {
-        let _guard = crate::telemetry::test_guard();
         let (vmax, km, dose) = (50.0, 0.05, 100.0);
         let state = serde_json::json!({"op": "state", "id": "Central"});
         let rate = serde_json::json!({"op": "divide",
@@ -12101,7 +12088,6 @@ mod tests {
     /// reject budget; they must instead shrink, recover and land on `A0 exp(-k t)`.
     #[test]
     fn generic_ode_steppers_recover_from_a_trial_outside_the_rhs_domain() {
-        let _guard = crate::telemetry::test_guard();
         let (cl, v, dose) = (40.0, 1.0, 1.0e6);
         let plan = sqrt_guarded_elimination_model(cl, v, 2);
         let times = [0.5, 2.0];
@@ -12169,7 +12155,6 @@ mod tests {
     /// with `GAMMA = 1.5` every order runs, and `bdf` and `rodas4` agree.
     #[test]
     fn an_infusion_into_an_empty_compartment_through_pow_runs_at_every_order() {
-        let _guard = crate::telemetry::test_guard();
         let (cl, v, rate) = (4.0, 20.0, 50.0);
         let k = cl / v;
         let times = [0.5, 2.0, 6.0];
@@ -12286,7 +12271,6 @@ mod tests {
     /// written out (0.98 h) is written again from the restart.
     #[test]
     fn a_newton_corrector_crosses_a_quiet_tail_below_its_domain() {
-        let _guard = crate::telemetry::test_guard();
         let (cl, v, dose) = (40.0, 1.0, 1.0e6);
         let plan = sqrt_guarded_elimination_model(cl, v, 2);
         let times = [0.5, 0.98, 2.0];
@@ -12310,20 +12294,25 @@ mod tests {
             second_order: GenericOdeSolverMethod::Bdf,
             ..Default::default()
         };
-        telemetry::reset();
-        telemetry::enable();
-        let value = crate::simulate_subject(&plan, &subject, &[0.0], bdf);
-        let first = crate::simulate_subject_with_sensitivities(&plan, &subject, &[0.0], bdf);
-        let second =
-            crate::simulate_subject_with_second_order_sensitivities(&plan, &subject, &[0.0], bdf);
-        let higher = crate::simulate_subject_with_joint_higher_order_sensitivities(
-            &plan,
-            &subject,
-            &[0.0],
-            crate::GradingPolicy::Dense,
-            bdf,
-        );
-        telemetry::disable();
+        let ((value, first, second, higher), recorder) = telemetry::record(|| {
+            (
+                crate::simulate_subject(&plan, &subject, &[0.0], bdf),
+                crate::simulate_subject_with_sensitivities(&plan, &subject, &[0.0], bdf),
+                crate::simulate_subject_with_second_order_sensitivities(
+                    &plan,
+                    &subject,
+                    &[0.0],
+                    bdf,
+                ),
+                crate::simulate_subject_with_joint_higher_order_sensitivities(
+                    &plan,
+                    &subject,
+                    &[0.0],
+                    crate::GradingPolicy::Dense,
+                    bdf,
+                ),
+            )
+        });
         check(
             "value",
             value.unwrap().iter().map(|p| p.prediction).collect(),
@@ -12348,7 +12337,7 @@ mod tests {
             "higher",
             higher.unwrap().iter().map(|p| p.dual.value).collect(),
         );
-        let snapshot = telemetry::snapshot();
+        let snapshot = recorder.snapshot();
         for row in &snapshot.by_order {
             assert_eq!(row.failed_solves, 0, "{row:?}");
         }
@@ -12369,9 +12358,10 @@ mod tests {
     /// restart can avoid.
     #[test]
     fn the_derivative_paths_cross_a_quiet_tail_below_their_domain() {
-        let _guard = crate::telemetry::test_guard();
         let (v, dose) = (1.0, 1.0e3);
-        let rollbacks = |order: usize| telemetry::snapshot().by_order[order].domain_rollbacks;
+        let rollbacks = |recorder: &telemetry::Recorder, order: usize| {
+            recorder.snapshot().by_order[order].domain_rollbacks
+        };
 
         let cl = 80.0;
         let plan = sqrt_guarded_elimination_model(cl, v, 2);
@@ -12379,26 +12369,30 @@ mod tests {
         let subject = bolus_then_observations(dose, &times);
         let k = cl / v;
         let exact = |t: f64| dose * (-k * t).exp();
-        telemetry::reset();
-        telemetry::enable();
-        let first = crate::simulate_subject_with_sensitivities(
-            &plan,
-            &subject,
-            &[0.0],
-            GenericOdeSolverPolicy::default(),
-        );
-        let second = crate::simulate_subject_with_second_order_sensitivities(
-            &plan,
-            &subject,
-            &[0.0],
-            GenericOdeSolverPolicy {
-                second_order: GenericOdeSolverMethod::Bdf,
-                ..Default::default()
-            },
-        );
-        telemetry::disable();
+        let ((first, second), recorder) = telemetry::record(|| {
+            (
+                crate::simulate_subject_with_sensitivities(
+                    &plan,
+                    &subject,
+                    &[0.0],
+                    GenericOdeSolverPolicy::default(),
+                ),
+                crate::simulate_subject_with_second_order_sensitivities(
+                    &plan,
+                    &subject,
+                    &[0.0],
+                    GenericOdeSolverPolicy {
+                        second_order: GenericOdeSolverMethod::Bdf,
+                        ..Default::default()
+                    },
+                ),
+            )
+        });
         let first = first.unwrap();
-        assert!(rollbacks(1) > 0, "the first-order drive never rolled back");
+        assert!(
+            rollbacks(&recorder, 1) > 0,
+            "the first-order drive never rolled back"
+        );
         let early = &first[0];
         assert!((early.prediction.prediction / exact(0.05) - 1.0).abs() < 1e-6);
         let gradient = -k * 0.05 * exact(0.05);
@@ -12419,7 +12413,7 @@ mod tests {
             kind,
             mantra_types::OdeSolverFailureKind::MinimumStepSizeReached
         );
-        assert!(rollbacks(2) > 0);
+        assert!(rollbacks(&recorder, 2) > 0);
 
         let cl = 20.0;
         let plan = sqrt_guarded_elimination_model(cl, v, 2);
@@ -12429,18 +12423,20 @@ mod tests {
         let exact = |t: f64| dose * (-k * t).exp();
         let mut policy = GenericOdeSolverPolicy::default();
         policy.tolerances.atol = 1e-6;
-        telemetry::reset();
-        telemetry::enable();
-        let higher = crate::simulate_subject_with_joint_higher_order_sensitivities(
-            &plan,
-            &subject,
-            &[0.0],
-            crate::GradingPolicy::Dense,
-            policy,
-        );
-        telemetry::disable();
+        let (higher, recorder) = telemetry::record(|| {
+            crate::simulate_subject_with_joint_higher_order_sensitivities(
+                &plan,
+                &subject,
+                &[0.0],
+                crate::GradingPolicy::Dense,
+                policy,
+            )
+        });
         let higher = higher.unwrap();
-        assert!(rollbacks(3) > 0, "the higher-order drive never rolled back");
+        assert!(
+            rollbacks(&recorder, 3) > 0,
+            "the higher-order drive never rolled back"
+        );
         // Within a hundred absolute tolerances (1e-6).
         for (i, &t) in times.iter().enumerate() {
             let value = higher[i].dual.value;
@@ -12825,7 +12821,6 @@ mod tests {
     /// solver tolerance while the sibling kernel's own independently-validated math stays put).
     #[test]
     fn generic_ode_transit_dosing_matches_transit_absorption_linear() {
-        let _guard = crate::telemetry::test_guard();
         let cl = 4.0;
         let v = 20.0;
         let ktr = 1.2;
@@ -12935,7 +12930,6 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
     /// the off-diagonal coupling probes' state-Jacobian (it must not, since it's state-independent).
     #[test]
     fn generic_ode_transit_dosing_second_order_matches_transit_absorption_linear() {
-        let _guard = crate::telemetry::test_guard();
         let cl = 4.0;
         let v = 20.0;
         let ktr = 1.2;
@@ -13062,7 +13056,6 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
     /// the forcing contribution, or the forcing leaking into a Jacobian probe.
     #[test]
     fn generic_ode_transit_dosing_higher_order_matches_transit_absorption_linear() {
-        let _guard = crate::telemetry::test_guard();
         let cl = 4.0;
         let v = 20.0;
         let ktr = 1.2;
@@ -13135,7 +13128,6 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
     /// `y0` jump (it must not be — see `resolve_immediate_bolus`'s sibling doses in the preamble).
     #[test]
     fn generic_ode_transit_dosing_adjoint_matches_dense_gradient() {
-        let _guard = crate::telemetry::test_guard();
         let cl = 4.0;
         let v = 20.0;
         let ktr = 1.2;
@@ -13464,7 +13456,6 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
     /// *state* at the breakpoint instead of leaving it continuous (issue #60, Stage 2).
     #[test]
     fn generic_ode_series_backed_covariate_matches_closed_form_value_and_sensitivity() {
-        let _guard = crate::telemetry::test_guard();
         let cl = 4.0;
         let v = 20.0;
         let dose = 100.0;
@@ -13680,7 +13671,6 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
     /// hand-built `fixed_map` rather than going through the real per-subject solver driver.
     #[test]
     fn generic_ode_time_invariant_covariate_actually_solves() {
-        let _guard = crate::telemetry::test_guard();
         let cl = 4.0;
         let v = 20.0;
         let wt = 55.0;
@@ -13901,7 +13891,6 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
     /// never exercised this path at all, which is exactly why it kept passing throughout.
     #[test]
     fn generic_ode_categorical_covariate_actually_solves_through_conditional_mode_search() {
-        let _guard = crate::telemetry::test_guard();
         let cl = 4.0;
         let v = 20.0;
         let sex_male_factor = 1.6;
@@ -13986,7 +13975,6 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
     /// directly.
     #[test]
     fn generic_ode_smooth_series_covariate_matches_independent_rk4_reference() {
-        let _guard = crate::telemetry::test_guard();
         let cl = 4.0;
         let v = 20.0;
         let dose = 100.0;
@@ -14092,7 +14080,6 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
     /// as `sensitivities.len() != times.len()`.
     #[test]
     fn generic_ode_first_order_smooth_series_covariate_matches_independent_rk4_reference() {
-        let _guard = crate::telemetry::test_guard();
         let cl = 4.0;
         let v = 20.0;
         let dose = 100.0;
@@ -14210,7 +14197,6 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
     /// implementation that (wrongly) treats `Smooth` like a per-segment constant at this order.
     #[test]
     fn generic_ode_second_order_smooth_series_covariate_matches_independent_rk4_reference() {
-        let _guard = crate::telemetry::test_guard();
         let cl = 4.0;
         let v = 20.0;
         let dose = 100.0;
@@ -14337,7 +14323,6 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
     /// implementation that (wrongly) treats `Smooth` like a per-segment constant at this order.
     #[test]
     fn generic_ode_higher_order_smooth_series_covariate_matches_independent_rk4_reference() {
-        let _guard = crate::telemetry::test_guard();
         let cl = 4.0;
         let v = 20.0;
         let dose = 100.0;
@@ -14453,7 +14438,6 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
     /// own breakpoint construction.
     #[test]
     fn generic_ode_step_backward_series_covariate_resolves_before_the_first_declared_record() {
-        let _guard = crate::telemetry::test_guard();
         let cl = 4.0;
         let v = 20.0;
         let dose = 100.0;
@@ -14928,7 +14912,6 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
 
     #[test]
     fn generic_ode_bolus_matches_closed_form_and_finite_difference_sensitivities() {
-        let _guard = crate::telemetry::test_guard();
         let cl = 4.0;
         let v = 20.0;
         let plan = one_compartment_generic_ode_model(cl, v);
@@ -15049,7 +15032,6 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
     /// tolerance-widths, one of them is wrong.
     #[test]
     fn generic_ode_value_only_path_matches_sensitivity_path_value_within_solver_tolerance() {
-        let _guard = crate::telemetry::test_guard();
         let cl = 4.0;
         let v = 20.0;
         let plan = one_compartment_generic_ode_model(cl, v);
@@ -15091,7 +15073,6 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
     /// closed-form *value* check above, since only the *sensitivity* was affected.
     #[test]
     fn generic_ode_bolus_real_domain_fixed_effect_sensitivity_matches_finite_difference() {
-        let _guard = crate::telemetry::test_guard();
         let cl = 4.0;
         let v = 20.0;
         let plan = one_compartment_generic_ode_model_real_cl(cl, v);
@@ -15152,7 +15133,6 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
 
     #[test]
     fn generic_ode_infusion_segments_match_closed_form() {
-        let _guard = crate::telemetry::test_guard();
         let cl = 4.0;
         let v = 20.0;
         let k = cl / v;
@@ -15223,7 +15203,6 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
 
     #[test]
     fn generic_ode_rejects_extravascular_event() {
-        let _guard = crate::telemetry::test_guard();
         let plan = one_compartment_generic_ode_model(4.0, 20.0);
         let records = vec![EventRecord {
             endpoint: None,
@@ -15240,7 +15219,6 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
 
     #[test]
     fn generic_ode_conditional_mode_supports_damped_newton_and_fisher_scoring_consistently() {
-        let _guard = crate::telemetry::test_guard();
         // `crate::evaluate_subject` is the only conditional-mode entry point for `GenericOde`
         // models now (issue #35 removed this module's own near-duplicate); it must agree with
         // itself across `EtaOptimizerMode`s exactly as it already does for the analytical kernel.
@@ -15431,7 +15409,6 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
 
     #[test]
     fn damped_newton_converges_on_genuinely_stiff_conditional_mode() {
-        let _guard = crate::telemetry::test_guard();
         // Issue #150: `DampedNewton` used to stall (3/5 seeds) or diverge (1/5 seeds) on this
         // fixture, exhausting `eta_max_iterations` far from the true, independently-confirmed
         // conditional mode `eta~=3.007425` (only seed `0.5` converged before the fix, per
@@ -15467,7 +15444,6 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
 
     #[test]
     fn damped_newton_converges_across_stiff_schedule_variants() {
-        let _guard = crate::telemetry::test_guard();
         // Folds in #149's deferred "question 3" (does DampedNewton's stall generalize beyond the
         // exact `mm_stiff` truth schedule?) at effectively zero extra investigation cost: these
         // three variants and their stationary points were already independently confirmed PD by
@@ -15645,7 +15621,6 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
 
     #[test]
     fn damped_newton_converges_on_exchangeable_decoy_etas() {
-        let _guard = crate::telemetry::test_guard();
         // Issue #154: before the `damped_newton_direction` fix (only compute the Gershgorin
         // damping floor as a fallback when the current damping actually fails, instead of
         // unconditionally forcing damping up to it every call), this stalled at `q=3` and `q=4`
@@ -15679,7 +15654,6 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
 
     #[test]
     fn generic_ode_eta_hessian_matches_analytical_kernel_at_fixed_eta() {
-        let _guard = crate::telemetry::test_guard();
         // Same physical ODE, two independent component executors: `GenericOde` (diffsol,
         // forward-over-forward augmented sensitivities under test) and `OneCompartmentLinear`
         // (closed-form `SecondOrderDual` propagation, already validated). Their endpoints are
@@ -15771,7 +15745,6 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
 
     #[test]
     fn generic_ode_joint_second_order_hessian_matches_analytical_kernel_at_fixed_point() {
-        let _guard = crate::telemetry::test_guard();
         // The joint `[fixed_log; eta]` sibling of
         // `generic_ode_eta_hessian_matches_analytical_kernel_at_fixed_eta`. The same
         // `prediction_analytical = prediction_ode / V` relationship holds here too, but *only* for
@@ -15864,7 +15837,6 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
     /// bypass or a panic.
     #[test]
     fn generic_ode_rodas4_jet_rejects_out_of_order_events_like_every_other_method() {
-        let _guard = crate::telemetry::test_guard();
         let cl = 4.0;
         let v = 20.0;
         let plan = one_compartment_generic_ode_model(cl, v);
@@ -15936,7 +15908,6 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
     /// mirroring `generic_ode_rodas4_jet_second_order_matches_bdf_and_rodas4` one order down.
     #[test]
     fn generic_ode_rodas4_jet_first_order_matches_bdf_and_rodas4() {
-        let _guard = crate::telemetry::test_guard();
         let cl = 4.0;
         let v = 20.0;
         let plan = one_compartment_generic_ode_model(cl, v);
@@ -16003,7 +15974,6 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
     /// the predicted value.
     #[test]
     fn generic_ode_rodas4_jet_second_order_matches_bdf_and_rodas4() {
-        let _guard = crate::telemetry::test_guard();
         let cl = 4.0;
         let v = 20.0;
         let plan = one_compartment_generic_ode_model(cl, v);
@@ -16065,7 +16035,6 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
     /// derivative order (value through fourth) instead of just value/gradient/Hessian.
     #[test]
     fn generic_ode_rodas4_jet_higher_order_matches_bdf() {
-        let _guard = crate::telemetry::test_guard();
         let cl = 4.0;
         let v = 20.0;
         let plan = one_compartment_generic_ode_model(cl, v);
@@ -16122,7 +16091,6 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
     /// agree with `bdf` at one specific tolerance.
     #[test]
     fn generic_ode_rodas4_jet_higher_order_converges_to_analytical_kernel_as_tolerance_tightens() {
-        let _guard = crate::telemetry::test_guard();
         let cl = 4.0;
         let v = 20.0;
         let ode_plan = one_compartment_generic_ode_model(cl, v);
@@ -16230,7 +16198,6 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
     /// `mm_stiff`'s nonlinear-but-not-stiff-by-eigenvalue-separation timescale transition.
     #[test]
     fn generic_ode_rodas4_jet_matches_matrix_exponential_oracle_on_stiff_linear_system() {
-        let _guard = crate::telemetry::test_guard();
         let k_ab = 50.0;
         let k_b_elim = 0.5;
         let eta: Vec<f64> = vec![0.15];
@@ -16297,7 +16264,6 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
 
     #[test]
     fn generic_ode_joint_higher_order_dual_matches_analytical_kernel_at_fixed_point() {
-        let _guard = crate::telemetry::test_guard();
         // The `HigherOrderDual` (third-/fourth-order, issue #30 milestone 3) sibling of
         // `generic_ode_joint_second_order_hessian_matches_analytical_kernel_at_fixed_point` — same
         // `[CL; eta]` sub-block restriction, same `/ v` scaling rationale (`V`'s own direction is
@@ -16401,7 +16367,6 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
 
     #[test]
     fn generic_ode_eta_hessian_matches_closed_form_and_finite_difference() {
-        let _guard = crate::telemetry::test_guard();
         let cl = 4.0;
         let v = 20.0;
         let plan = one_compartment_generic_ode_model(cl, v);
@@ -16479,10 +16444,6 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
     /// wrong implementation that reverted to per-record solving; only counting solves catches that.
     #[test]
     fn generic_ode_first_order_batches_an_observation_run_into_one_solve() {
-        let _guard = crate::telemetry::test_guard();
-        crate::telemetry::reset();
-        crate::telemetry::enable();
-
         let cl = 4.0;
         let v = 20.0;
         let plan = one_compartment_generic_ode_model(cl, v);
@@ -16491,17 +16452,18 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
         let subject = bolus_then_observations(dose, &times);
         let eta = vec![0.0];
 
-        let result = simulate_subject_with_sensitivities(
-            &plan,
-            &subject,
-            &eta,
-            mantra_model::GenericOdeSolverPolicy {
-                backend: mantra_model::GenericOdeBackendChoice::Integrator,
-                ..mantra_model::GenericOdeSolverPolicy::default()
-            },
-        );
-        crate::telemetry::disable();
-        let snapshot = crate::telemetry::snapshot();
+        let (result, recorder) = crate::telemetry::record(|| {
+            simulate_subject_with_sensitivities(
+                &plan,
+                &subject,
+                &eta,
+                mantra_model::GenericOdeSolverPolicy {
+                    backend: mantra_model::GenericOdeBackendChoice::Integrator,
+                    ..mantra_model::GenericOdeSolverPolicy::default()
+                },
+            )
+        });
+        let snapshot = recorder.snapshot();
         result.unwrap();
 
         let first_order = snapshot
@@ -16975,10 +16937,6 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
     /// so its entire observation run after the bolus must batch into one solve.
     #[test]
     fn generic_ode_second_order_batches_an_observation_run_into_one_solve() {
-        let _guard = crate::telemetry::test_guard();
-        crate::telemetry::reset();
-        crate::telemetry::enable();
-
         let cl = 4.0;
         let v = 20.0;
         let plan = one_compartment_generic_ode_model(cl, v);
@@ -16987,17 +16945,18 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
         let subject = bolus_then_realistic_observations(cl, v, dose, &times);
         let eta = vec![0.0];
 
-        let result = simulate_subject_with_second_order_sensitivities(
-            &plan,
-            &subject,
-            &eta,
-            mantra_model::GenericOdeSolverPolicy {
-                backend: mantra_model::GenericOdeBackendChoice::Integrator,
-                ..mantra_model::GenericOdeSolverPolicy::default()
-            },
-        );
-        crate::telemetry::disable();
-        let snapshot = crate::telemetry::snapshot();
+        let (result, recorder) = crate::telemetry::record(|| {
+            simulate_subject_with_second_order_sensitivities(
+                &plan,
+                &subject,
+                &eta,
+                mantra_model::GenericOdeSolverPolicy {
+                    backend: mantra_model::GenericOdeBackendChoice::Integrator,
+                    ..mantra_model::GenericOdeSolverPolicy::default()
+                },
+            )
+        });
+        let snapshot = recorder.snapshot();
         result.unwrap();
 
         let second_order = snapshot
@@ -17023,10 +16982,6 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
     /// (#124).
     #[test]
     fn generic_ode_value_only_batches_an_observation_run_into_one_solve() {
-        let _guard = crate::telemetry::test_guard();
-        crate::telemetry::reset();
-        crate::telemetry::enable();
-
         let cl = 4.0;
         let v = 20.0;
         let plan = one_compartment_generic_ode_model(cl, v);
@@ -17035,17 +16990,18 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
         let subject = bolus_then_observations(dose, &times);
         let eta = vec![0.0];
 
-        let result = simulate_subject(
-            &plan,
-            &subject,
-            &eta,
-            mantra_model::GenericOdeSolverPolicy {
-                backend: mantra_model::GenericOdeBackendChoice::Integrator,
-                ..mantra_model::GenericOdeSolverPolicy::default()
-            },
-        );
-        crate::telemetry::disable();
-        let snapshot = crate::telemetry::snapshot();
+        let (result, recorder) = crate::telemetry::record(|| {
+            simulate_subject(
+                &plan,
+                &subject,
+                &eta,
+                mantra_model::GenericOdeSolverPolicy {
+                    backend: mantra_model::GenericOdeBackendChoice::Integrator,
+                    ..mantra_model::GenericOdeSolverPolicy::default()
+                },
+            )
+        });
+        let snapshot = recorder.snapshot();
         result.unwrap();
 
         let value = snapshot
@@ -17249,7 +17205,6 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
     /// `bdf`-everywhere default the ratio is exactly 1.
     #[test]
     fn default_second_order_policy_is_more_accurate_than_bdf_against_the_lambert_w_oracle() {
-        let _guard = crate::telemetry::test_guard();
         let plan = mm_stiff_model();
         let (vmax, km, dose) = (50.0_f64, 0.5_f64, 100.0_f64);
         // Only records while the drug is still present: from t = 2.5 on the true amount is below 1e-19
@@ -17305,7 +17260,6 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
     /// `Bdf` returns, bit for bit, rather than fail or return the explicit stepper's partial answer.
     #[test]
     fn auto_second_order_falls_back_to_bdf_bitwise_on_a_stiff_system() {
-        let _guard = crate::telemetry::test_guard();
         let plan = stiff_linear_generic_ode_model(1.0e5, 0.5);
         let subject = bolus_then_observations(100.0, &[0.5, 1.0, 2.0]);
         let eta = vec![0.0];
@@ -17460,25 +17414,22 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
     /// what `bdf` returns; `tsit45` by name still runs its budget out.
     #[test]
     fn auto_gives_up_its_explicit_attempt_on_a_stiff_system_inside_the_budget() {
-        let _guard = crate::telemetry::test_guard();
         let plan = stiff_linear_generic_ode_model(1.0e5, 0.5);
         let subject = bolus_then_observations(100.0, &[0.5, 1.0, 2.0]);
         let counted = |method: GenericOdeSolverMethod| {
-            crate::telemetry::enable();
-            crate::telemetry::reset();
-            let result = simulate_subject_with_joint_second_order_sensitivities(
-                &plan,
-                &subject,
-                &[0.0],
-                GenericOdeSolverPolicy {
-                    second_order: method,
-                    backend: mantra_model::GenericOdeBackendChoice::Integrator,
-                    ..GenericOdeSolverPolicy::default()
-                },
-            );
-            let snapshot = crate::telemetry::snapshot();
-            crate::telemetry::disable();
-            (result, snapshot)
+            let (result, recorder) = crate::telemetry::record(|| {
+                simulate_subject_with_joint_second_order_sensitivities(
+                    &plan,
+                    &subject,
+                    &[0.0],
+                    GenericOdeSolverPolicy {
+                        second_order: method,
+                        backend: mantra_model::GenericOdeBackendChoice::Integrator,
+                        ..GenericOdeSolverPolicy::default()
+                    },
+                )
+            });
+            (result, recorder.snapshot())
         };
 
         let (auto, counts) = counted(GenericOdeSolverMethod::Auto);

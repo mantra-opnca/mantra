@@ -63,46 +63,48 @@ fn measure_point(spec: SyntheticChainSpec) -> SweepPoint {
     let policy = integrator();
     let dimension = plan.fixed_parameter_ids.len() + plan.eta_ids.len();
 
-    telemetry::reset();
-    telemetry::enable();
-    let dense_wall_time_us = time_repeated(
-        || {
-            simulate_subject_with_sensitivities(&plan, &subject, &eta, policy)
-                .expect("dense sensitivity solve");
-        },
-        REPEATS,
-    );
-    let dense_order = telemetry::snapshot()
+    let recorder = telemetry::Recorder::new();
+    let dense_wall_time_us = recorder.run(|| {
+        time_repeated(
+            || {
+                simulate_subject_with_sensitivities(&plan, &subject, &eta, policy)
+                    .expect("dense sensitivity solve");
+            },
+            REPEATS,
+        )
+    });
+    let dense_order = recorder
+        .snapshot()
         .by_order
         .iter()
         .find(|o| o.order == "first")
         .expect("telemetry always reports the first-order bucket")
         .mean_augmented_state_width;
-    telemetry::disable();
 
     let direction = vec![1.0; dimension];
-    telemetry::reset();
-    telemetry::enable();
-    let directional_k1_wall_time_us = time_repeated(
-        || {
-            simulate_subject_with_directional_sensitivities(
-                &plan,
-                &subject,
-                &eta,
-                std::slice::from_ref(&direction),
-                policy,
-            )
-            .expect("directional k=1 solve");
-        },
-        REPEATS,
-    );
-    let directional_order = telemetry::snapshot()
+    let recorder = telemetry::Recorder::new();
+    let directional_k1_wall_time_us = recorder.run(|| {
+        time_repeated(
+            || {
+                simulate_subject_with_directional_sensitivities(
+                    &plan,
+                    &subject,
+                    &eta,
+                    std::slice::from_ref(&direction),
+                    policy,
+                )
+                .expect("directional k=1 solve");
+            },
+            REPEATS,
+        )
+    });
+    let directional_order = recorder
+        .snapshot()
         .by_order
         .iter()
         .find(|o| o.order == "directional")
         .expect("telemetry always reports the directional bucket")
         .mean_augmented_state_width;
-    telemetry::disable();
 
     let wall_time_ratio = directional_k1_wall_time_us / dense_wall_time_us;
     println!(

@@ -116,30 +116,31 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ..FitConfig::default()
     };
 
-    telemetry::reset();
-    telemetry::enable();
+    let recorder = telemetry::Recorder::new();
+    let (guard, fit, fit_wall_time_ns) =
+        recorder.run(|| -> Result<_, Box<dyn std::error::Error>> {
+            println!(
+                "Profiling Rtr fit on tier6_mm_oral_sparse (single-thread, {} iterations)...",
+                config.max_iterations
+            );
+            let guard = ProfilerGuardBuilder::default()
+                .frequency(1000)
+                .blocklist(&["libc", "libgcc", "pthread", "vdso"])
+                .build()?;
 
-    println!(
-        "Profiling Rtr fit on tier6_mm_oral_sparse (single-thread, {} iterations)...",
-        config.max_iterations
-    );
-    let guard = ProfilerGuardBuilder::default()
-        .frequency(1000)
-        .blocklist(&["libc", "libgcc", "pthread", "vdso"])
-        .build()?;
+            let fit_start = Instant::now();
+            let fit = fit_with_optimizer(
+                OptimizerKind::Rtr,
+                &initial_plan,
+                &replicate_population,
+                &policy,
+                &config,
+            )?;
+            let fit_wall_time_ns = fit_start.elapsed().as_nanos() as u64;
+            Ok((guard, fit, fit_wall_time_ns))
+        })?;
 
-    let fit_start = Instant::now();
-    let fit = fit_with_optimizer(
-        OptimizerKind::Rtr,
-        &initial_plan,
-        &replicate_population,
-        &policy,
-        &config,
-    )?;
-    let fit_wall_time_ns = fit_start.elapsed().as_nanos() as u64;
-
-    let snapshot = telemetry::snapshot();
-    telemetry::disable();
+    let snapshot = recorder.snapshot();
 
     let report = guard.report().build()?;
 

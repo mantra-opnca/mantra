@@ -41,8 +41,8 @@ non-finite or otherwise unusable prediction.
   coordinate is non-finite — callers fall back to the plain accepted-`eta_hat`
   seed in every such case. `crates/mantra-engine/src/telemetry.rs` gained
   `predictor_seed_attempts`/`predictor_seed_used`/`predictor_seed_fallback_*`
-  counters in the same process-global, off-by-default pattern as the rest of
-  that module.
+  counters, recorded like the rest of that module (by a `telemetry::Recorder`
+  since issue #174).
 - `crates/mantra-model/src/lib.rs`: new `RuntimePolicy.eta_predictor: EtaPredictorMode`
   (`Off` default, `AcceptedStep`, `AcceptedStepAndLineSearch`). Rejected
   explicitly (`MantraError::Validation`, not a silent no-op) when combined

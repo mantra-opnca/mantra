@@ -641,13 +641,10 @@ fn resolution_fit() -> Value {
         .document,
     )
     .unwrap();
-    mantra_engine::telemetry::reset();
-    mantra_engine::telemetry::enable();
-    let result = support::fit(&model, &people, OptimizerKind::Rtr, FIT_ITERATIONS);
-    let searches = mantra_engine::telemetry::snapshot();
-    let execution = mantra_engine::telemetry::execution_snapshot();
-    mantra_engine::telemetry::disable();
-    mantra_engine::telemetry::reset();
+    let recorder = mantra_engine::telemetry::Recorder::new();
+    let result = recorder.run(|| support::fit(&model, &people, OptimizerKind::Rtr, FIT_ITERATIONS));
+    let searches = recorder.snapshot();
+    let execution = recorder.execution();
     json!({
         "fixture": "validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint_initial.model.json",
         "subjects": people.subjects.len(),

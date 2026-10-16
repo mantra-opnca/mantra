@@ -3059,7 +3059,6 @@ mod tests {
 
     #[test]
     fn generic_ode_agrees_with_the_analytical_kernel() {
-        let _guard = crate::telemetry::test_guard();
         let analytical = clearance_plan(Kernel::Analytical);
         let ode = clearance_plan(Kernel::GenericOde);
         let mut records = Vec::new();

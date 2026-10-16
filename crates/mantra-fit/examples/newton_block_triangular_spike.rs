@@ -717,13 +717,14 @@ struct Report {
     runs: Vec<RunResult>,
 }
 
-fn order_telemetry(order_label: &str) -> telemetry::OrderTelemetry {
+fn order_telemetry(recorder: &telemetry::Recorder, order_label: &str) -> telemetry::OrderTelemetry {
     let telemetry_label = match order_label {
         "second_order" => "second",
         "higher_order" => "higher",
         other => unreachable!("unknown order label {other}"),
     };
-    telemetry::snapshot()
+    recorder
+        .snapshot()
         .by_order
         .into_iter()
         .find(|entry| entry.order == telemetry_label)
@@ -751,34 +752,34 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         for &order in &ORDERS {
             for &method in &METHODS {
                 let policy = policy_for(order, method);
-                telemetry::reset();
-                telemetry::enable();
+                let recorder = telemetry::Recorder::new();
 
-                let pred: Option<Vec<f64>> = if order == "second_order" {
-                    simulate_subject_with_joint_second_order_sensitivities(
-                        &fixture.plan,
-                        &fixture.subject,
-                        &fixture.eta,
-                        policy,
-                    )
-                    .ok()
-                    .map(|v| v.iter().map(|p| p.prediction.prediction).collect())
-                } else {
-                    simulate_subject_with_joint_higher_order_sensitivities(
-                        &fixture.plan,
-                        &fixture.subject,
-                        &fixture.eta,
-                        GradingPolicy::Dense,
-                        policy,
-                    )
-                    .ok()
-                    .map(|v| v.iter().map(|p| p.prediction.prediction).collect())
-                };
-                telemetry::disable();
+                let pred: Option<Vec<f64>> = recorder.run(|| {
+                    if order == "second_order" {
+                        simulate_subject_with_joint_second_order_sensitivities(
+                            &fixture.plan,
+                            &fixture.subject,
+                            &fixture.eta,
+                            policy,
+                        )
+                        .ok()
+                        .map(|v| v.iter().map(|p| p.prediction.prediction).collect())
+                    } else {
+                        simulate_subject_with_joint_higher_order_sensitivities(
+                            &fixture.plan,
+                            &fixture.subject,
+                            &fixture.eta,
+                            GradingPolicy::Dense,
+                            policy,
+                        )
+                        .ok()
+                        .map(|v| v.iter().map(|p| p.prediction.prediction).collect())
+                    }
+                });
 
                 let ok = pred.is_some();
                 let telem = if ok {
-                    Some(order_telemetry(order))
+                    Some(order_telemetry(&recorder, order))
                 } else {
                     None
                 };

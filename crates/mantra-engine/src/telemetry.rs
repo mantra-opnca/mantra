@@ -16,21 +16,26 @@
 //! adds the loop-level counts (subject evaluations, conditional-mode iterations) that diffsol
 //! cannot know about.
 //!
-//! **This is a diagnostic, not runtime policy.** Recording is process-global and off by default;
-//! it is deliberately *not* a [`mantra_model::RuntimePolicy`] field, because policy is a
-//! serialized artifact that travels in run bundles and schemas, and whether this process is
-//! counting its own ODE steps is not a property of the scientific analysis being requested.
-//! Enabling it changes no numerical result: every counter is a `Relaxed` atomic add on a path
-//! that has just finished an adaptive implicit solve.
+//! **This is a diagnostic, not runtime policy.** A [`Recorder`] counts the work run inside it
+//! ([`Recorder::run`], [`record`]) and nothing else: it is installed as `mantra_exec` task
+//! context, so it reaches every worker the work fans out to, and two recorders, or a recorder and
+//! work nobody records, never see each other's counts (issue #174; the process-global switch it
+//! replaced let any test read every other test's work). It is deliberately *not* a
+//! [`mantra_model::RuntimePolicy`] field, because policy is a serialized artifact that travels in
+//! run bundles and schemas, and whether this process is counting its own ODE steps is not a
+//! property of the scientific analysis being requested. Recording changes no numerical result:
+//! every counter is a `Relaxed` atomic add, and with no recorder anywhere in the process a count
+//! is one relaxed load.
 //!
-//! Counters are additive across threads, so a rayon-parallel population evaluation accumulates
+//! Counters are additive across threads, so a parallel population evaluation accumulates
 //! correctly, but the totals are *not* a deterministic function of thread count in the way
 //! objective values are — a scheduling difference cannot change a step count, but a failed and
 //! retried subject can. Treat these as cost evidence, never as a correctness gate.
 
 use mantra_types::OdeSolverFailureKind;
 use serde::{Deserialize, Serialize};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
 
 /// Which derivative order a `generic_ode` segment solve was carrying. The four classes have
 /// materially different augmented state widths and are driven by different callers, so lumping
@@ -107,43 +112,7 @@ impl SolveOrder {
 }
 
 const ORDER_COUNT: usize = 8;
-
-static ENABLED: AtomicBool = AtomicBool::new(false);
-
-// One array per counter, indexed by `SolveOrder::index`. Declared individually rather than as a
-// struct-of-atomics so the hot path is a plain indexed `fetch_add` with no pointer chasing.
-#[allow(clippy::declare_interior_mutable_const)]
-const ZERO_COUNTER: AtomicU64 = AtomicU64::new(0);
-static SOLVES: [AtomicU64; ORDER_COUNT] = [ZERO_COUNTER; ORDER_COUNT];
-static STEPS: [AtomicU64; ORDER_COUNT] = [ZERO_COUNTER; ORDER_COUNT];
-static ERROR_TEST_FAILURES: [AtomicU64; ORDER_COUNT] = [ZERO_COUNTER; ORDER_COUNT];
-static NEWTON_ITERATIONS: [AtomicU64; ORDER_COUNT] = [ZERO_COUNTER; ORDER_COUNT];
-static NEWTON_FAILURES: [AtomicU64; ORDER_COUNT] = [ZERO_COUNTER; ORDER_COUNT];
-static LU_SETUPS: [AtomicU64; ORDER_COUNT] = [ZERO_COUNTER; ORDER_COUNT];
-static LU_SETUPS_FROM_CONVERGENCE_FAIL: [AtomicU64; ORDER_COUNT] = [ZERO_COUNTER; ORDER_COUNT];
-static LU_SETUPS_FROM_ERROR_TEST_FAIL: [AtomicU64; ORDER_COUNT] = [ZERO_COUNTER; ORDER_COUNT];
-static AUGMENTED_STATE_WIDTH_SUM: [AtomicU64; ORDER_COUNT] = [ZERO_COUNTER; ORDER_COUNT];
-static SEGMENT_TARGETS: [AtomicU64; ORDER_COUNT] = [ZERO_COUNTER; ORDER_COUNT];
-// Wall-clock nanoseconds spent in `OdeBuilder::build()` (construction + diffsol's internal HNW
-// `h0` search), timed by the caller with `std::time::Instant` — diffsol's own `OdeSolverStatistics`
-// has no counter for this (issue #120: this is what a `reset`-based redesign would actually save,
-// as opposed to the BDF order/step-size ramp, which `reset` cannot preserve — see `ode.rs`'s
-// `record_solve_telemetry` doc).
-static CONSTRUCTION_WALL_TIME_NS: [AtomicU64; ORDER_COUNT] = [ZERO_COUNTER; ORDER_COUNT];
-// Issue #14: the work behind a step, which the step counts alone do not show. diffsol's
-// operators count right-hand-side calls, Jacobian evaluations and Jacobian-vector products
-// (`OpStatistics`); the Rosenbrock steppers count their own, back-solves included. A solve that
-// failed is counted too, with the work it did, under `FAILED_SOLVES` rather than `SOLVES`.
-static RHS_EVALUATIONS: [AtomicU64; ORDER_COUNT] = [ZERO_COUNTER; ORDER_COUNT];
-static JACOBIAN_EVALUATIONS: [AtomicU64; ORDER_COUNT] = [ZERO_COUNTER; ORDER_COUNT];
-static JACOBIAN_PRODUCTS: [AtomicU64; ORDER_COUNT] = [ZERO_COUNTER; ORDER_COUNT];
-static BACK_SOLVES: [AtomicU64; ORDER_COUNT] = [ZERO_COUNTER; ORDER_COUNT];
-// Steps a drive loop rejected after diffsol accepted them, because no step could start from the
-// solution they reached (issue #14).
-static DOMAIN_ROLLBACKS: [AtomicU64; ORDER_COUNT] = [ZERO_COUNTER; ORDER_COUNT];
-static FAILED_SOLVES: [AtomicU64; ORDER_COUNT] = [ZERO_COUNTER; ORDER_COUNT];
 const FAILURE_KIND_COUNT: usize = 6;
-static FAILURES_BY_KIND: [AtomicU64; FAILURE_KIND_COUNT] = [ZERO_COUNTER; FAILURE_KIND_COUNT];
 
 fn failure_index(kind: OdeSolverFailureKind) -> usize {
     match kind {
@@ -156,144 +125,222 @@ fn failure_index(kind: OdeSolverFailureKind) -> usize {
     }
 }
 
-static SUBJECT_EVALUATIONS: AtomicU64 = AtomicU64::new(0);
-static SUBJECT_EVALUATIONS_UNCONVERGED: AtomicU64 = AtomicU64::new(0);
-static CONDITIONAL_MODE_ITERATIONS: AtomicU64 = AtomicU64::new(0);
-
-// Issue #138's IFT predictor-corrector warm start: counts how often a predicted seed was
-// actually used vs. fell back (to the last-accepted `eta_hat`, or cold start), split by fallback
-// cause so a spike report can tell "predictor wasn't attempted here" apart from "predictor
-// produced a non-finite/dimension-mismatched seed and was rejected".
-static PREDICTOR_SEED_ATTEMPTS: AtomicU64 = AtomicU64::new(0);
-static PREDICTOR_SEED_USED: AtomicU64 = AtomicU64::new(0);
-static PREDICTOR_SEED_FALLBACK_NONFINITE: AtomicU64 = AtomicU64::new(0);
-static PREDICTOR_SEED_FALLBACK_UNAVAILABLE: AtomicU64 = AtomicU64::new(0);
-
-// Issue #128 round 3: per-direction closure-call counters for the two closures round 2's
-// batched-vs-dense investigation named as the likely source of *additional* (beyond Newton
-// iteration count) overhead in diffsol's native sensitivity path — diffsol's own
-// `OdeSolverStatistics` has no RHS/Jacobian/sens call-count field at all, so this can only be
-// counted at the call site. Deliberately flat (not per-`SolveOrder`): each counter only ever fires
-// from exactly one closure in exactly one solve path (`First`'s native `sens` closure,
-// `Directional`'s block-diagonal `jac` closure), so a full `ORDER_COUNT`-wide array would be
-// mostly unused.
-static NATIVE_SENS_CLOSURE_CALLS: AtomicU64 = AtomicU64::new(0);
-/// Issue #270: the explicit attempts of `GenericOdeSolverMethod::Auto` solves, how many fell back
-/// to the implicit stepper, how many of those were given up for their pace before the step
-/// budget, and the steps the attempts that fell back had taken.
-static AUTO_EXPLICIT_ATTEMPTS: AtomicU64 = AtomicU64::new(0);
-static AUTO_EXPLICIT_FALLBACKS: AtomicU64 = AtomicU64::new(0);
-static AUTO_EXPLICIT_GIVEN_UP_ON_PACE: AtomicU64 = AtomicU64::new(0);
-static AUTO_EXPLICIT_STEPS_DISCARDED: AtomicU64 = AtomicU64::new(0);
-static DIRECTIONAL_JAC_CLOSURE_CALLS: AtomicU64 = AtomicU64::new(0);
-
-// Issue #17, stage 0: counts of the per-call structural work a population evaluation repeats today,
-// so the execution-layer and prepared-population work has a measured baseline to be compared with.
-// Flat counters, read by [`execution_snapshot`]; kept out of [`TelemetrySnapshot`] so the
-// `--solver-telemetry` document does not change shape.
-static COVARIATE_PLAN_BINDS: AtomicU64 = AtomicU64::new(0);
-/// `mantra_model::plan_body_copies()` at the last `reset`: that counter only grows.
-static PLAN_BODY_COPIES_AT_RESET: AtomicU64 = AtomicU64::new(0);
-static PLAN_COMPILES_AT_RESET: AtomicU64 = AtomicU64::new(0);
-/// `mantra_model::plan_data_read_scans()` at the last `reset`, likewise.
-static PLAN_DATA_READ_SCANS_AT_RESET: AtomicU64 = AtomicU64::new(0);
-static MIXTURE_CLASS_PLAN_BINDS: AtomicU64 = AtomicU64::new(0);
-static EVENT_STREAM_LOWERINGS: AtomicU64 = AtomicU64::new(0);
-static RECORD_REPORT_ENTRIES: AtomicU64 = AtomicU64::new(0);
-static CONDITIONAL_NLL_CALLS: [AtomicU64; CONDITIONAL_ORDER_COUNT] =
-    [ZERO_COUNTER; CONDITIONAL_ORDER_COUNT];
-static LINE_SEARCHES: AtomicU64 = AtomicU64::new(0);
-static LINE_SEARCH_NOISE_STEPS: AtomicU64 = AtomicU64::new(0);
-static LINE_SEARCH_FIRST_TRIAL_ACCEPTED: AtomicU64 = AtomicU64::new(0);
-static LINE_SEARCH_LATER_TRIAL_ACCEPTED: AtomicU64 = AtomicU64::new(0);
-static LINE_SEARCH_EXHAUSTED: AtomicU64 = AtomicU64::new(0);
-static LINE_SEARCH_TRIALS: AtomicU64 = AtomicU64::new(0);
-
-/// Turns recording on. Off by default; call [`reset`] first if a previous phase already recorded.
-pub fn enable() {
-    ENABLED.store(true, Ordering::Relaxed);
-    mantra_exec::set_counting(true);
+fn zeros<const N: usize>() -> [AtomicU64; N] {
+    std::array::from_fn(|_| AtomicU64::new(0))
 }
 
-/// Turns recording off without clearing the counters, so a snapshot can be taken afterwards.
-pub fn disable() {
-    ENABLED.store(false, Ordering::Relaxed);
-    mantra_exec::set_counting(false);
+/// The counts of one [`Recorder`]. Each per-order array is indexed by `SolveOrder::index`.
+struct EngineCounters {
+    solves: [AtomicU64; ORDER_COUNT],
+    steps: [AtomicU64; ORDER_COUNT],
+    error_test_failures: [AtomicU64; ORDER_COUNT],
+    newton_iterations: [AtomicU64; ORDER_COUNT],
+    newton_failures: [AtomicU64; ORDER_COUNT],
+    lu_setups: [AtomicU64; ORDER_COUNT],
+    lu_setups_from_convergence_fail: [AtomicU64; ORDER_COUNT],
+    lu_setups_from_error_test_fail: [AtomicU64; ORDER_COUNT],
+    augmented_state_width_sum: [AtomicU64; ORDER_COUNT],
+    segment_targets: [AtomicU64; ORDER_COUNT],
+    /// Wall-clock nanoseconds spent in `OdeBuilder::build()` (construction + diffsol's internal
+    /// HNW `h0` search), timed by the caller with `std::time::Instant`: diffsol's own
+    /// `OdeSolverStatistics` has no counter for this (issue #120: this is what a `reset`-based
+    /// redesign would actually save, as opposed to the BDF order/step-size ramp, which `reset`
+    /// cannot preserve; see `ode.rs`'s `record_solve_telemetry` doc).
+    construction_wall_time_ns: [AtomicU64; ORDER_COUNT],
+    /// Issue #14: the work behind a step, which the step counts alone do not show. diffsol's
+    /// operators count right-hand-side calls, Jacobian evaluations and Jacobian-vector products
+    /// (`OpStatistics`); the Rosenbrock steppers count their own, back-solves included. A solve
+    /// that failed is counted too, with the work it did, under `failed_solves` rather than
+    /// `solves`.
+    rhs_evaluations: [AtomicU64; ORDER_COUNT],
+    jacobian_evaluations: [AtomicU64; ORDER_COUNT],
+    jacobian_products: [AtomicU64; ORDER_COUNT],
+    back_solves: [AtomicU64; ORDER_COUNT],
+    /// Steps a drive loop rejected after diffsol accepted them, because no step could start from
+    /// the solution they reached (issue #14).
+    domain_rollbacks: [AtomicU64; ORDER_COUNT],
+    failed_solves: [AtomicU64; ORDER_COUNT],
+    failures_by_kind: [AtomicU64; FAILURE_KIND_COUNT],
+    subject_evaluations: AtomicU64,
+    subject_evaluations_unconverged: AtomicU64,
+    conditional_mode_iterations: AtomicU64,
+    /// Issue #138's IFT predictor-corrector warm start: how often a predicted seed was used or
+    /// fell back (to the last-accepted `eta_hat`, or cold start), split by fallback cause so a
+    /// spike report can tell "predictor wasn't attempted here" apart from "predictor produced a
+    /// non-finite/dimension-mismatched seed and was rejected".
+    predictor_seed_attempts: AtomicU64,
+    predictor_seed_used: AtomicU64,
+    predictor_seed_fallback_nonfinite: AtomicU64,
+    predictor_seed_fallback_unavailable: AtomicU64,
+    /// Issue #128: calls of the two closures named as a source of overhead beyond the Newton
+    /// iteration count in diffsol's native sensitivity path, which `OdeSolverStatistics` does not
+    /// count. Flat, not per order: each fires from one closure in one solve path (`First`'s native
+    /// `sens` closure, `Directional`'s block-diagonal `jac` closure).
+    native_sens_closure_calls: AtomicU64,
+    directional_jac_closure_calls: AtomicU64,
+    /// Issue #270: the explicit attempts of `GenericOdeSolverMethod::Auto` solves, how many fell
+    /// back to the implicit stepper, how many of those were given up for their pace before the
+    /// step budget, and the steps the attempts that fell back had taken.
+    auto_explicit_attempts: AtomicU64,
+    auto_explicit_fallbacks: AtomicU64,
+    auto_explicit_given_up_on_pace: AtomicU64,
+    auto_explicit_steps_discarded: AtomicU64,
+    /// Issue #17, stage 0: the per-call structural work a population evaluation repeats, read by
+    /// [`Recorder::execution`]; kept out of [`TelemetrySnapshot`] so the `--solver-telemetry`
+    /// document does not change shape.
+    covariate_plan_binds: AtomicU64,
+    /// `mantra_model`'s plan work, reported through its plan-count sink.
+    plan_body_copies: AtomicU64,
+    plan_compiles: AtomicU64,
+    plan_data_read_scans: AtomicU64,
+    mixture_class_plan_binds: AtomicU64,
+    event_stream_lowerings: AtomicU64,
+    record_report_entries: AtomicU64,
+    conditional_nll_calls: [AtomicU64; CONDITIONAL_ORDER_COUNT],
+    line_searches: AtomicU64,
+    line_search_noise_steps: AtomicU64,
+    line_search_first_trial_accepted: AtomicU64,
+    line_search_later_trial_accepted: AtomicU64,
+    line_search_exhausted: AtomicU64,
+    line_search_trials: AtomicU64,
+    /// Issue #92: matrix exponentials formed by `mammillary_linear`'s inferred backend, by the
+    /// dimension of the augmented generator, for a segment step and for an absorption-history
+    /// response.
+    mammillary_segment_exponentials: [AtomicU64; EXPONENTIAL_DIMENSIONS],
+    mammillary_response_exponentials: [AtomicU64; EXPONENTIAL_DIMENSIONS],
 }
 
-/// Whether recording is currently on.
-pub fn is_enabled() -> bool {
-    ENABLED.load(Ordering::Relaxed)
-}
-
-/// Clears every counter. Does not change the enabled flag.
-pub fn reset() {
-    mantra_exec::reset_counters();
-    PLAN_BODY_COPIES_AT_RESET.store(mantra_model::plan_body_copies(), Ordering::Relaxed);
-    PLAN_DATA_READ_SCANS_AT_RESET.store(mantra_model::plan_data_read_scans(), Ordering::Relaxed);
-    PLAN_COMPILES_AT_RESET.store(mantra_model::plan_compiles(), Ordering::Relaxed);
-    for order in 0..ORDER_COUNT {
-        for counter in [
-            &SOLVES,
-            &STEPS,
-            &ERROR_TEST_FAILURES,
-            &NEWTON_ITERATIONS,
-            &NEWTON_FAILURES,
-            &LU_SETUPS,
-            &LU_SETUPS_FROM_CONVERGENCE_FAIL,
-            &LU_SETUPS_FROM_ERROR_TEST_FAIL,
-            &AUGMENTED_STATE_WIDTH_SUM,
-            &SEGMENT_TARGETS,
-            &CONSTRUCTION_WALL_TIME_NS,
-            &RHS_EVALUATIONS,
-            &JACOBIAN_EVALUATIONS,
-            &JACOBIAN_PRODUCTS,
-            &BACK_SOLVES,
-            &DOMAIN_ROLLBACKS,
-            &FAILED_SOLVES,
-        ] {
-            counter[order].store(0, Ordering::Relaxed);
+impl EngineCounters {
+    fn new() -> Self {
+        Self {
+            solves: zeros(),
+            steps: zeros(),
+            error_test_failures: zeros(),
+            newton_iterations: zeros(),
+            newton_failures: zeros(),
+            lu_setups: zeros(),
+            lu_setups_from_convergence_fail: zeros(),
+            lu_setups_from_error_test_fail: zeros(),
+            augmented_state_width_sum: zeros(),
+            segment_targets: zeros(),
+            construction_wall_time_ns: zeros(),
+            rhs_evaluations: zeros(),
+            jacobian_evaluations: zeros(),
+            jacobian_products: zeros(),
+            back_solves: zeros(),
+            domain_rollbacks: zeros(),
+            failed_solves: zeros(),
+            failures_by_kind: zeros(),
+            subject_evaluations: AtomicU64::new(0),
+            subject_evaluations_unconverged: AtomicU64::new(0),
+            conditional_mode_iterations: AtomicU64::new(0),
+            predictor_seed_attempts: AtomicU64::new(0),
+            predictor_seed_used: AtomicU64::new(0),
+            predictor_seed_fallback_nonfinite: AtomicU64::new(0),
+            predictor_seed_fallback_unavailable: AtomicU64::new(0),
+            native_sens_closure_calls: AtomicU64::new(0),
+            directional_jac_closure_calls: AtomicU64::new(0),
+            auto_explicit_attempts: AtomicU64::new(0),
+            auto_explicit_fallbacks: AtomicU64::new(0),
+            auto_explicit_given_up_on_pace: AtomicU64::new(0),
+            auto_explicit_steps_discarded: AtomicU64::new(0),
+            covariate_plan_binds: AtomicU64::new(0),
+            plan_body_copies: AtomicU64::new(0),
+            plan_compiles: AtomicU64::new(0),
+            plan_data_read_scans: AtomicU64::new(0),
+            mixture_class_plan_binds: AtomicU64::new(0),
+            event_stream_lowerings: AtomicU64::new(0),
+            record_report_entries: AtomicU64::new(0),
+            conditional_nll_calls: zeros(),
+            line_searches: AtomicU64::new(0),
+            line_search_noise_steps: AtomicU64::new(0),
+            line_search_first_trial_accepted: AtomicU64::new(0),
+            line_search_later_trial_accepted: AtomicU64::new(0),
+            line_search_exhausted: AtomicU64::new(0),
+            line_search_trials: AtomicU64::new(0),
+            mammillary_segment_exponentials: zeros(),
+            mammillary_response_exponentials: zeros(),
         }
     }
-    for counter in &FAILURES_BY_KIND {
-        counter.store(0, Ordering::Relaxed);
+}
+
+/// Calls `f` with the counts of every recorder counting the calling task's work.
+fn each(mut f: impl FnMut(&EngineCounters)) {
+    mantra_exec::recording::each_active(|recording| {
+        if let Some(counters) = recording.extension::<EngineCounters>() {
+            f(counters);
+        }
+    });
+}
+
+/// Counts `mantra_model`'s plan work into the recorders the work belongs to.
+fn count_plan_work(count: mantra_model::PlanCount) {
+    each(|c| {
+        match count {
+            mantra_model::PlanCount::BodyCopy => &c.plan_body_copies,
+            mantra_model::PlanCount::Compile => &c.plan_compiles,
+            mantra_model::PlanCount::DataReadScan => &c.plan_data_read_scans,
+        }
+        .fetch_add(1, Ordering::Relaxed);
+    });
+}
+
+/// Counts the solver and loop work run inside it (issue #174): see the module documentation.
+pub struct Recorder {
+    recording: Arc<mantra_exec::recording::Recording>,
+    counters: Arc<EngineCounters>,
+}
+
+impl Default for Recorder {
+    fn default() -> Self {
+        Self::new()
     }
-    for counter in MAMMILLARY_SEGMENT_EXPONENTIALS
-        .iter()
-        .chain(&MAMMILLARY_RESPONSE_EXPONENTIALS)
-    {
-        counter.store(0, Ordering::Relaxed);
+}
+
+impl Recorder {
+    pub fn new() -> Self {
+        static SINK: std::sync::Once = std::sync::Once::new();
+        SINK.call_once(|| {
+            mantra_model::set_plan_count_sink(count_plan_work);
+        });
+        let counters = Arc::new(EngineCounters::new());
+        Self {
+            recording: mantra_exec::recording::Recording::with_extension(
+                Arc::clone(&counters) as Arc<dyn std::any::Any + Send + Sync>
+            ),
+            counters,
+        }
     }
-    SUBJECT_EVALUATIONS.store(0, Ordering::Relaxed);
-    SUBJECT_EVALUATIONS_UNCONVERGED.store(0, Ordering::Relaxed);
-    CONDITIONAL_MODE_ITERATIONS.store(0, Ordering::Relaxed);
-    PREDICTOR_SEED_ATTEMPTS.store(0, Ordering::Relaxed);
-    PREDICTOR_SEED_USED.store(0, Ordering::Relaxed);
-    PREDICTOR_SEED_FALLBACK_NONFINITE.store(0, Ordering::Relaxed);
-    PREDICTOR_SEED_FALLBACK_UNAVAILABLE.store(0, Ordering::Relaxed);
-    NATIVE_SENS_CLOSURE_CALLS.store(0, Ordering::Relaxed);
-    AUTO_EXPLICIT_ATTEMPTS.store(0, Ordering::Relaxed);
-    AUTO_EXPLICIT_FALLBACKS.store(0, Ordering::Relaxed);
-    AUTO_EXPLICIT_GIVEN_UP_ON_PACE.store(0, Ordering::Relaxed);
-    AUTO_EXPLICIT_STEPS_DISCARDED.store(0, Ordering::Relaxed);
-    DIRECTIONAL_JAC_CLOSURE_CALLS.store(0, Ordering::Relaxed);
-    for counter in [
-        &COVARIATE_PLAN_BINDS,
-        &MIXTURE_CLASS_PLAN_BINDS,
-        &EVENT_STREAM_LOWERINGS,
-        &RECORD_REPORT_ENTRIES,
-        &LINE_SEARCHES,
-        &LINE_SEARCH_NOISE_STEPS,
-        &LINE_SEARCH_FIRST_TRIAL_ACCEPTED,
-        &LINE_SEARCH_LATER_TRIAL_ACCEPTED,
-        &LINE_SEARCH_EXHAUSTED,
-        &LINE_SEARCH_TRIALS,
-    ] {
-        counter.store(0, Ordering::Relaxed);
+
+    /// Runs `work`, counting it. A recorder may run several pieces of work; its counts add up.
+    pub fn run<R>(&self, work: impl FnOnce() -> R) -> R {
+        self.recording.run(work)
     }
-    for counter in &CONDITIONAL_NLL_CALLS {
-        counter.store(0, Ordering::Relaxed);
+
+    /// Every solver and loop count of this recorder's runs so far.
+    pub fn snapshot(&self) -> TelemetrySnapshot {
+        snapshot_of(&self.counters)
     }
+
+    /// The execution counts of this recorder's runs so far.
+    pub fn execution(&self) -> ExecutionTelemetry {
+        execution_of(&self.counters, &self.recording.counters())
+    }
+}
+
+/// Runs `work` with a new [`Recorder`] counting it, and returns both.
+pub fn record<R>(work: impl FnOnce() -> R) -> (R, Recorder) {
+    let recorder = Recorder::new();
+    let value = recorder.run(work);
+    (value, recorder)
+}
+
+/// Whether a recorder counts the calling task's work: a count whose inputs cost something to read
+/// gathers them only then.
+pub fn is_recording() -> bool {
+    let mut recording = false;
+    each(|_| recording = true);
+    recording
 }
 
 /// Which derivative order one subject-level conditional-objective call carried (issue #17).
@@ -327,41 +374,42 @@ impl ConditionalOrder {
 
 /// Records one subject bound to its covariate values.
 pub fn record_covariate_plan_bind() {
-    if is_enabled() {
-        COVARIATE_PLAN_BINDS.fetch_add(1, Ordering::Relaxed);
-    }
+    each(|c| {
+        c.covariate_plan_binds.fetch_add(1, Ordering::Relaxed);
+    });
 }
 
 /// Records one plan bound to a `population_mixture` class (a clone, or a recompile when the class
 /// overrides the random-effect covariance).
 pub fn record_mixture_class_plan_bind() {
-    if is_enabled() {
-        MIXTURE_CLASS_PLAN_BINDS.fetch_add(1, Ordering::Relaxed);
-    }
+    each(|c| {
+        c.mixture_class_plan_binds.fetch_add(1, Ordering::Relaxed);
+    });
 }
 
 /// Records one lowering of a subject's event stream for execution: the per-simulation clone, sort
 /// and scheduler build a prepared population would do once.
 pub fn record_event_stream_lowering() {
-    if is_enabled() {
-        EVENT_STREAM_LOWERINGS.fetch_add(1, Ordering::Relaxed);
-    }
+    each(|c| {
+        c.event_stream_lowerings.fetch_add(1, Ordering::Relaxed);
+    });
 }
 
 /// Records `entries` per-record report entries enumerated for a subject-level operator: one
 /// classified source record with its explicit zero matrix each. A report enumerates them; an
 /// optimizer's own calls should enumerate none.
 pub fn record_report_entries(entries: usize) {
-    if is_enabled() {
-        RECORD_REPORT_ENTRIES.fetch_add(entries as u64, Ordering::Relaxed);
-    }
+    each(|c| {
+        c.record_report_entries
+            .fetch_add(entries as u64, Ordering::Relaxed);
+    });
 }
 
 /// Records one subject-level conditional-objective call of the given order.
 pub fn record_conditional_nll_call(order: ConditionalOrder) {
-    if is_enabled() {
-        CONDITIONAL_NLL_CALLS[order.index()].fetch_add(1, Ordering::Relaxed);
-    }
+    each(|c| {
+        c.conditional_nll_calls[order.index()].fetch_add(1, Ordering::Relaxed);
+    });
 }
 
 /// How one conditional-mode backtracking line search ended.
@@ -381,31 +429,32 @@ pub enum LineSearchEnd {
 /// Records one conditional-mode line search. A search accepted on its first trial is the case in
 /// which evaluating several trial steps at once would have been wasted work.
 pub fn record_line_search(end: LineSearchEnd) {
-    if !is_enabled() {
-        return;
-    }
-    LINE_SEARCHES.fetch_add(1, Ordering::Relaxed);
-    match end {
-        LineSearchEnd::NoiseStep => {
-            LINE_SEARCH_NOISE_STEPS.fetch_add(1, Ordering::Relaxed);
-        }
-        LineSearchEnd::Accepted { trials } => {
-            LINE_SEARCH_TRIALS.fetch_add(trials, Ordering::Relaxed);
-            if trials == 1 {
-                LINE_SEARCH_FIRST_TRIAL_ACCEPTED.fetch_add(1, Ordering::Relaxed);
-            } else {
-                LINE_SEARCH_LATER_TRIAL_ACCEPTED.fetch_add(1, Ordering::Relaxed);
+    each(|c| {
+        c.line_searches.fetch_add(1, Ordering::Relaxed);
+        match end {
+            LineSearchEnd::NoiseStep => {
+                c.line_search_noise_steps.fetch_add(1, Ordering::Relaxed);
+            }
+            LineSearchEnd::Accepted { trials } => {
+                c.line_search_trials.fetch_add(trials, Ordering::Relaxed);
+                if trials == 1 {
+                    c.line_search_first_trial_accepted
+                        .fetch_add(1, Ordering::Relaxed);
+                } else {
+                    c.line_search_later_trial_accepted
+                        .fetch_add(1, Ordering::Relaxed);
+                }
+            }
+            LineSearchEnd::Exhausted { trials } => {
+                c.line_search_trials.fetch_add(trials, Ordering::Relaxed);
+                c.line_search_exhausted.fetch_add(1, Ordering::Relaxed);
+            }
+            LineSearchEnd::Undecided => {
+                c.line_search_trials.fetch_add(1, Ordering::Relaxed);
+                c.line_search_noise_steps.fetch_add(1, Ordering::Relaxed);
             }
         }
-        LineSearchEnd::Exhausted { trials } => {
-            LINE_SEARCH_TRIALS.fetch_add(trials, Ordering::Relaxed);
-            LINE_SEARCH_EXHAUSTED.fetch_add(1, Ordering::Relaxed);
-        }
-        LineSearchEnd::Undecided => {
-            LINE_SEARCH_TRIALS.fetch_add(1, Ordering::Relaxed);
-            LINE_SEARCH_NOISE_STEPS.fetch_add(1, Ordering::Relaxed);
-        }
-    }
+    });
 }
 
 /// A point-in-time read of the execution counters (issue #17).
@@ -437,15 +486,14 @@ pub struct ExecutionTelemetry {
     /// bind now shares the plan's body (see `plan_body_copies`).
     pub covariate_plan_binds: u64,
     /// Compiled plan bodies copied because a plan sharing one was written to
-    /// (`mantra_model::plan_body_copies`), since the last `reset`. Counted whether or not
-    /// recording is on, and by every thread of the process.
+    /// (`mantra_model::PlanCount::BodyCopy`), by the recorder's own work.
     pub plan_body_copies: u64,
-    /// Model compilations (`mantra_model::plan_compiles`), since the last `reset`: the first
-    /// one and every recompiling setter. Counted like `plan_body_copies`.
+    /// Model compilations (`mantra_model::PlanCount::Compile`): the first one and every
+    /// recompiling setter. Counted like `plan_body_copies`.
     pub plan_compiles: u64,
     /// Scans of a plan body's expressions for the covariate leaves they read
-    /// (`mantra_model::plan_data_read_scans`), since the last `reset`. A bind used to make
-    /// several; a body is now scanned once. Counted like `plan_body_copies`.
+    /// (`mantra_model::PlanCount::DataReadScan`). A bind used to make several; a body is now
+    /// scanned once. Counted like `plan_body_copies`.
     pub plan_data_read_scans: u64,
     /// Plans bound to a mixture class.
     pub mixture_class_plan_binds: u64,
@@ -470,14 +518,16 @@ pub struct ExecutionTelemetry {
     pub line_search_first_trial_acceptance: f64,
 }
 
-/// Reads the execution counters.
-pub fn execution_snapshot() -> ExecutionTelemetry {
+/// The execution counts of `c`, with the execution layer's own counts of the same recording.
+fn execution_of(
+    c: &EngineCounters,
+    regions: &mantra_exec::ExecutionCounters,
+) -> ExecutionTelemetry {
     let load = |counter: &AtomicU64| counter.load(Ordering::Relaxed);
-    let calls = |order: ConditionalOrder| load(&CONDITIONAL_NLL_CALLS[order.index()]);
-    let line_searches = load(&LINE_SEARCHES);
-    let noise_steps = load(&LINE_SEARCH_NOISE_STEPS);
-    let first = load(&LINE_SEARCH_FIRST_TRIAL_ACCEPTED);
-    let regions = mantra_exec::counters();
+    let calls = |order: ConditionalOrder| load(&c.conditional_nll_calls[order.index()]);
+    let line_searches = load(&c.line_searches);
+    let noise_steps = load(&c.line_search_noise_steps);
+    let first = load(&c.line_search_first_trial_accepted);
     ExecutionTelemetry {
         pool_builds: regions.pool_builds,
         regions_entered: regions.regions_entered,
@@ -490,15 +540,13 @@ pub fn execution_snapshot() -> ExecutionTelemetry {
         subject_tasks: regions.leaf_tasks_on(mantra_exec::Axis::Subject),
         group_tasks: regions.leaf_tasks_on(mantra_exec::Axis::Group),
         regions_inside_leaf_tasks: regions.regions_inside_leaf_tasks,
-        covariate_plan_binds: load(&COVARIATE_PLAN_BINDS),
-        plan_body_copies: mantra_model::plan_body_copies()
-            .saturating_sub(load(&PLAN_BODY_COPIES_AT_RESET)),
-        plan_compiles: mantra_model::plan_compiles().saturating_sub(load(&PLAN_COMPILES_AT_RESET)),
-        plan_data_read_scans: mantra_model::plan_data_read_scans()
-            .saturating_sub(load(&PLAN_DATA_READ_SCANS_AT_RESET)),
-        mixture_class_plan_binds: load(&MIXTURE_CLASS_PLAN_BINDS),
-        event_stream_lowerings: load(&EVENT_STREAM_LOWERINGS),
-        record_report_entries: load(&RECORD_REPORT_ENTRIES),
+        covariate_plan_binds: load(&c.covariate_plan_binds),
+        plan_body_copies: load(&c.plan_body_copies),
+        plan_compiles: load(&c.plan_compiles),
+        plan_data_read_scans: load(&c.plan_data_read_scans),
+        mixture_class_plan_binds: load(&c.mixture_class_plan_binds),
+        event_stream_lowerings: load(&c.event_stream_lowerings),
+        record_report_entries: load(&c.record_report_entries),
         conditional_nll_value_calls: calls(ConditionalOrder::Value),
         conditional_nll_gradient_calls: calls(ConditionalOrder::Gradient),
         conditional_nll_hessian_calls: calls(ConditionalOrder::Hessian),
@@ -507,27 +555,28 @@ pub fn execution_snapshot() -> ExecutionTelemetry {
         line_searches,
         line_search_noise_steps: noise_steps,
         line_search_first_trial_accepted: first,
-        line_search_later_trial_accepted: load(&LINE_SEARCH_LATER_TRIAL_ACCEPTED),
-        line_search_exhausted: load(&LINE_SEARCH_EXHAUSTED),
-        line_search_trials: load(&LINE_SEARCH_TRIALS),
+        line_search_later_trial_accepted: load(&c.line_search_later_trial_accepted),
+        line_search_exhausted: load(&c.line_search_exhausted),
+        line_search_trials: load(&c.line_search_trials),
         line_search_first_trial_acceptance: ratio(first, line_searches - noise_steps),
     }
 }
 
 /// Records one call of diffsol's native per-direction `sens` closure inside `solve_ode_segment`
-/// (issue #128 round 3). A no-op when recording is disabled.
+/// (issue #128 round 3). Counted only inside a recorder.
 pub fn record_native_sens_closure_call() {
-    if is_enabled() {
-        NATIVE_SENS_CLOSURE_CALLS.fetch_add(1, Ordering::Relaxed);
-    }
+    each(|c| {
+        c.native_sens_closure_calls.fetch_add(1, Ordering::Relaxed);
+    });
 }
 
 /// Records one call of the block-diagonal Newton preconditioner's `jac` closure inside
-/// `solve_ode_segment_directional` (issue #128 round 3). A no-op when recording is disabled.
+/// `solve_ode_segment_directional` (issue #128 round 3). Counted only inside a recorder.
 pub fn record_directional_jac_closure_call() {
-    if is_enabled() {
-        DIRECTIONAL_JAC_CLOSURE_CALLS.fetch_add(1, Ordering::Relaxed);
-    }
+    each(|c| {
+        c.directional_jac_closure_calls
+            .fetch_add(1, Ordering::Relaxed);
+    });
 }
 
 /// Which outcome a predictor-corrector seed attempt (issue #138) had for one subject evaluation.
@@ -543,22 +592,21 @@ pub enum PredictorSeedOutcome {
     FallbackUnavailable,
 }
 
-/// Records one predictor-corrector seed attempt (issue #138). A no-op when recording is disabled,
-/// same as every other counter in this module.
+/// Records one predictor-corrector seed attempt (issue #138). Counted only inside a recorder,
+/// like every other count in this module.
 pub fn record_predictor_seed_attempt(outcome: PredictorSeedOutcome) {
-    if !is_enabled() {
-        return;
-    }
-    PREDICTOR_SEED_ATTEMPTS.fetch_add(1, Ordering::Relaxed);
-    match outcome {
-        PredictorSeedOutcome::Used => PREDICTOR_SEED_USED.fetch_add(1, Ordering::Relaxed),
-        PredictorSeedOutcome::FallbackNonFinite => {
-            PREDICTOR_SEED_FALLBACK_NONFINITE.fetch_add(1, Ordering::Relaxed)
-        }
-        PredictorSeedOutcome::FallbackUnavailable => {
-            PREDICTOR_SEED_FALLBACK_UNAVAILABLE.fetch_add(1, Ordering::Relaxed)
-        }
-    };
+    each(|c| {
+        c.predictor_seed_attempts.fetch_add(1, Ordering::Relaxed);
+        match outcome {
+            PredictorSeedOutcome::Used => c.predictor_seed_used.fetch_add(1, Ordering::Relaxed),
+            PredictorSeedOutcome::FallbackNonFinite => c
+                .predictor_seed_fallback_nonfinite
+                .fetch_add(1, Ordering::Relaxed),
+            PredictorSeedOutcome::FallbackUnavailable => c
+                .predictor_seed_fallback_unavailable
+                .fetch_add(1, Ordering::Relaxed),
+        };
+    });
 }
 
 /// The generator dimensions the mammillary matrix-exponential counters keep apart; a larger
@@ -567,10 +615,6 @@ const EXPONENTIAL_DIMENSIONS: usize = 65;
 // Issue #92: matrix exponentials formed by `mammillary_linear`'s inferred backend, by the
 // dimension of the augmented generator, for a segment step and for an absorption-history
 // response.
-static MAMMILLARY_SEGMENT_EXPONENTIALS: [AtomicU64; EXPONENTIAL_DIMENSIONS] =
-    [ZERO_COUNTER; EXPONENTIAL_DIMENSIONS];
-static MAMMILLARY_RESPONSE_EXPONENTIALS: [AtomicU64; EXPONENTIAL_DIMENSIONS] =
-    [ZERO_COUNTER; EXPONENTIAL_DIMENSIONS];
 
 /// What one matrix exponential of the mammillary matrix-exponential backend was formed for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -584,15 +628,14 @@ pub(crate) enum ExponentialUse {
 /// Records one matrix exponential of a `dimension`-square generator formed by the mammillary
 /// matrix-exponential backend.
 pub(crate) fn record_mammillary_exponential(purpose: ExponentialUse, dimension: usize) {
-    if !is_enabled() {
-        return;
-    }
-    let bucket = dimension.min(EXPONENTIAL_DIMENSIONS - 1);
-    let counters = match purpose {
-        ExponentialUse::Segment => &MAMMILLARY_SEGMENT_EXPONENTIALS,
-        ExponentialUse::AbsorptionResponse => &MAMMILLARY_RESPONSE_EXPONENTIALS,
-    };
-    counters[bucket].fetch_add(1, Ordering::Relaxed);
+    each(|c| {
+        let bucket = dimension.min(EXPONENTIAL_DIMENSIONS - 1);
+        let counters = match purpose {
+            ExponentialUse::Segment => &c.mammillary_segment_exponentials,
+            ExponentialUse::AbsorptionResponse => &c.mammillary_response_exponentials,
+        };
+        counters[bucket].fetch_add(1, Ordering::Relaxed);
+    });
 }
 
 /// Matrix exponentials one kernel backend formed at one generator dimension (issue #92).
@@ -609,11 +652,11 @@ pub struct MatrixExponentialTelemetry {
     pub exponentials: u64,
 }
 
-fn mammillary_exponential_rows() -> Vec<MatrixExponentialTelemetry> {
+fn mammillary_exponential_rows(c: &EngineCounters) -> Vec<MatrixExponentialTelemetry> {
     let mut rows = Vec::new();
     for (purpose, counters) in [
-        ("segment", &MAMMILLARY_SEGMENT_EXPONENTIALS),
-        ("absorption_response", &MAMMILLARY_RESPONSE_EXPONENTIALS),
+        ("segment", &c.mammillary_segment_exponentials),
+        ("absorption_response", &c.mammillary_response_exponentials),
     ] {
         for (dimension, counter) in counters.iter().enumerate() {
             let exponentials = counter.load(Ordering::Relaxed);
@@ -633,25 +676,25 @@ fn mammillary_exponential_rows() -> Vec<MatrixExponentialTelemetry> {
 
 /// Records the explicit attempt of one `Auto` solve, and whether it fell back.
 pub(crate) fn record_auto_explicit_attempt(fell_back: bool) {
-    if !is_enabled() {
-        return;
-    }
-    AUTO_EXPLICIT_ATTEMPTS.fetch_add(1, Ordering::Relaxed);
-    if fell_back {
-        AUTO_EXPLICIT_FALLBACKS.fetch_add(1, Ordering::Relaxed);
-    }
+    each(|c| {
+        c.auto_explicit_attempts.fetch_add(1, Ordering::Relaxed);
+        if fell_back {
+            c.auto_explicit_fallbacks.fetch_add(1, Ordering::Relaxed);
+        }
+    });
 }
 
 /// Records the steps an explicit attempt had taken when its drive stopped it, for its pace or
 /// for its budget.
 pub(crate) fn record_auto_explicit_steps_discarded(steps: usize, for_its_pace: bool) {
-    if !is_enabled() {
-        return;
-    }
-    AUTO_EXPLICIT_STEPS_DISCARDED.fetch_add(steps as u64, Ordering::Relaxed);
-    if for_its_pace {
-        AUTO_EXPLICIT_GIVEN_UP_ON_PACE.fetch_add(1, Ordering::Relaxed);
-    }
+    each(|c| {
+        c.auto_explicit_steps_discarded
+            .fetch_add(steps as u64, Ordering::Relaxed);
+        if for_its_pace {
+            c.auto_explicit_given_up_on_pace
+                .fetch_add(1, Ordering::Relaxed);
+        }
+    });
 }
 
 /// The diffsol-side counters for one segment solve, as read from `OdeSolverStatistics` and the
@@ -700,50 +743,50 @@ pub fn record_segment_solve(
     statistics: SegmentSolveStatistics,
     construction_wall_time_ns: u64,
 ) {
-    if !is_enabled() {
-        return;
-    }
-    let i = order.index();
-    match statistics.failure {
-        None => SOLVES[i].fetch_add(1, Ordering::Relaxed),
-        Some(kind) => {
-            FAILURES_BY_KIND[failure_index(kind)].fetch_add(1, Ordering::Relaxed);
-            FAILED_SOLVES[i].fetch_add(1, Ordering::Relaxed)
-        }
-    };
-    RHS_EVALUATIONS[i].fetch_add(statistics.rhs_evaluations, Ordering::Relaxed);
-    JACOBIAN_EVALUATIONS[i].fetch_add(statistics.jacobian_evaluations, Ordering::Relaxed);
-    JACOBIAN_PRODUCTS[i].fetch_add(statistics.jacobian_products, Ordering::Relaxed);
-    BACK_SOLVES[i].fetch_add(statistics.back_solves, Ordering::Relaxed);
-    DOMAIN_ROLLBACKS[i].fetch_add(statistics.domain_rollbacks, Ordering::Relaxed);
-    AUGMENTED_STATE_WIDTH_SUM[i].fetch_add(augmented_state_width as u64, Ordering::Relaxed);
-    SEGMENT_TARGETS[i].fetch_add(targets as u64, Ordering::Relaxed);
-    CONSTRUCTION_WALL_TIME_NS[i].fetch_add(construction_wall_time_ns, Ordering::Relaxed);
-    STEPS[i].fetch_add(statistics.steps, Ordering::Relaxed);
-    ERROR_TEST_FAILURES[i].fetch_add(statistics.error_test_failures, Ordering::Relaxed);
-    NEWTON_ITERATIONS[i].fetch_add(statistics.newton_iterations, Ordering::Relaxed);
-    NEWTON_FAILURES[i].fetch_add(statistics.newton_failures, Ordering::Relaxed);
-    LU_SETUPS[i].fetch_add(statistics.linear_solver_setups, Ordering::Relaxed);
-    LU_SETUPS_FROM_CONVERGENCE_FAIL[i].fetch_add(
-        statistics.linear_solver_setups_from_convergence_fail,
-        Ordering::Relaxed,
-    );
-    LU_SETUPS_FROM_ERROR_TEST_FAIL[i].fetch_add(
-        statistics.linear_solver_setups_from_error_test_fail,
-        Ordering::Relaxed,
-    );
+    each(|c| {
+        let i = order.index();
+        match statistics.failure {
+            None => c.solves[i].fetch_add(1, Ordering::Relaxed),
+            Some(kind) => {
+                c.failures_by_kind[failure_index(kind)].fetch_add(1, Ordering::Relaxed);
+                c.failed_solves[i].fetch_add(1, Ordering::Relaxed)
+            }
+        };
+        c.rhs_evaluations[i].fetch_add(statistics.rhs_evaluations, Ordering::Relaxed);
+        c.jacobian_evaluations[i].fetch_add(statistics.jacobian_evaluations, Ordering::Relaxed);
+        c.jacobian_products[i].fetch_add(statistics.jacobian_products, Ordering::Relaxed);
+        c.back_solves[i].fetch_add(statistics.back_solves, Ordering::Relaxed);
+        c.domain_rollbacks[i].fetch_add(statistics.domain_rollbacks, Ordering::Relaxed);
+        c.augmented_state_width_sum[i].fetch_add(augmented_state_width as u64, Ordering::Relaxed);
+        c.segment_targets[i].fetch_add(targets as u64, Ordering::Relaxed);
+        c.construction_wall_time_ns[i].fetch_add(construction_wall_time_ns, Ordering::Relaxed);
+        c.steps[i].fetch_add(statistics.steps, Ordering::Relaxed);
+        c.error_test_failures[i].fetch_add(statistics.error_test_failures, Ordering::Relaxed);
+        c.newton_iterations[i].fetch_add(statistics.newton_iterations, Ordering::Relaxed);
+        c.newton_failures[i].fetch_add(statistics.newton_failures, Ordering::Relaxed);
+        c.lu_setups[i].fetch_add(statistics.linear_solver_setups, Ordering::Relaxed);
+        c.lu_setups_from_convergence_fail[i].fetch_add(
+            statistics.linear_solver_setups_from_convergence_fail,
+            Ordering::Relaxed,
+        );
+        c.lu_setups_from_error_test_fail[i].fetch_add(
+            statistics.linear_solver_setups_from_error_test_fail,
+            Ordering::Relaxed,
+        );
+    });
 }
 
 /// Records one completed conditional-mode (empirical-Bayes) search for one subject.
 pub fn record_subject_evaluation(iterations: usize, converged: bool) {
-    if !is_enabled() {
-        return;
-    }
-    SUBJECT_EVALUATIONS.fetch_add(1, Ordering::Relaxed);
-    if !converged {
-        SUBJECT_EVALUATIONS_UNCONVERGED.fetch_add(1, Ordering::Relaxed);
-    }
-    CONDITIONAL_MODE_ITERATIONS.fetch_add(iterations as u64, Ordering::Relaxed);
+    each(|c| {
+        c.subject_evaluations.fetch_add(1, Ordering::Relaxed);
+        if !converged {
+            c.subject_evaluations_unconverged
+                .fetch_add(1, Ordering::Relaxed);
+        }
+        c.conditional_mode_iterations
+            .fetch_add(iterations as u64, Ordering::Relaxed);
+    });
 }
 
 /// Per-derivative-order totals plus the derived per-solve means that make them readable.
@@ -871,9 +914,9 @@ fn ratio(numerator: u64, denominator: u64) -> f64 {
     }
 }
 
-/// Reads every counter. Safe to call while recording is on, though a concurrent evaluation makes
+/// Every count of `c`. Safe to take while the recorder runs, though a concurrent evaluation makes
 /// the individual counters mutually slightly stale.
-pub fn snapshot() -> TelemetrySnapshot {
+fn snapshot_of(c: &EngineCounters) -> TelemetrySnapshot {
     let mut by_order = Vec::with_capacity(ORDER_COUNT);
     let mut total_segment_solves = 0;
     let mut total_bdf_steps = 0;
@@ -889,57 +932,58 @@ pub fn snapshot() -> TelemetrySnapshot {
     ] {
         let i = order.index();
         let load = |c: &[AtomicU64; ORDER_COUNT]| c[i].load(Ordering::Relaxed);
-        let solves = load(&SOLVES);
-        let steps = load(&STEPS);
-        let error_test_failures = load(&ERROR_TEST_FAILURES);
-        let newton_iterations = load(&NEWTON_ITERATIONS);
+        let solves = load(&c.solves);
+        let steps = load(&c.steps);
+        let error_test_failures = load(&c.error_test_failures);
+        let newton_iterations = load(&c.newton_iterations);
         total_segment_solves += solves;
         total_bdf_steps += steps;
         by_order.push(OrderTelemetry {
             order: order.label().to_string(),
             solves,
-            segment_targets: load(&SEGMENT_TARGETS),
+            segment_targets: load(&c.segment_targets),
             steps,
             error_test_failures,
             newton_iterations,
-            newton_failures: load(&NEWTON_FAILURES),
-            linear_solver_setups: load(&LU_SETUPS),
-            linear_solver_setups_from_convergence_fail: load(&LU_SETUPS_FROM_CONVERGENCE_FAIL),
-            linear_solver_setups_from_error_test_fail: load(&LU_SETUPS_FROM_ERROR_TEST_FAIL),
-            mean_augmented_state_width: ratio(load(&AUGMENTED_STATE_WIDTH_SUM), solves),
+            newton_failures: load(&c.newton_failures),
+            linear_solver_setups: load(&c.lu_setups),
+            linear_solver_setups_from_convergence_fail: load(&c.lu_setups_from_convergence_fail),
+            linear_solver_setups_from_error_test_fail: load(&c.lu_setups_from_error_test_fail),
+            mean_augmented_state_width: ratio(load(&c.augmented_state_width_sum), solves),
             mean_steps_per_solve: ratio(steps, solves),
-            mean_targets_per_solve: ratio(load(&SEGMENT_TARGETS), solves),
-            construction_wall_time_ns: load(&CONSTRUCTION_WALL_TIME_NS),
-            mean_construction_wall_time_ns: ratio(load(&CONSTRUCTION_WALL_TIME_NS), solves),
+            mean_targets_per_solve: ratio(load(&c.segment_targets), solves),
+            construction_wall_time_ns: load(&c.construction_wall_time_ns),
+            mean_construction_wall_time_ns: ratio(load(&c.construction_wall_time_ns), solves),
             // Steps here are *accepted* steps; error-test failures are rejected trial steps that
             // also ran the corrector, so the denominator is their sum.
             mean_newton_iterations_per_step: ratio(newton_iterations, steps + error_test_failures),
             error_test_failure_rate: ratio(error_test_failures, steps + error_test_failures),
-            rhs_evaluations: load(&RHS_EVALUATIONS),
-            jacobian_evaluations: load(&JACOBIAN_EVALUATIONS),
-            jacobian_products: load(&JACOBIAN_PRODUCTS),
-            back_solves: load(&BACK_SOLVES),
-            domain_rollbacks: load(&DOMAIN_ROLLBACKS),
-            failed_solves: load(&FAILED_SOLVES),
+            rhs_evaluations: load(&c.rhs_evaluations),
+            jacobian_evaluations: load(&c.jacobian_evaluations),
+            jacobian_products: load(&c.jacobian_products),
+            back_solves: load(&c.back_solves),
+            domain_rollbacks: load(&c.domain_rollbacks),
+            failed_solves: load(&c.failed_solves),
         });
     }
-    let subject_evaluations = SUBJECT_EVALUATIONS.load(Ordering::Relaxed);
-    let conditional_mode_iterations = CONDITIONAL_MODE_ITERATIONS.load(Ordering::Relaxed);
-    let predictor_seed_attempts = PREDICTOR_SEED_ATTEMPTS.load(Ordering::Relaxed);
-    let predictor_seed_used = PREDICTOR_SEED_USED.load(Ordering::Relaxed);
+    let subject_evaluations = c.subject_evaluations.load(Ordering::Relaxed);
+    let conditional_mode_iterations = c.conditional_mode_iterations.load(Ordering::Relaxed);
+    let predictor_seed_attempts = c.predictor_seed_attempts.load(Ordering::Relaxed);
+    let predictor_seed_used = c.predictor_seed_used.load(Ordering::Relaxed);
     let predictor_seed_fallback_nonfinite =
-        PREDICTOR_SEED_FALLBACK_NONFINITE.load(Ordering::Relaxed);
-    let predictor_seed_fallback_unavailable =
-        PREDICTOR_SEED_FALLBACK_UNAVAILABLE.load(Ordering::Relaxed);
-    let native_sens_closure_calls = NATIVE_SENS_CLOSURE_CALLS.load(Ordering::Relaxed);
-    let directional_jac_closure_calls = DIRECTIONAL_JAC_CLOSURE_CALLS.load(Ordering::Relaxed);
+        c.predictor_seed_fallback_nonfinite.load(Ordering::Relaxed);
+    let predictor_seed_fallback_unavailable = c
+        .predictor_seed_fallback_unavailable
+        .load(Ordering::Relaxed);
+    let native_sens_closure_calls = c.native_sens_closure_calls.load(Ordering::Relaxed);
+    let directional_jac_closure_calls = c.directional_jac_closure_calls.load(Ordering::Relaxed);
     let first_solves = by_order[SolveOrder::First.index()].solves;
     let directional_solves = by_order[SolveOrder::Directional.index()].solves;
     TelemetrySnapshot {
         schema_version: TELEMETRY_SNAPSHOT_SCHEMA.to_string(),
         by_order,
         subject_evaluations,
-        subject_evaluations_unconverged: SUBJECT_EVALUATIONS_UNCONVERGED.load(Ordering::Relaxed),
+        subject_evaluations_unconverged: c.subject_evaluations_unconverged.load(Ordering::Relaxed),
         conditional_mode_iterations,
         mean_conditional_mode_iterations: ratio(conditional_mode_iterations, subject_evaluations),
         total_segment_solves,
@@ -959,12 +1003,12 @@ pub fn snapshot() -> TelemetrySnapshot {
             directional_jac_closure_calls,
             directional_solves,
         ),
-        auto_explicit_attempts: AUTO_EXPLICIT_ATTEMPTS.load(Ordering::Relaxed),
-        auto_explicit_fallbacks: AUTO_EXPLICIT_FALLBACKS.load(Ordering::Relaxed),
-        auto_explicit_given_up_on_pace: AUTO_EXPLICIT_GIVEN_UP_ON_PACE.load(Ordering::Relaxed),
-        auto_explicit_steps_discarded: AUTO_EXPLICIT_STEPS_DISCARDED.load(Ordering::Relaxed),
+        auto_explicit_attempts: c.auto_explicit_attempts.load(Ordering::Relaxed),
+        auto_explicit_fallbacks: c.auto_explicit_fallbacks.load(Ordering::Relaxed),
+        auto_explicit_given_up_on_pace: c.auto_explicit_given_up_on_pace.load(Ordering::Relaxed),
+        auto_explicit_steps_discarded: c.auto_explicit_steps_discarded.load(Ordering::Relaxed),
         solver_failures: {
-            let load = |kind| FAILURES_BY_KIND[failure_index(kind)].load(Ordering::Relaxed);
+            let load = |kind| c.failures_by_kind[failure_index(kind)].load(Ordering::Relaxed);
             SolverFailureCounts {
                 singular_stage_matrix: load(OdeSolverFailureKind::SingularStageMatrix),
                 minimum_step_size_reached: load(OdeSolverFailureKind::MinimumStepSizeReached),
@@ -974,29 +1018,8 @@ pub fn snapshot() -> TelemetrySnapshot {
                 other: load(OdeSolverFailureKind::Other),
             }
         },
-        matrix_exponential_propagations: mammillary_exponential_rows(),
+        matrix_exponential_propagations: mammillary_exponential_rows(c),
     }
-}
-
-/// Guards the process-global counters above so tests that call `enable`/`reset`/`snapshot` don't
-/// race each other — used by this module's own tests, by `ode::tests`' batching-regression tests
-/// (issue #124), and by `occasion_execution::tests`' `generic_ode` occasion-aware tests (issue
-/// #173), which are the only other places in this crate that touch telemetry state.
-#[cfg(test)]
-pub(crate) static TEST_SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
-/// Locks [`TEST_SERIAL`], recovering from a poisoned mutex instead of panicking (issue #173): a
-/// single unrelated test panic while holding the guard used to poison it permanently, so every
-/// later test in the same run that took the guard purely defensively (never touching the counters
-/// itself) panicked too — turning one real failure into a cascade of unrelated-looking ones. The
-/// counters this guards are already only ever read/written under the lock, so inheriting a
-/// possibly-torn state from a panicked holder is a non-issue: the next caller's own `reset()`
-/// clears it before use.
-#[cfg(test)]
-pub(crate) fn test_guard() -> std::sync::MutexGuard<'static, ()> {
-    TEST_SERIAL
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 #[cfg(test)]
@@ -1012,13 +1035,12 @@ mod tests {
     }
 
     #[test]
-    fn disabled_recording_leaves_every_counter_at_zero() {
-        let _guard = test_guard();
-        reset();
-        disable();
+    fn work_outside_every_recorder_is_not_counted() {
+        let recorder = Recorder::new();
         record_segment_solve(SolveOrder::Second, 14, 1, stats(200, 400), 1_000);
         record_subject_evaluation(6, true);
-        let snap = snapshot();
+        assert!(!is_recording());
+        let snap = recorder.snapshot();
         assert_eq!(snap.total_segment_solves, 0);
         assert_eq!(snap.total_bdf_steps, 0);
         assert_eq!(snap.subject_evaluations, 0);
@@ -1030,31 +1052,30 @@ mod tests {
 
     #[test]
     fn snapshot_separates_orders_and_derives_the_newton_discriminator() {
-        let _guard = test_guard();
-        reset();
-        enable();
-        // Two second-order solves: 100 accepted steps and 25 rejected, 250 Newton iterations.
-        for _ in 0..2 {
-            record_segment_solve(
-                SolveOrder::Second,
-                14,
-                1,
-                SegmentSolveStatistics {
-                    steps: 50,
-                    error_test_failures: 12,
-                    newton_iterations: 125,
-                    ..Default::default()
-                },
-                3_000,
-            );
-        }
-        // One higher-order solve on a batched run of 3 targets.
-        record_segment_solve(SolveOrder::Higher, 420, 3, stats(180, 200), 500);
-        record_subject_evaluation(6, true);
-        record_subject_evaluation(200, false);
-        disable();
+        let ((), recorder) = record(|| {
+            assert!(is_recording());
+            // Two second-order solves: 100 accepted steps and 25 rejected, 250 Newton iterations.
+            for _ in 0..2 {
+                record_segment_solve(
+                    SolveOrder::Second,
+                    14,
+                    1,
+                    SegmentSolveStatistics {
+                        steps: 50,
+                        error_test_failures: 12,
+                        newton_iterations: 125,
+                        ..Default::default()
+                    },
+                    3_000,
+                );
+            }
+            // One higher-order solve on a batched run of 3 targets.
+            record_segment_solve(SolveOrder::Higher, 420, 3, stats(180, 200), 500);
+            record_subject_evaluation(6, true);
+            record_subject_evaluation(200, false);
+        });
 
-        let snap = snapshot();
+        let snap = recorder.snapshot();
         let second = &snap.by_order[SolveOrder::Second.index()];
         assert_eq!(second.solves, 2);
         assert_eq!(second.steps, 100);
@@ -1084,27 +1105,170 @@ mod tests {
         assert_eq!(snap.subject_evaluations_unconverged, 1);
         assert_eq!(snap.conditional_mode_iterations, 206);
         assert_eq!(snap.mean_conditional_mode_iterations, 103.0);
-        reset();
     }
 
+    /// A recorder inside another counts what runs inside it, and the outer one counts that too; a
+    /// recorder run again keeps adding.
     #[test]
-    fn reset_clears_counters_but_not_the_enabled_flag() {
-        let _guard = test_guard();
-        reset();
-        enable();
-        record_segment_solve(SolveOrder::First, 6, 1, stats(10, 20), 2_000);
-        assert_eq!(snapshot().total_bdf_steps, 10);
+    fn nested_recorders_add_up() {
+        let outer = Recorder::new();
+        let inner = Recorder::new();
+        outer.run(|| {
+            record_segment_solve(SolveOrder::First, 6, 1, stats(10, 20), 2_000);
+            inner.run(|| record_segment_solve(SolveOrder::First, 6, 1, stats(5, 5), 0));
+        });
+        inner.run(|| record_segment_solve(SolveOrder::First, 6, 1, stats(1, 1), 0));
+        assert_eq!(outer.snapshot().total_bdf_steps, 15);
+        assert_eq!(inner.snapshot().total_bdf_steps, 6);
         assert_eq!(
-            snapshot().by_order[SolveOrder::First.index()].construction_wall_time_ns,
+            outer.snapshot().by_order[SolveOrder::First.index()].construction_wall_time_ns,
             2_000
         );
-        reset();
-        assert_eq!(snapshot().total_bdf_steps, 0);
+    }
+
+    /// Plan work reported by `mantra_model` reaches the recorder that runs it, and no other: a
+    /// compile recorded while other threads compile unrecorded counts what the same compile
+    /// counts alone.
+    #[test]
+    fn plan_compilations_are_counted_by_the_recorder_that_runs_them() {
+        let model = mantra_model::load_model_package(include_bytes!(
+            "../../../fixtures/one_compartment_oral.model.json"
+        ))
+        .unwrap()
+        .package;
+        let alone = record(|| model.compile().unwrap())
+            .1
+            .execution()
+            .plan_compiles;
+        assert!(alone > 0);
+        let stop = std::sync::atomic::AtomicBool::new(false);
+        let unrecorded = AtomicU64::new(0);
+        let beside = Recorder::new();
+        let recorded = std::thread::scope(|threads| {
+            for _ in 0..3 {
+                threads.spawn(|| {
+                    while !stop.load(Ordering::SeqCst) {
+                        model.compile().unwrap();
+                        unrecorded.fetch_add(1, Ordering::SeqCst);
+                    }
+                });
+            }
+            let (_, recorder) = record(|| {
+                for _ in 0..20 {
+                    model.compile().unwrap();
+                }
+                // The unrecorded compiles ran while this recorder was counting.
+                while unrecorded.load(Ordering::SeqCst) < 3 {
+                    std::thread::yield_now();
+                }
+            });
+            stop.store(true, Ordering::SeqCst);
+            recorder
+        });
+        assert_eq!(recorded.execution().plan_compiles, 20 * alone);
+        assert_eq!(beside.execution().plan_compiles, 0);
+    }
+
+    /// The `--solver-telemetry` document (`mantra.solver-telemetry/v1alpha1`): its keys are its
+    /// contract, so a change to them is a change of the schema version, never a side effect.
+    #[test]
+    fn the_solver_telemetry_document_keeps_its_keys() {
+        let document = serde_json::to_value(Recorder::new().snapshot()).unwrap();
+        // Sorted on both sides: the keys are the contract, their order in the file is not.
+        let keys = |value: &serde_json::Value| -> Vec<String> {
+            let mut keys: Vec<String> = value.as_object().unwrap().keys().cloned().collect();
+            keys.sort();
+            keys
+        };
+        let sorted = |expected: &[&str]| -> Vec<String> {
+            let mut expected: Vec<String> = expected.iter().map(|key| key.to_string()).collect();
+            expected.sort();
+            expected
+        };
         assert_eq!(
-            snapshot().by_order[SolveOrder::First.index()].construction_wall_time_ns,
-            0
+            keys(&document),
+            sorted(&[
+                "schema_version",
+                "by_order",
+                "subject_evaluations",
+                "subject_evaluations_unconverged",
+                "conditional_mode_iterations",
+                "mean_conditional_mode_iterations",
+                "total_segment_solves",
+                "total_bdf_steps",
+                "predictor_seed_attempts",
+                "predictor_seed_used",
+                "predictor_seed_fallback_nonfinite",
+                "predictor_seed_fallback_unavailable",
+                "predictor_seed_fallback_rate",
+                "native_sens_closure_calls",
+                "directional_jac_closure_calls",
+                "mean_native_sens_closure_calls_per_solve",
+                "mean_directional_jac_closure_calls_per_solve",
+                "auto_explicit_attempts",
+                "auto_explicit_fallbacks",
+                "auto_explicit_given_up_on_pace",
+                "auto_explicit_steps_discarded",
+                "solver_failures",
+            ])
         );
-        assert!(is_enabled());
-        disable();
+        assert_eq!(document["schema_version"], TELEMETRY_SNAPSHOT_SCHEMA);
+        let rows = document["by_order"].as_array().unwrap();
+        let orders: Vec<&str> = rows
+            .iter()
+            .map(|row| row["order"].as_str().unwrap())
+            .collect();
+        assert_eq!(
+            orders,
+            [
+                "value",
+                "first",
+                "second",
+                "higher",
+                "directional",
+                "adjoint",
+                "conditional_mode_directional",
+                "hessian_vector"
+            ]
+        );
+        assert_eq!(
+            keys(&rows[0]),
+            sorted(&[
+                "order",
+                "solves",
+                "segment_targets",
+                "steps",
+                "error_test_failures",
+                "newton_iterations",
+                "newton_failures",
+                "linear_solver_setups",
+                "linear_solver_setups_from_convergence_fail",
+                "linear_solver_setups_from_error_test_fail",
+                "mean_augmented_state_width",
+                "mean_steps_per_solve",
+                "mean_targets_per_solve",
+                "mean_newton_iterations_per_step",
+                "error_test_failure_rate",
+                "construction_wall_time_ns",
+                "mean_construction_wall_time_ns",
+                "rhs_evaluations",
+                "jacobian_evaluations",
+                "jacobian_products",
+                "back_solves",
+                "domain_rollbacks",
+                "failed_solves",
+            ])
+        );
+        assert_eq!(
+            keys(&document["solver_failures"]),
+            sorted(&[
+                "singular_stage_matrix",
+                "minimum_step_size_reached",
+                "step_budget_exceeded",
+                "nonlinear_solver_diverged",
+                "non_finite_state",
+                "other",
+            ])
+        );
     }
 }

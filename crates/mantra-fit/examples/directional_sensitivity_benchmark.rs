@@ -75,17 +75,17 @@ fn benchmark_fixture(
     };
     let policy = integrator();
 
-    telemetry::reset();
-    telemetry::enable();
-    let mean_wall_time_us = time_repeated(
-        || {
-            simulate_subject_with_sensitivities(plan, subject, eta, policy)
-                .expect("dense sensitivity solve");
-        },
-        REPEATS,
-    );
-    let snapshot = telemetry::snapshot();
-    telemetry::disable();
+    let recorder = telemetry::Recorder::new();
+    let mean_wall_time_us = recorder.run(|| {
+        time_repeated(
+            || {
+                simulate_subject_with_sensitivities(plan, subject, eta, policy)
+                    .expect("dense sensitivity solve");
+            },
+            REPEATS,
+        )
+    });
+    let snapshot = recorder.snapshot();
     let order = snapshot
         .by_order
         .iter()
@@ -103,23 +103,23 @@ fn benchmark_fixture(
     // round's scope (see module doc). Not a special/degenerate direction: every component is
     // nonzero, so every parameter's own JVP contribution is actually exercised.
     let direction = vec![1.0; dimension];
-    telemetry::reset();
-    telemetry::enable();
-    let mean_wall_time_us_directional = time_repeated(
-        || {
-            simulate_subject_with_directional_sensitivities(
-                plan,
-                subject,
-                eta,
-                std::slice::from_ref(&direction),
-                policy,
-            )
-            .expect("directional k=1 solve");
-        },
-        REPEATS,
-    );
-    let snapshot = telemetry::snapshot();
-    telemetry::disable();
+    let recorder = telemetry::Recorder::new();
+    let mean_wall_time_us_directional = recorder.run(|| {
+        time_repeated(
+            || {
+                simulate_subject_with_directional_sensitivities(
+                    plan,
+                    subject,
+                    eta,
+                    std::slice::from_ref(&direction),
+                    policy,
+                )
+                .expect("directional k=1 solve");
+            },
+            REPEATS,
+        )
+    });
+    let snapshot = recorder.snapshot();
     let order = snapshot
         .by_order
         .iter()

@@ -224,11 +224,8 @@ fn rosenbrock() -> GenericOdeSolverPolicy {
 
 /// Runs `pass` and returns it with the steps and the Newton convergence failures it took.
 fn counted<R>(pass: impl FnOnce() -> R) -> (R, u64, u64) {
-    telemetry::enable();
-    telemetry::reset();
-    let result = pass();
-    let snapshot = telemetry::snapshot();
-    telemetry::disable();
+    let (result, recorder) = telemetry::record(pass);
+    let snapshot = recorder.snapshot();
     (
         result,
         snapshot.by_order.iter().map(|order| order.steps).sum(),
@@ -240,14 +237,8 @@ fn counted<R>(pass: impl FnOnce() -> R) -> (R, u64, u64) {
     )
 }
 
-/// Telemetry is one process-wide switch.
-static TELEMETRY: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
 #[test]
 fn a_fourth_order_solve_whose_newton_iteration_fails_is_solved_on_the_exact_matrix() {
-    let _held = TELEMETRY
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
     // The subject of the issue. On the block-diagonal matrix alone its pass takes 84 retries in
     // 2,812 steps: one every thirty-three steps, each followed by a step 0.3 times as long.
     let (plan, subject) = (plan(1.0), late_sampled());
@@ -271,9 +262,6 @@ fn a_fourth_order_solve_whose_newton_iteration_fails_is_solved_on_the_exact_matr
 
 #[test]
 fn a_fourth_order_solve_stays_inside_its_step_budget_as_binding_gets_faster() {
-    let _held = TELEMETRY
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
     // On the block-diagonal matrix this subject's pass exceeds its 5,000 steps at every one of
     // these speeds. The step count must not grow with the speed.
     let mut taken = Vec::new();
@@ -352,9 +340,6 @@ fn a_first_order_solve_shrinks_its_step_as_often_as_a_transition_needs() {
 
 #[test]
 fn a_directional_solve_needs_no_exact_matrix_as_binding_gets_faster() {
-    let _held = TELEMETRY
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
     // The directional solves run Newton on the block-diagonal matrix alone. What it leaves out
     // there is one level deep, and the iteration absorbs it: the late-sampled subject meets
     // Newton failures at every speed and its step count does not grow with them.

@@ -868,13 +868,14 @@ struct Report {
     runs: Vec<RunResult>,
 }
 
-fn order_telemetry(order_label: &str) -> telemetry::OrderTelemetry {
+fn order_telemetry(recorder: &telemetry::Recorder, order_label: &str) -> telemetry::OrderTelemetry {
     let telemetry_label = match order_label {
         "second_order" => "second",
         "higher_order" => "higher",
         other => unreachable!("unknown order label {other}"),
     };
-    telemetry::snapshot()
+    recorder
+        .snapshot()
         .by_order
         .into_iter()
         .find(|entry| entry.order == telemetry_label)
@@ -932,15 +933,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         continue;
                     }
                     let policy = policy_for(order, method);
-                    telemetry::reset();
-                    telemetry::enable();
-                    let single = $run_once(policy);
-                    telemetry::disable();
+                    let recorder = telemetry::Recorder::new();
+                    let single = recorder.run(|| $run_once(policy));
 
                     let (ok, error, pred, grad, hess, telem) = match &single {
                         Ok(value) => {
                             let (pred, grad, hess) = $extract(value);
-                            (true, None, Some(pred), grad, hess, Some(order_telemetry(order)))
+                            (true, None, Some(pred), grad, hess, Some(order_telemetry(&recorder, order)))
                         }
                         Err(e) => (false, Some(e.to_string()), None, None, None, None),
                     };

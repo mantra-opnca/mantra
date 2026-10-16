@@ -1,7 +1,4 @@
 //! The execution counters of `mantra_engine::telemetry` (issue #17, stage 0).
-//!
-//! Telemetry is process-global, so this file holds exactly one test: an integration test binary is
-//! its own process, and a single test in it cannot be counted into by another.
 
 use mantra_data::{compile_event_document, load_event_document, SegmentedPopulation};
 use mantra_engine::{evaluate_population, telemetry};
@@ -25,11 +22,7 @@ fn population(relative: &str) -> SegmentedPopulation {
 }
 
 fn counted(operation: impl FnOnce()) -> telemetry::ExecutionTelemetry {
-    telemetry::reset();
-    telemetry::enable();
-    operation();
-    telemetry::disable();
-    telemetry::execution_snapshot()
+    telemetry::record(operation).1.execution()
 }
 
 #[test]
@@ -42,10 +35,10 @@ fn execution_counters_count_what_an_evaluation_repeats() {
         ..RuntimePolicy::default()
     };
 
-    // Off by default: an evaluation leaves every counter at zero.
-    telemetry::reset();
+    // An evaluation no recorder runs is counted by none.
+    let silent = telemetry::Recorder::new();
     evaluate_population(&oral, &oral_population, &pooled).unwrap();
-    let silent = telemetry::execution_snapshot();
+    let silent = silent.execution();
     assert_eq!(silent.pool_builds, 0);
     assert_eq!(silent.event_stream_lowerings, 0);
     assert_eq!(silent.conditional_nll_hessian_calls, 0);
@@ -154,12 +147,4 @@ fn execution_counters_count_what_an_evaluation_repeats() {
         evaluate_population(&mixture, &oral_population, &pooled).unwrap();
     });
     assert_eq!(classes.mixture_class_plan_binds, 2 * subjects);
-
-    // `reset` clears them.
-    telemetry::reset();
-    assert_eq!(
-        telemetry::execution_snapshot().event_stream_lowerings,
-        0,
-        "reset must clear the execution counters"
-    );
 }

@@ -2274,22 +2274,25 @@ pub fn execute(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
     };
     let frontend: &dyn Frontend = if reporter.is_on() { &guarded } else { frontend };
     let solver_telemetry = cli.solver_telemetry.clone();
-    if solver_telemetry.is_some() {
-        engine::telemetry::reset();
-        engine::telemetry::enable();
-    }
-    let outcome = match reporter.observer() {
+    // The command's own work is what `--solver-telemetry` counts, on every thread it fans out to.
+    let recorder = solver_telemetry
+        .as_ref()
+        .map(|_| engine::telemetry::Recorder::new());
+    let observed = || match reporter.observer() {
         Some(observer) => {
             mantra_api::exec::progress::observe(observer, || run(cli, frontend, &reporter))
         }
         None => run(cli, frontend, &reporter),
     };
-    let outcome = match solver_telemetry {
-        Some(path) => {
-            engine::telemetry::disable();
-            write_json_file(&engine::telemetry::snapshot(), path.as_path()).and(outcome)
+    let outcome = match &recorder {
+        Some(recorder) => recorder.run(observed),
+        None => observed(),
+    };
+    let outcome = match (solver_telemetry, &recorder) {
+        (Some(path), Some(recorder)) => {
+            write_json_file(&recorder.snapshot(), path.as_path()).and(outcome)
         }
-        None => outcome,
+        _ => outcome,
     };
     reporter.finish(match &outcome {
         Ok(Exit::Success) => reporter.completed_outcome(),

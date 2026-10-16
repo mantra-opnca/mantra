@@ -20,13 +20,9 @@ use mantra_information::{
 use mantra_model::{load_model_package, RuntimePolicy};
 use serde_json::{json, Value};
 
-fn counts() -> Value {
+fn counts(recorder: &telemetry::Recorder) -> Value {
     let mut map = serde_json::Map::new();
-    for o in telemetry::snapshot()
-        .by_order
-        .iter()
-        .filter(|o| o.solves > 0)
-    {
+    for o in recorder.snapshot().by_order.iter().filter(|o| o.solves > 0) {
         map.insert(o.order.clone(), json!(o.solves));
     }
     Value::Object(map)
@@ -54,13 +50,12 @@ fn main() {
     let evaluation = evaluate_population_with_cache(&plan, &population, &policy, Some(&cache))
         .expect("evaluate population");
     cache.record_from_population(&evaluation);
-    telemetry::enable();
     let step = 1e-6;
     let mut stages = Vec::new();
     let mut stage = |name: &str, run: &dyn Fn()| {
-        telemetry::reset();
-        run();
-        stages.push(json!({"stage": name, "solves_by_order": counts()}));
+        let recorder = telemetry::Recorder::new();
+        recorder.run(run);
+        stages.push(json!({"stage": name, "solves_by_order": counts(&recorder)}));
     };
     stage("evaluate_population (warm)", &|| {
         evaluate_population_with_cache(&plan, &population, &policy, Some(&cache))
@@ -99,7 +94,6 @@ fn main() {
         )
         .expect("residual metric");
     });
-    telemetry::disable();
     let report = json!({"subjects": population.subjects.len(), "stages": stages});
     let text = serde_json::to_string_pretty(&report).unwrap();
     match args.iter().position(|a| a == "--output") {

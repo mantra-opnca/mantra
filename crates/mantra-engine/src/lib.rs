@@ -8132,7 +8132,7 @@ pub fn evaluate_subject_detailed_seeded(
     seed: Option<&[f64]>,
 ) -> std::result::Result<SubjectEvaluation, SubjectFailure> {
     let result = evaluate_subject_detailed_inner(model, subject, policy, seed);
-    if telemetry::is_enabled() {
+    if telemetry::is_recording() {
         match &result {
             Ok(evaluation) => {
                 telemetry::record_subject_evaluation(evaluation.iterations, evaluation.converged)
@@ -9662,7 +9662,6 @@ mod tests {
     fn generic_ode_perturbed_point_modes_converge_at_the_noise_floor() {
         // Solver telemetry is process-global; take the guard so a test that has it enabled never
         // counts these solves.
-        let _guard = crate::telemetry::test_guard();
         let (model, population) = warfarin_ode_perturbed_fixture();
         let evaluation =
             evaluate_population(&model, &population, &RuntimePolicy::default()).unwrap();
@@ -9703,7 +9702,6 @@ mod tests {
     fn generic_ode_tolerance_reaches_the_solver_and_modes_still_converge() {
         // Solver telemetry is process-global; take the guard so a test that has it enabled never
         // counts these solves.
-        let _guard = crate::telemetry::test_guard();
         let (model, population) = warfarin_ode_perturbed_fixture();
         let mut integrated = RuntimePolicy::default();
         integrated.generic_ode_solver.backend = mantra_model::GenericOdeBackendChoice::Integrator;

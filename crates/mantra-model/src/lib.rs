@@ -4876,6 +4876,33 @@ pub struct SubjectBinding {
     pub resolved_mixture_class: BTreeMap<SemanticId, f64>,
 }
 
+/// A piece of plan work a counter outside this crate may want to see (issue #174).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PlanCount {
+    /// A plan's shared body copied on write.
+    BodyCopy,
+    /// A model compiled into a plan body.
+    Compile,
+    /// A plan body's expressions scanned for the data they read.
+    DataReadScan,
+}
+
+static PLAN_COUNT_SINK: std::sync::OnceLock<fn(PlanCount)> = std::sync::OnceLock::new();
+
+/// Registers the function every [`PlanCount`] is reported to, on whichever thread does the work.
+/// The first registration wins (false for every later one): `mantra_engine::telemetry` registers
+/// the one that counts into the recording the work belongs to.
+pub fn set_plan_count_sink(sink: fn(PlanCount)) -> bool {
+    PLAN_COUNT_SINK.set(sink).is_ok()
+}
+
+fn count_plan(count: PlanCount, process_total: &std::sync::atomic::AtomicU64) {
+    process_total.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    if let Some(sink) = PLAN_COUNT_SINK.get() {
+        sink(count);
+    }
+}
+
 /// How many times a plan's shared body was copied because a plan that shared it was written to
 /// (issue #17). Binding a subject's covariates or a mixture class must not move it.
 static PLAN_BODY_COPIES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -4989,7 +5016,7 @@ impl ExecutableModelPlan {
     /// for and then shared by every plan on the same body.
     fn data_reads(&self) -> &DataReads {
         self.shared.derived.data_reads.get_or_init(|| {
-            PLAN_DATA_READ_SCANS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            count_plan(PlanCount::DataReadScan, &PLAN_DATA_READ_SCANS);
             DataReads {
                 covariate_ids: self.scan_covariate_ids(),
                 has_covariate_occurred_ids: self.scan_has_covariate_occurred_ids(),
@@ -5011,7 +5038,7 @@ impl std::ops::Deref for ExecutableModelPlan {
 impl std::ops::DerefMut for ExecutableModelPlan {
     fn deref_mut(&mut self) -> &mut PlanBody {
         if std::sync::Arc::strong_count(&self.shared) > 1 {
-            PLAN_BODY_COPIES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            count_plan(PlanCount::BodyCopy, &PLAN_BODY_COPIES);
         }
         let shared = std::sync::Arc::make_mut(&mut self.shared);
         // The caller may change any expression, so nothing derived from the body survives a
@@ -15805,7 +15832,7 @@ the endpoint's structural prediction would never enter the likelihood"
     /// composition by `desugar_random_effect_transforms`, so this body — otherwise identical to
     /// `compile()` prior to issue #110 — never needs to know the feature exists.
     fn compile_desugared(&self) -> Result<ExecutableModelPlan> {
-        PLAN_COMPILES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        count_plan(PlanCount::Compile, &PLAN_COMPILES);
         // `occasion_block()`/`period_block()` fully validate their own block (rule consistency,
         // empty/duplicate effects, covariance, and that no likelihood expression reaches it);
         // this is the single source of truth compile() also relies on below (issues #52, #81).

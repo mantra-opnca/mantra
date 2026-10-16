@@ -1,7 +1,5 @@
 //! How a fit, an uncertainty report and an importance-sampling run use the execution layer
 //! (issue #17, stage 1).
-//!
-//! The execution counters are process-global, so this file holds exactly one test.
 
 use mantra_data::{compile_events, load_event_document, SegmentedPopulation};
 use mantra_engine::telemetry::{self, ExecutionTelemetry};
@@ -25,11 +23,8 @@ fn fixture() -> (ModelPackage, SegmentedPopulation) {
 }
 
 fn counted<R>(operation: impl FnOnce() -> R) -> (R, ExecutionTelemetry) {
-    telemetry::reset();
-    telemetry::enable();
-    let result = operation();
-    telemetry::disable();
-    (result, telemetry::execution_snapshot())
+    let (result, recorder) = telemetry::record(operation);
+    (result, recorder.execution())
 }
 
 fn threads(count: usize) -> RuntimePolicy {
