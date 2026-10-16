@@ -19,9 +19,9 @@ use support::{estimate, plan, LOWER, SEEDS, TRUE_OMEGA_V, TRUE_V, UPPER};
 fn medians(declared: bool) -> (f64, f64) {
     let rows: Vec<_> = SEEDS.iter().map(|&s| estimate(declared, s)).collect();
     for row in &rows {
-        // One seed's trust region collapses at a gradient norm of 1.01e-5, just over the
-        // convergence threshold every other fit meets (<= 6e-6): a stall at the tolerance edge
-        // with a stationary objective, not a wrong optimum, so stationarity is checked directly.
+        // Stationarity is checked on the gradient itself, not on `converged`: a fit that stops at
+        // the tolerance edge with a stationary objective is not a wrong optimum. (Every fit of the
+        // checked-in report meets the convergence threshold, gradient norm <= 6.2e-6.)
         assert!(
             row.gradient_norm < 1e-3,
             "declared={declared} seed {} not stationary: {}",

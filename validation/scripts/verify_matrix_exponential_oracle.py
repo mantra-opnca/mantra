@@ -28,7 +28,8 @@ def pade66_expm(A):
     """Higham Padé [6/6] scaling and squaring matching mantra-engine's Rust implementation."""
     n = A.shape[0]
     norm1 = np.max(np.sum(np.abs(A), axis=0))
-    theta6 = 1.87
+    # kernel_steps/matrix_exponential.rs `PADE_THETA` (Higham's theta_6; issue #284 moved it from 1.87)
+    theta6 = 0.541_466_095_120_896_7
     m = max(0, int(math.ceil(math.log2(norm1 / theta6)))) if norm1 > theta6 else 0
     scale = 0.5**m
     X = A * scale

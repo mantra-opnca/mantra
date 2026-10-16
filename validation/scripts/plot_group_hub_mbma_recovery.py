@@ -227,9 +227,7 @@ lines.append(
     "identifiability case than the individual-level scenario above: separating subject-level IIV "
     "from trial-level variance from arm-level summaries carries far less information than "
     "individual observations do. Bounded at 10 trust-region iterations (not run to the default "
-    "gradient tolerance -- phase 4b-ii-F's own verification got the gradient norm from ~1200 to "
-    "0.82 in 8 iterations/~9.5 minutes without fully converging), reported honestly rather than "
-    "forced to convergence:"
+    "gradient tolerance), reported honestly rather than forced to convergence:"
 )
 lines.append("")
 lines.append(

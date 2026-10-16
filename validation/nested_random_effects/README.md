@@ -484,7 +484,7 @@ The naive control has nowhere for the group-level variance to go but the subject
 
 ### Secondary evidence: the real MBMA trial-nested aggregate-data case (not run to convergence)
 
-The real MBMA trial-nested worked example (`biomarker_meta_analysis.trial_nested.*`, 4 trials x 5 arms, nonlinear `generic_ode` + `aggregate_likelihood` on *aggregate* arm-level summaries -- reported means and quartiles, not individual observations) is a genuinely harder identifiability case than the individual-level scenario above: separating subject-level IIV from trial-level variance from arm-level summaries carries far less information than individual observations do. Bounded at 10 trust-region iterations (not run to the default gradient tolerance -- phase 4b-ii-F's own verification got the gradient norm from ~1200 to 0.82 in 8 iterations/~9.5 minutes without fully converging), reported honestly rather than forced to convergence:
+The real MBMA trial-nested worked example (`biomarker_meta_analysis.trial_nested.*`, 4 trials x 5 arms, nonlinear `generic_ode` + `aggregate_likelihood` on *aggregate* arm-level summaries -- reported means and quartiles, not individual observations) is a genuinely harder identifiability case than the individual-level scenario above: separating subject-level IIV from trial-level variance from arm-level summaries carries far less information than individual observations do. Bounded at 10 trust-region iterations (not run to the default gradient tolerance), reported honestly rather than forced to convergence:
 
 | model | $R_0$ (truth 100) | rel. err | $\sigma_{add}$ (truth 12) | rel. err | $\omega_{trial}$ | converged | final ‖grad‖ |
 |---|--:|--:|--:|--:|--:|:-:|--:|
