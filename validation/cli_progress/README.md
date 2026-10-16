@@ -34,10 +34,10 @@ Each workload runs in four modes:
 | `stderr` | `--progress on --progress-destination stderr -v --progress-interval 250ms` | The same, as human text into a captured pipe |
 
 The workloads:
-- a 300-subject, 56,401-record population fit (`validation/large_scale`), two outer iterations,
-  four threads;
-- the same study simulated 20 times, four threads;
-- a Monte Carlo expected Fisher information over 400 simulated replicates.
+- a 300-subject, 56,401-record population fit (`validation/large_scale`), at most ten outer
+  iterations, four threads;
+- the same study simulated 200 times, four threads;
+- a Monte Carlo expected Fisher information over 2,000 simulated replicates.
 
 Each workload runs once unrecorded, then the repeats. In each repeat the four modes run in a
 rotating order, so drift of the machine falls on every mode alike. Every run's result file is
@@ -62,7 +62,7 @@ Each cell is the median wall time, its ratio to the `off` median, and the range 
 - **The default under automation is silent.** With both streams captured and no status flag,
   nothing at all reached stdout or stderr. The same held with `--progress off`.
 - **Volume is bounded by time, not by data.** A run emits at most one snapshot per 250 ms
-  interval, whether it fits 300 subjects or simulates 6,000 subject-replicates. The rest is the
+  interval, whether it fits 300 subjects or simulates 60,000 subject-replicates. The rest is the
   command's fixed phase graph.
 - **The cost.** The tables give each mode's wall time as measured, against the spread of `off`'s
   own repeats. The page states no threshold on it: a rerun on a busier machine moves every mode

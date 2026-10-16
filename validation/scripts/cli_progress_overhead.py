@@ -35,17 +35,17 @@ LARGE = "validation/large_scale/fixtures/sparse_multidose_study"
 BASIC = "validation/basic/fixtures"
 
 WORKLOADS = {
-    "fit (300 subjects, 56,401 records, 2 iterations)": [
+    "fit (300 subjects, 56,401 records, 10 iterations)": [
         "fit", f"{LARGE}_initial.model.json", f"{LARGE}.events.json",
-        "--max-iterations", "2", "--no-uncertainty", "--threads", "4",
+        "--max-iterations", "10", "--no-uncertainty", "--threads", "4",
     ],
-    "simulate (300 subjects x 20 replicates)": [
+    "simulate (300 subjects x 200 replicates)": [
         "simulate", f"{LARGE}.model.json", f"{LARGE}.events.json",
-        "--replicates", "20", "--seed", "11", "--threads", "4",
+        "--replicates", "200", "--seed", "11", "--threads", "4",
     ],
-    "information (Monte Carlo expected FIM, 400 replicates)": [
+    "information (Monte Carlo expected FIM, 2,000 replicates)": [
         "information", f"{BASIC}/simple_initial.model.json", f"{BASIC}/simple_population.events.json",
-        "--kind", "monte_carlo_expected_fim", "--samples", "400",
+        "--kind", "monte_carlo_expected_fim", "--samples", "2000",
     ],
 }
 
