@@ -88,7 +88,7 @@ Drug in `Liver` is secreted into `BileDuct` and stored in `Gallbladder` before r
 $$\text{Gut} \xrightarrow{k_a} \text{CentralParent} \xrightarrow{k_{\text{hep}}} \text{Liver} \xrightarrow{k_b} \text{BileDuct} \xrightarrow{k_{gb}} \text{Gallbladder} \xrightarrow{k_{\text{ehc}}} \text{Gut}$$
 alongside parallel metabolic conversion into `CentralMetabolite` ($k_{\text{met}} = 0.02\,\text{h}^{-1}$).
 
-*Physiological Rationale:* In linear compartmental systems, a simple 3-node loop without delay cannot produce an oscillating rebound curve with a local minimum and second peak. Introducing the intermediate biliary and gallbladder transit cascade ($N=7$) provides the physiological storage delay required to generate a sharp trough ($4.53$ mg at $3.2$h) followed by a prominent secondary rebound surge ($7.76$ mg at $7.6$h, $+71.3\%$ rebound), faithfully reproducing the clinical pharmacokinetics of recirculating drugs (e.g. mycophenolic acid).
+*Physiological Rationale:* In linear compartmental systems, a simple 3-node loop without delay cannot produce an oscillating rebound curve with a local minimum and second peak. Introducing the intermediate biliary and gallbladder transit cascade ($N=7$) provides the physiological storage delay required to generate a sharp trough followed by a prominent secondary rebound surge (section 4 tables both on the observation grid; figure 3 annotates the continuous trough and peak), reproducing the clinical pharmacokinetics of recirculating drugs (e.g. mycophenolic acid).
 
 ---
 
@@ -99,102 +99,121 @@ All validation reports are committed under `validation/matrix_exponential/report
 ### 1. Analytical Biexponential Closed Form vs MANTRA
 Evaluated on `fixtures/two_compartment_matrix_exponential.model.json` after a 100 mg bolus dose. Closed form roots: $\alpha = 0.7464101615$, $\beta = 0.0535898385$:
 
+<!-- analytical-oracle:start -->
 | Time (h) | MANTRA Prediction (mg) | Analytical Oracle (mg) | Absolute Error | Relative Error |
 |:---|:---|:---|:---|:---|
 | 0.5 | 74.87593923250579 | 74.87593923250580 | 1.42e-14 | 1.90e-16 |
 | 1.0 | 57.41816299316002 | 57.41816299316005 | 2.84e-14 | 4.95e-16 |
-| 2.0 | 36.70919178551719 | 36.70919178551714 | 5.68e-14 | 1.55e-15 |
-| 4.0 | 21.03852117068175 | 21.03852117068171 | 3.91e-14 | 1.86e-15 |
-| 8.0 | 13.96568846256312 | 13.96568846256311 | 5.33e-15 | 3.82e-16 |
+| 2.0 | 36.70919178551712 | 36.70919178551713 | 1.42e-14 | 3.87e-16 |
+| 4.0 | 21.03852117068170 | 21.03852117068171 | 1.07e-14 | 5.07e-16 |
+| 8.0 | 13.96568846256311 | 13.96568846256311 | 5.33e-15 | 3.82e-16 |
 | 16.0 | 8.96592544740308 | 8.96592544740307 | 7.11e-15 | 7.92e-16 |
 
-Maximum absolute error across all observation times is **$5.68 \times 10^{-14}$**, within double-precision rounding.
+Maximum absolute error across all observation times is **$2.84 \times 10^{-14}$**, within double-precision rounding.
+<!-- analytical-oracle:end -->
 
 ### 2. Clean-Room Taylor Series Reference Oracle (`mantra_reference::ode`)
 Independent 30-term Taylor series oracle comparing state and log-parameter sensitivities $\frac{\partial x_1}{\partial \log \theta} = \theta \frac{\partial x_1}{\partial \theta}$:
 
+<!-- reference-oracle:start -->
 | Time (h) | Production State | Reference State | State Abs Error | Sensitivity Max Abs Error |
 |:---|:---|:---|:---|:---|
 | 0.5 | 74.87593923250579 | 74.87593923250580 | 1.42e-14 | 1.07e-14 |
 | 1.0 | 57.41816299316002 | 57.41816299316004 | 1.42e-14 | 1.78e-14 |
-| 2.0 | 36.70919178551719 | 36.70919178551714 | 5.68e-14 | 6.39e-13 |
-| 4.0 | 21.03852117068175 | 21.03852117068172 | 2.49e-14 | 3.77e-13 |
-| 8.0 | 13.96568846256312 | 13.96568846256315 | 2.84e-14 | 4.26e-14 |
-| 16.0 | 8.96592544740308 | 8.96592544740313 | 5.15e-14 | 5.15e-14 |
+| 2.0 | 36.70919178551712 | 36.70919178551713 | 1.42e-14 | 8.88e-15 |
+| 4.0 | 21.03852117068170 | 21.03852117068172 | 2.49e-14 | 1.69e-14 |
+| 8.0 | 13.96568846256311 | 13.96568846256315 | 3.91e-14 | 2.66e-14 |
+| 16.0 | 8.96592544740308 | 8.96592544740313 | 5.15e-14 | 5.33e-14 |
+<!-- reference-oracle:end -->
 
 ### 3. Augmented State Constant Infusion Oracle
 Verification of augmented state propagation against exact continuous integral $x(t) = \frac{R_0}{k} (1 - e^{-kt})$ ($R_0 = 50\,\text{mg/h}, k = 0.25\,\text{h}^{-1}$):
 
+<!-- infusion-oracle:start -->
 | Time (h) | Augmented State Amount (mg) | Exact Analytical Integral (mg) | Absolute Error |
 |:---|:---|:---|:---|
-| 0.25 | 12.11738743730485 | 12.11738743730484 | 7.11e-15 |
-| 0.5 | 23.50061948308092 | 23.50061948308091 | 1.42e-14 |
-| 1.0 | 44.23984338571904 | 44.23984338571903 | 1.42e-14 |
-| 2.0 | 78.69386805747337 | 78.69386805747331 | 5.68e-14 |
-| 4.0 | 126.42411176571167 | 126.42411176571153 | 1.42e-13 |
-| 8.0 | 172.93294335267774 | 172.93294335267746 | 2.84e-13 |
-| 12.0 | 190.04258632642643 | 190.04258632642720 | 7.67e-13 |
-| 24.0 | 199.50424956466577 | 199.50424956466674 | 9.66e-13 |
+| 0.25 | 12.11738743730488 | 12.11738743730484 | 3.91e-14 |
+| 0.5 | 23.50061948308105 | 23.50061948308091 | 1.42e-13 |
+| 1 | 44.23984338571951 | 44.23984338571903 | 4.83e-13 |
+| 2 | 78.69386805747494 | 78.69386805747331 | 1.63e-12 |
+| 4 | 126.42411176571628 | 126.42411176571153 | 4.75e-12 |
+| 8 | 172.93294335268808 | 172.93294335267746 | 1.06e-11 |
+| 12 | 190.04258632643248 | 190.04258632642720 | 5.29e-12 |
+| 24 | 199.50424956467319 | 199.50424956466674 | 6.45e-12 |
 
-Max error is **$9.66 \times 10^{-13}$**, confirming exact integration without matrix inversion.
+Max error is **$1.06 \times 10^{-11}$** (at $t = 8$ h, a relative error of 6.15e-14), with no matrix inversion.
+<!-- infusion-oracle:end -->
 
 ### 4. Seven-Compartment Physiological EHR Model with Gallbladder Delay
 Validated on `fixtures/parent_metabolite_enterohepatic.model.json` (100 mg oral dose into Gut):
 
+<!-- enterohepatic-oracle:start -->
 | Time (h) | MANTRA Central Parent (mg) | Reference Oracle (mg) | Absolute Error | Physiological Phase |
 |:---|:---|:---|:---|:---|
-| 0.5 | 44.76022746367941 | 44.76022746367948 | 7.82e-14 | Primary Absorption Peak |
-| 1.0 | 32.62059364654219 | 32.62059364654225 | 6.39e-14 | Post-Distribution Clearance |
-| 2.0 | 9.83073793633023 | 9.83073793633025 | 2.31e-14 | Hepatic Clearance Phase |
-| 3.0 | 4.62730296383382 | 4.62730296383382 | 0.00e+00 | Post-Absorption Trough |
-| 4.0 | 5.20127716639280 | 5.20127716639282 | 1.69e-14 | Early Gallbladder Emptying Surge |
-| 5.5 | 7.03410428080766 | 7.03410428080769 | 3.02e-14 | Rising Enterohepatic Rebound |
-| 7.5 | 7.76174892863049 | 7.76174892863055 | 6.31e-14 | **Secondary Rebound Peak (+67.7%)** |
-| 10.0 | 7.50381831431066 | 7.50381831431059 | 7.11e-14 | Sustained Biliary Recirculation |
-| 14.0 | 7.09996080789221 | 7.09996080789230 | 9.59e-14 | Terminal Multi-Organ Elimination |
-| 24.0 | 6.39090742800532 | 6.39090742800541 | 9.41e-14 | Terminal Plateau |
+| 0.5 | 44.76022746367958 | 44.76022746367948 | 9.95e-14 | Primary Absorption Peak |
+| 1.0 | 32.62059364654237 | 32.62059364654225 | 1.21e-13 | Post-Distribution Clearance |
+| 2.0 | 9.83073793633031 | 9.83073793633025 | 6.04e-14 | Hepatic Clearance Phase |
+| 3.0 | 4.62730296383386 | 4.62730296383382 | 4.35e-14 | Post-Absorption Trough |
+| 4.0 | 5.20127716639285 | 5.20127716639282 | 3.38e-14 | Early Gallbladder Emptying Surge |
+| 5.5 | 7.03410428080770 | 7.03410428080769 | 1.07e-14 | Rising Enterohepatic Rebound |
+| 7.5 | 7.76174892863058 | 7.76174892863055 | 2.58e-14 | **Secondary Rebound Peak (+67.7%)** |
+| 10.0 | 7.50381831431072 | 7.50381831431059 | 1.31e-13 | Sustained Biliary Recirculation |
+| 14.0 | 7.09996080789231 | 7.09996080789231 | 3.55e-15 | Terminal Multi-Organ Elimination |
+| 24.0 | 6.39090742800536 | 6.39090742800541 | 5.60e-14 | Terminal Plateau |
 
-- **Sub-stochasticity:** Entrywise non-negative ($\boldsymbol{\Phi}_{ij} \ge 0$) and column sums $\le 1.0$ verified across all time intervals.
-- **Mass Conservation:** Zero-elimination conservative network preserves total dose to within **$5.68 \times 10^{-14}$**.
-- **Reference Oracle Agreement:** Max absolute error across all timepoints is **$9.59 \times 10^{-14}$**.
-- **Secondary Rebound Prominence:** A prominent $+67.7\%$ rebound from observation trough ($+71.3\%$ from continuous minimum at $3.2$h), yielding a peak prominence of **$3.13$ mg**.
+- **Sub-stochasticity:** entrywise non-negativity ($\boldsymbol{\Phi}_{ij} \ge 0$) and column sums $\le 1.0$ verified across all time intervals.
+- **Mass Conservation:** the zero-elimination conservative network preserves total dose to within **$5.68 \times 10^{-14}$**.
+- **Reference Oracle Agreement:** max absolute error across all timepoints is **$1.31 \times 10^{-13}$**.
+- **Secondary Rebound:** on the observation grid the central parent rises **+67.7%** from its trough (4.63 mg at 3 h) to 7.76 mg at 7.5 h; the report's secondary-rebound prominence is **3.13 mg**.
+<!-- enterohepatic-oracle:end -->
 
 ### 5. External Oracle Comparison: SciPy `scipy.linalg.expm`
-Verified via `validation/scripts/verify_matrix_exponential_oracle.py`:
+Verified via `validation/scripts/verify_matrix_exponential_oracle.py`, which compares its own Python transcription of the Padé [6/6] scaling-and-squaring scheme with `scipy.linalg.expm` on the same rate matrices. It checks the scheme, not the Rust production path (sections 1-4 check that), and its transcription still scales to the pre-#284 threshold $1.87$:
 
+<!-- scipy-oracle:start -->
 | Test Suite | Max Absolute Error vs SciPy |
 |:---|:---|
 | Two-Compartment Fixture | 1.44e-15 |
 | Seven-Compartment Physiological EHC Fixture | 2.39e-15 |
 | Extreme Stiffness Sweep ($1:1$ to $1:10\,000$) | 6.82e-13 |
 | Random Metzler Dimension Sweep ($N \in [2, 16]$) | 8.13e-13 |
+<!-- scipy-oracle:end -->
 
 ---
 
 ## Benchmarks: Matrix Exponential vs Equivalent ODE Solver
 
-Benchmark runs executed in release mode (`cargo run --release -p mantra-engine --example matrix_exponential_benchmark`), comparing `two_compartment_matrix_exponential` against `two_compartment_iv_bolus` (`GenericOde` with diffsol BDF):
+Benchmark runs executed in release mode (`cargo run --release -p mantra-engine --example matrix_exponential_benchmark`), comparing `two_compartment_matrix_exponential` against `two_compartment_iv_bolus` (`GenericOde` with diffsol BDF). Compilation proves that `generic_ode` twin affine in its state, so the benchmark forces it onto the integrator (`GenericOdeBackendChoice::Integrator`, issue #139):
 
 ### 1. Equivalent Model Runtime Comparison
 
+<!-- runtime:start -->
+Mean over 2,000 iterations per mode.
+
 | Evaluation Mode | Matrix Exponential (µs) | diffsol BDF ODE (µs) | Measured Speedup |
 |:---|:---|:---|:---|
-| **State Simulation** | 46.06 µs | 11,722.78 µs | **254.5x** |
-| **1st-Order Sensitivities** | 46.74 µs | 11,618.19 µs | **248.6x** |
-| **Joint 2nd-Order (Hessian)** | 310.31 µs | 37,582.65 µs | **121.1x** |
+| **State Simulation** | 57.74 µs | 98.98 µs | **1.7x** |
+| **1st-Order Sensitivities** | 51.58 µs | 334.60 µs | **6.5x** |
+| **Joint 2nd-Order (Hessian)** | 22.16 µs | 502.27 µs | **22.7x** |
+<!-- runtime:end -->
 
-**Rationale for Speedup:** Adaptive ODE integrators must evaluate the RHS dozens of times per step, form and factor internal Newton iteration Jacobians, and perform error-controlled micro-stepping. The matrix exponential advances the solution across each inter-event interval in a single Padé evaluation.
+**Rationale for Speedup:** An adaptive ODE integrator evaluates the right-hand side several times per step, forms and factors Newton-iteration Jacobians, and controls its step error. The matrix exponential advances the solution across each inter-event interval in a single Padé evaluation.
 
 ### 2. Dimension Scaling & Uniform Grid Caching
 
+<!-- dimension-scaling:start -->
 | Dimension $N$ | Uncached Padé Solve Time | Uncached Solves / sec | Cached Transition Step ($\boldsymbol{\Phi} \mathbf{x}$) | Cached Solves / sec |
 |:---|:---|:---|:---|:---|
-| **$N = 2$** | 347.3 ns | 2.88 M / sec | 10.6 ns | 93.93 M / sec |
-| **$N = 4$** | 499.7 ns | 2.00 M / sec | 19.0 ns | 52.50 M / sec |
-| **$N = 8$** | 1,244.7 ns | 803 K / sec | 36.4 ns | 27.50 M / sec |
-| **$N = 16$** | 4,430.0 ns | 226 K / sec | 99.0 ns | 10.10 M / sec |
+| **$N = 2$** | 341.8 ns | 2.93 M / sec | 12.0 ns | 83.61 M / sec |
+| **$N = 4$** | 577.2 ns | 1.73 M / sec | 17.3 ns | 57.90 M / sec |
+| **$N = 8$** | 1,419.0 ns | 705 K / sec | 29.3 ns | 34.15 M / sec |
+| **$N = 16$** | 4,578.6 ns | 218 K / sec | 91.4 ns | 10.94 M / sec |
+<!-- dimension-scaling:end -->
 
-For clinical designs with uniform observation grids ($\Delta t = \text{const}$), pre-computing $\boldsymbol{\Phi} = \exp(\mathbf{K} \Delta t)$ allows each timestep to be executed via a matrix-vector multiply ($O(N^2)$). Over a 100-step trajectory on the $N=7$ enterohepatic recirculation model, caching achieves **$41.5\times$ additional acceleration** ($108.7\,\mu\text{s} \to 2.62\,\mu\text{s}$).
+For clinical designs with uniform observation grids ($\Delta t = \text{const}$), pre-computing $\boldsymbol{\Phi} = \exp(\mathbf{K} \Delta t)$ allows each timestep to be executed via a matrix-vector multiply ($O(N^2)$). 
+<!-- caching:start -->
+Over a 100-step trajectory on the $N=7$ enterohepatic recirculation model, caching achieves **$41.2\times$ additional acceleration** ($114.5\,\mu\text{s} \to 2.78\,\mu\text{s}$).
+<!-- caching:end -->
 
 ---
 
@@ -206,8 +225,15 @@ For clinical designs with uniform observation grids ($\Delta t = \text{const}$),
 
 ### 2. Runtime Acceleration & Throughput Scaling
 ![Speedup vs ODE Scaling](assets/speedup_vs_ode_scaling.png)
-*Left: Execution time per subject (log scale) showing 248x speedup for state/sensitivities and 118x for Hessians over diffsol BDF. Right: Evaluation throughput up to 87 million steps/sec under transition matrix caching.*
+<!-- speedup-caption:start -->
+*Left: Execution time per subject (log scale): 1.7x faster for state simulation, 6.5x for first-order sensitivities and 22.7x for the joint Hessian than diffsol BDF. Right: Evaluation throughput, up to 83.6 million steps/sec under transition matrix caching.*
+<!-- speedup-caption:end -->
 
 ### 3. Enterohepatic Recirculation Complex PK Dynamics
 ![Enterohepatic Dynamics](assets/enterohepatic_complex_pk_fit.png)
-*Left: Disposition across all 7 compartments showing gut absorption, rapid central-to-liver extraction, accumulation in biliary & gallbladder storage peaking around 4 hours, and subsequent reabsorption into gut. Right: Central parent concentration showing the primary peak (44.8 mg), sharp decline to trough (4.53 mg at 3.2h), and prominent secondary enterohepatic rebound peak (7.76 mg at 7.6h, +71.3% rebound), with independent oracle points overlaid. Inset: Magnified view of the enterohepatic rebound dynamics demonstrating exact numerical agreement with the independent reference oracle across all validation timepoints.*
+*Left: Disposition across all 7 compartments showing gut absorption, rapid central-to-liver extraction, accumulation in biliary & gallbladder storage peaking around 4 hours, and subsequent reabsorption into gut. Right: Central parent concentration with the primary peak, the trough and the secondary enterohepatic rebound peak annotated on the continuous solution, and the independent oracle points overlaid. Inset: Magnified view of the enterohepatic rebound dynamics demonstrating exact numerical agreement with the independent reference oracle across all validation timepoints.*
+
+## History
+
+- 2026-09-06 (928965ac): the first benchmark measured the integrator at 11,722.78 µs per state simulation, a 254.5x / 248.6x / 121.1x speedup for state / sensitivities / Hessian; superseded as the `generic_ode` integrator got faster (e085d913, issue #135, fused value and derivative passes; 230f2d47, issue #131, narrowed the BDF step-growth dead zone) by the runtime table above; see git history at 928965ac.
+- 2026-09-06 (928965ac): the first oracle run, before the Padé threshold moved to $\theta_6 = 0.5415$ (issue #284), had a largest augmented-infusion error of $9.66 \times 10^{-13}$ and an enterohepatic reference error of $9.59 \times 10^{-14}$; superseded by the tables above (0cfd7a4c); see git history at 928965ac.
