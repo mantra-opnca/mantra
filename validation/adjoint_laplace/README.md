@@ -15,18 +15,22 @@ the gradient-only backend pays.
 - **Backends.** `RuntimePolicy.laplace_gradient_backend` is `full_implicit_closure`,
   `implicit_adjoint` or `auto`, the default (CLI `--laplace-gradient-backend
   full-implicit-closure|implicit-adjoint|auto`). `auto` (issue #253) picks `implicit_adjoint` for a
-  `generic_ode` plan under `bfgs`, `lbfgs` or `rbfgs` (measured 2.5-6x faster there,
+  `generic_ode` plan under `bfgs`, `lbfgs` or `rbfgs` (measured faster there in
   [`validation/generic_ode_speed/`](../generic_ode_speed/README.md)) and `full_implicit_closure`
   everywhere else, `rtr` included; the choice is written to the fit result's
   `laplace_gradient_backend`, and an explicit value is never overridden. Every other consumer
   (information, uncertainty, geometry) treats `auto` as the full closure, which is also what returns
   the population Hessian.
 - **STOP is a diagnostic, never an estimator backend; unrolling is validation-only** (§§4-5).
+<!-- status-fit:start -->
 - **Fit-level evidence on the closed-form fixtures (issue #89, §§6a-6b): positive at small joint
   dimension, not a reason to change a default there.** Paired with `Fisher`, `Euclidean`, `Bfgs`,
-  `Lbfgs` or `Rbfgs`, the adjoint is 2-4x faster to tolerance up to `D = 11`, and the win shrinks to
-  parity by `D = 19`. `NaturalGradient` should not be paired with it: its Omega/residual curvature
-  always calls the full closure, so the adjoint adds work, and the regression grows with `D`.
+  `Lbfgs` or `Rbfgs`, the adjoint is 1.2-4.4x faster in wall time up to `D = 11` (at equal
+  iteration counts; several of those runs stop at the iteration budget on both backends, §6a), and the
+  ratio is 0.91-0.99 by `D = 19`. `NaturalGradient` should not be paired with it: its
+  Omega/residual curvature always calls the full closure, so the adjoint adds work, and the
+  regression grows with `D`.
+<!-- status-fit:end -->
 - **Open, carried on issue #89:** whether `fit_natural_gradient`'s Omega/residual curvature can be
   made backend-aware; the stiff `mm_stiff` fixture, which neither study ran; the `D = 19`
   peak-memory number; the exact directional implicit-adjoint
@@ -117,10 +121,12 @@ Timings are the mean of 10 release-mode population evaluations (`full` tier).
 | Maximum adjoint-solve relative residual | — | `1.81e-16` | near machine precision |
 <!-- benchmark:end -->
 
+<!-- storage-ratio:start -->
 For a symmetric order-`k` derivative tensor in `n` variables, canonical storage is
 `binomial(n+k-1, k)`. The reported 3.75 ratio therefore describes highest-order scalar storage,
 not total process memory. The timing comparison also includes the useful distinction that the full
 API computes a Hessian while the adjoint API intentionally does not.
+<!-- storage-ratio:end -->
 
 ## 3. Independent and structural checks
 
@@ -163,10 +169,13 @@ $$
 Q(\eta,\theta)=\tfrac12(\eta-\theta)^2+\tfrac1{10}\eta^4,
 $$
 
+<!-- unroll-gradient:start -->
 starts at `eta_0 = 0.25`, and exactly forward-differentiates each realized Newton update. It calls
 neither MANTRA's conditional-mode optimizer nor the production adjoint. At `theta = 0.8`, the
 converged implicit gradient is `0.4620205393563044`.
+<!-- unroll-gradient:end -->
 
+<!-- unroll-iterations:start -->
 | Frozen Newton steps | Mode stationarity residual | Absolute gradient error vs. implicit |
 |---:|---:|---:|
 | 1 | `1.285e-1` | `2.023e-1` |
@@ -174,13 +183,16 @@ converged implicit gradient is `0.4620205393563044`.
 | 4 | `2.592e-11` | `2.657e-10` |
 | 8 | `4.163e-17` | `0.0` at binary64 precision |
 | 16 | `4.163e-17` | `0.0` at binary64 precision |
+<!-- unroll-iterations:end -->
 
+<!-- unroll-tolerance:start -->
 | Requested mode tolerance | Realized steps | Stationarity residual | Absolute gradient error |
 |---:|---:|---:|---:|
 | `1e-1` | 2 | `5.096e-3` | `1.318e-2` |
 | `1e-3` | 3 | `8.753e-6` | `4.487e-5` |
 | `1e-6` | 4 | `2.592e-11` | `2.657e-10` |
 | `1e-10` | 4 | `2.592e-11` | `2.657e-10` |
+<!-- unroll-tolerance:end -->
 
 The error contracts with mode stationarity, while the requested tolerance changes the discrete
 iteration count. This is why unrolling remains validation-only: it differentiates realized solver
@@ -198,6 +210,7 @@ not called an unspecified information matrix and is not used to change the estim
 If $I$ is that declared operator and $I^+$ its pseudoinverse on the numerically resolved positive
 eigenspace, the reported dual norm is $\lVert g\rVert_{I^+}=\sqrt{g^\mathsf{T}I^+g}$.
 
+<!-- ebe-geometry:start -->
 | Geometry quantity | Value |
 |---|---:|
 | Resolved metric rank | 3 of 3 |
@@ -206,12 +219,15 @@ eigenspace, the reported dual norm is $\lVert g\rVert_{I^+}=\sqrt{g^\mathsf{T}I^
 | EBE-correction dual norm | `0.39315` |
 | Correction/full dual-norm ratio | `4.902` |
 | Full/STOP dual-metric cosine | `-0.4160` |
-| Maximum adjoint-solve relative residual | `1.15e-16` |
+| Maximum adjoint-solve relative residual | `1.73e-16` |
+<!-- ebe-geometry:end -->
 
+<!-- ebe-reading:start -->
 On this fixture, holding the modes fixed is not a small perturbation: the omitted correction is
 about 4.9 times the exact gradient in the declared dual metric, and STOP forms an obtuse angle with
 the exact gradient. That is local, model- and operator-specific evidence against silently adopting
 STOP—not a general theorem about all models or datasets.
+<!-- ebe-reading:end -->
 
 ## 6. When a gradient-only adjoint is useful
 
@@ -267,11 +283,13 @@ fixtures of issues #75/#84 (`validation/optimizer_scaling/fixtures/`, `D = 5, 8,
 `optimizer_ablation_benchmark.rs`. Results:
 [`reports/gradient_backend_optimizer_scaling_benchmark.json`](reports/gradient_backend_optimizer_scaling_benchmark.json).
 
+<!-- round1-iterations:start -->
 `ImplicitAdjoint` / `FullImplicitClosure` wall-time ratio (lower is faster under the adjoint).
-Iteration counts are identical between backends except `rbfgs` at tiers 3-4 and `fisher` at tier
-4, which differ by 1-2 iterations: path divergence once values differ in the last digit, not a
+Iteration counts are identical between backends except `fisher` at tier 4 and `rbfgs` at tiers 3 and 4, which differ by 1-2 iterations: path divergence once values differ in the last digit, not a
 correctness gap (§3).
+<!-- round1-iterations:end -->
 
+<!-- round1-ratios:start -->
 | Optimizer | Tier 1 (D=5) | Tier 2 (D=8) | Tier 3 (D=11) | Tier 4 (D=13) |
 |---|---:|---:|---:|---:|
 | `fisher` | 0.44 | 0.24 | 0.23 | 0.53 |
@@ -279,13 +297,17 @@ correctness gap (§3).
 | `rbfgs` | 0.35 | 0.23 | 0.83 | 1.01 |
 | `bfgs` | 0.39 | 0.39 | 0.53 | 0.95 |
 | `euclidean` | 0.47 | 0.27 | 0.37 | 0.94 |
-| `natural-gradient` | 0.92 | 1.16 | 1.12 | 1.52 |
+| `natural-gradient` | 0.92 | 1.15 | 1.12 | 1.52 |
+<!-- round1-ratios:end -->
 
-- **Tiers 1-3: a 2-4x win for every switchable optimizer but `natural-gradient`**, consistent in
-  direction. The Tier 4 column is not to tolerance for every row: at 30 iterations several Tier 4
-  runs report `converged: false` on at least one backend (`fisher`, `natural-gradient`,
-  `euclidean`, `lbfgs`, `rbfgs`), and single runs of several seconds are exposed to machine-load
-  noise. §6b removes that confound.
+<!-- round1-reading:start -->
+- **Tiers 1-3: a 1.2-4.4x win for every switchable optimizer but `natural-gradient`**, consistent in
+  direction, at the iteration counts both backends reached. Not every one of those runs reached
+  tolerance within 30 iterations (tier 1: `euclidean`; tier 2: `fisher`, `euclidean` and `natural-gradient`; tier 3: `fisher`, `lbfgs`, `rbfgs`, `euclidean` and `natural-gradient` report
+  `converged: false` on at least one backend), so the ratio compares equal work, not time to
+  tolerance. At Tier 4 the same holds for `fisher`, `lbfgs`, `rbfgs`, `euclidean` and `natural-gradient`, and single runs of several
+  seconds are exposed to machine-load noise. §6b removes that confound at Tier 4.
+<!-- round1-reading:end -->
 - **`natural-gradient` is not a good `ImplicitAdjoint` pairing, because of an implementation gap,
   not adjoint overhead.** Its Omega/residual blocks use observed diagonal curvature
   (`omega_and_residual_diagonal_curvature`), which calls `evaluate_cached_closure`, and that always
@@ -294,9 +316,9 @@ correctness gap (§3).
   closure and a separate adjoint gradient, where `FullImplicitClosure` reuses one closure call for
   both through `CLOSURE_CACHE`. The policy is honoured, so this is a benchmark finding and not a
   silent no-op.
-- **Decision.** The five other pairings give a real, mechanism-explained wall-time reduction up to
-  `D = 11`. That did not justify changing `RuntimePolicy`'s default backend: the larger-dimension
-  evidence was confounded, and, per issue #123's precedent, four fixtures do not establish a
+- **Decision.** The five other pairings give a real, mechanism-explained wall-time reduction per
+  iteration up to `D = 11`. That did not justify changing `RuntimePolicy`'s default backend: the
+  larger-dimension evidence was confounded, and, per issue #123's precedent, four fixtures do not establish a
   default across the model space `mantra-fit` supports.
 
 ## 6b. To tolerance at D = 13, a D = 19 tier, and peak memory (issue #89, study 2)
@@ -306,22 +328,25 @@ correctness gap (§3).
 tier 4 and a fifth tier (`tier5_3cmt_mammillary`: a three-compartment mammillary model with IIV on
 4 of 7 fixed effects, `p = 7, q = 4, dim(Omega) = 10, r = 2, D = 19`, generated by
 `validation/scripts/generate_optimizer_scaling_study.py`) at `max_iterations = 100`, with the
-tolerances of §6a, so only the budget moves. Tiers 1-3 were unconfounded at 30 iterations and are
-not re-run. Each cell reports a `stop_reason` (`gradient_or_objective_tolerance_met`,
+tolerances of §6a, so only the budget moves. Tiers 1-3 are not re-run: there both backends take
+the same number of iterations or nearly so (§6a), so their ratios compare equal work even where a
+run stops at the iteration budget. Each cell reports a `stop_reason` (`gradient_or_objective_tolerance_met`,
 `iteration_budget_exhausted` or `line_search_stalled`) derived from logged data (`converged`,
 `iterations_count`, `max_iterations`). Results:
 [`reports/gradient_backend_optimizer_scaling_round2.json`](reports/gradient_backend_optimizer_scaling_round2.json).
 
-**What limited §6a's tier 4.** Only `euclidean` and `lbfgs` hit the 30-iteration cap there; at 100
-they converge (41 and 37 iterations). `fisher` (4-5 iterations), `rbfgs` (5-6) and
-`natural-gradient` (21) stop through `run_descent`'s line-search failure path (none of 20
-step-halving trials gives an acceptable step) at the same counts at either budget: a numerical
+<!-- round2-limits:start -->
+**What limited §6a's tier 4.** Only `lbfgs` and `euclidean` hit the 30-iteration cap there; at 100
+they converge (37 and 41 iterations). `fisher` (4-5 iterations), `rbfgs` (5-6 iterations) and `natural-gradient` (21 iterations) stop through `run_descent`'s line-search failure path (no step-halving trial gives an acceptable step;
+`stop_reason: line_search_stalled`) at the same counts at either budget: a numerical
 stall unrelated to the budget, which a larger budget cannot resolve, and which is not resolved
 here.
+<!-- round2-limits:end -->
 
 **Result: the win shrinks with dimension and is mostly gone by `D = 13`-`19`.** Tiers 1-3 are §6a's
-numbers, tier 4 is the re-run to 100 iterations, tier 5 is new:
+numbers, tier 4 is the re-run at the larger budget, tier 5 is new:
 
+<!-- round2-ratios:start -->
 | Optimizer | D=5 | D=8 | D=11 | D=13 (round 2) | D=19 (new) |
 |---|---:|---:|---:|---:|---:|
 | `fisher` | 0.44 | 0.24 | 0.23 | 0.55 | 0.99 |
@@ -329,51 +354,57 @@ numbers, tier 4 is the re-run to 100 iterations, tier 5 is new:
 | `rbfgs` | 0.35 | 0.23 | 0.83 | 1.06 | 0.95 |
 | `bfgs` | 0.39 | 0.39 | 0.53 | 0.88 | 0.98 |
 | `euclidean` | 0.47 | 0.27 | 0.37 | 0.95 | 0.91 |
-| `natural-gradient` | 0.92 | 1.16 | 1.12 | 1.57 | 1.77 |
+| `natural-gradient` | 0.92 | 1.15 | 1.12 | 1.57 | 1.77 |
+<!-- round2-ratios:end -->
 
+<!-- round2-trends:start -->
 - Every switchable optimizer but `natural-gradient` moves toward parity as `D` grows from 11 to 19:
-  `fisher`'s 4x win at `D = 11` is `0.99` at `D = 19`, and `bfgs`, `lbfgs` and `euclidean` follow
+  `fisher`'s 4.4x win at `D = 11` is `0.99` at `D = 19`, and `bfgs`, `lbfgs` and `euclidean` follow
   the same pattern; `rbfgs` is near parity from `D = 11`. The hypothesis that §6a's tier 4 hid a
-  continued 2-4x win behind the budget is refuted.
-- `natural-gradient`'s regression worsens with `D` (0.92 → 1.16 → 1.12 → 1.57 → 1.77), as §6a's
+  continued multi-fold win behind the budget is refuted.
+- `natural-gradient`'s regression grows with `D` (0.92 → 1.15 → 1.12 → 1.57 → 1.77), as §6a's
   mechanism predicts: more Omega/residual dimensions make the redundant work larger.
 - At tier 5, `rtr` (the full-closure reference) exhausts its 100 iterations without converging, so
   "converged" is itself dimension-dependent and not free to assume at 100 iterations.
+<!-- round2-trends:end -->
 
 **Peak memory at tier 4 (`D = 13`).** A 2-iteration `memory-benchmark` pass. Peak memory is set by
 per-iteration closure tensor allocations, which are the same size on the first iteration as on the
 hundredth (`SubjectModeCache` is bounded by the subject count), so a short run shows the peak a
 full run would.
 
+<!-- round2-memory:start -->
 | Optimizer | `full-implicit-closure` peak live bytes | `implicit-adjoint` peak live bytes | Reduction |
 |---|---:|---:|---:|
-| `bfgs` | 3,404,168 | 2,944,781 | 13.5% |
-| `lbfgs` | 3,441,641 | 2,999,686 | 12.8% |
-| `euclidean` | 3,364,244 | 2,948,099 | 12.4% |
-| `rbfgs` | 3,407,042 | 3,000,444 | 11.9% |
 | `fisher` | 3,332,971 | 2,906,095 | 12.8% |
+| `lbfgs` | 3,441,641 | 2,999,686 | 12.8% |
+| `rbfgs` | 3,407,042 | 3,000,444 | 11.9% |
+| `bfgs` | 3,404,168 | 2,944,781 | 13.5% |
+| `euclidean` | 3,364,244 | 2,948,099 | 12.4% |
 | `natural-gradient` | 3,325,438 | 3,337,139 | -0.4% (no reduction) |
 
-Every switchable optimizer but `natural-gradient` holds about 12-14% less peak live heap under
+Every switchable optimizer but `natural-gradient` holds 11.9-13.5% less peak live heap under
 `ImplicitAdjoint`: megabytes at this scale, in the direction avoiding a fourth-order tensor should
 give, across five optimizer implementations. `natural-gradient` shows no reduction, because it
 calls the full closure for its own curvature whatever the backend: the memory axis corroborates the
 wall-time mechanism through an independent signal.
+<!-- round2-memory:end -->
 
-**Tier 5's peak memory is not measured.** The allocator-tracking instrumentation is 30-1000x slower
-than plain timing at these tiers (one tier-5 `bfgs`/`full-implicit-closure` cell took 1132 s
-instrumented for 5 iterations against 41 s uninstrumented), and its allocation volume at `D = 19`
-risked exhausting host memory (one run was killed by the host's low-memory protection). The example
-instruments tier 4 only, taken as representative of the mechanism; lighter-weight out-of-process
-RSS sampling would be the way to get tier 5's number if it becomes load-bearing.
+**Tier 5's peak memory is not measured.** The allocator-tracking instrumentation is far slower than
+plain timing at these tiers, and its allocation volume at `D = 19` risked exhausting host memory
+(one run was killed by the host's low-memory protection). The example instruments tier 4 only,
+taken as representative of the mechanism; lighter-weight out-of-process RSS sampling would be the
+way to get tier 5's number if it becomes load-bearing.
 
+<!-- round2-decision:start -->
 **Decision.** With the budget confound removed, the `D <= 11` advantage shrinks with dimension for
 every switchable optimizer and is gone by `D = 19` but for a small residual (`euclidean`, about
-9-12%). The case for a default of `ImplicitAdjoint` on these closed-form fixtures is narrower than
+9%). The case for a default of `ImplicitAdjoint` on these closed-form fixtures is narrower than
 §6a suggested: it is bounded to small-to-moderate joint dimension, where the absolute saving
-(sub-second at `D <= 11`) is also smallest. `natural-gradient` should not be paired with it. The
+(at most 634 ms per fit at `D <= 11`) is also smallest. `natural-gradient` should not be paired with it. The
 `generic_ode` fixtures, which these studies did not run, were measured under issue #253, and that
 is the case `auto` selects the adjoint for.
+<!-- round2-decision:end -->
 
 ## 7. Production boundary
 
