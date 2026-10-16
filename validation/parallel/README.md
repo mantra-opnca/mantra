@@ -6,7 +6,7 @@ It validates that:
 1. **Numerical invariance.** Multi-threaded execution at any thread count produces results bitwise identical to single-thread execution ($\Delta \mathcal{L} \equiv 0.0$).
 2. **Strong scaling.** A least-squares fit of the measured median wall times to Amdahl's model must give a serial time under a fixed bound in seconds; the parallel fraction is reported beside it (see "Reading the sweep" for why the criterion is seconds and not a fraction).
 3. **Every optimizer parallelizes.** All 11 population optimizer configurations in `mantra-fit` (`natural-gradient`, `fisher`, `bfgs`, `lbfgs`, `rbfgs`, `rtr`, `rtr-matrix-free`, `rtr-conditional-gauss-newton`, `euclidean`, `joint-simultaneous`, `joint-simultaneous-non-centered`) run their population work across cores under `RuntimePolicy.num_threads`, with bitwise agreement. `rtr-matrix-free` (`rtr` with issue #152's matrix-free `RtrHessianAction`) was a disclosed parallel-efficiency outlier until issues [#159](https://github.com/jprybylski/mantra/issues/159) and [#160](https://github.com/jprybylski/mantra/issues/160) fixed its construction- and apply()-time serial bottlenecks — see §4. `joint-simultaneous` (issue #21, opt-in only — `rtr` remains `OptimizerKind`'s default) has its own layer in `validation/joint_simultaneous_step/README.md`.
-4. **Fitter metric parallelism for a `MonteCarloScore`-tagged likelihood** (no closed-form Fisher weight, e.g. `hidden_markov_likelihood`) is a distinct code path from the 11 optimizer rows above — none of which exercise it — with its own dispatch-granularity failure mode: issue [#229](https://github.com/jprybylski/mantra/issues/229) found `monte_carlo_score_information` and its four siblings (occasion/group/group-chain/group-occasion) issuing one small rayon dispatch *per Monte Carlo replicate* rather than one dispatch across all replicates, so fixed per-dispatch join/wake overhead dominated over the (small, per-replicate) actual compute. Fixing that — batching every replicate's evaluation into a single dispatch, bitwise-identical to the pre-fix algorithm — is evidenced in `validation/hidden_markov_likelihoods/README.md` (not here, since this layer's own scenarios don't exercise a `MonteCarloScore` likelihood): a real, if modest, wall-time reduction (~0.44s → ~0.34s per isolated 16-replicate assembly, ~17-19% off the 9-seed recovery total/median).
+4. **Fitter metric parallelism for a `MonteCarloScore`-tagged likelihood** (no closed-form Fisher weight, e.g. `hidden_markov_likelihood`) is a distinct code path from the 11 optimizer rows above — none of which exercise it — with its own dispatch-granularity failure mode: issue [#229](https://github.com/jprybylski/mantra/issues/229) found `monte_carlo_score_information` and its four siblings (occasion/group/group-chain/group-occasion) issuing one small rayon dispatch *per Monte Carlo replicate* rather than one dispatch across all replicates, so fixed per-dispatch join/wake overhead dominated over the (small, per-replicate) actual compute. Fixing that — batching every replicate's evaluation into a single dispatch, bitwise-identical to the pre-fix algorithm — is evidenced in [`validation/hidden_markov_likelihoods/README.md`](../hidden_markov_likelihoods/README.md) (not here, since this layer's own scenarios don't exercise a `MonteCarloScore` likelihood), with its measured wall-time reduction.
 
 The current measured headline, regenerated from the checked-in report by `validation/scripts/render_parallel_readmes.py` (as is every table below):
 
@@ -51,10 +51,12 @@ MANTRA utilizes [Rayon](https://github.com/rayon-rs/rayon)'s work-stealing sched
 ## 2. Strong Scaling Sweep on 300-Subject Chronic Dosing Cohort
 
 The scaling benchmark evaluates a large-scale chronic multidose cohort:
-- **Cohort**: 300 subjects, 180 days (4,320 h) of continuous daily dosing, 56,401 total events.
-- **Pooled Designs**: 50 intensive multi-dose PK, 100 jittered clinical visit troughs, 150 sparse opportunistic samples.
+<!-- generated:cohort:begin -->
+- **Cohort**: 300 subjects, 180 days (4,320 h) of daily dosing (181 QD doses per subject), 56,401 total events.
+- **Pooled Designs**: 50 Study 1 (intensive PK day 1 and 90 + monthly troughs), 100 Study 2 (jittered clinical visit troughs), 150 Study 3 (sparse opportunistic 2-4 random unscheduled samples).
 - **Random Effects**: Correlated clearance and volume IIV ($\rho_{\text{Pearson}} = 0.3$, $\text{Cov}(\eta_{CL}, \eta_V) = 0.018$).
-- **Hardware**: 14 logical cores (Apple Silicon M-series).
+- **Hardware**: 14 logical cores (aarch64, macos); the benchmark ran on 14 threads.
+<!-- generated:cohort:end -->
 
 ### Strong Scaling Sweep Across Thread Counts
 
@@ -76,8 +78,8 @@ Each time is the median of 3 runs; the raw samples are in the report. The fit $T
 
 1. **Bitwise agreement.** The objective, the closure gradient and the declared observed Hessian are compared with the one-thread result at every thread count; `verify_parallel_scaling.py` fails on any nonzero difference in the gradient or Hessian.
 2. **Measured, not embedded.** Each time is a median emitted with its raw samples by the benchmark executable.
-3. **Amdahl fit.** The fit is to all median closure times at once. An earlier $p = 0.9235$ result averaged a nonlinear per-speedup transformation over hard-coded timings; issue #95 replaced that evidence path.
-4. **The criterion is serial seconds.** Until issue #17 the gate was a floor on the fitted parallel fraction, $p \ge 0.95$. A fraction is a ratio: when stage 2 of that issue made the per-subject work of the closure 30% cheaper, the fitted serial time did not grow (0.067 s to 0.061 s) and $p$ fell from 0.962 to 0.951 for that reason alone, to within run-to-run noise of the floor. What the gate exists to catch is a new serial section or new contention, and either shows as serial seconds. The bound is what the old floor allowed at the last benchmark recorded under it: 5% of that benchmark's fitted one-thread closure time of 1.776 s, which is 0.089 s. It is a number for this cohort on this machine, as every time in this layer is. `test_verify_parallel_scaling.py` holds the criterion to both sides: the same serial time around parallel work made twice as cheap passes although its $p$ is under 0.95, and 40 ms of added serial work fails.
+3. **Amdahl fit.** The fit is to all median closure times at once, from the measured medians, not from a per-speedup transformation of hard-coded timings (issue #95).
+4. **The criterion is serial seconds.** Until issue #17 the gate was a floor on the fitted parallel fraction, $p \ge 0.95$. A fraction is a ratio: making the per-subject work of the closure cheaper leaves the fitted serial time as it was and lowers $p$, to within run-to-run noise of the floor, for that reason alone. What the gate exists to catch is a new serial section or new contention, and either shows as serial seconds. The bound (stated in the headline above) is what the old floor allowed at the last benchmark recorded under it, in seconds, for this cohort on this machine, as every time in this layer is. `test_verify_parallel_scaling.py` holds the criterion to both sides: the same serial time around parallel work made twice as cheap passes although its $p$ is under 0.95, and 40 ms of added serial work fails.
 5. **The report is timed beside the numbers and gates nothing.** Its record entries are built on the calling thread, so its serial time is higher by construction; `validation/execution/README.md` (section 7, "An operator's numbers apart from its report") has the measurement that separated the two.
 6. **The widest row mixes core types.** This machine has 10 performance and 4 efficiency cores, so the 14-thread row cannot reach 14x on any workload. `validation/execution/README.md` measures that ceiling directly and reports efficiency against it.
 
@@ -127,10 +129,9 @@ Every population optimizer in `mantra-fit` consumes parallelized gradient and He
 <!-- generated:optimizers:end -->
 
 **A row is judged by serial seconds, as the closure is.** Until issue #17 every row had to reach
-a 5.0x speed-up. A speed-up is a ratio: at the benchmark that prompted the change, stage 3 of
-that issue had made every optimizer's step about 1.8x cheaper on one thread and cheaper on every
-thread, and two rows read 4.99x and 4.86x while the serial time their timings imply had held or
-fallen in every row. With one step
+a 5.0x speed-up. A speed-up is a ratio: making every optimizer's step cheaper on one thread and
+on every thread can lower it while the serial time the timings imply holds or falls (stage 3 of
+issue #17 did, at `3a203992`; History). With one step
 taking $T(n) = a + b/n$ on $n$ threads, the two timings of a row give
 $a = (n\,T(n) - T(1))/(n - 1)$, and a row passes while its $a$ is at most 1.25 times what it was
 at the last benchmark recorded under the floor (commit `3a203992`). A row added since
@@ -150,20 +151,20 @@ Issue #152 wired a matrix-free `RtrHessianAction` — `PopulationLaplaceHessianV
 HessianVectorScope::JointRtrOrder)` — into `fit_rtr` as a selectable, non-default backend
 (`laplace_gradient_backend = ImplicitAdjoint`). Its wiring was bitwise-correct from the start
 (`diff: 0.0e0` against single-core at every thread count), but its end-to-end speedup was a
-disclosed, dominant outlier against every other row above (~2.2-2.5x instead of ~9.7-10.3x),
+disclosed, dominant outlier against every other row above,
 traced to two independent, now-fixed serial bottlenecks rather than the two-jet-sweep redundancy
 issue #152 already discloses (gradient and Hessian-operator setup each independently paying for a
 per-subject jet sweep under `ImplicitAdjoint`, which only explains the higher *single-core* wall
 time, not why the *parallel* time barely improved from it):
 - **Issue #159**: `SubjectLaplaceHessianVectorOperator::new_with_precomputed` deep-cloned the fully
   subject-independent `ExecutableModelPlan` and `OmegaPrecomputedDerivatives` tensors into every
-  one of the 300 per-subject structs; fixed by `Arc`-sharing all three instead, restoring
-  ~9.7-10.4x *construction-only* speedup.
+  one of the 300 per-subject structs; fixed by `Arc`-sharing all three instead, restoring the
+  *construction-only* speedup.
 - **Issue #160**: `PopulationLaplaceHessianVectorOperator::apply_with_logdet_directional_trace` and
   `apply_joint_closure_order` summed each subject's Hessian-vector contribution with a plain serial
   `for` loop instead of `par_iter`, unlike every other population aggregation in this codebase —
-  the dominant remaining cost, since `mantra-fit`'s Steihaug-Toint tCG loop calls `apply()` up to
-  ~13 times per outer RTR iterate across all 300 subjects. Fixed with the same "parallel map, then
+  the dominant remaining cost, since `mantra-fit`'s Steihaug-Toint tCG loop calls `apply()` many
+  times per outer RTR iterate across all 300 subjects. Fixed with the same "parallel map, then
   ordered serial reduce" pattern `population_laplace_nll_implicit_adjoint_gradient_cached` already
   used, preserving bitwise order-of-summation across thread counts.
 
@@ -183,7 +184,7 @@ not spread over subjects (line searches, trust-region bookkeeping, metric factor
 ## 5. Comparative Optimization Dynamics: Pre-Asymptotic vs. Asymptotic Regimes
 
 Across empirical benchmarks in `validation/parallel/`, `validation/optimizers/`, and `validation/optimizer_scaling/`, practitioners frequently observe two apparent paradoxes:
-1. In `validation/optimizers/`, **Riemannian Trust-Region (RTR)** is the clear winner, converging in just 7 iterations to $\|\nabla \mathcal{L}\| = 3.18 \times 10^{-8}$, whereas in large-scale multi-dose tests and high-dimensional parameter sweeps, RTR exhibits per-step runtimes and early objective reductions comparable to (or slightly slower than) first-order and quasi-Newton methods.
+1. In `validation/optimizers/`, **Riemannian Trust-Region (RTR)** is the clear winner, converging in few iterations to a gradient norm of the order of $10^{-8}$ (its table: [`validation/optimizers/README.md`](../optimizers/README.md#summary-table)), whereas in large-scale multi-dose tests and high-dimensional parameter sweeps, RTR exhibits per-step runtimes and early objective reductions comparable to (or slightly slower than) first-order and quasi-Newton methods.
 2. **Euclidean steepest descent** often achieves surprisingly strong initial objective reduction ($\Delta \mathcal{L}$) in the first 5–10 iterations, despite failing or stalling severely in late-stage convergence.
 
 These observations reflect fundamental mathematical dynamics of non-convex optimization on Riemannian manifolds:
@@ -212,7 +213,7 @@ In early iterations from misspecified parameters, Euclidean steepest descent per
 
 However, once the iterate reaches the curved valley floor:
 - The true minimum lies along a curved, ill-conditioned ridge.
-- Euclidean steepest descent suffers from the textbook **orthogonal zig-zagging pathology**, taking infinitesimally small steps across the canyon walls rather than moving along the floor, stalling with high gradient norms (e.g. $\|\nabla f\| = 30.5$ in `validation/optimizers/`).
+- Euclidean steepest descent suffers from the textbook **orthogonal zig-zagging pathology**, taking infinitesimally small steps across the canyon walls rather than moving along the floor, stalling with high gradient norms (its figures: [`validation/optimizers/README.md`](../optimizers/README.md#summary-table)).
 - Conditioned methods (Natural Gradient, R-BFGS, RTR) rotate the step direction using the metric tensor or Hessian, navigating the curved valley floor where Euclidean descent fails.
 
 ---
@@ -256,3 +257,21 @@ cargo test -p mantra-engine evaluate_population_is_bitwise_identical_across_thre
 cargo test -p mantra-information
 cargo test -p mantra-fit
 ```
+
+---
+
+## History
+
+- 2026-09-07 (`93df5f59`, issue #95): the Amdahl evidence path replaced; an earlier $p = 0.9235$ had
+  averaged a nonlinear per-speedup transformation over hard-coded timings.
+- 2026-09-13 (`ef3b2c18`, `893f6e76`, `42b4564f`, issues #152, #159, #160): `rtr-matrix-free` was a
+  parallel-efficiency outlier at about 2.2-2.5x against about 9.7-10.3x for every other row;
+  sharing the plan and Omega tensors by `Arc` restored about 9.7-10.4x on construction alone, and
+  summing each subject's Hessian-vector contribution in a parallel map and an ordered serial
+  reduce removed the `apply()` bottleneck (about 13 calls per outer iterate).
+- 2026-10-07 (`6af003dc`, issue #17 stage 3): optimizer rows judged by implied serial time instead
+  of a 5.0x speed-up; at that benchmark every step was about 1.8x cheaper on one thread and two rows
+  read 4.99x and 4.86x while the implied serial time had held or fallen in every row. The closure's
+  gate moved the same way: stage 2 made the closure's per-subject work 30% cheaper, the fitted serial
+  time fell from 0.067 s to 0.061 s and $p$ from 0.962 to 0.951; the bound of 0.089 s is 5% of that
+  benchmark's fitted one-thread closure time of 1.776 s.

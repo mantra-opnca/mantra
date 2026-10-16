@@ -8,8 +8,9 @@ closure long after the report measured 1.76 s. Each measured table or sentence n
 prose outside the markers states method and meaning only. A marker missing from a README is an
 error, not a silent skip.
 
-Reads validation/parallel/reports/parallel_scaling_report.json and
-validation/parallel/reports/parallel_verification_summary.json.
+Reads validation/parallel/reports/parallel_scaling_report.json,
+validation/parallel/reports/parallel_verification_summary.json and, for the large-scale cohort
+summary, validation/large_scale/reports/sparse_multidose_study.binding-report.json (issue #174).
 Usage: render_parallel_readmes.py [ROOT] [--check]
 `--check` writes nothing and fails if either README is not what the reports render to.
 """
@@ -148,13 +149,98 @@ def parallel_blocks(report, verification):
          ["Objective after one optimizer step, all optimizers",
           f"{max(o['objective_absolute_diff'] for o in optimizers):.1e}"]])
 
-    return {"headline": headline, "sweep": sweep_block, "memory": memory,
+    cohort = report["cohort"]
+    hardware = report["hardware"]
+    designs = ", ".join(
+        f"{d['subjects']} {d['name']} ({d['protocol'][0].lower() + d['protocol'][1:]})"
+        for d in cohort["designs"])
+    cohort_block = "\n".join([
+        f"- **Cohort**: {cohort['total_subjects']} subjects, {cohort['duration_days']} days "
+        f"({cohort['duration_hours']:,} h) of daily dosing ({cohort['dosing']}), "
+        f"{cohort['total_records']:,} total events.",
+        f"- **Pooled Designs**: {designs}.",
+        f"- **Random Effects**: Correlated clearance and volume IIV "
+        f"($\\rho_{{\\text{{Pearson}}}} = {cohort['correlation_cl_v_pearson_r']}$, "
+        f"$\\text{{Cov}}(\\eta_{{CL}}, \\eta_V) = {cohort['covariance_cl_v']}$).",
+        f"- **Hardware**: {hardware['available_cores']} logical cores "
+        f"({hardware['architecture']}, {hardware['os']}); the benchmark ran on "
+        f"{hardware['benchmark_threads']} threads.",
+    ])
+
+    return {"headline": headline, "cohort": cohort_block, "sweep": sweep_block, "memory": memory,
             "optimizers": optimizer_table, "agreement": agreement}
 
 
-def large_scale_blocks(report):
+STUDY_DESCRIPTION = {
+    "Study 1": "Rich Phase 1/2a pharmacokinetic characterization",
+    "Study 2": "Moderate clinical Phase 2b outpatient monitoring",
+    "Study 3": "Real-world / Phase 3 sparse observational sampling",
+}
+# The truth the cohort was simulated from (a design input; the report holds only their covariance
+# and correlation, which are checked against it).
+OMEGA_CL, OMEGA_V = 0.30, 0.20
+
+
+def large_scale_blocks(report, binding):
     regimes = report["robustness_regimes"]
     first = report["scaling_sweep"][0]
+    cohort = report["cohort"]
+    state = binding["state_counts"]
+    total = cohort["total_subjects"]
+    if abs(cohort["covariance_cl_v"] / (OMEGA_CL * OMEGA_V) - cohort["correlation_cl_v_pearson_r"]) > 1e-12:
+        raise SystemExit("the cohort's covariance and correlation no longer agree with its omegas")
+    if (binding["source_record_count"] != binding["canonical_record_count"]
+            or binding["canonical_record_count"] != cohort["total_records"]
+            or state["dose"] + state["observed"] != cohort["total_records"]):
+        raise SystemExit("the binding report no longer maps every source row to one canonical record")
+    design = table(
+        ["Study", "Subjects", "Dose Levels", "Sampling Protocol", "Description"],
+        [":---", ":---:", ":---:", ":---", ":---"],
+        [[f"**{d['name']}**", d["subjects"], ", ".join(f"{x:g}" for x in d["dose_levels"]) + " mg",
+          d["protocol"], STUDY_DESCRIPTION[d["name"]]] for d in cohort["designs"]])
+    cohort_block = "\n".join([
+        f"- **Total Subjects**: {total}",
+        f"- **Total Dosing Events**: {state['dose']:,} ({cohort['dosing']} over "
+        f"{cohort['duration_hours']:,} h)",
+        f"- **Total Observation Events**: {state['observed']:,} (rich + trough + opportunistic)",
+        f"- **Total Canonical Event Records**: **{binding['canonical_record_count']:,}**",
+        f"- **Binding Fidelity**: "
+        f"{100 * binding['canonical_record_count'] / binding['source_record_count']:.0f}% "
+        f"({binding['source_record_count']:,} CSV rows map 1:1 to canonical event records, binding "
+        f"status `{binding['status']}`, validated via `mantra bind-data`)",
+    ])
+    pearson = "\n".join([
+        "- **Pearson Correlation**:",
+        "  $$r = \\frac{\\operatorname{Cov}(\\eta_{CL}, \\eta_V)}{\\omega_{CL} \\omega_V} = "
+        f"\\frac{{{cohort['covariance_cl_v']}}}{{{OMEGA_CL:.2f} \\times {OMEGA_V:.2f}}} = "
+        f"\\mathbf{{{cohort['correlation_cl_v_pearson_r']:.3f}}}$$",
+    ])
+    failure_rows = []
+    diagnostics = []
+    for r in regimes:
+        notes = r["boundary_diagnostics"]
+        failure_rows.append([f"**`{r['regime']}`**", total, f"{r['objective_reduction']:,.2f}",
+                             len(notes)])
+        for note in notes:
+            diagnostics.append(f"`{r['regime']}`: {note.split(' (')[0]}")
+    failures = "\n".join([
+        table(["Regime", "Subjects in the objective's denominator", "Raw $\\Delta \\text{NLL}$",
+               "Boundary diagnostics at the fitted point"],
+              [":---", ":---:", ":---:", ":---:"], failure_rows),
+        "",
+        "#### Key Observations:",
+        f"1. **All {total} subjects stay in every regime's objective denominator**, so the "
+        "documented NLL reduction is on the complete population. Per-regime counts of evaluated "
+        "and failed subjects and of unconverged conditional modes are not in the report "
+        "(measured once at `d77dc733`, not regenerated; producer change pending). What the fitted "
+        "points' reports name is the boundary diagnostics column: "
+        + ("; ".join(diagnostics) if diagnostics else "none") + ". None of these is silently "
+        "converted into an exclusion.",
+        "2. Each regime runs the same two-iteration budget, so the final objectives are trajectory "
+        "snapshots, not optima.",
+    ])
+    cohort_blocks = {"design": design, "cohort": cohort_block, "pearson": pearson,
+                     "failures": failures}
     trajectories = table(
         ["Regime", "Initial NLL", "Final NLL", "Reduction", "Iterations", "CL (truth 1.0)",
          "V (truth 10.0)", "Ka (truth 0.8)", f"Wall clock at {report['hardware']['benchmark_threads']} threads (s)"],
@@ -172,7 +258,7 @@ def large_scale_blocks(report):
         f"(**{first['closure_report_memory']['peak_incremental_bytes'] / MIB:.2f} MiB** when its "
         f"report, with one entry per source record, is asked for)."
     ) if "evaluation_memory" in first else "No memory pass is recorded in this report."
-    return {"trajectories": trajectories, "memory": memory}
+    return {"trajectories": trajectories, "memory": memory, **cohort_blocks}
 
 
 def main():
@@ -183,10 +269,13 @@ def main():
     verification = json.loads(
         (root / "validation/parallel/reports/parallel_verification_summary.json").read_text())
 
+    binding = json.loads(
+        (root / "validation/large_scale/reports/sparse_multidose_study.binding-report.json").read_text())
+
     stale = []
     for relative, blocks in (
         ("validation/parallel/README.md", parallel_blocks(report, verification)),
-        ("validation/large_scale/README.md", large_scale_blocks(report)),
+        ("validation/large_scale/README.md", large_scale_blocks(report, binding)),
     ):
         path = root / relative
         text = original = path.read_text()

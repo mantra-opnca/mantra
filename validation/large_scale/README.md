@@ -11,18 +11,22 @@ The synthetic validation dataset simulates 300 adult patients undergoing 6 month
 
 ### Three Pooled Study Populations
 
+<!-- generated:design:begin -->
 | Study | Subjects | Dose Levels | Sampling Protocol | Description |
 |:---|:---:|:---:|:---|:---|
-| **Study 1** | 50 | 50, 100, 200 mg | Intensive PK: 12 samples on Day 1 & Day 90; monthly trough samples | Rich Phase 1/2a pharmacokinetic characterization |
-| **Study 2** | 100 | 100, 200 mg | Clinical visit troughs: Jittered sampling around nominal monthly visits | Moderate clinical Phase 2b outpatient monitoring |
-| **Study 3** | 150 | 100 mg | Sparse opportunistic: 2–4 random unscheduled samples over 180 days | Real-world / Phase 3 sparse observational sampling |
+| **Study 1** | 50 | 50, 100, 200 mg | Intensive PK day 1 and 90 + monthly troughs | Rich Phase 1/2a pharmacokinetic characterization |
+| **Study 2** | 100 | 100, 200 mg | Jittered clinical visit troughs | Moderate clinical Phase 2b outpatient monitoring |
+| **Study 3** | 150 | 100 mg | Sparse opportunistic 2-4 random unscheduled samples | Real-world / Phase 3 sparse observational sampling |
+<!-- generated:design:end -->
 
 ### Cohort Summary Statistics:
+<!-- generated:cohort:begin -->
 - **Total Subjects**: 300
-- **Total Dosing Events**: 54,300 (181 doses per subject at $t = 0, 24, 48, \dots, 4,320\text{ h}$)
+- **Total Dosing Events**: 54,300 (181 QD doses per subject over 4,320 h)
 - **Total Observation Events**: 2,101 (rich + trough + opportunistic)
 - **Total Canonical Event Records**: **56,401**
-- **Binding Fidelity**: 100% (56,401 CSV rows map 1:1 to canonical event records with zero dropped or ambiguous events, validated via `mantra bind-data`)
+- **Binding Fidelity**: 100% (56,401 CSV rows map 1:1 to canonical event records, binding status `success`, validated via `mantra bind-data`)
+<!-- generated:cohort:end -->
 
 ---
 
@@ -35,8 +39,10 @@ $$\Omega_{\text{truth}} = \begin{bmatrix} \omega_{CL}^2 & \operatorname{Cov}(\et
 - **Clearance Variability**: $\omega_{CL} = \sqrt{0.09} = 0.30$ (30% CV)
 - **Volume Variability**: $\omega_V = \sqrt{0.04} = 0.20$ (20% CV)
 - **Absorption Variability**: $\omega_{Ka} = \sqrt{0.04} = 0.20$ (20% CV)
+<!-- generated:pearson:begin -->
 - **Pearson Correlation**:
   $$r = \frac{\operatorname{Cov}(\eta_{CL}, \eta_V)}{\omega_{CL} \omega_V} = \frac{0.018}{0.30 \times 0.20} = \mathbf{0.300}$$
+<!-- generated:pearson:end -->
 
 ---
 
@@ -67,9 +73,7 @@ budget, so the final objectives are trajectory snapshots, not optima:
 | `extreme_omega` | 2475.75 | 1539.51 | 936.24 | 2 | 1.003 | 10.09 | 0.816 | 0.20 |
 <!-- generated:trajectories:end -->
 
-The wall clocks are machine-specific and are not portable guarantees. Before the #190 damped-Newton
-fix the same five fits took 8.9, 13.4, 30.9, 36.5 and 9.9 s, because conditional-mode solves that
-now converge in roughly ten iterations used to hit the 200-iteration cap.
+The wall clocks are machine-specific and are not portable guarantees.
 
 ### Memory Characterization
 
@@ -83,19 +87,19 @@ incremental byte counts are in the report.
 
 ### Accounting for Subject Failures and Denominator Integrity
 
-In accordance with MANTRA's scientific invariants (*"Estimator failures and failed simulation replicates remain in denominators and reports"*), population evaluations record `total_subjects`, `evaluated_subjects`, and `failed_subjects`:
-
-| Regime | Init Eval Subj | Final Eval Subj | Failed Subj Dropped | Raw $\Delta \text{NLL}$ | Genuine Descent on Shared Subj | % Reduction from Dropping Subj |
-|:---|:---:|:---:|:---:|:---:|:---:|:---:|
-| **`near_truth`** | 300 | 300 | **0** | 62.35 | 62.35 | **0.00%** |
-| **`overestimated_10x`** | 300 | 300 | **0** | 115.87 | 115.87 | **0.00%** |
-| **`underestimated_0_1x`** | 300 | 300 | **0** | 32,183.78 | 32,183.78 | **0.00%** |
-| **`anisotropic_misleading`** | 300 | 300 | **0** | 2,018.76 | 2,018.76 | **0.00%** |
-| **`extreme_omega`** | 300 | 300 | **0** | 936.24 | 936.24 | **0.00%** |
+<!-- generated:failures:begin -->
+| Regime | Subjects in the objective's denominator | Raw $\Delta \text{NLL}$ | Boundary diagnostics at the fitted point |
+|:---|:---:|:---:|:---:|
+| **`near_truth`** | 300 | 62.35 | 0 |
+| **`overestimated_10x`** | 300 | 115.87 | 1 |
+| **`underestimated_0_1x`** | 300 | 32,187.16 | 0 |
+| **`anisotropic_misleading`** | 300 | 2,018.76 | 0 |
+| **`extreme_omega`** | 300 | 936.24 | 0 |
 
 #### Key Observations:
-1. **Zero Dropped Subjects Across All 5 Regimes**: All 300 subjects remain in every objective denominator, so **100.0% of the documented NLL reduction is on the complete population**. This does not mean every conditional-mode solve converged: the final reports retain warnings for 0, 0, 3, 0, and 0 non-converged subject modes respectively across the five regimes (before the #190 damped-Newton fix: 173, 114, 61, 183, and 113 during the fits). Those warnings are not silently converted into exclusions.
-2. **Objective values changed with the #190 damped-Newton fix, not because the optimizer changed.** Before the fix, 61–183 of the 300 subjects' conditional modes were unconverged during these fits (damping ratchet, `validation/damped_newton_high_omega_spike/README.md`), so both the initial and the final objectives were evaluated at non-stationary etas. The regenerated reports evaluate all 300 subjects at converged modes; each regime still runs the same two-iteration budget, so the final objectives are trajectory snapshots, not optima. `underestimated_0_1x` and `anisotropic_misleading` now descend 8.5× and 2.8× further within that budget; `overestimated_10x` and `extreme_omega` end at higher (worse) final objectives than the earlier report. The two are not like-for-like (114 and 113 unconverged modes in the earlier fits), and this rerun did not separate the trajectory effect from the mode-convergence effect.
+1. **All 300 subjects stay in every regime's objective denominator**, so the documented NLL reduction is on the complete population. Per-regime counts of evaluated and failed subjects and of unconverged conditional modes are not in the report (measured once at `d77dc733`, not regenerated; producer change pending). What the fitted points' reports name is the boundary diagnostics column: `overestimated_10x`: 1 of 300 subjects has a conditional Hessian that is nearly singular against the random-effect prior at the fitted point: SUBJ-214. None of these is silently converted into an exclusion.
+2. Each regime runs the same two-iteration budget, so the final objectives are trajectory snapshots, not optima.
+<!-- generated:failures:end -->
 
 ---
 
@@ -124,3 +128,17 @@ cargo run --release -p mantra-fit --example large_scale_sparse_multidose_validat
 python3 validation/scripts/plot_parallel_scaling.py
 python3 validation/scripts/render_parallel_readmes.py .
 ```
+
+---
+
+## History
+
+- 2026-09-18 (issue #190, damped-Newton ratchet fix; `9b2ea40d`, `52a0b20b`): the five robustness fits took 8.9, 13.4, 30.9,
+  36.5 and 9.9 s before the fix, because conditional-mode solves that now converge in roughly ten
+  iterations hit the 200-iteration cap; 173, 114, 61, 183 and 113 subjects' conditional modes were
+  unconverged during them, so both initial and final objectives were evaluated at non-stationary
+  etas. `underestimated_0_1x` and `anisotropic_misleading` descended 8.5x and 2.8x further within
+  the two-iteration budget after the fix; `overestimated_10x` and `extreme_omega` ended at higher
+  (worse) objectives than the earlier report, and the rerun did not separate the trajectory effect
+  from the mode-convergence effect. Superseded by the trajectories above; see git history of
+  `reports/large_scale_validation_benchmark.json` before `d80feb17`.
