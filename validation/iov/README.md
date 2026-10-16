@@ -103,32 +103,30 @@ occasion: a predose trough explicitly ordered before a same-time dose stays in t
 
 ![Occasion timeline gallery](assets/occasion-timeline-gallery.png)
 
+<!-- gallery:start -->
 | Case | Design | Rule | Occasions | Groups | Directly observed | Carry-over only | Non-informative |
 |---|---|---|---:|---:|---:|---:|---:|
-| `washout/every_dose` | simple: 2 IV doses a week apart, rich sampling | every dose, independent, `reject` | 2 | 2 | 2 | 0 | 0 |
-| `crossover/period_change_independent` | simple: period series A, B, A | series change, independent | 3 | 3 | 3 | 0 | 0 |
-| `crossover/period_change_pooled` | simple: period series A, B, A | series change, pooled by period | 3 | **2** | 2 | 0 | 0 |
-| `sparse/every_dose_own_baseline` | complex: baseline sample, 10 doses q12h, sparse samples | every dose, independent, `own_occasion` | 10 | 10 | 4 | 3 | 3 |
-| `sparse/every_2nd_dose_join_first` | complex | every 2nd dose, independent, `join_first` | 5 | 5 | 2 | 1 | 2 |
-| `sparse/formulation_pooled` | complex: tablet → solution → unrecorded → tablet | formulation change, pooled, `missing_value: as_level` | 5 | 4 | 3 | 0 | 1 |
-| `sparse/administration_pooled` | complex: extravascular → IV → extravascular | route change, pooled by route, `join_first` | 3 | 2 | 2 | 0 | 0 |
-| `sparse/every_dose_reject_baseline` | complex | every dose, `reject` | — | — | explicit rejection (baseline sample precedes the first dose) | | |
+| `washout/every_dose` | Two IV doses a week apart: one occasion per dose, all samples directly observed. | every dose, independent, `reject` | 2 | 2 | 2 | 0 | 0 |
+| `crossover/period_change_independent` | Period A, B, A with independent draws: three groups. | series change, independent, `reject` | 3 | 3 | 3 | 0 | 0 |
+| `crossover/period_change_pooled` | Period A, B, A pooled by period: the return to A reuses group A. | series change, pooled, `reject` | 3 | 2 | 2 | 0 | 0 |
+| `sparse/every_dose_own_baseline` | Every dose re-rolls; the baseline sample forms its own occasion. Many groups have no sample of their own. | every dose, independent, `own_occasion` | 10 | 10 | 4 | 3 | 3 |
+| `sparse/every_2nd_dose_join_first` | Every second dose re-rolls; the baseline sample joins the first occasion. | every 2nd dose, independent, `join_first` | 5 | 5 | 2 | 1 | 2 |
+| `sparse/formulation_pooled` | Formulation changes re-roll and pool by formulation; the unrecorded formulation is its own declared key. | formulation change, pooled, `own_occasion` | 5 | 4 | 3 | 0 | 1 |
+| `sparse/administration_pooled` | Route changes re-roll and pool by route: extravascular, IV, back to extravascular. | route change, pooled, `join_first` | 3 | 2 | 2 | 0 | 0 |
+| `sparse/every_dose_reject_baseline` | The baseline sample precedes the first dose, so `reject` fails explicitly. | every dose, independent, `reject` | — | — | explicit rejection |  |  |
+<!-- gallery:end -->
 
-The complex design makes the identifiability question concrete. Re-rolling at every dose of a
-sparsely sampled regimen yields 10 groups, and **6 of them have no sample of their own**: 3 can reach
-the likelihood only through carry-over, and 3 cannot reach it at all. Coarsening the rule (every 2nd
-dose) or pooling by a scientific key (formulation, route) changes the number of groups a subject
-draws, and how many of them the data can inform, without touching the data.
+<!-- gallery-prose:start -->
+The complex design makes the identifiability question concrete. Re-rolling at every dose of a sparsely sampled regimen yields 10 groups, and **6 of them have no sample of their own**: 3 can reach the likelihood only through carry-over, and 3 cannot reach it at all. Coarsening the rule (every 2nd dose) or pooling by a scientific key (formulation, route) changes the number of groups a subject draws, and how many of them the data can inform, without touching the data.
+<!-- gallery-prose:end -->
 
 ### Independent oracle and mutation sensitivity
 
-`validation/scripts/verify_iov_occasion_oracle.py` reimplements the documented semantics from the
-compiled records alone and compares record-to-group assignment, group labels and occasion lists,
-informativeness, and explicit rejections. It covers the 8 named cases above plus a seeded randomized
-sweep of 60 subjects (3–15 records each, with timestamp ties, IV/extravascular doses, tablet/solution/
-unrecorded formulations, observed/censored/missing samples, and period A/B/C/unrecorded series
-events) under every trigger × sharing × pre-boundary policy.
+<!-- oracle-prose:start -->
+`validation/scripts/verify_iov_occasion_oracle.py` reimplements the documented semantics from the compiled records alone and compares record-to-group assignment, group labels and occasion lists, informativeness, and explicit rejections. It covers the 8 named cases above plus a seeded randomized sweep of 60 subjects (3–15 records each, with timestamp ties, IV/extravascular doses, tablet/solution/unrecorded formulations, observed/censored/missing samples, and period A/B/C/unrecorded series events) under every trigger × sharing × pre-boundary policy (3 policies).
+<!-- oracle-prose:end -->
 
+<!-- oracle-table:start -->
 | Trigger | Sharing | Cases (3 policies × 60 subjects) | Accepted | Explicit rejections | Oracle agreement |
 |---|---|---:|---:|---:|---:|
 | every dose | independent | 180 | 148 | 32 | 180/180 |
@@ -142,7 +140,8 @@ events) under every trigger × sharing × pre-boundary policy.
 | period change | pooled | 180 | 122 | 58 | 180/180 |
 | period occurrence | independent | 180 | 122 | 58 | 180/180 |
 | period occurrence | pooled | 180 | 122 | 58 | 180/180 |
-| **All, including the 8 named cases** | | **1988** | | | **1988/1988** |
+| **All, including the 8 named cases** |  | **1988** |  |  | **1988/1988** |
+<!-- oracle-table:end -->
 
 Rejections are `reject` policies with pre-boundary samples and `join_first` subjects with no boundary
 to join. Agreement alone would not show that the oracle can see a defect, so the script also runs six
@@ -151,6 +150,7 @@ some cases, or the check fails:
 
 ![Oracle mutation sensitivity](assets/occasion-oracle-sensitivity.png)
 
+<!-- mutation-table:start -->
 | Mutation (plausible wrong implementation) | Disagreeing cases |
 |---|---:|
 | pooled and independent sharing swapped | 796 |
@@ -159,6 +159,7 @@ some cases, or the check fails:
 | `own_occasion` and `join_first` swapped | 792 |
 | trigger record kept in the previous occasion | 1147 |
 | missing observations counted as included | 76 |
+<!-- mutation-table:end -->
 
 ---
 
@@ -186,19 +187,24 @@ asking whether kappa is estimable at all).
 
 ![joint_laplace accuracy vs sampling density](assets/joint-laplace-accuracy.png)
 
+<!-- jl-accuracy:start -->
 | Observations/occasion | Analytical: relative error | generic_ode: relative error |
 |---:|---:|---:|
 | 1 | 0.348 | 0.0059 |
 | 2 | 0.020 | 0.0023 |
 | 4 | 0.004 | 0.0007 |
 | 11 | 0.001 | 0.0003 |
+<!-- jl-accuracy:end -->
 
-Both kernels converge and both improve monotonically as sampling density rises, confirming the
+Both kernels converge and both improve monotonically as sampling density rises, confirming that the
 Laplace approximation's own accuracy — not just the optimizer's convergence — degrades under thin
-occasion data, exactly as issue #52 anticipated. The observations=1 analytical figure divides by a
-reference NLL near zero (`-0.050`), which inflates the *relative* number without a large *absolute*
-one (`|-0.033 - (-0.050)| = 0.017`); this is a caveat on this specific cell, not a discrepancy between
-kernels. The two kernels are not evaluated on identical NLL scales (`generic_ode` predicts the
+occasion data, exactly as issue #52 anticipated.
+
+<!-- jl-accuracy-note:start -->
+The observations=1 analytical figure divides by a reference NLL near zero (`−0.050`), which inflates the *relative* number without a large *absolute* one (`|−0.032 - (−0.050)| = 0.017`); this is a caveat on this specific cell, not a discrepancy between kernels.
+<!-- jl-accuracy-note:end -->
+
+The two kernels are not evaluated on identical NLL scales (`generic_ode` predicts the
 compartment's raw amount; the analytical kernel predicts concentration), so their relative errors are
 each against their own oracle, not against each other — see the cross-kernel check below for the
 comparison that **is** apples-to-apples.
@@ -207,9 +213,9 @@ comparison that **is** apples-to-apples.
 
 At every sampling density above, the same design is fit independently by both kernels (one on
 concentration-scale data, one on the equivalent amount-scale data — see the report's
-`cross_kernel_mode_agreement`). The recovered `[eta, kappa]` mode agrees to within `6e-6` at every
-density — two independent numerical pathways (closed-form `propagate` vs. diffsol's BDF integration
-through the forward-over-forward augmented second-order solve) landing on the same answer. The
+`cross_kernel_mode_agreement`). <!-- jl-cross-kernel:start -->
+The recovered `[eta, kappa]` mode agrees to within `1e-11` at every density — two independent numerical pathways (closed-form `propagate` vs. diffsol's BDF integration through the forward-over-forward augmented second-order solve) landing on the same answer.
+<!-- jl-cross-kernel:end --> The
 absolute Laplace NLLs are *not* compared directly: `proportional_normal`'s `log(sigma_prop * pred)`
 normalizing term picks up an additive `log(V)` shift under `generic_ode`'s amount-scale predictions
 that the analytical kernel's concentration-scale predictions don't carry, so only the residual-driven
@@ -222,12 +228,14 @@ Four independent occasions (24h apart, 7 samples each) simulated from known `eta
 
 ![joint_laplace K=4 occasion recovery](assets/joint-laplace-recovery.png)
 
+<!-- jl-recovery:start -->
 | Occasion | True κ | Recovered κ | Shrinkage toward the prior mean |
 |---:|---:|---:|---:|
 | 1 | 0.25 | 0.201 | 20% |
 | 2 | −0.25 | −0.177 | 29% |
 | 3 | 0.15 | 0.132 | 12% |
 | 4 | −0.15 | −0.113 | 25% |
+<!-- jl-recovery:end -->
 
 The Newton search converges and recovers each occasion's own sign and rough magnitude without
 confusing occasions with each other, alongside the expected MAP shrinkage toward the occasion-level
@@ -259,12 +267,9 @@ occasion appended (K=2, group 1 `StructurallyNonInformative`).
 
 ![structural_marginalization accuracy vs sampling density](assets/structural-marginalization-accuracy.png)
 
-`structural_marginalization`'s accuracy against the independent 2D quadrature oracle exactly tracks
-`joint_laplace`'s own numbers from §2 (0.348, 0.020, 0.004, 0.001) — expected, since it is solving
-the identical reduced 2D problem. The load-bearing number is the second line: agreement with
-`joint_laplace`'s own `laplace_nll` on the full, untruncated K=2 subject is `1e-14` to `1e-16`
-relative — machine-precision confirmation of the exact-cancellation derivation, not a
-coincidence of this particular design.
+<!-- sm-accuracy:start -->
+`structural_marginalization`'s accuracy against the independent 2D quadrature oracle exactly tracks `joint_laplace`'s own numbers from §2 (0.348, 0.020, 0.004, 0.001) — expected, since it is solving the identical reduced 2D problem. The load-bearing number is the second line: agreement with `joint_laplace`'s own `laplace_nll` on the full, untruncated K=2 subject is at most `1.4e-14` relative — machine-precision confirmation of the exact-cancellation derivation, not a coincidence of this particular design.
+<!-- sm-accuracy:end -->
 
 ### RQ1 cost: dimensionality held flat as trailing groups accumulate
 
@@ -273,10 +278,9 @@ occasions, `m ∈ {0, 1, 2, 4, 8}`.
 
 ![structural_marginalization dimensionality reduction](assets/structural-marginalization-cost.png)
 
-`structural_marginalization`'s Newton search runs at a constant latent width of 2 (`q=1, K'=1,
-r=1`) regardless of `m`, while `joint_laplace`'s width on the same subject grows linearly
-(`q + (1+m)r`, reaching 10 at `m=8`) — the concrete cost evidence RQ1 asks for, and the reason this
-strategy exists at all given §2 already shows `joint_laplace` computes the same answer for free.
+<!-- sm-cost:start -->
+`structural_marginalization`'s Newton search runs at a constant latent width of 2 (`q=1, K'=1, r=1`) regardless of `m`, while `joint_laplace`'s width on the same subject grows linearly (`q + (1+m)r`, reaching 10 at `m=8`) — the concrete cost evidence RQ1 asks for, and the reason this strategy exists at all given §2 already shows `joint_laplace` computes the same answer for free.
+<!-- sm-cost:end -->
 
 ### Multi-group recovery (K=4, two marginalized)
 
@@ -285,10 +289,9 @@ dosed-but-never-sampled occasions (structurally non-informative, marginalized).
 
 ![structural_marginalization K=4 recovery, two marginalized](assets/structural-marginalization-recovery.png)
 
-The informative occasions' kappa recovery (with the same expected MAP shrinkage as §2's K=4 case)
-is unaffected by the two marginalized occasions, which are correctly identified
-(`marginalized_groups = [2, 3]`) and excluded from the Newton search entirely (reduced dimension 3
-of a full 5).
+<!-- sm-multigroup:start -->
+The informative occasions' kappa recovery (0.210, −0.173 against 0.25, −0.25; the same expected MAP shrinkage as §2's K=4 case) is unaffected by the two marginalized occasions, which are correctly identified (`marginalized_groups = [2, 3]`) and excluded from the Newton search entirely (reduced dimension 3 of a full 5).
+<!-- sm-multigroup:end -->
 
 ## 4. All five latent treatments on shared designs (RQ1)
 
