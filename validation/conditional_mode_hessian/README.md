@@ -35,7 +35,8 @@ there.
 
 ## Method
 
-`crates/mantra-fit/examples/conditional_mode_hessian_spike.rs` (`just conditional-mode-hessian-spike`):
+`crates/mantra-fit/examples/conditional_mode_hessian_spike.rs` (`just conditional-mode-hessian-spike`;
+on demand, not part of `just validation`):
 
 - **Step A/B — exhaustive sweep.** Evaluate `conditional_nll_gradient_hessian` on a dense grid
   (`eta` in `[-2.0, 6.0]`, step `0.02`), locate every gradient sign change, and bisection-refine
@@ -52,59 +53,65 @@ there.
   and compare where each search lands against the independently-found stationary point(s).
   `SubjectFailure.partial_state.eta` recovers the landing point even when the call returns `Err`.
 - **Step E — bounded schedule/dose robustness (question 2).** Repeat the Step A/B sweep (cheap: pure
-  function evaluations, no search) for a lighter bolus dose (`20` vs. the truth point's `100`) and
-  two narrowed observation windows (early-only, late-only). Not a full design sweep.
+  function evaluations, no search) for a lighter bolus dose and two narrowed observation windows
+  (early-only, late-only). Not a full design sweep.
 
 ## Results
 
-All four sweep variants (`truth`, `light_dose`, `early_observations_only`,
-`late_observations_only`) found **exactly one** stationary point in `[-2, 6]`, and in every case its
-Hessian was strictly positive:
+Every sweep variant (`truth`, `light_dose`, `early_observations_only`, `late_observations_only`)
+found **exactly one** stationary point in the sweep range, and in every case its Hessian was strictly
+positive:
 
-| variant                  | dose | stationary eta | hessian   |
-|---------------------------|------|-----------------|-----------|
-| truth                      | 100  | 3.007425        | 6261.05   |
-| light_dose                 | 20   | 1.332258        | 273.06    |
-| early_observations_only    | 100  | 3.007425        | 6261.05   |
-| late_observations_only     | 100  | 0.035049        | 323.44    |
+<!-- variants:start -->
+| variant | dose | stationary eta | hessian |
+|---|---:|---:|---:|
+| truth | 100 | 3.007425 | 6261.05 |
+| light_dose | 20 | 1.332258 | 273.06 |
+| early_observations_only | 100 | 3.007425 | 6261.05 |
+| late_observations_only | 100 | 0.035049 | 323.44 |
+<!-- variants:end -->
 
 FD cross-check (truth variant) at `eta=0` and at the stationary point:
 
-| eta      | analytic hessian | FD hessian | relative diff |
-|----------|-------------------|------------|-----------------|
-| 0.000000 | 8494.894058       | 8494.782196| 1.317e-5        |
-| 3.007425 | 6261.050997       | 6260.942732| 1.729e-5        |
+<!-- fd-checks:start -->
+| eta | analytic hessian | FD hessian | relative diff |
+|---:|---:|---:|---:|
+| 0.000000 | 8494.894058 | 8494.782196 | 1.317e-05 |
+| 3.007425 | 6261.050997 | 6260.942732 | 1.729e-05 |
 
-Both agree to ~1.3-1.7e-5 relative — far tighter than the `1e-3` tolerance the repo's existing
-Hessian FD-oracle tests use elsewhere. **The analytic Hessian is correct in this stiff regime; the
-true conditional-NLL surface genuinely has a single, well-behaved, PD-Hessian minimum at `eta ~=
-3.0074`** (+15 SD from the prior mean, given `sqrt(0.04)=0.2`) — nowhere close to `eta=0` and well
-outside a naive `+-10` SD initial sweep window, which is why an initial `[-2, 2]` sweep attempt found
-*zero* stationary points before this one was widened.
+Both agree to a relative difference of at most 1.73e-5, far tighter than the `1e-3` tolerance the repo's existing
+Hessian FD-oracle tests use elsewhere.
+<!-- fd-checks:end -->
 
-Production search outcomes (truth variant, 5 seeds x 3 optimizers, full detail in
-`reports/conditional_mode_hessian_spike.json`):
+<!-- verdict:start -->
+**The analytic Hessian is correct in this stiff regime; the true conditional-NLL surface genuinely has a single, well-behaved, PD-Hessian minimum at `eta ~= 3.0074`** (+15 SD from the prior mean, given `sqrt(0.04)=0.2`) — nowhere close to `eta=0` and outside a naive `+-10` SD sweep window (+-2 in eta).
+<!-- verdict:end -->
 
-| optimizer      | seeds converging to the true minimum (eta~=3.0074) | other outcomes |
-|-----------------|------------------------------------------------------|----------------|
-| `FisherScoring` | 5/5                                                    | none |
-| `TrustRegion`   | 5/5 (to ~1e-4)                                         | none |
-| `DampedNewton`  | 1/5 (seed `0.5`)                                       | 3/5 fail `NonPositiveDefiniteHessian` at a *non-stationary* point (gradient norm 5546-14169, nowhere near converged — the search simply ran out of `eta_max_iterations` without making progress toward the true minimum) from seeds `-1.0, -0.5, 0.0` (including the search's own default zero-seed start); 1/5 (seed `1.0`) diverges to `eta=18.5` and fails with an unrelated `OdeSolverFailure(MinimumStepSizeReached)` mid-search |
+<!-- searches:start -->
+Production search outcomes (truth variant, seeds `-1`, `-0.5`, `0`, `0.5`, `1`, minimum at `eta ~= 3.0074`; full detail in `reports/conditional_mode_hessian_spike.json`):
+
+| optimizer | seeds landing within 0.001 of the minimum | seeds reporting `converged` | landing distance | gradient norm at landing | errors |
+|---|---:|---:|---:|---:|---|
+| `FisherScoring` | 5/5 | 0/5 | 4.1e-8 to 7.7e-8 | 2.5e-4 to 4.8e-4 | none |
+| `TrustRegion` | 5/5 | 0/5 | 2.4e-6 to 3.9e-5 | 1.5e-2 to 2.4e-1 | none |
+| `DampedNewton` | 5/5 | 5/5 | 3.8e-13 to 4.2e-10 | 2.2e-9 to 2.6e-6 | none |
+<!-- searches:end -->
+
+<!-- search-reading:start -->
+Every optimizer lands on the minimum from every seed. `DampedNewton` report `converged` from every seed. `FisherScoring` and `TrustRegion` report `converged: false` from every seed although they land at the minimum to the distance shown: the landing distance is the evidence that they found it, the flag is the search's own tolerance verdict (its gradient test).
+<!-- search-reading:end -->
 
 ## Decision
 
 **Question 1 — answered: numerical artifact of the search, not a genuine absence of a PD-Hessian
 minimum.** `mm_stiff`'s truth-point conditional-NLL surface has a single, well-behaved, PD-Hessian
 global minimum, independently confirmed by an exhaustive scalar sweep and an FD cross-check, and
-robustly located by two of the three production optimizer modes (`FisherScoring`, `TrustRegion`)
-from every seed tested. `DampedNewton` — `RuntimePolicy`'s default `eta_optimizer`, and thus what
-#146 round 2's harness used — fails to converge toward that minimum from most starting points
-including its own default zero-seed start, instead exhausting `eta_max_iterations` far from any
-stationary point (not a saddle — a stalled, non-converged search) and only then surfacing
-`NonPositiveDefiniteHessian` at that arbitrary non-stationary landing point. The original issue's
-framing ("the per-subject conditional mode this solver found is not actually a local minimum") does
-not hold: `DampedNewton` never actually finds *any* stationary point on the failing seeds; it just
-runs out of iterations.
+located by all three production optimizer modes from every seed tested (table above). The original
+issue's framing ("the per-subject conditional mode this solver found is not actually a local
+minimum") did not hold: before the fix of #150 (below), `DampedNewton` — `RuntimePolicy`'s default
+`eta_optimizer` — never found *any* stationary point from most seeds, and surfaced
+`NonPositiveDefiniteHessian` at an arbitrary non-stationary landing point after exhausting
+`eta_max_iterations` (a stalled, non-converged search, not a saddle).
 
 **Question 2 — answered, within this bounded check: not specific to the exact truth
 dose/schedule.** Every one of the four dose/schedule variants tested has its own single,
@@ -114,32 +121,15 @@ schedule/dose identifies `VMAX_i` against the model's saturating elimination) �
 some other schedule producing a genuinely pathological surface, but it rules out "the truth point
 happens to be an unlucky edge case."
 
-**Question 3 — out of scope for this round, left as a follow-up.** Whether other genuinely-stiff
-generic_ode fixtures show the same `DampedNewton`-specific convergence gap (as opposed to a
-model-specific issue) was not tested here.
+**Question 3 — answered by a permanent regression test** (below): `DampedNewton` converges across the
+stiff schedule variants of this study.
 
 **Net verdict:** #149 as filed — "is `mm_stiff`'s conditional-mode Hessian fundamentally non-PD" —
-is resolved: no, it isn't. The actual, distinct, actionable defect is `DampedNewton`'s failure to
-converge on this stiff surface from typical starting points, which is a search/optimizer robustness
-gap, not a scientific-modeling dead end. That gap is filed as its own issue (see Follow-ups) rather
-than kept under #149, since it is a genuinely different problem from the one #149 asked about, not
-a continuation of the same research question.
+is resolved: no, it isn't. The actual, distinct defect was `DampedNewton`'s failure to converge on
+this stiff surface from typical starting points, a search/optimizer robustness gap, not a
+scientific-modeling dead end. It was filed as its own issue, #150, and fixed.
 
-## Follow-ups
-
-1. **Filed separately**: `DampedNewton`'s eta_hat search does not reliably converge on
-   `mm_stiff`-like genuinely-stiff generic_ode surfaces where the true conditional mode sits many
-   prior SDs from zero, even though `FisherScoring`/`TrustRegion` handle the same surface fine from
-   every tested start. See the new issue linked from #149's closing comment.
-2. Question 3 (does this generalize beyond `mm_stiff` to other stiff generic_ode fixtures) is
-   naturally in scope for whatever investigates the `DampedNewton` gap above, since it's the same
-   underlying mechanism question — not spun into a further separate issue here.
-3. The `OdeSolverFailure(MinimumStepSizeReached)` hit by `DampedNewton` at seed `1.0` (diverging to
-   `eta=18.5` before the ODE solver itself gives up) is a secondary symptom of the same
-   non-convergent search taking excessively large steps into a numerically unreachable region; not
-   itself pursued further here.
-
-## Round 2 — issue #150 fixed
+## The fix of issue #150
 
 **Root cause.** `damped_newton_direction` (`crates/mantra-engine/src/lib.rs`) restarted its
 Levenberg-Marquardt damping from a fresh Gershgorin lower bound on every outer iteration, with no
@@ -148,16 +138,15 @@ exact observed Hessian is strongly indefinite/badly scaled far from the mode, ev
 the same heavy regularization, producing a persistently tiny, poorly-scaled Newton direction.
 `backtracking_line_search` then accepted the *first* step-length that decreased the objective at
 all (`cand_obj < current`, no Armijo margin), so it happily accepted a long run of
-negligible-progress steps rather than signaling that the direction was bad — matching the observed
-stalls at nearly-identical points (`eta≈0.91-0.94`, gradient norm `≈5550`) from different seeds. On
-seed `1.0`, the opposite failure mode: an unbounded full Newton step from a low-curvature region
-satisfied the (Armijo-free) line search's decrease-only criterion using the cheaper 0th-order
-objective evaluation, jumping straight to `eta=18.5` in one step — a region where the *next*
-iteration's more numerically demanding second-order-sensitivity evaluation failed outright
-(`OdeSolverFailure(MinimumStepSizeReached)`), even though the search itself never revisited that
-single bad step.
+negligible-progress steps rather than signaling that the direction was bad — the observed stalls at
+nearly-identical points from different seeds. From one other seed, the opposite failure mode: an
+unbounded full Newton step from a low-curvature region satisfied the (Armijo-free) line search's
+decrease-only criterion using the cheaper 0th-order objective evaluation, jumping far from the
+minimum in one step — a region where the *next* iteration's more numerically demanding
+second-order-sensitivity evaluation failed outright
+(`OdeSolverFailure(MinimumStepSizeReached)`).
 
-**Fix.** `damped_newton_eta_search` (new, replacing the two duplicated DampedNewton/FisherScoring
+**Fix.** `damped_newton_eta_search` (replacing the two duplicated DampedNewton/FisherScoring
 loops in `evaluate_subject_detailed_inner`) carries both a Levenberg-Marquardt damping value *and*
 a step-length trust radius across outer iterations, adapted from one quality signal: the
 actual/predicted-reduction ratio `rho` for the step actually taken against the raw (undamped)
@@ -166,40 +155,37 @@ diagnostic showed to be robust (`rho<0.25` shrinks both, `rho>0.75` combined wit
 used most/all of the radius grows both). The step direction itself is still a Cholesky-damped
 Newton direction with Armijo-backtracking line search (not Steihaug-CG), so `DampedNewton` remains
 algorithmically distinct from `TrustRegion` — it borrows that mode's proven *step-quality signal*,
-not its step-computation method. A first attempt using a coarser "was the accepted step
-uncapped and full-length" proxy instead of `rho` reproduced the stall failure in a new form (radius
-perpetually shrinks to its floor whenever most steps are capped, exiting early); replacing it with
-the actual `rho` computation — which correctly recognizes a *capped* step that matched the local
-quadratic model well as a reason to *grow* the radius, not shrink it — fixed that.
+not its step-computation method. A coarser "was the accepted step uncapped and full-length" proxy
+instead of `rho` reproduced the stall failure in a new form (the radius perpetually shrinks to its
+floor whenever most steps are capped, exiting early); the actual `rho` computation correctly
+recognizes a *capped* step that matched the local quadratic model well as a reason to *grow* the
+radius, not shrink it.
 
-**Result**: `DampedNewton` now converges from all 5 tested seeds, matching `FisherScoring` and
-`TrustRegion` exactly:
-
-| optimizer      | seeds converging to the true minimum (eta~=3.0074) | other outcomes |
-|-----------------|------------------------------------------------------|----------------|
-| `FisherScoring` | 5/5                                                    | none |
-| `TrustRegion`   | 5/5 (to ~1e-4)                                         | none |
-| `DampedNewton`  | 5/5 (gradient norm 2e-9 to 3e-6 at landing)            | none |
-
-(`validation/conditional_mode_hessian/reports/conditional_mode_hessian_spike.json`, regenerated
-via `just conditional-mode-hessian-spike` after the fix.)
-
-**Question 3 answered.** A permanent regression test,
-`crates/mantra-engine/src/ode.rs::tests::damped_newton_converges_across_stiff_schedule_variants`,
-sweeps the same 5 seeds against this round's own `light_dose`/`early_observations_only`/
+**Regression tests.** `crates/mantra-engine/src/ode.rs::tests::damped_newton_converges_across_stiff_schedule_variants`
+sweeps the same five seeds against the `light_dose`/`early_observations_only`/
 `late_observations_only` schedule variants and their independently-confirmed stationary points
-above — `DampedNewton` converges to the correct minimum from every seed on every variant, at
-essentially zero extra investigation cost since those variants and stationary points were already
-established in Round 1. A second permanent test,
-`damped_newton_converges_on_genuinely_stiff_conditional_mode`, covers the exact `truth` schedule
-from all 5 seeds. Both are part of `cargo test --workspace`/`just check`, not on-demand only.
+above; `damped_newton_converges_on_genuinely_stiff_conditional_mode` covers the exact `truth`
+schedule from all five seeds. Both are part of `cargo test --workspace`/`just check`, not on-demand
+only.
 
 **Default `eta_optimizer` unchanged.** `RuntimePolicy::default()` keeps `DampedNewton` as the
 default — the fix addresses the root cause rather than papering over it by switching defaults, and
-all three modes are now scientifically equivalent (they always find the same mode to within search
-tolerance, and the Laplace log-determinant is always computed from the exact observed Hessian at
-convergence regardless of which mode found it). Whether `DampedNewton` should also become the
-*recommended* choice for cost reasons (cheapest per iteration of the three) is left as a separate,
-evidence-gated follow-up once it has a broader post-fix validation history, matching this
-document's own Round 1 pattern of filing follow-on decisions separately from the diagnostic that
-enables them.
+all three modes find the same mode to within search tolerance, with the Laplace log-determinant
+always computed from the exact observed Hessian at convergence regardless of which mode found it.
+Whether `DampedNewton` should also become the *recommended* choice for cost reasons (cheapest per
+iteration of the three) is left as a separate, evidence-gated follow-up once it has a broader
+post-fix validation history.
+
+## History
+
+- 2026-09-11 (`edb1fb8f`, #149): the first run of the study, before the fix of #150. `DampedNewton`
+  reached the true minimum from one of five seeds; from three it exhausted its iterations at a
+  non-stationary point (gradient norm in the thousands) and failed with
+  `NonPositiveDefiniteHessian`, and from one it diverged to a far region and failed with
+  `OdeSolverFailure(MinimumStepSizeReached)`. `FisherScoring` and `TrustRegion` reached the
+  minimum from every seed. Superseded by the table above (report regenerated after the fix); see git
+  history at `edb1fb8f`.
+- 2026-09-12 (`d121881e`, #150): `DampedNewton` fixed; report regenerated.
+- The report predates the later changes to the mode search (rounding floor of #273, the whitened
+  basis of #280); it has not been regenerated since `d121881e` (`just evidence-age` lists it).
+- 2026-10-16 (#174): numbers in this page are rendered from the report.
