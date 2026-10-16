@@ -334,6 +334,40 @@ def boundary_block(report):
                  ["---", "---", "---:", "---:", "---:"], rows)
 
 
+def gate_a_block(report):
+    """The reading of gate (a): which runs tripped it by its letter, and how far below zero."""
+    scale = scale_of(report)
+    cases = sorted(report["gate"]["a_negative_amounts"], key=lambda c: -c["rtol"])
+    methods = sorted({c["method"] for c in cases})
+    parts = [f"`{c['fixture']}` {c['variant']}, rtol {sci(c['rtol'], 0)} ({sci(abs(c['min_amount']) / scale[c['fixture']], 1)} of the scale)"
+             for c in cases]
+    tight = [r for r in solved(report) if r["rtol"] <= 1e-6 and r.get("min_amount") is not None]
+    worst = min(tight, key=lambda r: r["min_amount"] / scale[r["fixture"]])
+    return (f"- **(a)** trips by its letter on {len(cases)} `{'`/`'.join(methods)}` value-only runs, whose smallest amounts are "
+            f"{' and '.join(parts)}. No stepper put an amount materially below zero at rtol 1e-6 or tighter: the "
+            f"smallest over every run is {sci(worst['min_amount'] / scale[worst['fixture']], 1)} of the scale "
+            f"(`{worst['method']}`, `{worst['fixture']}` {worst['variant']}).")
+
+
+def cost_range_block(report):
+    """The prototype-over-production cost ratios of the frontier table, outside the rows where a
+    prototype is cheaper."""
+    ratios = {}
+    for fixture in fixtures_of(report):
+        for target in ERROR_TARGETS:
+            (p_ms, _), (q_ms, _) = frontier(report, fixture, target)
+            if p_ms and q_ms:
+                ratios[(fixture, target)] = q_ms / p_ms
+    cheaper = sorted((k for k, v in ratios.items() if v < 1.0), key=lambda k: ratios[k])
+    rest = [v for k, v in ratios.items() if k not in cheaper]
+    where = {}
+    for fixture, target in cheaper:
+        where.setdefault(fixture, []).append(sci(target, 0))
+    named = "; ".join(f"`{fixture}` at {' and '.join(targets)}" for fixture, targets in where.items())
+    return (f"The prototypes cost {min(rest):.1f}x to {max(rest):.0f}x the cheapest production run for the same accuracy, "
+            f"growing with stiffness and accuracy. They are cheaper in {len(where)} fixtures only: {named}.")
+
+
 def provenance_block(report):
     return (f"Report computed at `{report['head']}` (working tree dirty: {str(report['working_tree_dirty']).lower()}), "
             f"{report['workers']} concurrent requests; `{REPORT}`.")
@@ -341,6 +375,8 @@ def provenance_block(report):
 
 BLOCKS = {
     "provenance": provenance_block,
+    "gate_a": gate_a_block,
+    "cost_range": cost_range_block,
     "oracle": oracle_block,
     "gate": gate_block,
     "admissibility": admissibility_block,

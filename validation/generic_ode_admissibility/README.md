@@ -95,9 +95,9 @@ this page could derive and test (`mprk.rs`).
 
 **Gate outcome: tripped on (a) and (b), not on (c).** Read against what tripped it:
 
-- **(a)** trips by its letter on two `bdf` value-only runs whose smallest amount is 1e-9 of the
-  dose (Michaelis-Menten at `eta = +5 SD`, rtol 1e-6) and 1e-13 of it (rtol 1e-10). No stepper put
-  an amount materially below zero at rtol 1e-6 or tighter.
+<!-- generated:gate_a:begin -->
+- **(a)** trips by its letter on 2 `bdf` value-only runs, whose smallest amounts are `mm_vmax_over_km_100` eta+5, rtol 1e-6 (1.1e-9 of the scale) and `mm_vmax_over_km_1000` base, rtol 1e-10 (1.1e-13 of the scale). No stepper put an amount materially below zero at rtol 1e-6 or tighter: the smallest over every run is -1.1e-9 of the scale (`bdf`, `mm_vmax_over_km_100` eta+5).
+<!-- generated:gate_a:end -->
 - **(b)** trips on substance. A right-hand side undefined below zero (`pow`) is evaluated there by
   every stepper: in `power_gamma_1`'s quiet tail at rtol 1e-4, a tenth of `bdf`'s step attempts
   evaluated a negative amount, and `tsit45` (explicit) fails with `non_finite_state` on that tail at
@@ -321,7 +321,7 @@ the loose run's, and the population objective's gap):
 | `tmdd_kon_100` | rodas4 | 8.3e-7 | 23.3x | 4.3e-4 | 8.0e-6 | 13.2x | 1.8e-4 |
 <!-- generated:loose:end -->
 
-### Defects this phase found and fixed
+### Defects found and fixed
 
 The instrumentation turned up five defects in production code. Each is fixed, with a test that fails
 without the fix:
@@ -329,7 +329,7 @@ without the fix:
 1. **An explicit step accepted a NaN state, and a solve returned NaN predictions without an error**
    (`5c580565`). diffsol's Runge-Kutta error norm is a `max` that drops a NaN, so a `tsit45` stage
    that left the right-hand side's domain passed its error test. A value-only `tsit45` or `auto`
-   solve of `hill_h_1_5` at rtol 1e-4 returned `[87.7, 75.3, 50.9, NaN, NaN, NaN]`. Such a step is
+   solve of `hill_h_1_5` at rtol 1e-4 returned NaN predictions for its later samples. Such a step is
    now the typed failure `OdeSolverFailureKind::NonFiniteState`, and `auto` falls back from it to
    `bdf` (`an_explicit_step_into_a_nan_state_is_a_typed_failure_and_auto_falls_back`).
 2. **A Rosenbrock step could never recover from a domain excursion** (`539d223b`). A NaN error norm
@@ -338,8 +338,9 @@ without the fix:
    (`generic_ode_steppers_recover_from_a_trial_outside_the_rhs_domain`).
 3. **A Rosenbrock run's first attempt spanned the whole segment** (`ae3c7dec`). In the run kept as
    `_f9665452`, `rodas4` and `rodas4_jet` at rtol 1e-4 on `mm_vmax_over_km_1000` took **one**
-   accepted step and returned an amount of -49 (half the dose) where the solution is 1e-4, a
-   relative error of 5e5, at every order and without an error. They now start from the
+   accepted step and returned an amount of about minus half the dose where the solution is 1e-4
+   (a relative error above 1e5, asserted by `verify_generic_ode_admissibility.py` against that run),
+   at every order and without an error. They now start from the
    Hairer-Wanner starting step; the silent-error tables above have no Rosenbrock row left
    (`rosenbrock_steppers_do_not_take_a_whole_segment_on_trust`).
 4. **A `generic_ode` whose right-hand side is undefined at an empty compartment did not compile**
@@ -349,11 +350,10 @@ without the fix:
    (`a_generic_ode_undefined_at_an_empty_compartment_compiles`).
 
 5. **`bdf` could not cross a quiet tail below its right-hand side's domain** (`521318b9`, found
-   after this run, which has no such failure: every `bdf` failure above is an infusion into an
+   after the committed run, which has no such failure: every `bdf` failure above is an infusion into an
    empty compartment, refused at its start). On `-k sqrt(A) sqrt(A)` (linear elimination guarded
    below zero), once the amount nears its absolute tolerance, diffsol accepts a *corrected* amount
-   a hair below zero (`-1.2e-12` at `t = 0.986` where the solution is `7.5e-12`, well inside the
-   absolute tolerance of `1e-10`). The right-hand side is NaN there, every later prediction tends
+   a hair below zero, well inside the absolute tolerance. The right-hand side is NaN there, every later prediction tends
    to it as the step shrinks, and the solve stopped at the minimum step size, a typed failure.
    The drive loops now keep the solution a segment started from; when a step fails at a solution
    the right-hand side refuses, the segment starts over, checked: a step that reaches such a
@@ -364,8 +364,8 @@ without the fix:
    paths all use it, and telemetry counts the rejections (`domain_rollbacks`)
    (`a_newton_corrector_crosses_a_quiet_tail_below_its_domain`,
    `the_derivative_paths_cross_a_quiet_tail_below_their_domain`). Far enough out the same model
-   still stops by name: the second-order jet of `sqrt` overflows by an amount of about `1e-230`,
-   the value and first-order solves reach subnormal amounts (`1e-325`), and the higher-order solve
+   still stops by name: the second-order jet of `sqrt` overflows,
+   the value and first-order solves reach subnormal amounts, and the higher-order solve
    spends its step budget on the deepest tails, none of them a domain question. The checkpointed
    adjoint's forward solve runs inside diffsol's own checkpointing and keeps the typed failure.
 
@@ -378,7 +378,8 @@ error test controls and its next step starts from, so the reported trajectory no
 where a target meets a step or a dose restarts the solve. It is not chosen for accuracy at a
 landing target: on the linear fixture the predictor was as accurate there or more (the last
 observation of a 48-observation run, rtol 1e-6, four doses: predictor `5.0e-9`, corrector
-`6.4e-8` relative error). The runs above read the predictor at those targets.
+`6.4e-8` relative error; measured once at `af3b7a91`, not regenerated, producer change pending).
+The runs above read the predictor at those targets.
 
 ## Phase 1: the prototypes
 
@@ -395,8 +396,8 @@ observation of a 48-observation run, rtol 1e-6, four doses: predictor `5.0e-9`, 
 Every prototype stage, accepted or rejected, at every step size, stayed nonnegative, and
 `mpe`, `mprk22` and both MPDeC kept every declared invariant to rounding (TMDD's on its two pairwise
 halves); `nsfd` keeps neither, as declared: its explicit production overshoots on a long step, and
-the fixed coarse steps of `linear2_stiff`'s order study, which nothing rejects, reach amounts of
-1e105.
+the fixed coarse steps of `linear2_stiff`'s order study, which nothing rejects, blow up (the
+invariant-residual column above).
 TMDD's two copies of the complex agree to the scheme's error, not exactly.
 
 **Observed order under fixed-step refinement** (the finest halving above the 1e-11 rounding floor,
@@ -465,25 +466,28 @@ runs, both under the same six concurrent requests):
 
 ![Accuracy against cost](assets/admissibility-frontier.png)
 
-The prototypes cost 1.1x to 118x the cheapest production run for the same accuracy, growing with
-stiffness and accuracy. They are cheaper in two places only: `linear2_stiff` at 1e-3, and
-`power_gamma_1`, where the NSFD denominator `exp(k h)` makes the step **exact** for that linear
+<!-- generated:cost_range:begin -->
+The prototypes cost 1.1x to 118x the cheapest production run for the same accuracy, growing with stiffness and accuracy. They are cheaper in 2 fixtures only: `power_gamma_1` at 1e-5 and 1e-3; `linear2_stiff` at 1e-3.
+<!-- generated:cost_range:end -->
+
+`power_gamma_1` is the NSFD scheme's case: its denominator `exp(k h)` makes the step **exact** for that linear
 decay, a model-specific exact scheme rather than a property of structure preservation.
 
 ## Answers to the issue's questions
 
 1. **Where do current trajectories leave the admissible set?** At rtol <= 1e-6, nowhere material
-   (at most 1e-9 of the dose, `bdf`). At rtol 1e-4, explicit `tsit45`/`auto` and (before
+   (gate (a) above, `bdf` only). At rtol 1e-4, explicit `tsit45`/`auto` and (before
    finding 3) the Rosenbrock steppers reached amounts of the order of the dose below zero. Trial
-   points, the stages and iterates a stepper discards, go below zero for every stepper (`bdf`'s to
-   5% of the scale, the explicit steppers' to millions of it); that is harmless where the
-   right-hand side is defined there and is the whole problem where it is not.
+   points, the stages and iterates a stepper discards, go below zero for every stepper (the last
+   column of the second table of "what the steppers did": least far for `bdf`, furthest for the
+   explicit steppers); that is harmless where the right-hand side is defined there and is the whole
+   problem where it is not.
 2. **Does the candidate preserve each claimed property by construction?** Yes for positivity
    (every scheme, every stage) and for the declared invariants (all but NSFD), including at doses,
    infusions and every sample, which they land on.
 3. **Does it reduce rejected work, failures or fit time at matched error?** It removes the domain
    failures and the boundary refusals (every prototype run of `hill_h_1_5`'s and `power_gamma_1`'s
-   tail and infusion completed), at 1.1x to 118x the cost; it does not reduce fit time.
+   tail and infusion completed), at the cost ratios of the matched-accuracy table; it does not reduce fit time.
 4. **What order is observed, near zero and in stiff transitions?** Nominal for MPE and MPRK22;
    MPDeC drops to about 2 from an empty compartment; the stiffest fixtures are pre-asymptotic.
 5. **Are continuous-flow derivatives recovered?** Not studied: phase 2's question, conditional on
@@ -501,6 +505,9 @@ decay, a model-specific exact scheme rather than a property of structure preserv
 ```sh
 just generic-ode-admissibility
 ```
+
+(`render_generic_ode_admissibility.py` renders every table and the two sentences between generated
+blocks; `verify_generic_ode_admissibility.py` holds the remaining prose to the report.)
 
 On demand, not part of `just validation`, which runs only
 `render_generic_ode_admissibility.py --check` and `verify_generic_ode_admissibility.py` against the
