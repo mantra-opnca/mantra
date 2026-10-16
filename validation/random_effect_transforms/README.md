@@ -52,11 +52,13 @@ corrected, verified attributions.
 ## 2. Independent oracle verification (numeric, the four supported transforms)
 
 `cargo run --example random_effect_transforms_grid -p mantra-model` evaluates the production
-`evaluate_random_effect_transform_value` across a grid of `(transform, shape parameters, z)`: 208
-rows, chosen to include points straddling `box_cox`'s stable-switch boundary
+`evaluate_random_effect_transform_value` across a grid of `(transform, shape parameters, z)`, chosen to include points straddling `box_cox`'s stable-switch boundary
 (`BOX_COX_SWITCH = 1e-2` on `lambda*z`) from both signs.
 `validation/scripts/verify_random_effect_transforms_oracle.py` independently re-derives the four
 formulas in plain Python (not a translation of the Rust code) and cross-checks:
+
+<!-- oracle-rows:start -->
+Over the grid's 208 rows:
 
 | Transform | Max \|oracle − production\| |
 |---|---|
@@ -64,18 +66,21 @@ formulas in plain Python (not a translation of the Rust code) and cross-checks:
 | `box_cox` | `1.1e-12` |
 | `heavy_tail_t_dist` | `0.0` |
 | `tukey_gh` | `1.8e-15` |
+<!-- oracle-rows:end -->
 
 All four are at or below double-precision noise.
 
 The script also runs three further checks:
+<!-- oracle-checks:start -->
 - **Identity checks:** `shash` at `epsilon=0, delta=1`, `box_cox` at `lambda=0`, and `tukey_gh` at
-  `g=0, h=0` each reduce to `z` exactly.
+  `g=0, h=0` each reduce to `z` to within `1.4e-17`.
 - **Continuity:** `box_cox`'s derivative is continuous across its switch boundary. The
   central-difference probe's max adjacent difference is `1.0e-2` over a `10x` span in `lambda`,
   i.e. smooth, not a discontinuity.
 - **Admissibility bounds (issue #190):** every bound `compile()` enforces on a shape parameter is
-  tight. The transform is increasing just above the bound and not just below it (e.g. `df`
-  0.26/0.24, `h` 0/−0.01).
+  tight (4 of them probed). The transform is increasing just above the bound and not
+  just below it (e.g. `df` 0.26/0.24, `h` 0/-0.01).
+<!-- oracle-checks:end -->
 
 Panel 1 of the dashboard below plots one representative parameter setting per transform's forward
 map across `z in [-3, 3]`; panel 2 plots this oracle comparison.
@@ -111,14 +116,20 @@ the "what issue #80 diagnoses" baseline.
 
 ### 3.1 The core claim: does the declared transform actually absorb the shape?
 
+<!-- gaussianity:start -->
 | Scenario | Identity: rejects Gaussianity? | Declared kind(s): rejects Gaussianity? |
 |---|---|---|
 | `shash_skew_and_kurtosis` | **yes**, `p = 1.02e-5` | `shash`: **no**, `p = 0.63` · `tukey_g_h`: **no**, `p = 0.94` |
-| `shash_kurtosis_only` | **yes**, `p = 1.25e-3` | `heavy_tail_t_dist`: **no**, `p = 0.49` (`heavy_tail`, now removed, could not produce a diagnostics report, §3.3) |
+| `shash_kurtosis_only` | **yes**, `p = 1.25e-3` | `heavy_tail_t_dist`: **no**, `p = 0.49` |
 | `shash_skew_only` | **yes**, `p = 1.34e-2` | `box_cox`: **no**, `p = 0.54` |
+<!-- gaussianity:end -->
 
-This is the decisive result, holding across every scenario and every one of the five declared-fit
-kinds that produced a report: fitting the identity model reproduces the exact motivating problem
+The removed `heavy_tail` kind is not in the table: its fit could not produce a diagnostics report (§3.3).
+
+<!-- gaussianity-count:start -->
+This is the decisive result, holding across every scenario and every one of the 4 declared-fit kinds that produced a report:
+<!-- gaussianity-count:end -->
+fitting the identity model reproduces the exact motivating problem
 (skewed/heavy-tailed EBEs that fail the Gaussian assumption); fitting a declared-transform model on
 the *same* data leaves raw EBEs that look ordinary-Gaussian, because the shape was captured by the
 fitted shape parameter(s) instead of leaking into the reported etas — including *cross-family*
@@ -126,49 +137,54 @@ fitted shape parameter(s) instead of leaking into the reported etas — includin
 the declared kind matches the generator. Panel 3 of the dashboard plots every row of this table
 against the `p=0.05` rejection threshold.
 
-### 3.2 CL recovery, and the identifiability caveat that generalizes across all five kinds
+### 3.2 CL recovery, and the identifiability caveat that generalizes across all four kinds
 
 Every scenario shares the same true `CL=4.0`, `V=20.0`, `Ka=1.2`; `V`/`Ka`/the tail-weight-only
 shape parameter (`delta`) recover well throughout (not tabulated here — see
 `reports/truth_recovery_summary.json` for the full per-scenario parameter dump). `CL` itself is a
 different story:
 
+<!-- cl-recovery:start -->
 | Scenario / kind | `CL` fitted | Relative error vs `CL = 4` | Relative error vs generator median CL |
 |---|---|---|---|
-| `skew_and_kurtosis` / `shash` | 2.78 | −30.6% | — |
-| `skew_and_kurtosis` / `shash`, **median CL** (`CL*exp(sinh(epsilon/delta))`) | 6.94 | — | **−5.1%** (truth 7.31) |
-| `skew_and_kurtosis` / `tukey_g_h` | 6.84 | +70.9% | **−6.5%** (truth 7.31) |
-| `kurtosis_only` / `heavy_tail_t_dist` | 3.76 | −5.9% | −5.9% (truth 4.00) |
+| `skew_and_kurtosis` / `shash` | 2.78 | -30.6% | - |
+| `skew_and_kurtosis` / `shash`, **median CL** (`CL*exp(sinh(epsilon/delta))`) | 6.94 | - | **-5.1%** (truth 7.31) |
+| `skew_and_kurtosis` / `tukey_g_h` | 6.84 | +70.9% | **-6.5%** (truth 7.31) |
+| `kurtosis_only` / `heavy_tail_t_dist` | 3.76 | -5.9% | -5.9% (truth 4.00) |
 | `skew_only` / `box_cox` | 6.85 | +71.1% | **+1.6%** (truth 6.74) |
+<!-- cl-recovery:end -->
 
+<!-- median-prose:start -->
 Every generator here is `shash`, whose median shift is `sinh(epsilon/delta)`, so the population's
 median CL is `4·exp(sinh(epsilon/delta))` (7.31, 4.00, 6.74 for the three scenarios), not `CL = 4`.
 A fitted `shash` model reports that median through `CL*exp(sinh(epsilon/delta))` (its identifiable
-combination; `CL` and `epsilon` individually trade off along a ridge, hence `CL`'s `−30.6%`). The
-other four kinds satisfy `T(0) = 0` and are monotone at their fitted shapes, so the median of
+combination; `CL` and `epsilon` individually trade off along a ridge, hence `CL`'s `-30.6%`). The
+other three kinds satisfy `T(0) = 0` and are monotone at their fitted shapes, so the median of
 `CL_i = CL·exp(T(z))` is `CL` itself: their fitted `CL` *is* their median-CL estimate and should be
 compared with the generator's median, not with `4`. Read that way (last column), the large
-`tukey_g_h`/`box_cox` "errors" are the cross-family fit correctly placing the median where the
-skewed generator put it (`−6.5%`, `+1.6%`). (The removed `heavy_tail` fit was the outlier, at
-`+13.8%`.) This comparison was derived while resolving issue
+`tukey_g_h`/`box_cox` "errors" are the cross-family fit placing the median where the
+skewed generator put it (`-6.5%`, `+1.6%`).
+<!-- median-prose:end -->
+
+(The removed `heavy_tail` fit was the outlier.) This comparison was derived while resolving issue
 #190 and is computed here from `reports/truth_recovery_summary.json`; the verify script asserts the
 `shash` median-CL check only.
 
 **Issue #190 (resolved for this study): the default `rtr` stall was the metric, not the
 likelihood.** An earlier version of this study fit every declared model with `--optimizer lbfgs`,
-because `rtr` stalled on all five kinds (CL frozen, shape parameters drifting to implausible
-values — `heavy_tail`'s `nu` to `3.02`, `heavy_tail_t_dist`'s `df` to `0.28`). The cause: every
+because `rtr` stalled on all five kinds then declared (CL frozen, shape parameters drifting to
+implausible values; the figures are in [`metric_degeneracy/README.md`](metric_degeneracy/README.md), §3). The cause: every
 Fisher-metric optimizer (`rtr`, `rbfgs`, `natural-gradient`, `fisher`) built its fixed-effect metric
 block from the expected FIM at eta = 0, where every declared transform's shape parameters are
 invisible (an exactly zero row for `box_cox`/`heavy_tail`/`heavy_tail_t_dist`/`tukey_gh`, exact
 collinearity with `CL` for `shash`). Issue #190's decision gate made `--fixed-effect-metric auto`
 the default (identical to the eta=0 block on every model whose eta=0 block has full rank); the
-fits above now use the default `rtr`, which converges on four kinds to the same optimum `lbfgs`
-reached (same objective to ~1e-6, same parameters) — so `shash`'s old `-627.97`/`-628.19` gap
-was `rtr` stalling, not two optima on a ridge. The `heavy_tail` fit had a second, separate
+fits above now use the default `rtr`, which converges on every kind to the same optimum `lbfgs`
+reaches ([`metric_degeneracy/README.md`](metric_degeneracy/README.md), §6.3) — so `shash`'s old gap between `rtr` and `lbfgs` was `rtr`
+stalling, not two optima on a ridge. The `heavy_tail` fit had a second, separate
 difficulty:
-- It was path-sensitive: the `real`-domain `nu` fit stopped unconverged at `-224.37`, and the
-  `greater_than` fit "converged" at `-218.81`.
+- It was path-sensitive: the `real`-domain `nu` fit stopped unconverged at one objective and the
+  `greater_than` fit "converged" at another.
 - Subjects failed outright during intermediate evaluations.
 
 Issue #190's RQ3 traced this to the transform itself and removed the kind (§3.3). Full evidence:
@@ -177,27 +193,39 @@ Issue #190's RQ3 traced this to the transform itself and removed the kind (§3.3
 **Issue #190 RQ4: shape-parameter domains.** Every shape parameter's declared domain must now lie
 inside the set on which its transform is monotone in `z` (`docs/model-ir.md`), so the declared
 models above use `h` `nonnegative` and `df` `greater_than 0.25` (was: `h` `real`, `df`
-`positive`). `df`'s fit is unchanged (`4.13`). `h` shows why the chart
-matters and not only the admissible set: with `h` `positive` (log chart), `rtr` ran `log h` to
-about `-368` and reported convergence at `h ≈ 1e-160`, objective `-627.92`. A probe along `h` at
+`positive`).
+
+<!-- rq4-df:start -->
+With that domain the `heavy_tail_t_dist` fit returns `df = 4.13`.
+<!-- rq4-df:end -->
+
+`h` shows why the chart matters and not only the admissible set: with `h` `positive` (log chart), `rtr` ran `log h` to
+about `-368` and reported convergence at `h ≈ 1e-160`, objective `-627.92` (measured once at `01920a24`, not
+regenerated; producer change pending). A probe along `h` at
 that point showed the objective still decreasing into the interior, so the "convergence" was the
-log chart's vanishing coordinate gradient (`h · ∂f/∂h -> 0`), not a boundary optimum. On the
+log chart's vanishing coordinate gradient (`h · ∂f/∂h -> 0`), not a boundary optimum.
+
+<!-- rq4-h:start -->
+On the
 `nonnegative` square chart (`h = theta^2`, `h = 0` at a finite coordinate) the fit returns to
-the interior optimum `h = 0.0751`, objective `-628.07`, matching the earlier `real`-domain fit.
+the interior optimum `h = 0.0751`, objective `-628.07`.
+<!-- rq4-h:end -->
 
 **Open question, deliberately not resolved here**: whether these ridges are driven by the
 population size (`N=150`) or by the within-subject sampling richness (a single dose, 8
 timepoints/subject) is not disentangled by this study — that needs a proper design/power
-investigation (independently varying `N` and per-subject richness) beyond what this validation
-pass attempted. A first, partial check *was* run for the `skew_and_kurtosis` scenario: as a sanity
+investigation (independently varying `N` and per-subject richness) beyond what this study attempts.
+A first, partial check *was* run for the `skew_and_kurtosis` scenario: as a sanity
 precondition, the post-hoc issue #80 diagnostic fit directly against the identity model's EBEs
-*also* recovers `epsilon≈0.41, delta≈0.82` — close to truth — confirming the shape signal is
+<!-- posthoc:start -->
+*also* recovers `epsilon≈0.41` (truth `0.4`)
+<!-- posthoc:end --> — close to truth — confirming the shape signal is
 clearly detectable in the data before the harder question of joint-fit recovery is worth
-investigating further. A larger population (`N=400`) was attempted during this work but the
+investigating further. A larger population (`N=400`) was tried but the
 `mantra fit` runtime did not scale as expected and the attempt was abandoned rather than left to
-run indefinitely; itself worth further investigation but out of this study's scope. The
-`kurtosis_only` scenario's generating `delta=0.2` was also tuned empirically (`delta=0.6` and
-`delta=0.3` were tried first and found too mild a pure-kurtosis shift to reliably trip the #80
+run indefinitely; that is itself worth further investigation but out of this study's scope. The
+`kurtosis_only` scenario's generating `delta=0.2` was also tuned empirically (milder values of `delta` were tried
+first and found too mild a pure-kurtosis shift to reliably trip the #80
 diagnostic at `N=150`) — a real, disclosed finding that excess kurtosis is inherently harder to
 detect than skewness at a given sample size, not a bug in either the generator or the diagnostic.
 
@@ -215,9 +243,8 @@ threads a `RuntimePolicy` through to `evaluate_population`. Fixed directly in
 
 With the flag added, the (since removed) `heavy_tail` fit's `kurtosis_only` fitted model still
 could not produce a diagnostics report:
-- A **fresh** per-subject Laplace solve failed for **14 of 150** subjects at that fitted point.
+- A **fresh** per-subject Laplace solve failed for some subjects at that fitted point (History).
   `diagnostics` performs this solve independently of `fit`'s own warm-started conditional modes.
-  Earlier fitted points gave 9 (the `real`-domain `rtr` point) and 10 (the `lbfgs` point).
 - `compute_population_diagnostics` correctly refused to produce a report with those subjects
   silently missing.
 - The truth-recovery script disclosed this as `diagnostics_unavailable` rather than skipping it.
@@ -226,18 +253,21 @@ Issue #190's RQ3 spike ([`heavy_tail_inner/README.md`](heavy_tail_inner/README.m
 what this was. There were two parts:
 1. **The default damped-Newton inner optimizer.** It stalled on this dataset for every transform
    including the identity, where Fisher scoring converged every subject. The cause turned out not to be
-   the raw ω² (3.26) but a persistent Levenberg-Marquardt damping ratchet after an indefinite
-   cold-start Hessian (`damped_newton_high_omega_spike/README.md`); it was fixed in #190 and the
-   fresh-solve failures at these fitted points are now 0 under the default optimizer. The
-   regenerated study reports carry the change (the per-fit unconverged-mode warnings are gone; the
-   `shash_kurtosis_only` identity fit now stops unconverged at gradient norm 3.1e-5 with the same
-   objective to 9e-7).
+   the raw ω² but a persistent Levenberg-Marquardt damping ratchet after an indefinite
+   cold-start Hessian ([`damped_newton_high_omega_spike/README.md`](../damped_newton_high_omega_spike/README.md)); it was fixed in #190 and the
+   fresh-solve failures at these fitted points are now 0 under the default optimizer
+   ([`heavy_tail_inner/README.md`](heavy_tail_inner/README.md), §8). The
+   regenerated study reports carry the change (the per-fit unconverged-mode warnings are gone).
 2. **`heavy_tail` itself.** Its slope vanishes at `z = 0` for every `nu > 0`, which makes the
    prior mode a stationary point of every subject's mode search. For `nu >= 1` that point is
    accepted silently.
 
 The second part led to `heavy_tail`'s removal. The script's `diagnostics_unavailable` handling
 remains for any declared kind that hits the first.
+
+<!-- identity-stop:start -->
+The `shash_kurtosis_only` identity fit now stops unconverged at gradient norm `3.1e-5` (objective `-208.24`).
+<!-- identity-stop:end -->
 
 ---
 
@@ -255,10 +285,10 @@ three scenarios and every declared-fit kind (§3.1-3.2).
 ## 5. Execution status
 
 - **Grammar substrate, desugaring, masking generalization** (`shash`, transform-masked-to-zero
-  for `iov_lumped`): landed, `crates/mantra-model/src/lib.rs`, 156 unit tests.
+  for `iov_lumped`): landed, `crates/mantra-model/src/lib.rs`, with unit tests.
 - **`box_cox` primitive, `heavy_tail_t_dist`/`tukey_gh` composition**: landed (the `heavy_tail`
   primitive landed too and was removed by issue #190 RQ3), same
-  file, 8 additional closed-form unit tests plus the cross-check test comparing the
+  file, closed-form unit tests plus the cross-check test comparing the
   `Expression`-graph desugaring against the independent `evaluate_random_effect_transform_value`
   reporting path.
 - **Diagnostics/CLI surfacing** (`SubjectDiagnostic.transformed_etas`, `mantra inspect-model`):
@@ -282,3 +312,20 @@ three scenarios and every declared-fit kind (§3.1-3.2).
   if a future defect suggests otherwise). An identifiable-combination correction analogous to
   `shash`'s median-CL check (§3.2) for `tukey_g_h`/`box_cox` has not been derived.
   `--capture-failures` support for occasion-level diagnostics (§3.3) remains unimplemented.
+
+## History
+
+- f2e41ad6 (2026-09-18, issue #110): the first truth-recovery study fit every declared model with
+  `--optimizer lbfgs`, because the default `rtr` stalled on all five kinds then declared (CL frozen;
+  `heavy_tail`'s `nu` drifting to `3.02`, `heavy_tail_t_dist`'s `df` to `0.28`); the `heavy_tail`
+  fit's median-CL error was `+13.8%`, the outlier. Superseded by 6264ff64, which made the fixed-effect
+  metric `auto` and refit the study with the default `rtr`; see git history at 6264ff64.
+- f2e41ad6 (2026-09-18, issue #110): with `--capture-failures` added to `mantra diagnostics`, the
+  `heavy_tail` fit's `kurtosis_only` fitted model still could not produce a diagnostics report: a
+  fresh per-subject Laplace solve failed for 14 of 150 subjects at that fitted point, and for 9 and
+  10 at two earlier fitted points (the `real`-domain `rtr` point and the `lbfgs` point). Superseded by
+  a9dbb1ca, which removed `heavy_tail`, and by the damped-Newton fix of 52a0b20b (section 3.3); see git
+  history at a9dbb1ca.
+- a9dbb1ca (2026-09-18, issue #190): the `heavy_tail` fit was path-sensitive (the `real`-domain `nu` fit
+  stopped unconverged at `-224.37`, the `greater_than` fit "converged" at `-218.81`); superseded by the
+  removal of the kind (section 3.3).
