@@ -8,7 +8,10 @@ just heavy-tail-inner-spike
 
 This runs `validation/scripts/generate_heavy_tail_inner_fixtures.py` (heavy_tail-generated
 datasets), then `crates/mantra-fit/examples/heavy_tail_inner_problem_spike.rs`. The report goes
-to `reports/heavy_tail_inner_spike.json`.
+to `reports/heavy_tail_inner_spike.json`. `reports/heavy_tail_inner_spike_a9dbb1ca.json` is the run before the
+damped-Newton fix (sections 6 and 7); it is kept because section 8 compares against it. Every
+measured number in sections 1 and 6 to 8 is rendered from those two reports by
+`validation/scripts/render_random_effect_transforms.py`.
 
 ---
 
@@ -24,11 +27,15 @@ with slope `1e-6^nu` inside the floor band, and its slope jumps by a factor `1 +
 edge.
 
 In the #110 truth-recovery study, the `heavy_tail` fit shows these symptoms:
-- 92 unconverged mode searches and 11 hard Laplace log-det PD failures at the start point.
-- A fresh per-subject solve at the fitted point (`nu = 0.368`) fails for 14/150 subjects, so
+<!-- symptoms:start -->
+- Unconverged mode searches and hard Laplace log-det positive-definiteness failures at the start
+  point ([`metric_degeneracy/README.md`](../metric_degeneracy/README.md), the `heavy_tail` section).
+- A fresh per-subject solve at the fitted point (`nu = 0.368`) fails for some subjects, so
   `mantra diagnostics` cannot report.
-- The fit is path-sensitive: `-224.37` unconverged with a `real` `nu` versus `-218.81`
-  "converged" on the `greater_than` chart.
+- The fit is path-sensitive: the `real`-`nu` fit stops unconverged at a lower objective than the
+  `greater_than` chart's "converged" `-218.81` (the `real` fit is in the
+  [metric spike](../metric_degeneracy/README.md)).
+<!-- symptoms:end -->
 
 The fitted `nu` lies inside `(0, 1)`, the non-C² range. So restricting `nu >= 1` (where `T''` is
 bounded) would exclude exactly the value these data select.
@@ -41,7 +48,7 @@ exists for?**
 
 | id | transformed eta `T(z)` | notes |
 |---|---|---|
-| `htt` | declared `heavy_tail` (primitive, floor `1e-6`) | current at the first run; since the removal, the composed form below (§6.2 note, §7) |
+| `htt` | declared `heavy_tail` (primitive, floor `1e-6`) | the primitive in the first run; since the removal, the composed form below (History, §7) |
 | `htt_composed_1e-6` | `z·exp(nu·log(max(abs(z), 1e-6)))` | harness self-check: must reproduce `htt` (first run only) |
 | `htt_floor_1e-2`, `htt_floor_1e-1` | same with floor `c` | "move the floor" |
 | `htt_smooth` | `z·(1 + z²)^(nu/2)` | C∞, `T'(0) = 1`, same `|z|^(1+nu)` tails, monotone iff `nu > -1`; MANTRA-defined, no primary source |
@@ -107,10 +114,10 @@ Results, and which predictions held, follow in §6.
 
 ---
 
-## 6. Results (pre-fix run: `reports/heavy_tail_inner_spike.pre_damped_newton_fix.json`)
+## 6. Results (pre-fix run: `reports/heavy_tail_inner_spike_a9dbb1ca.json`)
 
 > **Note (2026-09-18).** §6 and §7 describe the run made *before* issue #190's damped-Newton fix and
-> its tables reproduce from the `.pre_damped_newton_fix.json` report. `reports/heavy_tail_inner_spike.json`
+> its tables reproduce from the `_a9dbb1ca` report. `reports/heavy_tail_inner_spike.json`
 > was regenerated afterwards. The damped-Newton failures in §6.1 turned out not to depend on the
 > size of Ω: the trigger was a persistent damping ratchet after an indefinite cold-start Hessian
 > (`../../damped_newton_high_omega_spike/README.md`). Post-fix numbers are in §8.
@@ -127,89 +134,110 @@ The first census exposed something §4 did not anticipate: the default `damped_n
 
 ### 6.1 The `shash_kurtosis_only` base point is uninformative about the transform
 
-The #110 `heavy_tail` fit put a raw `ETA_CL` variance of **ω² = 3.26** on this dataset (`z·|z|^0.368` compresses near zero, so the raw latent spreads out). At that point:
-- **`damped_newton`**, cold with no retry, fails 73–128 of 150 subjects for *every* candidate at every `nu`. That includes the identity (`nu = 0`, 99 failures) and both smooth candidates. Most runs hit the 200-iteration cap with gradient norms up to about 37.
-- **`fisher_scoring`** converges all 150 at every `nu` except `htt` at `nu = −0.5` (1 failure). The objectives are consistent (e.g. `htt` at the fitted `nu`: `−218.80`, equal to the fit's `−218.81`).
-- **`trust_region`** matches `fisher_scoring` for `nu ≤ 0.75`, but fails 4–15 subjects at `nu ≥ 1` (for `htt` and both floor variants).
+<!-- base-point:start -->
+The #110 `heavy_tail` fit put a large raw `ETA_CL` variance on this dataset (`z·|z|^0.368` compresses near zero,
+so the raw latent spreads out). At that point:
+- **`damped_newton`**, cold with no retry, fails 51-128 of 150 subjects for *every* candidate at every `nu`. That includes the identity (`nu = 0`, 99 failures, all 99 of them unconverged mode searches) and both smooth candidates.
+- **`fisher_scoring`** converges all 150 at every `nu` except `htt` at `nu = -0.5` (1 failure). The objectives are consistent (e.g. `htt` at the fitted `nu`: `-218.80`, against the fit's `-218.81`).
+- **`trust_region`** matches `fisher_scoring` for `nu ≤ 0.75`, but fails 4-15 subjects at `nu ≥ 1` (for `htt` and both floor variants).
+<!-- base-point:end -->
 
-So the "14 fresh-solve failures that block `mantra diagnostics`" in the #110 study are a damped-Newton failure at a high-ω point, not a `heavy_tail`-specific one. The same fresh solve fails 81–102 subjects under `damped_newton` for `htt_smooth`, `shash_symmetric` *and* `t_dist` fitted points, and 0 under `fisher_scoring`.
+<!-- fresh-solve:start -->
+So the fresh-solve failures that blocked `mantra diagnostics` in the #110 study are a damped-Newton failure, not a `heavy_tail`-specific one. The same fresh solve fails 81-102 subjects under `damped_newton` for `htt_smooth`, `shash_symmetric` *and* `t_dist` fitted points, and 0 under `fisher_scoring`.
+<!-- fresh-solve:end -->
 
-The large `|laplace − oracle|` maxima on this dataset (up to ~390) are **quadrature-resolution artefacts**. Doubling the panels moves the oracle by about the size of the "error" (e.g. `−199` against `−257`) at ω² = 3.26. Only the medians (~0.02–0.2, similar across candidates) are usable here.
+<!-- quadrature:start -->
+The large `|laplace − oracle|` maxima on this dataset (up to ~393) are **quadrature-resolution artefacts**. Doubling the panels moves the oracle by about the size of the "error" (e.g. `-199` against `-257`) at the base point's large variance. Only the medians (0.02-0.20, similar across candidates) are usable here.
+<!-- quadrature:end -->
 
 ### 6.2 Census on the heavy_tail-generated datasets (truth base point, ω² = 0.09)
 
-`damped_newton` failed-subject counts, out of 150 (`fisher_scoring`/`trust_region` are ≤ 3 in every `htt` cell and usually 0):
+`damped_newton` failed-subject counts, out of 150:
 
-| `htt_nu_0p36` | −0.5 | −0.25 | 0 | 0.1 | 0.2 | 0.36 | 0.5 | 0.75 | 1 | 1.5 | 2 |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| `htt` (= `htt_floor_1e-6`, see note) | 42 | 37 | 0 | 0 | 10 | 24 | 80 | 117 | 10 | 1 | 1 |
+<!-- census-table:start -->
+| `htt_nu_0p36` | -0.5 | -0.25 | 0 | 0.1 | 0.2 | 0.36 | 0.5 | 0.75 | 1 | 1.5 | 2 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `htt` (the composed form with floor `1e-6`) | 42 | 37 | 0 | 0 | 10 | 24 | 80 | 117 | 10 | 1 | 1 |
 | `htt_floor_1e-2` | 35 | 21 | 0 | 1 | 1 | 9 | 11 | 8 | 6 | 6 | 6 |
 | `htt_floor_1e-1` | 22 | 8 | 0 | 0 | 0 | 0 | 4 | 7 | 8 | 9 | 12 |
 | `htt_smooth` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 0 |
 | `shash_symmetric` | 0 | 2 | 0 | 1 | 0 | 5 | 8 | 5 | 7 | 15 | 21 |
+<!-- census-table:end -->
 
-Note: the first run evaluated `htt` through the declared `heavy_tail` primitive and alongside
-it the composed `htt_floor_1e-6`. They agreed in 97 of 99 census cells; the other two
-(`nu = −0.5`, `damped_newton`) differed only in the 11th significant digit of the objective. Since
-the removal (§7) the spike's `htt` *is* that composed form. The regenerated report reproduces the
-first run's census (to 2e-11), accuracy (to 5e-6) and fit objectives (to 2e-7). The one
-exception is the unconverged `htt`/`fisher_scoring` fit on `shash_kurtosis_only`, which took 89
-iterations instead of 87.
+<!-- census-note:start -->
+`fisher_scoring`/`trust_region` are ≤ 3 in every `htt` cell and 0 in 19 of 22.
+<!-- census-note:end -->
 
+<!-- census-pattern:start -->
 `htt_nu_1p5` shows the same pattern (`htt`: 0 at `nu = 0`, 48/79 at 0.5/0.75, 2 at ≥ 1.5; `htt_smooth`: 0 everywhere).
+<!-- census-pattern:end -->
 
 ### 6.3 The mechanism: `z = 0` is a spurious stationary point for every `nu > 0`
 
 `T'(0) = 0` for every `nu > 0`, so at `z = 0` the data gradient of every subject's conditional objective vanishes, whatever the data. `z = 0` is the prior mode and the cold-start seed, so every mode search starts on a stationary point. What happens next depends on `T''(0)`:
 
 - **`0 < nu < 1`: `T''` is unbounded near 0.** The optimizer is thrown off the point, which is what the census counts (`damped_newton` stalls and non-PD Hessians).
-- **`nu ≥ 1`: `T''(0)` is bounded** (0 for `nu > 1`). The Hessian at `z = 0` is just `Ω⁻¹`, which is positive definite, so the point looks like a genuine minimum and **the optimizer accepts it silently**. On `htt_nu_1p5`, *at its own generating truth* (`nu = 1.5`), a cold `fisher_scoring` evaluation reports every mode converged at `ETA_CL = 0.000` with objective **`−25.7`**. At `nu = 1` it gives `−558.0`. On `htt_nu_0p36`, all 42 accuracy subjects at `nu = 1.5` sit at `|ETA_CL| < 1e-3`, "converged", and their Laplace NLL exceeds the oracle by **1181 nats** in total.
+- **`nu ≥ 1`: `T''(0)` is bounded** (0 for `nu > 1`). The Hessian at `z = 0` is just `Ω⁻¹`, which is positive definite, so the point looks like a genuine minimum and **the optimizer accepts it silently**.
+
+<!-- silent-modes:start -->
+On `htt_nu_1p5`, *at its own generating truth* (`nu = 1.5`), a cold `fisher_scoring` evaluation reports every mode converged at a median `|ETA_CL|` of `3.2e-9` with objective **`-25.7`**. At `nu = 1` it gives `-558.0`. On `htt_nu_0p36`, all 42 accuracy subjects at `nu = 1.5` sit at `|ETA_CL| < 1e-3`, "converged", and their Laplace NLL exceeds the oracle by **1181 nats** in total.
+<!-- silent-modes:end -->
 
 The low `nu ≥ 1` failure counts in §6.2 are therefore not success; they are the failure becoming silent.
 
 ### 6.4 Laplace accuracy where the oracle is trustworthy (`htt_nu_0p36`)
 
+<!-- accuracy-lead:start -->
 The oracle moves ≤ 0.04 when its resolution is doubled. Each cell is median / max `|laplace − oracle|` over 42 subjects:
+<!-- accuracy-lead:end -->
 
+<!-- accuracy-table:start -->
 | `nu` | `htt` | `htt_smooth` | `shash_symmetric` |
 |---|---|---|---|
 | 0.2 | 0.019 / 0.52 | 0.009 / 0.053 | 0.009 / 0.053 |
 | 0.36 | 0.023 / 0.86 | 0.009 / 0.053 | 0.009 / 0.053 |
 | 0.75 | 0.029 / 1.70 | 0.009 / 0.053 | 0.009 / 0.053 |
 | 1.5 | **10.3 / 324** (all modes stuck at 0) | 0.009 / 0.054 | 0.009 / 0.053 |
+<!-- accuracy-table:end -->
 
 `htt`'s worst rows are exactly the subjects whose mode is at or near `ETA_CL = 0`.
 
 ### 6.5 Fits (default `rtr`, 150 iterations, from the #110-style start)
 
+<!-- fits-table:start -->
 | dataset | `htt` (dn / fs) | `htt_smooth` | `shash_symmetric` | `t_dist` |
 |---|---|---|---|---|
-| `shash_kurtosis_only` | −218.81 ✓ / −220.84 ✗ (`nu` 0.37 / 0.32) | **−220.36** ✓ (`nu` 0.74) | −220.02 ✓ (`nu` 1.20) | −218.55 ✓ (`df` 4.13) |
-| `htt_nu_0p36` (true `nu` 0.36) | −343.73 ✗ / −347.72 ✗ (`nu` 0.23) | **−359.89** ✓ (`nu` 0.65) | −359.86 ✓ (`nu` 12.8 / 208) | −359.73 ✓ (`df` → 1.6e11) |
-| `htt_nu_1p5` (true `nu` 1.5) | −542.92 ✗ / −545.50 ✗ (`nu` 0.62 / 0.57) | −570.17 ✓ (`nu` → **1759**) | −528.22 ✓ (`nu` → 153) | **−584.72** ✗ (`df` → 0.253) |
+| `shash_kurtosis_only` | -218.81 ✓ / -220.84 ✗ (`nu` 0.368 / 0.318) | **-220.36** ✓ (`nu` 0.737) | -220.02 ✓ (`nu` 1.2) | -218.55 ✓ / -218.55 ✗ (`df` 4.13 / 4.13) |
+| `htt_nu_0p36` (true `nu` 0.36) | -343.73 ✗ / -347.72 ✗ (`nu` 0.235 / 0.227) | **-359.89** ✓ (`nu` 0.645) | -359.86 ✓ (`nu` 12.8 / 208) | -359.73 ✓ (`df` → 1.6e11) |
+| `htt_nu_1p5` (true `nu` 1.5) | -542.92 ✗ / -545.50 ✗ (`nu` 0.62 / 0.572) | **-570.17** ✓ (`nu` → 1759) | -528.22 ✓ (`nu` 153) | -584.72 ✗ / -583.49 ✗ (`df` 0.253 / 0.253) |
+<!-- fits-table:end -->
 
 ✓ = converged. The smooth candidates' objectives are identical under both eta optimizers.
 
-- **`heavy_tail` cannot fit its own family.** It fails to converge on both heavy_tail-generated datasets and ends 12–16 nats (`nu_0p36`) and 25–40 nats (`nu_1p5`) worse than candidates from other families. On `htt_nu_1p5` it cannot pass `nu ≈ 0.6`: §6.3 puts the silent zero-mode collapse right behind `nu = 1`.
+<!-- fits-bullets:start -->
+- **`heavy_tail` cannot fit its own family.** It fails to converge on both heavy_tail-generated datasets and ends 12-16 nats (`nu_0p36`) and 25-42 nats (`nu_1p5`) worse than `htt_smooth` and `t_dist`. On `htt_nu_1p5` it cannot pass `nu ≈ 0.6`: §6.3 puts the silent zero-mode collapse right behind `nu = 1`.
 - **The naive smooth candidates are not scale-equivariant, and that surfaced here.**
   - `heavy_tail` satisfies `T(ωz) = ω^(1+nu)·T(z)`, so its shape does not depend on ω.
-  - `z·(1+z²)^(nu/2)` and `sinh((1+nu)·asinh z)` are near-identity for `|z| ≪ 1` in *raw* eta units. With ω = 0.3 their tail parameter barely moves the likelihood (the census objective for `htt_smooth` changes by < 8 nats across the whole `nu` grid).
+  - `z·(1+z²)^(nu/2)` and `sinh((1+nu)·asinh z)` are near-identity for `|z| ≪ 1` in *raw* eta units. With ω = 0.3 their tail parameter barely moves the likelihood (the census objective for `htt_smooth` changes by at most 10 nats across the whole `nu` grid).
   - `nu` then trades off against ω. On strongly heavy-tailed data (`htt_nu_1p5`) both fits run off along that ridge (`nu → 1759`, `153`).
   - The same scale-dependence is present in the declared `shash` transform, which acts on the raw latent.
 - **`t_dist`** reaches the best `htt_nu_1p5` objective, but `df` runs to its monotonicity bound (`0.253`, RQ4's `df > 1/4`). There the truncated Cornish-Fisher polynomial is far outside its accurate range.
+<!-- fits-bullets:end -->
 
 ### 6.6 Prediction scorecard
 
-1. **Held, with a qualification.** `htt` counts are ~0 at `nu = 0`, rise through `0 < nu < 1`, are present for `nu < 0`, and are low at `nu ≥ 1`. `htt_composed_1e-6` reproduces `htt` (97/99 cells identical, the rest to 11 digits). But the low `nu ≥ 1` counts are silent wrong modes (§6.3), which the prediction did not foresee.
+<!-- scorecard:start -->
+1. **Held, with a qualification.** `htt` counts are ~0 at `nu = 0`, rise through `0 < nu < 1`, are present for `nu < 0`, and are low at `nu ≥ 1`. `htt_composed_1e-6` reproduced `htt` in the first run (History). But the low `nu ≥ 1` counts are silent wrong modes (§6.3), which the prediction did not foresee.
 2. **Held for `htt_smooth`** (0 failures everywhere under `fisher_scoring`/`trust_region`, ≤ 1 under `damped_newton` on the generated data). **Partly failed for `shash_symmetric`** (`damped_newton` failures rise with `nu`, up to 21).
 3. **Held.** Larger floors cut failures but do not remove them, and at `c = 0.1` the floor linearizes a large part of the ω = 0.3 mass.
-4. **Failed.** The eta optimizer is the dominant factor. `fisher_scoring`/`trust_region` remove essentially all failures, hard ones included, for every candidate. `damped_newton` fails broadly at high-ω points even for the identity.
-5. **Held on `htt_nu_0p36`; untestable on `shash_kurtosis_only`** (oracle unresolved at ω² = 3.26, few near-zero modes).
+4. **Failed.** The eta optimizer is the dominant factor. `fisher_scoring`/`trust_region` remove essentially all failures, hard ones included, for every candidate. `damped_newton` fails broadly on the `shash_kurtosis_only` base point even for the identity.
+5. **Held on `htt_nu_0p36`; untestable on `shash_kurtosis_only`** (oracle unresolved at the base point's variance, few near-zero modes).
 6. **Mixed.**
    - Held: the smooth candidates converge on `shash_kurtosis_only` to better objectives than `htt`.
-   - Failed: their fitted points are not diagnosable under the default `damped_newton` fresh solve (88–102 failures; 0 under `fisher_scoring`).
+   - Failed: their fitted points are not diagnosable under the default `damped_newton` fresh solve (88-102 failures; 0 under `fisher_scoring`).
    - Held: `htt` fails on its own family.
    - Unanticipated: the smooth candidates' `nu`/ω ridge on strongly heavy-tailed data.
+<!-- scorecard:end -->
 
 ## 7. Decision gate (2026-09-18)
 
@@ -235,13 +263,28 @@ The oracle moves ≤ 0.04 when its resolution is doubled. Each cell is median / 
 `damped_newton_eta_search` now shrinks damping on every well-predicted step
 (`../../damped_newton_high_omega_spike/README.md` §8). Regenerated `reports/heavy_tail_inner_spike.json`:
 
-- **Census.** `damped_newton` failed-subject totals over the 55 (candidate, `nu`) cells fell from 5328 / 561 / 372 to
-  43 / 1 / 3 on `shash_kurtosis_only` / `htt_nu_0p36` / `htt_nu_1p5`. `fisher_scoring` and `trust_region` cells are unchanged.
-- **Fresh solve at the fitted point.** Under `damped_newton`, failures on `shash_kurtosis_only` are 0 for every candidate
-  (were 81–117), so the "14 fresh-solve failures" that blocked `mantra diagnostics` in #110 were this ratchet, not
-  `heavy_tail`. On `htt_nu_1p5` the smooth candidates still fail 16–28 subjects under `fisher_scoring`'s fresh solve and
-  1–4 under `damped_newton`.
+<!-- after-fix:start -->
+- **Census.** `damped_newton` failed-subject totals over the 55 (candidate, `nu`) cells fell from 5328 / 561 / 372 to 43 / 1 / 3 on `shash_kurtosis_only` / `htt_nu_0p36` / `htt_nu_1p5`. `fisher_scoring` and `trust_region` cells are unchanged.
+- **Fresh solve at the fitted point.** Under `damped_newton`, failures on `shash_kurtosis_only` are 0 for every candidate (were 81-117), so the fresh-solve failures that blocked `mantra diagnostics` in #110 were this ratchet, not `heavy_tail`. On `htt_nu_1p5` the smooth candidates still fail 16-25 subjects under `fisher_scoring`'s fresh solve and 1-4 under `damped_newton`.
+<!-- after-fix:end -->
 - **§6.3's mechanism is unchanged**: `z = 0` remains a spurious stationary point for `htt` with `nu > 0`,
   and the `nu ≥ 1` cells are still silent wrong modes; the fix removes crawl-to-the-cap failures, not that.
-- **`htt` fits** remain path-sensitive (the `shash_kurtosis_only` `damped_newton` fit now ends at −222.03, unconverged,
-  against −218.81, converged); `htt` was removed at the §7 gate.
+<!-- after-fits:start -->
+- **`htt` fits** remain path-sensitive (the `shash_kurtosis_only` `damped_newton` fit now ends at `-222.03`, unconverged, against `-218.81`, converged); `htt` was removed at the §7 gate.
+<!-- after-fits:end -->
+
+## History
+
+- 9e48f19b (2026-09-18, issue #190): the first run evaluated `htt` through the declared `heavy_tail`
+  primitive and, beside it, the composed `htt_floor_1e-6`; the two agreed in 97 of 99 census cells
+  and differed in the 11th significant digit of the objective in the other two. Superseded by
+  a9dbb1ca, which removed the primitive: `htt` is the composed form and the harness self-check
+  candidate is gone from the report. The regeneration reproduced the first run's census (to 2e-11),
+  accuracy (to 5e-6) and fit objectives (to 2e-7), except for the unconverged `htt` /
+  `fisher_scoring` fit on `shash_kurtosis_only`, which took 89 iterations instead of 87; see git
+  history at 9e48f19b.
+- a9dbb1ca (2026-09-18, issue #190): the regenerated run, before the damped-Newton fix. It is the
+  record of sections 6 and 7 and is kept as `reports/heavy_tail_inner_spike_a9dbb1ca.json` (it was
+  committed as `heavy_tail_inner_spike.pre_damped_newton_fix.json` at 52a0b20b).
+- 52a0b20b (2026-09-18, issue #190): the damped-Newton fix; `reports/heavy_tail_inner_spike.json`
+  regenerated after it and is the run of section 8.
