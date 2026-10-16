@@ -1,0 +1,813 @@
+{
+  "schema": "mantra.validation.cli-progress-overhead/v1",
+  "repeats": 7,
+  "modes": {
+    "off": [
+      "--progress",
+      "off"
+    ],
+    "auto": [],
+    "file": [
+      "--progress",
+      "on",
+      "--progress-format",
+      "jsonl",
+      "--progress-file",
+      "F",
+      "--verbosity",
+      "verbose",
+      "--progress-interval",
+      "250ms"
+    ],
+    "stderr": [
+      "--progress",
+      "on",
+      "--progress-destination",
+      "stderr",
+      "--verbosity",
+      "verbose",
+      "--progress-interval",
+      "250ms"
+    ]
+  },
+  "machine": {
+    "system": "Darwin",
+    "machine": "arm64",
+    "processor": "arm"
+  },
+  "workloads": [
+    {
+      "workload": "fit (300 subjects, 56,401 records, 10 iterations)",
+      "command": [
+        "fit",
+        "validation/large_scale/fixtures/sparse_multidose_study_initial.model.json",
+        "validation/large_scale/fixtures/sparse_multidose_study.events.json",
+        "--max-iterations",
+        "10",
+        "--no-uncertainty",
+        "--threads",
+        "4"
+      ],
+      "results_identical": true,
+      "result_sha256": [
+        "bb37716c22d9f032b9bca0d83e697a9741430b5828632720ee016232554e909b"
+      ],
+      "modes": {
+        "off": {
+          "median_seconds": 2.0832437910000006,
+          "min_seconds": 2.0577688750000007,
+          "max_seconds": 2.177395582999999,
+          "status_lines_max": 0,
+          "longest_status_line_bytes": 0,
+          "median_ratio_to_off": 1.0
+        },
+        "auto": {
+          "median_seconds": 2.111602583,
+          "min_seconds": 2.0810307089999966,
+          "max_seconds": 2.1893581249999983,
+          "status_lines_max": 0,
+          "longest_status_line_bytes": 0,
+          "median_ratio_to_off": 1.0136128052427251
+        },
+        "file": {
+          "median_seconds": 2.1284566660000053,
+          "min_seconds": 2.051526291000002,
+          "max_seconds": 2.19190725,
+          "status_lines_max": 15,
+          "longest_status_line_bytes": 356,
+          "median_ratio_to_off": 1.0217031128067358
+        },
+        "stderr": {
+          "median_seconds": 2.1267435839999997,
+          "min_seconds": 2.0731390839999975,
+          "max_seconds": 2.1813171249999996,
+          "status_lines_max": 15,
+          "longest_status_line_bytes": 104,
+          "median_ratio_to_off": 1.0208807981033838
+        }
+      },
+      "runs": {
+        "off": [
+          {
+            "seconds": 2.0832437910000006,
+            "sha256": "bb37716c22d9f032b9bca0d83e697a9741430b5828632720ee016232554e909b",
+            "status_lines": 0,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 0
+          },
+          {
+            "seconds": 2.0740719579999976,
+            "sha256": "bb37716c22d9f032b9bca0d83e697a9741430b5828632720ee016232554e909b",
+            "status_lines": 0,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 0
+          },
+          {
+            "seconds": 2.1221574170000004,
+            "sha256": "bb37716c22d9f032b9bca0d83e697a9741430b5828632720ee016232554e909b",
+            "status_lines": 0,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 0
+          },
+          {
+            "seconds": 2.140043542000001,
+            "sha256": "bb37716c22d9f032b9bca0d83e697a9741430b5828632720ee016232554e909b",
+            "status_lines": 0,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 0
+          },
+          {
+            "seconds": 2.0808583339999984,
+            "sha256": "bb37716c22d9f032b9bca0d83e697a9741430b5828632720ee016232554e909b",
+            "status_lines": 0,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 0
+          },
+          {
+            "seconds": 2.0577688750000007,
+            "sha256": "bb37716c22d9f032b9bca0d83e697a9741430b5828632720ee016232554e909b",
+            "status_lines": 0,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 0
+          },
+          {
+            "seconds": 2.177395582999999,
+            "sha256": "bb37716c22d9f032b9bca0d83e697a9741430b5828632720ee016232554e909b",
+            "status_lines": 0,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 0
+          }
+        ],
+        "auto": [
+          {
+            "seconds": 2.1078638339999998,
+            "sha256": "bb37716c22d9f032b9bca0d83e697a9741430b5828632720ee016232554e909b",
+            "status_lines": 0,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 0
+          },
+          {
+            "seconds": 2.1531783749999995,
+            "sha256": "bb37716c22d9f032b9bca0d83e697a9741430b5828632720ee016232554e909b",
+            "status_lines": 0,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 0
+          },
+          {
+            "seconds": 2.111602583,
+            "sha256": "bb37716c22d9f032b9bca0d83e697a9741430b5828632720ee016232554e909b",
+            "status_lines": 0,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 0
+          },
+          {
+            "seconds": 2.0810307089999966,
+            "sha256": "bb37716c22d9f032b9bca0d83e697a9741430b5828632720ee016232554e909b",
+            "status_lines": 0,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 0
+          },
+          {
+            "seconds": 2.186890667,
+            "sha256": "bb37716c22d9f032b9bca0d83e697a9741430b5828632720ee016232554e909b",
+            "status_lines": 0,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 0
+          },
+          {
+            "seconds": 2.1893581249999983,
+            "sha256": "bb37716c22d9f032b9bca0d83e697a9741430b5828632720ee016232554e909b",
+            "status_lines": 0,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 0
+          },
+          {
+            "seconds": 2.0936035830000037,
+            "sha256": "bb37716c22d9f032b9bca0d83e697a9741430b5828632720ee016232554e909b",
+            "status_lines": 0,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 0
+          }
+        ],
+        "file": [
+          {
+            "seconds": 2.0728329159999994,
+            "sha256": "bb37716c22d9f032b9bca0d83e697a9741430b5828632720ee016232554e909b",
+            "status_lines": 15,
+            "snapshot_events": 6,
+            "longest_status_line_bytes": 356
+          },
+          {
+            "seconds": 2.1837557499999996,
+            "sha256": "bb37716c22d9f032b9bca0d83e697a9741430b5828632720ee016232554e909b",
+            "status_lines": 15,
+            "snapshot_events": 6,
+            "longest_status_line_bytes": 343
+          },
+          {
+            "seconds": 2.165860083000002,
+            "sha256": "bb37716c22d9f032b9bca0d83e697a9741430b5828632720ee016232554e909b",
+            "status_lines": 15,
+            "snapshot_events": 6,
+            "longest_status_line_bytes": 356
+          },
+          {
+            "seconds": 2.19190725,
+            "sha256": "bb37716c22d9f032b9bca0d83e697a9741430b5828632720ee016232554e909b",
+            "status_lines": 15,
+            "snapshot_events": 6,
+            "longest_status_line_bytes": 343
+          },
+          {
+            "seconds": 2.1284566660000053,
+            "sha256": "bb37716c22d9f032b9bca0d83e697a9741430b5828632720ee016232554e909b",
+            "status_lines": 15,
+            "snapshot_events": 6,
+            "longest_status_line_bytes": 356
+          },
+          {
+            "seconds": 2.110703375,
+            "sha256": "bb37716c22d9f032b9bca0d83e697a9741430b5828632720ee016232554e909b",
+            "status_lines": 15,
+            "snapshot_events": 6,
+            "longest_status_line_bytes": 356
+          },
+          {
+            "seconds": 2.051526291000002,
+            "sha256": "bb37716c22d9f032b9bca0d83e697a9741430b5828632720ee016232554e909b",
+            "status_lines": 15,
+            "snapshot_events": 6,
+            "longest_status_line_bytes": 356
+          }
+        ],
+        "stderr": [
+          {
+            "seconds": 2.0968272920000004,
+            "sha256": "bb37716c22d9f032b9bca0d83e697a9741430b5828632720ee016232554e909b",
+            "status_lines": 15,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 104
+          },
+          {
+            "seconds": 2.1205238329999982,
+            "sha256": "bb37716c22d9f032b9bca0d83e697a9741430b5828632720ee016232554e909b",
+            "status_lines": 15,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 104
+          },
+          {
+            "seconds": 2.1516284579999976,
+            "sha256": "bb37716c22d9f032b9bca0d83e697a9741430b5828632720ee016232554e909b",
+            "status_lines": 15,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 104
+          },
+          {
+            "seconds": 2.1267435839999997,
+            "sha256": "bb37716c22d9f032b9bca0d83e697a9741430b5828632720ee016232554e909b",
+            "status_lines": 15,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 104
+          },
+          {
+            "seconds": 2.160898582999998,
+            "sha256": "bb37716c22d9f032b9bca0d83e697a9741430b5828632720ee016232554e909b",
+            "status_lines": 15,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 104
+          },
+          {
+            "seconds": 2.1813171249999996,
+            "sha256": "bb37716c22d9f032b9bca0d83e697a9741430b5828632720ee016232554e909b",
+            "status_lines": 15,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 104
+          },
+          {
+            "seconds": 2.0731390839999975,
+            "sha256": "bb37716c22d9f032b9bca0d83e697a9741430b5828632720ee016232554e909b",
+            "status_lines": 15,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 104
+          }
+        ]
+      }
+    },
+    {
+      "workload": "simulate (300 subjects x 200 replicates)",
+      "command": [
+        "simulate",
+        "validation/large_scale/fixtures/sparse_multidose_study.model.json",
+        "validation/large_scale/fixtures/sparse_multidose_study.events.json",
+        "--replicates",
+        "200",
+        "--seed",
+        "11",
+        "--threads",
+        "4"
+      ],
+      "results_identical": true,
+      "result_sha256": [
+        "0ffa0aeefd26a6f2fa5de94c8e1b3279ecb4eb417d1ec924c986e0a969326e07"
+      ],
+      "modes": {
+        "off": {
+          "median_seconds": 0.5652981669999946,
+          "min_seconds": 0.42998370899999827,
+          "max_seconds": 0.5903582910000011,
+          "status_lines_max": 0,
+          "longest_status_line_bytes": 0,
+          "median_ratio_to_off": 1.0
+        },
+        "auto": {
+          "median_seconds": 0.5741698329999991,
+          "min_seconds": 0.4905717079999974,
+          "max_seconds": 0.5896311249999968,
+          "status_lines_max": 0,
+          "longest_status_line_bytes": 0,
+          "median_ratio_to_off": 1.0156937816499316
+        },
+        "file": {
+          "median_seconds": 0.5844430420000037,
+          "min_seconds": 0.5368984589999997,
+          "max_seconds": 0.6706740420000017,
+          "status_lines_max": 10,
+          "longest_status_line_bytes": 293,
+          "median_ratio_to_off": 1.0338668619811913
+        },
+        "stderr": {
+          "median_seconds": 0.566592583000002,
+          "min_seconds": 0.5539398340000048,
+          "max_seconds": 0.5979953749999964,
+          "status_lines_max": 10,
+          "longest_status_line_bytes": 104,
+          "median_ratio_to_off": 1.0022897933790884
+        }
+      },
+      "runs": {
+        "off": [
+          {
+            "seconds": 0.42998370899999827,
+            "sha256": "0ffa0aeefd26a6f2fa5de94c8e1b3279ecb4eb417d1ec924c986e0a969326e07",
+            "status_lines": 0,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 0
+          },
+          {
+            "seconds": 0.5900322079999967,
+            "sha256": "0ffa0aeefd26a6f2fa5de94c8e1b3279ecb4eb417d1ec924c986e0a969326e07",
+            "status_lines": 0,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 0
+          },
+          {
+            "seconds": 0.5749999159999959,
+            "sha256": "0ffa0aeefd26a6f2fa5de94c8e1b3279ecb4eb417d1ec924c986e0a969326e07",
+            "status_lines": 0,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 0
+          },
+          {
+            "seconds": 0.5903582910000011,
+            "sha256": "0ffa0aeefd26a6f2fa5de94c8e1b3279ecb4eb417d1ec924c986e0a969326e07",
+            "status_lines": 0,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 0
+          },
+          {
+            "seconds": 0.5552878749999905,
+            "sha256": "0ffa0aeefd26a6f2fa5de94c8e1b3279ecb4eb417d1ec924c986e0a969326e07",
+            "status_lines": 0,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 0
+          },
+          {
+            "seconds": 0.5631535419999949,
+            "sha256": "0ffa0aeefd26a6f2fa5de94c8e1b3279ecb4eb417d1ec924c986e0a969326e07",
+            "status_lines": 0,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 0
+          },
+          {
+            "seconds": 0.5652981669999946,
+            "sha256": "0ffa0aeefd26a6f2fa5de94c8e1b3279ecb4eb417d1ec924c986e0a969326e07",
+            "status_lines": 0,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 0
+          }
+        ],
+        "auto": [
+          {
+            "seconds": 0.4905717079999974,
+            "sha256": "0ffa0aeefd26a6f2fa5de94c8e1b3279ecb4eb417d1ec924c986e0a969326e07",
+            "status_lines": 0,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 0
+          },
+          {
+            "seconds": 0.5683841250000086,
+            "sha256": "0ffa0aeefd26a6f2fa5de94c8e1b3279ecb4eb417d1ec924c986e0a969326e07",
+            "status_lines": 0,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 0
+          },
+          {
+            "seconds": 0.5896311249999968,
+            "sha256": "0ffa0aeefd26a6f2fa5de94c8e1b3279ecb4eb417d1ec924c986e0a969326e07",
+            "status_lines": 0,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 0
+          },
+          {
+            "seconds": 0.583771750000011,
+            "sha256": "0ffa0aeefd26a6f2fa5de94c8e1b3279ecb4eb417d1ec924c986e0a969326e07",
+            "status_lines": 0,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 0
+          },
+          {
+            "seconds": 0.5741698329999991,
+            "sha256": "0ffa0aeefd26a6f2fa5de94c8e1b3279ecb4eb417d1ec924c986e0a969326e07",
+            "status_lines": 0,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 0
+          },
+          {
+            "seconds": 0.5800650420000011,
+            "sha256": "0ffa0aeefd26a6f2fa5de94c8e1b3279ecb4eb417d1ec924c986e0a969326e07",
+            "status_lines": 0,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 0
+          },
+          {
+            "seconds": 0.5566261660000009,
+            "sha256": "0ffa0aeefd26a6f2fa5de94c8e1b3279ecb4eb417d1ec924c986e0a969326e07",
+            "status_lines": 0,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 0
+          }
+        ],
+        "file": [
+          {
+            "seconds": 0.5795473750000042,
+            "sha256": "0ffa0aeefd26a6f2fa5de94c8e1b3279ecb4eb417d1ec924c986e0a969326e07",
+            "status_lines": 10,
+            "snapshot_events": 1,
+            "longest_status_line_bytes": 293
+          },
+          {
+            "seconds": 0.5844430420000037,
+            "sha256": "0ffa0aeefd26a6f2fa5de94c8e1b3279ecb4eb417d1ec924c986e0a969326e07",
+            "status_lines": 10,
+            "snapshot_events": 1,
+            "longest_status_line_bytes": 293
+          },
+          {
+            "seconds": 0.5851458749999949,
+            "sha256": "0ffa0aeefd26a6f2fa5de94c8e1b3279ecb4eb417d1ec924c986e0a969326e07",
+            "status_lines": 10,
+            "snapshot_events": 1,
+            "longest_status_line_bytes": 293
+          },
+          {
+            "seconds": 0.5620880839999955,
+            "sha256": "0ffa0aeefd26a6f2fa5de94c8e1b3279ecb4eb417d1ec924c986e0a969326e07",
+            "status_lines": 10,
+            "snapshot_events": 1,
+            "longest_status_line_bytes": 293
+          },
+          {
+            "seconds": 0.6706740420000017,
+            "sha256": "0ffa0aeefd26a6f2fa5de94c8e1b3279ecb4eb417d1ec924c986e0a969326e07",
+            "status_lines": 10,
+            "snapshot_events": 1,
+            "longest_status_line_bytes": 293
+          },
+          {
+            "seconds": 0.6090096249999988,
+            "sha256": "0ffa0aeefd26a6f2fa5de94c8e1b3279ecb4eb417d1ec924c986e0a969326e07",
+            "status_lines": 10,
+            "snapshot_events": 1,
+            "longest_status_line_bytes": 293
+          },
+          {
+            "seconds": 0.5368984589999997,
+            "sha256": "0ffa0aeefd26a6f2fa5de94c8e1b3279ecb4eb417d1ec924c986e0a969326e07",
+            "status_lines": 10,
+            "snapshot_events": 1,
+            "longest_status_line_bytes": 293
+          }
+        ],
+        "stderr": [
+          {
+            "seconds": 0.584722124999999,
+            "sha256": "0ffa0aeefd26a6f2fa5de94c8e1b3279ecb4eb417d1ec924c986e0a969326e07",
+            "status_lines": 10,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 104
+          },
+          {
+            "seconds": 0.566592583000002,
+            "sha256": "0ffa0aeefd26a6f2fa5de94c8e1b3279ecb4eb417d1ec924c986e0a969326e07",
+            "status_lines": 10,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 104
+          },
+          {
+            "seconds": 0.560011750000001,
+            "sha256": "0ffa0aeefd26a6f2fa5de94c8e1b3279ecb4eb417d1ec924c986e0a969326e07",
+            "status_lines": 10,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 104
+          },
+          {
+            "seconds": 0.5979953749999964,
+            "sha256": "0ffa0aeefd26a6f2fa5de94c8e1b3279ecb4eb417d1ec924c986e0a969326e07",
+            "status_lines": 10,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 104
+          },
+          {
+            "seconds": 0.5688213749999989,
+            "sha256": "0ffa0aeefd26a6f2fa5de94c8e1b3279ecb4eb417d1ec924c986e0a969326e07",
+            "status_lines": 10,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 104
+          },
+          {
+            "seconds": 0.5539398340000048,
+            "sha256": "0ffa0aeefd26a6f2fa5de94c8e1b3279ecb4eb417d1ec924c986e0a969326e07",
+            "status_lines": 10,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 104
+          },
+          {
+            "seconds": 0.5574537499999934,
+            "sha256": "0ffa0aeefd26a6f2fa5de94c8e1b3279ecb4eb417d1ec924c986e0a969326e07",
+            "status_lines": 10,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 104
+          }
+        ]
+      }
+    },
+    {
+      "workload": "information (Monte Carlo expected FIM, 2,000 replicates)",
+      "command": [
+        "information",
+        "validation/basic/fixtures/simple_initial.model.json",
+        "validation/basic/fixtures/simple_population.events.json",
+        "--kind",
+        "monte_carlo_expected_fim",
+        "--samples",
+        "2000"
+      ],
+      "results_identical": true,
+      "result_sha256": [
+        "108593137eec1b2a0319b430048f74675b5fc229b9acf04446d0634ab6c14c3d"
+      ],
+      "modes": {
+        "off": {
+          "median_seconds": 2.302358374999997,
+          "min_seconds": 2.2764400840000008,
+          "max_seconds": 2.3191265419999922,
+          "status_lines_max": 0,
+          "longest_status_line_bytes": 0,
+          "median_ratio_to_off": 1.0
+        },
+        "auto": {
+          "median_seconds": 2.2985114999999894,
+          "min_seconds": 2.2787125000000117,
+          "max_seconds": 2.3074491249999767,
+          "status_lines_max": 0,
+          "longest_status_line_bytes": 0,
+          "median_ratio_to_off": 0.9983291588999441
+        },
+        "file": {
+          "median_seconds": 2.3015516659999946,
+          "min_seconds": 2.287426458999988,
+          "max_seconds": 2.4305821659999935,
+          "status_lines_max": 17,
+          "longest_status_line_bytes": 299,
+          "median_ratio_to_off": 0.9996496162331798
+        },
+        "stderr": {
+          "median_seconds": 2.289507833000016,
+          "min_seconds": 2.272841624999998,
+          "max_seconds": 2.3615187919999983,
+          "status_lines_max": 17,
+          "longest_status_line_bytes": 104,
+          "median_ratio_to_off": 0.994418530955251
+        }
+      },
+      "runs": {
+        "off": [
+          {
+            "seconds": 2.2764400840000008,
+            "sha256": "108593137eec1b2a0319b430048f74675b5fc229b9acf04446d0634ab6c14c3d",
+            "status_lines": 0,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 0
+          },
+          {
+            "seconds": 2.2786636669999893,
+            "sha256": "108593137eec1b2a0319b430048f74675b5fc229b9acf04446d0634ab6c14c3d",
+            "status_lines": 0,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 0
+          },
+          {
+            "seconds": 2.3037007089999975,
+            "sha256": "108593137eec1b2a0319b430048f74675b5fc229b9acf04446d0634ab6c14c3d",
+            "status_lines": 0,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 0
+          },
+          {
+            "seconds": 2.302358374999997,
+            "sha256": "108593137eec1b2a0319b430048f74675b5fc229b9acf04446d0634ab6c14c3d",
+            "status_lines": 0,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 0
+          },
+          {
+            "seconds": 2.2962868749999927,
+            "sha256": "108593137eec1b2a0319b430048f74675b5fc229b9acf04446d0634ab6c14c3d",
+            "status_lines": 0,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 0
+          },
+          {
+            "seconds": 2.3191265419999922,
+            "sha256": "108593137eec1b2a0319b430048f74675b5fc229b9acf04446d0634ab6c14c3d",
+            "status_lines": 0,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 0
+          },
+          {
+            "seconds": 2.307992999999982,
+            "sha256": "108593137eec1b2a0319b430048f74675b5fc229b9acf04446d0634ab6c14c3d",
+            "status_lines": 0,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 0
+          }
+        ],
+        "auto": [
+          {
+            "seconds": 2.2985114999999894,
+            "sha256": "108593137eec1b2a0319b430048f74675b5fc229b9acf04446d0634ab6c14c3d",
+            "status_lines": 0,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 0
+          },
+          {
+            "seconds": 2.282966041999998,
+            "sha256": "108593137eec1b2a0319b430048f74675b5fc229b9acf04446d0634ab6c14c3d",
+            "status_lines": 0,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 0
+          },
+          {
+            "seconds": 2.300616500000004,
+            "sha256": "108593137eec1b2a0319b430048f74675b5fc229b9acf04446d0634ab6c14c3d",
+            "status_lines": 0,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 0
+          },
+          {
+            "seconds": 2.2787125000000117,
+            "sha256": "108593137eec1b2a0319b430048f74675b5fc229b9acf04446d0634ab6c14c3d",
+            "status_lines": 0,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 0
+          },
+          {
+            "seconds": 2.2797235839999956,
+            "sha256": "108593137eec1b2a0319b430048f74675b5fc229b9acf04446d0634ab6c14c3d",
+            "status_lines": 0,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 0
+          },
+          {
+            "seconds": 2.3003474999999867,
+            "sha256": "108593137eec1b2a0319b430048f74675b5fc229b9acf04446d0634ab6c14c3d",
+            "status_lines": 0,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 0
+          },
+          {
+            "seconds": 2.3074491249999767,
+            "sha256": "108593137eec1b2a0319b430048f74675b5fc229b9acf04446d0634ab6c14c3d",
+            "status_lines": 0,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 0
+          }
+        ],
+        "file": [
+          {
+            "seconds": 2.3075248749999986,
+            "sha256": "108593137eec1b2a0319b430048f74675b5fc229b9acf04446d0634ab6c14c3d",
+            "status_lines": 17,
+            "snapshot_events": 8,
+            "longest_status_line_bytes": 299
+          },
+          {
+            "seconds": 2.3012724579999997,
+            "sha256": "108593137eec1b2a0319b430048f74675b5fc229b9acf04446d0634ab6c14c3d",
+            "status_lines": 16,
+            "snapshot_events": 7,
+            "longest_status_line_bytes": 299
+          },
+          {
+            "seconds": 2.4305821659999935,
+            "sha256": "108593137eec1b2a0319b430048f74675b5fc229b9acf04446d0634ab6c14c3d",
+            "status_lines": 17,
+            "snapshot_events": 8,
+            "longest_status_line_bytes": 299
+          },
+          {
+            "seconds": 2.3015516659999946,
+            "sha256": "108593137eec1b2a0319b430048f74675b5fc229b9acf04446d0634ab6c14c3d",
+            "status_lines": 17,
+            "snapshot_events": 8,
+            "longest_status_line_bytes": 299
+          },
+          {
+            "seconds": 2.323890249999991,
+            "sha256": "108593137eec1b2a0319b430048f74675b5fc229b9acf04446d0634ab6c14c3d",
+            "status_lines": 17,
+            "snapshot_events": 8,
+            "longest_status_line_bytes": 299
+          },
+          {
+            "seconds": 2.296531791999996,
+            "sha256": "108593137eec1b2a0319b430048f74675b5fc229b9acf04446d0634ab6c14c3d",
+            "status_lines": 17,
+            "snapshot_events": 8,
+            "longest_status_line_bytes": 299
+          },
+          {
+            "seconds": 2.287426458999988,
+            "sha256": "108593137eec1b2a0319b430048f74675b5fc229b9acf04446d0634ab6c14c3d",
+            "status_lines": 17,
+            "snapshot_events": 8,
+            "longest_status_line_bytes": 299
+          }
+        ],
+        "stderr": [
+          {
+            "seconds": 2.272841624999998,
+            "sha256": "108593137eec1b2a0319b430048f74675b5fc229b9acf04446d0634ab6c14c3d",
+            "status_lines": 17,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 104
+          },
+          {
+            "seconds": 2.3207718339999985,
+            "sha256": "108593137eec1b2a0319b430048f74675b5fc229b9acf04446d0634ab6c14c3d",
+            "status_lines": 17,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 104
+          },
+          {
+            "seconds": 2.3615187919999983,
+            "sha256": "108593137eec1b2a0319b430048f74675b5fc229b9acf04446d0634ab6c14c3d",
+            "status_lines": 17,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 104
+          },
+          {
+            "seconds": 2.290314582999997,
+            "sha256": "108593137eec1b2a0319b430048f74675b5fc229b9acf04446d0634ab6c14c3d",
+            "status_lines": 17,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 104
+          },
+          {
+            "seconds": 2.2879980000000018,
+            "sha256": "108593137eec1b2a0319b430048f74675b5fc229b9acf04446d0634ab6c14c3d",
+            "status_lines": 16,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 104
+          },
+          {
+            "seconds": 2.289507833000016,
+            "sha256": "108593137eec1b2a0319b430048f74675b5fc229b9acf04446d0634ab6c14c3d",
+            "status_lines": 17,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 104
+          },
+          {
+            "seconds": 2.287997040999983,
+            "sha256": "108593137eec1b2a0319b430048f74675b5fc229b9acf04446d0634ab6c14c3d",
+            "status_lines": 17,
+            "snapshot_events": null,
+            "longest_status_line_bytes": 104
+          }
+        ]
+      }
+    }
+  ],
+  "head": "fb812ed2a330cd144cbb008deb8e2723eaf6a122",
+  "working_tree_dirty": false
+}

@@ -46,9 +46,22 @@ hashed.
 ## Results
 
 <!-- summary:start -->
+|  |  |
+|---|---|
+| Workloads whose result is the same bytes in every run of every mode | 3 / 3 |
+| Runs | 84 (7 per mode and workload, modes interleaved) |
+| Largest departure of a mode's median wall time from `off` | 3.4% |
+| Longest status line written | 356 bytes |
+| Machine | Darwin arm64 |
+| MANTRA revision | `fb812ed2a330cd144cbb008deb8e2723eaf6a122` |
 <!-- summary:end -->
 
 <!-- workloads:start -->
+| Workload | Result identical | `off` | `auto` | `file` | `stderr` | Status lines (`file`) |
+|---|---|---:|---:|---:|---:|---:|
+| fit (300 subjects, 56,401 records, 10 iterations) | yes | 2.083 s (1.000x; 2.058-2.177) | 2.112 s (1.014x; 2.081-2.189) | 2.128 s (1.022x; 2.052-2.192) | 2.127 s (1.021x; 2.073-2.181) | 15 |
+| simulate (300 subjects x 200 replicates) | yes | 0.565 s (1.000x; 0.430-0.590) | 0.574 s (1.016x; 0.491-0.590) | 0.584 s (1.034x; 0.537-0.671) | 0.567 s (1.002x; 0.554-0.598) | 10 |
+| information (Monte Carlo expected FIM, 2,000 replicates) | yes | 2.302 s (1.000x; 2.276-2.319) | 2.299 s (0.998x; 2.279-2.307) | 2.302 s (1.000x; 2.287-2.431) | 2.290 s (0.994x; 2.273-2.362) | 17 |
 <!-- workloads:end -->
 
 Each cell is the median wall time, its ratio to the `off` median, and the range over the repeats.
@@ -81,3 +94,5 @@ just cli-progress        # about 3 min: runs the study, renders this page, verif
 
 The report is stamped with the revision it ran at (issue #279). Run it on a clean tree and commit
 the report.
+
+<!-- evidence-tier: full -->
