@@ -21,7 +21,7 @@ HEAVY = "heavy: run with just check-heavy"
 ON_DEMAND = re.compile(r"^on demand: run with just ([a-z0-9-]+)$")
 IGNORE = re.compile(r"#\[ignore(?:\s*=\s*\"([^\"]*)\")?\s*\]")
 FUNCTION = re.compile(r"\bfn\s+(\w+)")
-RECIPE = re.compile(r"^([a-z0-9][a-z0-9-]*)(?:\s[^:=]*)?:(?!=)", re.M)
+RECIPE = re.compile(r"^([a-z0-9][a-z0-9-]*)(?:\s[^:]*)?:(?!=)", re.M)
 DOC = re.compile(r"^\s*//[/!]\s?(.*)$")
 
 

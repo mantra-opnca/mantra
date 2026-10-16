@@ -1,0 +1,734 @@
+[
+  {
+    "dir": "adjoint_laplace",
+    "evidence": "Exact gradient-only implicit adjoint vs. full IFT closure, solve residual, STOP correction geometry, and derivative-storage/timing evidence; the adjoint-gradient/optimizer pairing study of issue #89 (README sections 6a and 6b).",
+    "tier": "every commit",
+    "runs": "`just validation` (2-repeat smoke benchmark into `analytical_benchmark_smoke.json`, smoke figures, the EBE-sensitivity geometry report); the full 10-repeat benchmark on demand (`just adjoint-laplace-benchmark-full`); the issue #89 studies on demand (`just adjoint-gradient-backend-benchmark`, `just adjoint-gradient-backend-scaling-round2`)"
+  },
+  {
+    "dir": "agq",
+    "evidence": "Adaptive Gauss-Hermite population objective (issue #252): `n = 1` is exactly `LaplaceContinuous`, an exactly Gaussian posterior is node-count invariant, error against the true marginal integral (unwindowed Simpson) falls as `n` grows, production value/gradient/Hessian against an independent reference AGQ, plausible implementation errors far from production, the FeRx `n_agq` ladder, weak/sparse and near-Gaussian simulation-estimation, the a-priori Laplace-adequacy diagnostic, and cost/memory/bitwise thread invariance; generated tables and figures.",
+    "tier": "on demand",
+    "runs": "Tests every commit (`cargo test -p mantra-model --lib quadrature`, `-p mantra-engine --test agq_value --test agq_reference`, `-p mantra-information --test agq_gradient`, `-p mantra-fit --test agq_fit`, `-p mantra-geometry --test laplace_adequacy`, `-p mantra-cli --test agq_cli`); evidence on demand (`just agq-evidence`, `just agq-calibration`, `just agq-benchmark`, `just agq-ferx`, `just agq-grid-factor`, `just agq-parallel-scaling`, `just agq-efficiency`, `just agq-node-share`, `just agq-first-order-nodes`, `just agq-consumers`); not in `just validation`"
+  },
+  {
+    "dir": "analytical",
+    "evidence": "Closed-form IV/oral predictions and independent reference formulas; the Holford K0KA and K0KA* sequential special-absorption models (issue #91) against an independent oracle.",
+    "tier": "every commit",
+    "runs": "`just validation` (four `mantra simulate` K0KA reports, `verify_special_absorption_oracle.py`, diagnostics plots)"
+  },
+  {
+    "dir": "basic",
+    "evidence": "End-to-end one-compartment profiles, DV/IPRED/PRED diagnostics, parameter recovery and RSE.",
+    "tier": "every commit",
+    "runs": "`just validation` (oral simulate, evaluate-population and information reports, the simple-population fit and uncertainty, plots, `render_basic.py`); `just check` checks the README against its reports (`just check-renders`)"
+  },
+  {
+    "dir": "bounded_variability",
+    "evidence": "Bounded-domain dispersion/IOV decomposition and SHASH Rao-gated product-manifold diagnostics with exact-derivative fitting and interval coverage (issues #69, #70, #80), and the declared `bounded_variability` forms (issue #109) with recovery.",
+    "tier": "every commit",
+    "runs": "`just validation` (`bounded_variability_validation`, `bounded_variability_declared_evidence`, the scipy oracle check, plots)"
+  },
+  {
+    "dir": "calibration_ladder",
+    "evidence": "Deterministic Tier 0/1/2/6 simulation-refit-recovery ladder (issue #10): bias, RMSE, coverage with Monte Carlo CI, false convergence, boundary/singular-covariance frequency, and Laplace-vs-quadrature error; the fitted-point optimum audit and design-scaling sweep of issue #162, and the paired `JointSimultaneous` arm (issue #21).",
+    "tier": "on demand",
+    "runs": "On demand: `just calibration-ladder-smoke`, `just calibration-ladder` (full), `just calibration-ladder-joint-simultaneous-smoke`, `just calibration-ladder-joint-simultaneous`, `just calibration-ladder-optimum-audit`, `just calibration-ladder-design-scaling`; kept out of `just validation` by choice after #133, #134 and #162 closed"
+  },
+  {
+    "dir": "categorical_covariates",
+    "evidence": "Categorical and marker covariates (issue #187 stage 3; issues #219, #220, #221): a time-invariant categorical covariate, a series-backed categorical covariate under `step_forward` and `step_backward`, and a marker series read by `has_covariate_occurred`, each a simulate-and-fit worked example recovered through the default `Rtr` against a naive or wrong-imputation control, `generic_ode` included.",
+    "tier": "on demand",
+    "runs": "`just categorical-covariates`"
+  },
+  {
+    "dir": "checkpointed_adjoint_spike",
+    "evidence": "Research spike (issue #129 round 1): a checkpointed discrete-adjoint vector-Jacobian product for `generic_ode` through diffsol's adjoint solver, checked against the dense joint gradient, an independent central-difference re-solve and the composability identity with issue #128's forward JVP, with wall-time benchmarks.",
+    "tier": "on demand",
+    "runs": "`just checkpointed-adjoint-spike`; not in `just validation`"
+  },
+  {
+    "dir": "cli_progress",
+    "evidence": "What live status costs and that it changes no result (issue #76): a 300-subject fit, a simulation and a Monte Carlo information run with status off, automatically off, verbose to a file and verbose to stderr, interleaved, with every result hashed and compared across modes.",
+    "tier": "on demand",
+    "runs": "`just cli-progress` (about 3 min; revision-stamped report); `just check` checks the README against the report (`just check-renders`) and `just validation` runs `verify_cli_progress.py`"
+  },
+  {
+    "dir": "commutability",
+    "evidence": "MANTRA-PharmPy bidirectional model-object adapter (issue #7, G0 commutability exit criterion 6): the G0 model catalog (analytical PK library, `generic_ode`, residual registry, Omega structures) translated to PharmPy model objects and back, with the commutability report.",
+    "tier": "every commit",
+    "runs": "`just validation` (`verify_pharmpy_commutability.py` through `uv` writes `commutability_report.json`; also `just adapter-commutability`); adapter tests `just adapter-check`"
+  },
+  {
+    "dir": "conditional_mode_directional_spike",
+    "evidence": "Research spike (issue #129 research question 2): a matrix-free directional primitive for the fixed-effect block of the conditional-mode sensitivity `H_eta_eta Deta[v] = -Q_eta_theta v` on `generic_ode`, checked against an exact algebraic identity, the production IFT closure and a finite-difference oracle.",
+    "tier": "on demand",
+    "runs": "`just conditional-mode-directional-spike`"
+  },
+  {
+    "dir": "conditional_mode_hessian",
+    "evidence": "Diagnostic (issues #149, #150): whether `mm_stiff`'s conditional-mode Hessian is non-positive-definite everywhere or the eta search missed a positive-definite mode, by an exhaustive scalar sweep with the exact gradient and Hessian, an independent finite-difference check and every `EtaOptimizerMode`; the mode exists and the search failure was fixed by #150.",
+    "tier": "on demand",
+    "runs": "`just conditional-mode-hessian-spike`; not in `just validation`"
+  },
+  {
+    "dir": "conditional_mode_resolution",
+    "evidence": "The per-subject conditional-mode search at the objective's rounding floor (issue #273): `DampedNewton`, `TrustRegion` and `FisherScoring` asked for `eta_tolerance` from `1e-5` to `1e-14` over 922 subject evaluations (every mode meets the gradient criterion down to `1e-12`, then stops at the resolution, flagged), and the default tolerance as Omega goes numerically singular; the before/after of the rule; generated tables and figure.",
+    "tier": "every commit",
+    "runs": "`cargo test -p mantra-engine --lib` holds the sweep every commit; `just conditional-mode-resolution` (about 3 s, run by `just validation`)"
+  },
+  {
+    "dir": "covariance_replication",
+    "evidence": "Omega covariance replication (`same`, issues #98 and #186): `ETA_KA` declared `same` as `ETA_CL` on a simulated 60-subject population, fitted with expected-information uncertainty against an untied control; the closure fix that made a `same`-declared model fittable and three uncertainty bugs it exposed.",
+    "tier": "on demand",
+    "runs": "`just covariance-replication`"
+  },
+  {
+    "dir": "covariate_series_breakpoint_spike",
+    "evidence": "Research spike (issue #60 stage 2): a series-change breakpoint as a pure coefficient-recompute boundary; two `ForwardValue` closed-form segment solves checked for value and gradient against independent computations across six parameter cases.",
+    "tier": "on demand",
+    "runs": "`just covariate-series-breakpoint-spike`"
+  },
+  {
+    "dir": "covariates",
+    "evidence": "Time-invariant declared covariates (issue #60, stage 1): the `covariate` expression leaf, `CovariateDeclaration` with exactly one `covariate_value` record per subject, CSV binding with strict-constancy lowering, and binding-time validation. Allometric-CL worked example: the covariate model recovers `THETA_ALLO` within its 95% CI, where a naive model without the term inflates the CL variance by 30% and fits worse; the IFT closure and implicit-adjoint gradient agree on a covariate-reading model.",
+    "tier": "on demand",
+    "runs": "Unit tests every commit (`cargo test -p mantra-data --lib`, `-p mantra-model --lib covariate`, `-p mantra-engine --lib covariates`, `-p mantra-information --lib population_laplace_ift_closure_and_adjoint_gradient_agree_on_a_covariate_reading_model`); worked example `just covariates`"
+  },
+  {
+    "dir": "covariates_time_varying",
+    "evidence": "Time-varying, series-backed declared covariates (issue #60, stages 2-3): the `covariate` leaf resolved against a numeric series with per-segment recompute on every supported kernel, and a model-declared `imputation` (`step_forward`, `step_backward`, `smooth` with `linear` or `log` curves). Closed-form oracles through the production CLI, a naive baseline-only control that diverges, series-aware recovery of `THETA_ALLO`, and three real defects found and fixed (including segment-local time in `generic_ode` closures).",
+    "tier": "on demand",
+    "runs": "Unit tests every commit (`cargo test -p mantra-model --lib generic_ode`, `-p mantra-engine --lib covariates`, `-p mantra-fit --lib uncertainty`); worked example `just covariates-time-varying`"
+  },
+  {
+    "dir": "curvature_geometry",
+    "evidence": "Opt-in curvature and geodesic diagnostics of a declared information metric field (issue #48, `mantra.geometry-request/v1alpha2`): scalar/sectional curvature and metric-normalized geodesic probes against closed-form sphere/hyperbolic/polar/1-D fixtures with negative controls, oral and Michaelis-Menten baselines, a PKPD indirect-response gate (not met, recorded), and the Monte Carlo replicate sweep that led to `monte_carlo_expected_fim` being rejected for curvature.",
+    "tier": "every commit",
+    "runs": "Analytic fixtures and contract tests every commit (`cargo test -p mantra-manifolds -p mantra-geometry`); `just validation` writes the oral, Michaelis-Menten and Monte Carlo curvature reports, the analytic fixtures, tables and plots; the PKPD gate on demand (`just curvature-pkpd-gate`)"
+  },
+  {
+    "dir": "custom_likelihood",
+    "evidence": "Custom observation likelihood framework and its convenience models (issue #15: Poisson, negative binomial, Bernoulli logit, exponential time-to-event): independent oracle, step-size error grids, throughput benchmark, and the Poisson fixture through simulate, evaluate-population and information.",
+    "tier": "every commit",
+    "runs": "`just validation` (`custom_likelihood_oracle_validation`, `custom_likelihood_step_size_grid`, `custom_likelihood_benchmark`, plots, the Poisson CLI reports)"
+  },
+  {
+    "dir": "damped_newton_exchangeable_decoys_spike",
+    "evidence": "Diagnostic (issue #154): `DampedNewton`'s conditional-mode stall on `generic_ode` chains with exchangeable decoy etas (q = 3 and 4), against the hand-derived rank-one-plus-prior eigenstructure of the eta-eta Hessian.",
+    "tier": "on demand",
+    "runs": "`just damped-newton-exchangeable-decoys-spike`; not in `just validation`"
+  },
+  {
+    "dir": "damped_newton_high_omega_spike",
+    "evidence": "Research spike (issue #190): why `DampedNewton` failed many subjects at a high-Omega `shash` base point where `FisherScoring` converged, with a pre-registered diagnosis (the persistent-damping ratchet), prevalence census, Omega sweep and candidate-fix variants, and the regenerated evidence after the fix.",
+    "tier": "on demand",
+    "runs": "`just damped-newton-high-omega-spike` (seconds); not in `just validation`"
+  },
+  {
+    "dir": "decision",
+    "evidence": "Decision analysis (issue #66): `mantra design` chooses a dose amount, interval, lag or banded policy against declared exposure criteria, a decision applied to an event scenario and never a model parameter; exact enumeration, per-band and ordered-band selection against an independent closed-form reference, with explicit rejections.",
+    "tier": "every commit",
+    "runs": "`just decision` (a few seconds, run by `just validation`)"
+  },
+  {
+    "dir": "decision_fresh_draws",
+    "evidence": "Fresh-draw verification of an optimized decision (issue #66): the selected dose re-evaluated and re-optimized on 8 independent variability-draw seeds through `mantra design`, against a Gauss-Hermite optimum and an independent Monte Carlo attainment.",
+    "tier": "every commit",
+    "runs": "`just decision-fresh-draws` (run by `just validation`)"
+  },
+  {
+    "dir": "decision_multiobjective",
+    "evidence": "Multi-objective and mixed decisions (issue #66, stage 6): Pareto front, continuous lexicographic search, discrete-by-continuous branches and fitted thresholds through `mantra design`, against brute-force and closed-form references.",
+    "tier": "every commit",
+    "runs": "`just decision-multiobjective` (run by `just validation`)"
+  },
+  {
+    "dir": "decision_optimize",
+    "evidence": "Geometry-aware decision optimization (issue #66, stage 4): `strategy: optimize` on a product manifold of the declared continuous domains with the shared Riemannian trust region and named metrics, against a closed form, an independent Nelder-Mead search, a closed-form constraint cap and a scan.",
+    "tier": "every commit",
+    "runs": "`just decision-optimize` (run by `just validation`)"
+  },
+  {
+    "dir": "decision_sensitivity",
+    "evidence": "Decision sensitivities (issue #66, stage 3): gradients of criteria with respect to decision coordinates through `mantra design --sensitivities` (bolus-time jump terms, infusion forcing derivatives, nominal-time corrections), against an independent closed form, plus the refusals.",
+    "tier": "every commit",
+    "runs": "`just decision-sensitivity` (run by `just validation`)"
+  },
+  {
+    "dir": "decision_uncertainty",
+    "evidence": "Uncertainty-aware decisions (issue #66, stage 5): aleatory population draws kept apart from epistemic worlds (parameter draws of a fitted covariance, or declared structural scenarios), with aggregation and draw-and-reoptimize through `mantra design` against closed forms.",
+    "tier": "every commit",
+    "runs": "`just decision-uncertainty` (run by `just validation`)"
+  },
+  {
+    "dir": "derivatives",
+    "evidence": "Exact conditional-mode gradient/Hessian vs. an independent finite-difference oracle step-size error grid and Gauss-Newton decomposition identities; population conditional and Laplace closure step-size grids, the IFT tensor-contraction benchmark and an external Omega-derivative oracle.",
+    "tier": "every commit",
+    "runs": "`just validation` (conditional-mode step-size grid, the closures' 3-point smoke grids, `validate_omega_derivatives_external_oracle.py`, the IFT contraction benchmark, plots); the full closure grids, which the README tables are rendered from, on demand (`just closure-step-size-grids-full`)"
+  },
+  {
+    "dir": "derived_metrics",
+    "evidence": "Derived exposure/response metrics (issue #64): the typed `mantra metrics` layer (AUC, Cmax/Tmax, minima and nadir, time-weighted average, value at time, crossings, duration above/below) over the residual-free trajectory, every result of 10 cases compared with an independent numpy/scipy reference; stage 2 population and parameter-uncertainty distributions within bootstrap error of an independent sample; stage 3 periodic regimens with steady-state certification; generated tables and figures.",
+    "tier": "every commit",
+    "runs": "Tests every commit (`cargo test -p mantra-engine --lib derived_metrics`, `-p mantra-engine --test derived_metrics`, `-p mantra-cli --test metrics_cli`); `just derived-metrics` (about 5 s, run by `just validation`)"
+  },
+  {
+    "dir": "design_sampling",
+    "evidence": "Sampling-design (observation-time) D-optimization (issue #45): `mantra design-sampling` selected times match an independent sympy/scipy optimum, an exhaustive 4060-schedule grid cannot beat them, 8 of 8 starts agree, the finite-difference criterion gradient equals an independent analytic gradient, 400 keyed simulation-estimation replicates keep every failure in the denominator, and the IV-bolus boundary supremum is approached, not exceeded.",
+    "tier": "every commit",
+    "runs": "Tests every commit (`cargo test -p mantra-design --test sampling_design`, `-p mantra-cli --test design_sampling_cli`); `just design-sampling` (under a minute, run by `just validation`)"
+  },
+  {
+    "dir": "diagnostics",
+    "evidence": "Empirical Bayes shrinkage, exact CWRES linearization, decorrelated simulation NPDE, and Fisher-Rao geometry against an independent oracle; generalized residuals.",
+    "tier": "every commit",
+    "runs": "`just validation` (`mantra diagnostics` with 100 NPDE replicates, `diagnostics_independent_oracle_validation`, `verify_diagnostics_oracle.py`, `generalized_residuals_evidence`, plots)"
+  },
+  {
+    "dir": "directional_sensitivity_spike",
+    "evidence": "Research spike (issue #128, rounds 1-2): a k-direction forward Jacobian-vector product for `generic_ode` against the dense sensitivity path and independent oracles, with wall-time, dimension-sweep, batched-k and stiffness/event-density benchmarks.",
+    "tier": "on demand",
+    "runs": "`just directional-sensitivity-spike`, `just directional-sensitivity-spike-round2`; not in `just validation`"
+  },
+  {
+    "dir": "dose_boundary_restart",
+    "evidence": "No README. Dose-boundary BDF restart cost for `generic_ode` (issue #120): short- vs long-interval dosing at a matched dose-boundary count plus an interleaved-observation population, with per-solve step counts and solver-construction wall time from `mantra_engine::telemetry`; the report carries its own decision evidence.",
+    "tier": "every commit",
+    "runs": "`just validation` (the `generic_ode_dose_boundary_restart_cost` example writes `reports/generic_ode_dose_boundary_restart_cost.json`)"
+  },
+  {
+    "dir": "error-handling",
+    "evidence": "Opt-in per-subject failure capture, adversarial subject rejection, partial population recovery, and total-failure reporting.",
+    "tier": "every commit",
+    "runs": "`just validation` (four `--capture-failures` evaluate-population and simulate reports)"
+  },
+  {
+    "dir": "events",
+    "evidence": "Simultaneous-event, infusion, missing, and censoring semantics; event-document migration, declared series and dose tags; the CSV binding report of the oral fixture.",
+    "tier": "every commit",
+    "runs": "`just validation` (`mantra bind-data` writes `oral.binding-report.json`); the semantics are `mantra-data` and `mantra-engine` tests in `just check`"
+  },
+  {
+    "dir": "execution",
+    "evidence": "The pathway to hyper-parallel evaluation (issue #17): an old-build-against-new-build invariance gate over every command, shape census, one execution layer, a prepared population, lane kernels held bit for bit to their scalar passes, the measured go/no-go on `generic_ode` lanes, the relaxed numerical mode against the strict one, and the batch boundary of `docs/execution-contract.md`.",
+    "tier": "every commit",
+    "runs": "`just validation` (shape census, lane capabilities, README tables and plots by `execution_evidence.py`); timings, the invariance gate and the audits on demand (`just execution-invariance`, `just execution-baseline`, `just execution-scaling`, `just execution-layer-counters`, `just execution-layer-timing`, `just execution-prepared-counters`, `just execution-prepared-timing`, `just execution-step-timing`, `just execution-lane-pass`, `just execution-lane-fits`, `just execution-ode-gate`, `just execution-stiff-fixture`, `just execution-prepared-memory`, `just execution-stream-lowerings`, `just execution-added-code`, `just execution-carrier-width`)"
+  },
+  {
+    "dir": "explore",
+    "evidence": "Parameter-space surface exploration (issue #65): `mantra explore` slices, nuisance profiles, Sobol' designs, global sensitivity and the Fisher-radial audit of the `LaplaceContinuous` NLL; a real-NLME `log_CL` profile agrees with an independent #199 held-parameter fit and never exceeds the held slice; the Fisher-radial audit reads q = 1.000 under the exact observed Hessian.",
+    "tier": "every commit",
+    "runs": "Tests every commit (`cargo test -p mantra-explore`, `-p mantra-cli --test explore_cli`); `just explore` (under a minute, run by `just validation`); on demand `just explore-agq` and `just explore-coverage`"
+  },
+  {
+    "dir": "ferx",
+    "evidence": "FeRx cross-validation of `LaplaceContinuous` (issue #23), complete for the declared scope: fixed-point gates for Tiers 0-6 (closed form, FeRx warfarin anchors, linear PK ladder, nonlinear, lag and covariate cases, event semantics, IOV, censoring, a two-endpoint model) at identical points, the AGQ audit, single-core optimizer and parallel-efficiency comparisons, a 250-replicate cross-generator calibration, a shared multi-start grid and Tier 7 scaling with peak memory.",
+    "tier": "on demand",
+    "runs": "On demand, each needing the nightly FeRx harness and the pinned FeRx checkout: `just ferx-fixed-point`, `just ferx-calibration`, `just ferx-multistart`, `just ferx-efficiency`, `just ferx-scaling`, `just ferx-optimizer-benchmark`, `just ferx-parallel-benchmark`, `just agq-ferx`; not in `just validation`"
+  },
+  {
+    "dir": "generic_ode_admissibility",
+    "evidence": "Structure-preserving integration for `generic_ode` (issue #14): whether the production steppers leave the admissible set, fail for it or leave a cost benefit at a loose tolerance (phase 0, against a gate declared before the run), and what modified Patankar and Mickens NSFD prototypes do on the same events (phase 1).",
+    "tier": "on demand",
+    "runs": "`just generic-ode-admissibility` (revision-stamped: commit first, run on the clean tree); `just check` checks the README against the report and runs its example, `just validation` runs `verify_generic_ode_admissibility.py`"
+  },
+  {
+    "dir": "generic_ode_affine",
+    "evidence": "`generic_ode` dynamics proved affine in their state (issue #139): the symbolic proof `y' = A y + b`, the survey of checked-in packages and why each other one is not affine, and execution on the matrix exponential beside the integrator; cost and fit on four models.",
+    "tier": "every commit",
+    "runs": "`just validation` (the `generic_ode_exponential_backend` test's tables, `generic_ode_affine_evidence.py`); the cost and fit benchmark on demand (`just generic-ode-affine-benchmark`)"
+  },
+  {
+    "dir": "generic_ode_solver_comparison",
+    "evidence": "Research decision record (issue #137, phases 5-6): TSIT45, ESDIRK34 and Rodas4 against BDF at every `generic_ode` derivative order, a benchmark matrix with typed solver-failure classification; issue #251 later changed the second-order default.",
+    "tier": "on demand",
+    "runs": "`just generic-ode-solver-comparison-spike`; not in `just validation`"
+  },
+  {
+    "dir": "generic_ode_speed",
+    "evidence": "Research evidence for `generic_ode` fit cost against FeRx (issues #253, #254, #256): a sampled profile of one warfarin ODE fit, the conditional-mode line search at the ODE noise floor, width sweeps, tolerance and stepper tables, and the gate C and gate D stage reports; measure-and-rank, no default changed here.",
+    "tier": "on demand",
+    "runs": "On demand: `just generic-ode-speed-profile`, `just generic-ode-speed-plots`, `just generic-ode-width-sweep`, the `generic-ode-mode-search` recipe (takes a baseline binary), `just generic-ode-gap-256-report`, `just generic-ode-stage1-256-invariance`, `just generic-ode-stage1-256-report`, `just generic-ode-stage2-256-report`, `just generic-ode-stage2c-256-report`, `just generic-ode-stage3-256-report`, `just generic-ode-first-order-closures`, `just generic-ode-dense-jacobian-256-report`, `just generic-ode-deriv-atol-default-256-report`; some tables come from one-off runs recorded in `reports/`"
+  },
+  {
+    "dir": "generic_ode_stepper_default",
+    "evidence": "The `generic_ode` stepper default and the accuracy gap (issue #251): every stepper's accuracy against an independent SciPy DOP853 oracle and its cost; `bdf`'s error per `rtol` is about 100x `tsit45`'s on non-stiff models, so `second_order` defaults to `auto` (`tsit45` with a `bdf` fallback).",
+    "tier": "on demand",
+    "runs": "On demand: `just generic-ode-stepper-grid`, `just generic-ode-mode-accuracy`, `just generic-ode-stepper-fit-cost`, `just generic-ode-stepper-default-report`; not in `just validation`"
+  },
+  {
+    "dir": "generic_ode_tape_evaluator",
+    "evidence": "Decision-gate profiling (issue #136): the self-time share of per-RHS-call map construction and tree-walk expression evaluation in `generic_ode`, with call-count and allocation figures on the Tier 6 fixture.",
+    "tier": "on demand",
+    "runs": "`just generic-ode-tape-evaluator-profile`; not in `just validation`"
+  },
+  {
+    "dir": "geometric_uncertainty",
+    "evidence": "Geometry-first single-pass dOFV/uncertainty metrics and matched SIR initialization, including validated full-observed ESS gains.",
+    "tier": "every commit",
+    "runs": "`just validation` (smoke: 32 draws and the (250,50)+(250,100) SIR schedule; also writes the fits other layers read); full on demand (`just geometric-uncertainty-full`: 128 draws, (1000,200)+(1000,400))"
+  },
+  {
+    "dir": "geometry",
+    "evidence": "Declared information spectra/rank, record contributions, weak-direction probes, chart pullbacks, SPD retractions.",
+    "tier": "every commit",
+    "runs": "`just validation` (six `mantra geometry` reports on the oral fixture, one per declared operator)"
+  },
+  {
+    "dir": "group_uncertainty",
+    "evidence": "Group-hub parameter uncertainty (issue #81 axis 1 phase 4b-ii-D): `GroupMetricField`'s dense `[fixed; omega; sigma_group; residual]` expected-information metric with its cross-information and `estimate_group_parameter_uncertainty`, checked against an independent Monte Carlo cross-check of repeated refits from independently simulated group-hub cohorts.",
+    "tier": "on demand",
+    "runs": "Unit tests (round trip) every commit; the Monte Carlo cross-check on demand (`just group-uncertainty-full`)"
+  },
+  {
+    "dir": "hidden_markov_eta_search_spike",
+    "evidence": "Research spike (issue #203): `DampedNewton` vs `TrustRegion` concavity and eigenvalue diagnostics across hidden-Markov scenarios (RQ1: every certificate miss was at a positive-definite Hessian of normal curvature) and the occasion-chain logit data-scaling study (RQ2); no default changed.",
+    "tier": "on demand",
+    "runs": "`just hidden-markov-eta-search-spike`; not in `just validation`"
+  },
+  {
+    "dir": "hidden_markov_likelihoods",
+    "evidence": "Hidden-Markov likelihoods (`hidden_markov_likelihood` kind and the `shifted` binding, issue #82 stage 7): the forward-algorithm marginal against a committed scipy brute-force grid and an all-paths oracle, derivatives through order 4, the two-phase `generic_ode` adjoint, occasion paths, latent-path simulation with a mismatched-scorer control, the Monte Carlo score metric, 9-seed recovery through the default `Rtr`, and a non-PK seizure worked example. The design spike is `hidden_markov_spike/`.",
+    "tier": "on demand",
+    "runs": "Tests every commit (`cargo test -p mantra-engine --test hidden_markov_grammar --test hidden_markov_objective --test hidden_markov_derivatives --test hidden_markov_paths --test hidden_markov_occasions --test hidden_markov_simulation`, `-p mantra-fit --test hidden_markov_fit`, `-p mantra-cli --test hidden_markov_likelihood_cli`); tables, figures and the recovery on demand (`just hidden-markov-evidence-full`, which runs `just generate-hidden-markov-grid`); out of `just validation` since issue #224"
+  },
+  {
+    "dir": "hidden_markov_spike",
+    "evidence": "Research spike (issue #82, stage 7a): whether a subject-level forward-algorithm likelihood can be built on the dual-number machinery with exact derivatives, and what the adjoint, expected information and simulation would need; the cost table and information audit.",
+    "tier": "on demand",
+    "runs": "`cargo test -p mantra-engine --test hidden_markov_spike` in `just check`; the reports on demand (`just hidden-markov-spike-reports`, about a minute)"
+  },
+  {
+    "dir": "identifiability",
+    "evidence": "Unidentifiable random effect screening ($F_i(0)$), conditional prior projection ($\\Omega_{UA}\\Omega_{AA}^{-1}$), Schur complement invariance, and strict/ignore policies.",
+    "tier": "every commit",
+    "runs": "`just validation` (three `--unidentifiable-eta-policy` evaluations, `identifiability_oracle_validation`, plots)"
+  },
+  {
+    "dir": "identifiability_design",
+    "evidence": "Pre-fit and post-fit identifiability assessment (issue #61): `mantra identifiability` classifies the directions of a named information operator as null, weak or informed (never an unqualified \"identifiable\"); spectra match an independent complex-step oracle, the flip-flop partner is found by the bounded probe, a seeded point audit separates persistent from point-specific rank loss, and the #46 parent/metabolite null space equals the analytical rate-map kernel.",
+    "tier": "every commit",
+    "runs": "Tests every commit (`cargo test -p mantra-identifiability`, `-p mantra-cli --test identifiability_cli`); `just identifiability-design` (about 20 s, run by `just validation`)"
+  },
+  {
+    "dir": "ift_predictor_spike",
+    "evidence": "Research spike (issues #138, #141, #142): IFT predictor-corrector warm starts of the conditional-mode search (`--eta-predictor`), its correctness tests, its cost on the Tier 6 calibration-ladder fixture, and a calibration-ladder sweep of the three predictor policies under `Rtr`; README only, no reports.",
+    "tier": "on demand",
+    "runs": "`just ift-predictor-spike`"
+  },
+  {
+    "dir": "information",
+    "evidence": "Five declared information operators, Monte Carlo expected FIM, matrix-free operators, and the clean-room likelihood reference (G0 exit criteria 4 and 8).",
+    "tier": "tests",
+    "runs": "`cargo test -p mantra-cli --test information_closure`, `-p mantra-information`, `-p mantra-reference` in `just check`; no generated reports"
+  },
+  {
+    "dir": "initial_state",
+    "evidence": "Initial compartment amounts (literal or parameter-valued) and `reset` events (issue #105) on every kernel: closed forms, cross-kernel oracles, sensitivities to third order, checkpointed adjoint vs forward gradient, per-occasion baselines under IOV and `iov_lumped`, fit recovery, explicit rejections.",
+    "tier": "every commit",
+    "runs": "Tests every commit (`cargo test -p mantra-engine --test initial_state --test initial_state_occasion`); `just validation` writes the CLI report, error tables, the IOV baseline figure and the population fit and recovery check"
+  },
+  {
+    "dir": "interop",
+    "evidence": "Package serialization, rebinding hashes (the scientific-model hash apart from the package hash), PharmPy translation certificates.",
+    "tier": "tests",
+    "runs": "`cargo test -p mantra-model` and `-p mantra-interop` in `just check`; the PharmPy adapter's pytest (`just adapter-check`); no generated reports"
+  },
+  {
+    "dir": "iov",
+    "evidence": "Event-triggered inter-occasion variability (issue #52): occasion schedules with independent vs pooled sharing, an independent Python oracle with mutation sensitivity over 1,988 cases; five latent treatments against 2D/3D quadrature oracles, composed and measured on all 300 subjects of the #16 cohort at K=181 (Decision Gate 1 decided); RQ2-RQ4 recovery, identifiability and pi -> 0; Stage 3 shrinkage/EBE diagnostics (Decision Gate 2 decided: all five candidates reported, `GeometryFirst` opt-in).",
+    "tier": "every commit",
+    "runs": "`just validation` (occasion gallery and oracle, latent-treatment evidence, the K=181, variance-component and shrinkage smoke slices, the kappa-shrinkage CLI check); full on demand (`just iov-large-scale-ka-full`, `just iov-variance-components-full`, `just iov-variance-components-cohort`, `just iov-shrinkage-full`, `just iov-shrinkage-cohort`, `just iov-fit-occasion-spike`)"
+  },
+  {
+    "dir": "iov_fitting",
+    "evidence": "Population fitting under IOV (issue #52 Stage 4): the theta-aware occasion carrier, the occasion-aware IFT closure over (theta, Omega, Pi, sigma) with a declared log-determinant gradient candidate, the `(eta, kappa)` mode cache, and the experimental occasion-aware trust-region fitter with its four inner treatments.",
+    "tier": "on demand",
+    "runs": "Unit tests every commit; the inner-treatment study on demand (`just iov-fitting-spike`)"
+  },
+  {
+    "dir": "iov_lumped_eta",
+    "evidence": "Lumped-eta IOV toggle (`iov_lumped`, issue #183, rounds 1-4): grammar substrate, guard completion and sensitivity parity, the `rtr` gap, and an apples-to-apples Monte Carlo uncertainty comparison with the occasion-level representation (a metric-choice artifact, not a representational deficiency); #183 is closed.",
+    "tier": "on demand",
+    "runs": "Round 4 on demand (`just iov-lumped-uncertainty-comparison-smoke`, `just iov-lumped-uncertainty-comparison`); rounds 1-3 `just iov-lumped-eta`"
+  },
+  {
+    "dir": "iov_uncertainty",
+    "evidence": "Occasion-aware (IOV) parameter uncertainty (issue #52 Stage 4): `OccasionMetricField`'s dense `[fixed; omega; pi; residual]` expected-information metric with its cross-information and `estimate_occasion_parameter_uncertainty`, checked against an independent Monte Carlo cross-check of repeated refits from independently simulated cohorts.",
+    "tier": "on demand",
+    "runs": "Unit tests (round trip) every commit; the Monte Carlo cross-check on demand (`just iov-uncertainty-spike`)"
+  },
+  {
+    "dir": "joint_simultaneous_step",
+    "evidence": "Issue #21: a simultaneous joint (theta, eta) step through the arrow structure, scored without re-converging eta, with merit function, log-determinant curvature model and step control as experimental variables, against `fit_rtr` on six fixtures; the joint-MAP bias as a number; what the step stops on and its centered and non-centered states (issues #279, #282), with the earlier runs kept beside the current one.",
+    "tier": "on demand",
+    "runs": "Unit tests every commit; the README's tables and prose are checked against the committed, revision-stamped report by `just check` (`render_joint_simultaneous_step.py --check`) and `just validation` (`verify_joint_simultaneous_step.py`); the study on demand (`just joint-simultaneous-step-spike`, `just joint-simultaneous-stationarity-reaudit`, `just calibration-ladder-joint-simultaneous-smoke`, `just calibration-ladder-joint-simultaneous`)"
+  },
+  {
+    "dir": "laplace_curvature",
+    "evidence": "The conditional-Hessian audit of a fit (issue #271): every fitter names a Laplace block whose prior-whitened conditional Hessian is nearly singular; over 853 fits any threshold from 0.02 to 0.5 flags the same 16 unconverged fits and none of the 810 converged ones, and the Laplace term is off from a Simpson integral by half the log of the eigenvalue. No evaluation reads a Laplace term from a shifted factor (issue #276), and a fit names the blocks whose mode search stopped short.",
+    "tier": "on demand",
+    "runs": "Tests every commit (`cargo test -p mantra-engine --lib prior_whitened --test prior_whitened_curvature --test laplace_term_refusal`, `-p mantra-information --test group_chain_population_closure --test group_occasion_covariates --test block_regularization`, `-p mantra-fit --test conditional_hessian_audit --test conditional_hessian_audit_structured --test block_evaluations`, `-p mantra-cli --test conditional_hessian_audit_cli`); the issue's reproduction in `just check-heavy`; `just check` checks the README against the committed reports; the study, mutations and census on demand (`just laplace-curvature-study`, `just laplace-curvature-mutations`, `just block-evaluation-census`)"
+  },
+  {
+    "dir": "laplace_hessian_vector_spike",
+    "evidence": "Research (issue #129 research questions 3 and 5): an exact matrix-free Hessian-vector product of the fixed-effect block of the Laplace population objective through a directional fourth-order jet on every kernel, and the uncertainty-boundary Schur-complement cost; wall-time and peak-memory benchmarks against the dense closure.",
+    "tier": "on demand",
+    "runs": "Correctness as `cargo test -p mantra-information` unit tests (`laplace_hessian_vector`) in `just check`; benchmarks on demand (`just laplace-hessian-vector-spike`, `just laplace-hessian-vector-uncertainty-spike`)"
+  },
+  {
+    "dir": "laplace_joint_hessian_vector_spike",
+    "evidence": "Research (issue #153): the matrix-free Laplace Hessian-vector product extended to the joint `[fixed; omega; residual]` coordinate at no extra ODE cost (a joint product costs about what the fixed-block one does), with a p/q/r sweep against the dense closure.",
+    "tier": "on demand",
+    "runs": "Correctness as `cargo test -p mantra-information` unit tests in `just check`; the sweep on demand (`just laplace-joint-hessian-vector-spike`)"
+  },
+  {
+    "dir": "large_scale",
+    "evidence": "300 subjects, 180 days (4,320 h), 56.4k events, correlated IIV ($r=0.3$), and optimizer robustness from 5 wrong initial regimes.",
+    "tier": "every commit",
+    "runs": "`just validation` (`verify_large_scale_fit.py` writes the verification summary from the committed benchmark); the benchmark itself on demand (`just validation-large-scale`)"
+  },
+  {
+    "dir": "likelihood",
+    "evidence": "Continuous densities (additive, proportional, combined, the power-normal and combined-SD normal of issue #188, lognormal), BLQ CDF contributions, eta prior normalization; the residual-model accuracy report.",
+    "tier": "every commit",
+    "runs": "`just validation` (`residual_model_evidence` writes `reports/evidence.json`, plots); densities and censoring are `mantra-engine` and `mantra-reference` tests in `just check`"
+  },
+  {
+    "dir": "likelihood_library",
+    "evidence": "Built-in `distribution` likelihoods (issue #82): 31 families with full normalising constants against a committed scipy.stats grid and an independent natural-scale oracle, censored contributions, exact AD derivatives through order 4, normalisation, closed-form Fisher weights vs `E[score^2]`, exact samplers, and parameter recovery through the production optimizers; generated tables and figures.",
+    "tier": "every commit",
+    "runs": "Tests every commit (`cargo test -p mantra-engine --test likelihood_library`, `-p mantra-fit --test likelihood_library_recovery`); the smoke tier (`README.smoke.md`) in `just validation`; the full study (`README.md`) on demand (`just likelihood-library-evidence-full`)"
+  },
+  {
+    "dir": "line_search_noise",
+    "evidence": "Why a line-search fit's `converged` verdict flipped at the objective noise floor (issue #268): a bias from the conditional-mode tolerance, not round-off; the noise scan, stall anatomy, the `Bfgs`/`Lbfgs` corpus from perturbed starts and the `q = 3` ravine, and the no-step plateau stop it led to.",
+    "tier": "on demand",
+    "runs": "`just line-search-noise` (about 10 min, release); the reports measured before the rule are history and not regenerated"
+  },
+  {
+    "dir": "linear_algebra",
+    "evidence": "The scalar-output `linear_algebra` expression node (issue #68: `solve`, `det`, `inverse_entry`, `quad_form` over an `n x n` matrix, `omega` cells included). Parameter recovery through the default `Rtr` is the primary evidence: a mean clearance whose conditional-variance correction is a `solve` over covariance cells recovers the truth (about -2% median bias) where the marginal control lands at +15%; finite differences, a cofactor/Cramer reference and explicit rejections are secondary.",
+    "tier": "every commit",
+    "runs": "Tests every commit (`cargo test -p mantra-model --lib`, `-p mantra-reference --test linear_algebra`, `-p mantra-cli --test omega_sigma_leaf_cli`, `adapters/pharmpy` pytest); recovery under `just check-heavy`; `just linear-algebra` (6 seeds, `README.smoke.md`, run by `just validation`); `README.md` from `just linear-algebra-full` (24) on demand"
+  },
+  {
+    "dir": "logdet_chart_curvature_spike",
+    "evidence": "Research (issue #146, rounds 1-2, and issue #151): whether a curvature-informed diagonal chart shrinks the Laplace log-determinant's third- and fourth-order tensors and makes the higher-order `generic_ode` solve cheaper, validated against a post-hoc method and an independent finite-difference oracle.",
+    "tier": "on demand",
+    "runs": "`just logdet-chart-curvature-spike`, `just logdet-chart-seeded-solve-benchmark`; not in `just validation`"
+  },
+  {
+    "dir": "mammillary",
+    "evidence": "`mammillary_linear` state/sensitivities vs. an independent matrix-exponential oracle on multi-dose fixtures; the analytical kernel (1-3 peripherals) and the matrix-exponential backend compilation infers past three (issue #92: forced-backend agreement through fourth order, jet references, near-resonance, positivity/mass grids, CLI consumption, a cost sweep).",
+    "tier": "every commit",
+    "runs": "`just validation` (oracle examples, the higher-order check at 1 timepoint as smoke, the backend tests' tables, the five-compartment CLI fit, figures); all pre-second-dose timepoints on demand (`just mammillary-higher-order-full`, issue #168); the backend cost sweep on demand (`just mammillary-matrix-exponential-benchmark`)"
+  },
+  {
+    "dir": "manifolds",
+    "evidence": "Product-manifold factors, ordered-simplex sampling-time geometry, probability simplices, vector transport and boundary diagnostics (G0 exit criterion 7).",
+    "tier": "tests",
+    "runs": "`cargo test -p mantra-manifolds -p mantra-reference` in `just check`; `just validation` runs `manifold_validation`, which prints its convergence tables and writes no file"
+  },
+  {
+    "dir": "matrix_exponential",
+    "evidence": "The general `matrix_exponential` linear compartmental component (issue #37): exact simulation, sensitivities and Hessians for arbitrary directed networks (cyclic, recirculating, branched) against an independent oracle, and a benchmark against the ODE path.",
+    "tier": "every commit",
+    "runs": "`just validation` (`matrix_exponential_validation`, `matrix_exponential_benchmark`, `verify_matrix_exponential_oracle.py`, plots)"
+  },
+  {
+    "dir": "mbma",
+    "evidence": "MBMA aggregate records and aggregate likelihoods (issues #188, #206): the `aggregate_observation` event kind and declared `summary_statistics`, event-declared `n` for `sample_size_scaled`, the `aggregate_likelihood` term list, `mbma_truncated_summary` and `mbma_order_statistic_summary` against integrated moments and order-statistic densities, `when` guards for mixed reporting, and a scipy/Monte-Carlo CLT grid. Parameter recovery through the default `Rtr` from independently generated samples is the primary evidence (the naive censored-data control is +181% biased on the SD), with a worked biomarker meta-analysis.",
+    "tier": "every commit",
+    "runs": "Tests every commit (`cargo test -p mantra-data --lib aggregate`, `-p mantra-model --lib sample_size_scaled`, `-p mantra-engine --test aggregate_records --test aggregate_likelihood --test aggregate_term_guards --test mbma_truncated_summary --test mbma_order_statistic_summary`, `-p mantra-fit --test mbma_recovery`); `just validation` runs the CLI fixtures and the scipy CLT grid; the recovery evidence and the biomarker fits on demand (`just mbma-evidence-full`, `just mbma-biomarker-meta-analysis-full`)"
+  },
+  {
+    "dir": "michaelis_menten",
+    "evidence": "`one_compartment_michaelis_menten` (issue #32): the closed-form Lambert-W kernel for Michaelis-Menten elimination against the independent oracle, through second order.",
+    "tier": "every commit",
+    "runs": "`just validation` (`michaelis_menten_independent_oracle_validation` and its second-order variant)"
+  },
+  {
+    "dir": "mixed_likelihoods",
+    "evidence": "Mixed likelihoods (`mixed_likelihood` kind, issue #82 stage 5): zero/value-inflated, hurdle and finite-mixture (CUB) likelihoods against a committed scipy grid and an independent oracle, exact derivatives through order 4, the exact run-time Fisher weight, sampler checks with a swapped-weight control, and recovery through the default `Rtr`; generated tables and figures.",
+    "tier": "every commit",
+    "runs": "Tests every commit (`cargo test -p mantra-engine --test mixed_likelihood_library`, `-p mantra-fit --test likelihood_library_recovery`, `-p mantra-cli --test mixed_likelihood_cli`); tables and figures in `just validation`"
+  },
+  {
+    "dir": "mixture_geometry",
+    "evidence": "Geometry semantics for `population_mixture` plans (issue #260): per-class probe predictions, the fixed per-class Omega-override defect (checked per coordinate against central differences), fitted class weights as additive-log-ratio coordinates, per-class attribution of the theta block; curvature stays rejected; generated tables and figures.",
+    "tier": "every commit",
+    "runs": "Tests every commit (`cargo test -p mantra-information --lib`, `-p mantra-fit --lib`, `-p mantra-geometry --lib`); evidence example, figures and README in `just validation`"
+  },
+  {
+    "dir": "model",
+    "evidence": "Typed model grammar, lossless v1alpha migration (canonical graphs, semantic hashes, predictions, `LaplaceContinuous` objectives, information and geometry reports identical from either input), and adversarial rejections including unsupported multi-component execution.",
+    "tier": "tests",
+    "runs": "`cargo test -p mantra-cli --test model_migration` and `-p mantra-model` (including `--test semantic_hash_golden`) in `just check`; no generated reports"
+  },
+  {
+    "dir": "model_composition",
+    "evidence": "Model composition (issue #34): a declared block-diagonal Omega keeps disconnected subsystems' effects independent under every optimizer; analytical kernels lowered to `generic_ode` held to their closed forms; seven compositions flattened by `mantra compose` equal hand-written monoliths with a gap of exactly zero, twelve invalid ones refused by name; coupled-solve step traces; the sequential methods against the simultaneous fit.",
+    "tier": "every commit",
+    "runs": "Tests every commit (`cargo test -p mantra-model --test composition --test lowering --test interface_ports`, `-p mantra-fit --test omega_structure_fit --test composition_stage`, `-p mantra-engine --test output_readout --test ode_step_trace`); the lowering oracle, error matrix, step traces, `compose --check` and smoke slices in `just validation`; the full tiers on demand (`just model-composition-omega-structure-full`, `just model-composition-flatten-full`, `just model-composition-sequential-full`)"
+  },
+  {
+    "dir": "multi_endpoint",
+    "evidence": "Several continuous endpoints on one structural component (issue #46): each record scored on its own endpoint's error model, exact factorization vs single-endpoint objectives and information, joint derivatives vs finite differences, `generic_ode` vs `matrix_exponential` through third order, CSV binding, per-endpoint diagnostics and attribution, every optimizer and the uncertainty report, occasion paths, the adjoint, the PharmPy adapter and fit recovery.",
+    "tier": "every commit",
+    "runs": "Tests every commit (`cargo test -p mantra-engine --test multi_endpoint --test multi_endpoint_occasion`, `-p mantra-information --test multi_endpoint`, `-p mantra-fit --test multi_endpoint`, `-p mantra-cli --test multi_endpoint_cli`, `adapters/pharmpy` pytest); CLI reports, the start sweep and the Stage 2 verification in `just validation`"
+  },
+  {
+    "dir": "multi_route",
+    "evidence": "Dose-route sets (issue #259): per-event route selection on every route-bearing kernel; acceptance matrix, equivalence with the single-route declarations at every derivative order, two simultaneous inflows against an independent kernel, closed-form intravenous transit response, absolute-bioavailability crossover recovery with two controls, design-dependent identifiability on one model.",
+    "tier": "every commit",
+    "runs": "Tests every commit (`cargo test -p mantra-engine --test multi_route*`, `-p mantra-fit --test multi_route_recovery`); reports, figures and README tables in `just validation`"
+  },
+  {
+    "dir": "nested_random_effects",
+    "evidence": "Nested random effects (issue #81): axis 2, a `Period` level inside `Occasion`, with 3-tier recovery against a naive 2-tier control, two independent oracles and the `period_lookahead` diagnostics window; axis 1, group hubs above subject (chains of any depth, the `fit-group` path, exact closed-form and MBMA controls, group information and uncertainty, group plus occasion and period recovery); axis 3, residual-error nesting bound to a random effect at any level, feature-complete with recovery against naive controls.",
+    "tier": "every commit",
+    "runs": "Tests every commit (`cargo test -p mantra-fit --test nested_period_recovery --test nested_group_hub_spike --test group_fit --test group_occasion_recovery --test residual_effect_binding_recovery`); `just validation` runs the group-hub scaling, group-hub MBMA and group+occasion smoke slices and the period-recovery CLI fixtures; on demand `just nested-period-recovery-full`, `just nested-period-recovery-smoke`, `just nested-group-hub-scaling-full`, `just nested-group-hub-multi-tier-scaling-full`, `just group-hub-mbma-recovery-full`, `just group-occasion-recovery-full`, `just residual-effect-binding-recovery-full`, `just nested-group-hub-multi-tier-spike`, `just group-metric-profile`"
+  },
+  {
+    "dir": "newton_block_triangular_spike",
+    "evidence": "Decision-gate spike (issue #130): whether exploiting the true block-lower-triangular augmented Newton Jacobian, instead of the block-diagonal approximation, pays off for `bdf` and `esdirk34` second- and higher-order `generic_ode` solves.",
+    "tier": "on demand",
+    "runs": "`just newton-block-triangular-spike`; not in `just validation`"
+  },
+  {
+    "dir": "observed_lag_likelihoods",
+    "evidence": "Observed-lag likelihoods (`observed_lag_likelihood` kind and the `lag`/`has_lag`/`dt` leaves, issue #82 stage 6): binary, ordinal, count and Gaussian AR chains against a committed scipy grid and an independent oracle, derivatives, normalisation for every lag state, the Fisher weight conditional on the realised lag, simulated transitions with a lag-blind control, lag derivation across kernels and occasions, and recovery through the default `Rtr`; generated tables and figures.",
+    "tier": "every commit",
+    "runs": "Tests every commit (`cargo test -p mantra-engine --test observed_lag --test observed_lag_paths --test observed_lag_likelihood --test observed_lag_simulation`, `-p mantra-fit --test likelihood_library_recovery`, `-p mantra-cli --test observed_lag_likelihood_cli`); tables and figures in `just validation`"
+  },
+  {
+    "dir": "occasion_kernels",
+    "evidence": "Occasion-level execution on the Michaelis-Menten, zero-order, mammillary, matrix-exponential and integer-stage transit kernels (issue #100): the second-order pass, `iov_lumped` at every derivative order and fitting, with recovery through the occasion block and through lumped etas against a naive control on RK4-generated data; generated table and figure.",
+    "tier": "on demand",
+    "runs": "`cargo test -p mantra-engine --test occasion_kernel_derivatives` every commit; `cargo test -p mantra-fit --release --test occasion_kernel_recovery -- --ignored` (`just check-heavy`); the README on demand (`just occasion-kernels`)"
+  },
+  {
+    "dir": "occasion_logdet_backend_spike",
+    "evidence": "Research (issue #52 stage 4 Gate A, RQ-A; round 2 issue #182): a directional log-determinant gradient backend for the occasion-aware Laplace closure against the central finite-difference candidate; negative: round 2's occasion-block grading narrows the gap but stays slower at the K = 181 cohort scale. README only, no reports.",
+    "tier": "on demand",
+    "runs": "`just occasion-logdet-backend-spike`"
+  },
+  {
+    "dir": "occasion_series_covariates",
+    "evidence": "Series-backed covariates under occasion-level execution (issue #245): the occasion drive reseeds at every covariate breakpoint on the `one_compartment_linear`, `mammillary_linear` and `generic_ode` kernels, `iov_lumped` included, with recovery through the occasion fitter; other kernels still reject a series at binding.",
+    "tier": "tests",
+    "runs": "`cargo test -p mantra-engine --test occasion_series_covariates` in `just check`; `cargo test -p mantra-fit --test occasion_series_covariate_recovery` (ignored, `just check-heavy`); no generated reports"
+  },
+  {
+    "dir": "occasion_simulate",
+    "evidence": "Occasion-aware `mantra simulate` (issue #184): population and parameter-uncertainty simulation of models with an occasion block through the occasion-aware kernels, with thread-count invariance and each replicate carrying exactly its reported draw's Pi.",
+    "tier": "tests",
+    "runs": "`cargo test -p mantra-engine --lib occasion_aware` and `-p mantra-fit --lib simulate_occasion_uncertainty` in `just check`; no generated reports"
+  },
+  {
+    "dir": "ode",
+    "evidence": "`GenericOde` (diffsol) state/sensitivities vs. independent matrix-exponential/Lambert-W oracles, linear and nonlinear fixtures.",
+    "tier": "every commit",
+    "runs": "`just validation` (the five `ode_*_independent_oracle_validation` examples, first, second and higher order)"
+  },
+  {
+    "dir": "ode_fit_cost",
+    "evidence": "`generic_ode` fit-cost twin fixture (issue #112, phase 0.3): the same one-compartment IV model fitted as a closed form and as a `generic_ode` at population scale, the regression harness for the structural cost removals of issues #117-#120.",
+    "tier": "every commit",
+    "runs": "`just validation` (`ode_fit_cost_comparison`)"
+  },
+  {
+    "dir": "omega_conditioning",
+    "evidence": "The Laplace objective and its derivatives as a random-effect covariance goes singular along a non-axis direction (issue #280), smallest eigenvalue from `1e-2` to `1e-12`: closure, adjoint, matrix-free and AGQ derivatives against central differences, occasion-aware mode searches and objective, and a two-class mixture by `JointSimultaneous`; everything over the random-effect index now done in the whitened basis; the same study recorded before the issue's first change.",
+    "tier": "every commit",
+    "runs": "Tests every commit (`cargo test -p mantra-fit --lib omega_conditioning`, `-p mantra-information --lib objective_and_gradient_agree_as_a_prior_covariance_goes_singular`, `-p mantra-engine --lib prior_whitening`); `just omega-conditioning` (about 10 s, run by `just validation`)"
+  },
+  {
+    "dir": "omega_sigma_leaves",
+    "evidence": "The `omega` and `sigma` expression leaves (issue #97), each with a mandatory `form`: exact derivatives checked against central differences of the re-optimized Laplace objective, production values against a clean-room reference, and the PharmPy round trip. Parameter recovery through the default `Rtr` is the primary evidence: the leaf recovers the mean-scale parameter where the naive model estimates the median-scale one and a wrong form lands elsewhere; unsupported reads are rejected by name.",
+    "tier": "every commit",
+    "runs": "Tests every commit (`cargo test -p mantra-engine --test sigma_leaf_derivatives`, `-p mantra-information --lib`, `-p mantra-reference --test omega_sigma_leaves`, `-p mantra-cli --test omega_sigma_leaf_cli`, `-p mantra-fit --test omega_sigma_recovery`, `adapters/pharmpy` pytest); multi-seed recovery under `just check-heavy`; `just omega-sigma-leaves` (8 seeds, `README.smoke.md`, run by `just validation`); `README.md` from `just omega-sigma-leaves-full` (24) on demand"
+  },
+  {
+    "dir": "optimizer_consolidation",
+    "evidence": "Optimizer-plumbing consolidation (issue #231): every fit path at a baseline revision against the working tree, byte for byte (the invariance gate), and the plateau-rule decision study (relative rule shipped).",
+    "tier": "on demand",
+    "runs": "`just consolidation-invariance` (needs a baseline revision; about 5 min warm), `just plateau-rule-study`; not in `just validation`"
+  },
+  {
+    "dir": "optimizer_invariance",
+    "evidence": "Chart invariance of the natural-gradient/Fisher/RTR search directions (issue #42, G1 criterion 10): independent analytical oracle, production fixed points across equivalent authorings, fixed-step retraction-order sweep, damping/regularizer ablation, paired fits with evaluation counts and Riemannian stopping norms, thread-count bitwise invariance.",
+    "tier": "every commit",
+    "runs": "`just optimizer-invariance-smoke` (about 20 s, run by `just validation`; `README.smoke.md` and smoke-marked reports); the full study (`README.md`) on demand (`just optimizer-invariance`)"
+  },
+  {
+    "dir": "optimizer_scaling",
+    "evidence": "Parameter dimension scaling ($D=5, 8, 11, 13$) across 8 population optimizers, asymptotic $O(D^k)$ step complexity, and high-dimensional NLME convergence.",
+    "tier": "every commit",
+    "runs": "`just validation` (smoke, $D=5,8$); full ($D=5,8,11,13$ plus the peak-heap memory profile) on demand (`just optimizer-scaling`), issue #168"
+  },
+  {
+    "dir": "optimizers",
+    "evidence": "Multi-optimizer ablation (Natural Gradient, Fisher scoring, Euclidean steepest descent, BFGS, L-BFGS) convergence benchmarks and phase-space diagnostics.",
+    "tier": "every commit",
+    "runs": "`just validation` (smoke, 8 max iterations); full (30 max iterations) on demand (`just optimizer-ablation`), issue #168; `just check` checks the README against its report"
+  },
+  {
+    "dir": "output_traces",
+    "evidence": "Declarative model-output traces (issue #100): `mantra outputs` reads state amounts, endpoint predictions, parameters, latent values, record log-likelihoods and closed expressions at selected records and arbitrary times, with explicit sides and contexts, opt-in flows, residual scales, covariance cells and cumulative AUC, a fit-time trace in the run bundle, and occasion draws on every kernel; every read compared with an independent numpy closed form or RK4 integrator.",
+    "tier": "every commit",
+    "runs": "Tests every commit (`cargo test -p mantra-engine --test output_trace`, `-p mantra-cli --test outputs_cli`); `just output-traces` (run by `just validation`)"
+  },
+  {
+    "dir": "parallel",
+    "evidence": "Strong scaling across core counts (1-14 cores), bitwise numerical agreement, Amdahl efficiency, and optimizer parallelization.",
+    "tier": "every commit",
+    "runs": "`just validation` (`verify_parallel_scaling.py` writes the verification summary from the committed benchmarks, plus its unit tests); the benchmarks and README on demand (`just validation-large-scale`); `just check` checks the README against its reports"
+  },
+  {
+    "dir": "parameter_domains",
+    "evidence": "Bounded parameter domains, smooth bijective charts, edge-case derivative recovery, and bound enforcement.",
+    "tier": "every commit",
+    "runs": "`just validation` (`parameter_domain_step_size_grid`, plots)"
+  },
+  {
+    "dir": "parameter_holding",
+    "evidence": "Held population parameters during estimation (issue #199): a held structural parameter fit bit-identical to an independently reduced-grammar oracle; a held Omega group byte-identical against an all-free control; `mantra uncertainty`'s `HeldFixed` derivation with no fabricated standard error; held-zero Omega against a grammar-dropped model at the engine level; explicit rejections.",
+    "tier": "on demand",
+    "runs": "Unit/CLI tests every commit (`cargo test -p mantra-model --lib held`, `-p mantra-information`, `-p mantra-fit`, `-p mantra-cli --test held_parameter_cli`, `adapters/pharmpy` pytest); worked example `just parameter-holding`"
+  },
+  {
+    "dir": "pediatric_ads",
+    "evidence": "Pediatric accurate dose selection on the decision layer (issue #66, stage 2): the method of Zou et al. (Clin Pharmacokinet 2025) on an openly authored analogue: six weight groups, per-group dose selection by `mantra design`, simulated-trial re-estimation with `mantra fit`, re-selection, the 60-140 % accuracy rule and study power, against an independent closed-form and Monte Carlo reference.",
+    "tier": "every commit",
+    "runs": "`just pediatric-ads` (smoke tier, run by `just validation`); on demand `just pediatric-ads-full` (30,000 children, 500 trials) and `just pediatric-ads-combined-error` (issue #233)"
+  },
+  {
+    "dir": "population",
+    "evidence": "`LaplaceContinuous` population objective: eta modes, Hessian status, Laplace decomposition and subject-order reduction invariance; the damped-Newton vs Fisher-scoring runtime note (`optimizer_runtime.md`).",
+    "tier": "tests",
+    "runs": "`cargo test -p mantra-engine --lib` (`population_reduction_is_invariant_to_subject_order` and the mode and Laplace tests) in `just check`; no generated reports"
+  },
+  {
+    "dir": "population_mixture",
+    "evidence": "`population_mixture`/`gauss_hermite_cohort` N-cohort models (issue #175): a 2-class model whose class-marginalized derivatives separate `Rtr` and `Lbfgs` back to the true class clearances from a shared start, `MixtureWeights::Fit` recovering an unbalanced split, and a naive single-class control that separates nothing (the primary evidence); a scaled-down qualitative echo of Krzyzanski (2026) Study I, not a parity claim.",
+    "tier": "every commit",
+    "runs": "`just check-heavy` (`population_mixture_recovery`); the smoke tier (`README.smoke.md`) in `just validation`; the full Study I grid (`README.md`) on demand (`just validation-population-mixture-full`)"
+  },
+  {
+    "dir": "positive_definiteness",
+    "evidence": "What `mantra_model::cholesky` calls positive definite (issue #278): each pivot against its own diagonal entry instead of an absolute `1e-14`; rank-deficient and full-rank covariances in three units beside the absolute rule, factor accuracy, the damping floor in the matrix's own unit, a covariance carried by its factor, and fits under exact changes of units for every population optimizer; when an occasion-level variance is reported as collapsed.",
+    "tier": "every commit",
+    "runs": "Tests every commit (`cargo test -p mantra-model --lib cholesky`, `damping`, `covariance_symmetry`; `cargo test -p mantra-fit --test unit_scaling`); `just positive-definiteness` (about 10 s, run by `just validation`)"
+  },
+  {
+    "dir": "profiling",
+    "evidence": "pprof/flamegraph sampling plus exact packed higher-order storage/allocation scaling at $n=5,10,13,20,32,56$ and projected capacity through $n=1024$.",
+    "tier": "every commit",
+    "runs": "`just validation` runs the deterministic representation benchmark and its verification (also `just higher-order-dual-scaling`); profiles on demand (`just profile-large-scale`, `just profile-optimizer-scaling-tier4`, `just profile-parallel-closure`)"
+  },
+  {
+    "dir": "r_cli_parity",
+    "evidence": "R and CLI produce the same reports and run bundles (issue #43, G1 criterion 12): every subcommand but `schema` run through the R package and the binary with the same arguments, compared byte for byte.",
+    "tier": "on demand",
+    "runs": "`just r-cli-parity` (needs R; revision-stamped); `just check` checks the fixtures and README against the report, `just validation` runs `verify_r_cli_parity.py`; `just check-r` runs the same matrix as package tests"
+  },
+  {
+    "dir": "random_effect_transforms",
+    "evidence": "Declared random-effect transforms (issue #110: SHASH, Box-Cox, Tukey g-and-h, `heavy_tail_t_dist`; `heavy_tail` removed by issue #190 RQ3): an independent scipy oracle over the transform grid, truth-recovery studies, kappa transforms (issue #191), and the eta-zero metric-degeneracy and heavy-tail inner-problem spikes.",
+    "tier": "every commit",
+    "runs": "`just validation` (`random_effect_transforms_grid`, the oracle check, eta and kappa plots); on demand `just validation-random-effect-transforms`, `just validation-kappa-transforms`, `just transform-metric-spike`, `just heavy-tail-inner-spike`"
+  },
+  {
+    "dir": "riemannian_hessian_ablation",
+    "evidence": "Research ablation (issue #167): intrinsic (connection-aware) vs retraction-pullback RTR Hessian across five fixtures; the intrinsic variant was not adopted and `fit_rtr` is unchanged.",
+    "tier": "on demand",
+    "runs": "`just intrinsic-hessian-ablation`; oracle tests `cargo test -p mantra-fit --lib intrinsic_hessian::oracle_tests` in `just check`"
+  },
+  {
+    "dir": "rodas4_jet_comparison",
+    "evidence": "Research (issue #145): jet-valued Rodas4 at physical-state width against widened-system Rodas4 and BDF at higher order, and its fit cost.",
+    "tier": "on demand",
+    "runs": "`just rodas4-jet-comparison-spike`; the crossover benchmark test runs in `just check`; not in `just validation`"
+  },
+  {
+    "dir": "run-bundle",
+    "evidence": "Portable result artifacts, atomic staging/commit guarantees, and cryptographic SHA-256 verification.",
+    "tier": "every commit",
+    "runs": "`just validation` (writes `golden_bundle` with `mantra fit --bundle` and checks it with `mantra verify-bundle`)"
+  },
+  {
+    "dir": "simulation",
+    "evidence": "Bitwise reproducible keyed ChaCha8 stochastic simulation and empirical moment recovery.",
+    "tier": "every commit",
+    "runs": "`just validation` (seeded replicate and parameter-uncertainty simulations, plots)"
+  },
+  {
+    "dir": "sir",
+    "evidence": "Population-parameter sampling-importance-resampling (issue #108): the fitted block covariance as the conventional proposal, full-observed and expected-product geometry proposals as declared alternatives, the resampled dOFV quantile curve against chi-square within a one-sided DKW band across seeds, under-dispersed controls, candidate failures in every denominator, an independent NumPy/SciPy oracle, and SIR draws consumed by simulation.",
+    "tier": "every commit",
+    "runs": "`just validation` (smoke: 3 seeds on a two-iteration schedule); full on demand (`just sir-full`: 10 seeds x 7 arms)"
+  },
+  {
+    "dir": "solver-spike",
+    "evidence": "ODE solver decision spike (issue #4): diffsol vs pharmsol on the event and derivative fixtures, the decision record for the solver layer.",
+    "tier": "fixed record",
+    "runs": "The data are not regenerated from the workspace: the diffsol harness is the standalone `spikes/diffsol-solver-spike/` project and the pharmsol harness was never committed; `just validation-solver-spike-plots` redraws the figures from the committed JSON"
+  },
+  {
+    "dir": "state_dependent_dosing",
+    "evidence": "Model-sourced dose quantities and event-scoped (`State`-reading) individual parameters (issue #99): pre-dose-state F/lag/rate/duration on the analytical kernels, dual event times, RK4 and closed-form oracles, sensitivities to third order, occasion and absorption kernels, explicit rejections.",
+    "tier": "every commit",
+    "runs": "Tests every commit (`cargo test -p mantra-engine --test state_dependent_dosing --test state_dependent_dosing_kernels`); `just validation` writes the CLI report, the kernel, occasion and absorption tables and figures"
+  },
+  {
+    "dir": "stopping_policy",
+    "evidence": "Declared stopping and step-acceptance policy (issue #263): each declared stopping or step-acceptance rule varied alone on the `basic/` fixture; an unspecified policy is the historical behavior, proved by the consolidation invariance gate.",
+    "tier": "every commit",
+    "runs": "`just validation` (`stopping_policy_evidence`, plots; also `just stopping-policy-evidence`)"
+  },
+  {
+    "dir": "tbs_likelihoods",
+    "evidence": "Transform-both-sides (`transform_both_sides` kind, issue #188): `box_cox`, `tukey_gh` and `heavy_tail_t_dist` forward transforms on observation and prediction with any normal-family error, NLL and composed Fisher weight against an independent reference over a grid, every transform's Jacobian against finite differences; desugars into a `custom` likelihood at compile time; a CLI smoke fixture.",
+    "tier": "every commit",
+    "runs": "Tests every commit (`cargo test -p mantra-model --lib transform_both_sides`, `adapters/pharmpy` pytest); the generated table and figure and the Box-Cox CLI reports in `just validation`"
+  },
+  {
+    "dir": "transit_absorption",
+    "evidence": "`transit_absorption_linear` (issue #62): fixed Erlang and Savic transit absorption into a linear mammillary disposition against independent oracles, and Savic transit in `generic_ode` (issue #93) with population recovery against an N-fixed control.",
+    "tier": "every commit",
+    "runs": "`just validation` (the four transit oracle examples, plots); the population recovery fit on demand (`just transit-absorption-recovery-full`)"
+  },
+  {
+    "dir": "tte",
+    "evidence": "Time-to-event families and censoring direction (issue #82, stage 4): hazard `f/S` from the production expressions vs closed forms, model survival vs Kaplan-Meier of production-simulated right-censored data (DKW bound, an inverted-direction control, two independent KM implementations), censored fraction vs `S(c)`, interval-censored contributions, and right-censored recovery; generated tables and figures.",
+    "tier": "every commit",
+    "runs": "Tests every commit (`cargo test -p mantra-fit --test tte_validation`); tables and figures in `just validation`"
+  },
+  {
+    "dir": "uncertainty_failure",
+    "evidence": "Where a population covariance cannot be estimated, by which methods, and why (issue #106): every single-level uncertainty method at one fitted point per scenario (an exact structural null, an uninformed variance, an exchange-symmetry saddle, a nearly singular conditional Hessian); the metric before any ridge, its spectrum and outcome in every uncertainty report; an independent NumPy oracle with objective-only profiles.",
+    "tier": "every commit",
+    "runs": "Tests every commit (`cargo test -p mantra-fit --lib metric_spectrum`); `just uncertainty-failure` (smoke, S0/S1/S3, about 2 s, run by `just validation`, which also checks the full README); the full study (S0-S4, 1000 draws) on demand (`just uncertainty-failure-full`)"
+  },
+  {
+    "dir": "units",
+    "evidence": "Executable units (issue #71): UCUM units through one engine, type-checked across the model graph, components, `generic_ode`, dose sources and likelihoods, and compared at the model/data boundary; conversion factors against an exact-rational oracle, adversarial cases, one model in two unit systems and a default-`rtr` fit in both; a scale mismatch is an error, never an inserted conversion.",
+    "tier": "every commit",
+    "runs": "`just units` (a few seconds, run by `just validation`)"
+  },
+  {
+    "dir": "weak_direction_probes",
+    "evidence": "Weak-direction perturbation, profile-likelihood and geodesic probes in the geometry report (issue #47), scored against simpler baselines on 12 predeclared scenarios for approximation, uncertainty, convergence and model-discrimination outcomes.",
+    "tier": "every commit",
+    "runs": "`just validation` re-renders the README and plots from the committed reports (`weak_direction_probes_evidence.py`); the gate and outcome runs on demand (`just weak-direction-probes-gate`, `just weak-direction-probes-outcomes`)"
+  },
+  {
+    "dir": "zero_order_elimination",
+    "evidence": "`one_compartment_zero_order_elimination` (issue #63): the closed-form zero-order kernel `A(t) = max(A0 - K0 t, 0)` and its clamp's derivative behavior against the independent oracle, through second order.",
+    "tier": "every commit",
+    "runs": "`just validation` (`zero_order_elimination_independent_oracle_validation` and its second-order variant)"
+  }
+]

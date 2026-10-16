@@ -1,0 +1,4 @@
+# Issue #174: what a validation figure depends on is its data alone. Read through the
+# MATPLOTLIBRC the justfile exports: element ids in an SVG are hashed from this salt rather than
+# drawn at random, so a figure redrawn from the same data is the same bytes.
+svg.hashsalt: mantra-validation

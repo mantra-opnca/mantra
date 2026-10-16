@@ -1,5 +1,14 @@
 set shell := ["zsh", "-cu"]
 
+# Issue #174: a validation output depends on its inputs alone. Figures get no date and SVG ids from a
+# fixed salt (`validation/matplotlibrc`); NumPy and SciPy reduce on one thread. The validation gate
+# (`compare_validation_reports.py --gate`) holds every rerun to the committed evidence.
+export SOURCE_DATE_EPOCH := "0"
+export MATPLOTLIBRC := "validation/matplotlibrc"
+export OMP_NUM_THREADS := "1"
+export OPENBLAS_NUM_THREADS := "1"
+export VECLIB_MAXIMUM_THREADS := "1"
+
 fmt:
     cargo fmt --all
 
@@ -13,6 +22,7 @@ check:
     python3 validation/scripts/check_test_rules.py .
     python3 validation/scripts/test_compare_validation_reports.py
     just check-renders
+    python3 validation/scripts/render_validation_index.py . --check
     cargo clippy --workspace --all-targets -- -D warnings
     cargo test --workspace --lib --bins --tests
     cargo test -p mantra-fit --example generic_ode_admissibility
@@ -1846,3 +1856,155 @@ generic-ode-dense-jacobian-256-report:
 # Gate C of #256: rebuild the derivative-atol-factor tables and plots from the committed report (no fits); the fits need two binaries, see the script header.
 generic-ode-deriv-atol-default-256-report:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/generic_ode_deriv_atol_default_256.py . unused --tables-only
+
+# On demand (issues #187, #219, #220, #221): the categorical, series-backed categorical and marker
+# covariate recovery stories of validation/categorical_covariates/README.md. Simulates the four
+# 60-subject populations, then fits each aware model (200 affine uncertainty draws) and its naive or
+# wrong-imputation control (no uncertainty) through the default `rtr`. Writes all 8 files under
+# reports/. Runtime is not recorded in the README. The commands are the README's "Reproducing"
+# section; each report's recorded optimizer (`rtr`), uncertainty request (200 draws, seed 20260908,
+# the default) and `uncertainty: null` on the naive fits agree with them. generate_fixture.py
+# re-simulates fixtures/ through the current CLI. Run it on a clean tree and commit the reports.
+categorical-covariates:
+    python3 validation/categorical_covariates/generate_fixture.py .
+    cargo run -q --release -p mantra-cli -- fit validation/categorical_covariates/fixtures/initial_sex_categorical_ocl.model.json validation/categorical_covariates/fixtures/population_sex.events.json --max-iterations 200 --uncertainty-draws 200 --output validation/categorical_covariates/reports/fit_sex_categorical_ocl.json
+    cargo run -q --release -p mantra-cli -- fit validation/categorical_covariates/fixtures/initial_sex_naive_ocl.model.json validation/categorical_covariates/fixtures/population_sex.events.json --max-iterations 200 --no-uncertainty --output validation/categorical_covariates/reports/fit_sex_naive_ocl.json
+    cargo run -q --release -p mantra-cli -- fit validation/categorical_covariates/fixtures/initial_marker_aware.model.json validation/categorical_covariates/fixtures/population_marker.events.json --max-iterations 200 --uncertainty-draws 200 --output validation/categorical_covariates/reports/fit_marker_aware.json
+    cargo run -q --release -p mantra-cli -- fit validation/categorical_covariates/fixtures/initial_marker_naive.model.json validation/categorical_covariates/fixtures/population_marker.events.json --max-iterations 200 --no-uncertainty --output validation/categorical_covariates/reports/fit_marker_naive.json
+    cargo run -q --release -p mantra-cli -- fit validation/categorical_covariates/fixtures/initial_sex_categorical_generic_ode.model.json validation/categorical_covariates/fixtures/population_sex_generic_ode.events.json --max-iterations 200 --uncertainty-draws 200 --output validation/categorical_covariates/reports/fit_sex_categorical_generic_ode.json
+    cargo run -q --release -p mantra-cli -- fit validation/categorical_covariates/fixtures/initial_sex_naive_generic_ode.model.json validation/categorical_covariates/fixtures/population_sex_generic_ode.events.json --max-iterations 200 --no-uncertainty --output validation/categorical_covariates/reports/fit_sex_naive_generic_ode.json
+    cargo run -q --release -p mantra-cli -- fit validation/categorical_covariates/fixtures/initial_form_step_forward.model.json validation/categorical_covariates/fixtures/population_form.events.json --max-iterations 200 --uncertainty-draws 200 --output validation/categorical_covariates/reports/fit_form_step_forward.json
+    cargo run -q --release -p mantra-cli -- fit validation/categorical_covariates/fixtures/initial_form_step_backward.model.json validation/categorical_covariates/fixtures/population_form.events.json --max-iterations 200 --uncertainty-draws 200 --output validation/categorical_covariates/reports/fit_form_step_backward.json
+
+# Issue #129 research question 2: the matrix-free directional mixed partial `Hηη · Dη̂[v] =
+# -Qηθ_fixed · v` against the dense joint Hessian, the production IFT closure and a
+# finite-difference oracle, plus the fixed-effect-dimension benchmark. Exploratory spike, not a
+# scientific-invariant gate. On demand. The example writes its one report,
+# reports/conditional_mode_directional_oracle_validation.json, itself (README "Method"). Runtime
+# is not recorded; the benchmark's dense Hessian alone reaches about 3.5 s at the top of its sweep.
+conditional-mode-directional-spike:
+    cargo run -q --release -p mantra-fit --example conditional_mode_directional_oracle_validation
+
+# On demand (issue #186): Omega covariance replication (`same`) for tied random effects,
+# validation/covariance_replication/README.md "Regenerating". Fits the tied and untied models with
+# `rtr` and reports expected-block-product uncertainty for both. Then the cross-check at the true
+# point: `fit_tied_at_truth.json` is a FitResult put together by hand from truth.model.json's
+# `scientific_model` and an `evaluate-population` at truth, with `converged: false`, no iterations
+# and optimizer `external_evaluate_population_at_truth`. The inline python3 builds the same
+# document; the README describes this step only in prose. Field for field, the checked-in report
+# is truth.model.json's `scientific_model` plus the evaluation's own fields, with no `source`
+# stamp. The current CLI adds that stamp, so the step drops it. Fed the checked-in report's own
+# `population_evaluation`, the step writes that report back byte for byte. Writes all 6 files
+# under reports/. Runtime is not recorded.
+covariance-replication:
+    python3 validation/covariance_replication/generate_fixture.py .
+    cargo run -q --release -p mantra-cli -- fit validation/covariance_replication/fixtures/initial_untied.model.json validation/covariance_replication/fixtures/population.events.json --optimizer rtr --max-iterations 200 --output validation/covariance_replication/reports/fit_untied.json
+    cargo run -q --release -p mantra-cli -- fit validation/covariance_replication/fixtures/initial.model.json validation/covariance_replication/fixtures/population.events.json --optimizer rtr --max-iterations 200 --output validation/covariance_replication/reports/fit_tied.json
+    cargo run -q --release -p mantra-cli -- uncertainty validation/covariance_replication/fixtures/initial.model.json validation/covariance_replication/fixtures/population.events.json --fit-result validation/covariance_replication/reports/fit_tied.json --request validation/covariance_replication/fixtures/expected_block_product.uncertainty-request.json --output validation/covariance_replication/reports/uncertainty_tied_fit.json
+    cargo run -q --release -p mantra-cli -- uncertainty validation/covariance_replication/fixtures/initial_untied.model.json validation/covariance_replication/fixtures/population.events.json --fit-result validation/covariance_replication/reports/fit_untied.json --request validation/covariance_replication/fixtures/expected_block_product.uncertainty-request.json --output validation/covariance_replication/reports/uncertainty_untied_fit.json
+    cargo run -q --release -p mantra-cli -- evaluate-population validation/covariance_replication/fixtures/truth.model.json validation/covariance_replication/fixtures/population.events.json --output /tmp/tied_pop_eval.json
+    python3 -c "import json; t = json.load(open('validation/covariance_replication/fixtures/truth.model.json')); e = json.load(open('/tmp/tied_pop_eval.json')); e.pop('source', None); r = {'optimizer': 'external_evaluate_population_at_truth', 'metric': 'n/a (not fit -- see validation/covariance_replication/README.md)', 'model': t['scientific_model'], 'objective': e['objective'], 'converged': False, 'iterations': [], 'uncertainty': None, 'boundary_diagnostics': [], 'diagnostics': None, 'population_evaluation': e}; open('validation/covariance_replication/reports/fit_tied_at_truth.json', 'w').write(json.dumps(r, indent=2, ensure_ascii=False))"
+    cargo run -q --release -p mantra-cli -- uncertainty validation/covariance_replication/fixtures/truth.model.json validation/covariance_replication/fixtures/population.events.json --fit-result validation/covariance_replication/reports/fit_tied_at_truth.json --request validation/covariance_replication/fixtures/expected_block_product.uncertainty-request.json --output validation/covariance_replication/reports/uncertainty_tied_at_truth.json
+
+# Issue #60 Stage 2 spike: a series-change breakpoint as a per-segment reseed of value and
+# derivatives, checked against a hand-derived closed form, central finite differences and a
+# never-updated negative control. Exploratory, not part of `just validation`. On demand. The
+# example writes reports/covariate_series_breakpoint_spike.json and the plot script writes the
+# README figure, assets/covariate-series-breakpoint-spike.{png,svg} (README "Reproduce with").
+# Runtime is not recorded.
+covariate-series-breakpoint-spike:
+    cargo run -q --release -p mantra-engine --example covariate_series_breakpoint_spike
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_covariate_series_breakpoint_spike.py .
+
+# On demand (issue #60 Stage 1): a time-invariant covariate (allometric weight on CL) against an
+# independently reduced naive model, validation/covariates/README.md "Reproducing". Simulates the
+# 60-subject population, then fits the covariate model (200 affine uncertainty draws) and the
+# naive model (no uncertainty) through the default `rtr`. Writes both files under reports/.
+# Runtime is not recorded. generate_fixture.py re-simulates fixtures/ through the current CLI.
+covariates:
+    python3 validation/covariates/generate_fixture.py .
+    cargo run -q --release -p mantra-cli -- fit validation/covariates/fixtures/initial_covariate.model.json validation/covariates/fixtures/population.events.json --max-iterations 200 --uncertainty-draws 200 --output validation/covariates/reports/fit_covariate.json
+    cargo run -q --release -p mantra-cli -- fit validation/covariates/fixtures/initial_naive.model.json validation/covariates/fixtures/population.events.json --max-iterations 200 --no-uncertainty --output validation/covariates/reports/fit_naive.json
+
+# On demand (issues #60 Stages 2-3, #215, #217): time-varying (series-backed) covariates and
+# declared imputation, validation/covariates_time_varying/README.md "Reproducing". generate_fixture.py
+# is the whole study: it writes the fixtures, runs every CLI command itself (through
+# `cargo run -q --release -p mantra-cli`) and writes all 10 files under reports/. That is
+# oracle_check.json and stage3_oracle_check.json (simulate against closed forms),
+# fit_series_aware.json (200 draws), fit_naive_baseline.json, and fit_step_forward,
+# fit_step_backward and fit_smooth (one_compartment_linear, no uncertainty). The generic_ode part
+# is evaluate_population_generic_ode_damped_newton.json and fit_generic_ode_smooth_{damped_newton,
+# fisher_scoring}.json (`--eta-optimizer`). It deletes its `_*.json` scratch files. The two plot
+# scripts draw the README figures, assets/covariates-time-varying.{png,svg} and
+# assets/covariates-imputation.{png,svg}. Runtime is not recorded.
+covariates-time-varying:
+    python3 validation/covariates_time_varying/generate_fixture.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_covariates_time_varying.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_covariates_imputation.py .
+
+# Issue #138 IFT predictor-corrector eta warm start: the Tier 6 calibration-ladder fixture fitted
+# with `eta_predictor` off, `AcceptedStep` and `AcceptedStepAndLineSearch` under
+# `NaturalGradient`, with telemetry. Exploratory spike, on demand. The example prints its tables
+# to stdout and writes no report; the directory has no reports/ (README "Reproducing"). The
+# checked-in `max_iterations` (250) gives the README's 250-iteration row. The 30-iteration row
+# needs a temporary source edit, `max_iterations: 30, objective_tolerance:
+# FitConfig::default().objective_tolerance`. The issue #141 Monte Carlo sweep is three
+# calibration_ladder runs (`--eta-predictor off|accepted-step|accepted-step-and-line-search`, seed
+# 20260910) summarized by validation/scripts/summarize_eta_predictor_sweep.py. Those reports live
+# in validation/calibration_ladder/reports/, so this recipe does not run the sweep.
+ift-predictor-spike:
+    cargo run -q --release -p mantra-fit --example eta_predictor_spike
+
+# On demand (issue #183, rounds 1-3): the lumped-eta IOV toggle against the occasion carrier,
+# validation/iov_lumped_eta/README.md "Reproduction" (round 2) and "Reproduction (round 3
+# additions)". Writes these 5 of the 9 files under reports/: fit_occasion.json, fit_iov_lumped.json
+# (`joint-simultaneous`), uncertainty_iov_lumped.json (full observed Laplace Hessian, 128 draws
+# from the request), fit_iov_lumped_rtr.json (default `rtr`) and
+# uncertainty_iov_lumped_expected_block_product.json. Round 4's four files
+# (uncertainty_comparison_{smoke,full}.json and their _verification_ files) come from
+# `iov-lumped-uncertainty-comparison[-smoke]`. generate_fixture.py re-simulates fixtures/, which
+# other studies and examples also read (initial_occasion.model.json among them). Runtime is not
+# recorded.
+iov-lumped-eta:
+    python3 validation/iov_lumped_eta/generate_fixture.py .
+    cargo run -q --release -p mantra-cli -- fit-occasion validation/iov_lumped_eta/fixtures/initial_occasion.model.json validation/iov_lumped_eta/fixtures/population.events.json --max-iterations 60 --output validation/iov_lumped_eta/reports/fit_occasion.json
+    cargo run -q --release -p mantra-cli -- fit validation/iov_lumped_eta/fixtures/initial_iov_lumped.model.json validation/iov_lumped_eta/fixtures/population.events.json --optimizer joint-simultaneous --max-iterations 100 --no-uncertainty --output validation/iov_lumped_eta/reports/fit_iov_lumped.json
+    cargo run -q --release -p mantra-cli -- uncertainty validation/iov_lumped_eta/fixtures/initial_iov_lumped.model.json validation/iov_lumped_eta/fixtures/population.events.json --fit-result validation/iov_lumped_eta/reports/fit_iov_lumped.json --request validation/iov_lumped_eta/fixtures/full_observed_laplace_hessian.uncertainty-request.json --output validation/iov_lumped_eta/reports/uncertainty_iov_lumped.json
+    cargo run -q --release -p mantra-cli -- fit validation/iov_lumped_eta/fixtures/initial_iov_lumped.model.json validation/iov_lumped_eta/fixtures/population.events.json --max-iterations 100 --no-uncertainty --output validation/iov_lumped_eta/reports/fit_iov_lumped_rtr.json
+    cargo run -q --release -p mantra-cli -- uncertainty validation/iov_lumped_eta/fixtures/initial_iov_lumped.model.json validation/iov_lumped_eta/fixtures/population.events.json --fit-result validation/iov_lumped_eta/reports/fit_iov_lumped_rtr.json --request validation/iov_lumped_eta/fixtures/expected_block_product.uncertainty-request.json --output validation/iov_lumped_eta/reports/uncertainty_iov_lumped_expected_block_product.json
+
+# Issue #52 Stage 4 Gate A, RQ-A (rounds 1 and 2, issue #182): a directional third-order
+# contraction, and its occasion-block-aware grading, against two finite-difference mode re-solves
+# for the occasion log-det gradient. Exploratory spike, not a scientific-invariant gate. On demand.
+# The example prints both rounds' correctness checks and the K-sweep (round 1 to K = 60, round 2
+# and FD to K = 181) to stdout and writes no report; the directory has no reports/ (README
+# "Reproducing"). Several minutes: one round-1 call at K = 60 alone takes about 10 s.
+occasion-logdet-backend-spike:
+    cargo run -q --release -p mantra-fit --example occasion_logdet_backend_spike
+
+# On demand (issues #199, #210): held parameters during population estimation,
+# validation/parameter_holding/README.md "Regenerating". Writes all 11 files under reports/. These
+# include held Ka (with `rtr` and with `joint-simultaneous`) against a grammar-reduced Ka model and
+# an all-free fit, held nonzero Omega against all-free, expected-block-product uncertainty on the
+# held-Ka fit, and the held-zero ETA_CL evaluation against a grammar-dropped model. Runtime is not
+# recorded.
+# The README lists no command for the two `simulate_truth_zero*.json` files. The last two lines
+# are reconstructed, not recorded. The evidence: commit ece674aa added these reports together with
+# `--held-request` on `simulate`. Both files are the plain default `simulate` output (a flat list
+# of 480 eta-zero predictions, no replicates or variability), and they are byte-identical, as the
+# held-zero oracle expects. Whether the first was run with `--held-request` is inferred: the
+# output would be the same either way, and the flag lets the zero-variance model compile the way
+# `evaluate-population` does.
+parameter-holding:
+    python3 validation/parameter_holding/generate_fixture.py .
+    cargo run -q --release -p mantra-cli -- fit validation/parameter_holding/fixtures/initial_held_ka.model.json validation/parameter_holding/fixtures/population.events.json --held-request validation/parameter_holding/fixtures/held-ka-request.json --optimizer rtr --max-iterations 200 --output validation/parameter_holding/reports/fit_held_ka.json
+    cargo run -q --release -p mantra-cli -- fit validation/parameter_holding/fixtures/initial_all_free.model.json validation/parameter_holding/fixtures/population.events.json --optimizer rtr --max-iterations 200 --output validation/parameter_holding/reports/fit_all_free.json
+    cargo run -q --release -p mantra-cli -- fit validation/parameter_holding/fixtures/initial_reduced_ka.model.json validation/parameter_holding/fixtures/population.events.json --optimizer rtr --max-iterations 200 --output validation/parameter_holding/reports/fit_reduced_ka.json
+    cargo run -q --release -p mantra-cli -- fit validation/parameter_holding/fixtures/initial_held_ka.model.json validation/parameter_holding/fixtures/population.events.json --held-request validation/parameter_holding/fixtures/held-ka-request.json --optimizer joint-simultaneous --max-iterations 200 --output validation/parameter_holding/reports/fit_held_ka_joint_simultaneous.json
+    cargo run -q --release -p mantra-cli -- fit validation/parameter_holding/fixtures/initial_held_omega.model.json validation/parameter_holding/fixtures/population.events.json --held-request validation/parameter_holding/fixtures/held-omega-request.json --optimizer rtr --max-iterations 200 --output validation/parameter_holding/reports/fit_held_omega.json
+    cargo run -q --release -p mantra-cli -- fit validation/parameter_holding/fixtures/initial_omega_all_free.model.json validation/parameter_holding/fixtures/population.events.json --optimizer rtr --max-iterations 200 --output validation/parameter_holding/reports/fit_omega_all_free.json
+    cargo run -q --release -p mantra-cli -- uncertainty validation/parameter_holding/fixtures/initial_held_ka.model.json validation/parameter_holding/fixtures/population.events.json --fit-result validation/parameter_holding/reports/fit_held_ka.json --request validation/parameter_holding/fixtures/expected_block_product.uncertainty-request.json --output validation/parameter_holding/reports/uncertainty_held_ka.json
+    cargo run -q --release -p mantra-cli -- evaluate-population validation/parameter_holding/fixtures/truth_zero.model.json validation/parameter_holding/fixtures/population.events.json --held-request validation/parameter_holding/fixtures/held-zero-request.json --output validation/parameter_holding/reports/eval_truth_zero.json
+    cargo run -q --release -p mantra-cli -- evaluate-population validation/parameter_holding/fixtures/truth_zero_reduced.model.json validation/parameter_holding/fixtures/population.events.json --output validation/parameter_holding/reports/eval_truth_zero_reduced.json
+    cargo run -q --release -p mantra-cli -- simulate validation/parameter_holding/fixtures/truth_zero.model.json validation/parameter_holding/fixtures/population.events.json --held-request validation/parameter_holding/fixtures/held-zero-request.json --output validation/parameter_holding/reports/simulate_truth_zero.json
+    cargo run -q --release -p mantra-cli -- simulate validation/parameter_holding/fixtures/truth_zero_reduced.model.json validation/parameter_holding/fixtures/population.events.json --output validation/parameter_holding/reports/simulate_truth_zero_reduced.json
