@@ -159,10 +159,9 @@ Largest difference from a fixed 50/50 split: 0.3244 mg/L.
 
 <!-- evidence:end -->
 
-Reading the numbers: the analytical kernels agree with their oracles to rounding (≤ 1e-13). The `generic_ode`
-residual (≈ 3e-6 mg) is the diffsol BDF solver tolerance, not the dose logic, and its larger sensitivity
-deviation (6e-5) is dominated by the coarser finite-difference step (1e-4) needed to stay above solver
-noise. The zero-order scenario is exactly 0 because both sides use the exact clamped depletion.
+<!-- reading:start -->
+Reading the numbers: the closed-form, matrix-exponential and RK4 comparisons agree with their oracles to within 1.0e-12 (largest absolute error over 15 scenarios), and the two scenarios read through a quadrature oracle to within 2.1e-11. The `generic_ode` residuals (`generic_ode` 3.2e-06 mg, `occasion_generic_ode` 2.7e-06 mg) are the diffsol BDF solver tolerance, not the dose logic, and their sensitivity deviation (up to 5.7e-05) is dominated by the coarser finite-difference step (0.0001, against 1e-06 elsewhere) needed to stay above solver noise. The zero-order scenario's maximum error is 0.0e+00 because both sides use the exact clamped depletion.
+<!-- reading:end -->
 
 ## Invariants and tests
 
@@ -201,7 +200,7 @@ noise. The zero-order scenario is exactly 0 because both sides use the exact cla
 | A full reset discards every earlier dose (including one still in its lag); a partial reset of transit stays rejected | The chain with a hand-applied reset | `…::a_full_reset_discards_the_history_and_the_next_dose_reads_the_baseline`, `…::transit_full_reset_discards_the_history_and_a_partial_reset_stays_rejected` |
 | A stage name is *readable* but not resettable and not an initial amount; the declared and compiled read-name authorities agree; unknown or shape-inapplicable names list the readable ones | `CompiledComponent::compartment_names` vs `state_read_names` | `…::a_stage_name_is_readable_but_not_resettable_or_declarable_as_an_initial_amount`, `…::transit_stage_reads_follow_the_shape_and_the_readable_names_are_pinned` |
 | Pathway fractions must sum to 1 per dose (an error, not a renormalization); a recorded amount for a model-sourced transit amount is an error; transit `dose_values` admit only amount and lag; `dose_values` still cannot combine with a mammillary absorption model | — | `…::pathway_fractions_that_do_not_sum_to_one_for_a_dose_are_an_error_not_a_renormalization`, `…::a_recorded_amount_for_a_model_sourced_transit_amount_is_an_error_not_a_merge`, `…::transit_dose_values_admit_only_amount_and_lag`, `…::model_sourced_values_still_cannot_combine_with_the_absorption_models_own_slots` |
-| Both transit paths are exact where `ktr` is far below the elimination rate (`ktr = 0.1·μ`): the statically lowered path's pruning used to leave it 7%–24% off (issue #196) and now uses a proven cutoff with no dose cap; a model that resolves doses at execution time reads the whole history | The matrix-exponential transit oracle | `…::both_transit_paths_are_exact_where_ktr_is_far_below_the_elimination_rate`, `transit_absorption::tests::pruned_doses_contribute_less_than_the_tolerance_including_flip_flop` |
+| Both transit paths are exact where `ktr` is far below the elimination rate (`ktr = 0.1·μ`): the statically lowered path's pruning used to leave it visibly off (issue #196; see History) and now uses a proven cutoff with no dose cap; a model that resolves doses at execution time reads the whole history | The matrix-exponential transit oracle | `…::both_transit_paths_are_exact_where_ktr_is_far_below_the_elimination_rate`, `transit_absorption::tests::pruned_doses_contribute_less_than_the_tolerance_including_flip_flop` |
 | Existing absorption models are unchanged by the per-dose history: bitwise, at every derivative order (first-order, zero-order by rate and duration, parallel, k0ka, k0ka*, fixed/non-integer/Savic transit, peripherals, resets, overlapping doses) | Hashes of every result, recorded from the code before the change | `absorption_history_golden::absorption_history_kernels_reproduce_the_recorded_results_bit_for_bit` |
 | Model-sourced lag/rate/duration stay rejected with occasion effects and `iov_lumped`; `iov_lumped` dose values are limited to `one_compartment_linear`; an amount-sourced dose that records a rate without a duration is rejected | — | `…::model_sourced_timing_stays_rejected_with_occasion_effects`, `…::iov_lumped_dose_values_are_limited_to_the_one_compartment_kernel`, `…::a_model_sourced_amount_with_a_recorded_rate_but_no_duration_is_rejected` |
 | Event-scoped parameters are rejected in continuous contexts, when no dose consumes them, and for unknown compartments; unsupported kernels reject explicitly | — | the `…_rejected…` tests |
@@ -255,3 +254,7 @@ Observation-time and reset-time evaluation of an event-scoped parameter is avail
 `generic_ode` model integrates its observation records in one continuous run and is rejected
 explicitly). No scientific consumer exists for it until `State` references are allowed in
 likelihood/output expressions, which is deliberately out of scope here.
+
+## History
+
+- Before 3343940e (issue #196): the transit dose-history pruning of the statically lowered path left a prediction 7%-24% off where `ktr = 0.1·μ`; superseded by the proven cutoff with no dose cap and the transit oracle rows above; the pre-fix measurement was never written to a report.
