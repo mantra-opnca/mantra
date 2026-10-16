@@ -41,6 +41,11 @@ Validation evidence for MANTRA's product-manifold factors, ordered-simplex sampl
 
 ## Validation Summary Tables
 
+Every number in the four tables below is the standard output of the `manifold_validation`
+example, which `just validation` runs, copied onto this page by hand. No report holds them, so
+nothing checks that the page still states what the example prints (measured once at `549fe591`,
+not regenerated; producer change pending).
+
 ### 1. Ordered Simplex Step-Size Convergence ($T_{max} = 24.0, K = 4$)
 
 | Step Size $h$ | Max Jacobian Error vs. Oracle | Max Hessian Error vs. Oracle |
