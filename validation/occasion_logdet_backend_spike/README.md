@@ -15,6 +15,11 @@ tolerance on a real carry-over fixture.
 
 ## Decision and status
 
+Every figure on this page was printed once by the example binary and copied here: Candidate 1's at
+`2cf523c1`, Candidate 2's and the K = 181 row at `13130357`. No report holds them and they have not
+been regenerated (producer change pending: the example would write
+`reports/occasion_logdet_backend_spike.json`); the claims below are the ones those runs support.
+
 - **Production path unchanged.** `LogdetGradientCandidate::CentralFiniteDifference` is the default
   (`OccasionClosureSettings::default()`).
 - **Candidate 1, exact directional contraction (issue #52): rejected, measured negative.** Correct
@@ -90,11 +95,14 @@ On the `one_compartment_oral_iov_formulation` fixture (K = 2, `n_x` = 5):
 max|D_w - FD| = 1.501e-4, max|FD| = 1.566e3, relative = 9.585e-8
 ```
 
+(Measured once at `2cf523c1`, not regenerated; producer change pending.)
+
 Well within the FD step's own truncation floor: the mechanism is mathematically sound.
 
 ### Cost
 
-One `conditional_nll_occasion_aware_directional_third_order_contraction` call (one theta
+(Measured once at `2cf523c1`, not regenerated; producer change pending.) One
+`conditional_nll_occasion_aware_directional_third_order_contraction` call (one theta
 coordinate's worth of the population closure's log-det gradient) against one pair of warm mode
 re-solves (the FD candidate's unit of work, `2 * theta_dim` of these per subject), on synthetic
 every-dose-occasion subjects sharing the fixture's model (`p=3`), graduated `K`:
@@ -183,6 +191,8 @@ max|block_sparse - FD| = 1.501e-4 (relative 9.585e-8)
 max|block_sparse - exact (round 1)| = 1.248e-8 (relative 7.969e-12)
 ```
 
+(Measured once at `13130357`, not regenerated; producer change pending.)
+
 ("exact (round 1)" in the harness output is Candidate 1.) Indistinguishable from the exact
 primitive at this small, short-washout scale, as expected. Regression tests in
 `mantra-engine::occasion_execution`'s test module:
@@ -197,7 +207,8 @@ K = 1 case bit for bit.
 Same methodology as Candidate 1 (synthetic every-dose-occasion subjects, the fixture's model,
 graduated K), extended to K = 181; Candidate 1 is re-measured in the same sweep up to K = 60 and
 skipped at K = 181 as infeasible (its trend implies a multi-minute single call). Timings are a
-separate run from Candidate 1's table above, so its column differs from that table at the same K.
+separate run from Candidate 1's table above, so its column differs from that table at the same K
+(measured once at `13130357`, not regenerated; producer change pending).
 
 | K   | n_latent | Candidate 1 (exact) / call | Candidate 2 (block-sparse) / call | FD (2 re-solves) / call | Candidate 1 ÷ FD | Candidate 2 ÷ FD |
 |-----|----------|------------------------:|--------------------------------:|---------------------------:|---------------:|---------------:|
@@ -251,7 +262,8 @@ cargo run -p mantra-fit --release --example occasion_logdet_backend_spike
 ```
 
 It prints both candidates' correctness checks and the extended K-sweep (Candidate 1 up to K = 60,
-Candidate 2 and FD through K = 181); there is no JSON report. Not part of `just validation`
+Candidate 2 and FD through K = 181); it writes no JSON report yet, which is why the figures above
+carry a "measured once" marker. Not part of `just validation`
 (exploratory spike, not a scientific-invariant gate).
 
 ## History
