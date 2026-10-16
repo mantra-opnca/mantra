@@ -1514,9 +1514,17 @@ intrinsic-hessian-ablation:
 # random_effect_transforms models; see validation/random_effect_transforms/metric_degeneracy/.
 # Writes the current tree's grid (that README's section 6). The report the spike's decisions were
 # taken on, `transform_metric_degeneracy_spike.json`, includes a kind that no longer compiles and
-# is history: it is not regenerated.
+# is history (kept as `transform_metric_degeneracy_spike_6264ff64.json`): it is not regenerated.
 transform-metric-spike:
     cargo run -q --release -p mantra-fit --example transform_metric_degeneracy_spike -- --output validation/random_effect_transforms/metric_degeneracy/reports/transform_metric_degeneracy_spike_issue278.json
+    python3 validation/scripts/render_random_effect_transforms.py .
+
+# Issue #278 (on-demand, a few minutes): the line-search optimizers on the four declared-transform fixtures by
+# their Armijo sufficient-decrease constant; writes the report behind section 6.4 of
+# validation/random_effect_transforms/metric_degeneracy/README.md.
+sufficient-decrease-grid:
+    python3 validation/scripts/sufficient_decrease_grid.py .
+    python3 validation/scripts/render_random_effect_transforms.py .
 
 # Issue #190 RQ3 research spike (on-demand): heavy_tail's non-C2 inner problem across nu and
 # candidate near-zero treatments; see validation/random_effect_transforms/heavy_tail_inner/.
@@ -1529,8 +1537,8 @@ heavy-tail-inner-spike:
 # validation/damped_newton_high_omega_spike/.
 damped-newton-high-omega-spike:
     python3 validation/scripts/generate_damped_newton_omega_sweep.py .
-    cargo run -q --release -p mantra-fit --example damped_newton_high_omega_spike
-
+    cargo run -q --release -p mantra-fit --example damped_newton_high_omega_spike -- --output validation/damped_newton_high_omega_spike/reports/spike_post_fix.json
+    python3 validation/scripts/render_damped_newton_high_omega_spike.py .
 # Issue #203 hidden-Markov eta-search research spike (on-demand): DampedNewton/TrustRegion
 # concavity comparison and eigenvalue diagnostics across HMM scenarios (RQ1), plus the
 # occasion-chain logit data-scaling study (RQ2); see validation/hidden_markov_eta_search_spike/.

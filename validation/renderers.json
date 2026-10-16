@@ -336,5 +336,70 @@
   "script": "r_cli_parity/generate_fixtures.py",
   "args": [],
   "write": false
+ },
+ {
+  "script": "render_checkpointed_adjoint_spike.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_conditional_mode_directional_spike.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_covariate_series_breakpoint_spike.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_damped_newton_exchangeable_decoys_spike.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_damped_newton_high_omega_spike.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_directional_sensitivity_spike.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_hidden_markov_eta_search_spike.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_ift_predictor_spike.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_laplace_hessian_vector_spike.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_laplace_joint_hessian_vector_spike.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_logdet_chart_curvature_spike.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_newton_block_triangular_spike.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_random_effect_transforms.py",
+  "args": [],
+  "write": true
  }
 ]

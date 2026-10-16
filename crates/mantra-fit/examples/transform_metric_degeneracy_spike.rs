@@ -59,7 +59,7 @@ fn parse_args(root: &Path) -> Args {
         only: None,
         skip_grid: false,
         output: root.join(
-            "validation/random_effect_transforms/metric_degeneracy/reports/transform_metric_degeneracy_spike.json",
+            "validation/random_effect_transforms/metric_degeneracy/reports/transform_metric_degeneracy_spike_issue278.json",
         ),
     };
     let argv: Vec<String> = std::env::args().collect();

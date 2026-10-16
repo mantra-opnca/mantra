@@ -50,7 +50,7 @@ struct Args {
 
 fn parse_args(root: &Path) -> Args {
     let mut sections = vec!["all".to_string()];
-    let mut output = root.join("validation/damped_newton_high_omega_spike/reports/spike.json");
+    let mut output = root.join("validation/damped_newton_high_omega_spike/reports/spike_post_fix.json");
     let argv: Vec<String> = std::env::args().collect();
     let mut i = 1;
     while i < argv.len() {
