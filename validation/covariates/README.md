@@ -26,9 +26,12 @@ the reference weight and raised to `THETA_ALLO`, multiplying `CL`.
 Both `initial_covariate.model.json` (reads `covariate("WT")`, same shape as `truth.model.json`)
 and `initial_naive.model.json` (the covariate term dropped from `CL_i` entirely —
 `CL_i = CL_pop * exp(eta_CL)`, no `THETA_ALLO` parameter at all) start from the same perturbed
-point and fit the *same* simulated data (`mantra fit ... --optimizer rtr`, both converged in 11
-iterations).
+point and fit the *same* simulated data (`mantra fit ... --optimizer rtr`, <!-- iterations:start -->
+both converged in 11
+iterations
+<!-- iterations:end -->).
 
+<!-- comparison:start -->
 | Quantity | truth | covariate model (`fit_covariate.json`) | naive model (`fit_naive.json`) |
 |---|---:|---:|---:|
 | objective (final NLL) | — | **5.540159** | 12.424894 |
@@ -38,14 +41,17 @@ iterations).
 | `SIGMA_ADD` | 0.05 | 0.041996 | 0.041930 |
 | `SIGMA_PROP` | 0.1 | 0.099297 | 0.099336 |
 | ω(ETA_CL) | 0.09 | **0.092502** | 0.116796 |
+<!-- comparison:end -->
 
+<!-- comparison-prose:start -->
 The covariate model recovers `THETA_ALLO` to within its own sampling uncertainty (point estimate
 17% below the generative truth at this one 60-subject realization, but the 95% CI comfortably
 contains 0.75) and leaves ω(ETA_CL) close to truth (`+2.8%`). The naive model — having nowhere to
 put the weight-driven part of each subject's true clearance once the covariate term is gone —
 absorbs it into `ETA_CL`'s estimated variance instead: `ω(ETA_CL)` is inflated **+30%** relative to
 truth, and the final objective is more than **twice** the covariate model's (12.42 vs. 5.54) on the
-identical data. `CL`/`V`/residual-error estimates stay similar between the two fits because neither
+identical data.
+<!-- comparison-prose:end --> `CL`/`V`/residual-error estimates stay similar between the two fits because neither
 of those is where the covariate's information was going. This is exactly `validation/
 parameter_holding/README.md`'s "independently reduced model" oracle logic, applied to a covariate
 term instead of a held parameter: dropping a structural term from the grammar is a different,
@@ -61,8 +67,10 @@ full `ParameterUncertaintyReport`. `THETA_ALLO`
 declares `domain: real` (`chart: identity_euclidean`), so its relative-standard-error percentage is
 correctly reported as `null`/`omitted_for_non_ratio_coupled_or_undefined_quantity` (a percent RSE
 is only meaningful on a ratio scale) — but its coordinate standard deviation is a real number
+<!-- uncertainty:start -->
 (`0.1579`) derived exactly like every other parameter's, giving the 95% CI `[0.293, 0.959]` quoted
 above.
+<!-- uncertainty:end -->
 
 ## What this does and does not cover
 
