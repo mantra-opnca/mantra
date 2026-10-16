@@ -63,24 +63,21 @@ Validation uses an algorithmically independent clean-room suite in `crates/mantr
 - Exact closed-form analytical oracles for Poisson, Negative Binomial, Bernoulli Logit, and Exponential TTE up to order 4.
 - 5-point stencil central-difference oracles for numerical verification.
 
-```
-=== MANTRA Custom Likelihood Independent Oracle Validation ===
-[1/5] Validating Poisson likelihood...
-  Poisson vs Analytical Oracle: max abs error = 5.551115e-17
-[2/5] Validating Negative Binomial likelihood...
-  Negative Binomial AD: nll err = 0.0e0, d1 err = 6.938894e-17, d2 err = 1.387779e-17
-  Negative Binomial Joint AD vs Central Differences: grad err = 9.849188e-11, hess err = 1.851999e-5
-[3/5] Validating Bernoulli Logit likelihood...
-  Bernoulli Logit vs Analytical Oracle: max abs error = 1.193490e-15
-[4/5] Validating Exponential TTE likelihood...
-  Exponential TTE (Uncensored) vs Analytical Oracle: max abs error = 3.637979e-12
-  Exponential TTE (Right-censored) vs Analytical Oracle: max abs error = 0.0e0
-[5/5] Validating full subject population evaluation on Poisson fixture...
-  Conditional-mode vs Central Differences: grad diff = 1.232144e-10, hess diff = 2.096418e-5
-  Joint higher-order dual computed successfully (dimension = 6)
-```
+<!-- oracle-agreement:start -->
+| Check | Oracle | Max abs error |
+|---|---|---:|
+| Poisson, derivatives to order 4 | closed form | 5.55e-17 |
+| Negative binomial, derivatives | closed form | 6.94e-17 |
+| Negative binomial, joint gradient | central differences | 9.85e-11 |
+| Negative binomial, joint Hessian | central differences | 1.85e-05 |
+| Bernoulli logit, derivatives | closed form | 4.44e-16 |
+| Exponential TTE, uncensored | closed form | 3.64e-12 |
+| Exponential TTE, right-censored | closed form | 0.00e+00 |
+| Poisson subject, conditional-mode gradient | central differences | 7.90e-11 |
+| Poisson subject, conditional-mode Hessian | central differences | 2.88e-05 |
 
-All formulations match analytical oracles within machine precision ($\le 10^{-12}$, down to $10^{-17}$).
+Every closed-form comparison agrees to within 3.64e-12 (status `passed`). The central-difference rows are limited by the finite-difference oracle, not by the derivatives under test (section 1 of the visual evidence shows the error of that oracle against its step size).
+<!-- oracle-agreement:end -->
 
 ---
 
@@ -90,17 +87,28 @@ All formulations match analytical oracles within machine precision ($\le 10^{-12
 
 ![Step-Size Error Grid](assets/custom-likelihood-step-size-error-grid.png)
 
-The log-log error grid demonstrates:
-- Clean $O(h^2)$ quadratic convergence for finite-difference approximations as $h$ decreases from $10^{-2}$ to $10^{-5}$.
-- Catastrophic roundoff error explosion for higher-order finite differences at $h \le 10^{-6}$ (e.g., $d_4$ error exceeds $10^7$).
-- Production forward-mode AD has zero step-size dependence and remains exact at machine precision.
+<!-- step-grid:start -->
+| step h | d1 error | d2 error | d3 error | d4 error |
+|---|---:|---:|---:|---:|
+| 1e-02 | 9.15e-09 | 4.35e-09 | 5.60e-05 | 5.33e-05 |
+| 1e-03 | 9.67e-13 | 1.06e-10 | 5.64e-07 | 1.54e-05 |
+| 1e-04 | 6.19e-13 | 5.57e-09 | 4.13e-06 | 4.72e-02 |
+| 1e-05 | 8.58e-12 | 5.72e-08 | 1.02e-02 | 8.88e+02 |
+| 1e-06 | 5.17e-11 | 1.47e-04 | 1.05e+01 | 2.07e+07 |
+| 1e-07 | 5.06e-10 | 9.71e-03 | 1.04e+04 | 1.48e+11 |
+| 1e-08 | 2.98e-09 | 2.66e-01 | 1.87e-01 | 2.37e+15 |
+
+Finite differences of a Poisson record (`poisson`, lambda = 3.5, y = 4) against the exact derivatives: the fourth-derivative error is smallest at h = 1e-03 (1.54e-05) and exceeds $10^7$ from h = 1e-06 down (2.37e+15 at h = 1e-08), the roundoff explosion of higher-order finite differences. For the subject conditional-mode gradient of `one_compartment_poisson`, the error falls by a factor of 87 to 100 per decade of h from 6.89e-05 at h = 1e-02 to 7.90e-11 at h = 1e-05 (quadratic convergence), and then rises again; the Hessian error is smallest at h = 1e-04 (1.76e-07). Production forward-mode AD has no step size; its errors against closed forms are in the oracle table above.
+<!-- step-grid:end -->
 
 ### 2. Accuracy & Performance Summary
 
 ![Accuracy & Performance](assets/custom-likelihood-accuracy-performance.png)
 
-- **Record Throughput**: Scalar NLL evaluates at **12.0 million evaluations/second** (83.4 ns/eval). Second-order AD evaluates at **0.9 million evals/second**. Fourth-order AD (all of $d_1$..$d_4$) evaluates at **1.0 million evals/second** (1.052 µs/eval).
-- **Subject Conditional-Mode Solve**: Exact AD computes the conditional-mode gradient and Hessian in **21.41 µs/eval**, running **1.27x faster** than central finite differences while delivering exact, noise-free derivatives.
+<!-- performance:start -->
+- **Record Throughput**: scalar NLL evaluates at **4.8 million evaluations/second** (208.5 ns/eval). Second-order AD evaluates at **1.6 million evals/second** (606.7 ns/eval). Fourth-order AD (all of $d_1$..$d_4$) evaluates at **1.07 million evals/second** (0.932 µs/eval). A five-point finite-difference record derivative costs 243.3 ns/eval.
+- **Subject Conditional-Mode Solve**: exact AD computes the conditional-mode gradient and Hessian in **7.08 µs/eval**, running **9.15x faster** than central finite differences (64.77 µs/eval) while delivering exact, noise-free derivatives.
+<!-- performance:end -->
 
 ---
 
@@ -121,3 +129,7 @@ cargo run --release -p mantra-engine --example custom_likelihood_benchmark
 # Regenerate diagnostic plots
 python3 validation/scripts/plot_custom_likelihood_diagnostics.py .
 ```
+
+## History
+
+- 2026-09-07 (899539e7): the benchmark section read scalar NLL at 83.4 ns/eval (12.0 million evals/s), second order at 0.9 million evals/s, fourth order at 1.052 µs/eval and the subject gradient+Hessian solve 1.27x faster than central finite differences; superseded by the rendered figures above (the subject solve measured 7.24x faster at the regeneration of 8b1c5b56 and scalar NLL has measured about 2x slower since that of a38277e3); see git history at 899539e7.
