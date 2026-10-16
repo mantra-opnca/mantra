@@ -179,8 +179,29 @@ def symmetric_start_block(study):
     return table(["Fit", "Converged", "Objective", "KA", "KE"], ["---", "---", "---:", "---:", "---:"], rows)
 
 
-def blocks(study, oracle):
+def short_e(value):
+    mantissa, exponent = f"{value:.1e}".split("e")
+    return f"{mantissa}e{int(exponent)}"
+
+
+def null_cutoff_block(study):
+    s1 = next(s for s in study["scenarios"] if s["id"] == "S1")
+    eigenvalues = [d["eigenvalue"] for d in
+                   s1["methods"]["geometry_full_observed_laplace_hessian"]["metric_spectrum"]["directions"]]
+    return f"""- **The null cutoff** is `1e-10` of the largest eigenvalue's magnitude. That is the convention the
+  repository already states for a null direction of an information operator (`mantra-geometry`'s
+  default `rank_relative_tolerance`, `mantra-identifiability`'s default null cutoff). The
+  matrix-rank convention `n eps max |lambda|` was tried first and is wrong here. An observed Laplace
+  Hessian is assembled through the implicit function theorem at conditional modes solved to
+  `eta_tolerance`, and S1's exact structural null came out of it at `{short_e(min(eigenvalues))}` against a
+  largest eigenvalue of `{short_e(max(eigenvalues))}`. That is negative beyond `n eps max |lambda|`, and it
+  would have been named indefinite."""
+
+
+def blocks(study, oracle, mode="full"):
+    extra = {"null-cutoff": null_cutoff_block(study)} if mode == "full" else {}
     return {
+        **extra,
         "fits": fits_block(study),
         "outcomes": outcomes_block(study),
         "spectra": spectra_block(study),
@@ -217,7 +238,7 @@ def main():
     layer = Path(args.root) / "validation" / "uncertainty_failure"
     study = json.loads(report_path(layer / "reports", "study", args.mode).read_text())
     oracle = json.loads(report_path(layer / "reports", "oracle", args.mode).read_text())
-    path, text = render(layer, args.mode, blocks(study, oracle))
+    path, text = render(layer, args.mode, blocks(study, oracle, args.mode))
     if args.check:
         if not path.exists() or path.read_text() != text:
             print(f"{path} is not what its report renders; run without --check", file=sys.stderr)

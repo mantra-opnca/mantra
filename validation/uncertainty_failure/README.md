@@ -53,18 +53,19 @@ The pipeline shared by every geometry and SIR provider (`uncertainty_pipeline::e
   observed Hessian and only the diagonal elsewhere. It is now judged on that matrix, the one it
   inverts. Before, it was judged on the full Hessian, so a block covariance that factors was
   regularized whenever the full Hessian did not.
+<!-- null-cutoff:start -->
 - **The null cutoff** is `1e-10` of the largest eigenvalue's magnitude. That is the convention the
   repository already states for a null direction of an information operator (`mantra-geometry`'s
   default `rank_relative_tolerance`, `mantra-identifiability`'s default null cutoff). The
   matrix-rank convention `n eps max |lambda|` was tried first and is wrong here. An observed Laplace
   Hessian is assembled through the implicit function theorem at conditional modes solved to
-  `eta_tolerance`, and S1's exact structural null came out of it at `-5.2e-8` against a largest
-  eigenvalue of `5.4e3`. That is negative beyond `n eps max |lambda|`, and it would have been named
-  indefinite.
+  `eta_tolerance`, and S1's exact structural null came out of it at `-5.2e-8` against a
+  largest eigenvalue of `5.4e3`. That is negative beyond `n eps max |lambda|`, and it
+  would have been named indefinite.
+<!-- null-cutoff:end -->
 
 The positive control (S0, the 48-subject fixture of `validation/geometric_uncertainty`) factors
-with no ridge in every method. Its observed-Hessian covariance moved, at the change, by the `1e-6`
-relative ridge it no longer takes: at most `1.2e-6` relative on any variance.
+with no ridge in every method.
 
 ## Categories
 
@@ -102,7 +103,7 @@ positive control (its events, unchanged). The models are written by `generate_fi
   below). Started anywhere else, every optimizer leaves the diagonal; see "How S3 was reached".
 - **S4, a nearly singular conditional Hessian.** The stiff target-binding `generic_ode` fixture of
   `validation/laplace_curvature` (seed 11), where subject `s20`'s conditional Hessian is nearly
-  singular against its prior. Full tier only (a 14 s fit and slow SIR candidates).
+  singular against its prior. Full tier only (its fit and its SIR candidates are slow).
 
 <!-- fits:start -->
 | Scenario | What it is | Converged | Objective | Iterations | Subjects evaluated | Boundary diagnostics | Conditional-Hessian audit |
@@ -188,7 +189,8 @@ How to read it:
     negative direction the objective, evaluated alone, **rises** on both sides (the S4 profile
     check). Where a block's conditional Hessian is nearly singular the Laplace objective is not
     locally quadratic, and a Hessian read there describes nothing a covariance could use.
-  - One geometry draw fails because `s20` has no Laplace term at it (issue #276), and it is counted.
+  - A geometry draw fails because `s20` has no Laplace term at it (issue #276), and it is counted
+    in the table above.
 - **Unavailable.** No method ended without a covariance in any scenario. The ridge reaches every
   metric that has a unit in every coordinate. The one matrix it cannot lift, a `real`-domain
   coordinate (no unit of its own) carrying no information, is refused by the fitters first
@@ -361,5 +363,12 @@ Machine-readable evidence:
   often a fit lands on one.
 - The occasion, group, group-occasion and group-chain providers share the pipeline and report the
   same spectrum and qualification, but this study exercises the single-level surface only.
+
+## History
+
+- dc8b00a4 (2026-10-16): the positive control's observed-Hessian covariance before and after the
+  pipeline stopped taking a `1e-6` relative ridge on every metric (at most `1.2e-6` relative on any
+  variance); superseded by the ridge-free factorization this page records; see git history at
+  dc8b00a4.
 
 <!-- evidence-tier: full -->
