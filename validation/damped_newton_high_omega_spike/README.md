@@ -1,16 +1,21 @@
 # DampedNewton high-omega conditional-mode failures (issue #190)
 
-Status: pre-registration (§1–§5) was written before any run of this spike's tooling; results,
-scorecard and the candidate comparison are in §6–§7. No production default has been changed; the
-decision is pending.
+On-demand research spike (`just damped-newton-high-omega-spike`, seconds; not part of
+`just validation`). The pre-registration (§1–§5) was written before any run of this spike's
+tooling. §6–§7 are the diagnosis and candidate comparison, measured against the search as it was
+before the fix (`reports/spike_52a0b20b.json`); §8 is the decision, the change that shipped
+(`relax_on_good_rho`) and the same tooling run after it (`reports/spike_post_fix.json`). Every
+number in §6–§8 is rendered from those two reports by
+`validation/scripts/render_damped_newton_high_omega_spike.py`.
 
 ## 1. Question
 
-`heavy_tail_inner/README.md` §6.1 found that the default `EtaOptimizerMode::DampedNewton` fails
-73–128 of 150 subjects at the `shash_kurtosis_only` base point (raw `ω²_CL = 3.26`), including at
-`nu = 0`, where the declared transform is the identity. `FisherScoring` converged all 150 there.
-`TrustRegion` matched `FisherScoring` for `nu ≤ 0.75` and failed 4–15 subjects at `nu ≥ 1`
-(that is the separate `z = 0` stationary-point mechanism of §6.3, not this finding).
+The [heavy_tail_inner spike](../random_effect_transforms/heavy_tail_inner/README.md) (its §6.1)
+found that the default `EtaOptimizerMode::DampedNewton` fails most of the 150 subjects at the
+`shash_kurtosis_only` base point (raw `ω²_CL = 3.26`), including at `nu = 0`, where the declared
+transform is the identity, while `FisherScoring` converged all 150 there. `TrustRegion` matched
+`FisherScoring` for `nu ≤ 0.75` and failed some subjects at `nu ≥ 1` (that is the separate `z = 0`
+stationary-point mechanism of that page's §6.3, not this finding).
 
 `DampedNewton` and `FisherScoring` run the *same* search, `damped_newton_eta_search`
 (Levenberg-Marquardt damping, persistent trust radius, Armijo backtracking, the `rho`
@@ -27,8 +32,8 @@ Questions:
 
 ## 2. What is already known (so it is not counted as a prediction)
 
-- From §6.1: at that point most failing runs hit the 200-iteration cap, with gradient norms up to
-  about 37. `FisherScoring` converges all 150.
+- From the heavy_tail_inner spike's §6.1: at that point most failing runs hit the 200-iteration
+  cap with a nonzero gradient. `FisherScoring` converges all 150.
 - From the source: `damped_newton_eta_search` grows damping only as `damping *= 10.0` on a poor
   step. Damping starts at `0.0`, so that update is a no-op until `cholesky_with_damping_floor`
   raises it from zero (which it does only when the curvature is not positive definite).
@@ -131,169 +136,123 @@ fixtures.
 
 ---
 
-## 6. Results (`reports/spike.json`; `just damped-newton-high-omega-spike`, on-demand, seconds)
+## 6. Results before the fix (`reports/spike_52a0b20b.json`)
 
 ### 6.0 Method check
 
-The local replica of `damped_newton_eta_search` agrees with production `evaluate_subject_detailed`
-on **every** subject: 0 mismatches in converged flag or iteration count over 150 subjects at each of
-two points (300 runs), and bitwise-identical converged etas for the 51 + 51 converged subjects. The
-replica's constants and step rules are therefore the production ones, and the variants in §6.5 are
-measured on a faithful copy.
+<!-- method-check:start -->
+The local replica of `damped_newton_eta_search` agrees with production `evaluate_subject_detailed` on **every** subject: 0 mismatches in converged flag or iteration count over 150 subjects at each of 2 points (300 runs), and bitwise-identical converged etas for the 51 + 51 converged subjects. The replica's constants and step rules are therefore the production ones, and the variants in §6.4 are measured on a faithful copy.
+<!-- method-check:end -->
 
 ### 6.1 The mechanism: a damping ratchet, not indefiniteness and not the prior
 
-At the failing point (`shash_kurtosis_only`, `nu = 0` and transform-free identity, identical
-numbers), 99 of 150 subjects fail. For those 99:
+<!-- mechanism:start -->
+At the failing point (`shash_kurtosis_only`, `nu = 0` and transform-free identity, identical numbers), 99 of 150 subjects fail. For those 99:
 
-- **The cold start is the trigger.** At `eta = 0` the exact Hessian is strongly indefinite for
-  99/99 of them (e.g. subject 001: minimum eigenvalue −4.8e3, gradient norm 6.0e4, objective
-  3.8e4). `cholesky_with_damping_floor` responds by raising the *persistent* Levenberg-Marquardt
-  damping to its Gershgorin floor, about 2.3e4–3.5e4.
-- **Indefiniteness is over after the first step.** Only 4% of the iterates of a failing subject
-  have an indefinite Hessian; after `k = 0` the Hessian is positive definite (minimum eigenvalue
-  ≈ 1e3 falling to ≈ 1e2).
-- **Damping never comes back down.** It shrinks only in the branch `rho > 0.75 && (capped ||
-  step_norm >= 0.8 * radius)`. With damping at 3e4 the steps are tiny (norm 0.07 falling to
-  0.002 against a radius of 1.0), so that branch never fires. `rho ≈ 1.0` (`rho > 0.75` on 99.5% of
-  iterations for the two fully traced subjects; across all 99 failing subjects `rho < 0.25` on
-  0.03% of iterations and `alpha < 1` on 0.005%) and the line search accepts `alpha = 1`: the
-  quadratic model is excellent, and the step
-  is essentially `gradient / 3e4`, steepest descent at a fixed tiny step length. The gradient norm
-  falls 6e4 → 37 in 200 iterations and the cap is hit.
-- **All 99 are iteration-cap exits.** None leave through the damping ceiling, the radius floor, a
-  Cholesky failure or a line-search error.
-- **Warm starts fix it instantly.** `DampedNewton` seeded at the `FisherScoring` mode converges in
-  ≤ 3 iterations for 99/99 (both points). The exact Hessian at the mode is fine.
+- **The cold start is the trigger.** At `eta = 0` the exact Hessian is indefinite for 99/99 of them (e.g. subject 001: minimum eigenvalue -4.8e3, gradient norm 6.0e4, objective 3.8e4). `cholesky_with_damping_floor` responds by raising the *persistent* Levenberg-Marquardt damping to its Gershgorin floor: 2.5e4 for subject 001, 6.7e2–2.5e4 over the 5 failing subjects traced in detail.
+- **Indefiniteness is over after the first step.** Only 4% of the iterates of a failing subject have an indefinite Hessian; for subject 001 the minimum eigenvalue is 1.1e3 at `k = 5` and 1.2e2 at `k = 195`.
+- **Damping never comes back down.** It shrinks only in the branch `rho > 0.75 && (capped || step_norm >= 0.8 * radius)`. With damping at 3.5e4 subject 001's steps are tiny (norm 0.074 at `k = 5` falling to 0.0011 at `k = 195`, against a radius of 1.0), so that branch never fires. `rho ≈ 1` (`rho > 0.75` on 99%–100% of iterations for the 5 failing subjects traced in detail; across all 99 failing subjects `rho < 0.25` on 0.03% of iterations and `alpha < 1` on 0.005%) and the line search accepts `alpha = 1`: the quadratic model is excellent, and the step is essentially `gradient / damping`, steepest descent at a fixed tiny step length. Subject 001's gradient norm falls 6.0e4 → 37 in 200 iterations and the cap is hit.
+- **All 99 are iteration-cap exits.** None leave through the damping ceiling, the radius floor, a Cholesky failure or a line-search error.
+- **Warm starts fix it instantly.** `DampedNewton` seeded at the `FisherScoring` mode converges in ≤ 3 iterations for 99/99 (both points). The exact Hessian at the mode is fine.
+<!-- mechanism:end -->
 
 `FisherScoring` never triggers this: its curvature is positive definite by construction, the floor
 never fires, damping stays at 0.
 
 ### 6.2 The trigger is not the size of Ω
 
-Failed subjects out of 150 (`DampedNewton` | `FisherScoring` | `TrustRegion`), model Ω_CL rescaled
+Failed subjects out of 150 (`DampedNewton` / `FisherScoring` / `TrustRegion`), model Ω_CL rescaled
 with everything else fixed:
 
+<!-- omega-sweep:start -->
 | raw Ω_CL of the model | shash data, identity model | ordinary data, generated at Ω_CL = 0.09 | ordinary data, generated at Ω_CL = 3.26 |
 |---|---|---|---|
-| 0.05 | 97 \| 0 \| 0 | 15 \| 0 \| 0 | 102 \| 0 \| 0 |
-| 0.1 | 99 \| 0 \| 0 | 15 \| 0 \| 0 | 102 \| 0 \| 0 |
-| 0.3 | 99 \| 0 \| 0 | 15 \| 0 \| 0 | 102 \| 0 \| 0 |
-| 1 | 99 \| 0 \| 0 | 15 \| 0 \| 0 | 102 \| 0 \| 0 |
-| 3.26 | 99 \| 0 \| 0 | 15 \| 0 \| 0 | 102 \| 0 \| 0 |
-| 10 | 99 \| 0 \| 0 | 15 \| 0 \| 0 | 102 \| 0 \| 0 |
+| 0.05 | 97 / 0 / 0 | 15 / 0 / 0 | 102 / 0 / 0 |
+| 0.1 | 99 / 0 / 0 | 15 / 0 / 0 | 102 / 0 / 0 |
+| 0.3 | 99 / 0 / 0 | 15 / 0 / 0 | 102 / 0 / 0 |
+| 1 | 99 / 0 / 0 | 15 / 0 / 0 | 102 / 0 / 0 |
+| 3.26 | 99 / 0 / 0 | 15 / 0 / 0 | 102 / 0 / 0 |
+| 10 | 99 / 0 / 0 | 15 / 0 / 0 | 102 / 0 / 0 |
+<!-- omega-sweep:end -->
 
-The count is constant in the model's Ω. What matters is how far the subjects' modes sit from the
-`eta = 0` cold start on high-precision data (proportional error 5.8%, additive 0.022): the data term
-dominates the prior at every Ω in the grid, so the prior scale barely moves the Hessian at `eta = 0`.
-"High-ω" in §6.1 of the heavy_tail_inner README was a misattribution: the base point's large Ω was
-incidental; the heavy-tailed data were the cause. **Even ordinary data generated at Ω_CL = 0.09 (SD
-0.3) fail 15/150 subjects at the generating truth.**
+<!-- omega-sweep-summary:start -->
+`DampedNewton` failures are flat in the model's Ω (97–99 on the shash data; 15 on data generated at Ω_CL = 0.09; 102 on data generated at Ω_CL = 3.26), and `FisherScoring` and `TrustRegion` fail none anywhere. What matters is how far the subjects' modes sit from the `eta = 0` cold start on high-precision data (proportional error 5.8%, additive 0.022): the data term dominates the prior at every Ω in the grid, so the prior scale barely moves the Hessian at `eta = 0`. The "high-ω" reading of the heavy_tail_inner census was a misattribution: the base point's large Ω was incidental; the heavy-tailed data were the cause. **Even ordinary data generated at Ω_CL = 0.09 (SD 0.3) fail 15/150 subjects at the smallest Ω in the grid.**
+<!-- omega-sweep-summary:end -->
 
 ### 6.3 Prevalence and cost on checked-in fixtures
 
-No checked-in fixture point has a `DampedNewton` failure (16-subject tiers, 8-subject basic, 2–3
-subject fixtures). The ratchet is still visible as **cost** on converging fits. Mean iterations per
-subject (`DampedNewton` | `FisherScoring` | `TrustRegion`):
+Mean iterations per subject and wall time per population evaluation
+(`DampedNewton` / `FisherScoring` / `TrustRegion`):
 
-| point | iterations | wall time, s (noisy, 16 subjects) |
-|---|---|---|
-| tier1 `1cmt_add` (truth) | 4.6 \| 5.9 \| 4.6 | 0.0003 \| 0.0005 \| 0.0003 |
-| tier3 `1cmt_full_iiv` (truth) | 8.2 \| 8.3 \| 6.0 | 0.0012 \| 0.0005 \| 0.0004 |
-| tier4 `2cmt_mammillary` (truth) | 7.3 \| 8.2 \| 6.8 | 0.0103 \| 0.0026 \| 0.0047 |
-| tier5 `3cmt_mammillary` (truth) | **20.4** \| 8.6 \| 6.6 | **0.116** \| 0.010 \| 0.020 |
-| `basic/simple` (initial) | 17.4 \| 7.1 \| 6.2 | 0.0019 \| 0.0003 \| 0.0003 |
-| `one_compartment_oral_iov_same` | **63.3** \| 13.0 \| 7.7 | 0.0019 \| 0.0003 \| 0.0002 |
-| `shash_kurtosis_only` identity (150 subj.) | 148.8, **99 failed** \| 13.9 \| 9.5 | 0.054 \| 0.010 \| 0.003 |
+<!-- census:start -->
+| point | subjects | iterations | wall time, s (noisy) |
+|---|---:|---|---|
+| tier1 `1cmt_add` (truth) | 16 | 4.6 / 5.9 / 4.6 | 0.00029 / 0.00028 / 0.00026 |
+| tier3 `1cmt_full_iiv` (truth) | 16 | 8.2 / 8.3 / 6.0 | 0.0014 / 0.00054 / 0.00052 |
+| tier4 `2cmt_mammillary` (truth) | 16 | 7.3 / 8.2 / 6.8 | 0.010 / 0.0028 / 0.0045 |
+| tier5 `3cmt_mammillary` (truth) | 16 | 20.4 / 8.6 / 6.6 | 0.11 / 0.010 / 0.019 |
+| `basic/simple` (initial) | 8 | 17.4 / 7.1 / 6.2 | 0.0020 / 0.00025 / 0.00022 |
+| `one_compartment_oral_iov_same` | 3 | 63.3 / 13.0 / 7.7 | 0.0021 / 0.00032 / 0.00026 |
+| `shash_kurtosis_only` identity | 150 | 148.8, **99 failed** / 13.9 / 9.5 | 0.045 / 0.0038 / 0.0032 |
+<!-- census:end -->
+
+<!-- census-constraints:start -->
+No checked-in fixture point has a `DampedNewton` failure (0 over 17 points). The ratchet is still visible as **cost** on converging fits; mean iterations per subject (`DampedNewton` / `FisherScoring` / `TrustRegion`) are in the table above.
 
 Two constraints on the alternatives, both found here:
-- **`FisherScoring` was unsupported for `iov_lumped` models when this census was taken.** All 50
-  (`iov_lumped_eta`) and 6 (`one_compartment_oral_iov_lumped`) subjects failed with `unsupported
-  feature: conditional_nll_gradient does not support iov_lumped declarations`. Issue #192 lifted
-  that guard (2026-09-19); the census tables below predate it.
-- **Occasion-block models are out of scope of this census**: `evaluate_population` rejects them
-  (`evaluate_population_with_pred`) under every optimizer; they take a different path.
+- **`FisherScoring` was unsupported for `iov_lumped` models in this run.** All 50 (`iov_lumped_eta`) and 6 (`one_compartment_oral_iov_lumped`) subjects failed with `unsupported feature: conditional_nll_gradient does not support iov_lumped declarations, which require per-occa…`. Issue #192 has since lifted that guard; see [`validation/iov_lumped_eta`](../iov_lumped_eta/README.md).
+- **Occasion-block models are out of scope of this census**: `evaluate_population` rejects them under every optimizer (`unsupported feature: evaluate_population_with_predicted_seed does not support occasion-level random effects`); they take a different path.
+<!-- census-constraints:end -->
 
 ### 6.4 Candidate comparison
 
-**(a) Fix `DampedNewton`.** Variants of the replica, on the three failing datasets and on all 181
-subject-fits at the 14 checked-in non-IOV-lumped fixture points where production converges:
+<!-- variants:start -->
+**(a) Fix `DampedNewton`.** Variants of the replica, on the three failing datasets and on all 181 subject-fits at the 14 checked-in non-IOV-lumped fixture points where production converges:
 
 | variant | failing points: failed (of 150 each) | failing points: total iterations | checked-in fixtures: total iterations (production 2093) | checked-in: bitwise-identical etas | max abs eta difference |
 |---|---|---|---|---|---|
-| production replica | 99 \| 15 \| 102 | 22321 \| 8853 \| 23425 | 2093 | 181/181 | 0 |
-| `rho` against the damped model | 87 \| 13 \| 83 (+1 newly failed subject) | 20458 \| 8182 \| 20969 | 2068 | 179/181 | 1.6e-8 |
-| **damping also relaxes on `rho > 0.75`** (`relax_on_good_rho`) | **0 \| 0 \| 0** | 1430 \| 975 \| 1339 | 993 | 159/181 | 1.7e-6 |
-| Cholesky-floor damping local to the step (`local_floor`) | 0 \| 0 \| 0 | 1395 \| 976 \| 1298 | 985 | 159/181 | 1.7e-6 |
-| reset damping when the raw Hessian is PD | 0 \| 0 \| 0 | 1741 \| 995 \| 1482 | 984 | 159/181 | 1.7e-6 |
+| production replica | 99 / 15 / 102 | 22321 / 8853 / 23425 | 2093 | 181/181 | 0 |
+| `rho` against the damped model | 87 / 13 / 83 (+1 newly failed subject) | 20458 / 8182 / 20969 | 2068 | 179/181 | 1.6e-8 |
+| **damping also relaxes on `rho > 0.75`** (`relax_on_good_rho`) | **0 / 0 / 0** | 1430 / 975 / 1339 | 993 | 159/181 | 1.7e-6 |
+| Cholesky-floor damping local to the step (`local_floor`) | 0 / 0 / 0 | 1395 / 976 / 1298 | 985 | 159/181 | 1.7e-6 |
+| reset damping when the raw Hessian is PD | 0 / 0 / 0 | 1741 / 995 / 1482 | 984 | 159/181 | 1.7e-6 |
+<!-- variants:end -->
 
-Failures on the three failing datasets go to zero and iterations fall 16×, 9×, 17×. On converging
-checked-in fits iterations halve (2093 → 993; tier5 3.6–4.2×, `one_compartment_oral_iov_same` 10×, basic
-3×). **No production-converged subject regresses** (0 newly failed for the three damping variants).
-Tier1, tier2/truth and `one_compartment_oral` are bitwise identical; the other 22 of 181 subjects
-that had been through the ratchet take a different (shorter) path and end within 1.7e-6 of the old
-eta (the convergence tolerance is a gradient norm of 1e-5). The one-line form,
-`relax_on_good_rho`, keeps the Levenberg-Marquardt semantics and differs from `local_floor` by ~3%
-in iterations. The `rho`-against-damped idea from P8 is not it: it removes 12–19% of failures and
-costs one regression.
+<!-- variants-summary:start -->
+Failures on the three failing datasets go to zero and iterations fall 16×, 9.1×, 17×. On converging checked-in fits iterations fall 2093 → 993 (tier5 3.6–4.2×, `one_compartment_oral_iov_same` 10×, basic 2.7–3.0×). **No production-converged subject regresses** (0 newly failed for the three damping variants). `fixtures/one_compartment_oral`, `optimizer_scaling/tier1_1cmt_add/initial`, `optimizer_scaling/tier1_1cmt_add/truth`, `optimizer_scaling/tier2_1cmt_comb/truth` are bitwise identical; the other 22 of 181 subjects that had been through the ratchet take a different (shorter) path and end within 1.7e-6 of the old eta (the convergence tolerance is a gradient norm of 1e-5). The one-line form, `relax_on_good_rho`, keeps the Levenberg-Marquardt semantics and differs from `local_floor` by 2% in total iterations on the failing points. The `rho`-against-damped idea from P8 is not it: it removes 12%–19% of failures and costs 1 regression.
+<!-- variants-summary:end -->
 
-**(b) `retry_captured_subjects` falls back to `FisherScoring` / `TrustRegion`.** Not implemented (it
-needs a per-subject fallback hook in the engine; `retry_captured_subjects` today only re-evaluates
-captured subjects at the population level). It would fix the 99/15/102 failures, but only after each
-failing subject has burned the 200-iteration cap: measured 22321 iterations against 1430 for (a) at
-the failing point (16×), it does nothing for the slow converging cases above (tier5 3×, iov_same
-10×), and a `FisherScoring` fallback would have had to skip `iov_lumped` models (§6.3; lifted by #192). A failed-flag
-fallback also cannot catch the silent wrong-mode collapse of heavy_tail §6.3.
+<!-- fallback:start -->
+**(b) `retry_captured_subjects` falls back to `FisherScoring` / `TrustRegion`.** Not implemented (it needs a per-subject fallback hook in the engine; `retry_captured_subjects` today only re-evaluates captured subjects at the population level). It would fix the 99/15/102 failures, but only after each failing subject has burned the 200-iteration cap: measured 22321 iterations against 1430 for (a) at the failing point (16×), it does nothing for the slow converging cases above (tier5 3.6–4.2×, iov_same 10×), and a `FisherScoring` fallback would have had to skip `iov_lumped` models in this run (§6.3; lifted by #192). A failed-flag fallback also cannot catch the silent wrong-mode collapse that the [heavy_tail_inner spike](../random_effect_transforms/heavy_tail_inner/README.md) describes.
+<!-- fallback:end -->
 
-**(c) Default `eta_optimizer` becomes `FisherScoring`.** It converges all 150 at every point here and
-is 2–11× faster than the current default on the large tiers, but: it was **unsupported for
-`iov_lumped` models** when measured (§6.3; lifted by #192); it is never bitwise identical to `DampedNewton` (converged etas differ
-by 2e-9 to 2e-6 on every fixture, e.g. 5e-7 at tier5), so every default-policy result in `validation/`
-would move; and it changes the algorithm behind every default fit. `TrustRegion` shows the same
-pattern (works on `iov_lumped`; fastest on iterations; its 4–15 failures at `nu ≥ 1` remain).
+<!-- fisher-default:start -->
+**(c) Default `eta_optimizer` becomes `FisherScoring`.** It converges all 150 at every point here and was 2.5–11× faster than `DampedNewton` (as it then was) on tiers 3–5 at the truth point, but: it was **unsupported for `iov_lumped` models** when measured (§6.3; lifted by #192); it is never bitwise identical to `DampedNewton` (converged etas differ by 2e-9 to 2e-6 on every fixture, e.g. 5e-7 at tier5), so every default-policy result in `validation/` would move; and it changes the algorithm behind every default fit. `TrustRegion` shows the same pattern (works on `iov_lumped`; fewest iterations; its failures at `nu ≥ 1` on the heavy-tailed data remain, see the [heavy_tail_inner spike](../random_effect_transforms/heavy_tail_inner/README.md)).
+<!-- fisher-default:end -->
 
 ### 6.5 Prediction scorecard
 
-- **P1 — held for the start, not for the path.** 99/99 failing subjects have an indefinite Hessian
-  at `eta = 0` and 100% at some iterate, but only 4% of their iterates are indefinite; passing
-  subjects too (41% have an indefinite iterate, 37% at `eta = 0`). Indefiniteness at the start is
-  necessary for failure here, not sufficient: 19 of the 51 converging subjects also start with an
-  indefinite Hessian (37%), and pass because their floor is smaller and the search escapes the ratchet.
+<!-- scorecard:start -->
+- **P1 — held for the start, not for the path.** 99/99 failing subjects have an indefinite Hessian at `eta = 0` and 100% at some iterate, but only 4% of their iterates are indefinite; passing subjects too (41% have an indefinite iterate, 37% at `eta = 0`). Indefiniteness at the start is necessary for failure here, not sufficient: 19 of the 51 converging subjects also start with an indefinite Hessian, and pass because their floor is smaller and the search escapes the ratchet.
 - **P2 — held.** 99/99 iteration-cap exits.
-- **P3 — refuted.** The radius is not small (median 1.0), `rho` is not poor (`rho < 0.25` on 0.03%
-  of iterations across all 99 failing subjects), `alpha < 1` on 0.005%. The predicted `0 × 10` no-op was moot.
-  The real mechanism is the opposite: an excellent model with a huge fixed damping that never decays.
+- **P3 — refuted.** The radius is not small (median 1.0), `rho` is not poor (`rho < 0.25` on 0.03% of iterations across all 99 failing subjects), `alpha < 1` on 0.005%. The predicted `0 × 10` no-op was moot. The real mechanism is the opposite: an excellent model with a huge fixed damping that never decays.
 - **P4 — held.** 99/99 warm starts converge in ≤ 3 iterations.
-- **P5 — refuted on its substance.** The prediction was that counts rise with Ω and are ≈ 0 for
-  Ω ≤ 0.3; they are flat in Ω (§6.2) and high at every value. The stated refutation criterion
-  (< 5/150 at Ω = 3.26 on both datasets) is not met, because it was written for the wrong
-  failure shape: counts are 15 and 102 there, and also 15 and 102 at Ω = 0.05.
-- **P6 — held for failures, and the ratchet costs iterations on fixtures anyway.** 0 failures on all
-  checked-in fixtures; tier5 and iov_same run 2.4–2.7× and 4.9× the iterations of `FisherScoring`.
-- **P7 — held.** `FisherScoring` and `TrustRegion` etas are never bitwise equal to `DampedNewton`'s
-  on the fixtures (differences 2e-16…5e-7, the bitwise-equal `iov_lumped` cells are `FisherScoring`
-  reporting all subjects failed).
-- **P8 — the prediction failed.** `rho` against the damped model cut failures by 12–19%, not "at
-  least half", and introduced one regression on the ω = 3.26 data. Neither stated refutation
-  criterion (removes essentially all / removes none) fired; the prediction was aimed at the wrong
-  mechanism.
-- **P9 — refuted, against the current default.** `FisherScoring` is 2–11× *faster* than
-  `DampedNewton` on the larger tiers (tier4 4×, tier5 11×), not slower.
+- **P5 — refuted on its substance.** The prediction was that counts rise with Ω and are ≈ 0 for Ω ≤ 0.3; they are flat in Ω (§6.2) and high at every value. The stated refutation criterion (< 5/150 at Ω = 3.26 on both datasets) is not met, because it was written for the wrong failure shape: counts are 15 and 102 there, and 15 and 102 at Ω = 0.05.
+- **P6 — held for failures, and the ratchet costs iterations on fixtures anyway.** 0 failures on all checked-in fixtures; tier5 and iov_same run 2.4–2.7× and 4.9× the iterations of `FisherScoring`.
+- **P7 — held.** `FisherScoring` and `TrustRegion` etas are never bitwise equal to `DampedNewton`'s on the fixtures (differences 2e-16…2e-6; the bitwise-equal `iov_lumped` cells are `FisherScoring` reporting all subjects failed).
+- **P8 — the prediction failed.** `rho` against the damped model cut failures by 12%–19%, not "at least half", and introduced 1 regression on the Ω = 3.26 data. Neither stated refutation criterion (removes essentially all / removes none) fired; the prediction was aimed at the wrong mechanism.
+- **P9 — refuted, against `DampedNewton` as it then was.** `FisherScoring` is 3.7–11× *faster* than `DampedNewton` on the larger tiers (tier4 3.7×, tier5 11×), not slower.
+<!-- scorecard:end -->
 
-## 7. What is being proposed (decision pending)
+## 7. Recommendation
 
-Recommend **(a) with `relax_on_good_rho`**: in `damped_newton_eta_search`, shrink the damping by 10×
-on every `rho > 0.75` step, and keep the radius doubling gated on the step using the radius. It
-removes all three failure populations, halves iterations on converging fits, needs no new
-configuration, keeps `DampedNewton` as the default and supports `iov_lumped`, and is bitwise
-identical wherever the ratchet never engaged. It changes converged etas by up to 1.7e-6 on the
-22 of 181 checked-in subject-fits that had been through the ratchet, so `just validation` reports
-that contain those fits will move at that level and need regenerating.
+<!-- recommendation:start -->
+The spike recommended **(a) with `relax_on_good_rho`**: in `damped_newton_eta_search`, shrink the damping by 10× on every `rho > 0.75` step, and keep the radius doubling gated on the step using the radius. It removes all three failure populations, cuts iterations on converging fits, needs no new configuration, keeps `DampedNewton` as the default and supports `iov_lumped`, and is bitwise identical wherever the ratchet never engaged. It changes converged etas by up to 1.7e-6 on the 22 of 181 checked-in subject-fits that had been through the ratchet, so `just validation` reports that contain those fits move at that level.
+<!-- recommendation:end -->
 
 `FisherScoring` as a per-subject fallback for non-`iov_lumped` models is the only piece of (b)/(c)
 still worth considering, and only for the residual `TrustRegion`-type problems; this spike found no
 case where (a) leaves a failure that a fallback would fix.
-
 
 ## 8. Decision and implementation (2026-09-18)
 
@@ -306,66 +265,46 @@ reports), no new configuration was added.
 
 Regression test: `damped_newton_recovers_from_indefinite_cold_start_damping_floor` (engine crate),
 six subjects from `fixtures/ratchet_subjects.events.json` (extracted from the
-`sweep_data_omega_3p26` dataset; they hit the 200-iteration cap before the fix, e.g. `sweep-001`
-at gradient norm 1.39). It fails on the old rule and passes on the new one (converged, < 40
-iterations each).
+`sweep_data_omega_3p26` dataset; they hit the 200-iteration cap before the fix). It fails on the
+old rule and passes on the new one (it asserts each converges in < 40 iterations).
 
 ### 8.1 Post-fix production results (`reports/spike_post_fix.json`)
 
-`spike.json` is the pre-fix run that §6 describes and is kept as the evidence for it;
+`spike_52a0b20b.json` is the pre-fix run that §6 describes and is kept as the evidence for it;
 `spike_post_fix.json` is the same tooling run after the change.
 
-- The fixed replica (`relax_on_good_rho`) agrees with post-fix production on every subject: 0
-  mismatches in converged flag or iteration count over 150 subjects at each of the two points, the
-  cross-check that ties §6.4's variant numbers to the shipped code.
-- The failing point: **0** failed subjects under `DampedNewton` (was 99), mean 9.5 iterations (was
-  148.8), essentially `TrustRegion`'s 9.5. The Ω sweep: 0 failures at every Ω on all three datasets
-  (was 15–102), 6.5–9.7 mean iterations.
-- Checked-in fixtures: still 0 failures; tier5 mean iterations 5.6 (was 20.4–23.4), `basic/simple`
-  and `one_compartment_oral_iov_same` correspondingly lower. `FisherScoring` and `TrustRegion` rows
-  are identical to before.
+<!-- post-fix:start -->
+- The fixed replica (`relax_on_good_rho`) agrees with post-fix production on every subject: 0 mismatches in converged flag or iteration count over 150 subjects at each of the 2 points, the cross-check that ties §6.4's variant numbers to the shipped code.
+- The failing point: **0** failed subjects under `DampedNewton` (was 99), mean 9.5 iterations (was 148.8), against `TrustRegion`'s 9.5. The Ω sweep: 0 failures at every Ω on all three datasets (was 15–102), 6.5–9.7 mean iterations.
+- Checked-in fixtures: still 0 failures; tier5 mean iterations 5.6–5.8 at the initial and truth points (was 20.4–23.4), `basic/simple` and `one_compartment_oral_iov_same` correspondingly lower. `FisherScoring` and `TrustRegion` objectives are bitwise unchanged at 38 of their 38 census cells.
+<!-- post-fix:end -->
 
-### 8.2 What the regenerated validation evidence shows
+### 8.2 What the regenerated validation evidence showed
 
 `just validation`, `just validation-large-scale`, `just validation-random-effect-transforms` and
-`just heavy-tail-inner-spike` were re-run after the change; each script's own verification passes
-(including `verify_parallel_scaling.py`, and the single- vs multi-thread comparison at 0.0 difference
-for every optimizer in the large-scale run).
-
-- **Tolerance-level report movement.** Reports containing `DampedNewton` conditional modes that had
-  been through the damping ratchet move at 1e-12…1e-6 (e.g. `basic/simple_population_fit.json`
-  objective at the 1e-14 level, `run-bundle/golden_bundle` hashes, geometric-uncertainty and
-  simulation draws). The largest movement in a `mantra geometry` weak-direction probe is 0.3% on
-  a chart delta (`oral_geometry_report.monte_carlo_expected_fim.json`); the same report's objective
-  change moves at 1e-7.
-- **Large-scale robustness regimes** (`validation/large_scale`): before the change 61–183 of the 300
-  subjects had unconverged conditional modes during each regime's fit; after, 0 (3 in
-  `underestimated_0_1x`). Objectives moved materially and are not like-for-like with the earlier
-  values (see the README of that layer); wall clock per regime fell from 8.9–36.5 s to 3.3–5.5 s.
-- **#110 truth recovery** (`validation/random_effect_transforms`): the summary passes. Changes: the
-  `shash_kurtosis_only` identity fit is now flagged `converged: false` (gradient norm 3.1e-5, 60
-  iterations, objective −208.24181 against −208.24181 before, 9e-7 lower) where it had been
-  `true` at 9.6e-6; its score-test p-value moved 2.5e-3 → 1.3e-3. `heavy_tail_t_dist`'s p-value
-  moved 0.37 → 0.49. No scenario changes verdict on "rejects Gaussianity". The per-fit
-  `boundary_diagnostics` warnings for unconverged conditional modes during the fits (20/21/9/14/12/9/5)
-  are gone.
-- **RQ3 spike** (`heavy_tail_inner`, pre-fix report kept as
-  `heavy_tail_inner_spike.pre_damped_newton_fix.json`): fresh-solve failures under `damped_newton`
-  at the fitted points on `shash_kurtosis_only` are **0** for every candidate (were 81–117); the
-  census `damped_newton` failure totals over the 55 (candidate, `nu`) cells per dataset fell from 5328,
-  561 and 372 to 43, 1 and 3 (`shash_kurtosis_only`, `htt_nu_0p36`, `htt_nu_1p5`); `fisher_scoring` and
-  `trust_region` census cells are unchanged. On the strongly heavy-tailed data the
-  smooth candidates' fitted points still fail under `fisher_scoring`'s fresh solve (16–28
-  subjects) and now fail less under `damped_newton` (1–4), so `FisherScoring` is no longer the
-  optimizer that always succeeds where `DampedNewton` does not. The removed `heavy_tail` (`htt`)
-  fits are path-sensitive as before: the `shash_kurtosis_only` fit under `damped_newton` now ends at
-  −222.03 unconverged (was −218.81 converged).
+`just heavy-tail-inner-spike` were re-run after the change, and each script's own verification
+passed. Reports holding `DampedNewton` conditional modes that had been through the ratchet moved at
+tolerance level. The layers where the change was material state it themselves:
+[`validation/large_scale`](../large_scale/README.md) (unconverged conditional modes during the
+robustness regimes' fits removed, objectives not like-for-like with the earlier fits),
+[`validation/random_effect_transforms`](../random_effect_transforms/README.md) (the #110 truth
+recovery; no scenario changed its verdict on rejecting Gaussianity) and the
+[heavy_tail_inner spike](../random_effect_transforms/heavy_tail_inner/README.md) (§8 there, against
+its kept pre-fix report).
 
 ### 8.3 What was not done
 
 - `retry_captured_subjects` and the default eta optimizer are unchanged (candidates (b), (c)).
   `FisherScoring` was unsupported for `iov_lumped` models at the time of this change; that was
   independent of it and was tracked as #192, which later lifted the guard.
-- `validation/parallel/README.md`'s Amdahl numbers (p, T_serial, speedups) were not rewritten: the
-  regenerated summary gives p = 0.9676, R² = 0.9985 against the README's 0.9621, 0.9926. Those are
-  closure timings, not fits, and move with the machine.
+
+## History
+
+- 52a0b20b (2026-09-18): §8.2 listed hand-measured before/after movements of other layers' reports
+  across the #190 regeneration (`basic`, `run-bundle`, geometry, `large_scale` regimes, the #110
+  truth recovery, the heavy_tail_inner census, the `parallel` Amdahl fit); no report holds those
+  diffs; superseded by the links in §8.2; see git history at 52a0b20b.
+- ee492504 (2026-09-19, #192): `reports/spike.json` had its `FisherScoring` `iov_lumped` census
+  cells replaced by a post-#192 run, mixing two code states in one report; the pre-fix run is kept
+  whole as `reports/spike_52a0b20b.json`, and `spike.json` is no longer committed; see git history
+  at ee492504.

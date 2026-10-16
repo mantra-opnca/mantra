@@ -148,19 +148,21 @@
         "unconverged": 0
       },
       "fisher_scoring": {
-        "failed": 0,
-        "failure_messages": {},
-        "max_iterations_evaluated": 4.0,
-        "mean_iterations_evaluated": 4.0,
-        "objective": 10.15481193640332,
-        "objective_bits": "40244f438297c3f0",
-        "seconds": 0.001434333,
+        "failed": 6,
+        "failure_messages": {
+          "unsupported feature: conditional_nll_gradient does not support iov_lumped declarations, which require per-occa": 6
+        },
+        "max_iterations_evaluated": 0.0,
+        "mean_iterations_evaluated": null,
+        "objective": null,
+        "objective_bits": null,
+        "seconds": 0.000034875,
         "subjects": 6,
         "unconverged": 0,
         "vs_damped_newton": {
-          "etas_bitwise_identical": false,
-          "max_abs_eta_difference": 3.795482561921859e-9,
-          "subjects_converged_in_both": 6
+          "etas_bitwise_identical": true,
+          "max_abs_eta_difference": 0.0,
+          "subjects_converged_in_both": 0
         }
       },
       "trust_region": {
@@ -238,19 +240,21 @@
         "unconverged": 0
       },
       "fisher_scoring": {
-        "failed": 0,
-        "failure_messages": {},
-        "max_iterations_evaluated": 14.0,
-        "mean_iterations_evaluated": 8.78,
-        "objective": 264.56868068790885,
-        "objective_bits": "4070891950ebc6f7",
-        "seconds": 0.008106083,
+        "failed": 50,
+        "failure_messages": {
+          "unsupported feature: conditional_nll_gradient does not support iov_lumped declarations, which require per-occa": 50
+        },
+        "max_iterations_evaluated": 0.0,
+        "mean_iterations_evaluated": null,
+        "objective": null,
+        "objective_bits": null,
+        "seconds": 0.000095833,
         "subjects": 50,
         "unconverged": 0,
         "vs_damped_newton": {
-          "etas_bitwise_identical": false,
-          "max_abs_eta_difference": 2.3772386290032976e-7,
-          "subjects_converged_in_both": 50
+          "etas_bitwise_identical": true,
+          "max_abs_eta_difference": 0.0,
+          "subjects_converged_in_both": 0
         }
       },
       "trust_region": {
@@ -294,19 +298,21 @@
         "unconverged": 0
       },
       "fisher_scoring": {
-        "failed": 0,
-        "failure_messages": {},
-        "max_iterations_evaluated": 17.0,
-        "mean_iterations_evaluated": 8.9,
-        "objective": 216.96224919321625,
-        "objective_bits": "406b1ecabed1eeeb",
-        "seconds": 0.0049375,
+        "failed": 50,
+        "failure_messages": {
+          "unsupported feature: conditional_nll_gradient does not support iov_lumped declarations, which require per-occa": 50
+        },
+        "max_iterations_evaluated": 0.0,
+        "mean_iterations_evaluated": null,
+        "objective": null,
+        "objective_bits": null,
+        "seconds": 0.000080292,
         "subjects": 50,
         "unconverged": 0,
         "vs_damped_newton": {
-          "etas_bitwise_identical": false,
-          "max_abs_eta_difference": 1.8741648574738257e-7,
-          "subjects_converged_in_both": 50
+          "etas_bitwise_identical": true,
+          "max_abs_eta_difference": 0.0,
+          "subjects_converged_in_both": 0
         }
       },
       "trust_region": {
