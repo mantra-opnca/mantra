@@ -51,7 +51,7 @@
         }
       ],
       "volatile_keys_removed": [],
-      "seconds": 1.22,
+      "seconds": 1.44,
       "passed": true
     },
     {
@@ -190,7 +190,7 @@
         "r_bundle_valid": true
       },
       "volatile_keys_removed": [],
-      "seconds": 0.12,
+      "seconds": 0.1,
       "passed": true
     },
     {
@@ -200,7 +200,7 @@
       "report_bytes": 10460,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.01,
+      "seconds": 0.02,
       "passed": true
     },
     {
@@ -265,7 +265,7 @@
         "simulation_estimation_wall_seconds",
         "total_wall_seconds"
       ],
-      "seconds": 1.25,
+      "seconds": 1.26,
       "passed": true
     },
     {
@@ -285,7 +285,7 @@
         "r_bundle_valid": true
       },
       "volatile_keys_removed": [],
-      "seconds": 0.11,
+      "seconds": 0.1,
       "passed": true
     },
     {
@@ -385,7 +385,7 @@
       "report_bytes": 871,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.02,
+      "seconds": 0.01,
       "passed": true
     },
     {
@@ -405,7 +405,7 @@
       "report_bytes": 333876,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.06,
+      "seconds": 0.04,
       "passed": true
     },
     {
@@ -425,7 +425,7 @@
         "r_bundle_valid": true
       },
       "volatile_keys_removed": [],
-      "seconds": 0.06,
+      "seconds": 0.07,
       "passed": true
     },
     {
@@ -435,7 +435,7 @@
       "report_bytes": 37393,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.01,
+      "seconds": 0.02,
       "passed": true
     },
     {
@@ -465,7 +465,7 @@
       "report_bytes": 47364,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.79,
+      "seconds": 0.84,
       "passed": true
     },
     {
@@ -485,7 +485,7 @@
         "r_bundle_valid": true
       },
       "volatile_keys_removed": [],
-      "seconds": 0.1,
+      "seconds": 0.09,
       "passed": true
     },
     {
@@ -550,7 +550,7 @@
         "r_bundle_valid": true
       },
       "volatile_keys_removed": [],
-      "seconds": 0.15,
+      "seconds": 0.14,
       "passed": true
     },
     {
@@ -590,7 +590,7 @@
         "r_bundle_valid": true
       },
       "volatile_keys_removed": [],
-      "seconds": 0.16,
+      "seconds": 0.17,
       "passed": true
     },
     {
@@ -634,10 +634,10 @@
       "passed": true
     }
   ],
-  "head": "ce610d99205ebec2683141c5edf3e8b8388326ab",
+  "head": "61e61a53d0c1b0afb5b6e04748a414445ca4034a",
   "working_tree_dirty": false,
   "bindings_r": {
-    "head": "56005fac3d742960595798d7b97da5497f63e5e0",
+    "head": "057770cffb414731e00187ae0be64530e1ea28a2",
     "working_tree_dirty": false
   }
 }

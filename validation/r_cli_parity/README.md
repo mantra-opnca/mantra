@@ -71,8 +71,8 @@ and `verify_r_cli_parity.py` fails if a masked key is anything but a wall-clock 
 | `mantra` CLI version | 0.1.0 |
 | R package version | 0.1.0 |
 | R | R version 4.6.1 (2026-06-24) |
-| MANTRA revision | `ce610d99205ebec2683141c5edf3e8b8388326ab` |
-| `bindings/r` revision | `56005fac3d742960595798d7b97da5497f63e5e0` |
+| MANTRA revision | `61e61a53d0c1b0afb5b6e04748a414445ca4034a` |
+| `bindings/r` revision | `057770cffb414731e00187ae0be64530e1ea28a2` |
 <!-- summary:end -->
 
 ![R/CLI parity matrix](assets/r-cli-parity.svg)
