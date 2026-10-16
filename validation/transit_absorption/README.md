@@ -78,8 +78,8 @@ fraction still unabsorbed at $a/2$, $Q(N, k_{\mathrm{tr}} a/2)$, bounded by its 
 $e^{-(x - N - N\ln(x/N))}$. The cutoff is the age at which both are below $10^{-15}$ of the dose:
 $\Delta t_{\mathrm{cutoff}} = \max\big(2 \cdot 34.54 / \mu_{\min},\; 2 x_c / k_{\mathrm{tr}}\big)$ with $x_c$ the smallest
 $x > N$ whose exponent reaches 34.54. It therefore also covers a transit rate far below the elimination rate
-("flip-flop", issue #196: the earlier $32.23 / \mu_{\min}$ rule left about 2% of the dose in central at the cutoff for
-$k_{\mathrm{tr}} = 0.1\,\mu_{\min}$, a 7%-24% prediction error). There is **no cap on the number of doses**: the earlier
+("flip-flop", issue #196: the earlier $32.23 / \mu_{\min}$ rule left part of the dose in central at the cutoff when
+$k_{\mathrm{tr}}$ is far below $\mu_{\min}$; see History). There is **no cap on the number of doses**: the earlier
 $K_{\max} = 50$ cap silently dropped mass that was still active. Pinned by
 `transit_absorption::tests::pruned_doses_contribute_less_than_the_tolerance_including_flip_flop` and
 `state_dependent_dosing_absorption::both_transit_paths_are_exact_where_ktr_is_far_below_the_elimination_rate`.
@@ -95,7 +95,7 @@ $K_{\max} = 50$ cap silently dropped mass that was still active. Pinned by
 - **Multi-Dose 60-Dose Kinetics (Right Panel):** 60 repeated doses administered every 12 hours over 744 hours
   demonstrate rapid convergence to steady state for both single-compartment fixed Erlang ($N=3.0$) and two-compartment
   continuous Savic ($N=2.5$) systems. Independent oracle quadrature and matrix exponential solutions (white dots and
-  squares) overlay the production closed-form trajectories with $< 10^{-11}$ agreement.
+  squares) overlay the production closed-form trajectories; the agreement is tabulated under Validation Reports.
 
 ## Independent Oracles and Validation Results
 
@@ -112,12 +112,16 @@ code with the production engine:
 Run via `cargo run --release -p mantra-engine --example transit_absorption_independent_oracle_validation`
 (wired into `just validation`):
 
+<!-- closed-form-oracles:start -->
 | Fixture | Structure | Doses / Span | Oracles | Max Abs Error | Max Rel Error |
 |---|---|---|---|---:|---:|
 | `one_compartment_transit_fixed_n` | 1-comp, fixed $N=3.0$ | 60 doses / 744 h | Matrix Expm + Adaptive Simpson | $6.30 \times 10^{-12}$ | $1.84 \times 10^{-12}$ |
 | `two_compartment_transit_savic` | 2-comp, Savic $N=2.5$ | 60 doses / 744 h | Adaptive Simpson | $8.21 \times 10^{-12}$ | $1.42 \times 10^{-12}$ |
+<!-- closed-form-oracles:end -->
 
-Both fixtures agree with their oracles to about $10^{-11}$ at every observation, including late steady state (before issue #196 the Savic fixture's error was $3.3 \times 10^{-8}$ there, from the 50-dose cap).
+<!-- closed-form-reading:start -->
+Both fixtures agree with their oracles to within 8.2e-12 (absolute) at every observation, including late steady state.
+<!-- closed-form-reading:end -->
 
 ## Transit Absorption Feeding a `generic_ode` Component (Issue #93)
 
@@ -160,17 +164,19 @@ quadrature oracles above.
 Run via `cargo run --release -p mantra-engine --example generic_ode_transit_independent_oracle_validation`
 (wired into `just validation`):
 
+<!-- generic-ode-oracles:start -->
 | Fixture | Structure | Doses / Span | Oracle | Max Abs Error | Max Rel Error |
 |---|---|---|---|---:|---:|
 | `generic_ode_transit_fixed_n` | `generic_ode`, linear 1-comp elimination, fixed $N=3.0$ | 60 doses / 744 h | `transit_absorption_linear`'s own matrix-expm + quadrature oracles | $1.35 \times 10^{-7}$ | $2.25 \times 10^{-7}$ |
 | `generic_ode_transit_savic_nonlinear` | `generic_ode`, **nonlinear** Michaelis-Menten elimination, Savic $N=2.5$ | 3 doses / 30 h | Independent RK4 | $1.98 \times 10^{-7}$ | $5.21 \times 10^{-7}$ |
+<!-- generic-ode-oracles:end -->
 
 `generic_ode_transit_fixed_n` reproduces `transit_absorption_linear`'s own closed-form prediction
 (converted from concentration to `generic_ode`'s raw-amount endpoint by `* V`) for a physically
 identical linear system — a cross-kernel check, not just an oracle check. Error is larger than the
-closed-form kernel's own $10^{-11}$-$10^{-12}$ table above because `generic_ode` integrates
-numerically (diffsol adaptive BDF, `rtol=1e-8`) rather than in exact closed form; still six orders
-of magnitude below any scientifically meaningful threshold. `generic_ode_transit_savic_nonlinear`
+closed-form kernel's error in the table above because `generic_ode` integrates
+numerically (diffsol adaptive BDF, `rtol=1e-8`) rather than in exact closed form; still far below any
+scientifically meaningful threshold. `generic_ode_transit_savic_nonlinear`
 is the capability `transit_absorption_linear` cannot express *at all* — a genuinely nonlinear
 receiving disposition, which is the actual point of landing transit dosing in `generic_ode` rather
 than only in the closed-form kernel — validated against the independent RK4 oracle to the same
@@ -205,7 +211,7 @@ from noisy, sparsely-sampled multi-subject data. `generate_transit_population.py
 cohort and `verify_transit_population_recovery.py` fits it from a displaced starting point and
 checks recovery, including a naive-model control. Issue #224 moved this real 150-iteration
 population fit/uncertainty/control-fit sequence to the on-demand `just
-transit-absorption-recovery-full` (~110s) rather than `just validation`'s inline path — the
+transit-absorption-recovery-full` rather than `just validation`'s inline path — the
 per-commit kernel-level coverage above (`transit_absorption_independent_oracle_validation`,
 `generic_ode_transit_independent_oracle_validation`) is unaffected, and a reduced-iteration or
 reduced-subject-count version of this specific check wouldn't converge tightly enough to satisfy
@@ -240,3 +246,7 @@ Standard errors are the default delta-method natural-scale SE from `mantra uncer
 - A transit-dosed `generic_ode` does not resolve doses against model-sourced `dose_values` in this
   landing (unlike `transit_absorption_linear`'s own amount/lag allowance) — an explicit, narrower
   rejection, tracked as a future, additive extension.
+
+## History
+
+- 2026-09-20 (3343940e, issue #196): the dose-history cutoff was $32.23 / \mu_{\min}$ and capped at 50 doses. It left about 2% of a dose in central at the cutoff for $k_{\mathrm{tr}} = 0.1\,\mu_{\min}$ (a 7%-24% prediction error), and the Savic fixture's late-steady-state error was $3.3 \times 10^{-8}$ from the cap; superseded by the Chernoff-bounded cutoff with no cap described above and the tables under Validation Reports; see git history at 3343940e.
