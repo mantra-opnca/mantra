@@ -107,11 +107,11 @@ cargo run -p mantra-cli -- information --kind monte_carlo_expected_fim validatio
 <!-- cost:start -->
 Every row above except "recovery through the default `Rtr`" is also exercised every commit by
 `crates/*/tests/hidden_markov_*.rs` (part of `just check`). The recovery fits are most of the cost of
-`examples/hidden_markov_evidence.rs` (9 seeds, 15.7 s of fits in `reports/evidence.json`, median
-1.51 s per fit; profiled: almost entirely inside `fit_rtr_with_hessian_action`'s Monte Carlo
+`examples/hidden_markov_evidence.rs` (9 seeds, 16.8 s of fits in `reports/evidence.json`, median
+1.69 s per fit; profiled: almost entirely inside `fit_rtr_with_hessian_action`'s Monte Carlo
 metric assembly, expected since this likelihood has no per-record Fisher weight), so `just validation` no longer
 regenerates this file's evidence/plots inline: run `just hidden-markov-evidence-full` on demand instead. The
-isolated 16-replicate/20-subject assembly takes 0.108 s (`theta.monte_carlo_metric.seconds_per_assembly`) and the 60-replicate/8-subject information-accuracy check 0.218 s. Issue #229 profiled *why* that assembly was expensive:
+isolated 16-replicate/20-subject assembly takes 0.112 s (`theta.monte_carlo_metric.seconds_per_assembly`) and the 60-replicate/8-subject information-accuracy check 0.215 s. Issue #229 profiled *why* that assembly was expensive:
 `monte_carlo_score_information` ran its Monte Carlo replicates as separate, sequential rayon dispatches of only a few
 subjects each, rather than one dispatch across all replicates, so dispatch/join overhead, not the per-subject
 computation itself, dominated wall time (see History). Batching every `monte_carlo_*_score_information` variant's
@@ -280,7 +280,7 @@ A hidden-Markov chain with a **state-independent** occasion-level random effect 
 | `T_CB` | -1.1 | -0.7 | -4.9 | -10.5, 2.99, -4.9 | 345% |
 | `T_BC` | -0.7 | -1 | -2.54 | -2.54, -76.7, 0.247 | 263% |
 
-None of the 3 runs met the strict `1e-5` gradient certificate within 40 iterations (a short, thin design: 2 occasions and about 6 scored records per subject), though every run's trust-region objective did not increase from its start; per-seed objectives and iteration counts are in `reports/evidence.json`. The fit's own metric is confirmed Monte Carlo in every run (`metric_is_monte_carlo: True`). Parameter uncertainty (`estimate_occasion_parameter_uncertainty`, the same Monte Carlo estimate read as a dense covariance) returns status `Warning` rather than erroring, on the first seed's fit (1.6 s). The chain-logit instability on this short, thin per-subject design (transition and initial-state parameters estimated from only ~5 transitions per subject) is noted as an open problem alongside the Laplace-approximation caveat below.
+None of the 3 runs met the strict `1e-5` gradient certificate within 40 iterations (a short, thin design: 2 occasions and about 6 scored records per subject), though every run's trust-region objective did not increase from its start; per-seed objectives and iteration counts are in `reports/evidence.json`. The fit's own metric is confirmed Monte Carlo in every run (`metric_is_monte_carlo: True`). Parameter uncertainty (`estimate_occasion_parameter_uncertainty`, the same Monte Carlo estimate read as a dense covariance) returns status `Warning` rather than erroring, on the first seed's fit (1.7 s). The chain-logit instability on this short, thin per-subject design (transition and initial-state parameters estimated from only ~5 transitions per subject) is noted as an open problem alongside the Laplace-approximation caveat below.
 
 ![Generality](assets/hidden-markov-generality.png)
 
@@ -314,7 +314,7 @@ Each of 9 datasets simulates 20 subjects for 26 weeks from the true chain (rando
 | `T_BC` | -0.6 | -0.599 | -0.711 to -0.518 | 0.2% |
 | `omega R0` (variance) | 0.09 | 0.0496 | | 45% |
 
-Of 9 fits, 9 met the strict `1e-5` gradient certificate, 0 returned without it (all below a final gradient norm of `0e+00`) and 0 raised an error (seed(s) none: a trial random-effect step drove the ODE baseline negative, so an identity-link Poisson rate left its support). Median wall time per fit `1.5` s. Every median is within 25% of the truth (in units of `max(|truth|, 0.5)`).
+Of 9 fits, 9 met the strict `1e-5` gradient certificate, 0 returned without it (all below a final gradient norm of `0e+00`) and 0 raised an error (seed(s) none: a trial random-effect step drove the ODE baseline negative, so an identity-link Poisson rate left its support). Median wall time per fit `1.7` s. Every median is within 25% of the truth (in units of `max(|truth|, 0.5)`).
 
 
 ### The worked example: simulated data and latent states
@@ -419,11 +419,11 @@ The Laplace closure's `theta` is `[fixed_log; residual; omega_log_cholesky; pi]`
 
 | path | `hidden_markov_likelihood` (ms) | plain Poisson (ms) | ratio |
 |---|--:|--:|--:|
-| objective value | 0.161 | 0.0701 | 2.3x |
-| eta gradient + Hessian | 0.0776 | 0.0395 | 2.0x |
-| joint gradient + Hessian | 0.189 | 0.134 | 1.4x |
-| joint orders 3+4 (dense) | 4.82 | 0.971 | 5.0x |
-| two-phase adjoint gradient | 2.56 | 2.02 | 1.3x |
+| objective value | 0.17 | 0.0736 | 2.3x |
+| eta gradient + Hessian | 0.081 | 0.0405 | 2.0x |
+| joint gradient + Hessian | 0.195 | 0.134 | 1.5x |
+| joint orders 3+4 (dense) | 5.03 | 1.04 | 4.8x |
+| two-phase adjoint gradient | 2.8 | 2.18 | 1.3x |
 
 Timings are one call on a 26-record `generic_ode` subject on the same baseline (the chain against a plain per-record Poisson); the dense third/fourth-order tensors dominate. The forward recursion itself is linear in the record count and about `K^2` in the state count.
 

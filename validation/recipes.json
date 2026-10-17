@@ -671,12 +671,12 @@
    "seconds": 81.4
   },
   "hidden-markov-evidence-full": {
-   "head": "3354b236ba57a7aec51d3f955a41ad8b998f870f",
+   "head": "79b4b8ae5c3fe0bd23c09af1394e77424aa6f307",
    "reports": [
     "validation/hidden_markov_likelihoods/reports/evidence.json",
     "validation/hidden_markov_likelihoods/reports/seizure_chain_states.json"
    ],
-   "seconds": 452.3
+   "seconds": 467.8
   },
   "higher-order-dual-scaling": {
    "head": "3354b236ba57a7aec51d3f955a41ad8b998f870f",
