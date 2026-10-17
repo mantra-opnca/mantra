@@ -10,6 +10,7 @@ mod failed_commit;
 mod held;
 mod metric;
 mod omega_conditioning;
+mod population_metric_field;
 mod predictor;
 mod q3_gradient_fd;
 mod recovery;
