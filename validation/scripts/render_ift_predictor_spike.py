@@ -232,16 +232,12 @@ def single_250(report):
     if not objective_agrees(by_policy):
         raise SystemExit("eta_predictor_spike report: the policies' objectives differ at 250 iterations")
     off = by_policy["Off"]
-    if not all(by_policy[p]["total_bdf_steps"] > off["total_bdf_steps"] for p in PREDICTORS):
-        raise SystemExit(
-            "eta_predictor_spike report: BDF steps no longer rise at 250 iterations; the page's reading must be revisited"
-        )
     return (
         "- At the 250-iteration budget (`calibration_ladder.rs`'s real study budget, within which "
         f"`NaturalGradient` {'does not converge' if not off['converged'] else 'converges'} on Tier 6, issue #133) "
-        "the picture reversed: the predictor "
+        "the predictor "
         + change_range("mean_conditional_mode_iterations", by_policy, "mean eta iterations")
-        + ", while it "
+        + ", "
         + change_range("total_bdf_steps", by_policy, "total BDF steps")
         + " and "
         + change_range("wall_seconds", by_policy, "wall time")

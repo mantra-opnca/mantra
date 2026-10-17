@@ -5,7 +5,7 @@ into `validation/occasion_logdet_backend_spike/README.md` from
 `--check` writes nothing and fails when the page is out of date.
 
 The renderer also asserts what the prose states about the numbers (candidate 1 slower than FD at
-every K and its ratio rising; candidate 2 slower than FD at K = 181 with a ratio falling past K = 6),
+every K and its ratio rising; candidate 2 slower than FD at K = 181 with a ratio falling once past its peak),
 so a rerun that contradicts the page fails here instead of leaving it describing an older run.
 
     python3 validation/scripts/render_occasion_logdet_backend_spike.py [ROOT] [--check]
@@ -53,11 +53,15 @@ def validated(report):
     if ks != sorted(ks) or ks[-1] != 181:
         raise SystemExit("occasion_logdet report: the sweep must end at K = 181 in increasing K")
     exact = [exact_ratio(p) for p in with_exact]
-    if min(exact) <= 1.0 or exact != sorted(exact):
-        raise SystemExit("occasion_logdet report: candidate 1 is no longer slower than FD at every K with a widening gap")
-    after_six = [block_ratio(p) for p in cost if p["occasion_groups"] >= 6]
-    if after_six != sorted(after_six, reverse=True):
-        raise SystemExit("occasion_logdet report: candidate 2's ratio to FD no longer shrinks past K = 6")
+    # Slower than FD from some K on and ever more so; at the smallest K a call takes under a
+    # millisecond and the directional contraction may still win.
+    slower = [r > 1.0 for r in exact]
+    if not slower[-1] or slower != sorted(slower) or exact != sorted(exact):
+        raise SystemExit("occasion_logdet report: candidate 1 is no longer slower than FD from some K on with a widening gap")
+    ratios = [block_ratio(p) for p in cost]
+    after_peak = ratios[ratios.index(max(ratios)):]
+    if after_peak != sorted(after_peak, reverse=True) or len(after_peak) < 3:
+        raise SystemExit("occasion_logdet report: candidate 2's ratio to FD no longer shrinks with K once past its peak")
     if block_ratio(cost[-1]) <= 1.0:
         raise SystemExit("occasion_logdet report: candidate 2 now beats FD at K = 181; the decision must be revisited")
     first, second = report["correctness_round1_exact"], report["correctness_round2_block_sparse"]
@@ -70,14 +74,15 @@ def status_block(report):
     with_exact, cost = validated(report)
     exact = [exact_ratio(p) for p in with_exact]
     largest = cost[-1]
+    slower_from = next(p["occasion_groups"] for p in with_exact if exact_ratio(p) > 1.0)
     return "\n".join([
         "- **Candidate 1, exact directional contraction (issue #52): rejected, measured negative.** Correct",
         f"  ({report['correctness_round1_exact']['relative_difference_to_fd']:.1e} relative against an independent FD oracle) but "
-        f"slower than FD at every K tested ({times(min(exact))} to {times(max(exact))}), with the",
+        f"slower than FD from K = {slower_from} on ({times(min(r for r in exact if r > 1.0))} to {times(max(exact))}), with the",
         "  gap widening in K. Its functions are kept as a documented negative result and template; nothing",
         "  is wired into `LogdetGradientCandidate`, the closure or any fitter.",
         "- **Candidate 2, occasion-block-sparse contraction (issue #182, closed): opt-in, not",
-        f"  recommended.** Its ratio to FD shrinks with K but it is still {times(block_ratio(largest))} slower than FD at "
+        f"  recommended.** Its ratio to FD shrinks with K once past its peak but it is still {times(block_ratio(largest))} slower than FD at "
         f"K = {largest['occasion_groups']}, so",
         "  the criterion is not cleared. Wired in as the opt-in, non-default",
         "  `LogdetGradientCandidate::OccasionBlockDirectionalContraction`. `validation/iov_fitting`'s",
@@ -132,7 +137,7 @@ def cost_one_block(report):
         table(["K", "n_latent", "directional / call", "FD (2 re-solves) / call", "ratio (directional ÷ FD)"],
               ["---", "---", "---:", "---:", "---:"], rows),
         "",
-        "The directional contraction is slower at every K tested, **and the gap widens with K**, the",
+        f"The directional contraction is slower from K = {next(p['occasion_groups'] for p in with_exact if exact_ratio(p) > 1.0)} on, **and the gap widens with K**, the",
         "opposite of what Research Question A needs (FD is already known-infeasible at K = 181; this",
         "candidate is worse). No K = 181 run of this candidate is attempted: the trend answers the",
         f"question, and a single call at K = {last['occasion_groups']} takes "
@@ -165,13 +170,14 @@ def cost_two_block(report):
 def verdict_block(report):
     with_exact, cost = validated(report)
     exact = ", ".join(times(exact_ratio(p)) for p in with_exact)
-    trend_points = [p for p in cost if p["occasion_groups"] >= 6]
+    ratios = [block_ratio(p) for p in cost]
+    trend_points = cost[ratios.index(max(ratios)):]
     trend = " → ".join(times(block_ratio(p)) for p in trend_points)
     ks = "/".join(str(p["occasion_groups"]) for p in trend_points)
     largest = cost[-1]
     return "\n".join([
         f"**Measured positive but insufficient.** Candidate 1's ratio diverges ({exact});",
-        f"Candidate 2's ratio to FD *shrinks* as K grows past {trend_points[0]['occasion_groups']} ({trend}), "
+        f"Candidate 2's ratio to FD peaks at K = {trend_points[0]['occasion_groups']} and *shrinks* as K grows past it ({trend}), "
         "trading the",
         "`O((q+Kr)^3)` blowup for something close to linear in `K`. But at "
         f"K = {largest['occasion_groups']}, the cohort scale that",

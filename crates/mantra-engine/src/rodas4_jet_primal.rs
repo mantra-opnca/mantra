@@ -53,8 +53,9 @@
 //! scientifically distinct method the way `Bdf`/`Tsit45`/`Esdirk34`/`Rodas4`/`Rodas4Jet` are.
 //! Instead, `PrimalJetLu2` is `crate::rodas4_jet::SecondOrderDual`'s own
 //! `StageLinearSolve::factor_stage` implementation's choice above a measured physical-dimension
-//! threshold (`PRIMAL_FACTORIZATION_THRESHOLD`, in `rodas4_jet.rs`, set from this module's own
-//! crossover benchmark below) — an automatic dispatch *within* `Rodas4Jet`, not a separate
+//! threshold (`PRIMAL_FACTORIZATION_THRESHOLD`, in `rodas4_jet.rs`, set from an earlier reading of this
+//! module's own crossover benchmark below, which times the solve only; `validation/rodas4_jet_comparison/README.md`
+//! says where the current reading puts the break-even) — an automatic dispatch *within* `Rodas4Jet`, not a separate
 //! opt-in.
 
 use mantra_model::SecondOrderDual;
@@ -264,7 +265,7 @@ mod tests {
         let dim = 4;
         println!("n_phys  generic_jet_lu_us  primal_jet_lu2_us");
         let mut rows: Vec<serde_json::Value> = Vec::new();
-        for &n_phys in &[1usize, 2, 4, 8, 16] {
+        for &n_phys in &[1usize, 2, 3, 4, 5, 6, 7, 8, 12, 16] {
             // A block-diagonal stack of the same well-conditioned 2x2-per-block system used by
             // the correctness test above, repeated n_phys/2-ish times to fill an n_phys x n_phys
             // matrix (off-diagonal blocks zero) -- arbitrary but well-conditioned and easy to

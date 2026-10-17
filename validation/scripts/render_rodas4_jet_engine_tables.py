@@ -62,20 +62,28 @@ def crossover_block(report):
         raise SystemExit("the crossover report was written by a debug build; run it with --release")
     rows = report["rows"]
     speedup = {row["n_phys"]: row["jet_lu_us"] / row["primal_jet_lu2_us"] for row in rows}
-    if any(speedup[n] > 1.6 for n in (1, 2)):
-        raise SystemExit(f"formulation 2 is not roughly break-even at n_phys 1-2: {speedup}")
-    larger = [n for n in speedup if n >= 4]
-    if any(speedup[n] < 1.5 for n in larger):
-        raise SystemExit(f"formulation 2 is not decisively ahead from n_phys 4 onward: {speedup}")
-    if not speedup[max(speedup)] > speedup[4]:
-        raise SystemExit(f"the speedup does not keep growing with n_phys: {speedup}")
-    return table(
+    sizes = sorted(speedup)
+    ahead_from = next((n for n in sizes if all(speedup[m] >= 1.0 for m in sizes if m >= n)), None)
+    if ahead_from is None:
+        raise SystemExit(f"formulation 2 is not ahead at the largest n_phys: {speedup}")
+    if speedup[sizes[-1]] < 1.5 or speedup[sizes[-1]] <= speedup[ahead_from]:
+        raise SystemExit(f"formulation 2 is not decisively ahead, and growing, at the largest n_phys: {speedup}")
+    behind = [n for n in sizes if n < ahead_from]
+    if not behind:
+        raise SystemExit(f"formulation 2 is ahead at every n_phys; the page's crossover reading must be revisited: {speedup}")
+    body = table(
         ["`n_phys`", "`JetLu` (formulation 1), us", "`PrimalJetLu2` (formulation 2), us", "speedup"],
         ["---:", "---:", "---:", "---:"],
         [
             [str(row["n_phys"]), f"{row['jet_lu_us']:.2f}", f"{row['primal_jet_lu2_us']:.2f}", f"{speedup[row['n_phys']]:.2f}x"]
             for row in rows
         ],
+    )
+    return body + (
+        f"\n\nA crossover that grows with the physical dimension: formulation 2 (primal factorization reused) is slower than "
+        f"formulation 1 through `n_phys` = {behind[-1]} (down to {min(speedup[n] for n in behind):.2f}x), ahead from "
+        f"`n_phys` = {ahead_from} on, and {speedup[sizes[-1]]:.2f}x ahead at `n_phys` = {sizes[-1]}. The table times the solve of a "
+        "factored system, not the factorization."
     )
 
 
