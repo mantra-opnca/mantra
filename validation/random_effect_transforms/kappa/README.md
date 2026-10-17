@@ -149,9 +149,8 @@ The occasion shash fit did **not** reach the gradient tolerance in 500 iteration
 steps are accepted (455 of 500), over the last 100 iterations the trust region stays between `0.031` and `0.500`,
 and the objective keeps falling (`-975.46` to `-975.53`).
 <!-- open-finding:end -->
-A longer run (1500 iterations) was still improving and still short of the `iov_lumped` optimum
-(measured once at `4d4bf2e0`, not regenerated; producer change pending). It is a slow ridge in
-`(CL, epsilon, delta, Pi)`.
+The slow progress points to a ridge in `(CL, epsilon, delta, Pi)`; no committed run is longer than the
+500 iterations above, so whether more iterations reach the `iov_lumped` optimum is not established.
 <!-- open-tail:start -->
 `tukey_g_h` (no `T(0)` shift) converges in 42 iterations, and the `iov_lumped` fit of the same model
 converges in 45.

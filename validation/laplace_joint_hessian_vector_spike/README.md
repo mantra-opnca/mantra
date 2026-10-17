@@ -104,11 +104,10 @@ Two fixtures:
 | `FixedEffectSchurComplementOperator::new_matrix_free` vs. the dense-closure-built one, plus the scope guard | < 1e-6 relative; joint-scoped operator rejected |
 
 About the `generic_ode` tolerance: the adaptive solver integrates the directional jet and the dense
-closure's augmentation on different step sequences. The operator's own `H[i][j]` and `H[j][i]`
-differ by about as much as it differs from the dense closure, so this is solver tolerance, not
-derivation error. The analytical fixture, with no such error source, agrees to rounding (both
-measured once at `bcfa9878`, not regenerated; producer change pending). That is the check that pins
-the derivation. The benchmark re-asserts the mixed action against the dense closure
+closure's augmentation on different step sequences, so the two agree to solver tolerance and not to
+rounding; the asymmetry of the operator's own `H[i][j]` and `H[j][i]` that shows this is recorded
+under [History](#history). The analytical fixture, with no such error source, is held to the tighter
+tolerance in the table, and that is the check that pins the derivation. The benchmark re-asserts the mixed action against the dense closure
 at every sweep point before timing it.
 
 ## Benchmark (research question 4)
@@ -290,3 +289,7 @@ On the `p` axis the matrix-free action never wins up to `p=9`, so `DenseHessianA
   floor unconditionally, stalling the conditional-mode search on the exchangeable decoy etas.
   Superseded by the post-fix rerun of all four sweeps (`0e9ca46e`, issue #154) that the tables
   render; see git history at `bcfa9878`.
+- 2026-09-12 (`bcfa9878`): the `generic_ode` fixture's operator had `H[i][j]` and `H[j][i]` differing
+  by about as much as it differed from the dense closure, which is why its looser tolerance is
+  attributed to solver tolerance and not to the derivation; the analytical fixture agreed to
+  rounding. Probe output with no kept harness.

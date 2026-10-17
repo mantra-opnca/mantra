@@ -173,27 +173,26 @@ originally measured against — `validation/calibration_ladder/fixtures/tier6_mm
 fitting with `fit_natural_gradient` and `eta_predictor` off vs.
 `AcceptedStep` vs. `AcceptedStepAndLineSearch`, with telemetry recorded.
 `FitConfig.initial_step = 0.1` throughout (Tier 6's documented requirement,
-`validation/calibration_ladder/README.md`). The example prints its tables to
-stdout and writes no report, so the numbers below are not regenerated.
+`validation/calibration_ladder/README.md`). The example fits at two iteration
+budgets, 30 (the fit's default objective tolerance) and 250 (`1e-9`, the ladder's
+own), and writes `reports/eta_predictor_spike.json`, stamped with the revision it
+ran at; the table and the two readings below are rendered from it.
 
-- At a 30-iteration budget (the regime #117/#118 measured in) the predictor
-  cut mean conditional-mode iterations by about 20%, BDF steps by about 28%
-  and wall time by about 13%, with the same objective to the printed
-  precision under all three policies and no fit converged (measured once at
-  bfdc688f, not regenerated; producer change pending). `AcceptedStep` and
-  `AcceptedStepAndLineSearch` were indistinguishable.
-- At the 250-iteration budget (`calibration_ladder.rs`'s real study budget,
-  within which `NaturalGradient` does not converge on Tier 6, issue #133)
-  the picture reversed: mean eta iterations fell only about 3%, while total
-  BDF steps rose by about 60% and wall time by about 8% (measured once at
-  bfdc688f, not regenerated; producer change pending). The objective still
-  agreed across the three policies to the printed precision, so this is not
-  a different stationary point: the predictor is not free, and over a long,
-  non-converging trajectory on this ridge-y fixture
-  (`validation/calibration_ladder/README.md` on Tier 6's identifiability
-  ridge) it plausibly proposes starting points farther from the true mode
-  than the last-accepted `eta_hat`, each of which the same damped-Newton
-  solver must correct.
+<!-- single-table:start -->
+<!-- single-table:end -->
+
+<!-- single-30:start -->
+<!-- single-30:end -->
+<!-- single-250:start -->
+<!-- single-250:end -->
+
+The objective agrees across the three policies at each budget, so the 250-iteration
+reversal is not a different stationary point: the predictor is not free, and over a
+long, non-converging trajectory on this ridge-y fixture
+(`validation/calibration_ladder/README.md` on Tier 6's identifiability
+ridge) it plausibly proposes starting points farther from the true mode
+than the last-accepted `eta_hat`, each of which the same damped-Newton
+solver must correct.
 
 ## Decision
 
@@ -242,9 +241,7 @@ just ift-predictor-spike    # cargo run --release -p mantra-fit --example eta_pr
 python3 validation/scripts/render_ift_predictor_spike.py .
 ```
 
-The example is checked in at `max_iterations: 250`; the 30-iteration
-measurement used a temporary source edit (`max_iterations: 30,
-objective_tolerance: FitConfig::default().objective_tolerance`). The sweep is
+The example runs both budgets in one invocation and writes the single-replicate report. The sweep is
 three `calibration_ladder` runs (`--eta-predictor
 off|accepted-step|accepted-step-and-line-search`, seed `20260910`) followed by
 `python3 validation/scripts/summarize_eta_predictor_sweep.py . --mode smoke`;
@@ -254,6 +251,6 @@ off|accepted-step|accepted-step-and-line-search`, seed `20260910`) followed by
 
 - bfdc688f (2026-09-10): the single-replicate `NaturalGradient` tables (30-
   and 250-iteration budgets, objective, eta iterations, BDF steps, predictor
-  uses and wall time per policy), pasted from the example's stdout; superseded
-  by the stated findings above, which keep their headline ratios with a
-  not-regenerated marker; see git history at 3640be2e.
+  uses and wall time per policy), pasted from the example's stdout; replaced
+  by the table rendered from the example's report; see git history at
+  3640be2e for the pasted tables.

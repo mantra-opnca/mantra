@@ -11,6 +11,12 @@
 //! measured errors are also written there as JSON
 //! (`kernel_error_table.json`, `adjoint_vs_forward.json`) for
 //! `validation/scripts/verify_initial_state_error_tables.py`, which renders the README tables.
+//!
+//! `generic_ode_error_by_derivative_atol_factor` is the one test here that asserts nothing about the
+//! bounds: it measures how the `generic_ode` error against the same oracle grows with the policy's
+//! `deriv_atol_factor` (issue #256, gate C), including the factors that leave the bounds. It runs
+//! only when `MANTRA_DERIV_ATOL_FACTOR_REPORT_DIR` is set and then writes
+//! `deriv_atol_oracle_error.json` there, stamped with the revision it ran at.
 
 use mantra_data::{compile_events, DoseAdministration, EventKind, EventRecord};
 use mantra_engine::{
@@ -24,6 +30,9 @@ use mantra_reference::zero_order_elimination::zero_order_elimination_jet;
 use mantra_types::SubjectId;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
+
+#[path = "../../support/evidence_provenance.rs"]
+mod evidence_provenance;
 
 /// The integrator, also for a `generic_ode` compilation proves affine in its state: the tests that
 /// call it exercise the integrator's own primitives (the checkpointed adjoint, the directional
@@ -541,6 +550,15 @@ struct Measured {
 }
 
 fn measure(kernel: Kernel, scenario: &'static str, zero_baseline: bool) -> Measured {
+    measure_with(kernel, scenario, zero_baseline, integrator())
+}
+
+fn measure_with(
+    kernel: Kernel,
+    scenario: &'static str,
+    zero_baseline: bool,
+    solver: mantra_model::GenericOdeSolverPolicy,
+) -> Measured {
     let plan = compile(&model_document(kernel, zero_baseline));
     let events = scenario_events(kernel);
     // The zero-baseline scenario evaluates at ETA_1 = 0, where `A0 * ETA_1` is exactly zero.
@@ -558,7 +576,7 @@ fn measure(kernel: Kernel, scenario: &'static str, zero_baseline: bool) -> Measu
         &population.subjects[0],
         &eta,
         GradingPolicy::Dense,
-        integrator(),
+        solver,
     )
     .unwrap();
     assert_eq!(engine.len(), oracle_jets.len());
@@ -695,6 +713,73 @@ fn kernel_by_derivative_order_error_table() {
             "rows": rows,
         }),
     );
+}
+
+/// The derivative-slot tolerance factors measured by
+/// `generic_ode_error_by_derivative_atol_factor`: the landed default and the steps either side of it.
+const DERIV_ATOL_FACTORS: [f64; 6] = [1.0, 10.0, 30.0, 100.0, 300.0, 1000.0];
+
+#[test]
+fn generic_ode_error_by_derivative_atol_factor() {
+    let Ok(directory) = std::env::var("MANTRA_DERIV_ATOL_FACTOR_REPORT_DIR") else {
+        return;
+    };
+    let scenario = "baseline + dose + full and partial reset";
+    let default_policy = integrator();
+    let mut report = json!({"issue": 256});
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    evidence_provenance::stamp(&mut report, &root);
+    let rows: Vec<Value> = DERIV_ATOL_FACTORS
+        .iter()
+        .map(|&factor| {
+            let mut solver = integrator();
+            solver.tolerances.deriv_atol_factor = factor;
+            let measured = measure_with(Kernel::GenericOde, scenario, false, solver);
+            let scaled: Vec<f64> = measured
+                .orders
+                .iter()
+                .map(|order| order.max_scaled)
+                .collect();
+            let bounds: Vec<f64> = (0..4)
+                .map(|order| tolerance(Kernel::GenericOde, order))
+                .collect();
+            json!({
+                "factor": factor,
+                "deriv_atol": solver.tolerances.atol * factor,
+                "scaled_error": {
+                    "value": scaled[0], "gradient": scaled[1],
+                    "hessian": scaled[2], "third": scaled[3],
+                },
+                "inside_bounds": scaled.iter().zip(&bounds).all(|(error, bound)| error <= bound),
+                "margin": scaled.iter().zip(&bounds).map(|(error, bound)| bound / error)
+                    .fold(f64::INFINITY, f64::min),
+            })
+        })
+        .collect();
+    report["description"] = json!(
+        "Engine vs independent Jet3 oracle for the generic_ode component of the initial-state \
+         scenario, by the policy's deriv_atol_factor (rtol, atol and the bounds unchanged). \
+         scaled_error = max |engine - oracle| / (1 + |oracle|) per derivative order; margin = \
+         the smallest bound / scaled_error over the four orders."
+    );
+    report["kernel"] = json!("generic_ode");
+    report["scenario"] = json!(scenario);
+    report["backend"] = json!("integrator");
+    report["rtol"] = json!(default_policy.tolerances.rtol);
+    report["atol"] = json!(default_policy.tolerances.atol);
+    report["default_factor"] = json!(default_policy.tolerances.deriv_atol_factor);
+    report["bounds"] = json!({
+        "value": tolerance(Kernel::GenericOde, 0), "gradient": tolerance(Kernel::GenericOde, 1),
+        "hessian": tolerance(Kernel::GenericOde, 2), "third": tolerance(Kernel::GenericOde, 3),
+    });
+    report["rows"] = json!(rows);
+    let directory = std::path::Path::new(&directory);
+    std::fs::create_dir_all(directory).unwrap();
+    std::fs::write(
+        directory.join("deriv_atol_oracle_error.json"),
+        serde_json::to_string_pretty(&report).unwrap() + "\n",
+    )
+    .unwrap();
 }
 
 // ---------------------------------------------------------------------------------------------

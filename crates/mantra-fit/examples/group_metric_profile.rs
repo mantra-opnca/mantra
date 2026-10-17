@@ -9,9 +9,15 @@
 //! whole fit or uncertainty-draw run, since that is the specific cost the lighter evaluator would
 //! remove.
 //!
-//! `cargo run --release -p mantra-fit --example group_metric_profile`
+//! `cargo run --release -p mantra-fit --example group_metric_profile` (`just group-metric-profile`).
+//! It prints each timing and writes `validation/nested_random_effects/reports/
+//! group_metric_profile.json`, stamped with the revision it ran at; the README's cost figures are
+//! rendered from that report by `validation/scripts/render_nested_random_effects.py`.
 
 #![allow(clippy::needless_range_loop, clippy::type_complexity)]
+
+#[path = "../../support/evidence_provenance.rs"]
+mod evidence_provenance;
 
 use std::time::Instant;
 
@@ -20,6 +26,7 @@ use mantra_fit::geometric_uncertainty_group_chain::{
     GroupChainExperimentalMetricKind, GroupChainMetricField,
 };
 use mantra_model::{load_model_package, RuntimePolicy};
+use serde_json::{json, Value};
 
 #[path = "../tests/group_chain_fit.rs"]
 #[allow(dead_code, unused_imports)]
@@ -27,7 +34,7 @@ mod chain_fit;
 
 const SAMPLES: usize = 3;
 
-fn time_calls<F: FnMut() -> f64>(mut call: F, samples: usize) -> (f64, f64, f64) {
+fn time_calls<F: FnMut() -> f64>(mut call: F, samples: usize) -> (f64, f64, f64, Vec<f64>) {
     let mut durations = Vec::with_capacity(samples);
     for sample in 0..samples {
         let start = Instant::now();
@@ -45,7 +52,7 @@ fn time_calls<F: FnMut() -> f64>(mut call: F, samples: usize) -> (f64, f64, f64)
     let mean = durations.iter().sum::<f64>() / samples as f64;
     let min = durations.iter().cloned().fold(f64::INFINITY, f64::min);
     let max = durations.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
-    (mean, min, max)
+    (mean, min, max, durations)
 }
 
 fn report(label: &str, mean: f64, min: f64, max: f64) {
@@ -62,7 +69,10 @@ fn report(label: &str, mean: f64, min: f64, max: f64) {
     }
 }
 
-fn main() {
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let output = root.join("validation/nested_random_effects/reports/group_metric_profile.json");
+    let mut cases: Vec<Value> = Vec::new();
     let policy = RuntimePolicy {
         eta_tolerance: 1e-8,
         eta_max_iterations: 200,
@@ -107,13 +117,24 @@ fn main() {
         )
         .unwrap();
         let coordinates = field.coordinates().unwrap();
-        let (mean, min, max) = time_calls(|| field.laplace_nll_at(&coordinates).unwrap(), SAMPLES);
+        let (mean, min, max, seconds) =
+            time_calls(|| field.laplace_nll_at(&coordinates).unwrap(), SAMPLES);
         report(
             "GroupMetricField::laplace_nll_at (real MBMA trial-nested, single-tier)",
             mean,
             min,
             max,
         );
+        cases.push(json!({
+            "case": "mbma_trial_nested_single_tier",
+            "field": "GroupMetricField",
+            "fixture": "validation/mbma/fixtures/biomarker_meta_analysis.trial_nested",
+            "group_tiers": 1,
+            "seconds_per_call": seconds,
+            "mean_seconds": mean,
+            "min_seconds": min,
+            "max_seconds": max,
+        }));
     }
 
     // --- Multi-tier GroupChainMetricField, the real 2-tier production fixture (issue #81 axis 1
@@ -146,12 +167,36 @@ fn main() {
         )
         .unwrap();
         let coordinates = field.coordinates().unwrap();
-        let (mean, min, max) = time_calls(|| field.laplace_nll_at(&coordinates).unwrap(), SAMPLES);
+        let (mean, min, max, seconds) =
+            time_calls(|| field.laplace_nll_at(&coordinates).unwrap(), SAMPLES);
         report(
             "GroupChainMetricField::laplace_nll_at (real 2-tier, 4 studies x 3 sites x 4 subjects)",
             mean,
             min,
             max,
         );
+        cases.push(json!({
+            "case": "group_chain_two_tier",
+            "field": "GroupChainMetricField",
+            "fixture": "crates/mantra-fit/tests/group_chain_fit.rs, 4 studies x 3 sites x 4 subjects",
+            "group_tiers": 2,
+            "seconds_per_call": seconds,
+            "mean_seconds": mean,
+            "min_seconds": min,
+            "max_seconds": max,
+        }));
     }
+
+    let mut evidence = json!({
+        "issue": 81,
+        "samples": SAMPLES,
+        "eta_tolerance": policy.eta_tolerance,
+        "eta_max_iterations": policy.eta_max_iterations,
+        "cases": cases,
+    });
+    evidence_provenance::stamp(&mut evidence, &root);
+    std::fs::create_dir_all(output.parent().unwrap())?;
+    std::fs::write(&output, serde_json::to_string_pretty(&evidence)? + "\n")?;
+    println!("{}", output.display());
+    Ok(())
 }

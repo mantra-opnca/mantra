@@ -51,7 +51,7 @@ Request/report: `mantra.geometry-request/v1alpha2` / `mantra.geometry-report/v1a
    is the explicit rejection report (`status: unsupported`).
 <!-- finding-4:end -->
 
-5. The oral and MM reports are checked in for provenance; the PKPD gate is on demand because it is a long release-mode run (about 20 minutes, measured once, not regenerated; wall time is not recorded in its reports, producer change pending).
+5. The oral and MM reports are checked in for provenance; the PKPD gate is on demand because it is a long release-mode run (its cost is in the table below).
 
 ## Reproducing
 
@@ -59,7 +59,7 @@ Request/report: `mantra.geometry-request/v1alpha2` / `mantra.geometry-report/v1a
 | Evidence | Command | Cost |
 |---|---|---|
 | Analytic fixtures, baselines, tables and plots below | `just validation` | seconds |
-| PKPD gate (v1 and v2) | `just curvature-pkpd-gate` | about 20 min (release; measured once, not regenerated, wall time is not in its reports; producer change pending) |
+| PKPD gate (v1 and v2) | `just curvature-pkpd-gate` | release run; its wall time is recorded by the next run of the recipe (the committed reports predate it) |
 | Monte Carlo replicate sweep | recorded, not a recipe: `reports/mc_sweep.json` was produced by `validation/scripts/curvature_mc_sweep.py` before the kind was demoted (see its docstring for what re-running needs) | 7.3 min (437 s, summed from the report) |
 <!-- reproducing:end -->
 

@@ -399,9 +399,7 @@ less the non-solve time):
   FeRx's `Dual2`; the difference is a tape interpreter over run-time-sized jets against stack-allocated const-generic duals.
 * **`auto` at higher order**: it takes fewer steps per solve but the higher-order solves cost more, so `bdf` stays the higher-order
   default (`reports/profile_warfarin_ode_laplace_post256_lbfgs_higher_auto.json`; the telemetry cannot say why).
-* The "fixed per-fit cost" of `bench_optimizers.py` (a `max_iterations = 1` `rtr` fit) is mostly one iteration's work, not setup:
-  `finalize_result` and the CLI add little, and nothing there is worth trimming. The phase timers behind that are
-  `experiments/fixed_cost_phase_timers.patch` and were read from a fit's output (measured once, not regenerated; producer change pending).
+* The "fixed per-fit cost" of `bench_optimizers.py` (a `max_iterations = 1` `rtr` fit) is not setup that could be trimmed (History).
 
 ### 6.2 Bit-identical interpreter stages
 
@@ -427,9 +425,8 @@ seven ODE oracle examples (`ode_independent`, `ode_second_order_independent`, `o
   cases. Test: `fixed_second_order_matches_the_dynamic_carrier_bit_for_bit`, over every `DualNumber` operation at N = 1, 2, 3, 4, 6 and 8.
 * **Stage 2c (higher-order product kernels).** Order-3 and order-4 plan entries with the subset masks unrolled
   (`plan_sum_order3` / `plan_sum_order4`): the derivative order each mask reads is fixed by its popcount, so the five-way slot `match` per
-  operand read becomes one offset into a known buffer. The order-1 and order-2 product unrolling (`product_order1` / `product_order2`) did
-  not pay in its own before/after run (fits moved by -0.2% to -2.0%; measured once, not regenerated, producer change pending) and is kept only
-  because the unrolled form is shorter than the loop. `leibniz_sum` / `get` stay as the `#[cfg(test)]` reference
+  operand read becomes one offset into a known buffer. The order-1 and order-2 product unrolling (`product_order1` / `product_order2`) is
+  kept only because the unrolled form is shorter than the loop (History). `leibniz_sum` / `get` stay as the `#[cfg(test)]` reference
   (`planned_products_are_bitwise_identical_to_the_indexed_leibniz_sum`, over six grading combinations).
 * **Stage 3 (the first-order sensitivity matrix in one tape pass).** diffsol's `sens_inplace` falls back to `_default_sens_inplace` and
   calls the `sens` closure once per coordinate at the same state, each a width-1 tape pass rebuilding a `BTreeMap`. `FirstOrderSensColumns`
@@ -627,17 +624,11 @@ Identity point (factor 1 against the build before the factor):
 **Why 1e3 was not landed: the oracle error table.** `crates/mantra-engine/tests/initial_state_error_table.rs` compares the default-policy
 `generic_ode` value, gradient, Hessian and third derivative with an independent oracle on a baseline + dose + full and partial reset
 scenario. Its bounds (1e-8, 1e-7, 1e-6, 1e-6) were set about two orders above the errors measured when it was built. The scaled error against
-the oracle by factor, with the default policy patched temporarily for each row and the bounds untouched (**measured once at `69b353c8`, not
-regenerated; producer change pending**: the table has no report, the test prints it):
+the oracle by factor, with the policy's `deriv_atol_factor` set for each row and the bounds untouched
+(`generic_ode_error_by_derivative_atol_factor` in that file; `reports/deriv_atol_oracle_error.json`):
 
-| factor (derivative atol) | value | gradient | Hessian | third | inside the bounds? |
-|---|---|---|---|---|---|
-| 1 (1e-10, every earlier build) | 7.3e-10 | 9.1e-9 | 5.5e-8 | 8.1e-8 | yes |
-| 10 | 1.5e-9 | 1.9e-8 | 1.1e-7 | 1.7e-7 | yes |
-| 30 | 1.8e-9 | 2.2e-8 | 1.6e-7 | 2.0e-7 | yes |
-| **100 (1e-8, landed)** | 3.1e-9 | 3.9e-8 | 2.7e-7 | 3.7e-7 | yes, margin 2.5x or more |
-| 300 | 4.6e-9 | 5.8e-8 | 3.5e-7 | 5.5e-7 | yes, margin 1.7x |
-| 1000 (1e-7) | 8.5e-9 | **1.06e-7** | 6.7e-7 | **1.02e-6** | **no: gradient fails, third at the bound** |
+<!-- deriv-atol-oracle:start -->
+<!-- deriv-atol-oracle:end -->
 
 The errors grow smoothly, about a factor of 10 from factor 1 to 1e3, **including the value slot**: the derivative weights enter the same
 step-error norm, so a looser derivative tolerance also loosens the value. That is the answer to whether the factor leaves the user's
@@ -747,10 +738,14 @@ mode_converged changed vs factor 1: 0, vs committed: 0; missing rows: 0 / 0
 <!-- atol-cells:end -->
 
 2. **The directional first-order solves.** `SolveOrder::Directional` and `ConditionalModeDirectional` telemetry on `rtr` and `lbfgs` fits of
-   both cases, with and without uncertainty (eight fits), made no solves, while the second- and higher-order solves ran. The solves exist
+   both cases on the integrator backend, with and without uncertainty (eight fits), made no solves, while the second- and higher-order solves ran. The solves exist
    (issues #128/#130 Hessian-vector paths) but no default fit or uncertainty run reaches them, so leaving their `atol` uniform changes nothing
-   measurable; nothing was built (the eight fits' telemetry is not a committed report; measured once, not regenerated; producer change
-   pending). If a future path starts calling them, the first-order layout (value at offset 0, `k` tangents after) takes the same
+   measurable; nothing was built (`generic_ode_directional_solves.py`, `reports/directional_solves.json`):
+
+<!-- directional-solves:start -->
+<!-- directional-solves:end -->
+
+   If a future path starts calling them, the first-order layout (value at offset 0, `k` tangents after) takes the same
    `i % chunk_len` rule as `augmented_atol`.
 3. **The convergence grid at factor 100** (`generic_ode_deriv_atol_default_256.py --convergence --convergence-factors 1,100,1e4`, `rtr`,
    benchmark start, `rtol`/`atol` tightened together against a fit at `rtol` 1e-11 / `atol` 1e-13; `reports/deriv_atol_default_256_f100.json`):
@@ -918,11 +913,9 @@ the two blocks share one linearization (one first-order solve per subject instea
 for a plan without `population_mixture` and never at the start point. The cache's contract is documented on the method and cannot be checked by
 the cache. The removed second-order solves are the narrow eta-only ones, so the wall gain is smaller than the solve counts suggest.
 
-**A start-point scope was tried and removed.** The closure rebuilds its model from chart coordinates, so at the start it runs on a value one ulp
-off the file's; using the modes of `initial` there saved a little more but moved the whole trajectory (most pairs no longer bit-equal, some hard
-cases ended elsewhere), which is the iterate's sensitivity to a one-ulp change in its start, not an error (the removed experiment's runs are not
-a committed report; measured once, not regenerated; producer change pending). Every later point's model is itself the chart rebuild, so there the
-scope is exact. Tests: `verified_modes_change_no_bit_of_the_closure_or_the_metrics_and_are_really_consulted` and
+**There is no scope at the start point** (a start-point scope was tried and removed; History). The closure rebuilds its model from chart
+coordinates, so at the start it runs on a value one ulp off the file's, and the modes of `initial` are not the modes of that model. Every later
+point's model is itself the chart rebuild, so there the scope is exact. Tests: `verified_modes_change_no_bit_of_the_closure_or_the_metrics_and_are_really_consulted` and
 `verified_mode_scope_covers_converged_subjects_shares_once_and_clears`.
 
 `generic_ode_verified_modes_256.py` (before: the `6b73be2e` build, after: the tree; every case `rtr` can fit, start points 0 and 2, exact and
@@ -1193,6 +1186,13 @@ Runs and states since superseded; the reports and plots they wrote are kept in `
 * 2026-10-03 (`41fcddee`, `50c478ba`, #256 section 5.1-5.4): the gap to FeRx measured under instrumentation, a looser derivative tolerance
   through an environment variable (`derivative_atol_<case>.json`, `derivative_atol_256.png`), the phase timers for the "fixed per-fit cost" and the
   post-#254 self-time families (`profile_*_post256_*.json`); superseded by gate C's landed factor (section 6.4) and the profile in section 1.
+  The phase timers (`experiments/fixed_cost_phase_timers.patch`, read from a fit's output, no report) showed the "fixed per-fit cost" of
+  `bench_optimizers.py` to be mostly one iteration's work: `finalize_result` and the CLI added little and nothing there was worth trimming.
+* 2026-10-03 (`561a4643`, #256 stage 2c): the order-1 and order-2 product unrolling (`product_order1` / `product_order2`) did not pay in its own
+  before/after fit run (fits moved by -0.2% to -2.0%; no report) and was kept for being shorter than the loop.
+* 2026-10-03 (`a6087aa2`, #256): a start-point scope for `rtr`'s verified modes (the modes of `initial` used at the start, where the closure's model
+  is one ulp off the file's) saved a little more but moved the whole trajectory (most pairs no longer bit-equal, some hard cases ended elsewhere),
+  the iterate's sensitivity to a one-ulp change in its start rather than an error; removed, with no report.
 * 2026-10-03 (`3d8a5a39`, `b59e8fb1`, `30d15b77`, `6e3be3fe`, #256 stages 1 to 3): per-stage self-time family tables before and after each
   change (`profile_*_stage<N>_256_*.json`, `stage<N>_256_tables.md`); superseded by the stage record of section 6.2 and the profile of section 1.
 * 2026-10-04 (`3971cf9b`, #256): close-out gates for the opt-in policies: `just schemas-check` (no drift), `just check-heavy` (release, exit 0),

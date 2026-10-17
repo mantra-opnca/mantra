@@ -97,7 +97,7 @@ incremental byte counts are in the report.
 | **`extreme_omega`** | 300 | 936.24 | 0 |
 
 #### Key Observations:
-1. **All 300 subjects stay in every regime's objective denominator**, so the documented NLL reduction is on the complete population. Per-regime counts of evaluated and failed subjects and of unconverged conditional modes are not in the report (measured once at `d77dc733`, not regenerated; producer change pending). What the fitted points' reports name is the boundary diagnostics column: `overestimated_10x`: 1 of 300 subjects has a conditional Hessian that is nearly singular against the random-effect prior at the fitted point: SUBJ-214. None of these is silently converted into an exclusion.
+1. **All 300 subjects stay in every regime's objective denominator**, so the documented NLL reduction is on the complete population; the evaluated, failed and unconverged counts are the fitted point's own population evaluation. What the fitted points' reports name is the boundary diagnostics column: `overestimated_10x`: 1 of 300 subjects has a conditional Hessian that is nearly singular against the random-effect prior at the fitted point: SUBJ-214. None of these is silently converted into an exclusion.
 2. Each regime runs the same two-iteration budget, so the final objectives are trajectory snapshots, not optima.
 <!-- generated:failures:end -->
 

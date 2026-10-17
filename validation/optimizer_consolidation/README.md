@@ -113,23 +113,10 @@ characterizes that exit); the period cohort is the occasion fit that reaches the
 
 ### The gate fails when the code changes
 
-Each row is one deliberate one-line change to the baseline, rebuilt and run against the unmodified
-outputs. Every one is detected; the ones a single case catches are caught by the `stopping` group.
-The counts are from a hand-run campaign (measured once at `396331aa`, not regenerated; producer
-change pending).
-
-| Mutation | Cases that differ |
-|---|---:|
-| Descent Armijo budget 20 → 3 trials | 1 of 24 `natural-gradient` cases |
-| BFGS plateau threshold halved | 1 of 24 `bfgs` cases |
-| R-BFGS plateau threshold halved | 1 of 24 `rbfgs` cases |
-| RTR plateau step gate `1e-5` → `1e-9` | 1 of 56 `stopping` cases |
-| Group plateau rule made absolute | 1 of 4 `stopping/group` cases |
-| Group-chain plateau rule made absolute | 2 of 7 `group-chain` cases |
-| Group+occasion plateau rule made absolute | 1 of 7 `group-occasion` cases |
-| Trust-region shrink factor 0.25 → 0.3 | 18 of 21 `group*` cases |
-| `joint_norm` drops the residual block | 21 of 24 `natural-gradient` cases |
-| Group-chain dOFV scale 2 → 2.5 | 2 of 2 `uncertainty/group-chain` cases |
+The gate is only evidence if a wrong implementation moves some case. The `stopping` group exists so
+that a change to a plateau rule or a stopping test has a case that reaches it: short iteration
+budgets never converge, so without it the gradient test and each optimizer's plateau rule would not
+be exercised. A campaign of deliberate one-line changes to the baseline is in History.
 
 Limits. The `canonicalize` case declares the domain that needs canonicalizing but does not prove a
 step crossed zero, so the reflection itself may not be exercised. Hidden-Markov (Monte Carlo metric),
@@ -244,8 +231,7 @@ earlier fits did not.
 
 One thing the lower optimum shows: on the group+occasion fixture (4 groups) it has the group
 variance going to zero, where the earlier fit stopped short of that and reported convergence (the
-two estimates are in the History section; measured once at `0fab6436`, not regenerated; producer
-change pending). The other five estimates agree to about three significant figures. That is a
+two estimates are in the History section). That is a
 boundary estimate on a small fixture, not a change in what the fitter can recover; the recovery
 evidence below is regenerated under the new fits.
 
@@ -299,3 +285,14 @@ their own commits, each with a test that fails before the fix and a declared `--
   at -6.96 and is at -6.52, `cli/fit-group-occasion` was at -6.97 and is at -7.05. The group+occasion
   fixture's group variance stopped at `3.3e-4` and went to `5.6e-6`. These were test and harness
   outputs, not reports; see git history at `0fab6436`.
+- 2026-10-05 (`396331aa`, issue #231): a hand-run campaign of ten deliberate one-line changes to the
+  baseline, each rebuilt and run against the unmodified outputs; each moved at least one case, and
+  the ones a single case caught were caught by the `stopping` group. The changes: the descent Armijo
+  budget 20 to 3 trials; the BFGS plateau threshold halved; the R-BFGS plateau threshold halved; the
+  RTR plateau step gate `1e-5` to `1e-9`; the group, the group-chain and the group+occasion plateau
+  rules made absolute; the trust-region shrink factor 0.25 to 0.3; `joint_norm` dropping the residual
+  block; the group-chain dOFV scale 2 to 2.5. The per-change counts were not recorded in a report; see
+  git history at `396331aa`.
+- 2026-10-05 (`0fab6436`, issue #231): on the group+occasion fixture (4 groups) the other five
+  estimates agreed between the earlier and the lower optimum to about three significant figures; see
+  git history at `0fab6436`.

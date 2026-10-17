@@ -7,6 +7,11 @@
 //! 2. Unconditional interior preservation under adversarial retraction steps (+/- 1e4).
 //! 3. Machine-precision Riemannian isometry preservation under vector transport (< 1e-14).
 //! 4. Product manifold composite composition and boundary diagnostics.
+//!
+//! Besides printing, it writes everything it prints to `validation/manifolds/reports/
+//! manifold_validation.json` (or the path after `--output`), the source of the tables of
+//! `validation/manifolds/README.md` (`validation/scripts/render_manifolds.py`, issue #174). It runs
+//! in `just validation`, so the report is an every-commit one and carries no revision stamp.
 
 use mantra_manifolds::{
     isometric_vector_transport, riemannian_inner_product, ManifoldFactor, OrderedSimplexPoint,
@@ -16,9 +21,18 @@ use mantra_reference::{
     reference_ordered_simplex_hessian_fd, reference_ordered_simplex_jacobian_fd,
     reference_probability_simplex_jacobian_fd,
 };
+use serde_json::json;
+
+const DEFAULT_REPORT: &str = "validation/manifolds/reports/manifold_validation.json";
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("=== MANTRA G0 Manifold & Geometric Primative Validation ===\n");
+    let arguments: Vec<String> = std::env::args().collect();
+    let output = arguments
+        .windows(2)
+        .find(|pair| pair[0] == "--output")
+        .map(|pair| pair[1].clone())
+        .unwrap_or_else(|| DEFAULT_REPORT.to_string());
 
     // 1. Ordered Simplex Step-Size Convergence Grid
     println!("--- 1. Ordered Simplex Jacobian & Hessian Convergence ---");
@@ -35,6 +49,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     );
     println!("{:-<54}", "");
 
+    let mut ordered_rows = Vec::new();
     for &exp in &[-2, -3, -4, -5, -6] {
         let h = 10.0_f64.powi(exp);
         let ref_jac = reference_ordered_simplex_jacobian_fd(4, max_time, &coords, h)?;
@@ -66,6 +81,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "{:<10.1e} {:<20.4e} {:<20.4e}",
             h, max_jac_err, max_hess_err
         );
+        ordered_rows.push(json!({
+            "h": h,
+            "max_jacobian_error": max_jac_err,
+            "max_hessian_error": max_hess_err,
+        }));
     }
 
     // 2. Probability Simplex Step-Size Convergence
@@ -78,6 +98,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("{:<10} {:<20}", "h", "Max Jacobian Error");
     println!("{:-<32}", "");
 
+    let mut probability_rows = Vec::new();
     for &exp in &[-2, -3, -4, -5, -6, -7] {
         let h = 10.0_f64.powi(exp);
         let ref_prob_jac = reference_probability_simplex_jacobian_fd(3, &prob_coords, h)?;
@@ -92,6 +113,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
         println!("{:<10.1e} {:<20.4e}", h, max_err);
+        probability_rows.push(json!({"h": h, "max_jacobian_error": max_err}));
     }
 
     // 3. Extreme Retraction Boundary Stress
@@ -102,10 +124,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         vec![1e5, 1e5, 1e5, 1e5],
         vec![-1e5, -1e5, -1e5, -1e5],
     ];
+    let mut retraction_rows = Vec::new();
     for (idx, tangent) in extreme_tangents.iter().enumerate() {
         let retracted = pt.retract(tangent, 1.0)?;
         let min_inc = retracted.min_increment();
         let margin = retracted.boundary_margin();
+        retraction_rows.push(json!({
+            "tangent": tangent,
+            "min_increment": min_inc,
+            "normalized_margin": margin,
+            "valid_interior": retracted.times[0] > 0.0 && retracted.times[3] < max_time,
+        }));
         println!(
             "Adversarial tangent {idx} (|v|={:.1e}): min_inc={:.2e}, margin={:.2e} -> Valid interior={}",
             tangent[0].abs(),
@@ -142,6 +171,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "Riemannian isometry error: {isometry_error:.2e} (machine precision < 1e-14: {})",
         isometry_error < 1e-14
     );
+    let transport = json!({
+        "inner_product_at_x": inner_x,
+        "inner_product_at_y_transported": inner_y,
+        "isometry_error": isometry_error,
+        "within_1e_14": isometry_error < 1e-14,
+    });
 
     // 5. Product Manifold & Boundary Diagnostics
     println!("\n--- 5. Product Manifold & Boundary Diagnostics ---");
@@ -213,6 +248,41 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     for factor in &stressed_diag.factors {
         println!("  - {}", factor.message);
     }
+
+    let stressed_messages: Vec<String> = stressed_diag
+        .factors
+        .iter()
+        .map(|factor| factor.message.clone())
+        .collect();
+    let report = json!({
+        "issue": 38,
+        "ordered_simplex": {
+            "max_time": max_time,
+            "times": pt.times,
+            "rows": ordered_rows,
+        },
+        "probability_simplex": {"rows": probability_rows},
+        "retraction_stress": {"rows": retraction_rows},
+        "vector_transport": transport,
+        "product_manifold": {
+            "healthy": {
+                "min_normalized_margin": healthy_diag.min_normalized_margin,
+                "has_warning": healthy_diag.has_warning,
+                "has_critical": healthy_diag.has_critical,
+            },
+            "stressed": {
+                "min_normalized_margin": stressed_diag.min_normalized_margin,
+                "has_warning": stressed_diag.has_warning,
+                "has_critical": stressed_diag.has_critical,
+                "messages": stressed_messages,
+            },
+        },
+    });
+    if let Some(directory) = std::path::Path::new(&output).parent() {
+        std::fs::create_dir_all(directory)?;
+    }
+    std::fs::write(&output, serde_json::to_string_pretty(&report)? + "\n")?;
+    println!("wrote {output}");
 
     println!(
         "\n=== Manifold & Geometric Primative Validation Complete: All Invariants Verified ==="

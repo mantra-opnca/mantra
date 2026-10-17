@@ -23,8 +23,8 @@
 //! **A note on the likelihood-level tolerance below.** The per-record *prediction* directional
 //! derivative matches this raw central-FD re-solve to ~1e-7 relative, as tight as the two oracle
 //! examples. The *nll* (likelihood-chained) directional derivative does not: it plateaus at a
-//! fixture-specific ~1e-3 relative gap against this same raw FD, independent of `h` from `1e-3`
-//! down to `1e-6` (measured directly). This was cross-checked and is **not** specific to the new
+//! fixture-specific ~1e-3 relative gap against this same raw FD; the report's `nll_step_sweep`
+//! holds that gap at each of `h = 1e-3 ... 1e-6`. This was cross-checked and is **not** specific to the new
 //! directional code: the existing, separately-validated `conditional_nll_gradient_hessian`'s dense
 //! eta gradient shows the identical ~9e-4 plateau against the same raw eta-only FD on this fixture,
 //! while agreeing with `conditional_nll_directional_derivative`'s pure-eta-direction output to
@@ -97,6 +97,50 @@ fn perturb_residual(
         .collect();
     plan.with_residual_log_coordinates(&perturbed_log)
         .expect("residual coordinate perturbation")
+}
+
+/// The largest relative gap between `conditional_nll_directional_derivative` and a central-FD
+/// re-solve of the plain `conditional_nll` at step `h`, over `directions` (the comparison the main
+/// loop makes at `h = 1e-4`, repeated for the report's `nll_step_sweep`).
+fn nll_max_rel_error_at_step(
+    plan: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    directions: &[Vec<f64>],
+    production: &[f64],
+    policy: mantra_model::GenericOdeSolverPolicy,
+    h: f64,
+) -> f64 {
+    let p = plan.fixed_parameter_ids.len();
+    let r = plan.residual_parameter_ids().len();
+    let mut worst: f64 = 0.0;
+    for (index, direction) in directions.iter().enumerate() {
+        let plan_plus =
+            perturb_residual(&perturb_fixed_effects(plan, direction, h), direction, p, h);
+        let plan_minus = perturb_residual(
+            &perturb_fixed_effects(plan, direction, -h),
+            direction,
+            p,
+            -h,
+        );
+        let nll_plus = conditional_nll(
+            &plan_plus,
+            subject,
+            &perturb_eta(eta, direction, p + r, h, 1.0),
+            policy,
+        )
+        .expect("plain conditional_nll at theta + h*v");
+        let nll_minus = conditional_nll(
+            &plan_minus,
+            subject,
+            &perturb_eta(eta, direction, p + r, h, -1.0),
+            policy,
+        )
+        .expect("plain conditional_nll at theta - h*v");
+        let fd = (nll_plus - nll_minus) / (2.0 * h);
+        worst = worst.max((production[index] - fd).abs() / fd.abs().max(1.0));
+    }
+    worst
 }
 
 fn main() {
@@ -253,6 +297,26 @@ fn main() {
         }));
     }
 
+    // The nll-level gap against raw FD at several steps: a gap that does not move with the step is
+    // not truncation or round-off of the re-solve.
+    let nll_step_sweep: Vec<serde_json::Value> = [1e-3, 1e-4, 1e-5, 1e-6]
+        .iter()
+        .map(|&step| {
+            serde_json::json!({
+                "step_h": step,
+                "nll_max_rel_error": nll_max_rel_error_at_step(
+                    &plan,
+                    subject,
+                    &eta,
+                    &directions,
+                    &production_nll_directional,
+                    policy,
+                    step,
+                ),
+            })
+        })
+        .collect();
+
     let report = serde_json::json!({
         "description": "issue #128 (round 2 adds residual-parameter directions): mantra_engine::simulate_subject_with_directional_sensitivities and conditional_nll_directional_derivative vs. an independent central-finite-difference re-solve of the plain value-only path at theta +/- h*v, on fixtures/one_compartment_iv_bolus_michaelis_menten.",
         "fixture": "fixtures/one_compartment_iv_bolus_michaelis_menten.model.json + fixtures/one_compartment_iv_bolus_michaelis_menten.events.json",
@@ -260,6 +324,7 @@ fn main() {
         "directions": directions,
         "prediction_max_rel_error": prediction_max_rel_error,
         "nll_max_rel_error": nll_max_rel_error,
+        "nll_step_sweep": nll_step_sweep,
         "rows": rows,
     });
     let path = "validation/directional_sensitivity_spike/reports/one_compartment_michaelis_menten_directional_fd.json";

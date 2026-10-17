@@ -2,8 +2,9 @@
 """Render the IFT predictor-corrector's Monte Carlo sweep into
 `validation/ift_predictor_spike/README.md` from
 `validation/calibration_ladder/reports/eta_predictor_sweep_summary_smoke.json`, the summary
-`summarize_eta_predictor_sweep.py` writes of the three `--eta-predictor` calibration-ladder runs
-(issue #174). `--check` writes nothing and fails when the page is out of date.
+`summarize_eta_predictor_sweep.py` writes of the three `--eta-predictor` calibration-ladder runs, and
+the single-replicate `NaturalGradient` cost comparison into the same page from
+`reports/eta_predictor_spike.json` (`just ift-predictor-spike`) (issue #174). `--check` writes nothing and fails when the page is out of date.
 
     python3 validation/scripts/render_ift_predictor_spike.py [ROOT] [--check]
 """
@@ -129,6 +130,125 @@ def findings(tiers):
     return "\n".join(lines)
 
 
+SINGLE_BUDGETS = (30, 250)
+# The objective is printed to four decimals; agreement "to the printed precision" is half a unit there.
+PRINTED_PRECISION = 5e-5
+SINGLE_PATH_FIELDS = [
+    "objective",
+    "converged",
+    "outer_iterations",
+    "mean_conditional_mode_iterations",
+    "total_bdf_steps",
+    "predictor_seed_used",
+]
+
+
+def single_rows(report):
+    rows = report["rows"]
+    failed = [r for r in rows if r.get("error")]
+    if failed:
+        raise SystemExit(f"eta_predictor_spike report: a fit failed ({failed[0]['error']})")
+    by_budget = {}
+    for r in rows:
+        by_budget.setdefault(r["max_iterations"], {})[r["eta_predictor"]] = r
+    if sorted(by_budget) != list(SINGLE_BUDGETS) or any(sorted(v) != sorted(POLICIES) for v in by_budget.values()):
+        raise SystemExit("eta_predictor_spike report: expected budgets 30 and 250, each under the three policies")
+    return by_budget
+
+
+def single_table(report):
+    by_budget = single_rows(report)
+    rows = []
+    for budget in SINGLE_BUDGETS:
+        for policy in POLICIES:
+            r = by_budget[budget][policy]
+            rows.append([
+                str(budget),
+                f"`{policy}`",
+                f"{r['objective']:.4f}",
+                "yes" if r["converged"] else "no",
+                str(r["outer_iterations"]),
+                f"{r['mean_conditional_mode_iterations']:.2f}",
+                f"{r['total_bdf_steps']:,}",
+                f"{r['predictor_seed_used']:,}",
+                f"{r['wall_seconds'] * 1000:,.0f}",
+            ])
+    return table(
+        ["max iterations", "eta_predictor", "objective", "converged", "outer it.", "mean eta it.",
+         "BDF steps", "predictor seeds used", "wall (ms)"],
+        ["---:", "---", "---:", "---", "---:", "---:", "---:", "---:", "---:"],
+        rows,
+    )
+
+
+def change(before, after, noun):
+    """`"cut X by about 20%"` or `"raised X by about 8%"`, from the sign of the change."""
+    percent = 100.0 * (after - before) / before
+    verb = "cut" if percent < 0 else "raised"
+    return f"{verb} {noun} by about {abs(percent):.0f}%"
+
+
+def change_range(key, by_policy, noun):
+    off = by_policy["Off"]
+    first, second = (change(off[key], by_policy[p][key], noun) for p in PREDICTORS)
+    if first == second:
+        return first
+    return f"{first} (`AcceptedStep`) and {second.split(' ', 1)[1]} (`AcceptedStepAndLineSearch`)"
+
+
+def objective_agrees(by_policy):
+    off = by_policy["Off"]["objective"]
+    return all(abs(by_policy[p]["objective"] - off) < PRINTED_PRECISION for p in PREDICTORS)
+
+
+def convergence_phrase(by_policy):
+    converged = [p for p in POLICIES if by_policy[p]["converged"]]
+    return "no fit converged" if not converged else "fits that converged: " + ", ".join(f"`{p}`" for p in converged)
+
+
+def single_30(report):
+    by_policy = single_rows(report)[30]
+    if not objective_agrees(by_policy):
+        raise SystemExit("eta_predictor_spike report: the policies' objectives differ at 30 iterations")
+    a, b = (by_policy[p] for p in PREDICTORS)
+    same_path = all(a[f] == b[f] for f in SINGLE_PATH_FIELDS)
+    return (
+        "- At a 30-iteration budget (the regime #117/#118 measured in) the predictor "
+        + change_range("mean_conditional_mode_iterations", by_policy, "mean conditional-mode iterations")
+        + ", "
+        + change_range("total_bdf_steps", by_policy, "BDF steps")
+        + " and "
+        + change_range("wall_seconds", by_policy, "wall time")
+        + ", with the same objective to the printed precision under all three policies and "
+        + convergence_phrase(by_policy)
+        + ". "
+        + ("`AcceptedStep` and `AcceptedStepAndLineSearch` were indistinguishable." if same_path
+           else "`AcceptedStep` and `AcceptedStepAndLineSearch` differed in at least one reported field.")
+    )
+
+
+def single_250(report):
+    by_policy = single_rows(report)[250]
+    if not objective_agrees(by_policy):
+        raise SystemExit("eta_predictor_spike report: the policies' objectives differ at 250 iterations")
+    off = by_policy["Off"]
+    if not all(by_policy[p]["total_bdf_steps"] > off["total_bdf_steps"] for p in PREDICTORS):
+        raise SystemExit(
+            "eta_predictor_spike report: BDF steps no longer rise at 250 iterations; the page's reading must be revisited"
+        )
+    return (
+        "- At the 250-iteration budget (`calibration_ladder.rs`'s real study budget, within which "
+        f"`NaturalGradient` {'does not converge' if not off['converged'] else 'converges'} on Tier 6, issue #133) "
+        "the picture reversed: the predictor "
+        + change_range("mean_conditional_mode_iterations", by_policy, "mean eta iterations")
+        + ", while it "
+        + change_range("total_bdf_steps", by_policy, "total BDF steps")
+        + " and "
+        + change_range("wall_seconds", by_policy, "wall time")
+        + ". The objective still agreed across the three policies to the printed precision."
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("root", nargs="?", default=".")
@@ -137,9 +257,16 @@ def main():
     root = Path(args.root) / "validation"
     summary = json.loads((root / "calibration_ladder" / "reports" / "eta_predictor_sweep_summary_smoke.json").read_text())
     tiers = summary["tiers"]
+    single = json.loads((root / "ift_predictor_spike" / "reports" / "eta_predictor_spike.json").read_text())
     render(
         root / "ift_predictor_spike" / "README.md",
-        {"sweep": sweep_table(tiers), "sweep-findings": findings(tiers)},
+        {
+            "sweep": sweep_table(tiers),
+            "sweep-findings": findings(tiers),
+            "single-table": single_table(single),
+            "single-30": single_30(single),
+            "single-250": single_250(single),
+        },
         args.check,
         "python3 validation/scripts/render_ift_predictor_spike.py",
     )

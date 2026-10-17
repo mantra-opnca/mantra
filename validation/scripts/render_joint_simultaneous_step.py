@@ -11,6 +11,12 @@ earlier runs than the one committed. Every table of §§1-5 is now a generated b
     reports/stationarity_reaudit_68ed316c.{json,md}       the same at issue #275's resolution (history)
     reports/drift_bisect.json                             which commits moved the study (history)
 
+Sections 9 to 11 (issue #174) rest on the Tier 2 diagnostics that the heavy tests of
+`crates/mantra-fit/src/joint_simultaneous.rs` write (`just joint-step-diagnostics`):
+`schur_metric_tier2.json`, `eta_runaway_traces.json`, `per_subject_safeguard_replicate_0.json` and
+`per_subject_safeguard_tier2.json`. Each block asserts the conclusion its prose draws and stops
+the renderer when a rerun contradicts it.
+
 Sections 6, 8, 10 and 12 (issue #174) rest on the calibration ladder's reports of the joint arm
 (`validation/calibration_ladder/reports/joint_simultaneous_comparison_*.json` and the raw and
 verification reports beside them) and are generated blocks too: the ladder tables and their
@@ -812,6 +818,210 @@ def ladder_blocks(root):
     }
 
 
+# Sections 9 to 11 (issue #174): the Tier 2 diagnostics the heavy tests of
+# `crates/mantra-fit/src/joint_simultaneous.rs` write when MANTRA_JOINT_STEP_REPORT_DIR is set
+# (`just joint-step-diagnostics`). Each block states what its report holds and asserts the
+# conclusion the prose draws from it, so a rerun that contradicts the page stops the renderer.
+DIAGNOSTIC_ROLES = {"joint_only_failure": "joint-only failure", "rtr_shared_failure": "RTR-shared failure", "known_converged_control": "known-converged control"}
+RUNAWAY_FACTOR = 10.0
+
+
+def diagnostic_report(root, name):
+    path = root / LAYER / "reports" / f"{name}.json"
+    if not path.exists():
+        raise SystemExit(f"missing {path}; run `just joint-step-diagnostics` (heavy: writes the Tier 2 diagnostics of sections 9 to 11)")
+    return json.loads(path.read_text())
+
+
+def diagnostic_header(report, name):
+    return (
+        f"Computed at {evidence_provenance.describe(report)} from {report['replicates_simulated']} simulated replicates "
+        f"(seed {report['seed']}), at most {report['max_iterations']} outer iterations per fit: "
+        f"[`reports/{name}.json`](reports/{name}.json)."
+    )
+
+
+def diagnostic_outcome(run, max_iterations):
+    """What the fit reported, from its own last rejection and length."""
+    if "error" in run:
+        return "error"
+    if run["converged"]:
+        return "converged"
+    if run["last_rejection"] == "trust-region-collapsed":
+        return "not converged, trust region collapsed"
+    if run["outer_iterations"] >= max_iterations:
+        return "not converged, iteration cap"
+    return "not converged"
+
+
+def schur_block(root):
+    name = "schur_metric_tier2"
+    report = diagnostic_report(root, name)
+    rows, differences, newly_converged = [], [], []
+    for row in report["rows"]:
+        block, schur = row["block_jacobi"], row["schur_corrected"]
+        if "error" in block or "error" in schur:
+            raise SystemExit(f"{name}.json: replicate {row['replicate']} ended in an error; section 9 states none")
+        slow = row["replicate"] in report["known_slow"]
+        difference = ""
+        if block["converged"] and schur["converged"]:
+            differences.append(abs(block["merit_value"] - schur["merit_value"]))
+            difference = sci(differences[-1])
+        if slow and schur["converged"] and not block["converged"]:
+            newly_converged.append(row["replicate"])
+        rows.append([
+            row["replicate"],
+            "known slow" if slow else "known converged",
+            f"{block['outer_iterations']} ({str(block['converged']).lower()})",
+            f"{schur['outer_iterations']} ({str(schur['converged']).lower()})",
+            difference,
+        ])
+    if newly_converged or any(difference >= 1e-4 for difference in differences):
+        raise SystemExit(f"{name}.json: SchurCorrected newly converges replicates {newly_converged} or moves a fixed point; section 9's conclusion needs rewriting")
+    more = sum(row["schur_corrected"]["outer_iterations"] > row["block_jacobi"]["outer_iterations"] for row in report["rows"])
+    fewer = sum(row["schur_corrected"]["outer_iterations"] < row["block_jacobi"]["outer_iterations"] for row in report["rows"])
+    total = len(report["rows"])
+    return "\n".join([
+        diagnostic_header(report, name),
+        "",
+        table(
+            ["replicate", "set", "block_jacobi: outer it. (converged)", "schur_corrected: outer it. (converged)", "merit difference where both converge"],
+            ["---:", "---", "---:", "---:", "---:"],
+            rows,
+        ),
+        "",
+        f"`SchurCorrected` needed more outer iterations than `BlockJacobi` on {more} of {total} replicates and fewer on {fewer}; "
+        f"none of the known-slow replicates ({', '.join(str(r) for r in report['known_slow'])}) newly converges. "
+        + (f"Where both converge the merit values differ by at most {sci(max(differences))}." if differences else "No replicate converges under both."),
+    ])
+
+
+def eta_growth(run):
+    """The largest one-step growth of the carried eta's gradient, and where it happened."""
+    gradients, iterations = run["eta_gradient_norms"], run["iterations"]
+    best = None
+    for i in range(1, min(len(gradients), len(iterations))):
+        if gradients[i - 1] and gradients[i] is not None and gradients[i - 1] > 0:
+            ratio = gradients[i] / gradients[i - 1]
+            if best is None or ratio > best[0]:
+                best = (ratio, i)
+    return best
+
+
+def runaway_block(root):
+    name = "eta_runaway_traces"
+    report = diagnostic_report(root, name)
+    cap = report["max_iterations"]
+    rows, peaks = [], {role: [] for role in DIAGNOSTIC_ROLES}
+    collapsed = []
+    for row in report["rows"]:
+        run = row["run"]
+        if "error" in run:
+            raise SystemExit(f"{name}.json: replicate {row['replicate']} ended in an error; section 10 states none")
+        peaks[row["role"]].append(run["max_eta_gradient_norm"])
+        if row["role"] == "joint_only_failure" and run["last_rejection"] == "trust-region-collapsed":
+            collapsed.append(row["replicate"])
+        growth = eta_growth(run)
+        if growth is None:
+            at = factor = objective = accepted = ""
+        else:
+            ratio, i = growth
+            before, after = run["iterations"][i - 1], run["iterations"][i]
+            factor, at = sci(ratio), after["iteration"]
+            objective = f"{before['objective']:.2f} to {after['objective']:.2f}"
+            accepted = "accepted" if after.get("rejection_reason") is None else after["rejection_reason"]
+        rows.append([
+            row["replicate"], DIAGNOSTIC_ROLES[row["role"]], run["outer_iterations"], diagnostic_outcome(run, cap),
+            sci(run["max_eta_gradient_norm"]), factor, at, objective, accepted,
+        ])
+    failures, controls = peaks["joint_only_failure"], peaks["known_converged_control"]
+    if not failures or not controls or min(failures) < RUNAWAY_FACTOR * max(controls):
+        raise SystemExit(f"{name}.json: a joint-only failure does not carry an eta gradient {RUNAWAY_FACTOR:g} times the controls'; section 10's mechanism needs rewriting")
+    return "\n".join([
+        diagnostic_header(report, name),
+        "",
+        table(
+            ["replicate", "set", "outer it.", "outcome", "largest eta gradient", "largest one-step growth of it", "at iteration", "objective over that step", "that step"],
+            ["---:", "---", "---:", "---", "---:", "---:", "---:", "---", "---"],
+            rows,
+        ),
+        "",
+        f"The largest eta gradient is between {sci(min(failures))} and {sci(max(failures))} on the joint-only failures and between "
+        f"{sci(min(controls))} and {sci(max(controls))} on the known-converged controls. "
+        f"Joint-only failures that end with the trust region collapsed: {len(collapsed)} of {len(failures)}.",
+    ])
+
+
+def safeguard_rows(root):
+    """Each replicate with and without the safeguard, from the reports of sections 10 and 11."""
+    traces = diagnostic_report(root, "eta_runaway_traces")
+    replicate_0 = diagnostic_report(root, "per_subject_safeguard_replicate_0")
+    tier2 = diagnostic_report(root, "per_subject_safeguard_tier2")
+    disabled = {row["replicate"]: row["run"] for row in traces["rows"]}
+    enabled = {}
+    for row in tier2["rows"]:
+        if row["safeguard"] == "disabled":
+            disabled[row["replicate"]] = row["run"]
+        else:
+            enabled[row["replicate"]] = row["run"]
+    disabled[0], enabled[0] = replicate_0["disabled"], replicate_0["enabled"]
+    roles = {row["replicate"]: row["role"] for row in traces["rows"]}
+    return traces, replicate_0, tier2, roles, disabled, enabled
+
+
+def safeguard_replicates_block(root):
+    traces, replicate_0, tier2, roles, disabled, enabled = safeguard_rows(root)
+    ceiling, cap = tier2["eta_gradient_ceiling"], tier2["max_iterations"]
+    rows = []
+    for replicate in (0, 6, 23, 40, 90, 101, 5, 10):
+        off, on = disabled[replicate], enabled[replicate]
+        if "error" in off or "error" in on:
+            raise SystemExit(f"replicate {replicate} ended in an error; section 11 states none")
+        if on["max_eta_gradient_norm"] > ceiling + 1e-6:
+            raise SystemExit(f"replicate {replicate}: the safeguard did not hold the eta gradient under its ceiling {ceiling:g}")
+        rows.append([
+            replicate, DIAGNOSTIC_ROLES[roles[replicate]],
+            sci(off["max_eta_gradient_norm"]), diagnostic_outcome(off, cap),
+            sci(on["max_eta_gradient_norm"]), diagnostic_outcome(on, cap),
+        ])
+    for replicate in (5, 10):
+        off, on = disabled[replicate], enabled[replicate]
+        if not (off["converged"] and on["converged"]) or abs(off["merit_value"] - on["merit_value"]) >= 1e-4:
+            raise SystemExit(f"replicate {replicate}: the safeguard moves a converging control's fixed point; section 11 needs rewriting")
+    converging = [r for r in (0, 6, 23, 40, 90) if enabled[r]["converged"]]
+    if converging:
+        raise SystemExit(f"replicates {converging} converge under the safeguard; section 11's title and prose need rewriting")
+    failures = (0, 6, 23, 40, 90)
+    bounded = max(enabled[r]["max_eta_gradient_norm"] for r in failures)
+    unbounded = max(disabled[r]["max_eta_gradient_norm"] for r in failures)
+    collapsed = [r for r in failures if enabled[r]["last_rejection"] == "trust-region-collapsed"]
+    capped = [r for r in failures if enabled[r]["last_rejection"] != "trust-region-collapsed" and enabled[r]["outer_iterations"] >= cap]
+    drift = max(abs(disabled[r]["merit_value"] - enabled[r]["merit_value"]) for r in (5, 10))
+    revisions = ", ".join(
+        f"[`reports/{n}.json`](reports/{n}.json) at {evidence_provenance.describe(r)}"
+        for n, r in (("per_subject_safeguard_replicate_0", replicate_0), ("per_subject_safeguard_tier2", tier2), ("eta_runaway_traces", traces))
+    )
+    return "\n".join([
+        f"Computed from {tier2['replicates_simulated']} simulated replicates (seed {tier2['seed']}), at most {cap} outer iterations per fit, in {revisions}; "
+        "the columns without the safeguard are the section 10 runs.",
+        "",
+        table(
+            ["replicate", "set", "disabled: largest eta gradient", "disabled: outcome", "enabled: largest eta gradient", "enabled: outcome"],
+            ["---:", "---", "---:", "---", "---:", "---"],
+            rows,
+        ),
+        "",
+        f"With the safeguard no fit's eta gradient exceeds {sci(bounded)} (the ceiling is {ceiling:g}); without it the joint-only failures reach {sci(unbounded)}. "
+        f"Of the five joint-only failures, {len(collapsed)} end with the trust region collapsed ({', '.join(str(r) for r in collapsed) or 'none'}) "
+        f"and {len(capped)} at the iteration cap ({', '.join(str(r) for r in capped) or 'none'}); none converges. "
+        f"The two converging controls reach merit values that differ by at most {sci(drift)} with and without the safeguard.",
+    ])
+
+
+def diagnostics_blocks(root):
+    return {"schur-metric": schur_block(root), "runaway": runaway_block(root), "safeguard-replicates": safeguard_replicates_block(root)}
+
+
 def blocks(root):
     layer = root / LAYER
     load = lambda name: json.loads((layer / "reports" / name).read_text())  # noqa: E731
@@ -847,6 +1057,7 @@ def blocks(root):
         out["drift-trace"] = drift_trace(load("drift_bisect.json"))
     if (root / LADDER / LADDER_FULL).exists():
         out.update(ladder_blocks(root))
+    out.update(diagnostics_blocks(root))
     return out
 
 

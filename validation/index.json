@@ -320,8 +320,8 @@
   {
     "dir": "information",
     "evidence": "Five declared information operators, Monte Carlo expected FIM, matrix-free operators, and the clean-room likelihood reference (G0 exit criteria 4 and 8).",
-    "tier": "tests",
-    "runs": "`cargo test -p mantra-cli --test information_closure`, `-p mantra-information`, `-p mantra-reference` in `just check`; no generated reports"
+    "tier": "every commit",
+    "runs": "`cargo test -p mantra-cli --test information_closure`, `-p mantra-information`, `-p mantra-reference` in `just check`; `just validation` runs `information_metrics.py` (the five operators' diagonals on the oral fixture) and `render_information.py`"
   },
   {
     "dir": "initial_state",
@@ -428,8 +428,8 @@
   {
     "dir": "manifolds",
     "evidence": "Product-manifold factors, ordered-simplex sampling-time geometry, probability simplices, vector transport and boundary diagnostics (G0 exit criterion 7).",
-    "tier": "tests",
-    "runs": "`cargo test -p mantra-manifolds -p mantra-reference` in `just check`; `just validation` runs `manifold_validation`, which prints its convergence tables and writes no file"
+    "tier": "every commit",
+    "runs": "`cargo test -p mantra-manifolds -p mantra-reference` in `just check`; `just validation` runs `manifold_validation`, which writes `reports/manifold_validation.json`, and `render_manifolds.py` renders the README tables from it"
   },
   {
     "dir": "matrix_exponential",
@@ -511,7 +511,7 @@
   },
   {
     "dir": "occasion_logdet_backend_spike",
-    "evidence": "Research (issue #52 stage 4 Gate A, RQ-A; round 2 issue #182): a directional log-determinant gradient backend for the occasion-aware Laplace closure against the central finite-difference candidate; negative: round 2's occasion-block grading narrows the gap but stays slower at the K = 181 cohort scale. README only, no reports.",
+    "evidence": "Research (issue #52 stage 4 Gate A, RQ-A; round 2 issue #182): a directional log-determinant gradient backend for the occasion-aware Laplace closure against the central finite-difference candidate; negative: round 2's occasion-block grading narrows the gap but stays slower at the K = 181 cohort scale. Report: `reports/occasion_logdet_backend_spike.json`, rendered into the README.",
     "tier": "on demand",
     "runs": "`just occasion-logdet-backend-spike`"
   },

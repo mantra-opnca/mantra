@@ -316,4 +316,4 @@ follow-up (extending the exact closure to the held-zero case) rather than a sile
 ## History
 
 - Before ece674aa (2026-09-23): an uncommitted draft of the held-nonzero Omega comparison reduced the grammar and its "reduced" fit converged to an objective of 217 against the held fit's 10.8; superseded by the held-versus-all-free comparison above, the only valid check for a nonzero hold; see git history at ece674aa.
-- 2026-09-23: the run-bundle example above was captured once from a bundle written to a temporary directory (its manifest hash, size and id were not committed, so the page names their shape, not their values); producer change pending.
+- 2026-09-23: the run-bundle example above was written from a bundle in a temporary directory; its manifest hash, size and id were not committed, so the page names their shape, not their values; see git history at ece674aa.

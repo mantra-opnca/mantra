@@ -258,11 +258,11 @@ def added_code_block():
         "the smallest fit is not slower at eight threads. The covariate fit's difference "
         f"({cov_gap:.2f} ms) is {times(cov_gap / cov_control)} its control's "
         f"({cov_control:.2f} ms), which this measurement does not resolve.",
-        "**It is not that fit's own code.** With its second-order pass put back exactly as the "
-        "commit before had it, and the rest of this step kept, the fit took the same time "
-        "(one run, not regenerated; producer change pending). What remains is the code added "
-        "beside it: under the release profile (thin link-time optimization, one unit per crate) "
-        "more instantiations can change how the rest is laid out and inlined.",
+        "**It is probably not that fit's own code.** An earlier one-off run put its second-order "
+        "pass back exactly as the commit before had it, kept the rest of this step, and the fit "
+        "took the same time (History, `96dc3c08`). That leaves the code added beside it: under "
+        "the release profile (thin link-time optimization, one unit per crate) more "
+        "instantiations can change how the rest is laid out and inlined.",
         "**The mechanism is not identified.** System time and page faults are the same on both "
         "builds, so it is user time in the parallel part. It is a cost to keep measuring as later "
         "steps instantiate more: the 300-subject fit of the table above does not show it."])
@@ -842,8 +842,8 @@ def stage4_block():
         "(`second_order_in_lanes`), and for this kernel it does not; the pass is still built, "
         "tested and timed, so the row that says why is regenerated with the others. With the node "
         "passes in lanes as well, the quadrature fit of the 96-subject cell below gained less "
-        f"than the {triple(quad96)} of the table by lane count on one thread (one run of three "
-        "repetitions with a temporary switch, not regenerated; the figures are in History).",
+        f"than the {triple(quad96)} of the table by lane count on one thread (a one-off run of "
+        "three repetitions with a temporary switch; its figures are in History).",
         f"**Fits gain {100 * (min(all1) - 1):.0f}% to {100 * (max(all1) - 1):.0f}% on one "
         f"thread.** The seven-compartment fit, {seven_row['per_subject_s']:.2f} s without lanes: "
         f"{triple(seven1)}. The two-compartment, two-endpoint cell the quadrature benchmarks of "

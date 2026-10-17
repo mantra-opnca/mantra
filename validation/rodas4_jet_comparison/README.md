@@ -146,16 +146,12 @@ observation times spanning both the fast (`t=0.01`) and slow (`t=2.0`) timescale
 `generic_ode_rodas4_jet_higher_order_converges_to_analytical_kernel_as_tolerance_tightens`
 (`crates/mantra-engine/src/ode.rs`) calls `drive_rodas4_jet_run` directly across four tightening
 `(rtol, atol)` points, comparing every retained derivative order (value through Hessian, directed
-at `CL`/`eta`) against the independent closed-form analytical one-compartment kernel. The test
-writes no report; the table is its printed output, measured once at `35f353cc`, not regenerated
-(producer change pending):
+at `CL`/`eta`) against the independent closed-form analytical one-compartment kernel. With
+`MANTRA_RODAS4_JET_REPORT_DIR` set the test writes `reports/rodas4_jet_tolerance_convergence.json`,
+which this table renders (`just rodas4-jet-engine-tables`):
 
-| rtol / atol | max abs relative error vs analytical kernel |
-|---|---:|
-| 1e-6 / 1e-8 | 3.40e-6 |
-| 1e-8 / 1e-10 | 1.15e-7 |
-| 1e-10 / 1e-12 | 1.23e-9 |
-| 1e-12 / 1e-14 | 1.05e-11 |
+<!-- tolerance-convergence:start -->
+<!-- tolerance-convergence:end -->
 
 Clean monotone convergence, roughly two orders of magnitude of error reduction per two orders of
 tolerance tightening — the expected signature of an adaptive-step discrete trajectory converging
@@ -178,16 +174,13 @@ order 3/4 specifically.
 Validated against `JetLu` (formulation 1) on the identical closed-form system to near-machine
 precision (`primal_jet_lu2_matches_generic_jet_lu_on_the_same_system`). Wall time of both
 formulations solving the same block-diagonal system, swept over physical dimension, printed by
-`primal_jet_lu2_vs_generic_jet_lu_wall_time_at_increasing_physical_dimension` (no report; measured
-once at `35f353cc`, not regenerated; producer change pending):
+`primal_jet_lu2_vs_generic_jet_lu_wall_time_at_increasing_physical_dimension`. Each time is the median
+of five timings of 20 solves at jet width 4. With `MANTRA_RODAS4_JET_REPORT_DIR` set (a release build) the
+test writes `reports/rodas4_jet_primal_crossover.json`, which this table renders
+(`just rodas4-jet-engine-tables`):
 
-| `n_phys` | `JetLu` (formulation 1), us | `PrimalJetLu2` (formulation 2), us | speedup |
-|---:|---:|---:|---:|
-| 1 | 6.40 | 4.74 | 1.35x |
-| 2 | 4.61 | 4.92 | 0.94x |
-| 4 | 22.90 | 7.84 | 2.92x |
-| 8 | 48.85 | 12.79 | 3.82x |
-| 16 | 68.30 | 11.49 | 5.94x |
+<!-- primal-crossover:start -->
+<!-- primal-crossover:end -->
 
 A real, growing crossover: roughly break-even at `n_phys` 1-2, formulation 2 pulling decisively
 ahead from `n_phys = 4` onward. Confirms decision-gate Q6's hypothesis — primal-factorization
@@ -237,7 +230,7 @@ A reproducible **end-to-end** win: `rodas4_jet` is 5.3x faster than the existing
 3. **Do derivatives of the discrete adaptive trajectory converge to the independent continuous-
    flow derivative oracles at acceptable rates through fourth order?** Yes — see "Tolerance
    convergence" above: clean, monotone convergence against the independent analytical
-   one-compartment kernel across four tolerance decades.
+   one-compartment kernel across four tolerance points.
 4. **Are objective, gradient, curvature, conditional modes, and fitted results stable when the
    primal adaptive step sequence changes?** Indirectly supported: "Population-fit cost" shows
    `rodas4_jet`'s fitted objective/parameters agree with `bdf`'s own even though the two
@@ -346,9 +339,11 @@ python3 validation/scripts/render_rodas4_jet_comparison.py .
 `just rodas4-jet-comparison-spike` runs the first three; the last renders this page's tables from
 the reports. This is an on-demand, exploratory
 investigation, not a correctness/scientific-invariant gate — deliberately not part of
-`just validation`. Formulation 2's crossover benchmark
-(`primal_jet_lu2_vs_generic_jet_lu_wall_time_at_increasing_physical_dimension`) runs under
-`just check` itself (`cargo test -p mantra-engine --release -- --nocapture` to see its table).
+`just validation`. The two engine tests behind "Tolerance convergence" and "Linear-algebra formulation 2"
+(`generic_ode_rodas4_jet_higher_order_converges_to_analytical_kernel_as_tolerance_tightens` and
+`primal_jet_lu2_vs_generic_jet_lu_wall_time_at_increasing_physical_dimension`) run under `just check`
+as assertions; `just rodas4-jet-engine-tables` runs them in a release build with the report directory set,
+and `python3 validation/scripts/render_rodas4_jet_engine_tables.py .` renders their tables.
 
 ## History
 

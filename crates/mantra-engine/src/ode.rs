@@ -16187,6 +16187,39 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             "tightest-tolerance error {:e} not below the convergence floor: {errors:?}",
             errors.last().unwrap()
         );
+
+        // `validation/rodas4_jet_comparison/README.md` renders this table from the report
+        // (`just rodas4-jet-convergence`); with the variable unset the test only asserts.
+        if let Ok(directory) = std::env::var("MANTRA_RODAS4_JET_REPORT_DIR") {
+            let rows: Vec<serde_json::Value> = tolerances
+                .iter()
+                .zip(&errors)
+                .map(|(&(rtol, atol), &error)| {
+                    serde_json::json!({
+                        "rtol": rtol, "atol": atol, "max_abs_relative_error": error,
+                    })
+                })
+                .collect();
+            let mut report = serde_json::json!({
+                "issue": 145,
+                "table": "tolerance_convergence",
+                "oracle": "analytical one-compartment kernel",
+                "derivative_orders": "value, gradient and Hessian, directed at CL and eta",
+                "scaled_by": "max(1, |oracle|)",
+                "rows": rows,
+            });
+            crate::evidence_provenance::stamp(
+                &mut report,
+                &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."),
+            );
+            let directory = std::path::Path::new(&directory);
+            std::fs::create_dir_all(directory).unwrap();
+            std::fs::write(
+                directory.join("rodas4_jet_tolerance_convergence.json"),
+                serde_json::to_string_pretty(&report).unwrap() + "\n",
+            )
+            .unwrap();
+        }
     }
 
     /// Issue #145 phase 2C (decision-gate Q2/Q5's independent-oracle scope limit): validates

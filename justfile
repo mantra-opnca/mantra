@@ -93,9 +93,17 @@ hidden-markov-spike-reports:
     cargo test --release -q -p mantra-engine --test hidden_markov_spike -- --ignored on_demand_cost_report
 
 # On demand: the three-tier profiled-Laplace bias spike over six seeds (RQ6 of
-# `validation/nested_random_effects/README.md`); prints its table, writes nothing. About 2 minutes.
+# `validation/nested_random_effects/README.md`); prints its table and writes
+# reports/group_hub_multi_tier_spike.json. About 2 minutes.
 nested-group-hub-multi-tier-spike:
-    cargo test --release -q -p mantra-fit --test nested_group_hub_multi_tier_spike -- --ignored --nocapture on_demand_
+    MANTRA_NESTED_GROUP_HUB_REPORT_DIR=$PWD/validation/nested_random_effects/reports cargo test --release -q -p mantra-fit --test nested_group_hub_multi_tier_spike -- --ignored --nocapture on_demand_
+    python3 validation/scripts/render_nested_random_effects.py .
+
+# On demand (issue #81, RQ2 Study A): the joint penalized-MAP estimate on the group-hub toy, written to
+# validation/nested_random_effects/reports/group_hub_joint_map_spike.json for the README. The same test
+# runs in `just check` without the env var and writes nothing. Seconds.
+nested-group-hub-joint-map-spike:
+    MANTRA_NESTED_GROUP_HUB_REPORT_DIR=$PWD/validation/nested_random_effects/reports cargo test -q --release -p mantra-fit --test nested_group_hub_spike
 
 # On demand (issue #43): the R/CLI parity study, `validation/r_cli_parity/README.md`. Every
 # subcommand but `schema`, run through the R package and through the binary with the same
@@ -535,12 +543,14 @@ weak-direction-probes-outcomes:
 
 # Issue #48 PKPD strong-nonlinearity gate (both declared designs): 9 + 12 scenarios of fit + curvature
 # geometry + nuisance-profiled LaplaceContinuous NLL, ~20 minutes (release). Writes
-# validation/curvature_geometry/reports/pkpd_gate*.json; `just validation` regenerates the README/plots.
+# validation/curvature_geometry/reports/pkpd_gate*.json (with their wall time); `just validation`
+# regenerates the README/plots.
 curvature-pkpd-gate:
     cargo build --release -p mantra-cli
     python3 validation/scripts/curvature_pkpd_gate.py . data
     python3 validation/scripts/curvature_pkpd_gate.py . mle
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/curvature_geometry_evidence.py .
+    python3 validation/scripts/render_curvature_geometry.py .
 
 schemas-check:
     cargo run -q --release -p mantra-cli -- schema --check
@@ -920,6 +930,7 @@ validation-serial:
     ./target/release/mantra evaluate-population validation/custom_likelihood/fixtures/one_compartment_poisson.model.json validation/custom_likelihood/fixtures/one_compartment_poisson.events.json --output validation/custom_likelihood/reports/poisson_laplace_objective.json
     ./target/release/mantra information validation/custom_likelihood/fixtures/one_compartment_poisson.model.json validation/custom_likelihood/fixtures/one_compartment_poisson.events.json --output validation/custom_likelihood/reports/poisson_expected_information.json
     ./target/release/examples/manifold_validation
+    python3 validation/scripts/information_metrics.py .
     ./target/release/examples/optimizer_ablation_benchmark --max-iterations 8 --output validation/optimizers/reports/optimizer_ablation_benchmark_smoke.json
     python3 validation/scripts/verify_optimizer_oracles.py .
     python3 validation/scripts/plot_optimizer_diagnostics.py . --mode smoke
@@ -1496,10 +1507,12 @@ group-uncertainty-full:
 # Issue #81 axis 1: profiles GroupMetricField::laplace_nll_at/GroupChainMetricField::laplace_nll_at
 # in isolation on real fixtures (the MBMA trial-nested single-tier case, a real 2-tier group_chain
 # case), the evidence behind the lighter mode-search-sum evaluator both fields now use in place of
-# the full population closure. On-demand only, not part of `just validation` — see
-# validation/nested_random_effects/README.md's "known limitations" for the finding.
+# the full population closure. On-demand only, not part of `just validation`. Writes
+# validation/nested_random_effects/reports/group_metric_profile.json (per-call seconds), which the
+# README renders; minutes per call.
 group-metric-profile:
     cargo run --release -p mantra-fit --example group_metric_profile
+    python3 validation/scripts/render_nested_random_effects.py .
 
 # Issue #21: the genuinely simultaneous joint (theta, eta) step — scored without re-converging eta,
 # merit function as the experimental variable — against fit_rtr and its cross-block-masked
@@ -1641,7 +1654,7 @@ nested-period-recovery-smoke:
 # (~11 CPU-minutes) to check whether the phase 4a spike's group-tier variance-component bias
 # shrinks toward realistic meta-analysis study counts. `just validation` runs a 2-point/2-repeat
 # smoke slice inline instead.
-nested-group-hub-scaling-full:
+nested-group-hub-scaling-full: nested-group-hub-joint-map-spike
     cargo run -q --release -p mantra-fit --example nested_group_hub_scaling_evidence -- --mode full
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_nested_group_hub_scaling.py . --mode full
 
@@ -1994,16 +2007,15 @@ covariates-time-varying:
 
 # Issue #138 IFT predictor-corrector eta warm start: the Tier 6 calibration-ladder fixture fitted
 # with `eta_predictor` off, `AcceptedStep` and `AcceptedStepAndLineSearch` under
-# `NaturalGradient`, with telemetry. Exploratory spike, on demand. The example prints its tables
-# to stdout and writes no report; the directory has no reports/ (README "Reproducing"). The
-# checked-in `max_iterations` (250) gives the README's 250-iteration row. The 30-iteration row
-# needs a temporary source edit, `max_iterations: 30, objective_tolerance:
-# FitConfig::default().objective_tolerance`. The issue #141 Monte Carlo sweep is three
+# `NaturalGradient`, with telemetry. Exploratory spike, on demand. The example runs both budgets
+# itself (30 iterations at the default objective tolerance, 250 at 1e-9), prints its tables and
+# writes reports/eta_predictor_spike.json, which the README renders. The issue #141 Monte Carlo sweep is three
 # calibration_ladder runs (`--eta-predictor off|accepted-step|accepted-step-and-line-search`, seed
 # 20260910) summarized by validation/scripts/summarize_eta_predictor_sweep.py. Those reports live
 # in validation/calibration_ladder/reports/, so this recipe does not run the sweep.
 ift-predictor-spike:
     cargo run -q --release -p mantra-fit --example eta_predictor_spike
+    python3 validation/scripts/render_ift_predictor_spike.py .
 
 # On demand (issue #183, rounds 1-3): the lumped-eta IOV toggle against the occasion carrier,
 # validation/iov_lumped_eta/README.md "Reproduction" (round 2) and "Reproduction (round 3
@@ -2027,10 +2039,11 @@ iov-lumped-eta:
 # contraction, and its occasion-block-aware grading, against two finite-difference mode re-solves
 # for the occasion log-det gradient. Exploratory spike, not a scientific-invariant gate. On demand.
 # The example prints both rounds' correctness checks and the K-sweep (round 1 to K = 60, round 2
-# and FD to K = 181) to stdout and writes no report; the directory has no reports/ (README
-# "Reproducing"). Several minutes: one round-1 call at K = 60 alone takes about 10 s.
+# and FD to K = 181) and writes reports/occasion_logdet_backend_spike.json, stamped with the revision;
+# the README is rendered from it. Several minutes: one round-1 call at K = 60 alone takes about 10 s.
 occasion-logdet-backend-spike:
     cargo run -q --release -p mantra-fit --example occasion_logdet_backend_spike
+    python3 validation/scripts/render_occasion_logdet_backend_spike.py .
 
 # On demand (issues #199, #210): held parameters during population estimation,
 # validation/parameter_holding/README.md "Regenerating". Writes all 11 files under reports/. These
@@ -2058,3 +2071,38 @@ parameter-holding:
     cargo run -q --release -p mantra-cli -- evaluate-population validation/parameter_holding/fixtures/truth_zero_reduced.model.json validation/parameter_holding/fixtures/population.events.json --output validation/parameter_holding/reports/eval_truth_zero_reduced.json
     cargo run -q --release -p mantra-cli -- simulate validation/parameter_holding/fixtures/truth_zero.model.json validation/parameter_holding/fixtures/population.events.json --held-request validation/parameter_holding/fixtures/held-zero-request.json --output validation/parameter_holding/reports/simulate_truth_zero.json
     cargo run -q --release -p mantra-cli -- simulate validation/parameter_holding/fixtures/truth_zero_reduced.model.json validation/parameter_holding/fixtures/population.events.json --output validation/parameter_holding/reports/simulate_truth_zero_reduced.json
+
+# Issue #174: the five declared information operators on the oral fixture (diagonals and factorization
+# status), and the README tables rendered from them. Seconds; needs the release CLI. Also a line of
+# `validation-serial`.
+information-metrics:
+    python3 validation/scripts/information_metrics.py .
+    python3 validation/scripts/render_information.py .
+
+# Issue #256 gate C: the generic_ode error against the independent initial-state oracle as the
+# derivative-slot tolerance factor grows (validation/generic_ode_speed/README.md section 6.4). On demand.
+generic-ode-deriv-atol-oracle:
+    MANTRA_DERIV_ATOL_FACTOR_REPORT_DIR=$PWD/validation/generic_ode_speed/reports cargo test -q --release -p mantra-engine --test initial_state_error_table generic_ode_error_by_derivative_atol_factor
+    python3 validation/scripts/render_generic_ode_deriv_atol_oracle.py .
+
+# Issue #256 gate C: does any default fit or uncertainty run reach the generic_ode directional solves
+# (validation/generic_ode_speed/README.md section 6.4)? Eight 1-thread fits, minutes. On demand.
+generic-ode-directional-solves:
+    cargo build --release -p mantra-cli
+    python3 validation/scripts/generic_ode_directional_solves.py .
+    python3 validation/scripts/render_generic_ode_directional_solves.py .
+
+# Issue #145: the two engine tests behind the rodas4_jet page's tolerance-convergence and
+# primal-factorization-crossover tables (validation/rodas4_jet_comparison/README.md). On demand; the
+# crossover is wall time, so release and alone.
+rodas4-jet-engine-tables:
+    MANTRA_RODAS4_JET_REPORT_DIR=$PWD/validation/rodas4_jet_comparison/reports cargo test -q --release -p mantra-engine --lib generic_ode_rodas4_jet_higher_order_converges_to_analytical_kernel_as_tolerance_tightens
+    MANTRA_RODAS4_JET_REPORT_DIR=$PWD/validation/rodas4_jet_comparison/reports cargo test -q --release -p mantra-engine --lib primal_jet_lu2_vs_generic_jet_lu_wall_time_at_increasing_physical_dimension
+    python3 validation/scripts/render_rodas4_jet_engine_tables.py .
+
+# Issue #174 / #21: the Tier 2 diagnostics of sections 9 to 11 of validation/joint_simultaneous_step/README.md.
+# Heavy (four release tests, each simulates the 500-replicate Tier 2 stream); on demand, not part of `just validation`.
+# The reports are stamped with the revision they ran at: commit the code, run this on the clean tree.
+joint-step-diagnostics:
+    MANTRA_JOINT_STEP_REPORT_DIR=$PWD/validation/joint_simultaneous_step/reports cargo test --release -p mantra-fit --lib -- --ignored schur_corrected_trust_region_metric_on_tier2_known_slow_replicates joint_specific_tier2_failures_show_whether_eta_stays_off_mode_through_rejected_steps per_subject_safeguard_prevents_tier2_replicate_0_runaway per_subject_safeguard_bounds_joint_only_tier2_failures_without_regressing_controls
+    python3 validation/scripts/render_joint_simultaneous_step.py .

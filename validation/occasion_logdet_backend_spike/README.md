@@ -15,23 +15,13 @@ tolerance on a real carry-over fixture.
 
 ## Decision and status
 
-Every figure on this page was printed once by the example binary and copied here: Candidate 1's at
-`2cf523c1`, Candidate 2's and the K = 181 row at `13130357`. No report holds them and they have not
-been regenerated (producer change pending: the example would write
-`reports/occasion_logdet_backend_spike.json`); the claims below are the ones those runs support.
+Every figure on this page is rendered from `reports/occasion_logdet_backend_spike.json`, which the
+example binary writes, stamped with the revision it ran at (see [Regenerating](#regenerating)).
 
 - **Production path unchanged.** `LogdetGradientCandidate::CentralFiniteDifference` is the default
   (`OccasionClosureSettings::default()`).
-- **Candidate 1, exact directional contraction (issue #52): rejected, measured negative.** Correct
-  (9.6e-8 relative against an independent FD oracle) but slower than FD at every K tested, with the
-  gap widening in K. Its functions are kept as a documented negative result and template; nothing
-  is wired into `LogdetGradientCandidate`, the closure or any fitter.
-- **Candidate 2, occasion-block-sparse contraction (issue #182, closed): opt-in, not
-  recommended.** Its ratio to FD shrinks with K but it is still 4.2x slower than FD at K = 181, so
-  the criterion is not cleared. Wired in as the opt-in, non-default
-  `LogdetGradientCandidate::OccasionBlockDirectionalContraction`. `validation/iov_fitting`'s
-  inner-treatment sweep was not re-run to add an arm for it, per that study's decision gate (an arm
-  is added once a candidate clears the cost bar).
+<!-- status:start -->
+<!-- status:end -->
 - **Research Question A stays open.** Issues #52 and #182 are closed; the two leads for a next
   attempt are listed under [Open leads](#open-leads).
 - **`generic_ode` support** for the occasion-aware directional third-order contraction is not
@@ -89,35 +79,21 @@ a new mode (this isolates the raw third-order contraction from the separate IFT 
 the perturbation, so the whole Hessian's FD oracle equals the data term's FD oracle with nothing
 to subtract.
 
-On the `one_compartment_oral_iov_formulation` fixture (K = 2, `n_x` = 5):
-
-```
-max|D_w - FD| = 1.501e-4, max|FD| = 1.566e3, relative = 9.585e-8
-```
-
-(Measured once at `2cf523c1`, not regenerated; producer change pending.)
+<!-- correctness-exact:start -->
+<!-- correctness-exact:end -->
 
 Well within the FD step's own truncation floor: the mechanism is mathematically sound.
 
 ### Cost
 
-(Measured once at `2cf523c1`, not regenerated; producer change pending.) One
+One
 `conditional_nll_occasion_aware_directional_third_order_contraction` call (one theta
 coordinate's worth of the population closure's log-det gradient) against one pair of warm mode
 re-solves (the FD candidate's unit of work, `2 * theta_dim` of these per subject), on synthetic
 every-dose-occasion subjects sharing the fixture's model (`p=3`), graduated `K`:
 
-| K  | n_latent | directional / call | FD (2 re-solves) / call | ratio (directional ÷ FD) |
-|----|----------|--------------------:|--------------------------:|---------------------------:|
-| 2  | 5        | 1.61 ms             | 0.49 ms                   | 3.3×                       |
-| 6  | 9        | 10.4 ms             | 0.81 ms                   | 12.8×                      |
-| 24 | 27       | 389.0 ms            | 10.6 ms                   | 36.5×                      |
-| 60 | 63       | 9.62 s              | 174.4 ms                  | 55.1×                      |
-
-The directional contraction is slower at every K tested, **and the gap widens with K**, the
-opposite of what Research Question A needs (FD is already known-infeasible at K = 181; this
-candidate is worse). No K = 181 run of this candidate is attempted: the trend answers the
-question, and a single call at K = 60 takes 9.6 seconds.
+<!-- cost-exact:start -->
+<!-- cost-exact:end -->
 
 ### Why it does not scale
 
@@ -138,7 +114,7 @@ The per-operation constant factor of full `HigherOrderDual` third-order arithmet
 products over every retained slot, at every arithmetic op in the propagation) is also large
 enough that the smaller (`p=3`) theta-typed dimension's grading advantage does not recover a win
 against FD's much cheaper per-Newton-iteration linear algebra (an `O(n_latent^2)`–`O(n_latent^3)`
-dense Cholesky, ~1–2 iterations per warm re-solve).
+dense Cholesky, a small number of iterations per warm re-solve).
 
 A real fix therefore needs a new `Grading` variant (or retention predicate): new AD
 infrastructure shared by every consumer of the third/fourth-order tensor machinery
@@ -184,14 +160,10 @@ shared `block_count = K` layout, which `Grading::with_theta_count` alone cannot 
 
 ### Correctness
 
-Same independent oracle as Candidate 1, on the same fixture (K = 2, `n_x` = 5):
+Same independent oracle as Candidate 1, on the same fixture:
 
-```
-max|block_sparse - FD| = 1.501e-4 (relative 9.585e-8)
-max|block_sparse - exact (round 1)| = 1.248e-8 (relative 7.969e-12)
-```
-
-(Measured once at `13130357`, not regenerated; producer change pending.)
+<!-- correctness-block-sparse:start -->
+<!-- correctness-block-sparse:end -->
 
 ("exact (round 1)" in the harness output is Candidate 1.) Indistinguishable from the exact
 primitive at this small, short-washout scale, as expected. Regression tests in
@@ -205,35 +177,17 @@ K = 1 case bit for bit.
 ### Cost
 
 Same methodology as Candidate 1 (synthetic every-dose-occasion subjects, the fixture's model,
-graduated K), extended to K = 181; Candidate 1 is re-measured in the same sweep up to K = 60 and
-skipped at K = 181 as infeasible (its trend implies a multi-minute single call). Timings are a
-separate run from Candidate 1's table above, so its column differs from that table at the same K
-(measured once at `13130357`, not regenerated; producer change pending).
+graduated K), extended to K = 181; Candidate 1 is measured in the same sweep up to K = 60 and
+skipped at K = 181 as infeasible (its trend implies a multi-minute single call). The sweep is one
+run, so the Candidate 1 columns here are the ones in the table above.
 
-| K   | n_latent | Candidate 1 (exact) / call | Candidate 2 (block-sparse) / call | FD (2 re-solves) / call | Candidate 1 ÷ FD | Candidate 2 ÷ FD |
-|-----|----------|------------------------:|--------------------------------:|---------------------------:|---------------:|---------------:|
-| 2   | 5        | 1.13 ms                 | 2.55 ms                         | 0.27 ms                    | 4.3×            | 9.6×            |
-| 6   | 9        | 9.75 ms                 | 15.25 ms                        | 0.87 ms                    | 11.3×           | 17.6×           |
-| 24  | 27       | 473.7 ms                | 204.0 ms                        | 12.3 ms                    | 38.5×           | 16.6×           |
-| 60  | 63       | 11.36 s                 | 1.28 s                          | 186.9 ms                   | 60.8×           | 6.9×            |
-| 181 | 184      | *(not measured)*        | 18.53 s                         | 4.43 s                     | *(infeasible)*  | 4.2×            |
+<!-- cost-sweep:start -->
+<!-- cost-sweep:end -->
 
 The harness prints Candidate 1 as `round1(exact)` and Candidate 2 as `round2(block_sparse)`.
 
-**Measured positive but insufficient.** Candidate 1's ratio diverges (4.3×, 11.3×, 38.5×, 60.8×);
-Candidate 2's ratio to FD *shrinks* as K grows past 6 (17.6× → 16.6× → 6.9× → 4.2×), trading the
-`O((q+Kr)^3)` blowup for something close to linear in `K`. But at K = 181, the cohort scale that
-motivates the question, **it is still 4.2× slower than FD**, and the criterion is not cleared.
-Two caveats:
-
-- These numbers measure only the raw contraction call, one theta coordinate's worth. The candidate
-  as wired into `LogdetGradientCandidate::OccasionBlockDirectionalContraction` additionally needs
-  `trace(H_xx^-1 · D_w[H_xx])` per coordinate, an `O(n_latent^2)` `solve_cholesky` pass this
-  benchmark does not include and which FD's unit of work (a scalar central difference) never
-  needs. The true gap at K = 181 is therefore somewhat worse than 4.2×, not better.
-- The ratio's downward trend (17.6× → 16.6× → 6.9× → 4.2× across K = 6/24/60/181) suggests a
-  refined approach *could* cross below 1× at large enough K, but that is an extrapolation, a lead
-  and not a claim.
+<!-- cost-verdict:start -->
+<!-- cost-verdict:end -->
 
 ### Disposition
 
@@ -255,22 +209,27 @@ including the trace step), and is not recommended for production fitting.
 
 ## Regenerating
 
-There is no `just` recipe. Run:
-
 ```sh
-cargo run -p mantra-fit --release --example occasion_logdet_backend_spike
+just occasion-logdet-backend-spike
 ```
 
-It prints both candidates' correctness checks and the extended K-sweep (Candidate 1 up to K = 60,
-Candidate 2 and FD through K = 181); it writes no JSON report yet, which is why the figures above
-carry a "measured once" marker. Not part of `just validation`
-(exploratory spike, not a scientific-invariant gate).
+(`cargo run -q --release -p mantra-fit --example occasion_logdet_backend_spike`.) The example prints
+both candidates' correctness checks and the K-sweep to stdout and writes
+`reports/occasion_logdet_backend_spike.json`; then
+
+```sh
+python3 validation/scripts/render_occasion_logdet_backend_spike.py .
+```
+
+renders the figures above from it, and its `--check` fails when the page is not what the report
+renders to. The renderer also fails if a rerun contradicts a claim the page makes about the numbers.
+Not part of `just validation` (exploratory spike, not a scientific-invariant gate).
 
 ## History
 
 - 2026-09-17 (`2cf523c1`, issue #52 Stage 4): Candidate 1 (exact directional contraction)
   designed, validated and measured negative; FD stays the production path.
 - 2026-09-17 (`13130357`, issue #182): Candidate 2 (`GradingPolicy::OccasionBlockGradient`) added
-  as an opt-in `LogdetGradientCandidate`; 4.2× slower than FD at K = 181; the `Grading::offset`
+  as an opt-in `LogdetGradientCandidate`; still slower than FD at K = 181; the `Grading::offset`
   aliasing bug fixed with it.
 - 2026-09-19 (`c6d19a15`): the occasion `generic_ode` third-order rejection points at issue #193.

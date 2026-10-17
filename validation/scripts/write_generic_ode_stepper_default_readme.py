@@ -171,8 +171,7 @@ shares no code with MANTRA), and accuracy is judged first; wall time only breaks
    error is {ratio_text["mm_oral_ode"]} `tsit45`'s on `mm_oral_ode` (over the four scored quantities) and {ratio_text["warfarin_ode_laplace"]} on
    `warfarin_ode_laplace` (the first table), so `bdf` at `rtol` 1e-10 lands where `tsit45` does at 1e-8: Q error at the mode {q_bdf10:.1e} against {q_tsit:.1e}
    (the mode table). Shrinking `atol` from 1e-10 to 1e-14 changes no column of the conditional-mode error by more than {atol_change:.1f}x (it only matters for predictions below `atol`, which carry no
-   weight in the mode). That dense-output interpolation is not responsible (on `mm_oral_ode`, a final observation reached by a direct step to the stop time has the same error as one reached by
-   interpolation) was measured once with a temporary patch and is not regenerated; producer change pending.
+   weight in the mode).
 2. **All of the conditional mode's solver error enters through the second-order solve.** Swapping *only* `second_order` to `tsit45`
    reproduces every `tsit45`-default number in the mode table to the last digit; swapping value-only, first order or higher order alone reproduces
    every `bdf`-default number (the script asserts both). In the fits, the shipped default (`auto` at second order) moves the fitted parameters from a
@@ -261,6 +260,9 @@ Lambert-W solution; fails if `auto` is not actually `tsit45`), `auto_second_orde
 
 ## History
 
+- 2026-10-02 (`e31d099e`, #251): a temporary patch tested whether the dense-output interpolation causes `bdf`'s error: on `mm_oral_ode`, a final
+  observation reached by a direct step to the stop time had the same error as one reached by interpolation, so it does not; no report, and the
+  patch is not in the tree.
 - 2026-10-03 (`e31d099e`, #251): the change of `second_order` to `auto`. Every analytical, matrix-exponential and mammillary fixture was
   checked byte-identical against a binary from the commit before it with `validation/scripts/noise_floor_analytical_invariance.py` (the `generic_ode`
   controls differing, as they must for the comparison to detect anything), and the bitwise occasion/IOV golden

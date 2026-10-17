@@ -5,9 +5,12 @@
 validation/curvature_geometry/README.md (residual scale x IC50 anchor): per scenario it simulates a
 dataset, runs `mantra geometry` with the curvature request, runs `mantra explore` for the
 nuisance-profiled LaplaceContinuous NLL along log IC50, and writes
-validation/curvature_geometry/reports/pkpd_gate.json. About 12 minutes; on-demand (`just
-curvature-pkpd-gate`), not part of `just validation`. The plots and the gate verdict are produced
-from that JSON by validation/scripts/curvature_geometry_evidence.py.
+validation/curvature_geometry/reports/pkpd_gate.json (`mle` mode: pkpd_gate_mle.json). The report
+records the run's wall time (`wall_seconds`) and is stamped with the revision it ran at
+(`evidence_provenance.py`). On-demand (`just curvature-pkpd-gate`), not part of `just validation`.
+The plots and the gate verdict are produced from that JSON by
+validation/scripts/curvature_geometry_evidence.py; the cost the README states is rendered from the
+recorded wall times by render_curvature_geometry.py.
 """
 import copy
 import json
@@ -15,7 +18,11 @@ import math
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import evidence_provenance  # noqa: E402
 
 ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
 BIN = ROOT / "target/release/mantra"
@@ -168,6 +175,7 @@ def scenario(tmp, s, ic50):
 
 def main():
     rows = []
+    started = time.monotonic()
     with tempfile.TemporaryDirectory() as t:
         tmp = Path(t)
         for s in SCALES:
@@ -177,7 +185,9 @@ def main():
                 rows.append(r)
     out = {"design": {"anchor": MODE, "residual_scales": SCALES, "ic50_anchors": IC50S, "profile_delta": DELTA, "seed": SEED,
                       "subjects": N_SUBJECTS, "observation_times": OBS_TIMES, "gradient_tolerance": 2e-2},
+           "wall_seconds": time.monotonic() - started,
            "scenarios": rows}
+    evidence_provenance.stamp(out, ROOT)
     (DIR / ("reports/pkpd_gate.json" if MODE == "data" else "reports/pkpd_gate_mle.json")).write_text(json.dumps(out, indent=1))
 
 
