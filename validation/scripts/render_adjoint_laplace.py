@@ -230,26 +230,40 @@ def round2_limits(round1, round2):
         for name in ORDER
         if any(run["iterations_count"] >= budget1 and not run["converged"] for run in runs(tier4_round1, name).values())
     ]
-    capped_counts = [
-        "/".join(sorted({str(run["iterations_count"]) for run in runs(tier4, name).values()})) for name in capped
+
+    def counts(name):
+        return "/".join(sorted({str(run["iterations_count"]) for run in runs(tier4, name).values()}))
+
+    def reached(name):
+        return all(run["converged"] for run in runs(tier4, name).values())
+
+    def stopped_by(name, reason):
+        return all(run.get("stop_reason") == reason for run in runs(tier4, name).values())
+
+    converged = [name for name in capped if reached(name)]
+    exhausted = [name for name in capped if not reached(name) and stopped_by(name, "iteration_budget_exhausted")]
+    stalled = [name for name in ORDER if not reached(name) and stopped_by(name, "line_search_stalled")]
+    unexplained = [name for name in capped if name not in converged + exhausted + stalled]
+    if unexplained:
+        raise SystemExit(f"{listing(unexplained)} stop at tier 4 in round 2 by neither the budget nor the line search; rewrite §6b")
+    sentences = [
+        f"**What limited §6a's tier 4.** {listing(capped)} hit the {budget1}-iteration cap there."
     ]
-    stalled = []
-    for name in ORDER:
-        backend = runs(tier4, name)
-        if all(run.get("stop_reason") == "line_search_stalled" for run in backend.values()):
-            counts = sorted({run["iterations_count"] for run in backend.values()})
-            stalled.append(f"`{name}` ({'-'.join(map(str, counts))} iterations)")
-    for name in capped:
-        if not all(run["converged"] for run in runs(tier4, name).values()):
-            raise SystemExit(f"{name} no longer converges at tier 4 in round 2; rewrite §6b")
-    return (
-        f"**What limited §6a's tier 4.** Only {listing(capped)} hit the {budget1}-iteration cap there; at "
-        f"{budget2}\nthey converge ({' and '.join(capped_counts)} iterations). "
-        f"{', '.join(stalled[:-1])} and {stalled[-1]} stop through `run_descent`'s line-search failure path "
-        "(no step-halving trial gives an acceptable step;\n`stop_reason: line_search_stalled`) at the same "
-        "counts at either budget: a numerical\nstall unrelated to the budget, which a larger budget cannot "
-        "resolve, and which is not resolved\nhere."
-    )
+    if converged:
+        sentences.append(f"At {budget2} {listing(converged)} converge ({' and '.join(counts(n) for n in converged)} iterations).")
+    if exhausted:
+        sentences.append(
+            f"{listing(exhausted)} still exhaust the {budget2} iterations without converging "
+            "(`stop_reason: iteration_budget_exhausted`): a larger budget than this one is what they would need, "
+            "and that is not measured here."
+        )
+    if stalled:
+        sentences.append(
+            f"{listing(stalled)} stop through `run_descent`'s line-search failure path (no step-halving trial gives an "
+            "acceptable step; `stop_reason: line_search_stalled`) at "
+            f"{' and '.join(counts(n) for n in stalled)} iterations."
+        )
+    return "\n".join(sentences)
 
 
 def round2_ratios(round1, round2):

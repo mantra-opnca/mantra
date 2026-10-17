@@ -89,7 +89,7 @@ def main():
     labels = {
         "one_compartment_linear": "`one_compartment_linear`",
         "mammillary_linear": "`mammillary_linear` (negligible second peripheral)",
-        "generic_ode": "`generic_ode` (diffsol, adaptive step)",
+        "generic_ode": "`generic_ode` (affine in its state: matrix-exponential backend, issue #139)",
     }
     blocks["oracle"] = table(
         ["Kernel", "Max relative error vs. closed-form oracle"],
@@ -247,6 +247,23 @@ def main():
     stalled = [s for s in subjects if not s["converged"]]
     converged = len(subjects) - len(stalled)
     require(evaluation["failed_subjects"] == len(stalled), "the unconverged subjects are the report's failed subjects")
+    if stalled:
+        reading = (
+            f"all {evaluation['evaluated_subjects']} of {evaluation['total_subjects']} subjects evaluate, {converged} clear the strict"
+            f" `1e-5` gradient-norm\nconvergence tolerance outright and the remaining {len(stalled)} (the report's `failed_subjects`,"
+            f" status `{evaluation['status']}`) plateau at a gradient norm of\n`{sci(min(s['gradient_norm'] for s in stalled))}`–"
+            f"`{sci(max(s['gradient_norm'] for s in stalled))}` (iterations {min(s['iterations'] for s in stalled)}–"
+            f"{max(s['iterations'] for s in stalled)}, well under the 200-iteration budget)"
+            ' — the same "eta/objective have already\n'
+            "stopped moving at floating-point precision but the formal tolerance takes longer to clear\" creep\n"
+            "`RuntimePolicy::default()`'s own doc comment already documents as a known, benign optimizer\n"
+            "characteristic, not a new defect. "
+        )
+    else:
+        reading = (
+            f"all {evaluation['evaluated_subjects']} of {evaluation['total_subjects']} subjects evaluate and every one clears the strict"
+            f" `1e-5` gradient-norm\nconvergence tolerance (status `{evaluation['status']}`, `failed_subjects` {evaluation['failed_subjects']}). "
+        )
     blocks["stage4-evaluation"] = (
         "**Stage 4 (issue #215): `generic_ode`'s `DampedNewton`/joint-higher-order drivers.** The three\n"
         "recoveries above all use `one_compartment_linear`'s closed-form kernel, which never exercises the\n"
@@ -260,15 +277,8 @@ def main():
         "driver this issue fixes, computing each subject's conditional mode *and* the Laplace\n"
         "log-determinant's Hessian. Before issue #215 this failed outright at the first subject\n"
         "(`Unsupported`); afterward, "
-        f"all {evaluation['evaluated_subjects']} of {evaluation['total_subjects']} subjects evaluate, {converged} clear the strict"
-        f" `1e-5` gradient-norm\nconvergence tolerance outright and the remaining {len(stalled)} (the report's `failed_subjects`,"
-        f" status `{evaluation['status']}`) plateau at a gradient norm of\n`{sci(min(s['gradient_norm'] for s in stalled))}`–"
-        f"`{sci(max(s['gradient_norm'] for s in stalled))}` (iterations {min(s['iterations'] for s in stalled)}–"
-        f"{max(s['iterations'] for s in stalled)}, well under the 200-iteration budget)"
-        ' — the same "eta/objective have already\n'
-        "stopped moving at floating-point precision but the formal tolerance takes longer to clear\" creep\n"
-        "`RuntimePolicy::default()`'s own doc comment already documents as a known, benign optimizer\n"
-        "characteristic, not a new defect. A perturbed-start `mantra fit` *recovery* check — the gap issue\n"
+        + reading
+        + "A perturbed-start `mantra fit` *recovery* check — the gap issue\n"
         '#217 closed — follows it; see "What this does and does not cover" below.'
     )
     truth_ode = parameters(load("fixtures/truth_generic_ode_smooth.model.json")["scientific_model"])

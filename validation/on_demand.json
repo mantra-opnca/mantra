@@ -70,7 +70,8 @@
    "class": "core"
   },
   "block-evaluation-census": {
-   "class": "core"
+   "class": "record",
+   "note": "compares today's fits with the outputs of c9e10c4d, the revision before issue #276: it isolates the rule only at the revision that landed it, and the occasion fitter's estimates have moved since for other reasons"
   },
   "calibration-ladder": {
    "class": "heavy",
@@ -389,7 +390,8 @@
    "class": "core"
   },
   "iov-lumped-uncertainty-comparison": {
-   "class": "core"
+   "class": "core",
+   "known_gate_failure": "its full verification fails one gated check by design: `lumped_expected_block_product`'s SIGMA_ADD coverage is 90.0% against a nominal 95% (Wilson interval [0.842, 0.938]), left failing rather than tuned away (validation/iov_lumped_eta/README.md)"
   },
   "iov-lumped-uncertainty-comparison-smoke": {
    "class": "core"

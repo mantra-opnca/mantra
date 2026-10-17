@@ -35,7 +35,10 @@ use mantra_information::{
     construct_replicate_population, monte_carlo_score_information,
     population_laplace_nll_implicit_function_theorem_closure,
 };
-use mantra_model::{ExecutableModelPlan, GenericOdeSolverPolicy, GradingPolicy, RuntimePolicy};
+use mantra_model::{
+    ExecutableModelPlan, GenericOdeBackendChoice, GenericOdeSolverPolicy, GradingPolicy,
+    RuntimePolicy,
+};
 use mantra_types::SubjectId;
 use serde_json::{json, Value};
 use support::*;
@@ -49,8 +52,13 @@ const SAMPLER_REPLICATES: usize = 3000;
 const INFORMATION_SUBJECTS: usize = 8;
 const INFORMATION_SAMPLES: usize = 60;
 
+/// The integrator, pinned: the seizure chain is affine in its state, so the default would run it on the
+/// matrix exponential (issue #139), which the adjoint and the directional derivative refuse by name.
 fn solver() -> GenericOdeSolverPolicy {
-    GenericOdeSolverPolicy::default()
+    GenericOdeSolverPolicy {
+        backend: GenericOdeBackendChoice::Integrator,
+        ..GenericOdeSolverPolicy::default()
+    }
 }
 
 fn quantile(values: &[f64], q: f64) -> f64 {
