@@ -194,9 +194,9 @@ Mean over 2,000 iterations per mode.
 
 | Evaluation Mode | Matrix Exponential (µs) | diffsol BDF ODE (µs) | Measured Speedup |
 |:---|:---|:---|:---|
-| **State Simulation** | 57.74 µs | 98.98 µs | **1.7x** |
-| **1st-Order Sensitivities** | 51.58 µs | 334.60 µs | **6.5x** |
-| **Joint 2nd-Order (Hessian)** | 22.16 µs | 502.27 µs | **22.7x** |
+| **State Simulation** | 57.03 µs | 102.06 µs | **1.8x** |
+| **1st-Order Sensitivities** | 54.90 µs | 358.58 µs | **6.5x** |
+| **Joint 2nd-Order (Hessian)** | 26.35 µs | 527.99 µs | **20.0x** |
 <!-- runtime:end -->
 
 **Rationale for Speedup:** An adaptive ODE integrator evaluates the right-hand side several times per step, forms and factors Newton-iteration Jacobians, and controls its step error. The matrix exponential advances the solution across each inter-event interval in a single Padé evaluation.
@@ -206,15 +206,15 @@ Mean over 2,000 iterations per mode.
 <!-- dimension-scaling:start -->
 | Dimension $N$ | Uncached Padé Solve Time | Uncached Solves / sec | Cached Transition Step ($\boldsymbol{\Phi} \mathbf{x}$) | Cached Solves / sec |
 |:---|:---|:---|:---|:---|
-| **$N = 2$** | 341.8 ns | 2.93 M / sec | 12.0 ns | 83.61 M / sec |
-| **$N = 4$** | 577.2 ns | 1.73 M / sec | 17.3 ns | 57.90 M / sec |
-| **$N = 8$** | 1,419.0 ns | 705 K / sec | 29.3 ns | 34.15 M / sec |
-| **$N = 16$** | 4,578.6 ns | 218 K / sec | 91.4 ns | 10.94 M / sec |
+| **$N = 2$** | 348.3 ns | 2.87 M / sec | 11.2 ns | 89.50 M / sec |
+| **$N = 4$** | 596.0 ns | 1.68 M / sec | 18.4 ns | 54.48 M / sec |
+| **$N = 8$** | 1,485.2 ns | 673 K / sec | 31.6 ns | 31.66 M / sec |
+| **$N = 16$** | 4,497.8 ns | 222 K / sec | 96.6 ns | 10.36 M / sec |
 <!-- dimension-scaling:end -->
 
 For clinical designs with uniform observation grids ($\Delta t = \text{const}$), pre-computing $\boldsymbol{\Phi} = \exp(\mathbf{K} \Delta t)$ allows each timestep to be executed via a matrix-vector multiply ($O(N^2)$). 
 <!-- caching:start -->
-Over a 100-step trajectory on the $N=7$ enterohepatic recirculation model, caching achieves **$41.2\times$ additional acceleration** ($114.5\,\mu\text{s} \to 2.78\,\mu\text{s}$).
+Over a 100-step trajectory on the $N=7$ enterohepatic recirculation model, caching achieves **$42.8\times$ additional acceleration** ($116.3\,\mu\text{s} \to 2.72\,\mu\text{s}$).
 <!-- caching:end -->
 
 ---
@@ -228,7 +228,7 @@ Over a 100-step trajectory on the $N=7$ enterohepatic recirculation model, cachi
 ### 2. Runtime Acceleration & Throughput Scaling
 ![Speedup vs ODE Scaling](assets/speedup_vs_ode_scaling.png)
 <!-- speedup-caption:start -->
-*Left: Execution time per subject (log scale): 1.7x faster for state simulation, 6.5x for first-order sensitivities and 22.7x for the joint Hessian than diffsol BDF. Right: Evaluation throughput, up to 83.6 million steps/sec under transition matrix caching.*
+*Left: Execution time per subject (log scale): 1.8x faster for state simulation, 6.5x for first-order sensitivities and 20.0x for the joint Hessian than diffsol BDF. Right: Evaluation throughput, up to 89.5 million steps/sec under transition matrix caching.*
 <!-- speedup-caption:end -->
 
 ### 3. Enterohepatic Recirculation Complex PK Dynamics
