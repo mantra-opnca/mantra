@@ -961,8 +961,7 @@ def failfast_reading():
         "A gradient-norm search stops with `LineSearchExhausted` once backtracking passes `2⁻²⁰`; it never "
         f"force-accepts a step. The composed fallback then costs {min(r[0] for r in ratios):.2f}–"
         f"{max(r[0] for r in ratios):.2f} ms, {min(r[1] for r in ratios):.0f}–{max(r[1] for r in ratios):.0f}× "
-        "`joint_laplace`; force-accepting a ~1e-8 step 100 times costs about two orders of magnitude more "
-        "(measured once while building the guard; no report holds it)."
+        "`joint_laplace`."
     )
 
 

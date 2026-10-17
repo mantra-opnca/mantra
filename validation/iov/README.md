@@ -556,7 +556,7 @@ handle this.
 **Fail fast.**
 
 <!-- failfast:start -->
-A gradient-norm search stops with `LineSearchExhausted` once backtracking passes `2⁻²⁰`; it never force-accepts a step. The composed fallback then costs a small multiple of `joint_laplace`; force-accepting a tiny step over and over was tried once while building the guard and cost far more, which is why the search stops instead (History).
+A gradient-norm search stops with `LineSearchExhausted` once backtracking passes `2⁻²⁰`; it never force-accepts a step. The composed fallback then costs 0.27–0.37 ms, 3–4× `joint_laplace`.
 <!-- failfast:end -->
 
 **`BlockSearchDirection::LookaheadJacobian`.** The step is `J⁻¹F`, where `J` is `F`'s Jacobian from a
@@ -1426,7 +1426,7 @@ reports above (`--check` fails when the page is out of date); a claim the page m
 
 ## History
 
-- 2026-10 (issue #174): the guard's cost, read by hand while it was built and held by no report: the composed fallback after `LineSearchExhausted` cost 0.27-0.37 ms (3-4x `joint_laplace`), and force-accepting a ~1e-8 step 100 times about two orders of magnitude more. Not regenerated; the stop is the rule.
+- 2026-10 (issue #174): force-accepting a ~1e-8 step 100 times, tried by hand while the guard was built, cost about two orders of magnitude more than the composed fallback; no report holds it, and the search stops instead of force-accepting.
 
 - 2026-09-14 (`139c3d4b`): Stage 1 occasion schedules and their oracle.
 - 2026-09-15 (`421ff093`): fixed re-seeding the entering group before integrating to the switch; §2 and §3 regenerated (§2's K = 4 recovery moved slightly closer to truth).
