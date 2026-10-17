@@ -263,6 +263,7 @@ mod tests {
     fn primal_jet_lu2_vs_generic_jet_lu_wall_time_at_increasing_physical_dimension() {
         let dim = 4;
         println!("n_phys  generic_jet_lu_us  primal_jet_lu2_us");
+        let mut rows: Vec<serde_json::Value> = Vec::new();
         for &n_phys in &[1usize, 2, 4, 8, 16] {
             // A block-diagonal stack of the same well-conditioned 2x2-per-block system used by
             // the correctness test above, repeated n_phys/2-ish times to fill an n_phys x n_phys
@@ -282,32 +283,81 @@ mod tests {
             }
             let rhs: Vec<SecondOrderDual> = (0..n).map(|i| dual(1.0 + i as f64, dim)).collect();
 
+            // Each time is the median of `TRIALS` timings of `REPEATS` solves, so one cold or
+            // preempted trial does not decide a row.
             const REPEATS: u32 = 20;
+            const TRIALS: usize = 5;
+            let median = |mut trials: Vec<f64>| {
+                trials.sort_by(f64::total_cmp);
+                trials[trials.len() / 2]
+            };
             let generic = JetLu::factor(w.clone()).expect("non-singular");
-            let started = std::time::Instant::now();
             let mut last_generic = rhs.clone();
-            for _ in 0..REPEATS {
-                last_generic = rhs.clone();
-                generic.solve_in_place(&mut last_generic);
-            }
-            let generic_us = started.elapsed().as_secs_f64() * 1e6 / f64::from(REPEATS);
+            let generic_us = median(
+                (0..TRIALS)
+                    .map(|_| {
+                        let started = std::time::Instant::now();
+                        for _ in 0..REPEATS {
+                            last_generic = rhs.clone();
+                            generic.solve_in_place(&mut last_generic);
+                        }
+                        started.elapsed().as_secs_f64() * 1e6 / f64::from(REPEATS)
+                    })
+                    .collect(),
+            );
 
             let primal = PrimalJetLu2::factor(w).expect("non-singular");
-            let started = std::time::Instant::now();
             let mut last_primal = rhs.clone();
-            for _ in 0..REPEATS {
-                last_primal = rhs.clone();
-                primal
-                    .solve_in_place(&mut last_primal)
-                    .expect("non-singular");
-            }
-            let primal_us = started.elapsed().as_secs_f64() * 1e6 / f64::from(REPEATS);
+            let primal_us = median(
+                (0..TRIALS)
+                    .map(|_| {
+                        let started = std::time::Instant::now();
+                        for _ in 0..REPEATS {
+                            last_primal = rhs.clone();
+                            primal
+                                .solve_in_place(&mut last_primal)
+                                .expect("non-singular");
+                        }
+                        started.elapsed().as_secs_f64() * 1e6 / f64::from(REPEATS)
+                    })
+                    .collect(),
+            );
 
             println!("{n_phys:6}  {generic_us:17.2}  {primal_us:17.2}");
+            rows.push(serde_json::json!({
+                "n_phys": n_phys, "jet_lu_us": generic_us, "primal_jet_lu2_us": primal_us,
+            }));
 
             for (g, p) in last_generic.iter().zip(&last_primal) {
                 assert!((g.value - p.value).abs() < 1e-8);
             }
+        }
+
+        // `validation/rodas4_jet_comparison/README.md` renders this table from the report
+        // (`just rodas4-jet-primal-crossover`, a release build); with the variable unset the test
+        // only asserts and prints.
+        if let Ok(directory) = std::env::var("MANTRA_RODAS4_JET_REPORT_DIR") {
+            let mut report = serde_json::json!({
+                "issue": 145,
+                "table": "primal_factorization_crossover",
+                "jet_width": dim,
+                "repeats_per_trial": 20,
+                "trials": 5,
+                "statistic": "median over trials of the mean time of one solve, microseconds",
+                "debug_assertions": cfg!(debug_assertions),
+                "rows": rows,
+            });
+            crate::evidence_provenance::stamp(
+                &mut report,
+                &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."),
+            );
+            let directory = std::path::Path::new(&directory);
+            std::fs::create_dir_all(directory).unwrap();
+            std::fs::write(
+                directory.join("rodas4_jet_primal_crossover.json"),
+                serde_json::to_string_pretty(&report).unwrap() + "\n",
+            )
+            .unwrap();
         }
     }
 

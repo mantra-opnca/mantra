@@ -14,6 +14,9 @@ pub mod distribution_sampler;
 mod dose_events;
 mod dose_route;
 pub mod eval_counts;
+#[cfg(test)]
+#[path = "../../support/evidence_provenance.rs"]
+mod evidence_provenance;
 pub mod prepared;
 #[cfg(test)]
 mod step_test_support;
