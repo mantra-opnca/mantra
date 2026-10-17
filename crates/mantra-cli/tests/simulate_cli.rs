@@ -469,3 +469,121 @@ fn simulate_keeps_its_paths_apart_by_refusing_options_that_belong_to_another() {
     assert_eq!(stochastic["records"].as_array().unwrap().len(), 24);
     let _ = fs::remove_dir_all(dir);
 }
+
+#[test]
+fn a_single_level_uncertainty_simulation_reproduces_the_committed_report_and_bundles_the_run() {
+    let dir = scratch("single_level_uncertainty");
+    let model = "validation/geometric_uncertainty/fixtures/positive_initial.model.json";
+    let events = "fixtures/one_compartment_oral.events.json";
+    let source = "validation/simulation/reports/parameter_uncertainty_source.json";
+    let args = |extra: &[&str]| -> Vec<String> {
+        let mut args: Vec<String> = [
+            "simulate",
+            model,
+            events,
+            "--replicates",
+            "20",
+            "--seed",
+            "20260901",
+            "--parameter-uncertainty-report",
+            source,
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        args.extend(extra.iter().map(|s| s.to_string()));
+        args
+    };
+    let run = |extra: &[&str]| -> Output {
+        let owned = args(extra);
+        let refs: Vec<&str> = owned.iter().map(String::as_str).collect();
+        succeeded(&refs)
+    };
+
+    // The report is byte-for-byte the one `just validation` commits for this command.
+    let report_path = dir.join("report.json");
+    let bundle = dir.join("bundle");
+    let output = run(&[
+        "--bundle",
+        path_str(&bundle),
+        "--output",
+        path_str(&report_path),
+    ]);
+    assert!(output.stdout.is_empty());
+    let committed =
+        root().join("validation/simulation/reports/oral_simulation_parameter_uncertainty.json");
+    assert_eq!(read_json(&report_path), read_json(committed));
+
+    let manifest = read_json(bundle.join("manifest.json"));
+    assert_eq!(manifest["command"], "simulate-with-parameter-uncertainty");
+    let report = read_json(&report_path);
+    let qualified = report["source"]["qualified"].as_bool().unwrap();
+    assert_eq!(
+        manifest["status"],
+        if qualified { "success" } else { "partial" }
+    );
+    assert_eq!(manifest["warnings_count"], u64::from(!qualified));
+    assert_eq!(
+        manifest["failures_count"].as_u64().unwrap() as usize,
+        report["simulation"]["failures"]
+            .as_array()
+            .map_or(0, Vec::len)
+    );
+    let kinds: Vec<(&str, &str, &str)> = manifest["artifacts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|a| {
+            (
+                a["name"].as_str().unwrap(),
+                a["path"].as_str().unwrap(),
+                a["kind"].as_str().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            (
+                "configuration",
+                "configuration.json",
+                "uncertainty_simulation_configuration"
+            ),
+            (
+                "parameter-uncertainty",
+                "parameter-uncertainty.json",
+                "parameter_uncertainty_report"
+            ),
+            (
+                "simulation",
+                "simulation.json",
+                "parameter_uncertainty_simulation_report"
+            ),
+        ]
+    );
+    // The bundled inputs are the ones the run consumed, and the bundled report is the report.
+    assert_eq!(read_json(bundle.join("simulation.json")), report);
+    assert_eq!(
+        read_json(bundle.join("parameter-uncertainty.json")),
+        read_json(root().join(source))
+    );
+    let configuration = read_json(bundle.join("configuration.json"));
+    assert_eq!(configuration["simulation"]["seed"], 20260901u64);
+    assert_eq!(configuration["simulation"]["replicates"], 20);
+    assert_eq!(
+        configuration["allow_unqualified_parameter_uncertainty"],
+        false
+    );
+    let verified: Value =
+        serde_json::from_slice(&succeeded(&["verify-bundle", path_str(&bundle)]).stdout).unwrap();
+    assert_eq!(verified["valid"], true);
+    assert_eq!(verified["verified_files"], 6);
+
+    // Without --output the manifest is printed and the report is only in the bundle.
+    let second = dir.join("second");
+    let printed: Value =
+        serde_json::from_slice(&run(&["--bundle", path_str(&second)]).stdout).unwrap();
+    assert_eq!(printed, read_json(second.join("manifest.json")));
+    assert_eq!(read_json(second.join("simulation.json")), report);
+    let _ = fs::remove_dir_all(dir);
+}
