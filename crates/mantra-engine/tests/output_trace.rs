@@ -482,9 +482,10 @@ fn run_on(
     request: &OutputTraceRequest,
 ) -> mantra_types::Result<OutputTraceReport> {
     let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../");
-    let package = load_model_package(&std::fs::read(format!("{root}{model_path}")).unwrap())
-        .unwrap()
-        .package;
+    let package =
+        load_model_package(&std::fs::read(std::path::Path::new(root).join(model_path)).unwrap())
+            .unwrap()
+            .package;
     let model_hash = package.semantic_hash().unwrap();
     let plan = package.compile().unwrap();
     let document = mantra_data::load_event_document(&serde_json::to_vec(&events).unwrap())
@@ -1492,10 +1493,11 @@ fn generic_ode_occasion_reads_match_the_analytical_occasion_closed_form() {
     model["scientific_model"]["endpoints"][0]["prediction"] =
         json!({"compartment": {"id": "Central"}});
     let relative = format!(
-        "target/mantra-occasion-ode-{}.model.json",
+        "{}/mantra-occasion-ode-{}.model.json",
+        env!("CARGO_TARGET_TMPDIR"),
         std::process::id()
     );
-    let scratch = std::path::PathBuf::from(format!("{root}{relative}"));
+    let scratch = std::path::PathBuf::from(&relative);
     std::fs::write(&scratch, serde_json::to_vec(&model).unwrap()).unwrap();
     let (cl0, v0) = (4.3_f64, 44.0_f64);
     let (eta_v, kappa) = (0.1_f64, [0.3_f64, -0.2, 0.05]);
@@ -1586,23 +1588,19 @@ fn group_only_models_are_read_with_the_supplied_group_value() {
     assert_eq!(run_on(path, events, &missing).unwrap().failed_subjects, 1);
 }
 
-/// Writes a scratch model (relative to the repo root, under `target/`) and returns its path.
+/// Writes a scratch model under cargo's per-target test directory and returns its path.
 fn scratch_model(name: &str, model: &serde_json::Value) -> String {
-    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../");
     // Tests run in parallel threads of one process: the counter keeps two callers that pass the
     // same `name` from overwriting (and deleting) each other's scratch file.
     static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-    let relative = format!(
-        "target/mantra-trace-{name}-{}-{}.model.json",
+    let path = format!(
+        "{}/mantra-trace-{name}-{}-{}.model.json",
+        env!("CARGO_TARGET_TMPDIR"),
         std::process::id(),
         NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
     );
-    std::fs::write(
-        format!("{root}{relative}"),
-        serde_json::to_vec(model).unwrap(),
-    )
-    .unwrap();
-    relative
+    std::fs::write(&path, serde_json::to_vec(model).unwrap()).unwrap();
+    path
 }
 
 fn with_occasion_kappa(
@@ -1646,8 +1644,8 @@ fn assert_kernel_matches_ode(
     };
     let a = run_on(&native_path, events.clone(), &req(native_state));
     let b = run_on(&ode_path, events, &req(ode_state));
-    let _ = std::fs::remove_file(format!("{root}{native_path}"));
-    let _ = std::fs::remove_file(format!("{root}{ode_path}"));
+    let _ = std::fs::remove_file(std::path::Path::new(root).join(native_path));
+    let _ = std::fs::remove_file(std::path::Path::new(root).join(ode_path));
     let (a, b) = (a.unwrap(), b.unwrap());
     for (row, t) in times.iter().enumerate() {
         let (x, y) = (value(&a, row, "amount"), value(&b, row, "amount"));
@@ -1790,7 +1788,7 @@ fn zero_order_elimination_under_occasion_draws_matches_the_piecewise_closed_form
     }));
     let report = run_on(&path, dose_events(400.0, 6.0), &req);
     let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../");
-    let _ = std::fs::remove_file(format!("{root}{path}"));
+    let _ = std::fs::remove_file(std::path::Path::new(root).join(path));
     let report = report.unwrap();
     // Independent closed form: constant elimination rate per dose-opened occasion, floored at zero.
     let amount_at = |t: f64| {
@@ -1992,8 +1990,8 @@ fn transit_stage_amounts_under_occasion_draws_match_the_generic_ode_chain() {
     };
     let a = run_on(&native_path, events.clone(), &req("central"));
     let b = run_on(&ode_path, events, &req("Central"));
-    let _ = std::fs::remove_file(format!("{root}{native_path}"));
-    let _ = std::fs::remove_file(format!("{root}{ode_path}"));
+    let _ = std::fs::remove_file(std::path::Path::new(root).join(native_path));
+    let _ = std::fs::remove_file(std::path::Path::new(root).join(ode_path));
     let (a, b) = (a.unwrap(), b.unwrap());
     for (row, t) in times.iter().enumerate() {
         let (x, y) = (value(&a, row, "amount"), value(&b, row, "amount"));
@@ -2034,10 +2032,10 @@ fn mammillary_depot_dosing_under_a_zero_occasion_draw_equals_the_plain_kernel() 
     );
     let path = scratch_model("depot-occasion", &occasion);
     let with_occasion = run_on(&path, events.clone(), &req);
-    let _ = std::fs::remove_file(format!("{root}{path}"));
+    let _ = std::fs::remove_file(std::path::Path::new(root).join(path));
     let path = scratch_model("depot-plain", &plain);
     let without = run_on(&path, events, &req);
-    let _ = std::fs::remove_file(format!("{root}{path}"));
+    let _ = std::fs::remove_file(std::path::Path::new(root).join(path));
     let (a, b) = (with_occasion.unwrap(), without.unwrap());
     assert_eq!(a.rows.len(), b.rows.len());
     assert_eq!(a.failed_subjects, 0);
@@ -2225,7 +2223,7 @@ fn named_flows_on_nonlinear_kernels_follow_their_rate_laws_under_occasion_draws(
     }));
     let report = run_on(&path, dose_events(400.0, 6.0), &req);
     let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../");
-    let _ = std::fs::remove_file(format!("{root}{path}"));
+    let _ = std::fs::remove_file(std::path::Path::new(root).join(path));
     let report = report.unwrap();
     let param = |id: &str| {
         model["scientific_model"]["parameters"]
@@ -2370,7 +2368,7 @@ fn residual_scale_units_follow_the_form() {
     assert!(run_on(&path, events(), &ask("variance", "mg/L")).is_err());
     assert!(run_on(&path, events(), &ask("standard_deviation", "mg2/L2")).is_err());
     let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../");
-    let _ = std::fs::remove_file(format!("{root}{path}"));
+    let _ = std::fs::remove_file(std::path::Path::new(root).join(path));
 }
 
 #[test]
@@ -2516,7 +2514,7 @@ fn cumulative_integral_windows_are_explicit_and_only_on_plain_models() {
     let events = dose_events(100.0, 6.0);
     let error = run_on(&path, events, &req);
     let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../");
-    let _ = std::fs::remove_file(format!("{root}{path}"));
+    let _ = std::fs::remove_file(std::path::Path::new(root).join(path));
     assert!(error
         .unwrap_err()
         .to_string()
@@ -2862,9 +2860,10 @@ fn structured_inputs(
     OutputTraceInputs<'static>,
 ) {
     let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../");
-    let mut package = load_model_package(&std::fs::read(format!("{root}{model_path}")).unwrap())
-        .unwrap()
-        .package;
+    let mut package =
+        load_model_package(&std::fs::read(std::path::Path::new(root).join(model_path)).unwrap())
+            .unwrap()
+            .package;
     mutate(&mut package);
     let model_hash = package.semantic_hash().unwrap();
     let plan = package.compile().unwrap();
@@ -3216,10 +3215,11 @@ fn generic_ode_occasion_probe_gradients_match_central_differences() {
     model["scientific_model"]["endpoints"][0]["prediction"] =
         json!({"compartment": {"id": "Central"}});
     let relative = format!(
-        "target/mantra-occasion-ode-sens-{}.model.json",
+        "{}/mantra-occasion-ode-sens-{}.model.json",
+        env!("CARGO_TARGET_TMPDIR"),
         std::process::id()
     );
-    let scratch = std::path::PathBuf::from(format!("{root}{relative}"));
+    let scratch = std::path::PathBuf::from(&relative);
     std::fs::write(&scratch, serde_json::to_vec(&model).unwrap()).unwrap();
     assert_structured_gradient_matches_finite_differences_within(
         &relative,
@@ -3295,7 +3295,7 @@ fn every_native_kernel_probe_gradient_under_occasion_draws_matches_central_diffe
     for (name, model, events, latents) in cases {
         let path = scratch_model(name, &model);
         assert_structured_gradient_matches_finite_differences(&path, &events, &latents, &times);
-        let _ = std::fs::remove_file(format!("{root}{path}"));
+        let _ = std::fs::remove_file(std::path::Path::new(root).join(path));
     }
 }
 
