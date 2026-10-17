@@ -44,7 +44,22 @@ def main():
             rows,
         )
     )
-    render(root / "validation/tui/README.md", {"measurements": block}, args.check, "python3 validation/scripts/render_tui.py")
+    terminal_path = root / "validation/tui/reports/terminal_rows.json"
+    terminal = json.loads(terminal_path.read_text())
+    outcome = {"pass": "✓ pass", "fail": "✕ fail"}
+    rows = [[row["check"], terminal["terminal"], f"{outcome.get(row['outcome'], row['outcome'])}: {row['detail']}"] for row in terminal["rows"]]
+    terminal_block = (
+        "Driven through tmux by `crates/mantra-tui/tests/terminal.rs` (`just tui-terminal`); revision "
+        f"`{terminal.get('head', 'unknown')[:12]}`. Rendered from "
+        "[`reports/terminal_rows.json`](reports/terminal_rows.json) by `validation/scripts/render_tui.py`.\n\n"
+        + table(["Check", "Terminal", "Outcome"], ["---", "---", "---"], rows)
+    )
+    render(
+        root / "validation/tui/README.md",
+        {"measurements": block, "terminal": terminal_block},
+        args.check,
+        "python3 validation/scripts/render_tui.py",
+    )
 
 
 if __name__ == "__main__":

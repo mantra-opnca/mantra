@@ -2133,3 +2133,12 @@ project-fixtures:
 tui-stage0-measure:
     python3 validation/scripts/tui_stage0_measure.py .
     python3 validation/scripts/render_tui.py .
+
+# Issue #189, Stage 0: the real-terminal rows of validation/tui/README.md, driven through tmux
+# (`crates/mantra-tui/tests/terminal.rs`): raw mode and the alternate screen, a SIGWINCH resize, a
+# bracketed paste, a live fit feed that outlives the workspace, restoration after q, Ctrl-C and a
+# forced panic. Needs tmux; builds mantra and mantra-ui in release; about two minutes.
+tui-terminal:
+    cargo build --release -p mantra-cli -p mantra-tui
+    cargo test --release -p mantra-tui --test terminal -- --ignored --nocapture
+    python3 validation/scripts/render_tui.py .

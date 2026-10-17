@@ -132,11 +132,21 @@ render with a cursor.
 
 ## Measurements and the compatibility matrix
 
+The rows the headless tests cannot see are driven through tmux by
+`crates/mantra-tui/tests/terminal.rs` (`just tui-terminal`; needs tmux): the workspace is launched
+in a shell inside a detached tmux session, keys and a bracketed paste are sent to it, the window
+is resized, a `simulate --progress-file` job is started in a second window and its feed opened,
+the workspace is quit while the job runs and reopened after it ends, and after `q`, `Ctrl-C` and
+a forced panic (`--panic-after N`, a hidden flag) the pane's `stty -a` must show `icanon` and
+`echo` back on with the shell visible. The first run caught a double restore: the panic hook and
+the guard's drop both left the alternate screen, and the second escape moved the cursor back
+over the panic message; restoration now runs once. `validation/tui/README.md` renders the rows
+from that run's report.
+
 `just tui-stage0-measure` runs the workspace off-screen (`--headless 140x45 --script ...
 --measure`) over three declared workloads and renders `validation/tui/README.md` from the
 report: handle-plus-draw latency per action (p50, p99), redraws, idle ticks that drew nothing,
 cells changed per redraw. An off-screen run has no terminal bytes; the cells changed are what a
-diff-writing backend sends. The interactive checks (resize, paste, Ctrl-C, a forced panic) are
-listed on that page with the terminals they were tried in; the declared matrix is macOS
-Terminal.app, iTerm2, kitty and tmux over ssh, with Linux terminals expected to behave the same
-and Windows untried.
+diff-writing backend sends. The declared matrix is macOS Terminal.app, iTerm2, kitty and tmux
+over ssh; tmux is the entry the harness drives, the others stay untried by any page, and Windows
+is untried.

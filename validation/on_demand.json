@@ -586,6 +586,10 @@
   "tui-stage0-measure": {
    "class": "record"
   },
+  "tui-terminal": {
+   "class": "core",
+   "external": "tmux"
+  },
   "uncertainty-failure": {
    "class": "core"
   },

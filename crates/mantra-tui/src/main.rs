@@ -51,6 +51,10 @@ struct Args {
     /// With `--headless`: print the last frame as text on stdout when the run ends.
     #[arg(long)]
     dump: bool,
+    /// Panic after this many frames: exercises the panic hook's terminal restoration (the
+    /// terminal harness, `tests/terminal.rs`).
+    #[arg(long, hide = true)]
+    panic_after: Option<usize>,
 }
 
 /// Puts the terminal back however the program leaves: on drop, and from the panic hook first.
@@ -70,7 +74,15 @@ impl TerminalGuard {
     }
 }
 
+/// Restoration runs once: the panic hook and the guard's drop both reach here during an unwind,
+/// and a second `LeaveAlternateScreen` on the main screen restores the cursor to where it was
+/// saved on entry, which puts the shell's next output over the panic message.
+static RESTORED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 fn restore_terminal() {
+    if RESTORED.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        return;
+    }
     let _ = disable_raw_mode();
     let mut stdout = io::stdout();
     let _ = execute!(stdout, DisableBracketedPaste, LeaveAlternateScreen);
@@ -120,6 +132,7 @@ fn main() -> Result<()> {
             .collect::<Result<_>>()?,
         None => Vec::new(),
     };
+    let frames = args.frames;
     let mut app = App::open(paths.clone(), theme);
     let mut measure = Measure {
         workload: paths.iter().map(|p| p.display().to_string()).collect(),
@@ -136,7 +149,8 @@ fn main() -> Result<()> {
                 &mut terminal,
                 &mut app,
                 script,
-                args.frames,
+                frames,
+                args.panic_after,
                 &mut measure,
                 true,
             );
@@ -157,7 +171,8 @@ fn main() -> Result<()> {
                 &mut terminal,
                 &mut app,
                 script,
-                args.frames,
+                frames,
+                args.panic_after,
                 &mut measure,
                 false,
             )
@@ -177,6 +192,7 @@ fn run_loop<B: Backend>(
     app: &mut App,
     script: Vec<Action>,
     frames: Option<usize>,
+    panic_after: Option<usize>,
     measure: &mut Measure,
     headless: bool,
 ) -> Result<()>
@@ -190,9 +206,17 @@ where
     measure.terminal_columns = size.width;
     measure.terminal_rows = size.height;
     app.handle(Action::Resize(size.width, size.height));
+    let mut passes = 0usize;
     loop {
         if app.quit || frames.is_some_and(|n| drawn >= n) {
             break;
+        }
+        passes += 1;
+        if panic_after.is_some_and(|n| passes > n) {
+            panic!(
+                "forced panic after {n} passes of the loop (--panic-after)",
+                n = passes - 1
+            );
         }
         let mut watch = Stopwatch::start();
         let action_name;

@@ -23,21 +23,26 @@ Off-screen at 140x45, release build, Apple M4 Pro (14 cores), macOS 26.6.2; revi
 | `live_fit_feed` | progress stream of a 20-iteration fit on sparse_multidose_study | 34 | 5 | 0.1 | 0.6 | 185 | 6 |
 <!-- measurements:end -->
 
-## Interactive checks
+## Terminal checks
 
-Tried by hand in a terminal after the measurements (`docs/tui.md` lists the keys):
+The rows the headless tests cannot see, run in a real pseudo-terminal under tmux's emulator: raw
+mode and the alternate screen on entry and exit, a resize delivered as `SIGWINCH`, a bracketed
+paste, a live fit feed that keeps running after the workspace quits, and the terminal after `q`,
+`Ctrl-C` and a forced panic (`mantra-ui --panic-after N` exercises the panic hook). tmux is the
+one entry of the declared matrix (macOS Terminal.app, iTerm2, kitty, tmux over ssh) that can be
+driven from a test; the others, and Windows, stay untried by this page.
 
-| Check | Terminals | Outcome |
+<!-- terminal:start -->
+Driven through tmux by `crates/mantra-tui/tests/terminal.rs` (`just tui-terminal`); revision `unknown`. Rendered from [`reports/terminal_rows.json`](reports/terminal_rows.json) by `validation/scripts/render_tui.py`.
+
+| Check | Terminal | Outcome |
 |---|---|---|
-| Open the golden bundle and a model + events pair; fuzzy-find `subject`, `plot fit`, `details` | pending | pending |
-| Tab through the panels; resize to 40 columns and back | pending | pending |
-| Paste into the palette | pending | pending |
-| Tail a live `fit --progress-file` | pending | pending |
-| Ctrl-C and a forced panic leave the terminal restored | pending | pending |
-
-The declared matrix is macOS Terminal.app, iTerm2, kitty and tmux over ssh; Linux terminals are
-expected to behave the same and Windows is untried. A row stays `pending` until it was tried in
-the terminal named.
+| open the golden bundle and a model + events pair; fuzzy-find `subject`, `plot fit`, `details` | tmux 3.8 with TERM=xterm-256color, 140x45 | ✓ pass: palette, subject, fit trace and details reached |
+| Tab through the panels; resize to 60 columns and back | tmux 3.8 with TERM=xterm-256color, 140x45 | ✓ pass: one column at 60x20 (20 rows), three at 140x45 |
+| paste into the palette | tmux 3.8 with TERM=xterm-256color, 140x45 | ✓ pass: one paste, one command |
+| tail a live `simulate --progress-file`; quitting the workspace leaves the job running | tmux 3.8 with TERM=xterm-256color, 140x45 | ✓ pass: running with its simulated-subject count, still running after the workspace quit, completed when reopened |
+| `q`, Ctrl-C and a forced panic leave the terminal restored | tmux 3.8 with TERM=xterm-256color, 140x45 | ✓ pass: icanon and echo back on, the shell visible, after each |
+<!-- terminal:end -->
 
 ## Screenshots (text, off-screen, no colour)
 
