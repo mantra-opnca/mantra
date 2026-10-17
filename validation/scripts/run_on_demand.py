@@ -128,7 +128,7 @@ def manifest(root):
     return load(root / MANIFEST, {"classes": {}, "not_studies": [], "recipes": {}})
 
 
-UNKNOWN_MINUTES = 10.0
+UNKNOWN_MINUTES = 5.0
 
 
 def minutes(root, recipe):

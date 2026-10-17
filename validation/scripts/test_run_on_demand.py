@@ -98,8 +98,8 @@ class RunOnDemand(unittest.TestCase):
         self.assertIn("gate, study", listed)
         self.assertNotIn("broken", listed)
         self.assertNotIn("slow", listed)
-        # nothing has run, so each counts as ten minutes: a budget of fifteen keeps one
-        short = self.run_on_demand("--class", "core", "--budget", "15", "--dry-run").stdout
+        # nothing has run, so each counts as five minutes: a budget of seven keeps one
+        short = self.run_on_demand("--class", "core", "--budget", "7", "--dry-run").stdout
         self.assertIn("1 recipes of class core", short)
 
     def test_a_gate_that_fails_by_design_still_records_its_reports(self):
