@@ -36773,4 +36773,537 @@ but the order-{} entry is {}",
             );
         }
     }
+
+    // ---- the structural rewriters reach a leaf under every operator of the grammar ----------------
+
+    /// How an operator holds a sub-expression: which rewriters pass through it unchanged.
+    #[derive(Clone, Copy, PartialEq, Debug)]
+    enum Holder {
+        /// An ordinary operator: every rewriter rebuilds it around its rewritten child.
+        Plain,
+        /// A `select`'s comparison operand (data only), rebuilt like `Plain` by every rewriter.
+        SelectOperand,
+        /// Categorical sugar or branch: the categorical resolver chooses between the branches.
+        Categorical,
+        /// Mixture/categorical-condition sugar, eliminated before binding: the resolver refuses it.
+        Sugar,
+        /// Numeric condition sugar: rebuilt like `Plain` by the rewriters, desugared by one pass.
+        Condition,
+    }
+
+    type Wrap = Box<dyn Fn(&serde_json::Value) -> serde_json::Value>;
+
+    /// Every operator of the grammar, once per slot that can hold a sub-expression, each wrapping
+    /// the given leaf beside constants in its other slots.
+    fn operator_wrappers() -> Vec<(String, Holder, Wrap)> {
+        let c = || serde_json::json!({"op": "constant", "value": 2.0});
+        let mut out: Vec<(String, Holder, Wrap)> = Vec::new();
+        for op in [
+            "exp", "log", "sin", "cos", "tan", "asin", "acos", "atan", "sinh", "cosh", "tanh",
+            "asinh", "acosh", "atanh", "logit", "expit", "lgamma", "digamma", "trigamma", "log1p",
+            "expm1", "erf", "log_ndtr", "sqrt", "abs", "negate", "softplus", "relu",
+        ] {
+            out.push((
+                op.to_string(),
+                Holder::Plain,
+                Box::new(move |leaf| serde_json::json!({"op": op, "arg": leaf})),
+            ));
+        }
+        for (op, first, second) in [
+            ("subtract", "left", "right"),
+            ("divide", "numerator", "denominator"),
+            ("pow", "base", "exponent"),
+            ("min", "left", "right"),
+            ("max", "left", "right"),
+            ("lbeta", "left", "right"),
+            ("lgamma_p", "a", "x"),
+            ("lgamma_q", "a", "x"),
+            ("ln_lgamma_p", "a", "x"),
+            ("ln_lgamma_q", "a", "x"),
+            ("ln_skew_normal_cdf", "z", "alpha"),
+            ("box_cox", "lambda", "arg"),
+        ] {
+            out.push((
+                format!("{op}.{first}"),
+                Holder::Plain,
+                Box::new(move |leaf| serde_json::json!({"op": op, first: leaf, second: c()})),
+            ));
+            out.push((
+                format!("{op}.{second}"),
+                Holder::Plain,
+                Box::new(move |leaf| serde_json::json!({"op": op, first: c(), second: leaf})),
+            ));
+        }
+        for op in ["lgamma_ix", "ln_lgamma_ix"] {
+            for slot in ["x", "a", "b"] {
+                out.push((
+                    format!("{op}.{slot}"),
+                    Holder::Plain,
+                    Box::new(move |leaf| {
+                        let mut node = serde_json::json!({"op": op, "x": c(), "a": c(), "b": c()});
+                        node[slot] = leaf.clone();
+                        node
+                    }),
+                ));
+            }
+        }
+        for op in ["add", "multiply", "logsumexp"] {
+            for position in 0..2 {
+                out.push((
+                    format!("{op}[{position}]"),
+                    Holder::Plain,
+                    Box::new(move |leaf| {
+                        let mut args = vec![c(), c()];
+                        args[position] = leaf.clone();
+                        serde_json::json!({"op": op, "args": args})
+                    }),
+                ));
+            }
+        }
+        for slot in ["lhs", "rhs", "then", "otherwise"] {
+            out.push((
+                format!("select.{slot}"),
+                if slot == "lhs" || slot == "rhs" {
+                    Holder::SelectOperand
+                } else {
+                    Holder::Plain
+                },
+                Box::new(move |leaf| {
+                    let mut node = serde_json::json!({"op": "select", "cmp": "gt",
+                        "lhs": c(), "rhs": c(), "then": c(), "otherwise": c()});
+                    node[slot] = leaf.clone();
+                    node
+                }),
+            ));
+        }
+        out.push((
+            "transformed_random_effect".into(),
+            Holder::Plain,
+            Box::new(|leaf| {
+                serde_json::json!({"op": "transformed_random_effect", "effect": "OTHER",
+                                   "transformed": leaf})
+            }),
+        ));
+        out.push((
+            "linear_algebra".into(),
+            Holder::Plain,
+            Box::new(|leaf| {
+                serde_json::json!({"op": "linear_algebra", "function": "det", "n": 1,
+                                   "matrix": [leaf]})
+            }),
+        ));
+        for slot in ["then", "otherwise"] {
+            out.push((
+                format!("categorical_select.{slot}"),
+                Holder::Categorical,
+                Box::new(move |leaf| {
+                    let mut node = serde_json::json!({"op": "categorical_select",
+                        "covariate": "SEX", "cmp": "ne", "value": "M",
+                        "then": c(), "otherwise": c()});
+                    node[slot] = leaf.clone();
+                    node
+                }),
+            ));
+            out.push((
+                format!("categorical_condition.{slot}"),
+                Holder::Sugar,
+                Box::new(move |leaf| {
+                    let mut node = serde_json::json!({"op": "categorical_condition",
+                        "covariate": "SEX", "equal_to": "M", "then": c(), "otherwise": c()});
+                    node[slot] = leaf.clone();
+                    node
+                }),
+            ));
+            out.push((
+                format!("mixture_select.{slot}"),
+                Holder::Sugar,
+                Box::new(move |leaf| {
+                    let mut node = serde_json::json!({"op": "mixture_select",
+                        "mixture": "MIX", "class": "A", "then": c(), "otherwise": c()});
+                    node[slot] = leaf.clone();
+                    node
+                }),
+            ));
+            out.push((
+                format!("mixture_condition.{slot}"),
+                Holder::Sugar,
+                Box::new(move |leaf| {
+                    let mut node = serde_json::json!({"op": "mixture_condition",
+                        "mixture": "MIX", "equal_to": "A", "then": c(), "otherwise": c()});
+                    node[slot] = leaf.clone();
+                    node
+                }),
+            ));
+        }
+        for slot in ["test_value", "then", "otherwise"] {
+            out.push((
+                format!("condition.{slot}"),
+                Holder::Condition,
+                Box::new(move |leaf| {
+                    let mut node = serde_json::json!({"op": "condition", "test_value": c(),
+                        "less_than": 1.0, "then": c(), "otherwise": c()});
+                    node[slot] = leaf.clone();
+                    node
+                }),
+            ));
+        }
+        out
+    }
+
+    fn expr(value: serde_json::Value) -> Expression {
+        serde_json::from_value(value).expect("a valid expression document")
+    }
+
+    fn wrapped(wrap: &Wrap, leaf: &Expression) -> Expression {
+        expr(wrap(&serde_json::to_value(leaf).unwrap()))
+    }
+
+    #[test]
+    fn the_wrappers_cover_every_operator_of_the_grammar() {
+        // Every `op` of the schema appears in some wrapper (or is a leaf), so the rewriter tests
+        // below leave no operator out when the grammar grows: a new operator fails here first.
+        let mut covered: BTreeSet<String> = BTreeSet::new();
+        fn ops(value: &serde_json::Value, out: &mut BTreeSet<String>) {
+            match value {
+                serde_json::Value::Object(map) => {
+                    if let Some(serde_json::Value::String(op)) = map.get("op") {
+                        out.insert(op.clone());
+                    }
+                    map.values().for_each(|child| ops(child, out));
+                }
+                serde_json::Value::Array(items) => items.iter().for_each(|i| ops(i, out)),
+                _ => {}
+            }
+        }
+        for (_, _, wrap) in operator_wrappers() {
+            ops(
+                &wrap(&serde_json::json!({"op": "constant", "value": 0.0})),
+                &mut covered,
+            );
+        }
+        let leaves = [
+            "constant",
+            "fixed",
+            "random_effect",
+            "individual",
+            "state",
+            "prediction",
+            "observation",
+            "lloq",
+            "uloq",
+            "lag",
+            "has_lag",
+            "dt",
+            "summary",
+            "has_summary",
+            "covariate",
+            "has_covariate_occurred",
+            "categorical_covariate_equals",
+            "mixture_class_equals",
+            "omega",
+            "sigma",
+        ];
+        covered.extend(leaves.iter().map(|s| s.to_string()));
+        let schema = serde_json::to_value(schemars::schema_for!(Expression)).unwrap();
+        let mut grammar: BTreeSet<String> = BTreeSet::new();
+        fn schema_ops(value: &serde_json::Value, out: &mut BTreeSet<String>) {
+            match value {
+                serde_json::Value::Object(map) => {
+                    if let Some(serde_json::Value::Object(op)) =
+                        map.get("properties").and_then(|p| p.get("op"))
+                    {
+                        if let Some(serde_json::Value::String(name)) = op.get("const") {
+                            out.insert(name.clone());
+                        }
+                        if let Some(serde_json::Value::Array(names)) = op.get("enum") {
+                            out.extend(names.iter().filter_map(|n| n.as_str().map(String::from)));
+                        }
+                    }
+                    map.values().for_each(|child| schema_ops(child, out));
+                }
+                serde_json::Value::Array(items) => items.iter().for_each(|i| schema_ops(i, out)),
+                _ => {}
+            }
+        }
+        schema_ops(&schema, &mut grammar);
+        assert!(
+            grammar.len() > 60,
+            "the schema lists the operators: {}",
+            grammar.len()
+        );
+        assert_eq!(
+            grammar, covered,
+            "operators without a wrapper, or wrappers for none"
+        );
+    }
+
+    #[test]
+    fn the_categorical_resolver_reaches_a_select_under_every_operator() {
+        let values: BTreeMap<SemanticId, String> =
+            [(SemanticId("SEX".into()), "M".to_string())].into();
+        let deferred = BTreeSet::new();
+        let resolution = CategoricalResolution {
+            values: &values,
+            deferred: &deferred,
+        };
+        // SEX = "M": `eq "M"` holds, so the select is its `then` branch, 1.0.
+        let leaf = expr(
+            serde_json::json!({"op": "categorical_select", "covariate": "SEX",
+            "cmp": "eq", "value": "M",
+            "then": {"op": "constant", "value": 1.0}, "otherwise": {"op": "constant", "value": 9.0}}),
+        );
+        let chosen = Expression::Constant { value: 1.0 };
+        for (name, holder, wrap) in operator_wrappers() {
+            let input = wrapped(&wrap, &leaf);
+            let result = resolve_categorical_selects(&input, &resolution);
+            match holder {
+                Holder::Plain | Holder::SelectOperand | Holder::Condition => assert_eq!(
+                    result.unwrap(),
+                    wrapped(&wrap, &chosen),
+                    "{name}: the select is replaced in place"
+                ),
+                Holder::Sugar => {
+                    let error = result.unwrap_err().to_string();
+                    assert!(
+                        error.contains("desugar") || error.contains("eliminated"),
+                        "{name}: {error}"
+                    );
+                }
+                // A categorical wrapper picks a branch itself; the leaf is resolved inside it.
+                Holder::Categorical => {
+                    let resolved = result.unwrap();
+                    // SEX != "M" is false, so the outer node is its `otherwise` branch.
+                    let expected = if name.ends_with("otherwise") {
+                        chosen.clone()
+                    } else {
+                        Expression::Constant { value: 2.0 }
+                    };
+                    assert_eq!(resolved, expected, "{name}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_categorical_resolver_defers_a_series_backed_select_and_refuses_an_unknown_one() {
+        let values: BTreeMap<SemanticId, String> = BTreeMap::new();
+        let leaf = expr(
+            serde_json::json!({"op": "categorical_select", "covariate": "SEX",
+            "cmp": "eq", "value": "M",
+            "then": {"op": "constant", "value": 1.0}, "otherwise": {"op": "constant", "value": 9.0}}),
+        );
+        let deferred: BTreeSet<SemanticId> = [SemanticId("SEX".into())].into();
+        let resolution = CategoricalResolution {
+            values: &values,
+            deferred: &deferred,
+        };
+        for (name, holder, wrap) in operator_wrappers() {
+            if matches!(holder, Holder::Plain) {
+                let input = wrapped(&wrap, &leaf);
+                assert_eq!(
+                    resolve_categorical_selects(&input, &resolution).unwrap(),
+                    input,
+                    "{name}: a deferred select is left as it is, under any operator"
+                );
+            }
+        }
+        let none = BTreeSet::new();
+        let unresolved = CategoricalResolution {
+            values: &values,
+            deferred: &none,
+        };
+        let error = resolve_categorical_selects(&leaf, &unresolved)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            error.contains("unresolved categorical covariate SEX"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn masking_a_transformed_effect_zeroes_the_whole_node_under_every_operator() {
+        let leaf = expr(
+            serde_json::json!({"op": "transformed_random_effect", "effect": "E",
+            "transformed": {"op": "exp", "arg": {"op": "random_effect", "id": "E"}}}),
+        );
+        let masked: BTreeSet<SemanticId> = [SemanticId("E".into())].into();
+        let none = BTreeSet::new();
+        let zero = Expression::Constant { value: 0.0 };
+        for (name, _, wrap) in operator_wrappers() {
+            let input = wrapped(&wrap, &leaf);
+            assert_eq!(
+                mask_transformed_random_effects(&input, &masked),
+                wrapped(&wrap, &zero),
+                "{name}: the masked node becomes the constant 0"
+            );
+            assert_eq!(
+                mask_transformed_random_effects(&input, &none),
+                input,
+                "{name}: nothing masked, nothing changes"
+            );
+        }
+    }
+
+    #[test]
+    fn substituting_a_fixed_parameter_or_an_effect_reaches_every_slot_of_every_operator() {
+        let replacement = expr(serde_json::json!({"op": "constant", "value": 7.0}));
+        let fixed_leaf = Expression::Fixed {
+            id: SemanticId("X".into()),
+        };
+        let effect_leaf = Expression::RandomEffect {
+            id: SemanticId("X".into()),
+        };
+        let substitutions: BTreeMap<SemanticId, Expression> =
+            [(SemanticId("X".into()), replacement.clone())].into();
+        for (name, _, wrap) in operator_wrappers() {
+            let expected = wrapped(&wrap, &replacement);
+            let mut by_fixed = wrapped(&wrap, &fixed_leaf);
+            substitute_fixed_parameters(&mut by_fixed, &substitutions);
+            assert_eq!(by_fixed, expected, "{name}: fixed parameter");
+            let mut by_effect = wrapped(&wrap, &effect_leaf);
+            substitute_random_effect_transforms(&mut by_effect, &substitutions);
+            assert_eq!(by_effect, expected, "{name}: random effect");
+            // The other kind of leaf is not touched by either.
+            let mut untouched = wrapped(&wrap, &effect_leaf);
+            substitute_fixed_parameters(&mut untouched, &substitutions);
+            assert_eq!(untouched, wrapped(&wrap, &effect_leaf), "{name}");
+        }
+    }
+
+    #[test]
+    fn the_data_only_test_follows_a_leaf_through_every_operator() {
+        let data = Expression::Observation;
+        let parameter = Expression::Fixed {
+            id: SemanticId("X".into()),
+        };
+        for (name, holder, wrap) in operator_wrappers() {
+            match holder {
+                // Sugar and categorical nodes are never comparison operands: conservatively false.
+                Holder::Sugar | Holder::Categorical | Holder::Condition => {
+                    assert!(
+                        !expression_reads_only_data(&wrapped(&wrap, &data)),
+                        "{name}"
+                    );
+                }
+                Holder::Plain | Holder::SelectOperand => {
+                    let transformed = name == "transformed_random_effect";
+                    assert_eq!(
+                        expression_reads_only_data(&wrapped(&wrap, &data)),
+                        !transformed,
+                        "{name}: data under the operator"
+                    );
+                    assert!(
+                        !expression_reads_only_data(&wrapped(&wrap, &parameter)),
+                        "{name}: a parameter under the operator"
+                    );
+                }
+            }
+        }
+        for leaf in [
+            serde_json::json!({"op": "constant", "value": 1.0}),
+            serde_json::json!({"op": "lloq"}),
+            serde_json::json!({"op": "uloq"}),
+            serde_json::json!({"op": "lag"}),
+            serde_json::json!({"op": "has_lag"}),
+            serde_json::json!({"op": "dt"}),
+            serde_json::json!({"op": "summary", "id": "n"}),
+            serde_json::json!({"op": "has_summary", "id": "n"}),
+            serde_json::json!({"op": "covariate", "id": "WT"}),
+            serde_json::json!({"op": "has_covariate_occurred", "id": "WT"}),
+            serde_json::json!({"op": "categorical_covariate_equals", "id": "SEX", "value": "M"}),
+            serde_json::json!({"op": "mixture_class_equals", "mixture": "M", "class": "A"}),
+        ] {
+            assert!(expression_reads_only_data(&expr(leaf.clone())), "{leaf}");
+        }
+        for leaf in [
+            serde_json::json!({"op": "fixed", "id": "X"}),
+            serde_json::json!({"op": "random_effect", "id": "E"}),
+            serde_json::json!({"op": "individual", "id": "I"}),
+            serde_json::json!({"op": "state", "id": "S"}),
+            serde_json::json!({"op": "prediction"}),
+            serde_json::json!({"op": "sigma", "id": "S", "form": "scale"}),
+        ] {
+            assert!(!expression_reads_only_data(&expr(leaf.clone())), "{leaf}");
+        }
+    }
+
+    #[test]
+    fn a_hand_authored_transformed_effect_is_found_under_every_operator() {
+        let leaf = expr(
+            serde_json::json!({"op": "transformed_random_effect", "effect": "E",
+            "transformed": {"op": "random_effect", "id": "E"}}),
+        );
+        let plain = Expression::Constant { value: 1.0 };
+        for (name, _, wrap) in operator_wrappers() {
+            if name == "transformed_random_effect" {
+                // The wrapper is itself the operator being looked for.
+                assert!(
+                    contains_transformed_random_effect(&wrapped(&wrap, &plain)),
+                    "{name}"
+                );
+                continue;
+            }
+            assert!(
+                contains_transformed_random_effect(&wrapped(&wrap, &leaf)),
+                "{name}"
+            );
+            assert!(
+                !contains_transformed_random_effect(&wrapped(&wrap, &plain)),
+                "{name}"
+            );
+        }
+    }
+
+    #[test]
+    fn condition_sugar_is_desugared_under_every_operator_and_nothing_else_moves() {
+        let leaf = expr(serde_json::json!({"op": "condition",
+            "test_value": {"op": "covariate", "id": "WT"}, "less_than": 70.0,
+            "then": {"op": "constant", "value": 1.0}, "otherwise": {"op": "constant", "value": 2.0}}));
+        let desugared = desugar_condition_expression(&leaf).unwrap();
+        assert!(
+            matches!(desugared, Expression::Select { .. }),
+            "{desugared:?}"
+        );
+        for (name, holder, wrap) in operator_wrappers() {
+            if holder == Holder::Sugar || holder == Holder::Condition {
+                continue;
+            }
+            assert_eq!(
+                desugar_condition_expression(&wrapped(&wrap, &leaf)).unwrap(),
+                wrapped(&wrap, &desugared),
+                "{name}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_reference_walk_finds_an_unresolved_leaf_under_every_operator() {
+        let definitions: BTreeMap<SemanticId, &Expression> = BTreeMap::new();
+        let fixed: BTreeMap<SemanticId, f64> = [(SemanticId("KNOWN".into()), 1.0)].into();
+        let random: BTreeSet<SemanticId> = [SemanticId("OTHER".into())].into();
+        let missing = Expression::Fixed {
+            id: SemanticId("MISSING".into()),
+        };
+        let known = Expression::Fixed {
+            id: SemanticId("KNOWN".into()),
+        };
+        for (name, holder, wrap) in operator_wrappers() {
+            let walk = |leaf: &Expression| {
+                visit_expression_references(
+                    &wrapped(&wrap, leaf),
+                    &definitions,
+                    &fixed,
+                    &random,
+                    None,
+                    true,
+                )
+            };
+            let error = walk(&missing).expect_err(&name).to_string();
+            if holder == Holder::Plain {
+                assert!(error.contains("MISSING"), "{name}: {error}");
+                walk(&known).unwrap_or_else(|e| panic!("{name}: {e}"));
+            }
+        }
+    }
 }
