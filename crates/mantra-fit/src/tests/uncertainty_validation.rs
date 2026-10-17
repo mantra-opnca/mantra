@@ -56,15 +56,19 @@ fn a_request_is_valid_with_the_defaults_and_with_declared_draws_and_dofv() {
 
 #[test]
 fn a_request_for_the_wrong_schema_or_provider_or_construction_is_refused_by_name() {
-    let mut request = ParameterUncertaintyRequest::default();
-    request.schema_version = "mantra.parameter-uncertainty-request/v0".into();
+    let request = ParameterUncertaintyRequest {
+        schema_version: "mantra.parameter-uncertainty-request/v0".into(),
+        ..ParameterUncertaintyRequest::default()
+    };
     assert_eq!(
         message(request.validate().unwrap_err()),
         "unsupported parameter uncertainty request schema mantra.parameter-uncertainty-request/v0"
     );
 
-    let mut request = ParameterUncertaintyRequest::default();
-    request.provider = UncertaintyProvider::Sir;
+    let request = ParameterUncertaintyRequest {
+        provider: UncertaintyProvider::Sir,
+        ..ParameterUncertaintyRequest::default()
+    };
     assert!(message(request.validate().unwrap_err())
         .starts_with("the geometry uncertainty request supports only provider `geometry`"));
 

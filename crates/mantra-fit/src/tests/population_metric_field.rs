@@ -32,6 +32,7 @@ fn field<'a>(
 
 /// The Hessian of `objective` by central differences at `coordinates`: second differences on the
 /// diagonal and the four-point mixed difference off it.
+#[allow(clippy::needless_range_loop)]
 fn finite_difference_hessian(
     objective: &dyn Fn(&[f64]) -> f64,
     coordinates: &[f64],

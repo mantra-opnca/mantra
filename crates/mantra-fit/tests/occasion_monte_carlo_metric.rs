@@ -3,6 +3,8 @@
 //! of the occasion closure, reordered into the field's own coordinate order, and its provenance
 //! says so instead of naming an expected information.
 
+#![allow(clippy::needless_range_loop)]
+
 #[path = "../../mantra-engine/tests/support/hidden_markov_scenarios.rs"]
 mod support;
 

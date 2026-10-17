@@ -8,13 +8,10 @@
 //! coordinates, the log-determinant with an elimination done here, and the descriptors with the
 //! chart table the model grammar documents for each parameter domain.
 
-#[allow(dead_code)]
 #[path = "support/group_chain.rs"]
 mod chain;
-#[allow(dead_code)]
 #[path = "support/group_hub_recovery.rs"]
 mod hub;
-#[allow(dead_code)]
 #[path = "support/group_occasion_recovery_fixture.rs"]
 mod occasion;
 
@@ -43,13 +40,16 @@ struct Row {
     percent_rse_meaningful: bool,
 }
 
+/// A field's natural point at coordinates.
+type PointAt<'a> = Box<dyn Fn(&[f64]) -> Result<ParameterPoint> + 'a>;
+
 /// A field's declared chart, whichever structure it belongs to.
 struct Chart<'a> {
     label: &'static str,
     coordinates: Vec<f64>,
     names: Vec<String>,
     rows: Vec<Row>,
-    point_at: Box<dyn Fn(&[f64]) -> Result<ParameterPoint> + 'a>,
+    point_at: PointAt<'a>,
 }
 
 macro_rules! chart_of {
@@ -81,6 +81,7 @@ fn policy() -> RuntimePolicy {
 }
 
 /// `ln |det J|` by Gaussian elimination with partial pivoting.
+#[allow(clippy::needless_range_loop)]
 fn log_abs_determinant(matrix: &[Vec<f64>]) -> f64 {
     let n = matrix.len();
     let mut a: Vec<Vec<f64>> = matrix.to_vec();

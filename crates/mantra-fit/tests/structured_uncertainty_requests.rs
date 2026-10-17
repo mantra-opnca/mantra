@@ -17,14 +17,17 @@ fn message(result: Result<()>) -> String {
     }
 }
 
+/// A request type's validation with one field set.
+type Check<T> = Box<dyn Fn(T) -> Result<()>>;
+
 /// The same rules over each request type, through closures that set one field and validate.
 struct Case {
     label: &'static str,
-    schema: Box<dyn Fn(&str) -> Result<()>>,
-    logdet_step: Option<Box<dyn Fn(f64) -> Result<()>>>,
-    step: Box<dyn Fn(f64) -> Result<()>>,
-    regularization: Box<dyn Fn(MetricRegularizationPolicy) -> Result<()>>,
-    draws: Box<dyn Fn(UncertaintyDrawRequest) -> Result<()>>,
+    schema: Check<&'static str>,
+    logdet_step: Option<Check<f64>>,
+    step: Check<f64>,
+    regularization: Check<MetricRegularizationPolicy>,
+    draws: Check<UncertaintyDrawRequest>,
     d_ofv_without_draws: Box<dyn Fn() -> Result<()>>,
     schema_message: &'static str,
 }

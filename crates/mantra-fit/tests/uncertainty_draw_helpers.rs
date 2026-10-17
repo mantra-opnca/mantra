@@ -334,7 +334,8 @@ fn draw_summaries_refuse_no_draws_or_draws_of_the_wrong_dimension_by_name() {
     );
     assert_eq!(
         validation_message(
-            summarize_parameter_draws(&descriptors, &wide, &[fitted.clone()]).unwrap_err()
+            summarize_parameter_draws(&descriptors, &wide, std::slice::from_ref(&fitted))
+                .unwrap_err()
         ),
         message
     );
