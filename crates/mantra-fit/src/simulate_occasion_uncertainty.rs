@@ -500,4 +500,143 @@ mod tests {
             );
         }
     }
+
+    /// A report is consumed one draw per replicate or not at all: another schema, another model,
+    /// an unqualified report without the caller's opt-in, a covariance-only report, a draw count
+    /// that is not the replicate count, a draw record that is out of order or incomplete, and a
+    /// model with no occasion block are each refused by name.
+    #[test]
+    fn a_report_that_does_not_line_up_with_the_request_is_refused_by_name() {
+        let (package, population, report, _fitted_plan) = fitted_report(2);
+        let policy = RuntimePolicy::default();
+        let config = |replicates: usize| OccasionUncertaintySimulationConfig {
+            simulation: SimulationConfig {
+                seed: 11,
+                replicates,
+                with_random_effects: false,
+                with_residual_noise: false,
+                run_id: Some("occasion-refusals".into()),
+                capture_failures: false,
+                generic_ode_solver: mantra_model::GenericOdeSolverPolicy::default(),
+            },
+            allow_unqualified_parameter_uncertainty: false,
+        };
+        let refusal = |package: &ModelPackage,
+                       report: &OccasionParameterUncertaintyReport,
+                       config: &OccasionUncertaintySimulationConfig| {
+            match simulate_occasion_population_with_uncertainty_report(
+                package,
+                &population,
+                &policy,
+                config,
+                report,
+            ) {
+                Err(MantraError::Validation(message)) => message,
+                other => panic!("expected a validation error, got {:?}", other.err()),
+            }
+        };
+
+        let mut wrong_schema = report.clone();
+        wrong_schema.schema_version = "mantra.occasion-parameter-uncertainty-report/v0".into();
+        assert_eq!(
+            refusal(&package, &wrong_schema, &config(2)),
+            "unsupported occasion parameter uncertainty report schema \
+             mantra.occasion-parameter-uncertainty-report/v0"
+        );
+        let mut other_model = report.clone();
+        other_model.source_model_hash = "0".repeat(64);
+        assert_eq!(
+            refusal(&package, &other_model, &config(2)),
+            "occasion parameter uncertainty report does not match the supplied model package"
+        );
+        let mut unqualified = report.clone();
+        unqualified.qualification.qualified = false;
+        assert_eq!(
+            refusal(&package, &unqualified, &config(2)),
+            "occasion parameter uncertainty report is unqualified; explicit caller opt-in is \
+             required"
+        );
+        let mut covariance_only = report.clone();
+        covariance_only.request.draws = None;
+        assert_eq!(
+            refusal(&package, &covariance_only, &config(2)),
+            "occasion parameter uncertainty report contains covariance only; simulation requires \
+             draws"
+        );
+        assert_eq!(
+            refusal(&package, &report, &config(3)),
+            "simulation requires exactly 3 evaluated successful occasion uncertainty draws and no \
+             replacement; report has 2 requested, 2 evaluated, 2 successful, 0 failed, and 2 draw \
+             records"
+        );
+
+        let mut out_of_order = report.clone();
+        out_of_order.draws[1].draw = 7;
+        let order = "occasion uncertainty draw record 1 must have matching index and ok status";
+        assert_eq!(refusal(&package, &out_of_order, &config(2)), order);
+        let mut not_ok = report.clone();
+        not_ok.draws[1].status = Status::Failed;
+        assert_eq!(refusal(&package, &not_ok, &config(2)), order);
+        let mut no_coordinates = report.clone();
+        no_coordinates.draws[1].coordinates = None;
+        assert_eq!(
+            refusal(&package, &no_coordinates, &config(2)),
+            "occasion uncertainty draw 1 has no successful coordinates"
+        );
+        let mut no_natural_values = report.clone();
+        no_natural_values.draws[0].natural_values = None;
+        assert_eq!(
+            refusal(&package, &no_natural_values, &config(2)),
+            "occasion uncertainty draw 0 has no successful natural values"
+        );
+        let mut short_natural_values = report.clone();
+        let parameters = short_natural_values.parameters.len();
+        short_natural_values.draws[0]
+            .natural_values
+            .as_mut()
+            .unwrap()
+            .pop();
+        assert_eq!(
+            refusal(&package, &short_natural_values, &config(2)),
+            format!(
+                "occasion uncertainty draw 0 natural-value dimension mismatch: expected \
+                 {parameters}, got {}",
+                parameters - 1
+            )
+        );
+        let mut short_coordinates = report.clone();
+        short_coordinates.draws[0]
+            .coordinates
+            .as_mut()
+            .unwrap()
+            .pop();
+        let expected = short_coordinates.draws[1]
+            .coordinates
+            .as_ref()
+            .unwrap()
+            .len();
+        assert_eq!(
+            refusal(&package, &short_coordinates, &config(2)),
+            format!(
+                "occasion uncertainty draw coordinate dimension mismatch: expected {expected}, \
+                 got {}",
+                expected - 1
+            )
+        );
+
+        // A model with no occasion-level block is for the eta-only consumer.
+        let eta_only = load_model_package(include_bytes!(
+            "../../../fixtures/one_compartment_oral.model.json"
+        ))
+        .unwrap()
+        .package;
+        let mut for_eta_only = report.clone();
+        for_eta_only.source_model_hash = eta_only.semantic_hash().unwrap();
+        assert_eq!(
+            refusal(&eta_only, &for_eta_only, &config(2)),
+            "simulate_occasion_population_with_uncertainty_report needs an occasion-level \
+             random-effect block; use simulate_population_with_uncertainty_report for an \
+             eta-only model"
+        );
+    }
 }

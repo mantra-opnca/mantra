@@ -9,6 +9,7 @@ mod diagnostics;
 mod dispatch;
 mod failed_commit;
 mod held;
+mod intrinsic_fit;
 mod metric;
 mod omega_conditioning;
 mod population_metric_field;
