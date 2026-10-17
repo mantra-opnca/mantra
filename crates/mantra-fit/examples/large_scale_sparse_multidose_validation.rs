@@ -660,6 +660,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     "wall_clock_s": t_fit,
                     "final_parameters": final_params,
                     "boundary_diagnostics": fit.boundary_diagnostics,
+                    "population_evaluation_counts": {
+                        "objective_name": fit.population_evaluation.objective_name,
+                        "total_subjects": fit.population_evaluation.total_subjects,
+                        "evaluated_subjects": fit.population_evaluation.evaluated_subjects,
+                        "failed_subjects": fit.population_evaluation.failed_subjects,
+                        "unconverged_modes": fit
+                            .population_evaluation
+                            .subjects
+                            .iter()
+                            .filter(|s| !s.converged)
+                            .count(),
+                    },
                     "iterations": fit.iterations,
                 });
                 if let Some(memory) = memory {
