@@ -401,5 +401,54 @@
   "script": "render_random_effect_transforms.py",
   "args": [],
   "write": true
+ },
+ {
+  "script": "render_manifolds.py",
+  "args": [],
+  "write": true,
+  "needs": [
+   "validation/manifolds/reports/manifold_validation.json"
+  ]
+ },
+ {
+  "script": "render_information.py",
+  "args": [],
+  "write": true,
+  "needs": [
+   "validation/information/reports/information_metrics.json"
+  ]
+ },
+ {
+  "script": "render_generic_ode_deriv_atol_oracle.py",
+  "args": [],
+  "write": true,
+  "needs": [
+   "validation/generic_ode_speed/reports/deriv_atol_oracle_error.json"
+  ]
+ },
+ {
+  "script": "render_generic_ode_directional_solves.py",
+  "args": [],
+  "write": true,
+  "needs": [
+   "validation/generic_ode_speed/reports/directional_solves.json"
+  ]
+ },
+ {
+  "script": "render_rodas4_jet_engine_tables.py",
+  "args": [],
+  "write": true,
+  "needs": [
+   "validation/rodas4_jet_comparison/reports/rodas4_jet_tolerance_convergence.json",
+   "validation/rodas4_jet_comparison/reports/rodas4_jet_primal_crossover.json"
+  ]
+ },
+ {
+  "script": "render_occasion_logdet_backend_spike.py",
+  "args": [],
+  "write": true,
+  "needs": [
+   "validation/occasion_logdet_backend_spike/reports/occasion_logdet_backend_spike.json"
+  ]
  }
 ]

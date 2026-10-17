@@ -5,62 +5,62 @@
     {
       "dense": {
         "mean_augmented_state_width": 12.0,
-        "mean_steps_per_solve": 290.0,
-        "mean_wall_time_us": 7343.101659999999,
+        "mean_steps_per_solve": 253.0,
+        "mean_wall_time_us": 352.36415999999997,
         "method": "dense (bdf_sens)",
         "total_solves": 50
       },
       "dimension": 5,
       "directional_k1": {
         "mean_augmented_state_width": 4.0,
-        "mean_steps_per_solve": 238.0,
-        "mean_wall_time_us": 566.725,
+        "mean_steps_per_solve": 197.0,
+        "mean_wall_time_us": 190.47083999999998,
         "method": "directional (k=1)",
         "total_solves": 50
       },
       "fixture": "two_compartment_iv_bolus",
       "n_states": 2,
-      "wall_time_ratio": 0.07717787744749813
+      "wall_time_ratio": 0.5405511162088675
     },
     {
       "dense": {
         "mean_augmented_state_width": 4.0,
-        "mean_steps_per_solve": 171.0,
-        "mean_wall_time_us": 1147.6675,
+        "mean_steps_per_solve": 158.0,
+        "mean_wall_time_us": 122.32084,
         "method": "dense (bdf_sens)",
         "total_solves": 50
       },
       "dimension": 3,
       "directional_k1": {
         "mean_augmented_state_width": 2.0,
-        "mean_steps_per_solve": 168.0,
-        "mean_wall_time_us": 173.3275,
+        "mean_steps_per_solve": 166.0,
+        "mean_wall_time_us": 105.89,
         "method": "directional (k=1)",
         "total_solves": 50
       },
       "fixture": "one_compartment_iv_bolus_michaelis_menten",
       "n_states": 1,
-      "wall_time_ratio": 0.15102588511045228
+      "wall_time_ratio": 0.8656742383391088
     },
     {
       "dense": {
         "mean_augmented_state_width": 12.0,
-        "mean_steps_per_solve": 493.0,
-        "mean_wall_time_us": 9770.295,
+        "mean_steps_per_solve": 409.0,
+        "mean_wall_time_us": 529.545,
         "method": "dense (bdf_sens)",
         "total_solves": 50
       },
       "dimension": 5,
       "directional_k1": {
         "mean_augmented_state_width": 4.0,
-        "mean_steps_per_solve": 383.0,
-        "mean_wall_time_us": 824.9141799999999,
+        "mean_steps_per_solve": 341.0,
+        "mean_wall_time_us": 299.08168,
         "method": "directional (k=1)",
         "total_solves": 50
       },
       "fixture": "tier6_mm_oral_sparse (calibration ladder)",
       "n_states": 2,
-      "wall_time_ratio": 0.0844308365305244
+      "wall_time_ratio": 0.564789923424827
     }
   ]
 }

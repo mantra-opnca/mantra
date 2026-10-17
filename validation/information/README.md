@@ -40,15 +40,25 @@ The table below is the output of `mantra information` for each operator on that 
 replicates and seed 20260904.
 
 <!-- metrics:start -->
+| Metric | $\mathcal{I}_{1,1}$ (log_CL) | $\mathcal{I}_{2,2}$ (log_V) | $\mathcal{I}_{3,3}$ (log_Ka) | Factorization Status |
+|---|:---:|:---:|:---:|:---:|
+| **Expected at $\eta=0$** | 452.80 | 506.25 | 166.22 | `spd_cholesky` |
+| **Conditional Gauss-Newton** | 426.54 | 503.47 | 170.96 | `spd_cholesky` |
+| **Population Observed Hessian** | 21.04 | 18.90 | 9.36 | `spd_cholesky` |
+| **Subject Score OPG** | 0.38 | 0.86 | 0.35 | `not_positive_definite` (rank-deficient, $N=2 < p=3$) |
+| **Monte Carlo Expected FIM ($S=50$)** | 24.89 | 14.18 | 7.53 | `spd_cholesky` |
 <!-- metrics:end -->
 
 ### Key Scientific Observations
 
 <!-- observation-1:start -->
+1. **Conditional vs. Marginal Curvature**: The conditional metrics (`Expected at eta=0` and `Conditional Gauss-Newton`) yield diagonal curvatures between 166 and 506, because they condition on fixed individual random effects without marginalization. The marginal population metrics (`Observed Hessian` and `Monte Carlo Expected FIM`) properly reflect population-level uncertainty, yielding diagonal curvatures between 8 and 25. Every conditional diagonal is at least 17 times the marginal diagonal of the same parameter.
 <!-- observation-1:end -->
 <!-- observation-2:start -->
+2. **Information Equality at S=50**: the empirical score outer product `MonteCarloExpectedFim` and the `PopulationObservedHessian` have diagonals within a factor of 1.3 of each other (table above), as the Fisher information equality $\mathbb{E}[\nabla \ell \nabla \ell^T] = \mathbb{E}[\nabla^2 \ell]$ for the Laplace objective predicts. This report has one replicate count ($S=50$); how the agreement changes with $S$ is not measured here.
 <!-- observation-2:end -->
 <!-- observation-3:start -->
+3. **OPG Rank Honesty**: With $N=2$ subjects, `SubjectScoreOuterProduct` has mathematical rank $\le 2$ in a 3-dimensional parameter space. Rather than silently regularizing, MANTRA reports `not_positive_definite: numerical failure: matrix is not numerically positive definite`, preserving strict diagnostic honesty.
 <!-- observation-3:end -->
 
 ---

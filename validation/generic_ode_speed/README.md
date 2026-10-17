@@ -628,6 +628,15 @@ the oracle by factor, with the policy's `deriv_atol_factor` set for each row and
 (`generic_ode_error_by_derivative_atol_factor` in that file; `reports/deriv_atol_oracle_error.json`):
 
 <!-- deriv-atol-oracle:start -->
+| factor (derivative atol) | value | gradient | Hessian | third | inside the bounds? |
+|---|---:|---:|---:|---:|---|
+| 1 (1e-10, every earlier build) | 7.3e-10 | 9.1e-9 | 5.6e-8 | 8.1e-8 | yes, margin 11.0x |
+| 10 (1e-9) | 1.6e-9 | 2.0e-8 | 1.2e-7 | 1.8e-7 | yes, margin 5.0x |
+| 30 (3e-9) | 2.2e-9 | 2.7e-8 | 1.8e-7 | 2.5e-7 | yes, margin 3.6x |
+| **100 (1e-8, landed)** | 3.2e-9 | 4.1e-8 | 2.8e-7 | 3.8e-7 | yes, margin 2.4x |
+| 300 (3e-8) | 5.1e-9 | 6.4e-8 | 4.2e-7 | 6.0e-7 | yes, margin 1.5x |
+| 1000 (1e-7) | 9.1e-9 | 1.1e-7 | 8.1e-7 | 1.1e-6 | **no: gradient, third over the bound** |
+| bound | 1.0e-8 | 1.0e-7 | 1.0e-6 | 1.0e-6 |  |
 <!-- deriv-atol-oracle:end -->
 
 The errors grow smoothly, about a factor of 10 from factor 1 to 1e3, **including the value slot**: the derivative weights enter the same

@@ -48,21 +48,45 @@ Every number in the four tables below is the output of the `manifold_validation`
 ### 1. Ordered Simplex Step-Size Convergence ($T_{max} = 24.0, K = 4$)
 
 <!-- ordered-simplex:start -->
+| Step Size $h$ | Max Jacobian Error vs. Oracle | Max Hessian Error vs. Oracle |
+|:---:|:---:|:---:|
+| $1.0 \times 10^{-2}$ | $1.57 \times 10^{-5}$ | $1.19 \times 10^{-5}$ |
+| $1.0 \times 10^{-3}$ | $1.57 \times 10^{-7}$ | $1.16 \times 10^{-7}$ |
+| $1.0 \times 10^{-4}$ | $1.57 \times 10^{-9}$ | $1.62 \times 10^{-7}$ |
+| $1.0 \times 10^{-5}$ | $1.72 \times 10^{-10}$ | $1.55 \times 10^{-5}$ |
+| $1.0 \times 10^{-6}$ | $1.38 \times 10^{-9}$ | $1.74 \times 10^{-3}$ |
 <!-- ordered-simplex:end -->
 
 ### 2. Probability Simplex Step-Size Convergence ($K = 3$)
 
 <!-- probability-simplex:start -->
+| Step Size $h$ | Max Jacobian Error vs. Oracle |
+|:---:|:---:|
+| $1.0 \times 10^{-2}$ | $2.00 \times 10^{-6}$ |
+| $1.0 \times 10^{-3}$ | $2.00 \times 10^{-8}$ |
+| $1.0 \times 10^{-4}$ | $2.00 \times 10^{-10}$ |
+| $1.0 \times 10^{-5}$ | $5.37 \times 10^{-12}$ |
+| $1.0 \times 10^{-6}$ | $2.42 \times 10^{-11}$ |
+| $1.0 \times 10^{-7}$ | $2.26 \times 10^{-10}$ |
 <!-- probability-simplex:end -->
 
 ### 3. Adversarial Retraction Boundary Stress ($|v| \ge 10^4$)
 
 <!-- retraction-stress:start -->
+| Adversarial Perturbation | Minimum Increment $\Delta_{min}$ | Normalized Margin $\mu$ | Boundary Valid? |
+|:---:|:---:|:---:|:---:|
+| Tangent $[+10^4, -10^4, +10^4, -10^4]$ | $2.40 \times 10^{-11}$ | $5.00 \times 10^{-12}$ | **PASS** (interior preserved) |
+| Tangent $[-10^4, +10^4, -10^4, +10^4]$ | $2.40 \times 10^{-11}$ | $5.00 \times 10^{-12}$ | **PASS** (interior preserved) |
+| Tangent $[+10^5, +10^5, +10^5, +10^5]$ | $2.40 \times 10^{-11}$ | $5.00 \times 10^{-12}$ | **PASS** (interior preserved) |
+| Tangent $[-10^5, -10^5, -10^5, -10^5]$ | $2.40 \times 10^{-11}$ | $5.00 \times 10^{-12}$ | **PASS** (interior preserved) |
 <!-- retraction-stress:end -->
 
 ### 4. Vector Transport Isometry
 
 <!-- transport:start -->
+- Metric $G_x$ inner product: $-3.838200000000$
+- Metric $G_y$ transported inner product: $-3.838200000000$
+- **Isometry Error:** $0.00 \times 10^0$ (exact to $< 10^{-14}$)
 <!-- transport:end -->
 
 ---

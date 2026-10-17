@@ -1,0 +1,166 @@
+{
+ "model": "fixtures/one_compartment_oral.model.json",
+ "events": "fixtures/one_compartment_oral.events.json",
+ "subjects": 2,
+ "parameters": [
+  "log_CL",
+  "log_V",
+  "log_Ka"
+ ],
+ "monte_carlo": {
+  "samples": 50,
+  "seed": 20260904
+ },
+ "metrics": [
+  {
+   "kind": "individual_expected_fim_at_eta_zero",
+   "label": "Expected at $\\eta=0$",
+   "chart": "log-positive",
+   "expectation": "continuous observation model at eta=0",
+   "random_effect_treatment": "conditional point eta=0; no marginalization",
+   "factorization_status": "spd_cholesky",
+   "diagonal": [
+    452.79895622365814,
+    506.2453628663076,
+    166.2215836030607
+   ],
+   "values": [
+    [
+     452.79895622365814,
+     2.1452022393218897,
+     33.824659514873645
+    ],
+    [
+     2.1452022393218737,
+     506.2453628663076,
+     -251.88974560062906
+    ],
+    [
+     33.82465951487366,
+     -251.88974560062906,
+     166.2215836030607
+    ]
+   ]
+  },
+  {
+   "kind": "conditional_gauss_newton",
+   "label": "Conditional Gauss-Newton",
+   "chart": "log-positive",
+   "expectation": "continuous observation model at each subject's conditional mode",
+   "random_effect_treatment": "conditional point at subject-specific MAP eta estimate (Gauss-Newton curvature; ignores the implicit theta-dependence of the mode and the Laplace log-determinant correction)",
+   "factorization_status": "spd_cholesky",
+   "diagonal": [
+    426.54432085205025,
+    503.4657218626028,
+    170.96009054140058
+   ],
+   "values": [
+    [
+     426.54432085205025,
+     13.634446472908133,
+     31.204683944335656
+    ],
+    [
+     13.634446472908134,
+     503.4657218626028,
+     -256.0275441181566
+    ],
+    [
+     31.20468394433566,
+     -256.0275441181566,
+     170.96009054140058
+    ]
+   ]
+  },
+  {
+   "kind": "population_observed_hessian",
+   "label": "Population Observed Hessian",
+   "chart": "log-positive",
+   "expectation": "none - observed information at the realized data and current fixed-effect point",
+   "random_effect_treatment": "marginalized via Laplace approximation; conditional mode differentiated exactly via the implicit function theorem (issue #27), including the log-determinant term's exact theta-sensitivity - no finite differencing anywhere in this quantity",
+   "factorization_status": "spd_cholesky",
+   "diagonal": [
+    21.044259157834972,
+    18.9013504977758,
+    9.358038541263369
+   ],
+   "values": [
+    [
+     21.044259157834972,
+     -1.4854284793974664,
+     0.8088987135115404
+    ],
+    [
+     -1.4854284793974664,
+     18.9013504977758,
+     -2.832158702012223
+    ],
+    [
+     0.8088987135115404,
+     -2.832158702012223,
+     9.358038541263369
+    ]
+   ]
+  },
+  {
+   "kind": "subject_score_outer_product",
+   "label": "Subject Score OPG",
+   "chart": "log-positive",
+   "expectation": "none - empirical outer-product-of-gradients (sandwich/OPG) estimator at the realized data",
+   "random_effect_treatment": "marginalized via Laplace approximation; conditional mode differentiated exactly via the implicit function theorem (issue #27), including the log-determinant term's exact theta-sensitivity (same total-derivative treatment as the observed Hessian) - no finite differencing anywhere in this quantity",
+   "factorization_status": "not_positive_definite: numerical failure: matrix is not numerically positive definite",
+   "diagonal": [
+    0.3810342057910529,
+    0.8612537957366591,
+    0.3478708241731797
+   ],
+   "values": [
+    [
+     0.3810342057910529,
+     0.4101627546635859,
+     -0.35024542660000924
+    ],
+    [
+     0.4101627546635859,
+     0.8612537957366591,
+     -0.2727024476622713
+    ],
+    [
+     -0.35024542660000924,
+     -0.2727024476622713,
+     0.3478708241731797
+    ]
+   ]
+  },
+  {
+   "kind": "monte_carlo_expected_fim",
+   "label": "Monte Carlo Expected FIM",
+   "chart": "log-positive",
+   "expectation": "Monte Carlo expectation over 50 stochastic population data realizations: E_{Y ~ p(Y|theta)} [ score score^T ]",
+   "random_effect_treatment": "marginalized via Laplace approximation per replicate; conditional mode differentiated via implicit function theorem",
+   "factorization_status": "spd_cholesky",
+   "diagonal": [
+    24.893518866459285,
+    14.178171693515,
+    7.5293087651160695
+   ],
+   "values": [
+    [
+     24.893518866459285,
+     -1.20516233477848,
+     3.1510196874202263
+    ],
+    [
+     -1.20516233477848,
+     14.178171693515,
+     -1.8369301804529905
+    ],
+    [
+     3.1510196874202263,
+     -1.8369301804529905,
+     7.5293087651160695
+    ]
+   ]
+  }
+ ]
+}

@@ -1,0 +1,92 @@
+{
+  "atol": 1e-10,
+  "backend": "integrator",
+  "bounds": {
+    "gradient": 1e-7,
+    "hessian": 1e-6,
+    "third": 1e-6,
+    "value": 1e-8
+  },
+  "default_factor": 100.0,
+  "description": "Engine vs independent Jet3 oracle for the generic_ode component of the initial-state scenario, by the policy's deriv_atol_factor (rtol, atol and the bounds unchanged). scaled_error = max |engine - oracle| / (1 + |oracle|) per derivative order; margin = the smallest bound / scaled_error over the four orders.",
+  "head": "b7f448ac8facc7f4cd2ece343f3408c748e7b6a7",
+  "issue": 256,
+  "kernel": "generic_ode",
+  "rows": [
+    {
+      "deriv_atol": 1e-10,
+      "factor": 1.0,
+      "inside_bounds": true,
+      "margin": 11.030790977261082,
+      "scaled_error": {
+        "gradient": 9.065533034407089e-9,
+        "hessian": 5.571734436091176e-8,
+        "third": 8.100358035393792e-8,
+        "value": 7.28490667644839e-10
+      }
+    },
+    {
+      "deriv_atol": 1e-9,
+      "factor": 10.0,
+      "inside_bounds": true,
+      "margin": 5.033813582634789,
+      "scaled_error": {
+        "gradient": 1.9865654211942072e-8,
+        "hessian": 1.1872503910280412e-7,
+        "third": 1.802392459542067e-7,
+        "value": 1.5888975031026796e-9
+      }
+    },
+    {
+      "deriv_atol": 3e-9,
+      "factor": 30.0,
+      "inside_bounds": true,
+      "margin": 3.6422561243307143,
+      "scaled_error": {
+        "gradient": 2.7455510152618817e-8,
+        "hessian": 1.805640764628445e-7,
+        "third": 2.5202667456660265e-7,
+        "value": 2.1914079877980646e-9
+      }
+    },
+    {
+      "deriv_atol": 1e-8,
+      "factor": 100.0,
+      "inside_bounds": true,
+      "margin": 2.45742990208638,
+      "scaled_error": {
+        "gradient": 4.06929206465255e-8,
+        "hessian": 2.8145410869663785e-7,
+        "third": 3.798119991751004e-7,
+        "value": 3.2403077426503485e-9
+      }
+    },
+    {
+      "deriv_atol": 3.0000000000000004e-8,
+      "factor": 300.0,
+      "inside_bounds": true,
+      "margin": 1.5746387168203992,
+      "scaled_error": {
+        "gradient": 6.35066310333876e-8,
+        "hessian": 4.2371698666390375e-7,
+        "third": 5.993451164031849e-7,
+        "value": 5.051364754651094e-9
+      }
+    },
+    {
+      "deriv_atol": 1.0000000000000001e-7,
+      "factor": 1000.0,
+      "inside_bounds": false,
+      "margin": 0.8738481921442246,
+      "scaled_error": {
+        "gradient": 1.1443635278871809e-7,
+        "hessian": 8.063547442766158e-7,
+        "third": 1.0863223130953097e-6,
+        "value": 9.113064557045706e-9
+      }
+    }
+  ],
+  "rtol": 1e-8,
+  "scenario": "baseline + dose + full and partial reset",
+  "working_tree_dirty": false
+}

@@ -78,7 +78,10 @@ def run(root, recipe):
     code = subprocess.run(["just", recipe], cwd=root).returncode
     if code != 0:
         return {"recipe": recipe, "ok": False, "exit": code}
-    subprocess.run([sys.executable, str(root / "validation/scripts/render_all.py"), str(root)], cwd=root, check=True)
+    # A page that cannot be rendered yet (another recipe's report is not written, or a renderer's
+    # assertion says the rerun contradicts the page) is reported at the end, not a reason to lose
+    # this recipe's reports: they are already written, and `just check-renders` is the gate.
+    rendered = subprocess.run([sys.executable, str(root / "validation/scripts/render_all.py"), str(root)], cwd=root).returncode == 0
     seconds = round(time.monotonic() - started, 1)
     after = snapshot(root)
     written = sorted(path for path, mtime in after.items() if before.get(path) != mtime and evidence_age.is_report(path))
@@ -97,7 +100,7 @@ def run(root, recipe):
     recipes = load(root / RECIPES, {"recipes": {}})
     recipes["recipes"][recipe] = {"reports": written, "seconds": seconds, "head": head}
     (root / RECIPES).write_text(json.dumps(recipes, indent=1, sort_keys=True) + "\n")
-    return {"recipe": recipe, "ok": True, "reports": len(written), "seconds": seconds}
+    return {"recipe": recipe, "ok": True, "reports": len(written), "seconds": seconds, "rendered": rendered}
 
 
 def stale(root, threshold):
@@ -142,10 +145,11 @@ def main():
         if not outcome["ok"] and not arguments.keep_going:
             break
     failed = [o for o in outcomes if not o["ok"]]
+    unrendered = [o for o in outcomes if o["ok"] and not o["rendered"]]
     for outcome in outcomes:
-        print(f"{'ok  ' if outcome['ok'] else 'FAIL'} {outcome['recipe']}" + (f" ({outcome['reports']} reports, {outcome['seconds']} s)" if outcome["ok"] else f" (exit {outcome['exit']})"))
-    if failed:
-        sys.exit(f"{len(failed)} recipe(s) failed")
+        print(f"{'ok  ' if outcome['ok'] else 'FAIL'} {outcome['recipe']}" + (f" ({outcome['reports']} reports, {outcome['seconds']} s{'' if outcome['rendered'] else ', PAGES NOT RENDERED'})" if outcome["ok"] else f" (exit {outcome['exit']})"))
+    if failed or unrendered:
+        sys.exit(f"{len(failed)} recipe(s) failed, {len(unrendered)} left pages unrendered (run `just render` and read the renderer's message)")
 
 
 if __name__ == "__main__":

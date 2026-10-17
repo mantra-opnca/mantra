@@ -1,0 +1,140 @@
+{
+  "issue": 38,
+  "ordered_simplex": {
+    "max_time": 24.0,
+    "rows": [
+      {
+        "h": 0.01,
+        "max_hessian_error": 0.000011899552892380427,
+        "max_jacobian_error": 0.00001566329525060084
+      },
+      {
+        "h": 0.001,
+        "max_hessian_error": 1.1559241830383371e-7,
+        "max_jacobian_error": 1.566336513825206e-7
+      },
+      {
+        "h": 0.0001,
+        "max_hessian_error": 1.6237057332002536e-7,
+        "max_jacobian_error": 1.5652488194461966e-9
+      },
+      {
+        "h": 0.00001,
+        "max_hessian_error": 0.00001550519967480346,
+        "max_jacobian_error": 1.7180923350679222e-10
+      },
+      {
+        "h": 1e-6,
+        "max_hessian_error": 0.0017430880713315,
+        "max_jacobian_error": 1.3795897757518105e-9
+      }
+    ],
+    "times": [
+      1.0,
+      3.5,
+      7.0,
+      12.0
+    ]
+  },
+  "probability_simplex": {
+    "rows": [
+      {
+        "h": 0.01,
+        "max_jacobian_error": 2.000605902663377e-6
+      },
+      {
+        "h": 0.001,
+        "max_jacobian_error": 2.0006262813065945e-8
+      },
+      {
+        "h": 0.0001,
+        "max_jacobian_error": 2.0021712066053965e-10
+      },
+      {
+        "h": 0.00001,
+        "max_jacobian_error": 5.373007594400292e-12
+      },
+      {
+        "h": 1e-6,
+        "max_jacobian_error": 2.4173579804553924e-11
+      },
+      {
+        "h": 1e-7,
+        "max_jacobian_error": 2.256266007361063e-10
+      }
+    ]
+  },
+  "product_manifold": {
+    "healthy": {
+      "has_critical": false,
+      "has_warning": false,
+      "min_normalized_margin": 0.3333333333333333
+    },
+    "stressed": {
+      "has_critical": true,
+      "has_warning": true,
+      "messages": [
+        "CRITICAL: factor_0 (log_positive) is dangerously close to boundary (margin=9.9990e-5, dist=1.00e-4) - min positive value = 1.00e-4",
+        "CRITICAL: factor_1 (bounded) is dangerously close to boundary (margin=4.0000e-4, dist=2.00e-4) - min bound distance = 2.00e-4",
+        "CRITICAL: factor_2 (ordered_simplex) is dangerously close to boundary (margin=1.6667e-5, dist=1.00e-4) - min increment = 1.00e-4, margin = 0.0000",
+        "CRITICAL: factor_3 (probability_simplex) is dangerously close to boundary (margin=3.0000e-5, dist=1.00e-5) - min probability = 1.00e-5, margin = 0.0000",
+        "CRITICAL: factor_4 (spd_cholesky) is dangerously close to boundary (margin=5.0003e-5, dist=1.00e-4) - min_eval = 1.00e-4, max_eval = 2.00e0, ratio = 5.00e-5"
+      ],
+      "min_normalized_margin": 0.000016666666666627823
+    }
+  },
+  "retraction_stress": {
+    "rows": [
+      {
+        "min_increment": 2.3998580900297384e-11,
+        "normalized_margin": 4.999704354228622e-12,
+        "tangent": [
+          10000.0,
+          -10000.0,
+          10000.0,
+          -10000.0
+        ],
+        "valid_interior": true
+      },
+      {
+        "min_increment": 2.3999999999927998e-11,
+        "normalized_margin": 4.999999999985e-12,
+        "tangent": [
+          -10000.0,
+          10000.0,
+          -10000.0,
+          10000.0
+        ],
+        "valid_interior": true
+      },
+      {
+        "min_increment": 2.4002133613976184e-11,
+        "normalized_margin": 5.000444502911705e-12,
+        "tangent": [
+          100000.0,
+          100000.0,
+          100000.0,
+          100000.0
+        ],
+        "valid_interior": true
+      },
+      {
+        "min_increment": 2.3999999999903996e-11,
+        "normalized_margin": 4.999999999979999e-12,
+        "tangent": [
+          -100000.0,
+          -100000.0,
+          -100000.0,
+          -100000.0
+        ],
+        "valid_interior": true
+      }
+    ]
+  },
+  "vector_transport": {
+    "inner_product_at_x": -3.8382000000000005,
+    "inner_product_at_y_transported": -3.8382000000000005,
+    "isometry_error": 0.0,
+    "within_1e_14": true
+  }
+}

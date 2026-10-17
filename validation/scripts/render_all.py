@@ -9,8 +9,10 @@ cannot state what its report does not. This is the one place those scripts are l
 `just check-renders` (part of `just check`) runs it with `--check`, `just validation` runs it in
 write mode just before its gate, and after an on-demand study, `just render` brings its pages up
 to date. A registry entry has `script` (under `validation/scripts/`, or a path under `validation/`),
-`args` (e.g. `--mode full`) and `write` (false for a script whose write mode runs a study: its own
-recipe writes it, and only its check is run here).
+`args` (e.g. `--mode full`), `write` (false for a script whose write mode runs a study: its own
+recipe writes it, and only its check is run here) and `needs` (reports, relative to the root, that an
+on-demand study writes: in write mode the renderer waits for its first run, and `--check` fails on a
+missing one).
 
 `--list-unregistered` names each `render_*.py` the registry misses, and `--check` fails on it too,
 so a new renderer cannot go unrun. The scripts run in parallel (they are independent and fast).
@@ -73,6 +75,11 @@ def main():
     if missing:
         sys.exit("renderers not in validation/renderers.json: " + ", ".join(missing))
     todo = [entry for entry in registry if arguments.check or entry.get("write", True)]
+    if not arguments.check:
+        waiting = [entry for entry in todo if not all((root / need).is_file() for need in entry.get("needs", []))]
+        todo = [entry for entry in todo if entry not in waiting]
+        for entry in waiting:
+            print(f"render_all: {entry['script']} waits for its first run ({', '.join(entry['needs'])})")
     failures = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=min(8, os.cpu_count() or 1)) as pool:
         for script, code, message in pool.map(lambda entry: run(root, entry, arguments.check), todo):

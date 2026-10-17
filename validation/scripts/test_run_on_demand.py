@@ -60,6 +60,17 @@ class RunOnDemand(unittest.TestCase):
         recipes = json.loads((self.root / "validation/recipes.json").read_text())["recipes"]
         self.assertEqual(recipes["study"]["reports"], ["validation/x/reports/a.json"])
 
+    def test_a_page_that_will_not_render_is_reported_and_the_reports_are_still_recorded(self):
+        (self.root / "validation" / "scripts" / "render_stub.py").write_text("import sys\nsys.exit('contradicts the page')\n")
+        (self.root / "validation" / "renderers.json").write_text('[{"script": "render_stub.py", "args": [], "write": true}]\n')
+        git(self.root, "add", "-A")
+        git(self.root, "commit", "-q", "-m", "renderer")
+        done = self.run_on_demand("study")
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("PAGES NOT RENDERED", done.stdout)
+        provenance = json.loads((self.root / "validation/provenance.json").read_text())
+        self.assertIn("validation/x/reports/a.json", provenance["reports"])
+
     def test_a_tree_with_uncommitted_code_is_refused(self):
         script = self.root / "validation" / "scripts" / "render_all.py"
         script.write_text(script.read_text() + "\n# edited\n")
