@@ -32,17 +32,18 @@ fn a_transition_starts_from_a_finite_value() {
         )
     };
     for from in [f64::NAN, f64::INFINITY] {
-        let error = build(
+        let result = build(
             &poisson(),
             &[LagTransition {
                 from,
                 to: poisson(),
             }],
             None,
-        )
-        .err()
-        .expect("a non-finite `from` is refused")
-        .to_string();
+        );
+        let Err(error) = result else {
+            panic!("a non-finite `from` is refused");
+        };
+        let error = error.to_string();
         assert!(
             error.contains("a transition's `from` value must be finite"),
             "{error}"

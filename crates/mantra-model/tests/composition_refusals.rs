@@ -56,8 +56,7 @@ fn run(
 
 fn refusal(document: &Value, children: &BTreeMap<String, Value>) -> String {
     run(document, children)
-        .err()
-        .expect("the composition must be refused")
+        .expect_err("the composition must be refused")
         .to_string()
 }
 
@@ -85,8 +84,7 @@ fn alone(package: &ModelPackage) -> (ModelComposition, BTreeMap<String, ModelPac
 fn alone_refusal(package: &ModelPackage) -> String {
     let (document, packages) = alone(package);
     flatten(&document, &packages)
-        .err()
-        .expect("the child must be refused")
+        .expect_err("the child must be refused")
         .to_string()
 }
 

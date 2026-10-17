@@ -863,6 +863,13 @@ mod tests {
         );
     }
 
+    fn refused<T>(result: Result<T>) -> MantraError {
+        match result {
+            Err(error) => error,
+            Ok(_) => panic!("the kind must be refused"),
+        }
+    }
+
     #[test]
     fn kinds_that_cannot_be_terms_are_refused_by_name() {
         let hidden = likelihood_parts(&ObservationLikelihood::HiddenMarkovLikelihood {
@@ -870,9 +877,8 @@ mod tests {
             initial: vec![],
             transitions: vec![],
             transition_rates: vec![],
-        })
-        .err()
-        .expect("a hidden Markov chain is not a per-record term");
+        });
+        let hidden = refused(hidden);
         assert!(
             hidden.to_string().contains(
                 "a hidden_markov_likelihood cannot be an aggregate term: it is scored at subject level"
@@ -881,18 +887,16 @@ mod tests {
         );
         let nested = likelihood_parts(&ObservationLikelihood::AggregateLikelihood {
             terms: vec![term("a", value(), additive(), None)],
-        })
-        .err()
-        .expect("a nested aggregate is refused");
+        });
+        let nested = refused(nested);
         assert!(
             nested
                 .to_string()
                 .contains("an aggregate_likelihood cannot be an aggregate term"),
             "{nested}"
         );
-        let other = likelihood_parts(&ObservationLikelihood::Poisson)
-            .err()
-            .expect("a convenience kind is refused");
+        let other = likelihood_parts(&ObservationLikelihood::Poisson);
+        let other = refused(other);
         assert!(
             other
                 .to_string()

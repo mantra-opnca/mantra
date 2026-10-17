@@ -33,10 +33,10 @@ fn point_mass(value: f64, weight: Value) -> Value {
 }
 
 fn message(components: &[MixedComponent]) -> String {
-    build(components)
-        .err()
-        .expect("the mixture must be refused")
-        .to_string()
+    match build(components) {
+        Err(error) => error.to_string(),
+        Ok(_) => panic!("the mixture must be refused"),
+    }
 }
 
 fn parameter(id: &str, domain: ParameterDomain, role: ParameterRole) -> PopulationParameter {
