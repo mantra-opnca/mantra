@@ -391,6 +391,168 @@ mod tests {
     }
 
     #[test]
+    fn normal_pdf_matches_its_closed_form_at_known_points() {
+        // phi(0) = 1/sqrt(2 pi); phi(1) = exp(-1/2)/sqrt(2 pi); symmetric in z.
+        let c = 1.0 / (2.0 * std::f64::consts::PI).sqrt();
+        assert!((reference_normal_pdf(0.0) - c).abs() < 1e-16);
+        assert!((reference_normal_pdf(1.0) - c * (-0.5f64).exp()).abs() < 1e-16);
+        assert_eq!(reference_normal_pdf(-2.0), reference_normal_pdf(2.0));
+    }
+
+    #[test]
+    fn simpson_rounds_an_odd_interval_count_up_and_integrates_on_an_offset_interval() {
+        // The integral of phi over [0, 8] is 1/2 (erf closed form), and an odd count of 1001
+        // intervals is evaluated as 1002: both give the same value to the quadrature's accuracy.
+        let half = reference_simpson_normal_expectation_on_interval(|_| 1.0, 0.0, 8.0, 1001);
+        assert!((half - 0.5).abs() < 1e-10, "{half}");
+        let even = reference_simpson_normal_expectation_on_interval(|_| 1.0, 0.0, 8.0, 1002);
+        assert_eq!(half, even);
+        // E[Z; Z > 0] = phi(0) = 1/sqrt(2 pi).
+        let first = reference_simpson_normal_expectation_on_interval(|z| z, 0.0, 8.0, 2000);
+        assert!((first - 0.398_942_280_401_432_7).abs() < 1e-10, "{first}");
+    }
+
+    #[test]
+    fn bounded_retraction_is_the_logistic_map_on_both_sides_of_zero() {
+        // theta = 0 is the midpoint of any interval.
+        assert_eq!(reference_bounded_retraction(0.0, 2.0, 6.0), 4.0);
+        // theta = ln 3 gives s = 3/4, theta = -ln 3 gives s = 1/4 (the negative-theta branch).
+        let up = reference_bounded_retraction(3.0f64.ln(), 2.0, 6.0);
+        let down = reference_bounded_retraction(-(3.0f64.ln()), 2.0, 6.0);
+        assert!((up - 5.0).abs() < 1e-14, "{up}");
+        assert!((down - 3.0).abs() < 1e-14, "{down}");
+        // Very negative theta must not overflow: it saturates at the lower bound.
+        let far = reference_bounded_retraction(-800.0, 2.0, 6.0);
+        assert!((far - 2.0).abs() < 1e-300);
+    }
+
+    #[test]
+    fn bounded_coordinate_is_the_logit_of_the_relative_position_and_refuses_the_bounds() {
+        // (p - L)/(U - p) = 3 at p = 5 on [2, 6].
+        let theta = reference_bounded_to_coordinate(5.0, 2.0, 6.0).unwrap();
+        assert!((theta - 3.0f64.ln()).abs() < 1e-14);
+        let back = reference_bounded_retraction(theta, 2.0, 6.0);
+        assert!((back - 5.0).abs() < 1e-13);
+        for value in [2.0, 6.0, 1.0, 7.0] {
+            let error = reference_bounded_to_coordinate(value, 2.0, 6.0).unwrap_err();
+            assert_eq!(error, format!("value {value} outside bounds (2, 6)"));
+        }
+    }
+
+    #[test]
+    fn simpson_moments_collapse_to_the_typical_value_without_variability() {
+        let (mean, variance, cv) =
+            reference_bounded_moments_simpson(0.25, 0.0, 0.0, 1.0, 200).unwrap();
+        assert!((mean - 0.25).abs() < 1e-12, "{mean}");
+        assert!(variance < 1e-12, "{variance}");
+        assert!(cv < 1e-4, "{cv}");
+        // The error path carries the coordinate error.
+        let error = reference_bounded_moments_simpson(1.0, 0.3, 0.0, 1.0, 200).unwrap_err();
+        assert!(error.contains("outside bounds"), "{error}");
+    }
+
+    #[test]
+    fn simpson_moments_follow_the_delta_method_for_small_variability() {
+        // p = expit(theta + omega z): Var(p) = (p0 (1 - p0) omega)^2 to first order, and the mean
+        // is p0 up to the second-order term p0 (1 - p0)(1 - 2 p0) omega^2 / 2 (zero at p0 = 1/2).
+        let omega = 0.02;
+        let (mean, variance, cv) =
+            reference_bounded_moments_simpson(0.5, omega, 0.0, 1.0, 4000).unwrap();
+        assert!((mean - 0.5).abs() < 1e-12, "{mean}");
+        let expected_sd = 0.25 * omega;
+        assert!(
+            (variance.sqrt() / expected_sd - 1.0).abs() < 1e-3,
+            "{}",
+            variance.sqrt()
+        );
+        assert!((cv - 100.0 * expected_sd / 0.5).abs() < 0.01, "{cv}");
+    }
+
+    #[test]
+    fn monte_carlo_moments_are_seeded_and_use_exactly_the_requested_number_of_draws() {
+        let a = reference_bounded_moments_monte_carlo(0.5, 0.3, 0.0, 1.0, 1001, 7).unwrap();
+        let b = reference_bounded_moments_monte_carlo(0.5, 0.3, 0.0, 1.0, 1001, 7).unwrap();
+        let c = reference_bounded_moments_monte_carlo(0.5, 0.3, 0.0, 1.0, 1001, 8).unwrap();
+        assert_eq!(a, b, "the same seed must give the same draws");
+        assert_ne!(a.0, c.0, "another seed must give other draws");
+        // The standard error is sd / sqrt(n) of exactly 1001 draws (the odd pair's second member
+        // is dropped, not kept).
+        let (_, variance, _, se) = a;
+        assert!((se - (variance / 1001.0).sqrt()).abs() < 1e-15);
+        let error = reference_bounded_moments_monte_carlo(0.0, 0.3, 0.0, 1.0, 10, 1).unwrap_err();
+        assert!(error.contains("outside bounds"), "{error}");
+    }
+
+    #[test]
+    fn shash_rao_score_refuses_too_few_or_constant_samples() {
+        let few = reference_shash_rao_score(&[0.1, 0.2], 100).unwrap_err();
+        assert_eq!(few, "at least 3 EBEs are required for the SHASH Rao score");
+        let constant = reference_shash_rao_score(&[0.5, 0.5, 0.5], 100).unwrap_err();
+        assert_eq!(
+            constant,
+            "SHASH Rao score requires nonzero finite Gaussian MLE scale"
+        );
+    }
+
+    #[test]
+    fn shash_rao_scores_vanish_for_a_sample_symmetric_about_its_mean() {
+        // epsilon_score is odd in z, so a sample symmetric about its mean has zero epsilon score;
+        // tau_score is even, so the tau score is the sum of 1 - z asinh(z) z^3/sqrt(1+z^2).
+        let sample = [-2.0, -0.5, 0.0, 0.5, 2.0];
+        let (score_epsilon, score_tau, _, _, statistic) =
+            reference_shash_rao_score(&sample, 4000).unwrap();
+        assert!(score_epsilon.abs() < 1e-12, "{score_epsilon}");
+        let mle_sd = (sample.iter().map(|x| x * x).sum::<f64>() / 5.0).sqrt();
+        let expected_tau: f64 = sample
+            .iter()
+            .map(|x| {
+                let z = x / mle_sd;
+                1.0 - z.asinh() * z.powi(3) / (1.0 + z * z).sqrt()
+            })
+            .sum();
+        assert!((score_tau - expected_tau).abs() < 1e-12, "{score_tau}");
+        assert!(statistic > 0.0);
+    }
+
+    #[test]
+    fn shash_nll_is_the_gaussian_nll_at_zero_skew_and_unit_tail_weight() {
+        // epsilon = 0, delta = 1: z = r, so the SHASH density is the N(mu, sigma^2) density.
+        let etas = [0.3, -0.8, 1.4, 0.0];
+        let (mu, sigma): (f64, f64) = (0.2, 0.9);
+        let gaussian: f64 = etas
+            .iter()
+            .map(|e| {
+                0.5 * (2.0 * std::f64::consts::PI).ln()
+                    + sigma.ln()
+                    + 0.5 * ((e - mu) / sigma).powi(2)
+            })
+            .sum();
+        let nll = reference_shash_nll(mu, sigma, 0.0, 1.0, &etas);
+        assert!((nll - gaussian).abs() < 1e-12, "{nll} vs {gaussian}");
+        // A scale or tail weight at or below the floor is the penalty value, not an NLL.
+        assert_eq!(reference_shash_nll(mu, 1e-6, 0.0, 1.0, &etas), 1e12);
+        assert_eq!(reference_shash_nll(mu, sigma, 0.0, 1e-6, &etas), 1e12);
+    }
+
+    #[test]
+    fn golden_section_fit_returns_its_own_nll_and_improves_on_the_gaussian_start() {
+        // A right-skewed sample: the fit has to move epsilon off zero.
+        let etas = [-0.9, -0.7, -0.6, -0.4, -0.3, -0.1, 0.0, 0.2, 0.6, 1.3, 2.4];
+        let (mu, sigma, eps, del, min_nll) = reference_fit_shash_golden_section(&etas);
+        assert_eq!(min_nll, reference_shash_nll(mu, sigma, eps, del, &etas));
+        let n = etas.len() as f64;
+        let mean = etas.iter().sum::<f64>() / n;
+        let sd = (etas.iter().map(|e| (e - mean).powi(2)).sum::<f64>() / (n - 1.0)).sqrt();
+        let start = reference_shash_nll(mean, sd, 0.0, 1.0, &etas);
+        assert!(
+            min_nll < start,
+            "{min_nll} must beat the Gaussian start {start}"
+        );
+        assert!(sigma > 0.0 && del > 0.0);
+        assert!(eps.abs() > 0.05, "skewed data must move epsilon: {eps}");
+    }
+
+    #[test]
     fn shash_rao_information_is_positive_after_nuisance_adjustment() {
         let sample = [-1.2, -0.7, -0.2, 0.1, 0.5, 0.9, 1.6];
         let (_, _, information_epsilon, information_tau, statistic) =

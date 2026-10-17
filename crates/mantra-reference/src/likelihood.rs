@@ -1203,4 +1203,709 @@ mod tests {
         assert!((d3_ana - d3_fd).abs() < 1e-3);
         assert!((d4_ana - d4_fd).abs() < 1e-2);
     }
+
+    // ---- closed-form and hand-computed checks of the reference oracles (issue #174) -----------
+
+    fn sid(name: &str) -> SemanticId {
+        SemanticId(name.into())
+    }
+
+    fn num(value: f64) -> Expression {
+        Expression::Constant { value }
+    }
+
+    fn boxed(expression: Expression) -> Box<Expression> {
+        Box::new(expression)
+    }
+
+    fn eval_at(expression: &Expression, pred: f64) -> std::result::Result<f64, String> {
+        reference_evaluate_expression(
+            expression,
+            pred,
+            Some(2.0),
+            CensoringLimits::NONE,
+            &BTreeMap::new(),
+        )
+    }
+
+    #[test]
+    fn normal_cdf_saturates_at_the_tails_and_matches_published_values() {
+        assert!(reference_normal_cdf(f64::NAN).is_nan());
+        assert_eq!(reference_normal_cdf(37.0), 1.0);
+        assert_eq!(reference_normal_cdf(-37.0), 0.0);
+        // Phi(-5), Phi(-10) (continued-fraction tail) and Phi(2.6) (series branch) to 1e-11 relative.
+        for (z, expected) in [
+            (-5.0, 2.866_515_718_791_939e-7),
+            (-10.0, 7.619_853_024_160_527e-24),
+            (-2.6, 4.661_188_023_718_743e-3),
+            (2.6, 0.995_338_811_976_281_3),
+        ] {
+            let value = reference_normal_cdf(z);
+            assert!(
+                (value / expected - 1.0).abs() < 1e-11,
+                "Phi({z}) = {value:e}, expected {expected:e}"
+            );
+        }
+        // The upper tail is the complement of the lower one.
+        let upper = reference_normal_cdf(5.0);
+        assert!(
+            (upper - (1.0 - 2.866_515_718_791_939e-7)).abs() < 1e-15,
+            "{upper}"
+        );
+    }
+
+    #[test]
+    fn standard_normal_pdf_and_ln_gamma_match_closed_forms() {
+        let c = 1.0 / (2.0 * PI).sqrt();
+        assert!((reference_standard_normal_pdf(0.0) - c).abs() < 1e-16);
+        assert!((reference_standard_normal_pdf(2.0) - c * (-2.0f64).exp()).abs() < 1e-16);
+        // Gamma(1/2) = sqrt(pi); Gamma(10) = 9! = 362880; non-positive arguments are NaN.
+        assert!((reference_ln_gamma(0.5) - 0.5 * PI.ln()).abs() < 1e-12);
+        assert!((reference_ln_gamma(10.0) - 362_880.0f64.ln()).abs() < 1e-11);
+        assert!(reference_ln_gamma(0.0).is_nan());
+        assert!(reference_ln_gamma(-1.5).is_nan());
+    }
+
+    #[test]
+    fn omega_leaf_value_is_the_cell_variance_sd_or_correlation() {
+        use mantra_model::OmegaForm::{Sd, Variance};
+        let covariance = vec![vec![4.0, 1.2], vec![1.2, 9.0]];
+        assert_eq!(
+            reference_omega_leaf_value(&covariance, 0, 0, Variance),
+            Ok(4.0)
+        );
+        assert_eq!(
+            reference_omega_leaf_value(&covariance, 1, 0, Variance),
+            Ok(1.2)
+        );
+        assert_eq!(reference_omega_leaf_value(&covariance, 0, 0, Sd), Ok(2.0));
+        assert_eq!(reference_omega_leaf_value(&covariance, 1, 1, Sd), Ok(3.0));
+        // Correlation 1.2 / (2 * 3) = 0.2, symmetric in the cell's two indices.
+        let rho = reference_omega_leaf_value(&covariance, 0, 1, Sd).unwrap();
+        assert!((rho - 0.2).abs() < 1e-15);
+        assert_eq!(
+            reference_omega_leaf_value(&covariance, 1, 0, Sd).unwrap(),
+            rho
+        );
+        let degenerate = vec![vec![0.0, 0.0], vec![0.0, 1.0]];
+        // A zero variance refuses the sd form on the diagonal and in the correlation it enters.
+        for (i, j) in [(0, 0), (0, 1)] {
+            assert_eq!(
+                reference_omega_leaf_value(&degenerate, i, j, Sd),
+                Err("sd form needs positive variances".to_string())
+            );
+        }
+        assert_eq!(reference_omega_leaf_value(&degenerate, 1, 1, Sd), Ok(1.0));
+        // The variance form needs no positivity.
+        assert_eq!(
+            reference_omega_leaf_value(&degenerate, 0, 0, Variance),
+            Ok(0.0)
+        );
+    }
+
+    #[test]
+    fn leaves_read_their_record_or_name_what_is_missing() {
+        let limits = CensoringLimits::new(Some(0.5), Some(9.0));
+        let none = BTreeMap::new();
+        let read = |expression: &Expression, obs, limits, lag| {
+            reference_evaluate_expression_with_lag(expression, 1.25, obs, limits, lag, &none)
+        };
+        let lag = Some(ObservedLag {
+            value: 1.5,
+            dt: 0.25,
+        });
+        assert_eq!(read(&Expression::Prediction, None, limits, None), Ok(1.25));
+        assert_eq!(
+            read(&Expression::Observation, Some(7.0), limits, None),
+            Ok(7.0)
+        );
+        assert_eq!(read(&Expression::Lloq, None, limits, None), Ok(0.5));
+        assert_eq!(read(&Expression::Uloq, None, limits, None), Ok(9.0));
+        assert_eq!(read(&Expression::Lag, None, limits, lag), Ok(1.5));
+        assert_eq!(read(&Expression::Dt, None, limits, lag), Ok(0.25));
+        assert_eq!(read(&Expression::HasLag, None, limits, lag), Ok(1.0));
+        assert_eq!(read(&Expression::HasLag, None, limits, None), Ok(0.0));
+        let none_limits = CensoringLimits::NONE;
+        for (expression, message) in [
+            (
+                Expression::Observation,
+                "observation leaf used but record has no observation",
+            ),
+            (Expression::Lloq, "lloq leaf used but record has no lloq"),
+            (Expression::Uloq, "uloq leaf used but record has no uloq"),
+            (Expression::Lag, "lag leaf used but record has no lag"),
+            (Expression::Dt, "dt leaf used but record has no lag"),
+        ] {
+            assert_eq!(
+                read(&expression, None, none_limits, None),
+                Err(message.to_string())
+            );
+        }
+        // A lag reaches a leaf nested under operators: the recursion forwards it.
+        let nested = Expression::Add {
+            args: vec![Expression::Lag, Expression::Dt],
+        };
+        assert_eq!(read(&nested, None, none_limits, lag), Ok(1.75));
+    }
+
+    #[test]
+    fn parameter_sigma_and_omega_leaves_resolve_through_the_parameter_map() {
+        let block = sid("B");
+        let (a, b) = (sid("A"), sid("Bq"));
+        let cell =
+            |row: &SemanticId, col: &SemanticId| Expression::Omega(boxed_cell(&block, row, col));
+        fn boxed_cell(
+            block: &SemanticId,
+            row: &SemanticId,
+            col: &SemanticId,
+        ) -> Box<mantra_model::OmegaCell> {
+            Box::new(mantra_model::OmegaCell {
+                block: block.clone(),
+                row: row.clone(),
+                col: col.clone(),
+                form: mantra_model::OmegaForm::Variance,
+            })
+        }
+        let synthetic = mantra_model::omega_leaf_synthetic_id(
+            &block,
+            &a,
+            &b,
+            mantra_model::OmegaForm::Variance,
+        );
+        let mut params = BTreeMap::new();
+        params.insert(sid("THETA"), 3.0);
+        params.insert(sid("SIGMA"), 0.3);
+        params.insert(synthetic, 0.75);
+        let eval = |expression: &Expression| {
+            reference_evaluate_expression(expression, 1.0, None, CensoringLimits::NONE, &params)
+        };
+        assert_eq!(eval(&Expression::Fixed { id: sid("THETA") }), Ok(3.0));
+        assert_eq!(
+            eval(&Expression::Fixed { id: sid("MISSING") }),
+            Err("unresolved parameter MISSING".to_string())
+        );
+        let sigma = |form| Expression::Sigma {
+            id: sid("SIGMA"),
+            form,
+        };
+        assert_eq!(eval(&sigma(mantra_model::SigmaForm::Scale)), Ok(0.3));
+        let squared = eval(&sigma(mantra_model::SigmaForm::Variance)).unwrap();
+        assert!((squared - 0.09).abs() < 1e-16);
+        assert_eq!(
+            eval(&Expression::Sigma {
+                id: sid("NOPE"),
+                form: mantra_model::SigmaForm::Scale
+            }),
+            Err("unresolved residual parameter NOPE".to_string())
+        );
+        // A cell is one coordinate whichever way round its two indices are written.
+        assert_eq!(eval(&cell(&a, &b)), Ok(0.75));
+        assert_eq!(eval(&cell(&b, &a)), Ok(0.75));
+        let error = eval(&cell(&a, &a)).unwrap_err();
+        assert!(error.starts_with("unresolved omega cell "), "{error}");
+    }
+
+    #[test]
+    fn arithmetic_operators_evaluate_to_hand_computed_values_and_refuse_domain_errors() {
+        let p = || Expression::Prediction;
+        let sum = Expression::Add {
+            args: vec![p(), num(2.0), num(-0.5)],
+        };
+        assert_eq!(eval_at(&sum, 1.0), Ok(2.5));
+        let product = Expression::Multiply {
+            args: vec![p(), num(3.0), num(-2.0)],
+        };
+        assert_eq!(eval_at(&product, 4.0), Ok(-24.0));
+        let difference = Expression::Subtract {
+            left: boxed(p()),
+            right: boxed(num(10.0)),
+        };
+        assert_eq!(eval_at(&difference, 4.0), Ok(-6.0));
+        let quotient = Expression::Divide {
+            numerator: boxed(num(9.0)),
+            denominator: boxed(p()),
+        };
+        assert_eq!(eval_at(&quotient, 4.0), Ok(2.25));
+        assert_eq!(
+            eval_at(&quotient, 0.0),
+            Err("division by zero in reference expression evaluation".to_string())
+        );
+        let power = Expression::Pow {
+            base: boxed(p()),
+            exponent: boxed(num(3.0)),
+        };
+        assert_eq!(eval_at(&power, 2.0), Ok(8.0));
+        assert_eq!(
+            eval_at(&Expression::Negate { arg: boxed(p()) }, 2.0),
+            Ok(-2.0)
+        );
+        assert_eq!(eval_at(&Expression::Abs { arg: boxed(p()) }, -2.5), Ok(2.5));
+        let root = Expression::Sqrt { arg: boxed(p()) };
+        assert_eq!(eval_at(&root, 9.0), Ok(3.0));
+        assert_eq!(
+            eval_at(&root, -1.0),
+            Err("sqrt of negative value".to_string())
+        );
+        let log = Expression::Log { arg: boxed(p()) };
+        assert!((eval_at(&log, 1.0).unwrap()).abs() < 1e-16);
+        assert_eq!(
+            eval_at(&log, 0.0),
+            Err("log of non-positive value".to_string())
+        );
+        let exp = Expression::Exp { arg: boxed(p()) };
+        assert!((eval_at(&exp, 1.0).unwrap() - std::f64::consts::E).abs() < 1e-15);
+        // Anything the reference does not implement is refused by name, not evaluated as zero.
+        assert_eq!(
+            eval_at(&Expression::Sin { arg: boxed(p()) }, 1.0),
+            Err("unsupported expression variant in reference evaluation".to_string())
+        );
+    }
+
+    #[test]
+    fn link_and_special_function_operators_follow_their_definitions() {
+        let p = || boxed(Expression::Prediction);
+        // softplus: the linear branch above 30, exp below -30, ln(1 + e^a) between.
+        let softplus = Expression::Softplus { arg: p() };
+        assert_eq!(eval_at(&softplus, 40.0), Ok(40.0));
+        assert_eq!(eval_at(&softplus, -40.0), Ok((-40.0f64).exp()));
+        assert!((eval_at(&softplus, 0.0).unwrap() - 2.0f64.ln()).abs() < 1e-16);
+        // expit(ln 3) = 3/4; logit inverts it and refuses the open interval's ends.
+        let expit = Expression::Expit { arg: p() };
+        assert!((eval_at(&expit, 3.0f64.ln()).unwrap() - 0.75).abs() < 1e-16);
+        let logit = Expression::Logit { arg: p() };
+        assert!((eval_at(&logit, 0.75).unwrap() - 3.0f64.ln()).abs() < 1e-15);
+        for edge in [0.0, 1.0, -0.2, 1.5] {
+            assert_eq!(
+                eval_at(&logit, edge),
+                Err("logit input out of bounds (0, 1)".to_string())
+            );
+        }
+        // lgamma(5) = ln 4! = ln 24.
+        let lgamma = Expression::Lgamma { arg: p() };
+        assert!((eval_at(&lgamma, 5.0).unwrap() - 24.0f64.ln()).abs() < 1e-12);
+        // log1p: the series branch under 1e-4 agrees with ln(1 + a) to its truncation (a^5 / 5),
+        // the direct branch is ln(1 + a); a value at or below -1 is refused.
+        let log1p = Expression::Log1p { arg: p() };
+        assert!((eval_at(&log1p, 1e-5).unwrap() - 1e-5f64.ln_1p()).abs() < 1e-20);
+        assert!((eval_at(&log1p, 1.0).unwrap() - 2.0f64.ln()).abs() < 1e-16);
+        assert_eq!(
+            eval_at(&log1p, -1.0),
+            Err("log1p of a value at or below -1".to_string())
+        );
+        let expm1 = Expression::Expm1 { arg: p() };
+        assert!((eval_at(&expm1, 1e-5).unwrap() - 1e-5f64.exp_m1()).abs() < 1e-20);
+        assert!((eval_at(&expm1, 1.0).unwrap() - (std::f64::consts::E - 1.0)).abs() < 1e-15);
+        // erf(1/2) = 0.5204998778130465.
+        let erf = Expression::Erf { arg: p() };
+        assert!((eval_at(&erf, 0.5).unwrap() - 0.520_499_877_813_046_5).abs() < 1e-13);
+        assert!(eval_at(&erf, 0.0).unwrap().abs() < 1e-15);
+        // log Phi(0) = ln 1/2; log Phi(6) = ln(1 - Q(6)) with Q(6) = 9.865876450376946e-10;
+        // below -37 the reference refuses.
+        let log_ndtr = Expression::LogNdtr { arg: p() };
+        assert!((eval_at(&log_ndtr, 0.0).unwrap() + 2.0f64.ln()).abs() < 1e-14);
+        let upper = eval_at(&log_ndtr, 6.0).unwrap();
+        assert!(
+            (upper / -9.865_876_455_244e-10 - 1.0).abs() < 1e-9,
+            "{upper:e}"
+        );
+        assert_eq!(
+            eval_at(&log_ndtr, -37.0),
+            Err("log_ndtr below the reference normal-CDF tail range".to_string())
+        );
+        // lbeta(2, 3) = ln(1!2!/4!) = -ln 12.
+        let lbeta = |left: f64, right: f64| Expression::Lbeta {
+            left: boxed(num(left)),
+            right: boxed(num(right)),
+        };
+        assert!((eval_at(&lbeta(2.0, 3.0), 0.0).unwrap() + 12.0f64.ln()).abs() < 1e-12);
+        for (left, right) in [(0.0, 1.0), (1.0, -2.0)] {
+            assert_eq!(
+                eval_at(&lbeta(left, right), 0.0),
+                Err("lbeta of a non-positive argument".to_string())
+            );
+        }
+    }
+
+    #[test]
+    fn logsumexp_and_select_pick_the_declared_value_and_branch() {
+        let lse = |args: Vec<Expression>| Expression::Logsumexp { args };
+        // ln(1 + 2 + 3) = ln 6, from the arguments ln 1, ln 2, ln 3.
+        let value = eval_at(
+            &lse(vec![num(0.0), num(2.0f64.ln()), num(3.0f64.ln())]),
+            0.0,
+        );
+        assert!((value.unwrap() - 6.0f64.ln()).abs() < 1e-14);
+        assert_eq!(
+            eval_at(&lse(vec![]), 0.0),
+            Err("logsumexp with no arguments".to_string())
+        );
+        assert_eq!(
+            eval_at(&lse(vec![num(601.0)]), 0.0),
+            Err("logsumexp argument outside the reference's naive range".to_string())
+        );
+        let select = |cmp, lhs: f64, rhs: f64| Expression::Select {
+            cmp,
+            lhs: boxed(num(lhs)),
+            rhs: boxed(num(rhs)),
+            then: boxed(num(10.0)),
+            otherwise: boxed(num(20.0)),
+        };
+        use mantra_model::SelectComparison::{Eq, Ge, Gt};
+        // (comparison, lhs, rhs) -> the `then` (10) or `otherwise` (20) branch.
+        for (cmp, lhs, rhs, expected) in [
+            (Eq, 2.0, 2.0, 10.0),
+            (Eq, 2.0, 3.0, 20.0),
+            (Gt, 3.0, 2.0, 10.0),
+            (Gt, 2.0, 2.0, 20.0),
+            (Ge, 2.0, 2.0, 10.0),
+            (Ge, 1.0, 2.0, 20.0),
+        ] {
+            assert_eq!(eval_at(&select(cmp, lhs, rhs), 0.0), Ok(expected));
+        }
+    }
+
+    #[test]
+    fn linear_algebra_outside_the_supported_shape_is_refused() {
+        let node = |n: usize, entries: usize| {
+            Expression::LinearAlgebra(Box::new(mantra_model::LinearAlgebra {
+                function: mantra_model::LinearAlgebraFunction::Det,
+                n,
+                matrix: vec![num(1.0); entries],
+                vector: vec![],
+                index: None,
+                row: None,
+                col: None,
+            }))
+        };
+        let message = "linear_algebra outside the reference's supported shape".to_string();
+        assert_eq!(eval_at(&node(0, 0), 0.0), Err(message.clone()));
+        assert_eq!(eval_at(&node(9, 81), 0.0), Err(message.clone()));
+        assert_eq!(eval_at(&node(2, 3), 0.0), Err(message));
+    }
+
+    fn additive_nll(sigma: f64, prediction: f64, observation: f64) -> f64 {
+        let variance = sigma * sigma;
+        0.5 * ((2.0 * PI * variance).ln() + (observation - prediction).powi(2) / variance)
+    }
+
+    #[test]
+    fn record_nll_scores_observed_censored_and_missing_records_by_their_definitions() {
+        let additive = ResidualError::Additive { sigma_add: 0.5 };
+        let nll = reference_record_nll(&additive, 2.0, Some(3.0), CensoringLimits::NONE).unwrap();
+        assert!((nll - additive_nll(0.5, 2.0, 3.0)).abs() < 1e-14);
+        // A record with neither an observation nor a limit contributes nothing.
+        assert_eq!(
+            reference_record_nll(&additive, 2.0, None, CensoringLimits::NONE),
+            Ok(0.0)
+        );
+        // Left censoring below lloq = 1: -ln Phi((1 - 2)/0.5) = -ln Phi(-2), Phi(-2) = 0.02275013194817921.
+        let left = CensoringLimits::new(Some(1.0), None);
+        let censored = reference_record_nll(&additive, 2.0, None, left).unwrap();
+        assert!(
+            (censored + 0.022_750_131_948_179_21f64.ln()).abs() < 1e-12,
+            "{censored}"
+        );
+        // Right and interval censoring have no built-in Gaussian branch: named, not scored as left.
+        let right = CensoringLimits::new(None, Some(5.0));
+        assert_eq!(
+            reference_record_nll(&additive, 2.0, None, right),
+            Err(
+                "the built-in Gaussian reference implements only left censoring, got right"
+                    .to_string()
+            )
+        );
+        let interval = CensoringLimits::new(Some(1.0), Some(5.0));
+        assert_eq!(
+            reference_record_nll(&additive, 2.0, None, interval),
+            Err(
+                "the built-in Gaussian reference implements only left censoring, got interval"
+                    .to_string()
+            )
+        );
+        let degenerate = ResidualError::Additive { sigma_add: 0.0 };
+        assert_eq!(
+            reference_record_nll(&degenerate, 2.0, None, left),
+            Err("residual standard deviation must be positive".to_string())
+        );
+    }
+
+    #[test]
+    fn lognormal_record_nll_is_the_normal_density_of_the_logs_with_the_jacobian() {
+        let residual = ResidualError::LogNormal { sigma_log: 0.4 };
+        let (y, prediction) = (std::f64::consts::E, 0.5f64.exp());
+        // 0.5 (ln(2 pi s^2) + (ln y - ln pred)^2 / s^2) + ln y, with ln y = 1 and ln pred = 1/2.
+        let expected = 0.5 * ((2.0 * PI * 0.16).ln() + 0.25 / 0.16) + 1.0;
+        let nll = reference_record_nll(&residual, prediction, Some(y), CensoringLimits::NONE);
+        assert!((nll.unwrap() - expected).abs() < 1e-14);
+        for (prediction, y) in [(1.0, 0.0), (0.0, 1.0), (-1.0, 1.0)] {
+            assert_eq!(
+                reference_record_nll(&residual, prediction, Some(y), CensoringLimits::NONE),
+                Err("lognormal observation and prediction must be positive".to_string())
+            );
+        }
+        // Left censoring: -ln Phi((ln lloq - ln pred) / s) with lloq = 1, pred = e^0.4 -> z = -1.
+        let left = CensoringLimits::new(Some(1.0), None);
+        let censored = reference_record_nll(&residual, 0.4f64.exp(), None, left).unwrap();
+        assert!(
+            (censored + 0.158_655_253_931_457_05f64.ln()).abs() < 1e-12,
+            "{censored}"
+        );
+        for (prediction, limits) in [(0.0, left), (1.0, CensoringLimits::new(Some(0.0), None))] {
+            assert_eq!(
+                reference_record_nll(&residual, prediction, None, limits),
+                Err("lognormal prediction and LLOQ must be positive".to_string())
+            );
+        }
+    }
+
+    fn custom_gaussian(sigma: f64) -> ResidualError {
+        // nll = ln s + (y - pred)^2 / (2 s^2), with s the one declared parameter.
+        let s = || Expression::Fixed { id: sid("S") };
+        let residual = Expression::Subtract {
+            left: boxed(Expression::Observation),
+            right: boxed(Expression::Prediction),
+        };
+        ResidualError::Custom(Box::new(mantra_model::CompiledCustomLikelihood {
+            family: mantra_model::LikelihoodFamily::Poisson,
+            expected_information: mantra_model::ExpectedInformationSupport::ClosedForm,
+            bindings: None,
+            mixed: None,
+            observed_lag: None,
+            hidden_markov: None,
+            aggregate: None,
+            parameter_ids: vec![sid("S")],
+            parameter_values: vec![sigma],
+            observed_nll: Expression::Add {
+                args: vec![
+                    Expression::Log { arg: boxed(s()) },
+                    Expression::Divide {
+                        numerator: boxed(Expression::Multiply {
+                            args: vec![residual.clone(), residual],
+                        }),
+                        denominator: boxed(Expression::Multiply {
+                            args: vec![num(2.0), s(), s()],
+                        }),
+                    },
+                ],
+            },
+            censored_nll: Some(num(7.0)),
+            right_censored_nll: None,
+            interval_censored_nll: None,
+            fisher_weight: None,
+            expected_observation: None,
+        }))
+    }
+
+    #[test]
+    fn custom_record_nll_reads_the_slot_of_the_records_censoring_direction() {
+        let custom = custom_gaussian(0.5);
+        // y = 3, pred = 2, s = 1/2: ln(1/2) + 1/(2/4) = 2 - ln 2.
+        let observed = reference_record_nll(&custom, 2.0, Some(3.0), CensoringLimits::NONE);
+        assert!((observed.unwrap() - (2.0 - 2.0f64.ln())).abs() < 1e-14);
+        // The left slot is declared (a constant 7); the right and interval slots are not.
+        let left = CensoringLimits::new(Some(1.0), None);
+        assert_eq!(reference_record_nll(&custom, 2.0, None, left), Ok(7.0));
+        for (limits, side) in [
+            (CensoringLimits::new(None, Some(4.0)), "right"),
+            (CensoringLimits::new(Some(1.0), Some(4.0)), "interval"),
+        ] {
+            let error = reference_record_nll(&custom, 2.0, None, limits).unwrap_err();
+            assert!(
+                error.contains(&format!("does not define a {side}-censored branch")),
+                "{error}"
+            );
+        }
+    }
+
+    #[test]
+    fn record_derivatives_by_differences_match_the_gaussian_closed_forms() {
+        // nll(pred) = 0.5 (y - pred)^2 / s^2 + const: d1 = -(y - pred) / s^2 = -4, d2 = 1 / s^2 = 4.
+        let additive = ResidualError::Additive { sigma_add: 0.5 };
+        let (d1, d2) = reference_record_nll_derivatives(
+            &additive,
+            2.0,
+            Some(3.0),
+            CensoringLimits::NONE,
+            1e-3,
+        )
+        .unwrap();
+        assert!(
+            (d1 + 4.0).abs() < 1e-6 && (d2 - 4.0).abs() < 1e-4,
+            "{d1} {d2}"
+        );
+        // The 5-point stencil is exact for a quadratic up to rounding.
+        let (f1, f2) = reference_custom_record_nll_derivatives(
+            &custom_gaussian(0.5),
+            2.0,
+            Some(3.0),
+            CensoringLimits::NONE,
+            1e-2,
+        )
+        .unwrap();
+        assert!(
+            (f1 + 4.0).abs() < 1e-6 && (f2 - 4.0).abs() < 1e-4,
+            "{f1} {f2}"
+        );
+        // Higher orders of a quadratic in the prediction: d3 = d4 = 0.
+        let (f0, h1, h2, h3, h4) = reference_custom_higher_order_derivatives(
+            &additive,
+            2.0,
+            Some(3.0),
+            CensoringLimits::NONE,
+            1e-2,
+        )
+        .unwrap();
+        assert!((f0 - additive_nll(0.5, 2.0, 3.0)).abs() < 1e-14);
+        assert!((h1 + 4.0).abs() < 1e-6 && (h2 - 4.0).abs() < 1e-4);
+        assert!(h3.abs() < 1e-4 && h4.abs() < 1e-3, "{h3} {h4}");
+    }
+
+    #[test]
+    fn joint_derivatives_over_prediction_and_residual_parameter_match_the_closed_form() {
+        // nll = ln s + e^2 / (2 s^2), e = y - pred = 1, s = 1/2, at x = (pred, s) = (2, 1/2):
+        //   d/dpred = -e / s^2 = -4,            d/ds = 1/s - e^2/s^3 = 2 - 8 = -6,
+        //   d2/dpred2 = 1 / s^2 = 4,            d2/dpred ds = 2 e / s^3 = 16,
+        //   d2/ds2 = -1/s^2 + 3 e^2 / s^4 = -4 + 48 = 44.
+        let (value, gradient, hessian) = reference_custom_joint_derivatives(
+            &custom_gaussian(0.5),
+            2.0,
+            Some(3.0),
+            CensoringLimits::NONE,
+            1e-3,
+        )
+        .unwrap();
+        assert!((value - (2.0 - 2.0f64.ln())).abs() < 1e-14);
+        assert!((gradient[0] + 4.0).abs() < 1e-5 && (gradient[1] + 6.0).abs() < 1e-3);
+        assert!((hessian[0][0] - 4.0).abs() < 1e-3, "{hessian:?}");
+        assert!((hessian[0][1] - 16.0).abs() < 1e-2, "{hessian:?}");
+        assert_eq!(hessian[0][1], hessian[1][0]);
+        assert!((hessian[1][1] - 44.0).abs() < 0.1, "{hessian:?}");
+        let error = reference_custom_joint_derivatives(
+            &ResidualError::Additive { sigma_add: 0.5 },
+            2.0,
+            Some(3.0),
+            CensoringLimits::NONE,
+            1e-3,
+        )
+        .unwrap_err();
+        assert_eq!(error, "expected Custom residual error");
+    }
+
+    #[test]
+    fn analytical_derivative_oracles_equal_hand_computed_values() {
+        // Poisson, lambda = 4, y = 2: nll = 4 - 2 ln 4 + ln 2, d1 = 1/2, d2 = 1/8, d3 = -1/16, d4 = 3/64.
+        let (nll, d1, d2, d3, d4) = reference_poisson_analytical_derivatives(4.0, 2.0);
+        assert!((nll - (4.0 - 2.0 * 4.0f64.ln() + 2.0f64.ln())).abs() < 1e-12);
+        assert_eq!((d1, d2, d3, d4), (0.5, 0.125, -0.0625, 0.046875));
+        // Negative binomial, mu = 2, alpha = 1/2 (r = 2), y = 3:
+        //   nll = -ln 4! + ln 3! + ln 1! + 5 ln 2 - 3 ln 1 = 3 ln 2; d1 = -1/4;
+        //   d2 = (y (1 + 2 alpha mu) - alpha mu^2) / (mu^2 (1 + alpha mu)^2) = (9 - 2) / 16 = 7/16.
+        let (nll, d1, d2) = reference_negative_binomial_analytical_derivatives(2.0, 0.5, 3.0);
+        assert!((nll - 3.0 * 2.0f64.ln()).abs() < 1e-12, "{nll}");
+        assert_eq!((d1, d2), (-0.25, 0.4375));
+        // Bernoulli-logit at eta = 0, y = 1: p = 1/2, nll = ln 2, d1 = -1/2, d2 = 1/4, d3 = 0, d4 = -1/8.
+        let (nll, d1, d2, d3, d4) = reference_bernoulli_logit_analytical_derivatives(0.0, 1.0);
+        assert!((nll - 2.0f64.ln()).abs() < 1e-15);
+        assert_eq!((d1, d2, d3, d4), (-0.5, 0.25, 0.0, -0.125));
+        // The softplus saturates linearly above 30 and as e^eta below -30.
+        let (high, ..) = reference_bernoulli_logit_analytical_derivatives(40.0, 1.0);
+        assert_eq!(high, 0.0);
+        let (low, ..) = reference_bernoulli_logit_analytical_derivatives(-40.0, 0.0);
+        assert_eq!(low, (-40.0f64).exp());
+        // Exponential time-to-event: observed event h t - ln h with derivatives in h; censored h t.
+        let (nll, d1, d2, d3, d4) =
+            reference_exponential_tte_analytical_derivatives(2.0, 3.0, false);
+        assert!((nll - (6.0 - 2.0f64.ln())).abs() < 1e-15);
+        assert_eq!((d1, d2, d3, d4), (2.5, 0.25, -0.25, 0.375));
+        assert_eq!(
+            reference_exponential_tte_analytical_derivatives(2.0, 3.0, true),
+            (6.0, 3.0, 0.0, 0.0, 0.0)
+        );
+    }
+
+    #[test]
+    fn matrix_inverse_and_determinant_pivot_and_refuse_singular_or_misshapen_input() {
+        // [[0, 1], [1, 0]] needs a row exchange: it is its own inverse and has determinant -1.
+        let swap = vec![vec![0.0, 1.0], vec![1.0, 0.0]];
+        assert_eq!(reference_matrix_inverse(&swap).unwrap(), swap);
+        assert_eq!(reference_determinant(&swap), Ok(-1.0));
+        // A 3x3 with a hand-computed determinant: 2 (3*5 - 0) - 1 (4*5 - 0) + 0 = 10.
+        let m = vec![
+            vec![2.0, 1.0, 0.0],
+            vec![4.0, 3.0, 0.0],
+            vec![0.0, 0.0, 5.0],
+        ];
+        assert!((reference_determinant(&m).unwrap() - 10.0).abs() < 1e-12);
+        let inverse = reference_matrix_inverse(&m).unwrap();
+        // inverse of [[2,1],[4,3]] is 1/2 [[3,-1],[-4,2]].
+        assert!((inverse[0][0] - 1.5).abs() < 1e-12 && (inverse[0][1] + 0.5).abs() < 1e-12);
+        assert!((inverse[1][0] + 2.0).abs() < 1e-12 && (inverse[1][1] - 1.0).abs() < 1e-12);
+        assert!((inverse[2][2] - 0.2).abs() < 1e-12);
+        let singular = vec![vec![1.0, 2.0], vec![2.0, 4.0]];
+        assert_eq!(
+            reference_matrix_inverse(&singular),
+            Err("matrix is singular or near-singular".to_string())
+        );
+        assert_eq!(reference_determinant(&singular), Ok(0.0));
+        let ragged = vec![vec![1.0, 2.0], vec![3.0]];
+        for result in [
+            reference_matrix_inverse(&ragged).map(|_| ()),
+            reference_matrix_inverse(&[]).map(|_| ()),
+            reference_determinant(&ragged).map(|_| ()),
+            reference_determinant(&[]).map(|_| ()),
+        ] {
+            assert_eq!(
+                result,
+                Err("matrix must be non-empty and square".to_string())
+            );
+        }
+    }
+
+    #[test]
+    fn eta_prior_nll_refuses_misshapen_or_indefinite_covariances() {
+        let error = reference_eta_prior_nll(&[0.1, 0.2, 0.3], &[vec![1.0, 0.0], vec![0.0, 1.0]]);
+        assert_eq!(error, Err("eta and omega dimension mismatch".to_string()));
+        let error = reference_eta_prior_nll(&[0.1, 0.2], &[vec![1.0, 0.0], vec![0.0]]);
+        assert_eq!(error, Err("eta and omega dimension mismatch".to_string()));
+        // [[1, 2], [2, 1]] has determinant -3: invertible, not a covariance.
+        let error = reference_eta_prior_nll(&[0.1, 0.2], &[vec![1.0, 2.0], vec![2.0, 1.0]]);
+        assert_eq!(
+            error,
+            Err("omega determinant must be strictly positive".to_string())
+        );
+        // A correlated case: eta' Omega^-1 eta with Omega = [[2, 1], [1, 2]] (inverse 1/3 [[2,-1],[-1,2]]).
+        let nll = reference_eta_prior_nll(&[1.0, 2.0], &[vec![2.0, 1.0], vec![1.0, 2.0]]).unwrap();
+        let quad = (2.0 * 1.0 - 2.0 * 1.0 * 2.0 + 2.0 * 4.0) / 3.0;
+        assert!((nll - 0.5 * (quad + 3.0f64.ln() + 2.0 * (2.0 * PI).ln())).abs() < 1e-12);
+    }
+
+    #[test]
+    fn hessian_vector_product_by_differences_is_exact_for_a_quadratic_and_checks_shapes() {
+        // f = x0^2 + 3 x0 x1: grad = (2 x0 + 3 x1, 3 x0), H = [[2, 3], [3, 0]], H (1, 2) = (8, 3).
+        let grad = |x: &[f64]| -> std::result::Result<Vec<f64>, String> {
+            Ok(vec![2.0 * x[0] + 3.0 * x[1], 3.0 * x[0]])
+        };
+        let hvp = reference_finite_difference_hvp(&[0.7, -0.2], &[1.0, 2.0], 1e-4, &grad).unwrap();
+        assert!(
+            (hvp[0] - 8.0).abs() < 1e-8 && (hvp[1] - 3.0).abs() < 1e-8,
+            "{hvp:?}"
+        );
+        // A step below 1e-8 is raised to it, so the product is still finite and exact.
+        let tiny = reference_finite_difference_hvp(&[0.7, -0.2], &[1.0, 2.0], 0.0, &grad).unwrap();
+        assert!((tiny[0] - 8.0).abs() < 1e-5, "{tiny:?}");
+        assert_eq!(
+            reference_finite_difference_hvp(&[0.7, -0.2], &[1.0], 1e-4, &grad),
+            Err("dimension mismatch between point and vector".to_string())
+        );
+        let short = |_: &[f64]| -> std::result::Result<Vec<f64>, String> { Ok(vec![0.0]) };
+        assert_eq!(
+            reference_finite_difference_hvp(&[0.7, -0.2], &[1.0, 2.0], 1e-4, &short),
+            Err("gradient output dimension mismatch".to_string())
+        );
+        let failing = |_: &[f64]| -> std::result::Result<Vec<f64>, String> { Err("boom".into()) };
+        assert_eq!(
+            reference_finite_difference_hvp(&[0.7, -0.2], &[1.0, 2.0], 1e-4, &failing),
+            Err("boom".to_string())
+        );
+    }
 }
