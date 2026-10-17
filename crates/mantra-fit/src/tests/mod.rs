@@ -13,6 +13,7 @@ mod fixed_point_retraction;
 mod gradient_providers;
 mod held;
 mod intrinsic_fit;
+mod joint_simultaneous_start;
 mod metric;
 mod omega_conditioning;
 mod population_metric_field;
