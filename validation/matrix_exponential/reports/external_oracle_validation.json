@@ -222,17 +222,17 @@
     },
     {
       "dimension": 12,
-      "max_abs_error": 3.0531133177191805e-16,
+      "max_abs_error": 3.191891195797325e-16,
       "squarings": 6,
       "bound": 2.2737367544323206e-13,
-      "error_over_bound": 0.0013427734375
+      "error_over_bound": 0.00140380859375
     },
     {
       "dimension": 16,
-      "max_abs_error": 4.0939474033052647e-16,
+      "max_abs_error": 3.677613769070831e-16,
       "squarings": 6,
       "bound": 2.2737367544323206e-13,
-      "error_over_bound": 0.001800537109375
+      "error_over_bound": 0.001617431640625
     }
   ],
   "summary": {
