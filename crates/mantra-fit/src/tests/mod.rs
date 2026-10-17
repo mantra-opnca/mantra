@@ -8,6 +8,7 @@ mod coordinates;
 mod diagnostics;
 mod dispatch;
 mod failed_commit;
+mod fixed_point_retraction;
 mod held;
 mod intrinsic_fit;
 mod metric;
