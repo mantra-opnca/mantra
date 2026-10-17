@@ -470,4 +470,182 @@ mod tests {
         assert_eq!(args[4]["block"], "pd.IIV");
         assert_eq!(args[4]["row"], "pd.ETA_E");
     }
+
+    fn expression(value: serde_json::Value) -> Expression {
+        serde_json::from_value(value).expect("the expression document is valid")
+    }
+
+    fn namer() -> Namer {
+        Namer {
+            namespace: "pd".into(),
+            shared: BTreeMap::new(),
+            parameters: BTreeSet::from([SemanticId("EC50".into())]),
+            individuals: BTreeSet::from([SemanticId("EC50_i".into())]),
+        }
+    }
+
+    #[test]
+    fn a_value_reference_is_an_individual_or_a_parameter_and_nothing_else() {
+        let namer = namer();
+        assert_eq!(
+            namer.value_reference(&SemanticId("EC50_i".into())).unwrap(),
+            SemanticId("pd.EC50_i".into())
+        );
+        assert_eq!(
+            namer.value_reference(&SemanticId("EC50".into())).unwrap(),
+            SemanticId("pd.EC50".into())
+        );
+        let error = namer
+            .value_reference(&SemanticId("GHOST".into()))
+            .unwrap_err()
+            .to_string();
+        assert!(
+            error.contains("child pd references GHOST, which is neither a parameter nor an individual parameter"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn a_composed_child_may_not_read_a_population_mixture_class() {
+        let error = rename_expression(
+            &expression(
+                serde_json::json!({"op": "mixture_class_equals", "mixture": "MIX", "class": "A"}),
+            ),
+            &namer(),
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(
+            error
+                .contains("a composed child may not read population-mixture class MIX (issue #34)"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn a_declaration_renames_its_expressions_and_every_string_that_is_one_of_its_parameters() {
+        // A custom likelihood names its residual parameters beside its expressions: both are
+        // renamed, and a string that is not a parameter id (a state, a label) is left alone.
+        let likelihood: crate::ObservationLikelihood = serde_json::from_value(serde_json::json!({
+            "kind": "custom", "parameters": ["EC50"],
+            "observed_nll": {"op": "divide", "numerator": {"op": "observation"},
+                             "denominator": {"op": "fixed", "id": "EC50"}}}))
+        .unwrap();
+        let renamed = rename_declaration(&likelihood, &namer()).unwrap();
+        let value = serde_json::to_value(&renamed).unwrap();
+        assert_eq!(value["parameters"], serde_json::json!(["pd.EC50"]));
+        assert_eq!(value["observed_nll"]["denominator"]["id"], "pd.EC50");
+        let unrelated: crate::ObservationLikelihood = serde_json::from_value(
+            serde_json::json!({"kind": "additive_normal", "sigma_add": "SIGMA"}),
+        )
+        .unwrap();
+        assert_eq!(rename_declaration(&unrelated, &namer()).unwrap(), unrelated);
+    }
+
+    #[test]
+    fn a_linked_covariate_is_replaced_by_its_signal_wherever_it_is_read_as_a_number() {
+        let signal = expression(serde_json::json!({"op": "state", "id": "pk.Central"}));
+        let values = BTreeMap::from([(SemanticId("CP".into()), signal.clone())]);
+        let source = expression(serde_json::json!({"op": "multiply", "args": [
+            {"op": "covariate", "id": "CP"}, {"op": "covariate", "id": "WT"}]}));
+        let replaced = substitute_covariates(&source, &values).unwrap();
+        assert_eq!(
+            serde_json::to_value(&replaced).unwrap(),
+            serde_json::json!({"op": "multiply", "args": [
+                {"op": "state", "id": "pk.Central"}, {"op": "covariate", "id": "WT"}]})
+        );
+        // With nothing linked the expression is returned as it is.
+        assert_eq!(
+            substitute_covariates(&source, &BTreeMap::new()).unwrap(),
+            source
+        );
+    }
+
+    #[test]
+    fn a_linked_covariate_read_as_event_data_or_a_category_cannot_take_a_continuous_signal() {
+        let values = BTreeMap::from([(
+            SemanticId("CP".into()),
+            expression(serde_json::json!({"op": "constant", "value": 1.0})),
+        )]);
+        for document in [
+            serde_json::json!({"op": "has_covariate_occurred", "id": "CP"}),
+            serde_json::json!({"op": "categorical_covariate_equals", "id": "CP", "value": "M"}),
+        ] {
+            let error = substitute_covariates(&expression(document), &values)
+                .unwrap_err()
+                .to_string();
+            assert!(
+                error.contains("linked input covariate CP is read as categorical or event data"),
+                "{error}"
+            );
+        }
+        let select = expression(serde_json::json!({
+            "op": "categorical_select", "covariate": "CP", "cmp": "eq", "value": "M",
+            "then": {"op": "constant", "value": 1.0}, "otherwise": {"op": "constant", "value": 0.0}}));
+        let error = substitute_covariates(&select, &values)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            error.contains("linked input covariate CP is compared as a condition or category"),
+            "{error}"
+        );
+        // A covariate that is not linked is not in the way.
+        let other = expression(serde_json::json!({
+            "op": "categorical_select", "covariate": "SEX", "cmp": "eq", "value": "M",
+            "then": {"op": "constant", "value": 1.0}, "otherwise": {"op": "constant", "value": 0.0}}));
+        assert_eq!(substitute_covariates(&other, &values).unwrap(), other);
+    }
+
+    #[test]
+    fn inlined_individuals_are_expanded_through_each_other_and_a_runaway_nest_is_refused() {
+        let inline = BTreeMap::from([
+            (
+                SemanticId("A".into()),
+                expression(serde_json::json!({"op": "multiply", "args": [
+                    {"op": "constant", "value": 2.0}, {"op": "individual", "id": "B"}]})),
+            ),
+            (
+                SemanticId("B".into()),
+                expression(serde_json::json!({"op": "state", "id": "pk.Central"})),
+            ),
+        ]);
+        let source = expression(serde_json::json!({"op": "add", "args": [
+            {"op": "individual", "id": "A"}, {"op": "individual", "id": "KEEP"}]}));
+        let expanded = inline_individuals(&source, &inline).unwrap();
+        assert_eq!(
+            serde_json::to_value(&expanded).unwrap(),
+            serde_json::json!({"op": "add", "args": [
+                {"op": "multiply", "args": [
+                    {"op": "constant", "value": 2.0}, {"op": "state", "id": "pk.Central"}]},
+                {"op": "individual", "id": "KEEP"}]})
+        );
+        assert_eq!(
+            inline_individuals(&source, &BTreeMap::new()).unwrap(),
+            source
+        );
+        // A parameter defined in terms of itself never finishes expanding.
+        let cyclic = BTreeMap::from([(
+            SemanticId("A".into()),
+            expression(serde_json::json!({"op": "negate", "arg": {"op": "individual", "id": "A"}})),
+        )]);
+        let error = inline_individuals(
+            &expression(serde_json::json!({"op": "individual", "id": "A"})),
+            &cyclic,
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(error.contains("nest more than 64 deep"), "{error}");
+    }
+
+    #[test]
+    fn reads_lists_the_ids_of_one_kind_of_node_wherever_they_are_nested() {
+        let source = expression(serde_json::json!({"op": "add", "args": [
+            {"op": "state", "id": "S2"},
+            {"op": "negate", "arg": {"op": "state", "id": "S1"}},
+            {"op": "individual", "id": "I"}]}));
+        let states: Vec<String> = reads(&source, "state").into_iter().map(|id| id.0).collect();
+        assert_eq!(states, ["S1", "S2"]);
+        assert_eq!(reads(&source, "individual").len(), 1);
+        assert!(reads(&source, "covariate").is_empty());
+    }
 }
