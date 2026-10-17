@@ -67,10 +67,10 @@ budget, so the final objectives are trajectory snapshots, not optima:
 | Regime | Initial NLL | Final NLL | Reduction | Iterations | CL (truth 1.0) | V (truth 10.0) | Ka (truth 0.8) | Wall clock at 14 threads (s) |
 |:---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
 | `near_truth` | 1218.38 | 1156.04 | 62.35 | 2 | 1.209 | 9.18 | 0.732 | 0.18 |
-| `overestimated_10x` | 5636.39 | 5520.52 | 115.87 | 2 | 8.700 | 140.20 | 0.174 | 0.51 |
-| `underestimated_0_1x` | 35545.25 | 3358.09 | 32187.16 | 2 | 0.100 | 6.14 | 0.466 | 0.36 |
-| `anisotropic_misleading` | 4342.79 | 2324.03 | 2018.76 | 2 | 4.884 | 1.96 | 0.148 | 0.30 |
-| `extreme_omega` | 2475.75 | 1539.51 | 936.24 | 2 | 1.003 | 10.09 | 0.816 | 0.20 |
+| `overestimated_10x` | 5636.39 | 5520.52 | 115.87 | 2 | 8.700 | 140.20 | 0.174 | 0.53 |
+| `underestimated_0_1x` | 35545.25 | 3358.09 | 32187.16 | 2 | 0.100 | 6.14 | 0.466 | 0.37 |
+| `anisotropic_misleading` | 4342.79 | 2324.03 | 2018.76 | 2 | 4.884 | 1.96 | 0.148 | 0.31 |
+| `extreme_omega` | 2475.75 | 1539.51 | 936.24 | 2 | 1.003 | 10.09 | 0.816 | 0.19 |
 <!-- generated:trajectories:end -->
 
 The wall clocks are machine-specific and are not portable guarantees.
@@ -88,13 +88,13 @@ incremental byte counts are in the report.
 ### Accounting for Subject Failures and Denominator Integrity
 
 <!-- generated:failures:begin -->
-| Regime | Subjects in the objective's denominator | Raw $\Delta \text{NLL}$ | Boundary diagnostics at the fitted point |
-|:---|:---:|:---:|:---:|
-| **`near_truth`** | 300 | 62.35 | 0 |
-| **`overestimated_10x`** | 300 | 115.87 | 1 |
-| **`underestimated_0_1x`** | 300 | 32,187.16 | 0 |
-| **`anisotropic_misleading`** | 300 | 2,018.76 | 0 |
-| **`extreme_omega`** | 300 | 936.24 | 0 |
+| Regime | Subjects in the objective's denominator | Evaluated subjects | Failed subjects | Unconverged conditional modes | Raw $\Delta \text{NLL}$ | Boundary diagnostics at the fitted point |
+|:---|:---:|:---:|:---:|:---:|:---:|:---:|
+| **`near_truth`** | 300 | 300 | 0 | 0 | 62.35 | 0 |
+| **`overestimated_10x`** | 300 | 300 | 0 | 0 | 115.87 | 1 |
+| **`underestimated_0_1x`** | 300 | 300 | 0 | 0 | 32,187.16 | 0 |
+| **`anisotropic_misleading`** | 300 | 300 | 0 | 0 | 2,018.76 | 0 |
+| **`extreme_omega`** | 300 | 300 | 0 | 0 | 936.24 | 0 |
 
 #### Key Observations:
 1. **All 300 subjects stay in every regime's objective denominator**, so the documented NLL reduction is on the complete population; the evaluated, failed and unconverged counts are the fitted point's own population evaluation. What the fitted points' reports name is the boundary diagnostics column: `overestimated_10x`: 1 of 300 subjects has a conditional Hessian that is nearly singular against the random-effect prior at the fitted point: SUBJ-214. None of these is silently converted into an exclusion.

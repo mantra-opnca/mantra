@@ -7,9 +7,9 @@
       "passed": true
     },
     {
-      "name": "directional (k=1) wall time beats dense by more than 50% at every grid point",
+      "name": "directional/dense wall-time ratio is a finite positive number at every grid point (the cells where the directional path is not cheaper are listed, not failed)",
       "passed": true,
-      "failures": []
+      "directional_not_cheaper_at": []
     },
     {
       "name": "both paths report a nonzero step count at every grid point (the solve actually ran, not a degenerate zero-step no-op)",

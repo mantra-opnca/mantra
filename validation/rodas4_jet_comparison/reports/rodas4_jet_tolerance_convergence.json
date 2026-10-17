@@ -1,0 +1,31 @@
+{
+  "derivative_orders": "value, gradient and Hessian, directed at CL and eta",
+  "head": "dfb8ffab270688b08336d26b9bfd3e6546644297",
+  "issue": 145,
+  "oracle": "analytical one-compartment kernel",
+  "rows": [
+    {
+      "atol": 1e-8,
+      "max_abs_relative_error": 0.000013409981256706782,
+      "rtol": 1e-6
+    },
+    {
+      "atol": 1e-10,
+      "max_abs_relative_error": 3.858650687860177e-8,
+      "rtol": 1e-8
+    },
+    {
+      "atol": 1e-12,
+      "max_abs_relative_error": 9.458339667034465e-10,
+      "rtol": 1e-10
+    },
+    {
+      "atol": 1e-14,
+      "max_abs_relative_error": 1.4302226070128654e-11,
+      "rtol": 1e-12
+    }
+  ],
+  "scaled_by": "max(1, |oracle|)",
+  "table": "tolerance_convergence",
+  "working_tree_dirty": false
+}

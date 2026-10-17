@@ -1,0 +1,90 @@
+{
+  "fixture": "validation/calibration_ladder/fixtures/tier6_mm_oral_sparse",
+  "head": "dfb8ffab270688b08336d26b9bfd3e6546644297",
+  "initial_step": 0.1,
+  "issue": 138,
+  "optimizer": "NaturalGradient",
+  "rows": [
+    {
+      "converged": false,
+      "error": null,
+      "eta_predictor": "Off",
+      "max_iterations": 30,
+      "mean_conditional_mode_iterations": 2.080078125,
+      "objective": 24.70734343728909,
+      "objective_tolerance": 0.0001,
+      "outer_iterations": 30,
+      "predictor_seed_used": 0,
+      "total_bdf_steps": 457482,
+      "wall_seconds": 0.229393125
+    },
+    {
+      "converged": false,
+      "error": null,
+      "eta_predictor": "AcceptedStep",
+      "max_iterations": 30,
+      "mean_conditional_mode_iterations": 1.75,
+      "objective": 24.707342821443252,
+      "objective_tolerance": 0.0001,
+      "outer_iterations": 30,
+      "predictor_seed_used": 232,
+      "total_bdf_steps": 399513,
+      "wall_seconds": 0.214257583
+    },
+    {
+      "converged": false,
+      "error": null,
+      "eta_predictor": "AcceptedStepAndLineSearch",
+      "max_iterations": 30,
+      "mean_conditional_mode_iterations": 1.75,
+      "objective": 24.707342821443252,
+      "objective_tolerance": 0.0001,
+      "outer_iterations": 30,
+      "predictor_seed_used": 232,
+      "total_bdf_steps": 399513,
+      "wall_seconds": 0.21133225
+    },
+    {
+      "converged": false,
+      "error": null,
+      "eta_predictor": "Off",
+      "max_iterations": 250,
+      "mean_conditional_mode_iterations": 1.6899801587301588,
+      "objective": 10.867295783330123,
+      "objective_tolerance": 1e-9,
+      "outer_iterations": 250,
+      "predictor_seed_used": 0,
+      "total_bdf_steps": 3730360,
+      "wall_seconds": 2.038583458
+    },
+    {
+      "converged": false,
+      "error": null,
+      "eta_predictor": "AcceptedStep",
+      "max_iterations": 250,
+      "mean_conditional_mode_iterations": 1.3782242063492063,
+      "objective": 10.867295718177548,
+      "objective_tolerance": 1e-9,
+      "outer_iterations": 250,
+      "predictor_seed_used": 1992,
+      "total_bdf_steps": 2816837,
+      "wall_seconds": 1.918258958
+    },
+    {
+      "converged": false,
+      "error": null,
+      "eta_predictor": "AcceptedStepAndLineSearch",
+      "max_iterations": 250,
+      "mean_conditional_mode_iterations": 1.3782242063492063,
+      "objective": 10.867295718177548,
+      "objective_tolerance": 1e-9,
+      "outer_iterations": 250,
+      "predictor_seed_used": 1992,
+      "total_bdf_steps": 2816837,
+      "wall_seconds": 1.902257542
+    }
+  ],
+  "seed": 20260910,
+  "subjects": 8,
+  "working_tree_dirty": false
+}

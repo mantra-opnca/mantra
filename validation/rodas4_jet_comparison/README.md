@@ -151,6 +151,12 @@ at `CL`/`eta`) against the independent closed-form analytical one-compartment ke
 which this table renders (`just rodas4-jet-engine-tables`):
 
 <!-- tolerance-convergence:start -->
+| rtol / atol | max abs relative error vs analytical kernel |
+|---|---:|
+| 1e-6 / 1e-8 | 1.34e-5 |
+| 1e-8 / 1e-10 | 3.86e-8 |
+| 1e-10 / 1e-12 | 9.46e-10 |
+| 1e-12 / 1e-14 | 1.43e-11 |
 <!-- tolerance-convergence:end -->
 
 Clean monotone convergence, roughly two orders of magnitude of error reduction per two orders of
@@ -180,12 +186,30 @@ test writes `reports/rodas4_jet_primal_crossover.json`, which this table renders
 (`just rodas4-jet-engine-tables`):
 
 <!-- primal-crossover:start -->
+| `n_phys` | `JetLu` (formulation 1), us | `PrimalJetLu2` (formulation 2), us | speedup |
+|---:|---:|---:|---:|
+| 1 | 0.80 | 1.95 | 0.41x |
+| 2 | 0.76 | 1.96 | 0.39x |
+| 3 | 1.54 | 2.55 | 0.60x |
+| 4 | 2.47 | 2.88 | 0.86x |
+| 5 | 4.02 | 4.10 | 0.98x |
+| 6 | 5.06 | 4.07 | 1.25x |
+| 7 | 6.25 | 4.82 | 1.30x |
+| 8 | 7.43 | 5.45 | 1.36x |
+| 12 | 15.93 | 8.69 | 1.83x |
+| 16 | 22.62 | 9.78 | 2.31x |
+
+A crossover that grows with the physical dimension: formulation 2 (primal factorization reused) is slower than formulation 1 through `n_phys` = 5 (down to 0.39x), ahead from `n_phys` = 6 on, and 2.31x ahead at `n_phys` = 16. The table times the solve of a factored system, not the factorization.
 <!-- primal-crossover:end -->
 
-A real, growing crossover: roughly break-even at `n_phys` 1-2, formulation 2 pulling decisively
-ahead from `n_phys = 4` onward. Confirms decision-gate Q6's hypothesis — primal-factorization
-reuse becomes more valuable as *physical* dimension grows, which is exactly the regime formulation
-1's `O(n_phys^3)`-times-jet-arithmetic factorization cost is weakest in.
+This confirms decision-gate Q6's hypothesis in direction: primal-factorization reuse becomes more
+valuable as *physical* dimension grows, which is the regime formulation 1's
+`O(n_phys^3)`-times-jet-arithmetic factorization cost is weakest in. The stepper's dispatch threshold
+(`PRIMAL_FACTORIZATION_THRESHOLD = 4`) was set from an earlier reading of this sweep (break-even at
+`n_phys` 1-2, ahead from 4). The table puts the break-even higher, so for the solve the threshold sits
+below the measured crossover and formulation 2 is the slower one at `n_phys` 4 and 5. This table times the
+solve only, not the factorization formulation 2 avoids, so it does not move the threshold by itself:
+whether and where to move it needs the factorization and the full stepper measured (open).
 
 ## Population-fit cost
 
@@ -297,9 +321,9 @@ default everywhere — no automatic selection):
 - **Linear-algebra formulation 2 is now wired in automatically.** A new `StageLinearSolve` trait
   (`crates/mantra-engine/src/rodas4_jet.rs`) dispatches each stage-matrix solve to whichever
   formulation is faster for the physical dimension at hand: for `SecondOrderDual`, formulation 1
-  (`JetLu`) below `n_phys = 4`, formulation 2 (`PrimalJetLu2`) at/above it — the threshold set
-  directly from "Linear-algebra formulation 2"'s own measured crossover (break-even at `n_phys`
-  1-2, formulation 2 clearly ahead from `n_phys = 4` onward). `ForwardValue`/`HigherOrderDual`
+  (`JetLu`) below `n_phys = 4`, formulation 2 (`PrimalJetLu2`) at/above it — the threshold set from
+  an earlier reading of "Linear-algebra formulation 2"'s crossover (see the note under that table: the
+  current reading puts the solve's break-even higher). `ForwardValue`/`HigherOrderDual`
   always use formulation 1 (no formulation-2 implementation exists for them). A new test
   (`stage_linear_solve_dispatch_picks_the_right_backend_and_agrees_with_jet_lu`) confirms the
   dispatch picks the correct backend at `n_phys = 3` vs `4` and both backends agree with `JetLu`

@@ -1,0 +1,63 @@
+{
+  "debug_assertions": false,
+  "head": "dfb8ffab270688b08336d26b9bfd3e6546644297",
+  "issue": 145,
+  "jet_width": 4,
+  "repeats_per_trial": 20,
+  "rows": [
+    {
+      "jet_lu_us": 0.79585,
+      "n_phys": 1,
+      "primal_jet_lu2_us": 1.9479000000000002
+    },
+    {
+      "jet_lu_us": 0.7604,
+      "n_phys": 2,
+      "primal_jet_lu2_us": 1.9625
+    },
+    {
+      "jet_lu_us": 1.5375,
+      "n_phys": 3,
+      "primal_jet_lu2_us": 2.54585
+    },
+    {
+      "jet_lu_us": 2.4667,
+      "n_phys": 4,
+      "primal_jet_lu2_us": 2.8792
+    },
+    {
+      "jet_lu_us": 4.01875,
+      "n_phys": 5,
+      "primal_jet_lu2_us": 4.09585
+    },
+    {
+      "jet_lu_us": 5.06455,
+      "n_phys": 6,
+      "primal_jet_lu2_us": 4.06665
+    },
+    {
+      "jet_lu_us": 6.2479,
+      "n_phys": 7,
+      "primal_jet_lu2_us": 4.81875
+    },
+    {
+      "jet_lu_us": 7.43335,
+      "n_phys": 8,
+      "primal_jet_lu2_us": 5.4479
+    },
+    {
+      "jet_lu_us": 15.925,
+      "n_phys": 12,
+      "primal_jet_lu2_us": 8.68955
+    },
+    {
+      "jet_lu_us": 22.622899999999998,
+      "n_phys": 16,
+      "primal_jet_lu2_us": 9.7833
+    }
+  ],
+  "statistic": "median over trials of the mean time of one solve, microseconds",
+  "table": "primal_factorization_crossover",
+  "trials": 5,
+  "working_tree_dirty": false
+}

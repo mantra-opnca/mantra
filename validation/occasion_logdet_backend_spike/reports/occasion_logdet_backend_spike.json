@@ -1,0 +1,67 @@
+{
+  "correctness_round1_exact": {
+    "finite_difference_step": 0.0001,
+    "latent_width": 5,
+    "max_abs_difference_to_fd": 0.00015011665823294607,
+    "max_abs_fd": 1566.2382508811845,
+    "occasion_groups": 2,
+    "relative_difference_to_fd": 9.584535312458921e-8
+  },
+  "correctness_round2_block_sparse": {
+    "finite_difference_step": 0.0001,
+    "latent_width": 5,
+    "max_abs_difference_to_exact": 1.2481969142352867e-8,
+    "max_abs_difference_to_fd": 0.00015011665823294607,
+    "max_abs_fd": 1566.2382508811845,
+    "occasion_groups": 2,
+    "relative_difference_to_exact": 7.969393631735377e-12,
+    "relative_difference_to_fd": 9.584535312458921e-8
+  },
+  "cost": [
+    {
+      "fd_two_resolves_seconds_per_call": 0.001202991,
+      "latent_width": 5,
+      "occasion_groups": 2,
+      "repeats": 5,
+      "round1_exact_seconds_per_call": 0.000181525,
+      "round2_block_sparse_seconds_per_call": 0.000289741
+    },
+    {
+      "fd_two_resolves_seconds_per_call": 0.001040716,
+      "latent_width": 9,
+      "occasion_groups": 6,
+      "repeats": 5,
+      "round1_exact_seconds_per_call": 0.001253383,
+      "round2_block_sparse_seconds_per_call": 0.001179591
+    },
+    {
+      "fd_two_resolves_seconds_per_call": 0.002926766,
+      "latent_width": 27,
+      "occasion_groups": 24,
+      "repeats": 5,
+      "round1_exact_seconds_per_call": 0.035994416,
+      "round2_block_sparse_seconds_per_call": 0.010177516
+    },
+    {
+      "fd_two_resolves_seconds_per_call": 0.03175205,
+      "latent_width": 63,
+      "occasion_groups": 60,
+      "repeats": 5,
+      "round1_exact_seconds_per_call": 0.881653358,
+      "round2_block_sparse_seconds_per_call": 0.065642841
+    },
+    {
+      "fd_two_resolves_seconds_per_call": 0.7465291,
+      "latent_width": 184,
+      "occasion_groups": 181,
+      "repeats": 5,
+      "round1_exact_seconds_per_call": null,
+      "round2_block_sparse_seconds_per_call": 1.366408241
+    }
+  ],
+  "fixture": "fixtures/one_compartment_oral_iov_formulation.model.json",
+  "head": "dfb8ffab270688b08336d26b9bfd3e6546644297",
+  "issue": 182,
+  "research_question": "52 Gate A, RQ-A",
+  "working_tree_dirty": false
+}

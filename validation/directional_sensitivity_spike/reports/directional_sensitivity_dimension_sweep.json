@@ -3,186 +3,186 @@
   "dimension_axis_fixed_n_states": [
     {
       "dense_mean_augmented_state_width": 12.0,
-      "dense_wall_time_us": 921.9347,
+      "dense_wall_time_us": 324.15139999999997,
       "dimension": 3,
-      "directional_k1_wall_time_us": 357.5375,
+      "directional_k1_wall_time_us": 273.08473333333336,
       "directional_mean_augmented_state_width": 6.0,
       "n_fixed": 2,
       "n_states": 3,
-      "wall_time_ratio": 0.3878121736821491
+      "wall_time_ratio": 0.8424604469804338
     },
     {
       "dense_mean_augmented_state_width": 18.0,
-      "dense_wall_time_us": 1344.5014,
+      "dense_wall_time_us": 448.49583333333334,
       "dimension": 5,
-      "directional_k1_wall_time_us": 563.4902666666668,
+      "directional_k1_wall_time_us": 277.5903,
       "directional_mean_augmented_state_width": 6.0,
       "n_fixed": 4,
       "n_states": 3,
-      "wall_time_ratio": 0.41910723682895884
+      "wall_time_ratio": 0.6189361848400673
     },
     {
       "dense_mean_augmented_state_width": 24.0,
-      "dense_wall_time_us": 929.5833333333334,
+      "dense_wall_time_us": 537.0458333333333,
       "dimension": 7,
-      "directional_k1_wall_time_us": 572.0708333333333,
+      "directional_k1_wall_time_us": 295.3486333333333,
       "directional_mean_augmented_state_width": 6.0,
       "n_fixed": 6,
       "n_states": 3,
-      "wall_time_ratio": 0.6154056476916181
+      "wall_time_ratio": 0.5499505163277497
     },
     {
       "dense_mean_augmented_state_width": 33.0,
-      "dense_wall_time_us": 1242.5375,
+      "dense_wall_time_us": 846.7430666666667,
       "dimension": 10,
-      "directional_k1_wall_time_us": 488.7472333333334,
+      "directional_k1_wall_time_us": 358.7319666666666,
       "directional_mean_augmented_state_width": 6.0,
       "n_fixed": 9,
       "n_states": 3,
-      "wall_time_ratio": 0.3933460626607514
+      "wall_time_ratio": 0.4236609436660282
     },
     {
       "dense_mean_augmented_state_width": 42.0,
-      "dense_wall_time_us": 1988.4444333333336,
+      "dense_wall_time_us": 950.0361333333333,
       "dimension": 13,
-      "directional_k1_wall_time_us": 374.62083333333334,
+      "directional_k1_wall_time_us": 353.60553333333337,
       "directional_mean_augmented_state_width": 6.0,
       "n_fixed": 12,
       "n_states": 3,
-      "wall_time_ratio": 0.18839894495082107
+      "wall_time_ratio": 0.37220219413408984
     },
     {
       "dense_mean_augmented_state_width": 54.0,
-      "dense_wall_time_us": 1737.2389,
+      "dense_wall_time_us": 1219.1916666666666,
       "dimension": 17,
-      "directional_k1_wall_time_us": 649.2778,
+      "directional_k1_wall_time_us": 415.9402666666666,
       "directional_mean_augmented_state_width": 6.0,
       "n_fixed": 16,
       "n_states": 3,
-      "wall_time_ratio": 0.37374122810627824
+      "wall_time_ratio": 0.34116068706725083
     },
     {
       "dense_mean_augmented_state_width": 66.0,
-      "dense_wall_time_us": 2827.2680333333333,
+      "dense_wall_time_us": 1463.5778,
       "dimension": 21,
-      "directional_k1_wall_time_us": 929.725,
+      "directional_k1_wall_time_us": 452.63056666666665,
       "directional_mean_augmented_state_width": 6.0,
       "n_fixed": 20,
       "n_states": 3,
-      "wall_time_ratio": 0.3288421858269516
+      "wall_time_ratio": 0.30926307208722803
     },
     {
       "dense_mean_augmented_state_width": 78.0,
-      "dense_wall_time_us": 2516.984733333333,
+      "dense_wall_time_us": 1721.375,
       "dimension": 25,
-      "directional_k1_wall_time_us": 725.6305333333333,
+      "directional_k1_wall_time_us": 514.4652666666666,
       "directional_mean_augmented_state_width": 6.0,
       "n_fixed": 24,
       "n_states": 3,
-      "wall_time_ratio": 0.2882935775189843
+      "wall_time_ratio": 0.2988687919056955
     }
   ],
   "repeats_per_measurement": 30,
   "states_axis_fixed_dimension": [
     {
       "dense_mean_augmented_state_width": 6.0,
-      "dense_wall_time_us": 251.09723333333335,
+      "dense_wall_time_us": 474.725,
       "dimension": 5,
-      "directional_k1_wall_time_us": 145.39583333333334,
+      "directional_k1_wall_time_us": 225.80416666666667,
       "directional_mean_augmented_state_width": 2.0,
       "n_fixed": 4,
       "n_states": 1,
-      "wall_time_ratio": 0.5790419567877888
+      "wall_time_ratio": 0.47565257078659573
     },
     {
       "dense_mean_augmented_state_width": 12.0,
-      "dense_wall_time_us": 331.6902666666667,
+      "dense_wall_time_us": 470.4597333333333,
       "dimension": 5,
-      "directional_k1_wall_time_us": 209.52083333333334,
+      "directional_k1_wall_time_us": 269.42223333333334,
       "directional_mean_augmented_state_width": 4.0,
       "n_fixed": 4,
       "n_states": 2,
-      "wall_time_ratio": 0.6316761581185982
+      "wall_time_ratio": 0.572678625276609
     },
     {
       "dense_mean_augmented_state_width": 18.0,
-      "dense_wall_time_us": 474.83889999999997,
+      "dense_wall_time_us": 518.4333333333333,
       "dimension": 5,
-      "directional_k1_wall_time_us": 294.61943333333335,
+      "directional_k1_wall_time_us": 305.2125,
       "directional_mean_augmented_state_width": 6.0,
       "n_fixed": 4,
       "n_states": 3,
-      "wall_time_ratio": 0.6204618731391497
+      "wall_time_ratio": 0.5887208255641998
     },
     {
       "dense_mean_augmented_state_width": 24.0,
-      "dense_wall_time_us": 575.8694333333334,
+      "dense_wall_time_us": 566.4041666666667,
       "dimension": 5,
-      "directional_k1_wall_time_us": 365.3,
+      "directional_k1_wall_time_us": 341.2416666666667,
       "directional_mean_augmented_state_width": 8.0,
       "n_fixed": 4,
       "n_states": 4,
-      "wall_time_ratio": 0.6343451811385716
+      "wall_time_ratio": 0.6024702619595842
     },
     {
       "dense_mean_augmented_state_width": 30.0,
-      "dense_wall_time_us": 717.3805333333333,
+      "dense_wall_time_us": 676.5902666666667,
       "dimension": 5,
-      "directional_k1_wall_time_us": 496.85,
+      "directional_k1_wall_time_us": 462.7680333333334,
       "directional_mean_augmented_state_width": 10.0,
       "n_fixed": 4,
       "n_states": 5,
-      "wall_time_ratio": 0.6925891865107761
+      "wall_time_ratio": 0.6839708700115305
     },
     {
       "dense_mean_augmented_state_width": 36.0,
-      "dense_wall_time_us": 998.4236000000001,
+      "dense_wall_time_us": 853.5916666666667,
       "dimension": 5,
-      "directional_k1_wall_time_us": 588.1764000000001,
+      "directional_k1_wall_time_us": 543.2486,
       "directional_mean_augmented_state_width": 12.0,
       "n_fixed": 4,
       "n_states": 6,
-      "wall_time_ratio": 0.5891050652248204
+      "wall_time_ratio": 0.6364267848600521
     },
     {
       "dense_mean_augmented_state_width": 42.0,
-      "dense_wall_time_us": 1129.3653000000002,
+      "dense_wall_time_us": 1055.9152666666666,
       "dimension": 5,
-      "directional_k1_wall_time_us": 737.5458333333333,
+      "directional_k1_wall_time_us": 676.4583333333334,
       "directional_mean_augmented_state_width": 14.0,
       "n_fixed": 4,
       "n_states": 7,
-      "wall_time_ratio": 0.6530622406526332
+      "wall_time_ratio": 0.6406369475732555
     },
     {
       "dense_mean_augmented_state_width": 48.0,
-      "dense_wall_time_us": 1304.3639,
+      "dense_wall_time_us": 1247.7333333333333,
       "dimension": 5,
-      "directional_k1_wall_time_us": 823.5958333333333,
+      "directional_k1_wall_time_us": 746.9014,
       "directional_mean_augmented_state_width": 16.0,
       "n_fixed": 4,
       "n_states": 8,
-      "wall_time_ratio": 0.6314156910761891
+      "wall_time_ratio": 0.5986065932891643
     },
     {
       "dense_mean_augmented_state_width": 54.0,
-      "dense_wall_time_us": 1515.8430666666668,
+      "dense_wall_time_us": 1430.7652666666665,
       "dimension": 5,
-      "directional_k1_wall_time_us": 944.4485999999999,
+      "directional_k1_wall_time_us": 886.6527666666666,
       "directional_mean_augmented_state_width": 18.0,
       "n_fixed": 4,
       "n_states": 9,
-      "wall_time_ratio": 0.6230517002507646
+      "wall_time_ratio": 0.6197052635561603
     },
     {
       "dense_mean_augmented_state_width": 60.0,
-      "dense_wall_time_us": 1890.2555666666667,
+      "dense_wall_time_us": 1614.0416666666667,
       "dimension": 5,
-      "directional_k1_wall_time_us": 1810.4639,
+      "directional_k1_wall_time_us": 995.7875,
       "directional_mean_augmented_state_width": 20.0,
       "n_fixed": 4,
       "n_states": 10,
-      "wall_time_ratio": 0.9577878948890632
+      "wall_time_ratio": 0.6169527841598471
     }
   ]
 }

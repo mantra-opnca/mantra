@@ -179,20 +179,26 @@ own), and writes `reports/eta_predictor_spike.json`, stamped with the revision i
 ran at; the table and the two readings below are rendered from it.
 
 <!-- single-table:start -->
+| max iterations | eta_predictor | objective | converged | outer it. | mean eta it. | BDF steps | predictor seeds used | wall (ms) |
+|---:|---|---:|---|---:|---:|---:|---:|---:|
+| 30 | `Off` | 24.7073 | no | 30 | 2.08 | 457,482 | 0 | 229 |
+| 30 | `AcceptedStep` | 24.7073 | no | 30 | 1.75 | 399,513 | 232 | 214 |
+| 30 | `AcceptedStepAndLineSearch` | 24.7073 | no | 30 | 1.75 | 399,513 | 232 | 211 |
+| 250 | `Off` | 10.8673 | no | 250 | 1.69 | 3,730,360 | 0 | 2,039 |
+| 250 | `AcceptedStep` | 10.8673 | no | 250 | 1.38 | 2,816,837 | 1,992 | 1,918 |
+| 250 | `AcceptedStepAndLineSearch` | 10.8673 | no | 250 | 1.38 | 2,816,837 | 1,992 | 1,902 |
 <!-- single-table:end -->
 
 <!-- single-30:start -->
+- At a 30-iteration budget (the regime #117/#118 measured in) the predictor cut mean conditional-mode iterations by about 16%, cut BDF steps by about 13% and cut wall time by about 7% (`AcceptedStep`) and wall time by about 8% (`AcceptedStepAndLineSearch`), with the same objective to the printed precision under all three policies and no fit converged. `AcceptedStep` and `AcceptedStepAndLineSearch` were indistinguishable.
 <!-- single-30:end -->
 <!-- single-250:start -->
+- At the 250-iteration budget (`calibration_ladder.rs`'s real study budget, within which `NaturalGradient` does not converge on Tier 6, issue #133) the predictor cut mean eta iterations by about 18%, cut total BDF steps by about 24% and cut wall time by about 6% (`AcceptedStep`) and wall time by about 7% (`AcceptedStepAndLineSearch`). The objective still agreed across the three policies to the printed precision.
 <!-- single-250:end -->
 
-The objective agrees across the three policies at each budget, so the 250-iteration
-reversal is not a different stationary point: the predictor is not free, and over a
-long, non-converging trajectory on this ridge-y fixture
-(`validation/calibration_ladder/README.md` on Tier 6's identifiability
-ridge) it plausibly proposes starting points farther from the true mode
-than the last-accepted `eta_hat`, each of which the same damped-Newton
-solver must correct.
+The objective agrees across the three policies at each budget, so a difference in cost
+is not a different stationary point. The fit does not converge at either budget
+(`validation/calibration_ladder/README.md` on Tier 6's identifiability ridge).
 
 ## Decision
 
@@ -201,16 +207,16 @@ fits have Monte Carlo evidence to opt in.** The predictor reduces
 conditional-mode iterations and BDF solve cost in the early-iteration regime
 the original #112/#117/#118 cost problem was measured in, with no observed
 effect on the converged objective or mode selection on any fixture tested.
-The one regression observed — `NaturalGradient` at the 250-iteration budget
-on Tier 6 — is entangled with that optimizer's own non-convergence on this
-fixture (#133): the `Rtr`-based sweep found a consistent win across every
-tier at the same budget with an optimizer that converges.
+The `NaturalGradient` single-replicate fit on Tier 6 does not converge at either
+budget, so its cost is read at a fixed number of iterations (#133); the
+`Rtr`-based sweep found a consistent win across every tier at the 250-iteration
+budget with an optimizer that converges.
 
 `eta_predictor` ships **opt-in and default `Off`** crate-wide, because the
 decision gate asks for uniformity *across the optimizers it is wired for*,
 and `NaturalGradient`/`Fisher`/`Euclidean`/`Bfgs`/`Lbfgs` have not been
 measured at Monte Carlo scale (only the single-replicate `NaturalGradient`
-evidence above, which showed a regression at the long budget). For `Rtr`
+evidence above). For `Rtr`
 (and, by the same single-trust-region-candidate argument, `Rbfgs` once
 similarly Monte-Carlo-validated) the predictor is **recommended for
 adoption**, not merely for short/early-stage fits — `calibration_ladder.rs`
@@ -249,6 +255,11 @@ off|accepted-step|accepted-step-and-line-search`, seed `20260910`) followed by
 
 ## History
 
+- 2026-10-17 (issue #174): at the 250-iteration budget the single-replicate `NaturalGradient` fit under
+  the predictor used more BDF steps and more wall time than `Off` (the regression this page cited for
+  keeping `Off` the crate default; measured at bfdc688f, figures not kept); rerun at the current tree it
+  uses fewer of both (the block above). The default stays `Off` for the reason in the decision, the
+  optimizers not measured at Monte Carlo scale; the regression is no longer part of the evidence.
 - bfdc688f (2026-09-10): the single-replicate `NaturalGradient` tables (30-
   and 250-iteration budgets, objective, eta iterations, BDF steps, predictor
   uses and wall time per policy), pasted from the example's stdout; replaced

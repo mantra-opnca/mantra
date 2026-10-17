@@ -21,6 +21,16 @@ example binary writes, stamped with the revision it ran at (see [Regenerating](#
 - **Production path unchanged.** `LogdetGradientCandidate::CentralFiniteDifference` is the default
   (`OccasionClosureSettings::default()`).
 <!-- status:start -->
+- **Candidate 1, exact directional contraction (issue #52): rejected, measured negative.** Correct
+  (9.6e-08 relative against an independent FD oracle) but slower than FD from K = 6 on (1.2× to 27.8×), with the
+  gap widening in K. Its functions are kept as a documented negative result and template; nothing
+  is wired into `LogdetGradientCandidate`, the closure or any fitter.
+- **Candidate 2, occasion-block-sparse contraction (issue #182, closed): opt-in, not
+  recommended.** Its ratio to FD shrinks with K once past its peak but it is still 1.8× slower than FD at K = 181, so
+  the criterion is not cleared. Wired in as the opt-in, non-default
+  `LogdetGradientCandidate::OccasionBlockDirectionalContraction`. `validation/iov_fitting`'s
+  inner-treatment sweep was not re-run to add an arm for it, per that study's decision gate (an arm
+  is added once a candidate clears the cost bar).
 <!-- status:end -->
 - **Research Question A stays open.** Issues #52 and #182 are closed; the two leads for a next
   attempt are listed under [Open leads](#open-leads).
@@ -80,6 +90,11 @@ the perturbation, so the whole Hessian's FD oracle equals the data term's FD ora
 to subtract.
 
 <!-- correctness-exact:start -->
+On the `one_compartment_oral_iov_formulation` fixture (K = 2, `n_x` = 5):
+
+```
+max|D_w - FD| = 1.501e-04, max|FD| = 1.566e+03, relative = 9.585e-08
+```
 <!-- correctness-exact:end -->
 
 Well within the FD step's own truncation floor: the mechanism is mathematically sound.
@@ -93,6 +108,17 @@ re-solves (the FD candidate's unit of work, `2 * theta_dim` of these per subject
 every-dose-occasion subjects sharing the fixture's model (`p=3`), graduated `K`:
 
 <!-- cost-exact:start -->
+| K | n_latent | directional / call | FD (2 re-solves) / call | ratio (directional ÷ FD) |
+|---|---|---:|---:|---:|
+| 2 | 5 | 0.18 ms | 1.20 ms | 0.2× |
+| 6 | 9 | 1.25 ms | 1.04 ms | 1.2× |
+| 24 | 27 | 36.0 ms | 2.93 ms | 12.3× |
+| 60 | 63 | 881.7 ms | 31.8 ms | 27.8× |
+
+The directional contraction is slower from K = 6 on, **and the gap widens with K**, the
+opposite of what Research Question A needs (FD is already known-infeasible at K = 181; this
+candidate is worse). No K = 181 run of this candidate is attempted: the trend answers the
+question, and a single call at K = 60 takes 881.7 ms.
 <!-- cost-exact:end -->
 
 ### Why it does not scale
@@ -163,6 +189,10 @@ shared `block_count = K` layout, which `Grading::with_theta_count` alone cannot 
 Same independent oracle as Candidate 1, on the same fixture:
 
 <!-- correctness-block-sparse:start -->
+```
+max|block_sparse - FD| = 1.501e-04 (relative 9.585e-08)
+max|block_sparse - exact (round 1)| = 1.248e-08 (relative 7.969e-12)
+```
 <!-- correctness-block-sparse:end -->
 
 ("exact (round 1)" in the harness output is Candidate 1.) Indistinguishable from the exact
@@ -182,11 +212,32 @@ skipped at K = 181 as infeasible (its trend implies a multi-minute single call).
 run, so the Candidate 1 columns here are the ones in the table above.
 
 <!-- cost-sweep:start -->
+| K | n_latent | Candidate 1 (exact) / call | Candidate 2 (block-sparse) / call | FD (2 re-solves) / call | Candidate 1 ÷ FD | Candidate 2 ÷ FD |
+|---|---|---:|---:|---:|---:|---:|
+| 2 | 5 | 0.18 ms | 0.29 ms | 1.20 ms | 0.2× | 0.2× |
+| 6 | 9 | 1.25 ms | 1.18 ms | 1.04 ms | 1.2× | 1.1× |
+| 24 | 27 | 36.0 ms | 10.2 ms | 2.93 ms | 12.3× | 3.5× |
+| 60 | 63 | 881.7 ms | 65.6 ms | 31.8 ms | 27.8× | 2.1× |
+| 181 | 184 | *(not measured)* | 1.37 s | 746.5 ms | *(infeasible)* | 1.8× |
 <!-- cost-sweep:end -->
 
 The harness prints Candidate 1 as `round1(exact)` and Candidate 2 as `round2(block_sparse)`.
 
 <!-- cost-verdict:start -->
+**Measured positive but insufficient.** Candidate 1's ratio diverges (0.2×, 1.2×, 12.3×, 27.8×);
+Candidate 2's ratio to FD peaks at K = 24 and *shrinks* as K grows past it (3.5× → 2.1× → 1.8×), trading the
+`O((q+Kr)^3)` blowup for something close to linear in `K`. But at K = 181, the cohort scale that
+motivates the question, **it is still 1.8× slower than FD**, and the criterion is not cleared.
+Two caveats:
+
+- These numbers measure only the raw contraction call, one theta coordinate's worth. The candidate
+  as wired into `LogdetGradientCandidate::OccasionBlockDirectionalContraction` additionally needs
+  `trace(H_xx^-1 · D_w[H_xx])` per coordinate, an `O(n_latent^2)` `solve_cholesky` pass this
+  benchmark does not include and which FD's unit of work (a scalar central difference) never
+  needs. The true gap at K = 181 is therefore somewhat worse than 1.8×, not better.
+- The ratio's downward trend (3.5× → 2.1× → 1.8× across K = 24/60/181) suggests a
+  refined approach *could* cross below 1× at large enough K, but that is an extrapolation, a lead
+  and not a claim.
 <!-- cost-verdict:end -->
 
 ### Disposition

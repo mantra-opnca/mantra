@@ -81,6 +81,7 @@ three and sequenced them axis 2, then axis 1, then axis 3.
 - Stochastic simulation's `sample_eta`/`cholesky` path cannot draw from a held-zero-variance block (a
   pre-existing, group-unrelated gap).
 <!-- metric-profile-cost:start -->
+- `GroupMetricField::laplace_nll_at` costs 0.1 s per call on the real MBMA trial-nested fixture (mean of 3 calls, 0.1 s–0.2 s), so 200 `dOFV` draws cost about 28.2 s; `GroupChainMetricField::laplace_nll_at` costs 0.0 s per call on the 2-tier chain fixture (4 studies x 3 sites x 4 subjects), 76x less (`reports/group_metric_profile.json`, `just group-metric-profile`).
 <!-- metric-profile-cost:end -->
 - The evaluator behind those calls sums each group's `laplace_nll` off its converged joint mode search
   (the log-determinant value is in the converged Hessian's Cholesky factor), which is faster than the
@@ -356,6 +357,7 @@ The oracle's `CL_pop` is 4.1% from the truth.
 <!-- study-a-table:end -->
 
 <!-- study-a-joint-map:start -->
+The joint penalized-MAP estimate on the same data (`reports/group_hub_joint_map_spike.json`, written by the test) is `CL_pop` 3.8736, `omega_g` 0.2542 and `omega_s` 0.1653, i.e. `omega_g` 44.8% below and `omega_s` 25.9% below the oracle's.
 <!-- study-a-joint-map:end -->
 
 1. The oracle recovers the generating point reasonably for 4 groups (`CL_pop` within a few percent; the
@@ -557,6 +559,12 @@ The table is computed from the per-seed estimates `nested_group_hub_multi_tier_s
 report below has six seeds of its own and shares only the first):
 
 <!-- rq6-spike-table:start -->
+| tier | mean abs. error vs. truth (oracle) | signed (oracle) | mean abs. error vs. truth (profiled) | signed (profiled) | same direction vs. oracle |
+|---|--:|--:|--:|--:|--:|
+| `CL_pop` | 14.9% | +4.0% | 30.1% | +20.8% | 4/6 |
+| `omega_study` (outermost) | 30.4% | +28.2% | 32.7% | +13.4% | 5/6 |
+| `omega_site` (middle) | 19.0% | -15.3% | 28.3% | -28.3% | 6/6 |
+| `omega_subject` (innermost) | 13.7% | -9.4% | 16.6% | -15.6% | 2/6 |
 <!-- rq6-spike-table:end -->
 
 ("same direction vs. oracle" counts the seeds whose `profiled - oracle` has the sign of the first seed's;

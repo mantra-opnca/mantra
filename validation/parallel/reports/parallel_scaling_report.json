@@ -66,133 +66,133 @@
       "bitwise_agreement": true,
       "objective_absolute_diff": 0.0,
       "optimizer": "natural-gradient",
-      "parallel_efficiency_pct": 46.75688129980573,
-      "parallel_objective": 1161.0419343851972,
-      "parallel_speedup": 6.545963381972801,
+      "parallel_efficiency_pct": 47.03548235342695,
+      "parallel_objective": 1161.0419343851977,
+      "parallel_speedup": 6.584967529479773,
       "parallel_threads": 14,
-      "parallel_wall_clock_s": 0.125969375,
-      "single_core_objective": 1161.0419343851972,
-      "single_core_wall_clock_s": 0.824590916
+      "parallel_wall_clock_s": 0.126989958,
+      "single_core_objective": 1161.0419343851977,
+      "single_core_wall_clock_s": 0.83622475
     },
     {
       "bitwise_agreement": true,
       "objective_absolute_diff": 0.0,
       "optimizer": "fisher",
-      "parallel_efficiency_pct": 47.00942916012972,
-      "parallel_objective": 1159.1266741031636,
-      "parallel_speedup": 6.58132008241816,
+      "parallel_efficiency_pct": 48.253286167230044,
+      "parallel_objective": 1159.1266741031648,
+      "parallel_speedup": 6.7554600634122055,
       "parallel_threads": 14,
-      "parallel_wall_clock_s": 0.144153666,
-      "single_core_objective": 1159.1266741031636,
-      "single_core_wall_clock_s": 0.948721417
+      "parallel_wall_clock_s": 0.14311125,
+      "single_core_objective": 1159.1266741031648,
+      "single_core_wall_clock_s": 0.966782334
     },
     {
       "bitwise_agreement": true,
       "objective_absolute_diff": 0.0,
       "optimizer": "bfgs",
-      "parallel_efficiency_pct": 54.31551568818976,
+      "parallel_efficiency_pct": 54.05243070692875,
       "parallel_objective": 1147.6510296308595,
-      "parallel_speedup": 7.604172196346567,
+      "parallel_speedup": 7.567340298970026,
       "parallel_threads": 14,
-      "parallel_wall_clock_s": 0.282807208,
+      "parallel_wall_clock_s": 0.290257458,
       "single_core_objective": 1147.6510296308595,
-      "single_core_wall_clock_s": 2.150514708
+      "single_core_wall_clock_s": 2.196476959
     },
     {
       "bitwise_agreement": true,
       "objective_absolute_diff": 0.0,
       "optimizer": "lbfgs",
-      "parallel_efficiency_pct": 55.443316101596196,
+      "parallel_efficiency_pct": 55.48168662957217,
       "parallel_objective": 1147.6510296308595,
-      "parallel_speedup": 7.762064254223468,
+      "parallel_speedup": 7.767436128140104,
       "parallel_threads": 14,
-      "parallel_wall_clock_s": 0.27564725,
+      "parallel_wall_clock_s": 0.281058083,
       "single_core_objective": 1147.6510296308595,
-      "single_core_wall_clock_s": 2.139591666
+      "single_core_wall_clock_s": 2.183100708
     },
     {
       "bitwise_agreement": true,
       "objective_absolute_diff": 0.0,
       "optimizer": "rbfgs",
-      "parallel_efficiency_pct": 55.542485702865264,
-      "parallel_objective": 1159.1266741031636,
-      "parallel_speedup": 7.775947998401136,
+      "parallel_efficiency_pct": 50.695420090932664,
+      "parallel_objective": 1159.1266741031648,
+      "parallel_speedup": 7.0973588127305725,
       "parallel_threads": 14,
-      "parallel_wall_clock_s": 0.19451325,
-      "single_core_objective": 1159.1266741031636,
-      "single_core_wall_clock_s": 1.512524917
+      "parallel_wall_clock_s": 0.217188916,
+      "single_core_objective": 1159.1266741031648,
+      "single_core_wall_clock_s": 1.541467667
     },
     {
       "bitwise_agreement": true,
       "objective_absolute_diff": 0.0,
       "optimizer": "rtr",
-      "parallel_efficiency_pct": 51.334707134853886,
-      "parallel_objective": 1208.425232365356,
-      "parallel_speedup": 7.1868589988795435,
+      "parallel_efficiency_pct": 52.33491230532311,
+      "parallel_objective": 1208.4252323653561,
+      "parallel_speedup": 7.326887722745235,
       "parallel_threads": 14,
-      "parallel_wall_clock_s": 0.207923291,
-      "single_core_objective": 1208.425232365356,
-      "single_core_wall_clock_s": 1.494315375
+      "parallel_wall_clock_s": 0.207783625,
+      "single_core_objective": 1208.4252323653561,
+      "single_core_wall_clock_s": 1.522407291
     },
     {
       "bitwise_agreement": true,
       "objective_absolute_diff": 0.0,
       "optimizer": "rtr-matrix-free",
-      "parallel_efficiency_pct": 49.709873249097186,
+      "parallel_efficiency_pct": 49.252028569689045,
       "parallel_objective": 1208.4252323653561,
-      "parallel_speedup": 6.959382254873606,
+      "parallel_speedup": 6.895283999756466,
       "parallel_threads": 14,
-      "parallel_wall_clock_s": 0.188382417,
+      "parallel_wall_clock_s": 0.195339833,
       "single_core_objective": 1208.4252323653561,
-      "single_core_wall_clock_s": 1.31102525
+      "single_core_wall_clock_s": 1.346923625
     },
     {
       "bitwise_agreement": true,
       "objective_absolute_diff": 0.0,
       "optimizer": "rtr-conditional-gauss-newton",
-      "parallel_efficiency_pct": 51.38188371468336,
-      "parallel_objective": 1208.364048562671,
-      "parallel_speedup": 7.193463720055671,
+      "parallel_efficiency_pct": 53.97700468246692,
+      "parallel_objective": 1208.3640485626704,
+      "parallel_speedup": 7.55678065554537,
       "parallel_threads": 14,
-      "parallel_wall_clock_s": 0.208052166,
-      "single_core_objective": 1208.364048562671,
-      "single_core_wall_clock_s": 1.496615708
+      "parallel_wall_clock_s": 0.203574041,
+      "single_core_objective": 1208.3640485626704,
+      "single_core_wall_clock_s": 1.538364375
     },
     {
       "bitwise_agreement": true,
       "objective_absolute_diff": 0.0,
       "optimizer": "euclidean",
-      "parallel_efficiency_pct": 47.65987496251619,
+      "parallel_efficiency_pct": 47.487315460956715,
       "parallel_objective": 1179.0217835367157,
-      "parallel_speedup": 6.6723824947522665,
+      "parallel_speedup": 6.64822416453394,
       "parallel_threads": 14,
-      "parallel_wall_clock_s": 0.132140375,
+      "parallel_wall_clock_s": 0.135048125,
       "single_core_objective": 1179.0217835367157,
-      "single_core_wall_clock_s": 0.881691125
+      "single_core_wall_clock_s": 0.897830208
     },
     {
       "bitwise_agreement": true,
       "objective_absolute_diff": 0.0,
       "optimizer": "joint-simultaneous",
-      "parallel_efficiency_pct": 35.659524645102266,
+      "parallel_efficiency_pct": 36.220893013098056,
       "parallel_objective": 1207.9423380363733,
-      "parallel_speedup": 4.992333450314317,
+      "parallel_speedup": 5.070925021833728,
       "parallel_threads": 14,
-      "parallel_wall_clock_s": 0.098403458,
+      "parallel_wall_clock_s": 0.09818525,
       "single_core_objective": 1207.9423380363733,
-      "single_core_wall_clock_s": 0.491262875
+      "single_core_wall_clock_s": 0.497890041
     },
     {
       "bitwise_agreement": true,
       "objective_absolute_diff": 0.0,
       "optimizer": "joint-simultaneous-non-centered",
-      "parallel_efficiency_pct": 37.84132303297461,
-      "parallel_objective": 1208.4495727230674,
-      "parallel_speedup": 5.297785224616445,
+      "parallel_efficiency_pct": 37.97389511552498,
+      "parallel_objective": 1208.4495727230676,
+      "parallel_speedup": 5.316345316173497,
       "parallel_threads": 14,
-      "parallel_wall_clock_s": 0.093221959,
-      "single_core_objective": 1208.4495727230674,
-      "single_core_wall_clock_s": 0.493869917
+      "parallel_wall_clock_s": 0.095542875,
+      "single_core_objective": 1208.4495727230676,
+      "single_core_wall_clock_s": 0.507938916
     }
   ],
   "robustness_regimes": [
@@ -200,11 +200,11 @@
       "boundary_diagnostics": [],
       "converged": false,
       "description": "Standard initial values near truth (within 20%)",
-      "final_objective": 1156.0354379008577,
+      "final_objective": 1156.0354379008584,
       "final_parameters": {
         "CL": 1.209067163780253,
-        "Ka": 0.7315035832585066,
-        "SIGMA_ADD": 0.026219131857772828,
+        "Ka": 0.7315035832585067,
+        "SIGMA_ADD": 0.02621913185777284,
         "SIGMA_PROP": 0.10101857447566227,
         "V": 9.181885294079141
       },
@@ -224,7 +224,7 @@
             "objective": 2,
             "trial": 1
           },
-          "gradient_norm": 915.1595344730589,
+          "gradient_norm": 915.1595344730581,
           "iteration": 0,
           "objective": 1218.38126891464,
           "step": 1.0
@@ -236,16 +236,23 @@
             "objective": 1,
             "trial": 1
           },
-          "gradient_norm": 684.7515813052582,
+          "gradient_norm": 684.7515813052299,
           "iteration": 1,
-          "objective": 1161.0419343851972,
+          "objective": 1161.0419343851977,
           "step": 1.0
         }
       ],
       "iterations_count": 2,
-      "objective_reduction": 62.345831013782345,
+      "objective_reduction": 62.34583101378166,
+      "population_evaluation_counts": {
+        "evaluated_subjects": 300,
+        "failed_subjects": 0,
+        "objective_name": "LaplaceContinuous",
+        "total_subjects": 300,
+        "unconverged_modes": 0
+      },
       "regime": "near_truth",
-      "wall_clock_s": 0.182287708
+      "wall_clock_s": 0.177527875
     },
     {
       "boundary_diagnostics": [
@@ -253,13 +260,13 @@
       ],
       "converged": false,
       "description": "Fixed effects 10x higher than truth; high residual variance",
-      "final_objective": 5520.518880409239,
+      "final_objective": 5520.518880508393,
       "final_parameters": {
-        "CL": 8.699988974340911,
-        "Ka": 0.1740056093794404,
-        "SIGMA_ADD": 0.1569607818016155,
-        "SIGMA_PROP": 1.0733754325699254,
-        "V": 140.19582195540954
+        "CL": 8.699988974333555,
+        "Ka": 0.17400560957713487,
+        "SIGMA_ADD": 0.15696078180161951,
+        "SIGMA_PROP": 1.0733754325668234,
+        "V": 140.1958221180595
       },
       "initial_objective": 5636.393209280168,
       "initial_parameters": {
@@ -289,30 +296,37 @@
             "objective": 9,
             "trial": 9
           },
-          "gradient_norm": 2852.2152327545123,
+          "gradient_norm": 2852.215232762474,
           "iteration": 1,
-          "objective": 5548.36994963692,
+          "objective": 5548.369949636966,
           "step": 0.00390625
         }
       ],
       "iterations_count": 2,
-      "objective_reduction": 115.87432887092928,
+      "objective_reduction": 115.87432877177525,
+      "population_evaluation_counts": {
+        "evaluated_subjects": 300,
+        "failed_subjects": 0,
+        "objective_name": "LaplaceContinuous",
+        "total_subjects": 300,
+        "unconverged_modes": 0
+      },
       "regime": "overestimated_10x",
-      "wall_clock_s": 0.50838125
+      "wall_clock_s": 0.530928708
     },
     {
       "boundary_diagnostics": [],
       "converged": false,
       "description": "Fixed effects 0.1x lower than truth; low residual variance",
-      "final_objective": 3358.0940768231158,
+      "final_objective": 3358.094074420152,
       "final_parameters": {
-        "CL": 0.10034621175859015,
-        "Ka": 0.4662767166185097,
-        "SIGMA_ADD": 0.08627249546403243,
-        "SIGMA_PROP": 0.061029764695906104,
-        "V": 6.139064633306991
+        "CL": 0.10034621175879087,
+        "Ka": 0.46627671659848074,
+        "SIGMA_ADD": 0.08627249546024104,
+        "SIGMA_PROP": 0.06102976469759216,
+        "V": 6.139064633090108
       },
-      "initial_objective": 35545.250097447075,
+      "initial_objective": 35545.25009744708,
       "initial_parameters": {
         "CL": 0.1,
         "Ka": 0.08,
@@ -328,9 +342,9 @@
             "objective": 2,
             "trial": 1
           },
-          "gradient_norm": 75512.2612193133,
+          "gradient_norm": 75512.26121931401,
           "iteration": 0,
-          "objective": 35545.250097447075,
+          "objective": 35545.25009744708,
           "step": 1.0
         },
         {
@@ -340,28 +354,35 @@
             "objective": 1,
             "trial": 1
           },
-          "gradient_norm": 14492.604489827192,
+          "gradient_norm": 14492.604497608756,
           "iteration": 1,
-          "objective": 9893.841709025744,
+          "objective": 9893.841709031574,
           "step": 1.0
         }
       ],
       "iterations_count": 2,
-      "objective_reduction": 32187.15602062396,
+      "objective_reduction": 32187.15602302693,
+      "population_evaluation_counts": {
+        "evaluated_subjects": 300,
+        "failed_subjects": 0,
+        "objective_name": "LaplaceContinuous",
+        "total_subjects": 300,
+        "unconverged_modes": 0
+      },
       "regime": "underestimated_0_1x",
-      "wall_clock_s": 0.3643555
+      "wall_clock_s": 0.365448208
     },
     {
       "boundary_diagnostics": [],
       "converged": false,
       "description": "Anisotropic error: CL 5x high, V 5x low, absorption inverted (ka=0.15 1/h)",
-      "final_objective": 2324.031716720198,
+      "final_objective": 2324.031716720194,
       "final_parameters": {
-        "CL": 4.883542256064323,
+        "CL": 4.883542256064322,
         "Ka": 0.14846902852784677,
-        "SIGMA_ADD": 0.13637318221243322,
-        "SIGMA_PROP": 0.09124292085778363,
-        "V": 1.9628928342165752
+        "SIGMA_ADD": 0.13637318221243,
+        "SIGMA_PROP": 0.09124292085778375,
+        "V": 1.9628928342165757
       },
       "initial_objective": 4342.789525998574,
       "initial_parameters": {
@@ -379,7 +400,7 @@
             "objective": 7,
             "trial": 6
           },
-          "gradient_norm": 6764.96504424845,
+          "gradient_norm": 6764.965044248449,
           "iteration": 0,
           "objective": 4342.789525998574,
           "step": 0.03125
@@ -391,27 +412,34 @@
             "objective": 1,
             "trial": 1
           },
-          "gradient_norm": 6364.059196116853,
+          "gradient_norm": 6364.059196116854,
           "iteration": 1,
-          "objective": 3862.036736923808,
+          "objective": 3862.0367369238047,
           "step": 1.0
         }
       ],
       "iterations_count": 2,
-      "objective_reduction": 2018.7578092783765,
+      "objective_reduction": 2018.7578092783806,
+      "population_evaluation_counts": {
+        "evaluated_subjects": 300,
+        "failed_subjects": 0,
+        "objective_name": "LaplaceContinuous",
+        "total_subjects": 300,
+        "unconverged_modes": 0
+      },
       "regime": "anisotropic_misleading",
-      "wall_clock_s": 0.300700167
+      "wall_clock_s": 0.305909583
     },
     {
       "boundary_diagnostics": [],
       "converged": false,
       "description": "Massive random effects (omega ~10x variance) and high residual noise",
-      "final_objective": 1539.5099000725963,
+      "final_objective": 1539.509900072559,
       "final_parameters": {
         "CL": 1.0032769789919043,
         "Ka": 0.8164157270142595,
-        "SIGMA_ADD": 0.038762056918701576,
-        "SIGMA_PROP": 0.08704011386228304,
+        "SIGMA_ADD": 0.0387620569187016,
+        "SIGMA_PROP": 0.08704011386228297,
         "V": 10.092481084780713
       },
       "initial_objective": 2475.7489387551564,
@@ -430,7 +458,7 @@
             "objective": 4,
             "trial": 3
           },
-          "gradient_norm": 1323.817884298211,
+          "gradient_norm": 1323.8178842982113,
           "iteration": 0,
           "objective": 2475.7489387551564,
           "step": 0.25
@@ -442,16 +470,23 @@
             "objective": 1,
             "trial": 1
           },
-          "gradient_norm": 1011.3697362649176,
+          "gradient_norm": 1011.3697362649248,
           "iteration": 1,
-          "objective": 1603.3897386491708,
+          "objective": 1603.3897386491692,
           "step": 1.0
         }
       ],
       "iterations_count": 2,
-      "objective_reduction": 936.23903868256,
+      "objective_reduction": 936.2390386825973,
+      "population_evaluation_counts": {
+        "evaluated_subjects": 300,
+        "failed_subjects": 0,
+        "objective_name": "LaplaceContinuous",
+        "total_subjects": 300,
+        "unconverged_modes": 0
+      },
       "regime": "extreme_omega",
-      "wall_clock_s": 0.197332916
+      "wall_clock_s": 0.18987025
     }
   ],
   "scaling_sweep": [
@@ -462,78 +497,78 @@
       "closure_hessian_max_abs_diff_from_single_thread": 0.0,
       "closure_report_matches_numbers": true,
       "closure_report_record_entries": 56401,
-      "closure_report_time_s": 0.593652334,
+      "closure_report_time_s": 0.610797792,
       "closure_report_time_samples_s": [
-        0.593652334,
-        0.597926916,
-        0.589447167
+        0.610797792,
+        0.611711125,
+        0.608109875
       ],
       "closure_speedup": 1.0,
-      "closure_time_s": 0.584192208,
+      "closure_time_s": 0.602786375,
       "closure_time_samples_s": [
-        0.59256125,
-        0.579678625,
-        0.584192208
+        0.6067775,
+        0.600285708,
+        0.602786375
       ],
       "evaluation_efficiency_pct": 100.0,
       "evaluation_objective": 1218.38126891464,
       "evaluation_speedup": 1.0,
-      "evaluation_time_s": 0.072161167,
+      "evaluation_time_s": 0.073170792,
       "evaluation_time_samples_s": [
-        0.074963708,
-        0.070602042,
-        0.072161167
+        0.075403083,
+        0.072123541,
+        0.073170792
       ],
       "objective_diff_from_single_thread": 0.0,
       "repetitions": 3,
       "threads": 1,
       "evaluation_memory": {
-        "baseline_live_bytes": 34875949,
+        "baseline_live_bytes": 34876197,
         "metric": "rust_global_allocator_live_bytes",
         "peak_incremental_bytes": 11674207,
-        "peak_live_bytes": 46550156
+        "peak_live_bytes": 46550404
       },
       "closure_memory": {
-        "baseline_live_bytes": 35412739,
+        "baseline_live_bytes": 35412987,
         "metric": "rust_global_allocator_live_bytes",
         "peak_incremental_bytes": 11891738,
-        "peak_live_bytes": 47304477
+        "peak_live_bytes": 47304725
       },
       "closure_report_memory": {
-        "baseline_live_bytes": 36095019,
+        "baseline_live_bytes": 36095267,
         "metric": "rust_global_allocator_live_bytes",
         "peak_incremental_bytes": 87177437,
-        "peak_live_bytes": 123272456
+        "peak_live_bytes": 123272704
       }
     },
     {
       "closure_bitwise_agreement": true,
-      "closure_efficiency_pct": 86.44510586207087,
+      "closure_efficiency_pct": 85.03708566930088,
       "closure_gradient_max_abs_diff_from_single_thread": 0.0,
       "closure_hessian_max_abs_diff_from_single_thread": 0.0,
       "closure_report_matches_numbers": true,
       "closure_report_record_entries": 56401,
-      "closure_report_time_s": 0.346337542,
+      "closure_report_time_s": 0.362957958,
       "closure_report_time_samples_s": [
-        0.346337542,
-        0.347396167,
-        0.343999041
+        0.362957958,
+        0.366267541,
+        0.361402875
       ],
-      "closure_speedup": 1.7289021172414174,
-      "closure_time_s": 0.337897792,
+      "closure_speedup": 1.7007417133860177,
+      "closure_time_s": 0.354425584,
       "closure_time_samples_s": [
-        0.340450084,
-        0.337897792,
-        0.33726775
+        0.358245125,
+        0.354425584,
+        0.353254042
       ],
-      "evaluation_efficiency_pct": 86.39564215743191,
+      "evaluation_efficiency_pct": 85.97691002682492,
       "evaluation_objective": 1218.38126891464,
-      "evaluation_speedup": 1.7279128431486381,
-      "evaluation_time_s": 0.041762041,
+      "evaluation_speedup": 1.7195382005364985,
+      "evaluation_time_s": 0.042552583,
       "evaluation_time_samples_s": [
-        0.043334167,
-        0.041762041,
-        0.041527167
+        0.044854833,
+        0.042494208,
+        0.042552583
       ],
       "objective_diff_from_single_thread": 0.0,
       "repetitions": 3,
@@ -541,32 +576,32 @@
     },
     {
       "closure_bitwise_agreement": true,
-      "closure_efficiency_pct": 85.87062988143633,
+      "closure_efficiency_pct": 72.12550396561636,
       "closure_gradient_max_abs_diff_from_single_thread": 0.0,
       "closure_hessian_max_abs_diff_from_single_thread": 0.0,
       "closure_report_matches_numbers": true,
       "closure_report_record_entries": 56401,
-      "closure_report_time_s": 0.181489625,
+      "closure_report_time_s": 0.191834625,
       "closure_report_time_samples_s": [
-        0.175982416,
-        0.181489625,
-        0.194863292
+        0.19055375,
+        0.196770542,
+        0.191834625
       ],
-      "closure_speedup": 3.4348251952574533,
-      "closure_time_s": 0.170079167,
+      "closure_speedup": 2.8850201586246547,
+      "closure_time_s": 0.208936625,
       "closure_time_samples_s": [
-        0.173803917,
-        0.170079167,
-        0.167447584
+        0.209324416,
+        0.186106375,
+        0.208936625
       ],
-      "evaluation_efficiency_pct": 77.49918034343267,
+      "evaluation_efficiency_pct": 92.13453808798312,
       "evaluation_objective": 1218.38126891464,
-      "evaluation_speedup": 3.099967213737307,
-      "evaluation_time_s": 0.023278042,
+      "evaluation_speedup": 3.685381523519325,
+      "evaluation_time_s": 0.019854333,
       "evaluation_time_samples_s": [
-        0.021196416,
-        0.02469325,
-        0.023278042
+        0.024539,
+        0.019854333,
+        0.01976425
       ],
       "objective_diff_from_single_thread": 0.0,
       "repetitions": 3,
@@ -574,32 +609,32 @@
     },
     {
       "closure_bitwise_agreement": true,
-      "closure_efficiency_pct": 77.43012287521195,
+      "closure_efficiency_pct": 79.95108058423438,
       "closure_gradient_max_abs_diff_from_single_thread": 0.0,
       "closure_hessian_max_abs_diff_from_single_thread": 0.0,
       "closure_report_matches_numbers": true,
       "closure_report_record_entries": 56401,
-      "closure_report_time_s": 0.100271459,
+      "closure_report_time_s": 0.103298167,
       "closure_report_time_samples_s": [
-        0.100271459,
-        0.101797917,
-        0.096089708
+        0.104454167,
+        0.103298167,
+        0.100424
       ],
-      "closure_speedup": 6.194409830016956,
-      "closure_time_s": 0.094309583,
+      "closure_speedup": 6.39608644673875,
+      "closure_time_s": 0.094243,
       "closure_time_samples_s": [
-        0.0952245,
-        0.094309583,
-        0.091007
+        0.102428125,
+        0.094243,
+        0.093151083
       ],
-      "evaluation_efficiency_pct": 82.96739089343673,
+      "evaluation_efficiency_pct": 82.8595603972505,
       "evaluation_objective": 1218.38126891464,
-      "evaluation_speedup": 6.637391271474939,
-      "evaluation_time_s": 0.010871917,
+      "evaluation_speedup": 6.62876483178004,
+      "evaluation_time_s": 0.011038375,
       "evaluation_time_samples_s": [
-        0.012402583,
-        0.010871917,
-        0.010859458
+        0.01243125,
+        0.010976459,
+        0.011038375
       ],
       "objective_diff_from_single_thread": 0.0,
       "repetitions": 3,
@@ -607,32 +642,32 @@
     },
     {
       "closure_bitwise_agreement": true,
-      "closure_efficiency_pct": 62.618439126628644,
+      "closure_efficiency_pct": 60.54552751328498,
       "closure_gradient_max_abs_diff_from_single_thread": 0.0,
       "closure_hessian_max_abs_diff_from_single_thread": 0.0,
       "closure_report_matches_numbers": true,
       "closure_report_record_entries": 56401,
-      "closure_report_time_s": 0.075359833,
+      "closure_report_time_s": 0.07672925,
       "closure_report_time_samples_s": [
-        0.075359833,
-        0.08003775,
-        0.071677792
+        0.074554625,
+        0.079369625,
+        0.07672925
       ],
-      "closure_speedup": 8.76658147772801,
-      "closure_time_s": 0.066638542,
+      "closure_speedup": 8.476373851859897,
+      "closure_time_s": 0.071113708,
       "closure_time_samples_s": [
-        0.069355959,
-        0.066638542,
-        0.066320334
+        0.078715291,
+        0.068643833,
+        0.071113708
       ],
-      "evaluation_efficiency_pct": 51.906820448781296,
+      "evaluation_efficiency_pct": 62.89487077551881,
       "evaluation_objective": 1218.38126891464,
-      "evaluation_speedup": 7.266954862829381,
-      "evaluation_time_s": 0.009930042,
+      "evaluation_speedup": 8.805281908572633,
+      "evaluation_time_s": 0.008309875,
       "evaluation_time_samples_s": [
-        0.009930042,
-        0.008270834,
-        0.010118459
+        0.009344625,
+        0.008044625,
+        0.008309875
       ],
       "objective_diff_from_single_thread": 0.0,
       "repetitions": 3,

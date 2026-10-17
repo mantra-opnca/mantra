@@ -9,7 +9,7 @@
    "seconds": 203.4
   },
   "directional-sensitivity-spike": {
-   "head": "18ba1d57202cba18e663e76a7e16833f81bc0431",
+   "head": "dfb8ffab270688b08336d26b9bfd3e6546644297",
    "reports": [
     "validation/directional_sensitivity_spike/reports/directional_sensitivity_benchmark.json",
     "validation/directional_sensitivity_spike/reports/directional_sensitivity_benchmark_verification_summary.json",
@@ -17,7 +17,21 @@
     "validation/directional_sensitivity_spike/reports/one_compartment_michaelis_menten_directional_fd.json",
     "validation/directional_sensitivity_spike/reports/two_compartment_iv_bolus_directional.json"
    ],
-   "seconds": 2.5
+   "seconds": 368.2
+  },
+  "directional-sensitivity-spike-round2": {
+   "head": "dfb8ffab270688b08336d26b9bfd3e6546644297",
+   "reports": [
+    "validation/directional_sensitivity_spike/reports/directional_sensitivity_batched_k_benchmark.json",
+    "validation/directional_sensitivity_spike/reports/directional_sensitivity_batched_k_benchmark_verification_summary.json",
+    "validation/directional_sensitivity_spike/reports/directional_sensitivity_dimension_sweep.json",
+    "validation/directional_sensitivity_spike/reports/directional_sensitivity_dimension_sweep_verification_summary.json",
+    "validation/directional_sensitivity_spike/reports/directional_sensitivity_residual_coordinate_oracle.json",
+    "validation/directional_sensitivity_spike/reports/directional_sensitivity_stiffness_event_density.json",
+    "validation/directional_sensitivity_spike/reports/directional_sensitivity_stiffness_event_density_verification_summary.json",
+    "validation/directional_sensitivity_spike/reports/synthetic_chain_independent_oracle_validation.json"
+   ],
+   "seconds": 359.6
   },
   "generic-ode-deriv-atol-oracle": {
    "head": "18ba1d57202cba18e663e76a7e16833f81bc0431",
@@ -32,6 +46,20 @@
     "validation/generic_ode_speed/reports/directional_solves.json"
    ],
    "seconds": 97.5
+  },
+  "group-metric-profile": {
+   "head": "0a3196326ac9095dac10d80c8b08b9f6c8557221",
+   "reports": [
+    "validation/nested_random_effects/reports/group_metric_profile.json"
+   ],
+   "seconds": 69.1
+  },
+  "ift-predictor-spike": {
+   "head": "dfb8ffab270688b08336d26b9bfd3e6546644297",
+   "reports": [
+    "validation/ift_predictor_spike/reports/eta_predictor_spike.json"
+   ],
+   "seconds": 114.1
   },
   "joint-step-diagnostics": {
    "head": "78c7a047a7a33307dcbc7c410a445c4e4948ea33",
@@ -56,6 +84,31 @@
     "validation/nested_random_effects/reports/group_hub_multi_tier_spike.json"
    ],
    "seconds": 193.1
+  },
+  "occasion-logdet-backend-spike": {
+   "head": "dfb8ffab270688b08336d26b9bfd3e6546644297",
+   "reports": [
+    "validation/occasion_logdet_backend_spike/reports/occasion_logdet_backend_spike.json"
+   ],
+   "seconds": 239.5
+  },
+  "rodas4-jet-engine-tables": {
+   "head": "dfb8ffab270688b08336d26b9bfd3e6546644297",
+   "reports": [
+    "validation/rodas4_jet_comparison/reports/rodas4_jet_primal_crossover.json",
+    "validation/rodas4_jet_comparison/reports/rodas4_jet_tolerance_convergence.json"
+   ],
+   "seconds": 412.9
+  },
+  "validation-large-scale": {
+   "head": "0a3196326ac9095dac10d80c8b08b9f6c8557221",
+   "reports": [
+    "validation/large_scale/reports/large_scale_validation_benchmark.json",
+    "validation/large_scale/reports/large_scale_verification_summary.json",
+    "validation/parallel/reports/parallel_scaling_report.json",
+    "validation/parallel/reports/parallel_verification_summary.json"
+   ],
+   "seconds": 232.2
   }
  }
 }

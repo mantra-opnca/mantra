@@ -1,33 +1,105 @@
 {
  "reports": {
+  "validation/directional_sensitivity_spike/reports/directional_sensitivity_batched_k_benchmark.json": {
+   "finished": "2026-10-17T08:11:34Z",
+   "head": "dfb8ffab270688b08336d26b9bfd3e6546644297",
+   "recipe": "directional-sensitivity-spike-round2",
+   "working_tree_dirty": false
+  },
+  "validation/directional_sensitivity_spike/reports/directional_sensitivity_batched_k_benchmark_verification_summary.json": {
+   "finished": "2026-10-17T08:11:34Z",
+   "head": "dfb8ffab270688b08336d26b9bfd3e6546644297",
+   "recipe": "directional-sensitivity-spike-round2",
+   "working_tree_dirty": false
+  },
   "validation/directional_sensitivity_spike/reports/directional_sensitivity_benchmark.json": {
-   "finished": "2026-10-17T03:33:18Z",
-   "head": "18ba1d57202cba18e663e76a7e16833f81bc0431",
+   "finished": "2026-10-17T08:05:34Z",
+   "head": "dfb8ffab270688b08336d26b9bfd3e6546644297",
    "recipe": "directional-sensitivity-spike",
    "working_tree_dirty": false
   },
   "validation/directional_sensitivity_spike/reports/directional_sensitivity_benchmark_verification_summary.json": {
-   "finished": "2026-10-17T03:33:18Z",
-   "head": "18ba1d57202cba18e663e76a7e16833f81bc0431",
+   "finished": "2026-10-17T08:05:34Z",
+   "head": "dfb8ffab270688b08336d26b9bfd3e6546644297",
    "recipe": "directional-sensitivity-spike",
    "working_tree_dirty": false
   },
+  "validation/directional_sensitivity_spike/reports/directional_sensitivity_dimension_sweep.json": {
+   "finished": "2026-10-17T08:11:34Z",
+   "head": "dfb8ffab270688b08336d26b9bfd3e6546644297",
+   "recipe": "directional-sensitivity-spike-round2",
+   "working_tree_dirty": false
+  },
+  "validation/directional_sensitivity_spike/reports/directional_sensitivity_dimension_sweep_verification_summary.json": {
+   "finished": "2026-10-17T08:11:34Z",
+   "head": "dfb8ffab270688b08336d26b9bfd3e6546644297",
+   "recipe": "directional-sensitivity-spike-round2",
+   "working_tree_dirty": false
+  },
+  "validation/directional_sensitivity_spike/reports/directional_sensitivity_residual_coordinate_oracle.json": {
+   "finished": "2026-10-17T08:11:34Z",
+   "head": "dfb8ffab270688b08336d26b9bfd3e6546644297",
+   "recipe": "directional-sensitivity-spike-round2",
+   "working_tree_dirty": false
+  },
+  "validation/directional_sensitivity_spike/reports/directional_sensitivity_stiffness_event_density.json": {
+   "finished": "2026-10-17T08:11:34Z",
+   "head": "dfb8ffab270688b08336d26b9bfd3e6546644297",
+   "recipe": "directional-sensitivity-spike-round2",
+   "working_tree_dirty": false
+  },
+  "validation/directional_sensitivity_spike/reports/directional_sensitivity_stiffness_event_density_verification_summary.json": {
+   "finished": "2026-10-17T08:11:34Z",
+   "head": "dfb8ffab270688b08336d26b9bfd3e6546644297",
+   "recipe": "directional-sensitivity-spike-round2",
+   "working_tree_dirty": false
+  },
   "validation/directional_sensitivity_spike/reports/one_compartment_michaelis_menten_directional.json": {
-   "finished": "2026-10-17T03:33:18Z",
-   "head": "18ba1d57202cba18e663e76a7e16833f81bc0431",
+   "finished": "2026-10-17T08:05:34Z",
+   "head": "dfb8ffab270688b08336d26b9bfd3e6546644297",
    "recipe": "directional-sensitivity-spike",
    "working_tree_dirty": false
   },
   "validation/directional_sensitivity_spike/reports/one_compartment_michaelis_menten_directional_fd.json": {
-   "finished": "2026-10-17T03:33:18Z",
-   "head": "18ba1d57202cba18e663e76a7e16833f81bc0431",
+   "finished": "2026-10-17T08:05:34Z",
+   "head": "dfb8ffab270688b08336d26b9bfd3e6546644297",
    "recipe": "directional-sensitivity-spike",
    "working_tree_dirty": false
   },
+  "validation/directional_sensitivity_spike/reports/synthetic_chain_independent_oracle_validation.json": {
+   "finished": "2026-10-17T08:11:34Z",
+   "head": "dfb8ffab270688b08336d26b9bfd3e6546644297",
+   "recipe": "directional-sensitivity-spike-round2",
+   "working_tree_dirty": false
+  },
   "validation/directional_sensitivity_spike/reports/two_compartment_iv_bolus_directional.json": {
-   "finished": "2026-10-17T03:33:18Z",
-   "head": "18ba1d57202cba18e663e76a7e16833f81bc0431",
+   "finished": "2026-10-17T08:05:34Z",
+   "head": "dfb8ffab270688b08336d26b9bfd3e6546644297",
    "recipe": "directional-sensitivity-spike",
+   "working_tree_dirty": false
+  },
+  "validation/large_scale/reports/large_scale_validation_benchmark.json": {
+   "finished": "2026-10-17T07:36:00Z",
+   "head": "0a3196326ac9095dac10d80c8b08b9f6c8557221",
+   "recipe": "validation-large-scale",
+   "working_tree_dirty": false
+  },
+  "validation/large_scale/reports/large_scale_verification_summary.json": {
+   "finished": "2026-10-17T07:36:00Z",
+   "head": "0a3196326ac9095dac10d80c8b08b9f6c8557221",
+   "recipe": "validation-large-scale",
+   "working_tree_dirty": false
+  },
+  "validation/parallel/reports/parallel_scaling_report.json": {
+   "finished": "2026-10-17T07:36:00Z",
+   "head": "0a3196326ac9095dac10d80c8b08b9f6c8557221",
+   "recipe": "validation-large-scale",
+   "working_tree_dirty": false
+  },
+  "validation/parallel/reports/parallel_verification_summary.json": {
+   "finished": "2026-10-17T07:36:00Z",
+   "head": "0a3196326ac9095dac10d80c8b08b9f6c8557221",
+   "recipe": "validation-large-scale",
    "working_tree_dirty": false
   }
  }

@@ -5,53 +5,53 @@
       "dense_error_test_failures": 3,
       "dense_newton_iterations": 365,
       "dense_steps": 108,
-      "dense_wall_time_us": 72.97083333333333,
+      "dense_wall_time_us": 105.56806666666667,
       "directional_error_test_failures": 0,
-      "directional_k1_wall_time_us": 70.65276666666666,
+      "directional_k1_wall_time_us": 102.72083333333333,
       "directional_newton_iterations": 135,
       "directional_steps": 121,
       "dosing": "sparse",
       "stiff": false,
-      "wall_time_ratio": 0.9682329697938674
+      "wall_time_ratio": 0.9730294072513089
     },
     {
       "dense_error_test_failures": 41,
       "dense_newton_iterations": 6130,
       "dense_steps": 1967,
-      "dense_wall_time_us": 1222.8430666666668,
+      "dense_wall_time_us": 1678.2375,
       "directional_error_test_failures": 0,
-      "directional_k1_wall_time_us": 981.3389000000001,
+      "directional_k1_wall_time_us": 991.3194333333333,
       "directional_newton_iterations": 1987,
       "directional_steps": 1946,
       "dosing": "dense",
       "stiff": false,
-      "wall_time_ratio": 0.8025060015877753
+      "wall_time_ratio": 0.5906907891960067
     },
     {
       "dense_error_test_failures": 26,
       "dense_newton_iterations": 885,
       "dense_steps": 165,
-      "dense_wall_time_us": 158.8875,
+      "dense_wall_time_us": 141.97916666666666,
       "directional_error_test_failures": 20,
-      "directional_k1_wall_time_us": 106.66666666666667,
+      "directional_k1_wall_time_us": 102.5375,
       "directional_newton_iterations": 219,
       "directional_steps": 157,
       "dosing": "sparse",
       "stiff": true,
-      "wall_time_ratio": 0.6713345396375843
+      "wall_time_ratio": 0.7222010271460014
     },
     {
       "dense_error_test_failures": 39,
       "dense_newton_iterations": 5739,
       "dense_steps": 1384,
-      "dense_wall_time_us": 1133.1639,
+      "dense_wall_time_us": 1067.7680333333333,
       "directional_error_test_failures": 0,
-      "directional_k1_wall_time_us": 707.4041666666667,
+      "directional_k1_wall_time_us": 676.2513999999999,
       "directional_newton_iterations": 1236,
       "directional_steps": 1235,
       "dosing": "dense",
       "stiff": true,
-      "wall_time_ratio": 0.6242734759434772
+      "wall_time_ratio": 0.633331752673747
     }
   ],
   "repeats_per_measurement": 30

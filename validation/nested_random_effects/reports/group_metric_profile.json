@@ -1,0 +1,38 @@
+{
+  "cases": [
+    {
+      "case": "mbma_trial_nested_single_tier",
+      "field": "GroupMetricField",
+      "fixture": "validation/mbma/fixtures/biomarker_meta_analysis.trial_nested",
+      "group_tiers": 1,
+      "max_seconds": 0.15017175,
+      "mean_seconds": 0.14122334733333333,
+      "min_seconds": 0.1353105,
+      "seconds_per_call": [
+        0.15017175,
+        0.1353105,
+        0.138187792
+      ]
+    },
+    {
+      "case": "group_chain_two_tier",
+      "field": "GroupChainMetricField",
+      "fixture": "crates/mantra-fit/tests/group_chain_fit.rs, 4 studies x 3 sites x 4 subjects",
+      "group_tiers": 2,
+      "max_seconds": 0.002064625,
+      "mean_seconds": 0.0018549583333333335,
+      "min_seconds": 0.0017305,
+      "seconds_per_call": [
+        0.002064625,
+        0.00176975,
+        0.0017305
+      ]
+    }
+  ],
+  "eta_max_iterations": 200,
+  "eta_tolerance": 1e-8,
+  "head": "0a3196326ac9095dac10d80c8b08b9f6c8557221",
+  "issue": 81,
+  "samples": 3,
+  "working_tree_dirty": false
+}
