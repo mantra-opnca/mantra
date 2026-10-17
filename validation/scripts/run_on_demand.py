@@ -27,6 +27,7 @@ printed, never hidden: a study that cannot be rerun here is listed as blocked, n
 import argparse
 import json
 import os
+import signal
 import subprocess
 import sys
 import time
@@ -70,14 +71,25 @@ def own_stamp(path):
     return evidence_provenance.read_stamp(path) is not None or evidence_age.legacy_revision(path) is not None
 
 
-def run(root, recipe):
+def run_recipe(root, recipe, timeout):
+    """The exit code of `just RECIPE`, or None when it ran past `timeout` seconds (its processes are killed)."""
+    process = subprocess.Popen(["just", recipe], cwd=root, start_new_session=True)
+    try:
+        return process.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        os.killpg(process.pid, signal.SIGKILL)
+        process.wait()
+        return None
+
+
+def run(root, recipe, timeout=None):
     head = git(root, "rev-parse", "HEAD").strip()
     before = snapshot(root)
     started = time.monotonic()
     print(f"== just {recipe}", flush=True)
-    code = subprocess.run(["just", recipe], cwd=root).returncode
+    code = run_recipe(root, recipe, timeout)
     if code != 0:
-        return {"recipe": recipe, "ok": False, "exit": code}
+        return {"recipe": recipe, "ok": False, "exit": "timeout" if code is None else code}
     # A page that cannot be rendered yet (another recipe's report is not written, or a renderer's
     # assertion says the rerun contradicts the page) is reported at the end, not a reason to lose
     # this recipe's reports: they are already written, and `just check-renders` is the gate.
@@ -123,6 +135,7 @@ def main():
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--list", action="store_true")
     parser.add_argument("--keep-going", action="store_true", help="continue past a failing recipe")
+    parser.add_argument("--timeout", type=int, metavar="SECONDS", help="kill a recipe that runs longer and count it failed")
     arguments = parser.parse_args()
     root = Path(arguments.root).resolve()
     if not arguments.list and not arguments.dry_run and (reason := dirty(root)):
@@ -140,7 +153,7 @@ def main():
         return
     outcomes = []
     for recipe in recipes:
-        outcome = run(root, recipe)
+        outcome = run(root, recipe, arguments.timeout)
         outcomes.append(outcome)
         if not outcome["ok"] and not arguments.keep_going:
             break

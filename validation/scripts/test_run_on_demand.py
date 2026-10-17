@@ -16,6 +16,9 @@ JUSTFILE = """study:
 
 broken:
     false
+
+slow:
+    sleep 30
 """
 
 
@@ -70,6 +73,12 @@ class RunOnDemand(unittest.TestCase):
         self.assertIn("PAGES NOT RENDERED", done.stdout)
         provenance = json.loads((self.root / "validation/provenance.json").read_text())
         self.assertIn("validation/x/reports/a.json", provenance["reports"])
+
+    def test_a_recipe_that_runs_past_the_timeout_is_killed_and_counted_failed(self):
+        done = self.run_on_demand("slow", "--timeout", "1")
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("FAIL slow (exit timeout)", done.stdout)
+        self.assertFalse((self.root / "validation/provenance.json").exists())
 
     def test_a_tree_with_uncommitted_code_is_refused(self):
         script = self.root / "validation" / "scripts" / "render_all.py"
