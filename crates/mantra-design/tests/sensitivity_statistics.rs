@@ -148,7 +148,7 @@ fn an_odd_median_differentiates_to_the_middle_realisations_own_unit_auc() {
     let subjects = ["child-02", "child-05", "child-11"];
     let mut criterion = summary("median");
     criterion["scope"] = json!({"kind": "subjects", "subjects": subjects});
-    let mut picked = vec![unit_auc(9.0), unit_auc(22.0), unit_auc(64.0)];
+    let mut picked = [unit_auc(9.0), unit_auc(22.0), unit_auc(64.0)];
     picked.sort_by(f64::total_cmp);
     close(gradient(&request(bounded(), criterion)), picked[1]);
 }
