@@ -14,13 +14,13 @@ draw the frame it changed; a tick that changes nothing draws nothing and is coun
 cells changed per redraw are what a diff-writing terminal backend would send.
 
 <!-- measurements:start -->
-Off-screen at 140x45, release build, Apple M4 Pro (14 cores), macOS 26.6.2; revision `58bc84e9560d`. Rendered from [`reports/stage0_measurements.json`](reports/stage0_measurements.json) by `validation/scripts/render_tui.py`.
+Off-screen at 140x45, release build, Apple M4 Pro (14 cores), macOS 26.6.2; revision `5ee21e21bafd`. Rendered from [`reports/stage0_measurements.json`](reports/stage0_measurements.json) by `validation/scripts/render_tui.py`.
 
 | Run | Workload | Frames | Idle ticks (no redraw) | Latency p50 (ms) | Latency p99 (ms) | Cells changed per redraw | Peak RSS (MiB) |
 |---|---|---:|---:|---:|---:|---:|---:|
-| `golden_bundle` | golden_bundle | 39 | 0 | 0.2 | 0.7 | 162 | 9 |
-| `large_events` | sparse_multidose_study_initial.model.json + sparse_multidose_study.events.json | 39 | 0 | 3.4 | 5.7 | 162 | 83 |
-| `live_fit_feed` | progress stream of a 3-iteration fit on sparse_multidose_study | 39 | 0 | 0.1 | 0.6 | 162 | 6 |
+| `golden_bundle` | golden_bundle | 34 | 5 | 0.4 | 1.8 | 185 | 10 |
+| `large_events` | sparse_multidose_study_initial.model.json + sparse_multidose_study.events.json | 34 | 5 | 3.2 | 5.2 | 185 | 83 |
+| `live_fit_feed` | progress stream of a 20-iteration fit on sparse_multidose_study | 34 | 5 | 0.1 | 0.6 | 185 | 6 |
 <!-- measurements:end -->
 
 ## Interactive checks

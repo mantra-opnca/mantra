@@ -935,6 +935,13 @@
    ],
    "seconds": 412.9
   },
+  "tui-stage0-measure": {
+   "head": "5ee21e21bafdf625e96720a8b6fc4ea34aeec3b9",
+   "reports": [
+    "validation/tui/reports/stage0_measurements.json"
+   ],
+   "seconds": 35.1
+  },
   "validation-large-scale": {
    "head": "0a3196326ac9095dac10d80c8b08b9f6c8557221",
    "reports": [

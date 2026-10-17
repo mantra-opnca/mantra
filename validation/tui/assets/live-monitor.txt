@@ -8,37 +8,37 @@
 │  5 open       open a bundle, a model and events pair, a fit output, a progress file or a jobs root (PATH [EVENTS])                       │
 │  6 plot       show a plot: observations, timeline or fit (the fit trace) (observations|timeline|fit)                                     │
 └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-┌ RUNS ──────────── 1 of 1 ┐┌ PHASES ─────────────────────────────────────────────────── fit · 0.6s ┐┌ INSPECTOR ────── fit.progress.jsonl ┐
+┌ RUNS ──────────── 1 of 1 ┐┌ PHASES ─────────────────────────────────────────────────── fit · 1.3s ┐┌ INSPECTOR ────── fit.progress.jsonl ┐
 │▸ 001 ✓ completed         ││✓ LOAD ── ✓ COMPILE ── ✓ FIT ── ✓ UNCERTAINTY                          ││── EXECUTION STATE                   │
 │      fit.progr…  progress│└───────────────────────────────────────────────────────────────────────┘│state        ✓ completed             │
-│                          │┌ FIT TRACE ────────────────────────────────────────────────────────────┐│iteration    0                       │
-│                          ││─ objective (1)  ─ gradient norm (1)                                   ││elapsed      0.6s                    │
-│                          ││                                   ⢸                                   ││tasks        0 draw of 0             │
-│                          ││                                   ⢸                                   ││── SCIENTIFIC STATE                  │
-│                          ││                                   ⢸                                   ││status       △ see result            │
-│                          ││                                   ⢸                                   ││objective    1208.4                  │
-│                          ││                                   ⢸                                   ││gradient     9.5110                  │
-│                          ││                                   ⢸                                   ││last step    accepted                │
-│                          ││                                   ⢸                                   ││── ARTIFACTS                         │
-│                          ││                                   ⢸                                   ││  /var/folders/sv/4bvqm_v97854tnh2ccf│
-│                          ││                                   ⢸                                   ││w_cc40000gn/T/mantra-tui-measure-d5yw│
-│                          ││                                   ⢸                                   ││gmfu/fit.json                        │
-│                          ││                                   ⢸                                   ││── JOB CONTROLS                      │
-│                          ││                                   ⢸                                   ││no job attached: this is a progress  │
-│                          ││                                   ⢸                                   ││file, not a job                      │
-│                          ││                                   ⢸                                   ││                                     │
-│                          ││                                   ⢸                                   ││                                     │
-│                          ││                                   ⢸                                   ││                                     │
-│                          ││                                   ⢸                                   ││                                     │
-│                          ││                                   ⢸                                   ││                                     │
-│                          ││iteration -0.5000 objective: 1207.9 … 1208.9 · gradient norm: 9… 0.5000││                                     │
+│                          │┌ FIT TRACE ────────────────────────────────────────────────────────────┐│iteration    14                      │
+│                          ││─ objective (4)  ─ gradient norm (4)  ✕ rejected step (1)              ││elapsed      1.3s                    │
+│                          ││⡇                                            ⢀                         ││── SCIENTIFIC STATE                  │
+│                          ││⡏⠑⠤⡀                                      ⢀⡠⠊⠁⠱⡀                       ││status       △ see result            │
+│                          ││⡏⠢⢄⠈⠒⢄⡀                                 ⡠⠔⠁    ⠈⢆                      ││objective    1062.4                  │
+│                          ││⡇  ⠑⢄⡀⠈⠒⢄                            ⢀⠔⠊         ⠱⡀                    ││gradient     0.0012                  │
+│                          ││⡇    ⠈⠢⡀ ⠉⠢⢄                      ⢀⡠⠊⠁            ⠈⢢                   ││last step    accepted                │
+│                          ││⡇      ⠈⠒⢄  ⠉⠢⣀                 ⡠⠔⠁                 ⠑⡄                 ││── ARTIFACTS                         │
+│                          ││⡇         ⠑⢄⡀  ⠑⠢⣀           ⢀⠔⠊                     ⠈⢢                ││  /var/folders/sv/4bvqm_v97854tnh2ccf│
+│                          ││⡇           ⠈⠢⡀   ⠑⠤⣀     ⢀⡠⠊⠁                         ⠑⢄              ││w_cc40000gn/T/mantra-tui-measure-366q│
+│                          ││⡇             ⠈⠑⢄    ⠉⠒⠤⣠⠔⠁                  ✕          ⠈⠢⡀            ││es9y/fit.json                        │
+│                          ││⡇                ⠑⠤⡀ ⢀⠔⠊ ⠉⠒⠤⣀⡀                            ⠑⢄           ││── JOB CONTROLS                      │
+│                          ││⡇                  ⠈⠊⠁       ⠈⠑⠢⢄⡀                         ⠈⠢⡀         ││no job attached: this is a progress  │
+│                          ││⡇                                ⠈⠑⠢⢄⣀                       ⠘⢄        ││file, not a job                      │
+│                          ││⡇                                     ⠉⠒⠤⣀                     ⠣⡀      ││                                     │
+│                          ││⡇                                         ⠉⠒⠤⣀⡀                 ⠘⢄     ││                                     │
+│                          ││⡇                                             ⠈⠉⠑⠒⠢⠤⢄⣀⡀           ⠱⡀   ││                                     │
+│                          ││⡇                                                     ⠈⠉⠑⠒⠢⠤⣀⣀     ⠈⢆  ││                                     │
+│                          ││⡇                                                             ⠉⠉⠒⠒⠤⠤⣀⣱⡀││                                     │
+│                          ││⡇                                                                     ⠉││                                     │
+│                          ││iteration 0 objective: 1062.4 … 1208.4 · gradient norm: 0.0012… 14.0000││                                     │
 │                          │└───────────────────────────────────────────────────────────────────────┘│                                     │
-│                          │┌ PROGRESS RECORDS ─────────────────────────────────────── 1 iterations ┐│                                     │
+│                          │┌ PROGRESS RECORDS ─────────────────────────────────────── 4 iterations ┐│                                     │
 │                          ││#     time     iter   event           details                          ││                                     │
 │                          ││6     0.3s     0      step accepted   obj 1208.4 grad 9.5110 step 1.000││                                     │
-│                          ││                                                                       ││                                     │
-│                          ││                                                                       ││                                     │
-│                          ││                                                                       ││                                     │
+│                          ││7     0.6s     4      step accepted   obj 1146.5 grad 4.1420 step 16.00││                                     │
+│                          ││8     0.9s     9      step rejected   poor-model-agreement: obj 1092.1 ││                                     │
+│                          ││9     1.2s     14     step accepted   obj 1062.4 grad 0.0012 step 2.208││                                     │
 │                          ││                                                                       ││                                     │
 │                          ││                                                                       ││                                     │
 └──────────────────────────┘└───────────────────────────────────────────────────────────────────────┘└─────────────────────────────────────┘
