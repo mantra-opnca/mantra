@@ -5615,4 +5615,252 @@ mod tests {
         unknown["unexpected"] = json!(true);
         assert!(!validator.is_valid(&unknown));
     }
+
+    /// A frontend that keeps what the command prints, as a language binding's does.
+    #[derive(Default)]
+    struct Capture {
+        stdout: std::cell::RefCell<Vec<String>>,
+        warnings: std::cell::RefCell<Vec<String>>,
+    }
+
+    impl Frontend for Capture {
+        fn stdout(&self, text: &str) {
+            self.stdout.borrow_mut().push(text.to_string());
+        }
+
+        fn warning(&self, message: &str) {
+            self.warnings.borrow_mut().push(message.to_string());
+        }
+
+        fn environment(&self) -> bundle::BundleEnvironment {
+            bundle::BundleEnvironment::capture(vec!["in-process".into()])
+        }
+    }
+
+    #[test]
+    fn run_args_runs_a_command_in_process_and_hands_its_report_to_the_frontend() {
+        let frontend = Capture::default();
+        let exit = run_args(["mantra", "units", "mg", "--to", "ug"], &frontend).unwrap();
+        assert_eq!(exit, Exit::Success);
+        let printed = frontend.stdout.borrow();
+        assert_eq!(printed.len(), 1, "one report, printed once");
+        let report: Value = serde_json::from_str(&printed[0]).unwrap();
+        assert_eq!(report["commensurable"], true);
+        assert!((report["factor"].as_f64().unwrap() - 1000.0).abs() < 1e-9);
+        assert!(frontend.warnings.borrow().is_empty());
+    }
+
+    #[test]
+    fn run_args_returns_a_failed_exit_for_an_invalid_bundle_after_reporting_it() {
+        let frontend = Capture::default();
+        let missing =
+            std::env::temp_dir().join(format!("mantra-no-such-bundle-{}", std::process::id()));
+        let exit = run_args(
+            ["mantra", "verify-bundle", missing.to_str().unwrap()],
+            &frontend,
+        )
+        .unwrap();
+        assert_eq!(exit, Exit::Failure);
+        let report: Value = serde_json::from_str(&frontend.stdout.borrow()[0]).unwrap();
+        assert_eq!(report["valid"], false);
+        assert_eq!(report["verified_files"], 0);
+    }
+
+    #[test]
+    fn run_args_reports_a_parse_failure_help_and_an_unreadable_input_as_errors() {
+        let frontend = Capture::default();
+        let error = run_args(["mantra", "frobnicate"], &frontend).unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("unrecognized subcommand 'frobnicate'"),
+            "{error}"
+        );
+        // --help is clap's rendered text, not a command's output.
+        let error = run_args(["mantra", "--help"], &frontend).unwrap_err();
+        assert!(error.to_string().contains("Usage: mantra"), "{error}");
+        let error =
+            run_args(["mantra", "inspect-model", "no-such-model.json"], &frontend).unwrap_err();
+        assert!(
+            error.to_string().contains("read no-such-model.json"),
+            "{error}"
+        );
+        assert!(frontend.stdout.borrow().is_empty());
+    }
+
+    fn solver_policy(args: &[&str]) -> Result<model::GenericOdeSolverPolicy> {
+        let mut full = vec!["mantra"];
+        full.extend_from_slice(args);
+        full.push("schema");
+        generic_ode_solver_policy_from_cli(&Cli::try_parse_from(full).unwrap())
+    }
+
+    #[test]
+    fn every_solver_method_spelling_reaches_its_own_order_and_no_other() {
+        use model::GenericOdeSolverMethod as M;
+        let defaults = model::GenericOdeSolverPolicy::default();
+        for (text, method) in [
+            ("bdf", M::Bdf),
+            ("AUTO", M::Auto),
+            ("Tsit45", M::Tsit45),
+            ("esdirk34", M::Esdirk34),
+            ("rodas4", M::Rodas4),
+            ("rodas4_jet", M::Rodas4Jet),
+        ] {
+            let first = solver_policy(&["--generic-ode-solver-first-order", text]).unwrap();
+            assert_eq!(first.first_order, method, "{text}");
+            assert_eq!(first.value_only, defaults.value_only);
+            assert_eq!(first.second_order, defaults.second_order);
+            assert_eq!(first.higher_order, defaults.higher_order);
+            let higher = solver_policy(&["--generic-ode-solver-higher-order", text]).unwrap();
+            assert_eq!(higher.higher_order, method, "{text}");
+            assert_eq!(higher.first_order, defaults.first_order);
+        }
+    }
+
+    #[test]
+    fn a_solver_flag_that_cannot_be_read_is_refused_by_name() {
+        let message = |args: &[&str]| solver_policy(args).unwrap_err().to_string();
+        assert_eq!(
+            message(&["--generic-ode-solver-value-only", "euler"]),
+            "unrecognized generic_ode solver method 'euler' (expected bdf, auto, tsit45, esdirk34, \
+             rodas4, or rodas4_jet)"
+        );
+        assert_eq!(
+            message(&["--generic-ode-state-atol", "central"]),
+            "--generic-ode-state-atol takes STATE=ATOL, got 'central'"
+        );
+        assert_eq!(
+            message(&["--generic-ode-state-atol", "central=tiny"]),
+            "--generic-ode-state-atol 'central=tiny': 'tiny' is not a number"
+        );
+        assert_eq!(
+            message(&[
+                "--generic-ode-state-atol",
+                "central=1e-9",
+                "--generic-ode-state-atol",
+                "central=1e-8"
+            ]),
+            "--generic-ode-state-atol names state 'central' twice"
+        );
+        // Names are compared trimmed, so padding does not make a second state of the same name.
+        assert!(message(&[
+            "--generic-ode-state-atol",
+            "central=1e-9",
+            "--generic-ode-state-atol",
+            " central =1e-8"
+        ])
+        .contains("twice"));
+        assert_eq!(
+            message(&["--generic-ode-backend", "gpu"]),
+            "--generic-ode-backend must be `auto` or `integrator`, got `gpu`"
+        );
+        // A tolerance outside its documented range is refused, not clamped.
+        assert!(!message(&["--generic-ode-rtol", "0.5"]).is_empty());
+        assert!(!message(&["--generic-ode-atol", "0"]).is_empty());
+        assert!(!message(&["--generic-ode-deriv-atol-factor", "0.5"]).is_empty());
+    }
+
+    #[test]
+    fn solver_tolerances_and_backend_flags_reach_the_policy() {
+        let policy = solver_policy(&[
+            "--generic-ode-rtol",
+            "1e-6",
+            "--generic-ode-atol",
+            "1e-9",
+            "--generic-ode-deriv-atol-factor",
+            "10",
+            "--generic-ode-state-atol",
+            "central=1e-12",
+            "--generic-ode-state-atol",
+            " depot = 2e-12 ",
+            "--generic-ode-backend",
+            "integrator",
+        ])
+        .unwrap();
+        assert_eq!(policy.tolerances.rtol, 1e-6);
+        assert_eq!(policy.tolerances.atol, 1e-9);
+        assert_eq!(policy.tolerances.deriv_atol_factor, 10.0);
+        let expected = std::collections::BTreeMap::from([
+            ("central".to_string(), 1e-12),
+            ("depot".to_string(), 2e-12),
+        ]);
+        assert_eq!(
+            policy.tolerances.state_atol,
+            model::StateAtol::new(&expected)
+        );
+        assert_eq!(policy.backend, model::GenericOdeBackendChoice::Integrator);
+        let explicit_auto = solver_policy(&["--generic-ode-backend", "auto"]).unwrap();
+        assert_eq!(explicit_auto.backend, model::GenericOdeBackendChoice::Auto);
+    }
+
+    #[test]
+    fn every_tier_builds_its_uncertainty_request_from_the_same_three_options() {
+        // The five helpers differ only in the request type, so each is checked the same way: no
+        // option gives the type's default, a draw count and the dOFV switch each set their own
+        // section, and a draw count of zero is refused by the request's own validation.
+        macro_rules! check {
+            ($build:path) => {{
+                let default = serde_json::to_value($build(None, None, false).unwrap()).unwrap();
+                assert!(
+                    default["draws"].is_null() && default["d_ofv"].is_null(),
+                    "{default}"
+                );
+                let drawn = serde_json::to_value($build(None, Some(7), false).unwrap()).unwrap();
+                assert_eq!(drawn["draws"]["count"], 7);
+                assert!(drawn["d_ofv"].is_null());
+                let dofv = serde_json::to_value($build(None, None, true).unwrap()).unwrap();
+                assert!(
+                    dofv["draws"].is_object() && dofv["d_ofv"].is_object(),
+                    "{dofv}"
+                );
+                // Both together keep the count and add the comparison.
+                let both = serde_json::to_value($build(None, Some(9), true).unwrap()).unwrap();
+                assert_eq!(both["draws"]["count"], 9);
+                assert!(both["d_ofv"].is_object());
+                assert!($build(None, Some(0), false).is_err());
+                let missing = std::path::Path::new("no-such-request.json");
+                let error = $build(Some(missing), None, false).unwrap_err();
+                assert!(
+                    error.to_string().contains("read no-such-request.json"),
+                    "{error}"
+                );
+            }};
+        }
+        check!(parameter_uncertainty_request);
+        check!(parameter_occasion_uncertainty_request);
+        check!(parameter_group_uncertainty_request);
+        check!(parameter_group_chain_uncertainty_request);
+        check!(parameter_group_occasion_uncertainty_request);
+    }
+
+    #[test]
+    fn the_unidentifiable_eta_policy_and_information_kind_are_read_by_name() {
+        assert_eq!(
+            parse_unidentifiable_eta_policy("ignore").unwrap(),
+            model::UnidentifiableEtaPolicy::Ignore
+        );
+        assert_eq!(
+            parse_unidentifiable_eta_policy("shrink-to-prior-mean").unwrap(),
+            model::UnidentifiableEtaPolicy::ShrinkToPriorMean
+        );
+        assert_eq!(
+            parse_unidentifiable_eta_policy("strict-error").unwrap(),
+            model::UnidentifiableEtaPolicy::StrictError
+        );
+        assert_eq!(
+            parse_unidentifiable_eta_policy("shrink")
+                .unwrap_err()
+                .to_string(),
+            "unknown unidentifiable-eta-policy 'shrink'"
+        );
+        assert_eq!(
+            parse_information_kind("individual_expected_fim_at_eta_zero").unwrap(),
+            information::InformationKind::IndividualExpectedFimAtEtaZero
+        );
+        assert_eq!(
+            parse_information_kind("fisher").unwrap_err().to_string(),
+            "unknown information kind 'fisher'"
+        );
+    }
 }

@@ -1003,4 +1003,479 @@ mod tests {
 
         let _ = fs::remove_dir_all(&temp_dir);
     }
+
+    /// A scratch directory unique to the test and the process, emptied on entry.
+    fn scratch(label: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("test_bundle_{label}_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn fixture_bytes(name: &str) -> Vec<u8> {
+        fs::read(
+            PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("../../fixtures")
+                .join(name),
+        )
+        .expect("fixture must exist")
+    }
+
+    /// Writes the one-compartment sample bundle under `dir/bundle` and returns its directory.
+    fn write_sample(dir: &Path, with_artifact: bool) -> PathBuf {
+        let bundle_dir = dir.join("bundle");
+        let mut builder = RunBundleBuilder::new(
+            "run-sample",
+            "fit",
+            RunBundleStatus::Success,
+            BundleEnvironment::capture(vec![]),
+            sample_model_bytes(),
+            sample_events_bytes(),
+            sample_policy_bytes(),
+        );
+        if with_artifact {
+            builder =
+                builder.with_artifact("estimates", "out/estimates.json", "fit", b"{}".to_vec());
+        }
+        builder.write_atomically(&bundle_dir, false).unwrap();
+        bundle_dir
+    }
+
+    fn edit_manifest(bundle_dir: &Path, edit: impl FnOnce(&mut RunBundleManifest)) {
+        let path = bundle_dir.join("manifest.json");
+        let mut manifest: RunBundleManifest =
+            serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        edit(&mut manifest);
+        fs::write(path, serde_json::to_vec_pretty(&manifest).unwrap()).unwrap();
+    }
+
+    /// The sample model with its structural component list emptied: valid JSON for a package,
+    /// refused by the compiler.
+    fn uncompilable_model_bytes() -> Vec<u8> {
+        let mut model: serde_json::Value = serde_json::from_slice(&sample_model_bytes()).unwrap();
+        model["scientific_model"]["components"] = serde_json::json!([]);
+        serde_json::to_vec(&model).unwrap()
+    }
+
+    #[test]
+    fn compute_sha256_matches_the_published_test_vectors() {
+        assert_eq!(
+            compute_sha256(b""),
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        );
+        assert_eq!(
+            compute_sha256(b"abc"),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+    }
+
+    #[test]
+    fn capture_records_the_host_the_arguments_and_no_frontend() {
+        let env = BundleEnvironment::capture(vec!["mantra".into(), "fit".into()]);
+        assert_eq!(env.os, std::env::consts::OS);
+        assert_eq!(env.arch, std::env::consts::ARCH);
+        assert_eq!(env.cli_args, vec!["mantra".to_string(), "fit".to_string()]);
+        assert_eq!(env.frontend, None);
+        assert!(env.rustc_version.starts_with("rustc "));
+    }
+
+    #[test]
+    fn builder_defaults_and_setters_land_in_the_manifest() {
+        let dir = scratch("builder");
+        let bundle_dir = dir.join("b");
+        let manifest = RunBundleBuilder::new(
+            "run-b",
+            "simulate",
+            RunBundleStatus::Partial,
+            BundleEnvironment::capture(vec![]),
+            sample_model_bytes(),
+            sample_events_bytes(),
+            sample_policy_bytes(),
+        )
+        .with_counts(3, 2)
+        .write_atomically(&bundle_dir, false)
+        .unwrap();
+        assert_eq!(manifest.status, RunBundleStatus::Partial);
+        assert_eq!((manifest.warnings_count, manifest.failures_count), (3, 2));
+        assert_eq!(manifest.model.path, "model/package.json");
+        assert_eq!(manifest.events.path, "events.json");
+        assert_eq!(manifest.runtime_policy.path, "runtime-policy.json");
+        assert_eq!(manifest.model.size_bytes, sample_model_bytes().len() as u64);
+        assert_eq!(manifest.model.sha256, compute_sha256(&sample_model_bytes()));
+        // Without a stated time the bundle is stamped with the clock, in RFC 3339 UTC form.
+        assert_eq!(manifest.created_at.len(), "2026-09-04T12:00:00Z".len());
+        assert!(manifest.created_at.ends_with('Z'));
+        let doc: CanonicalEventDocument = serde_json::from_slice(&sample_events_bytes()).unwrap();
+        assert_eq!(manifest.events.record_count, doc.records.len());
+        let on_disk: RunBundleManifest =
+            serde_json::from_slice(&fs::read(bundle_dir.join("manifest.json")).unwrap()).unwrap();
+        assert_eq!(on_disk, manifest);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn overwrite_replaces_the_old_bundle_and_leaves_no_tombstone() {
+        let dir = scratch("overwrite");
+        let bundle_dir = write_sample(&dir, true);
+        assert!(bundle_dir.join("out/estimates.json").exists());
+        // The replacement has no artifact: nothing of the old bundle may survive in the target.
+        RunBundleBuilder::new(
+            "run-second",
+            "fit",
+            RunBundleStatus::Success,
+            BundleEnvironment::capture(vec![]),
+            sample_model_bytes(),
+            sample_events_bytes(),
+            sample_policy_bytes(),
+        )
+        .write_atomically(&bundle_dir, true)
+        .unwrap();
+        assert!(!bundle_dir.join("out/estimates.json").exists());
+        let report = verify_run_bundle(&bundle_dir).unwrap();
+        assert!(report.valid, "{:?}", report.errors);
+        assert_eq!(report.bundle_id, "run-second");
+        let entries: Vec<String> = fs::read_dir(&dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().to_string())
+            .collect();
+        assert_eq!(
+            entries,
+            vec!["bundle".to_string()],
+            "no staging or tombstone"
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn an_invalid_event_document_is_refused_and_leaves_nothing_behind() {
+        let dir = scratch("bad_events");
+        let bundle_dir = dir.join("b");
+        let err = RunBundleBuilder::new(
+            "run-bad-events",
+            "fit",
+            RunBundleStatus::Success,
+            BundleEnvironment::capture(vec![]),
+            sample_model_bytes(),
+            b"[1, 2]".to_vec(),
+            sample_policy_bytes(),
+        )
+        .write_atomically(&bundle_dir, false)
+        .unwrap_err();
+        assert!(err.to_string().contains("invalid event document"), "{err}");
+        assert!(!bundle_dir.exists());
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 0, "staging removed");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_model_that_parses_but_does_not_compile_is_refused() {
+        let dir = scratch("uncompilable");
+        let bundle_dir = dir.join("b");
+        let result = RunBundleBuilder::new(
+            "run-uncompilable",
+            "fit",
+            RunBundleStatus::Success,
+            BundleEnvironment::capture(vec![]),
+            uncompilable_model_bytes(),
+            sample_events_bytes(),
+            sample_policy_bytes(),
+        )
+        .write_atomically(&bundle_dir, false);
+        // It is the compiler that refuses it, not the package parser.
+        let message = result.unwrap_err().to_string();
+        assert!(!message.contains("invalid model package"), "{message}");
+        assert!(!bundle_dir.exists());
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 0, "staging removed");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn verify_reports_a_missing_directory_as_invalid_without_a_bundle_id() {
+        let dir = scratch("nodir");
+        let missing = dir.join("absent");
+        let report = verify_run_bundle(&missing).unwrap();
+        assert!(!report.valid);
+        assert_eq!(report.bundle_id, "");
+        assert_eq!(report.verified_files, 0);
+        assert_eq!(
+            report.errors,
+            vec![format!(
+                "bundle directory does not exist or is not a directory: '{}'",
+                missing.display()
+            )]
+        );
+        // A file where the directory should be is the same refusal.
+        let file = dir.join("file.txt");
+        fs::write(&file, b"x").unwrap();
+        let report = verify_run_bundle(&file).unwrap();
+        assert!(!report.valid);
+        assert!(report.errors[0].contains("not a directory"));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn verify_reports_a_missing_or_unparseable_manifest() {
+        let dir = scratch("manifest");
+        let report = verify_run_bundle(&dir).unwrap();
+        assert!(!report.valid);
+        assert_eq!(
+            report.errors,
+            vec!["manifest.json is missing from bundle directory".to_string()]
+        );
+
+        fs::write(dir.join("manifest.json"), b"{ not json").unwrap();
+        let report = verify_run_bundle(&dir).unwrap();
+        assert!(!report.valid);
+        assert_eq!(report.verified_files, 0);
+        assert!(report.errors[0].starts_with("failed to parse manifest.json:"));
+
+        // A manifest that is a directory exists but cannot be read.
+        fs::remove_file(dir.join("manifest.json")).unwrap();
+        fs::create_dir(dir.join("manifest.json")).unwrap();
+        let report = verify_run_bundle(&dir).unwrap();
+        assert!(!report.valid);
+        assert!(report.errors[0].starts_with("failed to read manifest.json:"));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn verify_refuses_an_unknown_schema_version_and_still_checks_the_files() {
+        let dir = scratch("schema");
+        let bundle_dir = write_sample(&dir, false);
+        edit_manifest(&bundle_dir, |m| {
+            m.schema_version = "mantra.run-bundle/v0".into()
+        });
+        let report = verify_run_bundle(&bundle_dir).unwrap();
+        assert!(!report.valid);
+        assert_eq!(
+            report.errors,
+            vec![format!(
+                "unsupported schema version 'mantra.run-bundle/v0', expected '{RUN_BUNDLE_SCHEMA}'"
+            )]
+        );
+        assert_eq!(report.verified_files, 3);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn verify_names_a_model_id_that_differs_from_the_package() {
+        let dir = scratch("model_id");
+        let bundle_dir = write_sample(&dir, false);
+        edit_manifest(&bundle_dir, |m| {
+            m.model.model_id = "some-other-model".into()
+        });
+        let report = verify_run_bundle(&bundle_dir).unwrap();
+        assert!(!report.valid);
+        assert_eq!(report.errors.len(), 1, "{:?}", report.errors);
+        assert!(report.errors[0].starts_with(
+            "model ID mismatch: manifest declared 'some-other-model', model package contains '"
+        ));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn verify_names_compilation_notices_that_differ_from_the_bundled_model() {
+        let dir = scratch("notices");
+        let bundle_dir = dir.join("b");
+        let manifest = RunBundleBuilder::new(
+            "run-five",
+            "fit",
+            RunBundleStatus::Success,
+            BundleEnvironment::capture(vec![]),
+            fixture_bytes("mammillary_five_compartment.model.json"),
+            fixture_bytes("mammillary_five_compartment.events.json"),
+            sample_policy_bytes(),
+        )
+        .write_atomically(&bundle_dir, false)
+        .unwrap();
+        // The notice the compiler resolved is carried, and verification agrees with it.
+        assert_eq!(manifest.model.compilation_notices.len(), 1);
+        assert_eq!(
+            manifest.model.compilation_notices[0].peripheral_count,
+            Some(4)
+        );
+        assert!(verify_run_bundle(&bundle_dir).unwrap().valid);
+
+        edit_manifest(&bundle_dir, |m| m.model.compilation_notices.clear());
+        let report = verify_run_bundle(&bundle_dir).unwrap();
+        assert!(!report.valid);
+        assert_eq!(report.errors.len(), 1);
+        assert!(report.errors[0].starts_with("model compilation notices mismatch"));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn verify_names_a_model_file_that_is_not_a_model_package() {
+        let dir = scratch("model_junk");
+        let bundle_dir = write_sample(&dir, false);
+        let junk = b"[]".to_vec();
+        fs::write(bundle_dir.join("model/package.json"), &junk).unwrap();
+        edit_manifest(&bundle_dir, |m| {
+            m.model.sha256 = compute_sha256(&junk);
+            m.model.size_bytes = junk.len() as u64;
+        });
+        let report = verify_run_bundle(&bundle_dir).unwrap();
+        assert!(!report.valid);
+        assert_eq!(report.errors.len(), 1, "{:?}", report.errors);
+        assert!(report.errors[0].starts_with("failed to deserialize model package:"));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn verify_names_a_model_that_parses_but_no_longer_compiles() {
+        let dir = scratch("model_uncompilable");
+        let bundle_dir = write_sample(&dir, false);
+        let bytes = uncompilable_model_bytes();
+        fs::write(bundle_dir.join("model/package.json"), &bytes).unwrap();
+        edit_manifest(&bundle_dir, |m| {
+            m.model.sha256 = compute_sha256(&bytes);
+            m.model.size_bytes = bytes.len() as u64;
+        });
+        let report = verify_run_bundle(&bundle_dir).unwrap();
+        assert!(!report.valid);
+        assert!(
+            report
+                .errors
+                .iter()
+                .any(|e| e.starts_with("failed to compile model package:")),
+            "{:?}",
+            report.errors
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn verify_names_event_counts_that_differ_from_the_document() {
+        let dir = scratch("event_counts");
+        let bundle_dir = write_sample(&dir, false);
+        let doc: CanonicalEventDocument = serde_json::from_slice(&sample_events_bytes()).unwrap();
+        let records = doc.records.len();
+        let subjects = doc
+            .records
+            .iter()
+            .map(|r| &r.subject)
+            .collect::<BTreeSet<_>>()
+            .len();
+        edit_manifest(&bundle_dir, |m| {
+            m.events.record_count += 1;
+            m.events.subject_count += 2;
+        });
+        let report = verify_run_bundle(&bundle_dir).unwrap();
+        assert!(!report.valid);
+        assert_eq!(
+            report.errors,
+            vec![
+                format!(
+                    "record count mismatch in events: manifest declared {}, document contains {records}",
+                    records + 1
+                ),
+                format!(
+                    "subject count mismatch in events: manifest declared {}, document contains {subjects}",
+                    subjects + 2
+                ),
+            ]
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn verify_names_an_events_file_that_is_not_an_event_document() {
+        let dir = scratch("events_junk");
+        let bundle_dir = write_sample(&dir, false);
+        let junk = b"{\"records\": 3}".to_vec();
+        fs::write(bundle_dir.join("events.json"), &junk).unwrap();
+        edit_manifest(&bundle_dir, |m| {
+            m.events.sha256 = compute_sha256(&junk);
+            m.events.size_bytes = junk.len() as u64;
+        });
+        let report = verify_run_bundle(&bundle_dir).unwrap();
+        assert!(!report.valid);
+        assert_eq!(report.errors.len(), 1, "{:?}", report.errors);
+        assert!(report.errors[0].starts_with("failed to deserialize event document:"));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn verify_names_a_size_that_differs_even_when_the_digest_is_declared_right() {
+        let dir = scratch("size");
+        let bundle_dir = write_sample(&dir, true);
+        edit_manifest(&bundle_dir, |m| m.artifacts[0].size_bytes = 99);
+        let report = verify_run_bundle(&bundle_dir).unwrap();
+        assert!(!report.valid);
+        assert_eq!(
+            report.errors,
+            vec![
+                "file size mismatch for 'out/estimates.json': manifest declared 99 bytes, got 2 bytes"
+                    .to_string()
+            ]
+        );
+        assert_eq!(report.verified_files, 4);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn verify_names_a_declared_file_that_cannot_be_read() {
+        let dir = scratch("unreadable");
+        let bundle_dir = write_sample(&dir, true);
+        // A directory stands where the artifact should be: it exists, but is no file to hash.
+        fs::remove_file(bundle_dir.join("out/estimates.json")).unwrap();
+        fs::create_dir(bundle_dir.join("out/estimates.json")).unwrap();
+        let report = verify_run_bundle(&bundle_dir).unwrap();
+        assert!(!report.valid);
+        assert!(
+            report
+                .errors
+                .iter()
+                .any(|e| e.starts_with("failed to read declared file 'out/estimates.json':")),
+            "{:?}",
+            report.errors
+        );
+        assert_eq!(
+            report.verified_files, 3,
+            "an unreadable file is not counted verified"
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn verify_finds_an_untracked_file_in_a_subdirectory() {
+        let dir = scratch("nested_rogue");
+        let bundle_dir = write_sample(&dir, true);
+        fs::create_dir_all(bundle_dir.join("out/deep")).unwrap();
+        fs::write(bundle_dir.join("out/deep/extra.txt"), b"x").unwrap();
+        let report = verify_run_bundle(&bundle_dir).unwrap();
+        assert!(!report.valid);
+        assert_eq!(
+            report.errors,
+            vec!["untracked file found in bundle: 'out/deep/extra.txt'".to_string()]
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_bundle_is_written_under_parent_directories_that_do_not_exist_yet() {
+        let dir = scratch("nested_target");
+        let bundle_dir = dir.join("runs/2026/bundle");
+        RunBundleBuilder::new(
+            "run-nested",
+            "fit",
+            RunBundleStatus::Success,
+            BundleEnvironment::capture(vec![]),
+            sample_model_bytes(),
+            sample_events_bytes(),
+            sample_policy_bytes(),
+        )
+        .write_atomically(&bundle_dir, false)
+        .unwrap();
+        assert!(bundle_dir.join("manifest.json").exists());
+        let report = verify_run_bundle(&bundle_dir).unwrap();
+        assert!(report.valid, "{:?}", report.errors);
+        // Only the bundle and its parents were made: no staging directory beside it.
+        let beside: Vec<String> = fs::read_dir(bundle_dir.parent().unwrap())
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().to_string())
+            .collect();
+        assert_eq!(beside, vec!["bundle".to_string()]);
+        let _ = fs::remove_dir_all(&dir);
+    }
 }
