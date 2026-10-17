@@ -918,9 +918,26 @@ fn cohort_case(root: &Path) -> Value {
             "failed_subjects": evaluation.failed_subjects,
             "non_converged_subjects": evaluation.non_converged_subjects,
             "fallback_subjects": evaluation.fallback_subjects,
+            "failures": failure_messages(&evaluation),
         },
         "candidates": candidates,
     })
+}
+
+/// What each subject that could not be evaluated says, so a failed subject is named in the report.
+fn failure_messages(
+    evaluation: &mantra_engine::occasion_population::OccasionPopulationEvaluation,
+) -> Vec<Value> {
+    evaluation
+        .subjects
+        .iter()
+        .filter_map(|outcome| match outcome {
+            mantra_engine::occasion_population::OccasionSubjectOutcome::Failed(failure) => {
+                Some(json!({"subject": failure.subject.0, "message": failure.message}))
+            }
+            mantra_engine::occasion_population::OccasionSubjectOutcome::Evaluated(_) => None,
+        })
+        .collect()
 }
 
 fn main() {

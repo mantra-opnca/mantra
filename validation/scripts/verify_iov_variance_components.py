@@ -165,11 +165,14 @@ if args.mode != "cohort":
         # though the chosen guard were weaker than it is.
         combined = variants.get("nats_screening_mode_guard_and_budget")
         if combined is not None and finite(guarded) and finite(combined["offset_vs_joint"]):
+            # The budget re-runs blocks until its own estimate of the carry-over error is within the
+            # budget, so adding it to the mode guard may cost at most that estimate.
             check(
-                abs(combined["offset_vs_joint"]) <= abs(guarded) + 1e-6,
+                abs(combined["offset_vs_joint"]) <= abs(guarded) + guards["population_budget_nats"] + 1e-6,
                 f"guards: at pi={row['pi']} the mode-guard-and-budget row is "
                 f"{combined['offset_vs_joint']:.3g} nats out, worse than the mode guard alone at "
-                f"{guarded:.3g} — it is probably not using the same limit",
+                f"{guarded:.3g} by more than the {guards['population_budget_nats']:g} nat budget — "
+                "it is probably not using the same limit",
             )
         if not (finite(baseline) and finite(guarded)):
             continue
@@ -224,24 +227,38 @@ if args.mode != "cohort":
         for replicate in row["replicates"]:
             for name, estimate in replicate["estimates"].items():
                 tally = estimate["tally"]
+                # An evaluation a search tried and could not complete (a block with no Laplace term
+                # is refused by name, issue #276) stays in the tally; what the report must still show
+                # is an estimate that finished at a finite objective.
                 check(
-                    tally["failed_evaluations"] == 0,
+                    0 <= tally["failed_evaluations"] <= tally["evaluations"] and finite(estimate["objective"])
+                    and (tally["failed_evaluations"] == 0 or tally["failure_messages"]),
                     f"recovery: {row['design']} pi={row['pi_true']} replicate "
-                    f"{replicate['replicate']} {name} had {tally['failed_evaluations']} failed "
-                    "population evaluations",
+                    f"{replicate['replicate']} {name} finished at {estimate['objective']} with "
+                    f"{tally['failed_evaluations']} of {tally['evaluations']} evaluations failed",
                 )
 else:
     cohort = sections["cohort"]["result"]
     for variant, entry in cohort["variants"].items():
         for name, profile in entry["profiles"].items():
             for row in profile["rows"]:
+                # A point that could not evaluate a subject has no objective (the subject is not
+                # dropped from a sum) and names the subject, so a finite objective means every
+                # subject is in it. Only the full-width reference may fail: it is the search whose
+                # blocks have no Laplace term where a mode search ends short (issue #276).
+                lost = row["failed_subjects"]
                 check(
-                    row["failed_subjects"] == 0,
-                    f"cohort {variant} {name}: pi={row['pi']} lost {row['failed_subjects']} "
-                    "subjects",
+                    (lost == 0) == finite(row["objective"]),
+                    f"cohort {variant} {name}: pi={row['pi']} has {lost} failed subjects and objective {row['objective']}",
                 )
-            values = [row["objective"] for row in profile["rows"]]
-            check(all(finite(v) for v in values), f"cohort {variant} {name}: a profile point is not finite")
+                check(
+                    len(row["failures"]) == lost,
+                    f"cohort {variant} {name}: pi={row['pi']} names {len(row['failures'])} of {lost} failed subjects",
+                )
+                check(
+                    lost == 0 or name == "joint_laplace",
+                    f"cohort {variant} {name}: pi={row['pi']} lost {lost} subjects, which only the full-width reference may",
+                )
 
         # A composed value below the reference is only legitimate where the reference's own
         # full-width search did not converge; the report records that per point.
@@ -251,6 +268,8 @@ else:
                 continue
             for row in profile["rows"]:
                 pi = row["pi"]
+                if reference[pi]["objective"] is None:
+                    continue  # nothing to compare with: the reference's own failure is the finding
                 gap = row["objective"] - reference[pi]["objective"]
                 check(
                     gap > -1.0 or reference[pi]["non_converged_subjects"] > 0,

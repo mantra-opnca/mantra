@@ -1705,6 +1705,24 @@ def vc_grid_reading():
     worst_null = max(diffs_null, key=diffs_null.get)
     wj, wc, _ = cell[worst_null]
     n = len(ka16)
+    tallies = [
+        (row["design"], row["pi_true"], estimate["tally"])
+        for row in vc_section("full", "recovery")["rows"]
+        for replicate in row["replicates"]
+        for estimate in replicate["estimates"].values()
+        if estimate["tally"]["failed_evaluations"]
+    ]
+    messages = []
+    for _, _, tally in tallies:
+        need(len(tally["failure_messages"]) > 0, "a failed evaluation names no subject failure")
+        messages += [m for m in tally["failure_messages"] if m not in messages]
+    failed_by_design = {}
+    for design, pi_true, tally in tallies:
+        failed_by_design.setdefault((design, pi_true), []).append(tally["failed_evaluations"])
+    failed_text = "; ".join(
+        f"{design_label(design, placement=True).replace(' ,', ',')} at π_true = {pi_true:g}: {len(counts)} estimates, {sum(counts)} evaluations"
+        for (design, pi_true), counts in failed_by_design.items()
+    )
     return "\n".join(
         [
             f"- **π is recovered, with a small downward bias that grows with K on the Ka designs** "
@@ -1720,6 +1738,9 @@ def vc_grid_reading():
             f"- **The treatments agree with each other to the third decimal of π̂** at π_true = 0.3 (largest difference of "
             f"means {max(diffs_real):.4f}); at π_true = 0 screening keeps composed off the boundary, most at {name(worst_null)} "
             f"({mean([e['pi'] for e in wc]):.3f} against {mean([e['pi'] for e in wj]):.3f}).",
+            "- **Failed evaluations stay in the tallies** (`tally.failed_evaluations`): "
+            + (f"{failed_text}. A search that tried such a point still finished at a finite objective. What the failed subjects said: "
+               + "; ".join(f"\"{m}\"" for m in messages) + "." if failed_text else "none in any cell."),
         ]
     )
 
@@ -1813,23 +1834,24 @@ def cohort_profile_table():
     cols = {}
     for key, _ in VARIANTS:
         profiles = result["variants"][key]["profiles"]
+        # A point whose search could not evaluate a subject has no objective (None), and is never the minimum.
         joint = {r["pi"]: r["objective"] for r in profiles["joint_laplace"]["rows"]}
-        best_joint = min(joint, key=joint.get)
+        best_joint = min((pi for pi in joint if joint[pi] is not None), key=joint.get)
         entries = {"joint": (joint, best_joint)}
         for name in PROFILE_ORDER:
             comp = {r["pi"]: r["objective"] for r in profiles[name]["rows"]}
-            entries[name] = (comp, min(comp, key=comp.get))
+            entries[name] = (comp, min((pi for pi in comp if comp[pi] is not None), key=comp.get))
         cols[key] = entries
     rows = []
     for pi in grid:
         row = [f"{pi:g}"]
         for key, _ in VARIANTS:
             joint, best = cols[key]["joint"]
-            text = f"{joint[pi]:.3f}"
+            text = "failed" if joint[pi] is None else f"{joint[pi]:.3f}"
             row.append(f"**{text}**" if pi == best else text)
             for name in PROFILE_ORDER:
                 comp, best_c = cols[key][name]
-                offset = signed(comp[pi] - joint[pi])
+                offset = "n/a" if joint[pi] is None or comp[pi] is None else signed(comp[pi] - joint[pi])
                 row.append(f"**{offset}**" if pi == best_c else offset)
         rows.append(row)
     return table(["π", "as is: joint", "composed 0.01", "composed 0.1", "resimulated: joint", "composed 0.01", "composed 0.1"],
@@ -1842,7 +1864,7 @@ def cohort_profile_reading():
     grid = result["pi_grid"]
     prof = {key: result["variants"][key]["profiles"] for key, _ in VARIANTS}
     obj = lambda key, name: {r["pi"]: r for r in prof[key][name]["rows"]}
-    argmin = lambda key, name: min(obj(key, name), key=lambda pi: obj(key, name)[pi]["objective"])
+    argmin = lambda key, name: min((pi for pi, r in obj(key, name).items() if r["objective"] is not None), key=lambda pi: obj(key, name)[pi]["objective"])
     for name in ["joint_laplace", "composed_tol_0_01", "composed_tol_0_1", "composed_gate1_default"]:
         need(abs(argmin("resimulated", name) - 0.3) < 1e-9, f"the resimulated profile's minimum moved for {name}")
     joint_as = obj("as_is", "joint_laplace")
@@ -1865,14 +1887,27 @@ def cohort_profile_reading():
         joint = obj(key, "joint_laplace")
         for name in PROFILE_ORDER:
             for pi, r in obj(key, name).items():
-                if joint[pi]["non_converged_subjects"] == 0:
+                if joint[pi]["non_converged_subjects"] == 0 and joint[pi]["objective"] is not None:
                     worst_offset = max(worst_offset, abs(r["objective"] - joint[pi]["objective"]))
-    resim_joint = obj("resimulated", "joint_laplace")
-    bad = [pi for pi in grid if resim_joint[pi]["non_converged_subjects"] and pi == max(grid)]
-    big_pi = max(grid)
-    comp_big = obj("resimulated", "composed_tol_0_01")[big_pi]["objective"]
-    slow = [(key, pi, joint["wall_time_s"]) for key, _ in VARIANTS for pi, joint in obj(key, "joint_laplace").items() if joint["non_converged_subjects"] and pi != big_pi]
-    typical = percentile([r["wall_time_s"] for r in resim_joint.values() if not r["non_converged_subjects"]], 0.5)
+    unusable = [
+        (label, pi, r, obj(key, "composed_tol_0_01")[pi])
+        for key, label in VARIANTS
+        for pi, r in sorted(obj(key, "joint_laplace").items())
+        if r["objective"] is None or r["non_converged_subjects"]
+    ]
+    need(unusable, "no joint_laplace point of the cohort profile is unusable as a reference any more; rewrite the bullet on it")
+
+    def unusable_point(label, pi, reference, composed):
+        if reference["objective"] is None:
+            return (
+                f"π = {pi:g} {label}: {reference['failed_subjects']} subject could not be evaluated at all (`failed_subjects` "
+                f"{reference['failed_subjects']}, `non_converged_subjects` {reference['non_converged_subjects']}{failures_text(reference)}), "
+                f"so the point has no objective and no offset, and composed's {composed['objective']:.2f} stands alone"
+            )
+        return (
+            f"π = {pi:g} {label}: {reference['non_converged_subjects']} subject hits the iteration cap in the full-width search, and the "
+            f"{signed(composed['objective'] - reference['objective'], 0)} nat \"offset\" is that subject's, not composed's"
+        )
     eta = {key: result["variants"][key]["eta_only"] for key, _ in VARIANTS}
     need(all(eta[k]["failed_subjects"] == eta[k]["non_converged_subjects"] for k in eta), "eta-only failures include hard failures")
     count = full["variants"]["as_is"]["summary"]["ALL"]["relative_information"]["count"]
@@ -1897,13 +1932,9 @@ def cohort_profile_reading():
             f"{wall('as_is', 'composed_tol_0_1'):.0f} s and {wall('resimulated', 'composed_tol_0_1'):.0f} s at 0.1 — "
             f"**{min(speed):.0f}–{max(speed):.0f}× faster** over the whole profile, with no point worse than {worst_offset:.1f} nats "
             "except where the reference itself failed (below).",
-            f"- **`joint_laplace` is not an infallible reference at large π.** At π = {big_pi:g} resimulated, "
-            f"{resim_joint[big_pi]['non_converged_subjects']} subject hits the 100-iteration cap in the full-width search and "
-            f"contributes a value far above what composed's block carrier reaches — the whole {signed(comp_big - resim_joint[big_pi]['objective'], 0)} nat "
-            "\"offset\" is that one subject, and the composed value is the better one. The π = "
-            f"{slow[0][1]:g} points take {' and '.join(format(s[2], '.0f') + ' s' for s in slow)} against a median of {typical:.0f} s elsewhere. Profile "
-            "points record their reference's non-convergence, and `verify_iov_variance_components.py` only tolerates a composed value "
-            "below the reference where the reference did not converge.",
+            f"- **`joint_laplace` is not an infallible reference.** {'; '.join(unusable_point(*u) for u in unusable)}. Profile "
+            "points record their reference's failure, and `verify_iov_variance_components.py` compares a composed value with its reference "
+            "only where the reference has an objective, and tolerates a composed value below it only where the reference did not converge.",
             f"- **The eta-only baseline carries its own caveat:** on this cohort {eta['as_is']['non_converged_subjects']} (as is) and "
             f"{eta['resimulated']['non_converged_subjects']} (resimulated) of {len(full['subjects'])} eta-only searches do not converge under the "
             f"default policy, so the `π = 0` comparison value ({eta['as_is']['objective']:.3f} as is) is looser than the occasion-aware "
@@ -2094,9 +2125,11 @@ def g1_guard_reading():
     both = {pi: rows[pi]["nats_screening_mode_guard_and_budget"] for pi in rows}
     guard_only = {pi: rows[pi][f"nats_screening_mode_guard_{tight:g}"] for pi in rows}
     budget_only = {pi: rows[pi]["nats_screening_population_budget"] for pi in rows}
+    budget_nats = guards["population_budget_nats"]
     for pi in rows:
-        need(both[pi]["offset_vs_joint"] <= min(guard_only[pi]["offset_vs_joint"], budget_only[pi]["offset_vs_joint"]) + 1e-9,
-             "the two guards together are worse than one alone")
+        need(both[pi]["offset_vs_joint"] <= budget_only[pi]["offset_vs_joint"] + 1e-9, "the two guards together are worse than the budget alone")
+        need(both[pi]["offset_vs_joint"] <= guard_only[pi]["offset_vs_joint"] + budget_nats,
+             "the two guards together are worse than the mode guard alone by more than the budget's own size")
     mid_variant = v[f"nats_screening_mode_guard_{mid:g}"]
     return "\n".join(
         [
@@ -2111,8 +2144,10 @@ def g1_guard_reading():
             f"- **The mode guard cannot bound accumulated error either.** At π ≤ {pi_mid:g} it fires on nothing, while the budget takes "
             f"{signed(plain['offset_vs_joint'], 3)} nats to {signed(with_budget['offset_vs_joint'], 3)} for {with_budget['budget_reruns']} re-runs "
             f"({with_budget['wall_time_s']:.2f} s).",
-            "- **The two guards are complementary, and neither substitutes for the other.** Together they are never worse than either "
-            f"alone ({', '.join(signed(both[pi]['offset_vs_joint'], 3) for pi in sorted(rows))} across π = "
+            "- **The two guards are complementary, and neither substitutes for the other.** Together they are never worse than the budget "
+            f"alone and never more than the budget's own {budget_nats:g} nats worse than the mode guard alone "
+            f"({', '.join(signed(both[pi]['offset_vs_joint'], 3) for pi in sorted(rows))} against "
+            f"{', '.join(signed(guard_only[pi]['offset_vs_joint'], 3) for pi in sorted(rows))} for the guard alone, across π = "
             f"{', '.join(f'{pi:g}' for pi in sorted(rows))}), where the mode guard alone leaves "
             f"{signed(guard_only[far]['offset_vs_joint'], 2)} at π = {far:g} and the budget alone leaves {signed(budget_only[far]['offset_vs_joint'], 2)}. "
             f"The furthest kept block mode falls from {relative['max_block_mode_prior_distance']:.2f} prior standard deviations to "
@@ -2151,7 +2186,10 @@ def g1_cohort_table():
             joint = {r["pi"]: r["objective"] for r in prof["joint_laplace"]["rows"]}
             rel = {r["pi"]: r["objective"] for r in prof["composed_tol_0_01"]["rows"]}
             gate = {r["pi"]: r["objective"] for r in prof["composed_gate1_default"]["rows"]}
-            row += [f"{joint[pi]:.3f}", signed(rel[pi] - joint[pi]), f"**{signed(gate[pi] - joint[pi])}**"]
+            if joint[pi] is None:  # the full-width search could not evaluate a subject: no objective, no offset
+                row += ["failed", "n/a", "**n/a**"]
+            else:
+                row += [f"{joint[pi]:.3f}", signed(rel[pi] - joint[pi]), f"**{signed(gate[pi] - joint[pi])}**"]
         out.append(row)
     return table(["π", "as is: `joint_laplace`", "relative", "**Gate 1**", "resimulated: `joint_laplace`", "relative", "**Gate 1**"],
                  ["---"] + ["---:"] * 6, out)
@@ -2165,7 +2203,8 @@ def cohort_minima():
         out[key] = {}
         for name in ("joint_laplace", "composed_tol_0_01", "composed_gate1_default"):
             rows = {r["pi"]: r for r in prof[name]["rows"]}
-            out[key][name] = (min(rows, key=lambda pi: rows[pi]["objective"]), sum(r["wall_time_s"] for r in rows.values()))
+            out[key][name] = (min((pi for pi in rows if rows[pi]["objective"] is not None), key=lambda pi: rows[pi]["objective"]),
+                              sum(r["wall_time_s"] for r in rows.values()))
     return out
 
 
@@ -2200,13 +2239,13 @@ def g1_cohort_reading():
     off = lambda key, name, pi: obj(key, name)[pi]["objective"] - obj(key, "joint_laplace")[pi]["objective"]
     need(minima["as_is"]["composed_gate1_default"][0] == minima["as_is"]["joint_laplace"][0], "Gate 1 no longer recovers the as-is minimum")
     peak = max(grid, key=lambda pi: off("as_is", "composed_tol_0_01", pi))
-    reference_failed = {(key, pi) for key, _ in VARIANTS for pi in grid if obj(key, "joint_laplace")[pi]["non_converged_subjects"]}
+    reference_failed = {(key, pi) for key, _ in VARIANTS for pi in grid
+                        if obj(key, "joint_laplace")[pi]["non_converged_subjects"] or obj(key, "joint_laplace")[pi]["objective"] is None}
     cleaned = [(key, pi) for key, _ in VARIANTS for pi in grid if (key, pi) not in reference_failed]
     gate_worst = max(abs(off(k, "composed_gate1_default", pi)) for k, pi in cleaned)
     rel_worst = max(abs(off(k, "composed_tol_0_01", pi)) for k, pi in cleaned)
     exceptions = [(k, pi) for k, pi in cleaned
                   if abs(off(k, "composed_gate1_default", pi)) > abs(off(k, "composed_tol_0_01", pi))]
-    big = max(grid)
     cost = [minima[k]["composed_gate1_default"][1] / minima[k]["composed_tol_0_01"][1] for k, _ in VARIANTS]
     speed = [minima[k]["joint_laplace"][1] / minima[k]["composed_gate1_default"][1] for k, _ in VARIANTS]
     label = dict(VARIANTS)
@@ -2221,10 +2260,10 @@ def g1_cohort_reading():
             f"{off('as_is', 'composed_tol_0_01', peak) / off('as_is', 'composed_gate1_default', peak):.0f}-fold reduction precisely where the old rule's "
             f"bias peaked — and the as-is profile bottoms at π = {minima['as_is']['composed_gate1_default'][0]:g} again, not "
             f"{minima['as_is']['composed_tol_0_01'][0]:g}.",
-            f"- **{closer}**: at most {gate_worst:.2f} nats against the relative rule's {rel_worst:.2f}, and at π = {big:g} resimulated it sits "
-            f"{signed(off('resimulated', 'composed_gate1_default', big), 1)} from the reference where the relative rule sits "
-            f"{signed(off('resimulated', 'composed_tol_0_01', big), 0)} (that point is the subject whose *reference* hits its iteration cap, "
-            "recorded in §6).",
+            f"- **{closer}**: at most {gate_worst:.2f} nats against the relative rule's {rel_worst:.2f}. Left out of that comparison, "
+            "because the reference itself failed there (recorded in §6): "
+            + ("; ".join(f"π = {pi:g} {label[k]}" for k, pi in sorted(reference_failed, key=lambda x: (x[0], x[1]))) or "none")
+            + ".",
             f"- **It costs {min(cost):.0f}–{max(cost):.0f} times the biased rule and stays {min(speed):.0f}–{max(speed):.0f}× faster than "
             "`joint_laplace`**, because nats screening pins fewer coordinates and the mode guard sends a few more subjects to the exact "
             "carrier. That is the trade Gate 1 accepted: the cheaper rule was cheap because it was skipping work that mattered.",
@@ -2454,6 +2493,15 @@ def cohort_report():
     return report("shrinkage_cohort.json")["cohort"]
 
 
+def failures_text(evaluation):
+    """The subjects an evaluation could not complete, each with what it said (issue #276 names a block with no Laplace term)."""
+    failures = evaluation["failures"]
+    need(len(failures) == evaluation["failed_subjects"], "a failed subject is not named in the report")
+    if not failures:
+        return ""
+    return " (" + "; ".join(f"`{f['subject']}`: \"{f['message']}\"" for f in failures) + ")"
+
+
 def sh_cohort_intro():
     c = cohort_report()
     e = c["evaluation"]
@@ -2462,7 +2510,8 @@ def sh_cohort_intro():
     return (
         f"The #16 cohort (300 subjects), resimulated with every-dose `KAPPA_KA` at `π = 0.3`, evaluated under "
         f"`ComposedLatentTreatmentPolicy::production()` (Gate 1's default) plus the population carry-over budget — {e['seconds']:.1f} s, "
-        f"objective {e['objective']:.2f}, {e['failed_subjects']} failed subjects, {e['non_converged_subjects']} non-converged, "
+        f"{'no objective' if e['objective'] is None else 'objective ' + format(e['objective'], '.2f')}, {e['failed_subjects']} failed subjects"
+        f"{failures_text(e)}, {e['non_converged_subjects']} non-converged, "
         f"{e['fallback_subjects']} fallback-to-joint. Of {total:,} subject × occasion-group kappa coordinates: {summary['estimated']:,} "
         f"`Estimated`, {summary['pinned']:,} `Pinned`, {summary['marginalized']:,} `Marginalized`."
     )

@@ -603,11 +603,27 @@ fn with_variance_components(
         .unwrap()
 }
 
+/// What each subject that could not be evaluated says, so a point with no objective names why.
+fn failure_messages(evaluation: &OccasionPopulationEvaluation) -> Vec<Value> {
+    evaluation
+        .subjects
+        .iter()
+        .filter_map(|outcome| match outcome {
+            OccasionSubjectOutcome::Failed(failure) => {
+                Some(json!({"subject": failure.subject.0, "message": failure.message}))
+            }
+            OccasionSubjectOutcome::Evaluated(_) => None,
+        })
+        .collect()
+}
+
 /// Counts every evaluation's failures and non-convergence, so an estimate never hides them.
-#[derive(Debug, Default, Clone, Copy)]
+#[derive(Debug, Default, Clone)]
 struct Tally {
     evaluations: usize,
     failed_evaluations: usize,
+    /// The distinct things failed subjects said, in the order first met.
+    failure_messages: Vec<String>,
     non_converged_subject_evaluations: usize,
     fallback_subject_evaluations: usize,
 }
@@ -618,6 +634,13 @@ impl Tally {
         if evaluation.objective.is_none() {
             self.failed_evaluations += 1;
         }
+        for outcome in &evaluation.subjects {
+            if let OccasionSubjectOutcome::Failed(failure) = outcome {
+                if !self.failure_messages.contains(&failure.message) {
+                    self.failure_messages.push(failure.message.clone());
+                }
+            }
+        }
         self.non_converged_subject_evaluations += evaluation.non_converged_subjects;
         self.fallback_subject_evaluations += evaluation.fallback_subjects;
     }
@@ -626,6 +649,7 @@ impl Tally {
         json!({
             "evaluations": self.evaluations,
             "failed_evaluations": self.failed_evaluations,
+            "failure_messages": self.failure_messages,
             "non_converged_subject_evaluations": self.non_converged_subject_evaluations,
             "fallback_subject_evaluations": self.fallback_subject_evaluations,
         })
@@ -1524,6 +1548,7 @@ fn cohort(root: &Path) -> Value {
                     "estimated_carry_over_error_nats_after_budget":
                         evaluation.estimated_carry_over_error_nats_after_budget,
                     "budget_reruns": evaluation.budget_reruns,
+                    "failures": failure_messages(&evaluation),
                     "wall_time_s": seconds,
                 }));
             }
