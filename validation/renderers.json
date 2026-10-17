@@ -450,5 +450,13 @@
   "needs": [
    "validation/occasion_logdet_backend_spike/reports/occasion_logdet_backend_spike.json"
   ]
+ },
+ {
+  "script": "render_coverage.py",
+  "args": [],
+  "write": true,
+  "needs": [
+   "validation/coverage/floors.json"
+  ]
  }
 ]

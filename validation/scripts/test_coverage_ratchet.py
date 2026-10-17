@@ -1,0 +1,35 @@
+#!/usr/bin/env python3
+"""The coverage ratchet holds a floor, raises it and never lowers it (issue #174). Run by `just check`."""
+
+import unittest
+
+import coverage_ratchet as ratchet
+
+
+def report(**crates):
+    return {"crates": {name: {"lines": {"percent": percent}} for name, percent in crates.items()}}
+
+
+class Ratchet(unittest.TestCase):
+    def test_a_crate_below_its_floor_fails_and_one_within_the_slack_passes(self):
+        floors = {"crates": {"a": 95.0, "b": 95.0}}
+        below, missing = ratchet.check(report(a=94.95, b=94.0), floors)
+        self.assertEqual([crate for crate, *_ in below], ["b"])
+        self.assertEqual(missing, [])
+
+    def test_a_crate_with_no_floor_is_named(self):
+        below, missing = ratchet.check(report(a=99.0), {"crates": {}})
+        self.assertEqual((below, missing), ([], ["a"]))
+
+    def test_update_raises_a_floor_and_never_lowers_one(self):
+        floors = {"crates": {"a": 92.0, "b": 97.0}}
+        new = ratchet.updated(report(a=93.456, b=95.0, c=91.0), floors)
+        self.assertEqual(new["crates"], {"a": 93.45, "b": 97.0, "c": 91.0})
+
+    def test_the_floor_is_never_below_the_minimum(self):
+        new = ratchet.updated(report(a=80.0), {"crates": {}})
+        self.assertEqual(new["crates"]["a"], ratchet.MINIMUM)
+
+
+if __name__ == "__main__":
+    unittest.main()

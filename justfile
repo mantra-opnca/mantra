@@ -23,6 +23,7 @@ check:
     python3 validation/scripts/test_compare_validation_reports.py
     python3 validation/scripts/test_render_all.py
     python3 validation/scripts/test_run_on_demand.py
+    python3 validation/scripts/test_coverage_ratchet.py
     python3 validation/scripts/run_validation.py . --check-plan
     just check-renders
     cargo clippy --workspace --all-targets -- -D warnings
@@ -86,6 +87,8 @@ coverage:
     cargo llvm-cov report --json --summary-only --output-path target/llvm-cov/summary.json
     cargo llvm-cov report --html
     python3 validation/scripts/coverage_summary.py . target/llvm-cov/summary.json
+    python3 validation/scripts/render_coverage.py .
+    python3 validation/scripts/coverage_ratchet.py .
 
 # On demand: the hidden-Markov spike's cost table (wall-clock seconds) and its information audit,
 # `validation/hidden_markov_spike/README.md`. Rewrites both reports; about a minute in release.
