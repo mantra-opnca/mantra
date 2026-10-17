@@ -221,9 +221,15 @@ pub fn synthetic_chain_model_with_residual(
             arg: Box::new(Expression::RandomEffect { id: id.clone() }),
         });
     }
+    // `VMAX` is a rate of mass (ng/h); the units the model declares are checked at compilation.
+    let carrier_unit = if !has_transfer && spec.stiff {
+        "ng/h"
+    } else {
+        "1/h"
+    };
     let mut individual_parameters = vec![IndividualParameter {
         id: carrier_individual_id.clone(),
-        unit: unit("1/h"),
+        unit: unit(carrier_unit),
         expression: Expression::Multiply { args: carrier_args },
     }];
 

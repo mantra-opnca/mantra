@@ -85,7 +85,12 @@ fn check_linear_spec(
     let plan = synthetic_chain_model(spec);
     let subject = synthetic_chain_subject(dose, &[0.5, 1.0, 2.0, 4.0, 8.0]);
     let eta = vec![0.0; spec.n_eta];
-    let policy = GenericOdeSolverPolicy::default();
+    // The chain is affine in its state, so by default it runs on the matrix exponential (issue #139),
+    // which the directional primitive refuses by name: it is the integrator's primitive.
+    let policy = GenericOdeSolverPolicy {
+        backend: mantra_model::GenericOdeBackendChoice::Integrator,
+        ..GenericOdeSolverPolicy::default()
+    };
 
     let production =
         simulate_subject_with_directional_sensitivities(&plan, &subject, &eta, directions, policy)
@@ -169,7 +174,12 @@ fn check_stiff_spec(spec: SyntheticChainSpec, dose: f64) -> (f64, serde_json::Va
     let plan = synthetic_chain_model(spec);
     let subject = synthetic_chain_subject(dose, &[0.5, 1.0, 2.0, 4.0]);
     let eta = vec![0.0; spec.n_eta];
-    let policy = GenericOdeSolverPolicy::default();
+    // The chain is affine in its state, so by default it runs on the matrix exponential (issue #139),
+    // which the directional primitive refuses by name: it is the integrator's primitive.
+    let policy = GenericOdeSolverPolicy {
+        backend: mantra_model::GenericOdeBackendChoice::Integrator,
+        ..GenericOdeSolverPolicy::default()
+    };
     let p = plan.fixed_parameter_ids.len();
     let dimension = p + spec.n_eta;
     let h = 1e-4;

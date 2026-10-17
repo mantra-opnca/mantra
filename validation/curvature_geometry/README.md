@@ -21,7 +21,7 @@ Request/report: `mantra.geometry-request/v1alpha2` / `mantra.geometry-report/v1a
 <!-- finding-1:start -->
 1. **Curvature is real but tiny at the information scales these models have.** In `K` units of
    inverse squared information distance, every eta=0 expected-FIM scenario here whose geometry did not fail has
-   `|K| <= 0.179` (oral and MM baselines: `|K| <= 0.00699`). Because `K` scales like `1 / G`, it grows as the data get noisier
+   `|K| <= 0.178` (oral and MM baselines: `|K| <= 0.00699`). Because `K` scales like `1 / G`, it grows as the data get noisier
    (in v1, where the data and anchor are held fixed, `K` is almost exactly proportional to the squared
    residual scale: the ratio to the residual-scale-1 scenario at the same anchor is 9.0 for a residual scale of 3, 100.0 for a residual scale of 10) and
    it is largely a restatement of "less information", which `1 / lambda_min` and the condition
@@ -36,7 +36,7 @@ Request/report: `mantra.geometry-request/v1alpha2` / `mantra.geometry-report/v1a
 <!-- finding-2:end -->
 
 <!-- finding-3:start -->
-3. **PKPD gate, v2 (MLE anchor, declared after seeing v1): not met.** `rho(|K|, A) = 0.52` over 12
+3. **PKPD gate, v2 (MLE anchor, declared after seeing v1): not met.** `rho(|K|, A) = 0.54` over 12
    scenarios against 0.74 for geodesic departure and 0.63 for the condition number. Curvature does
    not beat the simpler baselines on this outcome.
 <!-- finding-3:end -->
@@ -59,7 +59,7 @@ Request/report: `mantra.geometry-request/v1alpha2` / `mantra.geometry-report/v1a
 | Evidence | Command | Cost |
 |---|---|---|
 | Analytic fixtures, baselines, tables and plots below | `just validation` | seconds |
-| PKPD gate (v1 and v2) | `just curvature-pkpd-gate` | release run; its wall time is recorded by the next run of the recipe (the committed reports predate it) |
+| PKPD gate (v1 and v2) | `just curvature-pkpd-gate` | 3.3 min (54 s for v1 and 146 s for v2, release, from the reports) |
 | Monte Carlo replicate sweep | recorded, not a recipe: `reports/mc_sweep.json` was produced by `validation/scripts/curvature_mc_sweep.py` before the kind was demoted (see its docstring for what re-running needs) | 7.3 min (437 s, summed from the report) |
 <!-- reproducing:end -->
 
@@ -161,15 +161,15 @@ Design: residual scale x IC50 anchor, 6 subjects, seed 7, profile offset +/-0.7 
 
 | Residual x | IC50 | Geometry | Scalar K (h) | Stable | max abs sectional | lambda_min | log10 cond | Straight asym. | Geodesic dep. | Geodesics | Profile D(-d) | Profile D(+d) | **A** | Profile pts not converged |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | 10 | ok | -0.00179 | True | 4.23e-05 | 31.7 | 3.51 | 1 | 0.0129 | 4/4 | 17.9 | 8.01 | 0.38 | 0/7 |
-| 1 | 100 | warning | 0.00143 | True | 9.5e-06 | 14 | 3.86 | 1 | 0.0342 | 4/4 | 1.71 | 6.37 | 0.577 | 0/7 |
-| 1 | 1000 | failed | 0.0238 | True | 9.87e-07 | 0.0757 | 6.22 | 1 | 0.455 | 3/4 | -0.246 | 0.183 | n/a | 0/7 |
-| 3 | 10 | warning | -0.0161 | True | 0.000381 | 3.52 | 3.51 | 1 | 0.0398 | 4/4 | 4.98 | 0.273 | 0.896 | 0/7 |
-| 3 | 100 | warning | 0.0129 | True | 8.55e-05 | 1.56 | 3.86 | 1 | 0.115 | 4/4 | -0.591 | 1.59 | 2.18 | 0/7 |
-| 3 | 1000 | failed | 0.214 | True | 8.88e-06 | 0.00841 | 6.22 | 1 | 0.445 | 3/4 | -0.125 | 0.0761 | n/a | 0/7 |
-| 10 | 10 | warning | -0.179 | True | 0.00423 | 0.317 | 3.51 | 1 | 0.134 | 4/4 | 1.35 | -0.311 | 1.6 | 0/7 |
-| 10 | 100 | warning | 0.143 | True | 0.00095 | 0.14 | 3.86 | 1 | 0.247 | 4/4 | -0.341 | 0.452 | 7.11 | 0/7 |
-| 10 | 1000 | failed | 2.38 | True | 9.87e-05 | 0.000757 | 6.22 | 1 | 0.651 | 2/4 | -0.0676 | 0.0384 | n/a | 0/7 |
+| 1 | 10 | ok | -0.00178 | True | 4.2e-05 | 31.7 | 3.51 | 1 | 0.0129 | 4/4 | 17.9 | 8.01 | 0.38 | 0/7 |
+| 1 | 100 | warning | 0.00143 | True | 9.29e-06 | 14 | 3.86 | 1 | 0.0342 | 4/4 | 1.71 | 6.37 | 0.577 | 0/7 |
+| 1 | 1000 | failed | 0.0239 | False | 1.18e-06 | 0.0757 | 6.22 | 1 | 0.455 | 3/4 | -0.246 | 0.183 | n/a | 0/7 |
+| 3 | 10 | warning | -0.016 | True | 0.000378 | 3.52 | 3.51 | 1 | 0.0398 | 4/4 | 4.98 | 0.273 | 0.896 | 0/7 |
+| 3 | 100 | warning | 0.0129 | True | 8.36e-05 | 1.56 | 3.86 | 1 | 0.115 | 4/4 | -0.591 | 1.59 | 2.18 | 0/7 |
+| 3 | 1000 | failed | 0.215 | False | 1.06e-05 | 0.00841 | 6.22 | 1 | 0.445 | 3/4 | -0.125 | 0.0761 | n/a | 0/7 |
+| 10 | 10 | warning | -0.178 | True | 0.0042 | 0.317 | 3.51 | 1 | 0.134 | 4/4 | 1.35 | -0.311 | 1.6 | 0/7 |
+| 10 | 100 | warning | 0.143 | True | 0.000929 | 0.14 | 3.86 | 1 | 0.247 | 4/4 | -0.341 | 0.452 | 7.11 | 0/7 |
+| 10 | 1000 | failed | 2.39 | False | 0.000118 | 0.000757 | 6.22 | 1 | 0.651 | 2/4 | -0.0676 | 0.0384 | n/a | 0/7 |
 
 Spearman rank correlation with the profile asymmetry `A` over the scenarios whose geometry did not fail (a failed scenario stays in the table with its status and is not dropped from the denominator above):
 
@@ -177,7 +177,7 @@ Spearman rank correlation with the profile asymmetry `A` over the scenarios whos
 | --- | --- | --- |
 | |scalar curvature| | 0.657 | 6 |
 | max |sectional| | 0.657 | 6 |
-| log10 condition number | 0.2 | 6 |
+| log10 condition number | 0.0857 | 6 |
 | 1 / lambda_min | 0.943 | 6 |
 | straight-probe asymmetry | nan | 6 |
 | geodesic departure | 0.943 | 6 |
@@ -194,31 +194,31 @@ Design: residual scale x IC50 anchor, 6 subjects, seed 7, profile offset +/-0.7 
 
 | Residual x | IC50 | Geometry | Scalar K (h) | Stable | max abs sectional | lambda_min | log10 cond | Straight asym. | Geodesic dep. | Geodesics | Profile D(-d) | Profile D(+d) | **A** | Profile pts not converged |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | 10 | ok | -0.00105 | True | 3.43e-05 | 38.6 | 3.46 | 0.00263 | 0.00986 | 4/4 | 14.4 | 11.6 | 0.106 | 0/7 |
-| 1 | 30 | warning | 2.34e-05 | False | 1.95e-05 | 36.1 | 3.49 | 0.00778 | 0.0134 | 4/4 | 10.9 | 9.26 | 0.0815 | 0/7 |
-| 1 | 100 | warning | 0.0015 | True | 5.5e-06 | 18.5 | 3.81 | 0.0342 | 0.0271 | 4/4 | 5.32 | 4.33 | 0.102 | 0/7 |
-| 1 | 300 | warning | 0.00495 | True | 4.05e-07 | 4.3 | 4.5 | 0.0499 | 0.0942 | 4/4 | 1.32 | 0.875 | 0.203 | 0/7 |
-| 3 | 10 | warning | -0.00613 | True | 0.000275 | 4.65 | 3.43 | 0.00239 | 0.0295 | 4/4 | 2.75 | 2.22 | 0.107 | 0/7 |
-| 3 | 30 | warning | -0.00102 | True | 0.000176 | 4.4 | 3.45 | 6.34e-05 | 0.0381 | 4/4 | 2.16 | 1.71 | 0.116 | 0/7 |
-| 3 | 100 | warning | 0.0086 | False | 6.6e-05 | 2.49 | 3.73 | 0.0132 | 0.0719 | 4/4 | 0.989 | 0.728 | 0.152 | 0/7 |
-| 3 | 300 | warning | 0.0324 | True | 1.16e-05 | 0.849 | 4.25 | 0.0167 | 0.163 | 4/4 | 0.31 | 0.201 | 0.213 | 0/7 |
-| 10 | 10 | warning | -0.0333 | True | 0.0024 | 0.539 | 3.33 | 0.00517 | 0.0954 | 4/4 | 0.519 | 0.431 | 0.0918 | 0/7 |
-| 10 | 30 | warning | -0.028 | True | 0.00206 | 0.512 | 3.35 | 0.00864 | 0.111 | 4/4 | 0.44 | 0.336 | 0.133 | 0/7 |
-| 10 | 100 | warning | -0.0189 | True | 0.001 | 0.33 | 3.56 | 0.0123 | 0.188 | 4/4 | 0.262 | 0.181 | 0.184 | 0/7 |
-| 10 | 300 | warning | -0.0943 | True | 0.000234 | 0.147 | 3.95 | 0.02 | 0.351 | 4/4 | 0.15 | 0.0989 | 0.205 | 0/7 |
+| 1 | 10 | ok | -0.00105 | True | 3.4e-05 | 38.6 | 3.46 | 0.00263 | 0.00986 | 4/4 | 14.4 | 11.6 | 0.106 | 0/7 |
+| 1 | 30 | warning | 1.74e-05 | False | 1.98e-05 | 36.1 | 3.49 | 0.00778 | 0.0134 | 4/4 | 10.9 | 9.26 | 0.0815 | 0/7 |
+| 1 | 100 | ok | 0.0015 | True | 5.54e-06 | 18.5 | 3.81 | 0.0342 | 0.0271 | 4/4 | 5.32 | 4.33 | 0.102 | 0/7 |
+| 1 | 300 | ok | 0.00496 | True | 4.05e-07 | 4.3 | 4.5 | 0.0499 | 0.0942 | 4/4 | 1.32 | 0.875 | 0.203 | 0/7 |
+| 3 | 10 | ok | -0.00611 | True | 0.000267 | 4.65 | 3.43 | 0.00239 | 0.0295 | 4/4 | 2.75 | 2.22 | 0.107 | 0/7 |
+| 3 | 30 | warning | -0.00108 | False | 0.000178 | 4.4 | 3.45 | 6.36e-05 | 0.0381 | 4/4 | 2.16 | 1.71 | 0.116 | 0/7 |
+| 3 | 100 | warning | 0.0086 | False | 6.62e-05 | 2.49 | 3.73 | 0.0132 | 0.0719 | 4/4 | 0.989 | 0.728 | 0.152 | 0/7 |
+| 3 | 300 | warning | 0.0324 | True | 1.19e-05 | 0.849 | 4.25 | 0.0167 | 0.163 | 4/4 | 0.31 | 0.201 | 0.213 | 0/7 |
+| 10 | 10 | warning | -0.0338 | True | 0.00244 | 0.539 | 3.33 | 0.00517 | 0.0954 | 4/4 | 0.519 | 0.431 | 0.0918 | 0/7 |
+| 10 | 30 | warning | -0.0278 | True | 0.00202 | 0.512 | 3.35 | 0.00864 | 0.111 | 4/4 | 0.44 | 0.336 | 0.133 | 0/7 |
+| 10 | 100 | warning | -0.019 | True | 0.001 | 0.33 | 3.56 | 0.0123 | 0.188 | 4/4 | 0.262 | 0.181 | 0.184 | 0/7 |
+| 10 | 300 | warning | -0.094 | True | 0.000234 | 0.147 | 3.95 | 0.0187 | 0.351 | 4/4 | 0.15 | 0.0989 | 0.205 | 0/7 |
 
 Spearman rank correlation with the profile asymmetry `A` over the scenarios whose geometry did not fail (a failed scenario stays in the table with its status and is not dropped from the denominator above):
 
 | Predictor | Spearman rho | n |
 | --- | --- | --- |
-| |scalar curvature| | 0.524 | 12 |
+| |scalar curvature| | 0.538 | 12 |
 | max |sectional| | -0.119 | 12 |
 | log10 condition number | 0.629 | 12 |
 | 1 / lambda_min | 0.622 | 12 |
 | straight-probe asymmetry | 0.517 | 12 |
 | geodesic departure | 0.741 | 12 |
 
-**Predeclared gate: NOT MET.** `rho(|scalar curvature|) = 0.524` (threshold 0.7); best baseline `|rho| = 0.741`.
+**Predeclared gate: NOT MET.** `rho(|scalar curvature|) = 0.538` (threshold 0.7); best baseline `|rho| = 0.741`.
 
 ![PKPD strong-nonlinearity gate, v2: MLE anchor (declared after v1)](assets/pkpd_gate_mle.png)
 

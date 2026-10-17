@@ -102,6 +102,12 @@
     "runs": "Unit tests every commit (`cargo test -p mantra-model --lib generic_ode`, `-p mantra-engine --lib covariates`, `-p mantra-fit --lib uncertainty`); worked example `just covariates-time-varying`"
   },
   {
+    "dir": "coverage",
+    "evidence": "Line, function and region coverage of every crate's production sources by the tests `just check` runs (issue #174), per crate and per file, with the floors the ratchet holds.",
+    "tier": "on demand",
+    "runs": "`just coverage` (an instrumented build of the test suite; about 45 minutes, not part of `just check`)"
+  },
+  {
     "dir": "curvature_geometry",
     "evidence": "Opt-in curvature and geodesic diagnostics of a declared information metric field (issue #48, `mantra.geometry-request/v1alpha2`): scalar/sectional curvature and metric-normalized geodesic probes against closed-form sphere/hyperbolic/polar/1-D fixtures with negative controls, oral and Michaelis-Menten baselines, a PKPD indirect-response gate (not met, recorded), and the Monte Carlo replicate sweep that led to `monte_carlo_expected_fim` being rejected for curvature.",
     "tier": "every commit",

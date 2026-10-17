@@ -1403,6 +1403,17 @@ known-converged controls (5, 10), before running anything at Monte Carlo scale. 
 to a report when `MANTRA_JOINT_STEP_REPORT_DIR` is set (`just joint-step-diagnostics`).
 
 <!-- generated:schur-metric:begin -->
+Computed at `18ba1d5720` from 20 simulated replicates (seed 20260910), at most 250 outer iterations per fit: [`reports/schur_metric_tier2.json`](reports/schur_metric_tier2.json).
+
+| replicate | set | block_jacobi: outer it. (converged) | schur_corrected: outer it. (converged) | merit difference where both converge |
+|---:|---|---:|---:|---:|
+| 0 | known slow | 250 (false) | 165 (false) |  |
+| 6 | known slow | 154 (false) | 250 (false) |  |
+| 8 | known slow | 200 (false) | 250 (false) |  |
+| 5 | known converged | 22 (true) | 37 (true) | 4.2e-9 |
+| 10 | known converged | 29 (true) | 21 (true) | 4.4e-12 |
+
+`SchurCorrected` needed more outer iterations than `BlockJacobi` on 3 of 5 replicates and fewer on 2; none of the known-slow replicates (0, 6, 8) newly converges. Where both converge the merit values differ by at most 4.2e-9.
 <!-- generated:schur-metric:end -->
 
 Where both metrics converge, the fixed point is confirmed unchanged (merit values agree within the
@@ -1463,6 +1474,20 @@ over that step; the renderer stops if a joint-only failure does not carry an eta
 the controls' largest.
 
 <!-- generated:runaway:begin -->
+Computed at `18ba1d5720` from 500 simulated replicates (seed 20260910), at most 250 outer iterations per fit: [`reports/eta_runaway_traces.json`](reports/eta_runaway_traces.json).
+
+| replicate | set | outer it. | outcome | largest eta gradient | largest one-step growth of it | at iteration | objective over that step | that step |
+|---:|---|---:|---|---:|---:|---:|---|---|
+| 0 | joint-only failure | 250 | not converged, iteration cap | 6.3e14 | 2.1e1 | 13 | 95.72 to 92.77 | accepted |
+| 6 | joint-only failure | 154 | not converged, trust region collapsed | 1.4e14 | 5.1e1 | 17 | 70.25 to 68.84 | accepted |
+| 23 | joint-only failure | 180 | not converged, trust region collapsed | 1.1e14 | 2.2e1 | 1 | 139.02 to 131.86 | accepted |
+| 40 | joint-only failure | 20 | converged | 4.4e1 | 6.7e0 | 7 | 70.14 to 69.67 | accepted |
+| 90 | joint-only failure | 207 | not converged, trust region collapsed | 1.5e14 | 1.1e1 | 41 | 58.85 to 58.38 | accepted |
+| 101 | RTR-shared failure | 68 | not converged, trust region collapsed | 5.2e3 | 5.8e0 | 7 | 74.75 to 70.97 | accepted |
+| 5 | known-converged control | 22 | converged | 2.1e1 | 6.2e0 | 9 | 72.24 to 70.84 | accepted |
+| 10 | known-converged control | 29 | converged | 1.5e1 | 2.7e0 | 2 | 137.75 to 131.37 | accepted |
+
+The largest eta gradient is between 1.1e14 and 6.3e14 on the joint-only failures and between 1.5e1 and 2.1e1 on the known-converged controls. Of the 4 joint-only failures that still fail, 3 end with the trust region collapsed. The set was found when 5 replicates failed; replicate 40 now converges (their eta gradient peaks at 4.4e1 and is excluded from the range above).
 <!-- generated:runaway:end -->
 
 The joint-only failures and the contrast case show the same signature, absent from the converged
@@ -1471,7 +1496,7 @@ objective changes little at the step where it first jumps. The controls' eta gra
 the fit converges. How a runaway ends depends on the step solve: the trust region either collapses
 or keeps finding accepted steps at a vanishing radius until the iteration cap (the outcome column).
 
-**Why, as directly observed (not further confirmed beyond these seven replicates):** a single
+**Why, as directly observed (not further confirmed beyond these replicates):** a single
 accepted step drives some subject's eta far along a direction the local quadratic model treats as
 still improving the merit, but which is a near-flat/poorly-curved direction of that subject's true
 conditional likelihood — consistent with Tier 2's structural combination of correlated omega and
@@ -1546,6 +1571,20 @@ RTR, fail under the joint step), the RTR-shared failure (101), and the known-con
 under its ceiling, if it moves a control's fixed point, or if a joint-only failure converges under it.
 
 <!-- generated:safeguard-replicates:begin -->
+Computed from 500 simulated replicates (seed 20260910), at most 250 outer iterations per fit, in [`reports/per_subject_safeguard_replicate_0.json`](reports/per_subject_safeguard_replicate_0.json) at `18ba1d5720`, [`reports/per_subject_safeguard_tier2.json`](reports/per_subject_safeguard_tier2.json) at `18ba1d5720`, [`reports/eta_runaway_traces.json`](reports/eta_runaway_traces.json) at `18ba1d5720`; the columns without the safeguard are the section 10 runs.
+
+| replicate | set | disabled: largest eta gradient | disabled: outcome | enabled: largest eta gradient | enabled: outcome |
+|---:|---|---:|---|---:|---|
+| 0 | joint-only failure | 6.3e14 | not converged, iteration cap | 2.0e2 | not converged, trust region collapsed |
+| 6 | joint-only failure | 1.4e14 | not converged, trust region collapsed | 2.0e2 | not converged, trust region collapsed |
+| 23 | joint-only failure | 1.1e14 | not converged, trust region collapsed | 2.0e2 | not converged, trust region collapsed |
+| 40 | joint-only failure | 4.4e1 | converged | 4.4e1 | converged |
+| 90 | joint-only failure | 1.5e14 | not converged, trust region collapsed | 2.0e2 | not converged, trust region collapsed |
+| 101 | RTR-shared failure | 5.2e3 | not converged, trust region collapsed | 2.0e2 | not converged, trust region collapsed |
+| 5 | known-converged control | 2.1e1 | converged | 2.1e1 | converged |
+| 10 | known-converged control | 1.5e1 | converged | 1.5e1 | converged |
+
+With the safeguard no fit's eta gradient exceeds 2.0e2 (the ceiling is 200); without it the joint-only failures reach 6.3e14. Of the 4 joint-only failures that still fail without the safeguard, 4 end with the trust region collapsed under it (0, 6, 23, 90) and 0 at the iteration cap (none); none converges. Replicate 40 of the set converges without it and with it, at the same merit value. The two converging controls reach merit values that differ by at most 0 with and without the safeguard.
 <!-- generated:safeguard-replicates:end -->
 
 That is the safeguard's verified contribution: a joint fit that fails now fails with bounded

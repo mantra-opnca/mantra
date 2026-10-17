@@ -104,10 +104,10 @@ Independent evaluations, per AGENTS.md's production/reference separation:
 <!-- correctness:start -->
 | Check | Fixture | Oracle | Directions | Max error |
 |---|---|---|---|---|
-| `ode_directional_independent_oracle_validation` | `two_compartment_iv_bolus` (linear, bolus dose) | `mantra_reference::ode`'s closed-form matrix-exponential sensitivity, projected onto each direction | 5 standard-basis + 2 mixed | 2.0e-6 abs (gate: 1e-5) |
-| `ode_nonlinear_directional_independent_oracle_validation` | `one_compartment_iv_bolus_michaelis_menten` (nonlinear RHS, bolus dose) | `mantra_reference::nonlinear_ode`'s closed-form Lambert-W sensitivity, projected onto each direction | 3 standard-basis + 2 mixed | 2.1e-6 abs (gate: 1e-5) |
-| `ode_directional_finite_difference_cross_check` | `one_compartment_iv_bolus_michaelis_menten` | central-FD re-solve of the plain value-only path at `theta +/- h*v` (no dual numbers, no diffsol `_sens`/`jac` at all), also perturbing `SIGMA_ADD` via `with_residual_log_coordinates` (`h = 0.0001`) | 3 standard-basis fixed/eta + 1 mixed + 1 pure-residual | prediction: 4.7e-7 rel (gate: 1e-4); likelihood (nll): 9.3e-4 rel (gate: 3e-3, see below); pure-residual direction: 6.9e-9 rel |
-| `ode_directional_residual_coordinate_oracle_validation` | `one_compartment_iv_bolus_michaelis_menten`, `two_compartment_iv_bolus` | `conditional_nll_joint_gradient_hessian`'s dense gradient dotted with the same direction | standard basis (isolating every residual slot) + 2 mixed | 4.7e-5 rel (MM fixture), 1.3e-8 rel (two-compartment); gate 1e-4 |
+| `ode_directional_independent_oracle_validation` | `two_compartment_iv_bolus` (linear, bolus dose) | `mantra_reference::ode`'s closed-form matrix-exponential sensitivity, projected onto each direction | 5 standard-basis + 2 mixed | 3.3e-6 abs (gate: 1e-5) |
+| `ode_nonlinear_directional_independent_oracle_validation` | `one_compartment_iv_bolus_michaelis_menten` (nonlinear RHS, bolus dose) | `mantra_reference::nonlinear_ode`'s closed-form Lambert-W sensitivity, projected onto each direction | 3 standard-basis + 2 mixed | 8.7e-6 abs (gate: 1e-5) |
+| `ode_directional_finite_difference_cross_check` | `one_compartment_iv_bolus_michaelis_menten` | central-FD re-solve of the plain value-only path at `theta +/- h*v` (no dual numbers, no diffsol `_sens`/`jac` at all), also perturbing `SIGMA_ADD` via `with_residual_log_coordinates` (`h = 0.0001`) | 3 standard-basis fixed/eta + 1 mixed + 1 pure-residual | prediction: 4.7e-7 rel (gate: 1e-4); likelihood (nll): 1.0e-3 rel (gate: 3e-3, see below); pure-residual direction: 6.7e-9 rel |
+| `ode_directional_residual_coordinate_oracle_validation` | `one_compartment_iv_bolus_michaelis_menten`, `two_compartment_iv_bolus` | `conditional_nll_joint_gradient_hessian`'s dense gradient dotted with the same direction | standard basis (isolating every residual slot) + 2 mixed | 4.5e-5 rel (MM fixture), 6.8e-8 rel (two-compartment); gate 1e-4 |
 <!-- correctness:end -->
 
 The mixed (non-basis) directions are the decisive check: they confirm the augmented-state JVP
@@ -120,9 +120,9 @@ still produce a finite number.
 
 <!-- fd-calibration:start -->
 **Calibration of the likelihood-level FD gate.** The FD cross-check's nll-level comparison
-plateaus at a fixture-specific 9.3e-4 relative gap against raw central FD (`h = 0.0001`); the table below holds the gap at each step. This is **not**
-specific to the new code: the pure-eta direction shows a 9.3e-4 gap against the same raw FD while agreeing with the
-separately validated `conditional_nll_gradient_hessian` to 1.4e-5 relative (asserted in the harness), so the
+plateaus at a fixture-specific 1.0e-3 relative gap against raw central FD (`h = 0.0001`); the table below holds the gap at each step. This is **not**
+specific to the new code: the pure-eta direction shows a 1.0e-3 gap against the same raw FD while agreeing with the
+separately validated `conditional_nll_gradient_hessian` to 5.2e-5 relative (asserted in the harness), so the
 validated path carries the same plateau. It is a property of this fixture/likelihood's curvature
 interacting with plain central differencing. The apples-to-apples cross-check against
 `conditional_nll_gradient_hessian` is the real correctness gate for the likelihood chain; the
@@ -130,6 +130,12 @@ raw-FD bound is a looser sanity check on top of it.
 <!-- fd-calibration:end -->
 
 <!-- fd-step-sweep:start -->
+| Step `h` | Largest nll-level relative gap against raw central FD |
+|---:|---:|
+| 0.001 | 1.0e-2 |
+| 0.0001 | 1.0e-3 |
+| 1e-05 | 1.0e-3 |
+| 1e-06 | 1.0e-3 |
 <!-- fd-step-sweep:end -->
 
 **Event boundaries:** both oracle fixtures dose via bolus; the FD fixture's re-solve exercises the
@@ -170,14 +176,14 @@ directional JVP, at three existing `generic_ode` fixtures' own joint dimensions:
 
 | Fixture | n states | dimension | dense mean time (µs) | directional (k=1) mean time (µs) | ratio | dense augmented width | directional augmented width | dense mean steps | directional mean steps |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `two_compartment_iv_bolus` | 2 | 5 | 7343.1 | 566.7 | **0.077** | 12 | 4 | 290 | 238 |
-| `one_compartment_iv_bolus_michaelis_menten` | 1 | 3 | 1147.7 | 173.3 | **0.151** | 4 | 2 | 171 | 168 |
-| `tier6_mm_oral_sparse` (calibration ladder) | 2 | 5 | 9770.3 | 824.9 | **0.084** | 12 | 4 | 493 | 383 |
+| `two_compartment_iv_bolus` | 2 | 5 | 363.7 | 206.0 | **0.566** | 12 | 4 | 253 | 197 |
+| `one_compartment_iv_bolus_michaelis_menten` | 1 | 3 | 121.1 | 102.0 | **0.842** | 4 | 2 | 158 | 166 |
+| `tier6_mm_oral_sparse` (calibration ladder) | 2 | 5 | 507.8 | 292.5 | **0.576** | 12 | 4 | 409 | 341 |
 
-A single direction is **6.6-13.0x faster** than materializing the full dense sensitivity matrix, even
+A single direction is **1.2-1.8x faster** than materializing the full dense sensitivity matrix, even
 at modest joint dimensions (3-5). The augmented state width shrinks as the architecture predicts
 (`n*(1+dimension)` for dense vs. `n*2` for `k=1`), and the smaller augmented Newton system also
-converges in fewer steps at every fixture. Each of these fixtures ties `n_states` and `dimension`
+converges in fewer steps at some fixtures, not all. Each of these fixtures ties `n_states` and `dimension`
 together; the sweep below separates them. Plot: `assets/wall_time_ratio.svg`.
 <!-- single-direction:end -->
 

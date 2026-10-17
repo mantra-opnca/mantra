@@ -1,0 +1,141 @@
+{
+  "eta_gradient_ceiling": 200.0,
+  "head": "18ba1d57202cba18e663e76a7e16833f81bc0431",
+  "issue": 21,
+  "max_iterations": 250,
+  "replicates_simulated": 500,
+  "rows": [
+    {
+      "replicate": 0,
+      "role": "joint_only_failure",
+      "run": {
+        "collapsed": true,
+        "converged": false,
+        "last_rejection": "trust-region-collapsed",
+        "max_eta_gradient_norm": 199.9999999999169,
+        "merit_value": 92.12723924378183,
+        "outer_iterations": 84
+      },
+      "safeguard": "enabled"
+    },
+    {
+      "replicate": 6,
+      "role": "joint_only_failure",
+      "run": {
+        "collapsed": true,
+        "converged": false,
+        "last_rejection": "trust-region-collapsed",
+        "max_eta_gradient_norm": 199.99999999865324,
+        "merit_value": 69.08247223230737,
+        "outer_iterations": 94
+      },
+      "safeguard": "enabled"
+    },
+    {
+      "replicate": 23,
+      "role": "joint_only_failure",
+      "run": {
+        "collapsed": true,
+        "converged": false,
+        "last_rejection": "trust-region-collapsed",
+        "max_eta_gradient_norm": 199.99999999869655,
+        "merit_value": 68.59843182251069,
+        "outer_iterations": 85
+      },
+      "safeguard": "enabled"
+    },
+    {
+      "replicate": 40,
+      "role": "joint_only_failure",
+      "run": {
+        "collapsed": false,
+        "converged": true,
+        "last_rejection": null,
+        "max_eta_gradient_norm": 44.45643224312467,
+        "merit_value": 53.24996548633953,
+        "outer_iterations": 20
+      },
+      "safeguard": "enabled"
+    },
+    {
+      "replicate": 90,
+      "role": "joint_only_failure",
+      "run": {
+        "collapsed": true,
+        "converged": false,
+        "last_rejection": "trust-region-collapsed",
+        "max_eta_gradient_norm": 199.99999999956782,
+        "merit_value": 57.82578331371747,
+        "outer_iterations": 95
+      },
+      "safeguard": "enabled"
+    },
+    {
+      "replicate": 101,
+      "role": "rtr_shared_failure",
+      "run": {
+        "collapsed": true,
+        "converged": false,
+        "last_rejection": "trust-region-collapsed",
+        "max_eta_gradient_norm": 199.999999999197,
+        "merit_value": 68.05897266295636,
+        "outer_iterations": 65
+      },
+      "safeguard": "enabled"
+    },
+    {
+      "replicate": 5,
+      "role": "known_converged_control",
+      "run": {
+        "collapsed": false,
+        "converged": true,
+        "last_rejection": null,
+        "max_eta_gradient_norm": 21.333639655325918,
+        "merit_value": 65.99186370001802,
+        "outer_iterations": 22
+      },
+      "safeguard": "disabled"
+    },
+    {
+      "replicate": 5,
+      "role": "known_converged_control",
+      "run": {
+        "collapsed": false,
+        "converged": true,
+        "last_rejection": null,
+        "max_eta_gradient_norm": 21.333639655325918,
+        "merit_value": 65.99186370001802,
+        "outer_iterations": 22
+      },
+      "safeguard": "enabled"
+    },
+    {
+      "replicate": 10,
+      "role": "known_converged_control",
+      "run": {
+        "collapsed": false,
+        "converged": true,
+        "last_rejection": null,
+        "max_eta_gradient_norm": 15.453217942303334,
+        "merit_value": 63.612223563920274,
+        "outer_iterations": 29
+      },
+      "safeguard": "disabled"
+    },
+    {
+      "replicate": 10,
+      "role": "known_converged_control",
+      "run": {
+        "collapsed": false,
+        "converged": true,
+        "last_rejection": null,
+        "max_eta_gradient_norm": 15.453217942303334,
+        "merit_value": 63.612223563920274,
+        "outer_iterations": 29
+      },
+      "safeguard": "enabled"
+    }
+  ],
+  "seed": 20260910,
+  "working_tree_dirty": false
+}

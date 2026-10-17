@@ -97,7 +97,6 @@ hidden-markov-spike-reports:
 # reports/group_hub_multi_tier_spike.json. About 2 minutes.
 nested-group-hub-multi-tier-spike:
     MANTRA_NESTED_GROUP_HUB_REPORT_DIR=$PWD/validation/nested_random_effects/reports cargo test --release -q -p mantra-fit --test nested_group_hub_multi_tier_spike -- --ignored --nocapture on_demand_
-    python3 validation/scripts/render_nested_random_effects.py .
 
 # On demand (issue #81, RQ2 Study A): the joint penalized-MAP estimate on the group-hub toy, written to
 # validation/nested_random_effects/reports/group_hub_joint_map_spike.json for the README. The same test
@@ -1509,10 +1508,9 @@ group-uncertainty-full:
 # case), the evidence behind the lighter mode-search-sum evaluator both fields now use in place of
 # the full population closure. On-demand only, not part of `just validation`. Writes
 # validation/nested_random_effects/reports/group_metric_profile.json (per-call seconds), which the
-# README renders; minutes per call.
+# README renders (with the two other nested-random-effects reports, so `just render` does it); minutes per call.
 group-metric-profile:
     cargo run --release -p mantra-fit --example group_metric_profile
-    python3 validation/scripts/render_nested_random_effects.py .
 
 # Issue #21: the genuinely simultaneous joint (theta, eta) step — scored without re-converging eta,
 # merit function as the experimental variable — against fit_rtr and its cross-block-masked

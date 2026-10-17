@@ -913,12 +913,16 @@ def runaway_block(root):
     report = diagnostic_report(root, name)
     cap = report["max_iterations"]
     rows, peaks = [], {role: [] for role in DIAGNOSTIC_ROLES}
-    collapsed = []
+    collapsed, now_converge = [], []
     for row in report["rows"]:
         run = row["run"]
         if "error" in run:
             raise SystemExit(f"{name}.json: replicate {row['replicate']} ended in an error; section 10 states none")
-        peaks[row["role"]].append(run["max_eta_gradient_norm"])
+        if row["role"] == "joint_only_failure" and run["converged"]:
+            # chosen as a joint-only failure when the set was found; the step now converges
+            now_converge.append(row["replicate"])
+        else:
+            peaks[row["role"]].append(run["max_eta_gradient_norm"])
         if row["role"] == "joint_only_failure" and run["last_rejection"] == "trust-region-collapsed":
             collapsed.append(row["replicate"])
         growth = eta_growth(run)
@@ -948,7 +952,14 @@ def runaway_block(root):
         "",
         f"The largest eta gradient is between {sci(min(failures))} and {sci(max(failures))} on the joint-only failures and between "
         f"{sci(min(controls))} and {sci(max(controls))} on the known-converged controls. "
-        f"Joint-only failures that end with the trust region collapsed: {len(collapsed)} of {len(failures)}.",
+        f"Of the {len(failures)} joint-only failures that still fail, {len(collapsed)} end with the trust region collapsed."
+        + (
+            f" The set was found when {len(failures) + len(now_converge)} replicates failed; "
+            f"replicate{'s' if len(now_converge) > 1 else ''} {', '.join(map(str, now_converge))} now converge"
+            f"{'' if len(now_converge) > 1 else 's'} (their eta gradient peaks at "
+            f"{sci(max(r['run']['max_eta_gradient_norm'] for r in report['rows'] if r['replicate'] in now_converge))} and is excluded from the range above)."
+            if now_converge else ""
+        ),
     ])
 
 
@@ -988,11 +999,18 @@ def safeguard_replicates_block(root):
         off, on = disabled[replicate], enabled[replicate]
         if not (off["converged"] and on["converged"]) or abs(off["merit_value"] - on["merit_value"]) >= 1e-4:
             raise SystemExit(f"replicate {replicate}: the safeguard moves a converging control's fixed point; section 11 needs rewriting")
-    converging = [r for r in (0, 6, 23, 40, 90) if enabled[r]["converged"]]
-    if converging:
-        raise SystemExit(f"replicates {converging} converge under the safeguard; section 11's title and prose need rewriting")
-    failures = (0, 6, 23, 40, 90)
-    bounded = max(enabled[r]["max_eta_gradient_norm"] for r in failures)
+    # A replicate that converges without the safeguard is no longer a failure to recover (its fixed
+    # point must still not move); one that converges only with it would contradict the section.
+    for replicate in (0, 6, 23, 40, 90):
+        off, on = disabled[replicate], enabled[replicate]
+        if on["converged"] and not off["converged"]:
+            raise SystemExit(f"replicate {replicate} converges only under the safeguard; section 11's title and prose need rewriting")
+        if on["converged"] and abs(off["merit_value"] - on["merit_value"]) >= 1e-4:
+            raise SystemExit(f"replicate {replicate}: the safeguard moves a converging run's fixed point; section 11 needs rewriting")
+    listed = (0, 6, 23, 40, 90)
+    failures = tuple(r for r in listed if not disabled[r]["converged"])
+    recovered = tuple(r for r in listed if disabled[r]["converged"])
+    bounded = max(enabled[r]["max_eta_gradient_norm"] for r in listed)
     unbounded = max(disabled[r]["max_eta_gradient_norm"] for r in failures)
     collapsed = [r for r in failures if enabled[r]["last_rejection"] == "trust-region-collapsed"]
     capped = [r for r in failures if enabled[r]["last_rejection"] != "trust-region-collapsed" and enabled[r]["outer_iterations"] >= cap]
@@ -1012,8 +1030,10 @@ def safeguard_replicates_block(root):
         ),
         "",
         f"With the safeguard no fit's eta gradient exceeds {sci(bounded)} (the ceiling is {ceiling:g}); without it the joint-only failures reach {sci(unbounded)}. "
-        f"Of the five joint-only failures, {len(collapsed)} end with the trust region collapsed ({', '.join(str(r) for r in collapsed) or 'none'}) "
-        f"and {len(capped)} at the iteration cap ({', '.join(str(r) for r in capped) or 'none'}); none converges. "
+        f"Of the {len(failures)} joint-only failures that still fail without the safeguard, {len(collapsed)} end with the trust region collapsed "
+        f"under it ({', '.join(str(r) for r in collapsed) or 'none'}) and {len(capped)} at the iteration cap ({', '.join(str(r) for r in capped) or 'none'}); none converges. "
+        + (f"Replicate{'s' if len(recovered) > 1 else ''} {', '.join(str(r) for r in recovered)} of the set converge{'' if len(recovered) > 1 else 's'} without it and with it, at the same merit value. " if recovered else "")
+        +
         f"The two converging controls reach merit values that differ by at most {sci(drift)} with and without the safeguard.",
     ])
 

@@ -1,0 +1,34 @@
+{
+ "reports": {
+  "validation/directional_sensitivity_spike/reports/directional_sensitivity_benchmark.json": {
+   "finished": "2026-10-17T03:33:18Z",
+   "head": "18ba1d57202cba18e663e76a7e16833f81bc0431",
+   "recipe": "directional-sensitivity-spike",
+   "working_tree_dirty": false
+  },
+  "validation/directional_sensitivity_spike/reports/directional_sensitivity_benchmark_verification_summary.json": {
+   "finished": "2026-10-17T03:33:18Z",
+   "head": "18ba1d57202cba18e663e76a7e16833f81bc0431",
+   "recipe": "directional-sensitivity-spike",
+   "working_tree_dirty": false
+  },
+  "validation/directional_sensitivity_spike/reports/one_compartment_michaelis_menten_directional.json": {
+   "finished": "2026-10-17T03:33:18Z",
+   "head": "18ba1d57202cba18e663e76a7e16833f81bc0431",
+   "recipe": "directional-sensitivity-spike",
+   "working_tree_dirty": false
+  },
+  "validation/directional_sensitivity_spike/reports/one_compartment_michaelis_menten_directional_fd.json": {
+   "finished": "2026-10-17T03:33:18Z",
+   "head": "18ba1d57202cba18e663e76a7e16833f81bc0431",
+   "recipe": "directional-sensitivity-spike",
+   "working_tree_dirty": false
+  },
+  "validation/directional_sensitivity_spike/reports/two_compartment_iv_bolus_directional.json": {
+   "finished": "2026-10-17T03:33:18Z",
+   "head": "18ba1d57202cba18e663e76a7e16833f81bc0431",
+   "recipe": "directional-sensitivity-spike",
+   "working_tree_dirty": false
+  }
+ }
+}

@@ -1,0 +1,24 @@
+{
+  "head": "18ba1d57202cba18e663e76a7e16833f81bc0431",
+  "issue": 81,
+  "joint_map": {
+    "cl_pop": 3.8736282763912264,
+    "omega_g": 0.2542294618057058,
+    "omega_s": 0.16528006992645625
+  },
+  "n_groups": 4,
+  "n_subjects": 12,
+  "oracle": {
+    "cl_pop": 4.792696443310778,
+    "omega_g": 0.46029873640166596,
+    "omega_s": 0.22316210520469687
+  },
+  "seed": "0x81_0081_0081_0081",
+  "study": "A: joint penalized-MAP on a group hub (RQ2)",
+  "truth": {
+    "cl_pop": 5.0,
+    "omega_g": 0.3,
+    "omega_s": 0.2
+  },
+  "working_tree_dirty": false
+}

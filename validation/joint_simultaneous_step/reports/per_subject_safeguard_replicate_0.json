@@ -1,0 +1,2918 @@
+{
+  "disabled": {
+    "collapsed": false,
+    "converged": false,
+    "eta_gradient_norms": [
+      25.664152740581937,
+      22.743285304166076,
+      16.773499235392073,
+      16.773499235392073,
+      14.016194582637713,
+      9.232794385845056,
+      10.613113267866575,
+      12.41207846723107,
+      8.801783299753806,
+      11.388923433777927,
+      6.267637206698099,
+      4.690008938355595,
+      16.943302990746883,
+      348.9775556854794,
+      348.9775556854794,
+      348.9775556854794,
+      550.2386345807959,
+      1098.3400654472273,
+      1098.3400654472273,
+      1281.2675714399647,
+      2020.1662322937398,
+      2020.1662322937398,
+      2546.7013792890148,
+      15752.029789008337,
+      15752.029789008337,
+      26499.597721936236,
+      26499.597721936236,
+      28209.963887792113,
+      44325.26748642364,
+      648801.9746780433,
+      648801.9746780433,
+      1332098.7781535075,
+      1332098.7781535075,
+      1423573.7896326098,
+      2228268.6459201975,
+      29182513.35636038,
+      29182513.35636038,
+      60202736.65362337,
+      60202736.65362337,
+      64585786.66478221,
+      101324851.37099677,
+      1235289304.6089773,
+      1235289304.6089773,
+      2564326517.5307937,
+      2564326517.5307937,
+      2752967556.1612377,
+      4339490260.505755,
+      57862714202.3535,
+      57862714202.3535,
+      124681933263.30743,
+      124681933263.30743,
+      134275799188.37653,
+      213215813213.78778,
+      3147996903443.479,
+      3147996903443.479,
+      7056953743469.048,
+      7056953743469.048,
+      7606173344650.46,
+      12110430305267.502,
+      244990731986529.7,
+      244990731986529.7,
+      604310472233458.8,
+      604310472233458.8,
+      604310472233458.8,
+      604310472233458.8,
+      604310472233458.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8,
+      625148764379440.8
+    ],
+    "iterations": [
+      {
+        "evaluations": {
+          "gradient": 0,
+          "metric": 0,
+          "objective": 1,
+          "trial": 0
+        },
+        "gradient_norm": 217.19219933465249,
+        "iteration": 0,
+        "objective": 151.93897072206926,
+        "step": 0.8160948281752604,
+        "trust_region_radius": 1.0
+      },
+      {
+        "gradient_norm": 195.66513521901337,
+        "iteration": 1,
+        "objective": 143.45578290158042,
+        "step": 0.1189714600443565,
+        "trust_region_radius": 1.0
+      },
+      {
+        "gradient_norm": 149.9987698841836,
+        "iteration": 2,
+        "objective": 130.4058086250963,
+        "step": 0.3131810053809116,
+        "trust_region_radius": 2.0
+      },
+      {
+        "gradient_norm": 149.9987698841836,
+        "iteration": 3,
+        "objective": 130.4058086250963,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 4.0
+      },
+      {
+        "gradient_norm": 134.0868938502809,
+        "iteration": 4,
+        "objective": 124.4260301131127,
+        "step": 0.1448608973704501,
+        "trust_region_radius": 1.0
+      },
+      {
+        "gradient_norm": 108.53707910041798,
+        "iteration": 5,
+        "objective": 115.22567186767566,
+        "step": 0.20914384737422215,
+        "trust_region_radius": 2.0
+      },
+      {
+        "gradient_norm": 89.7749489771872,
+        "iteration": 6,
+        "objective": 107.93631238605013,
+        "step": 0.5391505955031624,
+        "trust_region_radius": 4.0
+      },
+      {
+        "gradient_norm": 38.461853674342976,
+        "iteration": 7,
+        "objective": 105.17825519709655,
+        "step": 0.6422857628076625,
+        "trust_region_radius": 4.0
+      },
+      {
+        "gradient_norm": 39.588904400344155,
+        "iteration": 8,
+        "objective": 103.53168838021156,
+        "step": 0.16283036824226402,
+        "trust_region_radius": 1.0
+      },
+      {
+        "gradient_norm": 49.48999776423068,
+        "iteration": 9,
+        "objective": 102.22101421523544,
+        "step": 0.253673615826,
+        "trust_region_radius": 1.0
+      },
+      {
+        "gradient_norm": 38.09795937546586,
+        "iteration": 10,
+        "objective": 99.73832538279454,
+        "step": 0.13454202509247512,
+        "trust_region_radius": 1.0
+      },
+      {
+        "gradient_norm": 35.932434412247765,
+        "iteration": 11,
+        "objective": 96.65418487304977,
+        "step": 0.2869729551741211,
+        "trust_region_radius": 2.0
+      },
+      {
+        "gradient_norm": 45.21913733087339,
+        "iteration": 12,
+        "objective": 95.7218553937694,
+        "step": 0.6136747339871493,
+        "trust_region_radius": 4.0
+      },
+      {
+        "gradient_norm": 387.3460773111645,
+        "iteration": 13,
+        "objective": 92.76579905697918,
+        "step": 0.1326969893176273,
+        "trust_region_radius": 1.0
+      },
+      {
+        "gradient_norm": 387.3460773111645,
+        "iteration": 14,
+        "objective": 92.76579905697918,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 2.0
+      },
+      {
+        "gradient_norm": 387.3460773111645,
+        "iteration": 15,
+        "objective": 92.76579905697918,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 0.5
+      },
+      {
+        "gradient_norm": 626.3149013027589,
+        "iteration": 16,
+        "objective": 92.37445737074233,
+        "step": 0.014135844449738894,
+        "trust_region_radius": 0.125
+      },
+      {
+        "gradient_norm": 1294.8431335576706,
+        "iteration": 17,
+        "objective": 91.00909557866443,
+        "step": 0.1938253785121823,
+        "trust_region_radius": 0.25
+      },
+      {
+        "gradient_norm": 1294.8431335576706,
+        "iteration": 18,
+        "objective": 91.00909557866443,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 0.5
+      },
+      {
+        "gradient_norm": 1519.5218173471985,
+        "iteration": 19,
+        "objective": 90.72181484209513,
+        "step": 0.01398200654243247,
+        "trust_region_radius": 0.125
+      },
+      {
+        "gradient_norm": 2414.694097269691,
+        "iteration": 20,
+        "objective": 90.0443044931062,
+        "step": 0.02630548776763451,
+        "trust_region_radius": 0.25
+      },
+      {
+        "gradient_norm": 2414.694097269691,
+        "iteration": 21,
+        "objective": 90.0443044931062,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 0.5
+      },
+      {
+        "gradient_norm": 3041.7662984865196,
+        "iteration": 22,
+        "objective": 89.81658404357256,
+        "step": 0.014518214078461208,
+        "trust_region_radius": 0.125
+      },
+      {
+        "gradient_norm": 18787.393688030515,
+        "iteration": 23,
+        "objective": 88.60238577043812,
+        "step": 0.01852332029060675,
+        "trust_region_radius": 0.25
+      },
+      {
+        "gradient_norm": 18787.393688030515,
+        "iteration": 24,
+        "objective": 88.60238577043812,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 0.5
+      },
+      {
+        "gradient_norm": 31593.69588573622,
+        "iteration": 25,
+        "objective": 88.2572383780213,
+        "step": 0.007630712142272198,
+        "trust_region_radius": 0.125
+      },
+      {
+        "gradient_norm": 31593.69588573622,
+        "iteration": 26,
+        "objective": 88.2572383780213,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 0.25
+      },
+      {
+        "gradient_norm": 33636.28856179218,
+        "iteration": 27,
+        "objective": 88.14405454387702,
+        "step": 0.006090199506394613,
+        "trust_region_radius": 0.0625
+      },
+      {
+        "gradient_norm": 52849.88026874801,
+        "iteration": 28,
+        "objective": 87.74838888405684,
+        "step": 0.008036014304520639,
+        "trust_region_radius": 0.125
+      },
+      {
+        "gradient_norm": 772947.3361694942,
+        "iteration": 29,
+        "objective": 86.00184973848769,
+        "step": 0.013285442880845206,
+        "trust_region_radius": 0.25
+      },
+      {
+        "gradient_norm": 772947.3361694942,
+        "iteration": 30,
+        "objective": 86.00184973848769,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 0.5
+      },
+      {
+        "gradient_norm": 1586866.6751917573,
+        "iteration": 31,
+        "objective": 85.57063728441126,
+        "step": 0.006782742789630377,
+        "trust_region_radius": 0.125
+      },
+      {
+        "gradient_norm": 1586866.6751917573,
+        "iteration": 32,
+        "objective": 85.57063728441126,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 0.25
+      },
+      {
+        "gradient_norm": 1695846.8394245098,
+        "iteration": 33,
+        "objective": 85.45774112619843,
+        "step": 0.004944606998111925,
+        "trust_region_radius": 0.0625
+      },
+      {
+        "gradient_norm": 2654423.4921265384,
+        "iteration": 34,
+        "objective": 85.05387022021381,
+        "step": 0.0061788243550325765,
+        "trust_region_radius": 0.125
+      },
+      {
+        "gradient_norm": 34761186.67536679,
+        "iteration": 35,
+        "objective": 83.32280122627414,
+        "step": 0.008385640322125966,
+        "trust_region_radius": 0.25
+      },
+      {
+        "gradient_norm": 34761186.67536679,
+        "iteration": 36,
+        "objective": 83.32280122627414,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 0.5
+      },
+      {
+        "gradient_norm": 71710812.3295421,
+        "iteration": 37,
+        "objective": 82.91114099820653,
+        "step": 0.006048824461337859,
+        "trust_region_radius": 0.125
+      },
+      {
+        "gradient_norm": 71710812.3295421,
+        "iteration": 38,
+        "objective": 82.91114099820653,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 0.25
+      },
+      {
+        "gradient_norm": 76931743.58147609,
+        "iteration": 39,
+        "objective": 82.80381234003615,
+        "step": 0.0033559411073867135,
+        "trust_region_radius": 0.0625
+      },
+      {
+        "gradient_norm": 120693580.0017852,
+        "iteration": 40,
+        "objective": 82.40026370704662,
+        "step": 0.005117285203218597,
+        "trust_region_radius": 0.125
+      },
+      {
+        "gradient_norm": 1471411490.3594494,
+        "iteration": 41,
+        "objective": 80.6827216021549,
+        "step": 0.0084438049425155,
+        "trust_region_radius": 0.25
+      },
+      {
+        "gradient_norm": 1471411490.3594494,
+        "iteration": 42,
+        "objective": 80.6827216021549,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 0.5
+      },
+      {
+        "gradient_norm": 3054488133.521364,
+        "iteration": 43,
+        "objective": 80.28375177986048,
+        "step": 0.00512574836270896,
+        "trust_region_radius": 0.125
+      },
+      {
+        "gradient_norm": 3054488133.521364,
+        "iteration": 44,
+        "objective": 80.28375177986048,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 0.25
+      },
+      {
+        "gradient_norm": 3279187357.0088086,
+        "iteration": 45,
+        "objective": 80.17505679484134,
+        "step": 0.003442174285137467,
+        "trust_region_radius": 0.0625
+      },
+      {
+        "gradient_norm": 5168967643.886773,
+        "iteration": 46,
+        "objective": 79.77054890192467,
+        "step": 0.00410742341542057,
+        "trust_region_radius": 0.125
+      },
+      {
+        "gradient_norm": 68922915297.45767,
+        "iteration": 47,
+        "objective": 78.00774130552665,
+        "step": 0.0067586224370978455,
+        "trust_region_radius": 0.25
+      },
+      {
+        "gradient_norm": 68922915297.45767,
+        "iteration": 48,
+        "objective": 78.00774130552665,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 0.5
+      },
+      {
+        "gradient_norm": 148514321278.64597,
+        "iteration": 49,
+        "objective": 77.59346065257625,
+        "step": 0.004070880204654111,
+        "trust_region_radius": 0.125
+      },
+      {
+        "gradient_norm": 148514321278.64597,
+        "iteration": 50,
+        "objective": 77.59346065257625,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 0.25
+      },
+      {
+        "gradient_norm": 159942011861.78024,
+        "iteration": 51,
+        "objective": 77.48397272978717,
+        "step": 0.0028049305113569184,
+        "trust_region_radius": 0.0625
+      },
+      {
+        "gradient_norm": 253971051005.72977,
+        "iteration": 52,
+        "objective": 77.07768807781666,
+        "step": 0.0026322851847531636,
+        "trust_region_radius": 0.125
+      },
+      {
+        "gradient_norm": 3749722078680.4517,
+        "iteration": 53,
+        "objective": 75.26146636735328,
+        "step": 0.005529833387766814,
+        "trust_region_radius": 0.25
+      },
+      {
+        "gradient_norm": 3749722078680.4517,
+        "iteration": 54,
+        "objective": 75.26146636735328,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 0.5
+      },
+      {
+        "gradient_norm": 8405858052063.546,
+        "iteration": 55,
+        "objective": 74.82505511754498,
+        "step": 0.003226081558219654,
+        "trust_region_radius": 0.125
+      },
+      {
+        "gradient_norm": 8405858052063.546,
+        "iteration": 56,
+        "objective": 74.82505511754498,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 0.25
+      },
+      {
+        "gradient_norm": 9060058460722.875,
+        "iteration": 57,
+        "objective": 74.71634797407239,
+        "step": 0.002302699618783925,
+        "trust_region_radius": 0.0625
+      },
+      {
+        "gradient_norm": 14425283452167.902,
+        "iteration": 58,
+        "objective": 74.30444906633717,
+        "step": 0.002173219647146557,
+        "trust_region_radius": 0.125
+      },
+      {
+        "gradient_norm": 291819584409840.44,
+        "iteration": 59,
+        "objective": 72.33632833151394,
+        "step": 0.004498212733218995,
+        "trust_region_radius": 0.25
+      },
+      {
+        "gradient_norm": 291819584409840.44,
+        "iteration": 60,
+        "objective": 72.33632833151394,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 0.5
+      },
+      {
+        "gradient_norm": 719821641331120.1,
+        "iteration": 61,
+        "objective": 71.84260901459909,
+        "step": 0.002395535623256492,
+        "trust_region_radius": 0.125
+      },
+      {
+        "gradient_norm": 719821641331120.1,
+        "iteration": 62,
+        "objective": 71.84260901459909,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 0.25
+      },
+      {
+        "gradient_norm": 719821641353360.1,
+        "iteration": 63,
+        "objective": 71.77276421050647,
+        "step": 0.001878240586480879,
+        "trust_region_radius": 0.0625
+      },
+      {
+        "gradient_norm": 719821641353360.1,
+        "iteration": 64,
+        "objective": 71.77276421050647,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 0.0625
+      },
+      {
+        "gradient_norm": 719821641353360.1,
+        "iteration": 65,
+        "objective": 71.77276421050647,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 0.015625
+      },
+      {
+        "gradient_norm": 744643077256149.2,
+        "iteration": 66,
+        "objective": 71.75424799015445,
+        "step": 0.00002316235904654869,
+        "trust_region_radius": 0.00390625
+      },
+      {
+        "gradient_norm": 744643077257393.9,
+        "iteration": 67,
+        "objective": 71.75072459031342,
+        "step": 0.00005886415235823409,
+        "trust_region_radius": 0.00390625
+      },
+      {
+        "gradient_norm": 744643077257393.9,
+        "iteration": 68,
+        "objective": 71.75072459031342,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 0.00390625
+      },
+      {
+        "gradient_norm": 744643077257393.9,
+        "iteration": 69,
+        "objective": 71.75072459031342,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 0.0009765625
+      },
+      {
+        "gradient_norm": 744643077257510.2,
+        "iteration": 70,
+        "objective": 71.7503435226719,
+        "step": 5.46472721140313e-6,
+        "trust_region_radius": 0.000244140625
+      },
+      {
+        "gradient_norm": 744643077257510.2,
+        "iteration": 71,
+        "objective": 71.7503435226719,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 0.000244140625
+      },
+      {
+        "gradient_norm": 744643077257510.2,
+        "iteration": 72,
+        "objective": 71.7503435226719,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 0.00006103515625
+      },
+      {
+        "gradient_norm": 744643077257510.2,
+        "iteration": 73,
+        "objective": 71.7503435226719,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 0.0000152587890625
+      },
+      {
+        "gradient_norm": 744643077257510.2,
+        "iteration": 74,
+        "objective": 71.75034345460335,
+        "step": 1.203074452482505e-9,
+        "trust_region_radius": 3.814697265625e-6
+      },
+      {
+        "gradient_norm": 744643077257510.2,
+        "iteration": 75,
+        "objective": 71.75034345460335,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 9.5367431640625e-7
+      },
+      {
+        "gradient_norm": 744643077257510.2,
+        "iteration": 76,
+        "objective": 71.75034343819823,
+        "step": 2.902245354369048e-10,
+        "trust_region_radius": 2.384185791015625e-7
+      },
+      {
+        "gradient_norm": 744643077257510.2,
+        "iteration": 77,
+        "objective": 71.75034343819823,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 5.960464477539063e-8
+      },
+      {
+        "gradient_norm": 744643077257510.2,
+        "iteration": 78,
+        "objective": 71.75034343178847,
+        "step": 1.0145519284069262e-10,
+        "trust_region_radius": 1.4901161193847656e-8
+      },
+      {
+        "gradient_norm": 744643077257510.2,
+        "iteration": 79,
+        "objective": 71.75034343178847,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 3.725290298461914e-9
+      },
+      {
+        "gradient_norm": 744643077257510.2,
+        "iteration": 80,
+        "objective": 71.75034343081585,
+        "step": 4.506911758731897e-11,
+        "trust_region_radius": 9.313225746154785e-10
+      },
+      {
+        "gradient_norm": 744643077257510.2,
+        "iteration": 81,
+        "objective": 71.75034343081585,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 9.313225746154785e-10
+      },
+      {
+        "gradient_norm": 744643077257510.2,
+        "iteration": 82,
+        "objective": 71.75034343046462,
+        "step": 1.650931933868088e-11,
+        "trust_region_radius": 2.3283064365386963e-10
+      },
+      {
+        "gradient_norm": 744643077257510.2,
+        "iteration": 83,
+        "objective": 71.75034343046462,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 4.656612873077393e-10
+      },
+      {
+        "gradient_norm": 744643077257510.2,
+        "iteration": 84,
+        "objective": 71.75034343046462,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 1.1641532182693481e-10
+      },
+      {
+        "gradient_norm": 744643077257510.2,
+        "iteration": 85,
+        "objective": 71.75034343046462,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 2.9103830456733704e-11
+      },
+      {
+        "gradient_norm": 744643077257510.2,
+        "iteration": 86,
+        "objective": 71.75034343046462,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 7.275957614183426e-12
+      },
+      {
+        "gradient_norm": 744643077257510.2,
+        "iteration": 87,
+        "objective": 71.75034343046462,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 1.8189894035458565e-12
+      },
+      {
+        "gradient_norm": 744643077257510.2,
+        "iteration": 88,
+        "objective": 71.75034343046462,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 3.725290298461914e-9
+      },
+      {
+        "gradient_norm": 744643077257519.0,
+        "iteration": 89,
+        "objective": 71.75032016827305,
+        "step": 1.672613055362739e-10,
+        "trust_region_radius": 9.313225746154785e-10
+      },
+      {
+        "gradient_norm": 744643077257519.0,
+        "iteration": 90,
+        "objective": 71.75032016827305,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 1.862645149230957e-9
+      },
+      {
+        "gradient_norm": 744643077257519.0,
+        "iteration": 91,
+        "objective": 71.750320166337,
+        "step": 5.468931139403456e-11,
+        "trust_region_radius": 4.656612873077393e-10
+      },
+      {
+        "gradient_norm": 744643077257519.0,
+        "iteration": 92,
+        "objective": 71.750320166337,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 9.313225746154785e-10
+      },
+      {
+        "gradient_norm": 744643077257519.0,
+        "iteration": 93,
+        "objective": 71.750320166337,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 2.3283064365386963e-10
+      },
+      {
+        "gradient_norm": 744643077257519.0,
+        "iteration": 94,
+        "objective": 71.750320166337,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 5.820766091346741e-11
+      },
+      {
+        "gradient_norm": 744643077257519.0,
+        "iteration": 95,
+        "objective": 71.750320166337,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 1.4551915228366852e-11
+      },
+      {
+        "gradient_norm": 744643077257519.0,
+        "iteration": 96,
+        "objective": 71.750320166337,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 3.637978807091713e-12
+      },
+      {
+        "gradient_norm": 744643077257519.0,
+        "iteration": 97,
+        "objective": 71.750320166337,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 7.450580596923828e-9
+      },
+      {
+        "gradient_norm": 744643077257519.0,
+        "iteration": 98,
+        "objective": 71.75032016482197,
+        "step": 3.453976537037457e-11,
+        "trust_region_radius": 1.862645149230957e-9
+      },
+      {
+        "gradient_norm": 744643077257519.0,
+        "iteration": 99,
+        "objective": 71.75032016482197,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 4.656612873077393e-10
+      },
+      {
+        "gradient_norm": 744643077257520.1,
+        "iteration": 100,
+        "objective": 71.75031755218605,
+        "step": 1.8584234366869717e-11,
+        "trust_region_radius": 1.1641532182693481e-10
+      },
+      {
+        "gradient_norm": 744643077257520.1,
+        "iteration": 101,
+        "objective": 71.75031755218605,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 2.3283064365386963e-10
+      },
+      {
+        "gradient_norm": 744643077257520.5,
+        "iteration": 102,
+        "objective": 71.75031619735644,
+        "step": 9.735755374181043e-12,
+        "trust_region_radius": 5.820766091346741e-11
+      },
+      {
+        "gradient_norm": 744643077257520.5,
+        "iteration": 103,
+        "objective": 71.75031619735644,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 1.1641532182693481e-10
+      },
+      {
+        "gradient_norm": 744643077257520.5,
+        "iteration": 104,
+        "objective": 71.75031619735644,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 2.9103830456733704e-11
+      },
+      {
+        "gradient_norm": 744643077257520.5,
+        "iteration": 105,
+        "objective": 71.75031619735644,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 7.275957614183426e-12
+      },
+      {
+        "gradient_norm": 744643077257520.5,
+        "iteration": 106,
+        "objective": 71.75031619735644,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 1.8189894035458565e-12
+      },
+      {
+        "gradient_norm": 744643077257520.5,
+        "iteration": 107,
+        "objective": 71.75031619735644,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 9.313225746154785e-10
+      },
+      {
+        "gradient_norm": 744643077257522.8,
+        "iteration": 108,
+        "objective": 71.75031037952984,
+        "step": 4.187568941393425e-11,
+        "trust_region_radius": 2.3283064365386963e-10
+      },
+      {
+        "gradient_norm": 744643077257522.8,
+        "iteration": 109,
+        "objective": 71.75031037952984,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 4.656612873077393e-10
+      },
+      {
+        "gradient_norm": 744643077257523.8,
+        "iteration": 110,
+        "objective": 71.75030747589365,
+        "step": 2.188044208708855e-11,
+        "trust_region_radius": 1.1641532182693481e-10
+      },
+      {
+        "gradient_norm": 744643077257523.8,
+        "iteration": 111,
+        "objective": 71.75030747589365,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 2.3283064365386963e-10
+      },
+      {
+        "gradient_norm": 744643077257523.8,
+        "iteration": 112,
+        "objective": 71.75030747589365,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 5.820766091346741e-11
+      },
+      {
+        "gradient_norm": 744643077257523.8,
+        "iteration": 113,
+        "objective": 71.75030747589365,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 1.4551915228366852e-11
+      },
+      {
+        "gradient_norm": 744643077257524.0,
+        "iteration": 114,
+        "objective": 71.75030738549938,
+        "step": 6.844567571159453e-13,
+        "trust_region_radius": 3.637978807091713e-12
+      },
+      {
+        "gradient_norm": 744643077257524.0,
+        "iteration": 115,
+        "objective": 71.75030738549938,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 7.275957614183426e-12
+      },
+      {
+        "gradient_norm": 744643077257524.0,
+        "iteration": 116,
+        "objective": 71.75030734453495,
+        "step": 2.499054729679532e-13,
+        "trust_region_radius": 1.8189894035458565e-12
+      },
+      {
+        "gradient_norm": 744643077257524.0,
+        "iteration": 117,
+        "objective": 71.75030734453495,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 3.637978807091713e-12
+      },
+      {
+        "gradient_norm": 744643077257524.0,
+        "iteration": 118,
+        "objective": 71.75030734453495,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 2.9103830456733704e-11
+      },
+      {
+        "gradient_norm": 744643077257524.0,
+        "iteration": 119,
+        "objective": 71.75030734453495,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 7.275957614183426e-12
+      },
+      {
+        "gradient_norm": 744643077257524.0,
+        "iteration": 120,
+        "objective": 71.75030734453495,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 1.8189894035458565e-12
+      },
+      {
+        "gradient_norm": 744643077257526.1,
+        "iteration": 121,
+        "objective": 71.75030161358525,
+        "step": 3.824946193647077e-11,
+        "trust_region_radius": 2.3283064365386963e-10
+      },
+      {
+        "gradient_norm": 744643077257526.1,
+        "iteration": 122,
+        "objective": 71.75030161358525,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 4.656612873077393e-10
+      },
+      {
+        "gradient_norm": 744643077257526.1,
+        "iteration": 123,
+        "objective": 71.75030161358525,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 1.1641532182693481e-10
+      },
+      {
+        "gradient_norm": 744643077257526.1,
+        "iteration": 124,
+        "objective": 71.75030161358525,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 2.9103830456733704e-11
+      },
+      {
+        "gradient_norm": 744643077257526.1,
+        "iteration": 125,
+        "objective": 71.75030161358525,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 7.275957614183426e-12
+      },
+      {
+        "gradient_norm": 744643077257526.1,
+        "iteration": 126,
+        "objective": 71.75030161358525,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 1.8189894035458565e-12
+      },
+      {
+        "gradient_norm": 744643077257526.1,
+        "iteration": 127,
+        "objective": 71.75030161358525,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 3.725290298461914e-9
+      },
+      {
+        "gradient_norm": 744643077257526.1,
+        "iteration": 128,
+        "objective": 71.7503016135547,
+        "step": 4.925001420054551e-13,
+        "trust_region_radius": 9.313225746154785e-10
+      },
+      {
+        "gradient_norm": 744643077257526.1,
+        "iteration": 129,
+        "objective": 71.7503016135547,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 2.3283064365386963e-10
+      },
+      {
+        "gradient_norm": 744643077257526.1,
+        "iteration": 130,
+        "objective": 71.75030157114465,
+        "step": 4.093321138438774e-13,
+        "trust_region_radius": 5.820766091346741e-11
+      },
+      {
+        "gradient_norm": 744643077257526.1,
+        "iteration": 131,
+        "objective": 71.75030157114465,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 1.1641532182693481e-10
+      },
+      {
+        "gradient_norm": 744643077257526.1,
+        "iteration": 132,
+        "objective": 71.75030157114465,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 2.9103830456733704e-11
+      },
+      {
+        "gradient_norm": 744643077257526.1,
+        "iteration": 133,
+        "objective": 71.75030157114465,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 7.275957614183426e-12
+      },
+      {
+        "gradient_norm": 744643077257526.1,
+        "iteration": 134,
+        "objective": 71.75030157114465,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 1.8189894035458565e-12
+      },
+      {
+        "gradient_norm": 744643077257526.1,
+        "iteration": 135,
+        "objective": 71.75030157114465,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 9.313225746154785e-10
+      },
+      {
+        "gradient_norm": 744643077257528.0,
+        "iteration": 136,
+        "objective": 71.75029605191885,
+        "step": 3.250580579407733e-11,
+        "trust_region_radius": 2.3283064365386963e-10
+      },
+      {
+        "gradient_norm": 744643077257528.0,
+        "iteration": 137,
+        "objective": 71.75029605191885,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 4.656612873077393e-10
+      },
+      {
+        "gradient_norm": 744643077257529.2,
+        "iteration": 138,
+        "objective": 71.75029316472002,
+        "step": 1.9933945990893422e-11,
+        "trust_region_radius": 1.1641532182693481e-10
+      },
+      {
+        "gradient_norm": 744643077257529.2,
+        "iteration": 139,
+        "objective": 71.75029316472002,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 2.3283064365386963e-10
+      },
+      {
+        "gradient_norm": 744643077257529.6,
+        "iteration": 140,
+        "objective": 71.7502917236497,
+        "step": 9.864172934477596e-12,
+        "trust_region_radius": 5.820766091346741e-11
+      },
+      {
+        "gradient_norm": 744643077257529.6,
+        "iteration": 141,
+        "objective": 71.7502917236497,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 1.1641532182693481e-10
+      },
+      {
+        "gradient_norm": 744643077257529.6,
+        "iteration": 142,
+        "objective": 71.7502917236497,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 2.9103830456733704e-11
+      },
+      {
+        "gradient_norm": 744643077257529.6,
+        "iteration": 143,
+        "objective": 71.7502917236497,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 7.275957614183426e-12
+      },
+      {
+        "gradient_norm": 744643077257529.6,
+        "iteration": 144,
+        "objective": 71.7502917236497,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 1.8189894035458565e-12
+      },
+      {
+        "gradient_norm": 744643077257529.6,
+        "iteration": 145,
+        "objective": 71.7502917236497,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 9.313225746154785e-10
+      },
+      {
+        "gradient_norm": 744643077257631.5,
+        "iteration": 146,
+        "objective": 71.75002083169281,
+        "step": 1.871301126575121e-8,
+        "trust_region_radius": 2.3283064365386963e-10
+      },
+      {
+        "gradient_norm": 744643077257631.5,
+        "iteration": 147,
+        "objective": 71.75002083169281,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 4.656612873077393e-10
+      },
+      {
+        "gradient_norm": 744643077257631.5,
+        "iteration": 148,
+        "objective": 71.75002079567939,
+        "step": 2.166901422662171e-13,
+        "trust_region_radius": 1.1641532182693481e-10
+      },
+      {
+        "gradient_norm": 744643077257631.5,
+        "iteration": 149,
+        "objective": 71.75002079567939,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 2.3283064365386963e-10
+      },
+      {
+        "gradient_norm": 744643077257631.5,
+        "iteration": 150,
+        "objective": 71.75002079567939,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 5.820766091346741e-11
+      },
+      {
+        "gradient_norm": 744643077257631.5,
+        "iteration": 151,
+        "objective": 71.75002079567939,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 1.4551915228366852e-11
+      },
+      {
+        "gradient_norm": 744643077257631.5,
+        "iteration": 152,
+        "objective": 71.75002079567939,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 3.637978807091713e-12
+      },
+      {
+        "gradient_norm": 744643077257631.5,
+        "iteration": 153,
+        "objective": 71.75002079567939,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 1.862645149230957e-9
+      },
+      {
+        "gradient_norm": 744643077257631.5,
+        "iteration": 154,
+        "objective": 71.75002079516176,
+        "step": 1.1811436661804827e-11,
+        "trust_region_radius": 4.656612873077393e-10
+      },
+      {
+        "gradient_norm": 744643077257631.5,
+        "iteration": 155,
+        "objective": 71.75002079516176,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 4.656612873077393e-10
+      },
+      {
+        "gradient_norm": 744643077257631.5,
+        "iteration": 156,
+        "objective": 71.75002077280001,
+        "step": 2.03844544803341e-13,
+        "trust_region_radius": 1.1641532182693481e-10
+      },
+      {
+        "gradient_norm": 744643077257631.5,
+        "iteration": 157,
+        "objective": 71.75002077280001,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 2.3283064365386963e-10
+      },
+      {
+        "gradient_norm": 744643077257631.5,
+        "iteration": 158,
+        "objective": 71.75002077280001,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 5.820766091346741e-11
+      },
+      {
+        "gradient_norm": 744643077257631.5,
+        "iteration": 159,
+        "objective": 71.75002077280001,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 1.4551915228366852e-11
+      },
+      {
+        "gradient_norm": 744643077257631.5,
+        "iteration": 160,
+        "objective": 71.75002077280001,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 3.637978807091713e-12
+      },
+      {
+        "gradient_norm": 744643077257631.5,
+        "iteration": 161,
+        "objective": 71.75002077280001,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 1.862645149230957e-9
+      },
+      {
+        "gradient_norm": 744643077257631.5,
+        "iteration": 162,
+        "objective": 71.75002077277962,
+        "step": 1.3080065685140954e-12,
+        "trust_region_radius": 4.656612873077393e-10
+      },
+      {
+        "gradient_norm": 744643077257631.5,
+        "iteration": 163,
+        "objective": 71.75002077277962,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 1.1641532182693481e-10
+      },
+      {
+        "gradient_norm": 744643077257631.5,
+        "iteration": 164,
+        "objective": 71.75002077271246,
+        "step": 1.601306996418161e-12,
+        "trust_region_radius": 2.9103830456733704e-11
+      },
+      {
+        "gradient_norm": 744643077257631.5,
+        "iteration": 165,
+        "objective": 71.75002077271246,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 5.820766091346741e-11
+      },
+      {
+        "gradient_norm": 744643077257631.5,
+        "iteration": 166,
+        "objective": 71.75002075325463,
+        "step": 1.1818952875875707e-13,
+        "trust_region_radius": 1.4551915228366852e-11
+      },
+      {
+        "gradient_norm": 744643077257631.5,
+        "iteration": 167,
+        "objective": 71.75002075325463,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 3.637978807091713e-12
+      },
+      {
+        "gradient_norm": 744643077257631.5,
+        "iteration": 168,
+        "objective": 71.75002075325463,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 2.9103830456733704e-11
+      },
+      {
+        "gradient_norm": 744643077257631.5,
+        "iteration": 169,
+        "objective": 71.75002057287062,
+        "step": 1.241161300763268e-12,
+        "trust_region_radius": 7.275957614183426e-12
+      },
+      {
+        "gradient_norm": 744643077257631.5,
+        "iteration": 170,
+        "objective": 71.75002057287062,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 1.4551915228366852e-11
+      },
+      {
+        "gradient_norm": 744643077257631.6,
+        "iteration": 171,
+        "objective": 71.75002048234536,
+        "step": 7.273646174140312e-13,
+        "trust_region_radius": 3.637978807091713e-12
+      },
+      {
+        "gradient_norm": 744643077257631.6,
+        "iteration": 172,
+        "objective": 71.75002048234536,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 7.275957614183426e-12
+      },
+      {
+        "gradient_norm": 744643077257631.6,
+        "iteration": 173,
+        "objective": 71.75002048234536,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 1.8189894035458565e-12
+      },
+      {
+        "gradient_norm": 744643077257631.6,
+        "iteration": 174,
+        "objective": 71.75002048234536,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 5.820766091346741e-11
+      },
+      {
+        "gradient_norm": 744643077257631.8,
+        "iteration": 175,
+        "objective": 71.75002012054664,
+        "step": 2.525695076380462e-12,
+        "trust_region_radius": 1.4551915228366852e-11
+      },
+      {
+        "gradient_norm": 744643077257631.8,
+        "iteration": 176,
+        "objective": 71.75002012054664,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 2.9103830456733704e-11
+      },
+      {
+        "gradient_norm": 744643077257631.8,
+        "iteration": 177,
+        "objective": 71.75002012054664,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 7.275957614183426e-12
+      },
+      {
+        "gradient_norm": 744643077257631.8,
+        "iteration": 178,
+        "objective": 71.75002012054664,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 1.8189894035458565e-12
+      },
+      {
+        "gradient_norm": 744643077257631.8,
+        "iteration": 179,
+        "objective": 71.75002012054664,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 2.3283064365386963e-10
+      },
+      {
+        "gradient_norm": 744643077257631.8,
+        "iteration": 180,
+        "objective": 71.75002012032425,
+        "step": 3.245477910441556e-12,
+        "trust_region_radius": 5.820766091346741e-11
+      },
+      {
+        "gradient_norm": 744643077257631.8,
+        "iteration": 181,
+        "objective": 71.75002012032425,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 1.1641532182693481e-10
+      },
+      {
+        "gradient_norm": 744643077257631.8,
+        "iteration": 182,
+        "objective": 71.75002012032425,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 2.9103830456733704e-11
+      },
+      {
+        "gradient_norm": 744643077257631.8,
+        "iteration": 183,
+        "objective": 71.75002012032425,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 7.275957614183426e-12
+      },
+      {
+        "gradient_norm": 744643077257631.8,
+        "iteration": 184,
+        "objective": 71.75002012032425,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 1.8189894035458565e-12
+      },
+      {
+        "gradient_norm": 744643077257631.8,
+        "iteration": 185,
+        "objective": 71.75002012032425,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 9.313225746154785e-10
+      },
+      {
+        "gradient_norm": 744643077257631.8,
+        "iteration": 186,
+        "objective": 71.75002012018636,
+        "step": 5.179254495483931e-12,
+        "trust_region_radius": 2.3283064365386963e-10
+      },
+      {
+        "gradient_norm": 744643077257631.8,
+        "iteration": 187,
+        "objective": 71.75002012018636,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 5.820766091346741e-11
+      },
+      {
+        "gradient_norm": 744643077257631.8,
+        "iteration": 188,
+        "objective": 71.75002012018636,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 1.4551915228366852e-11
+      },
+      {
+        "gradient_norm": 744643077257631.8,
+        "iteration": 189,
+        "objective": 71.75002012018636,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 3.637978807091713e-12
+      },
+      {
+        "gradient_norm": 744643077257754.5,
+        "iteration": 190,
+        "objective": 71.74969354679638,
+        "step": 2.252905847000733e-8,
+        "trust_region_radius": 4.656612873077393e-10
+      },
+      {
+        "gradient_norm": 744643077257754.5,
+        "iteration": 191,
+        "objective": 71.74969354679638,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 9.313225746154785e-10
+      },
+      {
+        "gradient_norm": 744643077257754.5,
+        "iteration": 192,
+        "objective": 71.74969354679638,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 2.3283064365386963e-10
+      },
+      {
+        "gradient_norm": 744643077257754.5,
+        "iteration": 193,
+        "objective": 71.74969354679638,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 5.820766091346741e-11
+      },
+      {
+        "gradient_norm": 744643077257754.5,
+        "iteration": 194,
+        "objective": 71.74969354679638,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 1.4551915228366852e-11
+      },
+      {
+        "gradient_norm": 744643077257754.5,
+        "iteration": 195,
+        "objective": 71.74969354679638,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 3.637978807091713e-12
+      },
+      {
+        "gradient_norm": 744643077257754.5,
+        "iteration": 196,
+        "objective": 71.74969354679638,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 7.450580596923828e-9
+      },
+      {
+        "gradient_norm": 744643077257771.9,
+        "iteration": 197,
+        "objective": 71.74964700426115,
+        "step": 3.3134410300168963e-10,
+        "trust_region_radius": 1.862645149230957e-9
+      },
+      {
+        "gradient_norm": 744643077257771.9,
+        "iteration": 198,
+        "objective": 71.74964700426115,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 3.725290298461914e-9
+      },
+      {
+        "gradient_norm": 744643077257772.1,
+        "iteration": 199,
+        "objective": 71.74964662810046,
+        "step": 2.2387049042846317e-12,
+        "trust_region_radius": 9.313225746154785e-10
+      },
+      {
+        "gradient_norm": 744643077257772.1,
+        "iteration": 200,
+        "objective": 71.74964662810046,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 1.862645149230957e-9
+      },
+      {
+        "gradient_norm": 744643077257772.1,
+        "iteration": 201,
+        "objective": 71.74964662630641,
+        "step": 6.231605884587755e-11,
+        "trust_region_radius": 4.656612873077393e-10
+      },
+      {
+        "gradient_norm": 744643077257772.1,
+        "iteration": 202,
+        "objective": 71.74964662630641,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 9.313225746154785e-10
+      },
+      {
+        "gradient_norm": 744643077257772.1,
+        "iteration": 203,
+        "objective": 71.74964662603011,
+        "step": 1.2788473300026564e-10,
+        "trust_region_radius": 2.3283064365386963e-10
+      },
+      {
+        "gradient_norm": 744643077257772.1,
+        "iteration": 204,
+        "objective": 71.74964662603011,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 4.656612873077393e-10
+      },
+      {
+        "gradient_norm": 744643077257772.1,
+        "iteration": 205,
+        "objective": 71.74964662603011,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 1.1641532182693481e-10
+      },
+      {
+        "gradient_norm": 744643077257772.1,
+        "iteration": 206,
+        "objective": 71.74964662603011,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 2.9103830456733704e-11
+      },
+      {
+        "gradient_norm": 744643077257772.1,
+        "iteration": 207,
+        "objective": 71.74964662603011,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 7.275957614183426e-12
+      },
+      {
+        "gradient_norm": 744643077257772.1,
+        "iteration": 208,
+        "objective": 71.74964662603011,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 1.8189894035458565e-12
+      },
+      {
+        "gradient_norm": 744643077257772.1,
+        "iteration": 209,
+        "objective": 71.74964662603011,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 3.725290298461914e-9
+      },
+      {
+        "gradient_norm": 744643077257772.1,
+        "iteration": 210,
+        "objective": 71.74964662603011,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 9.313225746154785e-10
+      },
+      {
+        "gradient_norm": 744643077257772.1,
+        "iteration": 211,
+        "objective": 71.74964662603011,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 2.3283064365386963e-10
+      },
+      {
+        "gradient_norm": 744643077257772.1,
+        "iteration": 212,
+        "objective": 71.74964662582491,
+        "step": 3.1779546451614244e-12,
+        "trust_region_radius": 5.820766091346741e-11
+      },
+      {
+        "gradient_norm": 744643077257772.1,
+        "iteration": 213,
+        "objective": 71.74964662582491,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 1.1641532182693481e-10
+      },
+      {
+        "gradient_norm": 744643077257772.1,
+        "iteration": 214,
+        "objective": 71.74964662582491,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 2.9103830456733704e-11
+      },
+      {
+        "gradient_norm": 744643077257772.1,
+        "iteration": 215,
+        "objective": 71.74964662582491,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 7.275957614183426e-12
+      },
+      {
+        "gradient_norm": 744643077257772.1,
+        "iteration": 216,
+        "objective": 71.74964662582491,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 1.8189894035458565e-12
+      },
+      {
+        "gradient_norm": 744643077257772.1,
+        "iteration": 217,
+        "objective": 71.74964662582491,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 9.313225746154785e-10
+      },
+      {
+        "gradient_norm": 744643077257772.1,
+        "iteration": 218,
+        "objective": 71.74964662538733,
+        "step": 1.0240787541975148e-11,
+        "trust_region_radius": 2.3283064365386963e-10
+      },
+      {
+        "gradient_norm": 744643077257772.1,
+        "iteration": 219,
+        "objective": 71.74964662538733,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 4.656612873077393e-10
+      },
+      {
+        "gradient_norm": 744643077257772.1,
+        "iteration": 220,
+        "objective": 71.74964662538733,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 1.1641532182693481e-10
+      },
+      {
+        "gradient_norm": 744643077257772.1,
+        "iteration": 221,
+        "objective": 71.74964662538733,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 2.9103830456733704e-11
+      },
+      {
+        "gradient_norm": 744643077257772.1,
+        "iteration": 222,
+        "objective": 71.74964644216293,
+        "step": 1.3577195939416132e-12,
+        "trust_region_radius": 7.275957614183426e-12
+      },
+      {
+        "gradient_norm": 744643077257772.1,
+        "iteration": 223,
+        "objective": 71.74964644216293,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 1.4551915228366852e-11
+      },
+      {
+        "gradient_norm": 744643077257772.1,
+        "iteration": 224,
+        "objective": 71.7496463556101,
+        "step": 5.380774386462137e-13,
+        "trust_region_radius": 3.637978807091713e-12
+      },
+      {
+        "gradient_norm": 744643077257772.1,
+        "iteration": 225,
+        "objective": 71.7496463556101,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 7.275957614183426e-12
+      },
+      {
+        "gradient_norm": 744643077257772.1,
+        "iteration": 226,
+        "objective": 71.7496463556101,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 1.8189894035458565e-12
+      },
+      {
+        "gradient_norm": 744643077257772.1,
+        "iteration": 227,
+        "objective": 71.7496463556101,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 5.820766091346741e-11
+      },
+      {
+        "gradient_norm": 744643077257778.8,
+        "iteration": 228,
+        "objective": 71.74962886017295,
+        "step": 1.207361361746493e-9,
+        "trust_region_radius": 1.4551915228366852e-11
+      },
+      {
+        "gradient_norm": 744643077257778.8,
+        "iteration": 229,
+        "objective": 71.74962886017295,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 2.9103830456733704e-11
+      },
+      {
+        "gradient_norm": 744643077257778.8,
+        "iteration": 230,
+        "objective": 71.74962886017295,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 7.275957614183426e-12
+      },
+      {
+        "gradient_norm": 744643077257778.8,
+        "iteration": 231,
+        "objective": 71.74962886017295,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 1.8189894035458565e-12
+      },
+      {
+        "gradient_norm": 744643077257778.8,
+        "iteration": 232,
+        "objective": 71.74962886017295,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 2.3283064365386963e-10
+      },
+      {
+        "gradient_norm": 744643077257778.8,
+        "iteration": 233,
+        "objective": 71.74962886017028,
+        "step": 1.584760851501065e-13,
+        "trust_region_radius": 5.820766091346741e-11
+      },
+      {
+        "gradient_norm": 744643077257778.8,
+        "iteration": 234,
+        "objective": 71.74962886017028,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 1.4551915228366852e-11
+      },
+      {
+        "gradient_norm": 744643077257778.8,
+        "iteration": 235,
+        "objective": 71.74962886016672,
+        "step": 2.0937561648641403e-13,
+        "trust_region_radius": 3.637978807091713e-12
+      },
+      {
+        "gradient_norm": 744643077257778.8,
+        "iteration": 236,
+        "objective": 71.74962886016672,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 3.637978807091713e-12
+      },
+      {
+        "gradient_norm": 744643077257791.5,
+        "iteration": 237,
+        "objective": 71.74959481920354,
+        "step": 2.3489899623613926e-9,
+        "trust_region_radius": 2.9103830456733704e-11
+      },
+      {
+        "gradient_norm": 744643077257791.5,
+        "iteration": 238,
+        "objective": 71.74959481920354,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 5.820766091346741e-11
+      },
+      {
+        "gradient_norm": 744643077257791.5,
+        "iteration": 239,
+        "objective": 71.74959481920354,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 1.4551915228366852e-11
+      },
+      {
+        "gradient_norm": 744643077257791.5,
+        "iteration": 240,
+        "objective": 71.74959481920354,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 3.637978807091713e-12
+      },
+      {
+        "gradient_norm": 744643077257791.5,
+        "iteration": 241,
+        "objective": 71.74959481920354,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 4.656612873077393e-10
+      },
+      {
+        "gradient_norm": 744643077257791.5,
+        "iteration": 242,
+        "objective": 71.74959481919598,
+        "step": 4.48046026858711e-13,
+        "trust_region_radius": 1.1641532182693481e-10
+      },
+      {
+        "gradient_norm": 744643077257791.5,
+        "iteration": 243,
+        "objective": 71.74959481919598,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 2.9103830456733704e-11
+      },
+      {
+        "gradient_norm": 744643077257791.5,
+        "iteration": 244,
+        "objective": 71.74959481919598,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 7.275957614183426e-12
+      },
+      {
+        "gradient_norm": 744643077257792.0,
+        "iteration": 245,
+        "objective": 71.7495935957507,
+        "step": 8.442298489355804e-11,
+        "trust_region_radius": 1.8189894035458565e-12
+      },
+      {
+        "gradient_norm": 744643077257792.0,
+        "iteration": 246,
+        "objective": 71.7495935957507,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 3.637978807091713e-12
+      },
+      {
+        "gradient_norm": 744643077257792.0,
+        "iteration": 247,
+        "objective": 71.7495935957507,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 2.9103830456733704e-11
+      },
+      {
+        "gradient_norm": 744643077257792.0,
+        "iteration": 248,
+        "objective": 71.7495935957507,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 7.275957614183426e-12
+      },
+      {
+        "gradient_norm": 744643077257792.0,
+        "iteration": 249,
+        "objective": 71.7495935957507,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 1.8189894035458565e-12
+      }
+    ],
+    "last_rejection": "poor-model-agreement",
+    "max_eta_gradient_norm": 625148764379440.8,
+    "merit_value": 71.7495935957507,
+    "outer_iterations": 250
+  },
+  "enabled": {
+    "collapsed": true,
+    "converged": false,
+    "eta_gradient_norms": [
+      25.664152740581937,
+      22.743285304166076,
+      16.773499235392073,
+      16.773499235392073,
+      14.016194582637713,
+      9.232794385845056,
+      10.613113267866575,
+      12.41207846723107,
+      8.801783299753806,
+      11.388923433777927,
+      6.267637206698099,
+      4.690008938355595,
+      16.943302990746883,
+      16.943302990746883,
+      16.943302990746883,
+      19.247039545851703,
+      26.525952204241516,
+      67.17465121248976,
+      67.17465121248976,
+      76.2984122046596,
+      76.2984122046596,
+      89.56390872592257,
+      133.16486116614658,
+      133.16486116614658,
+      135.6252282545026,
+      175.54411825674575,
+      175.54411825674575,
+      191.93306012767414,
+      191.93306012767414,
+      191.93306012767414,
+      195.72662749704273,
+      195.72662749704273,
+      197.66708519060194,
+      197.66708519060194,
+      198.65670859775545,
+      198.65670859775545,
+      199.15634689221343,
+      199.15634689221343,
+      199.4073703180253,
+      199.91282892665959,
+      199.91282892665959,
+      199.91282892665959,
+      199.9759330492668,
+      199.9759330492668,
+      199.9759330492668,
+      199.9838273204161,
+      199.99961918198122,
+      199.99961918198122,
+      199.99961918198122,
+      199.99961918198122,
+      199.99961918198122,
+      199.9997425530693,
+      199.99998929602864,
+      199.99998929602864,
+      199.99998929602864,
+      199.99998929602864,
+      199.99999700674812,
+      199.99999700674812,
+      199.99999700674812,
+      199.99999797058237,
+      199.9999998982889,
+      199.9999998982889,
+      199.9999998982889,
+      199.9999998982889,
+      199.99999995851627,
+      199.99999995851627,
+      199.99999998862833,
+      199.99999998862833,
+      199.99999998862833,
+      199.9999999923912,
+      199.9999999999169,
+      199.9999999999169,
+      199.9999999999169,
+      199.9999999999169,
+      199.9999999999169,
+      199.9999999999169,
+      199.9999999999169,
+      199.9999999999169,
+      199.9999999999169,
+      199.9999999999169,
+      199.9999999999169,
+      199.9999999999169,
+      199.9999999999169,
+      199.9999999999169
+    ],
+    "iterations": [
+      {
+        "evaluations": {
+          "gradient": 0,
+          "metric": 0,
+          "objective": 1,
+          "trial": 0
+        },
+        "gradient_norm": 217.19219933465249,
+        "iteration": 0,
+        "objective": 151.93897072206926,
+        "step": 0.8160948281752604,
+        "trust_region_radius": 1.0
+      },
+      {
+        "gradient_norm": 195.66513521901337,
+        "iteration": 1,
+        "objective": 143.45578290158042,
+        "step": 0.1189714600443565,
+        "trust_region_radius": 1.0
+      },
+      {
+        "gradient_norm": 149.9987698841836,
+        "iteration": 2,
+        "objective": 130.4058086250963,
+        "step": 0.3131810053809116,
+        "trust_region_radius": 2.0
+      },
+      {
+        "gradient_norm": 149.9987698841836,
+        "iteration": 3,
+        "objective": 130.4058086250963,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 4.0
+      },
+      {
+        "gradient_norm": 134.0868938502809,
+        "iteration": 4,
+        "objective": 124.4260301131127,
+        "step": 0.1448608973704501,
+        "trust_region_radius": 1.0
+      },
+      {
+        "gradient_norm": 108.53707910041798,
+        "iteration": 5,
+        "objective": 115.22567186767566,
+        "step": 0.20914384737422215,
+        "trust_region_radius": 2.0
+      },
+      {
+        "gradient_norm": 89.7749489771872,
+        "iteration": 6,
+        "objective": 107.93631238605013,
+        "step": 0.5391505955031624,
+        "trust_region_radius": 4.0
+      },
+      {
+        "gradient_norm": 38.461853674342976,
+        "iteration": 7,
+        "objective": 105.17825519709655,
+        "step": 0.6422857628076625,
+        "trust_region_radius": 4.0
+      },
+      {
+        "gradient_norm": 39.588904400344155,
+        "iteration": 8,
+        "objective": 103.53168838021156,
+        "step": 0.16283036824226402,
+        "trust_region_radius": 1.0
+      },
+      {
+        "gradient_norm": 49.48999776423068,
+        "iteration": 9,
+        "objective": 102.22101421523544,
+        "step": 0.253673615826,
+        "trust_region_radius": 1.0
+      },
+      {
+        "gradient_norm": 38.09795937546586,
+        "iteration": 10,
+        "objective": 99.73832538279454,
+        "step": 0.13454202509247512,
+        "trust_region_radius": 1.0
+      },
+      {
+        "gradient_norm": 35.932434412247765,
+        "iteration": 11,
+        "objective": 96.65418487304977,
+        "step": 0.2869729551741211,
+        "trust_region_radius": 2.0
+      },
+      {
+        "gradient_norm": 45.21913733087339,
+        "iteration": 12,
+        "objective": 95.7218553937694,
+        "step": 0.6136747339871493,
+        "trust_region_radius": 4.0
+      },
+      {
+        "gradient_norm": 45.21913733087339,
+        "iteration": 13,
+        "objective": 95.7218553937694,
+        "rejection_reason": "subject-step-disagreement",
+        "step": 0.0,
+        "trust_region_radius": 1.0
+      },
+      {
+        "gradient_norm": 45.21913733087339,
+        "iteration": 14,
+        "objective": 95.7218553937694,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 0.25
+      },
+      {
+        "gradient_norm": 44.26734329785041,
+        "iteration": 15,
+        "objective": 95.5445758577376,
+        "step": 0.009770092660237512,
+        "trust_region_radius": 0.0625
+      },
+      {
+        "gradient_norm": 41.95553364845838,
+        "iteration": 16,
+        "objective": 95.14913344241597,
+        "step": 0.01876746754778134,
+        "trust_region_radius": 0.125
+      },
+      {
+        "gradient_norm": 64.90640669585827,
+        "iteration": 17,
+        "objective": 94.32790765950826,
+        "step": 0.04284870351398617,
+        "trust_region_radius": 0.25
+      },
+      {
+        "gradient_norm": 64.90640669585827,
+        "iteration": 18,
+        "objective": 94.32790765950826,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 0.5
+      },
+      {
+        "gradient_norm": 73.25340794186984,
+        "iteration": 19,
+        "objective": 94.02319264590655,
+        "step": 0.014990479626617705,
+        "trust_region_radius": 0.125
+      },
+      {
+        "gradient_norm": 73.25340794186984,
+        "iteration": 20,
+        "objective": 94.02319264590655,
+        "rejection_reason": "poor-model-agreement",
+        "step": 0.0,
+        "trust_region_radius": 0.25
+      },
+      {
+        "gradient_norm": 86.96826794382302,
+        "iteration": 21,
+        "objective": 93.86863687047986,
+        "step": 0.007588145379996121,
+        "trust_region_radius": 0.0625
+      },
+      {
+        "gradient_norm": 134.94442978660717,
+        "iteration": 22,
+        "objective": 93.47647156414541,
+        "step": 0.0256351376569536,
+        "trust_region_radius": 0.125
+      },
+      {
+        "gradient_norm": 134.94442978660717,
+        "iteration": 23,
+        "objective": 93.47647156414541,
+        "rejection_reason": "subject-step-disagreement",
+        "step": 0.0,
+        "trust_region_radius": 0.25
+      },
+      {
+        "gradient_norm": 139.71625706535653,
+        "iteration": 24,
+        "objective": 92.97982225305864,
+        "step": 0.07727399132797359,
+        "trust_region_radius": 0.0625
+      },
+      {
+        "gradient_norm": 199.78232186104023,
+        "iteration": 25,
+        "objective": 92.28999008240083,
+        "step": 0.03197569868167688,
+        "trust_region_radius": 0.125
+      },
+      {
+        "gradient_norm": 199.78232186104023,
+        "iteration": 26,
+        "objective": 92.28999008240083,
+        "rejection_reason": "subject-step-disagreement",
+        "step": 0.0,
+        "trust_region_radius": 0.25
+      },
+      {
+        "gradient_norm": 218.5853713928749,
+        "iteration": 27,
+        "objective": 92.17062292081086,
+        "step": 0.007438851662141943,
+        "trust_region_radius": 0.0625
+      },
+      {
+        "gradient_norm": 218.5853713928749,
+        "iteration": 28,
+        "objective": 92.17062292081086,
+        "rejection_reason": "subject-step-disagreement",
+        "step": 0.0,
+        "trust_region_radius": 0.125
+      },
+      {
+        "gradient_norm": 218.5853713928749,
+        "iteration": 29,
+        "objective": 92.17062292081086,
+        "rejection_reason": "subject-step-disagreement",
+        "step": 0.0,
+        "trust_region_radius": 0.03125
+      },
+      {
+        "gradient_norm": 223.16423442312433,
+        "iteration": 30,
+        "objective": 92.1498944511955,
+        "step": 0.0006909630951403596,
+        "trust_region_radius": 0.0078125
+      },
+      {
+        "gradient_norm": 223.16423442312433,
+        "iteration": 31,
+        "objective": 92.1498944511955,
+        "rejection_reason": "subject-step-disagreement",
+        "step": 0.0,
+        "trust_region_radius": 0.015625
+      },
+      {
+        "gradient_norm": 225.50787743599935,
+        "iteration": 32,
+        "objective": 92.13948588446793,
+        "step": 0.0003428890753736049,
+        "trust_region_radius": 0.00390625
+      },
+      {
+        "gradient_norm": 225.50787743599935,
+        "iteration": 33,
+        "objective": 92.13948588446793,
+        "rejection_reason": "subject-step-disagreement",
+        "step": 0.0,
+        "trust_region_radius": 0.0078125
+      },
+      {
+        "gradient_norm": 226.70282811304577,
+        "iteration": 34,
+        "objective": 92.13425608671594,
+        "step": 0.00017034941450810653,
+        "trust_region_radius": 0.001953125
+      },
+      {
+        "gradient_norm": 226.70282811304577,
+        "iteration": 35,
+        "objective": 92.13425608671594,
+        "rejection_reason": "subject-step-disagreement",
+        "step": 0.0,
+        "trust_region_radius": 0.00390625
+      },
+      {
+        "gradient_norm": 227.30606499594163,
+        "iteration": 36,
+        "objective": 92.13163497328665,
+        "step": 0.00008490542500108329,
+        "trust_region_radius": 0.0009765625
+      },
+      {
+        "gradient_norm": 227.30606499594163,
+        "iteration": 37,
+        "objective": 92.13163497328665,
+        "rejection_reason": "subject-step-disagreement",
+        "step": 0.0,
+        "trust_region_radius": 0.001953125
+      },
+      {
+        "gradient_norm": 227.60912165434038,
+        "iteration": 38,
+        "objective": 92.13032288130674,
+        "step": 0.00004238597082704023,
+        "trust_region_radius": 0.00048828125
+      },
+      {
+        "gradient_norm": 228.21928882428833,
+        "iteration": 39,
+        "objective": 92.12769269652352,
+        "step": 0.00008462987263116323,
+        "trust_region_radius": 0.0009765625
+      },
+      {
+        "gradient_norm": 228.21928882428833,
+        "iteration": 40,
+        "objective": 92.12769269652352,
+        "rejection_reason": "subject-step-disagreement",
+        "step": 0.0,
+        "trust_region_radius": 0.001953125
+      },
+      {
+        "gradient_norm": 228.21928882428833,
+        "iteration": 41,
+        "objective": 92.12769269652352,
+        "rejection_reason": "subject-step-disagreement",
+        "step": 0.0,
+        "trust_region_radius": 0.00048828125
+      },
+      {
+        "gradient_norm": 228.2954745657665,
+        "iteration": 42,
+        "objective": 92.12736437949958,
+        "step": 0.00001058121987551404,
+        "trust_region_radius": 0.0001220703125
+      },
+      {
+        "gradient_norm": 228.2954745657665,
+        "iteration": 43,
+        "objective": 92.12736437949958,
+        "rejection_reason": "subject-step-disagreement",
+        "step": 0.0,
+        "trust_region_radius": 0.000244140625
+      },
+      {
+        "gradient_norm": 228.2954745657665,
+        "iteration": 44,
+        "objective": 92.12736437949958,
+        "rejection_reason": "subject-step-disagreement",
+        "step": 0.0,
+        "trust_region_radius": 0.00006103515625
+      },
+      {
+        "gradient_norm": 228.30500517774854,
+        "iteration": 45,
+        "objective": 92.12732332952152,
+        "step": 1.3222548578430498e-6,
+        "trust_region_radius": 0.0000152587890625
+      },
+      {
+        "gradient_norm": 228.32407034766877,
+        "iteration": 46,
+        "objective": 92.12724122372228,
+        "step": 2.644372944507487e-6,
+        "trust_region_radius": 0.000030517578125
+      },
+      {
+        "gradient_norm": 228.32407034766877,
+        "iteration": 47,
+        "objective": 92.12724122372228,
+        "rejection_reason": "subject-step-disagreement",
+        "step": 0.0,
+        "trust_region_radius": 0.00006103515625
+      },
+      {
+        "gradient_norm": 228.32407034766877,
+        "iteration": 48,
+        "objective": 92.12724122372228,
+        "rejection_reason": "subject-step-disagreement",
+        "step": 0.0,
+        "trust_region_radius": 0.0000152587890625
+      },
+      {
+        "gradient_norm": 228.32407034766877,
+        "iteration": 49,
+        "objective": 92.12724122372228,
+        "rejection_reason": "subject-step-disagreement",
+        "step": 0.0,
+        "trust_region_radius": 3.814697265625e-6
+      },
+      {
+        "gradient_norm": 228.32407034766877,
+        "iteration": 50,
+        "objective": 92.12724122372228,
+        "rejection_reason": "subject-step-disagreement",
+        "step": 0.0,
+        "trust_region_radius": 9.5367431640625e-7
+      },
+      {
+        "gradient_norm": 228.32421929132857,
+        "iteration": 51,
+        "objective": 92.127240582293,
+        "step": 2.065914285161628e-8,
+        "trust_region_radius": 2.384185791015625e-7
+      },
+      {
+        "gradient_norm": 228.3245171795806,
+        "iteration": 52,
+        "objective": 92.1272392994332,
+        "step": 4.131825260396933e-8,
+        "trust_region_radius": 4.76837158203125e-7
+      },
+      {
+        "gradient_norm": 228.3245171795806,
+        "iteration": 53,
+        "objective": 92.1272392994332,
+        "rejection_reason": "subject-step-disagreement",
+        "step": 0.0,
+        "trust_region_radius": 9.5367431640625e-7
+      },
+      {
+        "gradient_norm": 228.3245171795806,
+        "iteration": 54,
+        "objective": 92.1272392994332,
+        "rejection_reason": "subject-step-disagreement",
+        "step": 0.0,
+        "trust_region_radius": 2.384185791015625e-7
+      },
+      {
+        "gradient_norm": 228.3245171795806,
+        "iteration": 55,
+        "objective": 92.1272392994332,
+        "rejection_reason": "subject-step-disagreement",
+        "step": 0.0,
+        "trust_region_radius": 5.960464477539063e-8
+      },
+      {
+        "gradient_norm": 228.3245264885908,
+        "iteration": 56,
+        "objective": 92.12723925934388,
+        "step": 1.291195394727936e-9,
+        "trust_region_radius": 1.4901161193847656e-8
+      },
+      {
+        "gradient_norm": 228.3245264885908,
+        "iteration": 57,
+        "objective": 92.12723925934388,
+        "rejection_reason": "subject-step-disagreement",
+        "step": 0.0,
+        "trust_region_radius": 2.9802322387695312e-8
+      },
+      {
+        "gradient_norm": 228.3245264885908,
+        "iteration": 58,
+        "objective": 92.12723925934388,
+        "rejection_reason": "subject-step-disagreement",
+        "step": 0.0,
+        "trust_region_radius": 7.450580596923828e-9
+      },
+      {
+        "gradient_norm": 228.32452765221004,
+        "iteration": 59,
+        "objective": 92.12723925433275,
+        "step": 1.6139924795684804e-10,
+        "trust_region_radius": 1.862645149230957e-9
+      },
+      {
+        "gradient_norm": 228.324529979494,
+        "iteration": 60,
+        "objective": 92.12723924431029,
+        "step": 3.227983713852571e-10,
+        "trust_region_radius": 3.725290298461914e-9
+      },
+      {
+        "gradient_norm": 228.324529979494,
+        "iteration": 61,
+        "objective": 92.12723924431029,
+        "rejection_reason": "subject-step-disagreement",
+        "step": 0.0,
+        "trust_region_radius": 7.450580596923828e-9
+      },
+      {
+        "gradient_norm": 228.324529979494,
+        "iteration": 62,
+        "objective": 92.12723924431029,
+        "rejection_reason": "subject-step-disagreement",
+        "step": 0.0,
+        "trust_region_radius": 1.862645149230957e-9
+      },
+      {
+        "gradient_norm": 228.324529979494,
+        "iteration": 63,
+        "objective": 92.12723924431029,
+        "rejection_reason": "subject-step-disagreement",
+        "step": 0.0,
+        "trust_region_radius": 4.656612873077393e-10
+      },
+      {
+        "gradient_norm": 228.32453005220628,
+        "iteration": 64,
+        "objective": 92.12723924399714,
+        "step": 1.0087540554316588e-11,
+        "trust_region_radius": 1.1641532182693481e-10
+      },
+      {
+        "gradient_norm": 228.32453005220628,
+        "iteration": 65,
+        "objective": 92.12723924399714,
+        "rejection_reason": "subject-step-disagreement",
+        "step": 0.0,
+        "trust_region_radius": 2.3283064365386963e-10
+      },
+      {
+        "gradient_norm": 228.32453008856086,
+        "iteration": 66,
+        "objective": 92.12723924384058,
+        "step": 5.0435365605306536e-12,
+        "trust_region_radius": 5.820766091346741e-11
+      },
+      {
+        "gradient_norm": 228.32453008856086,
+        "iteration": 67,
+        "objective": 92.12723924384058,
+        "rejection_reason": "subject-step-disagreement",
+        "step": 0.0,
+        "trust_region_radius": 1.1641532182693481e-10
+      },
+      {
+        "gradient_norm": 228.32453008856086,
+        "iteration": 68,
+        "objective": 92.12723924384058,
+        "rejection_reason": "subject-step-disagreement",
+        "step": 0.0,
+        "trust_region_radius": 2.9103830456733704e-11
+      },
+      {
+        "gradient_norm": 228.32453009310396,
+        "iteration": 69,
+        "objective": 92.12723924382094,
+        "step": 6.306505973802142e-13,
+        "trust_region_radius": 7.275957614183426e-12
+      },
+      {
+        "gradient_norm": 228.32453010218887,
+        "iteration": 70,
+        "objective": 92.12723924378183,
+        "step": 1.2613253245330361e-12,
+        "trust_region_radius": 1.4551915228366852e-11
+      },
+      {
+        "gradient_norm": 228.32453010218887,
+        "iteration": 71,
+        "objective": 92.12723924378183,
+        "rejection_reason": "subject-step-disagreement",
+        "step": 0.0,
+        "trust_region_radius": 2.9103830456733704e-11
+      },
+      {
+        "gradient_norm": 228.32453010218887,
+        "iteration": 72,
+        "objective": 92.12723924378183,
+        "rejection_reason": "subject-step-disagreement",
+        "step": 0.0,
+        "trust_region_radius": 7.275957614183426e-12
+      },
+      {
+        "gradient_norm": 228.32453010218887,
+        "iteration": 73,
+        "objective": 92.12723924378183,
+        "rejection_reason": "subject-step-disagreement",
+        "step": 0.0,
+        "trust_region_radius": 1.8189894035458565e-12
+      },
+      {
+        "gradient_norm": 228.32453010218887,
+        "iteration": 74,
+        "objective": 92.12723924378183,
+        "rejection_reason": "subject-step-disagreement",
+        "step": 0.0,
+        "trust_region_radius": 2.3283064365386963e-10
+      },
+      {
+        "gradient_norm": 228.32453010218887,
+        "iteration": 75,
+        "objective": 92.12723924378183,
+        "rejection_reason": "subject-step-disagreement",
+        "step": 0.0,
+        "trust_region_radius": 5.820766091346741e-11
+      },
+      {
+        "gradient_norm": 228.32453010218887,
+        "iteration": 76,
+        "objective": 92.12723924378183,
+        "rejection_reason": "subject-step-disagreement",
+        "step": 0.0,
+        "trust_region_radius": 1.4551915228366852e-11
+      },
+      {
+        "gradient_norm": 228.32453010218887,
+        "iteration": 77,
+        "objective": 92.12723924378183,
+        "rejection_reason": "subject-step-disagreement",
+        "step": 0.0,
+        "trust_region_radius": 3.637978807091713e-12
+      },
+      {
+        "gradient_norm": 228.32453010218887,
+        "iteration": 78,
+        "objective": 92.12723924378183,
+        "rejection_reason": "subject-step-disagreement",
+        "step": 0.0,
+        "trust_region_radius": 1.862645149230957e-9
+      },
+      {
+        "gradient_norm": 228.32453010218887,
+        "iteration": 79,
+        "objective": 92.12723924378183,
+        "rejection_reason": "subject-step-disagreement",
+        "step": 0.0,
+        "trust_region_radius": 4.656612873077393e-10
+      },
+      {
+        "gradient_norm": 228.32453010218887,
+        "iteration": 80,
+        "objective": 92.12723924378183,
+        "rejection_reason": "subject-step-disagreement",
+        "step": 0.0,
+        "trust_region_radius": 1.1641532182693481e-10
+      },
+      {
+        "gradient_norm": 228.32453010218887,
+        "iteration": 81,
+        "objective": 92.12723924378183,
+        "rejection_reason": "subject-step-disagreement",
+        "step": 0.0,
+        "trust_region_radius": 2.9103830456733704e-11
+      },
+      {
+        "gradient_norm": 228.32453010218887,
+        "iteration": 82,
+        "objective": 92.12723924378183,
+        "rejection_reason": "subject-step-disagreement",
+        "step": 0.0,
+        "trust_region_radius": 7.275957614183426e-12
+      },
+      {
+        "gradient_norm": 228.32453010218887,
+        "iteration": 83,
+        "objective": 92.12723924378183,
+        "rejection_reason": "trust-region-collapsed",
+        "step": 0.0,
+        "trust_region_radius": 1.8189894035458565e-12
+      }
+    ],
+    "last_rejection": "trust-region-collapsed",
+    "max_eta_gradient_norm": 199.9999999999169,
+    "merit_value": 92.12723924378183,
+    "outer_iterations": 84
+  },
+  "eta_gradient_ceiling": 200.0,
+  "head": "18ba1d57202cba18e663e76a7e16833f81bc0431",
+  "issue": 21,
+  "max_iterations": 250,
+  "replicate": 0,
+  "replicates_simulated": 500,
+  "seed": 20260910,
+  "working_tree_dirty": false
+}

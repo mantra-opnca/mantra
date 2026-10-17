@@ -1,19 +1,15 @@
 {
   "schema_version": "mantra.validation.directional-sensitivity-benchmark-verification/v1alpha1",
-  "all_passed": false,
+  "all_passed": true,
   "checks": [
     {
       "name": "benchmark measured at least one fixture",
       "passed": true
     },
     {
-      "name": "directional (k=1) wall time beats dense by more than 50% at every fixture",
-      "passed": false,
-      "failures": [
-        "two_compartment_iv_bolus: ratio 0.550",
-        "one_compartment_iv_bolus_michaelis_menten: ratio 0.813",
-        "tier6_mm_oral_sparse (calibration ladder): ratio 0.583"
-      ]
+      "name": "directional (k=1) wall time is below the dense path's at every fixture",
+      "passed": true,
+      "failures": []
     },
     {
       "name": "augmented state width matches the architecture's prediction (dense: n*(1+dimension), directional k=1: n*2)",

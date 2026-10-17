@@ -1,0 +1,114 @@
+{
+  "head": "18ba1d57202cba18e663e76a7e16833f81bc0431",
+  "issue": 21,
+  "known_converged": [
+    5,
+    10
+  ],
+  "known_slow": [
+    0,
+    6,
+    8
+  ],
+  "max_iterations": 250,
+  "replicates_simulated": 20,
+  "rows": [
+    {
+      "block_jacobi": {
+        "collapsed": false,
+        "converged": false,
+        "last_rejection": "poor-model-agreement",
+        "max_eta_gradient_norm": 625148764379440.8,
+        "merit_value": 71.7495935957507,
+        "outer_iterations": 250
+      },
+      "replicate": 0,
+      "schur_corrected": {
+        "collapsed": true,
+        "converged": false,
+        "last_rejection": "trust-region-collapsed",
+        "max_eta_gradient_norm": 281752991456943.3,
+        "merit_value": 84.10555169380993,
+        "outer_iterations": 165
+      }
+    },
+    {
+      "block_jacobi": {
+        "collapsed": true,
+        "converged": false,
+        "last_rejection": "trust-region-collapsed",
+        "max_eta_gradient_norm": 138160933703345.89,
+        "merit_value": 55.39975606880049,
+        "outer_iterations": 154
+      },
+      "replicate": 6,
+      "schur_corrected": {
+        "collapsed": false,
+        "converged": false,
+        "last_rejection": null,
+        "max_eta_gradient_norm": 21820095337.221916,
+        "merit_value": 60.108842041491165,
+        "outer_iterations": 250
+      }
+    },
+    {
+      "block_jacobi": {
+        "collapsed": true,
+        "converged": false,
+        "last_rejection": "trust-region-collapsed",
+        "max_eta_gradient_norm": 358015547084360.5,
+        "merit_value": 54.300477172568634,
+        "outer_iterations": 200
+      },
+      "replicate": 8,
+      "schur_corrected": {
+        "collapsed": false,
+        "converged": false,
+        "last_rejection": null,
+        "max_eta_gradient_norm": 7726763954.641759,
+        "merit_value": 56.720396009984746,
+        "outer_iterations": 250
+      }
+    },
+    {
+      "block_jacobi": {
+        "collapsed": false,
+        "converged": true,
+        "last_rejection": null,
+        "max_eta_gradient_norm": 21.333639655325918,
+        "merit_value": 65.99186370001802,
+        "outer_iterations": 22
+      },
+      "replicate": 5,
+      "schur_corrected": {
+        "collapsed": false,
+        "converged": true,
+        "last_rejection": null,
+        "max_eta_gradient_norm": 21.516629996764966,
+        "merit_value": 65.99186369579168,
+        "outer_iterations": 37
+      }
+    },
+    {
+      "block_jacobi": {
+        "collapsed": false,
+        "converged": true,
+        "last_rejection": null,
+        "max_eta_gradient_norm": 15.453217942303334,
+        "merit_value": 63.612223563920274,
+        "outer_iterations": 29
+      },
+      "replicate": 10,
+      "schur_corrected": {
+        "collapsed": false,
+        "converged": true,
+        "last_rejection": null,
+        "max_eta_gradient_norm": 12.155609445934305,
+        "merit_value": 63.61222356392472,
+        "outer_iterations": 21
+      }
+    }
+  ],
+  "seed": 20260910,
+  "working_tree_dirty": false
+}

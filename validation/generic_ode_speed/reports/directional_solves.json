@@ -1,0 +1,156 @@
+{
+ "issue": 256,
+ "backend": "integrator",
+ "threads": 1,
+ "max_iterations": 300,
+ "orders": [
+  "value",
+  "first",
+  "second",
+  "higher",
+  "directional",
+  "adjoint",
+  "conditional_mode_directional",
+  "hessian_vector"
+ ],
+ "rows": [
+  {
+   "case": "warfarin_ode_laplace",
+   "optimizer": "rtr",
+   "uncertainty": false,
+   "solves": {
+    "value": 1913,
+    "first": 600,
+    "second": 1747,
+    "higher": 290,
+    "directional": 0,
+    "adjoint": 0,
+    "conditional_mode_directional": 0,
+    "hessian_vector": 0
+   },
+   "wall_seconds": 11.31,
+   "iterations": 28
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "optimizer": "rtr",
+   "uncertainty": true,
+   "solves": {
+    "value": 2022,
+    "first": 600,
+    "second": 1825,
+    "higher": 300,
+    "directional": 0,
+    "adjoint": 0,
+    "conditional_mode_directional": 0,
+    "hessian_vector": 0
+   },
+   "wall_seconds": 13.32,
+   "iterations": 28
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "optimizer": "lbfgs",
+   "uncertainty": false,
+   "solves": {
+    "value": 4302,
+    "first": 30,
+    "second": 3188,
+    "higher": 330,
+    "directional": 0,
+    "adjoint": 0,
+    "conditional_mode_directional": 0,
+    "hessian_vector": 0
+   },
+   "wall_seconds": 8.32,
+   "iterations": 33
+  },
+  {
+   "case": "warfarin_ode_laplace",
+   "optimizer": "lbfgs",
+   "uncertainty": true,
+   "solves": {
+    "value": 4411,
+    "first": 30,
+    "second": 3266,
+    "higher": 340,
+    "directional": 0,
+    "adjoint": 0,
+    "conditional_mode_directional": 0,
+    "hessian_vector": 0
+   },
+   "wall_seconds": 9.19,
+   "iterations": 33
+  },
+  {
+   "case": "mm_oral_ode",
+   "optimizer": "rtr",
+   "uncertainty": false,
+   "solves": {
+    "value": 3746,
+    "first": 920,
+    "second": 2991,
+    "higher": 440,
+    "directional": 0,
+    "adjoint": 0,
+    "conditional_mode_directional": 0,
+    "hessian_vector": 0
+   },
+   "wall_seconds": 19.44,
+   "iterations": 21
+  },
+  {
+   "case": "mm_oral_ode",
+   "optimizer": "rtr",
+   "uncertainty": true,
+   "solves": {
+    "value": 4098,
+    "first": 920,
+    "second": 3208,
+    "higher": 460,
+    "directional": 0,
+    "adjoint": 0,
+    "conditional_mode_directional": 0,
+    "hessian_vector": 0
+   },
+   "wall_seconds": 15.04,
+   "iterations": 21
+  },
+  {
+   "case": "mm_oral_ode",
+   "optimizer": "lbfgs",
+   "uncertainty": false,
+   "solves": {
+    "value": 8228,
+    "first": 60,
+    "second": 6368,
+    "higher": 760,
+    "directional": 0,
+    "adjoint": 0,
+    "conditional_mode_directional": 0,
+    "hessian_vector": 0
+   },
+   "wall_seconds": 11.07,
+   "iterations": 38
+  },
+  {
+   "case": "mm_oral_ode",
+   "optimizer": "lbfgs",
+   "uncertainty": true,
+   "solves": {
+    "value": 8580,
+    "first": 60,
+    "second": 6585,
+    "higher": 780,
+    "directional": 0,
+    "adjoint": 0,
+    "conditional_mode_directional": 0,
+    "hessian_vector": 0
+   },
+   "wall_seconds": 8.19,
+   "iterations": 38
+  }
+ ],
+ "head": "18ba1d57202cba18e663e76a7e16833f81bc0431",
+ "working_tree_dirty": false
+}

@@ -752,6 +752,16 @@ mode_converged changed vs factor 1: 0, vs committed: 0; missing rows: 0 / 0
    measurable; nothing was built (`generic_ode_directional_solves.py`, `reports/directional_solves.json`):
 
 <!-- directional-solves:start -->
+| case | optimizer | run | second-order solves | higher-order solves | directional solves | conditional-mode directional solves |
+|---|---|---|---:|---:|---:|---:|
+| warfarin_ode_laplace | rtr | fit only | 1,747 | 290 | 0 | 0 |
+| warfarin_ode_laplace | rtr | fit and uncertainty | 1,825 | 300 | 0 | 0 |
+| warfarin_ode_laplace | lbfgs | fit only | 3,188 | 330 | 0 | 0 |
+| warfarin_ode_laplace | lbfgs | fit and uncertainty | 3,266 | 340 | 0 | 0 |
+| mm_oral_ode | rtr | fit only | 2,991 | 440 | 0 | 0 |
+| mm_oral_ode | rtr | fit and uncertainty | 3,208 | 460 | 0 | 0 |
+| mm_oral_ode | lbfgs | fit only | 6,368 | 760 | 0 | 0 |
+| mm_oral_ode | lbfgs | fit and uncertainty | 6,585 | 780 | 0 | 0 |
 <!-- directional-solves:end -->
 
    If a future path starts calling them, the first-order layout (value at offset 0, `k` tangents after) takes the same

@@ -4,107 +4,107 @@
     {
       "fixture": "one_compartment_iv_bolus_michaelis_menten",
       "joint_gradient": [
-        0.4222201949548581,
-        -0.32352571413899306,
-        5.999840896237829,
-        0.4222201949548581
+        0.42221538854410917,
+        -0.32352208144707467,
+        5.9998408996826615,
+        0.42221538854410917
       ],
-      "max_rel_error": 0.00004702868358530399,
+      "max_rel_error": 0.00004485211646876319,
       "p": 2,
       "q": 1,
       "r": 1,
       "rows": [
         {
-          "abs_error": 0.00004702868358530399,
+          "abs_error": 0.00004485211646876319,
           "direction": [
             1.0,
             0.0,
             0.0,
             0.0
           ],
-          "expected_gradient_dot_direction": 0.4222201949548581,
-          "production_directional_derivative": 0.42217316627127277,
-          "rel_error": 0.00004702868358530399
+          "expected_gradient_dot_direction": 0.42221538854410917,
+          "production_directional_derivative": 0.4221705364276404,
+          "rel_error": 0.00004485211646876319
         },
         {
-          "abs_error": 0.000028075733492227695,
+          "abs_error": 0.00002743381274261658,
           "direction": [
             0.0,
             1.0,
             0.0,
             0.0
           ],
-          "expected_gradient_dot_direction": -0.32352571413899306,
-          "production_directional_derivative": -0.32349763840550083,
-          "rel_error": 0.000028075733492227695
+          "expected_gradient_dot_direction": -0.32352208144707467,
+          "production_directional_derivative": -0.32349464763433206,
+          "rel_error": 0.00002743381274261658
         },
         {
-          "abs_error": 4.149907084638471e-9,
+          "abs_error": 3.79058118227249e-9,
           "direction": [
             0.0,
             0.0,
             1.0,
             0.0
           ],
-          "expected_gradient_dot_direction": 5.999840896237829,
-          "production_directional_derivative": 5.999840900387736,
-          "rel_error": 6.916695219769328e-10
+          "expected_gradient_dot_direction": 5.9998408996826615,
+          "production_directional_derivative": 5.999840903473243,
+          "rel_error": 6.31780283119337e-10
         },
         {
-          "abs_error": 0.00004702868358530399,
+          "abs_error": 0.00004485211646876319,
           "direction": [
             0.0,
             0.0,
             0.0,
             1.0
           ],
-          "expected_gradient_dot_direction": 0.4222201949548581,
-          "production_directional_derivative": 0.42217316627127277,
-          "rel_error": 0.00004702868358530399
+          "expected_gradient_dot_direction": 0.42221538854410917,
+          "production_directional_derivative": 0.4221705364276404,
+          "rel_error": 0.00004485211646876319
         },
         {
-          "abs_error": 0.00006597748377146218,
+          "abs_error": 0.00006226662961328344,
           "direction": [
             1.0,
             1.0,
             1.0,
             1.0
           ],
-          "expected_gradient_dot_direction": 6.520755572008552,
-          "production_directional_derivative": 6.5206895945247805,
-          "rel_error": 0.000010118073441470755
+          "expected_gradient_dot_direction": 6.520749595323806,
+          "production_directional_derivative": 6.520687328694192,
+          "rel_error": 9.548998731363096e-6
         },
         {
-          "abs_error": 8.758955754251119e-6,
+          "abs_error": 8.81158152576944e-6,
           "direction": [
             0.3,
             0.6966659241809874,
             0.1977835591892675,
             -0.07032587293109299
           ],
-          "expected_gradient_dot_direction": 1.0582536010974075,
-          "production_directional_derivative": 1.0582623600531618,
-          "rel_error": 8.276802219400052e-6
+          "expected_gradient_dot_direction": 1.0582550286432182,
+          "production_directional_derivative": 1.058263840224744,
+          "rel_error": 8.326519872120722e-6
         }
       ]
     },
     {
       "fixture": "two_compartment_iv_bolus",
       "joint_gradient": [
-        -8504.384211303386,
-        20974.35552565719,
-        -9692.644098883125,
-        -2777.3272154706565,
-        -39970.6854096566,
-        -8504.384211303386
+        -8527.125735722622,
+        20996.30711059598,
+        -9687.146279780272,
+        -2782.0350950930815,
+        -39990.669131301926,
+        -8527.125735722622
       ],
-      "max_rel_error": 1.334330584414148e-8,
+      "max_rel_error": 6.828075745840155e-8,
       "p": 4,
       "q": 1,
       "r": 1,
       "rows": [
         {
-          "abs_error": 0.00003124525028397329,
+          "abs_error": 0.00010419659884064458,
           "direction": [
             1.0,
             0.0,
@@ -113,12 +113,12 @@
             0.0,
             0.0
           ],
-          "expected_gradient_dot_direction": -8504.384211303386,
-          "production_directional_derivative": -8504.384180058136,
-          "rel_error": 3.6740167785980863e-9
+          "expected_gradient_dot_direction": -8527.125735722622,
+          "production_directional_derivative": -8527.125631526023,
+          "rel_error": 1.2219427984289545e-8
         },
         {
-          "abs_error": 0.00012500521916081198,
+          "abs_error": 0.0005147956107975915,
           "direction": [
             0.0,
             1.0,
@@ -127,12 +127,12 @@
             0.0,
             0.0
           ],
-          "expected_gradient_dot_direction": 20974.35552565719,
-          "production_directional_derivative": 20974.35540065197,
-          "rel_error": 5.959907516962679e-9
+          "expected_gradient_dot_direction": 20996.30711059598,
+          "production_directional_derivative": 20996.306595800368,
+          "rel_error": 2.4518388309237256e-8
         },
         {
-          "abs_error": 0.00012933191464981064,
+          "abs_error": 0.000600558483711211,
           "direction": [
             0.0,
             0.0,
@@ -141,12 +141,12 @@
             0.0,
             0.0
           ],
-          "expected_gradient_dot_direction": -9692.644098883125,
-          "production_directional_derivative": -9692.64396955121,
-          "rel_error": 1.334330584414148e-8
+          "expected_gradient_dot_direction": -9687.146279780272,
+          "production_directional_derivative": -9687.145679221789,
+          "rel_error": 6.199539744380046e-8
         },
         {
-          "abs_error": 0.00003557198215276003,
+          "abs_error": 0.00018995946356881177,
           "direction": [
             0.0,
             0.0,
@@ -155,12 +155,12 @@
             0.0,
             0.0
           ],
-          "expected_gradient_dot_direction": -2777.3272154706565,
-          "production_directional_derivative": -2777.3272510426386,
-          "rel_error": 1.2807991062274549e-8
+          "expected_gradient_dot_direction": -2782.0350950930815,
+          "production_directional_derivative": -2782.035285052545,
+          "rel_error": 6.828075745840155e-8
         },
         {
-          "abs_error": 0.00008083742432063445,
+          "abs_error": 0.0004563319162116386,
           "direction": [
             0.0,
             0.0,
@@ -169,12 +169,12 @@
             1.0,
             0.0
           ],
-          "expected_gradient_dot_direction": -39970.6854096566,
-          "production_directional_derivative": -39970.68549049403,
-          "rel_error": 2.0224177667242295e-9
+          "expected_gradient_dot_direction": -39990.669131301926,
+          "production_directional_derivative": -39990.66958763384,
+          "rel_error": 1.1410959759471832e-8
         },
         {
-          "abs_error": 0.00003124525028397329,
+          "abs_error": 0.00010419659884064458,
           "direction": [
             0.0,
             0.0,
@@ -183,12 +183,12 @@
             0.0,
             1.0
           ],
-          "expected_gradient_dot_direction": -8504.384211303386,
-          "production_directional_derivative": -8504.384180058136,
-          "rel_error": 3.6740167785980863e-9
+          "expected_gradient_dot_direction": -8527.125735722622,
+          "production_directional_derivative": -8527.125631526023,
+          "rel_error": 1.2219427984289545e-8
         },
         {
-          "abs_error": 0.0000495921922265552,
+          "abs_error": 0.0003521353210089728,
           "direction": [
             1.0,
             1.0,
@@ -197,12 +197,12 @@
             1.0,
             1.0
           ],
-          "expected_gradient_dot_direction": -48475.06962095997,
-          "production_directional_derivative": -48475.06967055216,
-          "rel_error": 1.0230453017258216e-9
+          "expected_gradient_dot_direction": -48517.794867024546,
+          "production_directional_derivative": -48517.79521915987,
+          "rel_error": 7.257859141663176e-9
         },
         {
-          "abs_error": 0.0000705071615811903,
+          "abs_error": 0.00035779454083240125,
           "direction": [
             0.3,
             0.6966659241809874,
@@ -211,12 +211,12 @@
             0.4976453404554433,
             0.6193948450493961
           ],
-          "expected_gradient_dot_direction": -14819.721263723919,
-          "production_directional_derivative": -14819.72133423108,
-          "rel_error": 4.757657740417796e-9
+          "expected_gradient_dot_direction": -14833.863124822621,
+          "production_directional_derivative": -14833.863482617162,
+          "rel_error": 2.4120118799915087e-8
         }
       ]
     }
   ],
-  "overall_max_rel_error": 0.00004702868358530399
+  "overall_max_rel_error": 0.00004485211646876319
 }
