@@ -20,4 +20,5 @@ mod stopping;
 mod stopping_policy;
 mod support;
 mod trust_region;
+mod uncertainty_dofv_and_plan;
 mod uncertainty_validation;
