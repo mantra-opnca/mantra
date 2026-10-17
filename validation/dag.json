@@ -1739,6 +1739,11 @@
    "after": [
     268
    ]
+  },
+  {
+   "command": "python3 validation/scripts/information_metrics.py .",
+   "seconds": 5.0,
+   "after": []
   }
  ],
  "epilogue": [
