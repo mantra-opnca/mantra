@@ -942,6 +942,13 @@
    ],
    "seconds": 35.1
   },
+  "tui-terminal": {
+   "head": "ea32de495175b7554a518f5244fb34d2a0ed6053",
+   "reports": [
+    "validation/tui/reports/terminal_rows.json"
+   ],
+   "seconds": 23.7
+  },
   "validation-large-scale": {
    "head": "0a3196326ac9095dac10d80c8b08b9f6c8557221",
    "reports": [

@@ -1103,6 +1103,12 @@
    "head": "0a3196326ac9095dac10d80c8b08b9f6c8557221",
    "recipe": "validation-large-scale",
    "working_tree_dirty": false
+  },
+  "validation/tui/reports/terminal_rows.json": {
+   "finished": "2026-10-17T23:45:44Z",
+   "head": "249ebbd5b6f3bfb97c867351e4f89413e3d3cc90",
+   "recipe": "tui-terminal",
+   "working_tree_dirty": false
   }
  }
 }

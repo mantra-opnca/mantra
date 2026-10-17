@@ -33,7 +33,7 @@ one entry of the declared matrix (macOS Terminal.app, iTerm2, kitty, tmux over s
 driven from a test; the others, and Windows, stay untried by this page.
 
 <!-- terminal:start -->
-Driven through tmux by `crates/mantra-tui/tests/terminal.rs` (`just tui-terminal`); revision `unknown`. Rendered from [`reports/terminal_rows.json`](reports/terminal_rows.json) by `validation/scripts/render_tui.py`.
+Driven through tmux by `crates/mantra-tui/tests/terminal.rs` (`just tui-terminal`); revision `ea32de495175`. Rendered from [`reports/terminal_rows.json`](reports/terminal_rows.json) by `validation/scripts/render_tui.py`.
 
 | Check | Terminal | Outcome |
 |---|---|---|
