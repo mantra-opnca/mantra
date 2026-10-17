@@ -9,6 +9,7 @@ use mantra_fit::geometric_uncertainty::{
     summarize_parameter_draws, BoxCoxTransform, NaturalParameterDescriptor, NaturalParameterKind,
     ParameterDerivation, ParameterPoint,
 };
+use mantra_fit::sir::chi_square_quantile;
 use mantra_manifolds::{LeviCivitaConnection, MetricTensor};
 use mantra_types::MantraError;
 
@@ -544,4 +545,32 @@ fn standard_normal_draws_are_reproducible_per_seed_and_independent_across_replic
         all.iter().map(|v| (v - mean) * (v - mean)).sum::<f64>() / (all.len() - 1) as f64;
     assert!(mean.abs() < 0.4, "{mean}");
     assert!((variance - 1.0).abs() < 0.5, "{variance}");
+}
+
+/// The chi-square quantile function against closed forms and published percentiles: two degrees
+/// of freedom invert `1 - exp(-x/2)`, and the one-degree-of-freedom 95th and 99th percentiles are
+/// the squares of the normal's 97.5th and 99.5th.
+#[test]
+fn the_chi_square_quantile_inverts_the_cdf_at_closed_forms_and_known_percentiles() {
+    for p in [0.025, 0.5, 0.9, 0.975, 0.999] {
+        let expected = -2.0 * (1.0_f64 - p).ln();
+        assert!(
+            close(chi_square_quantile(p, 2), expected, 1e-12),
+            "df 2 at {p}"
+        );
+    }
+    assert!(close(
+        chi_square_quantile(0.95, 1),
+        3.841458820694124,
+        1e-12
+    ));
+    assert!(close(
+        chi_square_quantile(0.99, 1),
+        6.634896601021213,
+        1e-12
+    ));
+    // A large degree of freedom needs the bracket to grow past its first guess.
+    assert!(close(chi_square_quantile(0.5, 100), 99.33411, 1e-6));
+    // A quantile is increasing in its probability.
+    assert!(chi_square_quantile(0.9, 5) < chi_square_quantile(0.95, 5));
 }

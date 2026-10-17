@@ -5,6 +5,7 @@ mod block_evaluations;
 mod common_subject_sums;
 mod config_text;
 mod coordinates;
+mod descent_directions;
 mod diagnostics;
 mod dispatch;
 mod failed_commit;

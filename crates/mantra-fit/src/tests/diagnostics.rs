@@ -278,6 +278,50 @@ fn boundary_diagnostics_flag_a_bounded_residual_parameter_on_its_domain_boundary
     assert!(at(2.0 - 3.0e-6).is_empty());
 }
 
+/// The occasion fitter says which covariance or residual blocks its metric found uninformed while
+/// it ran, from the counters it keeps: one line per block with a nonzero count, each naming the
+/// block, the count and the number of assemblies it is out of.
+#[test]
+fn the_occasion_fitter_names_each_block_its_metric_found_uninformed() {
+    let counts = |expected, empirical, expected_uninformed| BlockMetricAssemblies {
+        expected,
+        empirical,
+        expected_uninformed,
+    };
+    assert!(uninformed_occasion_block_diagnostics().is_empty());
+    // A block that was assembled and never found uninformed is not mentioned.
+    OMEGA_METRIC_ASSEMBLIES.with(|c| *c.borrow_mut() = counts(7, 1, 0));
+    assert!(uninformed_occasion_block_diagnostics().is_empty());
+
+    OMEGA_METRIC_ASSEMBLIES.with(|c| *c.borrow_mut() = counts(3, 0, 2));
+    PI_METRIC_ASSEMBLIES.with(|c| *c.borrow_mut() = counts(1, 0, 4));
+    RHO_METRIC_ASSEMBLIES.with(|c| *c.borrow_mut() = counts(0, 0, 1));
+    RESIDUAL_METRIC_ASSEMBLIES.with(|c| *c.borrow_mut() = counts(5, 0, 2));
+    let lines = uninformed_occasion_block_diagnostics();
+    assert_eq!(lines.len(), 4, "{lines:#?}");
+    assert!(lines[0].starts_with(
+        "the Omega expected-information metric block had a coordinate with negligible information \
+         in 2 of 5 metric assemblies"
+    ));
+    assert!(lines[0].contains("the information the random effects themselves would carry"));
+    assert!(lines[1].starts_with(
+        "the Pi expected-information metric block had a coordinate with negligible information in \
+         4 of 5 metric assemblies"
+    ));
+    assert!(lines[1].contains("50:50 chi-square mixture"));
+    assert!(lines[1].contains("the information the occasion-level effects themselves"));
+    assert!(lines[2].starts_with(
+        "the Rho expected-information metric block had a coordinate with negligible information \
+         in 1 of 1 metric assemblies"
+    ));
+    assert!(lines[2].contains("the information the period-level effects themselves"));
+    assert!(lines[3].starts_with(
+        "the residual-error expected-information metric block had a coordinate with negligible \
+         information in 2 of 7 metric assemblies"
+    ));
+    assert!(lines[3].ends_with("only the metric ridge scales it"));
+}
+
 /// Issue #275: the eigenvalue routine behind this diagnostic used to stop after 100 Jacobi
 /// rotations and return the unconverged diagonal, which overstates the smallest eigenvalue and
 /// understates the largest. On a 14-dimensional Omega that hid a condition number of 5e4 behind a
