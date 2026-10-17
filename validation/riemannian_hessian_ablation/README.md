@@ -123,12 +123,9 @@ Machine-readable: [`reports/intrinsic_hessian_rtr_ablation.json`](reports/intrin
 - On `tier1_well_conditioned` and `near_singular_omega`, pullback is slightly *ahead* of intrinsic
   on both objective and gradient norm at the same iteration budget — the connection correction did
   not help, and mildly hurt.
-- On `tier4_moderate`, results were budget-sensitive: at this 8-iteration cut intrinsic's final
-  gradient norm is lower but its objective is worse than pullback's; an earlier, unbounded
-  (uncapped-cost) 15-iteration run of the same fixture instead showed intrinsic's objective ahead
-  (measured once at `334e10db`, not regenerated; producer change pending).
-  Non-monotonic ranking across iteration budgets on the same fixture points to *added variance*,
-  not a *consistent* improvement.
+- On `tier4_moderate`, at this 8-iteration cut intrinsic's final
+  gradient norm is lower but its objective is worse than pullback's: the two measures disagree on which variant is ahead.
+  A split of that kind points to *added variance*, not a *consistent* improvement.
 - On `tier6_generic_ode_nonlinear` — the nonlinear `generic_ode` fixture issue #167 specifically
   asks for — intrinsic is dramatically worse: final objective 6.1x pullback's, final gradient
   norm 17.5x, at 5.3x the wall-clock cost. This is the fixture where
