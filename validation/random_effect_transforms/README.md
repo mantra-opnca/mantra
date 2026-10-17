@@ -199,11 +199,9 @@ models above use `h` `nonnegative` and `df` `greater_than 0.25` (was: `h` `real`
 With that domain the `heavy_tail_t_dist` fit returns `df = 4.13`.
 <!-- rq4-df:end -->
 
-`h` shows why the chart matters and not only the admissible set: with `h` `positive` (log chart), `rtr` ran `log h` to
-about `-368` and reported convergence at `h ≈ 1e-160`, objective `-627.92` (measured once at `01920a24`, not
-regenerated; producer change pending). A probe along `h` at
-that point showed the objective still decreasing into the interior, so the "convergence" was the
-log chart's vanishing coordinate gradient (`h · ∂f/∂h -> 0`), not a boundary optimum.
+`h` shows why the chart matters and not only the admissible set: on a log chart (`h` `positive`) the
+coordinate of `h = 0` is at minus infinity and its gradient, `h · ∂f/∂h`, vanishes with `h`, so a fit can
+report convergence short of the interior optimum.
 
 <!-- rq4-h:start -->
 On the
@@ -329,3 +327,6 @@ three scenarios and every declared-fit kind (§3.1-3.2).
 - a9dbb1ca (2026-09-18, issue #190): the `heavy_tail` fit was path-sensitive (the `real`-domain `nu` fit
   stopped unconverged at `-224.37`, the `greater_than` fit "converged" at `-218.81`); superseded by the
   removal of the kind (section 3.3).
+- 01920a24 (2026-09-18, issue #190): with `h` `positive` (a log chart), `rtr` reported convergence with `h`
+  at the vanishing end of the coordinate while the objective was still decreasing toward the interior;
+  superseded by the `nonnegative` square chart; see git history at 01920a24.
