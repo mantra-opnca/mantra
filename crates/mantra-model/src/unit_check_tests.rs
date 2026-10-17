@@ -224,3 +224,374 @@ fn a_custom_likelihood_needs_a_standardized_residual_and_a_plain_number() {
     let m = message(&custom_endpoint(bare, "mg/L"));
     assert!(m.contains("negative log density"), "{m}");
 }
+
+// ---- expression typing, by an extra individual parameter `X` the component never reads ----------
+
+fn fixed(id: &str) -> serde_json::Value {
+    serde_json::json!({"op": "fixed", "id": id})
+}
+
+fn constant(value: f64) -> serde_json::Value {
+    serde_json::json!({"op": "constant", "value": value})
+}
+
+fn op1(op: &str, arg: serde_json::Value) -> serde_json::Value {
+    serde_json::json!({"op": op, "arg": arg})
+}
+
+fn pow(base: serde_json::Value, exponent: serde_json::Value) -> serde_json::Value {
+    serde_json::json!({"op": "pow", "base": base, "exponent": exponent})
+}
+
+fn x_model(expression: serde_json::Value, unit: &str) -> String {
+    let mut value: serde_json::Value = serde_json::from_str(BASE).unwrap();
+    // Dimensioned parameters whose values lie inside every function's domain, for the functions
+    // that are evaluated before the units are checked: 0.5 L (W) and 1.5 L (W2).
+    for (id, v) in [("W", 0.5), ("W2", 1.5)] {
+        value["scientific_model"]["parameters"].as_array_mut().unwrap().push(
+            serde_json::json!({"id": id, "value": v, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"}),
+        );
+    }
+    value["scientific_model"]["individual_parameters"]
+        .as_array_mut()
+        .unwrap()
+        .push(serde_json::json!({"id": "X", "unit": {"symbol": unit}, "expression": expression}));
+    value.to_string()
+}
+
+fn accepted(expression: serde_json::Value, unit: &str) -> crate::ExecutableModelPlan {
+    compile(&x_model(expression, unit)).unwrap_or_else(|e| panic!("{unit}: {e}"))
+}
+
+fn refused(expression: serde_json::Value, unit: &str) -> String {
+    message(&x_model(expression, unit))
+}
+
+#[test]
+fn products_and_quotients_of_units_are_the_units_of_the_result() {
+    // CL / V is a rate; V / CL is a time; a literal times a volume is a volume; a literal over a
+    // volume is an inverse volume.
+    accepted(
+        serde_json::json!({"op": "divide", "numerator": fixed("CL"), "denominator": fixed("V")}),
+        "1/h",
+    );
+    accepted(
+        serde_json::json!({"op": "divide", "numerator": fixed("V"), "denominator": fixed("CL")}),
+        "h",
+    );
+    accepted(
+        serde_json::json!({"op": "multiply", "args": [constant(2.0), fixed("V")]}),
+        "L",
+    );
+    accepted(
+        serde_json::json!({"op": "divide", "numerator": constant(2.0), "denominator": fixed("V")}),
+        "L-1",
+    );
+    let wrong = refused(
+        serde_json::json!({"op": "divide", "numerator": fixed("CL"), "denominator": fixed("V")}),
+        "h",
+    );
+    assert!(
+        wrong.contains("individual parameter X") && wrong.contains("declared"),
+        "{wrong}"
+    );
+}
+
+#[test]
+fn a_literal_is_taken_in_the_declared_unit_and_reported_as_such() {
+    let plan = accepted(constant(3.0), "L");
+    assert!(
+        plan.unit_report.unverified.iter().any(|n| n
+            == "individual parameter X: a numeric literal is taken to be in the declared unit"),
+        "{:?}",
+        plan.unit_report
+    );
+    // A dimensionless declaration needs no such note.
+    let plan = accepted(constant(3.0), "1");
+    assert!(!plan
+        .unit_report
+        .unverified
+        .iter()
+        .any(|n| n.contains("individual parameter X")));
+}
+
+#[test]
+fn an_undeclared_covariate_unit_is_reported_not_assumed() {
+    let plan = accepted(
+        serde_json::json!({"op": "multiply", "args": [fixed("V"), {"op": "covariate", "id": "WT"}]}),
+        "L",
+    );
+    let notes = &plan.unit_report.unverified;
+    assert!(
+        notes
+            .iter()
+            .any(|n| n == "individual parameter X: covariate `WT` has no declared unit"),
+        "{notes:?}"
+    );
+    assert!(
+        notes.iter().any(|n| n
+            == "individual parameter X: declared unit not verified (expression depends on undeclared units)"),
+        "{notes:?}"
+    );
+}
+
+fn with_millilitre_volume(expression: serde_json::Value) -> String {
+    let mut value: serde_json::Value = serde_json::from_str(BASE).unwrap();
+    value["scientific_model"]["parameters"].as_array_mut().unwrap().push(
+        serde_json::json!({"id": "V_ML", "value": 5.0, "unit": {"symbol": "mL"}, "domain": "positive", "role": "structural"}),
+    );
+    value["scientific_model"]["individual_parameters"]
+        .as_array_mut()
+        .unwrap()
+        .push(serde_json::json!({"id": "X", "unit": {"symbol": "L"}, "expression": expression}));
+    value.to_string()
+}
+
+#[test]
+fn sums_extrema_and_selects_need_one_unit_and_say_when_only_the_scale_differs() {
+    accepted(
+        serde_json::json!({"op": "add", "args": [fixed("V"), fixed("V"), constant(1.0)]}),
+        "L",
+    );
+    let mixed = refused(
+        serde_json::json!({"op": "add", "args": [fixed("V"), fixed("CL")]}),
+        "L",
+    );
+    assert!(mixed.contains("sum mixes"), "{mixed}");
+    assert!(
+        !mixed.contains("same dimension, different scale"),
+        "{mixed}"
+    );
+    // A volume in L and a volume in mL differ by scale alone, and the message says so.
+    let scale = message(&with_millilitre_volume(
+        serde_json::json!({"op": "add", "args": [fixed("V"), fixed("V_ML")]}),
+    ));
+    assert!(
+        scale.contains("sum mixes")
+            && scale.contains("same dimension, different scale: convert explicitly"),
+        "{scale}"
+    );
+    for op in ["min", "max"] {
+        accepted(
+            serde_json::json!({"op": op, "left": fixed("V"), "right": fixed("V")}),
+            "L",
+        );
+        let bad = refused(
+            serde_json::json!({"op": op, "left": fixed("V"), "right": fixed("CL")}),
+            "L",
+        );
+        assert!(bad.contains("difference/extremum mixes"), "{op}: {bad}");
+    }
+    let bad = refused(
+        serde_json::json!({"op": "subtract", "left": fixed("V"), "right": fixed("Ka")}),
+        "L",
+    );
+    assert!(bad.contains("difference/extremum mixes"), "{bad}");
+}
+
+#[test]
+fn pass_through_operators_keep_the_unit_and_roots_halve_it() {
+    for op in ["abs", "negate", "relu"] {
+        accepted(op1(op, fixed("V")), "L");
+    }
+    // sqrt(V * V) is a volume again.
+    let square = serde_json::json!({"op": "multiply", "args": [fixed("V"), fixed("V")]});
+    accepted(op1("sqrt", square), "L");
+    // The cube root of a volume (dm^3) is a length (dm).
+    accepted(pow(fixed("V"), constant(1.0 / 3.0)), "dm");
+    // sqrt of a volume is not a unit of the system.
+    let bad = refused(op1("sqrt", fixed("V")), "L");
+    assert!(bad.contains("individual parameter X"), "{bad}");
+}
+
+#[test]
+fn powers_need_a_dimensionless_literal_exponent_unless_the_base_is_a_plain_number() {
+    accepted(pow(fixed("V"), constant(2.0)), "L2");
+    accepted(pow(fixed("CL"), constant(-1.0)), "h/L");
+    let eta = serde_json::json!({"op": "random_effect", "id": "ETA_CL"});
+    // A number to a computed power is a number.
+    accepted(pow(constant(2.0), op1("exp", eta.clone())), "1");
+    // A dimensioned base to a computed power has no unit.
+    let bad = refused(pow(fixed("V"), op1("exp", eta)), "L");
+    assert!(
+        bad.contains("a power of") && bad.contains("needs a literal exponent"),
+        "{bad}"
+    );
+    // The exponent itself must be dimensionless.
+    let bad = refused(pow(fixed("V"), fixed("Ka")), "L");
+    assert!(
+        bad.contains("power exponent needs a dimensionless argument"),
+        "{bad}"
+    );
+    // (x / literal)^p is the normalization idiom: dimensionless, and reported as assumed.
+    let normalized = pow(
+        serde_json::json!({"op": "divide", "numerator": fixed("V"), "denominator": constant(70.0)}),
+        constant(0.75),
+    );
+    let plan = accepted(normalized, "1");
+    assert!(
+        plan.unit_report
+            .unverified
+            .iter()
+            .any(|n| n.contains("normalizing literal in a fractional power")),
+        "{:?}",
+        plan.unit_report
+    );
+    // Without the literal denominator a fractional power of a volume is not valid.
+    let bad = refused(pow(fixed("V"), constant(0.75)), "1");
+    assert!(
+        bad.contains("fractional power 0.75 of") && bad.contains("is not dimensionally valid"),
+        "{bad}"
+    );
+}
+
+#[test]
+fn transcendental_functions_name_themselves_when_they_refuse_a_dimensioned_argument() {
+    for (op, name) in [
+        ("sin", "trigonometric function"),
+        ("cos", "trigonometric function"),
+        ("tan", "trigonometric function"),
+        ("asin", "inverse trigonometric function"),
+        ("acos", "inverse trigonometric function"),
+        ("atan", "inverse trigonometric function"),
+        ("sinh", "hyperbolic function"),
+        ("cosh", "hyperbolic function"),
+        ("tanh", "hyperbolic function"),
+        ("asinh", "inverse hyperbolic function"),
+        ("acosh", "inverse hyperbolic function"),
+        ("atanh", "inverse hyperbolic function"),
+        ("logit", "logit"),
+        ("expit", "expit"),
+        ("log1p", "log1p/expm1"),
+        ("expm1", "log1p/expm1"),
+        ("softplus", "softplus"),
+        ("lgamma", "special function"),
+        ("digamma", "special function"),
+        ("erf", "special function"),
+        ("log", "log"),
+    ] {
+        let argument = if op == "acosh" {
+            fixed("W2")
+        } else {
+            fixed("W")
+        };
+        let bad = refused(op1(op, argument), "1");
+        assert!(
+            bad.contains(&format!("{name} needs a dimensionless argument")),
+            "{op}: {bad}"
+        );
+        // The same function of a plain number is a plain number.
+        accepted(
+            op1(op, constant(if op == "acosh" { 1.5 } else { 0.5 })),
+            "1",
+        );
+    }
+}
+
+#[test]
+fn a_scaled_dimensionless_unit_is_not_a_plain_number() {
+    let mut value: serde_json::Value = serde_json::from_str(BASE).unwrap();
+    value["scientific_model"]["parameters"].as_array_mut().unwrap().push(
+        serde_json::json!({"id": "PCT", "value": 5.0, "unit": {"symbol": "%"}, "domain": "positive", "role": "structural"}),
+    );
+    value["scientific_model"]["individual_parameters"]
+        .as_array_mut()
+        .unwrap()
+        .push(serde_json::json!({"id": "X", "unit": {"symbol": "1"}, "expression": op1("exp", fixed("PCT"))}));
+    let bad = message(&value.to_string());
+    assert!(
+        bad.contains("exp needs a plain dimensionless argument, found a scaled unit"),
+        "{bad}"
+    );
+}
+
+/// The special functions are legal only inside likelihood expressions, so their argument units
+/// are checked through a custom likelihood whose scale `SIGMA_ADD` is declared in `sigma_unit`.
+fn nll_message(observed: serde_json::Value, sigma_unit: &str) -> String {
+    message(&custom_endpoint(&observed.to_string(), sigma_unit))
+}
+
+fn nll_accepted(observed: serde_json::Value) {
+    compile(&custom_endpoint(&observed.to_string(), "mg/L"))
+        .unwrap_or_else(|e| panic!("{observed}: {e}"));
+}
+
+#[test]
+fn special_function_arguments_must_be_dimensionless() {
+    let sigma = || fixed("SIGMA_ADD");
+    let pair = |op: &str, a: &str, b: &str, first: serde_json::Value, second: serde_json::Value| serde_json::json!({"op": op, a: first, b: second});
+    let bad = nll_message(
+        pair("lbeta", "left", "right", sigma(), constant(2.0)),
+        "mg/L",
+    );
+    assert!(
+        bad.contains("lbeta needs a dimensionless argument"),
+        "{bad}"
+    );
+    nll_accepted(pair("lbeta", "left", "right", constant(1.5), constant(2.0)));
+    for op in ["lgamma_p", "lgamma_q", "ln_lgamma_p", "ln_lgamma_q"] {
+        let bad = nll_message(pair(op, "a", "x", constant(2.0), sigma()), "mg/L");
+        assert!(
+            bad.contains("incomplete gamma needs a dimensionless argument"),
+            "{op}: {bad}"
+        );
+        nll_accepted(pair(op, "a", "x", constant(2.0), constant(1.0)));
+    }
+    let bad = nll_message(
+        pair("ln_skew_normal_cdf", "z", "alpha", sigma(), constant(1.0)),
+        "mg/L",
+    );
+    assert!(
+        bad.contains("skew-normal cdf needs a dimensionless argument"),
+        "{bad}"
+    );
+    nll_accepted(pair(
+        "ln_skew_normal_cdf",
+        "z",
+        "alpha",
+        constant(0.3),
+        constant(1.0),
+    ));
+    for op in ["lgamma_ix", "ln_lgamma_ix"] {
+        let incomplete_beta = |x: serde_json::Value| serde_json::json!({"op": op, "x": x, "a": constant(2.0), "b": constant(3.0)});
+        let bad = nll_message(incomplete_beta(sigma()), "mg/L");
+        assert!(
+            bad.contains("incomplete beta needs a dimensionless argument"),
+            "{op}: {bad}"
+        );
+        nll_accepted(incomplete_beta(constant(0.5)));
+    }
+    let lse = |args: Vec<serde_json::Value>| serde_json::json!({"op": "logsumexp", "args": args});
+    let bad = nll_message(lse(vec![constant(1.0), sigma()]), "mg/L");
+    assert!(
+        bad.contains("logsumexp needs a dimensionless argument"),
+        "{bad}"
+    );
+    nll_accepted(lse(vec![constant(1.0), constant(2.0)]));
+    let box_cox = |lambda: serde_json::Value, arg: serde_json::Value| serde_json::json!({"op": "box_cox", "lambda": lambda, "arg": arg});
+    let bad = nll_message(box_cox(constant(0.5), sigma()), "mg/L");
+    assert!(
+        bad.contains("box_cox argument needs a dimensionless argument"),
+        "{bad}"
+    );
+    let bad = nll_message(box_cox(sigma(), constant(2.0)), "mg/L");
+    assert!(
+        bad.contains("box_cox lambda needs a dimensionless argument"),
+        "{bad}"
+    );
+    nll_accepted(box_cox(constant(0.5), constant(2.0)));
+}
+
+#[test]
+fn select_branches_in_a_likelihood_must_agree_in_unit() {
+    // The scale is declared in mg while the endpoint is in mg/L: the two branches differ.
+    let select = |then: serde_json::Value, otherwise: serde_json::Value| {
+        serde_json::json!({"op": "select", "cmp": "gt", "lhs": {"op": "observation"},
+                           "rhs": constant(0.0), "then": then, "otherwise": otherwise})
+    };
+    let bad = nll_message(
+        select(fixed("SIGMA_ADD"), serde_json::json!({"op": "observation"})),
+        "mg",
+    );
+    assert!(bad.contains("select branches mixes"), "{bad}");
+}
