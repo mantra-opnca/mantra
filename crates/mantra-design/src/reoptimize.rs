@@ -92,7 +92,7 @@ impl<'a> Context<'a> {
             .map(|index| candidates[index].assignment.clone())
             .ok_or_else(|| {
                 MantraError::Validation(
-                    "`reoptimize_per_world` needs a selected main decision to measure regret \\
+                    "`reoptimize_per_world` needs a selected main decision to measure regret \
 against; the main strategy found none"
                         .into(),
                 )
