@@ -9,6 +9,10 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
 
+#[path = "../../support/evidence_provenance.rs"]
+#[allow(dead_code)]
+mod evidence_provenance;
+
 const SOCKET: &str = "mantra-tui-terminal";
 const SESSION: &str = "ui";
 const COLS: u16 = 140;
@@ -192,11 +196,12 @@ impl Rows {
     }
 
     fn write(&self, tmux: &Tmux) {
-        let report = serde_json::json!({
+        let mut report = serde_json::json!({
             "schema_version": "mantra.tui-terminal-rows/v1alpha1",
             "terminal": format!("{} with TERM=xterm-256color, {COLS}x{ROWS}", tmux.version()),
             "rows": self.0,
         });
+        evidence_provenance::stamp(&mut report, &root());
         let path = root().join("validation/tui/reports/terminal_rows.json");
         std::fs::write(&path, serde_json::to_vec_pretty(&report).unwrap()).unwrap();
     }
