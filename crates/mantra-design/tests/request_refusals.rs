@@ -870,3 +870,74 @@ fn a_scenario_set_normalises_its_declared_weights_and_minimax_takes_the_worst() 
     let weights: Vec<f64> = by_world.iter().map(|w| w.weight).collect();
     assert_eq!(weights, vec![0.75, 0.25]);
 }
+
+#[test]
+fn reoptimizing_per_world_needs_a_main_decision_to_measure_regret_against() {
+    // No candidate satisfies the constraint, so the main strategy selects nothing, and a regret
+    // is a difference from a selection that does not exist.
+    let mut request = base();
+    request["parameter_treatment"] = json!("expected_over_parameter_draws");
+    request["robustness"] = json!({"reoptimize_per_world": true});
+    request["criteria"].as_array_mut().unwrap().push(summary(
+        "cap",
+        "hard_constraint",
+        json!({"relation": "<=", "bound": 1e-9}),
+    ));
+    let inputs = UncertaintyInputs {
+        draws: Some(draws(2)),
+        scenarios: Vec::new(),
+    };
+    let error = attempt(&parse(request), |_| {}, &inputs)
+        .unwrap_err()
+        .to_string();
+    assert_eq!(
+        error,
+        "validation error: `reoptimize_per_world` needs a selected main decision to measure regret against; the main strategy found none"
+    );
+}
+
+#[test]
+fn every_world_not_evaluable_inside_stays_a_named_failure_of_the_aggregate() {
+    // Both doses moved to 12 h leave AUC(0-12) at zero in every world, which a log ratio cannot
+    // take: the criterion is not evaluable per world, and the aggregate says so rather than
+    // averaging over the worlds that happened to have a value.
+    let mut request = base();
+    request["parameter_treatment"] = json!("expected_over_parameter_draws");
+    set_kind(&mut request, "event_time");
+    request["decisions"][0]["domain"]["values"] = json!([12.0]);
+    let inputs = UncertaintyInputs {
+        draws: Some(draws(2)),
+        scenarios: Vec::new(),
+    };
+    let report = attempt(
+        &parse(request),
+        |template| {
+            for record in &mut template.records {
+                if matches!(record.event, EventKind::Dose { .. }) {
+                    record.order = Some(if record.time == 0.0 { 0 } else { 1 });
+                }
+            }
+        },
+        &inputs,
+    )
+    .unwrap();
+    let criterion = &report.candidates[0].criteria[0];
+    assert!(criterion.value.is_none());
+    let reason = criterion.not_evaluable.as_ref().unwrap();
+    assert!(
+        reason.starts_with("2 of 2 worlds not evaluable (a failed world stays in the denominator, never dropped): draw_0: 0 failed and 12 not-ok"),
+        "{reason}"
+    );
+    assert!(
+        reason.contains("; draw_1: 0 failed and 12 not-ok"),
+        "{reason}"
+    );
+    assert_eq!(criterion.by_world.len(), 2);
+    assert!(criterion
+        .by_world
+        .iter()
+        .all(|w| w.value.is_none() && !w.in_aggregate));
+    // Both worlds' denominators are summed.
+    assert_eq!(criterion.denominators.requested, 24);
+    assert_eq!(criterion.denominators.not_ok, 24);
+}
