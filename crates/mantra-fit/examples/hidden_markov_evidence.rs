@@ -1649,7 +1649,7 @@ fn recovery_and_example() -> (Value, Value) {
                 .iter()
                 .flat_map(|s| s.events.iter())
                 .collect();
-            let events = json!({"schema_version": "mantra.events/v1alpha5", "units": {"time": "week", "amount": "1", "concentration": "1"}, "records": records});
+            let events = json!({"schema_version": "mantra.events/v1alpha5", "units": {"time": "wk", "amount": "1", "concentration": "1"}, "records": records});
             std::fs::write(
                 "validation/hidden_markov_likelihoods/fixtures/seizure_chain.events.json",
                 serde_json::to_string_pretty(&events).unwrap() + "\n",
