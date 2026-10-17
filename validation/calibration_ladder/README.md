@@ -123,10 +123,10 @@ demands machine precision.
   excluded tails with their own panels when that mass is not negligible (relative 1e-9); a
   well-identified subject keeps the single window. Sizing the window from the curvature at the mode
   alone missed the plateau tail of a weakly identified posterior; the size of that error on the
-  `agq_evidence` one-effect fixture is in [`validation/agq/README.md`](../agq/README.md). In an
-  instrumented smoke-scale run the probe did not fire on any tier, so no reported value on this
-  ladder depends on it (measured once at fdf7d433, not regenerated; producer change pending). The
-  probe is mode-centred and one-dimensional per axis, so a narrow secondary mode off the slice
+  `agq_evidence` one-effect fixture is in [`validation/agq/README.md`](../agq/README.md). A
+  well-identified axis keeps its single curvature window (regression test
+  `a_well_identified_axis_keeps_the_single_curvature_window`), and the probe moved no ladder value
+  (History). The probe is mode-centred and one-dimensional per axis, so a narrow secondary mode off the slice
   through the mode is still not found.
 
 ## Design adequacy
@@ -153,22 +153,20 @@ stream, so a dataset re-simulated with `mantra simulate` (which uses the model's
 the "same" replicate index is a different dataset. For Tier 0, `lme4::lmer` gives the exact ML
 optimum. For Tiers 1/2, `nlmixr2`'s FOCEI estimator is algorithmically comparable to
 `LaplaceContinuous` and independently implemented. No `lme4` or `nlmixr2` output is checked in:
-the statements below about them are the original comparison's, kept with their provenance, and the
-in-repo evidence next to each is rendered from reports.
+the in-repo evidence on this page is rendered from reports, and the original comparisons are
+recorded in History.
 
 - **Tier 0 against `lme4`.** With `objective_tolerance` 1e-9 (the default 1e-4 declared
   `converged: true` at a gradient norm far from zero), MANTRA matched `lme4`'s exact ML estimate
-  to about 1e-4 relative on every replicate of a 20-replicate comparison (measured once at
-  3738752b on the `domain: "positive"` fixture, external fits not regenerated; producer change
-  pending). The in-repo counterpart is the exact closed-form oracle on all the harness datasets:
+  on every replicate of the original comparison (History). The in-repo counterpart is the exact
+  closed-form oracle on all the harness datasets:
 
 <!-- cl-tier0-exact:start -->
 For all 500 datasets, the `NaturalGradient` fits audited at ccdd91ff were within 6.3e-05 nats of the exact minimum, with estimates within `THETA` 5.3e-03, `SIGMA_ADD` 6.0e-10, `omega_variance[ETA_THETA]` 3.0e-05 of the exact ML estimates; the current `Rtr` harness objectives are between -1.1e-13 and +9.7e-11 nats from the exact minimum (`optimum_audit_tier0_exact.json`).
 <!-- cl-tier0-exact:end -->
 
 - **Tier 1 against `nlmixr2`.** `CL`, `V` and Omega agreed with an independent FOCEI fit of the same
-  data to about 1% on every replicate (measured once at 3738752b, external fits not regenerated;
-  producer change pending).
+  data on every replicate of the original comparison (History).
 - **Omega-variance bias is the estimator's.** The harness shows a downward bias in the Omega
   variances in every tier:
 
@@ -184,8 +182,8 @@ For all 500 datasets, the `NaturalGradient` fits audited at ccdd91ff were within
 | 6 | `omega_variance[ETA_VMAX]` | -4.97% |
 <!-- cl-omega-bias:end -->
 
-  `nlmixr2` on the same Tier 1/2 data shows biases of the same sign (measured once at 3738752b,
-  external fits not regenerated; producer change pending). This is the documented tendency of
+  `nlmixr2` on the same Tier 1/2 data showed biases of the same sign in the original comparison
+  (History). This is the documented tendency of
   Laplace/FOCE-type marginal-likelihood approximations to under-estimate between-subject variance
   on sparse designs (Wolfinger 1993; Vonesh 1996), shown here against an independent
   implementation on identical data.
@@ -448,16 +446,14 @@ These are the near-boundary pattern of Tiers 0-2, not specific to `Rtr`. `Rtr`'s
 radius starts from `initial_step.max(1.0)`, so Tier 6 uses the default `initial_step` like the other
 tiers.
 
-**The matrix-free `HessianAction` reaches the same result, slower** (#152; a temporary local edit
-selecting `Rtr` + `ImplicitAdjoint` for Tier 6, 5 replicates, same seed; measured once at ef3b2c18,
-not regenerated; producer change pending). Every replicate converged, and its estimates, bias and
-coverage were within the Monte Carlo noise of the dense run's at that replicate count, as expected
-from two backends solving one trust-region subproblem. It ran slower per replicate because shared
-`generic_ode` integration dilutes its overhead, chiefly #152's disclosed two-jet-sweep redundancy
-(gradient and Hessian-vector setup each pay for an independent per-subject jet sweep); the slowdown
-on ODE-free tiers is measured in `validation/optimizer_scaling/`. Tier 6's fixed-effect count
-(`KA`, `V`, `VMAX`, `KM`; plus one random effect and `SIGMA_ADD`) is under the crossover, so this
-confirms the default rather than arguing against it.
+**The matrix-free `HessianAction` is the same trust-region subproblem solved by another backend**
+(#152). A one-off Tier 6 run with it (a temporary local edit, no report; History) matched the dense
+run within Monte Carlo noise and was slower per replicate, because shared `generic_ode` integration
+dilutes its overhead; #152 discloses a two-jet-sweep redundancy (gradient and Hessian-vector setup
+each pay for an independent per-subject jet sweep). The ODE-free slowdown is measured in
+[`validation/optimizer_scaling/`](../optimizer_scaling/README.md). Tier 6's fixed-effect count
+(`KA`, `V`, `VMAX`, `KM`; plus one random effect and `SIGMA_ADD`) is under the crossover, so the
+default stays.
 
 ## Filed issues from this work
 
@@ -503,7 +499,9 @@ oracle's regression test runs in `just check`
 
 - 2026-09-09 (`3738752b`, #10): ladder added. Tier 0 first ran on a `domain: "positive"` fixture
   while #111 (zero gradient for `domain: "real"` in `generic_ode`) was open; fixed in `4ba16445`.
-  The `lme4` and `nlmixr2` comparisons quoted above were made then and at `6b39a082`.
+  The `lme4` and `nlmixr2` comparisons quoted above were made then and at `6b39a082`: Tier 0
+  matched `lme4`'s ML estimate to about 1e-4 relative on every replicate of 20, and Tier 1 matched
+  `nlmixr2` to about 1% (the external fits are not in the repository).
 - 2026-09-10 (`6b39a082`, #113): Tier 6 redesigned to one random effect and repositioned windows.
   The replaced design had 3 free Omega terms over 8 subjects (2.7 subjects/term) and a ridge: over
   5 replicates `KA` was biased low in every replicate (42-61%), traded against `KM`/`VMAX`; after
@@ -530,7 +528,10 @@ oracle's regression test runs in `just check`
   decision (#133) also retired a quadrupled-budget `NaturalGradient` probe (a temporary local edit:
   every estimate within about 1% of its 250-iteration value at 2-7x the runtime) and a
   `--eta-optimizer fisher-scoring` probe (over 55 minutes on 5 replicates that `damped-newton`
-  finishes in about 12); neither left a report.
+  finishes in about 12); neither left a report. The same entry's matrix-free check: a 5-replicate
+  Tier 6 run with `Rtr` + `ImplicitAdjoint` (the matrix-free `HessianAction`; a temporary local edit
+  at `ef3b2c18`, no report) converged every replicate within the dense run's Monte Carlo noise and
+  ran slower per replicate.
 - 2026-09-13 (`7757ece2`, #132, #134): empirical draw-based coverage. The `NaturalGradient`-stage
   full-scale run of Tiers 0 to 2 is kept as `reports/calibration_ladder_full_7757ece2.json`; the run
   it superseded (Tier 0 converged 0/500 and `THETA` bias 12.8%, from a stale report) is
@@ -539,7 +540,9 @@ oracle's regression test runs in `just check`
   `NaturalGradient` harness report; plateau convergence requires a bounded gradient.
 - 2026-09-16, 2026-09-17 (`6f3e6b65`, `d9431711`, #21): joint-simultaneous arm; smoke runs got their
   own dataset filename.
-- 2026-10-06 (`fdf7d433`, #265): plateau-tail probe in the oracle; no ladder value moved.
+- 2026-10-06 (`fdf7d433`, #265): plateau-tail probe in the oracle; in an instrumented smoke-scale
+  run it did not fire on any tier, so no ladder value moved (no report; see git history at
+  `fdf7d433`).
 - 2026-10-09 (`8efc5e5f`, #273): smoke runs kept out of full-mode evidence (default label `smoke`).
 - 2026-10-16 (#174): this page rewritten as the current record, with its numbers rendered from the
   reports. The superseded Results table (Tiers 1/2 at smoke scale under `NaturalGradient`, Tier 1
