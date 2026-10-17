@@ -31,8 +31,9 @@ and the October run before issue #282 as
 Three of September's conclusions are withdrawn in §3b: that RTR cannot reach Tier 4's optimum
 from this start, that RTR's Tier 4 stall points have indefinite Hessians, and that masking the
 cross blocks speeds RTR up on Tier 6. §§6, 8, 10 and 12 rest on the calibration ladder's own
-reports (September 2026) and are rendered from them; §§9-13's remaining figures are unit-test
-output, marked where they appear, and none of §§6-13 is from this run.
+reports (September 2026) and are rendered from them; §§9-11 are rendered from the reports the heavy
+Tier 2 diagnostics write (`just joint-step-diagnostics`); §13's figures are the bounds its unit tests
+assert; and none of §§6-13 is from this run.
 
 **Header findings, at the current tree.**
 
@@ -574,7 +575,7 @@ from about 10x10):
 | this study, §3a | dense Laplace Hessian on `tier4_moderate` | 13 | yes, corrected above |
 | `validation/curvature_geometry` (issue #48), `min_metric_eigenvalue` along geodesics | fixed-effect metric | 3 (oral, Michaelis-Menten), 5 (PKPD gate, weak-direction probes) | no |
 | every fit's Omega and Pi boundary diagnostics | Omega, Pi | 6 (Omega), 2 (Pi) across all committed fixtures | no |
-| `validation/random_effect_transforms/metric_degeneracy` | correlation of a fixed-effect metric | 7 | no: every committed spectrum agrees with `numpy.linalg.eigvalsh` on the committed matrices (checked once at `68ed316c`, not regenerated; producer change pending) |
+| `validation/random_effect_transforms/metric_degeneracy` | correlation of a fixed-effect metric | 7 | no: the largest matrix is 7x7, inside the range where the old routine was exact to rounding |
 | `validation/damped_newton_exchangeable_decoys_spike`, `damped_newton_high_omega_spike`, `hidden_markov_eta_search_spike` | conditional eta Hessian | 4, 6, 2 | no |
 
 ### 3b. What moved since September, and why (issue #279)
@@ -1394,31 +1395,18 @@ in the calibration-ladder harness, defaulting to `block-jacobi` (every existing 
 reproduces byte-for-byte). Each subject's `eta`-`eta` block is left untouched — correcting it too
 would need a block-triangular/constraint preconditioner (MINRES/GMRES), not Steihaug-Toint CG.
 
-**Result: measured, and it does not help.** A targeted unit test
+**Result: measured, and it does not help.** A targeted heavy test
 (`joint_simultaneous::tests::schur_corrected_trust_region_metric_on_tier2_known_slow_replicates`)
 reproduces §6's exact smoke-scale ChaCha8 stream (seed 20260910) and compares both metrics on
 Tier 2's known-slow replicates (0, 6, 8 — did not confirm convergence within 250 iterations) and
-known-converged controls (5, 10), before running anything at Monte Carlo scale. *No report holds
-this table or the damping figures after it: they were printed by that test when it was written
-(`0238bd3a`, 2026-09-16) and are not regenerated (producer change pending: the test or the
-harness should write a report). The `block_jacobi` column is the joint arm's outer iterations on
-the same replicates in `calibration_ladder_joint_simultaneous_smoke.json`.*
+known-converged controls (5, 10), before running anything at Monte Carlo scale. It writes its rows
+to a report when `MANTRA_JOINT_STEP_REPORT_DIR` is set (`just joint-step-diagnostics`).
 
-| replicate | block_jacobi it. (converged) | schur_corrected it. (converged) |
-|---|---:|---:|
-| 0 | 86 (false) | 250 (false) |
-| 6 | 142 (false) | 166 (false) |
-| 8 | 158 (false) | 250 (false) |
-| 5 | 26 (true) | 42 (true) |
-| 10 | 25 (true) | 27 (true) |
+<!-- generated:schur-metric:begin -->
+<!-- generated:schur-metric:end -->
 
-`SchurCorrected` needs equal or *more* outer iterations than `BlockJacobi` on every single
-replicate tested, including both known-converged controls — no case improves, and none of the
-three known-slow replicates newly converges. Where both converge, the fixed point is confirmed
-unchanged (merit values agree to within 1e-4), so the implementation itself is correct — it simply
-doesn't help. Floor damping is not uniformly worse for `SchurCorrected` (lower on replicate 8,
-higher on 0/5/10 — both metrics already need extreme damping, 1e12-1e31, at this fixture's hardest
-points), so heavy-damping degradation alone doesn't explain the result.
+Where both metrics converge, the fixed point is confirmed unchanged (merit values agree within the
+test's `1e-4`), so the implementation itself is correct — it simply doesn't help.
 
 **Why, plausibly (not confirmed further):** the Schur complement is exact marginal curvature only
 when `eta` sits at its conditional mode — that's what makes it a true Schur complement in the first
@@ -1467,31 +1455,21 @@ as a contrast case (101), and two known-converged controls (5, 10). No library c
 max per-subject eta gradient norm per outer step — a free proxy for distance from the conditional
 mode, since the profile likelihood's eta-gradient is exactly zero at the mode).
 
-**Result.** *The figures in this section (iterations, objective values, gradient norms) were
-printed by the test above at `5db74992` (2026-09-16) and are not regenerated; no report holds them
-(producer change pending: the test should write a report of each replicate's trace). The
-replicate overlap above is the only part a report holds.* All six failures (five joint-only, plus
-the RTR-shared replicate 101) show the *same* signature, absent from both converged controls:
+**Result.** The test writes each replicate's whole trace (objective, trust-region radius and
+rejection reason per outer step, and the carried eta's gradient norm) to a report when
+`MANTRA_JOINT_STEP_REPORT_DIR` is set (`just joint-step-diagnostics`). The table gives, for each
+replicate, where the carried eta's gradient grew most in one outer step, and what the objective did
+over that step; the renderer stops if a joint-only failure does not carry an eta gradient ten times
+the controls' largest.
 
-1. The fit descends normally for the first ~10-15 outer iterations (accepted steps, `rejection:
-   None`, objective dropping steadily) — no sign of trouble.
-2. At one specific accepted step, `eta_gradient_norms` jumps by 1-2 orders of magnitude in a single
-   iteration, while the objective itself barely moves. Replicate 0's iteration 11 is a clean
-   example: an accepted step (`rejection: None`) takes the objective from 104.49 → 103.26 (a real,
-   modest improvement — this step legitimately passes the `rho > 1e-4` acceptance test) while
-   `eta_gradient_norms` jumps from 95.1 to 1443.6 in that same step. The step improves the merit
-   in aggregate while simultaneously overshooting badly along some subject's near-flat eta
-   direction.
-3. From that point on, `eta_gradient_norms` climbs geometrically for dozens more iterations —
-   replicate 6 reaches ~5e15 before saturating (float range, not a meaningful physical value) — all
-   the while the objective is completely frozen (`103.260855`... unchanged for the rest of
-   replicate 0's run) and every candidate is rejected (`PoorModelAgreement`).
-4. The trust-region radius, having nothing else to do once every candidate fails the model-quality
-   check, halves every iteration until it hits the floor (`delta_min ≈ 1e-12`), and the run ends in
-   `TrustRegionCollapsed` — every one of the six failing replicates ends exactly this way.
+<!-- generated:runaway:begin -->
+<!-- generated:runaway:end -->
 
-The two converged controls (5, 10) show no such jump: `eta_gradient_norms` decays smoothly and
-monotonically from single digits/tens down to `<0.001` as the fit converges.
+The joint-only failures and the contrast case show the same signature, absent from the converged
+controls: the eta gradient of some subject grows by orders of magnitude over the run, while the
+objective changes little at the step where it first jumps. The controls' eta gradient decays as
+the fit converges. How a runaway ends depends on the step solve: the trust region either collapses
+or keeps finding accepted steps at a vanishing radius until the iteration cap (the outcome column).
 
 **Why, as directly observed (not further confirmed beyond these seven replicates):** a single
 accepted step drives some subject's eta far along a direction the local quadratic model treats as
@@ -1550,49 +1528,33 @@ step cap too, for free):
    is always still allowed, so the safeguard cannot itself strand the fit at a point it has no legal
    move out of).
 
-Two alternative designs were measured and rejected: (a) gating on a per-subject *merit* regression (rather than
-gradient) misses the mechanism almost by construction — the runaway direction is near-flat, so the
-subject's own merit barely changes even as its gradient explodes (measured: caught only 2/5 known
-joint-only failures); (b) gating on a single-step *relative* gradient-growth factor (e.g. "5x larger
-than last step") also fails, because on some replicates the divergence is a slow geometric walk
-where each individual accepted step only grows by a modest 1.5-5x, compounding over dozens of
-iterations into the same astronomical values without any single step ever tripping a relative
-threshold (measured directly on replicates 6/23/90). Only a flat, absolute ceiling on the gradient
-itself reliably catches both patterns.
+Two alternative designs were tried and rejected (History, `924947ec`): gating on a per-subject
+*merit* regression misses the mechanism almost by construction, since the runaway direction is
+near-flat and the subject's own merit barely changes while its gradient grows; gating on a
+single-step *relative* gradient-growth factor fails because on some replicates the divergence is a
+slow geometric walk, each accepted step growing the gradient by a modest factor, compounding over
+dozens of iterations without any single step tripping a relative threshold. Only a flat, absolute
+ceiling on the gradient is implemented.
 
-**Result: it works as a safety property, not as a fix.** Two new tests
+**Result: it works as a safety property, not as a fix.** Two heavy tests
 (`joint_simultaneous::tests::per_subject_safeguard_prevents_tier2_replicate_0_runaway` and
 `per_subject_safeguard_bounds_joint_only_tier2_failures_without_regressing_controls`) check this on
 the full-scale (n=500, seed 20260910) known joint-only failures (0, 6, 23, 40, 90 — converge under
 RTR, fail under the joint step), the RTR-shared failure (101), and the known-converged controls (5,
-10). *No report holds the table or the figures in this section: the tests assert bounds and print
-the rest, as written at `924947ec` (2026-09-16); they are not regenerated (producer change
-pending: the tests should write a report of each replicate's maximum eta gradient and outcome).*
+10). They assert the bound and write the rest to reports when `MANTRA_JOINT_STEP_REPORT_DIR` is set
+(`just joint-step-diagnostics`); the renderer stops if the safeguard fails to hold the eta gradient
+under its ceiling, if it moves a control's fixed point, or if a joint-only failure converges under it.
 
-| replicate | disabled: max eta grad | disabled: outcome | enabled: max eta grad | enabled: outcome |
-|---|---:|---|---:|---|
-| 0 | 1443.6+ (grows to 1e14+ over the run) | fails, `TrustRegionCollapsed` | 139.1 (bounded) | fails, but **no longer collapses** — runs the full 250-iteration budget instead |
-| 6 | grows to ~5e15 | fails, `TrustRegionCollapsed` | 200.0 (bounded, at the ceiling) | fails, `TrustRegionCollapsed` |
-| 23 | grows to ~1e16 | fails, `TrustRegionCollapsed` | 200.0 (bounded) | fails, `TrustRegionCollapsed` |
-| 40 | grows to ~1e14 | fails, `TrustRegionCollapsed` | 200.0 (bounded) | fails, `TrustRegionCollapsed` |
-| 90 | grows to ~1e16 | fails, `TrustRegionCollapsed` | 200.0 (bounded) | fails, `TrustRegionCollapsed` |
-| 5 (control) | decays to <0.001 | converges | decays to <0.001 | converges, same fixed point (within `1e-4`) |
-| 10 (control) | decays to <0.001 | converges | decays to <0.001 | converges, same fixed point (within `1e-4`) |
+<!-- generated:safeguard-replicates:begin -->
+<!-- generated:safeguard-replicates:end -->
 
-Every tested replicate's `eta_gradient_norms` now stays bounded at or under the 200.0 ceiling —
-**zero exceptions across every replicate tested, where the disabled baseline reached values up to
-`~1e16`** — and the two known-converged controls are provably unaffected (identical fixed point).
-That is the safeguard's actual, verified contribution: a joint fit that fails now fails with sane,
-bounded internal state (no risk of propagating non-physical `eta` values of magnitude `1e14+` into
-downstream consumers — uncertainty estimation, coverage calculations, reports), not a numerical
-catastrophe. Only replicate 0 additionally avoids `TrustRegionCollapsed` outright; the other four
-still end in collapse once a subject's own gradient reaches the ceiling and no further corrective
-step can be found — the fit is stuck at a boundary, not making progress, but it no longer produces
-nonsense while stuck.
+That is the safeguard's verified contribution: a joint fit that fails now fails with bounded
+internal state (no risk of propagating non-physical `eta` values into downstream consumers —
+uncertainty estimation, coverage calculations, reports), not a numerical catastrophe.
 
 **Why it doesn't recover full convergence:** once a subject's own gradient is at the ceiling, *any*
 proposed correction that would reduce it apparently also fails the ordinary aggregate `rho` test (or
-none is found before the trust-region radius exhausts its bounded reset budget) — the safeguard
+none is found before the fit runs out of budget) — the safeguard
 prevents the fit from making the specific mistake that leads to numerical blowup, but it does not
 supply an alternative, *good* direction out of the underlying near-singular curvature Tier 2's
 sparse-plus-correlated geometry creates for that subject. That remains open.
@@ -1702,36 +1664,35 @@ the logdet term is exactly block-diagonal in class), not one joint model over th
 K*q` space — a single joint secant would introduce spurious cross-class curvature a generic SR1
 update has no reason to keep at zero.
 
-**Correctness evidence.** *The error and gradient figures in this section are asserted bounds or
-printed output of the unit tests named, as written at `e2ebf6ac` (2026-09-24); no report holds
-them and they are not regenerated (producer change pending: the tests should write their
-measured errors and recovery traces to a report).* Two independent finite-difference oracle tests
+**Correctness evidence.** The figures in this section are the bounds that the unit tests named
+assert, and the tests run in `just check`. Two independent finite-difference oracle tests
 (`crates/mantra-fit/src/joint_simultaneous.rs`):
 `combine_mixture_classes_matches_finite_differences_off_mode` checks the combination formula in
 isolation, against hand-constructed exact-quadratic toy classes, at a genuinely off-mode point (no
-class at its own conditional mode) — both the gradient and the full Hessian, including the
-cross-class terms, match finite differences to `1e-6`/`1e-4`.
+class at its own conditional mode) — the gradient to `1e-6` and the full Hessian, including the
+cross-class terms, to `1e-4`, absolute, against finite differences.
 `evaluate_mixture_matches_finite_differences_of_the_population_merit` and
 `evaluate_mixture_model_hessian_matches_finite_differences_including_cross_class_terms` check the
 same thing wired into a real PK model (`crates/mantra-fit/src/rtr.rs`'s own
-`mixture_recovery_fixture`), confirming `bind_mixture_class`/`subject_joint_blocks_at`/the logdet
-calls feed the formula the right per-class inputs. The Hessian test runs under
-`LogDetCurvature::Exact`, which carries the log-determinant's curvature, and matches to 8
-significant figures; under `LogDetCurvature::Excluded` it differs by about 5%, which is
-`Excluded`'s documented omission of that curvature, not a bug.
+`mixture_recovery_fixture`), the gradient to `1e-3` and the Hessian to `1e-2`, relative to
+`1 + |FD|`, confirming `bind_mixture_class`/`subject_joint_blocks_at`/the logdet calls feed the
+formula the right per-class inputs. The Hessian test runs under `LogDetCurvature::Exact`, which
+carries the log-determinant's curvature; `LogDetCurvature::Excluded` omits that curvature by
+documented design, and the test does not run under it.
 
 **Recovery.** `fit_joint_simultaneous_recovers_separated_mixture_class_typical_clearances`
 (`crates/mantra-fit/src/rtr.rs`) is the primary evidence, on the same 2-class
-one-compartment-oral fixture `population_mixture_recovery.rs` uses. A `±0.2` start (this suite's
-own offset for `Lbfgs`/`Euclidean`/`Rbfgs`'s analogous recovery tests) leaves it stuck: the trust
-region collapses at a nonzero gradient (`~230-560`) well short of separating the two classes,
-independent of `PerSubjectSafeguard`/`LogDetCurvature` choice — confirmed via the two FD oracle
-tests above that this is not a derivation or wiring bug. This matches, rather than contradicts,
-`JointSimultaneous`'s own already-documented Tier-2-style convergence-budget gap (§10-12 above):
-mixture fitting's early-iteration class ambiguity (every subject's posterior responsibility near
-0.5/0.5 before separation starts) is exactly the near-degenerate regime this method already
-struggles with, non-mixture or not. A materially more informative `±2.5` start (still short of the
-exact truth) recovers cleanly, in well under 60 iterations, through the shipped production config.
+one-compartment-oral fixture `population_mixture_recovery.rs` uses. From a start `2.5` either side
+of the midpoint of the two true clearances (still short of the exact truth), within 60 iterations
+and the shipped production config, each class's clearance moves at least halfway to its truth; the
+test asserts it. A start `0.2` either side, this suite's own offset for `Lbfgs`/`Euclidean`/`Rbfgs`'s
+analogous recovery tests, was found to leave the fit stuck, the trust region collapsing at a
+nonzero gradient short of separating the two classes, independent of
+`PerSubjectSafeguard`/`LogDetCurvature` choice (History, `e2ebf6ac`); the two FD oracle tests above
+rule out a derivation or wiring bug. This matches `JointSimultaneous`'s own already-documented
+Tier-2-style convergence-budget gap (§10-12 above): mixture fitting's early-iteration class
+ambiguity (every subject's posterior responsibility near 0.5/0.5 before separation starts) is
+exactly the near-degenerate regime this method already struggles with, non-mixture or not.
 **It works, but needs a better starting point than `Rtr`/`Lbfgs` do on this fixture; it is not
 broken.**
 
@@ -1805,3 +1766,13 @@ this test's classes are separated from the first iteration.
 - 2026-10-13: one run's first simultaneous arm on the first fixture took more than twice its
   usual wall time with every other number identical, which the page quoted until #174; the
   statement it supported (wall time is one sample per fit) stays in the header.
+- 2026-09-16 (`924947ec`): two alternative per-subject guards were tried before the absolute
+  gradient ceiling: a per-subject merit-regression gate caught only some of the five known joint-only
+  failures, and a single-step relative gradient-growth gate was not tripped on the replicates where
+  the divergence is a slow geometric walk; see git history at `924947ec`.
+- 2026-09-24 (`e2ebf6ac`, issue #175): on the two-class mixture fixture, from a start `0.2` either
+  side of the true clearances, `JointSimultaneous` stalled with its trust region collapsed at a
+  nonzero gradient, whatever the `PerSubjectSafeguard` or `LogDetCurvature` setting; under
+  `LogDetCurvature::Excluded` the Hessian test differed from finite differences by an amount
+  consistent with the omitted log-determinant curvature, and under `Exact` it matched; see git
+  history at `e2ebf6ac`.

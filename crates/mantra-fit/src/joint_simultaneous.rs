@@ -311,12 +311,11 @@ pub enum TrustRegionMetric {
     /// built from are — floored the same way `BlockJacobi`'s blocks already are.
     ///
     /// **Measured, and it does not help**: on Tier 2's known-slow replicates (round 2's smoke
-    /// run, seed 20260910, replicates 0/6/8), this needs equal or *more* outer iterations than
-    /// `BlockJacobi` on every one tested, including both known-converged controls (replicates 5
-    /// and 10: 26→42 and 25→27 iterations respectively), with no case reaching convergence where
-    /// `BlockJacobi` did not. Floor damping is not uniformly worse (lower on some replicates,
-    /// higher on others — both metrics already need extreme damping, 1e12-1e31, at this fixture's
-    /// hardest points), so heavy-damping degradation alone does not explain it. The likely reason:
+    /// run, seed 20260910, replicates 0/6/8) and the known-converged controls (5 and 10), the
+    /// outer iterations and fixed points of both metrics are in
+    /// `validation/joint_simultaneous_step/reports/schur_metric_tier2.json`, written by
+    /// `schur_corrected_trust_region_metric_on_tier2_known_slow_replicates` and read in that
+    /// study's README, section 9. The likely reason:
     /// this correction is exact only when `eta` sits at its conditional mode (that is what makes
     /// it a true Schur complement of the marginal curvature); `LaplaceAtCurrentEta`'s whole premise
     /// is that `eta` does *not* re-converge every trial, so the correction is formed off-mode,
@@ -2884,11 +2883,67 @@ pub fn fit_joint_simultaneous_experimental(
 }
 
 #[cfg(test)]
+#[path = "../../support/evidence_provenance.rs"]
+mod evidence_provenance;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::fit_rtr;
     use mantra_data::{compile_events, load_event_document};
     use mantra_model::load_model_package;
+
+    /// Writes `report` to `<MANTRA_JOINT_STEP_REPORT_DIR>/<name>.json`, stamped with the revision
+    /// it was computed at, when that variable is set (`just joint-step-diagnostics`). With it
+    /// unset the heavy diagnostics below print, as they always did.
+    fn write_joint_step_report(name: &str, mut report: serde_json::Value) {
+        let Ok(directory) = std::env::var("MANTRA_JOINT_STEP_REPORT_DIR") else {
+            return;
+        };
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        super::evidence_provenance::stamp(&mut report, &root);
+        std::fs::write(
+            std::path::Path::new(&directory).join(format!("{name}.json")),
+            serde_json::to_string_pretty(&report).unwrap() + "\n",
+        )
+        .unwrap();
+    }
+
+    /// How one diagnostic fit ended: its length, whether it converged and where, the largest
+    /// `max_i |d(merit)/d(eta_i)|` it carried, and whether (and on what) it was rejected at the
+    /// last step. `trace` adds every iteration.
+    fn run_report(result: &JointSimultaneousResult, trace: bool) -> serde_json::Value {
+        let largest = |values: &[f64]| values.iter().cloned().fold(0.0, f64::max);
+        let mut report = serde_json::json!({
+            "outer_iterations": result.iterations.len(),
+            "converged": result.converged,
+            "merit_value": result.merit_value,
+            "max_eta_gradient_norm": largest(&result.eta_gradient_norms),
+            "collapsed": result.iterations.iter().any(|it| {
+                it.rejection_reason == Some(IterationRejectionReason::TrustRegionCollapsed)
+            }),
+            "last_rejection": result
+                .iterations
+                .last()
+                .and_then(|it| it.rejection_reason),
+        });
+        if trace {
+            report["eta_gradient_norms"] = serde_json::json!(result.eta_gradient_norms);
+            report["iterations"] = serde_json::to_value(&result.iterations).unwrap();
+        }
+        report
+    }
+
+    /// [`run_report`] of a fit that may have ended in an error, which is then the report.
+    fn outcome_report<E: std::fmt::Debug>(
+        outcome: &Result<JointSimultaneousResult, E>,
+        trace: bool,
+    ) -> serde_json::Value {
+        match outcome {
+            Ok(result) => run_report(result, trace),
+            Err(error) => serde_json::json!({ "error": format!("{error:?}") }),
+        }
+    }
 
     fn fixture() -> (ExecutableModelPlan, SegmentedPopulation) {
         let model = load_model_package(include_bytes!(
@@ -4843,9 +4898,15 @@ mod tests {
             )
         };
 
+        let mut rows = Vec::new();
         for replicate in [0usize, 6, 8, 5, 10] {
             let block_jacobi = run(replicate, TrustRegionMetric::BlockJacobi);
             let schur_corrected = run(replicate, TrustRegionMetric::SchurCorrected);
+            rows.push(serde_json::json!({
+                "replicate": replicate,
+                "block_jacobi": outcome_report(&block_jacobi, false),
+                "schur_corrected": outcome_report(&schur_corrected, false),
+            }));
             match (&block_jacobi, &schur_corrected) {
                 (Ok(bj), Ok(sc)) => {
                     eprintln!(
@@ -4870,6 +4931,18 @@ mod tests {
                 ),
             }
         }
+        write_joint_step_report(
+            "schur_metric_tier2",
+            serde_json::json!({
+                "issue": 21,
+                "seed": 20260910,
+                "replicates_simulated": 20,
+                "max_iterations": 250,
+                "known_slow": [0, 6, 8],
+                "known_converged": [5, 10],
+                "rows": rows,
+            }),
+        );
     }
 
     /// Issue #21 round 4: does Tier 2's joint-specific failure set (converges under RTR, fails
@@ -4988,8 +5061,19 @@ mod tests {
         // contrast case: if the mechanism is joint-specific, 101 should look different from the
         // joint-only failures, since both optimizers already struggle with it for some other
         // reason.
+        let mut rows = Vec::new();
         for replicate in [0usize, 6, 23, 40, 90, 101, 5, 10] {
-            match run(replicate) {
+            let outcome = run(replicate);
+            rows.push(serde_json::json!({
+                "replicate": replicate,
+                "role": match replicate {
+                    101 => "rtr_shared_failure",
+                    5 | 10 => "known_converged_control",
+                    _ => "joint_only_failure",
+                },
+                "run": outcome_report(&outcome, true),
+            }));
+            match outcome {
                 Ok(result) => {
                     eprintln!(
                         "replicate {replicate}: {} it. converged {} merit {:.6}",
@@ -5015,6 +5099,17 @@ mod tests {
                 Err(err) => eprintln!("replicate {replicate}: error {err:?}"),
             }
         }
+        write_joint_step_report(
+            "eta_runaway_traces",
+            serde_json::json!({
+                "issue": 21,
+                "seed": 20260910,
+                "replicates_simulated": 500,
+                "max_iterations": 250,
+                "configuration": "block-jacobi trust region, secant log-determinant curvature, conditional-mode eta start, per-subject safeguard disabled",
+                "rows": rows,
+            }),
+        );
     }
 
     #[test]
@@ -5171,6 +5266,19 @@ mod tests {
         );
 
         let enabled = run(0, PerSubjectSafeguard::Enabled).unwrap();
+        write_joint_step_report(
+            "per_subject_safeguard_replicate_0",
+            serde_json::json!({
+                "issue": 21,
+                "seed": 20260910,
+                "replicates_simulated": 500,
+                "max_iterations": 250,
+                "eta_gradient_ceiling": ETA_GRADIENT_CEILING,
+                "replicate": 0,
+                "disabled": run_report(&disabled, true),
+                "enabled": run_report(&enabled, true),
+            }),
+        );
         eprintln!(
             "enabled run: {} it. converged {} merit {:.6}",
             enabled.iterations.len(),
@@ -5326,8 +5434,15 @@ mod tests {
             )
         };
 
+        let mut rows = Vec::new();
         for replicate in [0usize, 6, 23, 40, 90] {
             let result = run(replicate, PerSubjectSafeguard::Enabled).unwrap();
+            rows.push(serde_json::json!({
+                "replicate": replicate,
+                "role": "joint_only_failure",
+                "safeguard": "enabled",
+                "run": run_report(&result, false),
+            }));
             let max_eta_grad = result
                 .eta_gradient_norms
                 .iter()
@@ -5356,7 +5471,14 @@ mod tests {
         }
 
         // 101 is the RTR-shared failure (round 4: a different/rarer phenomenon) -- diagnostic only.
-        if let Ok(result) = run(101, PerSubjectSafeguard::Enabled) {
+        let shared = run(101, PerSubjectSafeguard::Enabled);
+        rows.push(serde_json::json!({
+            "replicate": 101,
+            "role": "rtr_shared_failure",
+            "safeguard": "enabled",
+            "run": outcome_report(&shared, false),
+        }));
+        if let Ok(result) = shared {
             eprintln!(
                 "replicate 101 (RTR-shared, diagnostic only): {} it. converged {} merit {:.6}",
                 result.iterations.len(),
@@ -5368,6 +5490,14 @@ mod tests {
         for replicate in [5usize, 10] {
             let disabled = run(replicate, PerSubjectSafeguard::Disabled).unwrap();
             let enabled = run(replicate, PerSubjectSafeguard::Enabled).unwrap();
+            for (safeguard, result) in [("disabled", &disabled), ("enabled", &enabled)] {
+                rows.push(serde_json::json!({
+                    "replicate": replicate,
+                    "role": "known_converged_control",
+                    "safeguard": safeguard,
+                    "run": run_report(result, false),
+                }));
+            }
             assert!(
                 disabled.converged && enabled.converged,
                 "replicate {replicate} must keep converging"
@@ -5380,6 +5510,17 @@ mod tests {
                 enabled.merit_value,
             );
         }
+        write_joint_step_report(
+            "per_subject_safeguard_tier2",
+            serde_json::json!({
+                "issue": 21,
+                "seed": 20260910,
+                "replicates_simulated": 500,
+                "max_iterations": 250,
+                "eta_gradient_ceiling": ETA_GRADIENT_CEILING,
+                "rows": rows,
+            }),
+        );
     }
 
     /// Issue #282: the gradient the fit stops on is the merit's over `(theta, w)`, and it is the

@@ -630,9 +630,8 @@ each answer was worked out from scratch by serializing every endpoint's likeliho
 walking the result. Those answers depend on the body alone, so they are now scanned once per body,
 shared by every plan on that body, and dropped by any write to it. Stage 0's sampler pointed at
 binding and its shares are withdrawn (section 3); that the serialization was the larger cost is
-a timing result: on one thread a covariate fit took 332 ms, 309 ms with the plan shared, and
-269 ms with the scan made once (measured by hand at that step, not regenerated; producer change
-pending; the table at the end of this section is the regenerated total).
+a timing result of those steps, on one thread (History, `a3b89d39`); the table at the end of this
+section is the regenerated total.
 
 | Property | Where it is tested | Control |
 |---|---|---|
@@ -680,8 +679,7 @@ handed to every subject that asks, and nothing is built ahead of a request, so e
 the plans and the errors it would have produced itself, in the same order.
 
 The compilation and scan cells of the table above are the same fits before and after that
-change. The bindings are identical in both, as they must be: the fits compute the same thing. One recompilation costs about 50 microseconds on the models of the first three rows
-(measured once by hand, not regenerated; producer change pending).
+change. The bindings are identical in both, as they must be: the fits compute the same thing. What one recompilation costs is in History (`73c0d782`).
 
 ### One function for each repeated shape
 
@@ -1215,11 +1213,11 @@ How to read it:
   against its own copy differs by under a tenth of that (0.09 ms). The same fit at one thread is not
   slower, and the smallest fit is not slower at eight threads. The covariate fit's difference (0.65
   ms) is twice its control's (0.32 ms), which this measurement does not resolve.
-- **It is not that fit's own code.** With its second-order pass put back exactly as the commit
-  before had it, and the rest of this step kept, the fit took the same time (one run, not
-  regenerated; producer change pending). What remains is the code added beside it: under the release
-  profile (thin link-time optimization, one unit per crate) more instantiations can change how the
-  rest is laid out and inlined.
+- **It is probably not that fit's own code.** An earlier one-off run put its second-order pass back
+  exactly as the commit before had it, kept the rest of this step, and the fit took the same time
+  (History, `96dc3c08`). That leaves the code added beside it: under the release profile (thin
+  link-time optimization, one unit per crate) more instantiations can change how the rest is laid
+  out and inlined.
 - **The mechanism is not identified.** System time and page faults are the same on both builds, so
   it is user time in the parallel part. It is a cost to keep measuring as later steps instantiate
   more: the 300-subject fit of the table above does not show it.
@@ -2741,8 +2739,8 @@ pass returns the per-subject pass's bits and every fit writes what it writes wit
   for each kernel whether a closure takes it (`second_order_in_lanes`), and for this kernel it does
   not; the pass is still built, tested and timed, so the row that says why is regenerated with the
   others. With the node passes in lanes as well, the quadrature fit of the 96-subject cell below
-  gained less than the 1.09x, 1.13x and 1.15x of the table by lane count on one thread (one run of
-  three repetitions with a temporary switch, not regenerated; the figures are in History).
+  gained less than the 1.09x, 1.13x and 1.15x of the table by lane count on one thread (a one-off
+  run of three repetitions with a temporary switch; its figures are in History).
 - **Fits gain 8% to 37% on one thread.** The seven-compartment fit, 3.46 s without lanes: 1.26x,
   1.37x and 1.27x. The two-compartment, two-endpoint cell the quadrature benchmarks of issue #252
   were timed on, with thirteen records a subject: 1.11x to 1.20x at 24 subjects and 1.12x to 1.23x
@@ -2964,24 +2962,22 @@ subject of that data set**, and the fit follows the failure:
   subject's (the last column: the Laplace fit's smallest against its median).
 - **The Laplace objective rewards that.** A subject contributes half that log-determinant, so
   the objective falls without bound as the Hessian goes singular. With every mode converged
-  (`rtol` 1e-12, no mode stopped early) the fit still crawls for a hundred iterations: the
-  subject's log-determinant is down to 1.5, the trust radius stays near 2e-4 and the gradient
-  norm over 200, and the objective falls by 0.004 an iteration.
+  (a tight `rtol`, no mode stopped early) the fit still crawls for a hundred iterations, with the
+  subject's log-determinant small, the trust radius small and the gradient norm large (History,
+  `cecf54f2`).
 - **At the default tolerance the objective is also not one number there.** Where a hundred
   default iterations end, the subject's mode search stops where the conditional objective can
-  no longer be resolved, 0.018 short of the mode in the flat direction. The conditional
-  objective differs by 2e-6 between the two points
-  and the log-determinant by 1.2, so the population objective moves by up to 0.6 with where the
-  search happened to start.
+  no longer be resolved, short of the mode in the flat direction, so the population objective
+  moves with where the search happened to start (History, `cecf54f2`).
 - **It is the approximation, not the model.** By adaptive Gauss-Hermite quadrature with five
   nodes per dimension the same data set converges, and at that optimum the subject's Hessian is
   like the others' (the last column). With three nodes it crawls as the Laplace fit does.
-- **It is not the solver.** No solve stops; the same seed at 8x converges; and the Rosenbrock
-  stepper at every derivative order gives the same crawl.
+- **It is not the solver.** The same seed at 8x converges, and the Rosenbrock stepper at every
+  derivative order gave the same crawl (History, `cecf54f2`).
 
 The tight-tolerance fit, the Rosenbrock fit and the comparison of the two mode searches at the
-default tolerance were run once each and are not regenerated (producer change pending); the
-five-node fit is, and the three-node fit is part of `validation/laplace_curvature`. A Laplace
+default tolerance were one-off runs (History, `cecf54f2`); the five-node fit is regenerated, and
+the three-node fit is part of `validation/laplace_curvature`. A Laplace
 fit that meets this ends with no step left and says `converged: false`. Since issue #271 its
 report also says why: every fit audits each subject's conditional Hessian against the
 random-effect prior, and this one names the subject (the last column), says its Laplace term is
@@ -2996,8 +2992,8 @@ test of the table below now holds.
 (issue #251): the explicit `tsit45`, and `bdf` when that meets stiffness. Until this change an
 attempt met stiffness only by running out of its 5,000 steps. On the two faster rungs every
 attempt did, so a default fit spent most of its time on steps it threw away, against a fit
-with second order set to `bdf` and the same bits (the times, measured once with the binary of
-commit `2d50376d` and not regenerated, are in History). At 1x the attempts of the two lowest dose
+with second order set to `bdf` and the same bits (the times before the change are in History,
+`f2c74c80`). At 1x the attempts of the two lowest dose
 levels finish and the others do not.
 
 An attempt now looks at its own pace every 250 steps. It is given up when reaching the end of
@@ -3438,9 +3434,8 @@ section is that second measurement. What changed between the two:
 - **The Rosenbrock jet stepper resolves its right-hand side's leaves once per drive** (commit
   `61f9006e`). A stage evaluates the right-hand side once and once more per compartment for its
   Jacobian, and each evaluation used to build an id-keyed map of the state and compare leaf
-  names through the tape. Two fits run under it at every derivative order took 14% and 11% less
-  processor time (108.4 s to 93.1 s and 49.0 s to 43.4 s) and wrote the same reports, byte for
-  byte. Run once, not regenerated (producer change pending).
+  names through the tape. Two fits run under it at every derivative order took less processor
+  time and wrote the same reports, byte for byte (the times are in History, `5027b043`).
 - **The default changed too**, under issue #270: the fourth-order solve's exact Newton matrix,
   and the second-order default's explicit attempt cut short on a stiff model.
 
@@ -3463,8 +3458,8 @@ section is that second measurement. What changed between the two:
   orders and on no workload at any.
 <!-- r-since:end -->
 
-**What is left in the Rosenbrock stepper** (one profile of one fit, not regenerated): the jet
-arithmetic of the tape, and about 45% of its samples in allocating, freeing and copying. It
+**What is left in the Rosenbrock stepper** (one profile of one fit, History, `5027b043`): the jet
+arithmetic of the tape, and a large share of its samples in allocating, freeing and copying. It
 runs on the heap-backed carriers, where the default's passes run on fixed-width ones. A
 fixed-width carrier for it is the next candidate and is not a small change. It could at most
 halve the stepper's time, which would not bring the ratios above inside 1.25x.
@@ -3873,7 +3868,7 @@ just validation                                      # the shape census, checks,
   on the stack carrier (an earlier attribution report, not kept); it takes the time in section 3
   now.
 - 2026-10-07 (`96dc3c08`): with the 48-subject fit's second-order pass put back exactly as the
-  commit before had it, the fit took the same 48 ms (one run, not regenerated).
+  commit before had it, the fit took the same 48 ms (one run).
 - 2026-10-08 (`b7d30c2e`): three builds of one kernel source, timed on the 300-subject fit and the
   two-compartment fit at two lanes, four and eight (one thread). Generic over the per-subject fall
   back, so once per caller, one caller: 1.40x, 1.61x, 1.67x and 1.36x, 1.62x, 1.80x. The same with
@@ -3892,14 +3887,14 @@ just validation                                      # the shape census, checks,
   it three and none, with the same rows between 0.93x and 0.96x each time.
 - 2026-10-08 (`7a9b5539`): with the node passes in lanes as well, the quadrature fit of the 96-subject
   matrix-exponential cell was 1.08x, 1.09x and 1.09x by lane count on one thread, against the 1.09x,
-  1.13x and 1.15x of the table; one run of three repetitions with a temporary switch, not regenerated.
+  1.13x and 1.15x of the table; one run of three repetitions with a temporary switch.
 - 2026-10-08 (`2d50376d`): with fix 5 alone the 64x fit from the far start converged in 37 iterations,
   three of them candidates rejected for a derivative pass that stopped on the error-test count, and
   the withdrawn design's fit met six; before fix 6 the 64x row of the data-set screen read two of four
-  (the fit of seed 33 stopped at its start point). One run each, not regenerated.
+  (the fit of seed 33 stopped at its start point). One run each.
 - 2026-10-08 (`f2c74c80`): before the explicit attempt of the second-order default was given up for its
   pace, a default fit took 9.2 s and 10.2 s at 8x and 64x against 3.7 s and 3.9 s with second order
-  set to `bdf`, for the same bits, and 8.4 s at 1x (measured once with the binary of commit
+  set to `bdf`, for the same bits, and 8.4 s at 1x (one run with the binary of commit
   `2d50376d`). The census behind the threshold of twenty: over twelve fits, 3,781 attempts reached a
   look and finished, and the most any of them needed at a look was 5.2 times its recent pace. The
   estimates of the alternative that skips the attempt from the Jacobian at the start: 6,400 and
@@ -3911,7 +3906,7 @@ just validation                                      # the shape census, checks,
   trust radius near 2e-4, a gradient norm over 200 and an objective falling 0.004 an iteration, and
   at the default tolerance the mode search stopped 0.018 short of the mode, the conditional
   objective differing by 2e-6 and the log-determinant by 1.2, so that the population objective moved
-  by up to 0.6.
+  by up to 0.6; the Rosenbrock stepper at every derivative order gave the same crawl as the default.
 - 2026-10-09 (`5027b043`): after the Rosenbrock jet stepper resolved its leaves once per drive, two
   fits at every derivative order took 14% and 11% less processor time (108.4 s to 93.1 s and 49.0 s
   to 43.4 s), run once; one profile of one fit had about 45% of the stepper's samples in allocating,
@@ -3928,3 +3923,8 @@ just validation                                      # the shape census, checks,
   had been after it read the stream columns; 162 fixtures are checked in now.
 - 2026-10-06 (`f400702a`): the stack overflow of `mantra design-sampling` at two or more threads was
   traced to 124 replicate fits nested on one worker stack (a one-off backtrace).
+- 2026-10-07 (`a3b89d39`): on one thread a covariate fit took 332 ms, 309 ms with the plan shared,
+  and 269 ms with the scan of what the plan reads made once; measured by hand at those steps and
+  not kept.
+- 2026-10-07 (`73c0d782`): one recompilation cost about 50 microseconds on the models of the first
+  three rows of the compilation-count table; measured by hand and not kept.

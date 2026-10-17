@@ -78,6 +78,30 @@ def tied_convergence_block(layer):
     )
 
 
+def dimension_counts(fit, uncertainty):
+    """Effects of the block, those not replicas of another effect, and the fitted metric's Omega coordinates."""
+    block = fit["model"]["random_effects"][0]
+    effects = len(block["effects"])
+    replicas = sum(len(group) for same in block.get("same", []) for group in same["replicas"])
+    coordinates = sum(1 for name in uncertainty["metric"]["parameters"] if name.startswith("omega_log_cholesky_"))
+    return effects, effects - replicas, coordinates
+
+
+def counts_block(layer):
+    rows = []
+    for label, fit, uncertainty in (
+        ("tied (`truth.model.json`, `ETA_KA` same as `ETA_CL`)", "fit_tied", "uncertainty_tied_fit"),
+        ("untied (`initial_untied.model.json`)", "fit_untied", "uncertainty_untied_fit"),
+    ):
+        effects, free, coordinates = dimension_counts(layer.report(fit), layer.report(uncertainty))
+        rows.append([label, str(effects), str(free), str(coordinates)])
+    return table(
+        ["Model", "`eta_dimension()`", "`omega_free_dimension()`", "`omega_coordinate_dimension()`"],
+        ["---", "---:", "---:", "---:"],
+        rows,
+    )
+
+
 def tied_reading_block(layer):
     tied, untied = layer.report("fit_tied"), layer.report("fit_untied")
     cl, ka = variance(tied, "ETA_CL"), variance(tied, "ETA_KA")
@@ -142,6 +166,7 @@ def main():
     render(
         layer.dir / "README.md",
         {
+            "counts": counts_block(layer),
             "untied": untied_block(layer),
             "tied-convergence": tied_convergence_block(layer),
             "tied": tied_block(layer),

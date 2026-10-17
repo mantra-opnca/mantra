@@ -87,10 +87,8 @@ segment chaining: diffsol 0.16.2's source and test suite
   `exponential_decay_reset_y_plus_2r_*` precedent for an identity-shaped reset).
 - A boundary at exactly `t=0` is folded into the initial condition (`y0` for a bolus,
   `initial_infusion_rate` for an infusion start/stop) instead of becoming a root. A root registered
-  exactly at the start of integration breaks diffsol's root detection (both single-segment
-  fixtures' errors jump from ~1e-6 to O(1)-O(1e4); measured once at `1a936ce6`, not regenerated;
-  producer change pending), so this is a genuine restriction on where a
-  root may be placed. Because dose amounts are data, the initial state is parameter-independent
+  exactly at the start of integration breaks diffsol's root detection (History, `1a936ce6`), so
+  this is a genuine restriction on where a root may be placed. Because dose amounts are data, the initial state is parameter-independent
   (`dy0/dtheta = 0`) and `init_sens_adjoint` is the zero closure.
 - The active infusion rate is a piecewise-constant function of `t` inside `rhs`/`jac`
   (`initial_infusion_rate` plus every `InfusionStart`/`InfusionStop` delta at or before `t`), since
@@ -152,14 +150,11 @@ reproduce them exactly with the batched-probe closures, confirming that change i
 algorithmic restructuring.
 
 **Tolerance.** All examples run at diffsol tolerances `rtol=1e-10`/`atol=1e-12`, tighter than the
-module's usual `1e-8`/`1e-10` (`solve_ode_segment`'s choice). At the usual tolerance the oracle
-checks pass on the linear fixture (1.8e-5 rel.) but the nonlinear MM fixture fails the 1e-4 gate
-at ~9.2e-4 rel. (measured once at `7b5e7016`, not regenerated; producer change pending; the
-committed reports are at the tighter tolerance only); tightening drops both fixtures' error by
-roughly two orders of magnitude, so the
-gap is diffsol's adjoint-checkpointing accuracy at that tolerance (consistent with
+module's usual `1e-8`/`1e-10` (`solve_ode_segment`'s choice). The accuracy gap between the two
+tolerances is diffsol's adjoint-checkpointing accuracy (History, `7b5e7016`; consistent with
 `adjoint_demo.rs`'s test needing a loose 1e-3 tolerance at its tolerances), not a defect in the new
-code. The tighter tolerance is more expensive than the module's other solves.
+code; the committed reports are at the tighter tolerance only. The tighter tolerance is more
+expensive than the module's other solves.
 
 ### Benchmark
 
@@ -227,3 +222,9 @@ On demand; not part of `just validation`.
 - 2026-09-12 (`bfac63eb`): research question 2 (conditional-mode `Dη̂[v]`) landed in
   `validation/conditional_mode_directional_spike/`; RQ3-RQ5 follow in
   `validation/laplace_hessian_vector_spike/`.
+- 2026-09-12 (`1a936ce6`): a root registered exactly at `t=0` broke both single-segment fixtures'
+  agreement with their oracles, which is why a boundary at `t=0` is folded into the initial
+  condition; see git history at `1a936ce6`.
+- 2026-09-12 (`7b5e7016`): at the module's usual tolerance the linear fixture passed the oracle
+  gate and the nonlinear Michaelis-Menten fixture did not; tightening the tolerance reduced both
+  fixtures' errors by about two orders of magnitude; see git history at `7b5e7016`.

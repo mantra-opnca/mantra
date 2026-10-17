@@ -138,9 +138,7 @@ def fd_calibration_block(fd):
         [
             "**Calibration of the likelihood-level FD gate.** The FD cross-check's nll-level comparison",
             f"plateaus at a fixture-specific {sci(fd['nll_max_rel_error'])} relative gap against raw central FD "
-            f"(`h = {fd['step_h']:g}`), and was found",
-            "independent of step size `h` from `1e-3` down to `1e-6` (measured once at `e2d3fa56`, not",
-            "regenerated; producer change pending), ruling out ordinary truncation/roundoff. This is **not**",
+            f"(`h = {fd['step_h']:g}`); the table below holds the gap at each step. This is **not**",
             f"specific to the new code: the pure-eta direction shows a {sci(eta['nll_rel_error'])} gap against the "
             "same raw FD while agreeing with the",
             "separately validated `conditional_nll_gradient_hessian` to "
@@ -151,6 +149,17 @@ def fd_calibration_block(fd):
             "raw-FD bound is a looser sanity check on top of it.",
         ]
     )
+
+
+def fd_step_sweep_block(fd):
+    sweep = fd.get("nll_step_sweep")
+    if not sweep:
+        raise SystemExit(
+            "one_compartment_michaelis_menten_directional_fd.json has no nll_step_sweep; rerun "
+            "`cargo run --release -p mantra-engine --example ode_directional_finite_difference_cross_check`"
+        )
+    rows = [[f"{row['step_h']:g}", sci(row["nll_max_rel_error"])] for row in sweep]
+    return table(["Step `h`", "Largest nll-level relative gap against raw central FD"], ["---:", "---:"], rows)
 
 
 def synthetic_block(synthetic):
@@ -411,6 +420,7 @@ def main():
             "decision-open": open_bullet(batched),
             "correctness": correctness_block(linear, nonlinear, fd, residual),
             "fd-calibration": fd_calibration_block(fd),
+            "fd-step-sweep": fd_step_sweep_block(fd),
             "synthetic": synthetic_block(synthetic),
             "single-direction": single_direction_block(bench),
             "sweep": sweep_block(sweep),

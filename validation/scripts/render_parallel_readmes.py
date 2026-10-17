@@ -219,20 +219,28 @@ def large_scale_blocks(report, binding):
     diagnostics = []
     for r in regimes:
         notes = r["boundary_diagnostics"]
-        failure_rows.append([f"**`{r['regime']}`**", total, f"{r['objective_reduction']:,.2f}",
-                             len(notes)])
+        counts = r.get("population_evaluation_counts")
+        if counts is None:
+            raise SystemExit(
+                f"regime {r['regime']} has no population_evaluation_counts; rerun "
+                "`just validation-large-scale` (large_scale_sparse_multidose_validation example)")
+        if counts["total_subjects"] != total:
+            raise SystemExit(f"regime {r['regime']} evaluated {counts['total_subjects']} of {total} subjects")
+        failure_rows.append([f"**`{r['regime']}`**", counts["total_subjects"], counts["evaluated_subjects"],
+                             counts["failed_subjects"], counts["unconverged_modes"],
+                             f"{r['objective_reduction']:,.2f}", len(notes)])
         for note in notes:
             diagnostics.append(f"`{r['regime']}`: {note.split(' (')[0]}")
     failures = "\n".join([
-        table(["Regime", "Subjects in the objective's denominator", "Raw $\\Delta \\text{NLL}$",
+        table(["Regime", "Subjects in the objective's denominator", "Evaluated subjects",
+               "Failed subjects", "Unconverged conditional modes", "Raw $\\Delta \\text{NLL}$",
                "Boundary diagnostics at the fitted point"],
-              [":---", ":---:", ":---:", ":---:"], failure_rows),
+              [":---"] + [":---:"] * 6, failure_rows),
         "",
         "#### Key Observations:",
         f"1. **All {total} subjects stay in every regime's objective denominator**, so the "
-        "documented NLL reduction is on the complete population. Per-regime counts of evaluated "
-        "and failed subjects and of unconverged conditional modes are not in the report "
-        "(measured once at `d77dc733`, not regenerated; producer change pending). What the fitted "
+        "documented NLL reduction is on the complete population; the evaluated, failed and "
+        "unconverged counts are the fitted point's own population evaluation. What the fitted "
         "points' reports name is the boundary diagnostics column: "
         + ("; ".join(diagnostics) if diagnostics else "none") + ". None of these is silently "
         "converted into an exclusion.",
