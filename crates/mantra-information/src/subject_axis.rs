@@ -587,11 +587,16 @@ mod tests {
                 "../../../validation/omega_sigma_leaves/fixtures/sigma_mean_scale.events.json"
             ),
         );
-        // The parts in the order they ran: (part, subject).
+        // The parts in the order they ran: (part, subject). With `gate`, no subject but the first
+        // starts its first part until the first has finished its last (or five seconds pass): a
+        // run in turn is held up by nothing, and a run around a batch cannot satisfy the gate, so
+        // the order tells the two apart whatever the speed of the work between the parts.
         let order = |(plan, population): &(ExecutableModelPlan, SegmentedPopulation),
                      lanes: Option<usize>,
-                     threads: usize| {
+                     threads: usize,
+                     gate: bool| {
             let ran = std::sync::Mutex::new(Vec::new());
+            let first_done = (std::sync::Mutex::new(false), std::sync::Condvar::new());
             let index_of = |subject: &SubjectEvents| {
                 population
                     .subjects
@@ -613,6 +618,16 @@ mod tests {
                 },
                 |subject| {
                     let index = index_of(subject);
+                    if gate && index != 0 {
+                        let (done, signal) = &first_done;
+                        let _ = signal
+                            .wait_timeout_while(
+                                done.lock().unwrap(),
+                                std::time::Duration::from_secs(5),
+                                |done| !*done,
+                            )
+                            .unwrap();
+                    }
                     ran.lock().unwrap().push(("before", index));
                     Ok(Held {
                         plan,
@@ -622,6 +637,10 @@ mod tests {
                 },
                 |_, held, _| {
                     ran.lock().unwrap().push(("after", held.index));
+                    if held.index == 0 {
+                        *first_done.0.lock().unwrap() = true;
+                        first_done.1.notify_all();
+                    }
                     Ok(())
                 },
             )
@@ -642,29 +661,28 @@ mod tests {
 
         // On one thread the order is the order of the work.
         let subjects = one_compartment.1.subjects.len();
-        assert_eq!(order(&one_compartment, None, 1), in_turn(subjects));
+        assert_eq!(order(&one_compartment, None, 1, false), in_turn(subjects));
         assert_eq!(
-            order(&one_compartment, Some(4), 1),
+            order(&one_compartment, Some(4), 1, false),
             around_a_batch(subjects)
         );
         let subjects = no_lane_form.1.subjects.len();
         assert!(subjects > 1);
-        assert_eq!(order(&no_lane_form, None, 1), in_turn(subjects));
-        assert_eq!(order(&no_lane_form, Some(4), 1), in_turn(subjects));
+        assert_eq!(order(&no_lane_form, None, 1, false), in_turn(subjects));
+        assert_eq!(order(&no_lane_form, Some(4), 1, false), in_turn(subjects));
 
-        // Eight subjects on eight threads are a task each: a subject's last part follows its
-        // first with no other subject's first part still to come only around a batch, so some
-        // first part after some last part shows the subjects ran in turn. Sixteen threads' worth
-        // of tries makes a run where every first part happened to precede every last part
-        // unlikely enough not to see.
+        // Eight subjects on eight threads are a task each. Held by the gate, the other subjects'
+        // first parts follow the first subject's last part, which a run around a batch (every
+        // first part before any last part) cannot do.
         let subjects = one_compartment.1.subjects.len();
         assert_eq!(subjects, 8);
-        let interleaved = (0..16).any(|_| {
-            let ran = order(&one_compartment, Some(8), 8);
-            let first_after = ran.iter().position(|(part, _)| *part == "after").unwrap();
-            ran[first_after..].iter().any(|(part, _)| *part == "before")
-        });
-        assert!(interleaved);
+        let ran = order(&one_compartment, Some(8), 8, true);
+        let first_after = ran.iter().position(|(part, _)| *part == "after").unwrap();
+        assert_eq!(ran[first_after], ("after", 0));
+        assert!(
+            ran[first_after..].iter().any(|(part, _)| *part == "before"),
+            "the subjects did not run in turn: {ran:?}"
+        );
     }
 
     /// Results dispatched elsewhere settle under the same policy, with the caller's own abort

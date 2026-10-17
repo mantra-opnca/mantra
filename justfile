@@ -69,6 +69,24 @@ evidence-age *args:
 check-heavy:
     cargo test --workspace --release --lib --bins --tests -- --ignored --skip on_demand_
 
+# Test coverage of the production sources (issue #174): the tests `just check` runs, instrumented by
+# `cargo llvm-cov` (`cargo install cargo-llvm-cov --locked`; `llvm-tools-preview` is in
+# rust-toolchain.toml). Writes validation/coverage/reports/coverage.json (per crate and per file:
+# lines, functions, regions) and an HTML report under target/llvm-cov/html. It builds its own
+# instrumented target (target/llvm-cov-target), so the first run compiles everything.
+# Not part of `check`: the instrumented build is slow. The tests run on one rayon thread: the profile
+# counters are shared, and a multi-threaded instrumented fit contends on them (a 2-iteration
+# fit took 44 s on one thread and 223 s on four); a thread count never changes a result. Two tests that
+# compare `sin` bit for bit between two code paths are skipped: the instrumented build compiles them to
+# a result one ulp apart (they pass in `check` and in release). The first run measured 46 minutes.
+coverage:
+    cargo llvm-cov clean --workspace
+    RAYON_NUM_THREADS=1 cargo llvm-cov --no-report --workspace --lib --bins --tests -- --skip fixed_first_order_matches_forward_value_bit_for_bit --skip forward_value_owned_operations_are_bit_identical_to_the_allocating_ones
+    RAYON_NUM_THREADS=1 cargo llvm-cov --no-report -p mantra-fit --example generic_ode_admissibility
+    cargo llvm-cov report --json --summary-only --output-path target/llvm-cov/summary.json
+    cargo llvm-cov report --html
+    python3 validation/scripts/coverage_summary.py . target/llvm-cov/summary.json
+
 # On demand: the hidden-Markov spike's cost table (wall-clock seconds) and its information audit,
 # `validation/hidden_markov_spike/README.md`. Rewrites both reports; about a minute in release.
 hidden-markov-spike-reports:
