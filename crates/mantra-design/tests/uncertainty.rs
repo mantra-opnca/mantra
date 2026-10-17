@@ -670,3 +670,164 @@ fn the_delta_covariance_is_refused_where_a_local_expansion_is_not_valid() {
     );
     assert!(reasons.contains("failed draw"), "{reasons}");
 }
+
+fn refused_reasons(report: DecisionReport) -> Vec<String> {
+    let covariance = report.decision_covariance.expect("requested");
+    assert_eq!(covariance.status, "refused");
+    assert!(covariance.result.is_none(), "no fabricated matrix");
+    assert!(
+        covariance.note.starts_with("No covariance is reported"),
+        "{}",
+        covariance.note
+    );
+    covariance.reasons
+}
+
+fn with_draws(count: Option<usize>) -> UncertaintyInputs {
+    let (mut draws, _) = draws(None);
+    if let Some(count) = count {
+        draws.draws.truncate(count);
+    }
+    UncertaintyInputs {
+        draws: Some(draws),
+        scenarios: Vec::new(),
+    }
+}
+
+fn continuous_dose() -> Value {
+    json!({"kind": "continuous", "lower": 1.0, "upper": 2000.0, "initial": 50.0})
+}
+
+#[test]
+fn every_structural_reason_a_covariance_is_refused_for_is_listed_together() {
+    // A point estimate, a scan and two objectives under Pareto: four independent reasons, all
+    // reported at once so that the caller does not fix them one rerun at a time.
+    let mut request = covariance_request(
+        json!({"kind": "scan", "points_per_axis": 3}),
+        continuous_dose(),
+        json!({"decision_covariance": true}),
+    );
+    request.parameter_treatment =
+        serde_json::from_value(json!("conditional_point_estimate")).unwrap();
+    request.combination = serde_json::from_value(json!({"kind": "pareto"})).unwrap();
+    let mut second = serde_json::to_value(&request.criteria[0]).unwrap();
+    second["id"] = json!("other");
+    request
+        .criteria
+        .push(serde_json::from_value(second).unwrap());
+    request.robustness.decision_covariance = true;
+    let reasons = refused_reasons(run(&request, &UncertaintyInputs::default(), None).unwrap());
+    let has = |needle: &str| reasons.iter().any(|r| r.contains(needle));
+    assert!(has("the strategy is `scan`, not `optimize`"), "{reasons:?}");
+    assert!(
+        has("a lexicographic or Pareto combination has no single smooth cost"),
+        "{reasons:?}"
+    );
+    assert!(
+        has("parameter covariance comes from parameter draws"),
+        "{reasons:?}"
+    );
+    // The continuous domain is not a tablet grid, so that reason is absent.
+    assert!(!has("tablet grid"), "{reasons:?}");
+
+    // The same request on a grid, enumerated: the strategy is named as `enumerate`.
+    let grid: Vec<f64> = (1..=6).map(|k| f64::from(k) * 20.0).collect();
+    let reasons = refused_reasons(
+        run(
+            &covariance_request(
+                json!({"kind": "enumerate"}),
+                discrete(&grid),
+                json!({"decision_covariance": true}),
+            ),
+            &with_draws(None),
+            None,
+        )
+        .unwrap(),
+    );
+    assert!(reasons
+        .iter()
+        .any(|r| r.contains("the strategy is `enumerate`, not `optimize`")));
+    assert!(reasons
+        .iter()
+        .any(|r| r.contains("a discrete decision (a tablet grid) has no derivative")));
+}
+
+#[test]
+fn one_draw_is_not_a_covariance() {
+    let reasons = refused_reasons(
+        run(
+            &covariance_request(
+                json!({"kind": "optimize"}),
+                continuous_dose(),
+                json!({"decision_covariance": true}),
+            ),
+            &with_draws(Some(1)),
+            None,
+        )
+        .unwrap(),
+    );
+    assert_eq!(
+        reasons,
+        vec!["a covariance needs at least two parameter draws".to_string()]
+    );
+}
+
+#[test]
+fn an_optimum_that_did_not_converge_or_is_cut_off_by_a_constraint_is_not_an_isolated_interior_one()
+{
+    let robustness = json!({"decision_covariance": true});
+    // One iteration from far away does not reach the optimum.
+    let reasons = refused_reasons(
+        run(
+            &covariance_request(
+                json!({"kind": "optimize", "max_iterations": 1}),
+                json!({"kind": "continuous", "lower": 1.0, "upper": 2000.0, "initial": 2.0}),
+                robustness.clone(),
+            ),
+            &with_draws(None),
+            None,
+        )
+        .unwrap(),
+    );
+    assert!(
+        reasons
+            .iter()
+            .any(|r| r.starts_with("the best start did not converge")
+                && r.ends_with("the optimum is not located")),
+        "{reasons:?}"
+    );
+
+    // A hard constraint that cuts the unconstrained optimum off: the optimizer, which does not
+    // solve a constrained problem, ends infeasible, and there is no optimum to differentiate at.
+    let fitted_optimum = TARGET / cum_auc(24.0, fitted_natural());
+    let cap = metric(json!({"kind": "integral"}));
+    let constrained = |role: &str, extra: Value| {
+        let mut constraint = json!({"id": "cap", "role": role, "relation": "<=", "bound": 0.5 * TARGET,
+            "statistic": {"kind": "metric_summary", "summary": "maximum", "metric": cap.clone()}});
+        for (key, value) in extra.as_object().unwrap() {
+            constraint[key] = value.clone();
+        }
+        let request = request(
+            "expected_over_parameter_draws",
+            robustness.clone(),
+            json!({"kind": "optimize"}),
+            json!({"kind": "continuous", "lower": 1.0, "upper": 2.0 * fitted_optimum,
+                   "initial": 0.9 * fitted_optimum}),
+            json!([loss("mean_squared_error"), constraint]),
+        );
+        refused_reasons(run(&request, &with_draws(None), None).unwrap())
+    };
+    assert_eq!(
+        constrained("hard_constraint", json!({})),
+        vec!["the fitted-point optimization selected no feasible decision".to_string()]
+    );
+    // A soft constraint is a penalty: the minimizer of the penalised loss sits at the kink of the
+    // penalty, where the cost is not differentiable, so the search does not locate an optimum.
+    assert_eq!(
+        constrained("soft_constraint", json!({"weight": 1.0, "scale": 1.0})),
+        vec![
+            "the best start did not converge (NotDifferentiable): the optimum is not located"
+                .to_string()
+        ]
+    );
+}

@@ -220,3 +220,152 @@ never dropped): {}",
         result
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn criterion(role: &str, extra: serde_json::Value) -> Criterion {
+        let mut value = json!({
+            "id": "c", "role": role,
+            "statistic": {"kind": "metric_summary", "summary": "mean",
+                           "metric": {"target": {"endpoint": "DV"},
+                                       "trajectory": {"kind": "continuous_prediction",
+                                                       "window": {"start": 0.0, "end": 1.0},
+                                                       "event_side": "after"},
+                                       "metric": {"kind": "integral"}}}});
+        for (key, field) in extra.as_object().unwrap() {
+            value[key] = field.clone();
+        }
+        serde_json::from_value(value).unwrap()
+    }
+
+    fn minimise() -> Criterion {
+        criterion("objective", json!({"direction": "minimize"}))
+    }
+
+    /// (weight, value) pairs.
+    const WORLDS: [(f64, f64); 5] = [(1.0, 4.0), (1.0, 9.0), (2.0, 1.0), (1.0, 9.0), (1.0, 2.0)];
+
+    #[test]
+    fn the_weighted_mean_normalises_the_weights_and_uses_every_world() {
+        let aggregate = aggregate(Aggregation::WeightedMean, &minimise(), &WORLDS);
+        // (4 + 9 + 2 * 1 + 9 + 2) / 6
+        assert!((aggregate.value - 26.0 / 6.0).abs() < 1e-15);
+        assert_eq!(aggregate.members, vec![0, 1, 2, 3, 4]);
+        assert!((aggregate.weights.iter().sum::<f64>() - 1.0).abs() < 1e-15);
+        assert!((aggregate.weights[2] - 2.0 / 6.0).abs() < 1e-15);
+        assert!(!aggregate.tie);
+        assert_eq!(aggregate.name, "weighted_mean");
+    }
+
+    #[test]
+    fn worst_is_the_largest_value_for_a_minimised_objective_and_the_smallest_for_a_maximised_one() {
+        let worst = aggregate(Aggregation::Worst, &minimise(), &WORLDS[..3]);
+        assert_eq!((worst.value, worst.members.clone()), (9.0, vec![1]));
+        assert_eq!(worst.name, "worst_case");
+        let maximise = criterion("objective", json!({"direction": "maximize"}));
+        let worst = aggregate(Aggregation::Worst, &maximise, &WORLDS[..3]);
+        assert_eq!((worst.value, worst.members.clone()), (1.0, vec![2]));
+    }
+
+    #[test]
+    fn worse_for_a_constraint_follows_its_relation() {
+        let upper = criterion("hard_constraint", json!({"relation": "<=", "bound": 5.0}));
+        let lower = criterion("hard_constraint", json!({"relation": ">=", "bound": 5.0}));
+        let soft_lower = criterion(
+            "soft_constraint",
+            json!({"relation": ">=", "bound": 5.0, "weight": 1.0, "scale": 1.0}),
+        );
+        assert_eq!(higher_is_worse(&upper), Some(true));
+        assert_eq!(higher_is_worse(&lower), Some(false));
+        assert_eq!(higher_is_worse(&soft_lower), Some(false));
+        assert_eq!(higher_is_worse(&criterion("report", json!({}))), None);
+        assert_eq!(higher_is_worse(&minimise()), Some(true));
+        // An objective with no direction is minimised.
+        assert_eq!(
+            higher_is_worse(&criterion("objective", json!({}))),
+            Some(true)
+        );
+        let worst = aggregate(Aggregation::Worst, &lower, &WORLDS[..3]);
+        assert_eq!((worst.value, worst.members), (1.0, vec![2]));
+    }
+
+    #[test]
+    fn cvar_averages_the_worst_ceil_f_n_worlds_by_their_weights() {
+        // f = 0.4 of five worlds: the worst two are the 9s (indices 1 and 3).
+        let tail = aggregate(Aggregation::Cvar(0.4), &minimise(), &WORLDS);
+        let mut members = tail.members.clone();
+        members.sort_unstable();
+        assert_eq!(members, vec![1, 3]);
+        assert_eq!(tail.value, 9.0);
+        // f = 0.5 of five is 2.5, rounded up to three worlds: 9, 9 and the 4.
+        let tail = aggregate(Aggregation::Cvar(0.5), &minimise(), &WORLDS);
+        assert_eq!(tail.members.len(), 3);
+        assert!((tail.value - (9.0 + 9.0 + 4.0) / 3.0).abs() < 1e-15);
+        assert_eq!(tail.name, "cvar_0.5");
+        // A weight enters the tail mean: worlds (w=3, 10) and (w=1, 2), f = 1 averages both.
+        let weighted = aggregate(
+            Aggregation::Cvar(1.0),
+            &minimise(),
+            &[(3.0, 10.0), (1.0, 2.0)],
+        );
+        assert!((weighted.value - (0.75 * 10.0 + 0.25 * 2.0)).abs() < 1e-15);
+        // A vanishing fraction still takes one world.
+        let one = aggregate(Aggregation::Cvar(1e-9), &minimise(), &WORLDS);
+        assert_eq!(one.members.len(), 1);
+    }
+
+    #[test]
+    fn a_tie_at_the_selection_boundary_is_reported() {
+        // Worst of (9, 9): the boundary between the chosen world and the next is a tie.
+        let tied = aggregate(
+            Aggregation::Worst,
+            &minimise(),
+            &[(1.0, 9.0), (1.0, 9.0), (1.0, 1.0)],
+        );
+        assert!(tied.tie);
+        // CVaR over the worst two of (9, 9, 9): tie with the third; over all three: no boundary.
+        let all_equal = [(1.0, 9.0), (1.0, 9.0), (1.0, 9.0)];
+        assert!(aggregate(Aggregation::Cvar(0.6), &minimise(), &all_equal).tie);
+        assert!(!aggregate(Aggregation::Cvar(1.0), &minimise(), &all_equal).tie);
+        // Distinct values are no tie, however close in absolute terms.
+        assert!(
+            !aggregate(
+                Aggregation::Worst,
+                &minimise(),
+                &[(1.0, 9.0), (1.0, 9.0 - 1e-9)]
+            )
+            .tie
+        );
+        // The tolerance is relative: two huge values one part in 1e-13 apart tie.
+        assert!(
+            aggregate(
+                Aggregation::Worst,
+                &minimise(),
+                &[(1.0, 1e12), (1.0, 1e12 - 0.1)]
+            )
+            .tie
+        );
+    }
+
+    #[test]
+    fn a_report_criterion_has_no_worse_so_it_is_always_the_weighted_mean() {
+        let report = criterion("report", json!({}));
+        for aggregation in [Aggregation::Worst, Aggregation::Cvar(0.2)] {
+            let aggregate = aggregate(aggregation, &report, &WORLDS);
+            assert!((aggregate.value - 26.0 / 6.0).abs() < 1e-15);
+            assert_eq!(aggregate.members.len(), 5);
+            assert_eq!(
+                aggregate.name,
+                "weighted_mean (report criterion: no direction)"
+            );
+        }
+        // Under the weighted mean itself the plain name is kept.
+        assert_eq!(
+            aggregate(Aggregation::WeightedMean, &report, &WORLDS).name,
+            "weighted_mean"
+        );
+    }
+}
