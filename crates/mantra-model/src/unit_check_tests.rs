@@ -595,3 +595,219 @@ fn select_branches_in_a_likelihood_must_agree_in_unit() {
     );
     assert!(bad.contains("select branches mixes"), "{bad}");
 }
+
+// ---- structural roles of each built-in component, by mutating its fixture ----------------------
+
+fn fixture_value(name: &str) -> serde_json::Value {
+    let path = format!(
+        "{}/../../fixtures/{name}.model.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
+}
+
+fn fixture_message(name: &str, edit: impl FnOnce(&mut serde_json::Value)) -> String {
+    let mut value = fixture_value(name);
+    edit(&mut value["scientific_model"]);
+    message(&value.to_string())
+}
+
+fn fixture_compiles(name: &str, edit: impl FnOnce(&mut serde_json::Value)) {
+    let mut value = fixture_value(name);
+    edit(&mut value["scientific_model"]);
+    compile(&value.to_string()).unwrap_or_else(|e| panic!("{name}: {e}"));
+}
+
+#[test]
+fn a_mammillary_component_checks_every_clearance_and_volume_it_names() {
+    let two = "mammillary_two_compartment";
+    fixture_compiles(two, |_| {});
+    for (field, wrong, role) in [
+        ("central_clearance", "V_i", "central clearance `V_i`"),
+        ("central_volume", "CL_i", "central volume `CL_i`"),
+    ] {
+        let m = fixture_message(two, |model| {
+            model["components"][0][field] = serde_json::json!(wrong);
+        });
+        assert!(
+            m.contains("component PK:") && m.contains(role),
+            "{field}: {m}"
+        );
+    }
+    let m = fixture_message(two, |model| {
+        model["components"][0]["peripherals"][0]["clearance"] = serde_json::json!("V2_i");
+    });
+    assert!(m.contains("peripheral clearance `V2_i`"), "{m}");
+    let m = fixture_message(two, |model| {
+        model["components"][0]["peripherals"][0]["volume"] = serde_json::json!("Q1_i");
+    });
+    assert!(m.contains("peripheral volume `Q1_i`"), "{m}");
+}
+
+#[test]
+fn michaelis_menten_needs_a_volume_and_a_first_order_ratio_of_its_rate_to_its_constant() {
+    let name = "one_compartment_michaelis_menten_multi_dose";
+    fixture_compiles(name, |_| {});
+    let m = fixture_message(name, |model| {
+        model["components"][0]["volume"] = serde_json::json!("Km_i");
+    });
+    assert!(m.contains("component PK: volume `Km_i`"), "{m}");
+    // Vmax (mg/h) over a volume (L) is not a rate constant.
+    let m = fixture_message(name, |model| {
+        model["components"][0]["km"] = serde_json::json!("V_i");
+    });
+    assert!(
+        m.contains("component PK: vmax/km has") && m.contains("but must have"),
+        "{m}"
+    );
+}
+
+#[test]
+fn a_matrix_exponential_needs_a_rate_per_time_on_every_transfer_and_elimination() {
+    let name = "two_compartment_matrix_exponential";
+    fixture_compiles(name, |_| {});
+    let m = fixture_message(name, |model| {
+        model["components"][0]["transfers"][1]["rate"] = serde_json::json!("CL_i");
+    });
+    assert!(m.contains("transfer rate `CL_i`"), "{m}");
+    let m = fixture_message(name, |model| {
+        model["components"][0]["eliminations"][0]["rate"] = serde_json::json!("V1_i");
+    });
+    assert!(m.contains("elimination rate `V1_i`"), "{m}");
+}
+
+#[test]
+fn zero_order_elimination_needs_a_volume() {
+    let m = fixture_message(
+        "one_compartment_zero_order_elimination_multi_dose",
+        |model| {
+            model["components"][0]["volume"] = serde_json::json!("K0_i");
+        },
+    );
+    assert!(m.contains("component PK: volume `K0_i`"), "{m}");
+}
+
+#[test]
+fn a_generic_ode_solve_has_one_time_unit_across_its_declared_states() {
+    let name = "generic_ode_multi_route";
+    let all_mg = |model: &mut serde_json::Value| {
+        model["components"][0]["state_units"] = serde_json::json!({
+            "Depot": {"symbol": "mg"}, "Central": {"symbol": "mg"}, "Peripheral": {"symbol": "mg"}});
+    };
+    fixture_compiles(name, all_mg);
+    // Decouple the three states and give the absorption rate a per-minute unit: the depot's
+    // derivative then implies minutes while the others imply hours.
+    let m = fixture_message(name, |model| {
+        all_mg(model);
+        for parameter in ["parameters", "individual_parameters"] {
+            for entry in model[parameter].as_array_mut().unwrap() {
+                if entry["id"] == "Ka" || entry["id"] == "Ka_i" {
+                    entry["unit"] = serde_json::json!({"symbol": "1/min"});
+                }
+            }
+        }
+        let rate = |id: &str, state: &str| {
+            serde_json::json!({"op": "negate", "arg": {"op": "multiply", "args": [
+                {"op": "individual", "id": id}, {"op": "state", "id": state}]}})
+        };
+        model["components"][0]["derivatives"] = serde_json::json!([
+            rate("Ka_i", "Depot"),
+            rate("k10_i", "Central"),
+            rate("k21_i", "Peripheral")
+        ]);
+    });
+    assert!(
+        m.contains("one solve has one time unit") && m.contains("generic_ode PK: d(Central)/dt"),
+        "{m}"
+    );
+    // A state in mg whose derivative is a rate constant (1/h) alone is not an amount per time.
+    let m = fixture_message(name, |model| {
+        all_mg(model);
+        model["components"][0]["derivatives"][0] = serde_json::json!(
+            {"op": "negate", "arg": {"op": "individual", "id": "Ka_i"}});
+    });
+    assert!(
+        m.contains("generic_ode PK: d(Depot)/dt")
+            && m.contains("derivative must have that per time"),
+        "{m}"
+    );
+}
+
+fn dose_value_model(slot: &str, unit: &str) -> String {
+    let mut value = fixture_value("one_compartment_oral");
+    let model = &mut value["scientific_model"];
+    model["individual_parameters"].as_array_mut().unwrap().push(
+        serde_json::json!({"id": "D_i", "unit": {"symbol": unit}, "expression": constant(1.0)}),
+    );
+    model["dose_values"] = serde_json::json!({ slot: {"source": "individual", "id": "D_i"} });
+    value.to_string()
+}
+
+#[test]
+fn a_model_level_dose_value_must_have_the_dimension_of_the_quantity_it_supplies() {
+    for (slot, good, bad) in [
+        ("amount", "mg", "L"),
+        ("rate", "mg/h", "mg"),
+        ("duration", "h", "mg"),
+        ("lag", "min", "L"),
+        ("bioavailability", "1", "h"),
+    ] {
+        compile(&dose_value_model(slot, good)).unwrap_or_else(|e| panic!("{slot} in {good}: {e}"));
+        let m = message(&dose_value_model(slot, bad));
+        assert!(
+            m.contains(&format!("dose_values.{slot}"))
+                && m.contains(&format!("which is not a valid {slot}")),
+            "{slot}: {m}"
+        );
+    }
+}
+
+#[test]
+fn a_custom_likelihoods_weight_and_expected_value_are_checked_against_the_endpoint_unit() {
+    // The density itself is a plain number whatever the scale is declared in, so that only the
+    // slot under test can fail.
+    let nll = r#"{"op": "constant", "value": 1.0}"#;
+    let with = |extra: &str, sigma_unit: &str| {
+        let mut value: serde_json::Value =
+            serde_json::from_str(&custom_endpoint(nll, sigma_unit)).unwrap();
+        let likelihood = &mut value["scientific_model"]["endpoints"][0]["likelihood"];
+        for (key, expression) in
+            serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(extra).unwrap()
+        {
+            likelihood[key] = expression;
+        }
+        value.to_string()
+    };
+    // 1 / sigma^2 is the weight of a prediction in mg/L when sigma is in mg/L.
+    let weight = r#"{"fisher_weight": {"op": "divide", "numerator": {"op": "constant", "value": 1.0},
+        "denominator": {"op": "multiply", "args": [{"op": "fixed", "id": "SIGMA_ADD"}, {"op": "fixed", "id": "SIGMA_ADD"}]}}}"#;
+    compile(&with(weight, "mg/L")).expect("1 / sigma^2 has the right unit");
+    // A weight that is a bare concentration has the wrong unit.
+    let wrong = r#"{"fisher_weight": {"op": "fixed", "id": "SIGMA_ADD"}}"#;
+    let m = message(&with(wrong, "mg/L"));
+    assert!(
+        m.contains("fisher_weight") && m.contains("the Fisher weight of the prediction must have"),
+        "{m}"
+    );
+    // E[Y] must be in the endpoint's unit.
+    let expected = r#"{"expected_observation": {"op": "fixed", "id": "SIGMA_ADD"}}"#;
+    compile(&with(expected, "mg/L")).expect("a concentration is the endpoint's unit");
+    let m = message(&with(expected, "mg"));
+    assert!(
+        m.contains("expected_observation against the endpoint unit"),
+        "{m}"
+    );
+    // Every censored slot is a negative log density, a plain number.
+    for slot in [
+        "censored_nll",
+        "right_censored_nll",
+        "interval_censored_nll",
+    ] {
+        let bare = format!(r#"{{"{slot}": {{"op": "lloq"}}}}"#);
+        let m = message(&with(&bare, "mg/L"));
+        assert!(
+            m.contains(&format!("{slot} (a negative log density)")),
+            "{slot}: {m}"
+        );
+    }
+}
