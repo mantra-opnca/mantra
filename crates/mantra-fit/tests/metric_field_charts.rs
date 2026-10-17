@@ -119,6 +119,15 @@ fn assert_chart_is_self_consistent(chart: &Chart<'_>) {
     );
     for (row, name) in chart.rows.iter().zip(&chart.names) {
         assert_eq!(&row.parameter, name, "{label}: descriptor order");
+        // A variance is a positive ratio-scale quantity; a covariance is neither.
+        if name.contains("_variance[") {
+            assert_eq!(row.lower, Some(0.0), "{label}: {name}");
+            assert!(row.percent_rse_meaningful, "{label}: {name}");
+        }
+        if name.contains("_covariance[") {
+            assert_eq!(row.lower, None, "{label}: {name}");
+            assert!(!row.percent_rse_meaningful, "{label}: {name}");
+        }
     }
     let point = (chart.point_at)(&chart.coordinates).unwrap();
     assert_eq!(point.coordinates, chart.coordinates, "{label}");
@@ -303,6 +312,49 @@ fn assert_domain_rows(chart: &Chart<'_>, plan: &ExecutableModelPlan) {
             id.0
         );
     }
+}
+
+/// `plan` with a second effect, correlated with the first, added to every random-effect block and
+/// acting on the volume: every covariance a block can have then exists, at every level.
+fn widened(plan: &ExecutableModelPlan) -> ExecutableModelPlan {
+    let mut value = serde_json::to_value(&plan.model).unwrap();
+    let mut added = Vec::new();
+    for block in value["random_effects"].as_array_mut().unwrap() {
+        let first = block["effects"][0].as_str().unwrap().to_string();
+        let name = format!("{first}_V");
+        block["effects"]
+            .as_array_mut()
+            .unwrap()
+            .push(name.clone().into());
+        let rows = block["covariance"].as_array_mut().unwrap();
+        let size = rows.len();
+        for row in rows.iter_mut() {
+            row.as_array_mut().unwrap().push(0.004.into());
+        }
+        let mut last: Vec<serde_json::Value> = vec![0.004.into(); size];
+        last.push(0.03.into());
+        rows.push(last.into());
+        added.push(name);
+    }
+    for parameter in value["individual_parameters"].as_array_mut().unwrap() {
+        if parameter["id"] == "V_i" {
+            let effects: Vec<serde_json::Value> = added
+                .iter()
+                .map(|id| serde_json::json!({"op": "random_effect", "id": id}))
+                .collect();
+            parameter["expression"] = serde_json::json!({
+                "op": "multiply",
+                "args": [
+                    {"op": "fixed", "id": "V"},
+                    {"op": "exp", "arg": {"op": "add", "args": effects}}
+                ]
+            });
+        }
+    }
+    serde_json::from_value::<mantra_model::ScientificModel>(value)
+        .unwrap()
+        .compile()
+        .unwrap()
 }
 
 fn chain_plan() -> ExecutableModelPlan {
@@ -511,6 +563,64 @@ fn an_occasion_field_declares_a_self_consistent_chart_on_every_parameter_domain(
         assert_domain_rows(&chart, &plan);
         assert_chart_is_self_consistent(&chart);
     }
+}
+
+fn assert_names_include(chart: &Chart<'_>, prefixes: &[&str]) {
+    for prefix in prefixes {
+        assert!(
+            chart.names.iter().any(|name| name.starts_with(prefix)),
+            "{}: no coordinate named {prefix}...: {:?}",
+            chart.label,
+            chart.names
+        );
+    }
+}
+
+/// With two correlated effects in every block, each block has a covariance coordinate besides its
+/// variances, named, charted and differentiated like the rest.
+#[test]
+fn every_covariance_a_block_can_have_is_charted_at_every_level() {
+    let policy = policy();
+
+    let (plan, population) = (widened(&group_plan()), group_population());
+    let chart = group_chart(&plan, &population, &policy);
+    assert_names_include(&chart, &["omega_covariance[", "sigma_group_covariance["]);
+    assert_chart_is_self_consistent(&chart);
+
+    let (plan, population) = (widened(&chain_plan()), chain_population());
+    let chart = chain_chart(&plan, &population, &policy);
+    assert_names_include(&chart, &["omega_covariance[", "sigma_tier_covariance["]);
+    assert_chart_is_self_consistent(&chart);
+
+    let (plan, population) = (widened(&group_occasion_plan()), occasion_population());
+    let chart = group_occasion_chart(&plan, &population, &policy);
+    assert_names_include(
+        &chart,
+        &[
+            "omega_covariance[",
+            "pi_covariance[",
+            "sigma_group_covariance[",
+        ],
+    );
+    assert_chart_is_self_consistent(&chart);
+
+    let (plan, population) = (widened(&group_occasion_period_plan()), period_population());
+    let chart = group_occasion_chart(&plan, &population, &policy);
+    assert_names_include(
+        &chart,
+        &[
+            "omega_covariance[",
+            "pi_covariance[",
+            "rho_covariance[",
+            "sigma_group_covariance[",
+        ],
+    );
+    assert_chart_is_self_consistent(&chart);
+
+    let (plan, population) = (widened(&occasion_plan()), occasion_population());
+    let chart = occasion_chart(&plan, &population, &policy);
+    assert_names_include(&chart, &["omega_covariance[", "pi_covariance["]);
+    assert_chart_is_self_consistent(&chart);
 }
 
 fn assert_refused(error: MantraError, expect_validation: bool, fragment: &str) {
