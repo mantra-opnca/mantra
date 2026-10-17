@@ -1,0 +1,9 @@
+{
+  "child_pgid": 4244,
+  "child_pid": 4244,
+  "hostname": "node07",
+  "mantra_version": "0.1.0",
+  "schema_version": "mantra.job-supervisor/v1alpha1",
+  "started_at": "2026-10-17T14:18:33Z",
+  "supervisor_pid": 4243
+}

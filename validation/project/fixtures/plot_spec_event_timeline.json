@@ -1,0 +1,81 @@
+{
+  "schema_version": "mantra.plot-spec/v1alpha1",
+  "title": "Event timeline (subject subject-1)",
+  "kind": "timeline",
+  "x": {
+    "label": "Time",
+    "unit": "h",
+    "scale": "linear"
+  },
+  "y": {
+    "label": "",
+    "scale": "linear"
+  },
+  "series": [
+    {
+      "name": "dose",
+      "role": "dose",
+      "marker": "tick",
+      "points": [
+        {
+          "x": 0.0,
+          "y": 0.0
+        }
+      ],
+      "labels": [
+        "row 0"
+      ]
+    },
+    {
+      "name": "observed",
+      "role": "observed",
+      "marker": "point",
+      "points": [
+        {
+          "x": 0.5,
+          "y": 0.0
+        },
+        {
+          "x": 1.0,
+          "y": 0.0
+        },
+        {
+          "x": 2.0,
+          "y": 0.0
+        },
+        {
+          "x": 4.0,
+          "y": 0.0
+        },
+        {
+          "x": 8.0,
+          "y": 0.0
+        }
+      ],
+      "labels": [
+        "row 1",
+        "row 2",
+        "row 3",
+        "row 4",
+        "row 5"
+      ]
+    },
+    {
+      "name": "censored",
+      "role": "censored",
+      "marker": "point",
+      "points": [
+        {
+          "x": 24.0,
+          "y": 0.0
+        }
+      ],
+      "labels": [
+        "row 6"
+      ]
+    }
+  ],
+  "provenance": {
+    "subject": "subject-1"
+  }
+}

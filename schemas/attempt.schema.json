@@ -1,0 +1,354 @@
+{
+  "$defs": {
+    "AttemptJob": {
+      "additionalProperties": false,
+      "description": "Where an attempt's job directory was.",
+      "properties": {
+        "job_id": {
+          "type": "string"
+        },
+        "jobs_root": {
+          "$ref": "#/$defs/JobsRootKind"
+        }
+      },
+      "required": [
+        "job_id",
+        "jobs_root"
+      ],
+      "type": "object"
+    },
+    "BundleEnvironment": {
+      "additionalProperties": false,
+      "description": "Execution environment capturing OS, hardware architecture, toolchain, and CLI arguments.",
+      "properties": {
+        "arch": {
+          "type": "string"
+        },
+        "cli_args": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "frontend": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BundleFrontend"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The language binding a run was started from (issue #43), when it was not the `mantra`\nbinary: `cli_args` is then the command line the binding ran, which the binary given the\nsame arguments runs the same way. Absent for a CLI run, so a CLI bundle is unchanged."
+        },
+        "git_commit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "os": {
+          "type": "string"
+        },
+        "rustc_version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "os",
+        "arch",
+        "rustc_version",
+        "cli_args"
+      ],
+      "type": "object"
+    },
+    "BundleFrontend": {
+      "additionalProperties": false,
+      "description": "A language binding that started a run (issue #43).",
+      "properties": {
+        "call": {
+          "description": "The call made in the binding's language, as it rendered it.",
+          "type": "string"
+        },
+        "name": {
+          "description": "The binding, such as `mantra-r`.",
+          "type": "string"
+        },
+        "version": {
+          "description": "The binding's own version.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version",
+        "call"
+      ],
+      "type": "object"
+    },
+    "ExecutionRecord": {
+      "additionalProperties": false,
+      "description": "The execution lifecycle of an attempt, as the job contract reports it. Not the scientific\nstatus: that is `Attempt::scientific_status`, and a `completed` execution may hold an\nunconverged fit.",
+      "properties": {
+        "ended_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "exit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExitOutcome"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "started_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "state": {
+          "$ref": "#/$defs/JobState"
+        }
+      },
+      "required": [
+        "state"
+      ],
+      "type": "object"
+    },
+    "ExitOutcome": {
+      "description": "How the command ended.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "code": {
+              "format": "int32",
+              "type": "integer"
+            },
+            "kind": {
+              "const": "exited",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "code"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "signaled",
+              "type": "string"
+            },
+            "signal": {
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "signal"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Written by an explicit reconcile, never by a reader: the supervisor died without an exit\nrecord and the reason the reconciler gives is kept.",
+          "properties": {
+            "kind": {
+              "const": "lost",
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "reason"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "JobState": {
+      "description": "The execution state. It is never the scientific status: a `completed` job's result still\nsays whether its fit converged, and a `partial` one still holds every captured failure.",
+      "oneOf": [
+        {
+          "const": "submitted",
+          "description": "`request.json` only: the supervisor has not started the command.",
+          "type": "string"
+        },
+        {
+          "const": "running",
+          "description": "The supervisor record is present, no exit record, and the supervisor is alive.",
+          "type": "string"
+        },
+        {
+          "const": "cancelling",
+          "description": "Running, with a cancellation requested that has not yet ended the command.",
+          "type": "string"
+        },
+        {
+          "const": "completed",
+          "description": "Exit 0 and the live feed ended in `run_completed`.",
+          "type": "string"
+        },
+        {
+          "const": "partial",
+          "description": "Exit 0 and the live feed ended in `run_partial`: the result records captured failures.",
+          "type": "string"
+        },
+        {
+          "const": "failed",
+          "description": "A non-zero exit, a signal that was not a cancellation, or a feed that ended in\n`run_failed`.",
+          "type": "string"
+        },
+        {
+          "const": "cancelled",
+          "description": "Ended after a cancellation request.",
+          "type": "string"
+        },
+        {
+          "const": "unknown",
+          "description": "A supervisor record with no exit record, and the supervisor is dead or cannot be asked:\na crash, a power loss, another host. Never coerced to success or failure.",
+          "type": "string"
+        }
+      ]
+    },
+    "JobsRootKind": {
+      "enum": [
+        "project",
+        "user"
+      ],
+      "type": "string"
+    },
+    "RunBundleStatus": {
+      "description": "Overall execution and convergence status of a run bundle.",
+      "enum": [
+        "success",
+        "partial",
+        "failed"
+      ],
+      "type": "string"
+    },
+    "RuntimeRecord": {
+      "additionalProperties": false,
+      "description": "Runtime choices that never enter a fingerprint and are recorded on the occurrence.",
+      "properties": {
+        "lanes": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "num_threads": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    }
+  },
+  "$id": "mantra.attempt/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "`manifests/attempts/<id>.json`: one occurrence of an analysis. Failed, cancelled and lost\nattempts are recorded exactly as completed ones; nothing is a denominator's loss.",
+  "properties": {
+    "analysis_id": {
+      "type": "string"
+    },
+    "attempt_id": {
+      "description": "The job id (`fit-20261017-141832-9c3f`), or `import-...` for an ingested bundle.",
+      "type": "string"
+    },
+    "environment": {
+      "$ref": "#/$defs/BundleEnvironment"
+    },
+    "execution": {
+      "$ref": "#/$defs/ExecutionRecord"
+    },
+    "failures_count": {
+      "format": "uint64",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "fingerprint": {
+      "type": "string"
+    },
+    "job": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AttemptJob"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "reused_from": {
+      "description": "The attempt whose result this one reused instead of computing (exact-input reuse, when\nenabled). A reused result is never a new replicate.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "run_id": {
+      "description": "The run record, where a result was written.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "runtime": {
+      "$ref": "#/$defs/RuntimeRecord",
+      "default": {}
+    },
+    "schema_version": {
+      "const": "mantra.attempt/v1alpha1"
+    },
+    "scientific_status": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RunBundleStatus"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The result's own status, where a result was written."
+    },
+    "warnings_count": {
+      "format": "uint64",
+      "minimum": 0,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schema_version",
+    "attempt_id",
+    "analysis_id",
+    "fingerprint",
+    "execution",
+    "environment",
+    "warnings_count",
+    "failures_count"
+  ],
+  "title": "MANTRA execution attempt",
+  "type": "object"
+}

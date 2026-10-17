@@ -1,0 +1,235 @@
+# Project contract
+
+Issue #274, Stage 0: the architecture decision for first-class modeling projects, settled before
+any store exists. It fixes the identities, the manifests, the derivation vocabulary, the analysis
+fingerprint, the project-resident run record, the step directory an external project manager
+copies, and who finalizes what. The types are `crates/mantra-project`, the fixtures are
+`validation/project/fixtures/` (built from committed inputs, so every id and digest in them is
+real), and `validation/project/README.md` says what each fixture states. The store that holds
+them is Stage 1; comparisons, decisions and the archive are Stage 2.
+
+A project is a versioned collection of immutable scientific artifacts, typed provenance records,
+execution attempts and evidence-backed decisions. It coordinates the existing contracts: the
+model package, the data binding, the analysis request and the runtime policy stay separate
+artifacts (`docs/architecture.md`), production still consumes compiled plans, and the standalone
+run bundle keeps every guarantee it has (`validation/run-bundle/`).
+
+## 1. Scope and non-goals
+
+In scope at Stage 0: identities, manifests, the vocabulary, the fingerprint, the run record, the
+step directory, the publication and locking rules, retention, and the ownership boundaries with
+the issues around this one. Not in scope: Git or any version-control dependency, a server, a
+database as the only record, chunk-level deduplication, replay of transformations, a computation
+cache (exact-input reuse stays off until it meets §6's tests), destructive garbage collection.
+
+## 2. The options, and the decision
+
+| Option | Assessment |
+|---|---|
+| Run directories plus conventions | Cheapest and inspectable, and what exists today; but a convention cannot make a relationship machine-readable or keep one copy of a trial dataset. |
+| Mandatory Git, with DVC or LFS | Mature history and storage, but a commit graph is not model derivation, a branch is not a fit, and clinical payloads would need excluding by default from the thing that stores everything. |
+| An external experiment or provenance service | Searchable and shareable, but then a server, its schema and its vendor are the only way to open scientific work. |
+| Small native manifests, a digest-addressed object store, an optional rebuildable index | Language-neutral, offline, aligned with the bundles, and MANTRA owns identity, publication, retention and migration. |
+
+The last is the decision. Git, MLflow, RO-Crate and DVC remain optional integrations over it,
+and none is needed to open, extend, verify or export a project.
+
+## 3. Identity, in separate dimensions
+
+1. **Byte identity.** `Digest { algorithm: "sha256", hex, size_bytes }`: the digest of exact
+   stored bytes, the same hex `mantra_interop::bundle::compute_sha256` gives. Integrity and
+   storage deduplication; nothing about meaning. Its object path is `objects/sha256/ab/<hex>`.
+2. **Scientific fingerprints.** The model's `semantic_hash` and `package_hash`
+   (`mantra-model`, RFC 8785 canonical JSON) and the events' `semantic_fingerprint`
+   (`mantra-data`), unchanged. Different encodings may share one; equation equivalence is never
+   inferred.
+3. **Content ids of manifests.** A revision, data artifact, view or analysis is named by the
+   SHA-256 of its manifest's canonical JSON with its own id field removed: `rev:<hex>`,
+   `data:<hex>`, `view:<hex>`, `an:<hex>` (`mantra_project::content_id`). The id moves with
+   anything in the manifest, so two independent recordings of identical model bytes, which differ
+   in derivation, time or agent, are two revisions sharing one object; and a note is content,
+   while a name is not (it is a ref).
+4. **Occurrence ids.** A job and the attempt that ran as it share one id,
+   `<command>-<yyyymmdd>-<hhmmss>-<4 hex>` (`docs/job-contract.md`); an attempt recorded from
+   an ingested bundle takes the same form with `import` as its command. A project id has that
+   form with `proj`.
+5. **Names.** Only in `refs.json`: `base`, `two-compartment`, `selected-for-report`. A name is
+   organization, in no hash; a historical record pins ids and never "whatever `final` points at
+   now".
+
+## 4. The manifests
+
+Every manifest is a small JSON document with a `schema_version`, `deny_unknown_fields`, and a
+generated schema under `schemas/`.
+
+| Schema | Where | Holds |
+|---|---|---|
+| `mantra.project/v1alpha1` | `project.json` | `project_id`, `name`, `created_at`, `layout_version`, `store {kind: local}`; written once |
+| `mantra.project-refs/v1alpha1` | `refs.json` | `generation`, `refs: name → {kind, id}`; replaced whole under compare-and-swap |
+| `mantra.model-revision/v1alpha1` | `manifests/revisions/` | `model {digest, model_id, semantic_hash, package_hash, schema_version}`, `derivation` (§5), `capture`, `recorded_at`, `agent`, `note?` |
+| `mantra.data-artifact/v1alpha1` | `manifests/data/` | `kind` (`source_csv`, `binding_profile`, `binding_report`, `canonical_events`), `payload` digest, `events? {schema_version, record_count, subject_count, semantic_fingerprint}`, `derived_from? {source, binding, report}` |
+| `mantra.data-view/v1alpha1` | `manifests/views/` | `source` (a canonical events artifact), `selection` (`whole` in this version; subsets, exclusions and bootstrap multiplicities are later contracts with their own resolution rule), `effective {digest, record_count, subject_count}` |
+| `mantra.analysis/v1alpha1` | `manifests/analyses/` | `command`, `model` (revision id), `data` (view id), `requests: role → {digest, schema_version}`, `runtime_policy` digest, resolved `arguments`, `fingerprint` (§6), `engine_version` |
+| `mantra.attempt/v1alpha1` | `manifests/attempts/` | `analysis_id`, `fingerprint`, `job? {job_id, jobs_root}`, `execution {state, started_at, ended_at, exit}`, `environment`, `runtime {num_threads, lanes}`, `scientific_status?`, `warnings_count`, `failures_count`, `run_id?`, `reused_from?` |
+| `mantra.run-record/v1alpha1` | `manifests/runs/` | §7 |
+| `mantra.step/v1alpha1`, `mantra.step-receipt/v1alpha1` | `steps/<name>/` | §9 |
+
+A revision is a complete model package: the digest is the whole model, there is no delta, and
+the type has no ancestor-walking API. Opening a revision resolves one digest
+(`a_revision_opens_without_its_ancestors`). A data view resolves to an exact effective dataset
+and is never a path: a source path alone is not a snapshot.
+
+## 5. Derivation, richer than one parent
+
+`Derivation` is a typed enum, and `capture` says whether MANTRA recorded the relationship as it
+happened, a person asserted it, or the history is unknown (a plain copy, an externally edited
+file):
+
+- `created`: a new root; no ancestor is invented;
+- `transformed_from {source, operation?, diff?}`: a declared edit of one revision;
+- `composed_from [{source, components, mappings}]`: components taken from several revisions,
+  with the symbol mappings; at least one source, and no single parent is fabricated;
+- `initialized_from {attempt, transfer {parameters, chart, unmatched}}`: estimates copied from
+  a run under a declared transfer; a transfer is neither structural descent nor a prior;
+- `imported_from {source_digest, adapter, certificate_digest?}`: external work through an
+  adapter, the certificate kept;
+- `inspired_by {assertion}`: a human reference, not an executable dependency.
+
+`used` and `generated` are the attempt's own fields; `compared_with` and `selected_by` are the
+comparison and decision records of Stage 2, because an assessment is not an ancestry. The
+dependency graph (`transformed_from` and `composed_from` edges) is validated acyclic, and a
+manifest that names its own id is refused (`validate_acyclic`,
+`a_transform_whose_source_is_its_own_digest_is_refused`). A source outside the set is allowed:
+availability is a separate report (§8).
+
+## 6. The analysis fingerprint
+
+`afp1:<sha256 of the canonical JSON of a ResolvedAnalysis>`: the command, the model digest and
+semantic hash, the view id and the effective events digest, every request by role and digest,
+the runtime policy, the resolved arguments after defaults, the engine version and the schema
+versions consumed. Two things are left out because they never change a result: the policy's
+`num_threads` and `lanes`, and every presentation flag (`--progress*`, `-q`, `-v`, `--color`,
+`--solver-telemetry`). The numerical mode stays in: `relaxed` is a different, declared result
+(`docs/execution-contract.md`). Threads and lanes are recorded on the attempt.
+`the_analysis_fingerprint_moves_with_each_effective_input` and
+`the_analysis_fingerprint_ignores_threads_lanes_progress_flags_and_names` are the table.
+
+Exact-input reuse, when it is enabled, matches on this fingerprint alone, records the source
+attempt in `reused_from`, and never counts as a new replicate; a failed, cancelled or unknown
+attempt is never a reuse source. Until it meets those tests it stays off; deduplication of
+storage does not depend on it.
+
+## 7. Three transport forms
+
+1. **The project-resident run record** (`mantra.run-record/v1alpha1`): a run bundle manifest
+   whose payloads are digests into the project's object store, with the bundle-relative paths
+   kept so materialization is exact, plus `run_id` (`run-<bundle id>`) and `attempt_id`.
+   `RunRecord::from_bundle_manifest` and `to_bundle_manifest` round-trip the golden bundle's
+   manifest byte for byte (`a_run_record_round_trips_the_golden_bundle_manifest`).
+2. **The standalone run bundle** (`mantra.run-bundle/v1alpha1`), unchanged: self-contained,
+   atomically published, verified by the existing verifier with no store. A missing bundle file is
+   never read as an acceptable external reference, so there is no new bundle schema version.
+3. **The project archive** (Stage 2): a snapshot and the closure of its retained artifacts, each
+   payload once; a restricted export declares the payloads withheld and the operations that are
+   unavailable, and never claims offline reproducibility it cannot give.
+
+A project job writes its result as a run record directly: the command's one bundle-writing site
+(`Ctx::write_bundle` in the CLI) gains a destination that hashes the events bytes already in
+memory instead of copying them, so a run adds no second copy of its dataset. Ingesting a verified
+standalone bundle splits it into objects and a run record; materializing a record writes a bundle
+that passes the standalone verifier.
+
+## 8. Store, publication, locking, verification
+
+```text
+<project>/
+  project.json                 immutable
+  refs.json                    tmp + fsync + rename; compare-and-swap on `generation`
+  lock                         the writer lock for the refs swap (std::fs::File::try_lock)
+  objects/sha256/ab/<hex>      written to objects/tmp/, fsynced, renamed, made read-only
+  manifests/{revisions,data,views,analyses,attempts,runs}/<id>.json
+  jobs/<job id>/               docs/job-contract.md; evictable once the attempt manifest exists
+  steps/<name>/{source,output}/
+  index/                       rebuildable; ignored by verification
+```
+
+Order: objects, then the manifests that name them, then refs. Manifests are content-addressed, so
+two writers producing the same manifest compare bytes and discard; readers take no lock; the lock
+guards only the refs swap, where a writer that read generation `n` may write `n + 1` and is
+refused otherwise. Verification resolves every digest a manifest names and reports each payload
+as one of four states, never merged: **missing**, **altered** (bytes do not match), **inaccessible**
+(cannot be read here), **withheld** (deliberately not exported). A standalone bundle never reaches
+a project's store through an undeclared path.
+
+Retention: manifests, reachable objects and the metadata of failed, cancelled and lost attempts
+are durable; `jobs/` directories after registration and `index/` are evictable. Collection is by
+reachability from refs, attempts and active job leases, has a dry run, keeps a payload another
+reference still needs, and is not built in Stage 1.
+
+## 9. The copyable step directory
+
+An external project manager (Scinteco's improve, Pirana, a plain recursive copy) duplicates a
+small subtree and the copy becomes new work in the same project without copying the project, its
+history or the trial data:
+
+```text
+steps/step-001/source/      the copy boundary, small by construction
+  step.json                 mantra.step/v1alpha1: project {project_id, name}, resolver, origin, inputs
+  model.json                the complete editable package
+  analysis.json             the analysis request before resolution
+  runtime-policy.json
+  run                       an optional launcher: `mantra project submit --step .`
+steps/step-001/output/      receipts and logs, never inside the copy boundary
+```
+
+The resolver is a locator, never identity: `relative {path}`, `env {var}` or `configured
+{name}`; a missing one fails with the three options named (rebind, fetch, materialize) and never
+binds to a store by directory name. The origin pins the revision, view, analysis and attempt the
+inputs were last refreshed from, and the manager's own ids beside them. `source/` holds no
+attempt id, token, result or completion marker (`a_step_source_carries_no_attempt_identity_or_token`).
+At submission the local model bytes are hashed: equal to the origin's, the revision is reused;
+different, a new revision `transformed_from` the origin with `capture: unknown` is recorded; a
+fresh attempt id is allocated every time, and a receipt goes to `output/`. A copy is not an
+event: no copy time, recipe or scientific revision is invented because a directory moved.
+Verification against an identified improve or Pirana installation is pending; the generic copy
+harness is Stage 1.
+
+## 10. Finalization: who writes what
+
+The command writes its result atomically, as today. The supervisor writes the job's exit record
+(`docs/job-contract.md`). The registrar (`mantra project record-attempt`, Stage 1), run by the
+submitting client on exit or by any reader that finds an exit record without an attempt
+manifest, ingests the result and writes the attempt manifest; it is idempotent because the run
+id is the bundle id and the attempt id is the job id. No reader ever marks work complete that
+its records do not show complete.
+
+## 11. Boundaries with the issues around this one
+
+- #189: jobs own execution state and the TUI presents it; the project owns scientific
+  organization and the references to artifacts; the ids are shared (§3.4).
+- #176: a tuning sweep is a project activity whose candidates are revisions and whose runs are
+  attempts; its summary can accompany the selected standalone bundle without a bundle per
+  candidate.
+- #180: the stages of a sequential fit are attempts linked by `initialized_from`.
+- #202: a prior from a fit consumes a qualified uncertainty artifact by digest, never a name or
+  an untyped parameter copy.
+- #236: an example from the library is a root with `imported_from` the library's digest.
+- #287: a Nextflow task is a job whose supervisor is Nextflow; the job directory is the hand-off,
+  and MANTRA ships no scheduler.
+- #87 and #223: presentation artifacts (plot specs, model maps) carry the run and revision ids
+  they were made from; they are never in a model package or its hash.
+
+## 12. What Stage 1 and Stage 2 build, and the tests they are held to
+
+Stage 1: the store (§8), `mantra project init|add-model|add-data|record-attempt|submit|ls|show`,
+ingestion and materialization (§7), the run-record destination on the bundle-writing commands,
+the registrar (§10), the step harness (§9). Stage 2: comparison and decision records with
+declared eligibility, the run table, standalone export, the archive with withheld states. The
+issue's validation table maps to tests by row: snapshot versus history
+(`identical_model_bytes_with_different_derivations_are_different_revisions`, the self-cycle
+test), roots and composition (the composed and imported fixtures), stable identity (the
+fingerprint tests; relocation and one-byte tampering in Stage 1), large-trial storage (a heavy
+recipe in Stage 1, `D + NR`, not `N(D + R)`), data views (Stage 1 onward), crash and concurrency
+(Stage 1), integrity versus availability (§8's four states, Stage 1), reuse (§6, if enabled),
+scientific comparison (Stage 2), numerical preservation (the existing execution-invariance gate),
+portability and migration (Stage 2).

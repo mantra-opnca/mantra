@@ -1,0 +1,179 @@
+{
+  "$defs": {
+    "Agent": {
+      "additionalProperties": false,
+      "description": "Who recorded a manifest.",
+      "properties": {
+        "frontend": {
+          "description": "`mantra`, `mantra-ui`, `mantra-r`, an adapter.",
+          "type": "string"
+        },
+        "user": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "frontend"
+      ],
+      "type": "object"
+    },
+    "DataDerivation": {
+      "additionalProperties": false,
+      "description": "How a canonical payload was derived from its source, when it was bound here.",
+      "properties": {
+        "binding": {
+          "type": "string"
+        },
+        "report": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "binding",
+        "report"
+      ],
+      "type": "object"
+    },
+    "DataKind": {
+      "oneOf": [
+        {
+          "const": "source_csv",
+          "description": "Source bytes as supplied (a CSV).",
+          "type": "string"
+        },
+        {
+          "const": "binding_profile",
+          "description": "A `mantra.data-binding/v1alpha2` profile.",
+          "type": "string"
+        },
+        {
+          "const": "binding_report",
+          "description": "A `mantra.data-binding-report/v1alpha2`.",
+          "type": "string"
+        },
+        {
+          "const": "canonical_events",
+          "description": "A canonical event document.",
+          "type": "string"
+        }
+      ]
+    },
+    "Digest": {
+      "additionalProperties": false,
+      "description": "Byte identity: the algorithm-qualified digest and length of exact stored content. The hex is\nwhat `mantra_interop::bundle::compute_sha256` gives for the same bytes.",
+      "properties": {
+        "algorithm": {
+          "description": "Always `sha256` in this version.",
+          "type": "string"
+        },
+        "hex": {
+          "type": "string"
+        },
+        "size_bytes": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "algorithm",
+        "hex",
+        "size_bytes"
+      ],
+      "type": "object"
+    },
+    "EventsSummary": {
+      "additionalProperties": false,
+      "description": "What a canonical event payload holds, read once at registration.",
+      "properties": {
+        "record_count": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "schema_version": {
+          "type": "string"
+        },
+        "semantic_fingerprint": {
+          "description": "`mantra_data::semantic_fingerprint` of the document.",
+          "type": "string"
+        },
+        "subject_count": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "schema_version",
+        "record_count",
+        "subject_count",
+        "semantic_fingerprint"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.data-artifact/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "`manifests/data/<id>.json`: one immutable payload.",
+  "properties": {
+    "agent": {
+      "$ref": "#/$defs/Agent"
+    },
+    "data_id": {
+      "description": "`data:<64 hex>`.",
+      "type": "string"
+    },
+    "derived_from": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DataDerivation"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "events": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EventsSummary"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "kind": {
+      "$ref": "#/$defs/DataKind"
+    },
+    "payload": {
+      "$ref": "#/$defs/Digest"
+    },
+    "recorded_at": {
+      "description": "RFC 3339 UTC.",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.data-artifact/v1alpha1"
+    }
+  },
+  "required": [
+    "schema_version",
+    "data_id",
+    "kind",
+    "payload",
+    "recorded_at",
+    "agent"
+  ],
+  "title": "MANTRA data artifact",
+  "type": "object"
+}

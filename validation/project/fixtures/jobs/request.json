@@ -1,0 +1,27 @@
+{
+  "argv": [
+    "mantra",
+    "fit",
+    "/project/objects/sha256/ab/abcd.json",
+    "/project/objects/sha256/cd/cdef.json",
+    "--max-iterations",
+    "30"
+  ],
+  "created_at": "2026-10-17T14:18:32Z",
+  "cwd": "/project/steps/step-001/source",
+  "job_id": "fit-20261017-141832-9c3f",
+  "project": {
+    "analysis_id": "an:971b7b959e60f6268c0f8c537fc74384ebcfa6269d5529b09e141ae1a8e3bbe3",
+    "root": "/project"
+  },
+  "result": {
+    "kind": "bundle",
+    "path": "/project/jobs/fit-20261017-141832-9c3f/bundle"
+  },
+  "schema_version": "mantra.job-request/v1alpha1",
+  "submitted_by": {
+    "frontend": "mantra-ui",
+    "hostname": "node07",
+    "pid": 4242
+  }
+}

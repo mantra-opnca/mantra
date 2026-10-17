@@ -1,0 +1,145 @@
+{
+  "$defs": {
+    "JobId": {
+      "description": "A job's identity and its directory name: `<command>-<yyyymmdd>-<hhmmss>-<4 hex>`\n(`fit-20261017-141832-9c3f`). Readable, time-sortable within one root, and the whole string\nis the identity: a project's attempt of the same job carries the same id.",
+      "type": "string"
+    },
+    "JobResult": {
+      "description": "Where the command's result goes. stdout never carries a job's result: a job is submitted\nwith `--bundle` or `--output`, and the submitter refuses one with neither.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A run bundle directory (`--bundle PATH`).",
+          "properties": {
+            "kind": {
+              "const": "bundle",
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "path"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A single result file (`--output PATH`), for a command that writes no bundle.",
+          "properties": {
+            "kind": {
+              "const": "output",
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "path"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ProjectBinding": {
+      "additionalProperties": false,
+      "description": "The project a job belongs to, when it has one: its analysis identity (issue #274). A one-off\njob carries none.",
+      "properties": {
+        "analysis_id": {
+          "description": "`mantra.analysis/v1alpha1` id.",
+          "type": "string"
+        },
+        "root": {
+          "description": "The project root the submitter resolved; a locator, never the identity.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "root",
+        "analysis_id"
+      ],
+      "type": "object"
+    },
+    "Submitter": {
+      "additionalProperties": false,
+      "description": "Who submitted the job.",
+      "properties": {
+        "frontend": {
+          "description": "`mantra`, `mantra-ui`, `mantra-r`, ...",
+          "type": "string"
+        },
+        "hostname": {
+          "type": "string"
+        },
+        "pid": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "frontend",
+        "pid",
+        "hostname"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.job-request/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "`request.json`: written once by the submitter, before the supervisor is started.",
+  "properties": {
+    "argv": {
+      "description": "The user's argv, `mantra` first, every path made absolute. No `--progress*`, `-q` or\n`-v` flag: the supervisor injects the live feed's and refuses a request that carries one.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "created_at": {
+      "description": "RFC 3339 UTC.",
+      "type": "string"
+    },
+    "cwd": {
+      "type": "string"
+    },
+    "job_id": {
+      "$ref": "#/$defs/JobId"
+    },
+    "project": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ProjectBinding"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "result": {
+      "$ref": "#/$defs/JobResult"
+    },
+    "schema_version": {
+      "const": "mantra.job-request/v1alpha1"
+    },
+    "submitted_by": {
+      "$ref": "#/$defs/Submitter"
+    }
+  },
+  "required": [
+    "schema_version",
+    "job_id",
+    "created_at",
+    "argv",
+    "cwd",
+    "result",
+    "submitted_by"
+  ],
+  "title": "MANTRA job request",
+  "type": "object"
+}

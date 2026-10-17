@@ -552,6 +552,9 @@
   "profile-parallel-closure": {
    "class": "heavy"
   },
+  "project-fixtures": {
+   "class": "core"
+  },
   "r-cli-parity": {
    "class": "core",
    "external": "R with the mantra package installed"
@@ -579,6 +582,9 @@
   },
   "transit-absorption-recovery-full": {
    "class": "core"
+  },
+  "tui-stage0-measure": {
+   "class": "record"
   },
   "uncertainty-failure": {
    "class": "core"

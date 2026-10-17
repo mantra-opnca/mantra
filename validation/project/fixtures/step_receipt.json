@@ -1,0 +1,10 @@
+{
+  "analysis_id": "an:971b7b959e60f6268c0f8c537fc74384ebcfa6269d5529b09e141ae1a8e3bbe3",
+  "attempt_id": "fit-20261017-160000-c4d5",
+  "disposition": "new_revision",
+  "job_dir": "jobs/fit-20261017-160000-c4d5",
+  "project_id": "proj-20261017-120000-1a2b",
+  "revision_id": "rev:9e26aa4a727528dc4d0d9e888c7c354fc66d44ce8636c7e4cca250fef94f6c03",
+  "schema_version": "mantra.step-receipt/v1alpha1",
+  "submitted_at": "2026-10-17T16:00:00Z"
+}

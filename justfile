@@ -2119,3 +2119,17 @@ rodas4-jet-engine-tables:
 joint-step-diagnostics:
     MANTRA_JOINT_STEP_REPORT_DIR=$PWD/validation/joint_simultaneous_step/reports cargo test --release -p mantra-fit --lib -- --ignored schur_corrected_trust_region_metric_on_tier2_known_slow_replicates joint_specific_tier2_failures_show_whether_eta_stays_off_mode_through_rejected_steps per_subject_safeguard_prevents_tier2_replicate_0_runaway per_subject_safeguard_bounds_joint_only_tier2_failures_without_regressing_controls
     python3 validation/scripts/render_joint_simultaneous_step.py .
+
+# Issue #274, Stage 0: rewrite the project contract fixtures under validation/project/fixtures from the
+# committed inputs (`crates/mantra-project/examples/write_fixtures.rs`, the plot-spec fixture from
+# mantra-plot). `cargo test -p mantra-project --test contract` holds the committed files to this; seconds.
+project-fixtures:
+    cargo run -q -p mantra-project --example write_fixtures
+    cargo run -q -p mantra-plot --example write_plot_fixture
+
+# Issue #189, Stage 0: off-screen latency, redraw and memory measurements of `mantra-ui` over the declared
+# workloads (`validation/scripts/tui_stage0_measure.py`), then validation/tui/README.md rendered from the
+# report. Builds the release binaries first; a few minutes from a warm target.
+tui-stage0-measure:
+    python3 validation/scripts/tui_stage0_measure.py .
+    python3 validation/scripts/render_tui.py .

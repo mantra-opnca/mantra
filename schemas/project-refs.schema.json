@@ -1,0 +1,60 @@
+{
+  "$defs": {
+    "RefKind": {
+      "enum": [
+        "revision",
+        "data",
+        "view",
+        "analysis",
+        "attempt",
+        "run"
+      ],
+      "type": "string"
+    },
+    "RefTarget": {
+      "additionalProperties": false,
+      "description": "What a name points at.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/RefKind"
+        }
+      },
+      "required": [
+        "kind",
+        "id"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.project-refs/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "`refs.json`: the mutable names. Replaced whole, with a compare-and-swap on `generation`.\nA name is organization: it is in no hash, and a historical record pins ids, never names.",
+  "properties": {
+    "generation": {
+      "description": "Incremented on every replacement; a writer that read `n` may only write `n + 1`.",
+      "format": "uint64",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "refs": {
+      "additionalProperties": {
+        "$ref": "#/$defs/RefTarget"
+      },
+      "type": "object"
+    },
+    "schema_version": {
+      "const": "mantra.project-refs/v1alpha1"
+    }
+  },
+  "required": [
+    "schema_version",
+    "generation",
+    "refs"
+  ],
+  "title": "MANTRA project named references",
+  "type": "object"
+}

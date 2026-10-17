@@ -1,0 +1,255 @@
+//! The `mantra-ui` binary: owns the terminal, polls input on its own thread of control, and
+//! redraws only when the workspace changed. `mantra ui ...` execs this.
+
+use anyhow::{Context, Result};
+use clap::Parser;
+use crossterm::event::{self, DisableBracketedPaste, EnableBracketedPaste};
+use crossterm::execute;
+use crossterm::terminal::{
+    disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen,
+};
+use mantra_tui::action::Action;
+use mantra_tui::measure::{Measure, Stopwatch};
+use mantra_tui::theme::{ColorDepth, Theme};
+use mantra_tui::App;
+use ratatui::backend::{Backend, CrosstermBackend, TestBackend};
+use ratatui::Terminal;
+use std::io::{self, IsTerminal, Write};
+use std::path::PathBuf;
+use std::time::Duration;
+
+/// The terminal workspace over MANTRA's artifacts (issue #189, Stage 0).
+#[derive(Debug, Parser)]
+#[command(name = "mantra-ui", version)]
+struct Args {
+    /// A run bundle, a model file followed by its events file, a fit output (`--output`), a
+    /// progress stream (`.jsonl`), a job directory, or a directory of bundles and jobs.
+    paths: Vec<PathBuf>,
+    /// A project to open (reserved: the project store is Stage 1).
+    #[arg(long)]
+    project: Option<PathBuf>,
+    /// Where one-off job records are; added to the paths opened.
+    #[arg(long)]
+    jobs_root: Option<PathBuf>,
+    /// `auto`, `dark`, `light`, `none` (no colour) or `ascii` (no colour, no Unicode glyphs).
+    #[arg(long, default_value = "auto")]
+    theme: String,
+    /// Write per-frame measurements to this JSON file at exit.
+    #[arg(long)]
+    measure: Option<PathBuf>,
+    /// Actions to perform instead of reading the keyboard, comma separated
+    /// (`tab,down,down,char:n,resize:40x12`).
+    #[arg(long)]
+    script: Option<String>,
+    /// Exit after this many frames.
+    #[arg(long)]
+    frames: Option<usize>,
+    /// Render off-screen at this size (`120x40`) instead of on the terminal: for measurements
+    /// and smoke runs where there is no terminal.
+    #[arg(long)]
+    headless: Option<String>,
+    /// With `--headless`: print the last frame as text on stdout when the run ends.
+    #[arg(long)]
+    dump: bool,
+}
+
+/// Puts the terminal back however the program leaves: on drop, and from the panic hook first.
+struct TerminalGuard;
+
+impl TerminalGuard {
+    fn enter() -> Result<Self> {
+        enable_raw_mode().context("raw mode")?;
+        let mut stdout = io::stdout();
+        execute!(stdout, EnterAlternateScreen, EnableBracketedPaste).context("alternate screen")?;
+        let previous = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |info| {
+            restore_terminal();
+            previous(info);
+        }));
+        Ok(Self)
+    }
+}
+
+fn restore_terminal() {
+    let _ = disable_raw_mode();
+    let mut stdout = io::stdout();
+    let _ = execute!(stdout, DisableBracketedPaste, LeaveAlternateScreen);
+    let _ = stdout.flush();
+}
+
+impl Drop for TerminalGuard {
+    fn drop(&mut self) {
+        restore_terminal();
+    }
+}
+
+fn theme_from(name: &str) -> Result<Theme> {
+    Ok(match name {
+        "auto" => Theme::detect(&|key| std::env::var(key).ok()),
+        "dark" | "light" => Theme::full(),
+        "none" => Theme::plain(),
+        "ascii" => Theme {
+            depth: ColorDepth::None,
+            glyphs: false,
+        },
+        other => anyhow::bail!("--theme {other}: use auto, dark, light, none or ascii"),
+    })
+}
+
+fn main() -> Result<()> {
+    let args = Args::parse();
+    let theme = theme_from(&args.theme)?;
+    let mut paths = args.paths.clone();
+    if let Some(root) = &args.jobs_root {
+        paths.push(root.clone());
+    }
+    if let Some(project) = &args.project {
+        anyhow::bail!(
+            "--project {}: a project store is Stage 1 of issue #274; open its bundles and jobs by path for now",
+            project.display()
+        );
+    }
+    let script: Vec<Action> = match &args.script {
+        Some(text) => text
+            .split(',')
+            .filter(|s| !s.trim().is_empty())
+            .map(|name| {
+                Action::parse(name.trim())
+                    .with_context(|| format!("--script: `{name}` is not an action"))
+            })
+            .collect::<Result<_>>()?,
+        None => Vec::new(),
+    };
+    let mut app = App::open(paths.clone(), theme);
+    let mut measure = Measure {
+        workload: paths.iter().map(|p| p.display().to_string()).collect(),
+        ..Measure::default()
+    };
+    let outcome = match &args.headless {
+        Some(size) => {
+            let (w, h) = size
+                .split_once('x')
+                .and_then(|(w, h)| Some((w.parse::<u16>().ok()?, h.parse::<u16>().ok()?)))
+                .context("--headless takes WxH")?;
+            let mut terminal = Terminal::new(TestBackend::new(w, h))?;
+            let outcome = run_loop(
+                &mut terminal,
+                &mut app,
+                script,
+                args.frames,
+                &mut measure,
+                true,
+            );
+            if args.dump {
+                for line in mantra_tui::screen_lines(terminal.backend().buffer()) {
+                    println!("{line}");
+                }
+            }
+            outcome
+        }
+        None => {
+            if !io::stdout().is_terminal() {
+                anyhow::bail!("stdout is not a terminal; use --headless WxH for an off-screen run");
+            }
+            let _guard = TerminalGuard::enter()?;
+            let mut terminal = Terminal::new(CrosstermBackend::new(io::stdout()))?;
+            run_loop(
+                &mut terminal,
+                &mut app,
+                script,
+                args.frames,
+                &mut measure,
+                false,
+            )
+        }
+    };
+    if let Some(path) = &args.measure {
+        let mut report = measure.summary();
+        report["frames_detail"] = serde_json::to_value(&measure.frames)?;
+        std::fs::write(path, serde_json::to_vec_pretty(&report)?)
+            .with_context(|| format!("write {}", path.display()))?;
+    }
+    outcome
+}
+
+fn run_loop<B: Backend>(
+    terminal: &mut Terminal<B>,
+    app: &mut App,
+    script: Vec<Action>,
+    frames: Option<usize>,
+    measure: &mut Measure,
+    headless: bool,
+) -> Result<()>
+where
+    B::Error: std::error::Error + Send + Sync + 'static,
+{
+    let mut script = script.into_iter();
+    let mut drawn = 0usize;
+    let mut previous: Option<ratatui::buffer::Buffer> = None;
+    let size = terminal.size()?;
+    measure.terminal_columns = size.width;
+    measure.terminal_rows = size.height;
+    app.handle(Action::Resize(size.width, size.height));
+    loop {
+        if app.quit || frames.is_some_and(|n| drawn >= n) {
+            break;
+        }
+        let mut watch = Stopwatch::start();
+        let action_name;
+        if app.dirty {
+            action_name = "draw".to_string();
+        } else {
+            let action = match script.next() {
+                Some(action) => Some(action),
+                None if headless => {
+                    if frames.is_none() {
+                        break;
+                    }
+                    Some(Action::Tick)
+                }
+                None => {
+                    if event::poll(Duration::from_millis(50))? {
+                        mantra_tui::keys::action_for(event::read()?)
+                    } else {
+                        Some(Action::Tick)
+                    }
+                }
+            };
+            let Some(action) = action else { continue };
+            action_name = format!("{action:?}");
+            let was_tick = action == Action::Tick;
+            app.handle(action);
+            if was_tick && !app.dirty {
+                measure.idle();
+                continue;
+            }
+        }
+        let handle = watch.lap();
+        if !app.dirty {
+            continue;
+        }
+        terminal.draw(|frame| app.render(frame))?;
+        let draw = watch.lap();
+        let changed = if headless {
+            let current = terminal.current_buffer_mut().clone();
+            let count = previous
+                .as_ref()
+                .map(|p| {
+                    current
+                        .content()
+                        .iter()
+                        .zip(p.content().iter())
+                        .filter(|(a, b)| a != b)
+                        .count()
+                })
+                .unwrap_or(current.content().len());
+            previous = Some(current);
+            Some(count)
+        } else {
+            None
+        };
+        measure.record(&action_name, handle, draw, changed);
+        drawn += 1;
+    }
+    Ok(())
+}

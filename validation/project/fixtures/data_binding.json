@@ -1,0 +1,14 @@
+{
+  "agent": {
+    "frontend": "mantra"
+  },
+  "data_id": "data:4ab8c481e80a6c86a90539cfc41f9afdfd4d76c1227849446541ec7b95f2dc86",
+  "kind": "binding_profile",
+  "payload": {
+    "algorithm": "sha256",
+    "hex": "02d351c538ae18fd972d5d2a35e3f94eff3ab86d87295ac0229b02b7004bd3ca",
+    "size_bytes": 50
+  },
+  "recorded_at": "2026-10-17T12:00:00Z",
+  "schema_version": "mantra.data-artifact/v1alpha1"
+}

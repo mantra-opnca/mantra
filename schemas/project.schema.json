@@ -1,0 +1,60 @@
+{
+  "$defs": {
+    "StoreDeclaration": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Objects and manifests under the project directory.",
+          "properties": {
+            "kind": {
+              "const": "local",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.project/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "`project.json`: written once at `init`, never changed.",
+  "properties": {
+    "created_at": {
+      "description": "RFC 3339 UTC.",
+      "type": "string"
+    },
+    "layout_version": {
+      "format": "uint32",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "name": {
+      "type": "string"
+    },
+    "project_id": {
+      "description": "An occurrence id for the project itself: `proj-<yyyymmdd>-<hhmmss>-<4 hex>`, in the job\nid's form.",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.project/v1alpha1"
+    },
+    "store": {
+      "$ref": "#/$defs/StoreDeclaration"
+    }
+  },
+  "required": [
+    "schema_version",
+    "project_id",
+    "name",
+    "created_at",
+    "layout_version",
+    "store"
+  ],
+  "title": "MANTRA project",
+  "type": "object"
+}

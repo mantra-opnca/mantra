@@ -1,0 +1,269 @@
+{
+  "$defs": {
+    "Axis": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "scale": {
+          "$ref": "#/$defs/AxisScale",
+          "default": "linear"
+        },
+        "unit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "label"
+      ],
+      "type": "object"
+    },
+    "AxisScale": {
+      "enum": [
+        "linear",
+        "log10"
+      ],
+      "type": "string"
+    },
+    "Band": {
+      "additionalProperties": false,
+      "description": "An uncertainty band around a series, with the definition the values carry.",
+      "properties": {
+        "definition": {
+          "description": "`95% interval from the reported covariance`, ... — never a bare number.",
+          "type": "string"
+        },
+        "lower": {
+          "items": {
+            "$ref": "#/$defs/Point"
+          },
+          "type": "array"
+        },
+        "upper": {
+          "items": {
+            "$ref": "#/$defs/Point"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "definition",
+        "lower",
+        "upper"
+      ],
+      "type": "object"
+    },
+    "Marker": {
+      "enum": [
+        "point",
+        "line",
+        "tick",
+        "bar"
+      ],
+      "type": "string"
+    },
+    "PlotKind": {
+      "oneOf": [
+        {
+          "enum": [
+            "scatter",
+            "line",
+            "bar"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "timeline",
+          "description": "Markers along one axis: an event timeline.",
+          "type": "string"
+        },
+        {
+          "const": "spectrum",
+          "description": "Sorted values, as an eigenvalue spectrum.",
+          "type": "string"
+        }
+      ]
+    },
+    "PlotProvenance": {
+      "additionalProperties": false,
+      "description": "What the data came from, so an exported plot still says what it shows.",
+      "properties": {
+        "bundle_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "events_fingerprint": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "model_semantic_hash": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "run_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "subject": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "Point": {
+      "additionalProperties": false,
+      "properties": {
+        "x": {
+          "format": "double",
+          "type": "number"
+        },
+        "y": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "type": "object"
+    },
+    "Series": {
+      "additionalProperties": false,
+      "properties": {
+        "labels": {
+          "description": "One label per point, where a point has one (a subject id, a record's source row).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "marker": {
+          "$ref": "#/$defs/Marker",
+          "default": "point"
+        },
+        "name": {
+          "type": "string"
+        },
+        "points": {
+          "items": {
+            "$ref": "#/$defs/Point"
+          },
+          "type": "array"
+        },
+        "role": {
+          "$ref": "#/$defs/SeriesRole"
+        },
+        "uncertainty": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Band"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "role",
+        "points"
+      ],
+      "type": "object"
+    },
+    "SeriesRole": {
+      "description": "What a series stands for. A renderer maps the role to one glyph everywhere: `↑` dose,\n`○` observed, `△` censored, `✕` excluded, `□` missing, `◇` aggregate.",
+      "oneOf": [
+        {
+          "enum": [
+            "observed",
+            "predicted",
+            "censored",
+            "excluded",
+            "missing",
+            "aggregate",
+            "dose",
+            "reset",
+            "iteration",
+            "eigenvalue",
+            "other"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "event",
+          "description": "A series event or covariate value: no state action.",
+          "type": "string"
+        },
+        {
+          "const": "rejected_iteration",
+          "description": "An iteration whose step was rejected.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.plot-spec/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "kind": {
+      "$ref": "#/$defs/PlotKind"
+    },
+    "notes": {
+      "description": "Facts the renderer prints beside the plot (`3 missing records not drawn`).",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "provenance": {
+      "$ref": "#/$defs/PlotProvenance",
+      "default": {}
+    },
+    "schema_version": {
+      "const": "mantra.plot-spec/v1alpha1"
+    },
+    "series": {
+      "items": {
+        "$ref": "#/$defs/Series"
+      },
+      "type": "array"
+    },
+    "title": {
+      "type": "string"
+    },
+    "x": {
+      "$ref": "#/$defs/Axis"
+    },
+    "y": {
+      "$ref": "#/$defs/Axis"
+    }
+  },
+  "required": [
+    "schema_version",
+    "title",
+    "kind",
+    "x",
+    "y",
+    "series"
+  ],
+  "title": "MANTRA plot specification",
+  "type": "object"
+}

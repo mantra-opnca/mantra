@@ -1,0 +1,45 @@
+ mantra ui │ run-20261016045547 · fit trace                                                                                          v0.1.0
+┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│>                                                                                 ←→ cursor · o observations · t timeline · f fit · l log │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+┌ RUNS ──────────── 1 of 1 ┐┌ FIT TRACE · LAPLACECONTINUOUS ────────────────────────────────────────┐┌ DETAILS ──────── run-20261016045547 ┐
+│▸ 001 ✓ completed         ││─ objective (7)  ─ gradient norm (7)                                   ││── GENERAL                           │
+│      run-2026101…  bundle││                       ⢸                                               ││name           run-20261016045547    │
+│                          ││⢳⡀                     ⢸                                               ││kind           bundle                │
+│                          ││ ⢷⡀                    ⢸                                               ││execution      ✓ completed           │
+│                          ││ ⠈⡞⡄                   ⢸                                               ││path                                 │
+│                          ││  ⠘⡜⢄                  ⢸                                               ││validation/run-bundle/golden_bundle  │
+│                          ││   ⠱⡈⢆                 ⢸                                               ││── CURSOR                            │
+│                          ││    ⢣⠈⢢                ⢸                                               ││series         objective             │
+│                          ││     ⢇ ⢣               ⢸                                               ││x              2.0000                │
+│                          ││     ⠈⡆ ⠱⡀             ⢸                                               ││y              -32.5880              │
+│                          ││      ⠘⡄ ⠱⡀            ⢸                                               ││record         iteration 2           │
+│                          ││       ⠱⡀ ⠘⡄           ⢸                                               ││command        fit                   │
+│                          ││        ⢣  ⠘⠤⣀⡀        ⢸                                               ││created        2026-10-16T04:55:47Z  │
+│                          ││         ⢇    ⠈⠉⠑⠒⠤⢄⣀⡀ ⢸                                               ││engine         0.1.0                 │
+│                          ││         ⠈⡆          ⠈⠉⢺⢄                                              ││── VERIFICATION                      │
+│                          ││          ⠘⡄           ⢸ ⠣⡀                                            ││bundle         ✓ valid               │
+│                          ││           ⠱⡀          ⢸  ⠈⠢⡀                                          ││files          9 verified            │
+│                          ││            ⠑⠢⣀        ⢸    ⠑⢄                                         ││── FIT                               │
+│                          ││               ⠑⠢⣀     ⢸      ⠑⡄                                       ││objective      LaplaceContinuous     │
+│                          ││                  ⠉⠢⢄  ⢸       ⠈⠢⡀                                     ││convergence    ✓ converged           │
+│                          ││                     ⠉⠢⢼⡀        ⠈⢆                                    ││value          -32.9843              │
+│                          ││                       ⢸⠈⠉⠑⠒⠤⠤⣀⡀   ⠑⠒⠤⠤⣀⣀⡀                             ││iterations     7 (0 rejected)        │
+│                          ││                       ⢸       ⠈⠉⠒⠒⠤⠤⠤⠤⠤⠤⢌⣉⣉⣒⣒⣤⣤⣤⣤⣤⣤⣤⣄⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀││gradient norm  4.519e-8              │
+│                          ││                       ⢸                                               ││optimizer                            │
+│                          ││iteration 0 objective: -32.9843 … -28.9346 · gradient norm: 4.5… 6.0000││riemannian_trust_region_product_manif│
+│                          │└───────────────────────────────────────────────────────────────────────┘│old                                  │
+│                          │┌ EVENTS ─────────────────────────────────────────────────── 72 records ┐│subjects       8 evaluated, 0 failed │
+│                          ││subject      time      state        value               endpoint row   ││of 8                                 │
+│                          ││simple-01    0         ↑ dose       100.0                        0     ││── PARAMETERS                        │
+│                          ││simple-01    0.2500    ○ observed   0.8792                       1     ││name             estimate     rse%   │
+│                          ││simple-01    0.5000    ○ observed   1.6591                       2     ││unit                                 │
+│                          ││simple-01    1.0000    ○ observed   2.4800                       3     ││CL                 4.0267      4.2   │
+│                          ││simple-01    2.0000    ○ observed   3.0082                       4     ││L/h                                  │
+│                          ││simple-01    4.0000    ○ observed   2.2819                       5     ││V                 17.9310      5.5  L│
+│                          ││simple-01    8.0000    ○ observed   1.1878                       6     ││Ka                 1.0512     10.3   │
+│                          ││simple-01    12.0000   ○ observed   0.5874                       7     ││1/h                                  │
+│                          ││simple-01    24.0000   ○ observed   0.0669                       8     ││SIGMA_ADD          0.0258     24.7   │
+│                          ││simple-02    0         ↑ dose       100.0                        9     ││mg/L                                 │
+└──────────────────────────┘└───────────────────────────────────────────────────────────────────────┘└─────────────────────────────────────┘
+ q quit │ ? help │ Ctrl+P palette │ Tab panel │ ↑↓ navigate │ Enter select                                                 plot: fit trace

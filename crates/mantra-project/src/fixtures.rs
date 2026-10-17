@@ -1,0 +1,464 @@
+//! The Stage 0 contract fixtures (`validation/project/fixtures/`), built from the repository's
+//! committed inputs so every id and digest in them is real. `examples/write_fixtures.rs` writes
+//! them and `tests/contract.rs` holds the committed files to what this produces.
+
+use crate::fingerprint::{analysis_fingerprint, ResolvedAnalysis};
+use crate::identity::Digest;
+use crate::manifests::*;
+use crate::provenance::{Capture, ComposedSource, Derivation};
+use crate::run_record::RunRecord;
+use crate::step::*;
+use mantra_interop::bundle::{BundleEnvironment, RunBundleManifest, RunBundleStatus};
+use mantra_jobs::progress_event::{EventKind, Status};
+use mantra_jobs::{
+    ExitOutcome, JobExit, JobId, JobRequest, JobResult, JobState, JobSupervisorRecord,
+    LastProgress, ProjectBinding, Submitter, JOB_EXIT_SCHEMA, JOB_REQUEST_SCHEMA,
+    JOB_SUPERVISOR_SCHEMA,
+};
+use serde::Serialize;
+use std::collections::BTreeMap;
+use std::path::Path;
+
+/// The committed inputs the fixtures are built from, relative to the repository root.
+pub const MODEL_INPUT: &str = "fixtures/one_compartment_oral.model.json";
+pub const EVENTS_INPUT: &str = "fixtures/one_compartment_oral.events.json";
+pub const GOLDEN_MANIFEST: &str = "validation/run-bundle/golden_bundle/manifest.json";
+/// Where the fixtures live.
+pub const FIXTURES_DIR: &str = "validation/project/fixtures";
+
+const RECORDED_AT: &str = "2026-10-17T12:00:00Z";
+const ENGINE_VERSION: &str = env!("CARGO_PKG_VERSION");
+
+fn agent() -> Agent {
+    Agent {
+        frontend: "mantra".into(),
+        user: None,
+    }
+}
+
+fn environment() -> BundleEnvironment {
+    BundleEnvironment {
+        os: "macos".into(),
+        arch: "aarch64".into(),
+        rustc_version: "rustc 1.98.0".into(),
+        cli_args: vec![
+            "mantra".into(),
+            "fit".into(),
+            "/project/objects/sha256/ab/abcd.json".into(),
+        ],
+        git_commit: None,
+        frontend: None,
+    }
+}
+
+fn value<T: Serialize>(v: &T) -> serde_json::Value {
+    serde_json::to_value(v).expect("fixture serializes")
+}
+
+/// Every fixture, by file name under `FIXTURES_DIR`, in a stable order. `root` is the
+/// repository root the inputs are read from.
+pub fn stage0_fixtures(root: &Path) -> Result<Vec<(String, serde_json::Value)>, String> {
+    let model_bytes = std::fs::read(root.join(MODEL_INPUT)).map_err(|e| e.to_string())?;
+    let events_bytes = std::fs::read(root.join(EVENTS_INPUT)).map_err(|e| e.to_string())?;
+    let manifest_bytes = std::fs::read(root.join(GOLDEN_MANIFEST)).map_err(|e| e.to_string())?;
+    let package = mantra_model::load_model_package(&model_bytes)
+        .map_err(|e| e.to_string())?
+        .package;
+    let events = mantra_data::load_event_document(&events_bytes)
+        .map_err(|e| e.to_string())?
+        .document;
+    let manifest: RunBundleManifest =
+        serde_json::from_slice(&manifest_bytes).map_err(|e| e.to_string())?;
+
+    let model_entry = ModelEntry {
+        digest: Digest::of_bytes(&model_bytes),
+        model_id: package.scientific_model.id.0.clone(),
+        semantic_hash: package.semantic_hash().map_err(|e| e.to_string())?,
+        package_hash: package.package_hash().map_err(|e| e.to_string())?,
+        schema_version: package.schema_version.clone(),
+    };
+    let revision =
+        |derivation: Derivation, capture: Capture, note: &str| -> Result<ModelRevision, String> {
+            ModelRevision {
+                schema_version: MODEL_REVISION_SCHEMA.into(),
+                revision_id: String::new(),
+                model: model_entry.clone(),
+                derivation,
+                capture,
+                recorded_at: RECORDED_AT.into(),
+                agent: agent(),
+                note: Some(note.into()),
+            }
+            .with_id()
+        };
+    let root_revision = revision(
+        Derivation::Created,
+        Capture::Recorded,
+        "a one-compartment oral root",
+    )?;
+    let transformed = revision(
+        Derivation::TransformedFrom {
+            source: root_revision.revision_id.clone(),
+            operation: Some(
+                serde_json::json!({"kind": "set_initial", "parameter": "CL", "value": 2.5}),
+            ),
+            diff: None,
+        },
+        Capture::Recorded,
+        "the same bytes recorded again as a transform: another revision, one object",
+    )?;
+    let second_root = revision(
+        Derivation::Created,
+        Capture::Asserted,
+        "an independent discovery of the same model bytes: its own root, no merged history",
+    )?;
+    let composed = revision(
+        Derivation::ComposedFrom {
+            sources: vec![
+                ComposedSource {
+                    source: root_revision.revision_id.clone(),
+                    components: vec!["central".into()],
+                    mappings: BTreeMap::new(),
+                },
+                ComposedSource {
+                    source: second_root.revision_id.clone(),
+                    components: vec!["absorption".into()],
+                    mappings: BTreeMap::from([("ka".to_string(), "ka_oral".to_string())]),
+                },
+            ],
+        },
+        Capture::Recorded,
+        "composed from two revisions with explicit component mappings; no single parent is invented",
+    )?;
+    let imported = revision(
+        Derivation::ImportedFrom {
+            source_digest: Digest::of_bytes(b"run1.mod").hex,
+            adapter: "mantra-pharmpy".into(),
+            certificate_digest: None,
+        },
+        Capture::Unknown,
+        "imported from an external source with unknown ancestry",
+    )?;
+
+    let source_csv = DataArtifact {
+        schema_version: DATA_ARTIFACT_SCHEMA.into(),
+        data_id: String::new(),
+        kind: DataKind::SourceCsv,
+        payload: Digest::of_bytes(b"ID,TIME,DV\n1,0,.\n"),
+        events: None,
+        derived_from: None,
+        recorded_at: RECORDED_AT.into(),
+        agent: agent(),
+    }
+    .with_id()?;
+    let binding = DataArtifact {
+        schema_version: DATA_ARTIFACT_SCHEMA.into(),
+        data_id: String::new(),
+        kind: DataKind::BindingProfile,
+        payload: Digest::of_bytes(b"{\"schema_version\": \"mantra.data-binding/v1alpha2\"}"),
+        events: None,
+        derived_from: None,
+        recorded_at: RECORDED_AT.into(),
+        agent: agent(),
+    }
+    .with_id()?;
+    let report = DataArtifact {
+        schema_version: DATA_ARTIFACT_SCHEMA.into(),
+        data_id: String::new(),
+        kind: DataKind::BindingReport,
+        payload: Digest::of_bytes(b"{\"schema_version\": \"mantra.data-binding-report/v1alpha2\"}"),
+        events: None,
+        derived_from: None,
+        recorded_at: RECORDED_AT.into(),
+        agent: agent(),
+    }
+    .with_id()?;
+    let subjects: std::collections::BTreeSet<&str> = events
+        .records
+        .iter()
+        .map(|r| r.subject.0.as_str())
+        .collect();
+    let canonical = DataArtifact {
+        schema_version: DATA_ARTIFACT_SCHEMA.into(),
+        data_id: String::new(),
+        kind: DataKind::CanonicalEvents,
+        payload: Digest::of_bytes(&events_bytes),
+        events: Some(EventsSummary {
+            schema_version: events.schema_version.clone(),
+            record_count: events.records.len() as u64,
+            subject_count: subjects.len() as u64,
+            semantic_fingerprint: mantra_data::semantic_fingerprint(&events)
+                .map_err(|e| e.to_string())?,
+        }),
+        derived_from: Some(DataDerivation {
+            source: source_csv.data_id.clone(),
+            binding: binding.data_id.clone(),
+            report: report.data_id.clone(),
+        }),
+        recorded_at: RECORDED_AT.into(),
+        agent: agent(),
+    }
+    .with_id()?;
+    let view = DataView {
+        schema_version: DATA_VIEW_SCHEMA.into(),
+        view_id: String::new(),
+        source: canonical.data_id.clone(),
+        selection: Selection::Whole,
+        effective: EffectiveData {
+            digest: canonical.payload.clone(),
+            record_count: events.records.len() as u64,
+            subject_count: subjects.len() as u64,
+        },
+    }
+    .with_id()?;
+
+    let policy_bytes = b"{\"eta_tolerance\": 1e-5, \"num_threads\": 4}".to_vec();
+    let policy_digest = Digest::of_bytes(&policy_bytes);
+    let resolved = ResolvedAnalysis {
+        command: "fit".into(),
+        model_digest: model_entry.digest.clone(),
+        model_semantic_hash: model_entry.semantic_hash.clone(),
+        view_id: view.view_id.clone(),
+        effective_events_digest: canonical.payload.clone(),
+        requests: BTreeMap::new(),
+        runtime_policy: serde_json::from_slice(&policy_bytes).map_err(|e| e.to_string())?,
+        arguments: BTreeMap::from([
+            ("optimizer".to_string(), serde_json::json!("rtr")),
+            ("max_iterations".to_string(), serde_json::json!(30)),
+            ("verbosity".to_string(), serde_json::json!("verbose")),
+        ]),
+        engine_version: ENGINE_VERSION.into(),
+        schema_versions: BTreeMap::from([
+            ("model".to_string(), package.schema_version.clone()),
+            ("events".to_string(), events.schema_version.clone()),
+        ]),
+    }
+    .normalized();
+    let analysis = Analysis {
+        schema_version: ANALYSIS_SCHEMA.into(),
+        analysis_id: String::new(),
+        command: "fit".into(),
+        model: root_revision.revision_id.clone(),
+        data: view.view_id.clone(),
+        requests: BTreeMap::new(),
+        runtime_policy: policy_digest.clone(),
+        arguments: resolved.arguments.clone(),
+        fingerprint: analysis_fingerprint(&resolved)?,
+        engine_version: ENGINE_VERSION.into(),
+    }
+    .with_id()?;
+
+    let job_id = JobId::parse("fit-20261017-141832-9c3f")?;
+    let run = RunRecord::from_bundle_manifest(&manifest, job_id.as_str());
+    let attempt = |id: &str,
+                   state: JobState,
+                   exit: Option<ExitOutcome>,
+                   status: Option<RunBundleStatus>,
+                   run_id: Option<String>| Attempt {
+        schema_version: ATTEMPT_SCHEMA.into(),
+        attempt_id: id.into(),
+        analysis_id: analysis.analysis_id.clone(),
+        fingerprint: analysis.fingerprint.clone(),
+        job: Some(AttemptJob {
+            job_id: id.into(),
+            jobs_root: JobsRootKind::Project,
+        }),
+        execution: ExecutionRecord {
+            state,
+            started_at: Some("2026-10-17T14:18:33Z".into()),
+            ended_at: Some("2026-10-17T14:30:00Z".into()),
+            exit,
+        },
+        environment: environment(),
+        runtime: RuntimeRecord {
+            num_threads: Some(4),
+            lanes: None,
+        },
+        scientific_status: status,
+        warnings_count: 0,
+        failures_count: 0,
+        run_id,
+        reused_from: None,
+    };
+    let completed = attempt(
+        job_id.as_str(),
+        JobState::Completed,
+        Some(ExitOutcome::Exited { code: 0 }),
+        Some(RunBundleStatus::Success),
+        Some(run.run_id.clone()),
+    );
+    let failed = attempt(
+        "fit-20261017-150000-0a1b",
+        JobState::Failed,
+        Some(ExitOutcome::Exited { code: 1 }),
+        None,
+        None,
+    );
+    let cancelled = attempt(
+        "fit-20261017-151500-7e2d",
+        JobState::Cancelled,
+        Some(ExitOutcome::Signaled { signal: 15 }),
+        None,
+        None,
+    );
+
+    let step = StepDescriptor {
+        schema_version: STEP_SCHEMA.into(),
+        project: StepProject {
+            project_id: "proj-20261017-120000-1a2b".into(),
+            name: "warfarin-population".into(),
+        },
+        resolver: Resolver::Relative {
+            path: "../../..".into(),
+        },
+        origin: StepOrigin {
+            revision_id: root_revision.revision_id.clone(),
+            view_id: view.view_id.clone(),
+            analysis_id: Some(analysis.analysis_id.clone()),
+            attempt_id: Some(job_id.as_str().into()),
+            external: Some(ExternalStep {
+                manager: "improve".into(),
+                project_id: Some("IMP-42".into()),
+                step_id: Some("step-001".into()),
+            }),
+        },
+        inputs: StepInputs {
+            model: "model.json".into(),
+            analysis: "analysis.json".into(),
+            runtime_policy: "runtime-policy.json".into(),
+        },
+    };
+    let receipt = StepReceipt {
+        schema_version: STEP_RECEIPT_SCHEMA.into(),
+        project_id: "proj-20261017-120000-1a2b".into(),
+        attempt_id: "fit-20261017-160000-c4d5".into(),
+        analysis_id: analysis.analysis_id.clone(),
+        revision_id: transformed.revision_id.clone(),
+        disposition: StepInputDisposition::NewRevision,
+        submitted_at: "2026-10-17T16:00:00Z".into(),
+        job_dir: "jobs/fit-20261017-160000-c4d5".into(),
+    };
+
+    let project = Project {
+        schema_version: PROJECT_SCHEMA.into(),
+        project_id: "proj-20261017-120000-1a2b".into(),
+        name: "warfarin-population".into(),
+        created_at: RECORDED_AT.into(),
+        layout_version: crate::layout::LAYOUT_VERSION,
+        store: StoreDeclaration::Local,
+    };
+    let refs = ProjectRefs {
+        schema_version: PROJECT_REFS_SCHEMA.into(),
+        generation: 3,
+        refs: BTreeMap::from([
+            (
+                "base".to_string(),
+                RefTarget {
+                    kind: RefKind::Revision,
+                    id: root_revision.revision_id.clone(),
+                },
+            ),
+            (
+                "two-compartment".to_string(),
+                RefTarget {
+                    kind: RefKind::Revision,
+                    id: transformed.revision_id.clone(),
+                },
+            ),
+            (
+                "trial-cut-1".to_string(),
+                RefTarget {
+                    kind: RefKind::View,
+                    id: view.view_id.clone(),
+                },
+            ),
+            (
+                "selected-for-report".to_string(),
+                RefTarget {
+                    kind: RefKind::Attempt,
+                    id: job_id.as_str().into(),
+                },
+            ),
+        ]),
+    };
+
+    let request = JobRequest {
+        schema_version: JOB_REQUEST_SCHEMA.into(),
+        job_id: job_id.clone(),
+        created_at: "2026-10-17T14:18:32Z".into(),
+        argv: vec![
+            "mantra".into(),
+            "fit".into(),
+            "/project/objects/sha256/ab/abcd.json".into(),
+            "/project/objects/sha256/cd/cdef.json".into(),
+            "--max-iterations".into(),
+            "30".into(),
+        ],
+        cwd: "/project/steps/step-001/source".into(),
+        result: JobResult::Bundle {
+            path: "/project/jobs/fit-20261017-141832-9c3f/bundle".into(),
+        },
+        submitted_by: Submitter {
+            frontend: "mantra-ui".into(),
+            pid: 4242,
+            hostname: "node07".into(),
+        },
+        project: Some(ProjectBinding {
+            root: "/project".into(),
+            analysis_id: analysis.analysis_id.clone(),
+        }),
+    };
+    let supervisor = JobSupervisorRecord {
+        schema_version: JOB_SUPERVISOR_SCHEMA.into(),
+        supervisor_pid: 4243,
+        child_pid: 4244,
+        child_pgid: Some(4244),
+        started_at: "2026-10-17T14:18:33Z".into(),
+        hostname: "node07".into(),
+        mantra_version: ENGINE_VERSION.into(),
+    };
+    let exit = JobExit {
+        schema_version: JOB_EXIT_SCHEMA.into(),
+        ended_at: "2026-10-17T14:30:00Z".into(),
+        outcome: ExitOutcome::Exited { code: 0 },
+        cancelled: false,
+        result_present: true,
+        last_progress: Some(LastProgress {
+            status: Status::Completed,
+            sequence: 212,
+            event: EventKind::RunCompleted,
+        }),
+    };
+
+    Ok(vec![
+        ("project.json".into(), value(&project)),
+        ("refs.json".into(), value(&refs)),
+        ("revision_root.json".into(), value(&root_revision)),
+        ("revision_transformed.json".into(), value(&transformed)),
+        ("revision_second_root.json".into(), value(&second_root)),
+        ("revision_composed.json".into(), value(&composed)),
+        ("revision_imported.json".into(), value(&imported)),
+        ("data_source.json".into(), value(&source_csv)),
+        ("data_binding.json".into(), value(&binding)),
+        ("data_binding_report.json".into(), value(&report)),
+        ("data_events.json".into(), value(&canonical)),
+        ("view_whole.json".into(), value(&view)),
+        ("analysis_fit.json".into(), value(&analysis)),
+        ("attempt_completed.json".into(), value(&completed)),
+        ("attempt_failed.json".into(), value(&failed)),
+        ("attempt_cancelled.json".into(), value(&cancelled)),
+        ("run_record_from_golden_bundle.json".into(), value(&run)),
+        ("step.json".into(), value(&step)),
+        ("step_receipt.json".into(), value(&receipt)),
+        ("jobs/request.json".into(), value(&request)),
+        ("jobs/supervisor.json".into(), value(&supervisor)),
+        ("jobs/exit.json".into(), value(&exit)),
+    ])
+}
+
+/// The bytes a fixture file holds: pretty JSON with a trailing newline.
+pub fn fixture_bytes(value: &serde_json::Value) -> Vec<u8> {
+    let mut bytes = serde_json::to_vec_pretty(value).expect("fixture serializes");
+    bytes.push(b'\n');
+    bytes
+}

@@ -1,0 +1,142 @@
+# The terminal workspace (`mantra ui`)
+
+Issue #189, Stage 0: the interaction and rendering prototype. `mantra ui PATH...` execs the
+`mantra-ui` executable (`crates/mantra-tui`) found at `MANTRA_UI`, beside the `mantra` binary, or
+on `PATH`; `cargo build -p mantra-tui` makes it. It is a Rust executable, not part of the R
+package: `mantra-tui` depends on the CLI library, never the reverse, and `command_spec()` marks
+`ui` interactive so the R generator writes no `mantra_ui()`
+(`the_cli_library_depends_on_no_terminal_ui_crate`,
+`command_spec_marks_ui_interactive_and_hides_hidden_commands`).
+
+The workspace reads artifacts and shows them. It changes nothing scientific, and it is not a
+result: every number on screen is one the CLI wrote, with the record states, denominators and
+names it carries.
+
+## What it opens
+
+Paths on the command line or `open PATH` in the palette, in any mix, nothing registered anywhere:
+
+- a run bundle directory (`manifest.json`), verified on opening with `verify_run_bundle`; an
+  invalid one is listed with its verification errors and still opens what reads;
+- a model package followed by its events document;
+- a fit result written with `--output`;
+- a progress stream (`.jsonl`) or a job directory (`request.json`), tailed live;
+- a directory holding bundles or jobs one level down (a jobs root, `--jobs-root`);
+- `--project DIR` is reserved for the project store of issue #274, Stage 1.
+
+A bundle is self-contained, so one moved elsewhere opens where it is; `refresh` re-reads every
+opened path after an edit outside the workspace. This is the owner's requirement that the
+workspace serve one-off and shifting runs as well as projects.
+
+## The frame
+
+```text
+ mantra ui │ <artifact> · <view>                                          v0.1.0
+┌───────────────────────────────────────────────────────────────────────────────┐
+│> <palette>                                   <context actions when unfocused> │
+│  1 command    description (argument)         <ranked suggestions when focused>│
+└───────────────────────────────────────────────────────────────────────────────┘
+┌ RUNS ─────────┐┌ <PLOT> ───────────────────────────┐┌ DETAILS ──────────────┐
+│ 001 ✓ completed││ legend: ○ observed (12) △ censored│── General              │
+│     <name>     ││   <braille canvas>                │name       ...          │
+│                ││ x 0 … 288 h   y 0.0 … 3.0 mg/L    │── Fit                  │
+│                │└───────────────────────────────────┘│objective  Laplace...   │
+│                │┌ EVENTS ───────────────────────────┐│── Parameters           │
+│                ││ subject time state value ...      ││                        │
+└───────────────┘└───────────────────────────────────┘└───────────────────────┘
+ q quit │ ? help │ Ctrl+P palette │ Tab panel │ ↑↓ navigate │ Enter select   <status>
+```
+
+- The **palette** is always visible, directly under the header. Focused, it drops a ranked list
+  of commands below the input (`nucleo` fuzzy matching, available commands first, an exact word
+  first of all); unfocused, its right side shows the focused panel's keys. A command that cannot
+  run says why, in the list and in the status line.
+- The **body** is three columns at 100 columns or more (runs 20%, main 52%, inspector 28%); below
+  that, one column showing the focused panel. The main column is a plot over a strip: the event
+  table, or on the monitor the progress records.
+- The **footer** is the key hints and, at the right, the last status message.
+- **Panels** have single-line borders, an uppercase title at the top left, context at the top
+  right, and the accent colour on the focused one.
+
+## Colour, glyphs, words
+
+One accent (cyan) for focus and selection. Four state colours, each always beside a glyph and a
+word: `✓ completed` (green), `△ partial` or `△ warning` (yellow), `✕ failed` or `✕ invalid`
+(red), `↻ running` (blue). No background is painted; the terminal's own stays (`--theme dark`
+and `light` are the same tokens, `none` no colour, `ascii` no colour and ASCII glyphs). With
+`NO_COLOR` or `TERM=dumb` nothing is coloured and every state is still a glyph and a word; in a
+locale without UTF-8 the glyphs are ASCII (`+ completed`, `! warning`, `x failed`, `~ running`,
+`| dose`, `o observed`, `^ censored`, `x excluded`, `# missing`).
+
+One legend everywhere, from `mantra_plot::SeriesRole`: `↑` dose, `○` observed, `△` censored,
+`✕` excluded, `□` missing, `◇` aggregate, `↺` reset. The event table and every plot use the same
+glyph for the same state, and the states are never merged.
+
+## Plots
+
+A plot is a `mantra.plot-spec/v1alpha1` (`crates/mantra-plot`): data plus what it is, so the
+terminal renderer and a raster renderer (issue #87) draw the same thing. The terminal renderer
+(`views/plot.rs`) draws lines on a braille canvas and markers as their glyphs, prints the axis
+ranges and units under the canvas, keeps a cursor (`←`/`→`, `[`/`]`) whose exact point shows in
+the inspector, and names what it could not show: points off a log axis, markers thinned to the
+columns available (extrema kept), the last N iterations of a long feed. Views in Stage 0:
+
+- **observations**: observed, censored (at their limit), excluded (at the value they kept) and
+  aggregate records against time, and the selected subject's individual prediction from the
+  fit's population evaluation; missing records are counted in a note;
+- **timeline**: every record of the subject as a marker on the time axis;
+- **fit** (the trace): objective and gradient norm per outer iteration, each on its own scale
+  (the ranges are printed), rejected steps marked;
+- **monitor**: the phase stepper (`✓ LOAD ── ✓ COMPILE ── ● FIT ── ○ …`), the trace from the
+  feed, the progress records (sequence, time, iteration, `step accepted`/`step rejected` with the
+  rejection's name), and an inspector that keeps **execution state** (`↻ running`, iteration,
+  elapsed, phase) apart from **scientific state** (`△ not yet converged`, objective, gradient
+  norm, last step) and lists artifacts as pending until `artifact_written`. Job controls arrive
+  with the job layer (Stage 2); the panel says so.
+
+Scientific names stay scientific: the objective by its name (`LaplaceContinuous`,
+`AdaptiveGaussHermiteContinuous (n = 3)`), convergence as `converged`, `converged at the noise
+floor` or `not converged` (never `yes`), an uncertainty report as `qualified` or `not qualified`
+with its metric outcome, warnings as the CLI's own (boundary diagnostics, the conditional-Hessian
+audit, compilation notices), failed subjects in their denominator (`8 evaluated, 0 failed of 8`).
+
+## Keys and commands
+
+`Tab`/`Shift+Tab` cycle palette → runs → plot → events → details; `Esc` returns to the palette
+without clearing it (in the palette, `Esc` clears, then leaves). `↑↓`/`j k` move in a list,
+`Enter` selects (a run's details, a record's subject), `←→` move the plot cursor, `n`/`p` the
+subject, `o`/`t`/`f` the view, `l` the log axis, `/` opens a run search, `r` re-reads, `?` help,
+`q` or `Ctrl+C` quit. The commands are `open`, `refresh`, `runs`, `events`, `plot
+observations|timeline|fit`, `details`, `monitor`, `subject ID|next|prev|all`, `log`, `search
+TEXT`, `help`, `quit` (`crates/mantra-tui/src/command.rs`). A paste is one action.
+
+## Implementation
+
+`ratatui 0.30` and `crossterm 0.29`, `nucleo-matcher 0.3` for the palette. No runtime, no
+thread: the main loop polls input with a 50 ms timeout, ticks the feeds, and draws only when the
+state changed (`App::dirty`), so an idle workspace redraws nothing. The terminal is put back on
+drop and from the panic hook first. `ratatui-image` is evaluated as the transport for rendered
+figures and is not wired in Stage 0: there is no rasterizer to transport yet (issue #87), and the
+portable views are the ones the workspace must stand on.
+
+Modules: `app` (state and actions), `command` (registry and palette), `open` (what is opened,
+through `mantra-api` only), `views/{runs,events,plot,details,monitor}`, `theme`, `layout`,
+`keys`, `measure`. The library is driven by the tests on a `TestBackend`
+(`crates/mantra-tui/tests/interaction.rs`): the palette stays while focus moves, focus cycles
+and `Esc` keeps the text, a 40×12 terminal collapses without panicking and 200×60 restores the
+columns, every record state has its word and glyph under both themes, the plain theme paints no
+colour, a tampered bundle is listed invalid with the file named, an unavailable command gives
+its reason, a feed drives the monitor to its outcome, execution state and scientific state are
+separate, a Unicode subject id keeps the columns, a paste is one action, and the three plots
+render with a cursor.
+
+## Measurements and the compatibility matrix
+
+`just tui-stage0-measure` runs the workspace off-screen (`--headless 140x45 --script ...
+--measure`) over three declared workloads and renders `validation/tui/README.md` from the
+report: handle-plus-draw latency per action (p50, p99), redraws, idle ticks that drew nothing,
+cells changed per redraw. An off-screen run has no terminal bytes; the cells changed are what a
+diff-writing backend sends. The interactive checks (resize, paste, Ctrl-C, a forced panic) are
+listed on that page with the terminals they were tried in; the declared matrix is macOS
+Terminal.app, iTerm2, kitty and tmux over ssh, with Linux terminals expected to behave the same
+and Windows untried.

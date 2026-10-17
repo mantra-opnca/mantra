@@ -1,0 +1,14 @@
+{
+  "agent": {
+    "frontend": "mantra"
+  },
+  "data_id": "data:126e98501d346c924c672081a1ef6eec7ebafa9732753ac8d766e09c0621ff9a",
+  "kind": "source_csv",
+  "payload": {
+    "algorithm": "sha256",
+    "hex": "a72e735f2feceb6dd5d6090d48bc1ae21631221429a552b13a75c5276ff9004f",
+    "size_bytes": 17
+  },
+  "recorded_at": "2026-10-17T12:00:00Z",
+  "schema_version": "mantra.data-artifact/v1alpha1"
+}

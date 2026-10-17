@@ -1,0 +1,175 @@
+{
+  "$defs": {
+    "EventKind": {
+      "description": "What happened.",
+      "oneOf": [
+        {
+          "enum": [
+            "run_started",
+            "phase_started",
+            "phase_completed",
+            "artifact_written",
+            "run_completed",
+            "run_failed"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "progress",
+          "description": "A coalesced count of completed tasks.",
+          "type": "string"
+        },
+        {
+          "const": "fit_iteration",
+          "description": "A coalesced snapshot of a finalized optimizer iteration.",
+          "type": "string"
+        },
+        {
+          "const": "warning_summary",
+          "description": "Counts of the warnings the run gave, with bounded representatives.",
+          "type": "string"
+        },
+        {
+          "const": "run_partial",
+          "description": "The run finished and wrote its result, but the result records captured failures.",
+          "type": "string"
+        }
+      ]
+    },
+    "ExitOutcome": {
+      "description": "How the command ended.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "code": {
+              "format": "int32",
+              "type": "integer"
+            },
+            "kind": {
+              "const": "exited",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "code"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "signaled",
+              "type": "string"
+            },
+            "signal": {
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "signal"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Written by an explicit reconcile, never by a reader: the supervisor died without an exit\nrecord and the reason the reconciler gives is kept.",
+          "properties": {
+            "kind": {
+              "const": "lost",
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "reason"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "LastProgress": {
+      "additionalProperties": false,
+      "description": "The last event the supervisor saw on the live feed when the command ended.",
+      "properties": {
+        "event": {
+          "$ref": "#/$defs/EventKind"
+        },
+        "sequence": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "status": {
+          "$ref": "#/$defs/Status"
+        }
+      },
+      "required": [
+        "status",
+        "sequence",
+        "event"
+      ],
+      "type": "object"
+    },
+    "Status": {
+      "description": "The run's state as of the event.",
+      "enum": [
+        "running",
+        "completed",
+        "partial",
+        "failed"
+      ],
+      "type": "string"
+    }
+  },
+  "$id": "mantra.job-exit/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "`exit.json`: written last, once, by the supervisor (or by a reconcile, as `lost`).",
+  "properties": {
+    "cancelled": {
+      "description": "A cancellation was requested before the command ended.",
+      "type": "boolean"
+    },
+    "ended_at": {
+      "description": "RFC 3339 UTC.",
+      "type": "string"
+    },
+    "last_progress": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/LastProgress"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "outcome": {
+      "$ref": "#/$defs/ExitOutcome"
+    },
+    "result_present": {
+      "description": "The request's result path existed when the command ended.",
+      "type": "boolean"
+    },
+    "schema_version": {
+      "const": "mantra.job-exit/v1alpha1"
+    }
+  },
+  "required": [
+    "schema_version",
+    "ended_at",
+    "outcome",
+    "cancelled",
+    "result_present"
+  ],
+  "title": "MANTRA job exit record",
+  "type": "object"
+}

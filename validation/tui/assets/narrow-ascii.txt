@@ -1,0 +1,20 @@
+ mantra ui | run-20261016045547 - observations       v0.1.0
+┌──────────────────────────────────────────────────────────┐
+│> left/right cursor - o observations - t timeline - f fit │
+└──────────────────────────────────────────────────────────┘
+┌ OBSERVATIONS · LAPLACECONTINUOUS ────────────────────────┐
+│o observed (64)                                           │
+│•o  o    o                                                │
+│oo  o    o                                                │
+│oo       o        o                                       │
+│o                 o         o                            o│
+│•                                                         │
+│Time 0.2500 h Observation 0.0013 … 4.6834 mg/L … 24.0000 h│
+└──────────────────────────────────────────────────────────┘
+┌ EVENTS ────────────────────────────────────── 72 records ┐
+│subject    time      state      value      endpoint row   │
+│simple-01  0         | dose     100.0               0     │
+│simple-01  0.2500    o observed 0.8792              1     │
+│simple-01  0.5000    o observed 1.6591              2     │
+└──────────────────────────────────────────────────────────┘
+ q quit | ? help | Ctrl+P palette | Tab panel | up/down navi

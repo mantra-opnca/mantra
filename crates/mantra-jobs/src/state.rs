@@ -1,0 +1,181 @@
+//! A job's state, read from the files its directory holds.
+
+use crate::record::{
+    ExitOutcome, JobExit, JobRequest, JobSupervisorRecord, CANCEL_FILE, EXIT_FILE, REQUEST_FILE,
+    SUPERVISOR_FILE,
+};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use std::fs;
+use std::path::Path;
+
+/// What a job directory holds, as far as it was read.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct JobFiles {
+    pub request: Option<JobRequest>,
+    pub supervisor: Option<JobSupervisorRecord>,
+    pub exit: Option<JobExit>,
+    /// Whether the supervisor process is alive, where that could be asked; `None` where the
+    /// host cannot say (another host's pid, a platform without the probe).
+    pub supervisor_alive: Option<bool>,
+    pub cancel_requested: bool,
+    /// Files present that could not be parsed, by name and error.
+    pub unreadable: Vec<(String, String)>,
+}
+
+/// The execution state. It is never the scientific status: a `completed` job's result still
+/// says whether its fit converged, and a `partial` one still holds every captured failure.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum JobState {
+    /// `request.json` only: the supervisor has not started the command.
+    Submitted,
+    /// The supervisor record is present, no exit record, and the supervisor is alive.
+    Running,
+    /// Running, with a cancellation requested that has not yet ended the command.
+    Cancelling,
+    /// Exit 0 and the live feed ended in `run_completed`.
+    Completed,
+    /// Exit 0 and the live feed ended in `run_partial`: the result records captured failures.
+    Partial,
+    /// A non-zero exit, a signal that was not a cancellation, or a feed that ended in
+    /// `run_failed`.
+    Failed,
+    /// Ended after a cancellation request.
+    Cancelled,
+    /// A supervisor record with no exit record, and the supervisor is dead or cannot be asked:
+    /// a crash, a power loss, another host. Never coerced to success or failure.
+    Unknown,
+}
+
+impl JobState {
+    pub fn word(self) -> &'static str {
+        match self {
+            Self::Submitted => "submitted",
+            Self::Running => "running",
+            Self::Cancelling => "cancelling",
+            Self::Completed => "completed",
+            Self::Partial => "partial",
+            Self::Failed => "failed",
+            Self::Cancelled => "cancelled",
+            Self::Unknown => "unknown",
+        }
+    }
+
+    /// The command has ended, one way or another.
+    pub fn is_terminal(self) -> bool {
+        matches!(
+            self,
+            Self::Completed | Self::Partial | Self::Failed | Self::Cancelled
+        )
+    }
+}
+
+/// The state the files imply. Pure: every input is in `files`.
+pub fn job_state(files: &JobFiles) -> JobState {
+    use crate::progress_event::Status;
+    if let Some(exit) = &files.exit {
+        if exit.cancelled {
+            return JobState::Cancelled;
+        }
+        return match &exit.outcome {
+            ExitOutcome::Exited { code: 0 } => {
+                match exit.last_progress.as_ref().map(|p| p.status) {
+                    Some(Status::Completed) => JobState::Completed,
+                    Some(Status::Partial) => JobState::Partial,
+                    // A zero exit whose feed did not end in a completed run is not a success.
+                    Some(Status::Failed) | Some(Status::Running) | None => JobState::Failed,
+                }
+            }
+            ExitOutcome::Exited { .. } | ExitOutcome::Signaled { .. } => JobState::Failed,
+            ExitOutcome::Lost { .. } => JobState::Unknown,
+        };
+    }
+    if files.supervisor.is_some() {
+        return match files.supervisor_alive {
+            Some(true) if files.cancel_requested => JobState::Cancelling,
+            Some(true) => JobState::Running,
+            Some(false) | None => JobState::Unknown,
+        };
+    }
+    JobState::Submitted
+}
+
+impl JobFiles {
+    /// Reads a job directory. A missing file is absent, an unparsable one is named in
+    /// `unreadable` and treated as absent for the state (so a half-written `exit.json` reads as
+    /// unknown, never as a success).
+    pub fn read(dir: &Path) -> Self {
+        let mut files = Self::default();
+        fn load<T: for<'de> Deserialize<'de>>(
+            dir: &Path,
+            name: &str,
+            unreadable: &mut Vec<(String, String)>,
+        ) -> Option<T> {
+            let path = dir.join(name);
+            let bytes = fs::read(&path).ok()?;
+            match serde_json::from_slice(&bytes) {
+                Ok(value) => Some(value),
+                Err(error) => {
+                    unreadable.push((name.to_string(), error.to_string()));
+                    None
+                }
+            }
+        }
+        files.request = load(dir, REQUEST_FILE, &mut files.unreadable);
+        files.supervisor = load(dir, SUPERVISOR_FILE, &mut files.unreadable);
+        files.exit = load(dir, EXIT_FILE, &mut files.unreadable);
+        files.cancel_requested = dir.join(CANCEL_FILE).exists();
+        files.supervisor_alive = files
+            .supervisor
+            .as_ref()
+            .and_then(|record| process_alive(record.supervisor_pid, &record.hostname));
+        files
+    }
+}
+
+/// Whether `pid` is alive on this host; `None` when the record names another host or the
+/// platform has no probe. A pid that was reused by another process reads as alive; that
+/// refinement (comparing the process start time) is a later stage's.
+pub fn process_alive(pid: u32, hostname: &str) -> Option<bool> {
+    if hostname != local_hostname() {
+        return None;
+    }
+    alive(pid)
+}
+
+#[cfg(unix)]
+fn alive(pid: u32) -> Option<bool> {
+    // SAFETY: kill with signal 0 performs no action beyond the permission and existence check.
+    let result = unsafe { libc::kill(pid as libc::pid_t, 0) };
+    if result == 0 {
+        return Some(true);
+    }
+    match std::io::Error::last_os_error().raw_os_error() {
+        Some(libc::ESRCH) => Some(false),
+        // The process exists but is another user's.
+        Some(libc::EPERM) => Some(true),
+        _ => None,
+    }
+}
+
+#[cfg(not(unix))]
+fn alive(_pid: u32) -> Option<bool> {
+    None
+}
+
+/// The host's name as the records store it.
+pub fn local_hostname() -> String {
+    #[cfg(unix)]
+    {
+        let mut buffer = [0u8; 256];
+        // SAFETY: the buffer is valid for its length; gethostname NUL-terminates within it.
+        let result =
+            unsafe { libc::gethostname(buffer.as_mut_ptr() as *mut libc::c_char, buffer.len()) };
+        if result == 0 {
+            let end = buffer.iter().position(|&b| b == 0).unwrap_or(buffer.len());
+            return String::from_utf8_lossy(&buffer[..end]).into_owned();
+        }
+    }
+    std::env::var("HOSTNAME").unwrap_or_else(|_| "localhost".to_string())
+}

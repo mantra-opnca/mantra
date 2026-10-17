@@ -1,0 +1,321 @@
+{
+  "$defs": {
+    "Agent": {
+      "additionalProperties": false,
+      "description": "Who recorded a manifest.",
+      "properties": {
+        "frontend": {
+          "description": "`mantra`, `mantra-ui`, `mantra-r`, an adapter.",
+          "type": "string"
+        },
+        "user": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "frontend"
+      ],
+      "type": "object"
+    },
+    "Capture": {
+      "description": "Whether the relationship was captured by MANTRA as it happened, asserted by a person, or\nis unknown history (a plain copy, an externally edited file).",
+      "enum": [
+        "recorded",
+        "asserted",
+        "unknown"
+      ],
+      "type": "string"
+    },
+    "ComposedSource": {
+      "additionalProperties": false,
+      "description": "A component taken from a source revision in a composition.",
+      "properties": {
+        "components": {
+          "description": "Component ids taken from the source.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "mappings": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Symbol and parameter renames, source name to composite name.",
+          "type": "object"
+        },
+        "source": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "components"
+      ],
+      "type": "object"
+    },
+    "Derivation": {
+      "description": "The derivation of a revision. `used`/`generated` are implicit in attempts, and\n`compared_with`/`selected_by` belong to comparisons and decisions (Stage 2), not here: a\ncomparison is an assessment, never an ancestry.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A new root. No ancestor is invented.",
+          "properties": {
+            "kind": {
+              "const": "created",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A declared edit of one revision.",
+          "properties": {
+            "diff": {
+              "description": "A structural diff from the source, where one was computed."
+            },
+            "kind": {
+              "const": "transformed_from",
+              "type": "string"
+            },
+            "operation": {
+              "description": "The operation, where it was authored through a transformation API."
+            },
+            "source": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "source"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Components taken from several revisions.",
+          "properties": {
+            "kind": {
+              "const": "composed_from",
+              "type": "string"
+            },
+            "sources": {
+              "items": {
+                "$ref": "#/$defs/ComposedSource"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "sources"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Estimates copied from an attempt under a declared transfer; not structural descent.",
+          "properties": {
+            "attempt": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "initialized_from",
+              "type": "string"
+            },
+            "transfer": {
+              "$ref": "#/$defs/ParameterTransfer"
+            }
+          },
+          "required": [
+            "kind",
+            "attempt",
+            "transfer"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "External work brought in through an adapter.",
+          "properties": {
+            "adapter": {
+              "type": "string"
+            },
+            "certificate_digest": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "kind": {
+              "const": "imported_from",
+              "type": "string"
+            },
+            "source_digest": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "source_digest",
+            "adapter"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A human assertion or a literature reference: not an executable dependency.",
+          "properties": {
+            "assertion": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "inspired_by",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "assertion"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Digest": {
+      "additionalProperties": false,
+      "description": "Byte identity: the algorithm-qualified digest and length of exact stored content. The hex is\nwhat `mantra_interop::bundle::compute_sha256` gives for the same bytes.",
+      "properties": {
+        "algorithm": {
+          "description": "Always `sha256` in this version.",
+          "type": "string"
+        },
+        "hex": {
+          "type": "string"
+        },
+        "size_bytes": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "algorithm",
+        "hex",
+        "size_bytes"
+      ],
+      "type": "object"
+    },
+    "ModelEntry": {
+      "additionalProperties": false,
+      "description": "The model a revision materializes: the complete package, by digest and by the two scientific\nhashes `mantra-model` defines.",
+      "properties": {
+        "digest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "model_id": {
+          "type": "string"
+        },
+        "package_hash": {
+          "type": "string"
+        },
+        "schema_version": {
+          "description": "The package's `schema_version`.",
+          "type": "string"
+        },
+        "semantic_hash": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "digest",
+        "model_id",
+        "semantic_hash",
+        "package_hash",
+        "schema_version"
+      ],
+      "type": "object"
+    },
+    "ParameterTransfer": {
+      "additionalProperties": false,
+      "description": "What a parameter transfer took from a run.",
+      "properties": {
+        "chart": {
+          "description": "The chart the values are written in.",
+          "type": "string"
+        },
+        "parameters": {
+          "description": "Parameter ids actually copied.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "unmatched": {
+          "description": "What was done with a parameter of the new model the source did not have.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "parameters",
+        "chart",
+        "unmatched"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.model-revision/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "`manifests/revisions/<id>.json`: a complete, validated model package plus the derivation that\nproduced it. It opens without its ancestors: the digest is the whole model.",
+  "properties": {
+    "agent": {
+      "$ref": "#/$defs/Agent"
+    },
+    "capture": {
+      "$ref": "#/$defs/Capture"
+    },
+    "derivation": {
+      "$ref": "#/$defs/Derivation"
+    },
+    "model": {
+      "$ref": "#/$defs/ModelEntry"
+    },
+    "note": {
+      "description": "A free note. Organizational labels are refs, not here.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "recorded_at": {
+      "description": "RFC 3339 UTC.",
+      "type": "string"
+    },
+    "revision_id": {
+      "description": "`rev:<64 hex>`, the content id of this manifest without this field.",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.model-revision/v1alpha1"
+    }
+  },
+  "required": [
+    "schema_version",
+    "revision_id",
+    "model",
+    "derivation",
+    "capture",
+    "recorded_at",
+    "agent"
+  ],
+  "title": "MANTRA model revision",
+  "type": "object"
+}

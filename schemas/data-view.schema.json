@@ -1,0 +1,103 @@
+{
+  "$defs": {
+    "Digest": {
+      "additionalProperties": false,
+      "description": "Byte identity: the algorithm-qualified digest and length of exact stored content. The hex is\nwhat `mantra_interop::bundle::compute_sha256` gives for the same bytes.",
+      "properties": {
+        "algorithm": {
+          "description": "Always `sha256` in this version.",
+          "type": "string"
+        },
+        "hex": {
+          "type": "string"
+        },
+        "size_bytes": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "algorithm",
+        "hex",
+        "size_bytes"
+      ],
+      "type": "object"
+    },
+    "EffectiveData": {
+      "additionalProperties": false,
+      "description": "The dataset a view resolves to.",
+      "properties": {
+        "digest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "record_count": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subject_count": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "digest",
+        "record_count",
+        "subject_count"
+      ],
+      "type": "object"
+    },
+    "Selection": {
+      "description": "How a view selects from its source. `whole` is the only selection in this version; the\nothers are reserved names, each a Stage 1 or later contract with its own resolution rule.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "whole",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.data-view/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "`manifests/views/<id>.json`: a source artifact plus a selection, resolved to an exact\neffective dataset.",
+  "properties": {
+    "effective": {
+      "$ref": "#/$defs/EffectiveData"
+    },
+    "schema_version": {
+      "const": "mantra.data-view/v1alpha1"
+    },
+    "selection": {
+      "$ref": "#/$defs/Selection"
+    },
+    "source": {
+      "description": "A `data_id` of kind `canonical_events`.",
+      "type": "string"
+    },
+    "view_id": {
+      "description": "`view:<64 hex>`.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "view_id",
+    "source",
+    "selection",
+    "effective"
+  ],
+  "title": "MANTRA data view",
+  "type": "object"
+}

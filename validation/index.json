@@ -636,6 +636,12 @@
     "runs": "`just validation` runs the deterministic representation benchmark and its verification (also `just higher-order-dual-scaling`); profiles on demand (`just profile-large-scale`, `just profile-optimizer-scaling-tier4`, `just profile-parallel-closure`)"
   },
   {
+    "dir": "project",
+    "evidence": "The project contract's fixtures (issue #274, Stage 0): revisions with every derivation kind, data artifacts and a view, an analysis with its fingerprint, completed, failed and cancelled attempts, the golden bundle as a run record, a copyable step and its receipt, the three job records and a plot spec; each validated against its generated schema and held to the generator.",
+    "tier": "tests",
+    "runs": "`cargo test -p mantra-project --test contract`, `cargo test -p mantra-jobs`, `cargo test -p mantra-plot` and `just schemas-check` (in `just check`); `just project-fixtures` rewrites the fixtures"
+  },
+  {
     "dir": "r_cli_parity",
     "evidence": "R and CLI produce the same reports and run bundles (issue #43, G1 criterion 12): every subcommand but `schema` run through the R package and the binary with the same arguments, compared byte for byte.",
     "tier": "on demand",
@@ -712,6 +718,12 @@
     "evidence": "Time-to-event families and censoring direction (issue #82, stage 4): hazard `f/S` from the production expressions vs closed forms, model survival vs Kaplan-Meier of production-simulated right-censored data (DKW bound, an inverted-direction control, two independent KM implementations), censored fraction vs `S(c)`, interval-censored contributions, and right-censored recovery; generated tables and figures.",
     "tier": "every commit",
     "runs": "Tests every commit (`cargo test -p mantra-fit --test tte_validation`); tables and figures in `just validation`"
+  },
+  {
+    "dir": "tui",
+    "evidence": "The terminal workspace prototype (issue #189, Stage 0): headless interaction tests, off-screen latency, redraw and memory measurements over declared workloads, text screenshots and the interactive terminal matrix.",
+    "tier": "on demand",
+    "runs": "`cargo test -p mantra-tui --test interaction` (in `just check`); `just tui-stage0-measure` writes the report and renders this page"
   },
   {
     "dir": "uncertainty_failure",

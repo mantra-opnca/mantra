@@ -1,0 +1,102 @@
+{
+  "$defs": {
+    "Digest": {
+      "additionalProperties": false,
+      "description": "Byte identity: the algorithm-qualified digest and length of exact stored content. The hex is\nwhat `mantra_interop::bundle::compute_sha256` gives for the same bytes.",
+      "properties": {
+        "algorithm": {
+          "description": "Always `sha256` in this version.",
+          "type": "string"
+        },
+        "hex": {
+          "type": "string"
+        },
+        "size_bytes": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "algorithm",
+        "hex",
+        "size_bytes"
+      ],
+      "type": "object"
+    },
+    "RequestRef": {
+      "additionalProperties": false,
+      "description": "A request document an analysis uses, by role.",
+      "properties": {
+        "digest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "schema_version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "digest",
+        "schema_version"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.analysis/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "`manifests/analyses/<id>.json`: exact resolved execution inputs. Defaults are resolved and\nnames are pinned before this is written; the fingerprint is `fingerprint::analysis_fingerprint`.",
+  "properties": {
+    "analysis_id": {
+      "description": "`an:<64 hex>`.",
+      "type": "string"
+    },
+    "arguments": {
+      "additionalProperties": true,
+      "description": "Resolved command arguments after defaults, flag name to value, with no presentation\nflag.",
+      "type": "object"
+    },
+    "command": {
+      "description": "The subcommand (`fit`, `simulate`, ...).",
+      "type": "string"
+    },
+    "data": {
+      "type": "string"
+    },
+    "engine_version": {
+      "type": "string"
+    },
+    "fingerprint": {
+      "description": "`afp1:<64 hex>`.",
+      "type": "string"
+    },
+    "model": {
+      "type": "string"
+    },
+    "requests": {
+      "additionalProperties": {
+        "$ref": "#/$defs/RequestRef"
+      },
+      "description": "Request documents by role (`held`, `uncertainty`, `metrics`, `output_trace`, ...).",
+      "type": "object"
+    },
+    "runtime_policy": {
+      "$ref": "#/$defs/Digest"
+    },
+    "schema_version": {
+      "const": "mantra.analysis/v1alpha1"
+    }
+  },
+  "required": [
+    "schema_version",
+    "analysis_id",
+    "command",
+    "model",
+    "data",
+    "runtime_policy",
+    "fingerprint",
+    "engine_version"
+  ],
+  "title": "MANTRA analysis specification",
+  "type": "object"
+}

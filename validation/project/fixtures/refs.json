@@ -1,0 +1,22 @@
+{
+  "generation": 3,
+  "refs": {
+    "base": {
+      "id": "rev:7f64507299a324c502397aa57f6331c72c17f0629b20df0505107c3e8cc56762",
+      "kind": "revision"
+    },
+    "selected-for-report": {
+      "id": "fit-20261017-141832-9c3f",
+      "kind": "attempt"
+    },
+    "trial-cut-1": {
+      "id": "view:8b72ac5bab924142c0a4a781dff07d96ebc3bd936e14823e6dafd669ea2ffe9c",
+      "kind": "view"
+    },
+    "two-compartment": {
+      "id": "rev:9e26aa4a727528dc4d0d9e888c7c354fc66d44ce8636c7e4cca250fef94f6c03",
+      "kind": "revision"
+    }
+  },
+  "schema_version": "mantra.project-refs/v1alpha1"
+}

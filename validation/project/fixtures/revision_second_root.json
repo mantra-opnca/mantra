@@ -1,0 +1,24 @@
+{
+  "agent": {
+    "frontend": "mantra"
+  },
+  "capture": "asserted",
+  "derivation": {
+    "kind": "created"
+  },
+  "model": {
+    "digest": {
+      "algorithm": "sha256",
+      "hex": "ab7ec2e111bb95a647de3333ed6d823407e40b00811280ceb1391dd2caa30a1f",
+      "size_bytes": 1976
+    },
+    "model_id": "oral-one-compartment",
+    "package_hash": "a3cb38d3cb186ca4217ef2983b271eadd426f16332654ccd3f00f4ac75ed71ef",
+    "schema_version": "mantra.model-package/v1alpha5",
+    "semantic_hash": "0b1283cddfbd40ca7e1e6af1db24ca3fb6d5887995dac9872a9fff8463876285"
+  },
+  "note": "an independent discovery of the same model bytes: its own root, no merged history",
+  "recorded_at": "2026-10-17T12:00:00Z",
+  "revision_id": "rev:ad735c592d543200697e82f03139491e010f979ddb2082dc8fabcf4d218e36fa",
+  "schema_version": "mantra.model-revision/v1alpha1"
+}

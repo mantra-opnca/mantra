@@ -1,0 +1,18 @@
+{
+  "analysis_id": "an:971b7b959e60f6268c0f8c537fc74384ebcfa6269d5529b09e141ae1a8e3bbe3",
+  "arguments": {
+    "max_iterations": 30,
+    "optimizer": "rtr"
+  },
+  "command": "fit",
+  "data": "view:8b72ac5bab924142c0a4a781dff07d96ebc3bd936e14823e6dafd669ea2ffe9c",
+  "engine_version": "0.1.0",
+  "fingerprint": "afp1:71f12ab6ab7735f773e2b79061b808f9cf2cf7c92f2059499e35cdd9e7412ae5",
+  "model": "rev:7f64507299a324c502397aa57f6331c72c17f0629b20df0505107c3e8cc56762",
+  "runtime_policy": {
+    "algorithm": "sha256",
+    "hex": "c38a8398ae24876793928a469ca3f6960fe57447feb3c3ef2750816bf9a7bccf",
+    "size_bytes": 41
+  },
+  "schema_version": "mantra.analysis/v1alpha1"
+}

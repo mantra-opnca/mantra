@@ -1,0 +1,195 @@
+{
+  "$defs": {
+    "ExternalStep": {
+      "additionalProperties": false,
+      "description": "The manager's own identifiers, kept namespaced beside MANTRA's.",
+      "properties": {
+        "manager": {
+          "type": "string"
+        },
+        "project_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "step_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "manager"
+      ],
+      "type": "object"
+    },
+    "Resolver": {
+      "description": "How a step finds its project store. A locator, never identity: an author's absolute path\nis not baked into anything scientific, and a directory is never bound to a store by its\nname alone.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A path relative to the step's `source/` directory (`../../..` for the standard layout).",
+          "properties": {
+            "kind": {
+              "const": "relative",
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "path"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An environment variable holding the project root.",
+          "properties": {
+            "kind": {
+              "const": "env",
+              "type": "string"
+            },
+            "var": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "var"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A named entry in the user's resolver configuration (staged or remote execution).",
+          "properties": {
+            "kind": {
+              "const": "configured",
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "name"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "StepInputs": {
+      "additionalProperties": false,
+      "description": "The editable files beside `step.json`, by name.",
+      "properties": {
+        "analysis": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "runtime_policy": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "model",
+        "analysis",
+        "runtime_policy"
+      ],
+      "type": "object"
+    },
+    "StepOrigin": {
+      "additionalProperties": false,
+      "description": "The last recorded source this step's inputs were refreshed from. Pinned ids, so a copy made\nlater starts from the intended revision.",
+      "properties": {
+        "analysis_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "attempt_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "external": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExternalStep"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "revision_id": {
+          "type": "string"
+        },
+        "view_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "revision_id",
+        "view_id"
+      ],
+      "type": "object"
+    },
+    "StepProject": {
+      "additionalProperties": false,
+      "description": "The identity of the project a step belongs to.",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "project_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.step/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "`source/step.json`. By contract it holds no attempt id, submission token, result or\ncompletion marker: a copy of the source directory is a new piece of work, not a record of\nthe old one.",
+  "properties": {
+    "inputs": {
+      "$ref": "#/$defs/StepInputs"
+    },
+    "origin": {
+      "$ref": "#/$defs/StepOrigin"
+    },
+    "project": {
+      "$ref": "#/$defs/StepProject"
+    },
+    "resolver": {
+      "$ref": "#/$defs/Resolver"
+    },
+    "schema_version": {
+      "const": "mantra.step/v1alpha1"
+    }
+  },
+  "required": [
+    "schema_version",
+    "project",
+    "resolver",
+    "origin",
+    "inputs"
+  ],
+  "title": "MANTRA copyable step descriptor",
+  "type": "object"
+}

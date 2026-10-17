@@ -1,0 +1,26 @@
+{
+  "agent": {
+    "frontend": "mantra"
+  },
+  "capture": "unknown",
+  "derivation": {
+    "adapter": "mantra-pharmpy",
+    "kind": "imported_from",
+    "source_digest": "7fc2cd9a31f33e0aaeadf0fec1e8da3491fa945b09fa67b3337e5cfca1f37ad5"
+  },
+  "model": {
+    "digest": {
+      "algorithm": "sha256",
+      "hex": "ab7ec2e111bb95a647de3333ed6d823407e40b00811280ceb1391dd2caa30a1f",
+      "size_bytes": 1976
+    },
+    "model_id": "oral-one-compartment",
+    "package_hash": "a3cb38d3cb186ca4217ef2983b271eadd426f16332654ccd3f00f4ac75ed71ef",
+    "schema_version": "mantra.model-package/v1alpha5",
+    "semantic_hash": "0b1283cddfbd40ca7e1e6af1db24ca3fb6d5887995dac9872a9fff8463876285"
+  },
+  "note": "imported from an external source with unknown ancestry",
+  "recorded_at": "2026-10-17T12:00:00Z",
+  "revision_id": "rev:caa88f94392f31c35a80d5b3b189aca3a908d69bb161647f6cf878c241a7d263",
+  "schema_version": "mantra.model-revision/v1alpha1"
+}

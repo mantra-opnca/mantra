@@ -1,0 +1,118 @@
+{
+  "artifacts": [
+    {
+      "digest": {
+        "algorithm": "sha256",
+        "hex": "d80faa0453b0edc837631330122cd847a9fcf91603e45354cb03a39583b2741e",
+        "size_bytes": 138671
+      },
+      "kind": "fit_estimates",
+      "name": "estimates",
+      "path": "estimates.json"
+    },
+    {
+      "digest": {
+        "algorithm": "sha256",
+        "hex": "f5eff1f0d56802b66a02071bc7a76c4c0bab8a0f53cd0010876902b14fc479d9",
+        "size_bytes": 215
+      },
+      "kind": "fit_configuration",
+      "name": "configuration",
+      "path": "configuration.json"
+    },
+    {
+      "digest": {
+        "algorithm": "sha256",
+        "hex": "846c098169df44642e38ec166ce83388f7c6b7aa4c4c29a8124d4770be2fd5da",
+        "size_bytes": 21716
+      },
+      "kind": "population_evaluation",
+      "name": "subject-results",
+      "path": "subject-results.json"
+    },
+    {
+      "digest": {
+        "algorithm": "sha256",
+        "hex": "afa1ad84a1981265bcd582e9c41e423c3f72a3b513129db80481302cc9822b33",
+        "size_bytes": 48292
+      },
+      "kind": "population_diagnostics",
+      "name": "diagnostics",
+      "path": "diagnostics.json"
+    },
+    {
+      "digest": {
+        "algorithm": "sha256",
+        "hex": "ec741ebf9e2e926f859f36c1a67c58995fdaf7f92a2feb484bac5b4ff39efbfa",
+        "size_bytes": 372
+      },
+      "kind": "parameter_uncertainty_request",
+      "name": "uncertainty-request",
+      "path": "uncertainty-request.json"
+    },
+    {
+      "digest": {
+        "algorithm": "sha256",
+        "hex": "baa198ecd14e34438cef522b028e503f6ef1b869e1ce6a2038d9f779ae939bed",
+        "size_bytes": 53288
+      },
+      "kind": "parameter_uncertainty_report",
+      "name": "parameter-uncertainty",
+      "path": "parameter-uncertainty.json"
+    }
+  ],
+  "attempt_id": "fit-20261017-141832-9c3f",
+  "bundle_id": "run-20261016045547",
+  "command": "fit",
+  "created_at": "2026-10-16T04:55:47Z",
+  "engine_version": "0.1.0",
+  "environment": {
+    "arch": "aarch64",
+    "cli_args": [
+      "./target/release/mantra",
+      "fit",
+      "validation/basic/fixtures/simple_initial.model.json",
+      "validation/basic/fixtures/simple_population.events.json",
+      "--max-iterations",
+      "30",
+      "--overwrite",
+      "--bundle",
+      "validation/run-bundle/golden_bundle"
+    ],
+    "os": "macos",
+    "rustc_version": "rustc 1.98.0"
+  },
+  "events": {
+    "digest": {
+      "algorithm": "sha256",
+      "hex": "4205ec0acebe71c745c9585b44ebac0124232468fcd00965319b692e5fb16fcf",
+      "size_bytes": 12042
+    },
+    "path": "events.json",
+    "record_count": 72,
+    "subject_count": 8
+  },
+  "failures_count": 0,
+  "model": {
+    "digest": {
+      "algorithm": "sha256",
+      "hex": "5cb22e4caa296baf543bf11abb608111ec7c843ac77777fb0abe0a239ae6dbc2",
+      "size_bytes": 3536
+    },
+    "model_id": "simple-population-initial",
+    "path": "model/package.json",
+    "semantic_hash": "1cf2752ef0b4c8e8aefaf6d31242561bb24c2b34407953bf79d76cfe77e6d8e9"
+  },
+  "run_id": "run-run-20261016045547",
+  "runtime_policy": {
+    "digest": {
+      "algorithm": "sha256",
+      "hex": "50271b81bc4ab969ebeb79ed0715bf3da3667b138a4ba9d8d40157942da7ba4a",
+      "size_bytes": 591
+    },
+    "path": "runtime-policy.json"
+  },
+  "schema_version": "mantra.run-record/v1alpha1",
+  "status": "success",
+  "warnings_count": 0
+}

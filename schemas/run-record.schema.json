@@ -1,0 +1,365 @@
+{
+  "$defs": {
+    "BundleEnvironment": {
+      "additionalProperties": false,
+      "description": "Execution environment capturing OS, hardware architecture, toolchain, and CLI arguments.",
+      "properties": {
+        "arch": {
+          "type": "string"
+        },
+        "cli_args": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "frontend": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BundleFrontend"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The language binding a run was started from (issue #43), when it was not the `mantra`\nbinary: `cli_args` is then the command line the binding ran, which the binary given the\nsame arguments runs the same way. Absent for a CLI run, so a CLI bundle is unchanged."
+        },
+        "git_commit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "os": {
+          "type": "string"
+        },
+        "rustc_version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "os",
+        "arch",
+        "rustc_version",
+        "cli_args"
+      ],
+      "type": "object"
+    },
+    "BundleFrontend": {
+      "additionalProperties": false,
+      "description": "A language binding that started a run (issue #43).",
+      "properties": {
+        "call": {
+          "description": "The call made in the binding's language, as it rendered it.",
+          "type": "string"
+        },
+        "name": {
+          "description": "The binding, such as `mantra-r`.",
+          "type": "string"
+        },
+        "version": {
+          "description": "The binding's own version.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version",
+        "call"
+      ],
+      "type": "object"
+    },
+    "CompilationNotice": {
+      "additionalProperties": false,
+      "description": "What compilation decided about how a model executes that is not written in the model: the\nmodel is allowed to run, but by a different algorithm from the one its kind usually uses.",
+      "properties": {
+        "authored_kind": {
+          "description": "The authored component kind.",
+          "type": "string"
+        },
+        "code": {
+          "$ref": "#/$defs/CompilationNoticeCode"
+        },
+        "component_id": {
+          "description": "The authored component's id.",
+          "type": "string"
+        },
+        "peripheral_count": {
+          "description": "The number of reversible peripherals of a `mammillary_linear` component.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "reason": {
+          "type": "string"
+        },
+        "resolved_backend": {
+          "$ref": "#/$defs/ExecutionBackend"
+        }
+      },
+      "required": [
+        "code",
+        "component_id",
+        "authored_kind",
+        "resolved_backend",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "CompilationNoticeCode": {
+      "description": "The stable code of a [`CompilationNotice`].",
+      "oneOf": [
+        {
+          "const": "inferred_matrix_exponential_backend",
+          "description": "A `mammillary_linear` component with more peripherals than the analytical kernel solves\nexecutes on the matrix-exponential backend.",
+          "type": "string"
+        },
+        {
+          "const": "proved_affine_matrix_exponential_backend",
+          "description": "A `generic_ode` component compilation proved affine in its state executes on the\nmatrix-exponential backend instead of the integrator (issue #139).",
+          "type": "string"
+        },
+        {
+          "const": "proved_affine_kept_on_integrator",
+          "description": "A `generic_ode` component compilation proved affine in its state is still integrated, for\nthe reason the notice gives (issue #139).",
+          "type": "string"
+        }
+      ]
+    },
+    "Digest": {
+      "additionalProperties": false,
+      "description": "Byte identity: the algorithm-qualified digest and length of exact stored content. The hex is\nwhat `mantra_interop::bundle::compute_sha256` gives for the same bytes.",
+      "properties": {
+        "algorithm": {
+          "description": "Always `sha256` in this version.",
+          "type": "string"
+        },
+        "hex": {
+          "type": "string"
+        },
+        "size_bytes": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "algorithm",
+        "hex",
+        "size_bytes"
+      ],
+      "type": "object"
+    },
+    "ExecutionBackend": {
+      "description": "The algorithm a compiled component's state is propagated by, where its kind has more than one\n(issues #92, #139): what `inspect-model` and a [`CompilationNotice`] report.",
+      "oneOf": [
+        {
+          "const": "analytical_spectral",
+          "description": "`mammillary_linear`'s eigenvalues by radicals and Sylvester projectors.",
+          "type": "string"
+        },
+        {
+          "const": "matrix_exponential",
+          "description": "The Padé scaling-and-squaring exponential of the augmented generator.",
+          "type": "string"
+        },
+        {
+          "const": "integrator",
+          "description": "A numerical, error-controlled integrator (`generic_ode`).",
+          "type": "string"
+        }
+      ]
+    },
+    "RecordArtifactEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "digest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "path",
+        "kind",
+        "digest"
+      ],
+      "type": "object"
+    },
+    "RecordEventsEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "digest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "path": {
+          "type": "string"
+        },
+        "record_count": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subject_count": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "path",
+        "digest",
+        "record_count",
+        "subject_count"
+      ],
+      "type": "object"
+    },
+    "RecordFileEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "digest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "digest"
+      ],
+      "type": "object"
+    },
+    "RecordModelEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "compilation_notices": {
+          "items": {
+            "$ref": "#/$defs/CompilationNotice"
+          },
+          "type": "array"
+        },
+        "digest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "model_id": {
+          "type": "string"
+        },
+        "path": {
+          "description": "The bundle-relative path the payload materializes to.",
+          "type": "string"
+        },
+        "semantic_hash": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "digest",
+        "model_id",
+        "semantic_hash"
+      ],
+      "type": "object"
+    },
+    "RunBundleStatus": {
+      "description": "Overall execution and convergence status of a run bundle.",
+      "enum": [
+        "success",
+        "partial",
+        "failed"
+      ],
+      "type": "string"
+    }
+  },
+  "$id": "mantra.run-record/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "`manifests/runs/<id>.json`.",
+  "properties": {
+    "artifacts": {
+      "items": {
+        "$ref": "#/$defs/RecordArtifactEntry"
+      },
+      "type": "array"
+    },
+    "attempt_id": {
+      "description": "The attempt that produced it.",
+      "type": "string"
+    },
+    "bundle_id": {
+      "description": "The fields of the standalone manifest, as it was or will be written.",
+      "type": "string"
+    },
+    "command": {
+      "type": "string"
+    },
+    "created_at": {
+      "type": "string"
+    },
+    "engine_version": {
+      "type": "string"
+    },
+    "environment": {
+      "$ref": "#/$defs/BundleEnvironment"
+    },
+    "events": {
+      "$ref": "#/$defs/RecordEventsEntry"
+    },
+    "failures_count": {
+      "format": "uint64",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "model": {
+      "$ref": "#/$defs/RecordModelEntry"
+    },
+    "run_id": {
+      "description": "`run-<bundle_id>`: the bundle id the command gave, which is unique within one root.",
+      "type": "string"
+    },
+    "runtime_policy": {
+      "$ref": "#/$defs/RecordFileEntry"
+    },
+    "schema_version": {
+      "const": "mantra.run-record/v1alpha1"
+    },
+    "status": {
+      "$ref": "#/$defs/RunBundleStatus"
+    },
+    "warnings_count": {
+      "format": "uint64",
+      "minimum": 0,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schema_version",
+    "run_id",
+    "attempt_id",
+    "bundle_id",
+    "created_at",
+    "engine_version",
+    "command",
+    "status",
+    "environment",
+    "model",
+    "events",
+    "runtime_policy",
+    "artifacts",
+    "warnings_count",
+    "failures_count"
+  ],
+  "title": "MANTRA project-resident run record",
+  "type": "object"
+}

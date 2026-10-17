@@ -1,0 +1,52 @@
+{
+  "schema_version": "mantra.tui-stage0-measurements/v1alpha1",
+  "terminal": "140x45",
+  "hardware": "Apple M4 Pro (14 cores), macOS 26.6.2",
+  "script_actions": 38,
+  "runs": {
+    "golden_bundle": {
+      "frames": 39,
+      "idle_ticks": 0,
+      "latency_p50_us": 159,
+      "latency_p99_us": 749,
+      "mean_changed_cells": 161.53846153846155,
+      "redraws": 39,
+      "terminal": {
+        "columns": 140,
+        "rows": 45
+      },
+      "workload": "golden_bundle",
+      "peak_rss_mib": 9.078125
+    },
+    "large_events": {
+      "frames": 39,
+      "idle_ticks": 0,
+      "latency_p50_us": 3430,
+      "latency_p99_us": 5713,
+      "mean_changed_cells": 161.53846153846155,
+      "redraws": 39,
+      "terminal": {
+        "columns": 140,
+        "rows": 45
+      },
+      "workload": "sparse_multidose_study_initial.model.json + sparse_multidose_study.events.json",
+      "peak_rss_mib": 82.515625
+    },
+    "live_fit_feed": {
+      "frames": 39,
+      "idle_ticks": 0,
+      "latency_p50_us": 118,
+      "latency_p99_us": 561,
+      "mean_changed_cells": 161.53846153846155,
+      "redraws": 39,
+      "terminal": {
+        "columns": 140,
+        "rows": 45
+      },
+      "workload": "progress stream of a 3-iteration fit on sparse_multidose_study",
+      "peak_rss_mib": 5.65625
+    }
+  },
+  "head": "58bc84e9560df994f1fc4ad6fdf6b89c5824bccc",
+  "working_tree_dirty": true
+}

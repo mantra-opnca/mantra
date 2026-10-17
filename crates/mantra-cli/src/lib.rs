@@ -2,8 +2,8 @@ use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
 use mantra_api::information::MatrixFreeOperator;
 use mantra_api::{
-    bundle, data, design, engine, explore, fit, geometry, identifiability, information, model,
-    types,
+    bundle, data, design, engine, explore, fit, geometry, identifiability, information, jobs,
+    model, plot, project, types,
 };
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -126,6 +126,7 @@ impl Command {
             Command::VerifyBundle { output, .. } => ("verify-bundle", output.is_none()),
             Command::Optimizers => ("optimizers", true),
             Command::Schema { .. } => ("schema", false),
+            Command::Ui { .. } => ("ui", false),
         }
     }
 }
@@ -1147,6 +1148,13 @@ enum Command {
         #[arg(long)]
         check: bool,
     },
+    /// Opens the terminal workspace (issue #189): runs the `mantra-ui` executable found beside
+    /// this binary, at `MANTRA_UI`, or on `PATH`, with the given arguments. Interactive only: a
+    /// language binding never generates a function for it.
+    Ui {
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        args: Vec<String>,
+    },
 }
 
 /// The execution choices a phase shows at `--verbosity verbose` (issue #76).
@@ -1719,6 +1727,89 @@ simulation-estimation replicates",
                 "MANTRA run bundle manifest and artifact inventory",
             )?,
         ),
+        (
+            "project.schema.json",
+            contract_schema::<project::Project>(project::PROJECT_SCHEMA, "MANTRA project")?,
+        ),
+        (
+            "project-refs.schema.json",
+            contract_schema::<project::ProjectRefs>(
+                project::PROJECT_REFS_SCHEMA,
+                "MANTRA project named references",
+            )?,
+        ),
+        (
+            "model-revision.schema.json",
+            contract_schema::<project::ModelRevision>(
+                project::MODEL_REVISION_SCHEMA,
+                "MANTRA model revision",
+            )?,
+        ),
+        (
+            "data-artifact.schema.json",
+            contract_schema::<project::DataArtifact>(
+                project::DATA_ARTIFACT_SCHEMA,
+                "MANTRA data artifact",
+            )?,
+        ),
+        (
+            "data-view.schema.json",
+            contract_schema::<project::DataView>(project::DATA_VIEW_SCHEMA, "MANTRA data view")?,
+        ),
+        (
+            "analysis.schema.json",
+            contract_schema::<project::Analysis>(
+                project::ANALYSIS_SCHEMA,
+                "MANTRA analysis specification",
+            )?,
+        ),
+        (
+            "attempt.schema.json",
+            contract_schema::<project::Attempt>(
+                project::ATTEMPT_SCHEMA,
+                "MANTRA execution attempt",
+            )?,
+        ),
+        (
+            "run-record.schema.json",
+            contract_schema::<project::RunRecord>(
+                project::RUN_RECORD_SCHEMA,
+                "MANTRA project-resident run record",
+            )?,
+        ),
+        (
+            "step.schema.json",
+            contract_schema::<project::StepDescriptor>(
+                project::STEP_SCHEMA,
+                "MANTRA copyable step descriptor",
+            )?,
+        ),
+        (
+            "step-receipt.schema.json",
+            contract_schema::<project::StepReceipt>(
+                project::STEP_RECEIPT_SCHEMA,
+                "MANTRA step submission receipt",
+            )?,
+        ),
+        (
+            "job-request.schema.json",
+            contract_schema::<jobs::JobRequest>(jobs::JOB_REQUEST_SCHEMA, "MANTRA job request")?,
+        ),
+        (
+            "job-supervisor.schema.json",
+            contract_schema::<jobs::JobSupervisorRecord>(
+                jobs::JOB_SUPERVISOR_SCHEMA,
+                "MANTRA job supervisor record",
+            )?,
+        ),
+        (
+            "job-exit.schema.json",
+            contract_schema::<jobs::JobExit>(jobs::JOB_EXIT_SCHEMA, "MANTRA job exit record")?,
+        ),
+        (
+            "plot-spec.schema.json",
+            contract_schema::<plot::PlotSpec>(plot::PLOT_SPEC_SCHEMA, "MANTRA plot specification")?,
+        ),
     ])
 }
 
@@ -1764,7 +1855,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 24] = [
+        let cases: [(&str, &[&str]); 38] = [
             (
                 "model-package.schema.json",
                 &[
@@ -1942,6 +2033,50 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
                 "held-parameter-request.schema.json",
                 &["fixtures/one_compartment_oral.held-request.json"],
             ),
+            ("project.schema.json", &["validation/project/fixtures/project.json"]),
+            ("project-refs.schema.json", &["validation/project/fixtures/refs.json"]),
+            (
+                "model-revision.schema.json",
+                &[
+                    "validation/project/fixtures/revision_root.json",
+                    "validation/project/fixtures/revision_transformed.json",
+                    "validation/project/fixtures/revision_second_root.json",
+                    "validation/project/fixtures/revision_composed.json",
+                    "validation/project/fixtures/revision_imported.json",
+                ],
+            ),
+            (
+                "data-artifact.schema.json",
+                &[
+                    "validation/project/fixtures/data_source.json",
+                    "validation/project/fixtures/data_binding.json",
+                    "validation/project/fixtures/data_binding_report.json",
+                    "validation/project/fixtures/data_events.json",
+                ],
+            ),
+            ("data-view.schema.json", &["validation/project/fixtures/view_whole.json"]),
+            ("analysis.schema.json", &["validation/project/fixtures/analysis_fit.json"]),
+            (
+                "attempt.schema.json",
+                &[
+                    "validation/project/fixtures/attempt_completed.json",
+                    "validation/project/fixtures/attempt_failed.json",
+                    "validation/project/fixtures/attempt_cancelled.json",
+                ],
+            ),
+            (
+                "run-record.schema.json",
+                &["validation/project/fixtures/run_record_from_golden_bundle.json"],
+            ),
+            ("step.schema.json", &["validation/project/fixtures/step.json"]),
+            ("step-receipt.schema.json", &["validation/project/fixtures/step_receipt.json"]),
+            ("job-request.schema.json", &["validation/project/fixtures/jobs/request.json"]),
+            ("job-supervisor.schema.json", &["validation/project/fixtures/jobs/supervisor.json"]),
+            ("job-exit.schema.json", &["validation/project/fixtures/jobs/exit.json"]),
+            (
+                "plot-spec.schema.json",
+                &["validation/project/fixtures/plot_spec_event_timeline.json"],
+            ),
         ];
         for (schema_name, paths) in cases {
             let schema = schemas
@@ -1978,10 +2113,60 @@ pub trait Frontend {
     fn progress_host(&self) -> Option<std::sync::mpsc::SyncSender<String>> {
         None
     }
+    /// Runs an interactive program (`mantra ui`, issue #189) in the frontend's own terminal.
+    /// Only the `mantra` binary's frontend can: a language binding runs commands on a worker
+    /// thread of a process that is not a terminal, so the default refuses by name.
+    fn launch_interactive(&self, program: &str, _args: &[String]) -> Result<Exit> {
+        anyhow::bail!("`mantra {program}` is interactive and runs only from the `mantra` binary")
+    }
 }
 
 /// The `mantra` binary's frontend: stdout, stderr and the process arguments.
 pub struct Terminal;
+
+/// The interactive executables `mantra` launches, by subcommand.
+const INTERACTIVE_COMMANDS: &[(&str, &str)] = &[("ui", "mantra-ui")];
+
+/// Where `mantra ui` looks for `mantra-ui`: `MANTRA_UI`, then beside the running executable, then
+/// `PATH`. An absent executable is an error that names the places looked.
+pub fn locate_interactive(executable: &str) -> Result<PathBuf> {
+    let file = if cfg!(windows) {
+        format!("{executable}.exe")
+    } else {
+        executable.to_string()
+    };
+    let mut looked = Vec::new();
+    if let Some(path) = std::env::var_os("MANTRA_UI") {
+        let path = PathBuf::from(path);
+        if path.is_file() {
+            return Ok(path);
+        }
+        looked.push(format!("MANTRA_UI={}", path.display()));
+    }
+    if let Some(dir) = std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(Path::to_path_buf))
+    {
+        let candidate = dir.join(&file);
+        if candidate.is_file() {
+            return Ok(candidate);
+        }
+        looked.push(candidate.display().to_string());
+    }
+    if let Some(paths) = std::env::var_os("PATH") {
+        for dir in std::env::split_paths(&paths) {
+            let candidate = dir.join(&file);
+            if candidate.is_file() {
+                return Ok(candidate);
+            }
+        }
+        looked.push("PATH".to_string());
+    }
+    anyhow::bail!(
+        "{executable} was not found ({}); build it with `cargo build -p mantra-tui` or install it beside `mantra`",
+        looked.join(", ")
+    )
+}
 
 impl Frontend for Terminal {
     fn stdout(&self, text: &str) {
@@ -1998,6 +2183,35 @@ impl Frontend for Terminal {
 
     fn streams(&self) -> progress::Streams {
         progress::Streams::of_process()
+    }
+
+    fn launch_interactive(&self, program: &str, args: &[String]) -> Result<Exit> {
+        let executable = INTERACTIVE_COMMANDS
+            .iter()
+            .find(|(name, _)| *name == program)
+            .map(|(_, executable)| *executable)
+            .ok_or_else(|| anyhow::anyhow!("`mantra {program}` is not an interactive command"))?;
+        let path = locate_interactive(executable)?;
+        let mut command = std::process::Command::new(&path);
+        command.args(args);
+        #[cfg(unix)]
+        {
+            use std::os::unix::process::CommandExt;
+            // exec replaces this process; it returns only on failure.
+            let error = command.exec();
+            Err(anyhow::Error::new(error).context(format!("exec {}", path.display())))
+        }
+        #[cfg(not(unix))]
+        {
+            let status = command
+                .status()
+                .with_context(|| format!("run {}", path.display()))?;
+            Ok(if status.success() {
+                Exit::Success
+            } else {
+                Exit::Failure
+            })
+        }
     }
 }
 
@@ -2258,6 +2472,11 @@ where
 /// a progress file that cannot be created fails before any work, and the run's last status line
 /// is written before this returns, on success and on error alike.
 pub fn execute(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
+    // An interactive command takes the terminal over itself: no status line is started for it
+    // and no input is read here.
+    if let Command::Ui { args } = &cli.command {
+        return frontend.launch_interactive("ui", args);
+    }
     let (command, stdout_payload) = cli.command.invocation();
     let host = frontend.progress_host();
     let resolved = progress::resolve(
@@ -5212,6 +5431,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                 .stdout(&serde_json::to_string_pretty(&catalog)?);
         }
         Command::Schema { output_dir, check } => write_or_check_schemas(&output_dir, check)?,
+        Command::Ui { .. } => anyhow::bail!("`mantra ui` is launched before a run starts"),
     }
     Ok(Exit::Success)
 }
@@ -5238,13 +5458,17 @@ pub fn command_spec() -> Value {
         "global": arguments(&root, true),
         "commands": root
             .get_subcommands()
-            .filter(|command| command.get_name() != "help")
+            // A hidden subcommand is the binary's own machinery, never a binding's function.
+            .filter(|command| command.get_name() != "help" && !command.is_hide_set())
             .map(|command| json!({
                 "name": command.get_name(),
                 "about": command
                     .get_long_about()
                     .or(command.get_about())
                     .map(ToString::to_string),
+                // Interactive-only: a binding lists it so it can refuse it by name, and
+                // generates no function for it (issue #189).
+                "interactive": INTERACTIVE_COMMANDS.iter().any(|(name, _)| *name == command.get_name()),
                 "arguments": arguments(command, false),
             }))
             .collect::<Vec<_>>(),
@@ -5351,6 +5575,79 @@ mod tests {
         ) {
             assert_ne!(arg["value_type"], "unknown", "{arg}");
             assert_ne!(arg["action"], "other", "{arg}");
+        }
+    }
+
+    #[test]
+    fn command_spec_marks_ui_interactive_and_hides_hidden_commands() {
+        // Issue #189: `ui` execs a separate executable and takes the terminal over, so a binding
+        // must know to generate no function for it; a hidden subcommand never reaches the spec.
+        let spec = command_spec();
+        let commands = spec["commands"].as_array().unwrap();
+        let ui = commands
+            .iter()
+            .find(|command| command["name"] == "ui")
+            .expect("ui is listed");
+        assert_eq!(ui["interactive"], true);
+        for command in commands {
+            if command["name"] != "ui" {
+                assert_eq!(command["interactive"], false, "{}", command["name"]);
+            }
+        }
+        use clap::CommandFactory;
+        let mut root = Cli::command();
+        root.build();
+        for hidden in root.get_subcommands().filter(|c| c.is_hide_set()) {
+            assert!(
+                !commands.iter().any(|c| c["name"] == hidden.get_name()),
+                "hidden `{}` reached the spec",
+                hidden.get_name()
+            );
+        }
+    }
+
+    #[test]
+    fn a_frontend_that_is_not_a_terminal_refuses_ui_by_name() {
+        struct Headless;
+        impl Frontend for Headless {
+            fn stdout(&self, _: &str) {}
+            fn warning(&self, _: &str) {}
+            fn environment(&self) -> bundle::BundleEnvironment {
+                bundle::BundleEnvironment::capture(vec![])
+            }
+        }
+        let error = run_args(["mantra", "ui", "some/bundle"], &Headless).unwrap_err();
+        assert!(error.to_string().contains("interactive"), "{error}");
+    }
+
+    #[test]
+    fn the_cli_library_depends_on_no_terminal_ui_crate() {
+        // Issue #189: `bindings/r` links this library, so its normal dependency closure must
+        // stay headless; `mantra-tui` depends on this crate, never the reverse.
+        let output = std::process::Command::new(env!("CARGO"))
+            .args([
+                "tree",
+                "-p",
+                "mantra-cli",
+                "-e",
+                "normal",
+                "--prefix",
+                "none",
+            ])
+            .current_dir(env!("CARGO_MANIFEST_DIR"))
+            .output()
+            .expect("cargo tree");
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let tree = String::from_utf8_lossy(&output.stdout);
+        for forbidden in ["ratatui", "crossterm", "mantra-tui", "nucleo"] {
+            assert!(
+                !tree.lines().any(|line| line.starts_with(forbidden)),
+                "{forbidden} is in mantra-cli's dependency closure"
+            );
         }
     }
 

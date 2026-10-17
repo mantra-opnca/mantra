@@ -1,0 +1,15 @@
+{
+  "cancelled": false,
+  "ended_at": "2026-10-17T14:30:00Z",
+  "last_progress": {
+    "event": "run_completed",
+    "sequence": 212,
+    "status": "completed"
+  },
+  "outcome": {
+    "code": 0,
+    "kind": "exited"
+  },
+  "result_present": true,
+  "schema_version": "mantra.job-exit/v1alpha1"
+}

@@ -458,5 +458,10 @@
   "needs": [
    "validation/coverage/floors.json"
   ]
+ },
+ {
+  "script": "render_tui.py",
+  "args": [],
+  "write": true
  }
 ]

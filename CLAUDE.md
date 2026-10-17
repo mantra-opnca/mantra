@@ -434,7 +434,8 @@ fixtures, `just schemas-check` and `just validation` too. `just check` is only a
 it stays a quick tier, so heavy tests and long runs belong in their own recipe, never in `check`. Recovery/uncertainty tests over ~10 s in a debug build are `#[ignore = "heavy: run with just check-heavy"]` and run by `just check-heavy` (release: 15 min of tests after the build, which is 47 min from a stale target); run it before closing work on the paths it covers. Any other ignored test is `#[ignore = "on demand: run with just <recipe>"]`, named `on_demand_*` and skipped by `check-heavy`; `validation/scripts/check_test_rules.py` (in `just check`) enforces it, and that no doc comment holds a doctest (`check` runs `--lib --bins --tests`).
 A change to a CLI subcommand or flag reaches R through `just check-r` (the R gate; no CI, #13): it
 installs `bindings/r`, fails when `R/commands.R` was not regenerated from the CLI parser, and runs the
-package tests, which compare every R function's report and bundle with the binary's.
+package tests, which compare every R function's report and bundle with the binary's. A subcommand the
+spec marks `interactive` (`ui`) gets no R function and no parity case.
 If `just check` suddenly takes many minutes with high system CPU, look at `target/` first
 (`find target/debug -type f | wc -l`; healthy is ~10k files, not millions) and `cargo clean --profile dev`.
 

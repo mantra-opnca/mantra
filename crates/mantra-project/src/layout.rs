@@ -1,0 +1,24 @@
+//! Where a project store puts things. Names only: the store is Stage 1.
+
+pub const PROJECT_FILE: &str = "project.json";
+pub const REFS_FILE: &str = "refs.json";
+pub const LOCK_FILE: &str = "lock";
+pub const OBJECTS_DIR: &str = "objects";
+pub const OBJECTS_TMP_DIR: &str = "objects/tmp";
+pub const MANIFESTS_DIR: &str = "manifests";
+pub const REVISIONS_DIR: &str = "manifests/revisions";
+pub const DATA_DIR: &str = "manifests/data";
+pub const VIEWS_DIR: &str = "manifests/views";
+pub const ANALYSES_DIR: &str = "manifests/analyses";
+pub const ATTEMPTS_DIR: &str = "manifests/attempts";
+pub const RUNS_DIR: &str = "manifests/runs";
+pub const JOBS_DIR: &str = "jobs";
+pub const STEPS_DIR: &str = "steps";
+pub const INDEX_DIR: &str = "index";
+/// The current on-disk layout.
+pub const LAYOUT_VERSION: u32 = 1;
+
+/// The manifest file of an id: `manifests/<kind>/<id with ':' as '-'>.json`.
+pub fn manifest_path(dir: &str, id: &str) -> String {
+    format!("{dir}/{}.json", id.replace(':', "-"))
+}

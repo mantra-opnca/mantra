@@ -1,0 +1,27 @@
+{
+  "inputs": {
+    "analysis": "analysis.json",
+    "model": "model.json",
+    "runtime_policy": "runtime-policy.json"
+  },
+  "origin": {
+    "analysis_id": "an:971b7b959e60f6268c0f8c537fc74384ebcfa6269d5529b09e141ae1a8e3bbe3",
+    "attempt_id": "fit-20261017-141832-9c3f",
+    "external": {
+      "manager": "improve",
+      "project_id": "IMP-42",
+      "step_id": "step-001"
+    },
+    "revision_id": "rev:7f64507299a324c502397aa57f6331c72c17f0629b20df0505107c3e8cc56762",
+    "view_id": "view:8b72ac5bab924142c0a4a781dff07d96ebc3bd936e14823e6dafd669ea2ffe9c"
+  },
+  "project": {
+    "name": "warfarin-population",
+    "project_id": "proj-20261017-120000-1a2b"
+  },
+  "resolver": {
+    "kind": "relative",
+    "path": "../../.."
+  },
+  "schema_version": "mantra.step/v1alpha1"
+}

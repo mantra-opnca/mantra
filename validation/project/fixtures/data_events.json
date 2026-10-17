@@ -1,0 +1,25 @@
+{
+  "agent": {
+    "frontend": "mantra"
+  },
+  "data_id": "data:18fad0c62ee6bb67becb8062db14a8500f0421beb0e49a141eba6c7d5050e087",
+  "derived_from": {
+    "binding": "data:4ab8c481e80a6c86a90539cfc41f9afdfd4d76c1227849446541ec7b95f2dc86",
+    "report": "data:aae6e0dfdf9371b13df83668eab77d3daeea48ec0ced57e98b177fc1fe8a25ce",
+    "source": "data:126e98501d346c924c672081a1ef6eec7ebafa9732753ac8d766e09c0621ff9a"
+  },
+  "events": {
+    "record_count": 14,
+    "schema_version": "mantra.events/v1alpha5",
+    "semantic_fingerprint": "e0c537972c6f94c81b629d7b37d01ac589f09a8f85a9f5d0ca3ab12ee33977e3",
+    "subject_count": 2
+  },
+  "kind": "canonical_events",
+  "payload": {
+    "algorithm": "sha256",
+    "hex": "cbff91fc7496503ce18b1c052681804e46bba7c0748071b98da6ff114daa671f",
+    "size_bytes": 2385
+  },
+  "recorded_at": "2026-10-17T12:00:00Z",
+  "schema_version": "mantra.data-artifact/v1alpha1"
+}

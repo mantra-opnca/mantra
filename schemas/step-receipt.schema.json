@@ -1,0 +1,63 @@
+{
+  "$defs": {
+    "StepInputDisposition": {
+      "description": "What a submission found the step's inputs to be.",
+      "oneOf": [
+        {
+          "const": "reused_origin",
+          "description": "The model bytes equal the origin revision's: that revision was reused.",
+          "type": "string"
+        },
+        {
+          "const": "new_revision",
+          "description": "The model bytes differ: a new revision `transformed_from` the origin with `capture:\nunknown` was recorded.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.step-receipt/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "`output/receipt-<attempt>.json`: written per submission, outside the copy boundary.",
+  "properties": {
+    "analysis_id": {
+      "type": "string"
+    },
+    "attempt_id": {
+      "type": "string"
+    },
+    "disposition": {
+      "$ref": "#/$defs/StepInputDisposition"
+    },
+    "job_dir": {
+      "description": "The job directory the attempt ran in.",
+      "type": "string"
+    },
+    "project_id": {
+      "type": "string"
+    },
+    "revision_id": {
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.step-receipt/v1alpha1"
+    },
+    "submitted_at": {
+      "description": "RFC 3339 UTC.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "project_id",
+    "attempt_id",
+    "analysis_id",
+    "revision_id",
+    "disposition",
+    "submitted_at",
+    "job_dir"
+  ],
+  "title": "MANTRA step submission receipt",
+  "type": "object"
+}

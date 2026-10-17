@@ -1,0 +1,49 @@
+{
+  "$id": "mantra.job-supervisor/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "`supervisor.json`: written once by the supervisor after it started the command.",
+  "properties": {
+    "child_pgid": {
+      "description": "The command's process group on unix; absent where there is none.",
+      "format": "int64",
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "child_pid": {
+      "format": "uint32",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "hostname": {
+      "type": "string"
+    },
+    "mantra_version": {
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.job-supervisor/v1alpha1"
+    },
+    "started_at": {
+      "description": "RFC 3339 UTC.",
+      "type": "string"
+    },
+    "supervisor_pid": {
+      "format": "uint32",
+      "minimum": 0,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schema_version",
+    "supervisor_pid",
+    "child_pid",
+    "started_at",
+    "hostname",
+    "mantra_version"
+  ],
+  "title": "MANTRA job supervisor record",
+  "type": "object"
+}

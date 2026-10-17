@@ -1,0 +1,398 @@
+//! The live monitor: a phase stepper, the fit trace, the progress records, and an inspector that
+//! keeps execution state apart from scientific state. Fed by a progress stream; job controls
+//! wait for the job layer (Stage 2) and say so.
+
+use super::{clip, fmt_num, heading, kv, kv_styled, panel};
+use crate::app::{App, Focus};
+use crate::theme::{kind_of_status, StateKind};
+use mantra_api::jobs::progress_event::{EventKind, ProgressEvent, Status};
+use mantra_api::jobs::ProgressTail;
+use mantra_api::plot::{Axis, Marker, PlotKind, PlotSpec, Point, Series, SeriesRole};
+use ratatui::layout::{Constraint, Layout, Rect};
+use ratatui::style::Modifier;
+use ratatui::text::{Line, Span};
+use ratatui::widgets::{Cell, Paragraph, Row, Table, TableState};
+use ratatui::Frame;
+
+const KEY: usize = 12;
+
+/// The fit trace of a feed: objective and gradient norm per iteration, rejected steps marked.
+pub fn trace_spec(tail: &ProgressTail) -> PlotSpec {
+    let mut spec = PlotSpec::new(
+        "fit trace",
+        PlotKind::Line,
+        Axis::new("iteration"),
+        Axis::new("value"),
+    );
+    let mut objective = Series {
+        name: "objective".into(),
+        role: SeriesRole::Iteration,
+        marker: Marker::Line,
+        points: Vec::new(),
+        labels: Vec::new(),
+        uncertainty: None,
+    };
+    let mut gradient = Series {
+        name: "gradient norm".into(),
+        role: SeriesRole::Other,
+        marker: Marker::Line,
+        points: Vec::new(),
+        labels: Vec::new(),
+        uncertainty: None,
+    };
+    let mut rejected = Series {
+        name: "rejected step".into(),
+        role: SeriesRole::RejectedIteration,
+        marker: Marker::Point,
+        points: Vec::new(),
+        labels: Vec::new(),
+        uncertainty: None,
+    };
+    for event in &tail.iterations {
+        let x = event.completed.unwrap_or(0) as f64;
+        let metrics = event.metrics.clone().unwrap_or_default();
+        if let Some(value) = metrics.objective {
+            objective.points.push(Point { x, y: value });
+            objective.labels.push(format!("iteration {}", x as u64));
+            if event.rejection.is_some() {
+                rejected.points.push(Point { x, y: value });
+                rejected
+                    .labels
+                    .push(event.rejection.clone().unwrap_or_default());
+            }
+        }
+        if let Some(value) = metrics.gradient_norm {
+            gradient.points.push(Point { x, y: value });
+        }
+    }
+    for series in [objective, gradient, rejected] {
+        if !series.points.is_empty() {
+            spec.series.push(series);
+        }
+    }
+    if tail.iterations_seen as usize > tail.iterations.len() {
+        spec.notes.push(format!(
+            "last {} of {} iterations kept",
+            tail.iterations.len(),
+            tail.iterations_seen
+        ));
+    }
+    spec
+}
+
+fn stepper(app: &App, tail: &ProgressTail) -> Line<'static> {
+    let theme = &app.theme;
+    let mut spans: Vec<Span<'static>> = Vec::new();
+    let running = tail.outcome.is_none();
+    for (i, phase) in tail.phases.iter().enumerate() {
+        if i > 0 {
+            spans.push(Span::styled(" ── ", theme.dim()));
+        }
+        let (kind, glyph) = match phase.completed_ms {
+            Some(_) => (StateKind::Ok, theme.state_glyph(StateKind::Ok)),
+            None if running => (StateKind::Running, theme.glyph("●", "*")),
+            None => (StateKind::Warn, theme.state_glyph(StateKind::Warn)),
+        };
+        spans.push(Span::styled(
+            format!("{glyph} {}", phase.name.to_uppercase()),
+            theme.state(kind),
+        ));
+    }
+    if running {
+        spans.push(Span::styled(" ── ", theme.dim()));
+        spans.push(Span::styled(
+            format!("{} …", theme.glyph("○", "o")),
+            theme.dim(),
+        ));
+    }
+    if spans.is_empty() {
+        spans.push(Span::styled("no phase reported yet", theme.dim()));
+    }
+    Line::from(spans)
+}
+
+fn record_row<'a>(app: &App, event: &ProgressEvent) -> Row<'a> {
+    let theme = &app.theme;
+    let kind_word = match event.event {
+        EventKind::RunStarted => "run started",
+        EventKind::PhaseStarted => "phase started",
+        EventKind::PhaseCompleted => "phase completed",
+        EventKind::Progress => "progress",
+        EventKind::FitIteration => {
+            if event.rejection.is_some() {
+                "step rejected"
+            } else {
+                "step accepted"
+            }
+        }
+        EventKind::WarningSummary => "warnings",
+        EventKind::ArtifactWritten => "artifact",
+        EventKind::RunCompleted => "run completed",
+        EventKind::RunPartial => "run partial",
+        EventKind::RunFailed => "run failed",
+    };
+    let kind = match event.event {
+        EventKind::FitIteration if event.rejection.is_some() => StateKind::Warn,
+        EventKind::RunFailed => StateKind::Fail,
+        EventKind::RunPartial | EventKind::WarningSummary => StateKind::Warn,
+        EventKind::RunCompleted | EventKind::PhaseCompleted => StateKind::Ok,
+        _ => StateKind::Neutral,
+    };
+    let details = match event.event {
+        EventKind::FitIteration => {
+            let m = event.metrics.clone().unwrap_or_default();
+            let mut text = format!(
+                "obj {} grad {} step {}",
+                m.objective.map(fmt_num).unwrap_or_else(|| "—".into()),
+                m.gradient_norm.map(fmt_num).unwrap_or_else(|| "—".into()),
+                m.step.map(fmt_num).unwrap_or_else(|| "—".into())
+            );
+            if let Some(rejection) = &event.rejection {
+                text = format!("{rejection}: {text}");
+            }
+            text
+        }
+        EventKind::Progress => format!(
+            "{} {}{}",
+            event.completed.unwrap_or(0),
+            event.unit.clone().unwrap_or_default(),
+            event.total.map(|t| format!(" of {t}")).unwrap_or_default()
+        ),
+        _ => event
+            .message
+            .clone()
+            .or_else(|| event.phase.clone())
+            .or_else(|| event.path.clone())
+            .unwrap_or_default(),
+    };
+    Row::new(vec![
+        Cell::from(Span::styled(event.sequence.to_string(), theme.dim())),
+        Cell::from(format!("{:.1}s", event.elapsed_ms as f64 / 1000.0)),
+        Cell::from(
+            event
+                .completed
+                .map(|c| c.to_string())
+                .unwrap_or_else(|| "—".into()),
+        ),
+        Cell::from(Span::styled(kind_word, theme.state(kind))),
+        Cell::from(clip(&details, 60)),
+    ])
+}
+
+pub fn render(frame: &mut Frame, area: Rect, app: &App) {
+    let theme = &app.theme;
+    let Some(progress) = app.selected_entry().and_then(|e| e.progress()) else {
+        let block = panel("monitor", None, app.focus == Focus::Plot, theme);
+        frame.render_widget(
+            Paragraph::new(Span::styled(
+                "select a progress stream or a job to monitor it",
+                theme.dim(),
+            ))
+            .block(block),
+            area,
+        );
+        return;
+    };
+    let tail = &progress.tail;
+    let [stepper_area, plot_area, records_area] = Layout::vertical([
+        Constraint::Length(3),
+        Constraint::Min(6),
+        Constraint::Length(9),
+    ])
+    .areas(area);
+    let context = Some(format!(
+        "{} {} {:.1}s",
+        tail.command.clone().unwrap_or_default(),
+        theme.glyph("·", "-"),
+        tail.elapsed_ms() as f64 / 1000.0
+    ));
+    frame.render_widget(
+        Paragraph::new(stepper(app, tail)).block(panel("phases", context, false, theme)),
+        stepper_area,
+    );
+    let spec = trace_spec(tail);
+    super::plot::render(
+        frame,
+        plot_area,
+        &spec,
+        super::plot::PlotOptions {
+            log_y: app.log_y,
+            cursor: app.plot_cursor_for(&spec),
+            normalize_per_series: true,
+            focused: app.focus == Focus::Plot,
+        },
+        theme,
+    );
+    let records: Vec<&ProgressEvent> = tail.iterations.iter().collect();
+    let shown = records
+        .len()
+        .min(records_area.height.saturating_sub(3) as usize);
+    let rows: Vec<Row> = records[records.len() - shown..]
+        .iter()
+        .map(|e| record_row(app, e))
+        .collect();
+    let table = Table::new(
+        rows,
+        [
+            Constraint::Length(5),
+            Constraint::Length(8),
+            Constraint::Length(6),
+            Constraint::Length(15),
+            Constraint::Min(10),
+        ],
+    )
+    .header(Row::new(vec!["#", "time", "iter", "event", "details"]).style(theme.dim()))
+    .block(panel(
+        "progress records",
+        Some(format!("{} iterations", tail.iterations_seen)),
+        app.focus == Focus::Events,
+        theme,
+    ))
+    .row_highlight_style(theme.accent().add_modifier(Modifier::REVERSED));
+    let mut state = TableState::default().with_selected(shown.checked_sub(1));
+    frame.render_stateful_widget(table, records_area, &mut state);
+}
+
+/// The monitor's inspector sections.
+pub fn inspector_lines(app: &App) -> Vec<Line<'static>> {
+    let theme = &app.theme;
+    let Some(progress) = app.selected_entry().and_then(|e| e.progress()) else {
+        return Vec::new();
+    };
+    let tail = &progress.tail;
+    let mut out = Vec::new();
+    out.push(heading("Execution state", theme));
+    let state_word = progress
+        .job_state()
+        .map(|s| s.word().to_string())
+        .unwrap_or_else(|| match tail.status() {
+            Status::Running => "running".into(),
+            Status::Completed => "completed".into(),
+            Status::Partial => "partial".into(),
+            Status::Failed => "failed".into(),
+        });
+    out.push(kv_styled(
+        "state",
+        theme.state_span(kind_of_status(&state_word), &state_word),
+        KEY,
+        theme,
+    ));
+    if let Some(last) = tail.iterations.back() {
+        out.push(kv(
+            "iteration",
+            format!(
+                "{}{}",
+                last.completed.unwrap_or(0),
+                last.total
+                    .map(|t| format!(" of at most {t}"))
+                    .unwrap_or_default()
+            ),
+            KEY,
+            theme,
+        ));
+    }
+    out.push(kv(
+        "elapsed",
+        format!("{:.1}s", tail.elapsed_ms() as f64 / 1000.0),
+        KEY,
+        theme,
+    ));
+    if let Some(phase) = tail.current_phase() {
+        out.push(kv("phase", phase.name.clone(), KEY, theme));
+    }
+    if let Some(count) = &tail.latest_count {
+        out.push(kv(
+            "tasks",
+            format!(
+                "{} {}{}",
+                count.completed.unwrap_or(0),
+                count.unit.clone().unwrap_or_default(),
+                count.total.map(|t| format!(" of {t}")).unwrap_or_default()
+            ),
+            KEY,
+            theme,
+        ));
+    }
+    out.push(heading("Scientific state", theme));
+    match tail.iterations.back().and_then(|e| e.metrics.clone()) {
+        Some(m) => {
+            let word = if tail.outcome.is_some() {
+                "see result"
+            } else {
+                "not yet converged"
+            };
+            out.push(kv_styled(
+                "status",
+                theme.state_span(StateKind::Warn, word),
+                KEY,
+                theme,
+            ));
+            out.push(kv(
+                "objective",
+                m.objective.map(fmt_num).unwrap_or_else(|| "—".into()),
+                KEY,
+                theme,
+            ));
+            out.push(kv(
+                "gradient",
+                m.gradient_norm.map(fmt_num).unwrap_or_else(|| "—".into()),
+                KEY,
+                theme,
+            ));
+            let last = tail.iterations.back().and_then(|e| e.rejection.clone());
+            out.push(kv(
+                "last step",
+                last.map(|r| format!("rejected ({r})"))
+                    .unwrap_or_else(|| "accepted".into()),
+                KEY,
+                theme,
+            ));
+        }
+        None => out.push(Line::from(Span::styled(
+            "no iteration reported yet; the result says whether the fit converged",
+            theme.dim(),
+        ))),
+    }
+    out.push(heading("Artifacts", theme));
+    if tail.artifacts.is_empty() {
+        out.push(kv_styled(
+            "result",
+            theme.state_span(StateKind::Warn, "pending"),
+            KEY,
+            theme,
+        ));
+    } else {
+        for artifact in &tail.artifacts {
+            out.push(Line::from(format!("  {artifact}")));
+        }
+    }
+    if !tail.warnings.is_empty() {
+        out.push(heading(
+            &format!("Warnings ({})", tail.warnings.len()),
+            theme,
+        ));
+        for warning in &tail.warnings {
+            for text in warning.representatives.clone().unwrap_or_default() {
+                out.push(Line::from(Span::styled(
+                    format!("△ {text}"),
+                    theme.state(StateKind::Warn),
+                )));
+            }
+        }
+    }
+    out.push(heading("Job controls", theme));
+    match &progress.job {
+        Some((dir, _)) => {
+            out.push(kv("job", dir.display().to_string(), KEY, theme));
+            out.push(Line::from(Span::styled(
+                "detach and cancel arrive with the job layer (Stage 2)",
+                theme.dim(),
+            )));
+        }
+        None => out.push(Line::from(Span::styled(
+            "no job attached: this is a progress file, not a job",
+            theme.dim(),
+        ))),
+    }
+    out
+}

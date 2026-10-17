@@ -1,0 +1,30 @@
+{
+  "agent": {
+    "frontend": "mantra"
+  },
+  "capture": "recorded",
+  "derivation": {
+    "kind": "transformed_from",
+    "operation": {
+      "kind": "set_initial",
+      "parameter": "CL",
+      "value": 2.5
+    },
+    "source": "rev:7f64507299a324c502397aa57f6331c72c17f0629b20df0505107c3e8cc56762"
+  },
+  "model": {
+    "digest": {
+      "algorithm": "sha256",
+      "hex": "ab7ec2e111bb95a647de3333ed6d823407e40b00811280ceb1391dd2caa30a1f",
+      "size_bytes": 1976
+    },
+    "model_id": "oral-one-compartment",
+    "package_hash": "a3cb38d3cb186ca4217ef2983b271eadd426f16332654ccd3f00f4ac75ed71ef",
+    "schema_version": "mantra.model-package/v1alpha5",
+    "semantic_hash": "0b1283cddfbd40ca7e1e6af1db24ca3fb6d5887995dac9872a9fff8463876285"
+  },
+  "note": "the same bytes recorded again as a transform: another revision, one object",
+  "recorded_at": "2026-10-17T12:00:00Z",
+  "revision_id": "rev:9e26aa4a727528dc4d0d9e888c7c354fc66d44ce8636c7e4cca250fef94f6c03",
+  "schema_version": "mantra.model-revision/v1alpha1"
+}
