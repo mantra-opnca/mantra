@@ -140,21 +140,40 @@ def low_tiers(round1):
     return [tier for tier in round1["tiers"] if tier["d_total"] <= 11]
 
 
+def win_trend(round1, round2):
+    """How the adjoint's wall-time ratio moves from the largest low tier to the top tier, per switchable optimizer
+    (falling is a widening win, within 10% is flat, rising is a shrinking one): ("widens" | "shrinks", flat names).
+    A mix of falling and rising is not a reading."""
+    d_low = max(tier["d_total"] for tier in low_tiers(round1))
+    low, top = tier_by_d(round1, d_low), round2["tiers"][-1]
+    falls = [name for name in SWITCHABLE if ratios(top)[name] < 0.9 * ratios(low)[name]]
+    rises = [name for name in SWITCHABLE if ratios(top)[name] > 1.1 * ratios(low)[name]]
+    flat = [name for name in SWITCHABLE if name not in falls + rises]
+    if falls and not rises:
+        return "widens", flat
+    if rises and not falls:
+        return "shrinks", flat
+    raise SystemExit("the adjoint's win neither widens nor shrinks with D across the switchable optimizers; rewrite §6b")
+
+
 def status_fit(round1, round2):
     small = [ratios(tier)[name] for tier in low_tiers(round1) for name in SWITCHABLE]
     top = round2["tiers"][-1]
     top_ratios = [ratios(top)[name] for name in SWITCHABLE]
     largest_small = max(tier["d_total"] for tier in low_tiers(round1))
+    headline = (
+        "positive, and larger at higher joint dimension" if win_trend(round1, round2)[0] == "widens"
+        else "positive at small joint\n  dimension, not a reason to change a default there"
+    )
     return (
-        "- **Fit-level evidence on the closed-form fixtures (issue #89, §§6a-6b): positive at small joint\n"
-        "  dimension, not a reason to change a default there.** Paired with `Fisher`, `Euclidean`, `Bfgs`,\n"
+        f"- **Fit-level evidence on the closed-form fixtures (issue #89, §§6a-6b): {headline}.** Paired with "
+        "`Fisher`, `Euclidean`, `Bfgs`,\n"
         f"  `Lbfgs` or `Rbfgs`, the adjoint is {speedup_range(small)} faster in wall time up to "
         f"`D = {largest_small}` (at equal\n"
         "  iteration counts; several of those runs stop at the iteration budget on both backends, §6a), and the\n"
         f"  ratio is {min(top_ratios):.2f}-{max(top_ratios):.2f} by `D = {top['d_total']}`. "
         "`NaturalGradient` should not be paired with it: its\n"
-        "  Omega/residual curvature always calls the full closure, so the adjoint adds work, and the\n"
-        "  regression grows with `D`."
+        "  Omega/residual curvature always calls the full closure, so the adjoint adds work."
     )
 
 
@@ -277,6 +296,12 @@ def round2_trends(round1, round2):
     tiers = low_tiers(round1) + list(round2["tiers"])
     top = round2["tiers"][-1]
     d11 = tier_by_d(round1, 11)
+    ng = [ratios(tier)["natural-gradient"] for tier in tiers]
+    slower_from = next(tier["d_total"] for tier, r in zip(tiers, ng) if r > 1.0)
+    need_slower = all(r > 1.0 for r in ng[[t["d_total"] for t in tiers].index(slower_from):])
+    if not need_slower:
+        raise SystemExit("natural-gradient is no longer slower under the adjoint at every tier from its first; rewrite §6b")
+    grows = ng[-1] > 1.1 * max(ng[:-1])
     progression = " → ".join(f"{ratios(tier)['natural-gradient']:.2f}" for tier in tiers)
     rtr = runs(top, "rtr")[FULL]
     budget = round2["config"]["max_iterations"]
@@ -286,15 +311,32 @@ def round2_trends(round1, round2):
         if not rtr["converged"] and rtr["iterations_count"] >= budget
         else f"- At tier 5, `rtr` (the full-closure reference) converges in {rtr['iterations_count']} iterations."
     )
+    trend, flat = win_trend(round1, round2)
+    falling = [n for n in SWITCHABLE if n not in flat] if trend == "widens" else []
+    if trend == "widens":
+        first = (
+            f"- The adjoint's wall-time ratio falls by more than 10% from `D = {d11['d_total']}` to `D = {top['d_total']}` for "
+            f"{listing(falling)}"
+            + (f" and stays within 10% for {listing(flat)}" if flat else "")
+            + ":\n  "
+            + ", ".join(f"`{n}` {ratios(d11)[n]:.2f} → {ratios(top)[n]:.2f}" for n in SWITCHABLE)
+            + ".\n"
+        )
+    else:
+        first = (
+            f"- Every switchable optimizer but `natural-gradient` moves toward parity as `D` grows from "
+            f"{d11['d_total']} to {top['d_total']}:\n"
+            f"  `fisher`'s {1 / ratios(d11)['fisher']:.1f}x win at `D = {d11['d_total']}` is "
+            f"`{ratios(top)['fisher']:.2f}` at `D = {top['d_total']}`, and `bfgs`, `lbfgs` and `euclidean` follow\n"
+            f"  the same pattern; `rbfgs` is near parity from `D = {d11['d_total']}`. The hypothesis that §6a's "
+            "tier 4 hid a\n  continued multi-fold win behind the budget is refuted.\n"
+        )
     return (
-        f"- Every switchable optimizer but `natural-gradient` moves toward parity as `D` grows from "
-        f"{d11['d_total']} to {top['d_total']}:\n"
-        f"  `fisher`'s {1 / ratios(d11)['fisher']:.1f}x win at `D = {d11['d_total']}` is "
-        f"`{ratios(top)['fisher']:.2f}` at `D = {top['d_total']}`, and `bfgs`, `lbfgs` and `euclidean` follow\n"
-        f"  the same pattern; `rbfgs` is near parity from `D = {d11['d_total']}`. The hypothesis that §6a's "
-        "tier 4 hid a\n  continued multi-fold win behind the budget is refuted.\n"
-        f"- `natural-gradient`'s regression grows with `D` ({progression}), as §6a's\n"
-        "  mechanism predicts: more Omega/residual dimensions make the redundant work larger.\n" + rtr_line
+        first +
+        f"- `natural-gradient` is slower under the adjoint from `D = {slower_from}` on ({progression}), as §6a's\n"
+        "  mechanism predicts (its Omega/residual curvature calls the full closure whatever the backend, so the adjoint adds work)"
+        + (", and the regression grows with `D`.\n" if grows else "; in this run it does not grow with `D`.\n")
+        + rtr_line
     )
 
 
@@ -341,6 +383,17 @@ def round2_decision(round1, round2):
         for name in SWITCHABLE
     )
     largest_small = max(tier["d_total"] for tier in low_tiers(round1))
+    trend, flat = win_trend(round1, round2)
+    falling = [n for n in SWITCHABLE if n not in flat] if trend == "widens" else []
+    if trend == "widens":
+        return (
+            f"**Decision.** With the budget confound removed, the adjoint's advantage does not shrink with dimension: "
+            f"{listing(falling)} have a lower ratio at `D = {top['d_total']}` than at `D = {largest_small}` (down to "
+            f"`{best}` at {top_ratios[best]:.2f})" + (f", {listing(flat)} stays within 10%" if flat else "") + f". The absolute saving at `D <= {largest_small}` is at most {saving:.0f} ms per "
+            "fit. `natural-gradient` should not be paired with it. This does not by itself change a default: the "
+            "fixtures are closed-form, the ratios are wall times of one run each, and the `generic_ode` case, which "
+            "these studies did not run, was measured under issue #253 and is the case `auto` selects the adjoint for."
+        )
     return (
         f"**Decision.** With the budget confound removed, the `D <= {largest_small}` advantage shrinks with "
         "dimension for\nevery switchable optimizer and is gone by "

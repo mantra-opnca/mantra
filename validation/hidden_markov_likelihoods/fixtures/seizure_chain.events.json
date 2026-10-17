@@ -4145,6 +4145,6 @@
   "units": {
     "amount": "1",
     "concentration": "1",
-    "time": "wk"
+    "time": "week"
   }
 }
