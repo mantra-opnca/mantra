@@ -87,8 +87,8 @@ coverage:
     cargo llvm-cov report --json --summary-only --output-path target/llvm-cov/summary.json
     cargo llvm-cov report --html
     python3 validation/scripts/coverage_summary.py . target/llvm-cov/summary.json
-    python3 validation/scripts/render_coverage.py .
     python3 validation/scripts/coverage_ratchet.py .
+    python3 validation/scripts/render_coverage.py .
 
 # On demand: the hidden-Markov spike's cost table (wall-clock seconds) and its information audit,
 # `validation/hidden_markov_spike/README.md`. Rewrites both reports; about a minute in release.

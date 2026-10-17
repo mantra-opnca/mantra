@@ -1,0 +1,21 @@
+{
+ "minimum": 90.0,
+ "crates": {
+  "mantra-api": 99.71,
+  "mantra-cli": 95.67,
+  "mantra-data": 97.51,
+  "mantra-design": 92.37,
+  "mantra-engine": 92.43,
+  "mantra-exec": 97.79,
+  "mantra-explore": 91.57,
+  "mantra-fit": 91.48,
+  "mantra-geometry": 91.05,
+  "mantra-identifiability": 92.28,
+  "mantra-information": 95.84,
+  "mantra-interop": 97.66,
+  "mantra-manifolds": 98.01,
+  "mantra-model": 91.81,
+  "mantra-reference": 98.16,
+  "mantra-types": 91.88
+ }
+}
