@@ -3,6 +3,7 @@
 mod accepted_point_stop;
 mod block_evaluations;
 mod common_subject_sums;
+mod config_text;
 mod coordinates;
 mod diagnostics;
 mod dispatch;
