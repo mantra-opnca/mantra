@@ -36509,4 +36509,268 @@ but the order-{} entry is {}",
             assert!(got > l && got < u);
         }
     }
+
+    // ---- every operator of a generic_ode right-hand side, through the tape and the tree walk ------
+
+    /// `dy/dt = derivative(y)`, one state, with `KA` and its eta present only so the model is whole.
+    fn one_state_ode_plan(derivative: Expression) -> ExecutableModelPlan {
+        unit_check::SKIP_UNIT_CHECK.with(|skip| skip.set(true));
+        let model = ScientificModel {
+            iov_lumped: Vec::new(),
+            random_effect_transforms: Vec::new(),
+            residual_effects: Vec::new(),
+            bounded_variability: Vec::new(),
+            dose_values: None,
+            population_mixture: None,
+            gauss_hermite_cohort: None,
+            covariates: Vec::new(),
+            id: SemanticId("M".into()),
+            parameters: vec![PopulationParameter {
+                id: SemanticId("KA".into()),
+                value: 1.5,
+                unit: Unit::new("1/h").unwrap(),
+                domain: ParameterDomain::Positive,
+                role: ParameterRole::Structural,
+            }],
+            random_effects: vec![RandomEffectBlock {
+                level: Default::default(),
+                id: SemanticId("OMEGA".into()),
+                effects: vec![SemanticId("ETA_KA".into())],
+                covariance: vec![vec![0.09]],
+                same: Vec::new(),
+                covariance_cholesky: None,
+                structure: None,
+            }],
+            individual_parameters: Vec::new(),
+            components: vec![StructuralComponent::GenericOde {
+                state_units: Default::default(),
+                initial_state: Default::default(),
+                id: SemanticId("PK".into()),
+                compartments: vec![SemanticId("Central".into())],
+                derivatives: vec![derivative],
+                dosing: GenericOdeDosing::Direct {
+                    dose_compartment: SemanticId("Central".into()),
+                },
+            }],
+            endpoints: vec![Endpoint {
+                unit: None,
+                id: SemanticId("DV".into()),
+                component: SemanticId("PK".into()),
+                prediction: PredictionSource::Compartment {
+                    id: SemanticId("Central".into()),
+                },
+                likelihood: ObservationLikelihood::AdditiveNormal {
+                    sigma_add: SemanticId("KA".into()),
+                },
+            }],
+            interface: None,
+        };
+        model.compile().unwrap()
+    }
+
+    /// The right-hand side and its derivative in the state, at `amount`, by the compiled tape and
+    /// by the tree walk: both must give the same bits, and the pair is returned.
+    fn rhs_and_slope(plan: &ExecutableModelPlan, amount: f64) -> (f64, f64) {
+        let fixed: BTreeMap<SemanticId, ForwardValue> =
+            [(SemanticId("KA".into()), ForwardValue::constant(1.5, 1))].into();
+        let random: BTreeMap<SemanticId, ForwardValue> =
+            [(SemanticId("ETA_KA".into()), ForwardValue::constant(0.0, 1))].into();
+        let state: BTreeMap<SemanticId, ForwardValue> = [(
+            SemanticId("Central".into()),
+            ForwardValue {
+                value: amount,
+                derivatives: vec![1.0],
+            },
+        )]
+        .into();
+        let mut scratch = Vec::new();
+        plan.ode_tape_forward(&fixed, &random, &state, &mut scratch)
+            .unwrap();
+        let tape = plan.ode_tape_compartment(&scratch, 0).unwrap().clone();
+        let walk = plan
+            .ode_derivative_forward(0, &fixed, &random, &state)
+            .unwrap();
+        assert_eq!(
+            tape.value, walk.value,
+            "tape and tree walk agree on the value"
+        );
+        assert_eq!(tape.derivatives, walk.derivatives, "and on the slope");
+        (tape.value, tape.derivatives[0])
+    }
+
+    fn unary_of_state(op: &str) -> Expression {
+        serde_json::from_value(
+            serde_json::json!({"op": op, "arg": {"op": "state", "id": "Central"}}),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn every_unary_operator_of_a_generic_ode_state_has_the_value_and_slope_of_its_definition() {
+        const EULER_GAMMA: f64 = 0.577_215_664_901_532_9;
+        let pi2 = std::f64::consts::PI.powi(2);
+        let y = 0.3_f64;
+        let sqrt_pi = std::f64::consts::PI.sqrt();
+        let phi = (-0.5 * y * y).exp() / (2.0 * std::f64::consts::PI).sqrt();
+        let big_phi: f64 = 0.617_911_422_188_952_6;
+        let sigmoid = 1.0 / (1.0 + (-y).exp());
+        // (operator, evaluation point, value, derivative in the state)
+        let table: Vec<(&str, f64, f64, f64)> = vec![
+            ("exp", y, y.exp(), y.exp()),
+            ("log", y, y.ln(), 1.0 / y),
+            ("sin", y, y.sin(), y.cos()),
+            ("cos", y, y.cos(), -y.sin()),
+            ("tan", y, y.tan(), 1.0 / y.cos().powi(2)),
+            ("asin", y, y.asin(), 1.0 / (1.0 - y * y).sqrt()),
+            ("acos", y, y.acos(), -1.0 / (1.0 - y * y).sqrt()),
+            ("atan", y, y.atan(), 1.0 / (1.0 + y * y)),
+            ("sinh", y, y.sinh(), y.cosh()),
+            ("cosh", y, y.cosh(), y.sinh()),
+            ("tanh", y, y.tanh(), 1.0 - y.tanh().powi(2)),
+            ("asinh", y, y.asinh(), 1.0 / (y * y + 1.0).sqrt()),
+            (
+                "acosh",
+                1.5,
+                1.5_f64.acosh(),
+                1.0 / (1.5_f64 * 1.5 - 1.0).sqrt(),
+            ),
+            ("atanh", y, y.atanh(), 1.0 / (1.0 - y * y)),
+            ("logit", y, (y / (1.0 - y)).ln(), 1.0 / (y * (1.0 - y))),
+            ("expit", y, sigmoid, sigmoid * (1.0 - sigmoid)),
+            // ln Gamma(1/2) = ln(pi)/2, psi(1/2) = -gamma - 2 ln 2, psi'(1/2) = pi^2 / 2.
+            (
+                "lgamma",
+                0.5,
+                0.5 * std::f64::consts::PI.ln(),
+                -EULER_GAMMA - 2.0 * 2.0_f64.ln(),
+            ),
+            ("digamma", 0.5, -EULER_GAMMA - 2.0 * 2.0_f64.ln(), pi2 / 2.0),
+            // psi'(1) = pi^2 / 6, psi''(1) = -2 zeta(3).
+            ("trigamma", 1.0, pi2 / 6.0, -2.0 * 1.202_056_903_159_594_3),
+            ("log1p", y, y.ln_1p(), 1.0 / (1.0 + y)),
+            ("expm1", y, y.exp_m1(), y.exp()),
+            (
+                "erf",
+                y,
+                0.328_626_759_459_127_4,
+                2.0 / sqrt_pi * (-y * y).exp(),
+            ),
+            ("log_ndtr", y, big_phi.ln(), phi / big_phi),
+            ("softplus", y, (1.0 + y.exp()).ln(), sigmoid),
+            ("sqrt", y, y.sqrt(), 0.5 / y.sqrt()),
+            ("abs", -y, y, -1.0),
+            ("negate", y, -y, -1.0),
+            ("relu", y, y, 1.0),
+        ];
+        for (op, point, value, slope) in table {
+            let plan = one_state_ode_plan(unary_of_state(op));
+            let (got_value, got_slope) = rhs_and_slope(&plan, point);
+            assert!(
+                (got_value - value).abs() < 1e-12 * value.abs().max(1.0),
+                "{op}({point}): value {got_value} vs {value}"
+            );
+            assert!(
+                (got_slope - slope).abs() < 1e-10 * slope.abs().max(1.0),
+                "{op}({point}): slope {got_slope} vs {slope}"
+            );
+        }
+    }
+
+    #[test]
+    fn binary_operators_and_box_cox_of_a_generic_ode_state_follow_their_definitions() {
+        let y = 0.3_f64;
+        let state = || serde_json::json!({"op": "state", "id": "Central"});
+        let constant = |value: f64| serde_json::json!({"op": "constant", "value": value});
+        let binary = |op: &str,
+                      a: &str,
+                      b: &str,
+                      first: serde_json::Value,
+                      second: serde_json::Value| {
+            serde_json::json!({"op": op, a: first, b: second})
+        };
+        let box_cox_lambda = 0.5_f64;
+        // (name, expression, value, slope in the state)
+        let table: Vec<(&str, serde_json::Value, f64, f64)> = vec![
+            (
+                "pow(y, 2.5)",
+                binary("pow", "base", "exponent", state(), constant(2.5)),
+                y.powf(2.5),
+                2.5 * y.powf(1.5),
+            ),
+            (
+                "pow(2, y)",
+                binary("pow", "base", "exponent", constant(2.0), state()),
+                2.0_f64.powf(y),
+                2.0_f64.powf(y) * 2.0_f64.ln(),
+            ),
+            (
+                "min(y, 0.5)",
+                binary("min", "left", "right", state(), constant(0.5)),
+                y,
+                1.0,
+            ),
+            (
+                "min(0.1, y)",
+                binary("min", "left", "right", constant(0.1), state()),
+                0.1,
+                0.0,
+            ),
+            (
+                "max(y, 0.5)",
+                binary("max", "left", "right", state(), constant(0.5)),
+                0.5,
+                0.0,
+            ),
+            (
+                "max(0.1, y)",
+                binary("max", "left", "right", constant(0.1), state()),
+                y,
+                1.0,
+            ),
+            (
+                "y - 0.1",
+                binary("subtract", "left", "right", state(), constant(0.1)),
+                y - 0.1,
+                1.0,
+            ),
+            (
+                "1 / y",
+                binary("divide", "numerator", "denominator", constant(1.0), state()),
+                1.0 / y,
+                -1.0 / (y * y),
+            ),
+            // (exp(lambda z) - 1) / lambda, and its slope in z, exp(lambda z): the switch to the
+            // series for a tiny lambda z is the same function.
+            (
+                "box_cox(0.5, y)",
+                binary(
+                    "box_cox",
+                    "lambda",
+                    "arg",
+                    constant(box_cox_lambda),
+                    state(),
+                ),
+                (box_cox_lambda * y).exp_m1() / box_cox_lambda,
+                (box_cox_lambda * y).exp(),
+            ),
+            (
+                "box_cox(1e-9, y)",
+                binary("box_cox", "lambda", "arg", constant(1e-9), state()),
+                (1e-9_f64 * y).exp_m1() / 1e-9,
+                (1e-9_f64 * y).exp(),
+            ),
+        ];
+        for (name, expression, value, slope) in table {
+            let plan = one_state_ode_plan(serde_json::from_value(expression).unwrap());
+            let (got_value, got_slope) = rhs_and_slope(&plan, y);
+            assert!(
+                (got_value - value).abs() < 1e-12 * value.abs().max(1.0),
+                "{name}: value {got_value} vs {value}"
+            );
+            assert!(
+                (got_slope - slope).abs() < 1e-10 * slope.abs().max(1.0),
+                "{name}: slope {got_slope} vs {slope}"
+            );
+        }
+    }
 }
