@@ -598,7 +598,7 @@
    "seconds": 114.8
   },
   "generic-ode-deriv-atol-oracle": {
-   "head": "18ba1d57202cba18e663e76a7e16833f81bc0431",
+   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
    "reports": [
     "validation/generic_ode_speed/reports/deriv_atol_oracle_error.json"
    ],
@@ -796,6 +796,105 @@
     "validation/joint_simultaneous_step/reports/schur_metric_tier2.json"
    ],
    "seconds": 2.9
+  },
+  "laplace-curvature-mutations": {
+   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "reports": [
+    "validation/laplace_curvature/reports/mutations.json"
+   ],
+   "seconds": 1235.1
+  },
+  "laplace-curvature-study": {
+   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "reports": [
+    "validation/laplace_curvature/reports/study.json"
+   ],
+   "seconds": 3171.0
+  },
+  "likelihood-library-evidence-full": {
+   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "reports": [
+    "validation/likelihood_library/reports/evidence.json"
+   ],
+   "seconds": 492.6
+  },
+  "linear-algebra": {
+   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "reports": [
+    "validation/linear_algebra/reports/evidence_smoke.json",
+    "validation/linear_algebra/reports/five_by_five_fit_seed1.json",
+    "validation/linear_algebra/reports/solve_fit_seed1.json"
+   ],
+   "seconds": 5.4
+  },
+  "linear-algebra-full": {
+   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "reports": [
+    "validation/linear_algebra/reports/evidence_full.json",
+    "validation/linear_algebra/reports/five_by_five_fit_seed1.json"
+   ],
+   "seconds": 122.4
+  },
+  "mammillary-higher-order-full": {
+   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "reports": [
+    "validation/mammillary/reports/mammillary_four_compartment_extravascular_higher_order.json"
+   ],
+   "seconds": 289.1
+  },
+  "mammillary-matrix-exponential-benchmark": {
+   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "reports": [
+    "validation/mammillary/reports/matrix_exponential_backend/benchmark.json"
+   ],
+   "seconds": 106.7
+  },
+  "mbma-biomarker-meta-analysis-full": {
+   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "reports": [
+    "validation/mbma/reports/biomarker_diagnostics.json",
+    "validation/mbma/reports/biomarker_fit.json",
+    "validation/mbma/reports/biomarker_model.json",
+    "validation/mbma/reports/biomarker_naive_fit.json",
+    "validation/mbma/reports/biomarker_predictions.json"
+   ],
+   "seconds": 14.1
+  },
+  "mbma-evidence-full": {
+   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "reports": [
+    "validation/mbma/reports/evidence.json"
+   ],
+   "seconds": 125.7
+  },
+  "model-composition-flatten-full": {
+   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "reports": [
+    "validation/model_composition/flattened/auc_driven.model.json",
+    "validation/model_composition/flattened/auc_driven.record.json",
+    "validation/model_composition/flattened/autoinduction.model.json",
+    "validation/model_composition/flattened/autoinduction.record.json",
+    "validation/model_composition/flattened/chain_four.model.json",
+    "validation/model_composition/flattened/chain_four.record.json",
+    "validation/model_composition/flattened/chain_three.model.json",
+    "validation/model_composition/flattened/chain_three.record.json",
+    "validation/model_composition/flattened/disconnected_pk_biomarker.model.json",
+    "validation/model_composition/flattened/disconnected_pk_biomarker.record.json",
+    "validation/model_composition/flattened/pkpd_effect_emax.model.json",
+    "validation/model_composition/flattened/pkpd_effect_emax.record.json",
+    "validation/model_composition/flattened/pkpd_irm.model.json",
+    "validation/model_composition/flattened/pkpd_irm.record.json",
+    "validation/model_composition/reports/error_matrix.json",
+    "validation/model_composition/reports/flatten_oracle.json"
+   ],
+   "seconds": 233.5
+  },
+  "model-composition-omega-structure-full": {
+   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "reports": [
+    "validation/model_composition/reports/omega_structure.json"
+   ],
+   "seconds": 122.6
   },
   "nested-group-hub-joint-map-spike": {
    "head": "18ba1d57202cba18e663e76a7e16833f81bc0431",

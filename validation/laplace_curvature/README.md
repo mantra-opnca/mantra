@@ -21,34 +21,34 @@ directory is the evidence for what the audit measures and for where its threshol
 <!-- generated:findings:begin -->
 1. **One threshold range separates every failing fit of this kind from every converged fit.**
    Any threshold from 0.02 to 0.5 flags the same 16 fits, all of them fits that did not
-   converge, and none of the 810 that did (section 5). The nearest converged fit is at 0.553;
-   the issue's fit at its default 30 iterations is at 0.0180.
+   converge, and none of the 829 that did (section 5). The nearest converged fit is at 0.553;
+   the issue's fit at its default 30 iterations is at 0.0139.
 2. **The statistic measures the error it claims, in nats.** Followed down the issue's descent,
    the subject's Laplace term is below the Simpson integral of its marginal by half the
-   logarithm of the eigenvalue, to within 0.12 nats over the 2.4 decades of eigenvalue the descent spans (section 3). An
-   eigenvalue of 0.5 is a term off by 0.35 nats, 0.3 by 0.60, 0.1 by 1.15, 0.0180 by 2.01.
+   logarithm of the eigenvalue, to within 0.12 nats over the 2.5 decades of eigenvalue the descent spans (section 3). An
+   eigenvalue of 0.5 is a term off by 0.35 nats, 0.3 by 0.60, 0.1 by 1.15, 0.0139 by 2.14.
 3. **It is a detector of this failure, not a ranking of Laplace accuracy.** Among ordinary
    subjects (eigenvalue above 1) the term's error is a few hundredths of a nat and does not
    follow the eigenvalue. `mantra laplace-adequacy` is the tool for that.
 4. **The issue's own suggestion separates poorly.** A log-determinant far below the
    population's, in median absolute deviations, puts the failing subjects no further out than
    ordinary subjects of other fits (section 3, third panel).
-5. **It tells this cause from the others.** Of the 43 fits that did not converge, 16 are this
+5. **It tells this cause from the others.** Of the 25 fits that did not converge, 16 are this
    pattern. The 5 four-dose stiff fits that end with a covariance at its boundary read 1.000
-   and carry their own diagnostics; the other 22 read 0.65 and above.
+   and carry their own diagnostics; the other 4 read 1.1 and above.
 6. **Issue #252's failed Laplace fits are this pattern.** The calibration's weak/sparse
    scenario has 9 fits at 0.00504 or below, none of them converged, and nothing else under
    0.560.
 7. **More nodes is the remedy only when there are enough of them.** On the issue's data set
    three nodes per dimension crawl as Laplace does (0.006); five converge with the subject at
-   0.82. Issue #268's descent is the three-node objective reaching 5e-05.
+   0.82. Issue #268's descent is the three-node objective reaching 0.004.
 8. **Stopping on it would save iterations and change no estimate.** Below 0.3 a stop would
-   have ended 10 of the 19 replayed fits that never converge, a median of 87 iterations early,
-   and none of the 214 that go on to converge. On the issue's data set the estimates at that
+   have ended 10 of the 14 replayed fits that never converge, a median of 86.5 iterations early,
+   and none of the 220 that go on to converge. On the issue's data set the estimates at that
    stop are those at 100 iterations to within 0.3 percentage points of every structural
    parameter and 14 points of a variance; the fit has already left the answer by then
    (section 6).
-9. **Every block was auditable.** All 25,357 recomputed Hessians matched the log-determinant
+9. **Every block was auditable.** All 25,369 recomputed Hessians matched the log-determinant
    their fit reported, and none was indefinite.
 <!-- generated:findings:end -->
 <!-- generated:block-evaluation-finding:begin -->
@@ -121,10 +121,10 @@ The Hessian is recomputed at the fit's reported mode, undamped. Two things follo
 |---|---|---:|---:|---:|---:|---:|---:|---:|
 | stiff | stiff binding screens and rungs (`generic_ode`, 2 random effects) | 33 | 33 | 25 | 1044 | 0 | 0 | 0 |
 | ravine | issue #268's parent-metabolite fit (`matrix_exponential`, 3 random effects) | 4 | 4 | 1 | 96 | 0 | 0 | 0 |
-| calibration | issue #252's calibration data sets (1 random effect) | 800 | 800 | 774 | 24000 | 0 | 0 | 0 |
-| recipe | the fit lines of `just validation` and the invariance gate | 12 | 12 | 8 | 206 | 0 | 0 | 1 |
+| calibration | issue #252's calibration data sets (1 random effect) | 800 | 800 | 791 | 24000 | 0 | 0 | 0 |
+| recipe | the fit lines of `just validation` and the invariance gate | 13 | 13 | 10 | 218 | 0 | 0 | 1 |
 | structured | occasion, group, group-occasion and mixture fixtures | 4 | 4 | 2 | 11 | 0 | 0 | 0 |
-| all |  | 853 | 853 | 810 | 25357 | 0 | 0 | 1 |
+| all |  | 854 | 854 | 829 | 25369 | 0 | 0 | 1 |
 <!-- generated:corpus:end -->
 
 Every fit is run through the `mantra` CLI with `--conditional-hessian-flag-below 1e300`, which
@@ -144,15 +144,15 @@ whole prior domain for one random effect and over a box centred at the mode for 
 <!-- generated:error:begin -->
 | Smallest prior-whitened eigenvalue | Subjects | Median error (nats) | 95th percentile | Largest |
 |---|---:|---:|---:|---:|
-| 0 to 0.05 | 21 | 2.18 | 3.08 | 3.41 |
+| 0 to 0.05 | 21 | 2.38 | 3.08 | 3.41 |
 | 0.05 to 0.1 | 1 | 1.22 | 1.22 | 1.22 |
 | 0.1 to 0.3 | 5 | 0.760 | 1.03 | 1.03 |
-| 0.3 to 0.5 | 5 | 0.428 | 0.429 | 0.429 |
+| 0.3 to 0.5 | 5 | 0.426 | 0.430 | 0.430 |
 | 0.5 to 1 | 30 | 0.0872 | 0.310 | 0.766 |
 | 1 to 2 | 228 | 0.0183 | 0.0716 | 0.249 |
 | 2 and above | 5772 | 4.45e-04 | 0.0911 | 0.297 |
 
-The integral's own error (its value at half the panels against the full count) is at most 0.0108 nats over these 6062 evaluations: 6030 subjects at fitted points and 32 iterates of one subject (the next table).
+The integral's own error (its value at half the panels against the full count) is at most 0.00954 nats over these 6062 evaluations: 6030 subjects at fitted points and 32 iterates of one subject (the next table).
 
 | Statistic (oriented so that larger means more suspect) | All subjects | stiff (30) | calibration, weak/sparse (3000) | calibration, near-Gaussian control (3000) |
 |---|---:|---:|---:|---:|
@@ -171,36 +171,36 @@ Subject `s20` of 64x, seed 11, Laplace, 100 iterations:
 |---:|---:|---:|---:|---:|
 | 1 | 0.987 | +0.030 | -0.006 | 4.8e-06 |
 | 2 | 0.998 | -0.001 | -0.001 | 2.8e-04 |
-| 3 | 0.957 | -0.080 | -0.022 | 4.2e-04 |
+| 3 | 0.956 | -0.080 | -0.022 | 4.2e-04 |
 | 4 | 0.874 | -0.099 | -0.067 | 1.9e-04 |
 | 5 | 0.847 | -0.120 | -0.083 | 4.6e-04 |
 | 6 | 0.605 | -0.239 | -0.251 | 0.0014 |
-| 7 | 0.339 | -0.428 | -0.541 | 0.011 |
-| 8 | 0.339 | -0.428 | -0.541 | 0.011 |
-| 9 | 0.339 | -0.428 | -0.541 | 0.011 |
-| 10 | 0.339 | -0.428 | -0.541 | 0.011 |
-| 11 | 0.339 | -0.429 | -0.541 | 3.2e-04 |
-| 12 | 0.272 | -0.566 | -0.650 | 9.3e-05 |
-| 14 | 0.239 | -0.655 | -0.716 | 1.0e-04 |
-| 16 | 0.185 | -0.760 | -0.843 | 0.0017 |
-| 18 | 0.133 | -0.938 | -1.010 | 9.4e-04 |
-| 20 | 0.108 | -1.033 | -1.115 | 7.5e-04 |
-| 22 | 0.0750 | -1.221 | -1.295 | 0.0024 |
-| 24 | 0.0428 | -1.489 | -1.576 | 4.6e-04 |
-| 26 | 0.0368 | -1.557 | -1.651 | 2.1e-04 |
-| 28 | 0.0250 | -1.756 | -1.844 | 3.3e-04 |
-| 30 | 0.0180 | -1.912 | -2.008 | 5.0e-04 |
-| 32 | 0.0158 | -1.983 | -2.073 | 2.9e-04 |
-| 34 | 0.0153 | -2.000 | -2.090 | 3.6e-04 |
-| 36 | 0.0150 | -2.010 | -2.101 | 4.2e-04 |
-| 38 | 0.0148 | -2.016 | -2.108 | 4.6e-04 |
-| 40 | 0.0145 | -2.024 | -2.117 | 5.0e-04 |
-| 50 | 0.0106 | -2.179 | -2.274 | 5.2e-04 |
-| 60 | 0.00875 | -2.274 | -2.369 | 4.7e-04 |
-| 70 | 0.00550 | -2.505 | -2.602 | 3.2e-04 |
-| 80 | 0.00487 | -2.564 | -2.662 | 2.9e-04 |
-| 90 | 0.00444 | -2.610 | -2.708 | 2.7e-04 |
-| 100 | 0.00369 | -2.703 | -2.802 | 2.4e-04 |
+| 7 | 0.340 | -0.426 | -0.540 | 0.0095 |
+| 8 | 0.340 | -0.426 | -0.540 | 0.0095 |
+| 9 | 0.340 | -0.426 | -0.540 | 0.0095 |
+| 10 | 0.340 | -0.426 | -0.540 | 0.0095 |
+| 11 | 0.338 | -0.430 | -0.542 | 3.2e-04 |
+| 12 | 0.271 | -0.568 | -0.653 | 5.8e-05 |
+| 14 | 0.239 | -0.655 | -0.716 | 3.4e-04 |
+| 16 | 0.185 | -0.760 | -0.844 | 0.0017 |
+| 18 | 0.132 | -0.939 | -1.011 | 9.2e-04 |
+| 20 | 0.107 | -1.034 | -1.117 | 7.5e-04 |
+| 22 | 0.0754 | -1.218 | -1.293 | 0.0024 |
+| 24 | 0.0421 | -1.495 | -1.584 | 5.8e-04 |
+| 26 | 0.0222 | -1.820 | -1.904 | 6.8e-04 |
+| 28 | 0.0163 | -1.969 | -2.059 | 4.1e-04 |
+| 30 | 0.0139 | -2.038 | -2.137 | 8.1e-05 |
+| 32 | 0.0108 | -2.171 | -2.264 | 5.3e-04 |
+| 34 | 0.0108 | -2.171 | -2.264 | 5.3e-04 |
+| 36 | 0.0106 | -2.179 | -2.272 | 5.7e-04 |
+| 38 | 0.0105 | -2.185 | -2.278 | 5.9e-04 |
+| 40 | 0.0103 | -2.196 | -2.289 | 6.0e-04 |
+| 50 | 0.00704 | -2.381 | -2.478 | 3.7e-04 |
+| 60 | 0.00484 | -2.567 | -2.665 | 2.8e-04 |
+| 70 | 0.00432 | -2.623 | -2.722 | 2.6e-04 |
+| 80 | 0.00390 | -2.675 | -2.774 | 2.4e-04 |
+| 90 | 0.00361 | -2.712 | -2.811 | 2.3e-04 |
+| 100 | 0.00329 | -2.759 | -2.859 | 2.2e-04 |
 <!-- generated:descent:end -->
 
 ## 4. What separates a failing fit
@@ -213,17 +213,16 @@ Each fit's most nearly singular block:
 | Corpus | Fit ended | Fits | Smallest | 1st percentile | 5th percentile | Median |
 |---|---|---:|---:|---:|---:|---:|
 | stiff | converged | 25 | 0.553 | 0.553 | 0.763 | 0.952 |
-| stiff | not converged | 8 | 0.00369 | 0.00369 | 0.00369 | 1.000 |
+| stiff | not converged | 8 | 0.00329 | 0.00329 | 0.00329 | 1.000 |
 | ravine | converged | 1 | 1.43 | 1.43 | 1.43 | 1.43 |
-| ravine | not converged | 3 | 5.16e-05 | 5.16e-05 | 5.16e-05 | 0.00282 |
-| calibration, weak/sparse | converged | 378 | 0.560 | 0.703 | 0.972 | 2.19 |
-| calibration, weak/sparse | not converged | 22 | 0.00117 | 0.00117 | 0.00122 | 1.50 |
-| calibration, near-Gaussian control | converged | 396 | 21.2 | 26.5 | 32.3 | 48.9 |
-| calibration, near-Gaussian control | not converged | 4 | 39.1 | 39.1 | 39.1 | 42.9 |
-| recipe | converged | 8 | 0.996 | 0.996 | 0.996 | 2.84 |
-| recipe | not converged | 4 | 1.00 | 1.00 | 1.00 | 3.51 |
+| ravine | not converged | 3 | 0.00364 | 0.00364 | 0.00364 | 0.00367 |
+| calibration, weak/sparse | converged | 391 | 0.560 | 0.654 | 0.972 | 2.19 |
+| calibration, weak/sparse | not converged | 9 | 0.00130 | 0.00130 | 0.00130 | 0.00215 |
+| calibration, near-Gaussian control | converged | 400 | 21.2 | 26.5 | 32.3 | 48.8 |
+| recipe | converged | 10 | 0.996 | 0.996 | 0.996 | 2.84 |
+| recipe | not converged | 3 | 2.84 | 2.84 | 2.84 | 4.17 |
 | structured | converged | 2 | 1.00 | 1.00 | 1.00 | 1.00 |
-| structured | not converged | 2 | 8.65e-04 | 8.65e-04 | 8.65e-04 | 0.620 |
+| structured | not converged | 2 | 8.27e-04 | 8.27e-04 | 8.27e-04 | 0.553 |
 <!-- generated:separation:end -->
 
 The fits that did not converge, outside the calibration data sets:
@@ -231,23 +230,22 @@ The fits that did not converge, outside the calibration data sets:
 <!-- generated:unconverged:begin -->
 | Corpus | Fit | Iterations | Final gradient norm | Smallest eigenvalue | Block | Other diagnostics in the report |
 |---|---|---:|---:|---:|---|---:|
-| stiff | four dose levels, 24 subjects, 1x, seed 22 | 30 | 0.0250 | 1.00 | `s18` | 3 |
-| stiff | four dose levels, 24 subjects, 8x, seed 22 | 30 | 0.496 | 1.00 | `s18` | 4 |
+| stiff | four dose levels, 24 subjects, 1x, seed 22 | 30 | 0.0347 | 1.00 | `s18` | 3 |
+| stiff | four dose levels, 24 subjects, 8x, seed 22 | 30 | 0.189 | 1.00 | `s18` | 4 |
 | stiff | four dose levels, 24 subjects, 8x, seed 33 | 30 | 0.243 | 1.000 | `s19` | 1 |
-| stiff | four dose levels, 24 subjects, 64x, seed 22 | 30 | 0.112 | 1.00 | `s23` | 3 |
-| stiff | four dose levels, 24 subjects, 64x, seed 33 | 30 | 0.0864 | 1.000 | `s19` | 2 |
-| stiff | 64x, seed 11, Laplace, 30 iterations (the issue's fit) | 30 | 38.8 | 0.0180 | `s20` | 1 |
-| stiff | 64x, seed 11, Laplace, 100 iterations | 100 | 128 | 0.00369 | `s20` | 1 |
-| stiff | 64x, seed 11, 3 nodes per dimension, 100 iterations | 100 | 66.9 | 0.00626 | `s20` | 1 |
-| ravine | bfgs, 3 nodes per dimension, 32 iterations (issue #268's descent) | 32 | 8.60e+07 | 5.16e-05 | `s019` | 0 |
-| ravine | rtr, Laplace | 100 | 58.2 | 0.00364 | `s019` | 0 |
-| ravine | bfgs, Laplace | 19 | 65845 | 0.00282 | `s019` | 0 |
-| recipe | recipe/fit/initial_state.population_fit_no_reset | 48 | 1.63e+05 | 1.00 | `baseline-19` | 5 |
+| stiff | four dose levels, 24 subjects, 64x, seed 22 | 30 | 0.112 | 1.00 | `s01` | 5 |
+| stiff | four dose levels, 24 subjects, 64x, seed 33 | 30 | 0.0849 | 1.000 | `s19` | 2 |
+| stiff | 64x, seed 11, Laplace, 30 iterations (the issue's fit) | 30 | 116 | 0.0139 | `s20` | 1 |
+| stiff | 64x, seed 11, Laplace, 100 iterations | 100 | 134 | 0.00329 | `s20` | 1 |
+| stiff | 64x, seed 11, 3 nodes per dimension, 100 iterations | 100 | 69.5 | 0.00604 | `s20` | 1 |
+| ravine | bfgs, 3 nodes per dimension, 32 iterations (issue #268's descent) | 24 | 90511 | 0.00367 | `s019` | 1 |
+| ravine | rtr, Laplace | 96 | 58.1 | 0.00364 | `s019` | 0 |
+| ravine | bfgs, Laplace | 19 | 53283 | 0.00368 | `s019` | 1 |
 | recipe | agq/fit-n3 | 6 | 2.09e-04 | 2.84 | `simple-02` | 0 |
 | recipe | agq/fit-n5-bfgs | 6 | 25.3 | 4.17 | `simple-02` | 0 |
 | recipe | failures/fit-mixed | 6 | 0.330 | 159 | `subject-3` | 2 |
-| structured | occasion (oral, formulation IOV) | 100 | 58718 | 8.65e-04 | `subject-2` | 0 |
-| structured | mixture, two classes, fitted weights | 100 | 27.7 | 1.24 | `subject-1 (class FAST)` | 1 |
+| structured | occasion (oral, formulation IOV) | 100 | 60150 | 8.27e-04 | `subject-2` | 0 |
+| structured | mixture, two classes, fitted weights | 100 | 33.8 | 1.11 | `subject-1 (class SLOW)` | 2 |
 <!-- generated:unconverged:end -->
 
 ## 5. What a threshold flags
@@ -257,15 +255,15 @@ The fits that did not converge, outside the calibration data sets:
 <!-- generated:thresholds:begin -->
 | Flag below | Converged fits flagged | Fits not converged flagged | Blocks flagged |
 |---:|---:|---:|---:|
-| 0.01 | 0 of 810 | 15 of 43 | 15 of 25357 |
-| 0.02 | 0 of 810 | 16 of 43 | 16 of 25357 |
-| 0.05 | 0 of 810 | 16 of 43 | 16 of 25357 |
-| 0.1 | 0 of 810 | 16 of 43 | 16 of 25357 |
-| 0.2 | 0 of 810 | 16 of 43 | 16 of 25357 |
-| 0.3 | 0 of 810 | 16 of 43 | 16 of 25357 |
-| 0.5 | 0 of 810 | 16 of 43 | 17 of 25357 |
-| 0.7 | 4 of 810 | 17 of 43 | 22 of 25357 |
-| 1 | 46 of 810 | 19 of 43 | 228 of 25357 |
+| 0.01 | 0 of 829 | 15 of 25 | 15 of 25369 |
+| 0.02 | 0 of 829 | 16 of 25 | 16 of 25369 |
+| 0.05 | 0 of 829 | 16 of 25 | 16 of 25369 |
+| 0.1 | 0 of 829 | 16 of 25 | 16 of 25369 |
+| 0.2 | 0 of 829 | 16 of 25 | 16 of 25369 |
+| 0.3 | 0 of 829 | 16 of 25 | 16 of 25369 |
+| 0.5 | 0 of 829 | 16 of 25 | 17 of 25369 |
+| 0.7 | 5 of 829 | 16 of 25 | 22 of 25369 |
+| 1 | 48 of 829 | 18 of 25 | 229 of 25369 |
 <!-- generated:thresholds:end -->
 
 By corpus, as converged fits flagged and fits not converged flagged:
@@ -273,15 +271,15 @@ By corpus, as converged fits flagged and fits not converged flagged:
 <!-- generated:thresholds-by-corpus:begin -->
 | Flag below | stiff | ravine | calibration, weak/sparse | calibration, near-Gaussian control | recipe | structured |
 |---:|---:|---:|---:|---:|---:|---:|
-| 0.01 | 0/25, 2/8 | 0/1, 3/3 | 0/378, 9/22 | 0/396, 0/4 | 0/8, 0/4 | 0/2, 1/2 |
-| 0.02 | 0/25, 3/8 | 0/1, 3/3 | 0/378, 9/22 | 0/396, 0/4 | 0/8, 0/4 | 0/2, 1/2 |
-| 0.05 | 0/25, 3/8 | 0/1, 3/3 | 0/378, 9/22 | 0/396, 0/4 | 0/8, 0/4 | 0/2, 1/2 |
-| 0.1 | 0/25, 3/8 | 0/1, 3/3 | 0/378, 9/22 | 0/396, 0/4 | 0/8, 0/4 | 0/2, 1/2 |
-| 0.2 | 0/25, 3/8 | 0/1, 3/3 | 0/378, 9/22 | 0/396, 0/4 | 0/8, 0/4 | 0/2, 1/2 |
-| 0.3 | 0/25, 3/8 | 0/1, 3/3 | 0/378, 9/22 | 0/396, 0/4 | 0/8, 0/4 | 0/2, 1/2 |
-| 0.5 | 0/25, 3/8 | 0/1, 3/3 | 0/378, 9/22 | 0/396, 0/4 | 0/8, 0/4 | 0/2, 1/2 |
-| 0.7 | 1/25, 3/8 | 0/1, 3/3 | 3/378, 10/22 | 0/396, 0/4 | 0/8, 0/4 | 0/2, 1/2 |
-| 1 | 25/25, 5/8 | 0/1, 3/3 | 20/378, 10/22 | 0/396, 0/4 | 1/8, 0/4 | 0/2, 1/2 |
+| 0.01 | 0/25, 2/8 | 0/1, 3/3 | 0/391, 9/9 | 0/400, 0/0 | 0/10, 0/3 | 0/2, 1/2 |
+| 0.02 | 0/25, 3/8 | 0/1, 3/3 | 0/391, 9/9 | 0/400, 0/0 | 0/10, 0/3 | 0/2, 1/2 |
+| 0.05 | 0/25, 3/8 | 0/1, 3/3 | 0/391, 9/9 | 0/400, 0/0 | 0/10, 0/3 | 0/2, 1/2 |
+| 0.1 | 0/25, 3/8 | 0/1, 3/3 | 0/391, 9/9 | 0/400, 0/0 | 0/10, 0/3 | 0/2, 1/2 |
+| 0.2 | 0/25, 3/8 | 0/1, 3/3 | 0/391, 9/9 | 0/400, 0/0 | 0/10, 0/3 | 0/2, 1/2 |
+| 0.3 | 0/25, 3/8 | 0/1, 3/3 | 0/391, 9/9 | 0/400, 0/0 | 0/10, 0/3 | 0/2, 1/2 |
+| 0.5 | 0/25, 3/8 | 0/1, 3/3 | 0/391, 9/9 | 0/400, 0/0 | 0/10, 0/3 | 0/2, 1/2 |
+| 0.7 | 1/25, 3/8 | 0/1, 3/3 | 4/391, 9/9 | 0/400, 0/0 | 0/10, 0/3 | 0/2, 1/2 |
+| 1 | 25/25, 5/8 | 0/1, 3/3 | 21/391, 9/9 | 0/400, 0/0 | 2/10, 0/3 | 0/2, 1/2 |
 <!-- generated:thresholds-by-corpus:end -->
 
 ## 6. Would stopping on it help?
@@ -294,17 +292,17 @@ eigenvalue, objective and estimates are what an early stop there would have repo
 <!-- generated:early-stop:begin -->
 | Stop below | Fits that go on to converge, stopped before they did | Fits that converge with a block below it at the end | Fits that never converge, stopped | Median iterations saved |
 |---:|---:|---:|---:|---:|
-| 0.01 | 0 of 214 | 0 of 214 | 9 of 19 | 50 |
-| 0.02 | 0 of 214 | 0 of 214 | 10 of 19 | 63 |
-| 0.05 | 0 of 214 | 0 of 214 | 10 of 19 | 73 |
-| 0.1 | 0 of 214 | 0 of 214 | 10 of 19 | 77 |
-| 0.2 | 0 of 214 | 0 of 214 | 10 of 19 | 84 |
-| 0.3 | 0 of 214 | 0 of 214 | 10 of 19 | 87 |
-| 0.5 | 1 of 214 | 0 of 214 | 10 of 19 | 90.5 |
-| 0.7 | 3 of 214 | 3 of 214 | 11 of 19 | 90 |
-| 1 | 23 of 214 | 20 of 214 | 11 of 19 | 91 |
+| 0.01 | 0 of 220 | 0 of 220 | 9 of 14 | 54 |
+| 0.02 | 0 of 220 | 0 of 220 | 10 of 14 | 66 |
+| 0.05 | 0 of 220 | 0 of 220 | 10 of 14 | 76 |
+| 0.1 | 0 of 220 | 0 of 220 | 10 of 14 | 79.5 |
+| 0.2 | 0 of 220 | 0 of 220 | 10 of 14 | 83.5 |
+| 0.3 | 0 of 220 | 0 of 220 | 10 of 14 | 86.5 |
+| 0.5 | 1 of 220 | 0 of 220 | 10 of 14 | 88.5 |
+| 0.7 | 4 of 220 | 4 of 220 | 10 of 14 | 91.5 |
+| 1 | 24 of 220 | 22 of 220 | 10 of 14 | 93.5 |
 
-233 of 233 replayed fits have every capped fit equal to the full fit's first iterations, so a capped fit is the full fit stopped there.
+234 of 234 replayed fits have every capped fit equal to the full fit's first iterations, so a capped fit is the full fit stopped there.
 <!-- generated:early-stop:end -->
 
 The fits with a block below 0.5 at their end:
@@ -312,34 +310,34 @@ The fits with a block below 0.5 at their end:
 <!-- generated:trajectories:begin -->
 | Fit | Stop below | Stops at iteration | Objective there | Objective at the end | Iterations run |
 |---|---:|---:|---:|---:|---:|
-| 64x, seed 11, Laplace, 30 iterations (the issue's fit) | 0.5 | 7 | 1656.802 | 1655.135 | 30 |
-| 64x, seed 11, Laplace, 30 iterations (the issue's fit) | 0.3 | 12 | 1656.323 | 1655.135 | 30 |
-| 64x, seed 11, Laplace, 30 iterations (the issue's fit) | 0.1 | 22 | 1655.774 | 1655.135 | 30 |
-| 64x, seed 11, Laplace, 30 iterations (the issue's fit) | 0.05 | 24 | 1655.529 | 1655.135 | 30 |
-| 64x, seed 11, Laplace, 100 iterations | 0.5 | 7 | 1656.802 | 1654.355 | 100 |
-| 64x, seed 11, Laplace, 100 iterations | 0.3 | 12 | 1656.323 | 1654.355 | 100 |
-| 64x, seed 11, Laplace, 100 iterations | 0.1 | 22 | 1655.774 | 1654.355 | 100 |
-| 64x, seed 11, Laplace, 100 iterations | 0.05 | 24 | 1655.529 | 1654.355 | 100 |
-| bfgs, 3 nodes per dimension, 32 iterations (issue #268's descent) | 0.5 | 4 | 909.9795 | 903.9626 | 32 |
-| bfgs, 3 nodes per dimension, 32 iterations (issue #268's descent) | 0.3 | 18 | 907.6840 | 903.9626 | 32 |
-| bfgs, 3 nodes per dimension, 32 iterations (issue #268's descent) | 0.1 | 20 | 907.1175 | 903.9626 | 32 |
-| bfgs, 3 nodes per dimension, 32 iterations (issue #268's descent) | 0.05 | 20 | 907.1175 | 903.9626 | 32 |
-| rtr, Laplace | 0.5 | 7 | 909.5714 | 906.9831 | 100 |
-| rtr, Laplace | 0.3 | 10 | 909.3850 | 906.9831 | 100 |
-| rtr, Laplace | 0.1 | 26 | 908.5724 | 906.9831 | 100 |
-| rtr, Laplace | 0.05 | 34 | 908.0600 | 906.9831 | 100 |
-| bfgs, Laplace | 0.5 | 4 | 908.2945 | 904.3080 | 19 |
-| bfgs, Laplace | 0.3 | 6 | 907.7733 | 904.3080 | 19 |
-| bfgs, Laplace | 0.1 | 14 | 905.7840 | 904.3080 | 19 |
-| bfgs, Laplace | 0.05 | 16 | 905.0253 | 904.3080 | 19 |
-| occasion (oral, formulation IOV) | 0.5 | 7 | 6.486139 | 3.354017 | 100 |
-| occasion (oral, formulation IOV) | 0.3 | 8 | 5.747156 | 3.354017 | 100 |
-| occasion (oral, formulation IOV) | 0.1 | 11 | 5.699076 | 3.354017 | 100 |
-| occasion (oral, formulation IOV) | 0.05 | 16 | 5.194567 | 3.354017 | 100 |
-| mixture, two classes, fitted weights | 0.5 | never |  | -19.78362 | 100 |
-| mixture, two classes, fitted weights | 0.3 | never |  | -19.78362 | 100 |
-| mixture, two classes, fitted weights | 0.1 | never |  | -19.78362 | 100 |
-| mixture, two classes, fitted weights | 0.05 | never |  | -19.78362 | 100 |
+| 64x, seed 11, Laplace, 30 iterations (the issue's fit) | 0.5 | 7 | 1656.809 | 1655.019 | 30 |
+| 64x, seed 11, Laplace, 30 iterations (the issue's fit) | 0.3 | 12 | 1656.323 | 1655.019 | 30 |
+| 64x, seed 11, Laplace, 30 iterations (the issue's fit) | 0.1 | 22 | 1655.777 | 1655.019 | 30 |
+| 64x, seed 11, Laplace, 30 iterations (the issue's fit) | 0.05 | 24 | 1655.525 | 1655.019 | 30 |
+| 64x, seed 11, Laplace, 100 iterations | 0.5 | 7 | 1656.809 | 1654.299 | 100 |
+| 64x, seed 11, Laplace, 100 iterations | 0.3 | 12 | 1656.323 | 1654.299 | 100 |
+| 64x, seed 11, Laplace, 100 iterations | 0.1 | 22 | 1655.777 | 1654.299 | 100 |
+| 64x, seed 11, Laplace, 100 iterations | 0.05 | 24 | 1655.525 | 1654.299 | 100 |
+| bfgs, 3 nodes per dimension, 32 iterations (issue #268's descent) | 0.5 | 4 | 909.9795 | 906.2520 | 24 |
+| bfgs, 3 nodes per dimension, 32 iterations (issue #268's descent) | 0.3 | 16 | 907.8960 | 906.2520 | 24 |
+| bfgs, 3 nodes per dimension, 32 iterations (issue #268's descent) | 0.1 | 20 | 907.4350 | 906.2520 | 24 |
+| bfgs, 3 nodes per dimension, 32 iterations (issue #268's descent) | 0.05 | 20 | 907.4350 | 906.2520 | 24 |
+| rtr, Laplace | 0.5 | 7 | 909.5714 | 906.9833 | 96 |
+| rtr, Laplace | 0.3 | 10 | 909.3850 | 906.9833 | 96 |
+| rtr, Laplace | 0.1 | 26 | 908.5724 | 906.9833 | 96 |
+| rtr, Laplace | 0.05 | 34 | 908.0600 | 906.9833 | 96 |
+| bfgs, Laplace | 0.5 | 4 | 908.2945 | 904.4401 | 19 |
+| bfgs, Laplace | 0.3 | 6 | 907.7733 | 904.4401 | 19 |
+| bfgs, Laplace | 0.1 | 14 | 905.7819 | 904.4401 | 19 |
+| bfgs, Laplace | 0.05 | 16 | 905.0966 | 904.4401 | 19 |
+| occasion (oral, formulation IOV) | 0.5 | 7 | 6.489278 | 3.331496 | 100 |
+| occasion (oral, formulation IOV) | 0.3 | 8 | 5.749179 | 3.331496 | 100 |
+| occasion (oral, formulation IOV) | 0.1 | 11 | 5.700530 | 3.331496 | 100 |
+| occasion (oral, formulation IOV) | 0.05 | 16 | 5.214726 | 3.331496 | 100 |
+| mixture, two classes, fitted weights | 0.5 | never |  | -20.03295 | 100 |
+| mixture, two classes, fitted weights | 0.3 | never |  | -20.03295 | 100 |
+| mixture, two classes, fitted weights | 0.1 | never |  | -20.03295 | 100 |
+| mixture, two classes, fitted weights | 0.05 | never |  | -20.03295 | 100 |
 <!-- generated:trajectories:end -->
 
 What each stopping point of the issue's data set would have reported, as the difference from
@@ -349,11 +347,11 @@ its sampling error):
 <!-- generated:estimates:begin -->
 | Fit of the issue's data set | Iterations | Objective | KEL | R0 | KON | KOFF | KINT | KDEG | SIG_PROP | variance of effect 1 | variance of effect 2 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Laplace, stopped below 0.5 | 7 | 1656.802 | +2.2% | -22.6% | +2.5% | +11.6% | +4.2% | +3.2% | -8.7% | +52% | +364% |
+| Laplace, stopped below 0.5 | 7 | 1656.809 | +2.2% | -22.6% | +2.5% | +11.6% | +4.2% | +3.2% | -8.6% | +52% | +365% |
 | Laplace, stopped below 0.3 | 12 | 1656.323 | +2.2% | -22.6% | +2.7% | +11.7% | +4.1% | +3.3% | -8.8% | +44% | +369% |
-| Laplace, stopped below 0.1 | 22 | 1655.774 | +2.3% | -22.6% | +2.9% | +11.5% | +3.9% | +3.3% | -8.8% | +52% | +377% |
-| Laplace, the default 30 iterations | 30 | 1655.135 | +2.3% | -22.6% | +2.9% | +11.4% | +3.9% | +3.3% | -8.8% | +52% | +382% |
-| Laplace, 100 iterations | 100 | 1654.355 | +2.3% | -22.6% | +2.9% | +11.4% | +3.9% | +3.3% | -8.8% | +53% | +382% |
+| Laplace, stopped below 0.1 | 22 | 1655.777 | +2.3% | -22.6% | +2.9% | +11.5% | +3.9% | +3.3% | -8.8% | +52% | +377% |
+| Laplace, the default 30 iterations | 30 | 1655.019 | +2.2% | -22.6% | +2.9% | +11.5% | +3.9% | +3.3% | -8.8% | +53% | +382% |
+| Laplace, 100 iterations | 100 | 1654.299 | +2.2% | -22.6% | +2.9% | +11.4% | +3.9% | +3.3% | -8.8% | +53% | +382% |
 | 5 nodes per dimension, converged | 19 | 1657.772 | +6.7% | -20.7% | +3.3% | +10.5% | +3.2% | +1.7% | -8.9% | +29% | +222% |
 <!-- generated:estimates:end -->
 
@@ -362,18 +360,18 @@ its sampling error):
 <!-- generated:scope:begin -->
 | Fit | Command | Objective | Block | Converged | Iterations | Blocks audited | Smallest eigenvalue |
 |---|---|---|---|---|---:|---:|---|
-| 64x, seed 11, Laplace, 30 iterations (the issue's fit) | `fit` | LaplaceContinuous | subject | no | 30 | 36 of 36 | 0.0180 at `s20` |
-| 64x, seed 11, Laplace, 100 iterations | `fit` | LaplaceContinuous | subject | no | 100 | 36 of 36 | 0.00369 at `s20` |
-| 64x, seed 11, 3 nodes per dimension, 100 iterations | `fit` | AdaptiveGaussHermiteContinuous, 3 nodes | subject | no | 100 | 36 of 36 | 0.00626 at `s20` |
+| 64x, seed 11, Laplace, 30 iterations (the issue's fit) | `fit` | LaplaceContinuous | subject | no | 30 | 36 of 36 | 0.0139 at `s20` |
+| 64x, seed 11, Laplace, 100 iterations | `fit` | LaplaceContinuous | subject | no | 100 | 36 of 36 | 0.00329 at `s20` |
+| 64x, seed 11, 3 nodes per dimension, 100 iterations | `fit` | AdaptiveGaussHermiteContinuous, 3 nodes | subject | no | 100 | 36 of 36 | 0.00604 at `s20` |
 | 64x, seed 11, 5 nodes per dimension | `fit` | AdaptiveGaussHermiteContinuous, 5 nodes | subject | yes | 19 | 36 of 36 | 0.818 at `s20` |
-| bfgs, 3 nodes per dimension, 32 iterations (issue #268's descent) | `fit` | AdaptiveGaussHermiteContinuous, 3 nodes | subject | no | 32 | 24 of 24 | 5.16e-05 at `s019` |
+| bfgs, 3 nodes per dimension, 32 iterations (issue #268's descent) | `fit` | AdaptiveGaussHermiteContinuous, 3 nodes | subject | no | 24 | 24 of 24 | 0.00367 at `s019` |
 | rtr, 3 nodes per dimension | `fit` | AdaptiveGaussHermiteContinuous, 3 nodes | subject | yes | 9 | 24 of 24 | 1.43 at `s012` |
-| rtr, Laplace | `fit` | LaplaceContinuous | subject | no | 100 | 24 of 24 | 0.00364 at `s019` |
-| bfgs, Laplace | `fit` | LaplaceContinuous | subject | no | 19 | 24 of 24 | 0.00282 at `s019` |
-| occasion (oral, formulation IOV) | `fit-occasion` | LaplaceContinuous | subject with occasions | no | 100 | 3 of 3 | 8.65e-04 at `subject-2` |
-| group over occasions (IV bolus) | `fit-group-occasion` | LaplaceContinuous | group with occasions | yes | 34 | 2 of 2 | 1.00 at `S0` |
+| rtr, Laplace | `fit` | LaplaceContinuous | subject | no | 96 | 24 of 24 | 0.00364 at `s019` |
+| bfgs, Laplace | `fit` | LaplaceContinuous | subject | no | 19 | 24 of 24 | 0.00368 at `s019` |
+| occasion (oral, formulation IOV) | `fit-occasion` | LaplaceContinuous | subject with occasions | no | 100 | 3 of 3 | 8.27e-04 at `subject-2` |
+| group over occasions (IV bolus) | `fit-group-occasion` | LaplaceContinuous | group with occasions | yes | 34 | 2 of 2 | 1.00 at `S1` |
 | group only (IV bolus) | `fit-group` | LaplaceContinuous | group | yes | 33 | 2 of 2 | 1.00 at `S0` |
-| mixture, two classes, fitted weights | `fit` | LaplaceContinuous | subject mixture class | no | 100 | 4 of 4 | 1.24 at `subject-1 (class FAST)` |
+| mixture, two classes, fitted weights | `fit` | LaplaceContinuous | subject mixture class | no | 100 | 4 of 4 | 1.11 at `subject-1 (class SLOW)` |
 <!-- generated:scope:end -->
 
 ## 8. What the audit costs
@@ -384,9 +382,9 @@ decomposition of a matrix the size of the block.
 <!-- generated:cost:begin -->
 | Model and data | Subjects | One population evaluation (ms) | The audit's pass (ms) | Ratio | Iterations of its fit |
 |---|---:|---:|---:|---:|---:|
-| committed rung, 64x, from the true values | 36 | 834 | 87.3 | 0.10 | 6 |
-| recipe/fit/basic.simple_population_fit | 8 | 1.41 | 0.0663 | 0.05 | 7 |
-| weak_sparse 0 | 30 | 3.26 | 0.124 | 0.04 | 6 |
+| committed rung, 64x, from the true values | 36 | 843 | 87.8 | 0.10 | 7 |
+| recipe/fit/basic.simple_population_fit | 8 | 1.52 | 0.0582 | 0.04 | 7 |
+| weak_sparse 0 | 30 | 3.74 | 0.125 | 0.03 | 6 |
 <!-- generated:cost:end -->
 
 ## 9. Decisions
@@ -396,14 +394,14 @@ Taken by the maintainer on 2026-10-09 with the sections above.
 <!-- generated:decisions:begin -->
 | Question | Decision | What it rests on |
 |---|---|---|
-| Where the threshold sits | **0.3**, a default the caller can change (`FitConfig::conditional_hessian_flag_below`, `--conditional-hessian-flag-below` on every `fit*` command) | A Laplace term off by about 0.6 nats. 1.8 times below the nearest converged fit (0.553) and 17 times above the issue's fit at its default 30 iterations (0.0180), which it names from iteration 12 (section 6). The same value for adaptive-quadrature fits and for every class of a mixture. |
-| Whether a finding un-qualifies the fit's uncertainty | **Yes, every finding**: a nearly singular block, one that is not positive definite, and one that could not be audited. The finding's message is a line of `boundary_diagnostics` | At 0.3 it changes no converged fit of the corpus (0 of 810): every flagged fit had already failed to converge. |
-| Whether a fit stops on it | **Opt-in** (`StoppingPolicy::conditional_hessian_stop_below`, `--conditional-hessian-stop-below`), off by default | A stop below 0.3 would have ended 10 of 19 never-converging fits a median of 87 iterations early and none of 214 converging ones, and would have changed no estimate (section 6). It costs one Hessian per block per iteration. |
+| Where the threshold sits | **0.3**, a default the caller can change (`FitConfig::conditional_hessian_flag_below`, `--conditional-hessian-flag-below` on every `fit*` command) | A Laplace term off by about 0.6 nats. 1.8 times below the nearest converged fit (0.553) and 22 times above the issue's fit at its default 30 iterations (0.0139), which it names from iteration 12 (section 6). The same value for adaptive-quadrature fits and for every class of a mixture. |
+| Whether a finding un-qualifies the fit's uncertainty | **Yes, every finding**: a nearly singular block, one that is not positive definite, and one that could not be audited. The finding's message is a line of `boundary_diagnostics` | At 0.3 it changes no converged fit of the corpus (0 of 829): every flagged fit had already failed to converge. |
+| Whether a fit stops on it | **Opt-in** (`StoppingPolicy::conditional_hessian_stop_below`, `--conditional-hessian-stop-below`), off by default | A stop below 0.3 would have ended 10 of 14 never-converging fits a median of 86.5 iterations early and none of 220 converging ones, and would have changed no estimate (section 6). It costs one Hessian per block per iteration. |
 | Other surfaces | The `fit*` commands print the finding to **stderr**; `mantra laplace-adequacy` reports each subject's **eigenvalue** | A fit writes a JSON result, so a finding reached nobody who did not open it; a model can now be audited at a point without fitting it. |
 <!-- generated:decisions:end -->
 
 <!-- generated:occasion-fixture:begin -->
-The audit's finding on committed results: on the checked-in three-subject occasion fixture, `subject-2` ends at an eigenvalue of 8.65e-04 in the study's unconverged occasion fit (section 7), so that fixture's fits carry the finding and the uncertainty reports computed at them are unqualified for it. The invariance gates declare those differences in `validation/scripts/execution_invariance.py`.
+The audit's finding on committed results: on the checked-in three-subject occasion fixture, `subject-2` ends at an eigenvalue of 8.27e-04 in the study's unconverged occasion fit (section 7), so that fixture's fits carry the finding and the uncertainty reports computed at them are unqualified for it. The invariance gates declare those differences in `validation/scripts/execution_invariance.py`.
 <!-- generated:occasion-fixture:end -->
 
 What was not built, and why:

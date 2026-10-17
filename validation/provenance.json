@@ -234,12 +234,6 @@
    "recipe": "checkpointed-adjoint-spike",
    "working_tree_dirty": true
   },
-  "validation/commutability/reports/commutability_report.json": {
-   "finished": "2026-10-17T08:18:49Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "adapter-commutability",
-   "working_tree_dirty": false
-  },
   "validation/conditional_mode_directional_spike/reports/conditional_mode_directional_oracle_validation.json": {
    "finished": "2026-10-17T09:50:07Z",
    "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
@@ -250,12 +244,6 @@
    "finished": "2026-10-17T09:51:21Z",
    "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
    "recipe": "conditional-mode-hessian-spike",
-   "working_tree_dirty": true
-  },
-  "validation/conditional_mode_resolution/reports/evidence.json": {
-   "finished": "2026-10-17T09:51:24Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "conditional-mode-resolution",
    "working_tree_dirty": true
   },
   "validation/covariance_replication/reports/fit_tied.json": {
@@ -384,468 +372,6 @@
    "recipe": "damped-newton-high-omega-spike",
    "working_tree_dirty": false
   },
-  "validation/decision/reports/attainment_joint.json": {
-   "finished": "2026-10-17T09:54:33Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision",
-   "working_tree_dirty": true
-  },
-  "validation/decision/reports/band_dp.json": {
-   "finished": "2026-10-17T09:54:33Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision",
-   "working_tree_dirty": true
-  },
-  "validation/decision/reports/banded_separable.json": {
-   "finished": "2026-10-17T09:54:33Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision",
-   "working_tree_dirty": true
-  },
-  "validation/decision/reports/collision.json": {
-   "finished": "2026-10-17T09:54:33Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision",
-   "working_tree_dirty": true
-  },
-  "validation/decision/reports/group_dose.json": {
-   "finished": "2026-10-17T09:54:33Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision",
-   "working_tree_dirty": true
-  },
-  "validation/decision/reports/infeasible.json": {
-   "finished": "2026-10-17T09:54:33Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision",
-   "working_tree_dirty": true
-  },
-  "validation/decision/reports/interval.json": {
-   "finished": "2026-10-17T09:54:33Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision",
-   "working_tree_dirty": true
-  },
-  "validation/decision/reports/multi_target.json": {
-   "finished": "2026-10-17T09:54:33Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision",
-   "working_tree_dirty": true
-  },
-  "validation/decision/reports/oracle_summary.json": {
-   "finished": "2026-10-17T09:54:33Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision",
-   "working_tree_dirty": true
-  },
-  "validation/decision/reports/shared_auc_target.json": {
-   "finished": "2026-10-17T09:54:33Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision",
-   "working_tree_dirty": true
-  },
-  "validation/decision_fresh_draws/reports/evaluate_seed_11.json": {
-   "finished": "2026-10-17T09:54:45Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-fresh-draws",
-   "working_tree_dirty": true
-  },
-  "validation/decision_fresh_draws/reports/evaluate_seed_22.json": {
-   "finished": "2026-10-17T09:54:45Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-fresh-draws",
-   "working_tree_dirty": true
-  },
-  "validation/decision_fresh_draws/reports/evaluate_seed_33.json": {
-   "finished": "2026-10-17T09:54:45Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-fresh-draws",
-   "working_tree_dirty": true
-  },
-  "validation/decision_fresh_draws/reports/evaluate_seed_44.json": {
-   "finished": "2026-10-17T09:54:45Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-fresh-draws",
-   "working_tree_dirty": true
-  },
-  "validation/decision_fresh_draws/reports/evaluate_seed_55.json": {
-   "finished": "2026-10-17T09:54:45Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-fresh-draws",
-   "working_tree_dirty": true
-  },
-  "validation/decision_fresh_draws/reports/evaluate_seed_66.json": {
-   "finished": "2026-10-17T09:54:45Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-fresh-draws",
-   "working_tree_dirty": true
-  },
-  "validation/decision_fresh_draws/reports/evaluate_seed_77.json": {
-   "finished": "2026-10-17T09:54:45Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-fresh-draws",
-   "working_tree_dirty": true
-  },
-  "validation/decision_fresh_draws/reports/evaluate_seed_88.json": {
-   "finished": "2026-10-17T09:54:45Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-fresh-draws",
-   "working_tree_dirty": true
-  },
-  "validation/decision_fresh_draws/reports/optimize_seed_11.json": {
-   "finished": "2026-10-17T09:54:45Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-fresh-draws",
-   "working_tree_dirty": true
-  },
-  "validation/decision_fresh_draws/reports/optimize_seed_20260929.json": {
-   "finished": "2026-10-17T09:54:45Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-fresh-draws",
-   "working_tree_dirty": true
-  },
-  "validation/decision_fresh_draws/reports/optimize_seed_22.json": {
-   "finished": "2026-10-17T09:54:45Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-fresh-draws",
-   "working_tree_dirty": true
-  },
-  "validation/decision_fresh_draws/reports/optimize_seed_33.json": {
-   "finished": "2026-10-17T09:54:45Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-fresh-draws",
-   "working_tree_dirty": true
-  },
-  "validation/decision_fresh_draws/reports/optimize_seed_44.json": {
-   "finished": "2026-10-17T09:54:45Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-fresh-draws",
-   "working_tree_dirty": true
-  },
-  "validation/decision_fresh_draws/reports/optimize_seed_55.json": {
-   "finished": "2026-10-17T09:54:45Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-fresh-draws",
-   "working_tree_dirty": true
-  },
-  "validation/decision_fresh_draws/reports/optimize_seed_66.json": {
-   "finished": "2026-10-17T09:54:45Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-fresh-draws",
-   "working_tree_dirty": true
-  },
-  "validation/decision_fresh_draws/reports/optimize_seed_77.json": {
-   "finished": "2026-10-17T09:54:45Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-fresh-draws",
-   "working_tree_dirty": true
-  },
-  "validation/decision_fresh_draws/reports/optimize_seed_88.json": {
-   "finished": "2026-10-17T09:54:45Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-fresh-draws",
-   "working_tree_dirty": true
-  },
-  "validation/decision_multiobjective/reports/fitted_cutpoints.json": {
-   "finished": "2026-10-17T09:54:47Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-multiobjective",
-   "working_tree_dirty": true
-  },
-  "validation/decision_multiobjective/reports/lexicographic.json": {
-   "finished": "2026-10-17T09:54:47Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-multiobjective",
-   "working_tree_dirty": true
-  },
-  "validation/decision_multiobjective/reports/mixed_interval_dose.json": {
-   "finished": "2026-10-17T09:54:47Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-multiobjective",
-   "working_tree_dirty": true
-  },
-  "validation/decision_multiobjective/reports/pareto.json": {
-   "finished": "2026-10-17T09:54:47Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-multiobjective",
-   "working_tree_dirty": true
-  },
-  "validation/decision_optimize/reports/bound.json": {
-   "finished": "2026-10-17T09:54:49Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-optimize",
-   "working_tree_dirty": true
-  },
-  "validation/decision_optimize/reports/constrained.json": {
-   "finished": "2026-10-17T09:54:49Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-optimize",
-   "working_tree_dirty": true
-  },
-  "validation/decision_optimize/reports/nonsmooth.json": {
-   "finished": "2026-10-17T09:54:49Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-optimize",
-   "working_tree_dirty": true
-  },
-  "validation/decision_optimize/reports/policy_euclidean_chart.json": {
-   "finished": "2026-10-17T09:54:49Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-optimize",
-   "working_tree_dirty": true
-  },
-  "validation/decision_optimize/reports/policy_objective_gauss_newton.json": {
-   "finished": "2026-10-17T09:54:49Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-optimize",
-   "working_tree_dirty": true
-  },
-  "validation/decision_optimize/reports/policy_target_jacobian_pullback.json": {
-   "finished": "2026-10-17T09:54:49Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-optimize",
-   "working_tree_dirty": true
-  },
-  "validation/decision_optimize/reports/scan_check.json": {
-   "finished": "2026-10-17T09:54:49Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-optimize",
-   "working_tree_dirty": true
-  },
-  "validation/decision_optimize/reports/shared_mean_squared_error_euclidean_chart.json": {
-   "finished": "2026-10-17T09:54:49Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-optimize",
-   "working_tree_dirty": true
-  },
-  "validation/decision_optimize/reports/shared_mean_squared_error_objective_gauss_newton.json": {
-   "finished": "2026-10-17T09:54:49Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-optimize",
-   "working_tree_dirty": true
-  },
-  "validation/decision_optimize/reports/shared_mean_squared_error_target_jacobian_pullback.json": {
-   "finished": "2026-10-17T09:54:49Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-optimize",
-   "working_tree_dirty": true
-  },
-  "validation/decision_optimize/reports/shared_rmse_euclidean_chart.json": {
-   "finished": "2026-10-17T09:54:49Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-optimize",
-   "working_tree_dirty": true
-  },
-  "validation/decision_optimize/reports/shared_rmse_objective_gauss_newton.json": {
-   "finished": "2026-10-17T09:54:49Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-optimize",
-   "working_tree_dirty": true
-  },
-  "validation/decision_optimize/reports/shared_rmse_target_jacobian_pullback.json": {
-   "finished": "2026-10-17T09:54:49Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-optimize",
-   "working_tree_dirty": true
-  },
-  "validation/decision_sensitivity/reports/amount_150.json": {
-   "finished": "2026-10-17T09:54:56Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-sensitivity",
-   "working_tree_dirty": true
-  },
-  "validation/decision_sensitivity/reports/amount_25.json": {
-   "finished": "2026-10-17T09:54:56Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-sensitivity",
-   "working_tree_dirty": true
-  },
-  "validation/decision_sensitivity/reports/amount_300.json": {
-   "finished": "2026-10-17T09:54:56Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-sensitivity",
-   "working_tree_dirty": true
-  },
-  "validation/decision_sensitivity/reports/amount_60.json": {
-   "finished": "2026-10-17T09:54:56Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-sensitivity",
-   "working_tree_dirty": true
-  },
-  "validation/decision_sensitivity/reports/duration_amount_150.json": {
-   "finished": "2026-10-17T09:54:56Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-sensitivity",
-   "working_tree_dirty": true
-  },
-  "validation/decision_sensitivity/reports/duration_amount_60.json": {
-   "finished": "2026-10-17T09:54:56Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-sensitivity",
-   "working_tree_dirty": true
-  },
-  "validation/decision_sensitivity/reports/duration_interval_12.json": {
-   "finished": "2026-10-17T09:54:56Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-sensitivity",
-   "working_tree_dirty": true
-  },
-  "validation/decision_sensitivity/reports/duration_interval_9.json": {
-   "finished": "2026-10-17T09:54:56Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-sensitivity",
-   "working_tree_dirty": true
-  },
-  "validation/decision_sensitivity/reports/interval_16.json": {
-   "finished": "2026-10-17T09:54:56Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-sensitivity",
-   "working_tree_dirty": true
-  },
-  "validation/decision_sensitivity/reports/interval_6.json": {
-   "finished": "2026-10-17T09:54:56Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-sensitivity",
-   "working_tree_dirty": true
-  },
-  "validation/decision_sensitivity/reports/interval_9.json": {
-   "finished": "2026-10-17T09:54:56Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-sensitivity",
-   "working_tree_dirty": true
-  },
-  "validation/decision_sensitivity/reports/lag_0.25.json": {
-   "finished": "2026-10-17T09:54:56Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-sensitivity",
-   "working_tree_dirty": true
-  },
-  "validation/decision_sensitivity/reports/lag_1.json": {
-   "finished": "2026-10-17T09:54:56Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-sensitivity",
-   "working_tree_dirty": true
-  },
-  "validation/decision_sensitivity/reports/lag_3.json": {
-   "finished": "2026-10-17T09:54:56Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-sensitivity",
-   "working_tree_dirty": true
-  },
-  "validation/decision_sensitivity/reports/policy_100_2.json": {
-   "finished": "2026-10-17T09:54:56Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-sensitivity",
-   "working_tree_dirty": true
-  },
-  "validation/decision_sensitivity/reports/policy_60_1.5.json": {
-   "finished": "2026-10-17T09:54:56Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-sensitivity",
-   "working_tree_dirty": true
-  },
-  "validation/decision_sensitivity/reports/refuse_attainment.json": {
-   "finished": "2026-10-17T09:54:56Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-sensitivity",
-   "working_tree_dirty": true
-  },
-  "validation/decision_sensitivity/reports/refuse_near_collision.json": {
-   "finished": "2026-10-17T09:54:56Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-sensitivity",
-   "working_tree_dirty": true
-  },
-  "validation/decision_sensitivity/reports/refuse_sampled_time_of_maximum.json": {
-   "finished": "2026-10-17T09:54:56Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-sensitivity",
-   "working_tree_dirty": true
-  },
-  "validation/decision_sensitivity/reports/regimen_amount_150.json": {
-   "finished": "2026-10-17T09:54:56Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-sensitivity",
-   "working_tree_dirty": true
-  },
-  "validation/decision_sensitivity/reports/regimen_amount_60.json": {
-   "finished": "2026-10-17T09:54:56Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-sensitivity",
-   "working_tree_dirty": true
-  },
-  "validation/decision_sensitivity/reports/regimen_period_10.json": {
-   "finished": "2026-10-17T09:54:56Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-sensitivity",
-   "working_tree_dirty": true
-  },
-  "validation/decision_sensitivity/reports/regimen_period_16.json": {
-   "finished": "2026-10-17T09:54:56Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-sensitivity",
-   "working_tree_dirty": true
-  },
-  "validation/decision_sensitivity/reports/regimen_period_8.json": {
-   "finished": "2026-10-17T09:54:56Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-sensitivity",
-   "working_tree_dirty": true
-  },
-  "validation/decision_sensitivity/reports/tmax_interval_12.json": {
-   "finished": "2026-10-17T09:54:56Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-sensitivity",
-   "working_tree_dirty": true
-  },
-  "validation/decision_sensitivity/reports/tmax_interval_9.json": {
-   "finished": "2026-10-17T09:54:56Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-sensitivity",
-   "working_tree_dirty": true
-  },
-  "validation/decision_uncertainty/reports/aggregate_expected_over_parameter_draws_none.json": {
-   "finished": "2026-10-17T09:54:58Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-uncertainty",
-   "working_tree_dirty": true
-  },
-  "validation/decision_uncertainty/reports/aggregate_worst_case_over_draws_0.25.json": {
-   "finished": "2026-10-17T09:54:58Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-uncertainty",
-   "working_tree_dirty": true
-  },
-  "validation/decision_uncertainty/reports/aggregate_worst_case_over_draws_none.json": {
-   "finished": "2026-10-17T09:54:58Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-uncertainty",
-   "working_tree_dirty": true
-  },
-  "validation/decision_uncertainty/reports/reoptimize_continuous.json": {
-   "finished": "2026-10-17T09:54:58Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-uncertainty",
-   "working_tree_dirty": true
-  },
-  "validation/decision_uncertainty/reports/reoptimize_discrete.json": {
-   "finished": "2026-10-17T09:54:58Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-uncertainty",
-   "working_tree_dirty": true
-  },
-  "validation/decision_uncertainty/reports/scenario_minimax.json": {
-   "finished": "2026-10-17T09:54:58Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-uncertainty",
-   "working_tree_dirty": true
-  },
-  "validation/decision_uncertainty/reports/scenario_weighted_mean.json": {
-   "finished": "2026-10-17T09:54:58Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "decision-uncertainty",
-   "working_tree_dirty": true
-  },
   "validation/derivatives/reports/population_conditional_nll_closure_step_size_grid.json": {
    "finished": "2026-10-17T09:48:54Z",
    "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
@@ -856,258 +382,6 @@
    "finished": "2026-10-17T09:48:54Z",
    "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
    "recipe": "closure-step-size-grids-full",
-   "working_tree_dirty": true
-  },
-  "validation/derived_metrics/reports/distribution_comparison.json": {
-   "finished": "2026-10-17T09:55:34Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "derived-metrics",
-   "working_tree_dirty": true
-  },
-  "validation/derived_metrics/reports/fixed_cycles_iv.json": {
-   "finished": "2026-10-17T09:55:34Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "derived-metrics",
-   "working_tree_dirty": true
-  },
-  "validation/derived_metrics/reports/method_comparison.json": {
-   "finished": "2026-10-17T09:55:34Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "derived-metrics",
-   "working_tree_dirty": true
-  },
-  "validation/derived_metrics/reports/not_converged_iv.json": {
-   "finished": "2026-10-17T09:55:34Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "derived-metrics",
-   "working_tree_dirty": true
-  },
-  "validation/derived_metrics/reports/observed_comparison.json": {
-   "finished": "2026-10-17T09:55:34Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "derived-metrics",
-   "working_tree_dirty": true
-  },
-  "validation/derived_metrics/reports/oracle_comparison.json": {
-   "finished": "2026-10-17T09:55:34Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "derived-metrics",
-   "working_tree_dirty": true
-  },
-  "validation/derived_metrics/reports/oral_continuous.json": {
-   "finished": "2026-10-17T09:55:34Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "derived-metrics",
-   "working_tree_dirty": true
-  },
-  "validation/derived_metrics/reports/oral_individual.json": {
-   "finished": "2026-10-17T09:55:34Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "derived-metrics",
-   "working_tree_dirty": true
-  },
-  "validation/derived_metrics/reports/oral_observed.json": {
-   "finished": "2026-10-17T09:55:34Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "derived-metrics",
-   "working_tree_dirty": true
-  },
-  "validation/derived_metrics/reports/oral_observed_drop_flagged.json": {
-   "finished": "2026-10-17T09:55:34Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "derived-metrics",
-   "working_tree_dirty": true
-  },
-  "validation/derived_metrics/reports/oral_observed_fail_realisation.json": {
-   "finished": "2026-10-17T09:55:34Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "derived-metrics",
-   "working_tree_dirty": true
-  },
-  "validation/derived_metrics/reports/oral_observed_keep_value.json": {
-   "finished": "2026-10-17T09:55:34Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "derived-metrics",
-   "working_tree_dirty": true
-  },
-  "validation/derived_metrics/reports/oral_observed_population.json": {
-   "finished": "2026-10-17T09:55:34Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "derived-metrics",
-   "working_tree_dirty": true
-  },
-  "validation/derived_metrics/reports/oral_parameter_uncertainty.json": {
-   "finished": "2026-10-17T09:55:34Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "derived-metrics",
-   "working_tree_dirty": true
-  },
-  "validation/derived_metrics/reports/oral_population.json": {
-   "finished": "2026-10-17T09:55:34Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "derived-metrics",
-   "working_tree_dirty": true
-  },
-  "validation/derived_metrics/reports/oral_sampled.json": {
-   "finished": "2026-10-17T09:55:34Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "derived-metrics",
-   "working_tree_dirty": true
-  },
-  "validation/derived_metrics/reports/oral_sampled_log_down.json": {
-   "finished": "2026-10-17T09:55:34Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "derived-metrics",
-   "working_tree_dirty": true
-  },
-  "validation/derived_metrics/reports/oral_scaled.json": {
-   "finished": "2026-10-17T09:55:34Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "derived-metrics",
-   "working_tree_dirty": true
-  },
-  "validation/derived_metrics/reports/pd_concentration.json": {
-   "finished": "2026-10-17T09:55:34Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "derived-metrics",
-   "working_tree_dirty": true
-  },
-  "validation/derived_metrics/reports/pd_concentration_auc_adaptive_probe.json": {
-   "finished": "2026-10-17T09:55:34Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "derived-metrics",
-   "working_tree_dirty": true
-  },
-  "validation/derived_metrics/reports/pd_concentration_auc_ode_output_integral.json": {
-   "finished": "2026-10-17T09:55:34Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "derived-metrics",
-   "working_tree_dirty": true
-  },
-  "validation/derived_metrics/reports/pd_population_adaptive_probe.json": {
-   "finished": "2026-10-17T09:55:34Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "derived-metrics",
-   "working_tree_dirty": true
-  },
-  "validation/derived_metrics/reports/pd_population_ode_output_integral.json": {
-   "finished": "2026-10-17T09:55:34Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "derived-metrics",
-   "working_tree_dirty": true
-  },
-  "validation/derived_metrics/reports/pd_response.json": {
-   "finished": "2026-10-17T09:55:34Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "derived-metrics",
-   "working_tree_dirty": true
-  },
-  "validation/derived_metrics/reports/pd_response_auc_adaptive_probe.json": {
-   "finished": "2026-10-17T09:55:34Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "derived-metrics",
-   "working_tree_dirty": true
-  },
-  "validation/derived_metrics/reports/pd_response_auc_ode_output_integral.json": {
-   "finished": "2026-10-17T09:55:34Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "derived-metrics",
-   "working_tree_dirty": true
-  },
-  "validation/derived_metrics/reports/peak_at_dose_boundary.json": {
-   "finished": "2026-10-17T09:55:34Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "derived-metrics",
-   "working_tree_dirty": true
-  },
-  "validation/derived_metrics/reports/plateau.json": {
-   "finished": "2026-10-17T09:55:34Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "derived-metrics",
-   "working_tree_dirty": true
-  },
-  "validation/derived_metrics/reports/steady_state_comparison.json": {
-   "finished": "2026-10-17T09:55:34Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "derived-metrics",
-   "working_tree_dirty": true
-  },
-  "validation/derived_metrics/reports/steady_state_iv_bolus.json": {
-   "finished": "2026-10-17T09:55:34Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "derived-metrics",
-   "working_tree_dirty": true
-  },
-  "validation/derived_metrics/reports/steady_state_oral_bid.json": {
-   "finished": "2026-10-17T09:55:34Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "derived-metrics",
-   "working_tree_dirty": true
-  },
-  "validation/derived_metrics/reports/steady_state_pd.json": {
-   "finished": "2026-10-17T09:55:34Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "derived-metrics",
-   "working_tree_dirty": true
-  },
-  "validation/derived_metrics/reports/steady_state_pd_auc_adaptive_probe.json": {
-   "finished": "2026-10-17T09:55:34Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "derived-metrics",
-   "working_tree_dirty": true
-  },
-  "validation/derived_metrics/reports/steady_state_pd_auc_ode_output_integral.json": {
-   "finished": "2026-10-17T09:55:34Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "derived-metrics",
-   "working_tree_dirty": true
-  },
-  "validation/derived_metrics/reports/steady_state_two_compartment.json": {
-   "finished": "2026-10-17T09:55:34Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "derived-metrics",
-   "working_tree_dirty": true
-  },
-  "validation/derived_metrics/reports/step_covariate.json": {
-   "finished": "2026-10-17T09:55:34Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "derived-metrics",
-   "working_tree_dirty": true
-  },
-  "validation/derived_metrics/reports/zero_order_revival.json": {
-   "finished": "2026-10-17T09:55:34Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "derived-metrics",
-   "working_tree_dirty": true
-  },
-  "validation/design_sampling/reports/independent_generator.json": {
-   "finished": "2026-10-17T09:57:55Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "design-sampling",
-   "working_tree_dirty": true
-  },
-  "validation/design_sampling/reports/independent_generator_recovery.json": {
-   "finished": "2026-10-17T09:57:55Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "design-sampling",
-   "working_tree_dirty": true
-  },
-  "validation/design_sampling/reports/iv_bolus.design-report.json": {
-   "finished": "2026-10-17T09:57:55Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "design-sampling",
-   "working_tree_dirty": true
-  },
-  "validation/design_sampling/reports/oracle.json": {
-   "finished": "2026-10-17T09:57:55Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "design-sampling",
-   "working_tree_dirty": true
-  },
-  "validation/design_sampling/reports/oral.design-report.json": {
-   "finished": "2026-10-17T09:57:55Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
-   "recipe": "design-sampling",
    "working_tree_dirty": true
   },
   "validation/directional_sensitivity_spike/reports/directional_sensitivity_batched_k_benchmark.json": {
@@ -1198,24 +472,6 @@
    "finished": "2026-10-17T11:36:29Z",
    "head": "15f349af55f9f8e7624ef962a6d1aead7bf3c2fb",
    "recipe": "explore-agq",
-   "working_tree_dirty": false
-  },
-  "validation/explore/reports/cl_held.report.json": {
-   "finished": "2026-10-17T11:34:19Z",
-   "head": "15f349af55f9f8e7624ef962a6d1aead7bf3c2fb",
-   "recipe": "explore",
-   "working_tree_dirty": false
-  },
-  "validation/explore/reports/cl_materialized.report.json": {
-   "finished": "2026-10-17T11:34:19Z",
-   "head": "15f349af55f9f8e7624ef962a6d1aead7bf3c2fb",
-   "recipe": "explore",
-   "working_tree_dirty": false
-  },
-  "validation/explore/reports/cl_profile.report.json": {
-   "finished": "2026-10-17T11:34:19Z",
-   "head": "15f349af55f9f8e7624ef962a6d1aead7bf3c2fb",
-   "recipe": "explore",
    "working_tree_dirty": false
   },
   "validation/ferx/reports/agq_audit.json": {
@@ -1512,12 +768,6 @@
    "recipe": "ferx-fixed-point",
    "working_tree_dirty": false
   },
-  "validation/generic_ode_affine/reports/affine_survey.json": {
-   "finished": "2026-10-17T13:32:57Z",
-   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
-   "recipe": "generic-ode-affine-benchmark",
-   "working_tree_dirty": false
-  },
   "validation/generic_ode_stepper_default/reports/mode_accuracy.json": {
    "finished": "2026-10-17T13:33:13Z",
    "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
@@ -1537,24 +787,6 @@
    "working_tree_dirty": false
   },
   "validation/geometric_uncertainty/reports/external_oracle.json": {
-   "finished": "2026-10-17T13:37:39Z",
-   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
-   "recipe": "geometric-uncertainty-full",
-   "working_tree_dirty": false
-  },
-  "validation/geometric_uncertainty/reports/mixed_domain_fit.json": {
-   "finished": "2026-10-17T13:37:39Z",
-   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
-   "recipe": "geometric-uncertainty-full",
-   "working_tree_dirty": false
-  },
-  "validation/geometric_uncertainty/reports/positive_fit.json": {
-   "finished": "2026-10-17T13:37:39Z",
-   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
-   "recipe": "geometric-uncertainty-full",
-   "working_tree_dirty": false
-  },
-  "validation/geometric_uncertainty/reports/positive_observed_affine.json": {
    "finished": "2026-10-17T13:37:39Z",
    "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
    "recipe": "geometric-uncertainty-full",
@@ -1583,126 +815,6 @@
    "head": "79b4b8ae5c3fe0bd23c09af1394e77424aa6f307",
    "recipe": "hidden-markov-evidence-full",
    "working_tree_dirty": false
-  },
-  "validation/identifiability_design/evidence_index.json": {
-   "finished": "2026-10-17T13:45:29Z",
-   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
-   "recipe": "identifiability-design",
-   "working_tree_dirty": true
-  },
-  "validation/identifiability_design/reports/amount.report.json": {
-   "finished": "2026-10-17T13:45:29Z",
-   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
-   "recipe": "identifiability-design",
-   "working_tree_dirty": true
-  },
-  "validation/identifiability_design/reports/amount_ensemble.report.json": {
-   "finished": "2026-10-17T13:45:29Z",
-   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
-   "recipe": "identifiability-design",
-   "working_tree_dirty": true
-  },
-  "validation/identifiability_design/reports/amount_probe.report.json": {
-   "finished": "2026-10-17T13:45:29Z",
-   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
-   "recipe": "identifiability-design",
-   "working_tree_dirty": true
-  },
-  "validation/identifiability_design/reports/oracle.json": {
-   "finished": "2026-10-17T13:45:29Z",
-   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
-   "recipe": "identifiability-design",
-   "working_tree_dirty": true
-  },
-  "validation/identifiability_design/reports/oral_early_two.report.json": {
-   "finished": "2026-10-17T13:45:29Z",
-   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
-   "recipe": "identifiability-design",
-   "working_tree_dirty": true
-  },
-  "validation/identifiability_design/reports/oral_ensemble.report.json": {
-   "finished": "2026-10-17T13:45:29Z",
-   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
-   "recipe": "identifiability-design",
-   "working_tree_dirty": true
-  },
-  "validation/identifiability_design/reports/oral_flip_flop.report.json": {
-   "finished": "2026-10-17T13:45:29Z",
-   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
-   "recipe": "identifiability-design",
-   "working_tree_dirty": true
-  },
-  "validation/identifiability_design/reports/oral_flip_flop_lm.report.json": {
-   "finished": "2026-10-17T13:45:29Z",
-   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
-   "recipe": "identifiability-design",
-   "working_tree_dirty": true
-  },
-  "validation/identifiability_design/reports/oral_late_only.report.json": {
-   "finished": "2026-10-17T13:45:29Z",
-   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
-   "recipe": "identifiability-design",
-   "working_tree_dirty": true
-  },
-  "validation/identifiability_design/reports/oral_monte_carlo.report.json": {
-   "finished": "2026-10-17T13:45:29Z",
-   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
-   "recipe": "identifiability-design",
-   "working_tree_dirty": true
-  },
-  "validation/identifiability_design/reports/oral_proportional.report.json": {
-   "finished": "2026-10-17T13:45:29Z",
-   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
-   "recipe": "identifiability-design",
-   "working_tree_dirty": true
-  },
-  "validation/identifiability_design/reports/oral_rich.report.json": {
-   "finished": "2026-10-17T13:45:29Z",
-   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
-   "recipe": "identifiability-design",
-   "working_tree_dirty": true
-  },
-  "validation/identifiability_design/reports/oral_sampling_2_6_12.report.json": {
-   "finished": "2026-10-17T13:45:29Z",
-   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
-   "recipe": "identifiability-design",
-   "working_tree_dirty": true
-  },
-  "validation/identifiability_design/reports/oral_single_time.report.json": {
-   "finished": "2026-10-17T13:45:29Z",
-   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
-   "recipe": "identifiability-design",
-   "working_tree_dirty": true
-  },
-  "validation/identifiability_design/reports/oral_special_point.report.json": {
-   "finished": "2026-10-17T13:45:29Z",
-   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
-   "recipe": "identifiability-design",
-   "working_tree_dirty": true
-  },
-  "validation/identifiability_design/reports/pm_post_fit.report.json": {
-   "finished": "2026-10-17T13:45:29Z",
-   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
-   "recipe": "identifiability-design",
-   "working_tree_dirty": true
-  },
-  "validation/identifiability_design/reports/pm_pre_fit.report.json": {
-   "finished": "2026-10-17T13:45:29Z",
-   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
-   "recipe": "identifiability-design",
-   "working_tree_dirty": true
-  },
-  "validation/identifiability_design/reports/two_compartment_probe.report.json": {
-   "finished": "2026-10-17T13:45:29Z",
-   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
-   "recipe": "identifiability-design",
-   "working_tree_dirty": true
-  },
-  "validation/identifiability_design/reports/two_compartment_probe_lm.report.json": {
-   "finished": "2026-10-17T13:45:29Z",
-   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
-   "recipe": "identifiability-design",
-   "working_tree_dirty": true
   },
   "validation/iov/reports/fit_occasion_spike.json": {
    "finished": "2026-10-17T15:26:51Z",
@@ -1800,11 +912,143 @@
    "recipe": "validation-large-scale",
    "working_tree_dirty": false
   },
-  "validation/large_scale/reports/large_scale_verification_summary.json": {
-   "finished": "2026-10-17T07:36:00Z",
-   "head": "0a3196326ac9095dac10d80c8b08b9f6c8557221",
-   "recipe": "validation-large-scale",
-   "working_tree_dirty": false
+  "validation/likelihood_library/reports/evidence.json": {
+   "finished": "2026-10-17T18:07:56Z",
+   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "recipe": "likelihood-library-evidence-full",
+   "working_tree_dirty": true
+  },
+  "validation/linear_algebra/reports/evidence_full.json": {
+   "finished": "2026-10-17T18:12:03Z",
+   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "recipe": "linear-algebra-full",
+   "working_tree_dirty": true
+  },
+  "validation/mammillary/reports/mammillary_four_compartment_extravascular_higher_order.json": {
+   "finished": "2026-10-17T18:16:53Z",
+   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "recipe": "mammillary-higher-order-full",
+   "working_tree_dirty": true
+  },
+  "validation/mbma/reports/biomarker_diagnostics.json": {
+   "finished": "2026-10-17T18:18:54Z",
+   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "recipe": "mbma-biomarker-meta-analysis-full",
+   "working_tree_dirty": true
+  },
+  "validation/mbma/reports/biomarker_fit.json": {
+   "finished": "2026-10-17T18:18:54Z",
+   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "recipe": "mbma-biomarker-meta-analysis-full",
+   "working_tree_dirty": true
+  },
+  "validation/mbma/reports/biomarker_model.json": {
+   "finished": "2026-10-17T18:18:54Z",
+   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "recipe": "mbma-biomarker-meta-analysis-full",
+   "working_tree_dirty": true
+  },
+  "validation/mbma/reports/biomarker_naive_fit.json": {
+   "finished": "2026-10-17T18:18:54Z",
+   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "recipe": "mbma-biomarker-meta-analysis-full",
+   "working_tree_dirty": true
+  },
+  "validation/mbma/reports/biomarker_predictions.json": {
+   "finished": "2026-10-17T18:18:54Z",
+   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "recipe": "mbma-biomarker-meta-analysis-full",
+   "working_tree_dirty": true
+  },
+  "validation/mbma/reports/evidence.json": {
+   "finished": "2026-10-17T18:21:00Z",
+   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "recipe": "mbma-evidence-full",
+   "working_tree_dirty": true
+  },
+  "validation/model_composition/flattened/auc_driven.model.json": {
+   "finished": "2026-10-17T18:24:53Z",
+   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "recipe": "model-composition-flatten-full",
+   "working_tree_dirty": true
+  },
+  "validation/model_composition/flattened/auc_driven.record.json": {
+   "finished": "2026-10-17T18:24:53Z",
+   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "recipe": "model-composition-flatten-full",
+   "working_tree_dirty": true
+  },
+  "validation/model_composition/flattened/autoinduction.model.json": {
+   "finished": "2026-10-17T18:24:53Z",
+   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "recipe": "model-composition-flatten-full",
+   "working_tree_dirty": true
+  },
+  "validation/model_composition/flattened/autoinduction.record.json": {
+   "finished": "2026-10-17T18:24:53Z",
+   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "recipe": "model-composition-flatten-full",
+   "working_tree_dirty": true
+  },
+  "validation/model_composition/flattened/chain_four.model.json": {
+   "finished": "2026-10-17T18:24:53Z",
+   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "recipe": "model-composition-flatten-full",
+   "working_tree_dirty": true
+  },
+  "validation/model_composition/flattened/chain_four.record.json": {
+   "finished": "2026-10-17T18:24:53Z",
+   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "recipe": "model-composition-flatten-full",
+   "working_tree_dirty": true
+  },
+  "validation/model_composition/flattened/chain_three.model.json": {
+   "finished": "2026-10-17T18:24:53Z",
+   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "recipe": "model-composition-flatten-full",
+   "working_tree_dirty": true
+  },
+  "validation/model_composition/flattened/chain_three.record.json": {
+   "finished": "2026-10-17T18:24:53Z",
+   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "recipe": "model-composition-flatten-full",
+   "working_tree_dirty": true
+  },
+  "validation/model_composition/flattened/disconnected_pk_biomarker.model.json": {
+   "finished": "2026-10-17T18:24:53Z",
+   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "recipe": "model-composition-flatten-full",
+   "working_tree_dirty": true
+  },
+  "validation/model_composition/flattened/disconnected_pk_biomarker.record.json": {
+   "finished": "2026-10-17T18:24:53Z",
+   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "recipe": "model-composition-flatten-full",
+   "working_tree_dirty": true
+  },
+  "validation/model_composition/flattened/pkpd_effect_emax.model.json": {
+   "finished": "2026-10-17T18:24:53Z",
+   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "recipe": "model-composition-flatten-full",
+   "working_tree_dirty": true
+  },
+  "validation/model_composition/flattened/pkpd_effect_emax.record.json": {
+   "finished": "2026-10-17T18:24:53Z",
+   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "recipe": "model-composition-flatten-full",
+   "working_tree_dirty": true
+  },
+  "validation/model_composition/flattened/pkpd_irm.model.json": {
+   "finished": "2026-10-17T18:24:53Z",
+   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "recipe": "model-composition-flatten-full",
+   "working_tree_dirty": true
+  },
+  "validation/model_composition/flattened/pkpd_irm.record.json": {
+   "finished": "2026-10-17T18:24:53Z",
+   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "recipe": "model-composition-flatten-full",
+   "working_tree_dirty": true
   },
   "validation/nested_random_effects/reports/group_hub_mbma_recovery_evidence_full.json": {
    "finished": "2026-10-17T13:39:45Z",
@@ -1822,18 +1066,6 @@
    "finished": "2026-10-17T07:36:00Z",
    "head": "0a3196326ac9095dac10d80c8b08b9f6c8557221",
    "recipe": "validation-large-scale",
-   "working_tree_dirty": false
-  },
-  "validation/parallel/reports/parallel_verification_summary.json": {
-   "finished": "2026-10-17T07:36:00Z",
-   "head": "0a3196326ac9095dac10d80c8b08b9f6c8557221",
-   "recipe": "validation-large-scale",
-   "working_tree_dirty": false
-  },
-  "validation/profiling/reports/higher_order_dual_scaling.json": {
-   "finished": "2026-10-17T15:26:49Z",
-   "head": "3354b236ba57a7aec51d3f955a41ad8b998f870f",
-   "recipe": "higher-order-dual-scaling",
    "working_tree_dirty": false
   }
  }

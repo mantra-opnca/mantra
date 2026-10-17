@@ -134,10 +134,10 @@ Cohorts are generated independently of the engine — each timepoint's underlyin
 | model | $\sigma$ (truth 0.45) | rel. err | $CL$ (truth 4) | rel. err | converged | max ‖grad‖ |
 |---|--:|--:|--:|--:|:-:|--:|
 | `mbma_truncated_summary` | 0.4567 | +1.5% | 3.850 | -3.7% | 5/5 | 7.8e-06 |
-| **sample_size_scaled (naive control)** | 1.2658 | +181.3% | 3.361 | -16.0% | 5/5 | 6.1e-06 |
-| `mbma_truncated_summary (small samples)` | 0.4632 | +2.9% | 4.063 | +1.6% | 5/5 | 3.1e-06 |
-| `mbma_order_statistic_summary` | 0.4457 | -1.0% | 4.013 | +0.3% | 5/5 | 2.3e-06 |
-| `mean + SD as two terms` | 0.4478 | -0.5% | 4.072 | +1.8% | 3/3 | 8.2e-06 |
+| **sample_size_scaled (naive control)** | 1.2658 | +181.3% | 3.361 | -16.0% | 5/5 | 6.2e-06 |
+| `mbma_truncated_summary (small samples)` | 0.4632 | +2.9% | 4.063 | +1.6% | 5/5 | 5.3e-06 |
+| `mbma_order_statistic_summary` | 0.4457 | -1.0% | 4.013 | +0.3% | 5/5 | 4.6e-06 |
+| `mean + SD as two terms` | 0.4478 | -0.5% | 4.072 | +1.8% | 3/3 | 6.5e-06 |
 
 ![Recovery](assets/mbma-recovery.png)
 

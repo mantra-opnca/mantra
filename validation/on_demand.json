@@ -421,10 +421,10 @@
    "class": "heavy"
   },
   "laplace-curvature-mutations": {
-   "class": "core"
+   "class": "heavy"
   },
   "laplace-curvature-study": {
-   "class": "core"
+   "class": "heavy"
   },
   "laplace-hessian-vector-spike": {
    "class": "record"

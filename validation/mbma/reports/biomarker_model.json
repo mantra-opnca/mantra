@@ -1,5 +1,27 @@
 {
   "capability_requirements": [],
+  "execution": {
+    "components": [
+      {
+        "affine_in_state": {
+          "affine": false,
+          "reasons": [
+            {
+              "compartment": "Biomarker",
+              "reason": {
+                "kind": "state_in_denominator"
+              }
+            }
+          ]
+        },
+        "authored_kind": "generic_ode",
+        "executes_on": "integrator",
+        "id": "PD",
+        "resolved_backend": "integrator"
+      }
+    ],
+    "notices": []
+  },
   "migration": null,
   "random_effect_transforms": [],
   "schema_version": "mantra.model-package/v1alpha5",

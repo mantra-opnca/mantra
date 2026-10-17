@@ -37,7 +37,7 @@ The **unstructured control** is the same package with `structure` removed: the s
 covariance estimated.
 
 <!-- generated:omega-provenance:begin -->
-Computed at `c60eed4249` by `just model-composition-omega-structure-full` (40 subjects).
+Computed at a working tree based at `3241c0ab8d` with uncommitted changes to the code by `just model-composition-omega-structure-full` (40 subjects).
 <!-- generated:omega-provenance:end -->
 
 At the declared point the joint objective is the sum of the two separate objectives. The two
@@ -46,11 +46,11 @@ subsystems share no state, so they add up to the ODE solver's tolerance:
 <!-- generated:omega-initial:begin -->
 | objective at the declared point | value |
 |---|---:|
-| PK package on its own records | 950.205143496 |
-| biomarker package on its own records | 118.317977783 |
-| sum | 1068.523121279 |
-| one package, both subsystems, block-diagonal Omega | 1068.523121884 |
-| difference | 6.05e-07 |
+| PK package on its own records | 950.205143698 |
+| biomarker package on its own records | 118.317977885 |
+| sum | 1068.523121583 |
+| one package, both subsystems, block-diagonal Omega | 1068.523121528 |
+| difference | -5.51e-08 |
 <!-- generated:omega-initial:end -->
 
 The structure removes the four cross-subsystem coordinates from Omega's log-Cholesky chart:
@@ -71,21 +71,21 @@ paths side by side. The unstructured control reaches a lower objective by estima
 correlations that do not exist in the model the data were drawn from:
 
 <!-- generated:omega-headline:begin -->
-Over 8 optimizer configurations the largest objective gap is 1.37e-06 (1.29e-09 of the objective), every cross-subsystem covariance is exactly zero, and the largest Omega disagreement is 1.07e-04 correlation units. The unstructured control lands 2.23 below the separate fits' objective with a cross-subsystem correlation of up to 0.279.
+Over 8 optimizer configurations the largest objective gap is 1.26e-06 (1.18e-09 of the objective), every cross-subsystem covariance is exactly zero, and the largest Omega disagreement is 1.10e-04 correlation units. The unstructured control lands 2.23 below the separate fits' objective with a cross-subsystem correlation of up to 0.279.
 <!-- generated:omega-headline:end -->
 
 <!-- generated:omega-optimizers:begin -->
 | optimizer | joint objective | separate objectives, summed | objective gap | largest parameter gap (relative) | largest Omega gap (correlation units) | largest cross-subsystem covariance | converged (joint / separate) | iterations (joint / separate) |
 |---|---:|---:|---:|---:|---:|---:|---|---:|
-| Rtr | 1065.051576 | 1065.051576 | 1.15e-07 | 7.90e-08 | 3.73e-07 | 0 | yes / yes | 7 / 11 |
-| Rbfgs | 1065.051577 | 1065.051576 | 1.37e-06 | 4.03e-05 | 1.07e-04 | 0 | yes / yes | 26 / 30 |
-| Fisher | 1065.189327 | 1065.189327 | 5.63e-08 | 2.07e-08 | 5.46e-07 | 0 | no / no | 30 / 60 |
-| NaturalGradient | 1065.189321 | 1065.189321 | 5.76e-08 | 2.07e-08 | 5.46e-07 | 0 | no / no | 30 / 60 |
-| Bfgs | 1065.051576 | 1065.051576 | 1.04e-07 | 1.64e-06 | 5.67e-06 | 0 | yes / yes | 18 / 24 |
-| Lbfgs | 1065.051576 | 1065.051576 | 2.19e-07 | 5.78e-06 | 8.27e-05 | 0 | yes / yes | 17 / 29 |
-| JointSimultaneous | 1065.054197 | 1065.054196 | 2.65e-07 | 7.16e-07 | 9.64e-07 | 0 | yes / yes | 13 / 13 |
-| JointSimultaneous (non-centered) | 1065.054197 | 1065.054196 | 2.98e-07 | 1.82e-07 | 2.00e-06 | 0 | yes / yes | 22 / 30 |
-| Rtr, unstructured control | 1062.819169 | 1065.051576 | -2.23 | 3.62e-04 | 0.279 | 0.00978 | yes / yes |  |
+| Rtr | 1065.051576 | 1065.051576 | 9.32e-09 | 7.38e-08 | 2.59e-07 | 0 | yes / yes | 7 / 11 |
+| Rbfgs | 1065.051577 | 1065.051576 | 1.26e-06 | 3.87e-05 | 1.10e-04 | 0 | yes / yes | 26 / 30 |
+| Fisher | 1065.189327 | 1065.189327 | 2.24e-08 | 1.00e-08 | 4.28e-07 | 0 | no / no | 30 / 60 |
+| NaturalGradient | 1065.189321 | 1065.189321 | 2.27e-08 | 9.98e-09 | 4.27e-07 | 0 | no / no | 30 / 60 |
+| Bfgs | 1065.051576 | 1065.051576 | -1.60e-10 | 6.17e-08 | 5.13e-07 | 0 | yes / yes | 18 / 24 |
+| Lbfgs | 1065.051576 | 1065.051576 | 2.05e-11 | 5.48e-07 | 4.83e-06 | 0 | yes / yes | 20 / 29 |
+| JointSimultaneous | 1065.054197 | 1065.054197 | 3.72e-07 | 7.10e-07 | 2.15e-06 | 0 | yes / yes | 12 / 13 |
+| JointSimultaneous (non-centered) | 1065.054197 | 1065.054196 | 8.56e-07 | 1.58e-07 | 1.13e-05 | 0 | yes / yes | 22 / 28 |
+| Rtr, unstructured control | 1062.819170 | 1065.051576 | -2.23 | 3.62e-04 | 0.279 | 0.00978 | yes / yes |  |
 <!-- generated:omega-optimizers:end -->
 
 ![Fitted Omega correlations under the separate fits, one block-diagonal fit, and the unstructured control](assets/omega_structure_heatmaps.png)
@@ -265,7 +265,7 @@ those data:
 - an `Rtr` fit of each from the declared point, its objective and every parameter matched by id.
 
 <!-- generated:flatten-headline:begin -->
-Computed at `6a0ab15687` by `just model-composition-flatten-full`. 7 of 7 compositions agree with their monoliths exactly (a gap of zero) in the objective and the joint derivatives, and 7 of 7 fits reach exactly the monolith's optimum, every parameter included. 19 of 19 invalid compositions are refused with the reason they are invalid for.
+Computed at a working tree based at `3241c0ab8d` with uncommitted changes to the code by `just model-composition-flatten-full`. 7 of 7 compositions agree with their monoliths exactly (a gap of zero) in the objective and the joint derivatives, and 7 of 7 fits reach exactly the monolith's optimum, every parameter included. 19 of 19 invalid compositions are refused with the reason they are invalid for.
 <!-- generated:flatten-headline:end -->
 
 ![Each composition as the record describes it: children, links, processing nodes, dose owner, feedback](assets/composition_graphs.png)

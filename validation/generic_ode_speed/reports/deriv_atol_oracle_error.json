@@ -9,7 +9,7 @@
   },
   "default_factor": 100.0,
   "description": "Engine vs independent Jet3 oracle for the generic_ode component of the initial-state scenario, by the policy's deriv_atol_factor (rtol, atol and the bounds unchanged). scaled_error = max |engine - oracle| / (1 + |oracle|) per derivative order; margin = the smallest bound / scaled_error over the four orders.",
-  "head": "18ba1d57202cba18e663e76a7e16833f81bc0431",
+  "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
   "issue": 256,
   "kernel": "generic_ode",
   "rows": [

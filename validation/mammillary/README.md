@@ -178,13 +178,13 @@ parameters to 9. Full-study first dosing segment (t < 8):
 <!-- higher-order:start -->
 | t | d3 max abs error | d4 max abs error |
 |---:|---:|---:|
-| 1 | 1.9e-13 | 1.3e-12 |
-| 2 | 2.3e-13 | 1.0e-12 |
-| 4 | 1.5e-13 | 7.2e-13 |
+| 1 | 1.5e-13 | 4.3e-13 |
+| 2 | 2.0e-13 | 6.9e-13 |
+| 4 | 1.5e-13 | 6.6e-13 |
 <!-- higher-order:end -->
 
 <!-- all-orders-range:start -->
-Errors stay at or below 1.3e-12 (the fourth order, the largest) across every validated order and fixture; see
+Errors stay at or below 6.9e-13 (the fourth order, the largest) across every validated order and fixture; see
 `assets/mammillary-error-by-order.svg` below for all five orders side by side on one log-scale
 axis, and `assets/mammillary-state-error.svg` for state error across each fixture's full multi-dose
 trajectory.
@@ -441,49 +441,49 @@ read convolves.
 |---|---|---:|---:|---:|
 | value | matrix exponential | 2 | 0.033 | 20 |
 | value | analytical | 2 | 0.008 | 19 |
-| value | matrix exponential | 3 | 0.054 | 23 |
+| value | matrix exponential | 3 | 0.053 | 23 |
 | value | analytical | 3 | 0.012 | 20 |
-| value | matrix exponential | 4 | 0.084 | 27 |
+| value | matrix exponential | 4 | 0.082 | 27 |
 | value | analytical | 4 | 0.019 | 22 |
-| value | matrix exponential | 5 | 0.134 | 32 |
-| value | matrix exponential | 8 | 0.400 | 51 |
-| value | matrix exponential | 12 | 1.179 | 89 |
-| first | matrix exponential | 2 | 0.194 | 26 |
+| value | matrix exponential | 5 | 0.132 | 32 |
+| value | matrix exponential | 8 | 0.395 | 51 |
+| value | matrix exponential | 12 | 1.166 | 89 |
+| first | matrix exponential | 2 | 0.193 | 26 |
 | first | analytical | 2 | 0.026 | 21 |
-| first | matrix exponential | 3 | 0.407 | 34 |
+| first | matrix exponential | 3 | 0.410 | 34 |
 | first | analytical | 3 | 0.053 | 23 |
-| first | matrix exponential | 4 | 0.710 | 43 |
+| first | matrix exponential | 4 | 0.716 | 43 |
 | first | analytical | 4 | 0.106 | 26 |
-| first | matrix exponential | 5 | 1.241 | 55 |
-| first | matrix exponential | 8 | 4.186 | 102 |
-| first | matrix exponential | 12 | 12.807 | 193 |
-| joint second | matrix exponential | 2 | 0.135 | 65 |
-| joint second | analytical | 2 | 0.041 | 43 |
-| joint second | matrix exponential | 3 | 0.297 | 96 |
-| joint second | analytical | 3 | 0.079 | 46 |
-| joint second | matrix exponential | 4 | 0.546 | 136 |
-| joint second | analytical | 4 | 0.145 | 60 |
-| joint second | matrix exponential | 5 | 0.993 | 185 |
-| joint second | matrix exponential | 8 | 3.455 | 383 |
-| joint second | matrix exponential | 12 | 11.110 | 770 |
-| joint fourth | matrix exponential | 2 | 4.852 | 298 |
-| joint fourth | analytical | 2 | 1.535 | 103 |
-| joint fourth | matrix exponential | 3 | 13.143 | 481 |
-| joint fourth | analytical | 3 | 3.529 | 151 |
-| joint fourth | matrix exponential | 4 | 26.377 | 717 |
-| joint fourth | analytical | 4 | 7.257 | 269 |
-| joint fourth | matrix exponential | 5 | 51.187 | 1004 |
-| joint fourth | matrix exponential | 8 | 200.681 | 2176 |
-| joint fourth | matrix exponential | 12 | 671.540 | 4465 |
+| first | matrix exponential | 5 | 1.248 | 55 |
+| first | matrix exponential | 8 | 4.143 | 102 |
+| first | matrix exponential | 12 | 12.681 | 193 |
+| joint second | matrix exponential | 2 | 0.133 | 65 |
+| joint second | analytical | 2 | 0.047 | 43 |
+| joint second | matrix exponential | 3 | 0.291 | 96 |
+| joint second | analytical | 3 | 0.089 | 46 |
+| joint second | matrix exponential | 4 | 0.524 | 136 |
+| joint second | analytical | 4 | 0.160 | 60 |
+| joint second | matrix exponential | 5 | 0.952 | 185 |
+| joint second | matrix exponential | 8 | 3.271 | 383 |
+| joint second | matrix exponential | 12 | 10.511 | 770 |
+| joint fourth | matrix exponential | 2 | 4.784 | 298 |
+| joint fourth | analytical | 2 | 1.512 | 103 |
+| joint fourth | matrix exponential | 3 | 12.904 | 481 |
+| joint fourth | analytical | 3 | 3.498 | 151 |
+| joint fourth | matrix exponential | 4 | 26.035 | 717 |
+| joint fourth | analytical | 4 | 7.123 | 269 |
+| joint fourth | matrix exponential | 5 | 50.382 | 1004 |
+| joint fourth | matrix exponential | 8 | 194.417 | 2176 |
+| joint fourth | matrix exponential | 12 | 662.847 | 4465 |
 
 | Order | log-log slope, 5 to 12 compartments |
 |---|---:|
-| first | 2.66 |
+| first | 2.65 |
 | joint fourth | 2.94 |
-| joint second | 2.76 |
+| joint second | 2.74 |
 | value | 2.48 |
 
-Computed at `0cfd7a4c42e0df9e3f17d3e66d8afb069c4d46cd` (working tree dirty: false).
+Computed at `3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12` (working tree dirty: true).
 <!-- generated:backend_benchmark:end -->
 
 ![Reference agreement by dimension and cost by dimension](assets/matrix-exponential-backend.png)

@@ -171,13 +171,13 @@ Largest error over each family's scipy cases (44 cases in all). *nll* is the neg
 
 ### Parameter recovery through the production optimizers
 
-Each row simulates 9 independent datasets (60 subjects, 360 observations each) from the exact family sampler at the true parameters, then refits from the perturbed start with the named optimizer. *Converged* counts fits meeting the strict `1e-5` gradient certificate; every fit ended below a gradient norm of `6e-03` (the flat Student-t and beta likelihoods do not always meet the strict certificate within the iteration budget; those fits stay in the median).
+Each row simulates 9 independent datasets (60 subjects, 360 observations each) from the exact family sampler at the true parameters, then refits from the perturbed start with the named optimizer. *Converged* counts fits meeting the strict `1e-5` gradient certificate; every fit ended below a gradient norm of `5e-03` (the flat Student-t and beta likelihoods do not always meet the strict certificate within the iteration budget; those fits stay in the median).
 
 | scenario | parameter | optimizer | truth | start | median estimate | IQR | converged |
 |---|---|---|--:|--:|--:|---|:-:|
 | gamma_mean (constant-CV concentrations) | `SHAPE` | Rtr | 25 | 12 | 25.3 (+1.2%) | 23.8 to 27 | 9/9 |
-| student_t (heavy-tailed residuals) | `NU` | Rtr | 5 | 12 | 6.14 (+22.8%) | 5.05 to 6.66 | 3/9 |
-| student_t (heavy-tailed residuals) | `SCALE` | Rtr | 0.25 | 0.6 | 0.249 (-0.3%) | 0.246 to 0.267 | 3/9 |
+| student_t (heavy-tailed residuals) | `NU` | Rtr | 5 | 12 | 6.14 (+22.8%) | 5.05 to 6.66 | 9/9 |
+| student_t (heavy-tailed residuals) | `SCALE` | Rtr | 0.25 | 0.6 | 0.249 (-0.3%) | 0.246 to 0.267 | 9/9 |
 | neg_binomial_2 (overdispersed counts) | `PHI` | Rtr | 6 | 2.5 | 5.96 (-0.6%) | 5.81 to 6.15 | 9/9 |
 | beta_proportion (bounded responses) | `KAPPA` | Lbfgs | 40 | 15 | 39.4 (-1.4%) | 36.6 to 40.1 | 8/9 |
 | skew_normal (skewed continuous responses) | `OMEGA_SN` | Lbfgs | 0.3 | 0.7 | 0.294 (-2.1%) | 0.285 to 0.3 | 7/9 |

@@ -1,18 +1,18 @@
 {
   "description": "Per-subject evaluation cost of mammillary_linear by disposition dimension: the matrix-exponential backend at every dimension and the analytical backend where it executes.",
-  "head": "0cfd7a4c42e0df9e3f17d3e66d8afb069c4d46cd",
+  "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
   "issue": 92,
   "matrix_exponential_log_log_slope": {
-    "first": 2.6640091940711788,
-    "joint_fourth": 2.939353379616421,
-    "joint_second": 2.755668454931311,
-    "value": 2.4797134580164815
+    "first": 2.646015062673716,
+    "joint_fourth": 2.9416107673241267,
+    "joint_second": 2.7406414543805724,
+    "value": 2.4819649992960837
   },
   "rows": [
     {
       "backend": "matrix exponential",
       "dimension": 2,
-      "median_seconds": 0.000032537997555012224,
+      "median_seconds": 0.00003258949704142012,
       "order": "value",
       "peak_bytes": 20235,
       "peripherals": 1
@@ -20,7 +20,7 @@
     {
       "backend": "analytical",
       "dimension": 2,
-      "median_seconds": 7.92329512587038e-6,
+      "median_seconds": 7.83652992383025e-6,
       "order": "value",
       "peak_bytes": 19827,
       "peripherals": 1
@@ -28,7 +28,7 @@
     {
       "backend": "matrix exponential",
       "dimension": 3,
-      "median_seconds": 0.00005383047588545592,
+      "median_seconds": 0.00005276034811165846,
       "order": "value",
       "peak_bytes": 23513,
       "peripherals": 2
@@ -36,7 +36,7 @@
     {
       "backend": "analytical",
       "dimension": 3,
-      "median_seconds": 0.000012422386587771202,
+      "median_seconds": 0.000011966367681498829,
       "order": "value",
       "peak_bytes": 20729,
       "peripherals": 2
@@ -44,7 +44,7 @@
     {
       "backend": "matrix exponential",
       "dimension": 4,
-      "median_seconds": 0.00008367496065766294,
+      "median_seconds": 0.00008172550224215246,
       "order": "value",
       "peak_bytes": 27623,
       "peripherals": 3
@@ -52,7 +52,7 @@
     {
       "backend": "analytical",
       "dimension": 4,
-      "median_seconds": 0.00001915932765151515,
+      "median_seconds": 0.000018766961550198354,
       "order": "value",
       "peak_bytes": 22255,
       "peripherals": 3
@@ -60,7 +60,7 @@
     {
       "backend": "matrix exponential",
       "dimension": 5,
-      "median_seconds": 0.00013396232136752138,
+      "median_seconds": 0.0001323230975433526,
       "order": "value",
       "peak_bytes": 32589,
       "peripherals": 4
@@ -68,7 +68,7 @@
     {
       "backend": "matrix exponential",
       "dimension": 8,
-      "median_seconds": 0.0004000367965367966,
+      "median_seconds": 0.00039534545951859957,
       "order": "value",
       "peak_bytes": 52479,
       "peripherals": 7
@@ -76,7 +76,7 @@
     {
       "backend": "matrix exponential",
       "dimension": 12,
-      "median_seconds": 0.0011785868902439024,
+      "median_seconds": 0.0011664940828402367,
       "order": "value",
       "peak_bytes": 90647,
       "peripherals": 11
@@ -84,7 +84,7 @@
     {
       "backend": "matrix exponential",
       "dimension": 2,
-      "median_seconds": 0.00019380559763313609,
+      "median_seconds": 0.00019274255771567438,
       "order": "first",
       "peak_bytes": 27003,
       "peripherals": 1
@@ -92,7 +92,7 @@
     {
       "backend": "analytical",
       "dimension": 2,
-      "median_seconds": 0.000025824404830718416,
+      "median_seconds": 0.000025643118094608004,
       "order": "first",
       "peak_bytes": 21459,
       "peripherals": 1
@@ -100,7 +100,7 @@
     {
       "backend": "matrix exponential",
       "dimension": 3,
-      "median_seconds": 0.0004071440329218107,
+      "median_seconds": 0.0004097346181434599,
       "order": "first",
       "peak_bytes": 34697,
       "peripherals": 2
@@ -108,7 +108,7 @@
     {
       "backend": "analytical",
       "dimension": 3,
-      "median_seconds": 0.000053204576507936503,
+      "median_seconds": 0.00005255308078175896,
       "order": "first",
       "peak_bytes": 23465,
       "peripherals": 2
@@ -116,7 +116,7 @@
     {
       "backend": "matrix exponential",
       "dimension": 4,
-      "median_seconds": 0.0007099324074074074,
+      "median_seconds": 0.0007162875441696113,
       "order": "first",
       "peak_bytes": 44471,
       "peripherals": 3
@@ -124,7 +124,7 @@
     {
       "backend": "analytical",
       "dimension": 4,
-      "median_seconds": 0.00010598899566026039,
+      "median_seconds": 0.00010562636104513065,
       "order": "first",
       "peak_bytes": 26959,
       "peripherals": 3
@@ -132,7 +132,7 @@
     {
       "backend": "matrix exponential",
       "dimension": 5,
-      "median_seconds": 0.0012410199254658386,
+      "median_seconds": 0.001247791925,
       "order": "first",
       "peak_bytes": 56349,
       "peripherals": 4
@@ -140,7 +140,7 @@
     {
       "backend": "matrix exponential",
       "dimension": 8,
-      "median_seconds": 0.0041856475624999995,
+      "median_seconds": 0.00414290668,
       "order": "first",
       "peak_bytes": 104463,
       "peripherals": 7
@@ -148,7 +148,7 @@
     {
       "backend": "matrix exponential",
       "dimension": 12,
-      "median_seconds": 0.0128073931875,
+      "median_seconds": 0.012680640625,
       "order": "first",
       "peak_bytes": 197735,
       "peripherals": 11
@@ -156,7 +156,7 @@
     {
       "backend": "matrix exponential",
       "dimension": 2,
-      "median_seconds": 0.0001349854568627451,
+      "median_seconds": 0.00013273471715328467,
       "order": "joint_second",
       "peak_bytes": 66147,
       "peripherals": 1
@@ -164,7 +164,7 @@
     {
       "backend": "analytical",
       "dimension": 2,
-      "median_seconds": 0.00004132364921875,
+      "median_seconds": 0.000047094447198810115,
       "order": "joint_second",
       "peak_bytes": 43832,
       "peripherals": 1
@@ -172,7 +172,7 @@
     {
       "backend": "matrix exponential",
       "dimension": 3,
-      "median_seconds": 0.00029709624600638974,
+      "median_seconds": 0.0002908084518167456,
       "order": "joint_second",
       "peak_bytes": 98129,
       "peripherals": 2
@@ -180,7 +180,7 @@
     {
       "backend": "analytical",
       "dimension": 3,
-      "median_seconds": 0.0000792388077657543,
+      "median_seconds": 0.00008908752727272728,
       "order": "joint_second",
       "peak_bytes": 47249,
       "peripherals": 2
@@ -188,7 +188,7 @@
     {
       "backend": "matrix exponential",
       "dimension": 4,
-      "median_seconds": 0.0005457495102639296,
+      "median_seconds": 0.0005239695521978021,
       "order": "joint_second",
       "peak_bytes": 139055,
       "peripherals": 3
@@ -196,7 +196,7 @@
     {
       "backend": "analytical",
       "dimension": 4,
-      "median_seconds": 0.0001450848158102767,
+      "median_seconds": 0.00015956000188857412,
       "order": "joint_second",
       "peak_bytes": 61567,
       "peripherals": 3
@@ -204,7 +204,7 @@
     {
       "backend": "matrix exponential",
       "dimension": 5,
-      "median_seconds": 0.0009929591897435898,
+      "median_seconds": 0.0009516205317073171,
       "order": "joint_second",
       "peak_bytes": 188949,
       "peripherals": 4
@@ -212,7 +212,7 @@
     {
       "backend": "matrix exponential",
       "dimension": 8,
-      "median_seconds": 0.003455141517241379,
+      "median_seconds": 0.003270581295081967,
       "order": "joint_second",
       "peak_bytes": 392295,
       "peripherals": 7
@@ -220,7 +220,7 @@
     {
       "backend": "matrix exponential",
       "dimension": 12,
-      "median_seconds": 0.011110233777777777,
+      "median_seconds": 0.010511346473684211,
       "order": "joint_second",
       "peak_bytes": 788639,
       "peripherals": 11
@@ -228,7 +228,7 @@
     {
       "backend": "matrix exponential",
       "dimension": 2,
-      "median_seconds": 0.004851619641025641,
+      "median_seconds": 0.004783913549999999,
       "order": "joint_fourth",
       "peak_bytes": 304659,
       "peripherals": 1
@@ -236,7 +236,7 @@
     {
       "backend": "analytical",
       "dimension": 2,
-      "median_seconds": 0.0015353333333333334,
+      "median_seconds": 0.001512057053846154,
       "order": "joint_fourth",
       "peak_bytes": 105527,
       "peripherals": 1
@@ -244,7 +244,7 @@
     {
       "backend": "matrix exponential",
       "dimension": 3,
-      "median_seconds": 0.0131431979375,
+      "median_seconds": 0.012903927125,
       "order": "joint_fourth",
       "peak_bytes": 492673,
       "peripherals": 2
@@ -252,7 +252,7 @@
     {
       "backend": "analytical",
       "dimension": 3,
-      "median_seconds": 0.0035287604107142856,
+      "median_seconds": 0.0034984393333333335,
       "order": "joint_fourth",
       "peak_bytes": 154653,
       "peripherals": 2
@@ -260,7 +260,7 @@
     {
       "backend": "matrix exponential",
       "dimension": 4,
-      "median_seconds": 0.026377494875,
+      "median_seconds": 0.0260353385,
       "order": "joint_fourth",
       "peak_bytes": 733727,
       "peripherals": 3
@@ -268,7 +268,7 @@
     {
       "backend": "analytical",
       "dimension": 4,
-      "median_seconds": 0.007256604178571428,
+      "median_seconds": 0.007122630964285714,
       "order": "joint_fourth",
       "peak_bytes": 275261,
       "peripherals": 3
@@ -276,7 +276,7 @@
     {
       "backend": "matrix exponential",
       "dimension": 5,
-      "median_seconds": 0.0511872915,
+      "median_seconds": 0.05038201025,
       "order": "joint_fourth",
       "peak_bytes": 1027845,
       "peripherals": 4
@@ -284,7 +284,7 @@
     {
       "backend": "matrix exponential",
       "dimension": 8,
-      "median_seconds": 0.200681292,
+      "median_seconds": 0.1944174585,
       "order": "joint_fourth",
       "peak_bytes": 2228439,
       "peripherals": 7
@@ -292,7 +292,7 @@
     {
       "backend": "matrix exponential",
       "dimension": 12,
-      "median_seconds": 0.671539708,
+      "median_seconds": 0.662847208,
       "order": "joint_fourth",
       "peak_bytes": 4571791,
       "peripherals": 11
@@ -308,5 +308,5 @@
     "horizon_hours": 48.0,
     "reads": 20
   },
-  "working_tree_dirty": false
+  "working_tree_dirty": true
 }
