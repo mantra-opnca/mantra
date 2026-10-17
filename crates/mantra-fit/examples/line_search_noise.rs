@@ -200,6 +200,8 @@ fn anatomy(nodes: usize) -> Value {
                     *v += alpha * (vc - *v);
                 }
             }
+            // The blended matrix is the declaration now: a factor of the start would disagree with it.
+            b.covariance_cholesky = None;
         }
         m.compile().unwrap()
     };

@@ -472,7 +472,7 @@
    "class": "core"
   },
   "model-composition-sequential-full": {
-   "class": "core"
+   "class": "heavy"
   },
   "nested-group-hub-joint-map-spike": {
    "class": "record"
