@@ -375,11 +375,8 @@ corrector. The engine read `state().y` where a target landed on a step and at a 
 those values, and the state each segment handed the next, were the predictor and every other
 target the corrector. It now reports the corrector everywhere (`af3b7a91`): the solution BDF's
 error test controls and its next step starts from, so the reported trajectory no longer jumps
-where a target meets a step or a dose restarts the solve. It is not chosen for accuracy at a
-landing target: on the linear fixture the predictor was as accurate there or more (the last
-observation of a 48-observation run, rtol 1e-6, four doses: predictor `5.0e-9`, corrector
-`6.4e-8` relative error; measured once at `af3b7a91`, not regenerated, producer change pending).
-The runs above read the predictor at those targets.
+where a target meets a step or a dose restarts the solve. It is chosen for that consistency, not
+for accuracy at a landing target (History). The runs above read the predictor at those targets.
 
 ## Phase 1: the prototypes
 
@@ -512,3 +509,10 @@ blocks; `verify_generic_ode_admissibility.py` holds the remaining prose to the r
 On demand, not part of `just validation`, which runs only
 `render_generic_ode_admissibility.py --check` and `verify_generic_ode_admissibility.py` against the
 committed report. Commit first and run on the clean tree (issue #279).
+
+## History
+
+- 2026-10-15 (`af3b7a91`, #14): reporting BDF's corrector instead of its predictor where a target lands on a
+  step. On the linear fixture the predictor was as accurate there or more: the last observation of a
+  48-observation run (rtol 1e-6, four doses) had a relative error of `5.0e-9` from the predictor and `6.4e-8`
+  from the corrector. The comparison wrote no report; see git history at `af3b7a91`.
