@@ -232,7 +232,7 @@ fn chart_gradient_and_hessian(
 /// `JointCoordinates::to_theta_order_vec` produces (same closure call `mantra-fit::lib.rs`'s
 /// `full_gradient_with_sensitivities` uses) — only `grad`/`hess` need `coord_to_closure`'s
 /// permutation into RTR's own `[fixed; omega; residual]` order.
-fn full_gradient_and_hessian_with_sensitivities(
+pub(crate) fn full_gradient_and_hessian_with_sensitivities(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,

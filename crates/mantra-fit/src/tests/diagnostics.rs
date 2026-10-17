@@ -2,7 +2,7 @@
 
 use super::support::*;
 use crate::*;
-use mantra_model::RuntimePolicy;
+use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use mantra_types::MantraError;
 
 #[test]
@@ -28,6 +28,298 @@ fn omega_uncertainty_is_reported_on_the_natural_variance_covariance_scale() {
             && item.provenance.report_scale.contains("natural Omega")
             && item.provenance.transformation.contains("Omega = L L^T")
     }));
+}
+
+/// The legacy fixed-effect report is the delta method on the observed Hessian of the Laplace
+/// objective in the fixed effects' own chart coordinates. The Hessian is rebuilt here from
+/// central differences of the objective itself (no closure, no implicit function theorem), and the
+/// 2x2 inverse in closed form.
+#[test]
+fn fixed_effect_uncertainty_is_the_delta_method_on_a_finite_difference_hessian() {
+    let model = perturbed_initial_model();
+    let population = truth_population();
+    let policy = RuntimePolicy::default();
+    let report = fixed_effect_uncertainty(&model, &population, &policy, 1e-4).unwrap();
+    let values = model.fixed_parameter_values();
+    assert_eq!(values.len(), 2);
+    assert_eq!(report.len(), 2);
+
+    let objective_at = |x: [f64; 2]| {
+        mantra_engine::evaluate_population(
+            &model.with_fixed_coordinates(&x).unwrap(),
+            &population,
+            &policy,
+        )
+        .unwrap()
+        .objective_value()
+        .unwrap()
+    };
+    let centre = [values[0].1.ln(), values[1].1.ln()];
+    let h = 5e-3;
+    let at = |di: f64, dj: f64| objective_at([centre[0] + di * h, centre[1] + dj * h]);
+    let f0 = at(0.0, 0.0);
+    let h00 = (at(1.0, 0.0) - 2.0 * f0 + at(-1.0, 0.0)) / (h * h);
+    let h11 = (at(0.0, 1.0) - 2.0 * f0 + at(0.0, -1.0)) / (h * h);
+    let h01 = (at(1.0, 1.0) - at(1.0, -1.0) - at(-1.0, 1.0) + at(-1.0, -1.0)) / (4.0 * h * h);
+    let determinant = h00 * h11 - h01 * h01;
+    assert!(determinant > 0.0, "the fixture sits in a convex region");
+    let inverse_diagonal = [h11 / determinant, h00 / determinant];
+
+    for i in 0..2 {
+        // A positive parameter sits on the log chart, so d(natural)/d(coordinate) is its value.
+        let expected = values[i].1 * inverse_diagonal[i].sqrt();
+        let row = &report[i];
+        assert_eq!(row.parameter, values[i].0);
+        assert_eq!(row.estimate, values[i].1);
+        assert!(
+            (row.standard_error - expected).abs() <= 2e-3 * expected,
+            "{}: {} vs {expected}",
+            row.parameter,
+            row.standard_error
+        );
+        assert_eq!(
+            row.relative_standard_error_percent,
+            Some(100.0 * row.standard_error / values[i].1)
+        );
+        assert_eq!(row.provenance.objective, "LaplaceContinuous");
+        assert_eq!(
+            row.provenance.information_kind,
+            "population observed Hessian"
+        );
+    }
+}
+
+/// The residual report reads the diagonal of the observed curvature in the scale's own chart
+/// (log for a positive scale) and takes `1/curvature` as the coordinate variance, without
+/// inverting the full Hessian. The curvature is rebuilt from central differences of the
+/// objective in `ln(sigma)`.
+#[test]
+fn residual_uncertainty_is_the_delta_method_on_the_diagonal_curvature_of_the_scale() {
+    let model = perturbed_initial_model();
+    let population = truth_population();
+    let policy = RuntimePolicy::default();
+    let report = residual_uncertainty(&model, &population, &policy).unwrap();
+    assert_eq!(report.len(), 1);
+    let sigma = model.residual_parameter_values()[0].1;
+    assert_eq!(report[0].parameter, "SIGMA_ADD");
+
+    let objective_at = |coordinate: f64| {
+        mantra_engine::evaluate_population(
+            &model.with_residual_log_coordinates(&[coordinate]).unwrap(),
+            &population,
+            &policy,
+        )
+        .unwrap()
+        .objective_value()
+        .unwrap()
+    };
+    let h = 5e-3;
+    let centre = sigma.ln();
+    let curvature = (objective_at(centre + h) - 2.0 * objective_at(centre)
+        + objective_at(centre - h))
+        / (h * h);
+    assert!(curvature > 0.0);
+    let expected = sigma / curvature.sqrt();
+    assert!(
+        (report[0].standard_error - expected).abs() <= 2e-3 * expected,
+        "{} vs {expected}",
+        report[0].standard_error
+    );
+    assert_eq!(report[0].estimate, sigma);
+    assert_eq!(
+        report[0].relative_standard_error_percent,
+        Some(100.0 * report[0].standard_error / sigma)
+    );
+}
+
+fn evaluated_truth_population(model: &ExecutableModelPlan) -> mantra_engine::PopulationEvaluation {
+    mantra_engine::evaluate_population(model, &truth_population(), &RuntimePolicy::default())
+        .unwrap()
+}
+
+/// The count in "n of m subjects" comes from the subjects that did not converge, and the total is
+/// the subjects the evaluation holds, not the ones that failed outright.
+#[test]
+fn boundary_diagnostics_count_the_unconverged_subjects_among_all_subjects() {
+    let model = iv_model(TRUTH_CL, TRUTH_V, TRUTH_OMEGA, TRUTH_SIGMA_ADD);
+    let mut evaluation = evaluated_truth_population(&model);
+    assert_eq!(evaluation.subjects.len(), ETAS.len());
+    assert!(boundary_diagnostics(&model, &evaluation)
+        .unwrap()
+        .is_empty());
+    evaluation.subjects[1].converged = false;
+    evaluation.subjects[4].converged = false;
+    // `failed_subjects` counts something else when subjects are present and must not be read.
+    evaluation.failed_subjects = 5;
+    let lines = boundary_diagnostics(&model, &evaluation).unwrap();
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(
+        lines[0].starts_with("2 of 6 subjects' conditional mode did not converge"),
+        "{}",
+        lines[0]
+    );
+}
+
+/// A mode that stopped at the objective's resolution is reported as converged, and the line says
+/// what that resolution is: the solver's tolerance on an integrated `generic_ode`, rounding
+/// everywhere else, including a `generic_ode` the matrix exponential runs. The wording follows the
+/// backend the run asked for, not the plan's kernel alone.
+#[test]
+fn boundary_diagnostics_name_the_resolution_a_mode_stopped_at_by_the_backend() {
+    use mantra_model::GenericOdeBackendChoice;
+    let analytic = iv_model(TRUTH_CL, TRUTH_V, TRUTH_OMEGA, TRUTH_SIGMA_ADD);
+    let mut evaluation = evaluated_truth_population(&analytic);
+    evaluation.subjects[0].stopped_at_noise_floor = true;
+    evaluation.subjects[3].stopped_at_noise_floor = true;
+    let lines =
+        boundary_diagnostics_under(&analytic, &evaluation, GenericOdeBackendChoice::Auto).unwrap();
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(
+        lines[0].starts_with(
+            "2 of 6 subjects' conditional mode stopped at the objective's numerical resolution (its rounding error)"
+        ),
+        "{}",
+        lines[0]
+    );
+    assert!(lines[0].contains("eta_tolerance is below what the gradient resolves"));
+
+    let (ode, _) = generic_ode_fixture();
+    let integrated =
+        boundary_diagnostics_under(&ode, &evaluation, GenericOdeBackendChoice::Integrator).unwrap();
+    let noise: Vec<_> = integrated
+        .iter()
+        .filter(|line| line.contains("numerical resolution"))
+        .collect();
+    assert_eq!(noise.len(), 1, "{integrated:?}");
+    assert!(
+        noise[0].contains("(generic_ode solver tolerance)")
+            && noise[0].contains("is reported as converged")
+            && !noise[0].contains("rounding error"),
+        "{}",
+        noise[0]
+    );
+    // Forcing nothing on an affine generic_ode leaves it to the matrix exponential, which is exact
+    // to rounding.
+    let exponential =
+        boundary_diagnostics_under(&ode, &evaluation, GenericOdeBackendChoice::Auto).unwrap();
+    assert!(
+        exponential
+            .iter()
+            .any(|line| line.contains("(its rounding error)")),
+        "{exponential:?}"
+    );
+}
+
+/// A failed subject is named, in the order the evaluation lists them, against the population's
+/// total, and the line says the covariance reflects only the accepted subset.
+#[test]
+fn boundary_diagnostics_name_the_subjects_that_failed_numerical_evaluation() {
+    use mantra_engine::{EvaluationStage, SubjectErrorKind, SubjectFailure};
+    let model = iv_model(TRUTH_CL, TRUTH_V, TRUTH_OMEGA, TRUTH_SIGMA_ADD);
+    let mut evaluation = evaluated_truth_population(&model);
+    evaluation.total_subjects = 8;
+    for name in ["subject-06", "subject-07"] {
+        evaluation.failures.push(SubjectFailure {
+            subject: mantra_types::SubjectId(name.into()),
+            stage: EvaluationStage::ConditionalModeSearch,
+            error_kind: SubjectErrorKind::NumericalDivergence,
+            message: "diverged".into(),
+            partial_state: None,
+        });
+    }
+    let lines = boundary_diagnostics(&model, &evaluation).unwrap();
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(
+        lines[0].starts_with(
+            "2 of 8 subjects failed numerical evaluation at the fitted point (subject-06, subject-07)"
+        ),
+        "{}",
+        lines[0]
+    );
+    assert!(lines[0].contains("reflect only the accepted subset of the population"));
+}
+
+/// A bounded residual parameter is on its boundary when it is within a millionth of the declared
+/// width of either end, and only then: a scale near zero on an unbounded-above chart is left to the
+/// metric (issue #278), and a bounded one in the middle of its range is silent.
+#[test]
+fn boundary_diagnostics_flag_a_bounded_residual_parameter_on_its_domain_boundary() {
+    use mantra_model::ParameterDomain;
+    let at = |value: f64| {
+        let mut scientific = iv_model(TRUTH_CL, TRUTH_V, TRUTH_OMEGA, TRUTH_SIGMA_ADD)
+            .model
+            .clone();
+        let sigma = scientific
+            .parameters
+            .iter_mut()
+            .find(|parameter| parameter.id.0 == "SIGMA_ADD")
+            .unwrap();
+        sigma.domain = ParameterDomain::Bounded {
+            lower: 0.0,
+            upper: 2.0,
+        };
+        sigma.value = value;
+        let model = scientific.compile().unwrap();
+        covariance_boundary_diagnostics(&model).unwrap()
+    };
+    assert!(at(0.1).is_empty());
+    let near_lower = at(1.0e-7);
+    assert_eq!(near_lower.len(), 1, "{near_lower:?}");
+    assert!(
+        near_lower[0]
+            .starts_with("residual parameter SIGMA_ADD has collapsed onto its domain boundary"),
+        "{}",
+        near_lower[0]
+    );
+    let near_upper = at(2.0 - 1.0e-7);
+    assert_eq!(near_upper.len(), 1, "{near_upper:?}");
+    // 1e-6 of the width is 2e-6: a value 3e-6 inside the bound is not on it.
+    assert!(at(3.0e-6).is_empty());
+    assert!(at(2.0 - 3.0e-6).is_empty());
+}
+
+/// The occasion fitter says which covariance or residual blocks its metric found uninformed while
+/// it ran, from the counters it keeps: one line per block with a nonzero count, each naming the
+/// block, the count and the number of assemblies it is out of.
+#[test]
+fn the_occasion_fitter_names_each_block_its_metric_found_uninformed() {
+    let counts = |expected, empirical, expected_uninformed| BlockMetricAssemblies {
+        expected,
+        empirical,
+        expected_uninformed,
+    };
+    assert!(uninformed_occasion_block_diagnostics().is_empty());
+    // A block that was assembled and never found uninformed is not mentioned.
+    OMEGA_METRIC_ASSEMBLIES.with(|c| *c.borrow_mut() = counts(7, 1, 0));
+    assert!(uninformed_occasion_block_diagnostics().is_empty());
+
+    OMEGA_METRIC_ASSEMBLIES.with(|c| *c.borrow_mut() = counts(3, 0, 2));
+    PI_METRIC_ASSEMBLIES.with(|c| *c.borrow_mut() = counts(1, 0, 4));
+    RHO_METRIC_ASSEMBLIES.with(|c| *c.borrow_mut() = counts(0, 0, 1));
+    RESIDUAL_METRIC_ASSEMBLIES.with(|c| *c.borrow_mut() = counts(5, 0, 2));
+    let lines = uninformed_occasion_block_diagnostics();
+    assert_eq!(lines.len(), 4, "{lines:#?}");
+    assert!(lines[0].starts_with(
+        "the Omega expected-information metric block had a coordinate with negligible information \
+         in 2 of 5 metric assemblies"
+    ));
+    assert!(lines[0].contains("the information the random effects themselves would carry"));
+    assert!(lines[1].starts_with(
+        "the Pi expected-information metric block had a coordinate with negligible information in \
+         4 of 5 metric assemblies"
+    ));
+    assert!(lines[1].contains("50:50 chi-square mixture"));
+    assert!(lines[1].contains("the information the occasion-level effects themselves"));
+    assert!(lines[2].starts_with(
+        "the Rho expected-information metric block had a coordinate with negligible information \
+         in 1 of 1 metric assemblies"
+    ));
+    assert!(lines[2].contains("the information the period-level effects themselves"));
+    assert!(lines[3].starts_with(
+        "the residual-error expected-information metric block had a coordinate with negligible \
+         information in 2 of 7 metric assemblies"
+    ));
+    assert!(lines[3].ends_with("only the metric ridge scales it"));
 }
 
 /// Issue #275: the eigenvalue routine behind this diagnostic used to stop after 100 Jacobi
