@@ -20,3 +20,4 @@ mod stopping;
 mod stopping_policy;
 mod support;
 mod trust_region;
+mod uncertainty_validation;
