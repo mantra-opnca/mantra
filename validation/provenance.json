@@ -163,208 +163,208 @@
    "working_tree_dirty": false
   },
   "validation/categorical_covariates/reports/fit_form_step_backward.json": {
-   "finished": "2026-10-17T09:41:40Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "finished": "2026-10-17T19:06:56Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "categorical-covariates",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/categorical_covariates/reports/fit_form_step_forward.json": {
-   "finished": "2026-10-17T09:41:40Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "finished": "2026-10-17T19:06:56Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "categorical-covariates",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/categorical_covariates/reports/fit_marker_aware.json": {
-   "finished": "2026-10-17T09:41:40Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "finished": "2026-10-17T19:06:56Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "categorical-covariates",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/categorical_covariates/reports/fit_marker_naive.json": {
-   "finished": "2026-10-17T09:41:40Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "finished": "2026-10-17T19:06:56Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "categorical-covariates",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/categorical_covariates/reports/fit_sex_categorical_generic_ode.json": {
-   "finished": "2026-10-17T09:41:40Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "finished": "2026-10-17T19:06:56Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "categorical-covariates",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/categorical_covariates/reports/fit_sex_categorical_ocl.json": {
-   "finished": "2026-10-17T09:41:40Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "finished": "2026-10-17T19:06:56Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "categorical-covariates",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/categorical_covariates/reports/fit_sex_naive_generic_ode.json": {
-   "finished": "2026-10-17T09:41:40Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "finished": "2026-10-17T19:06:56Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "categorical-covariates",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/categorical_covariates/reports/fit_sex_naive_ocl.json": {
-   "finished": "2026-10-17T09:41:40Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "finished": "2026-10-17T19:06:56Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "categorical-covariates",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/checkpointed_adjoint_spike/reports/adjoint_gradient_finite_difference.json": {
-   "finished": "2026-10-17T09:46:32Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "finished": "2026-10-17T19:11:47Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "checkpointed-adjoint-spike",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/checkpointed_adjoint_spike/reports/adjoint_gradient_multisegment_oracle.json": {
-   "finished": "2026-10-17T09:46:32Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "finished": "2026-10-17T19:11:47Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "checkpointed-adjoint-spike",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/checkpointed_adjoint_spike/reports/adjoint_gradient_oracle.json": {
-   "finished": "2026-10-17T09:46:32Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "finished": "2026-10-17T19:11:47Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "checkpointed-adjoint-spike",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/checkpointed_adjoint_spike/reports/checkpointed_adjoint_benchmark.json": {
-   "finished": "2026-10-17T09:46:32Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "finished": "2026-10-17T19:11:47Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "checkpointed-adjoint-spike",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/conditional_mode_directional_spike/reports/conditional_mode_directional_oracle_validation.json": {
-   "finished": "2026-10-17T09:50:07Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "finished": "2026-10-17T19:13:01Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "conditional-mode-directional-spike",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/conditional_mode_hessian/reports/conditional_mode_hessian_spike.json": {
-   "finished": "2026-10-17T09:51:21Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "finished": "2026-10-17T19:14:15Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "conditional-mode-hessian-spike",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/covariance_replication/reports/fit_tied.json": {
-   "finished": "2026-10-17T09:51:32Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "finished": "2026-10-17T19:14:22Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "covariance-replication",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/covariance_replication/reports/fit_tied_at_truth.json": {
-   "finished": "2026-10-17T09:51:32Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "finished": "2026-10-17T19:14:22Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "covariance-replication",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/covariance_replication/reports/fit_untied.json": {
-   "finished": "2026-10-17T09:51:32Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "finished": "2026-10-17T19:14:22Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "covariance-replication",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/covariance_replication/reports/uncertainty_tied_at_truth.json": {
-   "finished": "2026-10-17T09:51:32Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "finished": "2026-10-17T19:14:22Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "covariance-replication",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/covariance_replication/reports/uncertainty_tied_fit.json": {
-   "finished": "2026-10-17T09:51:32Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "finished": "2026-10-17T19:14:22Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "covariance-replication",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/covariance_replication/reports/uncertainty_untied_fit.json": {
-   "finished": "2026-10-17T09:51:32Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "finished": "2026-10-17T19:14:22Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "covariance-replication",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/covariate_series_breakpoint_spike/reports/covariate_series_breakpoint_spike.json": {
-   "finished": "2026-10-17T09:51:36Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "finished": "2026-10-17T19:14:26Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "covariate-series-breakpoint-spike",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/covariates/reports/fit_covariate.json": {
-   "finished": "2026-10-17T09:51:39Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "finished": "2026-10-17T19:14:30Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "covariates",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/covariates/reports/fit_naive.json": {
-   "finished": "2026-10-17T09:51:39Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "finished": "2026-10-17T19:14:30Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "covariates",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/covariates_time_varying/reports/evaluate_population_generic_ode_damped_newton.json": {
-   "finished": "2026-10-17T09:52:07Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "finished": "2026-10-17T19:14:58Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "covariates-time-varying",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/covariates_time_varying/reports/fit_generic_ode_smooth_damped_newton.json": {
-   "finished": "2026-10-17T09:52:07Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "finished": "2026-10-17T19:14:58Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "covariates-time-varying",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/covariates_time_varying/reports/fit_generic_ode_smooth_fisher_scoring.json": {
-   "finished": "2026-10-17T09:52:07Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "finished": "2026-10-17T19:14:58Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "covariates-time-varying",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/covariates_time_varying/reports/fit_naive_baseline.json": {
-   "finished": "2026-10-17T09:52:07Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "finished": "2026-10-17T19:14:58Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "covariates-time-varying",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/covariates_time_varying/reports/fit_series_aware.json": {
-   "finished": "2026-10-17T09:52:07Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "finished": "2026-10-17T19:14:58Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "covariates-time-varying",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/covariates_time_varying/reports/fit_smooth.json": {
-   "finished": "2026-10-17T09:52:07Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "finished": "2026-10-17T19:14:58Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "covariates-time-varying",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/covariates_time_varying/reports/fit_step_backward.json": {
-   "finished": "2026-10-17T09:52:07Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "finished": "2026-10-17T19:14:58Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "covariates-time-varying",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/covariates_time_varying/reports/fit_step_forward.json": {
-   "finished": "2026-10-17T09:52:07Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "finished": "2026-10-17T19:14:58Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "covariates-time-varying",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/covariates_time_varying/reports/oracle_check.json": {
-   "finished": "2026-10-17T09:52:07Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "finished": "2026-10-17T19:14:58Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "covariates-time-varying",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/covariates_time_varying/reports/stage3_oracle_check.json": {
-   "finished": "2026-10-17T09:52:07Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "finished": "2026-10-17T19:14:58Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "covariates-time-varying",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/damped_newton_exchangeable_decoys_spike/reports/spike.json": {
-   "finished": "2026-10-17T09:53:18Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "finished": "2026-10-17T19:16:09Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "damped-newton-exchangeable-decoys-spike",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/damped_newton_high_omega_spike/reports/spike_post_fix.json": {
    "finished": "2026-10-17T13:19:24Z",
@@ -373,16 +373,16 @@
    "working_tree_dirty": false
   },
   "validation/derivatives/reports/population_conditional_nll_closure_step_size_grid.json": {
-   "finished": "2026-10-17T09:48:54Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "finished": "2026-10-17T19:11:49Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "closure-step-size-grids-full",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/derivatives/reports/population_laplace_nll_closure_step_size_grid.json": {
-   "finished": "2026-10-17T09:48:54Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "finished": "2026-10-17T19:11:49Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "closure-step-size-grids-full",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/directional_sensitivity_spike/reports/directional_sensitivity_batched_k_benchmark.json": {
    "finished": "2026-10-17T08:11:34Z",
@@ -913,142 +913,178 @@
    "working_tree_dirty": false
   },
   "validation/likelihood_library/reports/evidence.json": {
-   "finished": "2026-10-17T18:07:56Z",
-   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "finished": "2026-10-17T19:24:24Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "likelihood-library-evidence-full",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
+  },
+  "validation/line_search_noise/reports/noise_scan.json": {
+   "finished": "2026-10-17T19:29:33Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
+   "recipe": "line-search-noise",
+   "working_tree_dirty": false
+  },
+  "validation/line_search_noise/reports/ravine.json": {
+   "finished": "2026-10-17T19:29:33Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
+   "recipe": "line-search-noise",
+   "working_tree_dirty": false
+  },
+  "validation/line_search_noise/reports/rq2_after.json": {
+   "finished": "2026-10-17T19:29:33Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
+   "recipe": "line-search-noise",
+   "working_tree_dirty": false
+  },
+  "validation/line_search_noise/reports/rq4_after.json": {
+   "finished": "2026-10-17T19:29:33Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
+   "recipe": "line-search-noise",
+   "working_tree_dirty": false
   },
   "validation/linear_algebra/reports/evidence_full.json": {
-   "finished": "2026-10-17T18:12:03Z",
-   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "finished": "2026-10-17T19:24:39Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "linear-algebra-full",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
+  },
+  "validation/linear_algebra/reports/five_by_five_fit_seed1.json": {
+   "finished": "2026-10-17T19:24:39Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
+   "recipe": "linear-algebra-full",
+   "working_tree_dirty": false
   },
   "validation/mammillary/reports/mammillary_four_compartment_extravascular_higher_order.json": {
-   "finished": "2026-10-17T18:16:53Z",
-   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "finished": "2026-10-17T19:25:35Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "mammillary-higher-order-full",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/mbma/reports/biomarker_diagnostics.json": {
-   "finished": "2026-10-17T18:18:54Z",
-   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "finished": "2026-10-17T19:25:49Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "mbma-biomarker-meta-analysis-full",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/mbma/reports/biomarker_fit.json": {
-   "finished": "2026-10-17T18:18:54Z",
-   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "finished": "2026-10-17T19:25:49Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "mbma-biomarker-meta-analysis-full",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/mbma/reports/biomarker_model.json": {
-   "finished": "2026-10-17T18:18:54Z",
-   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "finished": "2026-10-17T19:25:49Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "mbma-biomarker-meta-analysis-full",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/mbma/reports/biomarker_naive_fit.json": {
-   "finished": "2026-10-17T18:18:54Z",
-   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "finished": "2026-10-17T19:25:49Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "mbma-biomarker-meta-analysis-full",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/mbma/reports/biomarker_predictions.json": {
-   "finished": "2026-10-17T18:18:54Z",
-   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "finished": "2026-10-17T19:25:49Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "mbma-biomarker-meta-analysis-full",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/mbma/reports/evidence.json": {
-   "finished": "2026-10-17T18:21:00Z",
-   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "finished": "2026-10-17T19:26:09Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "mbma-evidence-full",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/model_composition/flattened/auc_driven.model.json": {
-   "finished": "2026-10-17T18:24:53Z",
-   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "finished": "2026-10-17T19:27:59Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "model-composition-flatten-full",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/model_composition/flattened/auc_driven.record.json": {
-   "finished": "2026-10-17T18:24:53Z",
-   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "finished": "2026-10-17T19:27:59Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "model-composition-flatten-full",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/model_composition/flattened/autoinduction.model.json": {
-   "finished": "2026-10-17T18:24:53Z",
-   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "finished": "2026-10-17T19:27:59Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "model-composition-flatten-full",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/model_composition/flattened/autoinduction.record.json": {
-   "finished": "2026-10-17T18:24:53Z",
-   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "finished": "2026-10-17T19:27:59Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "model-composition-flatten-full",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/model_composition/flattened/chain_four.model.json": {
-   "finished": "2026-10-17T18:24:53Z",
-   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "finished": "2026-10-17T19:27:59Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "model-composition-flatten-full",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/model_composition/flattened/chain_four.record.json": {
-   "finished": "2026-10-17T18:24:53Z",
-   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "finished": "2026-10-17T19:27:59Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "model-composition-flatten-full",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/model_composition/flattened/chain_three.model.json": {
-   "finished": "2026-10-17T18:24:53Z",
-   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "finished": "2026-10-17T19:27:59Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "model-composition-flatten-full",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/model_composition/flattened/chain_three.record.json": {
-   "finished": "2026-10-17T18:24:53Z",
-   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "finished": "2026-10-17T19:27:59Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "model-composition-flatten-full",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/model_composition/flattened/disconnected_pk_biomarker.model.json": {
-   "finished": "2026-10-17T18:24:53Z",
-   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "finished": "2026-10-17T19:27:59Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "model-composition-flatten-full",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/model_composition/flattened/disconnected_pk_biomarker.record.json": {
-   "finished": "2026-10-17T18:24:53Z",
-   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "finished": "2026-10-17T19:27:59Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "model-composition-flatten-full",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/model_composition/flattened/pkpd_effect_emax.model.json": {
-   "finished": "2026-10-17T18:24:53Z",
-   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "finished": "2026-10-17T19:27:59Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "model-composition-flatten-full",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/model_composition/flattened/pkpd_effect_emax.record.json": {
-   "finished": "2026-10-17T18:24:53Z",
-   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "finished": "2026-10-17T19:27:59Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "model-composition-flatten-full",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/model_composition/flattened/pkpd_irm.model.json": {
-   "finished": "2026-10-17T18:24:53Z",
-   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "finished": "2026-10-17T19:27:59Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "model-composition-flatten-full",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
   },
   "validation/model_composition/flattened/pkpd_irm.record.json": {
-   "finished": "2026-10-17T18:24:53Z",
-   "head": "3241c0ab8d563d5d17ba4df8d1ce6fd5e06cdf12",
+   "finished": "2026-10-17T19:27:59Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
    "recipe": "model-composition-flatten-full",
-   "working_tree_dirty": true
+   "working_tree_dirty": false
+  },
+  "validation/model_composition/reports/error_matrix.json": {
+   "finished": "2026-10-17T19:27:59Z",
+   "head": "481abee47e03ce715093116454c278642b030291",
+   "recipe": "model-composition-flatten-full",
+   "working_tree_dirty": false
   },
   "validation/nested_random_effects/reports/group_hub_mbma_recovery_evidence_full.json": {
    "finished": "2026-10-17T13:39:45Z",

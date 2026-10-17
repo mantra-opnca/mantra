@@ -143,14 +143,14 @@ IFT closure, amortized over up to `p` directions):
 <!-- benchmark:start -->
 | p | directional (µs, per direction) | dense joint Hessian (µs) | dense repeats | crossover directions |
 |---:|---:|---:|---:|---:|
-| 4 | 164 | 466 | 30 | 2.8 |
-| 8 | 147 | 884 | 30 | 6.0 |
-| 16 | 167 | 2688 | 30 | 16.1 |
-| 24 | 201 | 6638 | 30 | 33.0 |
+| 4 | 257 | 617 | 30 | 2.4 |
+| 8 | 166 | 996 | 30 | 6.0 |
+| 16 | 166 | 2750 | 30 | 16.6 |
+| 24 | 205 | 6760 | 30 | 32.9 |
 
-The directional primitive's cost grows slowly with `p` (0.2 ms to 0.2 ms from `p=4` to `p=24`,
+The directional primitive's cost grows slowly with `p` (0.3 ms to 0.2 ms from `p=4` to `p=24`,
 roughly the fixed augmented-solve overhead plus a small per-parameter chart contraction), while
-the dense joint Hessian's cost explodes (0.5 ms to 6.6 ms across the same range),
+the dense joint Hessian's cost explodes (0.6 ms to 6.8 ms across the same range),
 consistent with the "quartic-ish blowup" issue #129 recorded for the same function. "Crossover
 directions" is how many directions would need to be requested before the dense joint Hessian's
 amortized per-direction cost beats calling the directional primitive that many times

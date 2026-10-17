@@ -26,7 +26,7 @@ This is a research spike, not a scientific-invariant gate, and is not part of `j
 - **Against the dense joint gradient/Hessian path** (the path production calls for a per-subject Newton step): the
   adjoint wins decisively as dimension grows, 2x at `n_fixed=24`.
 - **Against #128's batched forward JVP**: the adjoint still loses in absolute wall time at every measured point,
-  3.4-5.4x.
+  3.4-5.8x.
 - **Composability with #128**: the adjoint gradient dotted with `v` agrees with
   `conditional_nll_directional_derivative` to 5.3e-5 / 4.1e-6 rel.
 <!-- decision:end -->
@@ -35,7 +35,7 @@ This is a research spike, not a scientific-invariant gate, and is not part of `j
   `validation/laplace_hessian_vector_spike/` (and its joint-coordinate extension,
   `validation/laplace_joint_hessian_vector_spike/`). #129 is closed.
 <!-- open:start -->
-- **Open, not tracked by an open issue:** whether the remaining 3.4-5.4x gap against the batched JVP
+- **Open, not tracked by an open issue:** whether the remaining 3.4-5.8x gap against the batched JVP
   is implementation overhead or intrinsic to a full backward diffsol solve; and whether
   `rtol=1e-10`/`atol=1e-12` is necessary for a production adjoint path or a cheaper intermediate
   tolerance suffices.
@@ -178,15 +178,15 @@ Two opposite-direction findings:
 
 <!-- benchmark:start -->
 - **Against the batched forward JVP, the adjoint loses in absolute wall time at every point**, by
-  a factor that does not shrink monotonically as dimension grows (`n_fixed=4`, `n_states=1..8`: 4.8x down to 3.4x;
-  `n_fixed=2..24` at `n_states=3`: 4.7x down to 3.5x). The remaining gap is consistent with real
+  a factor that does not shrink monotonically as dimension grows (`n_fixed=4`, `n_states=1..8`: 4.7x down to 3.4x;
+  `n_fixed=2..24` at `n_states=3`: 4.9x down to 3.5x). The remaining gap is consistent with real
   structural cost: the adjoint pays for a full backward diffsol solve (its own Newton iterations,
   its own checkpointed forward pass) on top of the O(n) probe cost per callback, where the batched
   JVP is exactly one augmented forward solve.
 - **Against the dense joint gradient/Hessian path, the adjoint wins decisively** as dimension
-  grows: at `n_fixed=2` (`n=4`) it is 7.2x slower (1.7ms vs. 0.2ms); by `n_fixed=16` (`n=18`) it is
-  faster (0.82x); at `n_fixed=24` (`n=26`) the dense path costs **0.0 seconds** per call against
-  the adjoint's **5.0ms**, a 2x win.
+  grows: at `n_fixed=2` (`n=4`) it is 7.2x slower (1.8ms vs. 0.2ms); by `n_fixed=16` (`n=18`) it is
+  faster (0.79x); at `n_fixed=24` (`n=26`) the dense path costs **0.0 seconds** per call against
+  the adjoint's **5.1ms**, a 2x win.
 <!-- benchmark:end -->
 
 The crossover evidence #129's decision gate and #128's "Benchmark design" section ask for exists

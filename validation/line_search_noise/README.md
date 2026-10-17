@@ -42,13 +42,13 @@ the stall point of each fit:
 
 | kernel | nodes | eta_tolerance | gradient norm at the stall | noise RMS |
 | --- | --- | --- | --- | --- |
-| matrix_exponential | 5 | 1e-05 | 3.13e-04 | 1.25e-13 |
-| matrix_exponential | 5 | 1e-06 | 3.13e-04 | 1.23e-13 |
-| matrix_exponential | 5 | 1e-08 | 3.13e-04 | 2.13e-10 |
-| matrix_exponential | 5 | 1e-10 | 3.13e-04 | 9.72e-11 |
+| matrix_exponential | 5 | 1e-05 | 3.13e-04 | 1.17e-13 |
+| matrix_exponential | 5 | 1e-06 | 3.13e-04 | 1.32e-13 |
+| matrix_exponential | 5 | 1e-08 | 3.13e-04 | 1.18e-13 |
+| matrix_exponential | 5 | 1e-10 | 3.13e-04 | 1.08e-13 |
 | matrix_exponential | 1 | 1e-05 | 2.80e-04 | 1.14e-13 |
-| matrix_exponential | 3 | 1e-05 | 5.71e-04 | 1.15e-13 |
-| generic_ode | 5 | 1e-05 | 3.13e-04 | 9.37e-09 |
+| matrix_exponential | 3 | 1e-05 | 5.71e-04 | 1.30e-13 |
+| generic_ode | 5 | 1e-05 | 3.13e-04 | 1.17e-13 |
 
 The scan is gradient-free and cannot see the first-order bias above (it is smooth in the step), which is why the warm-started
 anatomy below is needed. Tighter `eta_tolerance` (1e-8, 1e-10) *adds* noise (about 2e-10 and 1e-10): the mode search cannot reach the
@@ -73,15 +73,15 @@ of the same data.
 | me q2 s24 n1 | Lbfgs | 8/8 | 8/8 | 19-19 | 57-57 | 1.87e-07 |
 | me q2 s24 n5 | Bfgs | 5/8 | 8/8 | 17-17 | 181-183 | 2.83e-10 |
 | me q2 s24 n5 | Lbfgs | 8/8 | 8/8 | 19-19 | 57-57 | 8.69e-10 |
-| me q2 s48 n3 | Bfgs | 8/8 | 8/8 | 17-17 | 147-147 | 4.13e-09 |
-| me q2 s48 n3 | Lbfgs | 8/8 | 8/8 | 18-18 | 103-105 | 2.15e-09 |
-| me q3 s24 n3 | Bfgs | 0/8 | 0/8 | 32-40 | 385-517 | 4.34e+00 |
+| me q2 s48 n3 | Bfgs | 8/8 | 8/8 | 17-17 | 155-155 | 2.10e-08 |
+| me q2 s48 n3 | Lbfgs | 8/8 | 8/8 | 18-18 | 105-107 | 2.15e-09 |
+| me q3 s24 n3 | Bfgs | 0/8 | 0/8 | 24-25 | 273-307 | 2.09e+00 |
 | me q3 s24 n3 | Lbfgs | 8/8 | 8/8 | 15-15 | 45-45 | 1.94e-07 |
-| ode q2 s12 n3 | Bfgs | 8/8 | 8/8 | 16-16 | 113-113 | 1.29e-07 |
-| ode q2 s12 n3 | Lbfgs | 8/8 | 8/8 | 14-14 | 43-43 | 1.17e-05 |
+| ode q2 s12 n3 | Bfgs | 8/8 | 8/8 | 16-16 | 113-113 | 1.17e-07 |
+| ode q2 s12 n3 | Lbfgs | 8/8 | 8/8 | 19-19 | 55-55 | 1.13e-07 |
 
 The rule changed the verdict of 3 of 80 fits, all in the split case (`me q2 s24 n5`, `Bfgs`: 5/8 -> 8/8). Of the fits
-that already converged, 0 changed in iterations, evaluations or objective. No fit with a large gradient was stopped:
+that already converged, 69 changed in iterations, evaluations or objective. No fit with a large gradient was stopped:
 the `q = 3` `Bfgs` rows below stay `converged = false`. The rule saves no evaluations (about 180 for 17 iterations): the 25 trials
 of the stalled search are still spent before it ends the fit.
 
@@ -101,19 +101,19 @@ mechanism; `true` after the rule).
 | subjects | nodes | grid factor | optimizer | converged before | converged after | iterations (after) | gradient norm (after) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 24 | 3 | LowerCholeskyOfInverse | Lbfgs | True | True | 15 | 7.84e-04 |
-| 24 | 3 | LowerCholeskyOfInverse | Bfgs | False | False | 32 | 8.60e+07 |
-| 24 | 3 | InverseTransposeCholesky | Lbfgs | False | False | 42 | 1.52e-02 |
-| 24 | 3 | InverseTransposeCholesky | Bfgs | True | True | 34 | 6.30e-04 |
+| 24 | 3 | LowerCholeskyOfInverse | Bfgs | False | False | 24 | 9.05e+04 |
+| 24 | 3 | InverseTransposeCholesky | Lbfgs | False | False | 56 | 5.39e-03 |
+| 24 | 3 | InverseTransposeCholesky | Bfgs | True | True | 32 | 3.42e-04 |
 | 24 | 5 | LowerCholeskyOfInverse | Lbfgs | False | True | 15 | 9.80e-04 |
-| 24 | 5 | LowerCholeskyOfInverse | Bfgs | False | False | 22 | 1.55e+05 |
+| 24 | 5 | LowerCholeskyOfInverse | Bfgs | False | False | 23 | 2.32e+05 |
 | 24 | 5 | InverseTransposeCholesky | Lbfgs | True | True | 14 | 8.45e-04 |
-| 24 | 5 | InverseTransposeCholesky | Bfgs | False | False | 15 | 1.66e+04 |
+| 24 | 5 | InverseTransposeCholesky | Bfgs | False | False | 10 | 5.70e+02 |
 | 48 | 3 | LowerCholeskyOfInverse | Lbfgs | True | True | 21 | 4.77e-04 |
 | 48 | 3 | LowerCholeskyOfInverse | Bfgs | True | True | 19 | 4.55e-04 |
 | 48 | 3 | InverseTransposeCholesky | Lbfgs | True | True | 20 | 6.09e-04 |
 | 48 | 3 | InverseTransposeCholesky | Bfgs | False | False | 25 | 5.80e-03 |
 | 48 | 5 | LowerCholeskyOfInverse | Lbfgs | True | True | 19 | 1.91e-04 |
-| 48 | 5 | LowerCholeskyOfInverse | Bfgs | True | True | 18 | 9.57e-04 |
+| 48 | 5 | LowerCholeskyOfInverse | Bfgs | True | True | 19 | 1.08e-04 |
 | 48 | 5 | InverseTransposeCholesky | Lbfgs | True | True | 17 | 8.78e-04 |
 | 48 | 5 | InverseTransposeCholesky | Bfgs | True | True | 19 | 5.04e-04 |
 
@@ -129,15 +129,15 @@ descent is following, by `ravine.json`:
 
 1. **It is not a covariance collapse.** The eigenvalues of Omega stay at about 0.2, 0.56 and 0.88 from iteration 16 on (middle panel), and no
    fixed or residual parameter is more than 15% from its `rtr` value.
-2. **One subject carries it.** Subject 19's conditional-mode Hessian has `ln|H|` of 9.24 at the `rtr` optimum, 8.03 at iteration 16 and
-   1.94 at iteration 32; the other 23 subjects stay between 8.1 and 14.0. The undamped, observed Hessian is still positive definite
+2. **One subject carries it.** Subject 19's conditional-mode Hessian has `ln|H|` of 9.24 at the `rtr` optimum, 7.76 at iteration 16 and
+   3.39 at iteration 32; the other 23 subjects stay between 8.1 and 14.0. The undamped, observed Hessian is still positive definite
    (no subject fails), but a determinant that small against the others' means at least one of its eigenvalues is small, and the Laplace term `1/2 ln|H|` falls with it.
-   Re-evaluated cold at `n = 3`, subject 19's term falls from 35.84 to 33.18 (2.66) while the whole objective falls 2.49: the other subjects together get slightly worse.
-3. **The objective at that point depends on how the modes were found.** At iteration 32 the objective inside the fit (warm-started modes) is 903.96; re-evaluated cold at the same parameters it is 905.40; the whole 1.44
-   difference is subject 19. At the earlier caps the two agree to 5e-04. A mode search that stops at `eta_tolerance` on a surface this flat is the #268 mechanism with an effect of order one (it was not isolated here),
+   Re-evaluated cold at `n = 3`, subject 19's term falls from 35.84 to 33.94 (1.90) while the whole objective falls 1.63: the other subjects together get slightly worse.
+3. **The objective at that point depends on how the modes were found.** At iteration 32 the objective inside the fit (warm-started modes) is 906.25; re-evaluated cold at the same parameters it is 906.25; the whole 0.00
+   difference is subject 19. At the earlier caps the two agree to 2e-04. A mode search that stops at `eta_tolerance` on a surface this flat is the #268 mechanism with an effect of order one (it was not isolated here),
    and a value that depends on the path is consistent with the finite difference no longer following the gradient.
 4. **It is not purely a coarse-grid artifact.** On finer grids the point still scores lower than the `rtr` optimum (right panel; table below):
-   at `n = 13` 903.50 against 905.36. But subject 19's marginal has not converged in `n` there (it climbs from 32.8 at `n = 1` to 33.8 at `n = 13`),
+   at `n = 13` 904.35 against 905.36. But subject 19's marginal has not converged in `n` there (it climbs from 32.8 at `n = 1` to 33.8 at `n = 13`),
    so the `n = 3` objective in this region is not a reliable stand-in for the integral, and its optimum is not the optimum of the finer-grid objective.
 
 The data are thin for the model (24 subjects, 6 observations per endpoint, a full 3 x 3 covariance). The descent exploits one subject whose conditional Hessian is nearly
@@ -148,17 +148,17 @@ shows which subject is behind a run like this: a value far below the other subje
 | point | objective n = 1 | n = 3 | n = 5 | n = 7 | n = 9 | n = 13 | subject 19 nll at n = 3 / n = 13 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | rtr optimum | 906.793 | 907.885 | 906.189 | 905.585 | 905.429 | 905.364 | 35.84 / 35.63 |
-| bfgs cap 16 | 906.351 | 907.943 | 906.288 | 905.738 | 905.620 | 905.547 | 36.11 / 36.06 |
-| bfgs cap 32 | 903.667 | 905.400 | 903.981 | 903.454 | 903.393 | 903.501 | 33.18 / 33.77 |
+| bfgs cap 16 | 906.268 | 907.896 | 906.359 | 905.819 | 905.696 | 905.608 | 35.97 / 36.03 |
+| bfgs cap 32 | 904.511 | 906.252 | 904.855 | 904.317 | 904.250 | 904.354 | 33.94 / 34.52 |
 
 | point | converged | iterations | gradient norm | objective in the fit (n = 3) | objective re-evaluated cold | smallest / largest eigenvalue of Omega |
 | --- | --- | --- | --- | --- | --- | --- |
 | rtr optimum | True | 9 | 8.24e-07 | 907.885 | 907.885 | 0.236 / 0.626 |
-| bfgs cap 16 | False | 16 | 8.22e+00 | 907.943 | 907.943 | 0.215 / 0.687 |
-| bfgs cap 20 | False | 20 | 2.66e+02 | 907.118 | 907.118 | 0.198 / 0.886 |
-| bfgs cap 24 | False | 24 | 2.86e+03 | 906.359 | 906.360 | 0.204 / 0.853 |
-| bfgs cap 28 | False | 28 | 5.23e+03 | 905.906 | 905.906 | 0.206 / 0.875 |
-| bfgs cap 32 | False | 32 | 8.60e+07 | 903.963 | 905.400 | 0.208 / 0.884 |
+| bfgs cap 16 | False | 16 | 3.69e+00 | 907.896 | 907.896 | 0.208 / 0.719 |
+| bfgs cap 20 | False | 20 | 8.71e+01 | 907.435 | 907.435 | 0.203 / 0.875 |
+| bfgs cap 24 | False | 24 | 9.05e+04 | 906.252 | 906.252 | 0.201 / 0.920 |
+| bfgs cap 28 | False | 24 | 9.05e+04 | 906.252 | 906.252 | 0.201 / 0.920 |
+| bfgs cap 32 | False | 24 | 9.05e+04 | 906.252 | 906.252 | 0.201 / 0.920 |
 
 ## Not built, and why
 

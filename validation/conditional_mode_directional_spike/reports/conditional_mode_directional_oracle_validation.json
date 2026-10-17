@@ -176,41 +176,41 @@
     "directional_repeats": 30,
     "points": [
       {
-        "crossover_directions": 2.8367759333427984,
-        "dense_joint_hessian_us": 465.55833333333334,
+        "crossover_directions": 2.4031263188650454,
+        "dense_joint_hessian_us": 616.8625,
         "dense_repeats": 30,
         "directional_repeats": 30,
-        "directional_us_per_direction": 164.1153,
+        "directional_us_per_direction": 256.69166666666666,
         "n_eta": 1,
         "n_states": 2,
         "p": 4
       },
       {
-        "crossover_directions": 6.018617451580307,
-        "dense_joint_hessian_us": 884.1014,
+        "crossover_directions": 5.988429197258266,
+        "dense_joint_hessian_us": 995.5180666666666,
         "dense_repeats": 30,
         "directional_repeats": 30,
-        "directional_us_per_direction": 146.89443333333332,
+        "directional_us_per_direction": 166.24026666666666,
         "n_eta": 1,
         "n_states": 2,
         "p": 8
       },
       {
-        "crossover_directions": 16.070561434977577,
-        "dense_joint_hessian_us": 2687.8014,
+        "crossover_directions": 16.551955055052545,
+        "dense_joint_hessian_us": 2749.7625,
         "dense_repeats": 30,
         "directional_repeats": 30,
-        "directional_us_per_direction": 167.25,
+        "directional_us_per_direction": 166.12916666666666,
         "n_eta": 1,
         "n_states": 2,
         "p": 16
       },
       {
-        "crossover_directions": 32.987155706476734,
-        "dense_joint_hessian_us": 6638.1153,
+        "crossover_directions": 32.93505732380643,
+        "dense_joint_hessian_us": 6760.469433333334,
         "dense_repeats": 30,
         "directional_repeats": 30,
-        "directional_us_per_direction": 201.23333333333332,
+        "directional_us_per_direction": 205.26666666666668,
         "n_eta": 1,
         "n_states": 2,
         "p": 24
