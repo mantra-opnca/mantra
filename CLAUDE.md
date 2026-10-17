@@ -402,10 +402,12 @@ assembles the public library and `mantra-cli` is the executable edge.
 
 ```sh
 just check           # per-change gate: cargo fmt --all -- --check, cargo clippy --workspace --all-targets -- -D warnings,
-                      # cargo test --workspace. Warm ~1-2 min; keep it cheaper than `just validation`
+                      # cargo test --workspace. 6.5 min after an engine change (measured); keep it cheaper than `just validation`
 just schemas          # regenerate type-derived JSON schemas under schemas/
 just schemas-check    # meta-validate schemas, detect checked-in drift, validate fixtures
-just validation       # regenerate validation/ fixtures, reports, fits, and diagnostic plots
+just validation       # regenerate validation/ fixtures, reports, fits, and diagnostic plots; ~16 min warm (270
+                      # commands as a dependency graph, `validation/dag.json`, six at a time; `--serial` ~41 min),
+                      # then a gate that fails on any change a rerun makes to the committed evidence
 ```
 
 Try the CLI directly:
@@ -424,7 +426,7 @@ Before considering any change to `mantra-model`, `mantra-engine`,
 `mantra-information`, `mantra-fit`, `mantra-geometry`, or the schemas done, run
 `just check` and, if the change touches the model grammar, wire format, or
 fixtures, `just schemas-check` and `just validation` too. `just check` is only a check: like `just validation`
-it stays a quick tier, so heavy tests and long runs belong in their own recipe, never in `check`. Recovery/uncertainty tests over ~10 s in a debug build are `#[ignore = "heavy: run with just check-heavy"]` and run by `just check-heavy` (release, ~26 min); run it before closing work on the paths it covers. Any other ignored test is `#[ignore = "on demand: run with just <recipe>"]`, named `on_demand_*` and skipped by `check-heavy`; `validation/scripts/check_test_rules.py` (in `just check`) enforces it, and that no doc comment holds a doctest (`check` runs `--lib --bins --tests`).
+it stays a quick tier, so heavy tests and long runs belong in their own recipe, never in `check`. Recovery/uncertainty tests over ~10 s in a debug build are `#[ignore = "heavy: run with just check-heavy"]` and run by `just check-heavy` (release: 15 min of tests after the build, which is 47 min from a stale target); run it before closing work on the paths it covers. Any other ignored test is `#[ignore = "on demand: run with just <recipe>"]`, named `on_demand_*` and skipped by `check-heavy`; `validation/scripts/check_test_rules.py` (in `just check`) enforces it, and that no doc comment holds a doctest (`check` runs `--lib --bins --tests`).
 A change to a CLI subcommand or flag reaches R through `just check-r` (the R gate; no CI, #13): it
 installs `bindings/r`, fails when `R/commands.R` was not regenerated from the CLI parser, and runs the
 package tests, which compare every R function's report and bundle with the binary's.

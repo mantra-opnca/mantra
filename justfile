@@ -13,7 +13,7 @@ fmt:
     cargo fmt --all
 
 # Per-change gate: fmt, clippy `-D warnings` over every target, and the whole test suite.
-# It must stay cheaper than `just validation` (~6 min); keep heavy runs in their own recipes
+# Measured at issue #174: 6.5 min after a change to the engine (it rebuilds the debug tests). It must stay cheaper than `just validation` (~16 min); keep heavy runs in their own recipes
 # (`just check-heavy` runs the `#[ignore]`d recovery/uncertainty tests the gate leaves out).
 check:
     cargo fmt --all -- --check
@@ -57,6 +57,9 @@ evidence-age *args:
 # On demand (issue #234): the recovery, uncertainty and Laplace-exactness tests that take over ~10 s each
 # in a debug build and are `#[ignore = "heavy: run with just check-heavy"]` so `check` stays a fast gate.
 # Release build; run it before closing anything that touches mantra-fit's population-mixture, group/period
+# Measured at issue #174: the tests run 15 min (240 test binaries, serially; `likelihood_library_recovery`
+# is 8 min of it and `tte_validation` 4); the release build before them is a few minutes warm and 47
+# min after a change under every crate.
 # chain, likelihood-library, MBMA or TTE code paths.
 # Only the targets that can hold a test are built (library and binary unit tests, `tests/`). Without
 # the target flags `cargo test` also builds all 155 examples in release, none of which has a test:
