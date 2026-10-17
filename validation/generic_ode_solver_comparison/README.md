@@ -114,10 +114,10 @@ characteristic:
 - `rodas4` gradient accuracy: 3.0e-3 on the linear fixtures (`linear_twin`/`wide_carrier`, every order), 1.1e-4 on `mm_stiff`. Hessian accuracy is looser still (6.7e-3 on the linear fixtures, 3.2e-4 on `mm_stiff`).
 <!-- accuracy:end -->
 
-The `rodas4` gradient floor is not step-size-limited: a 10,000x tolerance-tightening experiment in
-phase 4 barely moved it (measured once at `4c6f17e3`, not regenerated; producer change pending). It
-is a real, bounded property of forward-differencing the augmented right-hand side rather than
-deriving its exact analytic coupling terms.
+The `rodas4` gradient floor is attributed to forward-differencing the augmented right-hand side
+rather than deriving its exact analytic coupling terms, not to step-size control: tightening the
+tolerance in phase 4 did not remove it (History). It is a bounded property of the implementation
+reported above, not a tuning gap.
 
 ## Decision gate
 
@@ -151,8 +151,8 @@ deriving its exact analytic coupling terms.
 5. **Does Rodas4 retain its advantage with sparse wide augmented carriers and frequent event
    boundaries?** No, the most decisive negative result. `rodas4`'s second/higher-order paths need
    the true (non-block-diagonal) Jacobian to get usable derivative accuracy (the cheaper
-   block-diagonal Jacobian `bdf`/`esdirk34` use as a Newton preconditioner left several percent of
-   gradient/Hessian error; measured once at `4c6f17e3`, not regenerated; producer change pending),
+   block-diagonal Jacobian `bdf`/`esdirk34` use as a Newton preconditioner left a much larger
+   gradient/Hessian error; History),
    and the only implementation available here, forward-differencing the augmented right-hand side,
    pays with `n` extra RHS evaluations per step and no sparsity exploitation. On `wide_carrier`
    (joint dimension 7) that reaches **90.8x `bdf`'s wall time** at higher order, precisely
@@ -194,9 +194,9 @@ deriving its exact analytic coupling terms.
 - **No plots.** For a three-fixture matrix the tables suffice; a larger sweep (more fixtures, a
   dimension sweep for the wide-carrier cost blowup) would want one.
 - **Rodas4's gradient/Hessian accuracy is a real, bounded limitation.** Its gradient floor on the
-  linear fixtures (see [Accuracy](#accuracy)) does not shrink proportionally with tolerance (the
-  phase-4 tightening experiment): it is intrinsic to forward-differencing the augmented right-hand
-  side, not an under-tuned step-size controller.
+  linear fixtures (see [Accuracy](#accuracy)) did not shrink with tolerance in the phase-4 tightening
+  experiment (History): it is attributed to forward-differencing the augmented right-hand side, not
+  to an under-tuned step-size controller.
 
 ## Regenerating
 
@@ -217,6 +217,11 @@ of `just validation`.
 
 ## History
 
+- 2026-09-11 (`4c6f17e3`, #137 phase 4): two experiments on `rodas4`'s derivative accuracy, neither of which
+  left a report. A 10,000x tightening of the tolerances barely moved its gradient floor, and the cheaper
+  block-diagonal Jacobian (the Newton preconditioner of `bdf` and `esdirk34`) left several percent of
+  gradient/Hessian error, which is why its second/higher-order paths forward-difference the true
+  Jacobian; see git history at `4c6f17e3`.
 - 2026-09-11 (`0e7f5c39`, #137 phases 5/6): benchmark matrix and decision gate; `bdf` default kept
   at every order, `GenericOdeSolverPolicy` opt-in. That first run had `rodas4` faster than `bdf` at
   first order on all three fixtures, `tsit45` faster on `linear_twin`'s value-only solve and a 97x

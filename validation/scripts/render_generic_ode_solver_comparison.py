@@ -180,8 +180,8 @@ def gates_block(m, verification):
 5. **Does Rodas4 retain its advantage with sparse wide augmented carriers and frequent event
    boundaries?** No, the most decisive negative result. `rodas4`'s second/higher-order paths need
    the true (non-block-diagonal) Jacobian to get usable derivative accuracy (the cheaper
-   block-diagonal Jacobian `bdf`/`esdirk34` use as a Newton preconditioner left several percent of
-   gradient/Hessian error; measured once at `4c6f17e3`, not regenerated; producer change pending),
+   block-diagonal Jacobian `bdf`/`esdirk34` use as a Newton preconditioner left a much larger
+   gradient/Hessian error; History),
    and the only implementation available here, forward-differencing the augmented right-hand side,
    pays with `n` extra RHS evaluations per step and no sparsity exploitation. On `wide_carrier`
    (joint dimension 7) that reaches **{cost:.1f}x `bdf`'s wall time** at higher order, precisely
