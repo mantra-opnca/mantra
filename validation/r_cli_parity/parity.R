@@ -447,14 +447,20 @@ run_parity <- function(root, cli) {
     result$passed <- case_passed(result)
     result
   })
-  commands <- vapply(mantra::mantra_command_spec()$commands, function(entry) entry$name, "")
+  spec <- mantra::mantra_command_spec()
+  commands <- vapply(spec$commands, function(entry) entry$name, "")
+  # `schema` is a build tool and an interactive command (`ui`, issue #189) takes the terminal
+  # over: neither has an R function, so neither has a parity case.
+  interactive <- vapply(spec$commands, function(entry) isTRUE(entry$interactive), logical(1))
+  left_out <- c("schema", commands[interactive])
   list(
     schema_version = "mantra.r-cli-parity-report/v1alpha1",
     cli_version = mantra::mantra_command_spec()$version,
     r_package_version = as.character(utils::packageVersion("mantra")),
     r_version = R.version.string,
-    commands = setdiff(commands, "schema"),
-    uncovered_commands = setdiff(setdiff(commands, "schema"), vapply(results, function(r) r$command, "")),
+    commands = setdiff(commands, left_out),
+    left_out = left_out,
+    uncovered_commands = setdiff(setdiff(commands, left_out), vapply(results, function(r) r$command, "")),
     cases = results
   )
 }

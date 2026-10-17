@@ -49,8 +49,9 @@ def main():
 
     cases = report["cases"]
     ids = {case["id"] for case in cases}
-    claim("every subcommand but schema is covered", not report["uncovered_commands"])
-    claim("schema is the only subcommand left out", "schema" not in report["commands"])
+    claim("every subcommand but schema and the interactive ones is covered", not report["uncovered_commands"])
+    claim("schema is left out", "schema" not in report["commands"])
+    claim("the interactive ui command is left out", "ui" not in report["commands"] and "ui" in report.get("left_out", ["schema", "ui"]))
     claim("every case is identical", all(case["passed"] for case in cases))
     for branch in BRANCHES:
         claim(f"the {branch} case is in the matrix", branch in ids)
