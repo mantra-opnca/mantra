@@ -1461,7 +1461,7 @@
       "order": null,
       "source_row": 175,
       "kind": "observation",
-      "value": 3.29469470490098
+      "value": 3.2946947049009796
     },
     {
       "subject": "cov-018",
@@ -1469,7 +1469,7 @@
       "order": null,
       "source_row": 176,
       "kind": "observation",
-      "value": 1.9658513754522386
+      "value": 1.9658513754522382
     },
     {
       "subject": "cov-018",
@@ -1477,7 +1477,7 @@
       "order": null,
       "source_row": 177,
       "kind": "observation",
-      "value": 1.1856662623683316
+      "value": 1.1856662623683314
     },
     {
       "subject": "cov-018",
@@ -1485,7 +1485,7 @@
       "order": null,
       "source_row": 178,
       "kind": "observation",
-      "value": 0.2380575425666503
+      "value": 0.23805754256665013
     },
     {
       "subject": "cov-018",
@@ -2331,7 +2331,7 @@
       "order": null,
       "source_row": 281,
       "kind": "observation",
-      "value": 5.328131683392351
+      "value": 5.32813168339235
     },
     {
       "subject": "cov-029",
@@ -2339,7 +2339,7 @@
       "order": null,
       "source_row": 282,
       "kind": "observation",
-      "value": 4.665575073351644
+      "value": 4.6655750733516435
     },
     {
       "subject": "cov-029",
@@ -2347,7 +2347,7 @@
       "order": null,
       "source_row": 283,
       "kind": "observation",
-      "value": 3.7575884849945704
+      "value": 3.7575884849945695
     },
     {
       "subject": "cov-029",
@@ -2355,7 +2355,7 @@
       "order": null,
       "source_row": 284,
       "kind": "observation",
-      "value": 2.5921758664907344
+      "value": 2.5921758664907335
     },
     {
       "subject": "cov-029",
@@ -2363,7 +2363,7 @@
       "order": null,
       "source_row": 285,
       "kind": "observation",
-      "value": 1.2171137706571027
+      "value": 1.2171137706571022
     },
     {
       "subject": "cov-029",
@@ -2371,7 +2371,7 @@
       "order": null,
       "source_row": 286,
       "kind": "observation",
-      "value": 0.3521114236342189
+      "value": 0.3521114236342187
     },
     {
       "subject": "cov-029",
@@ -2379,7 +2379,7 @@
       "order": null,
       "source_row": 287,
       "kind": "observation",
-      "value": 0.015292788909552726
+      "value": 0.015292788909552657
     },
     {
       "subject": "cov-029",

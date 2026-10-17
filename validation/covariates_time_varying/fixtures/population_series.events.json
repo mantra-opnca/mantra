@@ -1309,7 +1309,7 @@
       "order": null,
       "source_row": 155,
       "kind": "observation",
-      "value": 4.719446403673412
+      "value": 4.719446403673411
     },
     {
       "subject": "tv-015",
@@ -1317,7 +1317,7 @@
       "order": null,
       "source_row": 156,
       "kind": "observation",
-      "value": 3.7939446025243697
+      "value": 3.7939446025243693
     },
     {
       "subject": "tv-015",
@@ -1325,7 +1325,7 @@
       "order": null,
       "source_row": 157,
       "kind": "observation",
-      "value": 3.596169185867611
+      "value": 3.59616918586761
     },
     {
       "subject": "tv-015",
@@ -1333,7 +1333,7 @@
       "order": null,
       "source_row": 158,
       "kind": "observation",
-      "value": 3.3860769195234806
+      "value": 3.3860769195234797
     },
     {
       "subject": "tv-015",
@@ -1341,7 +1341,7 @@
       "order": null,
       "source_row": 159,
       "kind": "observation",
-      "value": 1.7255975491175666
+      "value": 1.7255975491175657
     },
     {
       "subject": "tv-015",
@@ -1349,7 +1349,7 @@
       "order": null,
       "source_row": 160,
       "kind": "observation",
-      "value": 0.7869637171444037
+      "value": 0.7869637171444034
     },
     {
       "subject": "tv-015",
@@ -1357,7 +1357,7 @@
       "order": null,
       "source_row": 161,
       "kind": "observation",
-      "value": 0.21236380208445754
+      "value": 0.21236380208445743
     },
     {
       "subject": "tv-015",
@@ -1365,7 +1365,7 @@
       "order": null,
       "source_row": 162,
       "kind": "observation",
-      "value": 0.09152425787635818
+      "value": 0.09152425787635819
     },
     {
       "subject": "tv-015",
@@ -2995,7 +2995,7 @@
       "order": null,
       "source_row": 359,
       "kind": "observation",
-      "value": 0.5535418852540437
+      "value": 0.5535418852540438
     },
     {
       "subject": "tv-033",
@@ -3359,7 +3359,7 @@
       "order": null,
       "source_row": 403,
       "kind": "observation",
-      "value": 0.3099362215842719
+      "value": 0.30993622158427186
     },
     {
       "subject": "tv-037",

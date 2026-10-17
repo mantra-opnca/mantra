@@ -150,7 +150,10 @@
             }
           }
         ],
-        "dosing": {"mode": "direct", "dose_compartment": "Central"}
+        "dosing": {
+          "mode": "direct",
+          "dose_compartment": "Central"
+        }
       }
     ],
     "endpoints": [

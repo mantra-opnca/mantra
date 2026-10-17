@@ -21,7 +21,7 @@
       "order": null,
       "source_row": 1,
       "kind": "observation",
-      "value": 0.9952525619486151
+      "value": 0.9952525619486152
     },
     {
       "subject": "covrep-001",
@@ -29,7 +29,7 @@
       "order": null,
       "source_row": 2,
       "kind": "observation",
-      "value": 1.961038503585085
+      "value": 1.9610385035850855
     },
     {
       "subject": "covrep-001",
@@ -37,7 +37,7 @@
       "order": null,
       "source_row": 3,
       "kind": "observation",
-      "value": 2.758401745815156
+      "value": 2.758401745815157
     },
     {
       "subject": "covrep-001",
@@ -45,7 +45,7 @@
       "order": null,
       "source_row": 4,
       "kind": "observation",
-      "value": 3.191439569837805
+      "value": 3.1914395698378053
     },
     {
       "subject": "covrep-001",
@@ -61,7 +61,7 @@
       "order": null,
       "source_row": 6,
       "kind": "observation",
-      "value": 0.8971351009425448
+      "value": 0.8971351009425449
     },
     {
       "subject": "covrep-001",
@@ -69,7 +69,7 @@
       "order": null,
       "source_row": 7,
       "kind": "observation",
-      "value": 0.46583151322552113
+      "value": 0.4658315132255212
     },
     {
       "subject": "covrep-001",
@@ -167,7 +167,7 @@
       "order": null,
       "source_row": 19,
       "kind": "observation",
-      "value": 1.2443514595256915
+      "value": 1.2443514595256913
     },
     {
       "subject": "covrep-003",
@@ -175,7 +175,7 @@
       "order": null,
       "source_row": 20,
       "kind": "observation",
-      "value": 1.8062969379848859
+      "value": 1.8062969379848852
     },
     {
       "subject": "covrep-003",
@@ -248,7 +248,7 @@
       "order": null,
       "source_row": 29,
       "kind": "observation",
-      "value": 2.054648963681145
+      "value": 2.0546489636811445
     },
     {
       "subject": "covrep-004",
@@ -256,7 +256,7 @@
       "order": null,
       "source_row": 30,
       "kind": "observation",
-      "value": 2.875668166699242
+      "value": 2.875668166699241
     },
     {
       "subject": "covrep-004",
@@ -264,7 +264,7 @@
       "order": null,
       "source_row": 31,
       "kind": "observation",
-      "value": 2.5363584859044264
+      "value": 2.536358485904426
     },
     {
       "subject": "covrep-004",
@@ -280,7 +280,7 @@
       "order": null,
       "source_row": 33,
       "kind": "observation",
-      "value": 1.788437324339238
+      "value": 1.7884373243392377
     },
     {
       "subject": "covrep-004",
@@ -288,7 +288,7 @@
       "order": null,
       "source_row": 34,
       "kind": "observation",
-      "value": 1.3541753398495158
+      "value": 1.3541753398495155
     },
     {
       "subject": "covrep-004",
@@ -296,7 +296,7 @@
       "order": null,
       "source_row": 35,
       "kind": "observation",
-      "value": 0.4989952456535935
+      "value": 0.4989952456535934
     },
     {
       "subject": "covrep-005",
@@ -386,7 +386,7 @@
       "order": null,
       "source_row": 46,
       "kind": "observation",
-      "value": 0.7445514316079967
+      "value": 0.7445514316079965
     },
     {
       "subject": "covrep-006",
@@ -394,7 +394,7 @@
       "order": null,
       "source_row": 47,
       "kind": "observation",
-      "value": 1.4976771222255993
+      "value": 1.4976771222255991
     },
     {
       "subject": "covrep-006",
@@ -402,7 +402,7 @@
       "order": null,
       "source_row": 48,
       "kind": "observation",
-      "value": 2.627316066059981
+      "value": 2.6273160660599806
     },
     {
       "subject": "covrep-006",
@@ -410,7 +410,7 @@
       "order": null,
       "source_row": 49,
       "kind": "observation",
-      "value": 3.1650326939852693
+      "value": 3.1650326939852684
     },
     {
       "subject": "covrep-006",
@@ -418,7 +418,7 @@
       "order": null,
       "source_row": 50,
       "kind": "observation",
-      "value": 2.49686662752878
+      "value": 2.4968666275287794
     },
     {
       "subject": "covrep-006",
@@ -426,7 +426,7 @@
       "order": null,
       "source_row": 51,
       "kind": "observation",
-      "value": 1.4236709432992976
+      "value": 1.4236709432992973
     },
     {
       "subject": "covrep-006",
@@ -434,7 +434,7 @@
       "order": null,
       "source_row": 52,
       "kind": "observation",
-      "value": 1.0076521914132917
+      "value": 1.0076521914132914
     },
     {
       "subject": "covrep-006",
@@ -442,7 +442,7 @@
       "order": null,
       "source_row": 53,
       "kind": "observation",
-      "value": 0.1386983634294773
+      "value": 0.13869836342947728
     },
     {
       "subject": "covrep-007",
@@ -459,7 +459,7 @@
       "order": null,
       "source_row": 55,
       "kind": "observation",
-      "value": 0.8368609709186539
+      "value": 0.8368609709186537
     },
     {
       "subject": "covrep-007",
@@ -467,7 +467,7 @@
       "order": null,
       "source_row": 56,
       "kind": "observation",
-      "value": 1.2572859387751438
+      "value": 1.2572859387751436
     },
     {
       "subject": "covrep-007",
@@ -548,7 +548,7 @@
       "order": null,
       "source_row": 66,
       "kind": "observation",
-      "value": 2.3493704639166584
+      "value": 2.349370463916658
     },
     {
       "subject": "covrep-008",
@@ -564,7 +564,7 @@
       "order": null,
       "source_row": 68,
       "kind": "observation",
-      "value": 1.4948862849777822
+      "value": 1.494886284977782
     },
     {
       "subject": "covrep-008",
@@ -572,7 +572,7 @@
       "order": null,
       "source_row": 69,
       "kind": "observation",
-      "value": 0.5034586772315167
+      "value": 0.5034586772315166
     },
     {
       "subject": "covrep-008",
@@ -605,7 +605,7 @@
       "order": null,
       "source_row": 73,
       "kind": "observation",
-      "value": 0.9599180749674474
+      "value": 0.9599180749674473
     },
     {
       "subject": "covrep-009",
@@ -613,7 +613,7 @@
       "order": null,
       "source_row": 74,
       "kind": "observation",
-      "value": 1.5978911015892967
+      "value": 1.5978911015892963
     },
     {
       "subject": "covrep-009",
@@ -621,7 +621,7 @@
       "order": null,
       "source_row": 75,
       "kind": "observation",
-      "value": 2.551188558038812
+      "value": 2.55118855803881
     },
     {
       "subject": "covrep-009",
@@ -629,7 +629,7 @@
       "order": null,
       "source_row": 76,
       "kind": "observation",
-      "value": 2.9372723502752565
+      "value": 2.937272350275255
     },
     {
       "subject": "covrep-009",
@@ -637,7 +637,7 @@
       "order": null,
       "source_row": 77,
       "kind": "observation",
-      "value": 2.8348383288064363
+      "value": 2.8348383288064345
     },
     {
       "subject": "covrep-009",
@@ -645,7 +645,7 @@
       "order": null,
       "source_row": 78,
       "kind": "observation",
-      "value": 0.8357681328585501
+      "value": 0.8357681328585497
     },
     {
       "subject": "covrep-009",
@@ -653,7 +653,7 @@
       "order": null,
       "source_row": 79,
       "kind": "observation",
-      "value": 0.2397594889809585
+      "value": 0.23975948898095845
     },
     {
       "subject": "covrep-009",
@@ -678,7 +678,7 @@
       "order": null,
       "source_row": 82,
       "kind": "observation",
-      "value": 1.5565944675199312
+      "value": 1.5565944675199315
     },
     {
       "subject": "covrep-010",
@@ -686,7 +686,7 @@
       "order": null,
       "source_row": 83,
       "kind": "observation",
-      "value": 2.191631542823295
+      "value": 2.1916315428232953
     },
     {
       "subject": "covrep-010",
@@ -694,7 +694,7 @@
       "order": null,
       "source_row": 84,
       "kind": "observation",
-      "value": 3.9209282393690867
+      "value": 3.920928239369087
     },
     {
       "subject": "covrep-010",
@@ -751,7 +751,7 @@
       "order": null,
       "source_row": 91,
       "kind": "observation",
-      "value": 1.2201290759979289
+      "value": 1.2201290759979286
     },
     {
       "subject": "covrep-011",
@@ -759,7 +759,7 @@
       "order": null,
       "source_row": 92,
       "kind": "observation",
-      "value": 2.0038526627585846
+      "value": 2.003852662758584
     },
     {
       "subject": "covrep-011",
@@ -767,7 +767,7 @@
       "order": null,
       "source_row": 93,
       "kind": "observation",
-      "value": 3.3809980338899015
+      "value": 3.3809980338899006
     },
     {
       "subject": "covrep-011",
@@ -775,7 +775,7 @@
       "order": null,
       "source_row": 94,
       "kind": "observation",
-      "value": 2.900238555009037
+      "value": 2.9002385550090364
     },
     {
       "subject": "covrep-011",
@@ -783,7 +783,7 @@
       "order": null,
       "source_row": 95,
       "kind": "observation",
-      "value": 2.8446071713760412
+      "value": 2.844607171376041
     },
     {
       "subject": "covrep-011",
@@ -824,7 +824,7 @@
       "order": null,
       "source_row": 100,
       "kind": "observation",
-      "value": 0.8806641163993082
+      "value": 0.8806641163993087
     },
     {
       "subject": "covrep-012",
@@ -832,7 +832,7 @@
       "order": null,
       "source_row": 101,
       "kind": "observation",
-      "value": 1.8043399653275722
+      "value": 1.8043399653275733
     },
     {
       "subject": "covrep-012",
@@ -840,7 +840,7 @@
       "order": null,
       "source_row": 102,
       "kind": "observation",
-      "value": 2.544901565622844
+      "value": 2.544901565622845
     },
     {
       "subject": "covrep-012",
@@ -905,7 +905,7 @@
       "order": null,
       "source_row": 110,
       "kind": "observation",
-      "value": 2.8323202208635347
+      "value": 2.8323202208635343
     },
     {
       "subject": "covrep-013",
@@ -970,7 +970,7 @@
       "order": null,
       "source_row": 118,
       "kind": "observation",
-      "value": 2.040045928550229
+      "value": 2.0400459285502284
     },
     {
       "subject": "covrep-014",
@@ -978,7 +978,7 @@
       "order": null,
       "source_row": 119,
       "kind": "observation",
-      "value": 3.1966607529428988
+      "value": 3.1966607529428983
     },
     {
       "subject": "covrep-014",
@@ -1051,7 +1051,7 @@
       "order": null,
       "source_row": 128,
       "kind": "observation",
-      "value": 3.068728049154539
+      "value": 3.0687280491545383
     },
     {
       "subject": "covrep-015",
@@ -1116,7 +1116,7 @@
       "order": null,
       "source_row": 136,
       "kind": "observation",
-      "value": 0.893296179243522
+      "value": 0.8932961792435221
     },
     {
       "subject": "covrep-016",
@@ -1132,7 +1132,7 @@
       "order": null,
       "source_row": 138,
       "kind": "observation",
-      "value": 1.8586449755521324
+      "value": 1.8586449755521326
     },
     {
       "subject": "covrep-016",
@@ -1270,7 +1270,7 @@
       "order": null,
       "source_row": 155,
       "kind": "observation",
-      "value": 1.6245104507725951
+      "value": 1.624510450772595
     },
     {
       "subject": "covrep-018",
@@ -1335,7 +1335,7 @@
       "order": null,
       "source_row": 163,
       "kind": "observation",
-      "value": 0.8286536645505256
+      "value": 0.8286536645505258
     },
     {
       "subject": "covrep-019",
@@ -1343,7 +1343,7 @@
       "order": null,
       "source_row": 164,
       "kind": "observation",
-      "value": 1.6721223085373838
+      "value": 1.6721223085373844
     },
     {
       "subject": "covrep-019",
@@ -1351,7 +1351,7 @@
       "order": null,
       "source_row": 165,
       "kind": "observation",
-      "value": 2.656018499065495
+      "value": 2.656018499065496
     },
     {
       "subject": "covrep-019",
@@ -1359,7 +1359,7 @@
       "order": null,
       "source_row": 166,
       "kind": "observation",
-      "value": 3.7091340945166427
+      "value": 3.7091340945166436
     },
     {
       "subject": "covrep-019",
@@ -1367,7 +1367,7 @@
       "order": null,
       "source_row": 167,
       "kind": "observation",
-      "value": 3.214793400693034
+      "value": 3.2147934006930354
     },
     {
       "subject": "covrep-019",
@@ -1375,7 +1375,7 @@
       "order": null,
       "source_row": 168,
       "kind": "observation",
-      "value": 1.5123921307205188
+      "value": 1.5123921307205195
     },
     {
       "subject": "covrep-019",
@@ -1383,7 +1383,7 @@
       "order": null,
       "source_row": 169,
       "kind": "observation",
-      "value": 0.38998823756830747
+      "value": 0.3899882375683076
     },
     {
       "subject": "covrep-019",
@@ -1416,7 +1416,7 @@
       "order": null,
       "source_row": 173,
       "kind": "observation",
-      "value": 2.013536335066651
+      "value": 2.01353633506665
     },
     {
       "subject": "covrep-020",
@@ -1497,7 +1497,7 @@
       "order": null,
       "source_row": 183,
       "kind": "observation",
-      "value": 1.553973748483794
+      "value": 1.5539737484837937
     },
     {
       "subject": "covrep-021",
@@ -1505,7 +1505,7 @@
       "order": null,
       "source_row": 184,
       "kind": "observation",
-      "value": 1.5957910068195593
+      "value": 1.5957910068195589
     },
     {
       "subject": "covrep-021",
@@ -1513,7 +1513,7 @@
       "order": null,
       "source_row": 185,
       "kind": "observation",
-      "value": 1.3200468326002412
+      "value": 1.320046832600241
     },
     {
       "subject": "covrep-021",
@@ -1529,7 +1529,7 @@
       "order": null,
       "source_row": 187,
       "kind": "observation",
-      "value": 0.5643251303463214
+      "value": 0.5643251303463213
     },
     {
       "subject": "covrep-021",
@@ -1627,7 +1627,7 @@
       "order": null,
       "source_row": 199,
       "kind": "observation",
-      "value": 1.3738719595489166
+      "value": 1.3738719595489162
     },
     {
       "subject": "covrep-023",
@@ -1635,7 +1635,7 @@
       "order": null,
       "source_row": 200,
       "kind": "observation",
-      "value": 2.7763045370446
+      "value": 2.776304537044599
     },
     {
       "subject": "covrep-023",
@@ -1643,7 +1643,7 @@
       "order": null,
       "source_row": 201,
       "kind": "observation",
-      "value": 4.410525663585551
+      "value": 4.41052566358555
     },
     {
       "subject": "covrep-023",
@@ -1651,7 +1651,7 @@
       "order": null,
       "source_row": 202,
       "kind": "observation",
-      "value": 4.02789056545645
+      "value": 4.027890565456448
     },
     {
       "subject": "covrep-023",
@@ -1659,7 +1659,7 @@
       "order": null,
       "source_row": 203,
       "kind": "observation",
-      "value": 2.962315789222824
+      "value": 2.962315789222823
     },
     {
       "subject": "covrep-023",
@@ -1667,7 +1667,7 @@
       "order": null,
       "source_row": 204,
       "kind": "observation",
-      "value": 0.8064656871398305
+      "value": 0.8064656871398301
     },
     {
       "subject": "covrep-023",
@@ -1675,7 +1675,7 @@
       "order": null,
       "source_row": 205,
       "kind": "observation",
-      "value": 0.1925135733806254
+      "value": 0.19251357338062533
     },
     {
       "subject": "covrep-023",
@@ -1700,7 +1700,7 @@
       "order": null,
       "source_row": 208,
       "kind": "observation",
-      "value": 2.1302112363202665
+      "value": 2.130211236320267
     },
     {
       "subject": "covrep-024",
@@ -1708,7 +1708,7 @@
       "order": null,
       "source_row": 209,
       "kind": "observation",
-      "value": 3.111853877731667
+      "value": 3.1118538777316678
     },
     {
       "subject": "covrep-024",
@@ -1716,7 +1716,7 @@
       "order": null,
       "source_row": 210,
       "kind": "observation",
-      "value": 3.310504574120434
+      "value": 3.3105045741204346
     },
     {
       "subject": "covrep-024",
@@ -1724,7 +1724,7 @@
       "order": null,
       "source_row": 211,
       "kind": "observation",
-      "value": 3.0491157597904324
+      "value": 3.049115759790433
     },
     {
       "subject": "covrep-024",
@@ -1732,7 +1732,7 @@
       "order": null,
       "source_row": 212,
       "kind": "observation",
-      "value": 1.3728493825884074
+      "value": 1.3728493825884078
     },
     {
       "subject": "covrep-024",
@@ -1740,7 +1740,7 @@
       "order": null,
       "source_row": 213,
       "kind": "observation",
-      "value": 0.26763165138652506
+      "value": 0.2676316513865251
     },
     {
       "subject": "covrep-024",
@@ -1748,7 +1748,7 @@
       "order": null,
       "source_row": 214,
       "kind": "observation",
-      "value": 0.09419582132801801
+      "value": 0.09419582132801804
     },
     {
       "subject": "covrep-024",
@@ -1773,7 +1773,7 @@
       "order": null,
       "source_row": 217,
       "kind": "observation",
-      "value": 2.099759384966398
+      "value": 2.0997593849663976
     },
     {
       "subject": "covrep-025",
@@ -1781,7 +1781,7 @@
       "order": null,
       "source_row": 218,
       "kind": "observation",
-      "value": 3.618726151601926
+      "value": 3.6187261516019253
     },
     {
       "subject": "covrep-025",
@@ -1846,7 +1846,7 @@
       "order": null,
       "source_row": 226,
       "kind": "observation",
-      "value": 0.7356909430858808
+      "value": 0.7356909430858809
     },
     {
       "subject": "covrep-026",
@@ -1919,7 +1919,7 @@
       "order": null,
       "source_row": 235,
       "kind": "observation",
-      "value": 1.292465447481689
+      "value": 1.2924654474816888
     },
     {
       "subject": "covrep-027",
@@ -1927,7 +1927,7 @@
       "order": null,
       "source_row": 236,
       "kind": "observation",
-      "value": 2.769016314415698
+      "value": 2.7690163144156976
     },
     {
       "subject": "covrep-027",
@@ -1935,7 +1935,7 @@
       "order": null,
       "source_row": 237,
       "kind": "observation",
-      "value": 3.92794806150561
+      "value": 3.9279480615056093
     },
     {
       "subject": "covrep-027",
@@ -1943,7 +1943,7 @@
       "order": null,
       "source_row": 238,
       "kind": "observation",
-      "value": 3.716884088809519
+      "value": 3.7168840888095183
     },
     {
       "subject": "covrep-027",
@@ -1951,7 +1951,7 @@
       "order": null,
       "source_row": 239,
       "kind": "observation",
-      "value": 3.263496690976582
+      "value": 3.2634966909765817
     },
     {
       "subject": "covrep-027",
@@ -1959,7 +1959,7 @@
       "order": null,
       "source_row": 240,
       "kind": "observation",
-      "value": 1.5922628297719998
+      "value": 1.5922628297719994
     },
     {
       "subject": "covrep-027",
@@ -1967,7 +1967,7 @@
       "order": null,
       "source_row": 241,
       "kind": "observation",
-      "value": 0.8955534542129268
+      "value": 0.8955534542129265
     },
     {
       "subject": "covrep-027",
@@ -1975,7 +1975,7 @@
       "order": null,
       "source_row": 242,
       "kind": "observation",
-      "value": 0.007454389351568308
+      "value": 0.00745438935156828
     },
     {
       "subject": "covrep-028",
@@ -1992,7 +1992,7 @@
       "order": null,
       "source_row": 244,
       "kind": "observation",
-      "value": 3.1935426134282805
+      "value": 3.1935426134282814
     },
     {
       "subject": "covrep-028",
@@ -2000,7 +2000,7 @@
       "order": null,
       "source_row": 245,
       "kind": "observation",
-      "value": 4.304668539185091
+      "value": 4.304668539185092
     },
     {
       "subject": "covrep-028",
@@ -2073,7 +2073,7 @@
       "order": null,
       "source_row": 254,
       "kind": "observation",
-      "value": 2.87071953734361
+      "value": 2.8707195373436103
     },
     {
       "subject": "covrep-029",
@@ -2138,7 +2138,7 @@
       "order": null,
       "source_row": 262,
       "kind": "observation",
-      "value": 0.9756824799958865
+      "value": 0.9756824799958868
     },
     {
       "subject": "covrep-030",
@@ -2357,7 +2357,7 @@
       "order": null,
       "source_row": 289,
       "kind": "observation",
-      "value": 0.766018994091965
+      "value": 0.7660189940919647
     },
     {
       "subject": "covrep-033",
@@ -2365,7 +2365,7 @@
       "order": null,
       "source_row": 290,
       "kind": "observation",
-      "value": 1.3881217940086377
+      "value": 1.3881217940086372
     },
     {
       "subject": "covrep-033",
@@ -2373,7 +2373,7 @@
       "order": null,
       "source_row": 291,
       "kind": "observation",
-      "value": 2.244328596375774
+      "value": 2.2443285963757735
     },
     {
       "subject": "covrep-033",
@@ -2381,7 +2381,7 @@
       "order": null,
       "source_row": 292,
       "kind": "observation",
-      "value": 2.9816640708012137
+      "value": 2.981664070801213
     },
     {
       "subject": "covrep-033",
@@ -2389,7 +2389,7 @@
       "order": null,
       "source_row": 293,
       "kind": "observation",
-      "value": 2.019887093271739
+      "value": 2.0198870932717385
     },
     {
       "subject": "covrep-033",
@@ -2397,7 +2397,7 @@
       "order": null,
       "source_row": 294,
       "kind": "observation",
-      "value": 1.4101009922704604
+      "value": 1.4101009922704602
     },
     {
       "subject": "covrep-033",
@@ -2405,7 +2405,7 @@
       "order": null,
       "source_row": 295,
       "kind": "observation",
-      "value": 0.8487680728978019
+      "value": 0.8487680728978017
     },
     {
       "subject": "covrep-033",
@@ -2413,7 +2413,7 @@
       "order": null,
       "source_row": 296,
       "kind": "observation",
-      "value": 0.14567257911906895
+      "value": 0.1456725791190689
     },
     {
       "subject": "covrep-034",
@@ -2430,7 +2430,7 @@
       "order": null,
       "source_row": 298,
       "kind": "observation",
-      "value": 1.0146673794576024
+      "value": 1.0146673794576022
     },
     {
       "subject": "covrep-034",
@@ -2438,7 +2438,7 @@
       "order": null,
       "source_row": 299,
       "kind": "observation",
-      "value": 2.237591336487482
+      "value": 2.237591336487481
     },
     {
       "subject": "covrep-034",
@@ -2446,7 +2446,7 @@
       "order": null,
       "source_row": 300,
       "kind": "observation",
-      "value": 3.196052253444306
+      "value": 3.196052253444305
     },
     {
       "subject": "covrep-034",
@@ -2454,7 +2454,7 @@
       "order": null,
       "source_row": 301,
       "kind": "observation",
-      "value": 2.829045990703217
+      "value": 2.829045990703216
     },
     {
       "subject": "covrep-034",
@@ -2462,7 +2462,7 @@
       "order": null,
       "source_row": 302,
       "kind": "observation",
-      "value": 2.5065939112626214
+      "value": 2.50659391126262
     },
     {
       "subject": "covrep-034",
@@ -2470,7 +2470,7 @@
       "order": null,
       "source_row": 303,
       "kind": "observation",
-      "value": 1.1210798082123337
+      "value": 1.1210798082123332
     },
     {
       "subject": "covrep-034",
@@ -2478,7 +2478,7 @@
       "order": null,
       "source_row": 304,
       "kind": "observation",
-      "value": 0.697953739217018
+      "value": 0.6979537392170178
     },
     {
       "subject": "covrep-034",
@@ -2486,7 +2486,7 @@
       "order": null,
       "source_row": 305,
       "kind": "observation",
-      "value": 0.021493429635509688
+      "value": 0.02149342963550966
     },
     {
       "subject": "covrep-035",
@@ -2503,7 +2503,7 @@
       "order": null,
       "source_row": 307,
       "kind": "observation",
-      "value": 2.4361519520768535
+      "value": 2.436151952076853
     },
     {
       "subject": "covrep-035",
@@ -2519,7 +2519,7 @@
       "order": null,
       "source_row": 309,
       "kind": "observation",
-      "value": 5.497000625495352
+      "value": 5.497000625495353
     },
     {
       "subject": "covrep-035",
@@ -2527,7 +2527,7 @@
       "order": null,
       "source_row": 310,
       "kind": "observation",
-      "value": 5.428835903681595
+      "value": 5.4288359036815965
     },
     {
       "subject": "covrep-035",
@@ -2535,7 +2535,7 @@
       "order": null,
       "source_row": 311,
       "kind": "observation",
-      "value": 2.5537533770101457
+      "value": 2.553753377010146
     },
     {
       "subject": "covrep-035",
@@ -2543,7 +2543,7 @@
       "order": null,
       "source_row": 312,
       "kind": "observation",
-      "value": 0.44845910312665593
+      "value": 0.448459103126656
     },
     {
       "subject": "covrep-035",
@@ -2576,7 +2576,7 @@
       "order": null,
       "source_row": 316,
       "kind": "observation",
-      "value": 0.8284387442795085
+      "value": 0.8284387442795087
     },
     {
       "subject": "covrep-036",
@@ -2584,7 +2584,7 @@
       "order": null,
       "source_row": 317,
       "kind": "observation",
-      "value": 1.3146539873581127
+      "value": 1.314653987358113
     },
     {
       "subject": "covrep-036",
@@ -2592,7 +2592,7 @@
       "order": null,
       "source_row": 318,
       "kind": "observation",
-      "value": 2.334424079168684
+      "value": 2.3344240791686843
     },
     {
       "subject": "covrep-036",
@@ -2649,7 +2649,7 @@
       "order": null,
       "source_row": 325,
       "kind": "observation",
-      "value": 1.5848146270857348
+      "value": 1.5848146270857346
     },
     {
       "subject": "covrep-037",
@@ -2868,7 +2868,7 @@
       "order": null,
       "source_row": 352,
       "kind": "observation",
-      "value": 0.40047819008891866
+      "value": 0.4004781900889186
     },
     {
       "subject": "covrep-040",
@@ -2876,7 +2876,7 @@
       "order": null,
       "source_row": 353,
       "kind": "observation",
-      "value": 0.8247081058765972
+      "value": 0.824708105876597
     },
     {
       "subject": "covrep-040",
@@ -3014,7 +3014,7 @@
       "order": null,
       "source_row": 370,
       "kind": "observation",
-      "value": 3.021568335408576
+      "value": 3.021568335408575
     },
     {
       "subject": "covrep-042",
@@ -3022,7 +3022,7 @@
       "order": null,
       "source_row": 371,
       "kind": "observation",
-      "value": 4.725986928545527
+      "value": 4.7259869285455265
     },
     {
       "subject": "covrep-042",
@@ -3030,7 +3030,7 @@
       "order": null,
       "source_row": 372,
       "kind": "observation",
-      "value": 5.683362308691006
+      "value": 5.683362308691004
     },
     {
       "subject": "covrep-042",
@@ -3038,7 +3038,7 @@
       "order": null,
       "source_row": 373,
       "kind": "observation",
-      "value": 3.9960912267271635
+      "value": 3.9960912267271618
     },
     {
       "subject": "covrep-042",
@@ -3046,7 +3046,7 @@
       "order": null,
       "source_row": 374,
       "kind": "observation",
-      "value": 1.9513381252467907
+      "value": 1.9513381252467903
     },
     {
       "subject": "covrep-042",
@@ -3054,7 +3054,7 @@
       "order": null,
       "source_row": 375,
       "kind": "observation",
-      "value": 0.2280172256467859
+      "value": 0.22801722564678584
     },
     {
       "subject": "covrep-042",
@@ -3062,7 +3062,7 @@
       "order": null,
       "source_row": 376,
       "kind": "observation",
-      "value": 0.01205604628290095
+      "value": 0.012056046282900943
     },
     {
       "subject": "covrep-042",
@@ -3087,7 +3087,7 @@
       "order": null,
       "source_row": 379,
       "kind": "observation",
-      "value": 1.006583792425815
+      "value": 1.0065837924258152
     },
     {
       "subject": "covrep-043",
@@ -3095,7 +3095,7 @@
       "order": null,
       "source_row": 380,
       "kind": "observation",
-      "value": 1.6944694499001796
+      "value": 1.6944694499001798
     },
     {
       "subject": "covrep-043",
@@ -3103,7 +3103,7 @@
       "order": null,
       "source_row": 381,
       "kind": "observation",
-      "value": 2.299218750507271
+      "value": 2.2992187505072716
     },
     {
       "subject": "covrep-043",
@@ -3111,7 +3111,7 @@
       "order": null,
       "source_row": 382,
       "kind": "observation",
-      "value": 2.6322952365425882
+      "value": 2.6322952365425887
     },
     {
       "subject": "covrep-043",
@@ -3119,7 +3119,7 @@
       "order": null,
       "source_row": 383,
       "kind": "observation",
-      "value": 2.372864333250467
+      "value": 2.3728643332504675
     },
     {
       "subject": "covrep-043",
@@ -3127,7 +3127,7 @@
       "order": null,
       "source_row": 384,
       "kind": "observation",
-      "value": 1.2784978498406845
+      "value": 1.2784978498406847
     },
     {
       "subject": "covrep-043",
@@ -3143,7 +3143,7 @@
       "order": null,
       "source_row": 386,
       "kind": "observation",
-      "value": 0.088230408266527
+      "value": 0.08823040826652702
     },
     {
       "subject": "covrep-044",
@@ -3168,7 +3168,7 @@
       "order": null,
       "source_row": 389,
       "kind": "observation",
-      "value": 1.6070293029006169
+      "value": 1.607029302900617
     },
     {
       "subject": "covrep-044",
@@ -3176,7 +3176,7 @@
       "order": null,
       "source_row": 390,
       "kind": "observation",
-      "value": 2.4729001049970654
+      "value": 2.472900104997066
     },
     {
       "subject": "covrep-044",
@@ -3233,7 +3233,7 @@
       "order": null,
       "source_row": 397,
       "kind": "observation",
-      "value": 1.6643117629535926
+      "value": 1.6643117629535917
     },
     {
       "subject": "covrep-045",
@@ -3241,7 +3241,7 @@
       "order": null,
       "source_row": 398,
       "kind": "observation",
-      "value": 3.3007004499951247
+      "value": 3.300700449995123
     },
     {
       "subject": "covrep-045",
@@ -3314,7 +3314,7 @@
       "order": null,
       "source_row": 407,
       "kind": "observation",
-      "value": 1.426867056224195
+      "value": 1.4268670562241947
     },
     {
       "subject": "covrep-046",
@@ -3379,7 +3379,7 @@
       "order": null,
       "source_row": 415,
       "kind": "observation",
-      "value": 0.27365869159805534
+      "value": 0.2736586915980552
     },
     {
       "subject": "covrep-047",
@@ -3387,7 +3387,7 @@
       "order": null,
       "source_row": 416,
       "kind": "observation",
-      "value": 0.6828537362522135
+      "value": 0.6828537362522134
     },
     {
       "subject": "covrep-047",
@@ -3395,7 +3395,7 @@
       "order": null,
       "source_row": 417,
       "kind": "observation",
-      "value": 1.1402851302667876
+      "value": 1.1402851302667871
     },
     {
       "subject": "covrep-047",
@@ -3403,7 +3403,7 @@
       "order": null,
       "source_row": 418,
       "kind": "observation",
-      "value": 1.2377980649297269
+      "value": 1.2377980649297264
     },
     {
       "subject": "covrep-047",
@@ -3411,7 +3411,7 @@
       "order": null,
       "source_row": 419,
       "kind": "observation",
-      "value": 1.6469199115152602
+      "value": 1.6469199115152597
     },
     {
       "subject": "covrep-047",
@@ -3419,7 +3419,7 @@
       "order": null,
       "source_row": 420,
       "kind": "observation",
-      "value": 1.4428832511153127
+      "value": 1.4428832511153122
     },
     {
       "subject": "covrep-047",
@@ -3427,7 +3427,7 @@
       "order": null,
       "source_row": 421,
       "kind": "observation",
-      "value": 0.9372686318386672
+      "value": 0.937268631838667
     },
     {
       "subject": "covrep-047",
@@ -3452,7 +3452,7 @@
       "order": null,
       "source_row": 424,
       "kind": "observation",
-      "value": 2.50551657608068
+      "value": 2.5055165760806806
     },
     {
       "subject": "covrep-048",
@@ -3460,7 +3460,7 @@
       "order": null,
       "source_row": 425,
       "kind": "observation",
-      "value": 3.626151963632526
+      "value": 3.6261519636325263
     },
     {
       "subject": "covrep-048",
@@ -3525,7 +3525,7 @@
       "order": null,
       "source_row": 433,
       "kind": "observation",
-      "value": 1.3597046840704474
+      "value": 1.3597046840704476
     },
     {
       "subject": "covrep-049",
@@ -3598,7 +3598,7 @@
       "order": null,
       "source_row": 442,
       "kind": "observation",
-      "value": 0.5020079548599164
+      "value": 0.5020079548599163
     },
     {
       "subject": "covrep-050",
@@ -3606,7 +3606,7 @@
       "order": null,
       "source_row": 443,
       "kind": "observation",
-      "value": 1.0351526741424748
+      "value": 1.0351526741424746
     },
     {
       "subject": "covrep-050",
@@ -3671,7 +3671,7 @@
       "order": null,
       "source_row": 451,
       "kind": "observation",
-      "value": 1.8317274181127128
+      "value": 1.8317274181127132
     },
     {
       "subject": "covrep-051",
@@ -3679,7 +3679,7 @@
       "order": null,
       "source_row": 452,
       "kind": "observation",
-      "value": 3.53593594698291
+      "value": 3.535935946982911
     },
     {
       "subject": "covrep-051",
@@ -3744,7 +3744,7 @@
       "order": null,
       "source_row": 460,
       "kind": "observation",
-      "value": 0.7320743732936879
+      "value": 0.7320743732936881
     },
     {
       "subject": "covrep-052",
@@ -3752,7 +3752,7 @@
       "order": null,
       "source_row": 461,
       "kind": "observation",
-      "value": 1.3479991680490273
+      "value": 1.3479991680490275
     },
     {
       "subject": "covrep-052",
@@ -3817,7 +3817,7 @@
       "order": null,
       "source_row": 469,
       "kind": "observation",
-      "value": 1.141559017212614
+      "value": 1.1415590172126138
     },
     {
       "subject": "covrep-053",
@@ -3825,7 +3825,7 @@
       "order": null,
       "source_row": 470,
       "kind": "observation",
-      "value": 2.024933256626932
+      "value": 2.0249332566269316
     },
     {
       "subject": "covrep-053",
@@ -3963,7 +3963,7 @@
       "order": null,
       "source_row": 487,
       "kind": "observation",
-      "value": 2.706761693050408
+      "value": 2.706761693050409
     },
     {
       "subject": "covrep-055",
@@ -3971,7 +3971,7 @@
       "order": null,
       "source_row": 488,
       "kind": "observation",
-      "value": 3.6179519825178885
+      "value": 3.617951982517889
     },
     {
       "subject": "covrep-055",
@@ -4036,7 +4036,7 @@
       "order": null,
       "source_row": 496,
       "kind": "observation",
-      "value": 1.024786929178202
+      "value": 1.0247869291782021
     },
     {
       "subject": "covrep-056",
@@ -4044,7 +4044,7 @@
       "order": null,
       "source_row": 497,
       "kind": "observation",
-      "value": 1.476127079600178
+      "value": 1.4761270796001784
     },
     {
       "subject": "covrep-056",
@@ -4052,7 +4052,7 @@
       "order": null,
       "source_row": 498,
       "kind": "observation",
-      "value": 1.952827618305345
+      "value": 1.9528276183053455
     },
     {
       "subject": "covrep-056",
@@ -4060,7 +4060,7 @@
       "order": null,
       "source_row": 499,
       "kind": "observation",
-      "value": 2.1007784953434427
+      "value": 2.100778495343443
     },
     {
       "subject": "covrep-056",
@@ -4068,7 +4068,7 @@
       "order": null,
       "source_row": 500,
       "kind": "observation",
-      "value": 2.4207421640481757
+      "value": 2.420742164048176
     },
     {
       "subject": "covrep-056",
@@ -4076,7 +4076,7 @@
       "order": null,
       "source_row": 501,
       "kind": "observation",
-      "value": 1.2813306919653011
+      "value": 1.2813306919653014
     },
     {
       "subject": "covrep-056",
@@ -4084,7 +4084,7 @@
       "order": null,
       "source_row": 502,
       "kind": "observation",
-      "value": 0.900071491171764
+      "value": 0.9000714911717642
     },
     {
       "subject": "covrep-056",
@@ -4092,7 +4092,7 @@
       "order": null,
       "source_row": 503,
       "kind": "observation",
-      "value": 0.28423422616221306
+      "value": 0.2842342261622131
     },
     {
       "subject": "covrep-057",
@@ -4182,7 +4182,7 @@
       "order": null,
       "source_row": 514,
       "kind": "observation",
-      "value": 0.5726951393544985
+      "value": 0.5726951393544983
     },
     {
       "subject": "covrep-058",
@@ -4255,7 +4255,7 @@
       "order": null,
       "source_row": 523,
       "kind": "observation",
-      "value": 1.4666543964813603
+      "value": 1.46665439648136
     },
     {
       "subject": "covrep-059",
