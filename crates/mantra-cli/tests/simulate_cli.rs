@@ -512,7 +512,19 @@ fn a_single_level_uncertainty_simulation_reproduces_the_committed_report_and_bun
     assert!(output.stdout.is_empty());
     let committed =
         root().join("validation/simulation/reports/oral_simulation_parameter_uncertainty.json");
-    assert_eq!(read_json(&report_path), read_json(committed));
+    // The report names the threads it ran on, which is the machine's and never changes a result.
+    let without_threads = |mut report: serde_json::Value| {
+        report["simulation"]["provenance"]
+            .as_object_mut()
+            .expect("the report names its provenance")
+            .remove("threads")
+            .expect("the provenance names the threads");
+        report
+    };
+    assert_eq!(
+        without_threads(read_json(&report_path)),
+        without_threads(read_json(committed))
+    );
 
     let manifest = read_json(bundle.join("manifest.json"));
     assert_eq!(manifest["command"], "simulate-with-parameter-uncertainty");
