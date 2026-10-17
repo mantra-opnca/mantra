@@ -312,16 +312,13 @@ knob.** Unlike a dense matrix-vector product, `apply()` is a nonlinear-ODE-based
 evaluation. Plain and Jacobi-preconditioned CG both drive intermediate search directions to
 extreme magnitudes on a realistically correlated fixed-effect block before converging: harmless
 for an abstract linear solve, but able to hand `apply()` an aphysical direction large enough to
-collapse the ODE integrator outright (`OdeSolverFailure::MinimumStepSizeReached`). On the
-`two_compartment_iv_bolus` fixture's fixed-effect block (`p=4`; inter-compartmental clearance and
-peripheral volume, indices 1 and 2), the Schur complement's off-diagonal correlation between those
-two parameters is **close to one regardless of sampling density or subject count** (checked at a
-sparse schedule, a denser schedule, and the denser schedule at three times the subjects; measured
-once at `9f52430c`, not regenerated; producer change pending): a structural
-near-non-identifiability, not a data-density problem. Plain CG on that block drives an intermediate
-iterate orders of magnitude past the true solution's magnitude (measured once at `9f52430c`, not
-regenerated; producer change pending) before crashing the ODE solver; a Jacobi preconditioner
-alone still crashes it; only bounding the trust region (following `mantra-fit`'s
+collapse the ODE integrator outright (`OdeSolverFailure::MinimumStepSizeReached`). The
+`two_compartment_iv_bolus` fixture's fixed-effect block (`p=4`) is such a block: two of its
+parameters (inter-compartmental clearance and peripheral volume, indices 1 and 2) are nearly
+collinear, a structural near-non-identifiability and not a data-density problem. Plain CG on it
+drove an intermediate iterate far past the true solution's magnitude before crashing the ODE
+solver, and a Jacobi preconditioner alone still crashed it (the probes behind this are recorded
+under [History](#history); no harness keeps them); only bounding the trust region (following `mantra-fit`'s
 `steihaug_toint_tcg` boundary-intersection formula in `rtr.rs`) keeps every intermediate direction
 at a physically sane scale.
 
@@ -473,7 +470,13 @@ On demand; not part of `just validation`.
 - 2026-09-12 (`19e97a75`): RQ3 wall-time and peak-memory benchmark.
 - 2026-09-12 (`9d3d6352`): RQ4 exact log-determinant directional trace.
 - 2026-09-12 (`9f52430c`): RQ5 CG solve and Schur-complement operator; uncertainty boundary
-  documented; the last open #129 research question closed.
+  documented; the last open #129 research question closed. The correlated-block observations in the
+  RQ5 section came from probes with no kept harness: the Schur complement's correlation between
+  the two nearly collinear parameters was close to one at a sparse schedule, a denser schedule, and
+  the denser schedule at three times the subjects; plain CG's intermediate iterate was orders of
+  magnitude past the solution before the ODE solver failed with `MinimumStepSizeReached`; a Jacobi
+  preconditioner alone still failed. Nothing reproduces them from the tree; the code keeps the
+  trust region that the observation required.
 - 2026-09-12 (`bcfa9878`, #153): joint `[fixed; residual; omega]` extension, documented in
   `validation/laplace_joint_hessian_vector_spike/`. Matrix-free RTR wiring followed in #152 and the
   operator-trait consolidation in #166.

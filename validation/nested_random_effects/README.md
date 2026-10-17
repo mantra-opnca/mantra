@@ -80,14 +80,11 @@ three and sequenced them axis 2, then axis 1, then axis 3.
   boundary of those diagnostics, unrelated to bindings).
 - Stochastic simulation's `sample_eta`/`cholesky` path cannot draw from a held-zero-variance block (a
   pre-existing, group-unrelated gap).
-- `GroupMetricField::laplace_nll_at` costs minutes per call on the real MBMA trial-nested fixture (20
-  groups), hours for a few hundred `dOFV` draws; on the 2-tier chain fixture (4 studies x 3 sites x 4
-  subjects) `GroupChainMetricField` costs about two orders of magnitude less per call. The evaluator sums
-  each group's `laplace_nll` off its converged joint mode search (the log-determinant value is in the
-  converged Hessian's Cholesky factor), which is faster than the full closure, whose logdet-gradient
-  re-solve the draws never need; the group-hub Newton mode search itself dominates what remains
-  (`just group-metric-profile`). These timings were measured once and no report holds them (producer
-  change pending: `group_metric_profile` writes no JSON).
+<!-- metric-profile-cost:start -->
+<!-- metric-profile-cost:end -->
+- The evaluator behind those calls sums each group's `laplace_nll` off its converged joint mode search
+  (the log-determinant value is in the converged Hessian's Cholesky factor), which is faster than the
+  full closure, whose logdet-gradient re-solve the draws never need.
 - The single-tier group uncertainty calibration ([`../group_uncertainty`](../group_uncertainty/README.md))
   has `CL` at an empirical/analytic SD ratio well above 1, the documented `latent = 0` fixed-block
   limitation; item B does not close it (it is population-typical-point linearization bias, not rank
@@ -358,9 +355,8 @@ seed this spike uses):
 The oracle's `CL_pop` is 4.1% from the truth.
 <!-- study-a-table:end -->
 
-The joint penalized-MAP estimate on the same data is printed by the test and held by no report: it
-measured `CL_pop` 3.8736, `omega_g` 0.2542 and `omega_s` 0.1653 once at `70fb27ed` (not regenerated;
-producer change pending), i.e. `omega_g` 44.8% and `omega_s` 25.9% below the oracle's.
+<!-- study-a-joint-map:start -->
+<!-- study-a-joint-map:end -->
 
 1. The oracle recovers the generating point reasonably for 4 groups (`CL_pop` within a few percent; the
    variances within the wide spread a 4-group sample gives), so it can serve as the yardstick.
@@ -388,8 +384,7 @@ seed as Study A (`crates/mantra-fit/tests/support/nested_group_hub.rs`).
 | **profiled two-level Laplace** | 3.8238 | 0.2701 | -41.3% | 0.2167 | **-2.9%** |
 <!-- study-b-table:end -->
 
-The joint penalized-MAP row is Study A's printed output (figures above), measured once at `70fb27ed`,
-not regenerated; producer change pending.
+The joint penalized-MAP row is Study A's (figures above).
 
 **Finding: asymmetric.** The subject tier's bias almost disappears against the joint-MAP's, as the
 log-determinant correction should achieve; the group tier's barely moves. The gap did not change under
@@ -557,15 +552,12 @@ MLE of one finite sample and carries its own substantial sampling noise, so a si
 separate estimator bias from where the oracle's draw landed. At `N_STUDIES=3`,
 `N_SITES_PER_STUDY=4`, `N_SUBJECTS_PER_SITE=4`:
 
-The table is the spike's printed output, measured once at `2b30289e` and not regenerated; producer
-change pending (the spike prints it, and the scaling-evidence report below holds six different seeds).
+The table is computed from the per-seed estimates `nested_group_hub_multi_tier_spike.rs` writes to
+`reports/group_hub_multi_tier_spike.json` (seeds `0x81_0081_0081_00D1` to `00D6`; the scaling-evidence
+report below has six seeds of its own and shares only the first):
 
-| tier | mean\|err\| vs. truth (oracle) | signed (oracle) | mean\|err\| vs. truth (profiled) | signed (profiled) | same direction vs. oracle |
-|---|--:|--:|--:|--:|--:|
-| `CL_pop` | 14.9% | +4.0% | 30.1% | +20.8% | 4/6 |
-| `omega_study` (outermost) | 30.4% | +28.2% | 32.7% | +13.4% | 5/6 |
-| `omega_site` (middle) | 19.0% | -15.3% | 28.3% | -28.3% | 6/6 |
-| `omega_subject` (innermost) | 13.7% | -9.4% | 16.6% | -15.6% | 2/6 |
+<!-- rq6-spike-table:start -->
+<!-- rq6-spike-table:end -->
 
 ("same direction vs. oracle" counts the seeds whose `profiled - oracle` has the sign of the first seed's;
 a systematic bias points the same way almost every time, noise does not.)
@@ -621,7 +613,8 @@ exact control and 3D oracle at reduced scale; one test is heavy), `residual_effe
 the period-recovery fixture CLI runs.
 
 On demand (`python3 validation/scripts/render_nested_random_effects.py .` renders the Study A and B
-tables and the RQ6 extension table and reading from the sweep reports):
+tables, Study A's joint-MAP estimate, the RQ6 six-seed table, the RQ6 extension table and reading, and the
+metric fields' cost from the reports):
 
 | Recipe | Regenerates |
 |---|---|
@@ -630,9 +623,10 @@ tables and the RQ6 extension table and reading from the sweep reports):
 | `just residual-effect-binding-recovery-full` | the axis 3 evidence block  |
 | `just group-hub-mbma-recovery-full` | the group-hub evidence block (the MBMA run is the long one) |
 | `just group-occasion-recovery-full` | the group+occasion and triple recovery block  |
-| `just nested-group-hub-multi-tier-spike` | the RQ6 six-seed table (printed) |
+| `just nested-group-hub-multi-tier-spike` | the RQ6 six-seed table (`reports/group_hub_multi_tier_spike.json`) |
+| `just nested-group-hub-joint-map-spike` | Study A's joint penalized-MAP estimate (`reports/group_hub_joint_map_spike.json`) |
 | `just nested-group-hub-multi-tier-scaling-full` | the RQ6 extension ; `cargo run --release -p mantra-fit --example nested_group_hub_multi_tier_scaling_evidence -- --mode smoke` for a short 2-repeat check |
-| `just group-metric-profile` | the `laplace_nll_at` cost measurements |
+| `just group-metric-profile` | the `laplace_nll_at` cost measurements (`reports/group_metric_profile.json`) |
 | `just group-uncertainty-full` | `validation/group_uncertainty/` |
 
 ## History

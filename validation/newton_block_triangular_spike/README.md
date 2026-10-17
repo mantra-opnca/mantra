@@ -23,15 +23,16 @@ matched fixtures and a demonstrated win; a negative result is a valid outcome.
 
 - **Shipped (Phase 1): shared-factorization Newton solve.** `SharedBlockLU` is the solver at all
   12 `bdf`/`esdirk34` × {second-order, directional, higher-order} × {segment, run} call sites. It
-  is a several-fold win on the dense (second-order/directional) paths once `n_compartments > 1`
-  and a root-unchanged no-op everywhere else ([Phase 1's isolated effect](#phase-1s-isolated-effect-mammillary_carrier-linear-kinetics-version-n3-dim7)).
-  Issue #130 closed with it (`ddc00aa0`).
+  solves the identical linear system, so it leaves the root unchanged (the snapshot below). Its
+  cost against the solver it replaced was measured when it shipped and is recorded under
+  [History](#history); the replaced code no longer exists, so no report holds it. Issue #130
+  closed with it (`ddc00aa0`).
 - **Not a net win (Phase 2): finite-difference block-lower-triangular coupling (second-order
-  only).** The mechanism is real (Newton iterations drop), but computing the coupling terms by
-  restricted finite differencing costs more than it saves at the scales tested, even after
-  caching ([Phase 2's isolated effect](#phase-2s-isolated-effect-mammillary_carrier-nonlinear-mm-elimination-version-n3-dim11)).
-  It is nonetheless wired into the second-order `bdf`/`esdirk34` call sites: `ode.rs` hands
-  `second_order_coupling_dependencies` to `SharedBlockLayoutGuard` in
+  only).** Judged against the code without it when it shipped (see [History](#history); the
+  basis is not reproducible from the tree), the mechanism was real (Newton iterations drop) but
+  computing the coupling terms by restricted finite differencing cost more than it saved, even
+  after caching. It is nonetheless wired into the second-order `bdf`/`esdirk34` call sites:
+  `ode.rs` hands `second_order_coupling_dependencies` to `SharedBlockLayoutGuard` in
   `solve_ode_segment_second_order`/`solve_ode_run_second_order`, so the shipped-state snapshot
   below runs with it. Not extended without a specific new idea for cutting its per-slot FD cost
   (analytic coupling derivation, or resolving the coloring interaction below).
@@ -82,52 +83,18 @@ Harness: `crates/mantra-fit/examples/newton_block_triangular_spike.rs`. Raw repo
 `reports/newton_block_triangular_spike.json`. Verification:
 `validation/scripts/verify_newton_block_triangular_spike.py`.
 
-The Phase 1 and Phase 2 before/after tables below were measured once, at `ddc00aa0`, by comparing
-the tree against the pre-Phase-1 and pre-Phase-2 code, which no longer exists in the tree by
-design; no report holds them and the checked-in harness does not reproduce them. The harness
-reproduces the shipped-state snapshot as an ongoing regression check.
+The harness reproduces the shipped-state snapshot as an ongoing regression check. It cannot
+reproduce Phase 1's or Phase 2's cost against the code they replaced, which no longer exists in
+the tree by design.
 
 ## Evidence
 
-### Phase 1's isolated effect (`mammillary_carrier`, linear-kinetics version, n=3, dim=7)
+### Phase 1 and Phase 2 against the code they replaced
 
-Measured once at `ddc00aa0`, not regenerated; producer change pending:
-
-| method | order | pre-Phase-1 | Phase 1 only | speedup | steps/Newton-iters |
-|---|---|---:|---:|---:|---|
-| bdf | second_order | 96.60ms | 11.68ms | **8.3x** | identical (290/332) |
-| esdirk34 | second_order | 399.73ms | 97.18ms | **4.1x** | identical (626/4425) |
-| bdf | higher_order | 773.76ms | 771.48ms | 1.00x | identical (357/404) |
-| esdirk34 | higher_order | 11362.69ms | 11494.68ms | 0.99x | identical (851/6400) |
-
-Newton-iteration and step counts are bit-identical before/after in every case: Phase 1 changes
-*cost*, never the equations solved. The dense (second-order) path shows a large win once
-`n_compartments > 1`; the sparse (higher-order, `FaerSparseLU`) path shows none, at any `n`,
-because a sparse solver already skips the block-diagonal's structural zeros. The remaining
-"redundant re-factorization of `chunk_len` identical blocks" is only a constant-factor saving
-there, and at higher order the dominant wall-time cost is RHS/Jacobian tape evaluation, not the
-linear solve.
-
-The three n=1 fixtures (`linear_twin`/`mm_stiff`/`wide_carrier`) show no measurable Phase 1 win
-at any order (ratios within run-to-run noise; measured once at `ddc00aa0`, not regenerated; producer change
-pending), as expected for a 1x1 shared block.
-
-### Phase 2's isolated effect (`mammillary_carrier`, nonlinear MM-elimination version, n=3, dim=11)
-
-Measured once at `ddc00aa0`, not regenerated; producer change pending:
-
-| method | Phase 1 only | Phase 1+2 (no cache) | Phase 1+2 (cached) | Newton iters |
-|---|---:|---:|---:|---|
-| bdf | 13.27ms | 37.93ms (2.9x) | **27.43ms (2.1x)** | 263 → **252** (−4%) |
-| esdirk34 | 94.80ms | 218.75ms (2.3x) | **198.15ms (2.1x)** | 3424 → **2495** (−27%) |
-
-Exploiting the true coupling cuts Newton iterations, most for `esdirk34`, but computing the
-coupling terms by restricted finite differencing of the real nonlinear `rhs` (one extra full RHS
-evaluation per coupling-bearing slot per `jac()` call) costs more than the iterations it saves.
-Caching the baseline `rhs(x)` evaluation across the many `jac()` calls diffsol makes per
-linearisation point improves on the uncached probe, not enough to flip the sign (both in the
-table above). The checked-in report is a later run of the cached Phase 1+2 configuration, the one
-the tree ships:
+Both phases were compared with the pre-phase code when they shipped. That code is gone, so
+nothing here reproduces the comparison; the finding is recorded under [History](#history), with
+the tables in git history at `ddc00aa0`. What the tree measures is the shipped configuration (Phase
+1 and the cached Phase 2), and the checked-in report is a run of it:
 
 <!-- phase2-shipped:start -->
 `mammillary_carrier` at second order: `bdf` 26.09ms and 252 Newton iterations; `esdirk34` 190.80ms and 2495 Newton iterations (median wall time; the snapshot below has every fixture).
@@ -166,9 +133,9 @@ Every run's largest prediction difference from `bdf`'s own second-order predicti
    drop with the true coupling (on the one fixture where it was tested), confirming the
    mechanism, but the finite-difference implementation of that coupling costs more than it saves,
    so there is **no net wall-time win from Phase 2 as implemented**. Phase 1 (the
-   shared-factorization half of the structure argument) *is* an unconditional several-fold win for
-   the dense (second-order/directional) paths once `n_compartments > 1`, and a safe no-op
-   everywhere else (both from the one-off before/after tables above).
+   shared-factorization half of the structure argument) was a win for the dense
+   (second-order/directional) paths once `n_compartments > 1`, and a root-unchanged no-op
+   everywhere else (the comparison with the replaced code is under [History](#history)).
 
 2. **Is a shared factorization/preconditioner across sensitivity blocks feasible given diffsol's
    direct-solve-only integration points, or does it require bypassing diffsol's linear-solve
@@ -182,9 +149,9 @@ Every run's largest prediction difference from `bdf`'s own second-order predicti
 
 3. **Does this fully substitute for #165's matrix-free candidates at current MANTRA model scales,
    or only delay the need for them?** No, for the higher-order (sparse) path: that path's
-   bottleneck is RHS/Jacobian tape-evaluation cost, not the linear solve (Phase 1 shows zero win
+   bottleneck is RHS/Jacobian tape-evaluation cost, not the linear solve (Phase 1 showed no win
    there at any tested `n`), so neither phase touches it. For the dense second-order/directional
-   paths, Phase 1 is a large win at multi-compartment scale and reduces (does not eliminate) the
+   paths, Phase 1 was a win at multi-compartment scale and reduces (does not eliminate) the
    pressure for a matrix-free approach there. #165's premise (large-`n`/hyperdimensional state,
    `gen:X`) remains a distinct regime these fixtures (`n` up to 3) do not reach.
 
@@ -218,7 +185,7 @@ The measurements, the tests and their controls are in
   (order ≤ 1, whose only proper sub-multiset is the value slot with a trivial, already-exact
   primal dependency). `solve_ode_segment_higher_order`/`_run_higher_order` (the sparse,
   canonical-tuple `SymmetricIndex`-packed 3rd/4th-order path) were not attempted for Phase 2:
-  Phase 1 shows that path's bottleneck is tape evaluation, not the linear solve, so Phase 2's
+  Phase 1 showed that path's bottleneck is tape evaluation, not the linear solve, so Phase 2's
   added FD-probe cost would very likely repeat the second-order finding (mechanism works, cost
   does not) with materially higher implementation complexity (canonical multi-index sub-multiset
   combinatorics vs. second-order's dense-Hessian layout). Issue #270 later gave that path its
@@ -268,7 +235,12 @@ part of `just validation`.
 
 - 2026-09-14 (`ddc00aa0`, closes #130): Phase 1 shared-factorization solve shipped at every
   `bdf`/`esdirk34` call site; Phase 2 FD coupling measured and rejected; higher-order Phase 2 not
-  attempted.
+  attempted. Both phases were compared with the pre-phase code, which is gone: Phase 1 left step
+  and Newton-iteration counts bit-identical and cut wall time on the dense second-order path once
+  `n_compartments > 1`, and changed nothing measurable on the sparse higher-order path or the
+  `n_compartments = 1` fixtures; Phase 2 cut Newton iterations (most for `esdirk34`) but its
+  finite-difference coupling probe cost more wall time than the iterations saved, with or without
+  the cached baseline `rhs`. The before/after tables are in git history at `ddc00aa0`.
 - 2026-10-08 (`2d50376d`, `cecf54f2`, issue #270): the third- and fourth-order solves switch to
   the exact jet-LU Newton matrix after a first Newton failure; directional solves stay
   block-diagonal. Evidence in `validation/execution/README.md` section 12.

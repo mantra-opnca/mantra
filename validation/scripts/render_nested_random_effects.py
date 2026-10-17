@@ -2,8 +2,12 @@
 """Render the nested-random-effects page's report-backed numbers into
 `validation/nested_random_effects/README.md` (issue #174): the oracle and profiled rows of Studies A
 and B from `reports/group_hub_scaling_evidence_full.json` (seed 0 of the `N_GROUPS = 4` point, the
-seed the standalone spikes use) and the RQ6 extension table and reading from
-`reports/group_hub_multi_tier_scaling_evidence_full.json`. The blocks the plot scripts own
+seed the standalone spikes use), the joint penalized-MAP estimate on that data from
+`reports/group_hub_joint_map_spike.json` (`nested_group_hub_spike.rs`), the RQ6 six-seed table from
+`reports/group_hub_multi_tier_spike.json` (`nested_group_hub_multi_tier_spike.rs`), the RQ6 extension
+table and reading from `reports/group_hub_multi_tier_scaling_evidence_full.json`, and the metric
+fields' per-call cost from `reports/group_metric_profile.json` (`group_metric_profile.rs`). The
+renderer fails when a report contradicts a reading the prose states. The blocks the plot scripts own
 (`evidence:*`, `group-hub-evidence`, `group-occasion-evidence`, `residual-effect-binding-evidence`)
 are left alone. `--check` writes nothing and fails when the page is out of date.
 
@@ -122,6 +126,108 @@ def rq6_extension_reading(multi):
     )
 
 
+def below(value, reference):
+    """`"44.8% below"` or `"3.0% above"`, the distance of `value` from `reference` as a share of it."""
+    percent = 100 * (value - reference) / reference
+    return f"{abs(percent):.1f}% {'below' if percent < 0 else 'above'}"
+
+
+def study_a_joint_map(scaling, joint):
+    point, truth = first_point(scaling), scaling["truth"]
+    oracle = {name: point["oracle"][name][0] for name in ("cl_pop", "omega_g", "omega_s")}
+    if joint["truth"] != truth or any(abs(joint["oracle"][k] - oracle[k]) > 1e-9 * abs(oracle[k]) for k in oracle):
+        raise SystemExit("group_hub_joint_map_spike.json is not on the data the scaling report's first point holds")
+    estimate = joint["joint_map"]
+    if not (estimate["omega_g"] < oracle["omega_g"] and estimate["omega_s"] < oracle["omega_s"]):
+        raise SystemExit("the joint penalized-MAP variances are no longer below the oracle's; rewrite Study A's reading")
+    return (
+        "The joint penalized-MAP estimate on the same data (`reports/group_hub_joint_map_spike.json`, written "
+        f"by the test) is `CL_pop` {estimate['cl_pop']:.4f}, `omega_g` {estimate['omega_g']:.4f} and "
+        f"`omega_s` {estimate['omega_s']:.4f}, i.e. `omega_g` {below(estimate['omega_g'], oracle['omega_g'])} "
+        f"and `omega_s` {below(estimate['omega_s'], oracle['omega_s'])} the oracle's."
+    )
+
+
+RQ6_TIERS = [("cl_pop", "`CL_pop`"), ("omega_study", "`omega_study` (outermost)"),
+             ("omega_site", "`omega_site` (middle)"), ("omega_subject", "`omega_subject` (innermost)")]
+
+
+def rq6_rows(spike):
+    names = [name.lower() for name in spike["parameters"]]
+    truth = dict(zip(names, spike["truth"]))
+    seeds = spike["seeds"]
+    rows = {}
+    for index, name in enumerate(names):
+        oracle = [(s["oracle"][index] - truth[name]) / truth[name] for s in seeds]
+        profiled = [(s["profiled"][index] - truth[name]) / truth[name] for s in seeds]
+        first_positive = profiled[0] - oracle[0] >= 0
+        rows[name] = {
+            "oracle_abs": sum(abs(x) for x in oracle) / len(oracle),
+            "oracle_signed": sum(oracle) / len(oracle),
+            "profiled_abs": sum(abs(x) for x in profiled) / len(profiled),
+            "profiled_signed": sum(profiled) / len(profiled),
+            "same_direction": sum((p - o >= 0) == first_positive for o, p in zip(oracle, profiled)),
+            "first_positive": first_positive,
+            "n": len(seeds),
+        }
+    return rows
+
+
+def rq6_spike_table(spike):
+    rows = rq6_rows(spike)
+    if sorted(rows) != sorted(name for name, _ in RQ6_TIERS):
+        raise SystemExit("group_hub_multi_tier_spike.json: unexpected parameters")
+    site, study, subject = rows["omega_site"], rows["omega_study"], rows["omega_subject"]
+    if not (site["same_direction"] == site["n"] and not site["first_positive"]
+            and site["profiled_abs"] > site["oracle_abs"]):
+        raise SystemExit("omega_site's extra bias is no longer below the oracle in every seed and further from truth; "
+                         "rewrite the RQ6 finding")
+    if not (2 * study["same_direction"] > study["n"] and abs(study["profiled_signed"]) < abs(study["oracle_signed"])):
+        raise SystemExit("omega_study no longer leans one way with the profiled estimate less biased; rewrite the RQ6 finding")
+    if not 2 * subject["same_direction"] <= subject["n"]:
+        raise SystemExit("omega_subject's direction now agrees in a majority of seeds; rewrite the RQ6 finding")
+    body = [
+        [
+            label,
+            f"{100 * rows[name]['oracle_abs']:.1f}%",
+            f"{100 * rows[name]['oracle_signed']:+.1f}%",
+            f"{100 * rows[name]['profiled_abs']:.1f}%",
+            f"{100 * rows[name]['profiled_signed']:+.1f}%",
+            f"{rows[name]['same_direction']}/{rows[name]['n']}",
+        ]
+        for name, label in RQ6_TIERS
+    ]
+    return table(
+        ["tier", "mean abs. error vs. truth (oracle)", "signed (oracle)", "mean abs. error vs. truth (profiled)",
+         "signed (profiled)", "same direction vs. oracle"],
+        ["---", "--:", "--:", "--:", "--:", "--:"],
+        body,
+    )
+
+
+def seconds(value):
+    if value < 120:
+        return f"{value:.1f} s"
+    if value < 7200:
+        return f"{value / 60:.1f} min"
+    return f"{value / 3600:.1f} h"
+
+
+def metric_profile_cost(profile):
+    cases = {c["case"]: c for c in profile["cases"]}
+    single, chain = cases["mbma_trial_nested_single_tier"], cases["group_chain_two_tier"]
+    draws = 200
+    return (
+        f"- `GroupMetricField::laplace_nll_at` costs {seconds(single['mean_seconds'])} per call on the real MBMA "
+        f"trial-nested fixture (mean of {profile['samples']} calls, {seconds(single['min_seconds'])}"
+        f"–{seconds(single['max_seconds'])}), so {draws} `dOFV` draws cost about "
+        f"{seconds(single['mean_seconds'] * draws)}; `GroupChainMetricField::laplace_nll_at` costs "
+        f"{seconds(chain['mean_seconds'])} per call on the 2-tier chain fixture (4 studies x 3 sites x 4 subjects), "
+        f"{single['mean_seconds'] / chain['mean_seconds']:.0f}x less "
+        "(`reports/group_metric_profile.json`, `just group-metric-profile`)."
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("root", nargs="?", default=".")
@@ -130,13 +236,19 @@ def main():
     layer = Path(args.root) / "validation" / "nested_random_effects"
     scaling = json.loads((layer / "reports" / "group_hub_scaling_evidence_full.json").read_text())
     multi = json.loads((layer / "reports" / "group_hub_multi_tier_scaling_evidence_full.json").read_text())
+    joint = json.loads((layer / "reports" / "group_hub_joint_map_spike.json").read_text())
+    spike = json.loads((layer / "reports" / "group_hub_multi_tier_spike.json").read_text())
+    profile = json.loads((layer / "reports" / "group_metric_profile.json").read_text())
     render(
         layer / "README.md",
         {
             "study-a-table": study_a_table(scaling),
+            "study-a-joint-map": study_a_joint_map(scaling, joint),
             "study-b-table": study_b_table(scaling),
+            "rq6-spike-table": rq6_spike_table(spike),
             "rq6-extension-table": rq6_extension_table(multi),
             "rq6-extension-reading": rq6_extension_reading(multi),
+            "metric-profile-cost": metric_profile_cost(profile),
         },
         args.check,
         "python3 validation/scripts/render_nested_random_effects.py",

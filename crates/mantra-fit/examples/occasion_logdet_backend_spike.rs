@@ -25,7 +25,7 @@
 //! one pair of warm mode re-solves (`LogdetGradientCandidate::CentralFiniteDifference`'s own unit
 //! of work), at graduated occasion-group count `K`, analytical kernel only.
 //!
-//! **Round 2 (issue #52 Stage 4 Gate A, this session).** Round 1's own primitive above is
+//! **Round 2 (issue #52 Stage 4 Gate A, issue #182).** Round 1's own primitive above is
 //! validated but too slow (measured negative, see the README) because `GradingPolicy::HessianVector`
 //! still materializes a tensor dense over the *whole* eta/kappa-typed block regardless of how the
 //! theta direction is seeded. This round adds
@@ -39,8 +39,15 @@
 //! validated-exact) primitive at the same K sweep extended to K = 181, the cohort scale that
 //! motivated this whole research question.
 //!
-//! Reports to stdout; findings recorded in `validation/occasion_logdet_backend_spike/README.md`.
+//! Reports to stdout and writes `validation/occasion_logdet_backend_spike/reports/
+//! occasion_logdet_backend_spike.json`, stamped with the revision it ran at; the README's figures
+//! are rendered from that report by `validation/scripts/render_occasion_logdet_backend_spike.py`.
+//! On demand (`just occasion-logdet-backend-spike`).
 
+#[path = "../../support/evidence_provenance.rs"]
+mod evidence_provenance;
+
+use std::path::Path;
 use std::time::Instant;
 
 use mantra_data::{
@@ -60,6 +67,7 @@ use mantra_model::{
     OccasionTrigger, PreBoundaryPolicy, RuntimePolicy,
 };
 use mantra_types::SubjectId;
+use serde_json::{json, Value};
 
 /// Every dose opens its own, independently drawn occasion — the "no-fuss" IOV scenario
 /// (`[[project-iov-no-fuss-goal]]` in the assistant's own memory system, not reproduced here)
@@ -165,7 +173,7 @@ fn max_abs(a: &[Vec<f64>]) -> f64 {
         .fold(0.0, f64::max)
 }
 
-fn correctness_check(model: &ExecutableModelPlan, subject: &SubjectEvents) {
+fn correctness_check(model: &ExecutableModelPlan, subject: &SubjectEvents) -> Value {
     let rule = &model.occasion_block.as_ref().unwrap().rule;
     let schedule = build_subject_schedule(rule, subject).unwrap();
     let policy = RuntimePolicy {
@@ -242,6 +250,14 @@ fn correctness_check(model: &ExecutableModelPlan, subject: &SubjectEvents) {
         max_abs(&fd),
         diff / scale
     );
+    json!({
+        "occasion_groups": schedule_group_count(&schedule),
+        "latent_width": n_x,
+        "finite_difference_step": eps,
+        "max_abs_difference_to_fd": diff,
+        "max_abs_fd": max_abs(&fd),
+        "relative_difference_to_fd": diff / scale,
+    })
 }
 
 fn schedule_group_count(schedule: &mantra_engine::occasions::SubjectOccasionSchedule) -> usize {
@@ -253,7 +269,7 @@ fn schedule_group_count(schedule: &mantra_engine::occasions::SubjectOccasionSche
 /// against the same independent FD oracle, and directly against round 1's own primitive (which is
 /// itself already validated to oracle precision, so a gap there is exactly this approximation's
 /// dropped third-order carry-over sensitivity, not a bug).
-fn correctness_check_block_sparse(model: &ExecutableModelPlan, subject: &SubjectEvents) {
+fn correctness_check_block_sparse(model: &ExecutableModelPlan, subject: &SubjectEvents) -> Value {
     let rule = &model.occasion_block.as_ref().unwrap().rule;
     let schedule = build_subject_schedule(rule, subject).unwrap();
     let policy = RuntimePolicy {
@@ -335,13 +351,23 @@ fn correctness_check_block_sparse(model: &ExecutableModelPlan, subject: &Subject
         diff_fd / scale,
         diff_exact / scale
     );
+    json!({
+        "occasion_groups": schedule_group_count(&schedule),
+        "latent_width": n_x,
+        "finite_difference_step": eps,
+        "max_abs_difference_to_fd": diff_fd,
+        "relative_difference_to_fd": diff_fd / scale,
+        "max_abs_difference_to_exact": diff_exact,
+        "relative_difference_to_exact": diff_exact / scale,
+        "max_abs_fd": max_abs(&fd),
+    })
 }
 
 /// `include_round1_exact` times round 1's own `O(latent_width^3)`-tensor primitive too; skip it at
 /// large `K` (round 1 never measured past K=60 since the trend already answered its own research
 /// question, and its own per-call cost grows fast enough that measuring it once at K=181 would
 /// itself take minutes).
-fn cost_check(model: &ExecutableModelPlan, k: usize, include_round1_exact: bool) {
+fn cost_check(model: &ExecutableModelPlan, k: usize, include_round1_exact: bool) -> Value {
     let subject = synthetic_subject_at_k(k);
     let rule = every_dose_occasion_rule();
     let schedule = build_subject_schedule(&rule, &subject).unwrap();
@@ -427,21 +453,48 @@ at this K]",
             block_sparse_per_call.as_secs_f64() / fd_per_call.as_secs_f64(),
         ),
     }
+    json!({
+        "occasion_groups": k,
+        "latent_width": n_x,
+        "repeats": iterations,
+        "round1_exact_seconds_per_call": round1_per_call.map(|t| t.as_secs_f64()),
+        "round2_block_sparse_seconds_per_call": block_sparse_per_call.as_secs_f64(),
+        "fd_two_resolves_seconds_per_call": fd_per_call.as_secs_f64(),
+    })
 }
 
-fn main() {
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let output = root.join(
+        "validation/occasion_logdet_backend_spike/reports/occasion_logdet_backend_spike.json",
+    );
     let (model, subject) = fixed_iov_fixture();
     println!("=== correctness (fixed fixture subject) ===");
-    correctness_check(&model, &subject);
-    correctness_check_block_sparse(&model, &subject);
+    let exact = correctness_check(&model, &subject);
+    let block_sparse = correctness_check_block_sparse(&model, &subject);
 
     println!("\n=== cost, graduated K (synthetic subjects, same model) ===");
+    let mut cost = Vec::new();
     for k in [2usize, 6, 24, 60] {
-        cost_check(&model, k, true);
+        cost.push(cost_check(&model, k, true));
     }
     // The cohort scale that motivated this whole research question (issue #52 Stage 4 Gate A);
     // round 1's own O(latent_width^3) tensor is skipped here as infeasible to measure at all.
-    cost_check(&model, 181, false);
+    cost.push(cost_check(&model, 181, false));
     let _ = GenericOdeSolverPolicy::default();
     let _ = DoseAdministration::Iv;
+
+    let mut report = json!({
+        "issue": 182,
+        "research_question": "52 Gate A, RQ-A",
+        "fixture": "fixtures/one_compartment_oral_iov_formulation.model.json",
+        "correctness_round1_exact": exact,
+        "correctness_round2_block_sparse": block_sparse,
+        "cost": cost,
+    });
+    evidence_provenance::stamp(&mut report, &root);
+    std::fs::create_dir_all(output.parent().unwrap())?;
+    std::fs::write(&output, serde_json::to_string_pretty(&report)? + "\n")?;
+    println!("{}", output.display());
+    Ok(())
 }

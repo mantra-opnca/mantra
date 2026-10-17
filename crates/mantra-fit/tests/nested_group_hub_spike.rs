@@ -52,6 +52,8 @@
 //! group-level Stage 2 production path inherits the same log-determinant-correction requirement
 //! #21 already found for the subject-only case, rather than needing a new bias mechanism.
 
+#[path = "../../support/evidence_provenance.rs"]
+mod evidence_provenance;
 #[path = "support/nested_group_hub.rs"]
 mod support;
 
@@ -239,6 +241,32 @@ fn nested_group_hub_recovers_reasonably_and_joint_map_is_biased_low_like_the_sub
     println!("true:   CL_pop={TRUE_CL_POP:.4} omega_g={TRUE_OMEGA_G:.4} omega_s={TRUE_OMEGA_S:.4}");
     println!("oracle: CL_pop={oracle_cl:.4} omega_g={oracle_og:.4} omega_s={oracle_os:.4}");
     println!("joint-MAP: CL_pop={map_cl:.4} omega_g={map_og:.4} omega_s={map_os:.4}");
+
+    // Evidence export for `validation/nested_random_effects/README.md` (Study A): with
+    // `MANTRA_NESTED_GROUP_HUB_REPORT_DIR` set, the estimates this run printed are written to
+    // `group_hub_joint_map_spike.json` there, stamped with the revision. Unset, the test only
+    // asserts, as before.
+    if let Some(directory) = std::env::var_os("MANTRA_NESTED_GROUP_HUB_REPORT_DIR") {
+        let mut report = serde_json::json!({
+            "issue": 81,
+            "study": "A: joint penalized-MAP on a group hub (RQ2)",
+            "n_groups": N_GROUPS,
+            "n_subjects": N_SUBJECTS,
+            "seed": "0x81_0081_0081_0081",
+            "truth": {"cl_pop": TRUE_CL_POP, "omega_g": TRUE_OMEGA_G, "omega_s": TRUE_OMEGA_S},
+            "oracle": {"cl_pop": oracle_cl, "omega_g": oracle_og, "omega_s": oracle_os},
+            "joint_map": {"cl_pop": map_cl, "omega_g": map_og, "omega_s": map_os},
+        });
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        evidence_provenance::stamp(&mut report, &root);
+        let directory = std::path::Path::new(&directory);
+        std::fs::create_dir_all(directory).unwrap();
+        std::fs::write(
+            directory.join("group_hub_joint_map_spike.json"),
+            serde_json::to_string_pretty(&report).unwrap() + "\n",
+        )
+        .unwrap();
+    }
 
     // The nested-quadrature oracle recovers the generating point reasonably well — the sanity
     // check that the quadrature and its coordinate-wise optimizer are themselves correct, before

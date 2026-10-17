@@ -137,14 +137,29 @@ plt.close(fig)
 
 # ---- the README block ---------------------------------------------------------------------------
 
+# The two figures the opening sentence compares: the profiled estimator's `omega_g` against the
+# oracle on the first point's first repeat (Study B's row), and the joint penalized-MAP's against the
+# same oracle on the same data (Study A, `reports/group_hub_joint_map_spike.json`, written by
+# `crates/mantra-fit/tests/nested_group_hub_spike.rs`).
+JOINT_MAP = json.loads((DIR / "reports/group_hub_joint_map_spike.json").read_text())
+phase_4a_point = points[0]
+assert phase_4a_point["n_groups"] == 4, "the first sweep point is no longer N_GROUPS = 4"
+phase_4a_oracle = phase_4a_point["oracle"]["omega_g"][0]
+assert abs(JOINT_MAP["oracle"]["omega_g"] - phase_4a_oracle) <= 1e-9 * phase_4a_oracle, (
+    "the joint-MAP report is not on the data the sweep's first repeat holds"
+)
+profiled_vs_oracle = (phase_4a_point["profiled"]["omega_g"][0] - phase_4a_oracle) / phase_4a_oracle
+joint_vs_oracle = (JOINT_MAP["joint_map"]["omega_g"] - phase_4a_oracle) / phase_4a_oracle
+
 lines = []
 lines.append("## Phase 4a-ii evidence: does the group-tier bias shrink with more groups?")
 lines.append("")
 lines.append(
     "Phase 4a checked exactly one `(N_GROUPS, seed)` combination and found the profiled two-level "
-    "Laplace estimator's group-tier bias (`omega_g`, -41.3% at `N_GROUPS=4`) barely moved relative "
-    "to the joint-MAP estimator's own -44.8%, unlike the subject tier's bias, which resolved almost "
-    "entirely. This generalizes that spike one degree: the same generator, exact nested "
+    "Laplace estimator's group-tier bias (`omega_g`, "
+    f"{pct(profiled_vs_oracle)} at `N_GROUPS=4`) barely moved relative "
+    f"to the joint-MAP estimator's own {pct(joint_vs_oracle)}, unlike the subject tier's bias, which "
+    "resolved almost entirely. This generalizes that spike one degree: the same generator, exact nested "
     "Gauss-Hermite oracle and profiled-Laplace estimator "
     "(`crates/mantra-fit/tests/support/nested_group_hub.rs`), swept over "
     f"`N_GROUPS ∈ {{{', '.join(str(n) for n in n_groups_list)}}}` at "
