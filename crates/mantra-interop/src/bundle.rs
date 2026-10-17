@@ -1451,4 +1451,31 @@ mod tests {
         );
         let _ = fs::remove_dir_all(&dir);
     }
+
+    #[test]
+    fn a_bundle_is_written_under_parent_directories_that_do_not_exist_yet() {
+        let dir = scratch("nested_target");
+        let bundle_dir = dir.join("runs/2026/bundle");
+        RunBundleBuilder::new(
+            "run-nested",
+            "fit",
+            RunBundleStatus::Success,
+            BundleEnvironment::capture(vec![]),
+            sample_model_bytes(),
+            sample_events_bytes(),
+            sample_policy_bytes(),
+        )
+        .write_atomically(&bundle_dir, false)
+        .unwrap();
+        assert!(bundle_dir.join("manifest.json").exists());
+        let report = verify_run_bundle(&bundle_dir).unwrap();
+        assert!(report.valid, "{:?}", report.errors);
+        // Only the bundle and its parents were made: no staging directory beside it.
+        let beside: Vec<String> = fs::read_dir(bundle_dir.parent().unwrap())
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().to_string())
+            .collect();
+        assert_eq!(beside, vec!["bundle".to_string()]);
+        let _ = fs::remove_dir_all(&dir);
+    }
 }
