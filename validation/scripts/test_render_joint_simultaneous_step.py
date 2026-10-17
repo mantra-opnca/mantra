@@ -2,6 +2,7 @@
 """`render_joint_simultaneous_step.py` (issue #279): the cells that were once read by hand."""
 
 import json
+import shutil
 import sys
 import tempfile
 import unittest
@@ -76,6 +77,10 @@ def layer(root, current, readme=None):
     write("stationarity_reaudit.json", reaudit())
     write("stationarity_reaudit_68ed316c.json", reaudit())
     (directory / "reports" / "stationarity_reaudit_68ed316c.md").write_text("| arm |\n|---|\n| `rtr` |\n")
+    # The Tier 2 diagnostics sections render from the committed heavy-run reports: copy them, they are only read.
+    committed = Path(__file__).resolve().parents[2] / render.LAYER / "reports"
+    for name in ("schur_metric_tier2", "eta_runaway_traces", "per_subject_safeguard_replicate_0", "per_subject_safeguard_tier2"):
+        shutil.copy(committed / f"{name}.json", directory / "reports" / f"{name}.json")
     names = render.blocks(Path(root))
     text = readme or "# Study\n\nProse.\n\n" + "".join(f"<!-- generated:{name}:begin -->\nstale\n<!-- generated:{name}:end -->\n\nProse between.\n\n" for name in names)
     (directory / "README.md").write_text(text)
