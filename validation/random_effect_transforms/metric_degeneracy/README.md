@@ -11,8 +11,7 @@ tree's grid to `reports/transform_metric_degeneracy_spike_issue278.json`. The re
 decided on is `reports/transform_metric_degeneracy_spike_6264ff64.json` (the run of 2026-09-18, at
 the revision in its name); it is history and is not regenerated. Every measured number below is
 rendered from those two reports and `reports/sufficient_decrease_grid.json` by
-`validation/scripts/render_random_effect_transforms.py`, except where a sentence says it was
-measured once.
+`validation/scripts/render_random_effect_transforms.py`.
 
 Sections 1 to 5 are the record of the spike as it was run on 2026-09-18, and of the decisions taken
 on it. The tree has moved since: `heavy_tail` was removed, the shape-parameter domains changed
@@ -151,8 +150,8 @@ On the other four it stops early or runs out its budget: on `tukey_g_h` only 36 
 <!-- joint:end -->
 
 The pattern points at these heavy-tailed datasets' extreme etas interacting with the per-subject safeguard, not a
-metric defect (the safeguard's rejection count and the median `|ETA_CL|` of unconverged against converged subjects were
-measured once at `3b0cc80a`, not regenerated; producer change pending) — recorded here, not pursued further in this spike.
+metric defect. That reading is a hypothesis: no committed report holds the safeguard's rejection count or the
+etas of the unconverged subjects. It is recorded here, not pursued further in this spike.
 
 ### 3.4 heavy_tail — prediction 4 **held**: a second mechanism the metric fix does not remove
 
@@ -221,9 +220,7 @@ and its benchmark rows are unaffected too. Unit-test coverage:
   any `h < 0`). `compile()` now requires every shape parameter's domain to lie inside the set on
   which its transform is monotone in `z`: `h >= 0`, `df > 1/4` (and `nu > -1`, moot since RQ3 removed `heavy_tail`). Two new grammar
   pieces support this. `greater_than {lower}` is a shifted-log domain. Structural `nonnegative`
-  is now allowed, on a square chart, so the legitimate `h = 0` sits at a finite coordinate. On a
-  log chart, `rtr` falsely converged at `h ≈ 1e-160` (measured once at `01920a24`, not regenerated; producer
-  change pending). See `../README.md` §3.2 and
+  is now allowed, on a square chart, so the legitimate `h = 0` sits at a finite coordinate. See `../README.md` §3.2 and
   `docs/model-ir.md`. `df -> inf` is the Gaussian limit and stays reachable; it is an
   identifiability boundary, not a validity violation. This report is left as recorded, with the
   old domains.
@@ -308,12 +305,16 @@ The `heavy_tail_t_dist` column above is with the default Armijo constant at `1e-
 
 The cause is the first step. At this start the data have heavy tails and the model has an Omega
 of `0.06` on `ETA_CL` with `df = 30`: the gradient on that effect's logged standard deviation is
-`-5681` against an information entry of `258`, so the natural-gradient direction asks for `+22`
-in that coordinate, a variance multiplied by `e^44`. The objective at the resulting variance of
-`7.6e17` is `39` lower than at the start, against the `1.3e5` the gradient predicts. Armijo at
-`1e-4` asks for `13`, takes the step, and the fit is left where its information matrix is
-numerically singular (it needed a damping of `1.5e19`) and no later step recovers. (These first-step figures were
-measured once at `15a04921`, not regenerated; producer change pending.)
+large against its information entry, so the natural-gradient direction asks for a very long step in
+that coordinate, a variance multiplied by many orders of magnitude. The objective at the resulting
+variance is lower than at the start, but by a sliver of the decrease the gradient predicts. Armijo at
+`1e-4` asks for less than that sliver, takes the step, and the fit is left where its information
+matrix is numerically singular and no later step recovers. The test
+`a_step_that_delivers_a_sliver_of_the_predicted_decrease_is_refused` (`just check`) holds the
+first step: at `1e-4` one `Rbfgs` iteration leaves the variance of `ETA_CL` above `1e15`, at the
+default it leaves it below `1e6`, and the default's objective is the lower. The quantities inside the line
+search (gradient, information entry, predicted and delivered decrease) are not part of any fit result,
+so no report holds them.
 
 It had not always done this. A bisect over the 600 commits since the domains of RQ4 lands on
 `9b2ea40d`, "Relax damped-Newton damping on every well-predicted step": before it the per-subject
@@ -341,11 +342,8 @@ Sufficient decrease is the test that is meant to refuse a step that is too long.
 On the other three fixtures `1e-3` changes only the Euclidean descent on `box_cox`, in its last digits, and `1e-2` changes only `bfgs` on `tukey_g_h` (53 iterations for 49, the same optimum) and the first-order descents (`natural-gradient`, `euclidean`) in their last digits. `0.1` is too strict for the quasi-Newton optimizers: `bfgs` on `tukey_g_h` stops after 13 iterations at `-518.05` where it converged at `-628.07`, `bfgs` loses its convergence flag on `shash`, and `lbfgs` loses it on `tukey_g_h` and reaches the 150-iteration cap on `heavy_tail_t_dist`.
 <!-- decrease-others:end -->
 
-The overshooting step delivered `0.03%` of its predicted decrease, so `1e-3` refuses it by a factor
-of 3 and `1e-2` by a factor of 33; the default is `1e-2` (`DEFAULT_ARMIJO_C1`), and
-`--armijo-c1 1e-4` is the old rule exactly. Of the 349 cases of the execution-invariance suite it
-moves 8 (`1e-3` moves 3, `0.1` moves 43). These last figures were measured once at `15a04921`, not
-regenerated; producer change pending. Gated by
+The overshooting step delivered a sliver of its predicted decrease, so a larger constant refuses it;
+the default is `1e-2` (`DEFAULT_ARMIJO_C1`), and `--armijo-c1 1e-4` is the old rule exactly. Gated by
 `crates/mantra-fit/tests/line_search_sufficient_decrease.rs`.
 
 ## History
@@ -365,3 +363,8 @@ regenerated; producer change pending. Gated by
   value was a judgement with nothing to anchor it, and it moved 51 of the 349 cases of the
   execution-invariance suite; superseded by the Armijo constant of section 6.4; see git history at
   15a04921.
+- 15a04921 (2026-10-12, issue #278): the choice of `1e-2` was weighed against how many cases of the
+  execution-invariance suite each constant moves; that comparison ran once against a baseline build and has no
+  committed report; see git history at 15a04921.
+- 01920a24 (2026-09-18, issue #190): RQ4's domains landed; on a log chart `rtr` had reported convergence with
+  `h` at the vanishing end of its coordinate (`../README.md` History); see git history at 01920a24.
