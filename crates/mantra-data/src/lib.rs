@@ -5216,4 +5216,901 @@ s1,1,0,,,0,1,,,1,R\n";
             "{plain}"
         );
     }
+
+    // ---- the rejection each event rule owns, by message (issue #174) ----------------------------
+
+    fn rejection(kind: EventKind) -> String {
+        kind.validate()
+            .expect_err("the record must be refused")
+            .to_string()
+    }
+
+    fn dose(
+        amount: Option<f64>,
+        rate: Option<f64>,
+        duration: Option<f64>,
+        lag: Option<f64>,
+        bioavailability: Option<f64>,
+    ) -> EventKind {
+        EventKind::Dose {
+            administration: DoseAdministration::Iv,
+            amount,
+            rate,
+            duration,
+            lag,
+            bioavailability,
+            tags: BTreeMap::new(),
+        }
+    }
+
+    #[test]
+    fn a_dose_is_refused_for_each_field_outside_its_range() {
+        for (kind, name) in [
+            (dose(Some(0.0), None, None, None, None), "amount"),
+            (dose(Some(f64::NAN), None, None, None, None), "amount"),
+            (dose(Some(10.0), Some(-1.0), None, None, None), "rate"),
+            (
+                dose(Some(10.0), None, Some(f64::INFINITY), None, None),
+                "duration",
+            ),
+        ] {
+            assert!(
+                rejection(kind).contains(&format!("dose {name} must be positive and finite")),
+                "{name}"
+            );
+        }
+        for lag in [-0.5, f64::NAN] {
+            assert!(rejection(dose(Some(10.0), None, None, Some(lag), None))
+                .contains("dose lag must be non-negative and finite"));
+        }
+        // A lag of exactly zero is allowed.
+        compile_events(&[event(
+            0.0,
+            None,
+            0,
+            dose(Some(10.0), None, None, Some(0.0), None),
+        )])
+        .unwrap();
+        for f in [0.0, -0.1, 1.5, f64::NAN] {
+            assert!(rejection(dose(Some(10.0), None, None, None, Some(f)))
+                .contains("dose bioavailability must lie in (0, 1]"));
+        }
+        // 1 is the closed end of the interval.
+        compile_events(&[event(
+            0.0,
+            None,
+            0,
+            dose(Some(10.0), None, None, None, Some(1.0)),
+        )])
+        .unwrap();
+    }
+
+    #[test]
+    fn a_dose_names_its_amount_rate_and_duration_consistently() {
+        assert!(rejection(dose(None, Some(2.0), None, None, None))
+            .contains("an event-supplied rate or duration requires a second"));
+        assert!(rejection(dose(None, None, Some(2.0), None, None))
+            .contains("an event-supplied rate or duration requires a second"));
+        assert!(
+            rejection(dose(Some(10.0), Some(2.0), Some(4.0), None, None))
+                .contains("inconsistent dose amount/rate/duration triple")
+        );
+        // 10 = 2 * 5, and a roundoff-sized disagreement is within the tolerance.
+        compile_events(&[event(
+            0.0,
+            None,
+            0,
+            dose(Some(10.0), Some(2.0), Some(5.0), None, None),
+        )])
+        .unwrap();
+        compile_events(&[event(
+            0.0,
+            None,
+            0,
+            dose(Some(0.03), Some(0.1), Some(0.1 + 0.2), None, None),
+        )])
+        .unwrap();
+        // Two of the three need no third; a dose may also omit all three (model-resolved).
+        compile_events(&[event(0.0, None, 0, dose(None, None, None, None, None))]).unwrap();
+        compile_events(&[event(
+            0.0,
+            None,
+            0,
+            dose(Some(10.0), Some(2.0), None, None, None),
+        )])
+        .unwrap();
+    }
+
+    #[test]
+    fn a_dose_tag_key_cannot_be_empty() {
+        let mut tags = BTreeMap::new();
+        tags.insert(" ".to_string(), DoseTagValue::Level("A".into()));
+        let m = rejection(EventKind::Dose {
+            administration: DoseAdministration::Iv,
+            amount: Some(1.0),
+            rate: None,
+            duration: None,
+            lag: None,
+            bioavailability: None,
+            tags,
+        });
+        assert!(m.contains("dose tag keys cannot be empty"), "{m}");
+    }
+
+    #[test]
+    fn series_covariate_and_reset_records_are_refused_for_each_malformed_payload() {
+        let series = |series: &str, value, missing: Option<&str>| EventKind::SeriesEvent {
+            series: series.into(),
+            value,
+            missing: missing.map(str::to_string),
+        };
+        assert!(rejection(series(" ", None, None))
+            .contains("series event requires a nonempty series id"));
+        assert!(
+            rejection(series("meal", Some(SeriesValue::Number(1.0)), Some("NA")))
+                .contains("series 'meal' event cannot carry both a value and a missing state")
+        );
+        let covariate = |covariate: &str, value, missing: Option<&str>| EventKind::CovariateValue {
+            covariate: covariate.into(),
+            value,
+            missing: missing.map(str::to_string),
+        };
+        assert!(rejection(covariate("", None, None))
+            .contains("covariate value requires a nonempty covariate id"));
+        assert!(
+            rejection(covariate("wt", Some(SeriesValue::Number(70.0)), Some("NA")))
+                .contains("covariate 'wt' value cannot carry both a value and a missing state")
+        );
+        let reset = |names: &[&str]| EventKind::Reset {
+            compartments: names.iter().map(|s| s.to_string()).collect(),
+        };
+        assert!(
+            rejection(reset(&["central", ""])).contains("reset compartment names cannot be empty")
+        );
+        assert!(rejection(reset(&["central", "central"]))
+            .contains("reset names compartment 'central' more than once"));
+        compile_events(&[event(0.0, None, 0, reset(&["central", "depot"]))]).unwrap();
+    }
+
+    #[test]
+    fn legacy_dose_amounts_and_observations_are_refused_when_not_finite_or_not_positive() {
+        for amount in [0.0, -2.0, f64::NAN] {
+            assert!(rejection(EventKind::BolusDose { amount })
+                .contains("dose amount must be positive and finite"));
+            assert!(rejection(EventKind::ExtravascularDose { amount })
+                .contains("dose amount must be positive and finite"));
+        }
+        assert!(rejection(EventKind::Observation {
+            value: f64::INFINITY
+        })
+        .contains("observation must be finite"));
+        assert!(rejection(EventKind::ExcludedObservation {
+            value: Some(f64::NAN),
+            reason: "hemolysed".into(),
+        })
+        .contains("excluded observation requires a nonempty reason"));
+        assert!(rejection(EventKind::ExcludedObservation {
+            value: Some(1.0),
+            reason: "  ".into(),
+        })
+        .contains("excluded observation requires a nonempty reason"));
+        // A missing value with a stated reason is the normal case.
+        compile_events(&[event(
+            0.0,
+            None,
+            0,
+            EventKind::ExcludedObservation {
+                value: None,
+                reason: "hemolysed".into(),
+            },
+        )])
+        .unwrap();
+    }
+
+    #[test]
+    fn censored_event_limits_are_checked_when_events_are_compiled() {
+        assert!(rejection(EventKind::CensoredObservation {
+            direction: CensoringDirection::Left,
+            lloq: None,
+            uloq: None,
+        })
+        .contains("left censoring requires lloq"));
+        assert!(rejection(EventKind::CensoredObservation {
+            direction: CensoringDirection::Right,
+            lloq: Some(1.0),
+            uloq: Some(2.0),
+        })
+        .contains("right censoring must not carry lloq"));
+        assert!(rejection(EventKind::interval_censored(2.0, 1.0))
+            .contains("interval censoring requires lloq < uloq"));
+        assert!(
+            rejection(EventKind::left_censored(0.0)).contains("LLOQ must be positive and finite")
+        );
+        compile_events(&[
+            event(0.0, None, 0, EventKind::left_censored(0.5)),
+            event(1.0, None, 1, EventKind::right_censored(9.0)),
+            event(2.0, None, 2, EventKind::interval_censored(0.5, 9.0)),
+        ])
+        .unwrap();
+    }
+
+    fn aggregate(
+        value: Option<f64>,
+        direction: CensoringDirection,
+        lloq: Option<f64>,
+        statistics: &[(&str, f64)],
+    ) -> EventKind {
+        EventKind::AggregateObservation {
+            value,
+            direction,
+            lloq,
+            uloq: None,
+            statistics: statistics
+                .iter()
+                .map(|(k, v)| (k.to_string(), SummaryStatisticValue::Number(*v)))
+                .collect(),
+        }
+    }
+
+    #[test]
+    fn an_aggregate_record_is_an_observed_summary_or_a_censored_one_but_never_both() {
+        use CensoringDirection::Left;
+        assert!(
+            rejection(aggregate(Some(f64::NAN), Left, None, &[("n", 5.0)]))
+                .contains("aggregate observation value must be finite")
+        );
+        assert!(rejection(aggregate(None, Left, Some(1.0), &[]))
+            .contains("carries neither a reported value nor any summary statistic"));
+        assert!(rejection(aggregate(Some(3.0), Left, None, &[(" ", 5.0)]))
+            .contains("summary statistic keys cannot be empty"));
+        assert!(
+            rejection(aggregate(Some(3.0), Left, Some(1.0), &[("n", 5.0)])).contains(
+                "an aggregate observation with a reported value cannot also carry censoring limits"
+            )
+        );
+        // Without a value the limits are the record's, and they are checked for their direction.
+        assert!(rejection(aggregate(None, Left, None, &[("n", 5.0)]))
+            .contains("left censoring requires lloq"));
+        aggregate(None, Left, Some(1.0), &[("n", 5.0)])
+            .validate()
+            .unwrap();
+        aggregate(Some(3.0), Left, None, &[("n", 5.0)])
+            .validate()
+            .unwrap();
+    }
+
+    fn legacy_infusion(source_row: usize, time: f64, kind: &str, rate: f64) -> String {
+        format!(
+            r#"{{"subject":"s1","time":{time},"order":0,"source_row":{source_row},"kind":"{kind}","rate":{rate}}}"#
+        )
+    }
+
+    fn legacy_error(records: &[String]) -> String {
+        let bytes = format!("[{}]", records.join(","));
+        load_event_document(bytes.as_bytes())
+            .expect_err("the legacy stream must be refused")
+            .to_string()
+    }
+
+    #[test]
+    fn legacy_infusions_are_refused_when_a_stop_has_no_start_or_exceeds_it_or_does_not_follow_it() {
+        let start = |row, time, rate| legacy_infusion(row, time, "infusion_start", rate);
+        let stop = |row, time, rate| legacy_infusion(row, time, "infusion_stop", rate);
+        // A stop with nothing running.
+        assert!(legacy_error(&[stop(0, 1.0, 5.0)])
+            .contains("legacy infusion stop at source row 0 exceeds the active rate"));
+        // A stop larger than everything running leaves a remainder.
+        assert!(legacy_error(&[start(0, 0.0, 5.0), stop(1, 1.0, 8.0)])
+            .contains("legacy infusion stop at source row 1 exceeds the active rate"));
+        // A stop at (or before) its start's time has no duration.
+        assert!(legacy_error(&[start(0, 2.0, 5.0), stop(1, 2.0, 5.0)])
+            .contains("legacy infusion stop at source row 1 must follow its start"));
+        // A start nothing stops.
+        assert!(legacy_error(&[start(0, 0.0, 5.0)])
+            .contains("legacy infusion start at source row 0 has no matching stop"));
+        // The same stream, stopped, becomes one finite dose of rate 5 over 2 time units.
+        let loaded = load_event_document(
+            format!("[{},{}]", start(0, 0.0, 5.0), stop(1, 2.0, 5.0)).as_bytes(),
+        )
+        .unwrap();
+        let [record] = loaded.document.records.as_slice() else {
+            panic!("one dose: {:?}", loaded.document.records);
+        };
+        assert!(matches!(
+            record.event,
+            EventKind::Dose { amount: Some(a), rate: Some(r), duration: Some(d), .. }
+                if (a - 10.0).abs() < 1e-12 && (r - 5.0).abs() < 1e-12 && (d - 2.0).abs() < 1e-12
+        ));
+    }
+
+    #[test]
+    fn an_event_document_must_name_a_known_version_and_be_an_object_or_an_array() {
+        let error = |bytes: &str| {
+            load_event_document(bytes.as_bytes())
+                .expect_err("the document must be refused")
+                .to_string()
+        };
+        assert!(error(r#"{"records":[]}"#).contains("event document lacks schema_version"));
+        assert!(
+            error(r#"{"schema_version":"mantra.events/v9","records":[]}"#)
+                .contains("unsupported events schema version mantra.events/v9")
+        );
+        assert!(error("3").contains("event document must be a v1alpha5/v1alpha4"));
+        assert!(error("not json").to_lowercase().contains("expected"));
+        // The version a document claims is the one the wire format reads: validate_version is the
+        // second wall for a document built in memory.
+        let document = CanonicalEventDocument {
+            schema_version: "mantra.events/v1alpha4".into(),
+            units: None,
+            series: vec![],
+            dose_tags: vec![],
+            summary_statistics: vec![],
+            covariates: vec![],
+            records: vec![],
+        };
+        assert!(document
+            .validate_version()
+            .unwrap_err()
+            .to_string()
+            .contains("unsupported events schema version mantra.events/v1alpha4"));
+        let mut current = document.clone();
+        current.schema_version = EVENTS_SCHEMA.into();
+        current.validate_version().unwrap();
+        current.units = Some(CanonicalEventUnits {
+            time: "h".into(),
+            amount: " ".into(),
+            concentration: "mg/L".into(),
+        });
+        assert!(current
+            .validate_version()
+            .unwrap_err()
+            .to_string()
+            .contains("canonical event units cannot be empty"));
+    }
+
+    #[test]
+    fn an_event_record_names_only_the_fields_its_kind_owns() {
+        let error = |json: &str| {
+            serde_json::from_str::<EventRecord>(json)
+                .expect_err("the record must be refused")
+                .to_string()
+        };
+        assert!(
+            error(r#"{"subject":"s","time":0.0,"source_row":0,"kind":"teleport"}"#)
+                .contains("unknown event kind teleport")
+        );
+        assert!(
+            error(r#"{"subject":"s","time":0.0,"source_row":0,"kind":"observation","value":1.0,"rate":2.0}"#)
+                .contains("unknown field rate in observation event record")
+        );
+        // An endpoint belongs to an observation, not a dose.
+        assert!(error(
+            r#"{"subject":"s","time":0.0,"source_row":0,"kind":"dose","administration":"iv","amount":1.0,"endpoint":"E"}"#
+        )
+        .contains("unknown field endpoint in dose event record"));
+        let record: EventRecord = serde_json::from_str(
+            r#"{"subject":"s","time":0.0,"source_row":0,"kind":"observation","value":1.0,"endpoint":"E"}"#,
+        )
+        .unwrap();
+        assert_eq!(record.endpoint.as_ref().map(|e| e.0.as_str()), Some("E"));
+    }
+
+    #[test]
+    fn an_endpoint_belongs_to_an_observation_and_is_nonempty() {
+        let mut dose_record = event(0.0, None, 0, dose(Some(1.0), None, None, None, None));
+        dose_record.endpoint = Some(SemanticId("E".into()));
+        let error = compile_events(&[dose_record]).unwrap_err().to_string();
+        assert!(
+            error
+                .contains("subject s1 source row 0: only observation records can name an endpoint"),
+            "{error}"
+        );
+        let mut blank = event(0.0, None, 3, EventKind::Observation { value: 1.0 });
+        blank.endpoint = Some(SemanticId(" ".into()));
+        let error = compile_events(&[blank]).unwrap_err().to_string();
+        assert!(
+            error.contains("subject s1 source row 3: endpoint id cannot be empty"),
+            "{error}"
+        );
+    }
+
+    // ---- the binding vocabulary: boolean maps, unit conversions, code maps (issue #174) ---------
+
+    fn strings(values: &[&str]) -> Vec<String> {
+        values.iter().map(|s| s.to_string()).collect()
+    }
+
+    fn map(entries: &[(&str, &str)]) -> BTreeMap<String, String> {
+        entries
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect()
+    }
+
+    fn message<T: std::fmt::Debug>(result: Result<T>) -> String {
+        result.expect_err("must be refused").to_string()
+    }
+
+    #[test]
+    fn a_boolean_mapping_reads_declared_codes_and_a_blank_only_if_told_to() {
+        let mapping = BooleanStateMapping {
+            true_values: strings(&["Y", "1"]),
+            false_values: strings(&["N", "0"]),
+            blank_is_false: false,
+        };
+        assert!(mapping.parse("Y", "flag").unwrap());
+        assert!(!mapping.parse("0", "flag").unwrap());
+        assert!(message(mapping.parse("", "flag")).contains("unknown flag boolean code ''"));
+        assert!(
+            message(mapping.parse("maybe", "flag")).contains("unknown flag boolean code 'maybe'")
+        );
+        let lenient = BooleanStateMapping {
+            blank_is_false: true,
+            ..mapping.clone()
+        };
+        assert!(!lenient.parse("", "flag").unwrap());
+        mapping.validate("flag").unwrap();
+        for (true_values, false_values) in [
+            (strings(&[]), strings(&["N"])),
+            (strings(&["Y"]), strings(&[])),
+        ] {
+            let incomplete = BooleanStateMapping {
+                true_values,
+                false_values,
+                blank_is_false: false,
+            };
+            assert!(message(incomplete.validate("flag"))
+                .contains("flag boolean mapping requires true_values and false_values"));
+        }
+        let overlapping = BooleanStateMapping {
+            true_values: strings(&["Y", "1"]),
+            false_values: strings(&["N", "1"]),
+            blank_is_false: false,
+        };
+        assert!(message(overlapping.validate("flag"))
+            .contains("flag boolean mapping has overlapping true and false codes"));
+    }
+
+    fn conversion(source: &str, canonical: &str, factor: f64) -> MultiplicativeUnitConversion {
+        MultiplicativeUnitConversion {
+            source_unit: source.into(),
+            canonical_unit: canonical.into(),
+            factor,
+        }
+    }
+
+    #[test]
+    fn a_unit_conversion_factor_must_be_the_one_its_units_imply() {
+        conversion("mg", "ug", 1000.0).validate("amount").unwrap();
+        conversion("h", "min", 60.0).validate("time").unwrap();
+        assert!(message(conversion(" ", "ug", 1000.0).validate("amount"))
+            .contains("amount conversion units cannot be empty"));
+        assert!(message(conversion("mg", "", 1000.0).validate("amount"))
+            .contains("amount conversion units cannot be empty"));
+        for factor in [0.0, -1.0, f64::NAN, f64::INFINITY] {
+            assert!(message(conversion("mg", "ug", factor).validate("amount"))
+                .contains("amount conversion factor must be positive and finite"));
+        }
+        assert!(message(conversion("flurble", "ug", 1.0).validate("amount"))
+            .contains("amount conversion source unit"));
+        assert!(message(conversion("mg", "flurble", 1.0).validate("amount"))
+            .contains("amount conversion canonical unit"));
+        // mg and L are not commensurable.
+        assert!(message(conversion("mg", "L", 1.0).validate("amount"))
+            .contains("amount conversion `mg` -> `L`"));
+        // 1 mg is 1000 ug, not 100.
+        let wrong = message(conversion("mg", "ug", 100.0).validate("amount"));
+        assert!(
+            wrong.contains("declares factor 100 but the units imply 1000"),
+            "{wrong}"
+        );
+    }
+
+    #[test]
+    fn applying_a_conversion_multiplies_and_refuses_an_overflow() {
+        let c = conversion("mg", "ug", 1000.0);
+        assert_eq!(c.apply(2.5, "amount").unwrap(), 2500.0);
+        assert!(message(c.apply(f64::MAX, "amount"))
+            .contains("amount unit conversion produced a nonfinite value"));
+    }
+
+    #[test]
+    fn an_event_priority_resolves_by_the_most_specific_declared_order() {
+        let priorities = EventPriorities {
+            dose: Some(1),
+            bolus_dose: Some(2),
+            extravascular_dose: Some(3),
+            infusion_start: Some(4),
+            infusion_stop: Some(5),
+            observation: Some(6),
+        };
+        let unified = |administration| EventKind::Dose {
+            administration,
+            amount: Some(1.0),
+            rate: None,
+            duration: None,
+            lag: None,
+            bioavailability: None,
+            tags: BTreeMap::new(),
+        };
+        // The unified `dose` order wins over the legacy kinds.
+        assert_eq!(
+            priorities.for_event(&unified(DoseAdministration::Iv)),
+            Some(1)
+        );
+        let legacy_only = EventPriorities {
+            dose: None,
+            ..priorities.clone()
+        };
+        // Without it, an intravenous dose takes the bolus order, then the infusion start's;
+        // an extravascular one takes the extravascular order.
+        assert_eq!(
+            legacy_only.for_event(&unified(DoseAdministration::Iv)),
+            Some(2)
+        );
+        assert_eq!(
+            legacy_only.for_event(&unified(DoseAdministration::Extravascular)),
+            Some(3)
+        );
+        let infusion_only = EventPriorities {
+            bolus_dose: None,
+            ..legacy_only.clone()
+        };
+        assert_eq!(
+            infusion_only.for_event(&unified(DoseAdministration::Iv)),
+            Some(4)
+        );
+        assert_eq!(
+            priorities.for_event(&EventKind::BolusDose { amount: 1.0 }),
+            Some(2)
+        );
+        assert_eq!(
+            priorities.for_event(&EventKind::ExtravascularDose { amount: 1.0 }),
+            Some(3)
+        );
+        assert_eq!(
+            priorities.for_event(&EventKind::InfusionStart {
+                rate: 1.0,
+                administration: DoseAdministration::Iv
+            }),
+            Some(4)
+        );
+        assert_eq!(
+            priorities.for_event(&EventKind::InfusionStop {
+                rate: 1.0,
+                administration: DoseAdministration::Iv
+            }),
+            Some(5)
+        );
+        for observation in [
+            EventKind::Observation { value: 1.0 },
+            EventKind::left_censored(1.0),
+            EventKind::MissingObservation,
+            EventKind::ExcludedObservation {
+                value: None,
+                reason: "x".into(),
+            },
+        ] {
+            assert_eq!(priorities.for_event(&observation), Some(6));
+        }
+        // Rows that bind to no model action carry no order of their own.
+        for none in [
+            EventKind::SeriesEvent {
+                series: "s".into(),
+                value: None,
+                missing: None,
+            },
+            EventKind::CovariateValue {
+                covariate: "c".into(),
+                value: None,
+                missing: None,
+            },
+            EventKind::Reset {
+                compartments: vec![],
+            },
+            EventKind::OccasionSwitch { group: 0 },
+            EventKind::AnalysisProbe {
+                side: AnalysisProbeSide::Before,
+            },
+        ] {
+            assert_eq!(priorities.for_event(&none), None);
+        }
+    }
+
+    #[test]
+    fn code_maps_may_name_only_declared_levels_and_missing_states() {
+        let levels = strings(&["M", "F"]);
+        let missingness = MissingnessDeclaration::ExplicitStates {
+            states: strings(&["UNKNOWN"]),
+        };
+        validate_code_maps(
+            "ctx",
+            &map(&[("1", "M"), ("2", "F")]),
+            &map(&[("", "UNKNOWN")]),
+            &levels,
+            &missingness,
+        )
+        .unwrap();
+        assert!(message(validate_code_maps(
+            "ctx",
+            &map(&[("3", "X")]),
+            &map(&[]),
+            &levels,
+            &missingness
+        ))
+        .contains("ctx maps code '3' to undeclared level 'X'"));
+        assert!(message(validate_code_maps(
+            "ctx",
+            &map(&[]),
+            &map(&[("-", "LOST")]),
+            &levels,
+            &missingness
+        ))
+        .contains("ctx maps code '-' to undeclared missing state 'LOST'"));
+        assert!(message(validate_code_maps(
+            "ctx",
+            &map(&[]),
+            &map(&[("-", "UNKNOWN")]),
+            &levels,
+            &MissingnessDeclaration::Forbidden
+        ))
+        .contains("ctx maps code '-' to undeclared missing state 'UNKNOWN'"));
+        assert!(message(validate_code_maps(
+            "ctx",
+            &map(&[("?", "M")]),
+            &map(&[("?", "UNKNOWN")]),
+            &levels,
+            &missingness
+        ))
+        .contains("ctx maps code '?' to both a level and a missing state"));
+    }
+
+    #[test]
+    fn a_categorical_cell_is_a_mapped_level_a_declared_missing_state_or_an_error() {
+        let levels = strings(&["M", "F"]);
+        let cell = |raw: &str,
+                    level_codes: &BTreeMap<String, String>,
+                    missing: &BTreeMap<String, String>| {
+            categorical_cell("ctx", raw, level_codes, missing, &levels)
+        };
+        let none = map(&[]);
+        // With no level codes a cell must spell a declared level.
+        assert_eq!(cell("M", &none, &none).unwrap(), Ok("M".to_string()));
+        assert!(message(cell("X", &none, &none)).contains("ctx has undeclared code 'X'"));
+        assert!(message(cell("", &none, &none))
+            .contains("ctx cell is blank and no missing code declares its meaning"));
+        // With level codes, the code is translated and an unmapped one is refused.
+        let codes = map(&[("1", "M"), ("2", "F")]);
+        assert_eq!(cell("2", &codes, &none).unwrap(), Ok("F".to_string()));
+        assert!(message(cell("M", &codes, &none)).contains("ctx has unmapped code 'M'"));
+        // A missing code is checked first, so the blank cell can declare its meaning.
+        let missing = map(&[("", "UNKNOWN")]);
+        assert_eq!(
+            cell("", &codes, &missing).unwrap(),
+            Err("UNKNOWN".to_string())
+        );
+    }
+
+    fn series_binding(
+        value: DeclaredValueType,
+        missingness: MissingnessDeclaration,
+    ) -> SeriesColumnBinding {
+        SeriesColumnBinding {
+            column: "COL".into(),
+            declaration: SeriesDeclaration {
+                id: "s".into(),
+                value,
+                missingness,
+            },
+            level_codes: BTreeMap::new(),
+            missing_codes: BTreeMap::new(),
+            occurrence: None,
+            unit_conversion: None,
+        }
+    }
+
+    fn occurrence() -> BooleanStateMapping {
+        BooleanStateMapping {
+            true_values: strings(&["1"]),
+            false_values: strings(&["0"]),
+            blank_is_false: false,
+        }
+    }
+
+    #[test]
+    fn a_marker_series_binding_reads_only_an_occurrence_mapping() {
+        let mut marker =
+            series_binding(DeclaredValueType::Marker, MissingnessDeclaration::Forbidden);
+        assert!(message(marker.validate()).contains(
+            "series column 'COL' binds a marker series and requires only an occurrence mapping"
+        ));
+        marker.occurrence = Some(occurrence());
+        marker.validate().unwrap();
+        marker.level_codes = map(&[("1", "A")]);
+        assert!(message(marker.validate()).contains("requires only an occurrence mapping"));
+        marker.level_codes = BTreeMap::new();
+        // Only an occurrence row is an event.
+        assert_eq!(marker.parse(" 1 ").unwrap(), Some((None, None)));
+        assert_eq!(marker.parse("0").unwrap(), None);
+        assert!(message(marker.parse("2")).contains("unknown series column 'COL' boolean code '2'"));
+    }
+
+    #[test]
+    fn a_categorical_series_binding_translates_levels_and_declared_missing_codes() {
+        let value = DeclaredValueType::Categorical {
+            levels: strings(&["FED", "FASTED"]),
+        };
+        let missingness = MissingnessDeclaration::ExplicitStates {
+            states: strings(&["UNKNOWN"]),
+        };
+        let mut binding = series_binding(value, missingness);
+        binding.level_codes = map(&[("1", "FED"), ("0", "FASTED")]);
+        binding.missing_codes = map(&[("", "UNKNOWN")]);
+        binding.validate().unwrap();
+        assert_eq!(
+            binding.parse("1").unwrap(),
+            Some((Some(SeriesValue::Level("FED".into())), None))
+        );
+        assert_eq!(
+            binding.parse("").unwrap(),
+            Some((None, Some("UNKNOWN".to_string())))
+        );
+        assert!(message(binding.parse("7")).contains("series column 'COL' has unmapped code '7'"));
+        let mut with_occurrence = binding.clone();
+        with_occurrence.occurrence = Some(occurrence());
+        assert!(message(with_occurrence.validate())
+            .contains("binds a categorical series and cannot declare an occurrence mapping or unit conversion"));
+        let mut with_unit = binding;
+        with_unit.unit_conversion = Some(conversion("mg", "ug", 1000.0));
+        assert!(message(with_unit.validate())
+            .contains("cannot declare an occurrence mapping or unit conversion"));
+    }
+
+    #[test]
+    fn a_numeric_series_binding_converts_to_its_declared_unit() {
+        let value = DeclaredValueType::Numeric {
+            unit: "ug".into(),
+            lower: None,
+            upper: None,
+        };
+        let missingness = MissingnessDeclaration::ExplicitStates {
+            states: strings(&["NA"]),
+        };
+        let mut binding = series_binding(value, missingness);
+        assert!(message(binding.validate())
+            .contains("binds a numeric series and requires a unit conversion"));
+        binding.unit_conversion = Some(conversion("mg", "mg", 1.0));
+        assert!(message(binding.validate())
+            .contains("conversion canonical unit must equal the declared unit 'ug'"));
+        binding.unit_conversion = Some(conversion("mg", "ug", 1000.0));
+        binding.missing_codes = map(&[("-", "NA")]);
+        binding.validate().unwrap();
+        assert_eq!(
+            binding.parse("2.5").unwrap(),
+            Some((Some(SeriesValue::Number(2500.0)), None))
+        );
+        assert_eq!(
+            binding.parse("-").unwrap(),
+            Some((None, Some("NA".to_string())))
+        );
+        assert!(binding.parse("not a number").is_err());
+        let mut with_levels = binding.clone();
+        with_levels.level_codes = map(&[("1", "A")]);
+        assert!(message(with_levels.validate())
+            .contains("cannot declare an occurrence mapping or level codes"));
+        let mut with_occurrence = binding;
+        with_occurrence.occurrence = Some(occurrence());
+        assert!(message(with_occurrence.validate())
+            .contains("cannot declare an occurrence mapping or level codes"));
+    }
+
+    #[test]
+    fn a_dose_tag_column_reads_a_declared_level_or_missing_state() {
+        let binding = DoseTagColumnBinding {
+            column: "FORM".into(),
+            declaration: DoseTagDeclaration {
+                id: "form".into(),
+                levels: strings(&["TAB", "SOL"]),
+                missingness: MissingnessDeclaration::ExplicitStates {
+                    states: strings(&["UNRECORDED"]),
+                },
+            },
+            level_codes: map(&[("T", "TAB"), ("S", "SOL")]),
+            missing_codes: map(&[("", "UNRECORDED")]),
+        };
+        binding.validate().unwrap();
+        assert_eq!(
+            binding.parse(" T ").unwrap(),
+            DoseTagValue::Level("TAB".into())
+        );
+        assert_eq!(
+            binding.parse("").unwrap(),
+            DoseTagValue::Missing {
+                missing: "UNRECORDED".into()
+            }
+        );
+        assert!(
+            message(binding.parse("X")).contains("dose tag column 'FORM' has unmapped code 'X'")
+        );
+        let mut bad = binding;
+        bad.level_codes.insert("P".into(), "PATCH".into());
+        assert!(message(bad.validate())
+            .contains("dose tag column 'FORM' maps code 'P' to undeclared level 'PATCH'"));
+    }
+
+    fn covariate_binding(
+        value: DeclaredValueType,
+        missingness: MissingnessDeclaration,
+    ) -> CovariateColumnBinding {
+        CovariateColumnBinding {
+            column: "WT".into(),
+            declaration: CovariateDeclaration {
+                id: "wt".into(),
+                value,
+                missingness,
+            },
+            missing_codes: BTreeMap::new(),
+            unit_conversion: None,
+            level_codes: BTreeMap::new(),
+        }
+    }
+
+    #[test]
+    fn a_numeric_covariate_binding_requires_a_conversion_to_its_declared_unit() {
+        let value = DeclaredValueType::Numeric {
+            unit: "kg".into(),
+            lower: None,
+            upper: None,
+        };
+        let mut binding = covariate_binding(
+            value,
+            MissingnessDeclaration::ExplicitStates {
+                states: strings(&["NA"]),
+            },
+        );
+        assert!(message(binding.validate()).contains(
+            "covariate column 'WT' binds a numeric covariate and requires a unit conversion"
+        ));
+        binding.unit_conversion = Some(conversion("g", "g", 1.0));
+        assert!(message(binding.validate())
+            .contains("conversion canonical unit must equal the declared unit 'kg'"));
+        binding.unit_conversion = Some(conversion("g", "kg", 0.001));
+        binding.level_codes = map(&[("1", "A")]);
+        assert!(message(binding.validate())
+            .contains("binds a numeric covariate and cannot declare level codes"));
+        binding.level_codes = BTreeMap::new();
+        binding.missing_codes = map(&[("", "NA")]);
+        binding.validate().unwrap();
+        // 70000 g is 70 kg.
+        let (value, missing) = binding.parse("70000").unwrap();
+        assert!(matches!(value, Some(SeriesValue::Number(x)) if (x - 70.0).abs() < 1e-12));
+        assert_eq!(missing, None);
+        assert_eq!(binding.parse("").unwrap(), (None, Some("NA".to_string())));
+    }
+
+    #[test]
+    fn a_categorical_covariate_binding_maps_codes_and_forbids_a_unit_conversion() {
+        let value = DeclaredValueType::Categorical {
+            levels: strings(&["M", "F"]),
+        };
+        let mut binding = covariate_binding(value, MissingnessDeclaration::Forbidden);
+        binding.level_codes = map(&[("1", "M"), ("2", "F")]);
+        binding.validate().unwrap();
+        assert_eq!(
+            binding.parse("2").unwrap(),
+            (Some(SeriesValue::Level("F".into())), None)
+        );
+        assert!(message(binding.parse("3")).contains("covariate column 'WT' has unmapped code '3'"));
+        assert!(message(binding.parse("")).contains(
+            "covariate column 'WT' cell is blank and no missing code declares its meaning"
+        ));
+        let mut with_unit = binding;
+        with_unit.unit_conversion = Some(conversion("g", "kg", 0.001));
+        assert!(message(with_unit.validate())
+            .contains("binds a categorical covariate and cannot declare a unit conversion"));
+        let marker =
+            covariate_binding(DeclaredValueType::Marker, MissingnessDeclaration::Forbidden);
+        assert!(message(marker.validate())
+            .contains("declares a marker covariate, which has no legal binding"));
+    }
 }

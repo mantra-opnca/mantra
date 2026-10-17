@@ -749,4 +749,676 @@ mod tests {
             "{error}"
         );
     }
+
+    // ---- the rejection each declaration rule owns, by message (issue #174) ----------------------
+
+    fn numeric(unit: &str, lower: Option<f64>, upper: Option<f64>) -> DeclaredValueType {
+        DeclaredValueType::Numeric {
+            unit: unit.into(),
+            lower,
+            upper,
+        }
+    }
+
+    fn explicit(states: &[&str]) -> MissingnessDeclaration {
+        MissingnessDeclaration::ExplicitStates {
+            states: states.iter().map(|s| s.to_string()).collect(),
+        }
+    }
+
+    fn series(
+        id: &str,
+        value: DeclaredValueType,
+        missingness: MissingnessDeclaration,
+    ) -> SeriesDeclaration {
+        SeriesDeclaration {
+            id: id.into(),
+            value,
+            missingness,
+        }
+    }
+
+    fn rejection(declarations: &EventDeclarations) -> String {
+        declarations.validate().unwrap_err().to_string()
+    }
+
+    #[test]
+    fn missingness_declarations_say_which_states_they_admit() {
+        assert!(!MissingnessDeclaration::Forbidden.allows_missing());
+        assert!(explicit(&["NA"]).allows_missing());
+        assert!(!MissingnessDeclaration::Forbidden.admits("NA"));
+        assert!(explicit(&["NA", "REFUSED"]).admits("REFUSED"));
+        assert!(!explicit(&["NA"]).admits("na"));
+    }
+
+    #[test]
+    fn declared_summary_and_dose_tag_values_expose_their_content() {
+        assert_eq!(SummaryStatisticValue::Number(2.5).number(), Some(2.5));
+        let missing = SummaryStatisticValue::Missing {
+            missing: "NR".into(),
+        };
+        assert_eq!(missing.number(), None);
+        // A level and a missing state of the same spelling never collide in a grouping key.
+        let level = DoseTagValue::Level("A".into());
+        let absent = DoseTagValue::Missing {
+            missing: "A".into(),
+        };
+        assert_eq!(level.key(), "level:A");
+        assert_eq!(absent.key(), "missing:A");
+        assert_ne!(level.key(), absent.key());
+    }
+
+    #[test]
+    fn declarations_are_looked_up_by_id_and_report_whether_any_exist() {
+        assert!(EventDeclarations::default().is_empty());
+        let declarations = EventDeclarations {
+            series: vec![series(
+                "meal",
+                DeclaredValueType::Marker,
+                MissingnessDeclaration::Forbidden,
+            )],
+            dose_tags: vec![DoseTagDeclaration {
+                id: "form".into(),
+                levels: vec!["TAB".into()],
+                missingness: MissingnessDeclaration::Forbidden,
+            }],
+            summary_statistics: vec![SummaryStatisticDeclaration {
+                id: "n".into(),
+                value: numeric("1", Some(1.0), None),
+                missingness: MissingnessDeclaration::Forbidden,
+            }],
+            covariates: vec![categorical_covariate()],
+        };
+        assert!(!declarations.is_empty());
+        assert!(declarations.series("meal").is_some() && declarations.series("form").is_none());
+        assert!(declarations.dose_tag("form").is_some() && declarations.dose_tag("meal").is_none());
+        assert!(
+            declarations.summary_statistic("n").is_some()
+                && declarations.summary_statistic("sex").is_none()
+        );
+        assert!(declarations.covariate("sex").is_some() && declarations.covariate("n").is_none());
+        // Each kind alone makes the set non-empty.
+        for single in [
+            EventDeclarations {
+                series: declarations.series.clone(),
+                ..Default::default()
+            },
+            EventDeclarations {
+                dose_tags: declarations.dose_tags.clone(),
+                ..Default::default()
+            },
+            EventDeclarations {
+                summary_statistics: declarations.summary_statistics.clone(),
+                ..Default::default()
+            },
+            EventDeclarations {
+                covariates: declarations.covariates.clone(),
+                ..Default::default()
+            },
+        ] {
+            assert!(!single.is_empty());
+        }
+        declarations.validate().unwrap();
+    }
+
+    #[test]
+    fn series_declarations_are_rejected_for_each_malformed_shape() {
+        let with = |declaration| EventDeclarations {
+            series: vec![declaration],
+            ..Default::default()
+        };
+        let m = rejection(&with(series(
+            "",
+            DeclaredValueType::Marker,
+            MissingnessDeclaration::Forbidden,
+        )));
+        assert!(
+            m.contains("series id '' must be nonempty and unique"),
+            "{m}"
+        );
+        let duplicate = EventDeclarations {
+            series: vec![
+                series(
+                    "a",
+                    DeclaredValueType::Marker,
+                    MissingnessDeclaration::Forbidden,
+                ),
+                series(
+                    "a",
+                    DeclaredValueType::Marker,
+                    MissingnessDeclaration::Forbidden,
+                ),
+            ],
+            ..Default::default()
+        };
+        assert!(rejection(&duplicate).contains("series id 'a' must be nonempty and unique"));
+        let marker_with_missing = with(series("a", DeclaredValueType::Marker, explicit(&["NA"])));
+        assert!(rejection(&marker_with_missing)
+            .contains("marker series and carries no value, so its missingness must be forbidden"));
+        let no_levels = with(series(
+            "a",
+            DeclaredValueType::Categorical { levels: vec![] },
+            MissingnessDeclaration::Forbidden,
+        ));
+        assert!(rejection(&no_levels).contains("series 'a' levels cannot be empty"));
+        let collision = with(series(
+            "a",
+            DeclaredValueType::Categorical {
+                levels: vec!["X".into(), "Y".into()],
+            },
+            explicit(&["Y"]),
+        ));
+        assert!(rejection(&collision).contains("missing state 'Y' collides with a declared level"));
+        let bad_states = with(series("a", numeric("mg", None, None), explicit(&[])));
+        assert!(rejection(&bad_states).contains("series 'a' missing states cannot be empty"));
+    }
+
+    #[test]
+    fn numeric_declarations_need_a_unit_finite_bounds_and_an_ordered_interval() {
+        let covariate = |value| EventDeclarations {
+            covariates: vec![CovariateDeclaration {
+                id: "wt".into(),
+                value,
+                missingness: MissingnessDeclaration::Forbidden,
+            }],
+            ..Default::default()
+        };
+        assert!(rejection(&covariate(numeric("  ", None, None)))
+            .contains("covariate 'wt' numeric unit cannot be empty"));
+        assert!(rejection(&covariate(numeric("kg", Some(f64::NAN), None)))
+            .contains("numeric bounds must be finite"));
+        assert!(
+            rejection(&covariate(numeric("kg", None, Some(f64::INFINITY))))
+                .contains("numeric bounds must be finite")
+        );
+        for (lower, upper) in [(10.0, 10.0), (10.0, 5.0)] {
+            assert!(
+                rejection(&covariate(numeric("kg", Some(lower), Some(upper))))
+                    .contains("numeric lower bound must be below its upper bound")
+            );
+        }
+        covariate(numeric("kg", Some(1.0), Some(300.0)))
+            .validate()
+            .unwrap();
+        covariate(numeric("kg", Some(1.0), None))
+            .validate()
+            .unwrap();
+    }
+
+    #[test]
+    fn dose_tag_summary_and_covariate_declarations_are_rejected_for_each_malformed_shape() {
+        let tag = |id: &str, levels: &[&str], missingness| DoseTagDeclaration {
+            id: id.into(),
+            levels: levels.iter().map(|s| s.to_string()).collect(),
+            missingness,
+        };
+        let with_tags = |tags| EventDeclarations {
+            dose_tags: tags,
+            ..Default::default()
+        };
+        assert!(rejection(&with_tags(vec![tag(
+            " ",
+            &["A"],
+            MissingnessDeclaration::Forbidden
+        )]))
+        .contains("dose tag id ' ' must be nonempty and unique"));
+        assert!(rejection(&with_tags(vec![
+            tag("f", &["A"], MissingnessDeclaration::Forbidden),
+            tag("f", &["B"], MissingnessDeclaration::Forbidden),
+        ]))
+        .contains("dose tag id 'f' must be nonempty and unique"));
+        assert!(rejection(&with_tags(vec![tag(
+            "f",
+            &["A", "A"],
+            MissingnessDeclaration::Forbidden
+        )]))
+        .contains("dose tag 'f' levels contain duplicate label 'A'"));
+        assert!(rejection(&with_tags(vec![tag(
+            "f",
+            &["A", " "],
+            MissingnessDeclaration::Forbidden
+        )]))
+        .contains("dose tag 'f' levels cannot contain an empty label"));
+        assert!(
+            rejection(&with_tags(vec![tag("f", &["A"], explicit(&["A"]))]))
+                .contains("dose tag 'f' missing state 'A' collides with a declared level")
+        );
+
+        let statistic = |id: &str, value| SummaryStatisticDeclaration {
+            id: id.into(),
+            value,
+            missingness: MissingnessDeclaration::Forbidden,
+        };
+        let with_stats = |stats| EventDeclarations {
+            summary_statistics: stats,
+            ..Default::default()
+        };
+        assert!(
+            rejection(&with_stats(vec![statistic("", numeric("1", None, None))]))
+                .contains("summary statistic id '' must be nonempty and unique")
+        );
+        assert!(rejection(&with_stats(vec![
+            statistic("n", numeric("1", None, None)),
+            statistic("n", numeric("1", None, None)),
+        ]))
+        .contains("summary statistic id 'n' must be nonempty and unique"));
+        for value in [
+            DeclaredValueType::Marker,
+            DeclaredValueType::Categorical {
+                levels: vec!["A".into()],
+            },
+        ] {
+            assert!(rejection(&with_stats(vec![statistic("n", value)]))
+                .contains("summary statistic 'n' must be numeric"));
+        }
+
+        let covariate = |id: &str, value, missingness| CovariateDeclaration {
+            id: id.into(),
+            value,
+            missingness,
+        };
+        let with_covariates = |covariates| EventDeclarations {
+            covariates,
+            ..Default::default()
+        };
+        assert!(rejection(&with_covariates(vec![covariate(
+            "",
+            numeric("kg", None, None),
+            MissingnessDeclaration::Forbidden
+        )]))
+        .contains("covariate id '' must be nonempty and unique"));
+        assert!(rejection(&with_covariates(vec![
+            covariate(
+                "w",
+                numeric("kg", None, None),
+                MissingnessDeclaration::Forbidden
+            ),
+            covariate(
+                "w",
+                numeric("kg", None, None),
+                MissingnessDeclaration::Forbidden
+            ),
+        ]))
+        .contains("covariate id 'w' must be nonempty and unique"));
+        assert!(rejection(&with_covariates(vec![covariate(
+            "sex",
+            DeclaredValueType::Categorical { levels: vec![] },
+            MissingnessDeclaration::Forbidden
+        )]))
+        .contains("covariate 'sex' levels cannot be empty"));
+        assert!(rejection(&with_covariates(vec![covariate(
+            "sex",
+            DeclaredValueType::Categorical {
+                levels: vec!["M".into(), "F".into()]
+            },
+            explicit(&["F"])
+        )]))
+        .contains("covariate 'sex' missing state 'F' collides with a declared level"));
+    }
+
+    fn weight_and_sex() -> EventDeclarations {
+        EventDeclarations {
+            covariates: vec![
+                CovariateDeclaration {
+                    id: "wt".into(),
+                    value: numeric("kg", Some(1.0), Some(300.0)),
+                    missingness: explicit(&["UNKNOWN"]),
+                },
+                CovariateDeclaration {
+                    id: "sex".into(),
+                    value: DeclaredValueType::Categorical {
+                        levels: vec!["M".into(), "F".into()],
+                    },
+                    missingness: MissingnessDeclaration::Forbidden,
+                },
+            ],
+            ..Default::default()
+        }
+    }
+
+    fn covariate_error(
+        declarations: &EventDeclarations,
+        id: &str,
+        value: Option<SeriesValue>,
+        missing: Option<&str>,
+    ) -> String {
+        declarations
+            .validate_covariate_record(id, value.as_ref(), missing)
+            .unwrap_err()
+            .to_string()
+    }
+
+    #[test]
+    fn covariate_records_are_checked_against_their_declaration() {
+        let d = weight_and_sex();
+        let number = |x| Some(SeriesValue::Number(x));
+        assert!(d
+            .validate_covariate_record("wt", number(70.0).as_ref(), None)
+            .is_ok());
+        assert!(d
+            .validate_covariate_record("wt", None, Some("UNKNOWN"))
+            .is_ok());
+        // Both bounds are inclusive.
+        assert!(d
+            .validate_covariate_record("wt", number(1.0).as_ref(), None)
+            .is_ok());
+        assert!(d
+            .validate_covariate_record("wt", number(300.0).as_ref(), None)
+            .is_ok());
+        assert!(covariate_error(&d, "age", number(1.0), None)
+            .contains("references undeclared covariate 'age'"));
+        assert!(covariate_error(&d, "wt", number(1.0), Some("UNKNOWN"))
+            .contains("cannot carry both a value and a missing state"));
+        assert!(covariate_error(&d, "wt", None, None)
+            .contains("requires a value or an explicit declared missing state"));
+        assert!(covariate_error(&d, "wt", None, Some("LOST"))
+            .contains("has undeclared missing state 'LOST'"));
+        // Missingness is per declaration: sex forbids every missing state.
+        assert!(covariate_error(&d, "sex", None, Some("UNKNOWN"))
+            .contains("has undeclared missing state 'UNKNOWN'"));
+        assert!(
+            covariate_error(&d, "wt", Some(SeriesValue::Level("heavy".into())), None)
+                .contains("is numeric and requires a number")
+        );
+        assert!(covariate_error(&d, "wt", number(f64::NAN), None).contains("must be finite"));
+        for x in [0.99, 300.5] {
+            assert!(covariate_error(&d, "wt", number(x), None)
+                .contains("lies outside its declared bounds"));
+        }
+    }
+
+    #[test]
+    fn a_marker_covariate_record_is_refused_even_if_a_declaration_slipped_through() {
+        // `validate` rejects the declaration; the record check is the second wall.
+        let d = EventDeclarations {
+            covariates: vec![CovariateDeclaration {
+                id: "flag".into(),
+                value: DeclaredValueType::Marker,
+                missingness: MissingnessDeclaration::Forbidden,
+            }],
+            ..Default::default()
+        };
+        assert!(
+            covariate_error(&d, "flag", Some(SeriesValue::Number(1.0)), None)
+                .contains("covariate 'flag' is not numeric or categorical")
+        );
+    }
+
+    #[test]
+    fn a_covariate_is_resolved_by_exactly_one_record_per_subject() {
+        let d = weight_and_sex();
+        let counts = |wt: Option<usize>, sex: Option<usize>| {
+            let mut counts = std::collections::BTreeMap::new();
+            if let Some(n) = wt {
+                counts.insert("wt".to_string(), n);
+            }
+            if let Some(n) = sex {
+                counts.insert("sex".to_string(), n);
+            }
+            counts
+        };
+        d.validate_covariates_resolved_once("s1", &counts(Some(1), Some(1)))
+            .unwrap();
+        let none = d
+            .validate_covariates_resolved_once("s1", &counts(None, Some(1)))
+            .unwrap_err()
+            .to_string();
+        assert!(
+            none.contains("subject s1 has no value for declared covariate 'wt'")
+                && none.contains("absence is never read as missing"),
+            "{none}"
+        );
+        let two = d
+            .validate_covariates_resolved_once("s2", &counts(Some(1), Some(2)))
+            .unwrap_err()
+            .to_string();
+        assert!(
+            two.contains("subject s2 carries 2 values for declared covariate 'sex'"),
+            "{two}"
+        );
+        // A declared count of zero is the same as an absent key.
+        assert!(d
+            .validate_covariates_resolved_once("s3", &counts(Some(0), Some(1)))
+            .is_err());
+    }
+
+    fn summaries() -> EventDeclarations {
+        EventDeclarations {
+            summary_statistics: vec![
+                SummaryStatisticDeclaration {
+                    id: "n".into(),
+                    value: numeric("1", Some(1.0), None),
+                    missingness: MissingnessDeclaration::Forbidden,
+                },
+                SummaryStatisticDeclaration {
+                    id: "sd".into(),
+                    value: numeric("mg/L", Some(0.0), Some(100.0)),
+                    missingness: explicit(&["NR"]),
+                },
+            ],
+            ..Default::default()
+        }
+    }
+
+    fn statistics(entries: &[(&str, SummaryStatisticValue)]) -> String {
+        let map = entries
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.clone()))
+            .collect();
+        summaries()
+            .validate_summary_statistics(&map)
+            .unwrap_err()
+            .to_string()
+    }
+
+    #[test]
+    fn aggregate_summary_statistics_are_exactly_the_declared_ones() {
+        use SummaryStatisticValue::{Missing, Number};
+        let ok = [
+            ("n", Number(12.0)),
+            (
+                "sd",
+                Missing {
+                    missing: "NR".into(),
+                },
+            ),
+        ]
+        .into_iter()
+        .map(|(k, v)| (k.to_string(), v))
+        .collect();
+        summaries().validate_summary_statistics(&ok).unwrap();
+        assert!(statistics(&[
+            ("n", Number(12.0)),
+            ("sd", Number(1.0)),
+            ("se", Number(1.0))
+        ])
+        .contains("undeclared summary statistic 'se'"));
+        assert!(statistics(&[("n", Number(12.0))])
+            .contains("lacks declared summary statistic 'sd'; absence is never read as missing"));
+        assert!(statistics(&[
+            ("n", Number(12.0)),
+            (
+                "sd",
+                Missing {
+                    missing: "LOST".into()
+                }
+            )
+        ])
+        .contains("summary statistic 'sd' has undeclared missing state 'LOST'"));
+        // The forbidding declaration admits no state at all.
+        assert!(statistics(&[
+            (
+                "n",
+                Missing {
+                    missing: "NR".into()
+                }
+            ),
+            ("sd", Number(1.0))
+        ])
+        .contains("summary statistic 'n' has undeclared missing state 'NR'"));
+        assert!(
+            statistics(&[("n", Number(f64::INFINITY)), ("sd", Number(1.0))])
+                .contains("summary statistic 'n' value must be finite")
+        );
+        for (key, x) in [("n", 0.5), ("sd", 100.5), ("sd", -0.1)] {
+            let other = if key == "n" {
+                ("sd", Number(1.0))
+            } else {
+                ("n", Number(5.0))
+            };
+            let error = statistics(&[(key, Number(x)), other]);
+            assert!(
+                error.contains(&format!(
+                    "summary statistic '{key}' value {x} lies outside its declared bounds"
+                )),
+                "{error}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_non_numeric_summary_declaration_is_refused_at_the_value_check_too() {
+        let d = EventDeclarations {
+            summary_statistics: vec![SummaryStatisticDeclaration {
+                id: "arm".into(),
+                value: DeclaredValueType::Marker,
+                missingness: MissingnessDeclaration::Forbidden,
+            }],
+            ..Default::default()
+        };
+        let map = [("arm".to_string(), SummaryStatisticValue::Number(1.0))]
+            .into_iter()
+            .collect();
+        let error = d.validate_summary_statistics(&map).unwrap_err().to_string();
+        assert!(
+            error.contains("summary statistic 'arm' is not numeric"),
+            "{error}"
+        );
+    }
+
+    fn series_declarations() -> EventDeclarations {
+        EventDeclarations {
+            series: vec![
+                series(
+                    "meal",
+                    DeclaredValueType::Marker,
+                    MissingnessDeclaration::Forbidden,
+                ),
+                series(
+                    "state",
+                    DeclaredValueType::Categorical {
+                        levels: vec!["FED".into(), "FASTED".into()],
+                    },
+                    explicit(&["UNKNOWN"]),
+                ),
+                series(
+                    "glucose",
+                    numeric("mmol/L", Some(0.0), Some(40.0)),
+                    explicit(&["HEMOLYZED"]),
+                ),
+            ],
+            ..Default::default()
+        }
+    }
+
+    fn series_error(id: &str, value: Option<SeriesValue>, missing: Option<&str>) -> String {
+        series_declarations()
+            .validate_series_record(id, value.as_ref(), missing)
+            .unwrap_err()
+            .to_string()
+    }
+
+    #[test]
+    fn series_records_are_checked_against_their_declaration() {
+        let d = series_declarations();
+        let level = |s: &str| Some(SeriesValue::Level(s.into()));
+        let number = |x| Some(SeriesValue::Number(x));
+        d.validate_series_record("meal", None, None).unwrap();
+        d.validate_series_record("state", level("FED").as_ref(), None)
+            .unwrap();
+        d.validate_series_record("state", None, Some("UNKNOWN"))
+            .unwrap();
+        d.validate_series_record("glucose", number(5.5).as_ref(), None)
+            .unwrap();
+        d.validate_series_record("glucose", number(0.0).as_ref(), None)
+            .unwrap();
+        d.validate_series_record("glucose", number(40.0).as_ref(), None)
+            .unwrap();
+        assert!(series_error("snack", None, None)
+            .contains("series event references undeclared series 'snack'"));
+        assert!(series_error("glucose", number(5.0), Some("HEMOLYZED"))
+            .contains("cannot carry both a value and a missing state"));
+        // A marker carries nothing: neither a value nor a missing state.
+        assert!(series_error("meal", number(1.0), None)
+            .contains("series 'meal' event is a marker and cannot carry a value or missing state"));
+        assert!(series_error("meal", None, Some("UNKNOWN"))
+            .contains("is a marker and cannot carry a value or missing state"));
+        assert!(series_error("glucose", None, None)
+            .contains("requires a value or an explicit declared missing state"));
+        assert!(series_error("glucose", None, Some("LOST"))
+            .contains("series 'glucose' event has undeclared missing state 'LOST'"));
+        assert!(series_error("state", level("SNACKING"), None)
+            .contains("has undeclared level 'SNACKING'"));
+        assert!(series_error("state", number(1.0), None)
+            .contains("is categorical and requires a string level"));
+        assert!(series_error("glucose", level("high"), None)
+            .contains("is numeric and requires a number"));
+        assert!(series_error("glucose", number(f64::NAN), None)
+            .contains("numeric value must be finite"));
+        for x in [-0.5, 40.5] {
+            assert!(series_error("glucose", number(x), None)
+                .contains("lies outside its declared bounds"));
+        }
+    }
+
+    #[test]
+    fn dose_tags_are_exactly_the_declared_ones_each_a_level_or_a_declared_missing_state() {
+        let d = EventDeclarations {
+            dose_tags: vec![
+                DoseTagDeclaration {
+                    id: "form".into(),
+                    levels: vec!["TAB".into(), "SOL".into()],
+                    missingness: MissingnessDeclaration::Forbidden,
+                },
+                DoseTagDeclaration {
+                    id: "meal".into(),
+                    levels: vec!["FED".into()],
+                    missingness: explicit(&["UNRECORDED"]),
+                },
+            ],
+            ..Default::default()
+        };
+        let tags = |entries: &[(&str, DoseTagValue)]| {
+            entries
+                .iter()
+                .map(|(k, v)| (k.to_string(), v.clone()))
+                .collect::<std::collections::BTreeMap<_, _>>()
+        };
+        let level = |s: &str| DoseTagValue::Level(s.into());
+        let missing = |s: &str| DoseTagValue::Missing { missing: s.into() };
+        d.validate_dose_tags(&tags(&[
+            ("form", level("TAB")),
+            ("meal", missing("UNRECORDED")),
+        ]))
+        .unwrap();
+        let error = |entries: &[(&str, DoseTagValue)]| {
+            d.validate_dose_tags(&tags(entries))
+                .unwrap_err()
+                .to_string()
+        };
+        assert!(error(&[
+            ("form", level("TAB")),
+            ("meal", level("FED")),
+            ("x", level("y"))
+        ])
+        .contains("dose carries undeclared tag 'x'"));
+        assert!(error(&[("form", level("TAB"))])
+            .contains("dose lacks declared tag 'meal'; absence is never read as missing"));
+        assert!(error(&[("form", level("PATCH")), ("meal", level("FED"))])
+            .contains("dose tag 'form' has undeclared level 'PATCH'"));
+        assert!(
+            error(&[("form", missing("UNRECORDED")), ("meal", level("FED"))])
+                .contains("dose tag 'form' has undeclared missing state 'UNRECORDED'")
+        );
+    }
 }

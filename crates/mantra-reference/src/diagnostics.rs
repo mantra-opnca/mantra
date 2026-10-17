@@ -543,4 +543,125 @@ mod tests {
         assert!((dot1 - 1.0).abs() < 1e-10);
         assert!(cross.abs() < 1e-10);
     }
+
+    // ---- generalized-residual oracles against textbook closed forms (issue #174) --------------
+
+    #[test]
+    fn unit_deviances_equal_their_textbook_closed_forms() {
+        let ln = f64::ln;
+        // Poisson(mu): 2 (y ln(y/mu) - (y - mu)); at y = 0 the log term is the limit 0, so it is 2 mu.
+        assert!(
+            (reference_poisson_unit_deviance(3.0, 2.0) - 2.0 * (3.0 * ln(1.5) - 1.0)).abs() < 1e-14
+        );
+        assert_eq!(reference_poisson_unit_deviance(0.0, 1.5), 3.0);
+        assert_eq!(reference_poisson_unit_deviance(2.0, 2.0), 0.0);
+        // Bernoulli(p): -2 ln p for y = 1, -2 ln(1 - p) for y = 0.
+        assert!((reference_bernoulli_unit_deviance(1.0, 0.8) + 2.0 * ln(0.8)).abs() < 1e-15);
+        assert!((reference_bernoulli_unit_deviance(0.0, 0.8) + 2.0 * ln(0.2)).abs() < 1e-15);
+        // Binomial(10, 1/2) at y = 3: 2 (3 ln(3/5) + 7 ln(7/5)); the boundary y = n drops the second term.
+        let binomial = reference_binomial_unit_deviance(3.0, 10.0, 0.5);
+        assert!((binomial - 2.0 * (3.0 * ln(0.6) + 7.0 * ln(1.4))).abs() < 1e-14);
+        assert!(
+            (reference_binomial_unit_deviance(10.0, 10.0, 0.5) - 2.0 * 10.0 * ln(2.0)).abs()
+                < 1e-14
+        );
+        // Negative binomial (mu = 2, phi = 3): y = 4 gives 2 (4 ln 2 - 7 ln(7/5)); y = 0 gives
+        // -2 phi ln(phi / (mu + phi)).
+        let nb = reference_negative_binomial_unit_deviance(4.0, 2.0, 3.0);
+        assert!((nb - 2.0 * (4.0 * ln(2.0) - 7.0 * ln(1.4))).abs() < 1e-14);
+        let nb0 = reference_negative_binomial_unit_deviance(0.0, 2.0, 3.0);
+        assert!((nb0 + 6.0 * ln(0.6)).abs() < 1e-14);
+        // Gamma (mu = 1, alpha = 3) at y = 2: 2 * 3 * ((2 - 1)/1 - ln 2).
+        assert!(
+            (reference_gamma_unit_deviance(2.0, 1.0, 3.0) - 6.0 * (1.0 - ln(2.0))).abs() < 1e-14
+        );
+        // Normal: the squared standardized residual.
+        assert_eq!(reference_normal_unit_deviance(3.0, 1.0, 2.0), 1.0);
+        // Cauchy: z = 2 gives (2 ln 5, 2 ln 2).
+        let (deviance, twice_kl) = reference_cauchy_unit_deviance_and_twice_kl(5.0, 1.0, 2.0);
+        assert!((deviance - 2.0 * ln(5.0)).abs() < 1e-14);
+        assert!((twice_kl - 2.0 * ln(2.0)).abs() < 1e-14);
+    }
+
+    #[test]
+    fn poisson_pmf_pit_interval_and_kl_follow_their_sums() {
+        use mantra_model::DistributionFamily::Poisson;
+        // Poisson(2): P(k) = e^-2 2^k / k!  ->  e^-2 (1, 2, 2, 4/3).
+        let e2 = (-2.0f64).exp();
+        let pmf = reference_pmf(Poisson, &[2.0], 0, 3).unwrap();
+        for (value, expected) in pmf.iter().zip([1.0, 2.0, 2.0, 4.0 / 3.0]) {
+            assert!((value - e2 * expected).abs() < 1e-15, "{pmf:?}");
+        }
+        // F(1) = 3 e^-2 and F(2) = 5 e^-2: the PIT interval of y = 2 is (F(1), F(2)).
+        let (lower, upper) = reference_discrete_pit_interval(Poisson, &[2.0], 0, 2).unwrap();
+        assert!((lower - 3.0 * e2).abs() < 1e-15 && (upper - 5.0 * e2).abs() < 1e-15);
+        // Below the support's start nothing has accumulated.
+        assert_eq!(
+            reference_discrete_pit_interval(Poisson, &[2.0], 0, -1),
+            Ok((0.0, 0.0))
+        );
+        // KL(Poisson(2) || Poisson(3)) = 2 ln(2/3) - 2 + 3, summed far enough into the tail.
+        let kl = reference_discrete_kl(Poisson, &[2.0], &[3.0], 0, 80).unwrap();
+        assert!(
+            (kl - (2.0 * (2.0f64 / 3.0).ln() + 1.0)).abs() < 1e-12,
+            "{kl}"
+        );
+        // A value outside the support is the density oracle's error, not a zero mass.
+        assert!(reference_pmf(Poisson, &[2.0], -1, 1).is_err());
+        assert!(reference_discrete_kl(Poisson, &[2.0], &[3.0], -1, 5).is_err());
+    }
+
+    #[test]
+    fn randomized_pit_score_inverts_the_normal_cdf() {
+        // u = 1/2 -> 0; u = 0.975 -> the 97.5% normal quantile; draw interpolates linearly in (lower, upper).
+        assert!(reference_randomized_pit_score(0.2, 0.8, 0.5).abs() < 1e-12);
+        let z = reference_randomized_pit_score(0.95, 1.0, 0.5);
+        assert!((z - 1.959_963_984_540_054).abs() < 1e-9, "{z}");
+        let z = reference_randomized_pit_score(0.0, 0.05, 0.5);
+        assert!((z + 1.959_963_984_540_054).abs() < 1e-9, "{z}");
+    }
+
+    #[test]
+    fn shrinkage_is_one_minus_the_ratio_of_spread_to_the_population_value() {
+        // ebes -1, 0, 1: sample variance 1 (n - 1 denominator); omega variance 4 -> SD 1 - 1/2, variance 1 - 1/4.
+        let (sd, var) = reference_shrinkage(&[-1.0, 0.0, 1.0], 4.0);
+        assert!((sd - 0.5).abs() < 1e-15 && (var - 0.75).abs() < 1e-15);
+        // A zero population variance has no ratio: reported as zero shrinkage, never NaN.
+        assert_eq!(reference_shrinkage(&[-1.0, 0.0, 1.0], 0.0), (0.0, 0.0));
+        // One EBE has no spread at all: complete shrinkage.
+        assert_eq!(reference_shrinkage(&[0.3], 1.0), (1.0, 1.0));
+    }
+
+    #[test]
+    fn jacobi_refuses_a_ragged_matrix() {
+        let error = jacobi_eigenvalues_and_vectors(&[vec![1.0, 0.0], vec![0.0]]).unwrap_err();
+        assert_eq!(error, "jacobi: matrix with 2 rows is not square");
+    }
+
+    #[test]
+    fn cwres_of_no_observations_is_empty_and_correlated_residuals_are_decorrelated() {
+        assert_eq!(
+            reference_cwres_via_eigendecomposition(&[], &[], &[], &[], &[], &[]),
+            Ok(vec![])
+        );
+        // One effect with J = (1, 1)^T, omega = 1, sigma^2 = (1, 1): V = [[2, 1], [1, 2]] with
+        // V^-1/2 = (1/2)[[a + b, a - b], [a - b, a + b]], a = 1/sqrt(3), b = 1 (eigenvalues 3 and 1).
+        // The residual r = y - ipred + J eta_hat = (1, 2) + 0 gives CWRES = V^-1/2 r.
+        let cwres = reference_cwres_via_eigendecomposition(
+            &[1.0, 2.0],
+            &[0.0, 0.0],
+            &[vec![1.0], vec![1.0]],
+            &[0.0],
+            &[vec![1.0]],
+            &[1.0, 1.0],
+        )
+        .unwrap();
+        let (a, b) = (1.0 / 3.0f64.sqrt(), 1.0);
+        let expected = [
+            0.5 * ((a + b) * 1.0 + (a - b) * 2.0),
+            0.5 * ((a - b) * 1.0 + (a + b) * 2.0),
+        ];
+        assert!((cwres[0] - expected[0]).abs() < 1e-12, "{cwres:?}");
+        assert!((cwres[1] - expected[1]).abs() < 1e-12, "{cwres:?}");
+    }
 }

@@ -36509,4 +36509,1148 @@ but the order-{} entry is {}",
             assert!(got > l && got < u);
         }
     }
+
+    // ---- every operator of a generic_ode right-hand side, through the tape and the tree walk ------
+
+    /// `dy/dt = derivative(y)`, one state, with `KA` and its eta present only so the model is whole.
+    fn one_state_ode_plan(derivative: Expression) -> ExecutableModelPlan {
+        unit_check::SKIP_UNIT_CHECK.with(|skip| skip.set(true));
+        let model = ScientificModel {
+            iov_lumped: Vec::new(),
+            random_effect_transforms: Vec::new(),
+            residual_effects: Vec::new(),
+            bounded_variability: Vec::new(),
+            dose_values: None,
+            population_mixture: None,
+            gauss_hermite_cohort: None,
+            covariates: Vec::new(),
+            id: SemanticId("M".into()),
+            parameters: vec![PopulationParameter {
+                id: SemanticId("KA".into()),
+                value: 1.5,
+                unit: Unit::new("1/h").unwrap(),
+                domain: ParameterDomain::Positive,
+                role: ParameterRole::Structural,
+            }],
+            random_effects: vec![RandomEffectBlock {
+                level: Default::default(),
+                id: SemanticId("OMEGA".into()),
+                effects: vec![SemanticId("ETA_KA".into())],
+                covariance: vec![vec![0.09]],
+                same: Vec::new(),
+                covariance_cholesky: None,
+                structure: None,
+            }],
+            individual_parameters: Vec::new(),
+            components: vec![StructuralComponent::GenericOde {
+                state_units: Default::default(),
+                initial_state: Default::default(),
+                id: SemanticId("PK".into()),
+                compartments: vec![SemanticId("Central".into())],
+                derivatives: vec![derivative],
+                dosing: GenericOdeDosing::Direct {
+                    dose_compartment: SemanticId("Central".into()),
+                },
+            }],
+            endpoints: vec![Endpoint {
+                unit: None,
+                id: SemanticId("DV".into()),
+                component: SemanticId("PK".into()),
+                prediction: PredictionSource::Compartment {
+                    id: SemanticId("Central".into()),
+                },
+                likelihood: ObservationLikelihood::AdditiveNormal {
+                    sigma_add: SemanticId("KA".into()),
+                },
+            }],
+            interface: None,
+        };
+        model.compile().unwrap()
+    }
+
+    /// The right-hand side and its derivative in the state, at `amount`, by the compiled tape and
+    /// by the tree walk: both must give the same bits, and the pair is returned.
+    fn rhs_and_slope(plan: &ExecutableModelPlan, amount: f64) -> (f64, f64) {
+        let fixed: BTreeMap<SemanticId, ForwardValue> =
+            [(SemanticId("KA".into()), ForwardValue::constant(1.5, 1))].into();
+        let random: BTreeMap<SemanticId, ForwardValue> =
+            [(SemanticId("ETA_KA".into()), ForwardValue::constant(0.0, 1))].into();
+        let state: BTreeMap<SemanticId, ForwardValue> = [(
+            SemanticId("Central".into()),
+            ForwardValue {
+                value: amount,
+                derivatives: vec![1.0],
+            },
+        )]
+        .into();
+        let mut scratch = Vec::new();
+        plan.ode_tape_forward(&fixed, &random, &state, &mut scratch)
+            .unwrap();
+        let tape = plan.ode_tape_compartment(&scratch, 0).unwrap().clone();
+        let walk = plan
+            .ode_derivative_forward(0, &fixed, &random, &state)
+            .unwrap();
+        assert_eq!(
+            tape.value, walk.value,
+            "tape and tree walk agree on the value"
+        );
+        assert_eq!(tape.derivatives, walk.derivatives, "and on the slope");
+        (tape.value, tape.derivatives[0])
+    }
+
+    fn unary_of_state(op: &str) -> Expression {
+        serde_json::from_value(
+            serde_json::json!({"op": op, "arg": {"op": "state", "id": "Central"}}),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn every_unary_operator_of_a_generic_ode_state_has_the_value_and_slope_of_its_definition() {
+        const EULER_GAMMA: f64 = 0.577_215_664_901_532_9;
+        let pi2 = std::f64::consts::PI.powi(2);
+        let y = 0.3_f64;
+        let sqrt_pi = std::f64::consts::PI.sqrt();
+        let phi = (-0.5 * y * y).exp() / (2.0 * std::f64::consts::PI).sqrt();
+        let big_phi: f64 = 0.617_911_422_188_952_6;
+        let sigmoid = 1.0 / (1.0 + (-y).exp());
+        // (operator, evaluation point, value, derivative in the state)
+        let table: Vec<(&str, f64, f64, f64)> = vec![
+            ("exp", y, y.exp(), y.exp()),
+            ("log", y, y.ln(), 1.0 / y),
+            ("sin", y, y.sin(), y.cos()),
+            ("cos", y, y.cos(), -y.sin()),
+            ("tan", y, y.tan(), 1.0 / y.cos().powi(2)),
+            ("asin", y, y.asin(), 1.0 / (1.0 - y * y).sqrt()),
+            ("acos", y, y.acos(), -1.0 / (1.0 - y * y).sqrt()),
+            ("atan", y, y.atan(), 1.0 / (1.0 + y * y)),
+            ("sinh", y, y.sinh(), y.cosh()),
+            ("cosh", y, y.cosh(), y.sinh()),
+            ("tanh", y, y.tanh(), 1.0 - y.tanh().powi(2)),
+            ("asinh", y, y.asinh(), 1.0 / (y * y + 1.0).sqrt()),
+            (
+                "acosh",
+                1.5,
+                1.5_f64.acosh(),
+                1.0 / (1.5_f64 * 1.5 - 1.0).sqrt(),
+            ),
+            ("atanh", y, y.atanh(), 1.0 / (1.0 - y * y)),
+            ("logit", y, (y / (1.0 - y)).ln(), 1.0 / (y * (1.0 - y))),
+            ("expit", y, sigmoid, sigmoid * (1.0 - sigmoid)),
+            // ln Gamma(1/2) = ln(pi)/2, psi(1/2) = -gamma - 2 ln 2, psi'(1/2) = pi^2 / 2.
+            (
+                "lgamma",
+                0.5,
+                0.5 * std::f64::consts::PI.ln(),
+                -EULER_GAMMA - 2.0 * 2.0_f64.ln(),
+            ),
+            ("digamma", 0.5, -EULER_GAMMA - 2.0 * 2.0_f64.ln(), pi2 / 2.0),
+            // psi'(1) = pi^2 / 6, psi''(1) = -2 zeta(3).
+            ("trigamma", 1.0, pi2 / 6.0, -2.0 * 1.202_056_903_159_594_3),
+            ("log1p", y, y.ln_1p(), 1.0 / (1.0 + y)),
+            ("expm1", y, y.exp_m1(), y.exp()),
+            (
+                "erf",
+                y,
+                0.328_626_759_459_127_4,
+                2.0 / sqrt_pi * (-y * y).exp(),
+            ),
+            ("log_ndtr", y, big_phi.ln(), phi / big_phi),
+            ("softplus", y, (1.0 + y.exp()).ln(), sigmoid),
+            ("sqrt", y, y.sqrt(), 0.5 / y.sqrt()),
+            ("abs", -y, y, -1.0),
+            ("negate", y, -y, -1.0),
+            ("relu", y, y, 1.0),
+        ];
+        for (op, point, value, slope) in table {
+            let plan = one_state_ode_plan(unary_of_state(op));
+            let (got_value, got_slope) = rhs_and_slope(&plan, point);
+            assert!(
+                (got_value - value).abs() < 1e-12 * value.abs().max(1.0),
+                "{op}({point}): value {got_value} vs {value}"
+            );
+            assert!(
+                (got_slope - slope).abs() < 1e-10 * slope.abs().max(1.0),
+                "{op}({point}): slope {got_slope} vs {slope}"
+            );
+        }
+    }
+
+    #[test]
+    fn binary_operators_and_box_cox_of_a_generic_ode_state_follow_their_definitions() {
+        let y = 0.3_f64;
+        let state = || serde_json::json!({"op": "state", "id": "Central"});
+        let constant = |value: f64| serde_json::json!({"op": "constant", "value": value});
+        let binary = |op: &str,
+                      a: &str,
+                      b: &str,
+                      first: serde_json::Value,
+                      second: serde_json::Value| {
+            serde_json::json!({"op": op, a: first, b: second})
+        };
+        let box_cox_lambda = 0.5_f64;
+        // (name, expression, value, slope in the state)
+        let table: Vec<(&str, serde_json::Value, f64, f64)> = vec![
+            (
+                "pow(y, 2.5)",
+                binary("pow", "base", "exponent", state(), constant(2.5)),
+                y.powf(2.5),
+                2.5 * y.powf(1.5),
+            ),
+            (
+                "pow(2, y)",
+                binary("pow", "base", "exponent", constant(2.0), state()),
+                2.0_f64.powf(y),
+                2.0_f64.powf(y) * 2.0_f64.ln(),
+            ),
+            (
+                "min(y, 0.5)",
+                binary("min", "left", "right", state(), constant(0.5)),
+                y,
+                1.0,
+            ),
+            (
+                "min(0.1, y)",
+                binary("min", "left", "right", constant(0.1), state()),
+                0.1,
+                0.0,
+            ),
+            (
+                "max(y, 0.5)",
+                binary("max", "left", "right", state(), constant(0.5)),
+                0.5,
+                0.0,
+            ),
+            (
+                "max(0.1, y)",
+                binary("max", "left", "right", constant(0.1), state()),
+                y,
+                1.0,
+            ),
+            (
+                "y - 0.1",
+                binary("subtract", "left", "right", state(), constant(0.1)),
+                y - 0.1,
+                1.0,
+            ),
+            (
+                "1 / y",
+                binary("divide", "numerator", "denominator", constant(1.0), state()),
+                1.0 / y,
+                -1.0 / (y * y),
+            ),
+            // (exp(lambda z) - 1) / lambda, and its slope in z, exp(lambda z): the switch to the
+            // series for a tiny lambda z is the same function.
+            (
+                "box_cox(0.5, y)",
+                binary(
+                    "box_cox",
+                    "lambda",
+                    "arg",
+                    constant(box_cox_lambda),
+                    state(),
+                ),
+                (box_cox_lambda * y).exp_m1() / box_cox_lambda,
+                (box_cox_lambda * y).exp(),
+            ),
+            (
+                "box_cox(1e-9, y)",
+                binary("box_cox", "lambda", "arg", constant(1e-9), state()),
+                (1e-9_f64 * y).exp_m1() / 1e-9,
+                (1e-9_f64 * y).exp(),
+            ),
+        ];
+        for (name, expression, value, slope) in table {
+            let plan = one_state_ode_plan(serde_json::from_value(expression).unwrap());
+            let (got_value, got_slope) = rhs_and_slope(&plan, y);
+            assert!(
+                (got_value - value).abs() < 1e-12 * value.abs().max(1.0),
+                "{name}: value {got_value} vs {value}"
+            );
+            assert!(
+                (got_slope - slope).abs() < 1e-10 * slope.abs().max(1.0),
+                "{name}: slope {got_slope} vs {slope}"
+            );
+        }
+    }
+
+    // ---- the structural rewriters reach a leaf under every operator of the grammar ----------------
+
+    /// How an operator holds a sub-expression: which rewriters pass through it unchanged.
+    #[derive(Clone, Copy, PartialEq, Debug)]
+    enum Holder {
+        /// An ordinary operator: every rewriter rebuilds it around its rewritten child.
+        Plain,
+        /// A `select`'s comparison operand (data only), rebuilt like `Plain` by every rewriter.
+        SelectOperand,
+        /// Categorical sugar or branch: the categorical resolver chooses between the branches.
+        Categorical,
+        /// Mixture/categorical-condition sugar, eliminated before binding: the resolver refuses it.
+        Sugar,
+        /// Numeric condition sugar: rebuilt like `Plain` by the rewriters, desugared by one pass.
+        Condition,
+    }
+
+    type Wrap = Box<dyn Fn(&serde_json::Value) -> serde_json::Value>;
+
+    /// Every operator of the grammar, once per slot that can hold a sub-expression, each wrapping
+    /// the given leaf beside constants in its other slots.
+    fn operator_wrappers() -> Vec<(String, Holder, Wrap)> {
+        let c = || serde_json::json!({"op": "constant", "value": 2.0});
+        let mut out: Vec<(String, Holder, Wrap)> = Vec::new();
+        for op in [
+            "exp", "log", "sin", "cos", "tan", "asin", "acos", "atan", "sinh", "cosh", "tanh",
+            "asinh", "acosh", "atanh", "logit", "expit", "lgamma", "digamma", "trigamma", "log1p",
+            "expm1", "erf", "log_ndtr", "sqrt", "abs", "negate", "softplus", "relu",
+        ] {
+            out.push((
+                op.to_string(),
+                Holder::Plain,
+                Box::new(move |leaf| serde_json::json!({"op": op, "arg": leaf})),
+            ));
+        }
+        for (op, first, second) in [
+            ("subtract", "left", "right"),
+            ("divide", "numerator", "denominator"),
+            ("pow", "base", "exponent"),
+            ("min", "left", "right"),
+            ("max", "left", "right"),
+            ("lbeta", "left", "right"),
+            ("lgamma_p", "a", "x"),
+            ("lgamma_q", "a", "x"),
+            ("ln_lgamma_p", "a", "x"),
+            ("ln_lgamma_q", "a", "x"),
+            ("ln_skew_normal_cdf", "z", "alpha"),
+            ("box_cox", "lambda", "arg"),
+        ] {
+            out.push((
+                format!("{op}.{first}"),
+                Holder::Plain,
+                Box::new(move |leaf| serde_json::json!({"op": op, first: leaf, second: c()})),
+            ));
+            out.push((
+                format!("{op}.{second}"),
+                Holder::Plain,
+                Box::new(move |leaf| serde_json::json!({"op": op, first: c(), second: leaf})),
+            ));
+        }
+        for op in ["lgamma_ix", "ln_lgamma_ix"] {
+            for slot in ["x", "a", "b"] {
+                out.push((
+                    format!("{op}.{slot}"),
+                    Holder::Plain,
+                    Box::new(move |leaf| {
+                        let mut node = serde_json::json!({"op": op, "x": c(), "a": c(), "b": c()});
+                        node[slot] = leaf.clone();
+                        node
+                    }),
+                ));
+            }
+        }
+        for op in ["add", "multiply", "logsumexp"] {
+            for position in 0..2 {
+                out.push((
+                    format!("{op}[{position}]"),
+                    Holder::Plain,
+                    Box::new(move |leaf| {
+                        let mut args = vec![c(), c()];
+                        args[position] = leaf.clone();
+                        serde_json::json!({"op": op, "args": args})
+                    }),
+                ));
+            }
+        }
+        for slot in ["lhs", "rhs", "then", "otherwise"] {
+            out.push((
+                format!("select.{slot}"),
+                if slot == "lhs" || slot == "rhs" {
+                    Holder::SelectOperand
+                } else {
+                    Holder::Plain
+                },
+                Box::new(move |leaf| {
+                    let mut node = serde_json::json!({"op": "select", "cmp": "gt",
+                        "lhs": c(), "rhs": c(), "then": c(), "otherwise": c()});
+                    node[slot] = leaf.clone();
+                    node
+                }),
+            ));
+        }
+        out.push((
+            "transformed_random_effect".into(),
+            Holder::Plain,
+            Box::new(|leaf| {
+                serde_json::json!({"op": "transformed_random_effect", "effect": "OTHER",
+                                   "transformed": leaf})
+            }),
+        ));
+        out.push((
+            "linear_algebra".into(),
+            Holder::Plain,
+            Box::new(|leaf| {
+                serde_json::json!({"op": "linear_algebra", "function": "det", "n": 1,
+                                   "matrix": [leaf]})
+            }),
+        ));
+        for slot in ["then", "otherwise"] {
+            out.push((
+                format!("categorical_select.{slot}"),
+                Holder::Categorical,
+                Box::new(move |leaf| {
+                    let mut node = serde_json::json!({"op": "categorical_select",
+                        "covariate": "SEX", "cmp": "ne", "value": "M",
+                        "then": c(), "otherwise": c()});
+                    node[slot] = leaf.clone();
+                    node
+                }),
+            ));
+            out.push((
+                format!("categorical_condition.{slot}"),
+                Holder::Sugar,
+                Box::new(move |leaf| {
+                    let mut node = serde_json::json!({"op": "categorical_condition",
+                        "covariate": "SEX", "equal_to": "M", "then": c(), "otherwise": c()});
+                    node[slot] = leaf.clone();
+                    node
+                }),
+            ));
+            out.push((
+                format!("mixture_select.{slot}"),
+                Holder::Sugar,
+                Box::new(move |leaf| {
+                    let mut node = serde_json::json!({"op": "mixture_select",
+                        "mixture": "MIX", "class": "A", "then": c(), "otherwise": c()});
+                    node[slot] = leaf.clone();
+                    node
+                }),
+            ));
+            out.push((
+                format!("mixture_condition.{slot}"),
+                Holder::Sugar,
+                Box::new(move |leaf| {
+                    let mut node = serde_json::json!({"op": "mixture_condition",
+                        "mixture": "MIX", "equal_to": "A", "then": c(), "otherwise": c()});
+                    node[slot] = leaf.clone();
+                    node
+                }),
+            ));
+        }
+        for slot in ["test_value", "then", "otherwise"] {
+            out.push((
+                format!("condition.{slot}"),
+                Holder::Condition,
+                Box::new(move |leaf| {
+                    let mut node = serde_json::json!({"op": "condition", "test_value": c(),
+                        "less_than": 1.0, "then": c(), "otherwise": c()});
+                    node[slot] = leaf.clone();
+                    node
+                }),
+            ));
+        }
+        out
+    }
+
+    fn expr(value: serde_json::Value) -> Expression {
+        serde_json::from_value(value).expect("a valid expression document")
+    }
+
+    fn wrapped(wrap: &Wrap, leaf: &Expression) -> Expression {
+        expr(wrap(&serde_json::to_value(leaf).unwrap()))
+    }
+
+    #[test]
+    fn the_wrappers_cover_every_operator_of_the_grammar() {
+        // Every `op` of the schema appears in some wrapper (or is a leaf), so the rewriter tests
+        // below leave no operator out when the grammar grows: a new operator fails here first.
+        let mut covered: BTreeSet<String> = BTreeSet::new();
+        fn ops(value: &serde_json::Value, out: &mut BTreeSet<String>) {
+            match value {
+                serde_json::Value::Object(map) => {
+                    if let Some(serde_json::Value::String(op)) = map.get("op") {
+                        out.insert(op.clone());
+                    }
+                    map.values().for_each(|child| ops(child, out));
+                }
+                serde_json::Value::Array(items) => items.iter().for_each(|i| ops(i, out)),
+                _ => {}
+            }
+        }
+        for (_, _, wrap) in operator_wrappers() {
+            ops(
+                &wrap(&serde_json::json!({"op": "constant", "value": 0.0})),
+                &mut covered,
+            );
+        }
+        let leaves = [
+            "constant",
+            "fixed",
+            "random_effect",
+            "individual",
+            "state",
+            "prediction",
+            "observation",
+            "lloq",
+            "uloq",
+            "lag",
+            "has_lag",
+            "dt",
+            "summary",
+            "has_summary",
+            "covariate",
+            "has_covariate_occurred",
+            "categorical_covariate_equals",
+            "mixture_class_equals",
+            "omega",
+            "sigma",
+        ];
+        covered.extend(leaves.iter().map(|s| s.to_string()));
+        let schema = serde_json::to_value(schemars::schema_for!(Expression)).unwrap();
+        let mut grammar: BTreeSet<String> = BTreeSet::new();
+        fn schema_ops(value: &serde_json::Value, out: &mut BTreeSet<String>) {
+            match value {
+                serde_json::Value::Object(map) => {
+                    if let Some(serde_json::Value::Object(op)) =
+                        map.get("properties").and_then(|p| p.get("op"))
+                    {
+                        if let Some(serde_json::Value::String(name)) = op.get("const") {
+                            out.insert(name.clone());
+                        }
+                        if let Some(serde_json::Value::Array(names)) = op.get("enum") {
+                            out.extend(names.iter().filter_map(|n| n.as_str().map(String::from)));
+                        }
+                    }
+                    map.values().for_each(|child| schema_ops(child, out));
+                }
+                serde_json::Value::Array(items) => items.iter().for_each(|i| schema_ops(i, out)),
+                _ => {}
+            }
+        }
+        schema_ops(&schema, &mut grammar);
+        assert!(
+            grammar.len() > 60,
+            "the schema lists the operators: {}",
+            grammar.len()
+        );
+        assert_eq!(
+            grammar, covered,
+            "operators without a wrapper, or wrappers for none"
+        );
+    }
+
+    #[test]
+    fn the_categorical_resolver_reaches_a_select_under_every_operator() {
+        let values: BTreeMap<SemanticId, String> =
+            [(SemanticId("SEX".into()), "M".to_string())].into();
+        let deferred = BTreeSet::new();
+        let resolution = CategoricalResolution {
+            values: &values,
+            deferred: &deferred,
+        };
+        // SEX = "M": `eq "M"` holds, so the select is its `then` branch, 1.0.
+        let leaf = expr(
+            serde_json::json!({"op": "categorical_select", "covariate": "SEX",
+            "cmp": "eq", "value": "M",
+            "then": {"op": "constant", "value": 1.0}, "otherwise": {"op": "constant", "value": 9.0}}),
+        );
+        let chosen = Expression::Constant { value: 1.0 };
+        for (name, holder, wrap) in operator_wrappers() {
+            let input = wrapped(&wrap, &leaf);
+            let result = resolve_categorical_selects(&input, &resolution);
+            match holder {
+                Holder::Plain | Holder::SelectOperand | Holder::Condition => assert_eq!(
+                    result.unwrap(),
+                    wrapped(&wrap, &chosen),
+                    "{name}: the select is replaced in place"
+                ),
+                Holder::Sugar => {
+                    let error = result.unwrap_err().to_string();
+                    assert!(
+                        error.contains("desugar") || error.contains("eliminated"),
+                        "{name}: {error}"
+                    );
+                }
+                // A categorical wrapper picks a branch itself; the leaf is resolved inside it.
+                Holder::Categorical => {
+                    let resolved = result.unwrap();
+                    // SEX != "M" is false, so the outer node is its `otherwise` branch.
+                    let expected = if name.ends_with("otherwise") {
+                        chosen.clone()
+                    } else {
+                        Expression::Constant { value: 2.0 }
+                    };
+                    assert_eq!(resolved, expected, "{name}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_categorical_resolver_defers_a_series_backed_select_and_refuses_an_unknown_one() {
+        let values: BTreeMap<SemanticId, String> = BTreeMap::new();
+        let leaf = expr(
+            serde_json::json!({"op": "categorical_select", "covariate": "SEX",
+            "cmp": "eq", "value": "M",
+            "then": {"op": "constant", "value": 1.0}, "otherwise": {"op": "constant", "value": 9.0}}),
+        );
+        let deferred: BTreeSet<SemanticId> = [SemanticId("SEX".into())].into();
+        let resolution = CategoricalResolution {
+            values: &values,
+            deferred: &deferred,
+        };
+        for (name, holder, wrap) in operator_wrappers() {
+            if matches!(holder, Holder::Plain) {
+                let input = wrapped(&wrap, &leaf);
+                assert_eq!(
+                    resolve_categorical_selects(&input, &resolution).unwrap(),
+                    input,
+                    "{name}: a deferred select is left as it is, under any operator"
+                );
+            }
+        }
+        let none = BTreeSet::new();
+        let unresolved = CategoricalResolution {
+            values: &values,
+            deferred: &none,
+        };
+        let error = resolve_categorical_selects(&leaf, &unresolved)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            error.contains("unresolved categorical covariate SEX"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn masking_a_transformed_effect_zeroes_the_whole_node_under_every_operator() {
+        let leaf = expr(
+            serde_json::json!({"op": "transformed_random_effect", "effect": "E",
+            "transformed": {"op": "exp", "arg": {"op": "random_effect", "id": "E"}}}),
+        );
+        let masked: BTreeSet<SemanticId> = [SemanticId("E".into())].into();
+        let none = BTreeSet::new();
+        let zero = Expression::Constant { value: 0.0 };
+        for (name, _, wrap) in operator_wrappers() {
+            let input = wrapped(&wrap, &leaf);
+            assert_eq!(
+                mask_transformed_random_effects(&input, &masked),
+                wrapped(&wrap, &zero),
+                "{name}: the masked node becomes the constant 0"
+            );
+            assert_eq!(
+                mask_transformed_random_effects(&input, &none),
+                input,
+                "{name}: nothing masked, nothing changes"
+            );
+        }
+    }
+
+    #[test]
+    fn substituting_a_fixed_parameter_or_an_effect_reaches_every_slot_of_every_operator() {
+        let replacement = expr(serde_json::json!({"op": "constant", "value": 7.0}));
+        let fixed_leaf = Expression::Fixed {
+            id: SemanticId("X".into()),
+        };
+        let effect_leaf = Expression::RandomEffect {
+            id: SemanticId("X".into()),
+        };
+        let substitutions: BTreeMap<SemanticId, Expression> =
+            [(SemanticId("X".into()), replacement.clone())].into();
+        for (name, _, wrap) in operator_wrappers() {
+            let expected = wrapped(&wrap, &replacement);
+            let mut by_fixed = wrapped(&wrap, &fixed_leaf);
+            substitute_fixed_parameters(&mut by_fixed, &substitutions);
+            assert_eq!(by_fixed, expected, "{name}: fixed parameter");
+            let mut by_effect = wrapped(&wrap, &effect_leaf);
+            substitute_random_effect_transforms(&mut by_effect, &substitutions);
+            assert_eq!(by_effect, expected, "{name}: random effect");
+            // The other kind of leaf is not touched by either.
+            let mut untouched = wrapped(&wrap, &effect_leaf);
+            substitute_fixed_parameters(&mut untouched, &substitutions);
+            assert_eq!(untouched, wrapped(&wrap, &effect_leaf), "{name}");
+        }
+    }
+
+    #[test]
+    fn the_data_only_test_follows_a_leaf_through_every_operator() {
+        let data = Expression::Observation;
+        let parameter = Expression::Fixed {
+            id: SemanticId("X".into()),
+        };
+        for (name, holder, wrap) in operator_wrappers() {
+            match holder {
+                // Sugar and categorical nodes are never comparison operands: conservatively false.
+                Holder::Sugar | Holder::Categorical | Holder::Condition => {
+                    assert!(
+                        !expression_reads_only_data(&wrapped(&wrap, &data)),
+                        "{name}"
+                    );
+                }
+                Holder::Plain | Holder::SelectOperand => {
+                    let transformed = name == "transformed_random_effect";
+                    assert_eq!(
+                        expression_reads_only_data(&wrapped(&wrap, &data)),
+                        !transformed,
+                        "{name}: data under the operator"
+                    );
+                    assert!(
+                        !expression_reads_only_data(&wrapped(&wrap, &parameter)),
+                        "{name}: a parameter under the operator"
+                    );
+                }
+            }
+        }
+        for leaf in [
+            serde_json::json!({"op": "constant", "value": 1.0}),
+            serde_json::json!({"op": "lloq"}),
+            serde_json::json!({"op": "uloq"}),
+            serde_json::json!({"op": "lag"}),
+            serde_json::json!({"op": "has_lag"}),
+            serde_json::json!({"op": "dt"}),
+            serde_json::json!({"op": "summary", "id": "n"}),
+            serde_json::json!({"op": "has_summary", "id": "n"}),
+            serde_json::json!({"op": "covariate", "id": "WT"}),
+            serde_json::json!({"op": "has_covariate_occurred", "id": "WT"}),
+            serde_json::json!({"op": "categorical_covariate_equals", "id": "SEX", "value": "M"}),
+            serde_json::json!({"op": "mixture_class_equals", "mixture": "M", "class": "A"}),
+        ] {
+            assert!(expression_reads_only_data(&expr(leaf.clone())), "{leaf}");
+        }
+        for leaf in [
+            serde_json::json!({"op": "fixed", "id": "X"}),
+            serde_json::json!({"op": "random_effect", "id": "E"}),
+            serde_json::json!({"op": "individual", "id": "I"}),
+            serde_json::json!({"op": "state", "id": "S"}),
+            serde_json::json!({"op": "prediction"}),
+            serde_json::json!({"op": "sigma", "id": "S", "form": "scale"}),
+        ] {
+            assert!(!expression_reads_only_data(&expr(leaf.clone())), "{leaf}");
+        }
+    }
+
+    #[test]
+    fn a_hand_authored_transformed_effect_is_found_under_every_operator() {
+        let leaf = expr(
+            serde_json::json!({"op": "transformed_random_effect", "effect": "E",
+            "transformed": {"op": "random_effect", "id": "E"}}),
+        );
+        let plain = Expression::Constant { value: 1.0 };
+        for (name, _, wrap) in operator_wrappers() {
+            if name == "transformed_random_effect" {
+                // The wrapper is itself the operator being looked for.
+                assert!(
+                    contains_transformed_random_effect(&wrapped(&wrap, &plain)),
+                    "{name}"
+                );
+                continue;
+            }
+            assert!(
+                contains_transformed_random_effect(&wrapped(&wrap, &leaf)),
+                "{name}"
+            );
+            assert!(
+                !contains_transformed_random_effect(&wrapped(&wrap, &plain)),
+                "{name}"
+            );
+        }
+    }
+
+    #[test]
+    fn condition_sugar_is_desugared_under_every_operator_and_nothing_else_moves() {
+        let leaf = expr(serde_json::json!({"op": "condition",
+            "test_value": {"op": "covariate", "id": "WT"}, "less_than": 70.0,
+            "then": {"op": "constant", "value": 1.0}, "otherwise": {"op": "constant", "value": 2.0}}));
+        let desugared = desugar_condition_expression(&leaf).unwrap();
+        assert!(
+            matches!(desugared, Expression::Select { .. }),
+            "{desugared:?}"
+        );
+        for (name, holder, wrap) in operator_wrappers() {
+            if holder == Holder::Sugar || holder == Holder::Condition {
+                continue;
+            }
+            assert_eq!(
+                desugar_condition_expression(&wrapped(&wrap, &leaf)).unwrap(),
+                wrapped(&wrap, &desugared),
+                "{name}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_reference_walk_finds_an_unresolved_leaf_under_every_operator() {
+        let definitions: BTreeMap<SemanticId, &Expression> = BTreeMap::new();
+        let fixed: BTreeMap<SemanticId, f64> = [(SemanticId("KNOWN".into()), 1.0)].into();
+        let random: BTreeSet<SemanticId> = [SemanticId("OTHER".into())].into();
+        let missing = Expression::Fixed {
+            id: SemanticId("MISSING".into()),
+        };
+        let known = Expression::Fixed {
+            id: SemanticId("KNOWN".into()),
+        };
+        for (name, holder, wrap) in operator_wrappers() {
+            let walk = |leaf: &Expression| {
+                visit_expression_references(
+                    &wrapped(&wrap, leaf),
+                    &definitions,
+                    &fixed,
+                    &random,
+                    None,
+                    true,
+                )
+            };
+            let error = walk(&missing).expect_err(&name).to_string();
+            if holder == Holder::Plain {
+                assert!(error.contains("MISSING"), "{name}: {error}");
+                walk(&known).unwrap_or_else(|e| panic!("{name}: {e}"));
+            }
+        }
+    }
+
+    // ---- the likelihood-only operators and the evaluator's domain errors ------------------------
+
+    fn likelihood_value(document: serde_json::Value, prediction: f64) -> Result<f64> {
+        evaluate_likelihood_expression(
+            &expr(document),
+            &BTreeMap::new(),
+            &BTreeMap::new(),
+            prediction,
+            Some(1.0),
+            CensoringLimits::NONE,
+        )
+    }
+
+    /// Value and slope in the prediction by the dual-number evaluator.
+    fn likelihood_forward(document: serde_json::Value, prediction: f64) -> Result<(f64, f64)> {
+        let seed = ForwardValue {
+            value: prediction,
+            derivatives: vec![1.0],
+        };
+        evaluate_likelihood_expression_forward_with_lag(
+            &expr(document),
+            &BTreeMap::new(),
+            &BTreeMap::<SemanticId, ForwardValue>::new(),
+            &seed,
+            Some(1.0),
+            CensoringLimits::NONE,
+            None,
+        )
+        .map(|result| (result.value, result.derivatives[0]))
+    }
+
+    fn pred() -> serde_json::Value {
+        serde_json::json!({"op": "prediction"})
+    }
+
+    fn num(value: f64) -> serde_json::Value {
+        serde_json::json!({"op": "constant", "value": value})
+    }
+
+    #[test]
+    fn the_incomplete_gamma_and_beta_functions_and_their_logs_have_closed_form_values_and_slopes() {
+        // Shape 2: P(2, x) = 1 - e^-x (1 + x), Q = e^-x (1 + x), dP/dx = x e^-x = -dQ/dx.
+        let x = 1.7_f64;
+        let q = (-x).exp() * (1.0 + x);
+        let p = 1.0 - q;
+        let density = x * (-x).exp();
+        // I_x(2, 1) = x^2, so d/dx = 2x and ln I = 2 ln x with slope 2 / x.
+        let u = 0.6_f64;
+        // Phi(0.3) and phi(0.3).
+        let z = 0.3_f64;
+        let big_phi = 0.617_911_422_188_952_6_f64;
+        let little_phi = (-0.5 * z * z).exp() / (2.0 * std::f64::consts::PI).sqrt();
+        // B(a, 2) = 1 / (a (a + 1)).
+        let a = 1.5_f64;
+        let table: Vec<(&str, serde_json::Value, f64, f64, f64)> = vec![
+            (
+                "lgamma_p",
+                serde_json::json!({"op": "lgamma_p", "a": num(2.0), "x": pred()}),
+                x,
+                p,
+                density,
+            ),
+            (
+                "lgamma_q",
+                serde_json::json!({"op": "lgamma_q", "a": num(2.0), "x": pred()}),
+                x,
+                q,
+                -density,
+            ),
+            (
+                "ln_lgamma_p",
+                serde_json::json!({"op": "ln_lgamma_p", "a": num(2.0), "x": pred()}),
+                x,
+                p.ln(),
+                density / p,
+            ),
+            (
+                "ln_lgamma_q",
+                serde_json::json!({"op": "ln_lgamma_q", "a": num(2.0), "x": pred()}),
+                x,
+                q.ln(),
+                -x / (1.0 + x),
+            ),
+            (
+                "lgamma_ix",
+                serde_json::json!({"op": "lgamma_ix", "x": pred(), "a": num(2.0), "b": num(1.0)}),
+                u,
+                u * u,
+                2.0 * u,
+            ),
+            (
+                "ln_lgamma_ix",
+                serde_json::json!({"op": "ln_lgamma_ix", "x": pred(), "a": num(2.0), "b": num(1.0)}),
+                u,
+                2.0 * u.ln(),
+                2.0 / u,
+            ),
+            (
+                "ln_skew_normal_cdf",
+                serde_json::json!({"op": "ln_skew_normal_cdf", "z": pred(), "alpha": num(0.0)}),
+                z,
+                big_phi.ln(),
+                little_phi / big_phi,
+            ),
+            (
+                "lbeta",
+                serde_json::json!({"op": "lbeta", "left": pred(), "right": num(2.0)}),
+                a,
+                -(a * (a + 1.0)).ln(),
+                -(1.0 / a + 1.0 / (a + 1.0)),
+            ),
+            (
+                "logsumexp",
+                serde_json::json!({"op": "logsumexp", "args": [pred(), num(0.2), num(0.5)]}),
+                z,
+                (z.exp() + 0.2_f64.exp() + 0.5_f64.exp()).ln(),
+                z.exp() / (z.exp() + 0.2_f64.exp() + 0.5_f64.exp()),
+            ),
+        ];
+        for (name, document, at, value, slope) in table {
+            let plain = likelihood_value(document.clone(), at).unwrap();
+            assert!(
+                (plain - value).abs() < 1e-9 * value.abs().max(1.0),
+                "{name}: value {plain} vs {value}"
+            );
+            let (forward_value, forward_slope) = likelihood_forward(document, at).unwrap();
+            assert!(
+                (forward_value - value).abs() < 1e-9 * value.abs().max(1.0),
+                "{name}: forward value {forward_value} vs {value}"
+            );
+            assert!(
+                (forward_slope - slope).abs() < 1e-7 * slope.abs().max(1.0),
+                "{name}: slope {forward_slope} vs {slope}"
+            );
+        }
+    }
+
+    #[test]
+    fn every_domain_error_of_the_value_evaluator_says_what_it_received() {
+        let unary = |op: &str| serde_json::json!({"op": op, "arg": pred()});
+        for (document, at, message) in [
+            (
+                unary("asin"),
+                1.5,
+                "asin expression received a value outside [-1, 1]",
+            ),
+            (
+                unary("acos"),
+                -1.5,
+                "acos expression received a value outside [-1, 1]",
+            ),
+            (
+                unary("acosh"),
+                0.5,
+                "acosh expression received a value below 1",
+            ),
+            (
+                unary("atanh"),
+                1.0,
+                "atanh expression received a value outside (-1, 1)",
+            ),
+            (
+                unary("logit"),
+                1.0,
+                "logit expression received a value outside (0, 1)",
+            ),
+            (
+                unary("logit"),
+                0.0,
+                "logit expression received a value outside (0, 1)",
+            ),
+            (
+                unary("lgamma"),
+                0.0,
+                "lgamma expression received a non-positive value",
+            ),
+            (
+                unary("digamma"),
+                -1.0,
+                "digamma expression received a non-positive value",
+            ),
+            (
+                unary("sqrt"),
+                -0.1,
+                "sqrt expression received a negative value",
+            ),
+            (
+                serde_json::json!({"op": "lbeta", "left": pred(), "right": num(1.0)}),
+                0.0,
+                "lbeta expression received a non-positive argument",
+            ),
+            (
+                serde_json::json!({"op": "lgamma_p", "a": pred(), "x": num(1.0)}),
+                0.0,
+                "lgamma_p/lgamma_q expression received a non-positive shape parameter",
+            ),
+            (
+                serde_json::json!({"op": "lgamma_q", "a": num(1.0), "x": pred()}),
+                -1.0,
+                "lgamma_p/lgamma_q expression received a negative argument",
+            ),
+            (
+                serde_json::json!({"op": "ln_lgamma_p", "a": pred(), "x": num(1.0)}),
+                -2.0,
+                "lgamma_p/lgamma_q expression received a non-positive shape parameter",
+            ),
+            (
+                serde_json::json!({"op": "ln_lgamma_q", "a": num(1.0), "x": pred()}),
+                -1.0,
+                "lgamma_p/lgamma_q expression received a negative argument",
+            ),
+            (
+                serde_json::json!({"op": "lgamma_ix", "x": num(0.5), "a": pred(), "b": num(1.0)}),
+                0.0,
+                "lgamma_ix expression received a non-positive shape parameter",
+            ),
+            (
+                serde_json::json!({"op": "lgamma_ix", "x": pred(), "a": num(1.0), "b": num(1.0)}),
+                1.5,
+                "lgamma_ix expression received an argument outside [0, 1]",
+            ),
+            (
+                serde_json::json!({"op": "ln_lgamma_ix", "x": num(0.5), "a": num(1.0), "b": pred()}),
+                -1.0,
+                "lgamma_ix expression received a non-positive shape parameter",
+            ),
+            (
+                serde_json::json!({"op": "ln_lgamma_ix", "x": pred(), "a": num(1.0), "b": num(1.0)}),
+                -0.5,
+                "lgamma_ix expression received an argument outside [0, 1]",
+            ),
+        ] {
+            let error = likelihood_value(document.clone(), at)
+                .unwrap_err()
+                .to_string();
+            assert!(error.contains(message), "{document} at {at}: {error}");
+            // The dual-number evaluator refuses the same inputs.
+            assert!(
+                likelihood_forward(document.clone(), at).is_err(),
+                "{document} at {at}"
+            );
+        }
+        assert_eq!(
+            likelihood_value(unary("log"), 0.0).unwrap_err().to_string(),
+            crate::log_of_a_non_positive_value().to_string()
+        );
+    }
+
+    #[test]
+    fn leaves_outside_their_context_are_refused_by_name() {
+        let walk = |document: serde_json::Value, fixed: &[(&str, f64)]| {
+            let fixed: BTreeMap<SemanticId, f64> = fixed
+                .iter()
+                .map(|(id, value)| (SemanticId((*id).into()), *value))
+                .collect();
+            evaluate_expression(
+                &expr(document),
+                &BTreeMap::new(),
+                &fixed,
+                &BTreeMap::new(),
+                &mut BTreeMap::new(),
+                &mut BTreeSet::new(),
+                None,
+            )
+        };
+        let refused = |document: serde_json::Value| walk(document, &[]).unwrap_err().to_string();
+        assert!(refused(serde_json::json!({"op": "fixed", "id": "X"}))
+            .contains("unresolved fixed parameter or covariate X"));
+        assert!(refused(serde_json::json!({"op": "covariate", "id": "WT"}))
+            .contains("unresolved fixed parameter or covariate WT"));
+        let categorical = refused(
+            serde_json::json!({"op": "categorical_covariate_equals", "id": "SEX", "value": "M"}),
+        );
+        let synthetic = categorical_covariate_equality_synthetic_id(&SemanticId("SEX".into()), "M");
+        assert!(categorical.contains(&synthetic.0), "{categorical}");
+        let mixture = refused(
+            serde_json::json!({"op": "mixture_class_equals", "mixture": "MIX", "class": "A"}),
+        );
+        assert!(
+            mixture.contains(
+                &mixture_class_equality_synthetic_id(
+                    &SemanticId("MIX".into()),
+                    &SemanticId("A".into())
+                )
+                .0
+            ),
+            "{mixture}"
+        );
+        assert!(
+            refused(serde_json::json!({"op": "random_effect", "id": "E"}))
+                .contains("unresolved random effect E")
+        );
+        assert!(
+            refused(serde_json::json!({"op": "state", "id": "S"})).contains(
+                "state reference S is only valid inside a generic_ode component's derivatives"
+            )
+        );
+        assert!(
+            refused(serde_json::json!({"op": "sigma", "id": "S", "form": "scale"}))
+                .contains("sigma leaf must be desugared before evaluation")
+        );
+        for (leaf, name) in [
+            ("prediction", "prediction"),
+            ("observation", "observation"),
+            ("lloq", "lloq"),
+            ("uloq", "uloq"),
+            ("has_lag", "has_lag"),
+        ] {
+            assert!(
+                refused(serde_json::json!({ "op": leaf }))
+                    .contains(&format!("{name} leaf evaluated outside likelihood context")),
+                "{leaf}"
+            );
+        }
+        assert!(refused(serde_json::json!({"op": "has_summary", "id": "n"}))
+            .contains("has_summary leaf evaluated outside likelihood context"));
+        // Operators with too few operands are named too.
+        assert!(
+            refused(serde_json::json!({"op": "add", "args": [num(1.0)]}))
+                .contains("add requires at least two arguments")
+        );
+        assert!(
+            refused(serde_json::json!({"op": "multiply", "args": [num(1.0)]}))
+                .contains("multiply requires at least two arguments")
+        );
+        assert!(refused(serde_json::json!({"op": "logsumexp", "args": []}))
+            .contains("logsumexp requires at least one argument"));
+        // The synthetic leaves resolve once the fixed map supplies them.
+        let omega = serde_json::json!({"op": "omega", "block": "IIV", "row": "A", "col": "B", "form": "variance"});
+        let id = omega_leaf_synthetic_id(
+            &SemanticId("IIV".into()),
+            &SemanticId("A".into()),
+            &SemanticId("B".into()),
+            OmegaForm::Variance,
+        );
+        assert!(refused(omega.clone()).contains(&id.0));
+        assert_eq!(walk(omega, &[(id.0.as_str(), 0.25)]).unwrap(), 0.25);
+        assert_eq!(
+            walk(
+                serde_json::json!({"op": "categorical_covariate_equals", "id": "SEX", "value": "M"}),
+                &[(synthetic.0.as_str(), 1.0)]
+            )
+            .unwrap(),
+            1.0
+        );
+    }
 }

@@ -180,4 +180,109 @@ mod tests {
     fn symmetric_eigenvalues_match_diagonal_case() {
         assert_eq!(symmetric_2x2_eigenvalues(5.0, 0.0, 2.0), [5.0, 2.0]);
     }
+
+    /// f = 2 x0^2 + x0 x1 + 3 x1^2 has gradient (4 x0 + x1, x0 + 6 x1) and Hessian [[4, 1], [1, 6]],
+    /// and central differences are exact on a quadratic up to rounding.
+    fn quadratic(x: &[f64]) -> std::result::Result<f64, String> {
+        Ok(2.0 * x[0] * x[0] + x[0] * x[1] + 3.0 * x[1] * x[1])
+    }
+
+    #[test]
+    fn finite_difference_gradient_and_hessian_are_exact_for_a_quadratic() {
+        let point = [0.5, -1.5];
+        let (gradient, hessian) =
+            finite_difference_gradient_hessian(&point, 1e-3, &quadratic).unwrap();
+        assert!(
+            (gradient[0] - (4.0 * 0.5 - 1.5)).abs() < 1e-8,
+            "{gradient:?}"
+        );
+        assert!((gradient[1] - (0.5 - 9.0)).abs() < 1e-8, "{gradient:?}");
+        let exact = [[4.0, 1.0], [1.0, 6.0]];
+        for i in 0..2 {
+            for j in 0..2 {
+                assert!((hessian[i][j] - exact[i][j]).abs() < 1e-5, "{hessian:?}");
+            }
+        }
+        assert_eq!(hessian[0][1], hessian[1][0]);
+        let only = finite_difference_gradient(&point, 1e-3, &quadratic).unwrap();
+        assert_eq!(only, gradient);
+    }
+
+    #[test]
+    fn finite_difference_oracles_surface_the_objective_error() {
+        let failing = |x: &[f64]| -> std::result::Result<f64, String> {
+            if x[0] > 0.6 {
+                Err("objective failed".into())
+            } else {
+                Ok(x[0])
+            }
+        };
+        // The centre is fine but the forward point is not: the error is returned, not skipped.
+        assert_eq!(
+            finite_difference_gradient_hessian(&[0.6], 0.1, &failing).unwrap_err(),
+            "objective failed"
+        );
+        assert_eq!(
+            finite_difference_gradient(&[0.6], 0.1, &failing).unwrap_err(),
+            "objective failed"
+        );
+    }
+
+    #[test]
+    fn log_cholesky_jacobian_equals_the_analytic_derivative_of_the_lower_triangle() {
+        // L = [[e^a, 0], [b, e^c]]; Omega's lower triangle in row-major order is
+        // (e^2a, b e^a, b^2 + e^2c). Columns of the Jacobian are d/da, d/db, d/dc.
+        let (a, b, c) = (0.3f64, -0.7f64, 0.1f64);
+        let jacobian = finite_difference_log_cholesky_omega_jacobian(2, &[a, b, c], 1e-5).unwrap();
+        let exact = [
+            [2.0 * (2.0 * a).exp(), 0.0, 0.0],
+            [b * a.exp(), a.exp(), 0.0],
+            [0.0, 2.0 * b, 2.0 * (2.0 * c).exp()],
+        ];
+        for row in 0..3 {
+            for column in 0..3 {
+                assert!(
+                    (jacobian[row][column] - exact[row][column]).abs() < 1e-8,
+                    "({row}, {column}): {jacobian:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn log_cholesky_jacobian_refuses_an_invalid_request() {
+        let invalid = "invalid log-Cholesky finite-difference request".to_string();
+        for (dimension, coordinates, step) in [
+            (0usize, vec![], 1e-5),
+            (2, vec![0.0, 0.0], 1e-5),
+            (1, vec![0.0], 0.0),
+            (1, vec![0.0], -1e-5),
+            (1, vec![0.0], f64::NAN),
+        ] {
+            assert_eq!(
+                finite_difference_log_cholesky_omega_jacobian(dimension, &coordinates, step),
+                Err(invalid.clone())
+            );
+        }
+        assert_eq!(
+            finite_difference_log_cholesky_omega_jacobian(1, &[f64::INFINITY], 1e-5),
+            Err("log-Cholesky coordinates must be finite".to_string())
+        );
+    }
+
+    #[test]
+    fn oral_closed_form_has_a_flip_flop_limit_and_the_iv_bolus_decays_exponentially() {
+        // At ka = k the closed form is the limit D/V ka t e^{-kt}; the two branches agree across
+        // the switch (|ka - k| < 1e-10) up to the cancellation the limit avoids.
+        let (dose, cl, v, time) = (100.0, 4.0, 20.0, 3.0);
+        let k = cl / v;
+        let limit = one_compartment_oral(dose, cl, v, k, time);
+        assert!((limit - dose / v * k * time * (-k * time).exp()).abs() < 1e-15);
+        let nearby = one_compartment_oral(dose, cl, v, k * (1.0 + 1e-6), time);
+        assert!((nearby / limit - 1.0).abs() < 1e-5, "{nearby} vs {limit}");
+        assert_eq!(one_compartment_iv_bolus(dose, cl, v, 0.0), dose / v);
+        assert!(
+            (one_compartment_iv_bolus(dose, cl, v, 5.0) - dose / v * (-1.0f64).exp()).abs() < 1e-14
+        );
+    }
 }
