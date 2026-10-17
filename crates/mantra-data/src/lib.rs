@@ -5216,4 +5216,401 @@ s1,1,0,,,0,1,,,1,R\n";
             "{plain}"
         );
     }
+
+    // ---- the rejection each event rule owns, by message (issue #174) ----------------------------
+
+    fn rejection(kind: EventKind) -> String {
+        kind.validate()
+            .expect_err("the record must be refused")
+            .to_string()
+    }
+
+    fn dose(
+        amount: Option<f64>,
+        rate: Option<f64>,
+        duration: Option<f64>,
+        lag: Option<f64>,
+        bioavailability: Option<f64>,
+    ) -> EventKind {
+        EventKind::Dose {
+            administration: DoseAdministration::Iv,
+            amount,
+            rate,
+            duration,
+            lag,
+            bioavailability,
+            tags: BTreeMap::new(),
+        }
+    }
+
+    #[test]
+    fn a_dose_is_refused_for_each_field_outside_its_range() {
+        for (kind, name) in [
+            (dose(Some(0.0), None, None, None, None), "amount"),
+            (dose(Some(f64::NAN), None, None, None, None), "amount"),
+            (dose(Some(10.0), Some(-1.0), None, None, None), "rate"),
+            (
+                dose(Some(10.0), None, Some(f64::INFINITY), None, None),
+                "duration",
+            ),
+        ] {
+            assert!(
+                rejection(kind).contains(&format!("dose {name} must be positive and finite")),
+                "{name}"
+            );
+        }
+        for lag in [-0.5, f64::NAN] {
+            assert!(rejection(dose(Some(10.0), None, None, Some(lag), None))
+                .contains("dose lag must be non-negative and finite"));
+        }
+        // A lag of exactly zero is allowed.
+        compile_events(&[event(
+            0.0,
+            None,
+            0,
+            dose(Some(10.0), None, None, Some(0.0), None),
+        )])
+        .unwrap();
+        for f in [0.0, -0.1, 1.5, f64::NAN] {
+            assert!(rejection(dose(Some(10.0), None, None, None, Some(f)))
+                .contains("dose bioavailability must lie in (0, 1]"));
+        }
+        // 1 is the closed end of the interval.
+        compile_events(&[event(
+            0.0,
+            None,
+            0,
+            dose(Some(10.0), None, None, None, Some(1.0)),
+        )])
+        .unwrap();
+    }
+
+    #[test]
+    fn a_dose_names_its_amount_rate_and_duration_consistently() {
+        assert!(rejection(dose(None, Some(2.0), None, None, None))
+            .contains("an event-supplied rate or duration requires a second"));
+        assert!(rejection(dose(None, None, Some(2.0), None, None))
+            .contains("an event-supplied rate or duration requires a second"));
+        assert!(
+            rejection(dose(Some(10.0), Some(2.0), Some(4.0), None, None))
+                .contains("inconsistent dose amount/rate/duration triple")
+        );
+        // 10 = 2 * 5, and a roundoff-sized disagreement is within the tolerance.
+        compile_events(&[event(
+            0.0,
+            None,
+            0,
+            dose(Some(10.0), Some(2.0), Some(5.0), None, None),
+        )])
+        .unwrap();
+        compile_events(&[event(
+            0.0,
+            None,
+            0,
+            dose(Some(0.03), Some(0.1), Some(0.1 + 0.2), None, None),
+        )])
+        .unwrap();
+        // Two of the three need no third; a dose may also omit all three (model-resolved).
+        compile_events(&[event(0.0, None, 0, dose(None, None, None, None, None))]).unwrap();
+        compile_events(&[event(
+            0.0,
+            None,
+            0,
+            dose(Some(10.0), Some(2.0), None, None, None),
+        )])
+        .unwrap();
+    }
+
+    #[test]
+    fn a_dose_tag_key_cannot_be_empty() {
+        let mut tags = BTreeMap::new();
+        tags.insert(" ".to_string(), DoseTagValue::Level("A".into()));
+        let m = rejection(EventKind::Dose {
+            administration: DoseAdministration::Iv,
+            amount: Some(1.0),
+            rate: None,
+            duration: None,
+            lag: None,
+            bioavailability: None,
+            tags,
+        });
+        assert!(m.contains("dose tag keys cannot be empty"), "{m}");
+    }
+
+    #[test]
+    fn series_covariate_and_reset_records_are_refused_for_each_malformed_payload() {
+        let series = |series: &str, value, missing: Option<&str>| EventKind::SeriesEvent {
+            series: series.into(),
+            value,
+            missing: missing.map(str::to_string),
+        };
+        assert!(rejection(series(" ", None, None))
+            .contains("series event requires a nonempty series id"));
+        assert!(
+            rejection(series("meal", Some(SeriesValue::Number(1.0)), Some("NA")))
+                .contains("series 'meal' event cannot carry both a value and a missing state")
+        );
+        let covariate = |covariate: &str, value, missing: Option<&str>| EventKind::CovariateValue {
+            covariate: covariate.into(),
+            value,
+            missing: missing.map(str::to_string),
+        };
+        assert!(rejection(covariate("", None, None))
+            .contains("covariate value requires a nonempty covariate id"));
+        assert!(
+            rejection(covariate("wt", Some(SeriesValue::Number(70.0)), Some("NA")))
+                .contains("covariate 'wt' value cannot carry both a value and a missing state")
+        );
+        let reset = |names: &[&str]| EventKind::Reset {
+            compartments: names.iter().map(|s| s.to_string()).collect(),
+        };
+        assert!(
+            rejection(reset(&["central", ""])).contains("reset compartment names cannot be empty")
+        );
+        assert!(rejection(reset(&["central", "central"]))
+            .contains("reset names compartment 'central' more than once"));
+        compile_events(&[event(0.0, None, 0, reset(&["central", "depot"]))]).unwrap();
+    }
+
+    #[test]
+    fn legacy_dose_amounts_and_observations_are_refused_when_not_finite_or_not_positive() {
+        for amount in [0.0, -2.0, f64::NAN] {
+            assert!(rejection(EventKind::BolusDose { amount })
+                .contains("dose amount must be positive and finite"));
+            assert!(rejection(EventKind::ExtravascularDose { amount })
+                .contains("dose amount must be positive and finite"));
+        }
+        assert!(rejection(EventKind::Observation {
+            value: f64::INFINITY
+        })
+        .contains("observation must be finite"));
+        assert!(rejection(EventKind::ExcludedObservation {
+            value: Some(f64::NAN),
+            reason: "hemolysed".into(),
+        })
+        .contains("excluded observation requires a nonempty reason"));
+        assert!(rejection(EventKind::ExcludedObservation {
+            value: Some(1.0),
+            reason: "  ".into(),
+        })
+        .contains("excluded observation requires a nonempty reason"));
+        // A missing value with a stated reason is the normal case.
+        compile_events(&[event(
+            0.0,
+            None,
+            0,
+            EventKind::ExcludedObservation {
+                value: None,
+                reason: "hemolysed".into(),
+            },
+        )])
+        .unwrap();
+    }
+
+    #[test]
+    fn censored_event_limits_are_checked_when_events_are_compiled() {
+        assert!(rejection(EventKind::CensoredObservation {
+            direction: CensoringDirection::Left,
+            lloq: None,
+            uloq: None,
+        })
+        .contains("left censoring requires lloq"));
+        assert!(rejection(EventKind::CensoredObservation {
+            direction: CensoringDirection::Right,
+            lloq: Some(1.0),
+            uloq: Some(2.0),
+        })
+        .contains("right censoring must not carry lloq"));
+        assert!(rejection(EventKind::interval_censored(2.0, 1.0))
+            .contains("interval censoring requires lloq < uloq"));
+        assert!(
+            rejection(EventKind::left_censored(0.0)).contains("LLOQ must be positive and finite")
+        );
+        compile_events(&[
+            event(0.0, None, 0, EventKind::left_censored(0.5)),
+            event(1.0, None, 1, EventKind::right_censored(9.0)),
+            event(2.0, None, 2, EventKind::interval_censored(0.5, 9.0)),
+        ])
+        .unwrap();
+    }
+
+    fn aggregate(
+        value: Option<f64>,
+        direction: CensoringDirection,
+        lloq: Option<f64>,
+        statistics: &[(&str, f64)],
+    ) -> EventKind {
+        EventKind::AggregateObservation {
+            value,
+            direction,
+            lloq,
+            uloq: None,
+            statistics: statistics
+                .iter()
+                .map(|(k, v)| (k.to_string(), SummaryStatisticValue::Number(*v)))
+                .collect(),
+        }
+    }
+
+    #[test]
+    fn an_aggregate_record_is_an_observed_summary_or_a_censored_one_but_never_both() {
+        use CensoringDirection::Left;
+        assert!(
+            rejection(aggregate(Some(f64::NAN), Left, None, &[("n", 5.0)]))
+                .contains("aggregate observation value must be finite")
+        );
+        assert!(rejection(aggregate(None, Left, Some(1.0), &[]))
+            .contains("carries neither a reported value nor any summary statistic"));
+        assert!(rejection(aggregate(Some(3.0), Left, None, &[(" ", 5.0)]))
+            .contains("summary statistic keys cannot be empty"));
+        assert!(
+            rejection(aggregate(Some(3.0), Left, Some(1.0), &[("n", 5.0)])).contains(
+                "an aggregate observation with a reported value cannot also carry censoring limits"
+            )
+        );
+        // Without a value the limits are the record's, and they are checked for their direction.
+        assert!(rejection(aggregate(None, Left, None, &[("n", 5.0)]))
+            .contains("left censoring requires lloq"));
+        aggregate(None, Left, Some(1.0), &[("n", 5.0)])
+            .validate()
+            .unwrap();
+        aggregate(Some(3.0), Left, None, &[("n", 5.0)])
+            .validate()
+            .unwrap();
+    }
+
+    fn legacy_infusion(source_row: usize, time: f64, kind: &str, rate: f64) -> String {
+        format!(
+            r#"{{"subject":"s1","time":{time},"order":0,"source_row":{source_row},"kind":"{kind}","rate":{rate}}}"#
+        )
+    }
+
+    fn legacy_error(records: &[String]) -> String {
+        let bytes = format!("[{}]", records.join(","));
+        load_event_document(bytes.as_bytes())
+            .expect_err("the legacy stream must be refused")
+            .to_string()
+    }
+
+    #[test]
+    fn legacy_infusions_are_refused_when_a_stop_has_no_start_or_exceeds_it_or_does_not_follow_it() {
+        let start = |row, time, rate| legacy_infusion(row, time, "infusion_start", rate);
+        let stop = |row, time, rate| legacy_infusion(row, time, "infusion_stop", rate);
+        // A stop with nothing running.
+        assert!(legacy_error(&[stop(0, 1.0, 5.0)])
+            .contains("legacy infusion stop at source row 0 exceeds the active rate"));
+        // A stop larger than everything running leaves a remainder.
+        assert!(legacy_error(&[start(0, 0.0, 5.0), stop(1, 1.0, 8.0)])
+            .contains("legacy infusion stop at source row 1 exceeds the active rate"));
+        // A stop at (or before) its start's time has no duration.
+        assert!(legacy_error(&[start(0, 2.0, 5.0), stop(1, 2.0, 5.0)])
+            .contains("legacy infusion stop at source row 1 must follow its start"));
+        // A start nothing stops.
+        assert!(legacy_error(&[start(0, 0.0, 5.0)])
+            .contains("legacy infusion start at source row 0 has no matching stop"));
+        // The same stream, stopped, becomes one finite dose of rate 5 over 2 time units.
+        let loaded = load_event_document(
+            format!("[{},{}]", start(0, 0.0, 5.0), stop(1, 2.0, 5.0)).as_bytes(),
+        )
+        .unwrap();
+        let [record] = loaded.document.records.as_slice() else {
+            panic!("one dose: {:?}", loaded.document.records);
+        };
+        assert!(matches!(
+            record.event,
+            EventKind::Dose { amount: Some(a), rate: Some(r), duration: Some(d), .. }
+                if (a - 10.0).abs() < 1e-12 && (r - 5.0).abs() < 1e-12 && (d - 2.0).abs() < 1e-12
+        ));
+    }
+
+    #[test]
+    fn an_event_document_must_name_a_known_version_and_be_an_object_or_an_array() {
+        let error = |bytes: &str| {
+            load_event_document(bytes.as_bytes())
+                .expect_err("the document must be refused")
+                .to_string()
+        };
+        assert!(error(r#"{"records":[]}"#).contains("event document lacks schema_version"));
+        assert!(
+            error(r#"{"schema_version":"mantra.events/v9","records":[]}"#)
+                .contains("unsupported events schema version mantra.events/v9")
+        );
+        assert!(error("3").contains("event document must be a v1alpha5/v1alpha4"));
+        assert!(error("not json").to_lowercase().contains("expected"));
+        // The version a document claims is the one the wire format reads: validate_version is the
+        // second wall for a document built in memory.
+        let document = CanonicalEventDocument {
+            schema_version: "mantra.events/v1alpha4".into(),
+            units: None,
+            series: vec![],
+            dose_tags: vec![],
+            summary_statistics: vec![],
+            covariates: vec![],
+            records: vec![],
+        };
+        assert!(document
+            .validate_version()
+            .unwrap_err()
+            .to_string()
+            .contains("unsupported events schema version mantra.events/v1alpha4"));
+        let mut current = document.clone();
+        current.schema_version = EVENTS_SCHEMA.into();
+        current.validate_version().unwrap();
+        current.units = Some(CanonicalEventUnits {
+            time: "h".into(),
+            amount: " ".into(),
+            concentration: "mg/L".into(),
+        });
+        assert!(current
+            .validate_version()
+            .unwrap_err()
+            .to_string()
+            .contains("canonical event units cannot be empty"));
+    }
+
+    #[test]
+    fn an_event_record_names_only_the_fields_its_kind_owns() {
+        let error = |json: &str| {
+            serde_json::from_str::<EventRecord>(json)
+                .expect_err("the record must be refused")
+                .to_string()
+        };
+        assert!(
+            error(r#"{"subject":"s","time":0.0,"source_row":0,"kind":"teleport"}"#)
+                .contains("unknown event kind teleport")
+        );
+        assert!(
+            error(r#"{"subject":"s","time":0.0,"source_row":0,"kind":"observation","value":1.0,"rate":2.0}"#)
+                .contains("unknown field rate in observation event record")
+        );
+        // An endpoint belongs to an observation, not a dose.
+        assert!(error(
+            r#"{"subject":"s","time":0.0,"source_row":0,"kind":"dose","administration":"iv","amount":1.0,"endpoint":"E"}"#
+        )
+        .contains("unknown field endpoint in dose event record"));
+        let record: EventRecord = serde_json::from_str(
+            r#"{"subject":"s","time":0.0,"source_row":0,"kind":"observation","value":1.0,"endpoint":"E"}"#,
+        )
+        .unwrap();
+        assert_eq!(record.endpoint.as_ref().map(|e| e.0.as_str()), Some("E"));
+    }
+
+    #[test]
+    fn an_endpoint_belongs_to_an_observation_and_is_nonempty() {
+        let mut dose_record = event(0.0, None, 0, dose(Some(1.0), None, None, None, None));
+        dose_record.endpoint = Some(SemanticId("E".into()));
+        let error = compile_events(&[dose_record]).unwrap_err().to_string();
+        assert!(
+            error
+                .contains("subject s1 source row 0: only observation records can name an endpoint"),
+            "{error}"
+        );
+        let mut blank = event(0.0, None, 3, EventKind::Observation { value: 1.0 });
+        blank.endpoint = Some(SemanticId(" ".into()));
+        let error = compile_events(&[blank]).unwrap_err().to_string();
+        assert!(
+            error.contains("subject s1 source row 3: endpoint id cannot be empty"),
+            "{error}"
+        );
+    }
 }
