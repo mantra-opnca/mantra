@@ -13,7 +13,7 @@
    "percent": 93.84
   },
   "regions": {
-   "covered": 316463,
+   "covered": 316464,
    "total": 338343,
    "percent": 93.53
   }
@@ -99,7 +99,7 @@
     "percent": 93.57
    },
    "regions": {
-    "covered": 118765,
+    "covered": 118766,
     "total": 127796,
     "percent": 92.93
    }
@@ -2056,9 +2056,9 @@
     "percent": 100.0
    },
    "regions": {
-    "covered": 452,
+    "covered": 453,
     "total": 484,
-    "percent": 93.39
+    "percent": 93.6
    }
   },
   "crates/mantra-engine/src/second_order_pass.rs": {
@@ -5122,6 +5122,6 @@
    }
   }
  },
- "head": "d8481f0afe837206f0a6e3698c63f14ada5edf2c",
+ "head": "45890470351dcb7310e6f81d4f7d38762a0c307c",
  "working_tree_dirty": false
 }
