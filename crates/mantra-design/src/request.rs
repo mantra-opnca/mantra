@@ -685,3 +685,125 @@ pub struct BandDpSpec {
 fn default_min_group_size() -> usize {
     1
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_power_policy_is_the_coefficient_times_the_ratio_to_the_exponent_with_its_exact_gradient() {
+        let policy = DecisionPolicy::Power {
+            covariate: "WT".into(),
+            reference: 70.0,
+        };
+        assert_eq!(policy.coefficient_names(), ["coefficient", "exponent"]);
+        assert_eq!(policy.covariate(), "WT");
+        // 50 * (35 / 70)^0.75 = 50 * 2^-0.75 at a weight of 35 kg.
+        let (value, gradient) = policy.value_and_gradient(&[50.0, 0.75], 35.0);
+        let power = 0.5_f64.powf(0.75);
+        assert!((value - 50.0 * power).abs() < 1e-14);
+        // d/dc = (x/ref)^e and d/de = c (x/ref)^e ln(x/ref).
+        assert!((gradient[0] - power).abs() < 1e-15);
+        assert!((gradient[1] - 50.0 * power * 0.5_f64.ln()).abs() < 1e-13);
+        // Against a central difference of the value itself.
+        let h = 1e-6;
+        let at = |c: f64, e: f64| policy.value_and_gradient(&[c, e], 35.0).0;
+        assert!((gradient[0] - (at(50.0 + h, 0.75) - at(50.0 - h, 0.75)) / (2.0 * h)).abs() < 1e-8);
+        assert!((gradient[1] - (at(50.0, 0.75 + h) - at(50.0, 0.75 - h)) / (2.0 * h)).abs() < 1e-6);
+        // At the reference weight the exponent has no effect on the value or on the coefficient's
+        // derivative, and the exponent's own derivative is zero (ln 1).
+        let (value, gradient) = policy.value_and_gradient(&[50.0, 3.0], 70.0);
+        assert_eq!((value, gradient), (50.0, [1.0, 0.0]));
+    }
+
+    #[test]
+    fn a_linear_policy_is_an_intercept_plus_a_slope_per_unit_from_the_reference() {
+        let policy = DecisionPolicy::Linear {
+            covariate: "AGE".into(),
+            reference: 30.0,
+        };
+        assert_eq!(policy.coefficient_names(), ["intercept", "slope"]);
+        assert_eq!(policy.covariate(), "AGE");
+        let (value, gradient) = policy.value_and_gradient(&[100.0, 2.5], 34.0);
+        assert_eq!(value, 110.0);
+        assert_eq!(gradient, [1.0, 4.0]);
+    }
+
+    #[test]
+    fn a_relation_is_a_margin_a_violation_and_a_test_in_the_direction_it_names() {
+        // value 7 against a bound of 5.
+        assert!(Relation::GreaterEqual.holds(7.0, 5.0));
+        assert!(!Relation::LessEqual.holds(7.0, 5.0));
+        assert_eq!(Relation::GreaterEqual.margin(7.0, 5.0), 2.0);
+        assert_eq!(Relation::LessEqual.margin(7.0, 5.0), -2.0);
+        assert_eq!(Relation::GreaterEqual.violation(7.0, 5.0), 0.0);
+        assert_eq!(Relation::LessEqual.violation(7.0, 5.0), 2.0);
+        // value 3 against a bound of 5.
+        assert_eq!(Relation::GreaterEqual.violation(3.0, 5.0), 2.0);
+        assert_eq!(Relation::LessEqual.violation(3.0, 5.0), 0.0);
+        assert_eq!(Relation::GreaterEqual.margin(3.0, 5.0), -2.0);
+        // Equality satisfies both.
+        assert!(Relation::GreaterEqual.holds(5.0, 5.0) && Relation::LessEqual.holds(5.0, 5.0));
+    }
+
+    #[test]
+    fn a_band_is_the_number_of_cutpoints_at_or_below_the_value() {
+        let bands = OrderedBands {
+            covariate: "WT".into(),
+            cutpoints: vec![10.0, 30.0, 55.0],
+        };
+        assert_eq!(bands.band_count(), 4);
+        for (value, band) in [
+            (9.99, 0),
+            (10.0, 1),
+            (29.9, 1),
+            (30.0, 2),
+            (55.0, 3),
+            (900.0, 3),
+        ] {
+            assert_eq!(bands.band_of(value), band, "{value}");
+        }
+    }
+
+    #[test]
+    fn only_the_regimen_selectors_name_a_regimen_field() {
+        assert!(DoseSelector::RegimenPeriod.is_regimen());
+        assert!(DoseSelector::RegimenAction { index: 3 }.is_regimen());
+        assert!(!DoseSelector::AllDoses.is_regimen());
+        assert!(!DoseSelector::Subjects {
+            subjects: vec![SubjectId("a".into())]
+        }
+        .is_regimen());
+        assert!(!DoseSelector::DoseTag {
+            tag: "T".into(),
+            level: "L".into()
+        }
+        .is_regimen());
+    }
+
+    #[test]
+    fn optimizer_defaults_are_the_documented_ones() {
+        let spec = OptimizeSpec::default();
+        assert_eq!(spec.max_iterations, 100);
+        assert_eq!(spec.gradient_tolerance, 1e-8);
+        assert_eq!(spec.max_branches, 1000);
+        assert!(
+            spec.starts.is_empty() && spec.verify_scan.is_none() && spec.fit_cutpoints.is_none()
+        );
+        assert_eq!(spec.hessian, HessianModel::GaussNewton);
+        assert_eq!(
+            spec.metric,
+            DesignMetric::TargetJacobianPullback { ridge: 1e-8 }
+        );
+        // The same defaults are what an empty JSON object resolves to.
+        let parsed: OptimizeSpec = serde_json::from_str("{}").unwrap();
+        assert_eq!(parsed, spec);
+        let scan: ScanSpec = serde_json::from_str(r#"{"points_per_axis": 3}"#).unwrap();
+        assert_eq!(scan.max_candidates, 100_000);
+        let band: BandDpSpec = serde_json::from_str(r#"{"decision": "dose"}"#).unwrap();
+        assert_eq!(band.min_group_size, 1);
+        let cuts: CutpointSearch = serde_json::from_str(r#"{"decision": "dose"}"#).unwrap();
+        assert_eq!(cuts.min_group_size, 1);
+        assert!(cuts.cutpoint_candidates.is_empty());
+    }
+}
