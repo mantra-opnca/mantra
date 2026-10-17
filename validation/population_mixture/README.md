@@ -267,11 +267,9 @@ start) reports these entries:
 | SLOW | `mixture_weight[SLOW]` | `mixture_weight_phi_0` (additive-log-ratio) | `Independent` |
 | FAST | `mixture_weight[FAST]` | `mixture_weight_reference_1` | `MixtureWeightReference { mixture: "COHORT" }` |
 
-The two natural-scale standard deviations are identical (both are the delta-method image of the same
-simplex coordinate's variance); the relative SE differs because it is `SD / estimate`. The estimates,
-SDs and relative SEs of that example were measured once and no report holds them, so they are not
-stated here (producer change pending: the evidence example does not emit this fit's
-`parameter_summaries`).
+By the derivations above, the two natural-scale standard deviations are the delta-method images of
+the same simplex coordinate's variance, and the relative SE differs because it is `SD / estimate`.
+The page states no estimate or standard error of this example.
 
 ## Regenerating
 
