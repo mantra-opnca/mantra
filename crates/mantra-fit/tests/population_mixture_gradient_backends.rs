@@ -86,7 +86,8 @@ fn riemannian_bfgs_refuses_a_mixture_under_the_adjoint_backend_by_name() {
     );
     match result {
         Err(MantraError::Unsupported(message)) => assert!(
-            message.starts_with("fit_rbfgs does not yet support fitting a population_mixture model"),
+            message
+                .starts_with("fit_rbfgs does not yet support fitting a population_mixture model"),
             "{message}"
         ),
         other => panic!("expected the refusal, got {:?}", other.err()),
