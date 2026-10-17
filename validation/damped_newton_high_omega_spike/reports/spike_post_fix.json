@@ -8,7 +8,7 @@
         "mean_iterations_evaluated": 5.75,
         "objective": -26.765215378752107,
         "objective_bits": "c03ac3e527b222f5",
-        "seconds": 0.000160375,
+        "seconds": 0.000202375,
         "subjects": 8,
         "unconverged": 0
       },
@@ -19,7 +19,7 @@
         "mean_iterations_evaluated": 7.125,
         "objective": -26.765215423798363,
         "objective_bits": "c03ac3e528739bd7",
-        "seconds": 0.000197667,
+        "seconds": 0.000244125,
         "subjects": 8,
         "unconverged": 0,
         "vs_damped_newton": {
@@ -35,7 +35,7 @@
         "mean_iterations_evaluated": 6.25,
         "objective": -26.765215381939484,
         "objective_bits": "c03ac3e527bfd384",
-        "seconds": 0.000175292,
+        "seconds": 0.000137959,
         "subjects": 8,
         "unconverged": 0,
         "vs_damped_newton": {
@@ -53,7 +53,7 @@
         "mean_iterations_evaluated": 5.75,
         "objective": -26.695474526883718,
         "objective_bits": "c03ab20a9e5c2aa9",
-        "seconds": 0.000180125,
+        "seconds": 0.000163042,
         "subjects": 8,
         "unconverged": 0
       },
@@ -64,7 +64,7 @@
         "mean_iterations_evaluated": 7.375,
         "objective": -26.69547452037249,
         "objective_bits": "c03ab20a9e40337d",
-        "seconds": 0.000169833,
+        "seconds": 0.0002275,
         "subjects": 8,
         "unconverged": 0,
         "vs_damped_newton": {
@@ -80,7 +80,7 @@
         "mean_iterations_evaluated": 5.875,
         "objective": -26.69547452942696,
         "objective_bits": "c03ab20a9e6716fc",
-        "seconds": 0.000193084,
+        "seconds": 0.000149583,
         "subjects": 8,
         "unconverged": 0,
         "vs_damped_newton": {
@@ -98,7 +98,7 @@
         "mean_iterations_evaluated": 4.5,
         "objective": 2.384978028151386,
         "objective_bits": "4003146f5c44b5cd",
-        "seconds": 0.000073083,
+        "seconds": 0.000078,
         "subjects": 2,
         "unconverged": 0
       },
@@ -109,7 +109,7 @@
         "mean_iterations_evaluated": 5.5,
         "objective": 2.3849779473554538,
         "objective_bits": "4003146f516c9544",
-        "seconds": 0.000097625,
+        "seconds": 0.00008325,
         "subjects": 2,
         "unconverged": 0,
         "vs_damped_newton": {
@@ -125,7 +125,7 @@
         "mean_iterations_evaluated": 5.0,
         "objective": 2.3849779807722458,
         "objective_bits": "4003146f55e8c67a",
-        "seconds": 0.00006375,
+        "seconds": 0.000049542,
         "subjects": 2,
         "unconverged": 0,
         "vs_damped_newton": {
@@ -143,7 +143,7 @@
         "mean_iterations_evaluated": 4.0,
         "objective": 10.154812017442111,
         "objective_bits": "40244f43854fe220",
-        "seconds": 0.000236375,
+        "seconds": 0.000236541,
         "subjects": 6,
         "unconverged": 0
       },
@@ -154,7 +154,7 @@
         "mean_iterations_evaluated": 4.0,
         "objective": 10.15481193640331,
         "objective_bits": "40244f438297c3ea",
-        "seconds": 0.000324333,
+        "seconds": 0.000338708,
         "subjects": 6,
         "unconverged": 0,
         "vs_damped_newton": {
@@ -170,7 +170,7 @@
         "mean_iterations_evaluated": 5.0,
         "objective": 10.154812016500411,
         "objective_bits": "40244f438547cb4e",
-        "seconds": 0.000314584,
+        "seconds": 0.000372041,
         "subjects": 6,
         "unconverged": 0,
         "vs_damped_newton": {
@@ -188,7 +188,7 @@
         "mean_iterations_evaluated": 7.0,
         "objective": 6.612565078004577,
         "objective_bits": "401a73444282ce2e",
-        "seconds": 0.000123125,
+        "seconds": 0.000116083,
         "subjects": 3,
         "unconverged": 0
       },
@@ -199,7 +199,7 @@
         "mean_iterations_evaluated": 13.0,
         "objective": 6.6125632513146595,
         "objective_bits": "401a7343c7ec82f6",
-        "seconds": 0.000237333,
+        "seconds": 0.000234375,
         "subjects": 3,
         "unconverged": 0,
         "vs_damped_newton": {
@@ -215,7 +215,7 @@
         "mean_iterations_evaluated": 7.333333333333333,
         "objective": 6.612564805767898,
         "objective_bits": "401a7344303dd09a",
-        "seconds": 0.000129542,
+        "seconds": 0.000123208,
         "subjects": 3,
         "unconverged": 0,
         "vs_damped_newton": {
@@ -233,7 +233,7 @@
         "mean_iterations_evaluated": 4.9,
         "objective": 264.56868141631605,
         "objective_bits": "4070891951af4eba",
-        "seconds": 0.002653583,
+        "seconds": 0.002938709,
         "subjects": 50,
         "unconverged": 0
       },
@@ -244,7 +244,7 @@
         "mean_iterations_evaluated": 8.78,
         "objective": 264.56868068790885,
         "objective_bits": "4070891950ebc6f7",
-        "seconds": 0.004012167,
+        "seconds": 0.004421084,
         "subjects": 50,
         "unconverged": 0,
         "vs_damped_newton": {
@@ -260,7 +260,7 @@
         "mean_iterations_evaluated": 6.3,
         "objective": 264.568681141187,
         "objective_bits": "4070891951657401",
-        "seconds": 0.001498917,
+        "seconds": 0.001209084,
         "subjects": 50,
         "unconverged": 0,
         "vs_damped_newton": {
@@ -289,7 +289,7 @@
         "mean_iterations_evaluated": 4.62,
         "objective": 216.96225065017435,
         "objective_bits": "406b1ecac1e021b7",
-        "seconds": 0.000955208,
+        "seconds": 0.001131333,
         "subjects": 50,
         "unconverged": 0
       },
@@ -300,7 +300,7 @@
         "mean_iterations_evaluated": 8.9,
         "objective": 216.96224919321617,
         "objective_bits": "406b1ecabed1eee8",
-        "seconds": 0.002654916,
+        "seconds": 0.002742375,
         "subjects": 50,
         "unconverged": 0,
         "vs_damped_newton": {
@@ -316,7 +316,7 @@
         "mean_iterations_evaluated": 5.86,
         "objective": 216.9622499143347,
         "objective_bits": "406b1ecac05514af",
-        "seconds": 0.001046625,
+        "seconds": 0.001071125,
         "subjects": 50,
         "unconverged": 0,
         "vs_damped_newton": {
@@ -334,7 +334,7 @@
         "mean_iterations_evaluated": 4.75,
         "objective": 81.89934195919811,
         "objective_bits": "4054798ed193ab4b",
-        "seconds": 0.000345667,
+        "seconds": 0.000334666,
         "subjects": 16,
         "unconverged": 0
       },
@@ -345,7 +345,7 @@
         "mean_iterations_evaluated": 7.8125,
         "objective": 81.89934194474526,
         "objective_bits": "4054798ed1842686",
-        "seconds": 0.000447791,
+        "seconds": 0.00042225,
         "subjects": 16,
         "unconverged": 0,
         "vs_damped_newton": {
@@ -361,7 +361,7 @@
         "mean_iterations_evaluated": 4.8125,
         "objective": 81.89934195885789,
         "objective_bits": "4054798ed1934dc6",
-        "seconds": 0.000191167,
+        "seconds": 0.000265459,
         "subjects": 16,
         "unconverged": 0,
         "vs_damped_newton": {
@@ -379,7 +379,7 @@
         "mean_iterations_evaluated": 4.625,
         "objective": -112.17835113683157,
         "objective_bits": "c05c0b6a1ae2f958",
-        "seconds": 0.00021275,
+        "seconds": 0.000227833,
         "subjects": 16,
         "unconverged": 0
       },
@@ -390,7 +390,7 @@
         "mean_iterations_evaluated": 5.875,
         "objective": -112.17835113398012,
         "objective_bits": "c05c0b6a1adfe98b",
-        "seconds": 0.000334292,
+        "seconds": 0.000392375,
         "subjects": 16,
         "unconverged": 0,
         "vs_damped_newton": {
@@ -406,7 +406,7 @@
         "mean_iterations_evaluated": 4.6875,
         "objective": -112.17835113680975,
         "objective_bits": "c05c0b6a1ae2f359",
-        "seconds": 0.000191167,
+        "seconds": 0.000296041,
         "subjects": 16,
         "unconverged": 0,
         "vs_damped_newton": {
@@ -424,7 +424,7 @@
         "mean_iterations_evaluated": 5.875,
         "objective": 24.069825915944264,
         "objective_bits": "403811e01c7964d4",
-        "seconds": 0.000270375,
+        "seconds": 0.000294583,
         "subjects": 16,
         "unconverged": 0
       },
@@ -435,7 +435,7 @@
         "mean_iterations_evaluated": 9.5625,
         "objective": 24.06982585507459,
         "objective_bits": "403811e01b73f5ea",
-        "seconds": 0.000414083,
+        "seconds": 0.000471292,
         "subjects": 16,
         "unconverged": 0,
         "vs_damped_newton": {
@@ -451,7 +451,7 @@
         "mean_iterations_evaluated": 5.9375,
         "objective": 24.069825932723678,
         "objective_bits": "403811e01cc175fd",
-        "seconds": 0.000246958,
+        "seconds": 0.000263041,
         "subjects": 16,
         "unconverged": 0,
         "vs_damped_newton": {
@@ -469,7 +469,7 @@
         "mean_iterations_evaluated": 5.375,
         "objective": -1.6709969907201687,
         "objective_bits": "bffabc67572db87c",
-        "seconds": 0.000316959,
+        "seconds": 0.000235458,
         "subjects": 16,
         "unconverged": 0
       },
@@ -480,7 +480,7 @@
         "mean_iterations_evaluated": 8.6875,
         "objective": -1.6709970227295647,
         "objective_bits": "bffabc675fc563bc",
-        "seconds": 0.000423709,
+        "seconds": 0.000385917,
         "subjects": 16,
         "unconverged": 0,
         "vs_damped_newton": {
@@ -496,7 +496,7 @@
         "mean_iterations_evaluated": 5.625,
         "objective": -1.6709969902675645,
         "objective_bits": "bffabc67570e9e30",
-        "seconds": 0.000296792,
+        "seconds": 0.000216459,
         "subjects": 16,
         "unconverged": 0,
         "vs_damped_newton": {
@@ -514,7 +514,7 @@
         "mean_iterations_evaluated": 6.0625,
         "objective": 35.383835513439244,
         "objective_bits": "4041b12185a8a1e9",
-        "seconds": 0.000305167,
+        "seconds": 0.000298542,
         "subjects": 16,
         "unconverged": 0
       },
@@ -525,7 +525,7 @@
         "mean_iterations_evaluated": 9.1875,
         "objective": 35.38383550959402,
         "objective_bits": "4041b12185a05ffa",
-        "seconds": 0.000473917,
+        "seconds": 0.000482459,
         "subjects": 16,
         "unconverged": 0,
         "vs_damped_newton": {
@@ -541,7 +541,7 @@
         "mean_iterations_evaluated": 6.3125,
         "objective": 35.38383562880558,
         "objective_bits": "4041b12186a06139",
-        "seconds": 0.000312666,
+        "seconds": 0.000275125,
         "subjects": 16,
         "unconverged": 0,
         "vs_damped_newton": {
@@ -559,7 +559,7 @@
         "mean_iterations_evaluated": 5.5,
         "objective": 15.770148170398668,
         "objective_bits": "402f8a50dc69df7f",
-        "seconds": 0.000286041,
+        "seconds": 0.000269167,
         "subjects": 16,
         "unconverged": 0
       },
@@ -570,7 +570,7 @@
         "mean_iterations_evaluated": 8.3125,
         "objective": 15.770148152373881,
         "objective_bits": "402f8a50dbcf0a92",
-        "seconds": 0.000443,
+        "seconds": 0.000452625,
         "subjects": 16,
         "unconverged": 0,
         "vs_damped_newton": {
@@ -586,7 +586,7 @@
         "mean_iterations_evaluated": 5.8125,
         "objective": 15.77014823674367,
         "objective_bits": "402f8a50dea3c5b3",
-        "seconds": 0.000163917,
+        "seconds": 0.000292583,
         "subjects": 16,
         "unconverged": 0,
         "vs_damped_newton": {
@@ -604,7 +604,7 @@
         "mean_iterations_evaluated": 5.4375,
         "objective": 16.244185551318466,
         "objective_bits": "40303e82f1bd118c",
-        "seconds": 0.001737458,
+        "seconds": 0.002013833,
         "subjects": 16,
         "unconverged": 0
       },
@@ -615,7 +615,7 @@
         "mean_iterations_evaluated": 8.1875,
         "objective": 16.24418548584858,
         "objective_bits": "40303e82f0a3e0a5",
-        "seconds": 0.001243542,
+        "seconds": 0.001165792,
         "subjects": 16,
         "unconverged": 0,
         "vs_damped_newton": {
@@ -631,7 +631,7 @@
         "mean_iterations_evaluated": 6.0625,
         "objective": 16.244185484418388,
         "objective_bits": "40303e82f09dbc22",
-        "seconds": 0.001725959,
+        "seconds": 0.002012792,
         "subjects": 16,
         "unconverged": 0,
         "vs_damped_newton": {
@@ -649,7 +649,7 @@
         "mean_iterations_evaluated": 5.625,
         "objective": -4.369058488122693,
         "objective_bits": "c01179ea77e33154",
-        "seconds": 0.001091292,
+        "seconds": 0.000975,
         "subjects": 16,
         "unconverged": 0
       },
@@ -660,7 +660,7 @@
         "mean_iterations_evaluated": 8.25,
         "objective": -4.369058508237135,
         "objective_bits": "c01179ea793cc194",
-        "seconds": 0.001297708,
+        "seconds": 0.001202583,
         "subjects": 16,
         "unconverged": 0,
         "vs_damped_newton": {
@@ -676,7 +676,7 @@
         "mean_iterations_evaluated": 6.3125,
         "objective": -4.369058364484914,
         "objective_bits": "c01179ea6f971ca0",
-        "seconds": 0.000599625,
+        "seconds": 0.000529583,
         "subjects": 16,
         "unconverged": 0,
         "vs_damped_newton": {
@@ -694,7 +694,7 @@
         "mean_iterations_evaluated": 5.5625,
         "objective": -41.329191231323975,
         "objective_bits": "c044aa22f032554e",
-        "seconds": 0.001897166,
+        "seconds": 0.001753625,
         "subjects": 16,
         "unconverged": 0
       },
@@ -705,7 +705,7 @@
         "mean_iterations_evaluated": 8.625,
         "objective": -41.32919144115213,
         "objective_bits": "c044aa22f1f4ef8e",
-        "seconds": 0.003684042,
+        "seconds": 0.004051625,
         "subjects": 16,
         "unconverged": 0,
         "vs_damped_newton": {
@@ -721,7 +721,7 @@
         "mean_iterations_evaluated": 6.4375,
         "objective": -41.32919115756224,
         "objective_bits": "c044aa22ef93ee5d",
-        "seconds": 0.001002792,
+        "seconds": 0.001072875,
         "subjects": 16,
         "unconverged": 0,
         "vs_damped_newton": {
@@ -739,7 +739,7 @@
         "mean_iterations_evaluated": 5.8125,
         "objective": -48.64859632681594,
         "objective_bits": "c04853053455fd77",
-        "seconds": 0.000896459,
+        "seconds": 0.000950042,
         "subjects": 16,
         "unconverged": 0
       },
@@ -750,7 +750,7 @@
         "mean_iterations_evaluated": 8.625,
         "objective": -48.64859634408267,
         "objective_bits": "c0485305347b11f3",
-        "seconds": 0.002221625,
+        "seconds": 0.002407417,
         "subjects": 16,
         "unconverged": 0,
         "vs_damped_newton": {
@@ -766,7 +766,7 @@
         "mean_iterations_evaluated": 6.75,
         "objective": -48.64859617857988,
         "objective_bits": "c04853053317a7d4",
-        "seconds": 0.001062291,
+        "seconds": 0.00104825,
         "subjects": 16,
         "unconverged": 0,
         "vs_damped_newton": {
@@ -784,7 +784,7 @@
         "mean_iterations_evaluated": 9.32,
         "objective": -190.22169197071176,
         "objective_bits": "c067c71819c27fc5",
-        "seconds": 0.001675333,
+        "seconds": 0.001730958,
         "subjects": 150,
         "unconverged": 0
       },
@@ -795,7 +795,7 @@
         "mean_iterations_evaluated": 13.866666666666667,
         "objective": -190.2216962673034,
         "objective_bits": "c067c71822c536d4",
-        "seconds": 0.007953084,
+        "seconds": 0.010489458,
         "subjects": 150,
         "unconverged": 0,
         "vs_damped_newton": {
@@ -811,7 +811,7 @@
         "mean_iterations_evaluated": 9.086666666666666,
         "objective": -190.2216913986843,
         "objective_bits": "c067c718188f64ea",
-        "seconds": 0.001474375,
+        "seconds": 0.001492083,
         "subjects": 150,
         "unconverged": 0,
         "vs_damped_newton": {
@@ -829,7 +829,7 @@
         "mean_iterations_evaluated": 9.32,
         "objective": -190.22169197071176,
         "objective_bits": "c067c71819c27fc5",
-        "seconds": 0.001974958,
+        "seconds": 0.001972792,
         "subjects": 150,
         "unconverged": 0
       },
@@ -840,7 +840,7 @@
         "mean_iterations_evaluated": 13.866666666666667,
         "objective": -190.2216962673034,
         "objective_bits": "c067c71822c536d4",
-        "seconds": 0.008793708,
+        "seconds": 0.010943458,
         "subjects": 150,
         "unconverged": 0,
         "vs_damped_newton": {
@@ -856,7 +856,7 @@
         "mean_iterations_evaluated": 9.086666666666666,
         "objective": -190.2216913986843,
         "objective_bits": "c067c718188f64ea",
-        "seconds": 0.001457292,
+        "seconds": 0.001505542,
         "subjects": 150,
         "unconverged": 0,
         "vs_damped_newton": {
@@ -878,7 +878,7 @@
           "mean_iterations_evaluated": 9.073333333333334,
           "objective": 5088.473164962343,
           "objective_bits": "40b3e0792156c6e0",
-          "seconds": 0.001743334,
+          "seconds": 0.00165075,
           "subjects": 150,
           "unconverged": 0
         },
@@ -889,7 +889,7 @@
           "mean_iterations_evaluated": 16.813333333333333,
           "objective": 4668.313820577396,
           "objective_bits": "40b23c50568b9cba",
-          "seconds": 0.004159583,
+          "seconds": 0.003918666,
           "subjects": 150,
           "unconverged": 0,
           "vs_damped_newton": {
@@ -905,7 +905,7 @@
           "mean_iterations_evaluated": 9.56,
           "objective": 4668.313823577679,
           "objective_bits": "40b23c5056bdf2d8",
-          "seconds": 0.001436875,
+          "seconds": 0.001606,
           "subjects": 150,
           "unconverged": 0,
           "vs_damped_newton": {
@@ -923,7 +923,7 @@
           "mean_iterations_evaluated": 8.966666666666667,
           "objective": 2572.5505740338617,
           "objective_bits": "40a41919e4d6faed",
-          "seconds": 0.001600875,
+          "seconds": 0.001725583,
           "subjects": 150,
           "unconverged": 0
         },
@@ -934,7 +934,7 @@
           "mean_iterations_evaluated": 15.673333333333334,
           "objective": 2476.1717296529246,
           "objective_bits": "40a35857ecf2f621",
-          "seconds": 0.00365325,
+          "seconds": 0.003885041,
           "subjects": 150,
           "unconverged": 0,
           "vs_damped_newton": {
@@ -950,7 +950,7 @@
           "mean_iterations_evaluated": 9.526666666666667,
           "objective": 2476.1717343173564,
           "objective_bits": "40a35857ed8f794b",
-          "seconds": 0.001566292,
+          "seconds": 0.001483,
           "subjects": 150,
           "unconverged": 0,
           "vs_damped_newton": {
@@ -968,7 +968,7 @@
           "mean_iterations_evaluated": 8.953333333333333,
           "objective": 701.7867283930287,
           "objective_bits": "4085ee4b38417725",
-          "seconds": 0.001616292,
+          "seconds": 0.001591875,
           "subjects": 150,
           "unconverged": 0
         },
@@ -979,7 +979,7 @@
           "mean_iterations_evaluated": 15.046666666666667,
           "objective": 701.7867305047479,
           "objective_bits": "4085ee4b395ce543",
-          "seconds": 0.003435,
+          "seconds": 0.003584959,
           "subjects": 150,
           "unconverged": 0,
           "vs_damped_newton": {
@@ -995,7 +995,7 @@
           "mean_iterations_evaluated": 8.72,
           "objective": 701.7867289800669,
           "objective_bits": "4085ee4b3890419f",
-          "seconds": 0.00138425,
+          "seconds": 0.001305833,
           "subjects": 150,
           "unconverged": 0,
           "vs_damped_newton": {
@@ -1013,7 +1013,7 @@
           "mean_iterations_evaluated": 9.2,
           "objective": -0.5183598436827861,
           "objective_bits": "bfe096676205abf0",
-          "seconds": 0.001640459,
+          "seconds": 0.00161575,
           "subjects": 150,
           "unconverged": 0
         },
@@ -1024,7 +1024,7 @@
           "mean_iterations_evaluated": 14.48,
           "objective": -0.5183587484291845,
           "objective_bits": "bfe09665160329b0",
-          "seconds": 0.003562167,
+          "seconds": 0.003404833,
           "subjects": 150,
           "unconverged": 0,
           "vs_damped_newton": {
@@ -1040,7 +1040,7 @@
           "mean_iterations_evaluated": 8.98,
           "objective": -0.5183585962451929,
           "objective_bits": "bfe09664c44f2780",
-          "seconds": 0.001416583,
+          "seconds": 0.001302542,
           "subjects": 150,
           "unconverged": 0,
           "vs_damped_newton": {
@@ -1058,7 +1058,7 @@
           "mean_iterations_evaluated": 9.44,
           "objective": -200.02694147754033,
           "objective_bits": "c06900dcb45f9e22",
-          "seconds": 0.001817042,
+          "seconds": 0.001864917,
           "subjects": 150,
           "unconverged": 0
         },
@@ -1069,7 +1069,7 @@
           "mean_iterations_evaluated": 13.813333333333333,
           "objective": -200.02693730458418,
           "objective_bits": "c06900dcab9f4768",
-          "seconds": 0.003409667,
+          "seconds": 0.003324875,
           "subjects": 150,
           "unconverged": 0,
           "vs_damped_newton": {
@@ -1085,7 +1085,7 @@
           "mean_iterations_evaluated": 9.226666666666667,
           "objective": -200.02694373092913,
           "objective_bits": "c06900dcb9196588",
-          "seconds": 0.001423125,
+          "seconds": 0.001478209,
           "subjects": 150,
           "unconverged": 0,
           "vs_damped_newton": {
@@ -1103,7 +1103,7 @@
           "mean_iterations_evaluated": 9.34,
           "objective": -187.51403605906344,
           "objective_bits": "c0677072fbbfd48d",
-          "seconds": 0.001756166,
+          "seconds": 0.001732084,
           "subjects": 150,
           "unconverged": 0
         },
@@ -1114,7 +1114,7 @@
           "mean_iterations_evaluated": 14.06,
           "objective": -187.51403594986382,
           "objective_bits": "c0677072fb853445",
-          "seconds": 0.003530084,
+          "seconds": 0.003433709,
           "subjects": 150,
           "unconverged": 0,
           "vs_damped_newton": {
@@ -1130,7 +1130,7 @@
           "mean_iterations_evaluated": 9.113333333333333,
           "objective": -187.51403561287384,
           "objective_bits": "c0677072fad048b8",
-          "seconds": 0.001378416,
+          "seconds": 0.001392833,
           "subjects": 150,
           "unconverged": 0,
           "vs_damped_newton": {
@@ -1150,7 +1150,7 @@
           "mean_iterations_evaluated": 6.473333333333334,
           "objective": -369.36848860806344,
           "objective_bits": "c07715e5544f894c",
-          "seconds": 0.001315417,
+          "seconds": 0.001390125,
           "subjects": 150,
           "unconverged": 0
         },
@@ -1161,7 +1161,7 @@
           "mean_iterations_evaluated": 9.066666666666666,
           "objective": -369.368488784971,
           "objective_bits": "c07715e5547f064b",
-          "seconds": 0.002218959,
+          "seconds": 0.00276125,
           "subjects": 150,
           "unconverged": 0,
           "vs_damped_newton": {
@@ -1177,7 +1177,7 @@
           "mean_iterations_evaluated": 6.7,
           "objective": -369.3684884878483,
           "objective_bits": "c07715e5542f442d",
-          "seconds": 0.001095834,
+          "seconds": 0.001299042,
           "subjects": 150,
           "unconverged": 0,
           "vs_damped_newton": {
@@ -1195,7 +1195,7 @@
           "mean_iterations_evaluated": 6.553333333333334,
           "objective": -414.51780098097277,
           "objective_bits": "c079e848e9ae71d6",
-          "seconds": 0.001301125,
+          "seconds": 0.001480083,
           "subjects": 150,
           "unconverged": 0
         },
@@ -1206,7 +1206,7 @@
           "mean_iterations_evaluated": 8.986666666666666,
           "objective": -414.51780118158507,
           "objective_bits": "c079e848e9e44bcf",
-          "seconds": 0.002394333,
+          "seconds": 0.0024115,
           "subjects": 150,
           "unconverged": 0,
           "vs_damped_newton": {
@@ -1222,7 +1222,7 @@
           "mean_iterations_evaluated": 6.6466666666666665,
           "objective": -414.5178010025971,
           "objective_bits": "c079e848e9b43fd9",
-          "seconds": 0.001036417,
+          "seconds": 0.001192875,
           "subjects": 150,
           "unconverged": 0,
           "vs_damped_newton": {
@@ -1240,7 +1240,7 @@
           "mean_iterations_evaluated": 6.673333333333333,
           "objective": -397.76833247886475,
           "objective_bits": "c078dc4b16ff52dc",
-          "seconds": 0.001258916,
+          "seconds": 0.001437916,
           "subjects": 150,
           "unconverged": 0
         },
@@ -1251,7 +1251,7 @@
           "mean_iterations_evaluated": 8.966666666666667,
           "objective": -397.7683325990102,
           "objective_bits": "c078dc4b171f9331",
-          "seconds": 0.002283167,
+          "seconds": 0.002397583,
           "subjects": 150,
           "unconverged": 0,
           "vs_damped_newton": {
@@ -1267,7 +1267,7 @@
           "mean_iterations_evaluated": 6.673333333333333,
           "objective": -397.7683325140831,
           "objective_bits": "c078dc4b1708c70c",
-          "seconds": 0.001083875,
+          "seconds": 0.001276208,
           "subjects": 150,
           "unconverged": 0,
           "vs_damped_newton": {
@@ -1285,7 +1285,7 @@
           "mean_iterations_evaluated": 6.76,
           "objective": -330.6175298157434,
           "objective_bits": "c074a9e166f1aec4",
-          "seconds": 0.0012845,
+          "seconds": 0.001411834,
           "subjects": 150,
           "unconverged": 0
         },
@@ -1296,7 +1296,7 @@
           "mean_iterations_evaluated": 8.933333333333334,
           "objective": -330.6175299251689,
           "objective_bits": "c074a9e1670f0e6e",
-          "seconds": 0.00216575,
+          "seconds": 0.002125625,
           "subjects": 150,
           "unconverged": 0,
           "vs_damped_newton": {
@@ -1312,7 +1312,7 @@
           "mean_iterations_evaluated": 6.86,
           "objective": -330.61752950166385,
           "objective_bits": "c074a9e1669d5f62",
-          "seconds": 0.00108325,
+          "seconds": 0.001068,
           "subjects": 150,
           "unconverged": 0,
           "vs_damped_newton": {
@@ -1330,7 +1330,7 @@
           "mean_iterations_evaluated": 6.76,
           "objective": -166.87572532339615,
           "objective_bits": "c064dc05f11d087f",
-          "seconds": 0.0012495,
+          "seconds": 0.001243458,
           "subjects": 150,
           "unconverged": 0
         },
@@ -1341,7 +1341,7 @@
           "mean_iterations_evaluated": 8.926666666666666,
           "objective": -166.87572541048718,
           "objective_bits": "c064dc05f14bca32",
-          "seconds": 0.002079875,
+          "seconds": 0.002053166,
           "subjects": 150,
           "unconverged": 0,
           "vs_damped_newton": {
@@ -1357,7 +1357,7 @@
           "mean_iterations_evaluated": 6.873333333333333,
           "objective": -166.8757250270113,
           "objective_bits": "c064dc05f07de9ac",
-          "seconds": 0.0011285,
+          "seconds": 0.001052417,
           "subjects": 150,
           "unconverged": 0,
           "vs_damped_newton": {
@@ -1375,7 +1375,7 @@
           "mean_iterations_evaluated": 6.76,
           "objective": -248.88241203026226,
           "objective_bits": "c06f1c3cb8277259",
-          "seconds": 0.001381917,
+          "seconds": 0.001267584,
           "subjects": 150,
           "unconverged": 0
         },
@@ -1386,7 +1386,7 @@
           "mean_iterations_evaluated": 8.933333333333334,
           "objective": -248.8824121332374,
           "objective_bits": "c06f1c3cb85ebb25",
-          "seconds": 0.002293291,
+          "seconds": 0.002194625,
           "subjects": 150,
           "unconverged": 0,
           "vs_damped_newton": {
@@ -1402,7 +1402,7 @@
           "mean_iterations_evaluated": 6.866666666666666,
           "objective": -248.88241169528592,
           "objective_bits": "c06f1c3cb7739b8d",
-          "seconds": 0.001178167,
+          "seconds": 0.001110459,
           "subjects": 150,
           "unconverged": 0,
           "vs_damped_newton": {
@@ -1422,7 +1422,7 @@
           "mean_iterations_evaluated": 8.84,
           "objective": 3140.594790208625,
           "objective_bits": "40a8893088579c0d",
-          "seconds": 0.001755292,
+          "seconds": 0.001598791,
           "subjects": 150,
           "unconverged": 0
         },
@@ -1433,7 +1433,7 @@
           "mean_iterations_evaluated": 15.98,
           "objective": 3140.5947888379974,
           "objective_bits": "40a8893088299e73",
-          "seconds": 0.003830042,
+          "seconds": 0.003718625,
           "subjects": 150,
           "unconverged": 0,
           "vs_damped_newton": {
@@ -1449,7 +1449,7 @@
           "mean_iterations_evaluated": 9.34,
           "objective": 3140.5947902529165,
           "objective_bits": "40a8893088591883",
-          "seconds": 0.011417667,
+          "seconds": 0.001454166,
           "subjects": 150,
           "unconverged": 0,
           "vs_damped_newton": {
@@ -1467,7 +1467,7 @@
           "mean_iterations_evaluated": 8.62,
           "objective": 1379.2339804595176,
           "objective_bits": "40958cef9892d620",
-          "seconds": 0.001750625,
+          "seconds": 0.001567583,
           "subjects": 150,
           "unconverged": 0
         },
@@ -1478,7 +1478,7 @@
           "mean_iterations_evaluated": 15.153333333333334,
           "objective": 1379.233977614263,
           "objective_bits": "40958cef97d3e506",
-          "seconds": 0.004048125,
+          "seconds": 0.003537875,
           "subjects": 150,
           "unconverged": 0,
           "vs_damped_newton": {
@@ -1494,7 +1494,7 @@
           "mean_iterations_evaluated": 9.413333333333334,
           "objective": 1379.2339801163146,
           "objective_bits": "40958cef987bcdf1",
-          "seconds": 0.00160625,
+          "seconds": 0.001378125,
           "subjects": 150,
           "unconverged": 0,
           "vs_damped_newton": {
@@ -1512,7 +1512,7 @@
           "mean_iterations_evaluated": 8.673333333333334,
           "objective": 166.4404930832623,
           "objective_bits": "4064ce1884f3573a",
-          "seconds": 0.001658125,
+          "seconds": 0.001596125,
           "subjects": 150,
           "unconverged": 0
         },
@@ -1523,7 +1523,7 @@
           "mean_iterations_evaluated": 14.186666666666667,
           "objective": 166.4404945326294,
           "objective_bits": "4064ce1887fd76b9",
-          "seconds": 0.00356575,
+          "seconds": 0.003267834,
           "subjects": 150,
           "unconverged": 0,
           "vs_damped_newton": {
@@ -1539,7 +1539,7 @@
           "mean_iterations_evaluated": 8.36,
           "objective": 166.44049584488945,
           "objective_bits": "4064ce188abdfa5f",
-          "seconds": 0.001450709,
+          "seconds": 0.001236417,
           "subjects": 150,
           "unconverged": 0,
           "vs_damped_newton": {
@@ -1557,7 +1557,7 @@
           "mean_iterations_evaluated": 8.973333333333333,
           "objective": -228.01057013764012,
           "objective_bits": "c06c8056972f6f50",
-          "seconds": 0.001636834,
+          "seconds": 0.001631292,
           "subjects": 150,
           "unconverged": 0
         },
@@ -1568,7 +1568,7 @@
           "mean_iterations_evaluated": 13.053333333333333,
           "objective": -228.0105701636105,
           "objective_bits": "c06c8056973d60a8",
-          "seconds": 0.005514583,
+          "seconds": 0.003086083,
           "subjects": 150,
           "unconverged": 0,
           "vs_damped_newton": {
@@ -1584,7 +1584,7 @@
           "mean_iterations_evaluated": 8.733333333333333,
           "objective": -228.01056904922154,
           "objective_bits": "c06c805694e71834",
-          "seconds": 0.001394166,
+          "seconds": 0.001306459,
           "subjects": 150,
           "unconverged": 0,
           "vs_damped_newton": {
@@ -1602,7 +1602,7 @@
           "mean_iterations_evaluated": 9.053333333333333,
           "objective": -254.17734230955514,
           "objective_bits": "c06fc5acc9c77791",
-          "seconds": 0.001704833,
+          "seconds": 0.00170375,
           "subjects": 150,
           "unconverged": 0
         },
@@ -1613,7 +1613,7 @@
           "mean_iterations_evaluated": 12.48,
           "objective": -254.1773407927572,
           "objective_bits": "c06fc5acc6992472",
-          "seconds": 0.003022166,
+          "seconds": 0.002973917,
           "subjects": 150,
           "unconverged": 0,
           "vs_damped_newton": {
@@ -1629,7 +1629,7 @@
           "mean_iterations_evaluated": 8.793333333333333,
           "objective": -254.1773411898778,
           "objective_bits": "c06fc5acc76e5849",
-          "seconds": 0.001368209,
+          "seconds": 0.0013555,
           "subjects": 150,
           "unconverged": 0,
           "vs_damped_newton": {
@@ -1647,7 +1647,7 @@
           "mean_iterations_evaluated": 9.006666666666666,
           "objective": -291.16489198698395,
           "objective_bits": "c07232a365c7b77f",
-          "seconds": 0.00168025,
+          "seconds": 0.001530875,
           "subjects": 150,
           "unconverged": 0
         },
@@ -1658,7 +1658,7 @@
           "mean_iterations_evaluated": 12.673333333333334,
           "objective": -291.16489317775205,
           "objective_bits": "c07232a367075c75",
-          "seconds": 0.003272416,
+          "seconds": 0.003068708,
           "subjects": 150,
           "unconverged": 0,
           "vs_damped_newton": {
@@ -1674,7 +1674,7 @@
           "mean_iterations_evaluated": 8.773333333333333,
           "objective": -291.16489160683665,
           "objective_bits": "c07232a36561abf9",
-          "seconds": 0.001601125,
+          "seconds": 0.0013415,
           "subjects": 150,
           "unconverged": 0,
           "vs_damped_newton": {

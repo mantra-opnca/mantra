@@ -7,14 +7,14 @@
    "working_tree_dirty": false
   },
   "validation/adjoint_laplace/reports/gradient_backend_optimizer_scaling_benchmark.json": {
-   "finished": "2026-10-17T08:20:40Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "finished": "2026-10-17T14:57:03Z",
+   "head": "33c8d747c8aeb1dca25f1c22ee64bf497bcc33be",
    "recipe": "adjoint-gradient-backend-benchmark",
    "working_tree_dirty": false
   },
   "validation/adjoint_laplace/reports/gradient_backend_optimizer_scaling_round2.json": {
-   "finished": "2026-10-17T08:25:28Z",
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "finished": "2026-10-17T14:58:03Z",
+   "head": "33c8d747c8aeb1dca25f1c22ee64bf497bcc33be",
    "recipe": "adjoint-gradient-backend-scaling-round2",
    "working_tree_dirty": false
   },
@@ -377,6 +377,12 @@
    "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
    "recipe": "damped-newton-exchangeable-decoys-spike",
    "working_tree_dirty": true
+  },
+  "validation/damped_newton_high_omega_spike/reports/spike_post_fix.json": {
+   "finished": "2026-10-17T13:19:24Z",
+   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "recipe": "damped-newton-high-omega-spike",
+   "working_tree_dirty": false
   },
   "validation/decision/reports/attainment_joint.json": {
    "finished": "2026-10-17T09:54:33Z",
@@ -1182,6 +1188,12 @@
    "recipe": "directional-sensitivity-spike",
    "working_tree_dirty": false
   },
+  "validation/execution/reports/execution_carrier_width.json": {
+   "finished": "2026-10-17T13:31:02Z",
+   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "recipe": "execution-carrier-width",
+   "working_tree_dirty": false
+  },
   "validation/explore/reports/agq_surface_evidence.json": {
    "finished": "2026-10-17T11:36:29Z",
    "head": "15f349af55f9f8e7624ef962a6d1aead7bf3c2fb",
@@ -1288,6 +1300,12 @@
    "finished": "2026-10-17T12:04:07Z",
    "head": "15f349af55f9f8e7624ef962a6d1aead7bf3c2fb",
    "recipe": "ferx-fixed-point",
+   "working_tree_dirty": false
+  },
+  "validation/ferx/reports/efficiency.json": {
+   "finished": "2026-10-17T13:19:58Z",
+   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "recipe": "ferx-efficiency",
    "working_tree_dirty": false
   },
   "validation/ferx/reports/ferx_fixed_point_report.json": {
@@ -1494,6 +1512,288 @@
    "recipe": "ferx-fixed-point",
    "working_tree_dirty": false
   },
+  "validation/generic_ode_affine/reports/affine_survey.json": {
+   "finished": "2026-10-17T13:32:57Z",
+   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "recipe": "generic-ode-affine-benchmark",
+   "working_tree_dirty": false
+  },
+  "validation/generic_ode_stepper_default/reports/mode_accuracy.json": {
+   "finished": "2026-10-17T13:33:13Z",
+   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "recipe": "generic-ode-mode-accuracy",
+   "working_tree_dirty": false
+  },
+  "validation/generic_ode_stepper_default/reports/stepper_fit_cost.json": {
+   "finished": "2026-10-17T13:35:15Z",
+   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "recipe": "generic-ode-stepper-fit-cost",
+   "working_tree_dirty": false
+  },
+  "validation/geometric_uncertainty/reports/draws.json": {
+   "finished": "2026-10-17T13:37:39Z",
+   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "recipe": "geometric-uncertainty-full",
+   "working_tree_dirty": false
+  },
+  "validation/geometric_uncertainty/reports/external_oracle.json": {
+   "finished": "2026-10-17T13:37:39Z",
+   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "recipe": "geometric-uncertainty-full",
+   "working_tree_dirty": false
+  },
+  "validation/geometric_uncertainty/reports/mixed_domain_fit.json": {
+   "finished": "2026-10-17T13:37:39Z",
+   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "recipe": "geometric-uncertainty-full",
+   "working_tree_dirty": false
+  },
+  "validation/geometric_uncertainty/reports/positive_fit.json": {
+   "finished": "2026-10-17T13:37:39Z",
+   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "recipe": "geometric-uncertainty-full",
+   "working_tree_dirty": false
+  },
+  "validation/geometric_uncertainty/reports/positive_observed_affine.json": {
+   "finished": "2026-10-17T13:37:39Z",
+   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "recipe": "geometric-uncertainty-full",
+   "working_tree_dirty": false
+  },
+  "validation/group_uncertainty/reports/group_uncertainty_monte_carlo.json": {
+   "finished": "2026-10-17T13:43:02Z",
+   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "recipe": "group-uncertainty-full",
+   "working_tree_dirty": false
+  },
+  "validation/group_uncertainty/reports/group_uncertainty_round_trip.json": {
+   "finished": "2026-10-17T13:43:02Z",
+   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "recipe": "group-uncertainty-full",
+   "working_tree_dirty": false
+  },
+  "validation/hidden_markov_likelihoods/reports/evidence.json": {
+   "finished": "2026-10-17T15:26:47Z",
+   "head": "3354b236ba57a7aec51d3f955a41ad8b998f870f",
+   "recipe": "hidden-markov-evidence-full",
+   "working_tree_dirty": false
+  },
+  "validation/hidden_markov_likelihoods/reports/seizure_chain_states.json": {
+   "finished": "2026-10-17T15:26:47Z",
+   "head": "3354b236ba57a7aec51d3f955a41ad8b998f870f",
+   "recipe": "hidden-markov-evidence-full",
+   "working_tree_dirty": false
+  },
+  "validation/identifiability_design/evidence_index.json": {
+   "finished": "2026-10-17T13:45:29Z",
+   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "recipe": "identifiability-design",
+   "working_tree_dirty": true
+  },
+  "validation/identifiability_design/reports/amount.report.json": {
+   "finished": "2026-10-17T13:45:29Z",
+   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "recipe": "identifiability-design",
+   "working_tree_dirty": true
+  },
+  "validation/identifiability_design/reports/amount_ensemble.report.json": {
+   "finished": "2026-10-17T13:45:29Z",
+   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "recipe": "identifiability-design",
+   "working_tree_dirty": true
+  },
+  "validation/identifiability_design/reports/amount_probe.report.json": {
+   "finished": "2026-10-17T13:45:29Z",
+   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "recipe": "identifiability-design",
+   "working_tree_dirty": true
+  },
+  "validation/identifiability_design/reports/oracle.json": {
+   "finished": "2026-10-17T13:45:29Z",
+   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "recipe": "identifiability-design",
+   "working_tree_dirty": true
+  },
+  "validation/identifiability_design/reports/oral_early_two.report.json": {
+   "finished": "2026-10-17T13:45:29Z",
+   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "recipe": "identifiability-design",
+   "working_tree_dirty": true
+  },
+  "validation/identifiability_design/reports/oral_ensemble.report.json": {
+   "finished": "2026-10-17T13:45:29Z",
+   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "recipe": "identifiability-design",
+   "working_tree_dirty": true
+  },
+  "validation/identifiability_design/reports/oral_flip_flop.report.json": {
+   "finished": "2026-10-17T13:45:29Z",
+   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "recipe": "identifiability-design",
+   "working_tree_dirty": true
+  },
+  "validation/identifiability_design/reports/oral_flip_flop_lm.report.json": {
+   "finished": "2026-10-17T13:45:29Z",
+   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "recipe": "identifiability-design",
+   "working_tree_dirty": true
+  },
+  "validation/identifiability_design/reports/oral_late_only.report.json": {
+   "finished": "2026-10-17T13:45:29Z",
+   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "recipe": "identifiability-design",
+   "working_tree_dirty": true
+  },
+  "validation/identifiability_design/reports/oral_monte_carlo.report.json": {
+   "finished": "2026-10-17T13:45:29Z",
+   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "recipe": "identifiability-design",
+   "working_tree_dirty": true
+  },
+  "validation/identifiability_design/reports/oral_proportional.report.json": {
+   "finished": "2026-10-17T13:45:29Z",
+   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "recipe": "identifiability-design",
+   "working_tree_dirty": true
+  },
+  "validation/identifiability_design/reports/oral_rich.report.json": {
+   "finished": "2026-10-17T13:45:29Z",
+   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "recipe": "identifiability-design",
+   "working_tree_dirty": true
+  },
+  "validation/identifiability_design/reports/oral_sampling_2_6_12.report.json": {
+   "finished": "2026-10-17T13:45:29Z",
+   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "recipe": "identifiability-design",
+   "working_tree_dirty": true
+  },
+  "validation/identifiability_design/reports/oral_single_time.report.json": {
+   "finished": "2026-10-17T13:45:29Z",
+   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "recipe": "identifiability-design",
+   "working_tree_dirty": true
+  },
+  "validation/identifiability_design/reports/oral_special_point.report.json": {
+   "finished": "2026-10-17T13:45:29Z",
+   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "recipe": "identifiability-design",
+   "working_tree_dirty": true
+  },
+  "validation/identifiability_design/reports/pm_post_fit.report.json": {
+   "finished": "2026-10-17T13:45:29Z",
+   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "recipe": "identifiability-design",
+   "working_tree_dirty": true
+  },
+  "validation/identifiability_design/reports/pm_pre_fit.report.json": {
+   "finished": "2026-10-17T13:45:29Z",
+   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "recipe": "identifiability-design",
+   "working_tree_dirty": true
+  },
+  "validation/identifiability_design/reports/two_compartment_probe.report.json": {
+   "finished": "2026-10-17T13:45:29Z",
+   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "recipe": "identifiability-design",
+   "working_tree_dirty": true
+  },
+  "validation/identifiability_design/reports/two_compartment_probe_lm.report.json": {
+   "finished": "2026-10-17T13:45:29Z",
+   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "recipe": "identifiability-design",
+   "working_tree_dirty": true
+  },
+  "validation/iov/reports/fit_occasion_spike.json": {
+   "finished": "2026-10-17T15:26:51Z",
+   "head": "3354b236ba57a7aec51d3f955a41ad8b998f870f",
+   "recipe": "iov-fit-occasion-spike",
+   "working_tree_dirty": false
+  },
+  "validation/iov/reports/large_scale_ka_full.json": {
+   "finished": "2026-10-17T15:28:27Z",
+   "head": "3354b236ba57a7aec51d3f955a41ad8b998f870f",
+   "recipe": "iov-large-scale-ka-full",
+   "working_tree_dirty": false
+  },
+  "validation/iov/reports/shrinkage_cohort.json": {
+   "finished": "2026-10-17T14:58:24Z",
+   "head": "33c8d747c8aeb1dca25f1c22ee64bf497bcc33be",
+   "recipe": "iov-shrinkage-cohort",
+   "working_tree_dirty": false
+  },
+  "validation/iov/reports/shrinkage_full.json": {
+   "finished": "2026-10-17T15:27:16Z",
+   "head": "3354b236ba57a7aec51d3f955a41ad8b998f870f",
+   "recipe": "iov-shrinkage-full",
+   "working_tree_dirty": false
+  },
+  "validation/iov/reports/variance_components_cohort.json": {
+   "finished": "2026-10-17T15:01:59Z",
+   "head": "33c8d747c8aeb1dca25f1c22ee64bf497bcc33be",
+   "recipe": "iov-variance-components-cohort",
+   "working_tree_dirty": false
+  },
+  "validation/iov/reports/variance_components_full.json": {
+   "finished": "2026-10-17T15:33:21Z",
+   "head": "3354b236ba57a7aec51d3f955a41ad8b998f870f",
+   "recipe": "iov-variance-components-full",
+   "working_tree_dirty": false
+  },
+  "validation/iov_lumped_eta/reports/fit_iov_lumped.json": {
+   "finished": "2026-10-17T15:26:58Z",
+   "head": "3354b236ba57a7aec51d3f955a41ad8b998f870f",
+   "recipe": "iov-lumped-eta",
+   "working_tree_dirty": false
+  },
+  "validation/iov_lumped_eta/reports/fit_iov_lumped_rtr.json": {
+   "finished": "2026-10-17T15:26:58Z",
+   "head": "3354b236ba57a7aec51d3f955a41ad8b998f870f",
+   "recipe": "iov-lumped-eta",
+   "working_tree_dirty": false
+  },
+  "validation/iov_lumped_eta/reports/fit_occasion.json": {
+   "finished": "2026-10-17T15:26:58Z",
+   "head": "3354b236ba57a7aec51d3f955a41ad8b998f870f",
+   "recipe": "iov-lumped-eta",
+   "working_tree_dirty": false
+  },
+  "validation/iov_lumped_eta/reports/uncertainty_comparison_full.json": {
+   "finished": "2026-10-17T15:03:42Z",
+   "head": "33c8d747c8aeb1dca25f1c22ee64bf497bcc33be",
+   "recipe": "iov-lumped-uncertainty-comparison",
+   "working_tree_dirty": false
+  },
+  "validation/iov_lumped_eta/reports/uncertainty_comparison_smoke.json": {
+   "finished": "2026-10-17T15:27:13Z",
+   "head": "3354b236ba57a7aec51d3f955a41ad8b998f870f",
+   "recipe": "iov-lumped-uncertainty-comparison-smoke",
+   "working_tree_dirty": false
+  },
+  "validation/iov_lumped_eta/reports/uncertainty_comparison_verification_full.json": {
+   "finished": "2026-10-17T15:03:42Z",
+   "head": "33c8d747c8aeb1dca25f1c22ee64bf497bcc33be",
+   "recipe": "iov-lumped-uncertainty-comparison",
+   "working_tree_dirty": false
+  },
+  "validation/iov_lumped_eta/reports/uncertainty_comparison_verification_smoke.json": {
+   "finished": "2026-10-17T15:27:13Z",
+   "head": "3354b236ba57a7aec51d3f955a41ad8b998f870f",
+   "recipe": "iov-lumped-uncertainty-comparison-smoke",
+   "working_tree_dirty": false
+  },
+  "validation/iov_lumped_eta/reports/uncertainty_iov_lumped.json": {
+   "finished": "2026-10-17T15:26:58Z",
+   "head": "3354b236ba57a7aec51d3f955a41ad8b998f870f",
+   "recipe": "iov-lumped-eta",
+   "working_tree_dirty": false
+  },
+  "validation/iov_lumped_eta/reports/uncertainty_iov_lumped_expected_block_product.json": {
+   "finished": "2026-10-17T15:26:58Z",
+   "head": "3354b236ba57a7aec51d3f955a41ad8b998f870f",
+   "recipe": "iov-lumped-eta",
+   "working_tree_dirty": false
+  },
   "validation/large_scale/reports/large_scale_validation_benchmark.json": {
    "finished": "2026-10-17T07:36:00Z",
    "head": "0a3196326ac9095dac10d80c8b08b9f6c8557221",
@@ -1506,6 +1806,18 @@
    "recipe": "validation-large-scale",
    "working_tree_dirty": false
   },
+  "validation/nested_random_effects/reports/group_hub_mbma_recovery_evidence_full.json": {
+   "finished": "2026-10-17T13:39:45Z",
+   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "recipe": "group-hub-mbma-recovery-full",
+   "working_tree_dirty": false
+  },
+  "validation/nested_random_effects/reports/group_occasion_recovery_evidence_full.json": {
+   "finished": "2026-10-17T13:41:41Z",
+   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "recipe": "group-occasion-recovery-full",
+   "working_tree_dirty": false
+  },
   "validation/parallel/reports/parallel_scaling_report.json": {
    "finished": "2026-10-17T07:36:00Z",
    "head": "0a3196326ac9095dac10d80c8b08b9f6c8557221",
@@ -1516,6 +1828,12 @@
    "finished": "2026-10-17T07:36:00Z",
    "head": "0a3196326ac9095dac10d80c8b08b9f6c8557221",
    "recipe": "validation-large-scale",
+   "working_tree_dirty": false
+  },
+  "validation/profiling/reports/higher_order_dual_scaling.json": {
+   "finished": "2026-10-17T15:26:49Z",
+   "head": "3354b236ba57a7aec51d3f955a41ad8b998f870f",
+   "recipe": "higher-order-dual-scaling",
    "working_tree_dirty": false
   }
  }

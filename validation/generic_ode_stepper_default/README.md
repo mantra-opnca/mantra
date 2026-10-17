@@ -1,8 +1,8 @@
 # `generic_ode` stepper default and the accuracy gap (issue #251)
 
 Issue #251 found that on the FeRx Michaelis-Menten model the default `bdf` stepper was far less accurate than
-`tsit45`: at the reported conditional mode `bdf`'s worst Q error is 3.3e-05 against `tsit45`'s 6.2e-07 (53x) and the true score
-there is 7.1e-03 against 9.9e-05 (72x; the mode table below). Its first half, a tolerance
+`tsit45`: at the reported conditional mode `bdf`'s worst Q error is 4.3e-05 against `tsit45`'s 8.3e-07 (52x) and the true score
+there is 1.2e-02 against 2.3e-04 (50x; the mode table below). Its first half, a tolerance
 knob, landed with issue #253. This directory answers the second half: **why is `bdf` that much worse, and what should
 the default be?** Everything below is scored against an independent oracle (SciPy DOP853 at rtol 1e-12, atol 1e-14, which
 shares no code with MANTRA), and accuracy is judged first; wall time only breaks ties and bounds the damage on stiff models.
@@ -11,15 +11,15 @@ shares no code with MANTRA), and accuracy is judged first; wall time only breaks
 
 1. **The confounder is `bdf`'s error per `rtol`, not an absolute-tolerance floor.** At `rtol` 1e-8, `bdf`'s global
    error is 21x to 29x `tsit45`'s on `mm_oral_ode` (over the four scored quantities) and 1.0x to 116x on
-   `warfarin_ode_laplace` (the first table), so `bdf` at `rtol` 1e-10 lands where `tsit45` does at 1e-8: Q error at the mode 7.2e-07 against 6.2e-07
-   (the mode table). Shrinking `atol` from 1e-10 to 1e-14 changes no column of the conditional-mode error by more than 1.5x (it only matters for predictions below `atol`, which carry no
+   `warfarin_ode_laplace` (the first table), so `bdf` at `rtol` 1e-10 lands where `tsit45` does at 1e-8: Q error at the mode 9.2e-07 against 8.3e-07
+   (the mode table). Shrinking `atol` from 1e-10 to 1e-14 changes no column of the conditional-mode error by more than 2.2x (it only matters for predictions below `atol`, which carry no
    weight in the mode).
 2. **All of the conditional mode's solver error enters through the second-order solve.** Swapping *only* `second_order` to `tsit45`
    reproduces every `tsit45`-default number in the mode table to the last digit; swapping value-only, first order or higher order alone reproduces
    every `bdf`-default number (the script asserts both). In the fits, the shipped default (`auto` at second order) moves the fitted parameters from a
-   3.5e-04 relative deviation from the reference to 1.5e-06 on `mm_oral_ode`
-   (3.2e-07 to 6.5e-08 on `warfarin_ode_laplace`) at wall times of
-   80 s and 79 s (the fit table).
+   1.0e-03 relative deviation from the reference to 1.5e-05 on `mm_oral_ode`
+   (2.0e-05 to 2.4e-07 on `warfarin_ode_laplace`) at wall times of
+   10 s and 7 s (the fit table).
 3. **The shipped default is now `second_order = auto`**: `GenericOdeSolverMethod::Auto` runs `tsit45` and falls back to `bdf`
    when `tsit45` fails with a typed stiffness symptom (`StepBudgetExceeded` or `MinimumStepSizeReached`). Everything else stays `bdf`.
    `tsit45` is not safe as an unconditional default: on a TMDD binding-rate ladder it exceeds its step budget from kon = 1000 at value-only and
@@ -27,9 +27,9 @@ shares no code with MANTRA), and accuracy is judged first; wall time only breaks
    second-order wall time over `bdf`'s is 0.4x at kon = 0.03, 0.5x at kon = 1, 0.8x at kon = 10, 2.0x at kon = 100, 3.6x at kon = 1000, 3.0x at kon = 10000.
 4. **The population gradient still differs from FeRx with the shipped default**, and this is by decision; the size of the difference and which orders it needs are
    the FeRx study's, in [`validation/ferx/README.md`](../ferx/README.md) and the known finding `mantra-default-higher-order-bdf-population-gradient`
-   in `validation/ferx/known_findings.json`. Making `higher_order` `auto` too (`auto_second_and_higher`, the fit table) costs 1.60x the default's fit wall time on
-   `mm_oral_ode` and 1.67x on `warfarin_ode_laplace` and leaves the maximum relative parameter deviation at 1.5e-06
-   (1.5e-06 for the default) and 1.0e-07 (6.5e-08), so it
+   in `validation/ferx/known_findings.json`. Making `higher_order` `auto` too (`auto_second_and_higher`, the fit table) costs 1.06x the default's fit wall time on
+   `mm_oral_ode` and 1.12x on `warfarin_ode_laplace` and leaves the maximum relative parameter deviation at 1.5e-05
+   (1.5e-05 for the default) and 2.9e-07 (2.4e-07), so it
    was not made the default; `--generic-ode-solver-higher-order auto` selects it.
 
 ## Raw-solve accuracy against the oracle (non-stiff cases)
@@ -63,18 +63,18 @@ oracle's score at MANTRA's reported mode, which is what a "converged" mode with 
 
 | arm | policy (method:rtol:atol[:order=method]) | converged | mode distance | true score at mode | Q error at mode | log-det error |
 |---|---|---|---|---|---|---|
-| `shipped_default` | `default:1e-8:1e-10` | 40/40 | 5.6e-09 | 9.9e-05 | 6.2e-07 | 2.8e-06 |
-| `bdf_default` | `bdf:1e-8:1e-10` | 40/40 | 1.2e-07 | 7.1e-03 | 3.3e-05 | 3.9e-06 |
-| `bdf_atol_1e-14` | `bdf:1e-8:1e-14` | 40/40 | 1.2e-07 | 4.7e-03 | 3.2e-05 | 3.1e-06 |
-| `bdf_rtol_1e-10` | `bdf:1e-10:1e-12` | 40/40 | 5.2e-09 | 1.0e-04 | 7.2e-07 | 2.8e-06 |
-| `bdf_rtol_1e-10_atol_1e-14` | `bdf:1e-10:1e-14` | 40/40 | 5.0e-09 | 1.2e-04 | 6.9e-07 | 2.8e-06 |
-| `tsit45_default` | `tsit45:1e-8:1e-10` | 40/40 | 5.6e-09 | 9.9e-05 | 6.2e-07 | 2.8e-06 |
-| `tsit45_atol_1e-14` | `tsit45:1e-8:1e-14` | 40/40 | 5.7e-09 | 5.3e-05 | 4.8e-07 | 2.8e-06 |
-| `bdf+tsit45_value` | `bdf:1e-8:1e-10:value_only=tsit45` | 40/40 | 1.2e-07 | 7.1e-03 | 3.3e-05 | 3.9e-06 |
-| `bdf+tsit45_first` | `bdf:1e-8:1e-10:first_order=tsit45` | 40/40 | 1.2e-07 | 7.1e-03 | 3.3e-05 | 3.9e-06 |
-| `bdf+tsit45_second` | `bdf:1e-8:1e-10:second_order=tsit45` | 40/40 | 5.6e-09 | 9.9e-05 | 6.2e-07 | 2.8e-06 |
-| `bdf+tsit45_higher` | `bdf:1e-8:1e-10:higher_order=tsit45` | 40/40 | 1.2e-07 | 7.1e-03 | 3.3e-05 | 3.9e-06 |
-| `bdf+tsit45_value_second` | `bdf:1e-8:1e-10:value_only=tsit45:second_order=tsit45` | 40/40 | 5.6e-09 | 9.9e-05 | 6.2e-07 | 2.8e-06 |
+| `shipped_default` | `default:1e-8:1e-10` | 40/40 | 3.7e-09 | 2.3e-04 | 8.3e-07 | 2.8e-06 |
+| `bdf_default` | `bdf:1e-8:1e-10` | 40/40 | 2.0e-07 | 1.2e-02 | 4.3e-05 | 4.6e-06 |
+| `bdf_atol_1e-14` | `bdf:1e-8:1e-14` | 40/40 | 1.2e-07 | 5.3e-03 | 3.3e-05 | 3.2e-06 |
+| `bdf_rtol_1e-10` | `bdf:1e-10:1e-12` | 40/40 | 4.6e-09 | 2.4e-04 | 9.2e-07 | 2.8e-06 |
+| `bdf_rtol_1e-10_atol_1e-14` | `bdf:1e-10:1e-14` | 40/40 | 2.6e-09 | 1.2e-04 | 7.1e-07 | 2.8e-06 |
+| `tsit45_default` | `tsit45:1e-8:1e-10` | 40/40 | 3.7e-09 | 2.3e-04 | 8.3e-07 | 2.8e-06 |
+| `tsit45_atol_1e-14` | `tsit45:1e-8:1e-14` | 40/40 | 3.8e-09 | 4.1e-05 | 3.4e-07 | 2.8e-06 |
+| `bdf+tsit45_value` | `bdf:1e-8:1e-10:value_only=tsit45` | 40/40 | 2.0e-07 | 1.2e-02 | 4.3e-05 | 4.6e-06 |
+| `bdf+tsit45_first` | `bdf:1e-8:1e-10:first_order=tsit45` | 40/40 | 2.0e-07 | 1.2e-02 | 4.3e-05 | 4.6e-06 |
+| `bdf+tsit45_second` | `bdf:1e-8:1e-10:second_order=tsit45` | 40/40 | 3.7e-09 | 2.3e-04 | 8.3e-07 | 2.8e-06 |
+| `bdf+tsit45_higher` | `bdf:1e-8:1e-10:higher_order=tsit45` | 40/40 | 2.0e-07 | 1.2e-02 | 4.3e-05 | 4.6e-06 |
+| `bdf+tsit45_value_second` | `bdf:1e-8:1e-10:value_only=tsit45:second_order=tsit45` | 40/40 | 3.7e-09 | 2.3e-04 | 8.3e-07 | 2.8e-06 |
 
 The log-determinant column is the oracle's own finite-difference Hessian floor (identical across every arm that resolves the mode), not solver error.
 Reproduce: `just generic-ode-mode-accuracy`.
@@ -109,23 +109,23 @@ yardstick). `default` is the shipped policy (`auto` at second order); `bdf_every
 
 | case | policy | converged | wall (s) | iterations | max rel. parameter deviation | abs objective difference |
 |---|---|---|---|---|---|---|
-| `mm_oral_ode` | `default` | yes | 79 | 21 | 1.5e-06 | 3.0e-07 |
-| `mm_oral_ode` | `bdf_everywhere` | yes | 80 | 21 | 3.5e-04 | 9.5e-06 |
-| `mm_oral_ode` | `bdf_rtol_1e-10` | yes | 153 | 21 | 1.0e-05 | 2.9e-07 |
-| `mm_oral_ode` | `auto_second_and_higher` | yes | 127 | 21 | 1.5e-06 | 3.0e-07 |
-| `mm_oral_ode` | `tsit45_all_orders` | yes | 136 | 21 | 1.5e-06 | 3.0e-07 |
-| `mm_oral_ode` | `tsit45_all_orders_rtol_1e-10` | yes | 316 | 21 | 0.0e+00 | 0.0e+00 |
-| `warfarin_ode_laplace` | `default` | yes | 61 | 28 | 6.5e-08 | 2.6e-08 |
-| `warfarin_ode_laplace` | `bdf_everywhere` | yes | 62 | 28 | 3.2e-07 | 1.3e-06 |
-| `warfarin_ode_laplace` | `bdf_rtol_1e-10` | yes | 108 | 28 | 2.1e-08 | 4.4e-08 |
-| `warfarin_ode_laplace` | `auto_second_and_higher` | yes | 102 | 28 | 1.0e-07 | 2.6e-08 |
-| `warfarin_ode_laplace` | `tsit45_all_orders` | yes | 107 | 28 | 6.5e-08 | 2.6e-08 |
-| `warfarin_ode_laplace` | `tsit45_all_orders_rtol_1e-10` | yes | 248 | 28 | 0.0e+00 | 0.0e+00 |
+| `mm_oral_ode` | `bdf_everywhere` | yes | 10 | 21 | 1.0e-03 | 7.4e-05 |
+| `mm_oral_ode` | `default` | yes | 7 | 21 | 1.5e-05 | 8.2e-07 |
+| `mm_oral_ode` | `bdf_rtol_1e-10` | yes | 18 | 22 | 2.4e-05 | 6.3e-07 |
+| `mm_oral_ode` | `auto_second_and_higher` | yes | 8 | 21 | 1.5e-05 | 8.2e-07 |
+| `mm_oral_ode` | `tsit45_all_orders` | yes | 8 | 21 | 1.5e-05 | 8.2e-07 |
+| `mm_oral_ode` | `tsit45_all_orders_rtol_1e-10` | yes | 19 | 21 | 0.0e+00 | 0.0e+00 |
+| `warfarin_ode_laplace` | `bdf_everywhere` | yes | 6 | 28 | 2.0e-05 | 4.0e-06 |
+| `warfarin_ode_laplace` | `default` | yes | 5 | 28 | 2.4e-07 | 3.1e-08 |
+| `warfarin_ode_laplace` | `bdf_rtol_1e-10` | yes | 11 | 28 | 1.2e-07 | 8.5e-08 |
+| `warfarin_ode_laplace` | `auto_second_and_higher` | yes | 6 | 28 | 2.9e-07 | 3.1e-08 |
+| `warfarin_ode_laplace` | `tsit45_all_orders` | yes | 6 | 28 | 2.9e-07 | 3.1e-08 |
+| `warfarin_ode_laplace` | `tsit45_all_orders_rtol_1e-10` | yes | 13 | 28 | 0.0e+00 | 0.0e+00 |
 
-Tightening `bdf`'s rtol (`bdf_rtol_1e-10`) costs 1.9x (`mm_oral_ode`) and 1.8x (`warfarin_ode_laplace`) the wall time of the shipped default and is mixed on accuracy
-(7.1x the default's parameter deviation on `mm_oral_ode`, 0.32x on warfarin); `tsit45` at every order (`tsit45_all_orders`) costs
-1.7x and 1.8x the shipped default's wall time for the same deviation at the optimum.
-Reproduce: `just generic-ode-stepper-fit-cost` (the arms' fit wall times sum to 26 minutes).
+Tightening `bdf`'s rtol (`bdf_rtol_1e-10`) costs 2.5x (`mm_oral_ode`) and 2.2x (`warfarin_ode_laplace`) the wall time of the shipped default and is mixed on accuracy
+(1.6x the default's parameter deviation on `mm_oral_ode`, 0.49x on warfarin); `tsit45` at every order (`tsit45_all_orders`) costs
+1.1x and 1.2x the shipped default's wall time for the same deviation at the optimum.
+Reproduce: `just generic-ode-stepper-fit-cost` (the arms' fit wall times sum to 2 minutes).
 
 ## What is not covered
 

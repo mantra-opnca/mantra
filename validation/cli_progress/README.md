@@ -50,18 +50,18 @@ hashed.
 |---|---|
 | Workloads whose result is the same bytes in every run of every mode | 3 / 3 |
 | Runs | 84 (7 per mode and workload, modes interleaved) |
-| Largest departure of a mode's median wall time from `off` | 0.7% |
-| Longest status line written | 358 bytes |
+| Largest departure of a mode's median wall time from `off` | 2.7% |
+| Longest status line written | 356 bytes |
 | Machine | Darwin arm64 |
-| MANTRA revision | `67b0cd16d9d644b7c07e7259c2e1348b47cf7482` (dirty) |
+| MANTRA revision | `13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7` |
 <!-- summary:end -->
 
 <!-- workloads:start -->
 | Workload | Result identical | `off` | `auto` | `file` | `stderr` | Status lines (`file`) |
 |---|---|---:|---:|---:|---:|---:|
-| fit (300 subjects, 56,401 records, 10 iterations) | yes | 2.114 s (1.000x; 2.066-2.173) | 2.106 s (0.996x; 2.083-2.176) | 2.122 s (1.004x; 2.067-2.186) | 2.113 s (1.000x; 2.078-2.186) | 15 |
-| simulate (300 subjects x 200 replicates) | yes | 0.458 s (1.000x; 0.444-0.468) | 0.461 s (1.007x; 0.436-0.468) | 0.455 s (0.993x; 0.439-0.474) | 0.456 s (0.997x; 0.439-0.470) | 10 |
-| information (Monte Carlo expected FIM, 2,000 replicates) | yes | 2.118 s (1.000x; 2.114-2.176) | 2.133 s (1.007x; 2.119-2.146) | 2.126 s (1.004x; 2.102-2.147) | 2.125 s (1.003x; 2.096-2.149) | 16 |
+| fit (300 subjects, 56,401 records, 10 iterations) | yes | 2.137 s (1.000x; 2.047-2.190) | 2.136 s (0.999x; 2.117-2.170) | 2.138 s (1.000x; 2.069-2.187) | 2.122 s (0.993x; 2.093-2.164) | 15 |
+| simulate (300 subjects x 200 replicates) | yes | 0.489 s (1.000x; 0.471-0.500) | 0.475 s (0.973x; 0.464-0.506) | 0.480 s (0.983x; 0.460-0.498) | 0.483 s (0.988x; 0.464-0.493) | 10 |
+| information (Monte Carlo expected FIM, 2,000 replicates) | yes | 2.120 s (1.000x; 2.105-2.154) | 2.124 s (1.002x; 2.107-2.131) | 2.133 s (1.006x; 2.112-2.138) | 2.126 s (1.003x; 2.099-2.136) | 16 |
 <!-- workloads:end -->
 
 Each cell is the median wall time, its ratio to the `off` median, and the range over the repeats.
@@ -90,7 +90,7 @@ and `design-sampling`, at one and four threads.
 
 <!-- reproduce:start -->
 ```sh
-just cli-progress        # runs the study (its 84 timed runs took 132 s here), renders this page, verifies it
+just cli-progress        # runs the study (its 84 timed runs took 133 s here), renders this page, verifies it
 ```
 <!-- reproduce:end -->
 

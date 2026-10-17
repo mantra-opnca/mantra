@@ -18,9 +18,9 @@
         "variants": {
           "as_is": {
             "eta_only": {
-              "failed_subjects": 107,
-              "non_converged_subjects": 107,
-              "objective": 1072.8974494678016
+              "failed_subjects": 0,
+              "non_converged_subjects": 0,
+              "objective": 1067.3725204199188
             },
             "pi_true": 0.0,
             "profiles": {
@@ -28,86 +28,94 @@
                 "rows": [
                   {
                     "budget_reruns": 0,
-                    "estimated_carry_over_error_nats": 0.000017410418715998232,
-                    "estimated_carry_over_error_nats_after_budget": 0.000017410418715998232,
+                    "estimated_carry_over_error_nats": 0.00001741041222340797,
+                    "estimated_carry_over_error_nats_after_budget": 0.00001741041222340797,
                     "failed_subjects": 0,
+                    "failures": [],
                     "fallback_subjects": 1,
                     "non_converged_subjects": 0,
-                    "objective": 1067.37517581659,
+                    "objective": 1067.3751758044655,
                     "pi": 0.001,
-                    "wall_time_s": 2.320022
+                    "wall_time_s": 0.562834292
                   },
                   {
                     "budget_reruns": 0,
-                    "estimated_carry_over_error_nats": 0.01285611461505327,
-                    "estimated_carry_over_error_nats_after_budget": 0.01285611461505327,
+                    "estimated_carry_over_error_nats": 0.01285611460407811,
+                    "estimated_carry_over_error_nats_after_budget": 0.01285611460407811,
                     "failed_subjects": 0,
+                    "failures": [],
                     "fallback_subjects": 1,
                     "non_converged_subjects": 0,
-                    "objective": 1067.3662375856368,
+                    "objective": 1067.3662375844654,
                     "pi": 0.01,
-                    "wall_time_s": 2.275557208
+                    "wall_time_s": 0.535078458
                   },
                   {
                     "budget_reruns": 0,
-                    "estimated_carry_over_error_nats": 0.06721895619610796,
-                    "estimated_carry_over_error_nats_after_budget": 0.06721895619610796,
+                    "estimated_carry_over_error_nats": 0.06721329829143445,
+                    "estimated_carry_over_error_nats_after_budget": 0.06721329829143445,
                     "failed_subjects": 0,
-                    "fallback_subjects": 1,
+                    "failures": [],
+                    "fallback_subjects": 2,
                     "non_converged_subjects": 0,
-                    "objective": 1066.7222476888098,
+                    "objective": 1066.7222533749707,
                     "pi": 0.03,
-                    "wall_time_s": 1.57500175
+                    "wall_time_s": 0.527195666
                   },
                   {
                     "budget_reruns": 19,
-                    "estimated_carry_over_error_nats": 0.14336866392084316,
-                    "estimated_carry_over_error_nats_after_budget": 0.09895130854675632,
+                    "estimated_carry_over_error_nats": 0.14336866398045015,
+                    "estimated_carry_over_error_nats_after_budget": 0.09895130859357132,
                     "failed_subjects": 0,
+                    "failures": [],
                     "fallback_subjects": 0,
                     "non_converged_subjects": 0,
-                    "objective": 1066.756503570883,
+                    "objective": 1066.7565035689859,
                     "pi": 0.1,
-                    "wall_time_s": 7.925103042
+                    "wall_time_s": 1.079023334
                   },
                   {
                     "budget_reruns": 133,
-                    "estimated_carry_over_error_nats": 0.5129757516696026,
-                    "estimated_carry_over_error_nats_after_budget": 0.09953506474870726,
+                    "estimated_carry_over_error_nats": 0.5126269740426006,
+                    "estimated_carry_over_error_nats_after_budget": 0.09984310943298977,
                     "failed_subjects": 0,
-                    "fallback_subjects": 2,
+                    "failures": [],
+                    "fallback_subjects": 1,
                     "non_converged_subjects": 0,
-                    "objective": 1079.057965117441,
+                    "objective": 1079.0576551853756,
                     "pi": 0.2,
-                    "wall_time_s": 44.425338625
+                    "wall_time_s": 4.573320833
                   },
                   {
-                    "budget_reruns": 171,
-                    "estimated_carry_over_error_nats": 0.853958061388149,
-                    "estimated_carry_over_error_nats_after_budget": 0.09993484987059804,
+                    "budget_reruns": 172,
+                    "estimated_carry_over_error_nats": 0.8570497312700042,
+                    "estimated_carry_over_error_nats_after_budget": 0.09925441981166648,
                     "failed_subjects": 0,
+                    "failures": [],
                     "fallback_subjects": 12,
                     "non_converged_subjects": 0,
-                    "objective": 1104.6861056673765,
+                    "objective": 1104.686732122012,
                     "pi": 0.3,
-                    "wall_time_s": 58.617205166
+                    "wall_time_s": 6.42499625
                   },
                   {
                     "budget_reruns": 179,
-                    "estimated_carry_over_error_nats": 1.1286663244576156,
-                    "estimated_carry_over_error_nats_after_budget": 0.09979215261184876,
+                    "estimated_carry_over_error_nats": 1.1356778540296495,
+                    "estimated_carry_over_error_nats_after_budget": 0.09847825275102103,
                     "failed_subjects": 0,
-                    "fallback_subjects": 37,
+                    "failures": [],
+                    "fallback_subjects": 38,
                     "non_converged_subjects": 0,
-                    "objective": 1177.372240062727,
+                    "objective": 1177.3734688921377,
                     "pi": 0.45,
-                    "wall_time_s": 73.217881708
+                    "wall_time_s": 8.173527417
                   }
                 ],
                 "tally": {
                   "evaluations": 7,
                   "failed_evaluations": 0,
-                  "fallback_subject_evaluations": 54,
+                  "failure_messages": [],
+                  "fallback_subject_evaluations": 55,
                   "non_converged_subject_evaluations": 0
                 }
               },
@@ -115,85 +123,93 @@
                 "rows": [
                   {
                     "budget_reruns": 0,
-                    "estimated_carry_over_error_nats": 0.00001741050170647406,
-                    "estimated_carry_over_error_nats_after_budget": 0.00001741050170647406,
+                    "estimated_carry_over_error_nats": 0.000017410492543158773,
+                    "estimated_carry_over_error_nats_after_budget": 0.000017410492543158773,
                     "failed_subjects": 0,
+                    "failures": [],
                     "fallback_subjects": 1,
                     "non_converged_subjects": 0,
-                    "objective": 1067.3763586766872,
+                    "objective": 1067.3763586680857,
                     "pi": 0.001,
-                    "wall_time_s": 2.307491625
+                    "wall_time_s": 0.586476625
                   },
                   {
                     "budget_reruns": 0,
-                    "estimated_carry_over_error_nats": 0.03067605846107801,
-                    "estimated_carry_over_error_nats_after_budget": 0.03067605846107801,
+                    "estimated_carry_over_error_nats": 0.030676058448340354,
+                    "estimated_carry_over_error_nats_after_budget": 0.030676058448340354,
                     "failed_subjects": 0,
+                    "failures": [],
                     "fallback_subjects": 4,
                     "non_converged_subjects": 0,
-                    "objective": 1067.5603424624494,
+                    "objective": 1067.5603424559004,
                     "pi": 0.01,
-                    "wall_time_s": 2.703756084
+                    "wall_time_s": 0.624316084
                   },
                   {
                     "budget_reruns": 0,
-                    "estimated_carry_over_error_nats": 0.017788526864179255,
-                    "estimated_carry_over_error_nats_after_budget": 0.017788526864179255,
+                    "estimated_carry_over_error_nats": 0.01778852685398845,
+                    "estimated_carry_over_error_nats_after_budget": 0.01778852685398845,
                     "failed_subjects": 0,
+                    "failures": [],
                     "fallback_subjects": 1,
                     "non_converged_subjects": 0,
-                    "objective": 1067.5877685094051,
+                    "objective": 1067.5877685025741,
                     "pi": 0.03,
-                    "wall_time_s": 2.243228375
+                    "wall_time_s": 0.537094583
                   },
                   {
                     "budget_reruns": 0,
-                    "estimated_carry_over_error_nats": 0.19017259746057555,
-                    "estimated_carry_over_error_nats_after_budget": 0.19017259746057555,
+                    "estimated_carry_over_error_nats": 0.19017259753453264,
+                    "estimated_carry_over_error_nats_after_budget": 0.19017259753453264,
                     "failed_subjects": 0,
+                    "failures": [],
                     "fallback_subjects": 1,
                     "non_converged_subjects": 0,
-                    "objective": 1066.8150693141674,
+                    "objective": 1066.8150693130845,
                     "pi": 0.1,
-                    "wall_time_s": 0.957656875
+                    "wall_time_s": 0.261167208
                   },
                   {
                     "budget_reruns": 0,
-                    "estimated_carry_over_error_nats": 0.4582503637822777,
-                    "estimated_carry_over_error_nats_after_budget": 0.4582503637822777,
+                    "estimated_carry_over_error_nats": 0.45805058042229024,
+                    "estimated_carry_over_error_nats_after_budget": 0.45805058042229024,
                     "failed_subjects": 0,
-                    "fallback_subjects": 9,
+                    "failures": [],
+                    "fallback_subjects": 8,
                     "non_converged_subjects": 0,
-                    "objective": 1079.0414892847805,
+                    "objective": 1079.0406185596728,
                     "pi": 0.2,
-                    "wall_time_s": 4.138331209
+                    "wall_time_s": 0.754812958
                   },
                   {
                     "budget_reruns": 0,
-                    "estimated_carry_over_error_nats": 0.7073888921624275,
-                    "estimated_carry_over_error_nats_after_budget": 0.7073888921624275,
+                    "estimated_carry_over_error_nats": 0.7104805614745517,
+                    "estimated_carry_over_error_nats_after_budget": 0.7104805614745517,
                     "failed_subjects": 0,
+                    "failures": [],
                     "fallback_subjects": 27,
                     "non_converged_subjects": 0,
-                    "objective": 1104.809707297253,
+                    "objective": 1104.8145453824957,
                     "pi": 0.3,
-                    "wall_time_s": 11.340418292
+                    "wall_time_s": 1.596650291
                   },
                   {
                     "budget_reruns": 0,
-                    "estimated_carry_over_error_nats": 1.0273524787325252,
-                    "estimated_carry_over_error_nats_after_budget": 1.0273524787325252,
+                    "estimated_carry_over_error_nats": 1.0323647017735273,
+                    "estimated_carry_over_error_nats_after_budget": 1.0323647017735273,
                     "failed_subjects": 0,
-                    "fallback_subjects": 53,
+                    "failures": [],
+                    "fallback_subjects": 54,
                     "non_converged_subjects": 0,
-                    "objective": 1177.890798341431,
+                    "objective": 1177.9130991814786,
                     "pi": 0.45,
-                    "wall_time_s": 22.704985833
+                    "wall_time_s": 2.984365708
                   }
                 ],
                 "tally": {
                   "evaluations": 7,
                   "failed_evaluations": 0,
+                  "failure_messages": [],
                   "fallback_subject_evaluations": 96,
                   "non_converged_subject_evaluations": 0
                 }
@@ -202,86 +218,94 @@
                 "rows": [
                   {
                     "budget_reruns": 0,
-                    "estimated_carry_over_error_nats": 0.00001741050170647406,
-                    "estimated_carry_over_error_nats_after_budget": 0.00001741050170647406,
+                    "estimated_carry_over_error_nats": 0.000017410492543158773,
+                    "estimated_carry_over_error_nats_after_budget": 0.000017410492543158773,
                     "failed_subjects": 0,
+                    "failures": [],
                     "fallback_subjects": 1,
                     "non_converged_subjects": 0,
-                    "objective": 1067.3763586766872,
+                    "objective": 1067.3763586680857,
                     "pi": 0.001,
-                    "wall_time_s": 2.192709334
+                    "wall_time_s": 0.556749417
                   },
                   {
                     "budget_reruns": 0,
-                    "estimated_carry_over_error_nats": 0.06691828053520786,
-                    "estimated_carry_over_error_nats_after_budget": 0.06691828053520786,
+                    "estimated_carry_over_error_nats": 0.06691828052264254,
+                    "estimated_carry_over_error_nats_after_budget": 0.06691828052264254,
                     "failed_subjects": 0,
+                    "failures": [],
                     "fallback_subjects": 1,
                     "non_converged_subjects": 0,
-                    "objective": 1067.5603013203533,
+                    "objective": 1067.5603013139003,
                     "pi": 0.01,
-                    "wall_time_s": 2.238854375
+                    "wall_time_s": 0.579171667
                   },
                   {
                     "budget_reruns": 0,
-                    "estimated_carry_over_error_nats": 0.017788526864179255,
-                    "estimated_carry_over_error_nats_after_budget": 0.017788526864179255,
+                    "estimated_carry_over_error_nats": 0.01778852685398845,
+                    "estimated_carry_over_error_nats_after_budget": 0.01778852685398845,
                     "failed_subjects": 0,
+                    "failures": [],
                     "fallback_subjects": 1,
                     "non_converged_subjects": 0,
-                    "objective": 1067.5877685094051,
+                    "objective": 1067.5877685025741,
                     "pi": 0.03,
-                    "wall_time_s": 2.189628375
+                    "wall_time_s": 0.551435208
                   },
                   {
                     "budget_reruns": 0,
-                    "estimated_carry_over_error_nats": 0.2219399472790053,
-                    "estimated_carry_over_error_nats_after_budget": 0.2219399472790053,
+                    "estimated_carry_over_error_nats": 0.22193994735296238,
+                    "estimated_carry_over_error_nats_after_budget": 0.22193994735296238,
                     "failed_subjects": 0,
+                    "failures": [],
                     "fallback_subjects": 0,
                     "non_converged_subjects": 0,
-                    "objective": 1066.8151525391859,
+                    "objective": 1066.8151525381031,
                     "pi": 0.1,
-                    "wall_time_s": 0.48862825
+                    "wall_time_s": 0.23940325
                   },
                   {
                     "budget_reruns": 0,
-                    "estimated_carry_over_error_nats": 0.5422851314905663,
-                    "estimated_carry_over_error_nats_after_budget": 0.5422851314905663,
+                    "estimated_carry_over_error_nats": 0.5420853481310336,
+                    "estimated_carry_over_error_nats_after_budget": 0.5420853481310336,
                     "failed_subjects": 0,
-                    "fallback_subjects": 2,
-                    "non_converged_subjects": 0,
-                    "objective": 1078.962546502801,
-                    "pi": 0.2,
-                    "wall_time_s": 2.448072042
-                  },
-                  {
-                    "budget_reruns": 0,
-                    "estimated_carry_over_error_nats": 1.1306977331791646,
-                    "estimated_carry_over_error_nats_after_budget": 1.1306977331791646,
-                    "failed_subjects": 0,
+                    "failures": [],
                     "fallback_subjects": 1,
                     "non_converged_subjects": 0,
-                    "objective": 1104.6208481888923,
-                    "pi": 0.3,
-                    "wall_time_s": 2.195802083
+                    "objective": 1078.9616757776746,
+                    "pi": 0.2,
+                    "wall_time_s": 0.468477208
                   },
                   {
                     "budget_reruns": 0,
-                    "estimated_carry_over_error_nats": 2.25210359919413,
-                    "estimated_carry_over_error_nats_after_budget": 2.25210359919413,
+                    "estimated_carry_over_error_nats": 1.1337894023819493,
+                    "estimated_carry_over_error_nats_after_budget": 1.1337894023819493,
                     "failed_subjects": 0,
+                    "failures": [],
+                    "fallback_subjects": 1,
+                    "non_converged_subjects": 0,
+                    "objective": 1104.6256862772573,
+                    "pi": 0.3,
+                    "wall_time_s": 0.586949333
+                  },
+                  {
+                    "budget_reruns": 0,
+                    "estimated_carry_over_error_nats": 2.2886238744627048,
+                    "estimated_carry_over_error_nats_after_budget": 2.2886238744627048,
+                    "failed_subjects": 0,
+                    "failures": [],
                     "fallback_subjects": 3,
                     "non_converged_subjects": 0,
-                    "objective": 1177.3925965538633,
+                    "objective": 1212.652868347232,
                     "pi": 0.45,
-                    "wall_time_s": 3.157425917
+                    "wall_time_s": 0.553696042
                   }
                 ],
                 "tally": {
                   "evaluations": 7,
                   "failed_evaluations": 0,
-                  "fallback_subject_evaluations": 9,
+                  "failure_messages": [],
+                  "fallback_subject_evaluations": 8,
                   "non_converged_subject_evaluations": 0
                 }
               },
@@ -289,96 +313,104 @@
                 "rows": [
                   {
                     "budget_reruns": 0,
-                    "estimated_carry_over_error_nats": -0.0,
-                    "estimated_carry_over_error_nats_after_budget": -0.0,
+                    "estimated_carry_over_error_nats": 0.0,
+                    "estimated_carry_over_error_nats_after_budget": 0.0,
                     "failed_subjects": 0,
+                    "failures": [],
                     "fallback_subjects": 0,
                     "non_converged_subjects": 0,
-                    "objective": 1067.3715109957204,
+                    "objective": 1067.3715109530535,
                     "pi": 0.001,
-                    "wall_time_s": 114.101546833
+                    "wall_time_s": 9.418457667
                   },
                   {
                     "budget_reruns": 0,
-                    "estimated_carry_over_error_nats": -0.0,
-                    "estimated_carry_over_error_nats_after_budget": -0.0,
+                    "estimated_carry_over_error_nats": 0.0,
+                    "estimated_carry_over_error_nats_after_budget": 0.0,
                     "failed_subjects": 0,
+                    "failures": [],
                     "fallback_subjects": 0,
                     "non_converged_subjects": 0,
-                    "objective": 1067.273908310257,
+                    "objective": 1067.2739082707267,
                     "pi": 0.01,
-                    "wall_time_s": 111.110046
+                    "wall_time_s": 9.40259375
                   },
                   {
                     "budget_reruns": 0,
-                    "estimated_carry_over_error_nats": -0.0,
-                    "estimated_carry_over_error_nats_after_budget": -0.0,
+                    "estimated_carry_over_error_nats": 0.0,
+                    "estimated_carry_over_error_nats_after_budget": 0.0,
                     "failed_subjects": 0,
+                    "failures": [],
                     "fallback_subjects": 0,
                     "non_converged_subjects": 0,
-                    "objective": 1066.625944475347,
+                    "objective": 1066.6259444366963,
                     "pi": 0.03,
-                    "wall_time_s": 171.763213166
+                    "wall_time_s": 9.381588875
                   },
                   {
                     "budget_reruns": 0,
-                    "estimated_carry_over_error_nats": -0.0,
-                    "estimated_carry_over_error_nats_after_budget": -0.0,
+                    "estimated_carry_over_error_nats": 0.0,
+                    "estimated_carry_over_error_nats_after_budget": 0.0,
                     "failed_subjects": 0,
+                    "failures": [],
                     "fallback_subjects": 0,
                     "non_converged_subjects": 0,
-                    "objective": 1066.7373334794763,
+                    "objective": 1066.737333456269,
                     "pi": 0.1,
-                    "wall_time_s": 111.388028291
+                    "wall_time_s": 9.331202
                   },
                   {
                     "budget_reruns": 0,
-                    "estimated_carry_over_error_nats": -0.0,
-                    "estimated_carry_over_error_nats_after_budget": -0.0,
+                    "estimated_carry_over_error_nats": 0.0,
+                    "estimated_carry_over_error_nats_after_budget": 0.0,
                     "failed_subjects": 0,
+                    "failures": [],
                     "fallback_subjects": 0,
-                    "non_converged_subjects": 1,
-                    "objective": 1078.9738937073125,
+                    "non_converged_subjects": 0,
+                    "objective": 1078.9738936551546,
                     "pi": 0.2,
-                    "wall_time_s": 564.569825333
+                    "wall_time_s": 9.398520042
                   },
                   {
                     "budget_reruns": 0,
-                    "estimated_carry_over_error_nats": -0.0,
-                    "estimated_carry_over_error_nats_after_budget": -0.0,
+                    "estimated_carry_over_error_nats": 0.0,
+                    "estimated_carry_over_error_nats_after_budget": 0.0,
                     "failed_subjects": 0,
+                    "failures": [],
                     "fallback_subjects": 0,
                     "non_converged_subjects": 0,
-                    "objective": 1104.6246818801565,
+                    "objective": 1104.6246818562636,
                     "pi": 0.3,
-                    "wall_time_s": 118.16893125
+                    "wall_time_s": 9.662676292
                   },
                   {
                     "budget_reruns": 0,
-                    "estimated_carry_over_error_nats": -0.0,
-                    "estimated_carry_over_error_nats_after_budget": -0.0,
+                    "estimated_carry_over_error_nats": 0.0,
+                    "estimated_carry_over_error_nats_after_budget": 0.0,
                     "failed_subjects": 0,
+                    "failures": [],
                     "fallback_subjects": 0,
                     "non_converged_subjects": 0,
-                    "objective": 1177.3089560009855,
+                    "objective": 1177.3089561303104,
                     "pi": 0.45,
-                    "wall_time_s": 125.011079708
+                    "wall_time_s": 10.636823917
                   }
                 ],
                 "tally": {
                   "evaluations": 7,
                   "failed_evaluations": 0,
+                  "failure_messages": [],
                   "fallback_subject_evaluations": 0,
-                  "non_converged_subject_evaluations": 1
+                  "non_converged_subject_evaluations": 0
                 }
               }
             }
           },
           "resimulated": {
             "eta_only": {
-              "failed_subjects": 100,
-              "non_converged_subjects": 100,
-              "objective": 1495.744188650012
+              "failed_subjects": 0,
+              "non_converged_subjects": 0,
+              "objective": 1491.1992384678454
             },
             "pi_true": 0.3,
             "profiles": {
@@ -386,173 +418,189 @@
                 "rows": [
                   {
                     "budget_reruns": 0,
-                    "estimated_carry_over_error_nats": 0.0011654605676125014,
-                    "estimated_carry_over_error_nats_after_budget": 0.0011654605676125014,
+                    "estimated_carry_over_error_nats": 0.0011654605568449123,
+                    "estimated_carry_over_error_nats_after_budget": 0.0011654605568449123,
                     "failed_subjects": 0,
+                    "failures": [],
                     "fallback_subjects": 0,
                     "non_converged_subjects": 0,
-                    "objective": 1491.1961351867785,
+                    "objective": 1491.196135161481,
                     "pi": 0.001,
-                    "wall_time_s": 0.476694417
+                    "wall_time_s": 0.250109458
                   },
                   {
                     "budget_reruns": 0,
-                    "estimated_carry_over_error_nats": 0.057901535508303556,
-                    "estimated_carry_over_error_nats_after_budget": 0.057901535508303556,
+                    "estimated_carry_over_error_nats": 0.05790153549801336,
+                    "estimated_carry_over_error_nats_after_budget": 0.05790153549801336,
                     "failed_subjects": 0,
+                    "failures": [],
                     "fallback_subjects": 0,
                     "non_converged_subjects": 0,
-                    "objective": 1489.7645584505572,
+                    "objective": 1489.7645584463812,
                     "pi": 0.01,
-                    "wall_time_s": 0.513655958
+                    "wall_time_s": 0.269458125
                   },
                   {
-                    "budget_reruns": 2,
-                    "estimated_carry_over_error_nats": 0.11406438305036959,
-                    "estimated_carry_over_error_nats_after_budget": 0.09238015235106092,
+                    "budget_reruns": 3,
+                    "estimated_carry_over_error_nats": 0.12658533107289227,
+                    "estimated_carry_over_error_nats_after_budget": 0.09188111772063759,
                     "failed_subjects": 0,
-                    "fallback_subjects": 0,
+                    "failures": [],
+                    "fallback_subjects": 1,
                     "non_converged_subjects": 0,
-                    "objective": 1477.6861156691525,
+                    "objective": 1477.6861939041044,
                     "pi": 0.03,
-                    "wall_time_s": 1.860767083
+                    "wall_time_s": 0.8007175
                   },
                   {
                     "budget_reruns": 26,
-                    "estimated_carry_over_error_nats": 0.17815403165313032,
-                    "estimated_carry_over_error_nats_after_budget": 0.09957668936974323,
+                    "estimated_carry_over_error_nats": 0.17815403162401447,
+                    "estimated_carry_over_error_nats_after_budget": 0.09957668934653924,
                     "failed_subjects": 0,
+                    "failures": [],
                     "fallback_subjects": 1,
                     "non_converged_subjects": 0,
-                    "objective": 1394.7420731658822,
+                    "objective": 1394.74207316849,
                     "pi": 0.1,
-                    "wall_time_s": 13.258987125
+                    "wall_time_s": 1.515635417
                   },
                   {
-                    "budget_reruns": 127,
-                    "estimated_carry_over_error_nats": 0.5022407876251792,
-                    "estimated_carry_over_error_nats_after_budget": 0.09972707861394757,
+                    "budget_reruns": 128,
+                    "estimated_carry_over_error_nats": 0.5025527300856131,
+                    "estimated_carry_over_error_nats_after_budget": 0.09887948976315,
                     "failed_subjects": 0,
+                    "failures": [],
                     "fallback_subjects": 3,
                     "non_converged_subjects": 0,
-                    "objective": 1319.8183315755625,
+                    "objective": 1319.819410474532,
                     "pi": 0.2,
-                    "wall_time_s": 47.691148292
+                    "wall_time_s": 4.555258833
                   },
                   {
                     "budget_reruns": 174,
-                    "estimated_carry_over_error_nats": 0.8725877656706883,
-                    "estimated_carry_over_error_nats_after_budget": 0.09981450754206694,
+                    "estimated_carry_over_error_nats": 0.8718478451833684,
+                    "estimated_carry_over_error_nats_after_budget": 0.09907458559857912,
                     "failed_subjects": 0,
-                    "fallback_subjects": 9,
+                    "failures": [],
+                    "fallback_subjects": 10,
                     "non_converged_subjects": 0,
-                    "objective": 1302.7211484364036,
+                    "objective": 1302.7218424270286,
                     "pi": 0.3,
-                    "wall_time_s": 83.431264792
+                    "wall_time_s": 9.574537084
                   },
                   {
-                    "budget_reruns": 178,
-                    "estimated_carry_over_error_nats": 1.1357769525047434,
-                    "estimated_carry_over_error_nats_after_budget": 0.09852179883583839,
+                    "budget_reruns": 180,
+                    "estimated_carry_over_error_nats": 1.1530990572319548,
+                    "estimated_carry_over_error_nats_after_budget": 0.09840934891521143,
                     "failed_subjects": 0,
-                    "fallback_subjects": 40,
-                    "non_converged_subjects": 1,
-                    "objective": 1809.4278972811378,
+                    "failures": [],
+                    "fallback_subjects": 38,
+                    "non_converged_subjects": 0,
+                    "objective": 1339.9030469123088,
                     "pi": 0.45,
-                    "wall_time_s": 113.647409292
+                    "wall_time_s": 10.103790583
                   }
                 ],
                 "tally": {
                   "evaluations": 7,
                   "failed_evaluations": 0,
+                  "failure_messages": [],
                   "fallback_subject_evaluations": 53,
-                  "non_converged_subject_evaluations": 1
+                  "non_converged_subject_evaluations": 0
                 }
               },
               "composed_tol_0_01": {
                 "rows": [
                   {
                     "budget_reruns": 0,
-                    "estimated_carry_over_error_nats": 0.00002622374349830647,
-                    "estimated_carry_over_error_nats_after_budget": 0.00002622374349830647,
+                    "estimated_carry_over_error_nats": 0.00002622373580029282,
+                    "estimated_carry_over_error_nats_after_budget": 0.00002622373580029282,
                     "failed_subjects": 0,
+                    "failures": [],
                     "fallback_subjects": 0,
                     "non_converged_subjects": 0,
-                    "objective": 1491.2025730948412,
+                    "objective": 1491.2025730692053,
                     "pi": 0.001,
-                    "wall_time_s": 0.465699791
+                    "wall_time_s": 0.251586083
                   },
                   {
                     "budget_reruns": 0,
-                    "estimated_carry_over_error_nats": 0.009407724285299741,
-                    "estimated_carry_over_error_nats_after_budget": 0.009407724285299741,
+                    "estimated_carry_over_error_nats": 0.009407724271441277,
+                    "estimated_carry_over_error_nats_after_budget": 0.009407724271441277,
                     "failed_subjects": 0,
+                    "failures": [],
                     "fallback_subjects": 6,
                     "non_converged_subjects": 0,
-                    "objective": 1490.6303233911487,
+                    "objective": 1490.6303233653582,
                     "pi": 0.01,
-                    "wall_time_s": 3.453466583
+                    "wall_time_s": 0.679251458
                   },
                   {
                     "budget_reruns": 0,
-                    "estimated_carry_over_error_nats": 0.02811796018321048,
-                    "estimated_carry_over_error_nats_after_budget": 0.02811796018321048,
+                    "estimated_carry_over_error_nats": 0.027619112603198277,
+                    "estimated_carry_over_error_nats_after_budget": 0.027619112603198277,
                     "failed_subjects": 0,
-                    "fallback_subjects": 1,
-                    "non_converged_subjects": 0,
-                    "objective": 1479.1025749762682,
-                    "pi": 0.03,
-                    "wall_time_s": 1.1045605410000001
-                  },
-                  {
-                    "budget_reruns": 0,
-                    "estimated_carry_over_error_nats": 0.22755638007369033,
-                    "estimated_carry_over_error_nats_after_budget": 0.22755638007369033,
-                    "failed_subjects": 0,
+                    "failures": [],
                     "fallback_subjects": 3,
                     "non_converged_subjects": 0,
-                    "objective": 1394.8504734487517,
-                    "pi": 0.1,
-                    "wall_time_s": 1.863008417
+                    "objective": 1479.1027841505668,
+                    "pi": 0.03,
+                    "wall_time_s": 0.487434542
                   },
                   {
                     "budget_reruns": 0,
-                    "estimated_carry_over_error_nats": 0.46874709529552494,
-                    "estimated_carry_over_error_nats_after_budget": 0.46874709529552494,
+                    "estimated_carry_over_error_nats": 0.2275563800462243,
+                    "estimated_carry_over_error_nats_after_budget": 0.2275563800462243,
                     "failed_subjects": 0,
+                    "failures": [],
+                    "fallback_subjects": 3,
+                    "non_converged_subjects": 0,
+                    "objective": 1394.8504734510575,
+                    "pi": 0.1,
+                    "wall_time_s": 0.4969205
+                  },
+                  {
+                    "budget_reruns": 0,
+                    "estimated_carry_over_error_nats": 0.4690590381003561,
+                    "estimated_carry_over_error_nats_after_budget": 0.4690590381003561,
+                    "failed_subjects": 0,
+                    "failures": [],
                     "fallback_subjects": 12,
                     "non_converged_subjects": 0,
-                    "objective": 1319.903956685464,
+                    "objective": 1319.9036383949858,
                     "pi": 0.2,
-                    "wall_time_s": 5.449432333
+                    "wall_time_s": 0.948941792
                   },
                   {
                     "budget_reruns": 0,
-                    "estimated_carry_over_error_nats": 0.7716594512132047,
-                    "estimated_carry_over_error_nats_after_budget": 0.7716594512132047,
+                    "estimated_carry_over_error_nats": 0.7709195305795523,
+                    "estimated_carry_over_error_nats_after_budget": 0.7709195305795523,
                     "failed_subjects": 0,
-                    "fallback_subjects": 25,
+                    "failures": [],
+                    "fallback_subjects": 26,
                     "non_converged_subjects": 0,
-                    "objective": 1303.04720245721,
+                    "objective": 1303.047948400275,
                     "pi": 0.3,
-                    "wall_time_s": 24.395804833
+                    "wall_time_s": 3.303589833
                   },
                   {
                     "budget_reruns": 0,
-                    "estimated_carry_over_error_nats": 1.0374935528211653,
-                    "estimated_carry_over_error_nats_after_budget": 1.0374935528211653,
+                    "estimated_carry_over_error_nats": 1.0396583618316497,
+                    "estimated_carry_over_error_nats_after_budget": 1.0396583618316497,
                     "failed_subjects": 0,
-                    "fallback_subjects": 62,
+                    "failures": [],
+                    "fallback_subjects": 61,
                     "non_converged_subjects": 0,
-                    "objective": 1339.3042168820525,
+                    "objective": 1339.3020217365965,
                     "pi": 0.45,
-                    "wall_time_s": 46.448286375
+                    "wall_time_s": 4.061182625
                   }
                 ],
                 "tally": {
                   "evaluations": 7,
                   "failed_evaluations": 0,
-                  "fallback_subject_evaluations": 109,
+                  "failure_messages": [],
+                  "fallback_subject_evaluations": 111,
                   "non_converged_subject_evaluations": 0
                 }
               },
@@ -560,86 +608,94 @@
                 "rows": [
                   {
                     "budget_reruns": 0,
-                    "estimated_carry_over_error_nats": 0.00002622374349830647,
-                    "estimated_carry_over_error_nats_after_budget": 0.00002622374349830647,
+                    "estimated_carry_over_error_nats": 0.00002622373580029282,
+                    "estimated_carry_over_error_nats_after_budget": 0.00002622373580029282,
                     "failed_subjects": 0,
+                    "failures": [],
                     "fallback_subjects": 0,
                     "non_converged_subjects": 0,
-                    "objective": 1491.2025730948412,
+                    "objective": 1491.2025730692053,
                     "pi": 0.001,
-                    "wall_time_s": 0.518515584
+                    "wall_time_s": 0.261051167
                   },
                   {
                     "budget_reruns": 0,
-                    "estimated_carry_over_error_nats": 0.13903603393334746,
-                    "estimated_carry_over_error_nats_after_budget": 0.13903603393334746,
+                    "estimated_carry_over_error_nats": 0.1390360339195047,
+                    "estimated_carry_over_error_nats_after_budget": 0.1390360339195047,
                     "failed_subjects": 0,
+                    "failures": [],
                     "fallback_subjects": 1,
                     "non_converged_subjects": 0,
-                    "objective": 1490.630051552126,
+                    "objective": 1490.630051526605,
                     "pi": 0.01,
-                    "wall_time_s": 1.542209792
+                    "wall_time_s": 0.461253625
                   },
                   {
                     "budget_reruns": 0,
-                    "estimated_carry_over_error_nats": 0.045365168619789224,
-                    "estimated_carry_over_error_nats_after_budget": 0.045365168619789224,
+                    "estimated_carry_over_error_nats": 0.04486632103966334,
+                    "estimated_carry_over_error_nats_after_budget": 0.04486632103966334,
                     "failed_subjects": 0,
-                    "fallback_subjects": 0,
+                    "failures": [],
+                    "fallback_subjects": 2,
                     "non_converged_subjects": 0,
-                    "objective": 1479.1024123057157,
+                    "objective": 1479.1026214800142,
                     "pi": 0.03,
-                    "wall_time_s": 0.475469875
+                    "wall_time_s": 0.493459375
                   },
                   {
                     "budget_reruns": 0,
-                    "estimated_carry_over_error_nats": 0.2565209367534994,
-                    "estimated_carry_over_error_nats_after_budget": 0.2565209367534994,
+                    "estimated_carry_over_error_nats": 0.25652093672614706,
+                    "estimated_carry_over_error_nats_after_budget": 0.25652093672614706,
                     "failed_subjects": 0,
+                    "failures": [],
                     "fallback_subjects": 1,
                     "non_converged_subjects": 0,
-                    "objective": 1394.8380492770941,
+                    "objective": 1394.8380492794004,
                     "pi": 0.1,
-                    "wall_time_s": 1.719734834
+                    "wall_time_s": 0.378406125
                   },
                   {
                     "budget_reruns": 0,
-                    "estimated_carry_over_error_nats": 0.6205613507669874,
-                    "estimated_carry_over_error_nats_after_budget": 0.6205613507669874,
+                    "estimated_carry_over_error_nats": 0.620873293228913,
+                    "estimated_carry_over_error_nats_after_budget": 0.620873293228913,
                     "failed_subjects": 0,
+                    "failures": [],
                     "fallback_subjects": 1,
                     "non_converged_subjects": 0,
-                    "objective": 1319.8639142776178,
+                    "objective": 1319.8635959905903,
                     "pi": 0.2,
-                    "wall_time_s": 1.892094333
+                    "wall_time_s": 0.545981167
                   },
                   {
                     "budget_reruns": 0,
-                    "estimated_carry_over_error_nats": 1.3068137607242378,
-                    "estimated_carry_over_error_nats_after_budget": 1.3068137607242378,
+                    "estimated_carry_over_error_nats": 1.3060738400004317,
+                    "estimated_carry_over_error_nats_after_budget": 1.3060738400004317,
                     "failed_subjects": 0,
-                    "fallback_subjects": 0,
+                    "failures": [],
+                    "fallback_subjects": 1,
                     "non_converged_subjects": 0,
-                    "objective": 1302.970652964509,
+                    "objective": 1302.9713988729325,
                     "pi": 0.3,
-                    "wall_time_s": 0.528907292
+                    "wall_time_s": 0.5827735
                   },
                   {
                     "budget_reruns": 0,
-                    "estimated_carry_over_error_nats": 2.3977456886241173,
-                    "estimated_carry_over_error_nats_after_budget": 2.3977456886241173,
+                    "estimated_carry_over_error_nats": 2.4047986345226082,
+                    "estimated_carry_over_error_nats_after_budget": 2.4047986345226082,
                     "failed_subjects": 0,
-                    "fallback_subjects": 6,
+                    "failures": [],
+                    "fallback_subjects": 4,
                     "non_converged_subjects": 0,
-                    "objective": 1379.9493021270105,
+                    "objective": 1385.7983709988607,
                     "pi": 0.45,
-                    "wall_time_s": 3.329879166
+                    "wall_time_s": 1.309515625
                   }
                 ],
                 "tally": {
                   "evaluations": 7,
                   "failed_evaluations": 0,
-                  "fallback_subject_evaluations": 9,
+                  "failure_messages": [],
+                  "fallback_subject_evaluations": 10,
                   "non_converged_subject_evaluations": 0
                 }
               },
@@ -647,94 +703,109 @@
                 "rows": [
                   {
                     "budget_reruns": 0,
-                    "estimated_carry_over_error_nats": -0.0,
-                    "estimated_carry_over_error_nats_after_budget": -0.0,
+                    "estimated_carry_over_error_nats": 0.0,
+                    "estimated_carry_over_error_nats_after_budget": 0.0,
                     "failed_subjects": 0,
+                    "failures": [],
                     "fallback_subjects": 0,
                     "non_converged_subjects": 0,
-                    "objective": 1491.1833504299798,
+                    "objective": 1491.1833504132755,
                     "pi": 0.001,
-                    "wall_time_s": 115.395919084
+                    "wall_time_s": 9.257147041
                   },
                   {
                     "budget_reruns": 0,
-                    "estimated_carry_over_error_nats": -0.0,
-                    "estimated_carry_over_error_nats_after_budget": -0.0,
+                    "estimated_carry_over_error_nats": 0.0,
+                    "estimated_carry_over_error_nats_after_budget": 0.0,
                     "failed_subjects": 0,
+                    "failures": [],
                     "fallback_subjects": 0,
                     "non_converged_subjects": 0,
-                    "objective": 1489.6189294428534,
+                    "objective": 1489.6189294284945,
                     "pi": 0.01,
-                    "wall_time_s": 109.458080458
+                    "wall_time_s": 9.357761
                   },
                   {
                     "budget_reruns": 0,
-                    "estimated_carry_over_error_nats": -0.0,
-                    "estimated_carry_over_error_nats_after_budget": -0.0,
+                    "estimated_carry_over_error_nats": 0.0,
+                    "estimated_carry_over_error_nats_after_budget": 0.0,
                     "failed_subjects": 0,
+                    "failures": [],
                     "fallback_subjects": 0,
                     "non_converged_subjects": 0,
-                    "objective": 1477.567905044544,
+                    "objective": 1477.5679050344233,
                     "pi": 0.03,
-                    "wall_time_s": 113.75546875
+                    "wall_time_s": 9.286735458
                   },
                   {
                     "budget_reruns": 0,
-                    "estimated_carry_over_error_nats": -0.0,
-                    "estimated_carry_over_error_nats_after_budget": -0.0,
+                    "estimated_carry_over_error_nats": 0.0,
+                    "estimated_carry_over_error_nats_after_budget": 0.0,
                     "failed_subjects": 0,
+                    "failures": [],
                     "fallback_subjects": 0,
                     "non_converged_subjects": 0,
-                    "objective": 1394.706060093598,
+                    "objective": 1394.7060600844488,
                     "pi": 0.1,
-                    "wall_time_s": 123.598736083
+                    "wall_time_s": 9.218255125
                   },
                   {
                     "budget_reruns": 0,
-                    "estimated_carry_over_error_nats": -0.0,
-                    "estimated_carry_over_error_nats_after_budget": -0.0,
-                    "failed_subjects": 0,
-                    "fallback_subjects": 0,
-                    "non_converged_subjects": 1,
-                    "objective": 1319.7300732215242,
-                    "pi": 0.2,
-                    "wall_time_s": 556.348581333
-                  },
-                  {
-                    "budget_reruns": 0,
-                    "estimated_carry_over_error_nats": -0.0,
-                    "estimated_carry_over_error_nats_after_budget": -0.0,
-                    "failed_subjects": 0,
+                    "estimated_carry_over_error_nats": 0.0,
+                    "estimated_carry_over_error_nats_after_budget": 0.0,
+                    "failed_subjects": 1,
+                    "failures": [
+                      {
+                        "message": "numerical failure: the block's conditional Hessian is not positive definite where its mode search ended (IterationLimit after 100 iterations), so the block has no Laplace term",
+                        "subject": "SUBJ-118"
+                      }
+                    ],
                     "fallback_subjects": 0,
                     "non_converged_subjects": 0,
-                    "objective": 1302.665401891031,
-                    "pi": 0.3,
-                    "wall_time_s": 132.849775875
+                    "objective": null,
+                    "pi": 0.2,
+                    "wall_time_s": 10.995350167
                   },
                   {
                     "budget_reruns": 0,
-                    "estimated_carry_over_error_nats": -0.0,
-                    "estimated_carry_over_error_nats_after_budget": -0.0,
+                    "estimated_carry_over_error_nats": 0.0,
+                    "estimated_carry_over_error_nats_after_budget": 0.0,
                     "failed_subjects": 0,
+                    "failures": [],
                     "fallback_subjects": 0,
-                    "non_converged_subjects": 1,
-                    "objective": 1845.3666668543633,
+                    "non_converged_subjects": 0,
+                    "objective": 1302.6654015500271,
+                    "pi": 0.3,
+                    "wall_time_s": 10.718233792
+                  },
+                  {
+                    "budget_reruns": 0,
+                    "estimated_carry_over_error_nats": 0.0,
+                    "estimated_carry_over_error_nats_after_budget": 0.0,
+                    "failed_subjects": 0,
+                    "failures": [],
+                    "fallback_subjects": 0,
+                    "non_converged_subjects": 0,
+                    "objective": 1339.8081855050066,
                     "pi": 0.45,
-                    "wall_time_s": 174.351522375
+                    "wall_time_s": 12.694755916
                   }
                 ],
                 "tally": {
                   "evaluations": 7,
-                  "failed_evaluations": 0,
+                  "failed_evaluations": 1,
+                  "failure_messages": [
+                    "numerical failure: the block's conditional Hessian is not positive definite where its mode search ended (IterationLimit after 100 iterations), so the block has no Laplace term"
+                  ],
                   "fallback_subject_evaluations": 0,
-                  "non_converged_subject_evaluations": 2
+                  "non_converged_subject_evaluations": 0
                 }
               }
             }
           }
         }
       },
-      "wall_time_s": 3249.530139083
+      "wall_time_s": 213.047214459
     }
   },
   "settings": {
@@ -759,5 +830,5 @@
     "tolerance": 1e-6
   },
   "stage": 2,
-  "wall_time_s": 3249.530243875
+  "wall_time_s": 213.047280833
 }

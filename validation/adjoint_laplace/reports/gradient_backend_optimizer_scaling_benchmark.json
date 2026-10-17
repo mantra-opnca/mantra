@@ -15,27 +15,27 @@
       "dim_omega": 1,
       "implicit_adjoint_over_full_wall_time_ratio_by_optimizer": [
         {
-          "implicit_adjoint_over_full_wall_time_ratio": 0.9339177875241365,
+          "implicit_adjoint_over_full_wall_time_ratio": 0.9251513238613481,
           "optimizer": "bfgs"
         },
         {
-          "implicit_adjoint_over_full_wall_time_ratio": 0.9665950680831574,
+          "implicit_adjoint_over_full_wall_time_ratio": 1.0466383817438034,
           "optimizer": "euclidean"
         },
         {
-          "implicit_adjoint_over_full_wall_time_ratio": 0.8618431928415694,
+          "implicit_adjoint_over_full_wall_time_ratio": 0.8608723309642254,
           "optimizer": "fisher"
         },
         {
-          "implicit_adjoint_over_full_wall_time_ratio": 0.6811000784489522,
+          "implicit_adjoint_over_full_wall_time_ratio": 0.8577088781139552,
           "optimizer": "lbfgs"
         },
         {
-          "implicit_adjoint_over_full_wall_time_ratio": 0.7340143414165686,
+          "implicit_adjoint_over_full_wall_time_ratio": 0.7229876058425908,
           "optimizer": "natural-gradient"
         },
         {
-          "implicit_adjoint_over_full_wall_time_ratio": 0.8867507029701591,
+          "implicit_adjoint_over_full_wall_time_ratio": 0.9022316522163878,
           "optimizer": "rbfgs"
         }
       ],
@@ -58,7 +58,7 @@
             "V": 0.7666195685465227
           },
           "status": "max_iterations",
-          "wall_clock_ms": 62.737874999999995
+          "wall_clock_ms": 62.801042
         },
         {
           "backend": "implicit-adjoint",
@@ -77,7 +77,7 @@
             "V": 0.7666195685465227
           },
           "status": "max_iterations",
-          "wall_clock_ms": 46.0505
+          "wall_clock_ms": 45.404374999999995
         },
         {
           "backend": "full-implicit-closure",
@@ -96,7 +96,7 @@
             "V": 0.7667026835535551
           },
           "status": "max_iterations",
-          "wall_clock_ms": 48.50225
+          "wall_clock_ms": 48.688791
         },
         {
           "backend": "implicit-adjoint",
@@ -115,7 +115,7 @@
             "V": 0.7667026835535551
           },
           "status": "max_iterations",
-          "wall_clock_ms": 41.801334000000004
+          "wall_clock_ms": 41.914833
         },
         {
           "backend": "full-implicit-closure",
@@ -134,7 +134,7 @@
             "V": 0.8656880915404286
           },
           "status": "max_iterations",
-          "wall_clock_ms": 96.89437500000001
+          "wall_clock_ms": 97.4135
         },
         {
           "backend": "implicit-adjoint",
@@ -153,7 +153,7 @@
             "V": 0.8656880915404286
           },
           "status": "max_iterations",
-          "wall_clock_ms": 93.657625
+          "wall_clock_ms": 101.95670799999999
         },
         {
           "backend": "full-implicit-closure",
@@ -172,7 +172,7 @@
             "V": 0.7675683151628365
           },
           "status": "converged",
-          "wall_clock_ms": 26.477125
+          "wall_clock_ms": 26.69275
         },
         {
           "backend": "implicit-adjoint",
@@ -191,7 +191,7 @@
             "V": 0.7675683151628365
           },
           "status": "converged",
-          "wall_clock_ms": 24.727458000000002
+          "wall_clock_ms": 24.694833
         },
         {
           "backend": "full-implicit-closure",
@@ -210,7 +210,7 @@
             "V": 0.7534457406155659
           },
           "status": "max_iterations",
-          "wall_clock_ms": 42.38425
+          "wall_clock_ms": 33.189583
         },
         {
           "backend": "implicit-adjoint",
@@ -229,7 +229,7 @@
             "V": 0.7534457406390582
           },
           "status": "max_iterations",
-          "wall_clock_ms": 28.867916
+          "wall_clock_ms": 28.467
         },
         {
           "backend": "full-implicit-closure",
@@ -248,7 +248,7 @@
             "V": 0.7680947534688287
           },
           "status": "converged",
-          "wall_clock_ms": 24.334959
+          "wall_clock_ms": 24.567
         },
         {
           "backend": "implicit-adjoint",
@@ -267,7 +267,7 @@
             "V": 0.7680947534688731
           },
           "status": "converged",
-          "wall_clock_ms": 21.579042
+          "wall_clock_ms": 22.165125
         },
         {
           "backend": "full-implicit-closure",
@@ -279,7 +279,7 @@
           "note": "mandatory full observed Hessian; not backend-switchable (issue #89)",
           "optimizer": "rtr",
           "status": "converged",
-          "wall_clock_ms": 17.049917
+          "wall_clock_ms": 15.345083
         }
       ],
       "p_fixed": 3,
@@ -293,27 +293,27 @@
       "dim_omega": 3,
       "implicit_adjoint_over_full_wall_time_ratio_by_optimizer": [
         {
-          "implicit_adjoint_over_full_wall_time_ratio": 0.8497150795893378,
+          "implicit_adjoint_over_full_wall_time_ratio": 0.8588263346404894,
           "optimizer": "bfgs"
         },
         {
-          "implicit_adjoint_over_full_wall_time_ratio": 0.8767361405594062,
+          "implicit_adjoint_over_full_wall_time_ratio": 0.8709351029163342,
           "optimizer": "euclidean"
         },
         {
-          "implicit_adjoint_over_full_wall_time_ratio": 0.8197562804742208,
+          "implicit_adjoint_over_full_wall_time_ratio": 0.8006098530157939,
           "optimizer": "fisher"
         },
         {
-          "implicit_adjoint_over_full_wall_time_ratio": 0.7424049678101278,
+          "implicit_adjoint_over_full_wall_time_ratio": 0.7274747846570985,
           "optimizer": "lbfgs"
         },
         {
-          "implicit_adjoint_over_full_wall_time_ratio": 1.2618774587811363,
+          "implicit_adjoint_over_full_wall_time_ratio": 1.3789613231868543,
           "optimizer": "natural-gradient"
         },
         {
-          "implicit_adjoint_over_full_wall_time_ratio": 0.7924454842197108,
+          "implicit_adjoint_over_full_wall_time_ratio": 0.8210383838446171,
           "optimizer": "rbfgs"
         }
       ],
@@ -337,7 +337,7 @@
             "V": 4.892702531045656
           },
           "status": "max_iterations",
-          "wall_clock_ms": 50.654417
+          "wall_clock_ms": 49.413792
         },
         {
           "backend": "implicit-adjoint",
@@ -357,7 +357,7 @@
             "V": 4.892702531045745
           },
           "status": "max_iterations",
-          "wall_clock_ms": 63.919667
+          "wall_clock_ms": 68.139708
         },
         {
           "backend": "full-implicit-closure",
@@ -377,7 +377,7 @@
             "V": 4.910342429587233
           },
           "status": "max_iterations",
-          "wall_clock_ms": 67.887708
+          "wall_clock_ms": 68.583083
         },
         {
           "backend": "implicit-adjoint",
@@ -397,7 +397,7 @@
             "V": 4.910342429587267
           },
           "status": "max_iterations",
-          "wall_clock_ms": 55.651375
+          "wall_clock_ms": 54.908291999999996
         },
         {
           "backend": "full-implicit-closure",
@@ -417,7 +417,7 @@
             "V": 3.4562974275683
           },
           "status": "max_iterations",
-          "wall_clock_ms": 96.86233299999999
+          "wall_clock_ms": 97.635959
         },
         {
           "backend": "implicit-adjoint",
@@ -437,7 +437,7 @@
             "V": 3.4562974275683445
           },
           "status": "max_iterations",
-          "wall_clock_ms": 84.922708
+          "wall_clock_ms": 85.034584
         },
         {
           "backend": "full-implicit-closure",
@@ -457,7 +457,7 @@
             "V": 3.8059585338028445
           },
           "status": "converged",
-          "wall_clock_ms": 53.085
+          "wall_clock_ms": 53.517708
         },
         {
           "backend": "implicit-adjoint",
@@ -477,7 +477,7 @@
             "V": 3.805958533802878
           },
           "status": "converged",
-          "wall_clock_ms": 45.107124999999996
+          "wall_clock_ms": 45.962416999999995
         },
         {
           "backend": "full-implicit-closure",
@@ -497,7 +497,7 @@
             "V": 3.806003785301326
           },
           "status": "converged",
-          "wall_clock_ms": 41.628
+          "wall_clock_ms": 41.786958999999996
         },
         {
           "backend": "implicit-adjoint",
@@ -517,7 +517,7 @@
             "V": 3.806003785301326
           },
           "status": "converged",
-          "wall_clock_ms": 30.904833999999997
+          "wall_clock_ms": 30.398959
         },
         {
           "backend": "full-implicit-closure",
@@ -537,7 +537,7 @@
             "V": 3.801997810134361
           },
           "status": "converged",
-          "wall_clock_ms": 35.958625
+          "wall_clock_ms": 36.298292000000004
         },
         {
           "backend": "implicit-adjoint",
@@ -557,7 +557,7 @@
             "V": 3.801997810134361
           },
           "status": "converged",
-          "wall_clock_ms": 28.49525
+          "wall_clock_ms": 29.802291
         },
         {
           "backend": "full-implicit-closure",
@@ -569,7 +569,7 @@
           "note": "mandatory full observed Hessian; not backend-switchable (issue #89)",
           "optimizer": "rtr",
           "status": "converged",
-          "wall_clock_ms": 20.483749999999997
+          "wall_clock_ms": 20.173958
         }
       ],
       "p_fixed": 3,
@@ -583,27 +583,27 @@
       "dim_omega": 6,
       "implicit_adjoint_over_full_wall_time_ratio_by_optimizer": [
         {
-          "implicit_adjoint_over_full_wall_time_ratio": 0.7146568405307138,
+          "implicit_adjoint_over_full_wall_time_ratio": 0.6691144457666965,
           "optimizer": "bfgs"
         },
         {
-          "implicit_adjoint_over_full_wall_time_ratio": 0.7594733275469141,
+          "implicit_adjoint_over_full_wall_time_ratio": 0.7341004540042158,
           "optimizer": "euclidean"
         },
         {
-          "implicit_adjoint_over_full_wall_time_ratio": 0.6869120769032852,
+          "implicit_adjoint_over_full_wall_time_ratio": 0.68139750447412,
           "optimizer": "fisher"
         },
         {
-          "implicit_adjoint_over_full_wall_time_ratio": 0.5754127344943393,
+          "implicit_adjoint_over_full_wall_time_ratio": 0.5718484559579221,
           "optimizer": "lbfgs"
         },
         {
-          "implicit_adjoint_over_full_wall_time_ratio": 1.2377356694331603,
+          "implicit_adjoint_over_full_wall_time_ratio": 1.237324342642386,
           "optimizer": "natural-gradient"
         },
         {
-          "implicit_adjoint_over_full_wall_time_ratio": 0.7971369260255541,
+          "implicit_adjoint_over_full_wall_time_ratio": 0.7902065261919898,
           "optimizer": "rbfgs"
         }
       ],
@@ -627,7 +627,7 @@
             "V": 4.973744962996751
           },
           "status": "max_iterations",
-          "wall_clock_ms": 73.634125
+          "wall_clock_ms": 72.00395800000001
         },
         {
           "backend": "implicit-adjoint",
@@ -647,7 +647,7 @@
             "V": 4.973744962996629
           },
           "status": "max_iterations",
-          "wall_clock_ms": 91.139583
+          "wall_clock_ms": 89.09224999999999
         },
         {
           "backend": "full-implicit-closure",
@@ -667,7 +667,7 @@
             "V": 4.380824107365234
           },
           "status": "max_iterations",
-          "wall_clock_ms": 91.3355
+          "wall_clock_ms": 91.371042
         },
         {
           "backend": "implicit-adjoint",
@@ -687,7 +687,7 @@
             "V": 4.380824107365145
           },
           "status": "max_iterations",
-          "wall_clock_ms": 62.739458
+          "wall_clock_ms": 62.260000000000005
         },
         {
           "backend": "full-implicit-closure",
@@ -707,7 +707,7 @@
             "V": 0.3934962707405232
           },
           "status": "max_iterations",
-          "wall_clock_ms": 107.7235
+          "wall_clock_ms": 109.486208
         },
         {
           "backend": "implicit-adjoint",
@@ -727,7 +727,7 @@
             "V": 0.3934962707370149
           },
           "status": "max_iterations",
-          "wall_clock_ms": 81.813125
+          "wall_clock_ms": 80.373875
         },
         {
           "backend": "full-implicit-closure",
@@ -747,7 +747,7 @@
             "V": 0.592386052301741
           },
           "status": "max_iterations",
-          "wall_clock_ms": 107.298875
+          "wall_clock_ms": 116.278875
         },
         {
           "backend": "implicit-adjoint",
@@ -767,7 +767,7 @@
             "V": 0.5923860523016078
           },
           "status": "max_iterations",
-          "wall_clock_ms": 76.68187499999999
+          "wall_clock_ms": 77.80387499999999
         },
         {
           "backend": "full-implicit-closure",
@@ -787,7 +787,7 @@
             "V": 0.558525023500156
           },
           "status": "max_iterations",
-          "wall_clock_ms": 70.203667
+          "wall_clock_ms": 69.534083
         },
         {
           "backend": "implicit-adjoint",
@@ -807,7 +807,7 @@
             "V": 0.5585250234554362
           },
           "status": "max_iterations",
-          "wall_clock_ms": 40.396084
+          "wall_clock_ms": 39.762958
         },
         {
           "backend": "full-implicit-closure",
@@ -827,7 +827,7 @@
             "V": 0.5980295003799929
           },
           "status": "converged",
-          "wall_clock_ms": 119.28612500000001
+          "wall_clock_ms": 120.525875
         },
         {
           "backend": "implicit-adjoint",
@@ -847,7 +847,7 @@
             "V": 0.5980301786986386
           },
           "status": "converged",
-          "wall_clock_ms": 95.08737500000001
+          "wall_clock_ms": 95.24033299999999
         },
         {
           "backend": "full-implicit-closure",
@@ -859,7 +859,7 @@
           "note": "mandatory full observed Hessian; not backend-switchable (issue #89)",
           "optimizer": "rtr",
           "status": "converged",
-          "wall_clock_ms": 67.384875
+          "wall_clock_ms": 68.841541
         }
       ],
       "p_fixed": 3,
@@ -873,27 +873,27 @@
       "dim_omega": 6,
       "implicit_adjoint_over_full_wall_time_ratio_by_optimizer": [
         {
-          "implicit_adjoint_over_full_wall_time_ratio": 0.4730500998257505,
+          "implicit_adjoint_over_full_wall_time_ratio": 0.462532291109927,
           "optimizer": "bfgs"
         },
         {
-          "implicit_adjoint_over_full_wall_time_ratio": 0.49755290838038657,
+          "implicit_adjoint_over_full_wall_time_ratio": 0.4984350486224238,
           "optimizer": "euclidean"
         },
         {
-          "implicit_adjoint_over_full_wall_time_ratio": 0.6714280323066281,
+          "implicit_adjoint_over_full_wall_time_ratio": 0.6684855722407134,
           "optimizer": "fisher"
         },
         {
-          "implicit_adjoint_over_full_wall_time_ratio": 0.3381470693035765,
+          "implicit_adjoint_over_full_wall_time_ratio": 0.32811443728542644,
           "optimizer": "lbfgs"
         },
         {
-          "implicit_adjoint_over_full_wall_time_ratio": 1.138693039936635,
+          "implicit_adjoint_over_full_wall_time_ratio": 1.191145439425145,
           "optimizer": "natural-gradient"
         },
         {
-          "implicit_adjoint_over_full_wall_time_ratio": 0.5722001673765622,
+          "implicit_adjoint_over_full_wall_time_ratio": 0.551189418621367,
           "optimizer": "rbfgs"
         }
       ],
@@ -919,7 +919,7 @@
             "V2": 0.6736400788236304
           },
           "status": "max_iterations",
-          "wall_clock_ms": 267.77779200000003
+          "wall_clock_ms": 257.670291
         },
         {
           "backend": "implicit-adjoint",
@@ -941,7 +941,7 @@
             "V2": 0.6736400788236748
           },
           "status": "max_iterations",
-          "wall_clock_ms": 304.91670799999997
+          "wall_clock_ms": 306.922792
         },
         {
           "backend": "full-implicit-closure",
@@ -963,7 +963,7 @@
             "V2": 0.671301235158935
           },
           "status": "max_iterations",
-          "wall_clock_ms": 475.164166
+          "wall_clock_ms": 480.78325
         },
         {
           "backend": "implicit-adjoint",
@@ -985,7 +985,7 @@
             "V2": 0.671301218715555
           },
           "status": "max_iterations",
-          "wall_clock_ms": 319.038541
+          "wall_clock_ms": 321.396666
         },
         {
           "backend": "full-implicit-closure",
@@ -1007,7 +1007,7 @@
             "V2": 0.9324136547028683
           },
           "status": "max_iterations",
-          "wall_clock_ms": 321.963834
+          "wall_clock_ms": 321.987959
         },
         {
           "backend": "implicit-adjoint",
@@ -1029,7 +1029,7 @@
             "V2": 0.9324136547028239
           },
           "status": "max_iterations",
-          "wall_clock_ms": 160.194042
+          "wall_clock_ms": 160.490084
         },
         {
           "backend": "full-implicit-closure",
@@ -1051,7 +1051,7 @@
             "V2": 0.698931759966633
           },
           "status": "max_iterations",
-          "wall_clock_ms": 308.27416600000004
+          "wall_clock_ms": 307.742209
         },
         {
           "backend": "implicit-adjoint",
@@ -1073,7 +1073,7 @@
             "V2": 0.6989317599668107
           },
           "status": "max_iterations",
-          "wall_clock_ms": 145.829125
+          "wall_clock_ms": 142.340709
         },
         {
           "backend": "full-implicit-closure",
@@ -1095,7 +1095,7 @@
             "V2": 0.342619048115278
           },
           "status": "max_iterations",
-          "wall_clock_ms": 249.777167
+          "wall_clock_ms": 253.219708
         },
         {
           "backend": "implicit-adjoint",
@@ -1117,7 +1117,7 @@
             "V2": 0.3426190474976239
           },
           "status": "max_iterations",
-          "wall_clock_ms": 84.461417
+          "wall_clock_ms": 83.085042
         },
         {
           "backend": "full-implicit-closure",
@@ -1139,7 +1139,7 @@
             "V2": 0.6990606213025016
           },
           "status": "converged",
-          "wall_clock_ms": 253.47037500000002
+          "wall_clock_ms": 260.037042
         },
         {
           "backend": "implicit-adjoint",
@@ -1161,7 +1161,7 @@
             "V2": 0.6990606155737359
           },
           "status": "converged",
-          "wall_clock_ms": 145.035791
+          "wall_clock_ms": 143.329666
         },
         {
           "backend": "full-implicit-closure",
@@ -1173,7 +1173,7 @@
           "note": "mandatory full observed Hessian; not backend-switchable (issue #89)",
           "optimizer": "rtr",
           "status": "converged",
-          "wall_clock_ms": 131.451667
+          "wall_clock_ms": 131.619666
         }
       ],
       "p_fixed": 5,

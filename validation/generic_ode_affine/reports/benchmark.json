@@ -17,12 +17,12 @@
             "TVKA": 0.8109047582909538,
             "TVV": 7.737326948121808
           },
-          "seconds": 0.764182
+          "seconds": 0.678868541
         },
-        "gradient_seconds": 0.025908833,
+        "gradient_seconds": 0.022827333,
         "objective": 9.785066488734621,
-        "objective_seconds": 0.011331916,
-        "simulate_seconds": 0.0028515
+        "objective_seconds": 0.009093959,
+        "simulate_seconds": 0.002078
       },
       "matrix_exponential": {
         "fit": {
@@ -35,20 +35,20 @@
             "TVKA": 0.8109046616703364,
             "TVV": 7.737326928080965
           },
-          "seconds": 0.268288542
+          "seconds": 0.272555875
         },
-        "gradient_seconds": 0.008126834,
+        "gradient_seconds": 0.007086166,
         "objective": 9.785066492114789,
-        "objective_seconds": 0.003483833,
-        "simulate_seconds": 0.001172
+        "objective_seconds": 0.002714625,
+        "simulate_seconds": 0.001129416
       },
       "model": "validation/ferx/cases/warfarin_ode_laplace/mantra/model.template.json",
       "objective_gap_at_start": 3.3801672572053576e-9,
       "speedup": {
-        "fit": 2.8483586898765134,
-        "gradient": 3.188059827480173,
-        "objective": 3.2527150411629946,
-        "simulate": 2.4330204778156994
+        "fit": 2.490749982916347,
+        "gradient": 3.221394051451801,
+        "objective": 3.34998719896855,
+        "simulate": 1.8398889337498316
       },
       "subjects": 10
     },
@@ -70,12 +70,12 @@
             "TVKE0": 0.5112633121735172,
             "TVV": 20.24082080001058
           },
-          "seconds": 0.031562541
+          "seconds": 0.031172833
         },
-        "gradient_seconds": 0.002881875,
+        "gradient_seconds": 0.003133916,
         "objective": 81.87740943594844,
-        "objective_seconds": 0.001256,
-        "simulate_seconds": 0.000625958
+        "objective_seconds": 0.001218541,
+        "simulate_seconds": 0.000623833
       },
       "matrix_exponential": {
         "fit": {
@@ -89,20 +89,20 @@
             "TVKE0": 0.5112633124355541,
             "TVV": 20.24082080083078
           },
-          "seconds": 0.019027208
+          "seconds": 0.018050584
         },
-        "gradient_seconds": 0.0016675,
+        "gradient_seconds": 0.001643292,
         "objective": 81.87740942886369,
-        "objective_seconds": 0.000866417,
-        "simulate_seconds": 0.000449792
+        "objective_seconds": 0.000861417,
+        "simulate_seconds": 0.000469875
       },
       "model": "validation/ferx/cases/pkpd_two_endpoint/mantra/model.template.json",
       "objective_gap_at_start": 7.084750563990383e-9,
       "speedup": {
-        "fit": 1.6588109511390214,
-        "gradient": 1.7282608695652173,
-        "objective": 1.449648379475472,
-        "simulate": 1.3916610344336937
+        "fit": 1.7269708836013282,
+        "gradient": 1.9070962433943572,
+        "objective": 1.414577376578359,
+        "simulate": 1.327657355679702
       },
       "subjects": 12
     },
@@ -121,12 +121,12 @@
             "MU": 0.47950162620158754,
             "SIGMA_ADD": 0.21466865017756853
           },
-          "seconds": 0.007903458
+          "seconds": 0.008063667
         },
-        "gradient_seconds": 0.000374917,
+        "gradient_seconds": 0.000385708,
         "objective": 14.77314205461835,
-        "objective_seconds": 0.0001975,
-        "simulate_seconds": 0.000150334
+        "objective_seconds": 0.00021175,
+        "simulate_seconds": 0.00015125
       },
       "matrix_exponential": {
         "fit": {
@@ -137,20 +137,20 @@
             "MU": 0.4795016262016037,
             "SIGMA_ADD": 0.2146686501775677
           },
-          "seconds": 0.006955542
+          "seconds": 0.00724475
         },
-        "gradient_seconds": 0.000392042,
+        "gradient_seconds": 0.00050525,
         "objective": 14.773142054618276,
-        "objective_seconds": 0.000173292,
-        "simulate_seconds": 0.000116041
+        "objective_seconds": 0.000202958,
+        "simulate_seconds": 0.000120542
       },
       "model": "validation/ferx/cases/tier0_random_slope/mantra/model.template.json",
       "objective_gap_at_start": 7.460698725481052e-14,
       "speedup": {
-        "fit": 1.1362821186328829,
-        "gradient": 0.9563184556756674,
-        "objective": 1.1396948503104587,
-        "simulate": 1.2955248575934368
+        "fit": 1.1130359225646158,
+        "gradient": 0.7634002968827315,
+        "objective": 1.0433193074429192,
+        "simulate": 1.2547493819581557
       },
       "subjects": 8
     },
@@ -158,53 +158,53 @@
       "case": "categorical covariate",
       "compartments": 1,
       "events": "validation/categorical_covariates/fixtures/population_sex_generic_ode.events.json",
-      "fit_objective_gap": 5.2409404815989546e-8,
-      "fit_parameter_largest_relative_difference": 0.00006737843833610872,
+      "fit_objective_gap": 5.2407813200261444e-8,
+      "fit_parameter_largest_relative_difference": 0.00006725352220505601,
       "integrator": {
         "fit": {
           "converged": true,
           "iterations": 8,
-          "objective": 1422.55098556173,
+          "objective": 1422.5509595109445,
           "parameters": {
-            "CL": 3.5274972670847786,
-            "SEX_MALE_FACTOR": 1.4462874152430378,
-            "SIGMA_ADD": 0.9864891101887706,
-            "SIGMA_PROP": 0.10410283068785191,
-            "V": 16.865210050263844
+            "CL": 3.5274978870183484,
+            "SEX_MALE_FACTOR": 1.446287417096392,
+            "SIGMA_ADD": 0.9864890433311413,
+            "SIGMA_PROP": 0.10410283211649704,
+            "V": 16.865211300056654
           },
-          "seconds": 0.212384541
+          "seconds": 0.203817208
         },
-        "gradient_seconds": 0.016409834,
-        "objective": 1455.8738010825016,
-        "objective_seconds": 0.005333833,
-        "simulate_seconds": 0.003029708
+        "gradient_seconds": 0.015894708,
+        "objective": 1455.8737929279907,
+        "objective_seconds": 0.005572834,
+        "simulate_seconds": 0.002977875
       },
       "matrix_exponential": {
         "fit": {
           "converged": true,
           "iterations": 8,
-          "objective": 1422.5509855093205,
+          "objective": 1422.5509594585367,
           "parameters": {
-            "CL": 3.527734960357271,
-            "SEX_MALE_FACTOR": 1.446287412021995,
-            "SIGMA_ADD": 0.9864891201249913,
-            "SIGMA_PROP": 0.10410283060853213,
-            "V": 16.86634644304444
+            "CL": 3.5277351396318952,
+            "SEX_MALE_FACTOR": 1.4462874138753012,
+            "SIGMA_ADD": 0.9864890532673782,
+            "SIGMA_PROP": 0.10410283203717713,
+            "V": 16.866345585901584
           },
-          "seconds": 0.06528125
+          "seconds": 0.0698395
         },
-        "gradient_seconds": 0.003999916,
-        "objective": 1455.8738010070028,
-        "objective_seconds": 0.001952,
-        "simulate_seconds": 0.001512542
+        "gradient_seconds": 0.00381125,
+        "objective": 1455.8737928524913,
+        "objective_seconds": 0.001965667,
+        "simulate_seconds": 0.00153825
       },
       "model": "validation/categorical_covariates/fixtures/initial_sex_categorical_generic_ode.model.json",
-      "objective_gap_at_start": 7.549874680989888e-8,
+      "objective_gap_at_start": 7.54994289309252e-8,
       "speedup": {
-        "fit": 3.253377363331738,
-        "gradient": 4.102544653437723,
-        "objective": 2.732496413934426,
-        "simulate": 2.0030571051911283
+        "fit": 2.9183657958605087,
+        "gradient": 4.17047110528042,
+        "objective": 2.8350854951525357,
+        "simulate": 1.9358849341784496
       },
       "subjects": 60
     },
@@ -230,12 +230,12 @@
             "pk.SIGMA_CONC": 0.10183866191527069,
             "pk.V": 30.13236450515316
           },
-          "seconds": 1.079939291
+          "seconds": 1.072942375
         },
-        "gradient_seconds": 0.133280708,
+        "gradient_seconds": 0.137542542,
         "objective": 511.34276391928256,
-        "objective_seconds": 0.016220959,
-        "simulate_seconds": 0.007096416
+        "objective_seconds": 0.017149917,
+        "simulate_seconds": 0.006994833
       },
       "matrix_exponential": {
         "fit": {
@@ -253,25 +253,25 @@
             "pk.SIGMA_CONC": 0.10183866477395008,
             "pk.V": 30.132364760534553
           },
-          "seconds": 0.551838791
+          "seconds": 0.549891041
         },
-        "gradient_seconds": 0.074898917,
+        "gradient_seconds": 0.076253084,
         "objective": 511.3427639311907,
-        "objective_seconds": 0.008836375,
-        "simulate_seconds": 0.006308833
+        "objective_seconds": 0.008835209,
+        "simulate_seconds": 0.005725208
       },
       "model": "validation/model_composition/flattened/pkpd_effect_emax.model.json",
       "objective_gap_at_start": 1.1908127817150671e-8,
       "speedup": {
-        "fit": 1.956983286809209,
-        "gradient": 1.779474434857316,
-        "objective": 1.8357028758965073,
-        "simulate": 1.1248381435996166
+        "fit": 1.9511908632823136,
+        "gradient": 1.803763661545807,
+        "objective": 1.9410878678704715,
+        "simulate": 1.221760501976522
       },
       "subjects": 30
     }
   ],
-  "head": "c2a0c657c3fcf8996ba9b1c33a924493d72672ab",
+  "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
   "issue": 139,
   "optimizer": "Rtr",
   "repeats": 5,

@@ -223,15 +223,15 @@ than from the proof's tape.
 ### Cost and fit
 
 <!-- generated:backend-benchmark:begin -->
-Revision `c2a0c657c3fcf8996ba9b1c33a924493d72672ab`; optimizer `Rtr`; times in ms, integrator / matrix exponential, median of 5.
+Revision `13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7`; optimizer `Rtr`; times in ms, integrator / matrix exponential, median of 5.
 
 | case | subjects | simulate | objective | gradient | fit | fit speedup | fit objective gap | largest parameter difference |
 |:--|--:|--:|--:|--:|--:|--:|--:|--:|
-| warfarin, depot and central (FeRx) | 10 | 2.85 / 1.17 | 11.3 / 3.48 | 25.9 / 8.13 | 0.764 s, 28 it / 0.268 s, 28 it | 2.8x | 3.1e-08 | 1.2e-07 |
-| PK and PD, two endpoints (FeRx) | 12 | 0.626 / 0.45 | 1.26 / 0.866 | 2.88 / 1.67 | 0.0316 s, 4 it / 0.019 s, 4 it | 1.7x | 2.4e-08 | 5.1e-10 |
-| random slope, constant input only (FeRx) | 8 | 0.15 / 0.116 | 0.198 / 0.173 | 0.375 / 0.392 | 0.0079 s, 5 it / 0.00696 s, 5 it | 1.1x | 1.7e-13 | 3.4e-14 |
-| categorical covariate | 60 | 3.03 / 1.51 | 5.33 / 1.95 | 16.4 / 4 | 0.212 s, 8 it / 0.0653 s, 8 it | 3.3x | 5.2e-08 | 6.7e-05 |
-| composed PK and effect compartment | 30 | 7.1 / 6.31 | 16.2 / 8.84 | 133 / 74.9 | 1.08 s, 6 it / 0.552 s, 6 it | 2.0x | 1.7e-07 | 2.8e-08 |
+| warfarin, depot and central (FeRx) | 10 | 2.08 / 1.13 | 9.09 / 2.71 | 22.8 / 7.09 | 0.679 s, 28 it / 0.273 s, 28 it | 2.5x | 3.1e-08 | 1.2e-07 |
+| PK and PD, two endpoints (FeRx) | 12 | 0.624 / 0.47 | 1.22 / 0.861 | 3.13 / 1.64 | 0.0312 s, 4 it / 0.0181 s, 4 it | 1.7x | 2.4e-08 | 5.1e-10 |
+| random slope, constant input only (FeRx) | 8 | 0.151 / 0.121 | 0.212 / 0.203 | 0.386 / 0.505 | 0.00806 s, 5 it / 0.00724 s, 5 it | 1.1x | 1.7e-13 | 3.4e-14 |
+| categorical covariate | 60 | 2.98 / 1.54 | 5.57 / 1.97 | 15.9 / 3.81 | 0.204 s, 8 it / 0.0698 s, 8 it | 2.9x | 5.2e-08 | 6.7e-05 |
+| composed PK and effect compartment | 30 | 6.99 / 5.73 | 17.1 / 8.84 | 138 / 76.3 | 1.07 s, 6 it / 0.55 s, 6 it | 2.0x | 1.7e-07 | 2.8e-08 |
 <!-- generated:backend-benchmark:end -->
 
 ![Integrator time over matrix-exponential time](assets/benchmark.svg)
@@ -240,7 +240,7 @@ What this shows:
 
 <!-- generated:backend-findings:begin -->
 - **Accuracy.** Against the independent reference the exponential backend's error, over every order through the fourth, is 5.8e-14 to 3.5e-13. The integrator at its default tolerance is 3.2e-08 to 1.3e-06 from the same reference, and 1.2e-10 to 9.5e-09 at `rtol 1e-11`. On an affine component the exponential is the more accurate of the two, not merely the faster.
-- **Cost.** Measured against today's integrator, after the `generic_ode` speed work of issues #253/#254, the gain on the 4 cases other than `random slope, constant input only (FeRx)` is 1.45 to 3.25 times on the objective, 1.73 to 4.10 times on the gradient and 1.66 to 3.25 times on a fit (integrator time over matrix-exponential time, one run). It is largest on `categorical covariate`. Where the right-hand side is trivial (`random slope, constant input only (FeRx)`) the two cost about the same: 1.14 on the objective, 0.96 on the gradient and 1.14 on the fit. The cost of the same study against the integrator of [`validation/matrix_exponential/README.md`](../matrix_exponential/README.md) is that page's.
+- **Cost.** Measured against today's integrator, after the `generic_ode` speed work of issues #253/#254, the gain on the 4 cases other than `random slope, constant input only (FeRx)` is 1.41 to 3.35 times on the objective, 1.80 to 4.17 times on the gradient and 1.73 to 2.92 times on a fit (integrator time over matrix-exponential time, one run). It is largest on `categorical covariate`. Where the right-hand side is trivial (`random slope, constant input only (FeRx)`) the two cost about the same: 1.04 on the objective, 0.76 on the gradient and 1.11 on the fit. The cost of the same study against the integrator of [`validation/matrix_exponential/README.md`](../matrix_exponential/README.md) is that page's.
 - **Fits.** Each fit takes as many iterations on either backend and reaches the same optimum, up to the integrator's tolerance (objective gaps 1.7e-13 to 1.7e-07).
 <!-- generated:backend-findings:end -->
 

@@ -862,61 +862,61 @@ One seed case (warfarin_laplace) is expanded along subjects, observations per su
 
 | subjects | tool | wall s | peak RSS MB | iterations | converged | gap to better arm (nats) | headline |
 |---|---|---|---|---|---|---|---|
-| 10 | mantra | 0.16 | 13 | 14 | yes | 0 | yes |
-| 10 | ferx | 0.13 | 11 | 33 | yes | 2e-06 | yes |
-| 30 | mantra | 0.57 | 15 | 17 | yes | 0 | yes |
-| 30 | ferx | 0.39 | 11 | 32 | yes | 5.6e-05 | yes |
-| 100 | mantra | 2.30 | 20 | 21 | yes | 0 | yes |
-| 100 | ferx | 1.19 | 12 | 31 | yes | 8.8e-06 | yes |
-| 300 | mantra | 8.18 | 36 | 27 | yes | 0 | yes |
-| 300 | ferx | 3.36 | 14 | 30 | yes | 8.6e-06 | yes |
-| 1000 | mantra | 41.78 | 76 | 39 | yes | 0 | yes |
-| 1000 | ferx | 11.23 | 20 | 29 | yes | 0.00067 | yes |
+| 10 | mantra | 0.10 | 15 | 14 | yes | 0 | yes |
+| 10 | ferx | 0.12 | 12 | 33 | yes | 2e-06 | yes |
+| 30 | mantra | 0.29 | 16 | 17 | yes | 0 | yes |
+| 30 | ferx | 0.38 | 11 | 32 | yes | 5.6e-05 | yes |
+| 100 | mantra | 1.09 | 19 | 21 | yes | 0 | yes |
+| 100 | ferx | 1.20 | 12 | 31 | yes | 8.8e-06 | yes |
+| 300 | mantra | 4.09 | 30 | 27 | yes | 0 | yes |
+| 300 | ferx | 3.34 | 14 | 30 | yes | 8.5e-06 | yes |
+| 1000 | mantra | 18.66 | 61 | 38 | yes | 0 | yes |
+| 1000 | ferx | 11.16 | 20 | 29 | yes | 0.00067 | yes |
 
 **Axis: observations per subject**
 
 | observations per subject | tool | wall s | peak RSS MB | iterations | converged | gap to better arm (nats) | headline |
 |---|---|---|---|---|---|---|---|
-| 5 | mantra | 0.73 | 15 | 18 | yes | 0 | yes |
-| 5 | ferx | 0.41 | 11 | 32 | yes | 3.6e-07 | yes |
-| 10 | mantra | 0.96 | 16 | 17 | yes | 0 | yes |
+| 5 | mantra | 0.35 | 16 | 18 | yes | 0 | yes |
+| 5 | ferx | 0.42 | 11 | 32 | yes | 3.6e-07 | yes |
+| 10 | mantra | 0.47 | 17 | 17 | yes | 0 | yes |
 | 10 | ferx | 0.60 | 12 | 30 | yes | 2.6e-07 | yes |
-| 20 | mantra | 1.72 | 19 | 19 | yes | 0 | yes |
-| 20 | ferx | 1.14 | 12 | 39 | yes | 5.7e-06 | yes |
-| 40 | mantra | 3.79 | 27 | 22 | yes | 0 | yes |
-| 40 | ferx | 2.03 | 13 | 35 | yes | 1.8e-05 | yes |
-| 80 | mantra | 10.44 | 43 | 26 | yes | 0 | no |
-| 80 | ferx | 3.55 | 14 | 33 | yes | 1.1 | no |
+| 20 | mantra | 0.88 | 19 | 19 | yes | 0 | yes |
+| 20 | ferx | 1.12 | 12 | 39 | yes | 5.7e-06 | yes |
+| 40 | mantra | 2.17 | 24 | 22 | yes | 0 | yes |
+| 40 | ferx | 1.98 | 13 | 35 | yes | 1.8e-05 | yes |
+| 80 | mantra | 6.82 | 35 | 25 | yes | 0 | no |
+| 80 | ferx | 3.47 | 14 | 33 | yes | 1.1 | no |
 
 **Axis: dose records per subject**
 
 | dose records per subject | tool | wall s | peak RSS MB | iterations | converged | gap to better arm (nats) | headline |
 |---|---|---|---|---|---|---|---|
-| 1 | mantra | 0.96 | 16 | 17 | yes | 0 | yes |
-| 1 | ferx | 0.61 | 12 | 30 | yes | 2.6e-07 | yes |
-| 4 | mantra | 0.76 | 17 | 12 | yes | 0 | yes |
-| 4 | ferx | 1.35 | 12 | 35 | yes | 7.4e-06 | yes |
-| 16 | mantra | 1.10 | 20 | 14 | yes | 0 | yes |
-| 16 | ferx | 3.39 | 12 | 33 | yes | 4.8e-07 | yes |
-| 64 | mantra | 2.26 | 31 | 15 | yes | 0 | yes |
-| 64 | ferx | 12.24 | 13 | 33 | yes | 0.0001 | yes |
-| 256 | mantra | 7.04 | 73 | 15 | yes | 0 | yes |
-| 256 | ferx | 46.34 | 16 | 33 | yes | 0.0001 | yes |
+| 1 | mantra | 0.47 | 17 | 17 | yes | 0 | yes |
+| 1 | ferx | 0.60 | 12 | 30 | yes | 2.6e-07 | yes |
+| 4 | mantra | 0.35 | 17 | 12 | yes | 0 | yes |
+| 4 | ferx | 1.28 | 12 | 35 | yes | 7.5e-06 | yes |
+| 16 | mantra | 0.48 | 18 | 14 | yes | 0 | yes |
+| 16 | ferx | 3.30 | 12 | 33 | yes | 4.8e-07 | yes |
+| 64 | mantra | 0.82 | 22 | 15 | yes | 0 | yes |
+| 64 | ferx | 11.72 | 13 | 33 | yes | 0.0001 | yes |
+| 256 | mantra | 2.11 | 37 | 15 | yes | 0 | yes |
+| 256 | ferx | 46.99 | 17 | 33 | yes | 0.0001 | yes |
 
 **Axis: threads** (N = 300 subjects, 10 observations)
 
 | threads | tool | wall s | speedup | efficiency | result vs 1 thread |
 |---|---|---|---|---|---|
-| 1 | mantra | 8.35 | 1.00 | 1.00 | bit-identical |
-| 1 | ferx | 3.38 | 1.00 | 1.00 | bit-identical |
-| 2 | mantra | 4.70 | 1.78 | 0.89 | bit-identical |
-| 2 | ferx | 1.83 | 1.85 | 0.92 | bit-identical |
-| 4 | mantra | 2.64 | 3.16 | 0.79 | bit-identical |
-| 4 | ferx | 0.95 | 3.55 | 0.89 | bit-identical |
-| 8 | mantra | 1.63 | 5.12 | 0.64 | bit-identical |
-| 8 | ferx | 0.52 | 6.48 | 0.81 | bit-identical |
-| 14 | mantra | 1.42 | 5.88 | 0.42 | bit-identical |
-| 14 | ferx | 0.43 | 7.89 | 0.56 | bit-identical |
+| 1 | mantra | 4.12 | 1.00 | 1.00 | bit-identical |
+| 1 | ferx | 3.39 | 1.00 | 1.00 | bit-identical |
+| 2 | mantra | 2.20 | 1.87 | 0.94 | bit-identical |
+| 2 | ferx | 1.81 | 1.87 | 0.94 | bit-identical |
+| 4 | mantra | 1.21 | 3.41 | 0.85 | bit-identical |
+| 4 | ferx | 0.96 | 3.51 | 0.88 | bit-identical |
+| 8 | mantra | 0.70 | 5.90 | 0.74 | bit-identical |
+| 8 | ferx | 0.52 | 6.57 | 0.82 | bit-identical |
+| 14 | mantra | 0.56 | 7.34 | 0.52 | bit-identical |
+| 14 | ferx | 0.41 | 8.29 | 0.59 | bit-identical |
 
 ## Efficiency breakdown (objective, derivatives, setup, simulation)
 
@@ -926,23 +926,23 @@ At the case's `init_eta0` parameters, one thread, ODE tolerance 1e-8 / 1e-10 on 
 
 | case | tool | setup ms | objective cold ms | objective warm ms | of which mode solves (warm) ms | gradient ms | observed Hessian ms | process wall s | process CPU s | peak RSS MB |
 |---|---|---|---|---|---|---|---|---|---|---|
-| `warfarin_laplace` | mantra | 0.66 | 0.93 | 0.81 | - | 1.98 | 6.61 | 0.00 | 0.00 | 7 |
-| `warfarin_laplace` | ferx | 7.03 | 3.73 | 3.61 | 3.55 | - | - | 0.02 | 0.02 | 9 |
-| `two_cpt_iv` | mantra | 0.69 | 2.96 | 2.77 | - | 9.79 | 41.83 | 0.01 | 0.01 | 8 |
-| `two_cpt_iv` | ferx | 6.68 | 9.09 | 8.89 | 8.77 | - | - | 0.04 | 0.04 | 9 |
-| `mm_oral_ode` | mantra | 0.91 | 166.18 | 164.99 | - | 229.05 | 411.50 | 0.66 | 0.66 | 8 |
-| `mm_oral_ode` | ferx | 7.25 | 187.41 | 187.01 | 182.19 | - | - | 0.75 | 0.75 | 10 |
+| `warfarin_laplace` | mantra | 0.71 | 0.96 | 0.78 | - | 1.91 | 6.71 | 0.01 | 0.00 | 7 |
+| `warfarin_laplace` | ferx | 6.31 | 3.45 | 3.42 | 3.37 | - | - | 0.03 | 0.02 | 9 |
+| `two_cpt_iv` | mantra | 0.68 | 2.76 | 2.61 | - | 9.23 | 40.59 | 0.02 | 0.01 | 8 |
+| `two_cpt_iv` | ferx | 6.43 | 8.59 | 8.50 | 8.40 | - | - | 0.05 | 0.04 | 9 |
+| `mm_oral_ode` | mantra | 0.93 | 159.30 | 158.78 | - | 220.75 | 396.01 | 0.64 | 0.63 | 8 |
+| `mm_oral_ode` | ferx | 6.90 | 181.87 | 181.80 | 177.29 | - | - | 0.74 | 0.73 | 10 |
 
 **Simulation throughput**, 250 replicates of the case's design (`mantra simulate --with-variability` and FeRx `simulate_with_seed`), whole process:
 
 | case | tool | process wall s | process CPU s | peak RSS MB |
 |---|---|---|---|---|
 | `warfarin_laplace` | mantra | 0.02 | 0.01 | 36 |
-| `warfarin_laplace` | ferx | 0.02 | 0.02 | 57 |
+| `warfarin_laplace` | ferx | 0.04 | 0.02 | 57 |
 | `two_cpt_iv` | mantra | 0.04 | 0.03 | 47 |
 | `two_cpt_iv` | ferx | 0.04 | 0.03 | 77 |
-| `mm_oral_ode` | mantra | 1.65 | 1.64 | 61 |
-| `mm_oral_ode` | ferx | 0.94 | 0.92 | 91 |
+| `mm_oral_ode` | mantra | 1.61 | 1.59 | 61 |
+| `mm_oral_ode` | ferx | 0.92 | 0.90 | 92 |
 
 Not measured separately, with the reason: allocation counts and accepted/rejected ODE steps (MANTRA reports solver telemetry through `--solver-telemetry`; FeRx exposes no counter, so there is nothing to put beside it); MANTRA's conditional-mode solve apart from the log-determinant (one public call); objective-evaluation and iteration counts per fit are in the single-core optimizer section.
 
@@ -956,7 +956,7 @@ Not measured separately, with the reason: allocation counts and accepted/rejecte
 
 **Differs scientifically.** (1) FeRx's censored CDF is the A&S erf polynomial for z > -5, so its BLQ objective, score and Hessian carry up to ~1e-3 nats of approximation error on a moderate-z record; MANTRA's built-in censored term is tail-stable (issue #249, fixed). (2) FeRx's cold-start conditional mode can land in a worse basin and still report converged (`warfarin_ss_prehistory`). (3) MANTRA's default `bdf` `generic_ode` higher-order population gradient is less accurate than `tsit45` on Michaelis-Menten. (4) MANTRA's occasion fixed-effect SEs use the latent = 0 convention, so they undercover (calibration flags). (5) On the Michaelis-Menten ODE case FeRx's simulator departs from its own prediction at small concentrations (generator-consistency table), so the FeRx-generated cells of that scenario measure the simulator as much as the estimators. (6) MANTRA's default `rtr` is path-dependent on near-unidentified models (issue #61, #115 comments).
 
-**Resource use.** On one thread FeRx is faster and smaller as the cohort grows: at 1000 subjects 41.8 s / 76 MB for MANTRA `rtr` against 11.2 s / 20 MB for FeRx `nlopt_lbfgs`. The ranking reverses with dose-event density: at 256 explicit dose records per subject MANTRA takes 7.0 s against FeRx's 46.3 s (6.6x), at the price of 73 MB against 16 MB. On 300 subjects FeRx also scales better with threads (7.9x against MANTRA's 5.9x at 14 threads); both are bitwise reproducible across thread counts as measured. At the level of one objective call (efficiency section) MANTRA is faster on the analytic warfarin case, slower on `two_cpt_iv` and on the ODE case, and 10x cheaper to set up; neither tool shows a cold-start penalty. On the ODE cases the single-core and parallel sections above give the raw-wall ratios.
+**Resource use.** On one thread FeRx is faster and smaller as the cohort grows: at 1000 subjects 18.7 s / 61 MB for MANTRA `rtr` against 11.2 s / 20 MB for FeRx `nlopt_lbfgs`. The ranking reverses with dose-event density: at 256 explicit dose records per subject MANTRA takes 2.1 s against FeRx's 47.0 s (22.3x), at the price of 37 MB against 17 MB. On 300 subjects FeRx also scales better with threads (8.3x against MANTRA's 7.3x at 14 threads); both are bitwise reproducible across thread counts as measured. At the level of one objective call (efficiency section) MANTRA is faster on the analytic warfarin case, slower on `two_cpt_iv` and on the ODE case, and 10x cheaper to set up; neither tool shows a cold-start penalty. On the ODE cases the single-core and parallel sections above give the raw-wall ratios.
 
 **Comparison is impossible or partial.** FeRx exposes no public exact conditional Hessian, score or population gradient (its derivatives here are finite differences of its own objective, labelled in every row); MANTRA has no analytic observed Hessian for an occasion model (its occasion Hessian is a finite difference of its gradient, labelled); FeRx's omega SE is on another scale, so omega coverage is MANTRA-only; FeRx's `trust_region` optimizer refuses the Laplace objective; states, etas and endpoints were not scaled against FeRx (no matched generator); FeRx SAEM / importance sampling were not run (non-gating in the issue).
 

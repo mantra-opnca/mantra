@@ -1,12 +1,12 @@
 {
   "optimizer": "trust_region_occasion_experimental[warm_start_with_predictor]",
-  "metric": "riemannian trust region (block-diagonal [fixed; omega; pi; residual] expected-information metric, cross blocks dropped) on log-fixed x log-Cholesky-Omega x log-Cholesky-Pi x log-residual; objective: LaplaceContinuous under exact joint_laplace over [eta; kappa]; model Hessian: exact conditional-term implicit-function-theorem curvature (Laplace log-determinant curvature excluded); log-determinant gradient: central finite difference (step 1e-4) with re-solved modes; inner treatment: warm_start_with_predictor",
+  "metric": "riemannian trust region (block-diagonal [fixed; omega; pi; residual] expected-information metric, cross blocks dropped) on log-fixed x log-Cholesky-Omega x log-Cholesky-Pi x log-residual; objective: LaplaceContinuous under exact joint_laplace over [eta; kappa]; model Hessian: exact conditional-term implicit-function-theorem curvature (Laplace log-determinant curvature excluded); log-determinant gradient: central finite difference (step 1e-4) along the implicit-function-theorem mode path, no mode re-solve; inner treatment: warm_start_with_predictor",
   "model": {
     "id": "iov-lumped-rq-a-initial-occasion",
     "parameters": [
       {
         "id": "CL",
-        "value": 4.963312370746139,
+        "value": 4.963262909691631,
         "unit": {
           "symbol": "L/h"
         },
@@ -15,7 +15,7 @@
       },
       {
         "id": "V",
-        "value": 49.549991151045774,
+        "value": 49.54888711134698,
         "unit": {
           "symbol": "L"
         },
@@ -24,7 +24,7 @@
       },
       {
         "id": "SIGMA_ADD",
-        "value": 0.2790150190862882,
+        "value": 0.27901371183437357,
         "unit": {
           "symbol": "mg/L"
         },
@@ -40,7 +40,12 @@
         ],
         "covariance": [
           [
-            0.02971002996869396
+            0.02971024327934344
+          ]
+        ],
+        "covariance_cholesky": [
+          [
+            0.17236659560176804
           ]
         ]
       },
@@ -51,7 +56,12 @@
         ],
         "covariance": [
           [
-            0.06226210794436612
+            0.06226487324139574
+          ]
+        ],
+        "covariance_cholesky": [
+          [
+            0.24952930337216056
           ]
         ],
         "level": {
@@ -135,45 +145,45 @@
       }
     ]
   },
-  "objective": 213.25278206900273,
+  "objective": 213.25277747145148,
   "converged": true,
   "iterations": [
     {
       "iteration": 0,
-      "objective": 255.0149406784107,
-      "gradient_norm": 8.462689973020215,
+      "objective": 255.0149406783041,
+      "gradient_norm": 8.462689891805722,
       "step": 1.0,
       "trust_region_radius": 1.0,
       "used_curvature_fallback": false
     },
     {
       "iteration": 1,
-      "objective": 241.36782678374294,
-      "gradient_norm": 5.147769322356727,
+      "objective": 241.36782678004013,
+      "gradient_norm": 5.147769305520907,
       "step": 2.0,
       "trust_region_radius": 2.0,
       "used_curvature_fallback": false
     },
     {
       "iteration": 2,
-      "objective": 230.5559523533547,
-      "gradient_norm": 2.0133904928180844,
-      "step": 3.9999999999999996,
+      "objective": 230.1892128543077,
+      "gradient_norm": 1.9836103696429563,
+      "step": 4.0,
       "trust_region_radius": 4.0,
       "used_curvature_fallback": false
     },
     {
       "iteration": 3,
-      "objective": 219.2298437873924,
-      "gradient_norm": 1.7743885756883089,
+      "objective": 218.65626636274288,
+      "gradient_norm": 1.5161381376118643,
       "step": 8.0,
       "trust_region_radius": 8.0,
       "used_curvature_fallback": false
     },
     {
       "iteration": 4,
-      "objective": 219.2298437873924,
-      "gradient_norm": 1.7743885756883089,
+      "objective": 218.65626636274288,
+      "gradient_norm": 1.5161381376118643,
       "step": 0.0,
       "trust_region_radius": 16.0,
       "rejection_reason": "poor-model-agreement",
@@ -181,190 +191,71 @@
     },
     {
       "iteration": 5,
-      "objective": 215.44832854836844,
-      "gradient_norm": 1.1558870536866546,
+      "objective": 217.00180867143436,
+      "gradient_norm": 2.0794108553563437,
       "step": 4.0,
       "trust_region_radius": 4.0,
       "used_curvature_fallback": false
     },
     {
       "iteration": 6,
-      "objective": 214.75506189455774,
-      "gradient_norm": 1.58378382656916,
-      "step": 5.847728644412267,
-      "trust_region_radius": 8.0,
+      "objective": 215.3750612030823,
+      "gradient_norm": 1.2128624896313884,
+      "step": 1.0,
+      "trust_region_radius": 1.0,
       "used_curvature_fallback": false
     },
     {
       "iteration": 7,
-      "objective": 213.50995668767945,
-      "gradient_norm": 0.7518468550265051,
-      "step": 1.9999999999999998,
+      "objective": 214.06533009950016,
+      "gradient_norm": 0.6938971358284275,
+      "step": 2.0,
       "trust_region_radius": 2.0,
       "used_curvature_fallback": false
     },
     {
       "iteration": 8,
-      "objective": 213.50995668767945,
-      "gradient_norm": 0.7518468550265051,
-      "step": 0.0,
-      "trust_region_radius": 2.0,
-      "rejection_reason": "poor-model-agreement",
+      "objective": 213.26212534513562,
+      "gradient_norm": 0.13158756298404967,
+      "step": 2.948612312177348,
+      "trust_region_radius": 4.0,
       "used_curvature_fallback": false
     },
     {
       "iteration": 9,
-      "objective": 213.27677087902538,
-      "gradient_norm": 0.18678510269247164,
-      "step": 0.5,
-      "trust_region_radius": 0.5,
+      "objective": 213.25282701130462,
+      "gradient_norm": 0.0070530243450563895,
+      "step": 0.1600021184295096,
+      "trust_region_radius": 4.0,
       "used_curvature_fallback": false
     },
     {
       "iteration": 10,
-      "objective": 213.27677087902538,
-      "gradient_norm": 0.18678510269247164,
-      "step": 0.0,
-      "trust_region_radius": 1.0,
-      "rejection_reason": "poor-model-agreement",
+      "objective": 213.2527774737082,
+      "gradient_norm": 0.00005590243388840898,
+      "step": 0.016359385391770984,
+      "trust_region_radius": 4.0,
       "used_curvature_fallback": false
     },
     {
       "iteration": 11,
-      "objective": 213.25903551787724,
-      "gradient_norm": 0.08055918125441065,
-      "step": 0.25,
-      "trust_region_radius": 0.25,
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 12,
-      "objective": 213.25903551787724,
-      "gradient_norm": 0.08055918125441065,
-      "step": 0.0,
-      "trust_region_radius": 0.25,
-      "rejection_reason": "poor-model-agreement",
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 13,
-      "objective": 213.25564221246378,
-      "gradient_norm": 0.036861264442342716,
-      "step": 0.0625,
-      "trust_region_radius": 0.0625,
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 14,
-      "objective": 213.25372800952786,
-      "gradient_norm": 0.03384406010565662,
-      "step": 0.125,
-      "trust_region_radius": 0.125,
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 15,
-      "objective": 213.25372800952786,
-      "gradient_norm": 0.03384406010565662,
-      "step": 0.0,
-      "trust_region_radius": 0.125,
-      "rejection_reason": "poor-model-agreement",
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 16,
-      "objective": 213.25305412238197,
-      "gradient_norm": 0.012441355173809863,
-      "step": 0.03125,
-      "trust_region_radius": 0.03125,
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 17,
-      "objective": 213.25287379893345,
-      "gradient_norm": 0.008479243008288366,
-      "step": 0.031249999999999997,
-      "trust_region_radius": 0.03125,
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 18,
-      "objective": 213.25287379893345,
-      "gradient_norm": 0.008479243008288366,
-      "step": 0.0,
-      "trust_region_radius": 0.03125,
-      "rejection_reason": "poor-model-agreement",
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 19,
-      "objective": 213.25282569056577,
-      "gradient_norm": 0.004577518523969468,
-      "step": 0.007812499999999999,
-      "trust_region_radius": 0.0078125,
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 20,
-      "objective": 213.2527943632556,
-      "gradient_norm": 0.0035157697452385334,
-      "step": 0.015625000000000003,
-      "trust_region_radius": 0.015625,
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 21,
-      "objective": 213.2527943632556,
-      "gradient_norm": 0.0035157697452385334,
-      "step": 0.0,
-      "trust_region_radius": 0.015625,
-      "rejection_reason": "poor-model-agreement",
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 22,
-      "objective": 213.2527854594007,
-      "gradient_norm": 0.0013118452949905934,
-      "step": 0.00390625,
-      "trust_region_radius": 0.00390625,
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 23,
-      "objective": 213.2527828273472,
-      "gradient_norm": 0.0010148768344928586,
-      "step": 0.0039062499999999996,
-      "trust_region_radius": 0.00390625,
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 24,
-      "objective": 213.2527828273472,
-      "gradient_norm": 0.0010148768344928586,
-      "step": 0.0,
-      "trust_region_radius": 0.00390625,
-      "rejection_reason": "poor-model-agreement",
-      "used_curvature_fallback": false
-    },
-    {
-      "iteration": 25,
-      "objective": 213.25278206900273,
-      "gradient_norm": 0.00046756808527921757,
-      "step": 0.0009765624999999999,
-      "trust_region_radius": 0.0009765625,
+      "objective": 213.25277747145148,
+      "gradient_norm": 8.155302499166154e-8,
+      "step": 0.00008867372599963297,
+      "trust_region_radius": 4.0,
       "used_curvature_fallback": false
     }
   ],
   "boundary_diagnostics": [],
   "counters": {
-    "objective_evaluations": 27,
-    "closure_evaluations": 19,
-    "inner_newton_iterations": 3870
+    "objective_evaluations": 13,
+    "closure_evaluations": 12,
+    "inner_newton_iterations": 2280
   },
   "non_converged_subjects": 0,
   "total_subjects": 50,
   "occasion_population_evaluation": {
-    "objective": 213.25278206900273,
+    "objective": 213.25277747145148,
     "total_subjects": 50,
     "evaluated_subjects": 50,
     "failed_subjects": 0,
@@ -380,16 +271,16 @@
         "subject": "iov-lumped-rq-a-001",
         "group_count": 3,
         "mode": [
-          0.01785582841034537,
-          -0.2667680610237529,
-          0.0721709460432419,
-          0.05090772999753625
+          0.017874917747734028,
+          -0.2667662437549254,
+          0.07218163974456779,
+          0.05091497497096207
         ],
         "posterior_variance": [
-          0.006720723024009906,
-          0.02939780756950722,
-          0.02116404294761943,
-          0.02920288965025863
+          0.006720660590943346,
+          0.029398213476654365,
+          0.02116418581995474,
+          0.0292033220592905
         ],
         "kappa_coordinate_provenance": [
           {
@@ -405,8 +296,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": -2.5086794992283505,
-        "laplace_nll": 1.8669570753203537,
+        "conditional_nll": -2.5086755567978622,
+        "laplace_nll": 1.866952583589323,
+        "hessian_log_determinant": 16.102764546411752,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -416,16 +308,16 @@
         "subject": "iov-lumped-rq-a-002",
         "group_count": 3,
         "mode": [
-          0.10591545991863709,
-          0.037287339008011386,
-          0.4375437992739189,
-          0.004391278187072849
+          0.1059317817787895,
+          0.03729412050769522,
+          0.43756461093457966,
+          0.0043966542962709425
         ],
         "posterior_variance": [
-          0.008471931732392112,
-          0.031429549157825754,
-          0.03343390950508111,
-          0.030651802786625725
+          0.008471820186920982,
+          0.03143011975223174,
+          0.03343441397861969,
+          0.030652254208353387
         ],
         "kappa_coordinate_provenance": [
           {
@@ -441,8 +333,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": 0.22166025094449582,
-        "laplace_nll": 4.1751966171787345,
+        "conditional_nll": 0.2218032899579806,
+        "laplace_nll": 4.175323965382027,
+        "hessian_log_determinant": 15.258549616485475,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -452,16 +345,16 @@
         "subject": "iov-lumped-rq-a-003",
         "group_count": 3,
         "mode": [
-          0.01898032267269297,
-          0.08844648385009404,
-          0.01104952948045659,
-          -0.2095485741079691
+          0.01899806900694488,
+          0.08845665500423767,
+          0.011059708100905044,
+          -0.209546888374515
         ],
         "posterior_variance": [
-          0.007016543906328915,
-          0.02632063183970136,
-          0.027155353137257213,
-          0.02587682404525672
+          0.00701645037200705,
+          0.02632087366912519,
+          0.027155593554774687,
+          0.0258771168089264
         ],
         "kappa_coordinate_provenance": [
           {
@@ -477,8 +370,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": -3.871641358857755,
-        "laplace_nll": 0.46000089917085774,
+        "conditional_nll": -3.871632264074625,
+        "laplace_nll": 0.46000377396587133,
+        "hessian_log_determinant": 16.014780341718375,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -488,16 +382,16 @@
         "subject": "iov-lumped-rq-a-004",
         "group_count": 3,
         "mode": [
-          -0.015704852204608502,
-          0.09208027453293895,
-          0.14572192766107017,
-          0.04591669199715813
+          -0.01568736781993623,
+          0.0920900507304157,
+          0.14573306125863944,
+          0.04592414368162621
         ],
         "posterior_variance": [
-          0.006776427636984301,
-          0.024597690799316042,
-          0.024460335189692223,
-          0.025788527802605956
+          0.00677633880869312,
+          0.024597883188189004,
+          0.024460538533506236,
+          0.02578879592942386
         ],
         "kappa_coordinate_provenance": [
           {
@@ -513,8 +407,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": -3.6283670428362504,
-        "laplace_nll": 0.7767771734596831,
+        "conditional_nll": -3.628309973355087,
+        "laplace_nll": 0.776828659722268,
+        "hessian_log_determinant": 16.16178553179209,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -524,16 +419,16 @@
         "subject": "iov-lumped-rq-a-005",
         "group_count": 3,
         "mode": [
-          -0.08329881109376673,
-          0.17537354213604284,
-          -0.14182807377800777,
-          -0.3616215330570436
+          -0.08328062793454069,
+          0.17538621410521726,
+          -0.1418201088016505,
+          -0.3616219801467462
         ],
         "posterior_variance": [
-          0.006343079149274444,
-          0.027165314968007795,
-          0.022097091495999574,
-          0.025509137336462675
+          0.006342985657542951,
+          0.02716551264463096,
+          0.022097169082320827,
+          0.025509427179736397
         ],
         "kappa_coordinate_provenance": [
           {
@@ -549,8 +444,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": -0.17221958065937137,
-        "laplace_nll": 4.313446453120202,
+        "conditional_nll": -0.17234530850053642,
+        "laplace_nll": 4.313318723890537,
+        "hessian_log_determinant": 16.322836330419527,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -560,16 +456,16 @@
         "subject": "iov-lumped-rq-a-006",
         "group_count": 3,
         "mode": [
-          -0.2284481217595367,
-          0.2779222800536479,
-          -0.03324016769597046,
-          0.0996809703434313
+          -0.22843187854813757,
+          0.27793968392311963,
+          -0.03323173766579128,
+          0.09969002270288843
         ],
         "posterior_variance": [
-          0.006932822381855236,
-          0.03202488146414834,
-          0.021742978094604536,
-          0.018358821870681555
+          0.006932738547361445,
+          0.03202523044875446,
+          0.02174306588791016,
+          0.018358849589847154
         ],
         "kappa_coordinate_provenance": [
           {
@@ -585,8 +481,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": 1.8639953524214476,
-        "laplace_nll": 6.41843910407381,
+        "conditional_nll": 1.863915191023667,
+        "laplace_nll": 6.4183585311976366,
+        "hessian_log_determinant": 16.46039494598532,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -596,16 +493,16 @@
         "subject": "iov-lumped-rq-a-007",
         "group_count": 3,
         "mode": [
-          0.010243292996187182,
-          0.035366737648902496,
-          0.15740631671831662,
-          -0.2194458806001696
+          0.010261094300134348,
+          0.03537497347136688,
+          0.15741939390603601,
+          -0.21944506495936267
         ],
         "posterior_variance": [
-          0.006694436211237357,
-          0.024905087882560614,
-          0.026798684057199446,
-          0.027248414576279335
+          0.006694337928849277,
+          0.024905308385920758,
+          0.026798904483221038,
+          0.02724875145228902
         ],
         "kappa_coordinate_provenance": [
           {
@@ -621,8 +518,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": -0.40083806331571004,
-        "laplace_nll": 3.9432043214677446,
+        "conditional_nll": -0.40079922583100136,
+        "laplace_nll": 3.943236977539911,
+        "hessian_log_determinant": 16.039580672379206,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -632,16 +530,16 @@
         "subject": "iov-lumped-rq-a-008",
         "group_count": 3,
         "mode": [
-          -0.018498039366397472,
-          0.03444838840635067,
-          -0.1818067586172759,
-          0.1807264702839225
+          -0.018480181287097892,
+          0.03445872201371573,
+          -0.1818027150897352,
+          0.1807384378696643
         ],
         "posterior_variance": [
-          0.007050968794336423,
-          0.027085540944366455,
-          0.023174041338725266,
-          0.02639909201190427
+          0.007050889609868982,
+          0.02708575392618566,
+          0.02317423989668282,
+          0.026399399567376032
         ],
         "kappa_coordinate_provenance": [
           {
@@ -657,8 +555,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": 1.5599131344815258,
-        "laplace_nll": 5.953264988405833,
+        "conditional_nll": 1.5599614793735332,
+        "laplace_nll": 5.953307748523157,
+        "hessian_log_determinant": 16.13820080393663,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -668,16 +567,16 @@
         "subject": "iov-lumped-rq-a-009",
         "group_count": 3,
         "mode": [
-          -0.15445721175694305,
-          0.1411034963810362,
-          0.11242588488840986,
-          -0.12949423795929377
+          -0.15443999243420176,
+          0.14111459507854898,
+          0.11243836651437447,
+          -0.12948971890705313
         ],
         "posterior_variance": [
-          0.006524140617463121,
-          0.02338840959033623,
-          0.02884904125791959,
-          0.021331440539536197
+          0.006524051243603708,
+          0.023388583354342202,
+          0.028849280811873445,
+          0.021331557262867833
         ],
         "kappa_coordinate_provenance": [
           {
@@ -693,8 +592,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": -0.5497045933421745,
-        "laplace_nll": 3.946043116298072,
+        "conditional_nll": -0.5497624251095795,
+        "laplace_nll": 3.9459825946488047,
+        "hessian_log_determinant": 16.34299830515415,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -704,16 +604,16 @@
         "subject": "iov-lumped-rq-a-010",
         "group_count": 3,
         "mode": [
-          -0.20689718464529624,
-          -0.05119698564375748,
-          0.24400643715017756,
-          0.1366129131154238
+          -0.20687960514250875,
+          -0.05118975306595627,
+          0.24401937968438045,
+          0.13662299570629616
         ],
         "posterior_variance": [
-          0.005835919724343524,
-          0.020130046798580003,
-          0.021917771850424123,
-          0.0229872755594153
+          0.00583585001142632,
+          0.020130132016675455,
+          0.02191790817823227,
+          0.022987464803631775
         ],
         "kappa_coordinate_provenance": [
           {
@@ -729,8 +629,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": -0.36228791331066734,
-        "laplace_nll": 4.327080592928011,
+        "conditional_nll": -0.3623693296809807,
+        "laplace_nll": 4.326997097747773,
+        "hessian_log_determinant": 16.730241120494888,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -740,16 +641,16 @@
         "subject": "iov-lumped-rq-a-011",
         "group_count": 3,
         "mode": [
-          0.12300603405622233,
-          -0.061516358499345336,
-          0.042282695901875514,
-          0.1488461191015226
+          0.12302385722556818,
+          -0.061509468728258423,
+          0.04229166385993596,
+          0.14885651231777736
         ],
         "posterior_variance": [
-          0.008226022573213473,
-          0.030630491205718997,
-          0.027148535582495133,
-          0.03303787339880878
+          0.008225951164057343,
+          0.030630923027480772,
+          0.027148892771178264,
+          0.03303846507798848
         ],
         "kappa_coordinate_provenance": [
           {
@@ -765,8 +666,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": -1.360162697535356,
-        "laplace_nll": 2.7052627695441522,
+        "conditional_nll": -1.360007387204674,
+        "laplace_nll": 2.7054036874066734,
+        "hessian_log_determinant": 15.482330414860076,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -776,16 +678,16 @@
         "subject": "iov-lumped-rq-a-012",
         "group_count": 3,
         "mode": [
-          -0.13350040432226684,
-          -0.2465833600498326,
-          0.2481170549245583,
-          -0.38570191532138787
+          -0.13348181393086744,
+          -0.24658074848437125,
+          0.2481332173961098,
+          -0.3857027574753349
         ],
         "posterior_variance": [
-          0.005171990737819046,
-          0.022193830492889335,
-          0.025988272487769384,
-          0.021762355241253677
+          0.00517190410539388,
+          0.02219400105801585,
+          0.02598840538139029,
+          0.021762536216684468
         ],
         "kappa_coordinate_provenance": [
           {
@@ -801,8 +703,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": 2.8648613177795665,
-        "laplace_nll": 7.528482094948094,
+        "conditional_nll": 2.864675738411148,
+        "laplace_nll": 7.528295460195544,
+        "hessian_log_determinant": 16.678747709206174,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -812,16 +715,16 @@
         "subject": "iov-lumped-rq-a-013",
         "group_count": 3,
         "mode": [
-          0.036986050703215465,
-          -0.20214114298994829,
-          0.18334821472928783,
-          -0.14245397750230193
+          0.03700494505356232,
+          -0.20213847559850498,
+          0.18336144978510788,
+          -0.14245201285277695
         ],
         "posterior_variance": [
-          0.006474916362821608,
-          0.027495275142504105,
-          0.022471298526153063,
-          0.030208686797172906
+          0.0064748387640183565,
+          0.02749562118547016,
+          0.02247145699727022,
+          0.03020915799768273
         ],
         "kappa_coordinate_provenance": [
           {
@@ -837,8 +740,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": -1.812383123360568,
-        "laplace_nll": 2.5421229909917393,
+        "conditional_nll": -1.8123682385861064,
+        "laplace_nll": 2.54212936112423,
+        "hessian_log_determinant": 16.060503465058055,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -848,16 +752,16 @@
         "subject": "iov-lumped-rq-a-014",
         "group_count": 3,
         "mode": [
-          -0.030572881781599757,
-          0.02675681145903499,
-          -0.29427881564987424,
-          -0.08453178912011651
+          -0.030554291957000008,
+          0.02676714261993424,
+          -0.29427507645469825,
+          -0.08452530432547378
         ],
         "posterior_variance": [
-          0.006800082592102598,
-          0.02760535415624407,
-          0.024400191965760366,
-          0.022867029374530258
+          0.0068000097638086544,
+          0.02760557995211844,
+          0.024400404967038825,
+          0.02286722906080522
         ],
         "kappa_coordinate_provenance": [
           {
@@ -873,8 +777,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": -2.9963268570681176,
-        "laplace_nll": 1.4811952962365638,
+        "conditional_nll": -2.9964040167627943,
+        "laplace_nll": 1.4811144108972911,
+        "hessian_log_determinant": 16.30654512095755,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -884,16 +789,16 @@
         "subject": "iov-lumped-rq-a-015",
         "group_count": 3,
         "mode": [
-          -0.008364641937611057,
-          -0.10090915423293349,
-          0.26315663558119345,
-          0.12807472279502244
+          -0.008346613157698298,
+          -0.10090385627682646,
+          0.26316946799710506,
+          0.12808405119994945
         ],
         "posterior_variance": [
-          0.006606554012064905,
-          0.025699126276962875,
-          0.021662786919580474,
-          0.02817531335549887
+          0.006606479781598992,
+          0.025699392192172724,
+          0.021662937293745795,
+          0.028175685737422785
         ],
         "kappa_coordinate_provenance": [
           {
@@ -909,8 +814,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": -3.8566888154273293,
-        "laplace_nll": 0.560941823550861,
+        "conditional_nll": -3.856654923186791,
+        "laplace_nll": 0.5609683821432201,
+        "hessian_log_determinant": 16.186754876297403,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -920,16 +826,16 @@
         "subject": "iov-lumped-rq-a-016",
         "group_count": 3,
         "mode": [
-          -0.342519862025883,
-          -0.10423819973349198,
-          0.5673661789436848,
-          -0.01232462280408253
+          -0.342502747568928,
+          -0.10423237298414983,
+          0.5673866711436858,
+          -0.012316528407326654
         ],
         "posterior_variance": [
-          0.005228637240064042,
-          0.01699715372787648,
-          0.0236606228362596,
-          0.019234704839121732
+          0.005228564033546684,
+          0.0169972079553748,
+          0.023660648287415296,
+          0.019234777992504525
         ],
         "kappa_coordinate_provenance": [
           {
@@ -945,9 +851,10 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": 5.546419822104014,
-        "laplace_nll": 10.428823994376524,
-        "iterations": 2,
+        "conditional_nll": 5.54618184967234,
+        "laplace_nll": 10.428589492661633,
+        "hessian_log_determinant": 17.116323551615967,
+        "iterations": 1,
         "converged": true,
         "composed": null
       },
@@ -956,16 +863,16 @@
         "subject": "iov-lumped-rq-a-017",
         "group_count": 3,
         "mode": [
-          -0.1831485597976383,
-          0.12368336481126044,
-          0.23843548292902592,
-          -0.04580988511598144
+          -0.18313147704957516,
+          0.12369400419328372,
+          0.23844939377288168,
+          -0.045803546368453886
         ],
         "posterior_variance": [
-          0.0063533046527447755,
-          0.02329798260355722,
-          0.025323216495417095,
-          0.02218708886485235
+          0.006353220102528876,
+          0.023298151069704034,
+          0.025323387076892988,
+          0.02218722994095565
         ],
         "kappa_coordinate_provenance": [
           {
@@ -981,8 +888,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": -2.263958602129332,
-        "laplace_nll": 2.270378800865144,
+        "conditional_nll": -2.2640367065171336,
+        "laplace_nll": 2.2702981639367934,
+        "hessian_log_determinant": 16.420178006545235,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -992,16 +900,16 @@
         "subject": "iov-lumped-rq-a-018",
         "group_count": 3,
         "mode": [
-          -0.037654559830887724,
-          0.07466235310933922,
-          0.10184447519973258,
-          -0.10078641802368325
+          -0.03763683014047412,
+          0.07467208485167447,
+          0.10185546682233594,
+          -0.10078220249098463
         ],
         "posterior_variance": [
-          0.006842547656309868,
-          0.025913233955507455,
-          0.024420880281956717,
-          0.02779309002974701
+          0.006842458801768209,
+          0.025913478657288776,
+          0.024421046541511428,
+          0.027793436996263552
         ],
         "kappa_coordinate_provenance": [
           {
@@ -1017,8 +925,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": -1.994419017020355,
-        "laplace_nll": 2.359599197865842,
+        "conditional_nll": -1.9943942451732248,
+        "laplace_nll": 2.3596177676527956,
+        "hessian_log_determinant": 16.059532291289422,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -1028,16 +937,16 @@
         "subject": "iov-lumped-rq-a-019",
         "group_count": 3,
         "mode": [
-          0.2960641480519274,
-          0.11439218983823565,
-          0.10651603123887769,
-          0.01028649501594444
+          0.2960814216061336,
+          0.1144029285994168,
+          0.10652690654791383,
+          0.01029174844304804
         ],
         "posterior_variance": [
-          0.009548790680674137,
-          0.03501228883266087,
-          0.03183627125830165,
-          0.03548750528555228
+          0.009548706288177779,
+          0.035012937145515156,
+          0.031836797659059,
+          0.0354882333337385
         ],
         "kappa_coordinate_provenance": [
           {
@@ -1053,8 +962,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": -0.6252329083099745,
-        "laplace_nll": 3.1788068593296694,
+        "conditional_nll": -0.6249434880249982,
+        "laplace_nll": 3.179076091408784,
+        "hessian_log_determinant": 14.959547424504946,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -1064,16 +974,16 @@
         "subject": "iov-lumped-rq-a-020",
         "group_count": 3,
         "mode": [
-          -0.14731815395438677,
-          -0.1919723977719291,
-          -0.2750243013499443,
-          0.2158779557658658
+          -0.14729904489533727,
+          -0.19196573233792225,
+          -0.2750205175289312,
+          0.2158898360217056
         ],
         "posterior_variance": [
-          0.005504323836694876,
-          0.020620579258651597,
-          0.021235213459175423,
-          0.019726790748069233
+          0.00550426485587762,
+          0.02062063780315886,
+          0.02123535671845874,
+          0.01972690560855835
         ],
         "kappa_coordinate_provenance": [
           {
@@ -1089,8 +999,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": 2.738616041942199,
-        "laplace_nll": 7.578585452068747,
+        "conditional_nll": 2.7384875217691405,
+        "laplace_nll": 7.578457799104992,
+        "hessian_log_determinant": 17.031448820309084,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -1100,16 +1011,16 @@
         "subject": "iov-lumped-rq-a-021",
         "group_count": 3,
         "mode": [
-          0.23548287194180673,
-          0.08596932203675535,
-          0.005037735804922977,
-          0.10548013202510839
+          0.23550053881337205,
+          0.08597984315033841,
+          0.005045247082779687,
+          0.10548890363705472
         ],
         "posterior_variance": [
-          0.008521886336134548,
-          0.03273277492534557,
-          0.027544516615581906,
-          0.030932065463102905
+          0.008521804602973257,
+          0.03273328101542679,
+          0.027544872360924875,
+          0.03093254763094467
         ],
         "kappa_coordinate_provenance": [
           {
@@ -1125,8 +1036,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": -0.4157264216273573,
-        "laplace_nll": 3.6125636032386863,
+        "conditional_nll": -0.4154744682422373,
+        "laplace_nll": 3.6128013599702555,
+        "hessian_log_determinant": 15.408059922062368,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -1136,16 +1048,16 @@
         "subject": "iov-lumped-rq-a-022",
         "group_count": 3,
         "mode": [
-          -0.0904359490352557,
-          -0.18584999160724425,
-          0.2862424587974722,
-          -0.04033427564908071
+          -0.09041732615116278,
+          -0.18584648630069073,
+          0.28625654631406655,
+          -0.040328704988989966
         ],
         "posterior_variance": [
-          0.005929156160465682,
-          0.02540439078011103,
-          0.02127048810647779,
-          0.025290524433418955
+          0.005929085007729091,
+          0.025404661151224948,
+          0.021270608853134757,
+          0.025290789535853495
         ],
         "kappa_coordinate_provenance": [
           {
@@ -1161,8 +1073,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": -1.0793295302954278,
-        "laplace_nll": 3.467395524586398,
+        "conditional_nll": -1.079379891928883,
+        "laplace_nll": 3.467340415661167,
+        "hessian_log_determinant": 16.44494888081748,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -1172,16 +1085,16 @@
         "subject": "iov-lumped-rq-a-023",
         "group_count": 3,
         "mode": [
-          0.11419446691767299,
-          -0.0006554946728885792,
-          0.18618405752527104,
-          0.2173398349257677
+          0.11421173007501959,
+          -0.0006481008089645381,
+          0.18619589982596702,
+          0.2173514694466338
         ],
         "posterior_variance": [
-          0.00788022397473768,
-          0.026702814931075017,
-          0.027949094717799827,
-          0.03147004034904246
+          0.007880140541782836,
+          0.026703094463610588,
+          0.027949492115153837,
+          0.03147054860005447
         ],
         "kappa_coordinate_provenance": [
           {
@@ -1197,8 +1110,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": -2.4190134260662335,
-        "laplace_nll": 1.7146114267121062,
+        "conditional_nll": -2.4188537278898146,
+        "laplace_nll": 1.7147581223578046,
+        "hessian_log_determinant": 15.61873196613262,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -1208,16 +1122,16 @@
         "subject": "iov-lumped-rq-a-024",
         "group_count": 3,
         "mode": [
-          0.16290378364318137,
-          -0.00936588128184141,
-          0.4249460809016902,
-          0.04632559547700772
+          0.16292071095943342,
+          -0.009360755180924317,
+          0.4249657935557088,
+          0.04633162201764965
         ],
         "posterior_variance": [
-          0.00796631495909556,
-          0.028916998644243446,
-          0.031646524175439235,
-          0.030475925578765967
+          0.007966203475005859,
+          0.02891742798619592,
+          0.03164698856372171,
+          0.03047637423340829
         ],
         "kappa_coordinate_provenance": [
           {
@@ -1233,8 +1147,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": -0.3563157397304073,
-        "laplace_nll": 3.6822336913302314,
+        "conditional_nll": -0.3561380787539701,
+        "laplace_nll": 3.6823974847736745,
+        "hessian_log_determinant": 15.42857939269267,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -1244,16 +1159,16 @@
         "subject": "iov-lumped-rq-a-025",
         "group_count": 3,
         "mode": [
-          -0.006368489903662991,
-          0.12472241517073053,
-          -0.16977500812800553,
-          -0.07983616920250479
+          -0.006350686680427575,
+          0.12473460341078663,
+          -0.1697691894052596,
+          -0.07983035580380697
         ],
         "posterior_variance": [
-          0.007234894337041384,
-          0.029444652649236343,
-          0.02364396894083622,
-          0.026877243192767283
+          0.007234807791361806,
+          0.02944495233702056,
+          0.02364414364568747,
+          0.02687756448401075
         ],
         "kappa_coordinate_provenance": [
           {
@@ -1269,8 +1184,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": -4.256478609733366,
-        "laplace_nll": 0.07186125853656478,
+        "conditional_nll": -4.256493940751943,
+        "laplace_nll": 0.0718398653306842,
+        "hessian_log_determinant": 16.008175877802636,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -1280,16 +1196,16 @@
         "subject": "iov-lumped-rq-a-026",
         "group_count": 3,
         "mode": [
-          0.1918162653484022,
-          -0.1093333425655683,
-          -0.13448482762779496,
-          0.17225404028045072
+          0.19183504423359127,
+          -0.1093270757876481,
+          -0.13448001086822342,
+          0.17226527518678258
         ],
         "posterior_variance": [
-          0.008317205667724146,
-          0.03341750473692862,
-          0.02857355979224906,
-          0.028660527544438055
+          0.008317150034468939,
+          0.03341805644447571,
+          0.028573995443290735,
+          0.028660935230235135
         ],
         "kappa_coordinate_provenance": [
           {
@@ -1305,8 +1221,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": 3.208366419220055,
-        "laplace_nll": 7.295371385518413,
+        "conditional_nll": 3.2085640980823253,
+        "laplace_nll": 7.295554860901239,
+        "hessian_log_determinant": 15.52548979127521,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -1316,16 +1233,16 @@
         "subject": "iov-lumped-rq-a-027",
         "group_count": 3,
         "mode": [
-          -0.16985012863971646,
-          0.2551409378811172,
-          -0.20158486052182378,
-          0.08320499886238598
+          -0.16983265512375292,
+          0.25515575595761436,
+          -0.20157981578891837,
+          0.08321457394296446
         ],
         "posterior_variance": [
-          0.006413791578501311,
-          0.02639502011572285,
-          0.022106024490898112,
-          0.020949948417515792
+          0.006413704707075778,
+          0.02639516130573936,
+          0.022106154184788313,
+          0.02095006464138837
         ],
         "kappa_coordinate_provenance": [
           {
@@ -1341,8 +1258,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": -2.188736130832504,
-        "laplace_nll": 2.4037247678360707,
+        "conditional_nll": -2.1888475750822467,
+        "laplace_nll": 2.4036134363197847,
+        "hessian_log_determinant": 16.536430288441444,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -1352,16 +1270,16 @@
         "subject": "iov-lumped-rq-a-028",
         "group_count": 3,
         "mode": [
-          0.13839997944709914,
-          -0.08128540290420193,
-          -0.08737517735052294,
-          -0.19552452655317934
+          0.13841852073845398,
+          -0.08127886617342155,
+          -0.08736664117366179,
+          -0.19552308401413138
         ],
         "posterior_variance": [
-          0.0071181394924565424,
-          0.026900066698121027,
-          0.02549439800766427,
-          0.028970292182160812
+          0.007118061556596317,
+          0.026900340102652222,
+          0.025494632810591954,
+          0.028970747382652443
         ],
         "kappa_coordinate_provenance": [
           {
@@ -1377,8 +1295,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": 2.8823128688431607,
-        "laplace_nll": 7.173437078108096,
+        "conditional_nll": 2.8824286376379566,
+        "laplace_nll": 7.173543996969206,
+        "hessian_log_determinant": 15.933738984299882,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -1388,16 +1307,16 @@
         "subject": "iov-lumped-rq-a-029",
         "group_count": 3,
         "mode": [
-          -0.28518783193264846,
-          0.22710335941836954,
-          -0.07479582494359832,
-          -0.009395428123023002
+          -0.2851700963888536,
+          0.22711635579915176,
+          -0.07478785787026458,
+          -0.009387586543436091
         ],
         "posterior_variance": [
-          0.005554705805300529,
-          0.021586602021961127,
-          0.020434896516561184,
-          0.019111418781716072
+          0.005554630324592633,
+          0.02158665662164772,
+          0.020434957961934074,
+          0.019111494011705425
         ],
         "kappa_coordinate_provenance": [
           {
@@ -1413,8 +1332,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": -2.3777944048296975,
-        "laplace_nll": 2.447797722740648,
+        "conditional_nll": -2.3779838262789874,
+        "laplace_nll": 2.447611343807651,
+        "hessian_log_determinant": 17.002698605810657,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -1424,16 +1344,16 @@
         "subject": "iov-lumped-rq-a-030",
         "group_count": 3,
         "mode": [
-          -0.11907582312749737,
-          0.021848076031413127,
-          0.17198721208892676,
-          0.21601429037347813
+          -0.11905861515009544,
+          0.02185683215347971,
+          0.17199817890281327,
+          0.21602637619799575
         ],
         "posterior_variance": [
-          0.006595962108231605,
-          0.022784572309117252,
-          0.02211890036244315,
-          0.026382097689284574
+          0.006595887202222934,
+          0.022784708424545632,
+          0.022119056981069474,
+          0.02638239855456974
         ],
         "kappa_coordinate_provenance": [
           {
@@ -1449,8 +1369,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": -3.036061960078054,
-        "laplace_nll": 1.4634391192632705,
+        "conditional_nll": -3.036079949765833,
+        "laplace_nll": 1.4634160768853643,
+        "hessian_log_determinant": 16.350500318939776,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -1460,16 +1381,16 @@
         "subject": "iov-lumped-rq-a-031",
         "group_count": 3,
         "mode": [
-          -0.349314384953663,
-          -0.26491082588404047,
-          0.015791850263522585,
-          0.13133494243022165
+          -0.3492956444527097,
+          -0.2649053545874897,
+          0.015801418192684883,
+          0.13134480694603484
         ],
         "posterior_variance": [
-          0.004597364825726807,
-          0.01652963627855022,
-          0.018867287996072027,
-          0.018089682175145116
+          0.004597310528256858,
+          0.016529643972573192,
+          0.01886735808453164,
+          0.01808974676279545
         ],
         "kappa_coordinate_provenance": [
           {
@@ -1485,8 +1406,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": 0.6960540948210812,
-        "laplace_nll": 5.805486827630617,
+        "conditional_nll": 0.6957791901897842,
+        "laplace_nll": 5.805215540789369,
+        "hessian_log_determinant": 17.570380966836552,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -1496,16 +1418,16 @@
         "subject": "iov-lumped-rq-a-032",
         "group_count": 3,
         "mode": [
-          -0.05048827509364745,
-          0.2539682580824376,
-          0.23046048805432184,
-          0.13749040362619186
+          -0.050472225674350106,
+          0.25398154386882993,
+          0.23047445214591877,
+          0.13749995632392692
         ],
         "posterior_variance": [
-          0.007733609226552674,
-          0.024993927274387356,
-          0.029462020138683705,
-          0.025080226426323
+          0.0077335083222511165,
+          0.02499412550630451,
+          0.029462360010306277,
+          0.025080438168009436
         ],
         "kappa_coordinate_provenance": [
           {
@@ -1521,8 +1443,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": 0.4211717374683057,
-        "laplace_nll": 4.686857668503187,
+        "conditional_nll": 0.4212489360178622,
+        "laplace_nll": 4.68692829154363,
+        "hessian_log_determinant": 15.882866976688916,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -1532,16 +1455,16 @@
         "subject": "iov-lumped-rq-a-033",
         "group_count": 3,
         "mode": [
-          -0.268094667235005,
-          -0.351896657975222,
-          0.16122232372464373,
-          -0.12333786450537362
+          -0.26807538209025095,
+          -0.3518938108304571,
+          0.1612345712222939,
+          -0.1233326262863652
         ],
         "posterior_variance": [
-          0.004426753621667655,
-          0.018780804761034685,
-          0.018216027623310302,
-          0.01928873867881231
+          0.004426697973724145,
+          0.018780883012997542,
+          0.018216076195856332,
+          0.019288831724995896
         ],
         "kappa_coordinate_provenance": [
           {
@@ -1557,8 +1480,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": -1.8649033861163007,
-        "laplace_nll": 3.1845890545778124,
+        "conditional_nll": -1.8651922285067384,
+        "laplace_nll": 3.18430281257553,
+        "hessian_log_determinant": 17.45049834780192,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -1568,16 +1492,16 @@
         "subject": "iov-lumped-rq-a-034",
         "group_count": 3,
         "mode": [
-          0.02426572203567337,
-          0.21033587402598522,
-          -0.12218469700829655,
-          0.025793591867414974
+          0.02428309999757272,
+          0.21034990552796998,
+          -0.12217882748462829,
+          0.025801324727729832
         ],
         "posterior_variance": [
-          0.007580246097235231,
-          0.029197744696230245,
-          0.026657793021163483,
-          0.024935476021413612
+          0.007580154932343833,
+          0.02919804776833255,
+          0.026658075015453208,
+          0.024935715277572712
         ],
         "kappa_coordinate_provenance": [
           {
@@ -1593,8 +1517,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": -2.011681043453136,
-        "laplace_nll": 2.2699094175767716,
+        "conditional_nll": -2.0116182153921294,
+        "laplace_nll": 2.269965447632061,
+        "hessian_log_determinant": 15.914675591685763,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -1604,16 +1529,16 @@
         "subject": "iov-lumped-rq-a-035",
         "group_count": 3,
         "mode": [
-          0.15141816481049997,
-          -0.1618447870873755,
-          -0.053715383988509016,
-          -0.13531407906591975
+          0.1514370561445621,
+          -0.161840730999791,
+          -0.05370612357732969,
+          -0.13531114625066365
         ],
         "posterior_variance": [
-          0.008085275270892398,
-          0.03685748352003369,
-          0.025983021640316198,
-          0.027784818819292685
+          0.008085216219845754,
+          0.03685820378329847,
+          0.025983292587248734,
+          0.027785220476264777
         ],
         "kappa_coordinate_provenance": [
           {
@@ -1629,8 +1554,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": 0.6693176842718747,
-        "laplace_nll": 4.795999279916275,
+        "conditional_nll": 0.6694257541414381,
+        "laplace_nll": 4.7960940364934235,
+        "hessian_log_determinant": 15.604844830341353,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -1640,16 +1566,16 @@
         "subject": "iov-lumped-rq-a-036",
         "group_count": 3,
         "mode": [
-          0.12332321294451262,
-          -0.21954928331337448,
-          -0.20557350680871786,
-          -0.09625434242677511
+          0.12334274948427813,
+          -0.21954566153197955,
+          -0.20556712278296135,
+          -0.0962493912465657
         ],
         "posterior_variance": [
-          0.007786018595038582,
-          0.03566665780403801,
-          0.02377406374255984,
-          0.02800524816233458
+          0.007785971558768635,
+          0.03566729581318134,
+          0.02377429506811367,
+          0.028005658642670413
         ],
         "kappa_coordinate_provenance": [
           {
@@ -1665,8 +1591,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": 1.8621511071298582,
-        "laplace_nll": 6.080597115190793,
+        "conditional_nll": 1.862201540339668,
+        "laplace_nll": 6.080635842208272,
+        "hessian_log_determinant": 15.788376869374588,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -1676,16 +1603,16 @@
         "subject": "iov-lumped-rq-a-037",
         "group_count": 3,
         "mode": [
-          0.07298305388302269,
-          -0.027985144179793746,
-          -0.08445507026237314,
-          -0.19942833989200393
+          0.07300154793371288,
+          -0.027977375094865156,
+          -0.08444659650699912,
+          -0.19942704745249415
         ],
         "posterior_variance": [
-          0.007047330487325192,
-          0.02616850750899768,
-          0.024710567659589244,
-          0.03072517668902676
+          0.0070472476116528685,
+          0.026168743782989178,
+          0.024710769022922695,
+          0.03072568598104349
         ],
         "kappa_coordinate_provenance": [
           {
@@ -1701,8 +1628,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": -1.690811370590138,
-        "laplace_nll": 2.6038778054525933,
+        "conditional_nll": -1.6907732237098392,
+        "laplace_nll": 2.6039079471259283,
+        "hessian_log_determinant": 15.940870607308916,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -1712,16 +1640,16 @@
         "subject": "iov-lumped-rq-a-038",
         "group_count": 3,
         "mode": [
-          0.06893650431574846,
-          -0.15326735258362764,
-          0.0376310014214523,
-          0.10824294835106041
+          0.06895497995717434,
+          -0.15326261053283038,
+          0.03764015191582058,
+          0.10825220861085322
         ],
         "posterior_variance": [
-          0.007579605111246357,
-          0.03210129197936344,
-          0.022290053899016556,
-          0.031774819624367616
+          0.007579546973760409,
+          0.03210180032887498,
+          0.022290241195837703,
+          0.03177537289363116
         ],
         "kappa_coordinate_provenance": [
           {
@@ -1737,8 +1665,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": -2.442446838544647,
-        "laplace_nll": 1.770790721303415,
+        "conditional_nll": -2.442365099441515,
+        "laplace_nll": 1.7708603964580307,
+        "hessian_log_determinant": 15.777959257436473,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -1748,16 +1677,16 @@
         "subject": "iov-lumped-rq-a-039",
         "group_count": 3,
         "mode": [
-          0.13988407589968688,
-          0.14111262966005092,
-          -0.23848196551694595,
-          -0.246366365321363
+          0.139901860758884,
+          0.14112612032437452,
+          -0.23847710147068252,
+          -0.24636455283864658
         ],
         "posterior_variance": [
-          0.008320453776142425,
-          0.03390137716647005,
-          0.02918712206481527,
-          0.02525678720214017
+          0.008320379336539143,
+          0.033901872036586365,
+          0.029187515279662134,
+          0.025257096805449974
         ],
         "kappa_coordinate_provenance": [
           {
@@ -1773,8 +1702,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": 1.7440969987854094,
-        "laplace_nll": 5.904968837238412,
+        "conditional_nll": 1.7441696555238737,
+        "laplace_nll": 5.905030297572123,
+        "hessian_log_determinant": 15.673229549733882,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -1784,16 +1714,16 @@
         "subject": "iov-lumped-rq-a-040",
         "group_count": 3,
         "mode": [
-          0.0208174584969612,
-          0.21167422160121277,
-          -0.3843385076187448,
-          -0.12562767259472157
+          0.020833846666008668,
+          0.21169437268873656,
+          -0.3843365572148809,
+          -0.1256217845919235
         ],
         "posterior_variance": [
-          0.00957049632846508,
-          0.05198341261102991,
-          0.024836607284649204,
-          0.02442078301220447
+          0.009570429020492191,
+          0.05198470039444854,
+          0.024836877587975936,
+          0.024421003401952537
         ],
         "kappa_coordinate_provenance": [
           {
@@ -1809,8 +1739,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": 3.7109954318268654,
-        "laplace_nll": 7.778412132806208,
+        "conditional_nll": 3.7109792375702204,
+        "laplace_nll": 7.778383631364688,
+        "hessian_log_determinant": 15.486317053226315,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -1820,16 +1751,16 @@
         "subject": "iov-lumped-rq-a-041",
         "group_count": 3,
         "mode": [
-          0.061058985204930874,
-          0.13743492268942026,
-          -0.2957471325029389,
-          -0.2549903417985111
+          0.06107676649771256,
+          0.13744923744180645,
+          -0.2957426760019222,
+          -0.25498838375796273
         ],
         "posterior_variance": [
-          0.00807685955149396,
-          0.037690510341379185,
-          0.023782009599740424,
-          0.027323749121299864
+          0.008076779236620387,
+          0.037691127469478246,
+          0.023782211126576365,
+          0.027324117911861207
         ],
         "kappa_coordinate_provenance": [
           {
@@ -1845,8 +1776,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": 0.9002240361183893,
-        "laplace_nll": 5.090256694324317,
+        "conditional_nll": 0.9002083087681629,
+        "laplace_nll": 5.090230985646471,
+        "hessian_log_determinant": 15.731553619393999,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -1856,16 +1788,16 @@
         "subject": "iov-lumped-rq-a-042",
         "group_count": 3,
         "mode": [
-          0.18402656047358995,
-          0.22979856390416822,
-          -0.15214306751942275,
-          0.1595220070583357
+          0.18404399079866593,
+          0.2298133090572442,
+          -0.15214012921706146,
+          0.15953340278473835
         ],
         "posterior_variance": [
-          0.008968743124608906,
-          0.03099622548625713,
-          0.032752177227436015,
-          0.029823222034527006
+          0.008968651046910206,
+          0.030996608189030554,
+          0.03275278791908994,
+          0.02982364280426363
         ],
         "kappa_coordinate_provenance": [
           {
@@ -1881,8 +1813,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": 1.6815085906321396,
-        "laplace_nll": 5.6675854917196435,
+        "conditional_nll": 1.6817183422705968,
+        "laplace_nll": 5.667781639701509,
+        "hessian_log_determinant": 15.323634860499206,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -1892,16 +1825,16 @@
         "subject": "iov-lumped-rq-a-043",
         "group_count": 3,
         "mode": [
-          0.06343280379173499,
-          -0.3589920883039561,
-          -0.3386407187022186,
-          0.10288908890426822
+          0.06345289366010519,
+          -0.358989980279892,
+          -0.33863691685930386,
+          0.10289967083278445
         ],
         "posterior_variance": [
-          0.006543139424421271,
-          0.029511397973647595,
-          0.021126436999814917,
-          0.024503188420907106
+          0.00654309701714273,
+          0.02951179341277771,
+          0.02112663472401431,
+          0.0245034550866218
         ],
         "kappa_coordinate_provenance": [
           {
@@ -1917,8 +1850,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": -0.3492745261507139,
-        "laplace_nll": 4.170241260571338,
+        "conditional_nll": -0.34936504925815454,
+        "laplace_nll": 4.170143721147977,
+        "hessian_log_determinant": 16.390525806449645,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -1928,16 +1862,16 @@
         "subject": "iov-lumped-rq-a-044",
         "group_count": 3,
         "mode": [
-          -0.004112838084457387,
-          0.05805608056853293,
-          0.2569603026786677,
-          -0.34074903348038726
+          -0.004096206321359393,
+          0.05806493216203549,
+          0.2569780802376529,
+          -0.3407508880991161
         ],
         "posterior_variance": [
-          0.007662655748519957,
-          0.031798414992403566,
-          0.03414697701283582,
-          0.025327655872478642
+          0.007662531517908977,
+          0.03179895705183612,
+          0.03414733054300269,
+          0.025327926817541493
         ],
         "kappa_coordinate_provenance": [
           {
@@ -1953,8 +1887,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": 11.339397157264871,
-        "laplace_nll": 15.458147255081402,
+        "conditional_nll": 11.339487332205197,
+        "laplace_nll": 15.45822738226637,
+        "hessian_log_determinant": 15.588988365759732,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -1964,16 +1899,16 @@
         "subject": "iov-lumped-rq-a-045",
         "group_count": 3,
         "mode": [
-          0.03502356047107061,
-          -0.052781333318432565,
-          -0.3878156242944923,
-          0.16397521098031942
+          0.035042746345087535,
+          -0.052772137353826,
+          -0.38781610055753557,
+          0.16398744964549122
         ],
         "posterior_variance": [
-          0.0071274793387086895,
-          0.02836546606627451,
-          0.026258156968611387,
-          0.022641919490741996
+          0.007127414860057839,
+          0.028365721230334994,
+          0.02625850212633051,
+          0.02264210411369154
         ],
         "kappa_coordinate_provenance": [
           {
@@ -1989,8 +1924,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": 0.7392534589984181,
-        "laplace_nll": 5.162421010981154,
+        "conditional_nll": 0.7392355128049308,
+        "laplace_nll": 5.162397634613866,
+        "hessian_log_determinant": 16.197832509255253,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -2000,16 +1936,16 @@
         "subject": "iov-lumped-rq-a-046",
         "group_count": 3,
         "mode": [
-          0.13480922837907397,
-          0.11398852509481748,
-          -0.07924449505829512,
-          0.2398034867653539
+          0.13482617395774527,
+          0.11400142569305605,
+          -0.0792397683474939,
+          0.23981679576691314
         ],
         "posterior_variance": [
-          0.008800386844428153,
-          0.03556554235255841,
-          0.0258472781066,
-          0.030028701907493894
+          0.008800309602397683,
+          0.0355661285790918,
+          0.025847584374190928,
+          0.030029135890462282
         ],
         "kappa_coordinate_provenance": [
           {
@@ -2025,8 +1961,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": -2.1415437781453592,
-        "laplace_nll": 1.9041089215407236,
+        "conditional_nll": -2.1413857747975826,
+        "laplace_nll": 1.9042534893350531,
+        "hessian_log_determinant": 15.442786793902652,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -2036,16 +1973,16 @@
         "subject": "iov-lumped-rq-a-047",
         "group_count": 3,
         "mode": [
-          -0.01006950950583954,
-          -0.19788336421646655,
-          0.10579033470121696,
-          0.3742282809573594
+          -0.01005128603008874,
+          -0.19787918511146801,
+          0.10579972750076787,
+          0.37424326910311473
         ],
         "posterior_variance": [
-          0.006983224416565872,
-          0.02906393432409201,
-          0.021017542299706458,
-          0.026255415203578672
+          0.006983166089513679,
+          0.029064314583701664,
+          0.021017712095102278,
+          0.02625571654712353
         ],
         "kappa_coordinate_provenance": [
           {
@@ -2061,8 +1998,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": -0.004125309925081755,
-        "laplace_nll": 4.409794042964528,
+        "conditional_nll": -0.004098755654492914,
+        "laplace_nll": 4.409812389556546,
+        "hessian_log_determinant": 16.17933055605946,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -2072,16 +2010,16 @@
         "subject": "iov-lumped-rq-a-048",
         "group_count": 3,
         "mode": [
-          -0.1807397051391616,
-          -0.013725779015162858,
-          0.10624170939185218,
-          0.03136800294462735
+          -0.18072181748799462,
+          -0.013717100237985322,
+          0.1062517688460202,
+          0.03137620232331929
         ],
         "posterior_variance": [
-          0.006245306267638438,
-          0.02563028108981686,
-          0.01945373923785692,
-          0.025408005210552555
+          0.006245239565021921,
+          0.025630511973948715,
+          0.019453799640674476,
+          0.025408268886464996
         ],
         "kappa_coordinate_provenance": [
           {
@@ -2097,8 +2035,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": -0.12115717843263152,
-        "laplace_nll": 4.453794388806719,
+        "conditional_nll": -0.12121726324599758,
+        "laplace_nll": 4.45373086498612,
+        "hessian_log_determinant": 16.501404522101616,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -2108,16 +2047,16 @@
         "subject": "iov-lumped-rq-a-049",
         "group_count": 3,
         "mode": [
-          0.18870466315274795,
-          0.08044308247943048,
-          -0.15287685808373322,
-          -0.27124054706895623
+          0.18872246222200803,
+          0.08045487306095886,
+          -0.15287003341176006,
+          -0.27124107632635475
         ],
         "posterior_variance": [
-          0.008388775887338148,
-          0.0380556622028343,
-          0.024309383914719932,
-          0.0299296416813952
+          0.008388702337226495,
+          0.038056400134916867,
+          0.024309589572976468,
+          0.029930137566534353
         ],
         "kappa_coordinate_provenance": [
           {
@@ -2133,8 +2072,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": 3.5201596840851943,
-        "laplace_nll": 7.600625148916604,
+        "conditional_nll": 3.5202958532618407,
+        "laplace_nll": 7.600747578247203,
+        "hessian_log_determinant": 15.512411715608106,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -2144,16 +2084,16 @@
         "subject": "iov-lumped-rq-a-050",
         "group_count": 3,
         "mode": [
-          -0.1672016464300989,
-          -0.16527326564317057,
-          -0.4223443077950467,
-          -0.15832981678868077
+          -0.16718207847472347,
+          -0.1652660377278912,
+          -0.42234074789467296,
+          -0.15832350816208374
         ],
         "posterior_variance": [
-          0.00556369301543457,
-          0.023492847956049376,
-          0.020109398885273654,
-          0.020021247891911936
+          0.005563636050409729,
+          0.023492945225044394,
+          0.02010949770584239,
+          0.020021379434234255
         ],
         "kappa_coordinate_provenance": [
           {
@@ -2169,8 +2109,9 @@
             "kind": "estimated"
           }
         ],
-        "conditional_nll": -0.5250948608506192,
-        "laplace_nll": 4.307273794829116,
+        "conditional_nll": -0.5253807661901502,
+        "laplace_nll": 4.306989306471271,
+        "hessian_log_determinant": 17.016248410960223,
         "iterations": 1,
         "converged": true,
         "composed": null
@@ -2178,7 +2119,7 @@
     ]
   },
   "diagnostics": {
-    "schema_version": "mantra.diagnostics-report/v1alpha1",
+    "schema_version": "mantra.diagnostics-report/v1alpha2",
     "model_id": "iov-lumped-rq-a-initial-occasion",
     "model_hash": "iov-lumped-rq-a-initial-occasion",
     "eta_shrinkage": [],
@@ -2210,9 +2151,9 @@
         {
           "candidate": "posterior_variance",
           "name": "KAPPA_CL",
-          "population_variance": 0.06226210794436612,
+          "population_variance": 0.06226487324139574,
           "estimated_count": 150,
-          "mean_individual_shrinkage_percent": 57.65603662154858,
+          "mean_individual_shrinkage_percent": 57.65744780133365,
           "pinned_count": 0,
           "pinned_mean_shrinkage_percent": null,
           "marginalized_count": 0
@@ -2220,29 +2161,29 @@
         {
           "candidate": "pooled",
           "name": "KAPPA_CL",
-          "population_variance": 0.06226210794436612,
-          "population_sd": 0.24952376228400797,
+          "population_variance": 0.06226487324139574,
+          "population_sd": 0.24952930337216056,
           "estimated_count": 150,
-          "empirical_mean": -0.0028702236204869638,
-          "empirical_sd": 0.1910718661358715,
-          "sd_shrinkage_percent": 23.425382662195727,
-          "var_shrinkage_percent": 41.36327979568845,
+          "empirical_mean": -0.002861941527371574,
+          "empirical_sd": 0.19107605332144806,
+          "sd_shrinkage_percent": 23.425405056949323,
+          "var_shrinkage_percent": 41.363314093077165,
           "pinned_count": 0,
           "marginalized_count": 0
         },
         {
           "candidate": "per_index",
           "name": "KAPPA_CL",
-          "population_variance": 0.06226210794436612,
-          "population_sd": 0.24952376228400797,
+          "population_variance": 0.06226487324139574,
+          "population_sd": 0.24952930337216056,
           "buckets": [
             {
               "index": 0,
               "estimated_count": 50,
-              "empirical_mean": -0.004136122492360437,
-              "empirical_sd": 0.16728742186518422,
-              "sd_shrinkage_percent": 32.95731823938368,
-              "var_shrinkage_percent": 55.052788223447244,
+              "empirical_mean": -0.004127352687520608,
+              "empirical_sd": 0.16729129926420785,
+              "sd_shrinkage_percent": 32.95725311479703,
+              "var_shrinkage_percent": 55.05270090086607,
               "pinned_count": 0,
               "marginalized_count": 0,
               "low_n": false
@@ -2250,10 +2191,10 @@
             {
               "index": 1,
               "estimated_count": 50,
-              "empirical_mean": 0.008162640303904707,
-              "empirical_sd": 0.22799881864113897,
-              "sd_shrinkage_percent": 8.626410344987223,
-              "var_shrinkage_percent": 16.508671135573426,
+              "empirical_mean": 0.008171997224733735,
+              "empirical_sd": 0.22800342507322574,
+              "sd_shrinkage_percent": 8.626593353178258,
+              "var_shrinkage_percent": 16.509005577545533,
               "pinned_count": 0,
               "marginalized_count": 0,
               "low_n": false
@@ -2261,10 +2202,10 @@
             {
               "index": 2,
               "estimated_count": 50,
-              "empirical_mean": -0.012637188673005164,
-              "empirical_sd": 0.17556704857073263,
-              "sd_shrinkage_percent": 29.639146603239254,
-              "var_shrinkage_percent": 50.49350309279541,
+              "empirical_mean": -0.012630469119327858,
+              "empirical_sd": 0.1755710747788022,
+              "sd_shrinkage_percent": 29.639095526609683,
+              "var_shrinkage_percent": 50.49343121686442,
               "pinned_count": 0,
               "marginalized_count": 0,
               "low_n": false
@@ -2274,17 +2215,17 @@
         {
           "candidate": "stratified",
           "name": "KAPPA_CL",
-          "population_variance": 0.06226210794436612,
-          "population_sd": 0.24952376228400797,
+          "population_variance": 0.06226487324139574,
+          "population_sd": 0.24952930337216056,
           "cells": [
             {
               "provenance": "estimated",
               "informativeness": "directly_observed",
               "estimated_count": 150,
-              "empirical_mean": -0.0028702236204869638,
-              "empirical_sd": 0.1910718661358715,
-              "sd_shrinkage_percent": 23.425382662195727,
-              "var_shrinkage_percent": 41.36327979568845
+              "empirical_mean": -0.002861941527371574,
+              "empirical_sd": 0.19107605332144806,
+              "sd_shrinkage_percent": 23.425405056949323,
+              "var_shrinkage_percent": 41.363314093077165
             }
           ]
         }
@@ -2294,7 +2235,36 @@
         "estimated": 150,
         "pinned": 0,
         "marginalized": 0
-      }
+      },
+      "kappa_shape": [
+        {
+          "name": "KAPPA_CL",
+          "estimated_count": 150,
+          "shash": {
+            "eta_id": "KAPPA_CL",
+            "subject_count": 150,
+            "sample_mean": -0.002861941527371574,
+            "sample_sd": 0.19107605332144806,
+            "sample_skewness": -0.012618747183042543,
+            "sample_excess_kurtosis": -0.38701142320340365,
+            "shash_epsilon": 0.0,
+            "shash_delta": 1.0,
+            "gaussian_nll": -35.92345591976496,
+            "shash_nll": -35.92345591976496,
+            "score_statistic": 2.380404679383132,
+            "score_p_value": 0.3041597142571597,
+            "score_rejects_gaussian": false,
+            "deviance": 0.0,
+            "p_value": 1.0,
+            "decision_test": "rao_score",
+            "optimization_status": "score_screened_gaussian",
+            "optimizer_iterations": 0,
+            "optimizer_evaluations": 0,
+            "accepted_gradient_norms": [],
+            "diagnostic_classification": "Gaussian consistent (no significant latent skewness or tail departure)"
+          }
+        }
+      ]
     },
     "eta_level_diagnostics_computed": false
   },
@@ -2303,7 +2273,7 @@
     "status": "ok",
     "diagnostics": [],
     "source_model_hash": "90482dfb72a5106a90561871d78df37ebb5bde922907dc82d60c7387d9fe567c",
-    "fitted_model_hash": "aa1af28e087dc86ec42ee66013daee5578c3ad7cbd6b888e2989d994bcc9effa",
+    "fitted_model_hash": "64b8b30aaee1a0127db5dbe497ed4fe5ea030ff4e56c0a98f82d40afea9b44af",
     "request": {
       "schema_version": "mantra.occasion-parameter-uncertainty-request/v1alpha1",
       "provider": "geometry",
@@ -2321,7 +2291,7 @@
       "eta_tolerance": 0.00001,
       "eta_max_iterations": 200,
       "eta_optimizer": "damped_newton",
-      "laplace_gradient_backend": "full_implicit_closure",
+      "laplace_gradient_backend": "auto",
       "eta_predictor": "off",
       "capture_subject_failures": false,
       "retry_captured_subjects": true,
@@ -2330,29 +2300,34 @@
       "generic_ode_solver": {
         "value_only": "bdf",
         "first_order": "bdf",
-        "second_order": "bdf",
-        "higher_order": "bdf"
+        "second_order": "auto",
+        "higher_order": "bdf",
+        "tolerances": {
+          "rtol": 1e-8,
+          "atol": 1e-10,
+          "deriv_atol_factor": 100.0
+        }
       },
       "occasion_latent_treatment": "production"
     },
     "fitted_point": {
       "coordinates": [
-        1.6020733345291922,
-        3.9029820821896193,
-        -1.7581352904004135,
-        -1.3882011287103055,
-        -1.2764896667591583
+        1.6020633691477568,
+        3.9029598006114985,
+        -1.7581317005372603,
+        -1.3881789223016723,
+        -1.2764943520086522
       ],
       "natural_values": [
-        4.963312370746139,
-        49.549991151045774,
-        0.02971002996869396,
-        0.06226210794436612,
-        0.2790150190862882
+        4.963262909691631,
+        49.54888711134698,
+        0.02971024327934344,
+        0.06226487324139574,
+        0.27901371183437357
       ],
       "natural_jacobian": [
         [
-          4.963312370746139,
+          4.963262909691631,
           0.0,
           0.0,
           0.0,
@@ -2360,7 +2335,7 @@
         ],
         [
           0.0,
-          49.549991151045774,
+          49.54888711134698,
           0.0,
           0.0,
           0.0
@@ -2368,7 +2343,7 @@
         [
           0.0,
           0.0,
-          0.05942005993738792,
+          0.05942048655868688,
           0.0,
           0.0
         ],
@@ -2376,7 +2351,7 @@
           0.0,
           0.0,
           0.0,
-          0.12452421588873223,
+          0.12452974648279148,
           0.0
         ],
         [
@@ -2384,10 +2359,10 @@
           0.0,
           0.0,
           0.0,
-          0.2790150190862882
+          0.27901371183437357
         ]
       ],
-      "log_abs_natural_jacobian_determinant": -0.6778127271418942
+      "log_abs_natural_jacobian_determinant": -0.6777980668073715
     },
     "parameters": [
       {
@@ -2446,15 +2421,15 @@
       ],
       "values": [
         [
-          5363.182359725379,
-          2130.7070315760616,
+          5363.3852510101415,
+          2130.792348476817,
           0.0,
           0.0,
           0.0
         ],
         [
-          2130.7070315760566,
-          6149.782049334616,
+          2130.792348476817,
+          6150.0632026145,
           0.0,
           0.0,
           0.0
@@ -2462,26 +2437,167 @@
         [
           0.0,
           0.0,
-          58.437720772138675,
-          0.9619771600838447,
-          16.935428836896403
+          58.43824571024313,
+          0.9619528854497157,
+          16.935253891453353
         ],
         [
           0.0,
           0.0,
-          0.9619771600838447,
-          104.01465694851176,
-          69.19804802454037
+          0.9619528854497157,
+          104.01941224294538,
+          69.19744938287656
         ],
         [
           0.0,
           0.0,
-          16.935428836896403,
-          69.19804802454037,
-          1163.3580567044492
+          16.935253891453353,
+          69.19744938287656,
+          1163.3530463868578
         ]
       ],
-      "log_determinant": 32.890350577657564
+      "log_determinant": 32.89048759561702
+    },
+    "metric_spectrum": {
+      "operator": "occasion-aware expected block-product information",
+      "parameters": [
+        "CL",
+        "V",
+        "omega_variance[ETA_V]",
+        "pi_variance[KAPPA_CL]",
+        "SIGMA_ADD"
+      ],
+      "units": [
+        {
+          "parameter": "CL",
+          "basis": "chart_unit",
+          "unit_squared": 1.0
+        },
+        {
+          "parameter": "V",
+          "basis": "chart_unit",
+          "unit_squared": 1.0
+        },
+        {
+          "parameter": "omega_variance[ETA_V]",
+          "basis": "chart_unit",
+          "unit_squared": 1.0
+        },
+        {
+          "parameter": "pi_variance[KAPPA_CL]",
+          "basis": "chart_unit",
+          "unit_squared": 1.0
+        },
+        {
+          "parameter": "SIGMA_ADD",
+          "basis": "chart_unit",
+          "unit_squared": 1.0
+        }
+      ],
+      "unregularized_values": [
+        [
+          5363.3852510101415,
+          2130.792348476817,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          2130.792348476817,
+          6150.0632026145,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          58.43824571024313,
+          0.9619528854497157,
+          16.935253891453353
+        ],
+        [
+          0.0,
+          0.0,
+          0.9619528854497157,
+          104.01941224294538,
+          69.19744938287656
+        ],
+        [
+          0.0,
+          0.0,
+          16.935253891453353,
+          69.19744938287656,
+          1163.3530463868578
+        ]
+      ],
+      "directions": [
+        {
+          "eigenvalue": 58.17850336048199,
+          "sign": "positive",
+          "vector": [
+            0.0,
+            0.0,
+            0.9998775206489646,
+            0.002370349364865987,
+            -0.015470137192920477
+          ]
+        },
+        {
+          "eigenvalue": 99.51891219151715,
+          "sign": "positive",
+          "vector": [
+            0.0,
+            0.0,
+            -0.003369064733538322,
+            0.9978890502542669,
+            -0.06485439680899377
+          ]
+        },
+        {
+          "eigenvalue": 1168.1132887880474,
+          "sign": "positive",
+          "vector": [
+            0.0,
+            0.0,
+            0.01528375293246166,
+            0.06489857337820049,
+            0.9977748153114377
+          ]
+        },
+        {
+          "eigenvalue": 3589.9313012625676,
+          "sign": "positive",
+          "vector": [
+            0.7686125445791063,
+            -0.6397145897317266,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "eigenvalue": 7923.517152362073,
+          "sign": "positive",
+          "vector": [
+            0.6397145897317266,
+            0.7686125445791063,
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "rank_tolerance": 7.923517152362073e-7,
+      "positive": 5,
+      "negative": 0,
+      "numerically_zero": 0,
+      "numerical_rank": 5,
+      "condition_number": 136.19321045897095,
+      "factors_unregularized": true,
+      "attempts": 1,
+      "effective_relative_ridge": 0.0,
+      "outcome": "positive_definite"
     },
     "provenance": {
       "provider": "geometry",
@@ -2492,7 +2608,7 @@
         "chart": "declared fixed-effect domain charts; residual log-positive; Omega log-Cholesky; Pi log-Cholesky",
         "random_effect_treatment": "heterogeneous by declared block provider; no claim of a single exact marginal Fisher metric; Pi is nested within Omega (mantra_information::occasion_information's module doc)",
         "block_treatment": "block diagonal between fixed and {omega, pi, residual}; dense (omega x pi, omega x residual, pi x residual cross-information included) among omega, pi, and residual",
-        "ridge": 1e-6
+        "ridge": 0.0
       },
       "chart": "declared fixed-effect domains; declared residual domains; Omega row-major log-Cholesky; Pi row-major log-Cholesky",
       "covariance_approximation": "coordinate covariance is the inverse selected metric; natural covariance is its first-order Jacobian delta-method pushforward",
@@ -2500,7 +2616,7 @@
       "draw_approximation": null,
       "sampling_stream": null,
       "d_ofv_assessment": "disabled: no per-draw LaplaceContinuous objective evaluations",
-      "effective_relative_ridge": 1e-6
+      "effective_relative_ridge": 0.0
     },
     "counts": {
       "requested": 0,
@@ -2521,24 +2637,24 @@
           "percent_rse_meaningful": true
         },
         "coordinate": {
-          "estimate": 1.6020733345291922,
-          "variance": 0.000216218130591746,
-          "standard_deviation": 0.014704357537537844,
+          "estimate": 1.6020633691477568,
+          "variance": 0.00021620983171704065,
+          "standard_deviation": 0.014704075343830385,
           "median": null,
           "quantiles": [],
           "minimum_lower_boundary_distance": null,
           "minimum_upper_boundary_distance": null
         },
         "natural": {
-          "estimate": 4.963312370746139,
-          "variance": 0.0053264189844047,
-          "standard_deviation": 0.07298231966993582,
+          "estimate": 4.963262909691631,
+          "variance": 0.00532610839156607,
+          "standard_deviation": 0.07298019177534457,
           "median": null,
           "quantiles": [],
           "minimum_lower_boundary_distance": null,
           "minimum_upper_boundary_distance": null
         },
-        "relative_standard_error_percent": 1.4704357537537844,
+        "relative_standard_error_percent": 1.4704075343830385,
         "relative_standard_error_status": "reported_for_natural_ratio_scale"
       },
       {
@@ -2552,24 +2668,24 @@
           "percent_rse_meaningful": true
         },
         "coordinate": {
-          "estimate": 3.9029820821896193,
-          "variance": 0.00018856233514290423,
-          "standard_deviation": 0.013731800142111894,
+          "estimate": 3.9029598006114985,
+          "variance": 0.00018855361064608033,
+          "standard_deviation": 0.01373148246352448,
           "median": null,
           "quantiles": [],
           "minimum_lower_boundary_distance": null,
           "minimum_upper_boundary_distance": null
         },
         "natural": {
-          "estimate": 49.549991151045774,
-          "variance": 0.46295855129248537,
-          "standard_deviation": 0.6804105755295734,
+          "estimate": 49.54888711134698,
+          "variance": 0.4629165014136897,
+          "standard_deviation": 0.6803796744566152,
           "median": null,
           "quantiles": [],
           "minimum_lower_boundary_distance": null,
           "minimum_upper_boundary_distance": null
         },
-        "relative_standard_error_percent": 1.3731800142111894,
+        "relative_standard_error_percent": 1.373148246352448,
         "relative_standard_error_status": "reported_for_natural_ratio_scale"
       },
       {
@@ -2583,24 +2699,24 @@
           "percent_rse_meaningful": true
         },
         "coordinate": {
-          "estimate": -1.7581352904004135,
-          "variance": 0.017184739316515173,
-          "standard_deviation": 0.13109057676475136,
+          "estimate": -1.7581317005372603,
+          "variance": 0.017184583107327324,
+          "standard_deviation": 0.13108998095707897,
           "median": null,
           "quantiles": [],
           "minimum_lower_boundary_distance": null,
           "minimum_upper_boundary_distance": null
         },
         "natural": {
-          "estimate": 0.02971002996869396,
-          "variance": 0.00006067490703558965,
-          "standard_deviation": 0.007789409928588279,
+          "estimate": 0.02971024327934344,
+          "variance": 0.00006067522675779942,
+          "standard_deviation": 0.0077894304514386295,
           "median": null,
           "quantiles": [],
           "minimum_lower_boundary_distance": null,
           "minimum_upper_boundary_distance": null
         },
-        "relative_standard_error_percent": 26.218115352950274,
+        "relative_standard_error_percent": 26.21799619141579,
         "relative_standard_error_status": "reported_for_natural_ratio_scale"
       },
       {
@@ -2614,24 +2730,24 @@
           "percent_rse_meaningful": true
         },
         "coordinate": {
-          "estimate": -1.3882011287103055,
-          "variance": 0.010010147103692708,
-          "standard_deviation": 0.10005072265452512,
+          "estimate": -1.3881789223016723,
+          "variance": 0.010009665273568108,
+          "standard_deviation": 0.10004831469629115,
           "median": null,
           "quantiles": [],
           "minimum_lower_boundary_distance": null,
           "minimum_upper_boundary_distance": null
         },
         "natural": {
-          "estimate": 0.06226210794436612,
-          "variance": 0.00015522014726156155,
-          "standard_deviation": 0.012458737787655761,
+          "estimate": 0.06226487324139574,
+          "variance": 0.00015522646334532517,
+          "standard_deviation": 0.012458991265159678,
           "median": null,
           "quantiles": [],
           "minimum_lower_boundary_distance": null,
           "minimum_upper_boundary_distance": null
         },
-        "relative_standard_error_percent": 20.010144530905027,
+        "relative_standard_error_percent": 20.00966293925823,
         "relative_standard_error_status": "reported_for_natural_ratio_scale"
       },
       {
@@ -2645,24 +2761,24 @@
           "percent_rse_meaningful": true
         },
         "coordinate": {
-          "estimate": -1.2764896667591583,
-          "variance": 0.0008986519863706381,
-          "standard_deviation": 0.02997752468718253,
+          "estimate": -1.2764943520086522,
+          "variance": 0.0008986536009099802,
+          "standard_deviation": 0.029977551616334183,
           "median": null,
           "quantiles": [],
           "minimum_lower_boundary_distance": null,
           "minimum_upper_boundary_distance": null
         },
         "natural": {
-          "estimate": 0.2790150190862882,
-          "variance": 0.00006995950076169171,
-          "standard_deviation": 0.008364179622753909,
+          "estimate": 0.27901371183437357,
+          "variance": 0.00006995897089904246,
+          "standard_deviation": 0.008364147948179926,
           "median": null,
           "quantiles": [],
           "minimum_lower_boundary_distance": null,
           "minimum_upper_boundary_distance": null
         },
-        "relative_standard_error_percent": 2.9977524687182533,
+        "relative_standard_error_percent": 2.9977551616334184,
         "relative_standard_error_status": "reported_for_natural_ratio_scale"
       }
     ],
@@ -2677,15 +2793,15 @@
       "method": "inverse selected metric in the declared coordinate chart",
       "covariance": [
         [
-          0.000216218130591746,
-          -0.00007491281601693658,
+          0.00021620983171704065,
+          -0.0000749095155464873,
           0.0,
           0.0,
           0.0
         ],
         [
-          -0.00007491281601693659,
-          0.00018856233514290423,
+          -0.0000749095155464873,
+          0.00018855361064608033,
           0.0,
           0.0,
           0.0
@@ -2693,35 +2809,35 @@
         [
           0.0,
           0.0,
-          0.017184739316515173,
-          7.803616925412646e-6,
-          -0.0002506287064020409
+          0.017184583107327324,
+          7.804803181511619e-6,
+          -0.00025062499412367413
         ],
         [
           0.0,
           0.0,
-          7.803616925412614e-6,
-          0.010010147103692708,
-          -0.0005955301496563768
+          7.804803181511622e-6,
+          0.010009665273568108,
+          -0.0005954989197667383
         ],
         [
           0.0,
           0.0,
-          -0.0002506287064020409,
-          -0.0005955301496563768,
-          0.0008986519863706381
+          -0.0002506249941236741,
+          -0.0005954989197667383,
+          0.0008986536009099802
         ]
       ],
       "correlation": [
         [
           1.0,
-          -0.3710074194547927,
+          -0.37100677674973137,
           0.0,
           0.0,
           0.0
         ],
         [
-          -0.37100741945479276,
+          -0.37100677674973137,
           1.0,
           0.0,
           0.0,
@@ -2731,21 +2847,21 @@
           0.0,
           0.0,
           1.0,
-          0.000594982562662997,
-          -0.06377692397956125
+          0.0005950900349978418,
+          -0.06377621189715679
         ],
         [
           0.0,
           0.0,
-          0.0005949825626629945,
+          0.000595090034997842,
           1.0,
-          -0.19855816659541
+          -0.19855235438530244
         ],
         [
           0.0,
           0.0,
-          -0.06377692397956125,
-          -0.19855816659541,
+          -0.06377621189715678,
+          -0.19855235438530244,
           1.0
         ]
       ]
@@ -2761,15 +2877,15 @@
       "method": "first-order Jacobian delta-method pushforward of inverse selected metric",
       "covariance": [
         [
-          0.0053264189844047,
-          -0.018423464965125442,
+          0.00532610839156607,
+          -0.018422059208572924,
           0.0,
           0.0,
           0.0
         ],
         [
-          -0.018423464965125445,
-          0.46295855129248537,
+          -0.018422059208572924,
+          0.4629165014136897,
           0.0,
           0.0,
           0.0
@@ -2777,35 +2893,35 @@
         [
           0.0,
           0.0,
-          0.00006067490703558965,
-          5.7740806185831893e-8,
-          -4.155195668878021e-6
+          0.00006067522675779942,
+          5.7752563099872514e-8,
+          -4.155144487582649e-6
         ],
         [
           0.0,
           0.0,
-          5.774080618583166e-8,
-          0.00015522014726156155,
-          -0.00002069117483808604
+          5.775256309987254e-8,
+          0.00015522646334532517,
+          -0.00002069091176612236
         ],
         [
           0.0,
           0.0,
-          -4.15519566887802e-6,
-          -0.00002069117483808604,
-          0.00006995950076169171
+          -4.155144487582648e-6,
+          -0.000020690911766122363,
+          0.00006995897089904246
         ]
       ],
       "correlation": [
         [
           1.0,
-          -0.3710074194547927,
+          -0.37100677674973137,
           0.0,
           0.0,
           0.0
         ],
         [
-          -0.3710074194547928,
+          -0.37100677674973137,
           1.0,
           0.0,
           0.0,
@@ -2815,21 +2931,21 @@
           0.0,
           0.0,
           1.0,
-          0.000594982562662997,
-          -0.06377692397956126
+          0.0005950900349978417,
+          -0.06377621189715679
         ],
         [
           0.0,
           0.0,
-          0.0005949825626629946,
+          0.000595090034997842,
           1.0,
-          -0.19855816659541003
+          -0.19855235438530244
         ],
         [
           0.0,
           0.0,
-          -0.06377692397956125,
-          -0.19855816659541003,
+          -0.06377621189715679,
+          -0.1985523543853025,
           1.0
         ]
       ]
@@ -2851,6 +2967,7 @@
         "failures": [],
         "boundary_diagnostics": []
       },
+      "metric": "positive_definite",
       "draws": null,
       "d_ofv": null
     }

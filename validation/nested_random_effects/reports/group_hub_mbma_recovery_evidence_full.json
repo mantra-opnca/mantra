@@ -1,31 +1,31 @@
 {
   "exact_control": {
     "description": "Model linear in eta and kappa_group (generic_ode ramp, additive error): Laplace is exact, so the production group-hub population value must equal the independent dense Gaussian marginal.",
-    "max_abs_difference": 2.4726887204451486e-12,
-    "max_design_matrix_mismatch": 3.694822225952521e-13,
+    "max_abs_difference": 1.9042545318370685e-12,
+    "max_design_matrix_mismatch": 0.0,
     "points": [
       {
-        "design_matrix_max_abs_kernel_mismatch": 3.694822225952521e-13,
-        "difference": 1.7337242752546445e-12,
-        "joint_laplace_nll": 87.21097482587484,
+        "design_matrix_max_abs_kernel_mismatch": 0.0,
+        "difference": 1.9042545318370685e-12,
+        "joint_laplace_nll": 87.21097482587514,
         "omega": 0.2,
-        "reference_nll": 87.21097482587311,
+        "reference_nll": 87.21097482587324,
         "sigma_group": 0.15
       },
       {
-        "design_matrix_max_abs_kernel_mismatch": 3.694822225952521e-13,
-        "difference": 2.4726887204451486e-12,
-        "joint_laplace_nll": 83.68209128702313,
+        "design_matrix_max_abs_kernel_mismatch": 0.0,
+        "difference": 1.7621459846850485e-12,
+        "joint_laplace_nll": 83.68209128702244,
         "omega": 0.1,
-        "reference_nll": 83.68209128702065,
+        "reference_nll": 83.68209128702068,
         "sigma_group": 0.3
       },
       {
-        "design_matrix_max_abs_kernel_mismatch": 3.694822225952521e-13,
-        "difference": 9.805489753489383e-13,
-        "joint_laplace_nll": 90.3683884931358,
+        "design_matrix_max_abs_kernel_mismatch": 0.0,
+        "difference": 8.242295734817162e-13,
+        "joint_laplace_nll": 90.36838849313531,
         "omega": 0.3,
-        "reference_nll": 90.36838849313482,
+        "reference_nll": 90.36838849313449,
         "sigma_group": 0.05
       }
     ]
@@ -34,17 +34,17 @@
     "converged": 6,
     "description": "Individual-level study > individual recovery (16 groups x 4 subjects, closed-form one-compartment kernel): fit_trust_region_group_experimental against the naive control (no group block at all) on the *same* data. The naive control has nowhere for the group-level variance to go but the subject-level one.",
     "fit_group": {
-      "cl_median": 5.27800156408928,
-      "cl_relative_error": 0.055600312817855976,
-      "group_variance_median": 0.13553978423235377,
-      "group_variance_relative_error": 0.5059976025817087,
-      "subject_variance_median": 0.0457883532070516,
-      "subject_variance_relative_error": 0.14470883017629002
+      "cl_median": 5.278001564087205,
+      "cl_relative_error": 0.055600312817441024,
+      "group_variance_median": 0.1355397842321745,
+      "group_variance_relative_error": 0.5059976025797167,
+      "subject_variance_median": 0.045788353207048375,
+      "subject_variance_relative_error": 0.14470883017620936
     },
     "fits": 6,
     "naive_control": {
-      "subject_variance_median": 0.17639895763844984,
-      "subject_variance_relative_error": 3.4099739409612457
+      "subject_variance_median": 0.1763989577890837,
+      "subject_variance_relative_error": 3.4099739447270925
     },
     "truth": {
       "cl": 5.0,
@@ -57,37 +57,37 @@
     "fits": [
       {
         "converged": false,
-        "final_gradient_norm": 0.0006903010579496437,
-        "ic50": 60.8697695929906,
-        "ic50_relative_error": 0.014496159883176674,
-        "kout": 0.36246313488742277,
-        "kout_relative_error": 0.03560895682120797,
+        "final_gradient_norm": 0.0006903004552631488,
+        "ic50": 60.86976959298568,
+        "ic50_relative_error": 0.014496159883094724,
+        "kout": 0.3624631348874882,
+        "kout_relative_error": 0.03560895682139496,
         "label": "fit-group (trial-nested, bounded at 10 iterations)",
-        "omega_r0_relative_error": 0.020040217941621474,
-        "omega_r0_variance": 0.023410846039913787,
-        "omega_trial_relative_error": -0.15378499971216278,
-        "omega_trial_variance": 0.007160798267121444,
-        "r0": 98.78021750045684,
-        "r0_relative_error": -0.012197824995431573,
-        "sigma_add": 12.08846654609857,
-        "sigma_add_relative_error": 0.007372212174880784
+        "omega_r0_relative_error": 0.020040217930936688,
+        "omega_r0_variance": 0.023410846039423335,
+        "omega_trial_relative_error": -0.15378499973450005,
+        "omega_trial_variance": 0.007160798266743402,
+        "r0": 98.78021750044842,
+        "r0_relative_error": -0.012197824995515845,
+        "sigma_add": 12.088466546098466,
+        "sigma_add_relative_error": 0.007372212174872199
       },
       {
         "converged": false,
-        "final_gradient_norm": 2.868124090441813,
-        "ic50": 68.91847445554632,
-        "ic50_relative_error": 0.14864124092577194,
-        "kout": 0.5031478454552785,
-        "kout_relative_error": 0.4375652727293671,
+        "final_gradient_norm": 3.5595290245038456,
+        "ic50": 67.66292641869445,
+        "ic50_relative_error": 0.12771544031157422,
+        "kout": 0.5197754965907642,
+        "kout_relative_error": 0.4850728474021834,
         "label": "naive collapsed-trial control",
-        "omega_r0_relative_error": 0.07004131466048799,
-        "omega_r0_variance": 0.025762239339307772,
+        "omega_r0_relative_error": -0.24853690842961584,
+        "omega_r0_variance": 0.012705677504831689,
         "omega_trial_relative_error": null,
         "omega_trial_variance": null,
-        "r0": 97.188605705366,
-        "r0_relative_error": -0.02811394294633999,
-        "sigma_add": 13.173466017797475,
-        "sigma_add_relative_error": 0.09778883481645624
+        "r0": 96.00118084497814,
+        "r0_relative_error": -0.03998819155021863,
+        "sigma_add": 13.412188222189442,
+        "sigma_add_relative_error": 0.1176823518491202
       }
     ],
     "truth": {

@@ -187,7 +187,7 @@ Results (`reports/fit_occasion.json`, `uncertainty_iov_lumped.json`; truth in pa
 | Parameter (truth) | Occasion arm (`fit-occasion`) | `iov_lumped` arm (`fit --optimizer joint-simultaneous`) |
 |---|---|---|
 | CL (5) | 4.9633 (SE 0.0730) | 4.9611 (SE 0.1279) |
-| V (50) | 49.550 (SE 0.680) | 49.568 (SE 1.416) |
+| V (50) | 49.549 (SE 0.680) | 49.568 (SE 1.416) |
 | SIGMA_ADD (0.3) | 0.2790 (SE 0.00836) | 0.2787 (SE 0.00850) |
 | Omega_V (0.04) | 0.02971 (SE 0.00779) | 0.03077 (SE 0.00830) |
 | Shared occasion variance (0.05) | Pi = 0.06226 (SE 0.01246) | tied Omega = 0.06369 (SE 0.01334) |
@@ -264,7 +264,7 @@ Full run (N=150; Wilson half-width about ±3.5% at p=0.95), mean reported SE (`r
 | Parameter | occasion SE | lumped `expected_block_product` SE (ratio) | lumped `full_observed_laplace_hessian` SE (ratio) |
 |---|---|---|---|
 | CL | 0.07902 | 0.07903 (1.00x) | 0.1211 (1.53x) |
-| V | 0.7369 | 0.7362 (1.00x) | 1.559 (2.12x) |
+| V | 0.737 | 0.7362 (1.00x) | 1.559 (2.12x) |
 | omega_variance[ETA_V] | 0.009626 | 0.009753 (1.01x) | 0.009958 (1.03x) |
 | shared occasion variance | 0.01152 | 0.01123 (0.98x) | 0.01183 (1.03x) |
 | SIGMA_ADD | 0.00895 | 0.008652 (0.97x) | 0.00902 (1.01x) |

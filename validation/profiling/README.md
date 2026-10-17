@@ -172,12 +172,12 @@ $$
 <!-- generated:storage:begin -->
 | `n` | Dense d0-d4 bytes | Packed bytes | Reduction | Owned composite time | Owned multiply/composite allocations |
 |---:|---:|---:|---:|---:|---:|
-| 5 | 6,248 | 1,088 | 5.74x | 0.011 ms | 0 / 0 |
-| 10 | 88,888 | 8,368 | 10.62x | 0.100 ms | 0 / 0 |
-| 13 | 247,528 | 19,664 | 12.59x | 0.189 ms | 0 / 0 |
-| 20 | 1,347,368 | 86,528 | 15.57x | 0.790 ms | 0 / 0 |
-| 32 | 8,659,208 | 475,208 | 18.22x | 1.986 ms | 0 / 0 |
-| 56 | 80,106,440 | 3,913,400 | 20.47x | 13.913 ms | 0 / 0 |
+| 5 | 6,248 | 1,088 | 5.74x | 0.002 ms | 0 / 0 |
+| 10 | 88,888 | 8,368 | 10.62x | 0.019 ms | 0 / 0 |
+| 13 | 247,528 | 19,664 | 12.59x | 0.045 ms | 0 / 0 |
+| 20 | 1,347,368 | 86,528 | 15.57x | 0.381 ms | 0 / 0 |
+| 32 | 8,659,208 | 475,208 | 18.22x | 1.296 ms | 0 / 0 |
+| 56 | 80,106,440 | 3,913,400 | 20.47x | 13.224 ms | 0 / 0 |
 <!-- generated:storage:end -->
 
 Timings are characterization data from this machine, not a portable performance guarantee.

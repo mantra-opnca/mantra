@@ -490,16 +490,16 @@ complete fits); the report from before the layer is kept beside it.
 <!-- generated:layer-agq:begin -->
 | Cell | n | 8 threads before (ms) | After (ms) | Efficiency at 8 before | After | Ceiling of one task per subject |
 |---|---:|---:|---:|---:|---:|---:|
-| q=2 matrix_exponential, 24 subjects | 3 | 11.7 | 7.2 | 50% | 78% | 97% |
-| q=2 matrix_exponential, 24 subjects | 5 | 14.5 | 9.8 | 58% | 82% | 99% |
-| q=2 matrix_exponential, 24 subjects | 9 | 24.9 | 19.0 | 68% | 86% | 98% |
-| q=2 matrix_exponential, 24 subjects | 15 | 49.1 | 43.0 | 78% | 88% | 99% |
-| q=2 matrix_exponential, 96 subjects | 5 | 42.3 | 37.4 | 80% | 89% | 100% |
-| q=2 matrix_exponential, 96 subjects | 9 | 80.4 | 76.0 | 84% | 88% | 100% |
-| q=3 matrix_exponential, 24 subjects | 3 | 17.1 | 13.2 | 63% | 81% | 99% |
-| q=3 matrix_exponential, 24 subjects | 5 | 35.4 | 29.5 | 75% | 89% | 100% |
-| q=2 generic_ode, 24 subjects | 5 | 40.3 | 36.6 | 75% | 80% | 95% |
-| q=2 generic_ode, 24 subjects | 9 | 99.6 | 94.3 | 78% | 80% | 97% |
+| q=2 matrix_exponential, 24 subjects | 3 | 11.7 | 5.7 | 50% | 73% | 95% |
+| q=2 matrix_exponential, 24 subjects | 5 | 14.5 | 8.5 | 58% | 81% | 97% |
+| q=2 matrix_exponential, 24 subjects | 9 | 24.9 | 18.3 | 68% | 85% | 98% |
+| q=2 matrix_exponential, 24 subjects | 15 | 49.1 | 44.9 | 78% | 85% | 99% |
+| q=2 matrix_exponential, 96 subjects | 5 | 42.3 | 32.1 | 80% | 87% | 100% |
+| q=2 matrix_exponential, 96 subjects | 9 | 80.4 | 72.2 | 84% | 88% | 100% |
+| q=3 matrix_exponential, 24 subjects | 3 | 17.1 | 10.7 | 63% | 80% | 100% |
+| q=3 matrix_exponential, 24 subjects | 5 | 35.4 | 29.2 | 75% | 89% | 99% |
+| q=2 generic_ode, 24 subjects | 5 | 40.3 | 8.5 | 75% | 81% | 98% |
+| q=2 generic_ode, 24 subjects | 9 | 99.6 | 18.3 | 78% | 88% | 100% |
 <!-- generated:layer-agq:end -->
 
 ![Adaptive Gauss-Hermite efficiency at 8 threads](assets/execution_layer_agq.svg)
@@ -512,7 +512,7 @@ complete fits); the report from before the layer is kept beside it.
   threads as evenly as each subject's own one-thread gradient time allows (longest first onto the
   least-loaded thread). It is 95% to 100% on every cell, so splitting subjects into quadrature-node
   tasks could recover at most the few points between that ceiling and 100%.
-- **The 11 to 20 points between measured and the ceiling are not explained here.** The machine
+- **The 10 to 23 points between measured and the ceiling are not explained here.** The machine
   delivers 8.0x on 8 threads for pure computation (section 3), and the Laplace closure shows the
   same shortfall at two threads already (finding 1 of section 4). Granularity is ruled out by the
   ceiling; allocation and per-subject plan binding, which stage 2 removes, are candidates and have
@@ -1063,23 +1063,25 @@ One second-order pass of the `one_compartment_linear` forward loop over 7 event 
 
 | Width | Dynamic carrier (us) | Fixed-width carrier (us) | Dynamic / fixed | Carrier a pass of this width runs over | Result |
 |---:|---:|---:|---:|---|---|
-| 1 | 3.32 | 0.87 | 3.83x | fixed-width | identical bits |
-| 2 | 3.89 | 1.15 | 3.38x | fixed-width | identical bits |
-| 3 | 4.36 | 1.57 | 2.77x | fixed-width | identical bits |
-| 4 | 5.14 | 2.48 | 2.07x | fixed-width | identical bits |
-| 5 | 5.87 | 3.22 | 1.82x | fixed-width | identical bits |
-| 6 | 7.31 | 4.17 | 1.75x | fixed-width | identical bits |
-| 7 | 7.40 | 5.22 | 1.42x | fixed-width | identical bits |
-| 8 | 8.04 | 6.26 | 1.28x | fixed-width | identical bits |
-| 9 | 8.23 | 7.42 | 1.11x | fixed-width | identical bits |
-| 10 | 9.27 | 10.69 | 0.87x | dynamic | identical bits |
-| 11 | 10.01 | 10.26 | 0.98x | dynamic | identical bits |
-| 12 | 11.56 | 15.48 | 0.75x | dynamic | identical bits |
-| 14 | 14.30 | 20.19 | 0.71x | dynamic | identical bits |
-| 16 | 17.03 | 26.67 | 0.64x | dynamic | identical bits |
-| 20 | 22.94 | 36.19 | 0.63x | dynamic | identical bits |
-| 24 | 31.40 | 51.23 | 0.61x | dynamic | identical bits |
-| 32 | 51.87 | 92.18 | 0.56x | dynamic | identical bits |
+| 1 | 3.83 | 1.02 | 3.74x | fixed-width | identical bits |
+| 2 | 3.83 | 1.17 | 3.28x | fixed-width | identical bits |
+| 3 | 4.45 | 1.47 | 3.02x | fixed-width | identical bits |
+| 4 | 5.15 | 2.48 | 2.08x | fixed-width | identical bits |
+| 5 | 6.05 | 3.32 | 1.82x | fixed-width | identical bits |
+| 6 | 7.61 | 4.26 | 1.79x | fixed-width | identical bits |
+| 7 | 7.91 | 4.80 | 1.65x | fixed-width | identical bits |
+| 8 | 8.75 | 6.14 | 1.43x | fixed-width | identical bits |
+| 9 | 9.45 | 6.80 | 1.39x | fixed-width | identical bits |
+| 10 | 10.72 | 10.32 | 1.04x | dynamic | identical bits |
+| 11 | 11.43 | 10.13 | 1.13x | dynamic | identical bits |
+| 12 | 13.34 | 15.34 | 0.87x | dynamic | identical bits |
+| 14 | 16.43 | 20.28 | 0.81x | dynamic | identical bits |
+| 16 | 19.02 | 26.45 | 0.72x | dynamic | identical bits |
+| 20 | 26.32 | 39.04 | 0.67x | dynamic | identical bits |
+| 24 | 34.87 | 50.75 | 0.69x | dynamic | identical bits |
+| 32 | 56.28 | 93.17 | 0.60x | dynamic | identical bits |
+
+The fixed-width carrier is the faster one at every width up to the limit (9) and first loses at width 12. Widths 10, 11 lie between: no fixed-width carrier is instantiated there although it would still be faster, so the limit sits below the measured crossover (the results are bit for bit the same either way).
 <!-- generated:carrier-width:end -->
 
 ![One kernel pass over the two carriers, by width](assets/execution_carrier_width.svg)

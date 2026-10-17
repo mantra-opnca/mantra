@@ -27,27 +27,27 @@
       "dim_omega": 6,
       "implicit_adjoint_over_full_wall_time_ratio_by_optimizer": [
         {
-          "implicit_adjoint_over_full_wall_time_ratio": 0.46727402845392885,
+          "implicit_adjoint_over_full_wall_time_ratio": 0.4634442254216653,
           "optimizer": "bfgs"
         },
         {
-          "implicit_adjoint_over_full_wall_time_ratio": 0.5214116578347568,
+          "implicit_adjoint_over_full_wall_time_ratio": 0.5139647344944791,
           "optimizer": "euclidean"
         },
         {
-          "implicit_adjoint_over_full_wall_time_ratio": 0.6807335520856429,
+          "implicit_adjoint_over_full_wall_time_ratio": 0.6831373890417863,
           "optimizer": "fisher"
         },
         {
-          "implicit_adjoint_over_full_wall_time_ratio": 0.33576895045807653,
+          "implicit_adjoint_over_full_wall_time_ratio": 0.3272894724972219,
           "optimizer": "lbfgs"
         },
         {
-          "implicit_adjoint_over_full_wall_time_ratio": 1.125423903217492,
+          "implicit_adjoint_over_full_wall_time_ratio": 1.1287726235844417,
           "optimizer": "natural-gradient"
         },
         {
-          "implicit_adjoint_over_full_wall_time_ratio": 0.5689853567153681,
+          "implicit_adjoint_over_full_wall_time_ratio": 0.5615832153962154,
           "optimizer": "rbfgs"
         }
       ],
@@ -74,12 +74,12 @@
           },
           "status": "max_iterations",
           "stop_reason": "iteration_budget_exhausted",
-          "wall_clock_ms": 898.654125,
+          "wall_clock_ms": 894.459333,
           "memory": {
             "baseline_live_bytes": 189697,
             "metric": "rust_global_allocator_live_bytes",
-            "peak_incremental_bytes": 4719153,
-            "peak_live_bytes": 4908850
+            "peak_incremental_bytes": 4675607,
+            "peak_live_bytes": 4865304
           }
         },
         {
@@ -103,12 +103,12 @@
           },
           "status": "max_iterations",
           "stop_reason": "iteration_budget_exhausted",
-          "wall_clock_ms": 1011.366833,
+          "wall_clock_ms": 1009.6412079999999,
           "memory": {
             "baseline_live_bytes": 3419713,
             "metric": "rust_global_allocator_live_bytes",
-            "peak_incremental_bytes": 1476396,
-            "peak_live_bytes": 4896109
+            "peak_incremental_bytes": 1472570,
+            "peak_live_bytes": 4892283
           }
         },
         {
@@ -132,12 +132,12 @@
           },
           "status": "max_iterations",
           "stop_reason": "iteration_budget_exhausted",
-          "wall_clock_ms": 1615.784541,
+          "wall_clock_ms": 1621.4511659999998,
           "memory": {
             "baseline_live_bytes": 3448545,
             "metric": "rust_global_allocator_live_bytes",
-            "peak_incremental_bytes": 1505978,
-            "peak_live_bytes": 4954523
+            "peak_incremental_bytes": 1459174,
+            "peak_live_bytes": 4907719
           }
         },
         {
@@ -161,12 +161,12 @@
           },
           "status": "max_iterations",
           "stop_reason": "iteration_budget_exhausted",
-          "wall_clock_ms": 1099.91875,
+          "wall_clock_ms": 1107.673916,
           "memory": {
             "baseline_live_bytes": 3456336,
             "metric": "rust_global_allocator_live_bytes",
-            "peak_incremental_bytes": 343267,
-            "peak_live_bytes": 3799603
+            "peak_incremental_bytes": 322628,
+            "peak_live_bytes": 3778964
           }
         },
         {
@@ -190,12 +190,12 @@
           },
           "status": "max_iterations",
           "stop_reason": "iteration_budget_exhausted",
-          "wall_clock_ms": 1129.2193340000001,
+          "wall_clock_ms": 1120.3086250000001,
           "memory": {
             "baseline_live_bytes": 2538993,
             "metric": "rust_global_allocator_live_bytes",
-            "peak_incremental_bytes": 2434819,
-            "peak_live_bytes": 4973812
+            "peak_incremental_bytes": 2453671,
+            "peak_live_bytes": 4992664
           }
         },
         {
@@ -219,12 +219,12 @@
           },
           "status": "max_iterations",
           "stop_reason": "iteration_budget_exhausted",
-          "wall_clock_ms": 588.788125,
+          "wall_clock_ms": 575.799125,
           "memory": {
             "baseline_live_bytes": 3464523,
             "metric": "rust_global_allocator_live_bytes",
-            "peak_incremental_bytes": 448746,
-            "peak_live_bytes": 3913269
+            "peak_incremental_bytes": 428113,
+            "peak_live_bytes": 3892636
           }
         },
         {
@@ -248,12 +248,12 @@
           },
           "status": "converged",
           "stop_reason": "gradient_or_objective_tolerance_met",
-          "wall_clock_ms": 318.207375,
+          "wall_clock_ms": 316.776792,
           "memory": {
             "baseline_live_bytes": 2546980,
             "metric": "rust_global_allocator_live_bytes",
-            "peak_incremental_bytes": 2495027,
-            "peak_live_bytes": 5042007
+            "peak_incremental_bytes": 2474219,
+            "peak_live_bytes": 5021199
           }
         },
         {
@@ -277,12 +277,12 @@
           },
           "status": "converged",
           "stop_reason": "gradient_or_objective_tolerance_met",
-          "wall_clock_ms": 148.690042,
+          "wall_clock_ms": 146.80837499999998,
           "memory": {
             "baseline_live_bytes": 3472412,
             "metric": "rust_global_allocator_live_bytes",
-            "peak_incremental_bytes": 417828,
-            "peak_live_bytes": 3890240
+            "peak_incremental_bytes": 436274,
+            "peak_live_bytes": 3908686
           }
         },
         {
@@ -306,12 +306,12 @@
           },
           "status": "converged",
           "stop_reason": "gradient_or_objective_tolerance_met",
-          "wall_clock_ms": 732.9423750000001,
+          "wall_clock_ms": 731.617,
           "memory": {
             "baseline_live_bytes": 2554753,
             "metric": "rust_global_allocator_live_bytes",
-            "peak_incremental_bytes": 2499497,
-            "peak_live_bytes": 5054250
+            "peak_incremental_bytes": 2500247,
+            "peak_live_bytes": 5055000
           }
         },
         {
@@ -335,12 +335,12 @@
           },
           "status": "converged",
           "stop_reason": "gradient_or_objective_tolerance_met",
-          "wall_clock_ms": 246.099292,
+          "wall_clock_ms": 239.45054199999998,
           "memory": {
             "baseline_live_bytes": 3480388,
             "metric": "rust_global_allocator_live_bytes",
-            "peak_incremental_bytes": 430923,
-            "peak_live_bytes": 3911311
+            "peak_incremental_bytes": 426132,
+            "peak_live_bytes": 3906520
           }
         },
         {
@@ -364,12 +364,12 @@
           },
           "status": "converged",
           "stop_reason": "gradient_or_objective_tolerance_met",
-          "wall_clock_ms": 255.272167,
+          "wall_clock_ms": 256.438916,
           "memory": {
             "baseline_live_bytes": 2562822,
             "metric": "rust_global_allocator_live_bytes",
-            "peak_incremental_bytes": 2435711,
-            "peak_live_bytes": 4998533
+            "peak_incremental_bytes": 2518005,
+            "peak_live_bytes": 5080827
           }
         },
         {
@@ -393,12 +393,12 @@
           },
           "status": "converged",
           "stop_reason": "gradient_or_objective_tolerance_met",
-          "wall_clock_ms": 145.246125,
+          "wall_clock_ms": 144.011791,
           "memory": {
             "baseline_live_bytes": 3488259,
             "metric": "rust_global_allocator_live_bytes",
-            "peak_incremental_bytes": 434565,
-            "peak_live_bytes": 3922824
+            "peak_incremental_bytes": 458278,
+            "peak_live_bytes": 3946537
           }
         },
         {
@@ -412,12 +412,12 @@
           "optimizer": "rtr",
           "status": "converged",
           "stop_reason": "gradient_or_objective_tolerance_met",
-          "wall_clock_ms": 130.878875,
+          "wall_clock_ms": 137.192875,
           "memory": {
             "baseline_live_bytes": 2570605,
             "metric": "rust_global_allocator_live_bytes",
-            "peak_incremental_bytes": 2470599,
-            "peak_live_bytes": 5041204
+            "peak_incremental_bytes": 2406785,
+            "peak_live_bytes": 4977390
           }
         }
       ],
@@ -432,27 +432,27 @@
       "dim_omega": 10,
       "implicit_adjoint_over_full_wall_time_ratio_by_optimizer": [
         {
-          "implicit_adjoint_over_full_wall_time_ratio": 0.26027051647684807,
+          "implicit_adjoint_over_full_wall_time_ratio": 0.2667943912862928,
           "optimizer": "bfgs"
         },
         {
-          "implicit_adjoint_over_full_wall_time_ratio": 0.30332386894710456,
+          "implicit_adjoint_over_full_wall_time_ratio": 0.30897618237164853,
           "optimizer": "euclidean"
         },
         {
-          "implicit_adjoint_over_full_wall_time_ratio": 0.70712776040332,
+          "implicit_adjoint_over_full_wall_time_ratio": 0.7079689128417481,
           "optimizer": "fisher"
         },
         {
-          "implicit_adjoint_over_full_wall_time_ratio": 0.21984754000223988,
+          "implicit_adjoint_over_full_wall_time_ratio": 0.22380197445783323,
           "optimizer": "lbfgs"
         },
         {
-          "implicit_adjoint_over_full_wall_time_ratio": 1.1519204455740908,
+          "implicit_adjoint_over_full_wall_time_ratio": 1.1100546026315095,
           "optimizer": "natural-gradient"
         },
         {
-          "implicit_adjoint_over_full_wall_time_ratio": 0.36647189813141107,
+          "implicit_adjoint_over_full_wall_time_ratio": 0.36438460739186895,
           "optimizer": "rbfgs"
         }
       ],
@@ -481,7 +481,7 @@
           },
           "status": "max_iterations",
           "stop_reason": "iteration_budget_exhausted",
-          "wall_clock_ms": 4317.237917
+          "wall_clock_ms": 4545.124166
         },
         {
           "backend": "implicit-adjoint",
@@ -506,7 +506,7 @@
           },
           "status": "max_iterations",
           "stop_reason": "iteration_budget_exhausted",
-          "wall_clock_ms": 4973.114625
+          "wall_clock_ms": 5045.336
         },
         {
           "backend": "full-implicit-closure",
@@ -531,7 +531,7 @@
           },
           "status": "max_iterations",
           "stop_reason": "iteration_budget_exhausted",
-          "wall_clock_ms": 8425.878958
+          "wall_clock_ms": 8468.150542
         },
         {
           "backend": "implicit-adjoint",
@@ -556,7 +556,7 @@
           },
           "status": "max_iterations",
           "stop_reason": "iteration_budget_exhausted",
-          "wall_clock_ms": 5958.172917
+          "wall_clock_ms": 5995.187333
         },
         {
           "backend": "full-implicit-closure",
@@ -581,7 +581,7 @@
           },
           "status": "max_iterations",
           "stop_reason": "iteration_budget_exhausted",
-          "wall_clock_ms": 3559.916708
+          "wall_clock_ms": 3567.758416
         },
         {
           "backend": "implicit-adjoint",
@@ -606,7 +606,7 @@
           },
           "status": "max_iterations",
           "stop_reason": "iteration_budget_exhausted",
-          "wall_clock_ms": 1079.807709
+          "wall_clock_ms": 1102.352375
         },
         {
           "backend": "full-implicit-closure",
@@ -631,7 +631,7 @@
           },
           "status": "converged",
           "stop_reason": "gradient_or_objective_tolerance_met",
-          "wall_clock_ms": 2546.8615
+          "wall_clock_ms": 2518.572125
         },
         {
           "backend": "implicit-adjoint",
@@ -656,7 +656,7 @@
           },
           "status": "converged",
           "stop_reason": "gradient_or_objective_tolerance_met",
-          "wall_clock_ms": 662.872958
+          "wall_clock_ms": 671.940917
         },
         {
           "backend": "full-implicit-closure",
@@ -681,7 +681,7 @@
           },
           "status": "max_iterations",
           "stop_reason": "iteration_budget_exhausted",
-          "wall_clock_ms": 3199.180291
+          "wall_clock_ms": 3172.643292
         },
         {
           "backend": "implicit-adjoint",
@@ -706,7 +706,7 @@
           },
           "status": "max_iterations",
           "stop_reason": "iteration_budget_exhausted",
-          "wall_clock_ms": 703.331917
+          "wall_clock_ms": 710.043833
         },
         {
           "backend": "full-implicit-closure",
@@ -731,7 +731,7 @@
           },
           "status": "max_iterations",
           "stop_reason": "line_search_stalled",
-          "wall_clock_ms": 821.529
+          "wall_clock_ms": 824.824792
         },
         {
           "backend": "implicit-adjoint",
@@ -756,7 +756,7 @@
           },
           "status": "max_iterations",
           "stop_reason": "line_search_stalled",
-          "wall_clock_ms": 301.067292
+          "wall_clock_ms": 300.553458
         },
         {
           "backend": "full-implicit-closure",
@@ -769,7 +769,7 @@
           "optimizer": "rtr",
           "status": "converged",
           "stop_reason": "gradient_or_objective_tolerance_met",
-          "wall_clock_ms": 1250.0631250000001
+          "wall_clock_ms": 1243.1205
         }
       ],
       "p_fixed": 7,

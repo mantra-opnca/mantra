@@ -1,5 +1,10 @@
 {
  "recipes": {
+  "adapter-check": {
+   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "reports": [],
+   "seconds": 8.5
+  },
   "adapter-commutability": {
    "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
    "reports": [
@@ -8,18 +13,18 @@
    "seconds": 5.7
   },
   "adjoint-gradient-backend-benchmark": {
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "head": "33c8d747c8aeb1dca25f1c22ee64bf497bcc33be",
    "reports": [
     "validation/adjoint_laplace/reports/gradient_backend_optimizer_scaling_benchmark.json"
    ],
-   "seconds": 110.9
+   "seconds": 7.0
   },
   "adjoint-gradient-backend-scaling-round2": {
-   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "head": "33c8d747c8aeb1dca25f1c22ee64bf497bcc33be",
    "reports": [
     "validation/adjoint_laplace/reports/gradient_backend_optimizer_scaling_round2.json"
    ],
-   "seconds": 288.0
+   "seconds": 59.1
   },
   "adjoint-laplace-benchmark-full": {
    "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
@@ -163,6 +168,13 @@
    ],
    "seconds": 291.6
   },
+  "cli-progress": {
+   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "reports": [
+    "validation/cli_progress/reports/cli_progress.json"
+   ],
+   "seconds": 142.0
+  },
   "closure-step-size-grids-full": {
    "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
    "reports": [
@@ -249,6 +261,13 @@
     "validation/damped_newton_exchangeable_decoys_spike/reports/spike.json"
    ],
    "seconds": 70.7
+  },
+  "damped-newton-high-omega-spike": {
+   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "reports": [
+    "validation/damped_newton_high_omega_spike/reports/spike_post_fix.json"
+   ],
+   "seconds": 2.4
   },
   "decision": {
    "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
@@ -442,6 +461,13 @@
    ],
    "seconds": 359.6
   },
+  "execution-carrier-width": {
+   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "reports": [
+    "validation/execution/reports/execution_carrier_width.json"
+   ],
+   "seconds": 419.1
+  },
   "explore": {
    "head": "15f349af55f9f8e7624ef962a6d1aead7bf3c2fb",
    "reports": [
@@ -480,6 +506,13 @@
     "validation/ferx/reports/ferx_simulate_ode_check.json"
    ],
    "seconds": 114.6
+  },
+  "ferx-efficiency": {
+   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "reports": [
+    "validation/ferx/reports/efficiency.json"
+   ],
+   "seconds": 33.2
   },
   "ferx-fixed-point": {
    "head": "15f349af55f9f8e7624ef962a6d1aead7bf3c2fb",
@@ -556,6 +589,14 @@
    "reports": [],
    "seconds": 2.2
   },
+  "generic-ode-affine-benchmark": {
+   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "reports": [
+    "validation/generic_ode_affine/reports/affine_survey.json",
+    "validation/generic_ode_affine/reports/benchmark.json"
+   ],
+   "seconds": 114.8
+  },
   "generic-ode-deriv-atol-oracle": {
    "head": "18ba1d57202cba18e663e76a7e16833f81bc0431",
    "reports": [
@@ -570,6 +611,43 @@
    ],
    "seconds": 97.5
   },
+  "generic-ode-mode-accuracy": {
+   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "reports": [
+    "validation/generic_ode_stepper_default/reports/mode_accuracy.json"
+   ],
+   "seconds": 15.9
+  },
+  "generic-ode-stepper-default-report": {
+   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "reports": [],
+   "seconds": 3.2
+  },
+  "generic-ode-stepper-fit-cost": {
+   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "reports": [
+    "validation/generic_ode_stepper_default/reports/stepper_fit_cost.json"
+   ],
+   "seconds": 118.5
+  },
+  "geometric-uncertainty-full": {
+   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "reports": [
+    "validation/geometric_uncertainty/reports/draws.json",
+    "validation/geometric_uncertainty/reports/external_oracle.json",
+    "validation/geometric_uncertainty/reports/mixed_domain_fit.json",
+    "validation/geometric_uncertainty/reports/positive_fit.json",
+    "validation/geometric_uncertainty/reports/positive_observed_affine.json"
+   ],
+   "seconds": 143.9
+  },
+  "group-hub-mbma-recovery-full": {
+   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "reports": [
+    "validation/nested_random_effects/reports/group_hub_mbma_recovery_evidence_full.json"
+   ],
+   "seconds": 126.0
+  },
   "group-metric-profile": {
    "head": "0a3196326ac9095dac10d80c8b08b9f6c8557221",
    "reports": [
@@ -577,12 +655,137 @@
    ],
    "seconds": 69.1
   },
+  "group-occasion-recovery-full": {
+   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "reports": [
+    "validation/nested_random_effects/reports/group_occasion_recovery_evidence_full.json"
+   ],
+   "seconds": 115.1
+  },
+  "group-uncertainty-full": {
+   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "reports": [
+    "validation/group_uncertainty/reports/group_uncertainty_monte_carlo.json",
+    "validation/group_uncertainty/reports/group_uncertainty_round_trip.json"
+   ],
+   "seconds": 81.4
+  },
+  "hidden-markov-evidence-full": {
+   "head": "3354b236ba57a7aec51d3f955a41ad8b998f870f",
+   "reports": [
+    "validation/hidden_markov_likelihoods/reports/evidence.json",
+    "validation/hidden_markov_likelihoods/reports/seizure_chain_states.json"
+   ],
+   "seconds": 452.3
+  },
+  "higher-order-dual-scaling": {
+   "head": "3354b236ba57a7aec51d3f955a41ad8b998f870f",
+   "reports": [
+    "validation/profiling/reports/higher_order_dual_scaling.json"
+   ],
+   "seconds": 1.6
+  },
+  "identifiability-design": {
+   "head": "13b10a03cfe9c681e7bbccebd0ed00a9242bd7b7",
+   "reports": [
+    "validation/identifiability_design/evidence_index.json",
+    "validation/identifiability_design/reports/amount.report.json",
+    "validation/identifiability_design/reports/amount_ensemble.report.json",
+    "validation/identifiability_design/reports/amount_probe.report.json",
+    "validation/identifiability_design/reports/oracle.json",
+    "validation/identifiability_design/reports/oral_early_two.report.json",
+    "validation/identifiability_design/reports/oral_ensemble.report.json",
+    "validation/identifiability_design/reports/oral_flip_flop.report.json",
+    "validation/identifiability_design/reports/oral_flip_flop_lm.report.json",
+    "validation/identifiability_design/reports/oral_late_only.report.json",
+    "validation/identifiability_design/reports/oral_monte_carlo.report.json",
+    "validation/identifiability_design/reports/oral_proportional.report.json",
+    "validation/identifiability_design/reports/oral_rich.report.json",
+    "validation/identifiability_design/reports/oral_sampling_2_6_12.report.json",
+    "validation/identifiability_design/reports/oral_single_time.report.json",
+    "validation/identifiability_design/reports/oral_special_point.report.json",
+    "validation/identifiability_design/reports/pm_post_fit.report.json",
+    "validation/identifiability_design/reports/pm_pre_fit.report.json",
+    "validation/identifiability_design/reports/two_compartment_probe.report.json",
+    "validation/identifiability_design/reports/two_compartment_probe_lm.report.json"
+   ],
+   "seconds": 26.5
+  },
   "ift-predictor-spike": {
    "head": "dfb8ffab270688b08336d26b9bfd3e6546644297",
    "reports": [
     "validation/ift_predictor_spike/reports/eta_predictor_spike.json"
    ],
    "seconds": 114.1
+  },
+  "iov-fit-occasion-spike": {
+   "head": "3354b236ba57a7aec51d3f955a41ad8b998f870f",
+   "reports": [
+    "validation/iov/reports/fit_occasion_spike.json"
+   ],
+   "seconds": 2.2
+  },
+  "iov-large-scale-ka-full": {
+   "head": "3354b236ba57a7aec51d3f955a41ad8b998f870f",
+   "reports": [
+    "validation/iov/reports/large_scale_ka_full.json"
+   ],
+   "seconds": 70.3
+  },
+  "iov-lumped-eta": {
+   "head": "3354b236ba57a7aec51d3f955a41ad8b998f870f",
+   "reports": [
+    "validation/iov_lumped_eta/reports/fit_iov_lumped.json",
+    "validation/iov_lumped_eta/reports/fit_iov_lumped_rtr.json",
+    "validation/iov_lumped_eta/reports/fit_occasion.json",
+    "validation/iov_lumped_eta/reports/uncertainty_iov_lumped.json",
+    "validation/iov_lumped_eta/reports/uncertainty_iov_lumped_expected_block_product.json"
+   ],
+   "seconds": 6.6
+  },
+  "iov-lumped-uncertainty-comparison": {
+   "head": "33c8d747c8aeb1dca25f1c22ee64bf497bcc33be",
+   "reports": [
+    "validation/iov_lumped_eta/reports/uncertainty_comparison_full.json",
+    "validation/iov_lumped_eta/reports/uncertainty_comparison_verification_full.json"
+   ],
+   "seconds": 102.4
+  },
+  "iov-lumped-uncertainty-comparison-smoke": {
+   "head": "3354b236ba57a7aec51d3f955a41ad8b998f870f",
+   "reports": [
+    "validation/iov_lumped_eta/reports/uncertainty_comparison_smoke.json",
+    "validation/iov_lumped_eta/reports/uncertainty_comparison_verification_smoke.json"
+   ],
+   "seconds": 15.1
+  },
+  "iov-shrinkage-cohort": {
+   "head": "33c8d747c8aeb1dca25f1c22ee64bf497bcc33be",
+   "reports": [
+    "validation/iov/reports/shrinkage_cohort.json"
+   ],
+   "seconds": 21.5
+  },
+  "iov-shrinkage-full": {
+   "head": "3354b236ba57a7aec51d3f955a41ad8b998f870f",
+   "reports": [
+    "validation/iov/reports/shrinkage_full.json"
+   ],
+   "seconds": 2.5
+  },
+  "iov-variance-components-cohort": {
+   "head": "33c8d747c8aeb1dca25f1c22ee64bf497bcc33be",
+   "reports": [
+    "validation/iov/reports/variance_components_cohort.json"
+   ],
+   "seconds": 214.5
+  },
+  "iov-variance-components-full": {
+   "head": "3354b236ba57a7aec51d3f955a41ad8b998f870f",
+   "reports": [
+    "validation/iov/reports/variance_components_full.json"
+   ],
+   "seconds": 294.0
   },
   "joint-step-diagnostics": {
    "head": "78c7a047a7a33307dcbc7c410a445c4e4948ea33",

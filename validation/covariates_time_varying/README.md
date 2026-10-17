@@ -40,7 +40,7 @@ same hand-derived piecewise closed form the spike used
 |---|---:|
 | `one_compartment_linear` | 3.5e-15 |
 | `mammillary_linear` (negligible second peripheral) | 1.2e-09 |
-| `generic_ode` (diffsol, adaptive step) | 5.7e-07 |
+| `generic_ode` (affine in its state: matrix-exponential backend, issue #139) | 4.9e-15 |
 <!-- oracle:end -->
 
 <!-- naive-error:start -->
@@ -161,7 +161,7 @@ exactly (panel D). A `smooth` scenario, run against *the exact same, unmodified*
 `oracle_series.events.json` Stage 2's own oracle uses — only the model's own declared `imputation`
 differs — matches the exact power-linear closed form (derived in `generate_fixture.py`'s
 `value_at_smooth`, not a numerically-integrated approximation) to `2.3e-3` relative error for
-`one_compartment_linear`'s event-resampled approximation and `1.3e-9` for `generic_ode`'s true
+`one_compartment_linear`'s event-resampled approximation and `1.8e-9` for `generic_ode`'s true
 continuous evaluation — 6 orders of magnitude tighter, quantifying exactly what the closed-form
 kernels' approximation costs (panel C). Panel B/B2 overlay the identical event document read by the
 `step_forward`-default model instead (Stage 2's own curve): the naive step misspecifies the
@@ -175,9 +175,9 @@ entirely to the model's own declared imputation.
 `linear` default, checked against its own independent closed-form oracle (`value_at_smooth_log`,
 derived from the observation that a geometrically-interpolated covariate makes `k(t) = (CL/V)*(WT(t)/70)^theta`
 a pure exponential of time, not the power-of-a-linear-function form `linear`'s own oracle needs):
-`2.3e-3` relative error for `one_compartment_linear`'s event-resampled approximation and `1.3e-8` for
+`2.3e-3` relative error for `one_compartment_linear`'s event-resampled approximation and `1.8e-9` for
 `generic_ode`'s true continuous evaluation — a similarly many-orders-of-magnitude gap to `linear`'s
-own (`2.3e-3` vs. `1.3e-9`), confirming the approximation cost is a property of the closed-form
+own (`2.3e-3` vs. `1.8e-9`), confirming the approximation cost is a property of the closed-form
 kernel, not the curve shape.
 Panel B2 overlays the `log`-curve oracle against the `linear`-curve oracle directly: the two curves
 diverge by up to `0.11%` between the shared endpoints (t=0, t=T_BREAK) — nonzero and structurally
@@ -223,12 +223,8 @@ prediction convention rather than concentration) and evaluated end to end via
 `mantra evaluate-population` under `RuntimePolicy::default()` — i.e. `DampedNewton`, exactly the
 driver this issue fixes, computing each subject's conditional mode *and* the Laplace
 log-determinant's Hessian. Before issue #215 this failed outright at the first subject
-(`Unsupported`); afterward, all 60 of 60 subjects evaluate, 54 clear the strict `1e-5` gradient-norm
-convergence tolerance outright and the remaining 6 (the report's `failed_subjects`, status `unconverged`) plateau at a gradient norm of
-`1.4e-5`–`1.8e-3` (iterations 24–37, well under the 200-iteration budget) — the same "eta/objective have already
-stopped moving at floating-point precision but the formal tolerance takes longer to clear" creep
-`RuntimePolicy::default()`'s own doc comment already documents as a known, benign optimizer
-characteristic, not a new defect. A perturbed-start `mantra fit` *recovery* check — the gap issue
+(`Unsupported`); afterward, all 60 of 60 subjects evaluate and every one clears the strict `1e-5` gradient-norm
+convergence tolerance (status `converged`, `failed_subjects` 0). A perturbed-start `mantra fit` *recovery* check — the gap issue
 #217 closed — follows it; see "What this does and does not cover" below.
 <!-- stage4-evaluation:end -->
 

@@ -477,7 +477,7 @@ The naive control has nowhere for the group-level variance to go but the subject
 
 ### The exact control: a model linear in eta and kappa_group
 
-`dA/dt = RATE + ETA_RATE + KAPPA_GROUP` (a `generic_ode` ramp, additive error, the group-hub sibling of issue #52/axis 2's own `linear_control`/`linear_ramp_period_plan`) makes the marginal likelihood exactly Gaussian regardless of dimension, so the production group-hub population value (`population_group_laplace_nll_closure`) must equal the independent dense Gaussian marginal (`mantra_reference::marginal_likelihood::reference_gaussian_marginal_loglik`, factored by Gaussian elimination with partial pivoting, algorithmically independent of the production Cholesky-based Laplace path). Over 3 `(omega, sigma_group)` points the production value matches to 2.5e-12 nats, and the hand-built design matrix used to build the oracle's `Z`/`G` inputs matches the kernel's own sensitivities to 3.7e-13.
+`dA/dt = RATE + ETA_RATE + KAPPA_GROUP` (a `generic_ode` ramp, additive error, the group-hub sibling of issue #52/axis 2's own `linear_control`/`linear_ramp_period_plan`) makes the marginal likelihood exactly Gaussian regardless of dimension, so the production group-hub population value (`population_group_laplace_nll_closure`) must equal the independent dense Gaussian marginal (`mantra_reference::marginal_likelihood::reference_gaussian_marginal_loglik`, factored by Gaussian elimination with partial pivoting, algorithmically independent of the production Cholesky-based Laplace path). Over 3 `(omega, sigma_group)` points the production value matches to 1.9e-12 nats, and the hand-built design matrix used to build the oracle's `Z`/`G` inputs matches the kernel's own sensitivities to 0.
 
 ### Secondary evidence: the real MBMA trial-nested aggregate-data case (not run to convergence)
 
@@ -486,7 +486,7 @@ The real MBMA trial-nested worked example (`biomarker_meta_analysis.trial_nested
 | model | $R_0$ (truth 100) | rel. err | $\sigma_{add}$ (truth 12) | rel. err | $\omega_{trial}$ | converged | final ‖grad‖ |
 |---|--:|--:|--:|--:|--:|:-:|--:|
 | `fit-group (trial-nested, bounded at 10 iterations)` | 98.78 | -1.2% | 12.088 | +0.7% | 0.085 | no | 0.001 |
-| `naive collapsed-trial control` | 97.19 | -2.8% | 13.173 | +9.8% | n/a (no group block) | no | 2.868 |
+| `naive collapsed-trial control` | 96.00 | -4.0% | 13.412 | +11.8% | n/a (no group block) | no | 3.560 |
 
 <!-- group-hub-evidence:end -->
 
@@ -512,11 +512,11 @@ The naive control has nowhere for the group-level variance to go but the subject
 
 ### The exact control: a model linear in eta, kappa_occasion, and kappa_group
 
-`dA/dt = RATE + ETA_RATE + KAPPA_OCC + KAPPA_GROUP` (a `generic_ode` ramp, additive error, the group+occasion sibling of `support/group_hub_recovery.rs`'s own `group_linear_ramp_plan`, one random-effect tier deeper) makes the marginal likelihood exactly Gaussian regardless of dimension, so the production group+occasion population value (`population_group_occasion_laplace_nll_closure`) must equal the independent dense Gaussian marginal (`mantra_reference::marginal_likelihood::reference_gaussian_marginal_loglik`, factored by Gaussian elimination with partial pivoting, algorithmically independent of the production Cholesky-based Laplace path). Over 3 `(omega, pi, sigma_group)` points the production value matches to 2.0e-12 nats, and the hand-built `eta`/`kappa_group` design-matrix columns match the kernel's own sensitivities to 3.7e-13.
+`dA/dt = RATE + ETA_RATE + KAPPA_OCC + KAPPA_GROUP` (a `generic_ode` ramp, additive error, the group+occasion sibling of `support/group_hub_recovery.rs`'s own `group_linear_ramp_plan`, one random-effect tier deeper) makes the marginal likelihood exactly Gaussian regardless of dimension, so the production group+occasion population value (`population_group_occasion_laplace_nll_closure`) must equal the independent dense Gaussian marginal (`mantra_reference::marginal_likelihood::reference_gaussian_marginal_loglik`, factored by Gaussian elimination with partial pivoting, algorithmically independent of the production Cholesky-based Laplace path). Over 3 `(omega, pi, sigma_group)` points the production value matches to 6.3e-13 nats, and the hand-built `eta`/`kappa_group` design-matrix columns match the kernel's own sensitivities to 3.7e-13.
 
 ### Phase C-xiv evidence: the group+occasion+period *triple* exact control
 
-`dA/dt = RATE + ETA_RATE + KAPPA_OCC + KAPPA_PERIOD + KAPPA_GROUP` (a `generic_ode` ramp, additive error, a `Period` block nested inside the `Occasion` block, `nested_period_recovery.rs`'s own convention) extends the exact control one random-effect tier deeper still, resolving the gap `group_occasion_information.rs`'s own module doc used to name (the `Rho`/period-tier sandwich previously exercised by dimension only, never a real three-tier scenario). Over 3 `(omega, pi, rho, sigma_group)` points the production value matches to 2.6e-12 nats, and the hand-built design-matrix columns (including the new period ones) match the kernel's own sensitivities to 3.7e-13.
+`dA/dt = RATE + ETA_RATE + KAPPA_OCC + KAPPA_PERIOD + KAPPA_GROUP` (a `generic_ode` ramp, additive error, a `Period` block nested inside the `Occasion` block, `nested_period_recovery.rs`'s own convention) extends the exact control one random-effect tier deeper still, resolving the gap `group_occasion_information.rs`'s own module doc used to name (the `Rho`/period-tier sandwich previously exercised by dimension only, never a real three-tier scenario). Over 3 `(omega, pi, rho, sigma_group)` points the production value matches to 1.3e-12 nats, and the hand-built design-matrix columns (including the new period ones) match the kernel's own sensitivities to 3.7e-13.
 
 ### Phase C-xvi evidence: the group+occasion+period triple's own recovery, beyond the exact control
 

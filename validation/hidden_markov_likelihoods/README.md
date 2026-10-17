@@ -107,11 +107,11 @@ cargo run -p mantra-cli -- information --kind monte_carlo_expected_fim validatio
 <!-- cost:start -->
 Every row above except "recovery through the default `Rtr`" is also exercised every commit by
 `crates/*/tests/hidden_markov_*.rs` (part of `just check`). The recovery fits are most of the cost of
-`examples/hidden_markov_evidence.rs` (9 seeds, 50.1 s of fits in `reports/evidence.json`, median
-4.95 s per fit; profiled: almost entirely inside `fit_rtr_with_hessian_action`'s Monte Carlo
+`examples/hidden_markov_evidence.rs` (9 seeds, 15.7 s of fits in `reports/evidence.json`, median
+1.51 s per fit; profiled: almost entirely inside `fit_rtr_with_hessian_action`'s Monte Carlo
 metric assembly, expected since this likelihood has no per-record Fisher weight), so `just validation` no longer
 regenerates this file's evidence/plots inline: run `just hidden-markov-evidence-full` on demand instead. The
-isolated 16-replicate/20-subject assembly takes 0.333 s (`theta.monte_carlo_metric.seconds_per_assembly`) and the 60-replicate/8-subject information-accuracy check 0.549 s. Issue #229 profiled *why* that assembly was expensive:
+isolated 16-replicate/20-subject assembly takes 0.108 s (`theta.monte_carlo_metric.seconds_per_assembly`) and the 60-replicate/8-subject information-accuracy check 0.218 s. Issue #229 profiled *why* that assembly was expensive:
 `monte_carlo_score_information` ran its Monte Carlo replicates as separate, sequential rayon dispatches of only a few
 subjects each, rather than one dispatch across all replicates, so dispatch/join overhead, not the per-subject
 computation itself, dominated wall time (see History). Batching every `monte_carlo_*_score_information` variant's
@@ -191,10 +191,10 @@ The production subject-level forward algorithm scores every case of a committed 
 
 | scenario | grid cases | max rel. error vs scipy | vs Rust oracle | pipeline (all observed / missing+excluded) | transposed-chain control |
 |---|--:|--:|--:|---|--:|
-| `two_state` | 24 | 5.7e-16 | 3.8e-16 | 3.7e-16 / 2.0e-16 | 0.82 |
+| `two_state` | 24 | 5.7e-16 | 3.8e-16 | 1.9e-16 / 2.0e-16 | 0.82 |
 | `three_state_mixed` | 24 | 1.0e-15 | 3.4e-16 | 3.2e-16 / 2.0e-16 | 1.03 |
-| `biomarker` | 24 | 2.3e-16 | 7.8e-16 | 1.7e-16 / 1.1e-16 | 0.14 |
-| `two_state_gap` | 24 | 9.9e-16 | 2.0e-16 | 0.0e+00 / 0.0e+00 | 1.79 |
+| `biomarker` | 24 | 2.3e-16 | 2.3e-16 | 1.7e-16 / 1.1e-16 | 0.14 |
+| `two_state_gap` | 24 | 9.9e-16 | 2.0e-16 | 0.0e+00 / 1.4e-16 | 1.79 |
 
 ### Derivatives
 
@@ -208,7 +208,7 @@ Automatic derivatives of the forward algorithm against finite differences of the
 | `three_state_mixed` | joint fixed, residual and eta (17 coordinates) | gradient 2.2e-10, hessian 3.4e-07 |
 | `two_state` | orders 3 and 4 (10 coordinates, every entry) | fourth_order 1.7e-06, third_order 4.6e-07 |
 | `two_state` | Hessian-vector jet against the contracted Hessian | error 5.2e-15 |
-| `seizure_chain` | generic_ode: two-phase adjoint, directional, eta-theta cross | adjoint 5.0e-06, cross 5.6e-10, directional 1.1e-09 |
+| `seizure_chain` | generic_ode: two-phase adjoint, directional, eta-theta cross | adjoint 5.0e-06, cross 3.2e-09, directional 2.5e-09 |
 
 Limits: value `1e-12`; gradient `1e-07`; Hessian `1e-05`; order 3 `1e-05`; order 4 `0.0001` (finite-difference limited); adjoint `0.0001`.
 
@@ -231,7 +231,7 @@ Score-mean check (`two_state`): worst |z| `1.24` when the scorer is the sampler'
 |---|--:|--:|--:|--:|--:|
 | `two_state` | 5 | 1.1e-16 | 1.1e-16 | 3.2e-15 | 1.4e-14 |
 | `three_state_mixed` | 3 | 1.1e-16 | 2.2e-16 | 8.9e-16 | 3.6e-15 |
-| `biomarker` | 5 | 6.7e-15 | 1.3e-14 | 3.4e-15 | 1.4e-12 |
+| `biomarker` | 5 | 6.7e-15 | 1.3e-14 | 3.4e-15 | 4.6e-14 |
 | `two_state_gap` | 5 | 1.1e-16 | 3.3e-16 | 5.6e-16 | 7.1e-15 |
 
 | scenario | wrong parameter | matched mean, sd, KS | wrong (+shift) mean, sd, KS |
@@ -273,20 +273,20 @@ A hidden-Markov chain with a **state-independent** occasion-level random effect 
 
 | parameter | truth | perturbed start | median fitted | per-seed estimates | median rel. error |
 |---|--:|--:|--:|---|--:|
-| `CL` | 4 | 4.89 | 4.89 | 4.89, 7.28, 3.64 | 22% |
-| `V` | 20 | 24.4 | 21.3 | 21.3, 17.2, 27.1 | 6% |
-| `SHIFT` | 2 | 2.4 | 2.1 | 1.51, 2.38, 2.1 | 5% |
-| `PI` | -0.4 | -0.7 | 0.832 | 0.832, -1.41, 0.869 | 246% |
-| `T_CB` | -1.1 | -0.7 | -0.655 | -0.655, 2.95, -1.02 | 40% |
-| `T_BC` | -0.7 | -1 | -2.49 | -2.49, -15.2, -0.693 | 255% |
+| `CL` | 4 | 4.89 | 3.45 | 3.45, 7.29, 2.37 | 14% |
+| `V` | 20 | 24.4 | 20.4 | 20.4, 17.2, 25.3 | 2% |
+| `SHIFT` | 2 | 2.4 | 2.38 | 0.591, 2.38, 2.38 | 19% |
+| `PI` | -0.4 | -0.7 | 0.161 | 17.5, -1.41, 0.161 | 112% |
+| `T_CB` | -1.1 | -0.7 | -4.9 | -10.5, 2.99, -4.9 | 345% |
+| `T_BC` | -0.7 | -1 | -2.54 | -2.54, -76.7, 0.247 | 263% |
 
-None of the 3 runs met the strict `1e-5` gradient certificate within 40 iterations (a short, thin design: 2 occasions and about 6 scored records per subject), though every run's trust-region objective did not increase from its start; per-seed objectives and iteration counts are in `reports/evidence.json`. The fit's own metric is confirmed Monte Carlo in every run (`metric_is_monte_carlo: True`). Parameter uncertainty (`estimate_occasion_parameter_uncertainty`, the same Monte Carlo estimate read as a dense covariance) returns status `Warning` rather than erroring, on the first seed's fit (13.4 s). The chain-logit instability on this short, thin per-subject design (transition and initial-state parameters estimated from only ~5 transitions per subject) is noted as an open problem alongside the Laplace-approximation caveat below.
+None of the 3 runs met the strict `1e-5` gradient certificate within 40 iterations (a short, thin design: 2 occasions and about 6 scored records per subject), though every run's trust-region objective did not increase from its start; per-seed objectives and iteration counts are in `reports/evidence.json`. The fit's own metric is confirmed Monte Carlo in every run (`metric_is_monte_carlo: True`). Parameter uncertainty (`estimate_occasion_parameter_uncertainty`, the same Monte Carlo estimate read as a dense covariance) returns status `Warning` rather than erroring, on the first seed's fit (1.6 s). The chain-logit instability on this short, thin per-subject design (transition and initial-state parameters estimated from only ~5 transitions per subject) is noted as an open problem alongside the Laplace-approximation caveat below.
 
 ![Generality](assets/hidden-markov-generality.png)
 
 ### Expected information: the Monte Carlo score outer product
 
-On the seizure chain at its true parameters (8 subjects, 60 simulated replicates, 480 subject scores, 0.5 s) the per-subject score outer product `(1/S) sum s s^T` is positive semi-definite and has the same diagonal scale as the mean observed Laplace Hessian of the same replicates (ratio within `3`x; they differ because the Laplace approximation is not exact). The observed curvature is not a usable metric on its own: **95%** of the subject Hessians are not positive definite.
+On the seizure chain at its true parameters (8 subjects, 60 simulated replicates, 480 subject scores, 0.2 s) the per-subject score outer product `(1/S) sum s s^T` is positive semi-definite and has the same diagonal scale as the mean observed Laplace Hessian of the same replicates (ratio within `3`x; they differ because the Laplace approximation is not exact). The observed curvature is not a usable metric on its own: **95%** of the subject Hessians are not positive definite.
 
 | coordinate | Monte Carlo outer product | mean observed Hessian |
 |---|--:|--:|
@@ -314,7 +314,7 @@ Each of 9 datasets simulates 20 subjects for 26 weeks from the true chain (rando
 | `T_BC` | -0.6 | -0.599 | -0.711 to -0.518 | 0.2% |
 | `omega R0` (variance) | 0.09 | 0.0496 | | 45% |
 
-Of 9 fits, 7 met the strict `1e-5` gradient certificate, 2 returned without it (all below a final gradient norm of `8e-04`) and 0 raised an error (seed(s) none: a trial random-effect step drove the ODE baseline negative, so an identity-link Poisson rate left its support). Median wall time per fit `5.0` s. Every median is within 25% of the truth (in units of `max(|truth|, 0.5)`).
+Of 9 fits, 9 met the strict `1e-5` gradient certificate, 0 returned without it (all below a final gradient norm of `0e+00`) and 0 raised an error (seed(s) none: a trial random-effect step drove the ODE baseline negative, so an identity-link Poisson rate left its support). Median wall time per fit `1.5` s. Every median is within 25% of the truth (in units of `max(|truth|, 0.5)`).
 
 
 ### The worked example: simulated data and latent states
@@ -413,17 +413,17 @@ Residual coordinate layout (the chain's `parameter_ids`, emission parameters fir
 
 #### Coordinates and the fitters' metric
 
-The Laplace closure's `theta` is `[fixed_log; residual; omega_log_cholesky; pi]`: 3 fixed, 4 residual and 1 Omega coordinate(s) here (`log_R0`, `log_K`, `log_RINF`, `log_BURST`, `PI`, `T_CB`, `T_BC`, `omega_log_cholesky_0_0`). The fitters' Fisher-type metric is block-diagonal `[fixed | omega | residual]`. With no per-record Fisher weight it is the diagonal blocks of a Monte Carlo score outer product: 16 simulated population replicates of 20 subjects give 320 subject scores and cost `0.33` s per assembly (once per accepted iterate, shared by the three blocks).
+The Laplace closure's `theta` is `[fixed_log; residual; omega_log_cholesky; pi]`: 3 fixed, 4 residual and 1 Omega coordinate(s) here (`log_R0`, `log_K`, `log_RINF`, `log_BURST`, `PI`, `T_CB`, `T_BC`, `omega_log_cholesky_0_0`). The fitters' Fisher-type metric is block-diagonal `[fixed | omega | residual]`. With no per-record Fisher weight it is the diagonal blocks of a Monte Carlo score outer product: 16 simulated population replicates of 20 subjects give 320 subject scores and cost `0.11` s per assembly (once per accepted iterate, shared by the three blocks).
 
 #### Which paths run the chain, and their cost
 
 | path | `hidden_markov_likelihood` (ms) | plain Poisson (ms) | ratio |
 |---|--:|--:|--:|
-| objective value | 0.0847 | 0.0537 | 1.6x |
-| eta gradient + Hessian | 0.229 | 0.156 | 1.5x |
-| joint gradient + Hessian | 1.03 | 0.666 | 1.6x |
-| joint orders 3+4 (dense) | 47.4 | 5.15 | 9.2x |
-| two-phase adjoint gradient | 5.09 | 2.7 | 1.9x |
+| objective value | 0.161 | 0.0701 | 2.3x |
+| eta gradient + Hessian | 0.0776 | 0.0395 | 2.0x |
+| joint gradient + Hessian | 0.189 | 0.134 | 1.4x |
+| joint orders 3+4 (dense) | 4.82 | 0.971 | 5.0x |
+| two-phase adjoint gradient | 2.56 | 2.02 | 1.3x |
 
 Timings are one call on a 26-record `generic_ode` subject on the same baseline (the chain against a plain per-record Poisson); the dense third/fourth-order tensors dominate. The forward recursion itself is linear in the record count and about `K^2` in the state count.
 
