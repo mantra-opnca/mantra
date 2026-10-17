@@ -179,7 +179,16 @@ def finding_4(sweep):
     )
 
 
-def reproducing(sweep):
+def gate_cost(pkpd, mle):
+    """The gate's cost from the wall times its two reports record (`curvature_pkpd_gate.py`)."""
+    recorded = [report.get("wall_seconds") for report in (pkpd, mle)]
+    if any(value is None for value in recorded):
+        return "release run; its wall time is recorded by the next run of the recipe (the committed reports predate it)"
+    total = sum(recorded)
+    return f"{total / 60:.1f} min ({recorded[0]:.0f} s for v1 and {recorded[1]:.0f} s for v2, release, from the reports)"
+
+
+def reproducing(sweep, pkpd, mle):
     seconds = sum(r["seconds"] for r in sweep["monte_carlo"])
     return table(
         ["Evidence", "Command", "Cost"],
@@ -189,7 +198,7 @@ def reproducing(sweep):
             [
                 "PKPD gate (v1 and v2)",
                 "`just curvature-pkpd-gate`",
-                "about 20 min (release; measured once, not regenerated, wall time is not in its reports; producer change pending)",
+                gate_cost(pkpd, mle),
             ],
             [
                 "Monte Carlo replicate sweep",
@@ -224,7 +233,7 @@ def main():
             "finding-2": finding_2(g1),
             "finding-3": finding_3(g2),
             "finding-4": finding_4(sweep),
-            "reproducing": reproducing(sweep),
+            "reproducing": reproducing(sweep, pkpd, mle),
         },
         args.check,
         "python3 validation/scripts/render_curvature_geometry.py",
