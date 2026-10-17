@@ -558,3 +558,590 @@ pub(crate) fn value_term(terms: &[AggregateTerm]) -> Option<&AggregateTerm> {
         .iter()
         .find(|term| matches!(term.observation, AggregateObservationSource::Value))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::CensoringLimits;
+    use serde_json::json;
+
+    fn id(name: &str) -> SemanticId {
+        SemanticId(name.into())
+    }
+
+    fn likelihood(value: serde_json::Value) -> ObservationLikelihood {
+        serde_json::from_value(value).expect("the likelihood document is valid")
+    }
+
+    fn term(
+        name: &str,
+        observation: serde_json::Value,
+        likelihood_document: serde_json::Value,
+        when: Option<serde_json::Value>,
+    ) -> AggregateTerm {
+        let mut document = json!({
+            "id": name,
+            "observation": observation,
+            "likelihood": likelihood_document,
+        });
+        if let Some(guard) = when {
+            document["when"] = guard;
+        }
+        serde_json::from_value(document).expect("the term document is valid")
+    }
+
+    fn value() -> serde_json::Value {
+        json!({"kind": "value"})
+    }
+
+    fn statistic(name: &str) -> serde_json::Value {
+        json!({"kind": "summary", "statistic": name})
+    }
+
+    fn additive() -> serde_json::Value {
+        json!({"kind": "additive_normal", "sigma_add": "S"})
+    }
+
+    fn poisson_on_prediction() -> serde_json::Value {
+        json!({"kind": "distribution", "family": "poisson",
+               "parameters": {"lambda": {"prediction": {}}}})
+    }
+
+    fn evaluate(
+        expression: &Expression,
+        parameters: &[(&str, f64)],
+        prediction: f64,
+        observation: Option<f64>,
+        limits: CensoringLimits,
+    ) -> f64 {
+        let parameters = parameters
+            .iter()
+            .map(|(name, value)| (id(name), *value))
+            .collect();
+        crate::evaluate_likelihood_expression(
+            expression,
+            &BTreeMap::new(),
+            &parameters,
+            prediction,
+            observation,
+            limits,
+        )
+        .expect("the expression evaluates")
+    }
+
+    fn gaussian(variance: f64, prediction: f64, observation: f64) -> f64 {
+        0.5 * ((2.0 * std::f64::consts::PI * variance).ln()
+            + (observation - prediction).powi(2) / variance)
+    }
+
+    /// Variance `V(u)`, its derivative `V'(u)` and the declared parameters of each normal-family
+    /// kind, written from the definitions (the Fisher weight of a normal with a mean-dependent
+    /// variance is `1/V + V'^2 / (2 V^2)`).
+    #[allow(clippy::type_complexity)]
+    fn normal_family() -> Vec<(
+        &'static str,
+        serde_json::Value,
+        Vec<(&'static str, f64)>,
+        fn(f64) -> (f64, f64),
+    )> {
+        vec![
+            (
+                "additive",
+                json!({"kind": "additive_normal", "sigma_add": "A"}),
+                vec![("A", 0.5)],
+                |_| (0.25, 0.0),
+            ),
+            (
+                "proportional",
+                json!({"kind": "proportional_normal", "sigma_prop": "P"}),
+                vec![("P", 0.2)],
+                |u| (0.04 * u * u, 0.08 * u),
+            ),
+            (
+                "combined",
+                json!({"kind": "combined_normal", "sigma_add": "A", "sigma_prop": "P"}),
+                vec![("A", 0.5), ("P", 0.2)],
+                |u| (0.25 + 0.04 * u * u, 0.08 * u),
+            ),
+            (
+                "power",
+                json!({"kind": "power_normal", "sigma_prop": "P", "power": "K"}),
+                vec![("P", 0.2), ("K", 1.5)],
+                |u| {
+                    let v = 0.04 * u.abs().powf(3.0);
+                    (v, 3.0 * v / u)
+                },
+            ),
+            (
+                "combined_sd",
+                json!({"kind": "combined_sd_normal", "sigma_add": "A", "sigma_prop": "P"}),
+                vec![("A", 0.5), ("P", 0.2)],
+                |u| {
+                    let s = 0.5 + 0.2 * u.abs();
+                    (s * s, 2.0 * s * 0.2 * u.signum())
+                },
+            ),
+        ]
+    }
+
+    #[test]
+    fn each_normal_family_term_is_the_gaussian_density_with_its_own_variance_and_weight() {
+        let prediction = 2.0;
+        let observation = 3.1;
+        for (name, document, parameters, variance) in normal_family() {
+            let parts = likelihood_parts(&likelihood(document)).unwrap();
+            let declared: Vec<&str> = parts.parameters.iter().map(|p| p.0.as_str()).collect();
+            let expected: Vec<&str> = parameters.iter().map(|(n, _)| *n).collect();
+            assert_eq!(declared, expected, "{name}: residual parameters in order");
+            let (v, dv) = variance(prediction);
+            let observed = evaluate(
+                &parts.observed_nll,
+                &parameters,
+                prediction,
+                Some(observation),
+                CensoringLimits::NONE,
+            );
+            assert!(
+                (observed - gaussian(v, prediction, observation)).abs() < 1e-12,
+                "{name}: observed {observed}"
+            );
+            // Left censoring below lloq = 1: -ln Phi((lloq - u) / sqrt(V)).
+            let lloq = 1.0;
+            let censored = evaluate(
+                parts.censored_nll.as_ref().expect("the left branch exists"),
+                &parameters,
+                prediction,
+                None,
+                CensoringLimits::new(Some(lloq), None),
+            );
+            let z = (lloq - prediction) / v.sqrt();
+            let phi = 0.5 * (1.0 + libm_erf(z / std::f64::consts::SQRT_2));
+            assert!(
+                (censored + phi.ln()).abs() < 1e-9,
+                "{name}: censored {censored}, expected {}",
+                -phi.ln()
+            );
+            assert!(parts.right_censored_nll.is_none() && parts.interval_censored_nll.is_none());
+            let weight = evaluate(
+                parts.fisher_weight.as_ref().expect("a closed-form weight"),
+                &parameters,
+                prediction,
+                None,
+                CensoringLimits::NONE,
+            );
+            let expected_weight = 1.0 / v + dv * dv / (2.0 * v * v);
+            assert!(
+                (weight - expected_weight).abs() < 1e-10 * expected_weight,
+                "{name}: weight {weight} vs {expected_weight}"
+            );
+            assert_eq!(parts.expected_observation, Some(Expression::Prediction));
+            assert_eq!(
+                parts.expected_information,
+                ExpectedInformationSupport::ClosedForm
+            );
+        }
+    }
+
+    /// The error function by its Maclaurin series, independent of the crate's special functions.
+    fn libm_erf(x: f64) -> f64 {
+        let (mut term, mut sum) = (x, x);
+        for k in 1..80 {
+            term *= -x * x / k as f64;
+            sum += term / (2 * k + 1) as f64;
+        }
+        2.0 / std::f64::consts::PI.sqrt() * sum
+    }
+
+    #[test]
+    fn a_custom_term_without_a_weight_is_closed_form_only_where_it_ignores_the_prediction() {
+        // A density of the statistic alone carries no information about the prediction: weight 0.
+        let free = likelihood(json!({
+            "kind": "custom", "parameters": ["S"],
+            "observed_nll": {"op": "log", "arg": {"op": "fixed", "id": "S"}}}));
+        let parts = likelihood_parts(&free).unwrap();
+        assert_eq!(
+            parts.fisher_weight,
+            Some(Expression::Constant { value: 0.0 })
+        );
+        assert_eq!(
+            parts.expected_information,
+            ExpectedInformationSupport::ClosedForm
+        );
+        // One that reads the prediction and declares no weight is the unit-weight default, with
+        // no weight expression invented for it.
+        let reading = likelihood(json!({
+            "kind": "custom", "parameters": [],
+            "observed_nll": {"op": "prediction"}}));
+        let parts = likelihood_parts(&reading).unwrap();
+        assert_eq!(parts.fisher_weight, None);
+        assert_eq!(
+            parts.expected_information,
+            ExpectedInformationSupport::UnitWeightDefault
+        );
+        // A declared weight is kept as written and makes the term closed form.
+        let weighted = likelihood(json!({
+            "kind": "custom", "parameters": [],
+            "observed_nll": {"op": "prediction"},
+            "fisher_weight": {"op": "constant", "value": 3.0}}));
+        let parts = likelihood_parts(&weighted).unwrap();
+        assert_eq!(
+            parts.fisher_weight,
+            Some(Expression::Constant { value: 3.0 })
+        );
+        assert_eq!(
+            parts.expected_information,
+            ExpectedInformationSupport::ClosedForm
+        );
+    }
+
+    #[test]
+    fn a_distribution_term_has_a_weight_only_where_it_reads_the_prediction() {
+        let on_prediction = likelihood_parts(&likelihood(poisson_on_prediction())).unwrap();
+        // Poisson(lambda = prediction): I = 1 / lambda.
+        let weight = evaluate(
+            on_prediction.fisher_weight.as_ref().unwrap(),
+            &[],
+            4.0,
+            None,
+            CensoringLimits::NONE,
+        );
+        assert!((weight - 0.25).abs() < 1e-14, "{weight}");
+        assert_eq!(
+            on_prediction.expected_information,
+            ExpectedInformationSupport::ClosedForm
+        );
+
+        let off_prediction = likelihood_parts(&likelihood(json!({
+            "kind": "distribution", "family": "normal",
+            "parameters": {"mu": {"residual": {"id": "M"}}, "sigma": {"residual": {"id": "S"}}}})))
+        .unwrap();
+        assert_eq!(
+            off_prediction.fisher_weight,
+            Some(Expression::Constant { value: 0.0 })
+        );
+        assert_eq!(
+            off_prediction.expected_information,
+            ExpectedInformationSupport::ClosedForm
+        );
+        let names: Vec<&str> = off_prediction
+            .parameters
+            .iter()
+            .map(|p| p.0.as_str())
+            .collect();
+        assert_eq!(names, ["M", "S"]);
+    }
+
+    #[test]
+    fn a_mixture_term_has_no_summable_weight_unless_it_ignores_the_prediction() {
+        let mixture = |lambda: serde_json::Value| {
+            likelihood(json!({"kind": "mixed_likelihood", "components": [
+                {"kind": "distribution", "family": "poisson", "parameters": {"lambda": lambda}},
+                {"kind": "point_mass", "value": 0.0, "weight": {"residual": {"id": "LZ"}}}]}))
+        };
+        let on_prediction = likelihood_parts(&mixture(json!({"prediction": {}}))).unwrap();
+        // Its weight is evaluated at run time, which a summed expression cannot express.
+        assert_eq!(on_prediction.fisher_weight, None);
+        assert_eq!(
+            on_prediction.expected_information,
+            ExpectedInformationSupport::Enumerated
+        );
+        let names: Vec<&str> = on_prediction
+            .parameters
+            .iter()
+            .map(|p| p.0.as_str())
+            .collect();
+        assert_eq!(names, ["LZ"]);
+
+        let off_prediction = likelihood_parts(&mixture(json!({"residual": {"id": "L"}}))).unwrap();
+        assert_eq!(
+            off_prediction.fisher_weight,
+            Some(Expression::Constant { value: 0.0 })
+        );
+        assert_eq!(
+            off_prediction.expected_information,
+            ExpectedInformationSupport::ClosedForm
+        );
+    }
+
+    #[test]
+    fn kinds_that_cannot_be_terms_are_refused_by_name() {
+        let hidden = likelihood_parts(&ObservationLikelihood::HiddenMarkovLikelihood {
+            states: vec![],
+            initial: vec![],
+            transitions: vec![],
+            transition_rates: vec![],
+        })
+        .err()
+        .expect("a hidden Markov chain is not a per-record term");
+        assert!(
+            hidden.to_string().contains(
+                "a hidden_markov_likelihood cannot be an aggregate term: it is scored at subject level"
+            ),
+            "{hidden}"
+        );
+        let nested = likelihood_parts(&ObservationLikelihood::AggregateLikelihood {
+            terms: vec![term("a", value(), additive(), None)],
+        })
+        .err()
+        .expect("a nested aggregate is refused");
+        assert!(
+            nested
+                .to_string()
+                .contains("an aggregate_likelihood cannot be an aggregate term"),
+            "{nested}"
+        );
+        let other = likelihood_parts(&ObservationLikelihood::Poisson)
+            .err()
+            .expect("a convenience kind is refused");
+        assert!(
+            other
+                .to_string()
+                .contains("likelihood kind 'poisson' is not supported as an aggregate term"),
+            "{other}"
+        );
+    }
+
+    #[test]
+    fn a_term_list_is_refused_when_it_is_empty_unnamed_repeated_or_guarded_by_a_parameter() {
+        let message = |terms: Vec<AggregateTerm>| combine(&terms).err().unwrap().to_string();
+        assert!(message(vec![]).contains("declares no terms, so it scores nothing"));
+        assert!(
+            message(vec![term(" ", value(), additive(), None)]).contains("term id cannot be empty")
+        );
+        assert!(message(vec![
+            term("a", value(), additive(), None),
+            term("a", statistic("sd"), additive(), None),
+        ])
+        .contains("declares term 'a' more than once"));
+        // A guard reading a parameter would let the optimizer move which terms a record takes.
+        let guard = json!({"op": "fixed", "id": "S"});
+        let error = message(vec![term("a", value(), additive(), Some(guard))]);
+        assert!(
+            error.contains("term 'a' has a `when` guard reading a parameter")
+                && error.contains("typically has_summary"),
+            "{error}"
+        );
+        // A refused kind names the term it came from.
+        let error = message(vec![term(
+            "bad",
+            value(),
+            json!({"kind": "exponential_tte"}),
+            None,
+        )]);
+        assert!(
+            error.contains("aggregate term 'bad':")
+                && error.contains("likelihood kind 'exponential_tte' is not supported"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn terms_sum_their_densities_and_a_statistic_term_scores_the_statistic() {
+        let terms = vec![
+            term("mean", value(), additive(), None),
+            term(
+                "count",
+                statistic("m"),
+                json!({"kind": "custom", "parameters": ["S"],
+                       "observed_nll": {"op": "multiply", "args": [
+                           {"op": "observation"}, {"op": "fixed", "id": "S"}]}}),
+                None,
+            ),
+        ];
+        let parts = combine(&terms).unwrap();
+        let names: Vec<&str> = parts.parameters.iter().map(|p| p.0.as_str()).collect();
+        assert_eq!(names, ["S"], "a parameter two terms share is listed once");
+        // The value term's observation leaf is untouched; the statistic term's leaf became the
+        // `summary` leaf, so no `observation` leaf is left for the second term.
+        let Expression::Add { args } = &parts.observed_nll else {
+            panic!("two terms are summed: {:?}", parts.observed_nll);
+        };
+        assert_eq!(args.len(), 2);
+        let count = serde_json::to_string(&args[1]).unwrap();
+        assert!(count.contains(r#""op":"summary","id":"m""#), "{count}");
+        assert!(!count.contains(r#""op":"observation""#), "{count}");
+        // A censored record changes only the term that scores the record's own value; the
+        // statistic's term contributes its ordinary density to every branch.
+        let Expression::Add { args } = parts.censored_nll.as_ref().unwrap() else {
+            panic!("the censored branch sums both terms");
+        };
+        assert_eq!(
+            args[1],
+            rebind_observation(
+                &parts_of_custom_count().observed_nll,
+                &AggregateObservationSource::Summary { statistic: id("m") },
+            )
+        );
+        // The value term has no right or interval branch, so those records are scored by the
+        // statistic's density alone.
+        let count_density = rebind_observation(
+            &parts_of_custom_count().observed_nll,
+            &AggregateObservationSource::Summary { statistic: id("m") },
+        );
+        assert_eq!(parts.right_censored_nll, Some(count_density.clone()));
+        assert_eq!(parts.interval_censored_nll, Some(count_density));
+        // Every term has a weight (the custom one reads no prediction, so zero), so they add.
+        assert!(parts.fisher_weight.is_some());
+        assert_eq!(
+            parts.expected_information,
+            ExpectedInformationSupport::ClosedForm
+        );
+        assert_eq!(parts.expected_observation, Some(Expression::Prediction));
+    }
+
+    fn parts_of_custom_count() -> LikelihoodParts {
+        likelihood_parts(&likelihood(json!({
+            "kind": "custom", "parameters": ["S"],
+            "observed_nll": {"op": "multiply", "args": [
+                {"op": "observation"}, {"op": "fixed", "id": "S"}]}})))
+        .unwrap()
+    }
+
+    #[test]
+    fn one_term_without_a_closed_form_weight_sends_the_whole_aggregate_to_the_score_estimate() {
+        let weightless = json!({"kind": "custom", "parameters": [],
+                                "observed_nll": {"op": "prediction"}});
+        let parts = combine(&[
+            term("mean", value(), additive(), None),
+            term("odd", value(), weightless, None),
+        ])
+        .unwrap();
+        assert_eq!(
+            parts.fisher_weight, None,
+            "a placeholder weight is not added to real ones"
+        );
+        assert_eq!(
+            parts.expected_information,
+            ExpectedInformationSupport::MonteCarloScore
+        );
+    }
+
+    #[test]
+    fn guarded_terms_select_by_their_guards_and_report_the_last_matching_expected_value() {
+        let guard_a = json!({"op": "has_summary", "id": "sd"});
+        let guard_b = json!({"op": "has_summary", "id": "q1"});
+        let parts = combine(&[
+            term("mean", value(), additive(), Some(guard_a.clone())),
+            term(
+                "median",
+                value(),
+                json!({"kind": "proportional_normal", "sigma_prop": "P"}),
+                Some(guard_b.clone()),
+            ),
+        ])
+        .unwrap();
+        // Every term is guarded, so a record no guard matches is -ln 0, not a flattering zero.
+        let Expression::Select {
+            cmp,
+            lhs,
+            otherwise,
+            ..
+        } = &parts.observed_nll
+        else {
+            panic!(
+                "full guarding wraps the contribution: {:?}",
+                parts.observed_nll
+            );
+        };
+        assert_eq!(*cmp, SelectComparison::Gt);
+        assert_eq!(
+            **lhs,
+            Expression::Add {
+                args: vec![
+                    serde_json::from_value(guard_a).unwrap(),
+                    serde_json::from_value(guard_b.clone()).unwrap()
+                ]
+            }
+        );
+        assert!(matches!(**otherwise, Expression::Negate { .. }));
+        // The diagnostic E[Y] is chosen by the later guard, falling back to the earlier term.
+        let Some(Expression::Select {
+            lhs,
+            then,
+            otherwise,
+            ..
+        }) = &parts.expected_observation
+        else {
+            panic!(
+                "two guarded value terms select their E[Y]: {:?}",
+                parts.expected_observation
+            );
+        };
+        assert_eq!(
+            **lhs,
+            serde_json::from_value::<Expression>(guard_b).unwrap()
+        );
+        assert_eq!(**then, Expression::Prediction);
+        assert_eq!(**otherwise, Expression::Prediction);
+    }
+
+    #[test]
+    fn an_unguarded_term_among_guarded_ones_is_not_wrapped_in_a_coverage_check() {
+        let parts = combine(&[
+            term("always", value(), additive(), None),
+            term(
+                "sometimes",
+                statistic("sd"),
+                json!({"kind": "custom", "parameters": [],
+                       "observed_nll": {"op": "observation"}}),
+                Some(json!({"op": "has_summary", "id": "sd"})),
+            ),
+        ])
+        .unwrap();
+        let Expression::Add { args } = &parts.observed_nll else {
+            panic!(
+                "an uncovered-by-guards list is a plain sum: {:?}",
+                parts.observed_nll
+            );
+        };
+        assert!(
+            matches!(args[1], Expression::Select { .. }),
+            "the guarded term is selected"
+        );
+    }
+
+    #[test]
+    fn statistics_a_list_scores_are_listed_once_and_the_value_term_is_the_first_value_term() {
+        let terms = vec![
+            term("v1", value(), additive(), None),
+            term("sd", statistic("sd"), additive(), None),
+            term("sd_again", statistic("sd"), additive(), None),
+            term("n", statistic("n"), additive(), None),
+            term("v2", value(), additive(), None),
+        ];
+        assert_eq!(statistic_ids(&terms), vec![id("sd"), id("n")]);
+        assert_eq!(value_term(&terms).unwrap().id, id("v1"));
+        assert!(value_term(&terms[1..2]).is_none());
+        assert!(statistic_ids(&[]).is_empty());
+    }
+
+    #[test]
+    fn rebinding_replaces_every_observation_leaf_and_nothing_else() {
+        let expression: Expression = serde_json::from_value(json!({"op": "add", "args": [
+            {"op": "observation"},
+            {"op": "multiply", "args": [{"op": "observation"}, {"op": "prediction"}]},
+            {"op": "summary", "id": "n"}]}))
+        .unwrap();
+        let rebound = rebind_observation(
+            &expression,
+            &AggregateObservationSource::Summary {
+                statistic: id("sd"),
+            },
+        );
+        let text = serde_json::to_string(&rebound).unwrap();
+        assert!(!text.contains("observation"), "{text}");
+        assert_eq!(
+            text.matches(r#""op":"summary","id":"sd""#).count(),
+            2,
+            "{text}"
+        );
+        assert!(
+            text.contains(r#""op":"summary","id":"n""#) && text.contains(r#""op":"prediction""#)
+        );
+        // The record's own value is the identity.
+        assert_eq!(
+            rebind_observation(&expression, &AggregateObservationSource::Value),
+            expression
+        );
+    }
+}
