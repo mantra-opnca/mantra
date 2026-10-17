@@ -217,10 +217,12 @@ fn profile_probe(
             quadratic_prediction: quadratic(straight.eigenvalue, p.t),
             gradient_max_norm: p.gradient_max_norm,
             failure: p.failure.clone(),
+            unconverged_blocks: p.unconverged_blocks.clone(),
         })
         .collect();
     let d = &profile.denominators;
-    let complete = d.evaluated == d.requested;
+    // A point read at a conditional-mode search that stopped short is evaluated, and is not a clean one.
+    let complete = d.evaluated == d.requested && d.unconverged_points == 0;
     let outer = |sign: f64| {
         points
             .iter()
@@ -257,6 +259,7 @@ fn profile_probe(
             profile_not_converged: d.profile_not_converged,
             profile_at_bound: d.profile_at_bound,
             evaluation_failed: d.evaluation_failed,
+            unconverged_points: d.unconverged_points,
         }),
         symmetric_mean_over_prediction,
         error: None,
@@ -776,6 +779,39 @@ mod tests {
         );
         // The mean of the outer points: (0.04 + 0.05) / 2 over the prediction at t = 0.2, 0.04.
         assert!((probe.symmetric_mean_over_prediction.unwrap() - 0.5 * 0.09 / 0.04).abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_point_read_at_a_stopped_short_mode_search_is_marked_and_makes_the_probe_a_warning() {
+        let mut points = vec![
+            profile_point(-0.2, PointStatus::Evaluated, Some(0.0408)),
+            profile_point(0.0, PointStatus::Evaluated, Some(0.0)),
+            profile_point(0.2, PointStatus::Evaluated, Some(0.0392)),
+        ];
+        let straight = straight_probe(vec![branch(1, vec![0.12, 0.16])], 0.2);
+        let clean = profile_probe(
+            &straight,
+            &labels(),
+            &[0.6, 0.8],
+            "x",
+            profile_of(points.clone()),
+        );
+        assert_eq!(clean.status, Status::Ok);
+        let clean_json = serde_json::to_value(&clean).unwrap();
+        assert!(clean_json["points"][0].get("unconverged_blocks").is_none());
+        assert!(clean_json["denominators"]
+            .get("unconverged_points")
+            .is_none());
+
+        points[2].unconverged_blocks = vec!["subject 3".into()];
+        let mut profile = profile_of(points);
+        profile.denominators.unconverged_points = 1;
+        let marked = profile_probe(&straight, &labels(), &[0.6, 0.8], "x", profile);
+        assert_eq!(marked.status, Status::Warning);
+        assert_eq!(marked.points[2].unconverged_blocks, ["subject 3"]);
+        assert!(marked.points[0].unconverged_blocks.is_empty());
+        let d = marked.denominators.unwrap();
+        assert_eq!((d.evaluated, d.requested, d.unconverged_points), (3, 3, 1));
     }
 
     #[test]

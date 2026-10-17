@@ -104,6 +104,10 @@ pub struct ProfileProbePoint {
     pub quadratic_prediction: f64,
     pub gradient_max_norm: Option<f64>,
     pub failure: Option<String>,
+    /// The blocks whose conditional-mode search stopped short in the evaluation behind
+    /// `profiled_objective` (issue #283). Absent where every search converged.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unconverged_blocks: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -114,6 +118,10 @@ pub struct ProfileProbeDenominators {
     pub profile_not_converged: usize,
     pub profile_at_bound: usize,
     pub evaluation_failed: usize,
+    /// Points whose value was read at a conditional-mode search that stopped short (issue #283),
+    /// counted in their own status as well. Absent when zero.
+    #[serde(default, skip_serializing_if = "mantra_types::omit::none")]
+    pub unconverged_points: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]

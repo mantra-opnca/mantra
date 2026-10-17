@@ -1666,6 +1666,12 @@
           "format": "uint",
           "minimum": 0,
           "type": "integer"
+        },
+        "unconverged_points": {
+          "description": "Points whose value was read at a conditional-mode search that stopped short (issue #283),\ncounted in their own status as well. Absent when zero.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
         }
       },
       "required": [
@@ -1720,6 +1726,13 @@
           "description": "Chart distance along the unit eigenvector from the evaluation point.",
           "format": "double",
           "type": "number"
+        },
+        "unconverged_blocks": {
+          "description": "The blocks whose conditional-mode search stopped short in the evaluation behind\n`profiled_objective` (issue #283). Absent where every search converged.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         }
       },
       "required": [
