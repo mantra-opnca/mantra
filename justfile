@@ -20,6 +20,7 @@ check:
     python3 validation/scripts/check_execution_layer.py .
     python3 validation/scripts/check_evidence_tiers.py .
     python3 validation/scripts/check_test_rules.py .
+    python3 validation/scripts/check_readme_markers.py .
     python3 validation/scripts/test_compare_validation_reports.py
     python3 validation/scripts/test_render_all.py
     python3 validation/scripts/test_run_on_demand.py
