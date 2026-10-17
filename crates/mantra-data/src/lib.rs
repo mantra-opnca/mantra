@@ -5613,4 +5613,504 @@ s1,1,0,,,0,1,,,1,R\n";
             "{error}"
         );
     }
+
+    // ---- the binding vocabulary: boolean maps, unit conversions, code maps (issue #174) ---------
+
+    fn strings(values: &[&str]) -> Vec<String> {
+        values.iter().map(|s| s.to_string()).collect()
+    }
+
+    fn map(entries: &[(&str, &str)]) -> BTreeMap<String, String> {
+        entries
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect()
+    }
+
+    fn message<T: std::fmt::Debug>(result: Result<T>) -> String {
+        result.expect_err("must be refused").to_string()
+    }
+
+    #[test]
+    fn a_boolean_mapping_reads_declared_codes_and_a_blank_only_if_told_to() {
+        let mapping = BooleanStateMapping {
+            true_values: strings(&["Y", "1"]),
+            false_values: strings(&["N", "0"]),
+            blank_is_false: false,
+        };
+        assert!(mapping.parse("Y", "flag").unwrap());
+        assert!(!mapping.parse("0", "flag").unwrap());
+        assert!(message(mapping.parse("", "flag")).contains("unknown flag boolean code ''"));
+        assert!(
+            message(mapping.parse("maybe", "flag")).contains("unknown flag boolean code 'maybe'")
+        );
+        let lenient = BooleanStateMapping {
+            blank_is_false: true,
+            ..mapping.clone()
+        };
+        assert!(!lenient.parse("", "flag").unwrap());
+        mapping.validate("flag").unwrap();
+        for (true_values, false_values) in [
+            (strings(&[]), strings(&["N"])),
+            (strings(&["Y"]), strings(&[])),
+        ] {
+            let incomplete = BooleanStateMapping {
+                true_values,
+                false_values,
+                blank_is_false: false,
+            };
+            assert!(message(incomplete.validate("flag"))
+                .contains("flag boolean mapping requires true_values and false_values"));
+        }
+        let overlapping = BooleanStateMapping {
+            true_values: strings(&["Y", "1"]),
+            false_values: strings(&["N", "1"]),
+            blank_is_false: false,
+        };
+        assert!(message(overlapping.validate("flag"))
+            .contains("flag boolean mapping has overlapping true and false codes"));
+    }
+
+    fn conversion(source: &str, canonical: &str, factor: f64) -> MultiplicativeUnitConversion {
+        MultiplicativeUnitConversion {
+            source_unit: source.into(),
+            canonical_unit: canonical.into(),
+            factor,
+        }
+    }
+
+    #[test]
+    fn a_unit_conversion_factor_must_be_the_one_its_units_imply() {
+        conversion("mg", "ug", 1000.0).validate("amount").unwrap();
+        conversion("h", "min", 60.0).validate("time").unwrap();
+        assert!(message(conversion(" ", "ug", 1000.0).validate("amount"))
+            .contains("amount conversion units cannot be empty"));
+        assert!(message(conversion("mg", "", 1000.0).validate("amount"))
+            .contains("amount conversion units cannot be empty"));
+        for factor in [0.0, -1.0, f64::NAN, f64::INFINITY] {
+            assert!(message(conversion("mg", "ug", factor).validate("amount"))
+                .contains("amount conversion factor must be positive and finite"));
+        }
+        assert!(message(conversion("flurble", "ug", 1.0).validate("amount"))
+            .contains("amount conversion source unit"));
+        assert!(message(conversion("mg", "flurble", 1.0).validate("amount"))
+            .contains("amount conversion canonical unit"));
+        // mg and L are not commensurable.
+        assert!(message(conversion("mg", "L", 1.0).validate("amount"))
+            .contains("amount conversion `mg` -> `L`"));
+        // 1 mg is 1000 ug, not 100.
+        let wrong = message(conversion("mg", "ug", 100.0).validate("amount"));
+        assert!(
+            wrong.contains("declares factor 100 but the units imply 1000"),
+            "{wrong}"
+        );
+    }
+
+    #[test]
+    fn applying_a_conversion_multiplies_and_refuses_an_overflow() {
+        let c = conversion("mg", "ug", 1000.0);
+        assert_eq!(c.apply(2.5, "amount").unwrap(), 2500.0);
+        assert!(message(c.apply(f64::MAX, "amount"))
+            .contains("amount unit conversion produced a nonfinite value"));
+    }
+
+    #[test]
+    fn an_event_priority_resolves_by_the_most_specific_declared_order() {
+        let priorities = EventPriorities {
+            dose: Some(1),
+            bolus_dose: Some(2),
+            extravascular_dose: Some(3),
+            infusion_start: Some(4),
+            infusion_stop: Some(5),
+            observation: Some(6),
+        };
+        let unified = |administration| EventKind::Dose {
+            administration,
+            amount: Some(1.0),
+            rate: None,
+            duration: None,
+            lag: None,
+            bioavailability: None,
+            tags: BTreeMap::new(),
+        };
+        // The unified `dose` order wins over the legacy kinds.
+        assert_eq!(
+            priorities.for_event(&unified(DoseAdministration::Iv)),
+            Some(1)
+        );
+        let legacy_only = EventPriorities {
+            dose: None,
+            ..priorities.clone()
+        };
+        // Without it, an intravenous dose takes the bolus order, then the infusion start's;
+        // an extravascular one takes the extravascular order.
+        assert_eq!(
+            legacy_only.for_event(&unified(DoseAdministration::Iv)),
+            Some(2)
+        );
+        assert_eq!(
+            legacy_only.for_event(&unified(DoseAdministration::Extravascular)),
+            Some(3)
+        );
+        let infusion_only = EventPriorities {
+            bolus_dose: None,
+            ..legacy_only.clone()
+        };
+        assert_eq!(
+            infusion_only.for_event(&unified(DoseAdministration::Iv)),
+            Some(4)
+        );
+        assert_eq!(
+            priorities.for_event(&EventKind::BolusDose { amount: 1.0 }),
+            Some(2)
+        );
+        assert_eq!(
+            priorities.for_event(&EventKind::ExtravascularDose { amount: 1.0 }),
+            Some(3)
+        );
+        assert_eq!(
+            priorities.for_event(&EventKind::InfusionStart {
+                rate: 1.0,
+                administration: DoseAdministration::Iv
+            }),
+            Some(4)
+        );
+        assert_eq!(
+            priorities.for_event(&EventKind::InfusionStop {
+                rate: 1.0,
+                administration: DoseAdministration::Iv
+            }),
+            Some(5)
+        );
+        for observation in [
+            EventKind::Observation { value: 1.0 },
+            EventKind::left_censored(1.0),
+            EventKind::MissingObservation,
+            EventKind::ExcludedObservation {
+                value: None,
+                reason: "x".into(),
+            },
+        ] {
+            assert_eq!(priorities.for_event(&observation), Some(6));
+        }
+        // Rows that bind to no model action carry no order of their own.
+        for none in [
+            EventKind::SeriesEvent {
+                series: "s".into(),
+                value: None,
+                missing: None,
+            },
+            EventKind::CovariateValue {
+                covariate: "c".into(),
+                value: None,
+                missing: None,
+            },
+            EventKind::Reset {
+                compartments: vec![],
+            },
+            EventKind::OccasionSwitch { group: 0 },
+            EventKind::AnalysisProbe {
+                side: AnalysisProbeSide::Before,
+            },
+        ] {
+            assert_eq!(priorities.for_event(&none), None);
+        }
+    }
+
+    #[test]
+    fn code_maps_may_name_only_declared_levels_and_missing_states() {
+        let levels = strings(&["M", "F"]);
+        let missingness = MissingnessDeclaration::ExplicitStates {
+            states: strings(&["UNKNOWN"]),
+        };
+        validate_code_maps(
+            "ctx",
+            &map(&[("1", "M"), ("2", "F")]),
+            &map(&[("", "UNKNOWN")]),
+            &levels,
+            &missingness,
+        )
+        .unwrap();
+        assert!(message(validate_code_maps(
+            "ctx",
+            &map(&[("3", "X")]),
+            &map(&[]),
+            &levels,
+            &missingness
+        ))
+        .contains("ctx maps code '3' to undeclared level 'X'"));
+        assert!(message(validate_code_maps(
+            "ctx",
+            &map(&[]),
+            &map(&[("-", "LOST")]),
+            &levels,
+            &missingness
+        ))
+        .contains("ctx maps code '-' to undeclared missing state 'LOST'"));
+        assert!(message(validate_code_maps(
+            "ctx",
+            &map(&[]),
+            &map(&[("-", "UNKNOWN")]),
+            &levels,
+            &MissingnessDeclaration::Forbidden
+        ))
+        .contains("ctx maps code '-' to undeclared missing state 'UNKNOWN'"));
+        assert!(message(validate_code_maps(
+            "ctx",
+            &map(&[("?", "M")]),
+            &map(&[("?", "UNKNOWN")]),
+            &levels,
+            &missingness
+        ))
+        .contains("ctx maps code '?' to both a level and a missing state"));
+    }
+
+    #[test]
+    fn a_categorical_cell_is_a_mapped_level_a_declared_missing_state_or_an_error() {
+        let levels = strings(&["M", "F"]);
+        let cell = |raw: &str,
+                    level_codes: &BTreeMap<String, String>,
+                    missing: &BTreeMap<String, String>| {
+            categorical_cell("ctx", raw, level_codes, missing, &levels)
+        };
+        let none = map(&[]);
+        // With no level codes a cell must spell a declared level.
+        assert_eq!(cell("M", &none, &none).unwrap(), Ok("M".to_string()));
+        assert!(message(cell("X", &none, &none)).contains("ctx has undeclared code 'X'"));
+        assert!(message(cell("", &none, &none))
+            .contains("ctx cell is blank and no missing code declares its meaning"));
+        // With level codes, the code is translated and an unmapped one is refused.
+        let codes = map(&[("1", "M"), ("2", "F")]);
+        assert_eq!(cell("2", &codes, &none).unwrap(), Ok("F".to_string()));
+        assert!(message(cell("M", &codes, &none)).contains("ctx has unmapped code 'M'"));
+        // A missing code is checked first, so the blank cell can declare its meaning.
+        let missing = map(&[("", "UNKNOWN")]);
+        assert_eq!(
+            cell("", &codes, &missing).unwrap(),
+            Err("UNKNOWN".to_string())
+        );
+    }
+
+    fn series_binding(
+        value: DeclaredValueType,
+        missingness: MissingnessDeclaration,
+    ) -> SeriesColumnBinding {
+        SeriesColumnBinding {
+            column: "COL".into(),
+            declaration: SeriesDeclaration {
+                id: "s".into(),
+                value,
+                missingness,
+            },
+            level_codes: BTreeMap::new(),
+            missing_codes: BTreeMap::new(),
+            occurrence: None,
+            unit_conversion: None,
+        }
+    }
+
+    fn occurrence() -> BooleanStateMapping {
+        BooleanStateMapping {
+            true_values: strings(&["1"]),
+            false_values: strings(&["0"]),
+            blank_is_false: false,
+        }
+    }
+
+    #[test]
+    fn a_marker_series_binding_reads_only_an_occurrence_mapping() {
+        let mut marker =
+            series_binding(DeclaredValueType::Marker, MissingnessDeclaration::Forbidden);
+        assert!(message(marker.validate()).contains(
+            "series column 'COL' binds a marker series and requires only an occurrence mapping"
+        ));
+        marker.occurrence = Some(occurrence());
+        marker.validate().unwrap();
+        marker.level_codes = map(&[("1", "A")]);
+        assert!(message(marker.validate()).contains("requires only an occurrence mapping"));
+        marker.level_codes = BTreeMap::new();
+        // Only an occurrence row is an event.
+        assert_eq!(marker.parse(" 1 ").unwrap(), Some((None, None)));
+        assert_eq!(marker.parse("0").unwrap(), None);
+        assert!(message(marker.parse("2")).contains("unknown series column 'COL' boolean code '2'"));
+    }
+
+    #[test]
+    fn a_categorical_series_binding_translates_levels_and_declared_missing_codes() {
+        let value = DeclaredValueType::Categorical {
+            levels: strings(&["FED", "FASTED"]),
+        };
+        let missingness = MissingnessDeclaration::ExplicitStates {
+            states: strings(&["UNKNOWN"]),
+        };
+        let mut binding = series_binding(value, missingness);
+        binding.level_codes = map(&[("1", "FED"), ("0", "FASTED")]);
+        binding.missing_codes = map(&[("", "UNKNOWN")]);
+        binding.validate().unwrap();
+        assert_eq!(
+            binding.parse("1").unwrap(),
+            Some((Some(SeriesValue::Level("FED".into())), None))
+        );
+        assert_eq!(
+            binding.parse("").unwrap(),
+            Some((None, Some("UNKNOWN".to_string())))
+        );
+        assert!(message(binding.parse("7")).contains("series column 'COL' has unmapped code '7'"));
+        let mut with_occurrence = binding.clone();
+        with_occurrence.occurrence = Some(occurrence());
+        assert!(message(with_occurrence.validate())
+            .contains("binds a categorical series and cannot declare an occurrence mapping or unit conversion"));
+        let mut with_unit = binding;
+        with_unit.unit_conversion = Some(conversion("mg", "ug", 1000.0));
+        assert!(message(with_unit.validate())
+            .contains("cannot declare an occurrence mapping or unit conversion"));
+    }
+
+    #[test]
+    fn a_numeric_series_binding_converts_to_its_declared_unit() {
+        let value = DeclaredValueType::Numeric {
+            unit: "ug".into(),
+            lower: None,
+            upper: None,
+        };
+        let missingness = MissingnessDeclaration::ExplicitStates {
+            states: strings(&["NA"]),
+        };
+        let mut binding = series_binding(value, missingness);
+        assert!(message(binding.validate())
+            .contains("binds a numeric series and requires a unit conversion"));
+        binding.unit_conversion = Some(conversion("mg", "mg", 1.0));
+        assert!(message(binding.validate())
+            .contains("conversion canonical unit must equal the declared unit 'ug'"));
+        binding.unit_conversion = Some(conversion("mg", "ug", 1000.0));
+        binding.missing_codes = map(&[("-", "NA")]);
+        binding.validate().unwrap();
+        assert_eq!(
+            binding.parse("2.5").unwrap(),
+            Some((Some(SeriesValue::Number(2500.0)), None))
+        );
+        assert_eq!(
+            binding.parse("-").unwrap(),
+            Some((None, Some("NA".to_string())))
+        );
+        assert!(binding.parse("not a number").is_err());
+        let mut with_levels = binding.clone();
+        with_levels.level_codes = map(&[("1", "A")]);
+        assert!(message(with_levels.validate())
+            .contains("cannot declare an occurrence mapping or level codes"));
+        let mut with_occurrence = binding;
+        with_occurrence.occurrence = Some(occurrence());
+        assert!(message(with_occurrence.validate())
+            .contains("cannot declare an occurrence mapping or level codes"));
+    }
+
+    #[test]
+    fn a_dose_tag_column_reads_a_declared_level_or_missing_state() {
+        let binding = DoseTagColumnBinding {
+            column: "FORM".into(),
+            declaration: DoseTagDeclaration {
+                id: "form".into(),
+                levels: strings(&["TAB", "SOL"]),
+                missingness: MissingnessDeclaration::ExplicitStates {
+                    states: strings(&["UNRECORDED"]),
+                },
+            },
+            level_codes: map(&[("T", "TAB"), ("S", "SOL")]),
+            missing_codes: map(&[("", "UNRECORDED")]),
+        };
+        binding.validate().unwrap();
+        assert_eq!(
+            binding.parse(" T ").unwrap(),
+            DoseTagValue::Level("TAB".into())
+        );
+        assert_eq!(
+            binding.parse("").unwrap(),
+            DoseTagValue::Missing {
+                missing: "UNRECORDED".into()
+            }
+        );
+        assert!(
+            message(binding.parse("X")).contains("dose tag column 'FORM' has unmapped code 'X'")
+        );
+        let mut bad = binding;
+        bad.level_codes.insert("P".into(), "PATCH".into());
+        assert!(message(bad.validate())
+            .contains("dose tag column 'FORM' maps code 'P' to undeclared level 'PATCH'"));
+    }
+
+    fn covariate_binding(
+        value: DeclaredValueType,
+        missingness: MissingnessDeclaration,
+    ) -> CovariateColumnBinding {
+        CovariateColumnBinding {
+            column: "WT".into(),
+            declaration: CovariateDeclaration {
+                id: "wt".into(),
+                value,
+                missingness,
+            },
+            missing_codes: BTreeMap::new(),
+            unit_conversion: None,
+            level_codes: BTreeMap::new(),
+        }
+    }
+
+    #[test]
+    fn a_numeric_covariate_binding_requires_a_conversion_to_its_declared_unit() {
+        let value = DeclaredValueType::Numeric {
+            unit: "kg".into(),
+            lower: None,
+            upper: None,
+        };
+        let mut binding = covariate_binding(
+            value,
+            MissingnessDeclaration::ExplicitStates {
+                states: strings(&["NA"]),
+            },
+        );
+        assert!(message(binding.validate()).contains(
+            "covariate column 'WT' binds a numeric covariate and requires a unit conversion"
+        ));
+        binding.unit_conversion = Some(conversion("g", "g", 1.0));
+        assert!(message(binding.validate())
+            .contains("conversion canonical unit must equal the declared unit 'kg'"));
+        binding.unit_conversion = Some(conversion("g", "kg", 0.001));
+        binding.level_codes = map(&[("1", "A")]);
+        assert!(message(binding.validate())
+            .contains("binds a numeric covariate and cannot declare level codes"));
+        binding.level_codes = BTreeMap::new();
+        binding.missing_codes = map(&[("", "NA")]);
+        binding.validate().unwrap();
+        // 70000 g is 70 kg.
+        let (value, missing) = binding.parse("70000").unwrap();
+        assert!(matches!(value, Some(SeriesValue::Number(x)) if (x - 70.0).abs() < 1e-12));
+        assert_eq!(missing, None);
+        assert_eq!(binding.parse("").unwrap(), (None, Some("NA".to_string())));
+    }
+
+    #[test]
+    fn a_categorical_covariate_binding_maps_codes_and_forbids_a_unit_conversion() {
+        let value = DeclaredValueType::Categorical {
+            levels: strings(&["M", "F"]),
+        };
+        let mut binding = covariate_binding(value, MissingnessDeclaration::Forbidden);
+        binding.level_codes = map(&[("1", "M"), ("2", "F")]);
+        binding.validate().unwrap();
+        assert_eq!(
+            binding.parse("2").unwrap(),
+            (Some(SeriesValue::Level("F".into())), None)
+        );
+        assert!(message(binding.parse("3")).contains("covariate column 'WT' has unmapped code '3'"));
+        assert!(message(binding.parse("")).contains(
+            "covariate column 'WT' cell is blank and no missing code declares its meaning"
+        ));
+        let mut with_unit = binding;
+        with_unit.unit_conversion = Some(conversion("g", "kg", 0.001));
+        assert!(message(with_unit.validate())
+            .contains("binds a categorical covariate and cannot declare a unit conversion"));
+        let marker =
+            covariate_binding(DeclaredValueType::Marker, MissingnessDeclaration::Forbidden);
+        assert!(message(marker.validate())
+            .contains("declares a marker covariate, which has no legal binding"));
+    }
 }
