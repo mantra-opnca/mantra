@@ -37306,4 +37306,351 @@ but the order-{} entry is {}",
             }
         }
     }
+
+    // ---- the likelihood-only operators and the evaluator's domain errors ------------------------
+
+    fn likelihood_value(document: serde_json::Value, prediction: f64) -> Result<f64> {
+        evaluate_likelihood_expression(
+            &expr(document),
+            &BTreeMap::new(),
+            &BTreeMap::new(),
+            prediction,
+            Some(1.0),
+            CensoringLimits::NONE,
+        )
+    }
+
+    /// Value and slope in the prediction by the dual-number evaluator.
+    fn likelihood_forward(document: serde_json::Value, prediction: f64) -> Result<(f64, f64)> {
+        let seed = ForwardValue {
+            value: prediction,
+            derivatives: vec![1.0],
+        };
+        evaluate_likelihood_expression_forward_with_lag(
+            &expr(document),
+            &BTreeMap::new(),
+            &BTreeMap::<SemanticId, ForwardValue>::new(),
+            &seed,
+            Some(1.0),
+            CensoringLimits::NONE,
+            None,
+        )
+        .map(|result| (result.value, result.derivatives[0]))
+    }
+
+    fn pred() -> serde_json::Value {
+        serde_json::json!({"op": "prediction"})
+    }
+
+    fn num(value: f64) -> serde_json::Value {
+        serde_json::json!({"op": "constant", "value": value})
+    }
+
+    #[test]
+    fn the_incomplete_gamma_and_beta_functions_and_their_logs_have_closed_form_values_and_slopes() {
+        // Shape 2: P(2, x) = 1 - e^-x (1 + x), Q = e^-x (1 + x), dP/dx = x e^-x = -dQ/dx.
+        let x = 1.7_f64;
+        let q = (-x).exp() * (1.0 + x);
+        let p = 1.0 - q;
+        let density = x * (-x).exp();
+        // I_x(2, 1) = x^2, so d/dx = 2x and ln I = 2 ln x with slope 2 / x.
+        let u = 0.6_f64;
+        // Phi(0.3) and phi(0.3).
+        let z = 0.3_f64;
+        let big_phi = 0.617_911_422_188_952_6_f64;
+        let little_phi = (-0.5 * z * z).exp() / (2.0 * std::f64::consts::PI).sqrt();
+        // B(a, 2) = 1 / (a (a + 1)).
+        let a = 1.5_f64;
+        let table: Vec<(&str, serde_json::Value, f64, f64, f64)> = vec![
+            (
+                "lgamma_p",
+                serde_json::json!({"op": "lgamma_p", "a": num(2.0), "x": pred()}),
+                x,
+                p,
+                density,
+            ),
+            (
+                "lgamma_q",
+                serde_json::json!({"op": "lgamma_q", "a": num(2.0), "x": pred()}),
+                x,
+                q,
+                -density,
+            ),
+            (
+                "ln_lgamma_p",
+                serde_json::json!({"op": "ln_lgamma_p", "a": num(2.0), "x": pred()}),
+                x,
+                p.ln(),
+                density / p,
+            ),
+            (
+                "ln_lgamma_q",
+                serde_json::json!({"op": "ln_lgamma_q", "a": num(2.0), "x": pred()}),
+                x,
+                q.ln(),
+                -x / (1.0 + x),
+            ),
+            (
+                "lgamma_ix",
+                serde_json::json!({"op": "lgamma_ix", "x": pred(), "a": num(2.0), "b": num(1.0)}),
+                u,
+                u * u,
+                2.0 * u,
+            ),
+            (
+                "ln_lgamma_ix",
+                serde_json::json!({"op": "ln_lgamma_ix", "x": pred(), "a": num(2.0), "b": num(1.0)}),
+                u,
+                2.0 * u.ln(),
+                2.0 / u,
+            ),
+            (
+                "ln_skew_normal_cdf",
+                serde_json::json!({"op": "ln_skew_normal_cdf", "z": pred(), "alpha": num(0.0)}),
+                z,
+                big_phi.ln(),
+                little_phi / big_phi,
+            ),
+            (
+                "lbeta",
+                serde_json::json!({"op": "lbeta", "left": pred(), "right": num(2.0)}),
+                a,
+                -(a * (a + 1.0)).ln(),
+                -(1.0 / a + 1.0 / (a + 1.0)),
+            ),
+            (
+                "logsumexp",
+                serde_json::json!({"op": "logsumexp", "args": [pred(), num(0.2), num(0.5)]}),
+                z,
+                (z.exp() + 0.2_f64.exp() + 0.5_f64.exp()).ln(),
+                z.exp() / (z.exp() + 0.2_f64.exp() + 0.5_f64.exp()),
+            ),
+        ];
+        for (name, document, at, value, slope) in table {
+            let plain = likelihood_value(document.clone(), at).unwrap();
+            assert!(
+                (plain - value).abs() < 1e-9 * value.abs().max(1.0),
+                "{name}: value {plain} vs {value}"
+            );
+            let (forward_value, forward_slope) = likelihood_forward(document, at).unwrap();
+            assert!(
+                (forward_value - value).abs() < 1e-9 * value.abs().max(1.0),
+                "{name}: forward value {forward_value} vs {value}"
+            );
+            assert!(
+                (forward_slope - slope).abs() < 1e-7 * slope.abs().max(1.0),
+                "{name}: slope {forward_slope} vs {slope}"
+            );
+        }
+    }
+
+    #[test]
+    fn every_domain_error_of_the_value_evaluator_says_what_it_received() {
+        let unary = |op: &str| serde_json::json!({"op": op, "arg": pred()});
+        for (document, at, message) in [
+            (
+                unary("asin"),
+                1.5,
+                "asin expression received a value outside [-1, 1]",
+            ),
+            (
+                unary("acos"),
+                -1.5,
+                "acos expression received a value outside [-1, 1]",
+            ),
+            (
+                unary("acosh"),
+                0.5,
+                "acosh expression received a value below 1",
+            ),
+            (
+                unary("atanh"),
+                1.0,
+                "atanh expression received a value outside (-1, 1)",
+            ),
+            (
+                unary("logit"),
+                1.0,
+                "logit expression received a value outside (0, 1)",
+            ),
+            (
+                unary("logit"),
+                0.0,
+                "logit expression received a value outside (0, 1)",
+            ),
+            (
+                unary("lgamma"),
+                0.0,
+                "lgamma expression received a non-positive value",
+            ),
+            (
+                unary("digamma"),
+                -1.0,
+                "digamma expression received a non-positive value",
+            ),
+            (
+                unary("sqrt"),
+                -0.1,
+                "sqrt expression received a negative value",
+            ),
+            (
+                serde_json::json!({"op": "lbeta", "left": pred(), "right": num(1.0)}),
+                0.0,
+                "lbeta expression received a non-positive argument",
+            ),
+            (
+                serde_json::json!({"op": "lgamma_p", "a": pred(), "x": num(1.0)}),
+                0.0,
+                "lgamma_p/lgamma_q expression received a non-positive shape parameter",
+            ),
+            (
+                serde_json::json!({"op": "lgamma_q", "a": num(1.0), "x": pred()}),
+                -1.0,
+                "lgamma_p/lgamma_q expression received a negative argument",
+            ),
+            (
+                serde_json::json!({"op": "ln_lgamma_p", "a": pred(), "x": num(1.0)}),
+                -2.0,
+                "lgamma_p/lgamma_q expression received a non-positive shape parameter",
+            ),
+            (
+                serde_json::json!({"op": "ln_lgamma_q", "a": num(1.0), "x": pred()}),
+                -1.0,
+                "lgamma_p/lgamma_q expression received a negative argument",
+            ),
+            (
+                serde_json::json!({"op": "lgamma_ix", "x": num(0.5), "a": pred(), "b": num(1.0)}),
+                0.0,
+                "lgamma_ix expression received a non-positive shape parameter",
+            ),
+            (
+                serde_json::json!({"op": "lgamma_ix", "x": pred(), "a": num(1.0), "b": num(1.0)}),
+                1.5,
+                "lgamma_ix expression received an argument outside [0, 1]",
+            ),
+            (
+                serde_json::json!({"op": "ln_lgamma_ix", "x": num(0.5), "a": num(1.0), "b": pred()}),
+                -1.0,
+                "lgamma_ix expression received a non-positive shape parameter",
+            ),
+            (
+                serde_json::json!({"op": "ln_lgamma_ix", "x": pred(), "a": num(1.0), "b": num(1.0)}),
+                -0.5,
+                "lgamma_ix expression received an argument outside [0, 1]",
+            ),
+        ] {
+            let error = likelihood_value(document.clone(), at)
+                .unwrap_err()
+                .to_string();
+            assert!(error.contains(message), "{document} at {at}: {error}");
+            // The dual-number evaluator refuses the same inputs.
+            assert!(
+                likelihood_forward(document.clone(), at).is_err(),
+                "{document} at {at}"
+            );
+        }
+        assert_eq!(
+            likelihood_value(unary("log"), 0.0).unwrap_err().to_string(),
+            crate::log_of_a_non_positive_value().to_string()
+        );
+    }
+
+    #[test]
+    fn leaves_outside_their_context_are_refused_by_name() {
+        let walk = |document: serde_json::Value, fixed: &[(&str, f64)]| {
+            let fixed: BTreeMap<SemanticId, f64> = fixed
+                .iter()
+                .map(|(id, value)| (SemanticId((*id).into()), *value))
+                .collect();
+            evaluate_expression(
+                &expr(document),
+                &BTreeMap::new(),
+                &fixed,
+                &BTreeMap::new(),
+                &mut BTreeMap::new(),
+                &mut BTreeSet::new(),
+                None,
+            )
+        };
+        let refused = |document: serde_json::Value| walk(document, &[]).unwrap_err().to_string();
+        assert!(refused(serde_json::json!({"op": "fixed", "id": "X"}))
+            .contains("unresolved fixed parameter or covariate X"));
+        assert!(refused(serde_json::json!({"op": "covariate", "id": "WT"}))
+            .contains("unresolved fixed parameter or covariate WT"));
+        let categorical = refused(
+            serde_json::json!({"op": "categorical_covariate_equals", "id": "SEX", "value": "M"}),
+        );
+        let synthetic = categorical_covariate_equality_synthetic_id(&SemanticId("SEX".into()), "M");
+        assert!(categorical.contains(&synthetic.0), "{categorical}");
+        let mixture = refused(
+            serde_json::json!({"op": "mixture_class_equals", "mixture": "MIX", "class": "A"}),
+        );
+        assert!(
+            mixture.contains(
+                &mixture_class_equality_synthetic_id(
+                    &SemanticId("MIX".into()),
+                    &SemanticId("A".into())
+                )
+                .0
+            ),
+            "{mixture}"
+        );
+        assert!(
+            refused(serde_json::json!({"op": "random_effect", "id": "E"}))
+                .contains("unresolved random effect E")
+        );
+        assert!(
+            refused(serde_json::json!({"op": "state", "id": "S"})).contains(
+                "state reference S is only valid inside a generic_ode component's derivatives"
+            )
+        );
+        assert!(
+            refused(serde_json::json!({"op": "sigma", "id": "S", "form": "scale"}))
+                .contains("sigma leaf must be desugared before evaluation")
+        );
+        for (leaf, name) in [
+            ("prediction", "prediction"),
+            ("observation", "observation"),
+            ("lloq", "lloq"),
+            ("uloq", "uloq"),
+            ("has_lag", "has_lag"),
+        ] {
+            assert!(
+                refused(serde_json::json!({ "op": leaf }))
+                    .contains(&format!("{name} leaf evaluated outside likelihood context")),
+                "{leaf}"
+            );
+        }
+        assert!(refused(serde_json::json!({"op": "has_summary", "id": "n"}))
+            .contains("has_summary leaf evaluated outside likelihood context"));
+        // Operators with too few operands are named too.
+        assert!(
+            refused(serde_json::json!({"op": "add", "args": [num(1.0)]}))
+                .contains("add requires at least two arguments")
+        );
+        assert!(
+            refused(serde_json::json!({"op": "multiply", "args": [num(1.0)]}))
+                .contains("multiply requires at least two arguments")
+        );
+        assert!(refused(serde_json::json!({"op": "logsumexp", "args": []}))
+            .contains("logsumexp requires at least one argument"));
+        // The synthetic leaves resolve once the fixed map supplies them.
+        let omega = serde_json::json!({"op": "omega", "block": "IIV", "row": "A", "col": "B", "form": "variance"});
+        let id = omega_leaf_synthetic_id(
+            &SemanticId("IIV".into()),
+            &SemanticId("A".into()),
+            &SemanticId("B".into()),
+            OmegaForm::Variance,
+        );
+        assert!(refused(omega.clone()).contains(&id.0));
+        assert_eq!(walk(omega, &[(id.0.as_str(), 0.25)]).unwrap(), 0.25);
+        assert_eq!(
+            walk(
+                serde_json::json!({"op": "categorical_covariate_equals", "id": "SEX", "value": "M"}),
+                &[(synthetic.0.as_str(), 1.0)]
+            )
+            .unwrap(),
+            1.0
+        );
+    }
 }
