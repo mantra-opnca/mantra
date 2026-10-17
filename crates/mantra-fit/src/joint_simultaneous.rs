@@ -2936,7 +2936,7 @@ mod tests {
 
     /// [`run_report`] of a fit that may have ended in an error, which is then the report.
     fn outcome_report<E: std::fmt::Debug>(
-        outcome: &Result<JointSimultaneousResult, E>,
+        outcome: &std::result::Result<JointSimultaneousResult, E>,
         trace: bool,
     ) -> serde_json::Value {
         match outcome {
