@@ -101,7 +101,10 @@ fn capped_no_replacement_resampling_cannot_ask_for_more_resamples_than_candidate
         schedule,
         ..SirRequest::default()
     };
-    assert_ne!(with_replacement.resampling, SirResampling::CappedNoReplacement);
+    assert_ne!(
+        with_replacement.resampling,
+        SirResampling::CappedNoReplacement
+    );
     with_replacement.validate().unwrap();
 }
 
@@ -249,8 +252,12 @@ fn the_failure_bound_alpha_quantiles_step_and_ridge_schedule_must_be_usable() {
     }
     let mut request = SirRequest::default();
     request.regularization.multiplier = 1.0;
-    assert!(refusal(&request).starts_with("regularization requires a positive finite initial ridge"));
+    assert!(
+        refusal(&request).starts_with("regularization requires a positive finite initial ridge")
+    );
     let mut request = SirRequest::default();
     request.regularization.maximum_attempts = 0;
-    assert!(refusal(&request).starts_with("regularization requires a positive finite initial ridge"));
+    assert!(
+        refusal(&request).starts_with("regularization requires a positive finite initial ridge")
+    );
 }
