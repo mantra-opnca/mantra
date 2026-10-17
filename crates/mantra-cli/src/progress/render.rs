@@ -456,4 +456,217 @@ mod tests {
         assert_eq!(number(0.0), "0");
         assert_eq!(number(100.0), "100");
     }
+
+    fn settings(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
+        pairs
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect()
+    }
+
+    #[test]
+    fn a_start_line_lists_the_declared_settings_in_key_order() {
+        let mut started = event(EventKind::RunStarted, Status::Running);
+        assert_eq!(human(&started, PLAIN).text, "start mantra fit");
+        started.settings = Some(settings(&[("threads", "4"), ("backend", "a\nb")]));
+        let line = human(&started, PLAIN);
+        assert_eq!(line.text, "start mantra fit backend=a b threads=4");
+        assert!(!line.transient, "a start line is kept");
+    }
+
+    #[test]
+    fn a_phase_line_names_its_phase_or_falls_back_to_the_command() {
+        let mut started = event(EventKind::PhaseStarted, Status::Running);
+        assert_eq!(human(&started, PLAIN).text, "phase fit");
+        started.phase = Some("load".into());
+        started.settings = Some(settings(&[("seed", "7")]));
+        assert_eq!(human(&started, PLAIN).text, "phase load seed=7");
+
+        let mut done = event(EventKind::PhaseCompleted, Status::Running);
+        done.phase = Some("load".into());
+        assert_eq!(human(&done, PLAIN).text, "done load");
+        done.message = Some("1.5s".into());
+        let line = human(&done, PLAIN);
+        assert_eq!(line.text, "done load in 1.5s");
+        assert!(!line.transient);
+    }
+
+    #[test]
+    fn a_warning_summary_counts_with_the_right_plural_and_lists_what_it_kept() {
+        let mut summary = event(EventKind::WarningSummary, Status::Running);
+        assert_eq!(human(&summary, PLAIN).text, "warn  0 warnings");
+        summary.counts = Some(BTreeMap::from([("warnings".into(), 1)]));
+        assert_eq!(human(&summary, PLAIN).text, "warn  1 warning");
+
+        summary.counts = Some(BTreeMap::from([
+            ("warnings".into(), 5),
+            ("suppressed".into(), 2),
+        ]));
+        summary.representatives = Some(vec!["first one".into(), "second\none".into()]);
+        assert_eq!(
+            human(&summary, PLAIN).text,
+            "warn  5 warnings; first one; second one; 2 more kinds"
+        );
+        // A suppressed count of zero says nothing.
+        summary.counts = Some(BTreeMap::from([
+            ("warnings".into(), 2),
+            ("suppressed".into(), 0),
+        ]));
+        assert_eq!(
+            human(&summary, PLAIN).text,
+            "warn  2 warnings; first one; second one"
+        );
+    }
+
+    #[test]
+    fn an_artifact_line_names_the_path_and_is_kept() {
+        let mut written = event(EventKind::ArtifactWritten, Status::Running);
+        written.path = Some("out/report.json".into());
+        let line = human(&written, PLAIN);
+        assert_eq!(line.text, "wrote out/report.json");
+        assert!(!line.transient);
+        written.path = None;
+        assert_eq!(human(&written, PLAIN).text, "wrote ");
+    }
+
+    #[test]
+    fn a_fit_iteration_line_carries_its_rejection_detail_and_every_finite_metric() {
+        let mut iteration = event(EventKind::FitIteration, Status::Running);
+        iteration.phase = Some("fit".into());
+        iteration.unit = Some("outer_iteration".into());
+        iteration.completed = Some(12);
+        iteration.metrics = Some(Metrics {
+            objective: Some(-3.5),
+            gradient_norm: Some(1e-8),
+            step: None,
+            trust_region_radius: Some(0.5),
+        });
+        iteration.rejection = Some("armijo\tfailed".into());
+        iteration.message = Some("restarted".into());
+        iteration.coalesced = Some(3);
+        let line = human(&iteration, PLAIN);
+        assert_eq!(
+            line.text,
+            "..... fit outer_iteration 12 objective -3.5 gradient 1.0000e-8 radius 0.5 \
+             rejected: armijo failed (restarted) (+3 coalesced)"
+        );
+        assert!(line.transient);
+        // Without a unit or a count the line still reads, with the count as zero.
+        iteration.unit = None;
+        iteration.completed = None;
+        iteration.metrics = None;
+        iteration.rejection = None;
+        iteration.message = None;
+        iteration.coalesced = None;
+        assert_eq!(human(&iteration, PLAIN).text, "..... fit  0");
+    }
+
+    #[test]
+    fn a_count_without_a_total_or_a_unit_is_not_invented() {
+        let mut progress = event(EventKind::Progress, Status::Running);
+        progress.phase = Some("simulation".into());
+        progress.completed = Some(3);
+        progress.total = Some(8);
+        // No unit: nothing to say a count of.
+        assert_eq!(human(&progress, PLAIN).text, "..... simulation ");
+        // A zero total has no percentage, and a count past its total is held at 100%.
+        progress.unit = Some("replicate".into());
+        progress.total = Some(0);
+        assert_eq!(human(&progress, PLAIN).text, "..... simulation 3 replicate");
+        progress.total = Some(2);
+        assert_eq!(
+            human(&progress, PLAIN).text,
+            "..... simulation 3/2 replicate (100%)"
+        );
+    }
+
+    #[test]
+    fn a_finishing_line_gives_the_outcome_in_words_the_counts_and_the_message() {
+        let mut completed = event(EventKind::RunCompleted, Status::Completed);
+        completed.elapsed_ms = 75_000;
+        completed.counts = Some(BTreeMap::from([
+            ("failed_subjects".into(), 1),
+            ("warnings".into(), 2),
+        ]));
+        completed.message = Some("see\nreport".into());
+        assert_eq!(
+            human(&completed, PLAIN).text,
+            "ok    mantra fit completed after 1m 15s: 1 failed subjects, 2 warnings: see report"
+        );
+        // A run still running, named so rather than as an outcome.
+        let running = event(EventKind::RunCompleted, Status::Running);
+        assert_eq!(
+            human(&running, PLAIN).text,
+            "      mantra fit running after 0.0s"
+        );
+        let failed = event(EventKind::RunFailed, Status::Failed);
+        let colored = Style {
+            color: true,
+            columns: None,
+        };
+        assert_eq!(
+            human(&failed, colored).text,
+            "\x1b[31mfail \x1b[0m mantra fit failed after 0.0s"
+        );
+    }
+
+    #[test]
+    fn a_json_line_over_its_bound_is_cut_in_every_free_text_field() {
+        let mut failed = event(EventKind::RunFailed, Status::Failed);
+        failed.message = Some("m".repeat(30_000));
+        failed.path = Some("p".repeat(30_000));
+        failed.representatives = Some(vec!["r".repeat(30_000), "s".repeat(30_000)]);
+        failed.settings = Some(settings(&[("key", &"v".repeat(30_000))]));
+        let line = jsonl(&failed);
+        assert!(line.len() <= MAX_LINE_BYTES, "{}", line.len());
+        let parsed: ProgressEvent = serde_json::from_str(&line).unwrap();
+        assert_eq!(parsed.truncated, Some(true));
+        // Every field kept its prefix and lost only its tail.
+        assert!(parsed.message.as_deref().unwrap().chars().all(|c| c == 'm'));
+        assert!(parsed.path.as_deref().unwrap().chars().all(|c| c == 'p'));
+        let reps = parsed.representatives.unwrap();
+        assert_eq!(reps.len(), 2, "no representative is dropped");
+        assert!(reps[0].chars().all(|c| c == 'r') && reps[0].len() < 30_000);
+        assert!(reps[1].chars().all(|c| c == 's') && reps[1].len() < 30_000);
+        assert!(parsed.settings.unwrap()["key"].len() <= 256);
+    }
+
+    #[test]
+    fn a_json_line_that_cannot_be_made_to_fit_still_ends_and_says_it_was_cut() {
+        let mut summary = event(EventKind::WarningSummary, Status::Running);
+        summary.representatives = Some(vec!["x".into(); 20_000]);
+        let line = jsonl(&summary);
+        let parsed: ProgressEvent = serde_json::from_str(&line).unwrap();
+        assert_eq!(parsed.truncated, Some(true));
+        assert_eq!(parsed.representatives.unwrap().len(), 20_000);
+    }
+
+    #[test]
+    fn truncation_cuts_at_a_character_boundary() {
+        assert_eq!(truncate_to("abc", 3), ("abc", false));
+        assert_eq!(truncate_to("abcd", 3), ("abc", true));
+        // "é" is two bytes: a cut inside it backs up to the boundary before.
+        assert_eq!(truncate_to("aéb", 2), ("a", true));
+        assert_eq!(truncate_to("aéb", 3), ("aé", true));
+        assert_eq!(truncate_to("é", 1), ("", true));
+    }
+
+    #[test]
+    fn a_cut_colored_line_ends_with_a_reset_and_an_uncolored_one_does_not() {
+        assert_eq!(cut_visible("\x1b[2mabcdef\x1b[0m", 3), "\x1b[2mabc\x1b[0m");
+        assert_eq!(cut_visible("abcdef", 3), "abc");
+        assert_eq!(cut_visible("abc", 3), "abc");
+        assert_eq!(cut_visible("\x1b[2mab\x1b[0m", 5), "\x1b[2mab\x1b[0m");
+    }
+
+    #[test]
+    fn numbers_keep_six_significant_digits_across_their_decades() {
+        assert_eq!(number(0.001), "0.001");
+        assert_eq!(number(0.5), "0.5");
+        assert_eq!(number(999999.0), "999999");
+        assert_eq!(number(123456.789), "123457");
+        assert_eq!(number(1.23456789), "1.23457");
+        assert_eq!(number(0.000999), "9.9900e-4");
+        assert_eq!(number(-42.0), "-42");
+    }
 }
