@@ -511,7 +511,7 @@ pub fn reference_poisson_analytical_derivatives(lambda: f64, y: f64) -> (f64, f6
 /// Closed-form analytical oracle for Negative Binomial NLL and its exact prediction derivatives:
 /// Var = mu + alpha * mu^2
 /// d1 = (mu - y) / (mu * (1 + alpha * mu))
-/// d2 = (y * (1 + 2 * alpha * mu) + alpha * mu^2) / (mu^2 * (1 + alpha * mu)^2)
+/// d2 = (y * (1 + 2 * alpha * mu) - alpha * mu^2) / (mu^2 * (1 + alpha * mu)^2)
 pub fn reference_negative_binomial_analytical_derivatives(
     mu: f64,
     alpha: f64,
