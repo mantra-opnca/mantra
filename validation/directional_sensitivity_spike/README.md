@@ -120,9 +120,7 @@ still produce a finite number.
 
 <!-- fd-calibration:start -->
 **Calibration of the likelihood-level FD gate.** The FD cross-check's nll-level comparison
-plateaus at a fixture-specific 9.3e-4 relative gap against raw central FD (`h = 0.0001`), and was found
-independent of step size `h` from `1e-3` down to `1e-6` (measured once at `e2d3fa56`, not
-regenerated; producer change pending), ruling out ordinary truncation/roundoff. This is **not**
+plateaus at a fixture-specific 9.3e-4 relative gap against raw central FD (`h = 0.0001`); the table below holds the gap at each step. This is **not**
 specific to the new code: the pure-eta direction shows a 9.3e-4 gap against the same raw FD while agreeing with the
 separately validated `conditional_nll_gradient_hessian` to 1.4e-5 relative (asserted in the harness), so the
 validated path carries the same plateau. It is a property of this fixture/likelihood's curvature
@@ -130,6 +128,9 @@ interacting with plain central differencing. The apples-to-apples cross-check ag
 `conditional_nll_gradient_hessian` is the real correctness gate for the likelihood chain; the
 raw-FD bound is a looser sanity check on top of it.
 <!-- fd-calibration:end -->
+
+<!-- fd-step-sweep:start -->
+<!-- fd-step-sweep:end -->
 
 **Event boundaries:** both oracle fixtures dose via bolus; the FD fixture's re-solve exercises the
 same event-lowering/boundary code path production uses at plain `f64` precision, confirming
