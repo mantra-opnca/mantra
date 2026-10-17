@@ -132,7 +132,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             ..FitConfig::default()
         };
 
-        println!("\n# max_iterations = {max_iterations}, objective_tolerance = {objective_tolerance:e}");
+        println!(
+            "\n# max_iterations = {max_iterations}, objective_tolerance = {objective_tolerance:e}"
+        );
         println!(
             "{:<28} {:>10} {:>10} {:>10} {:>12} {:>10} {:>12} {:>10}",
             "eta_predictor",

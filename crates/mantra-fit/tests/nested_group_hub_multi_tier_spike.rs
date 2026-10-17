@@ -36,19 +36,10 @@
 //! both estimators against the *true generating value* (never available to a real fit, but
 //! available here since this is simulated data) as well as against each other.
 //!
-//! **The finding, over 6 seeds at this fixed size**: tier-specific, not the uniform "every tier
-//! biased" claim the single-seed draft made. `omega_site` (middle tier) shows a consistent extra
-//! downward bias relative to the oracle — profiled below oracle in 6/6 seeds, mean signed error
-//! -28.3% (profiled) vs. -15.3% (oracle) relative to truth. `omega_study` (outermost) leans the
-//! same way but less cleanly (5/6 seeds), both estimators biased *high* relative to truth (oracle
-//! +28.2%, profiled +13.4% mean signed) — the profiled estimate is actually the less-biased one
-//! on average here. `omega_subject` (innermost, the tier phase 4a found reliable) shows **no**
-//! consistent extra bias: only 2/6 seeds agree on the sign of profiled-vs-oracle, indistinguishable
-//! from noise at this seed count. So the answer to the "does it introduce a new failure mode at
-//! the innermost tier" question is: not detectably, at 6 seeds — the single-seed draft's claim to
-//! the contrary was itself an artifact of that one draw's oracle noise, exactly the risk the
-//! "why several seeds" note above describes. The middle tier's consistent extra bias is the one
-//! part of the original finding that survives averaging.
+//! **The finding** is stated, with its numbers, in `validation/nested_random_effects/README.md`'s
+//! RQ6, rendered from `reports/group_hub_multi_tier_spike.json`, which this test writes (below).
+//! It is tier-specific, not the uniform "every tier biased" claim the single-seed draft made: the
+//! page reads the per-tier signed errors and the sign-consistency counts off that report.
 //!
 //! See `validation/nested_random_effects/README.md`'s RQ6 for the full table and the resulting,
 //! properly hedged finding. This spike answers the open research question; it does not lift the
@@ -59,6 +50,8 @@
 //! test is ignored by `just check` and `just check-heavy` alike: run it with
 //! `just nested-group-hub-multi-tier-spike`.
 
+#[path = "../../support/evidence_provenance.rs"]
+mod evidence_provenance;
 #[path = "support/nested_group_hub.rs"]
 mod support;
 
@@ -87,6 +80,7 @@ fn on_demand_profiled_vs_oracle_bias_across_seeds_is_tier_specific() {
     // shows up as a consistent sign and magnitude across seeds; sampling noise does not.
     let mut oracle_signed: [Vec<f64>; 4] = Default::default();
     let mut profiled_signed: [Vec<f64>; 4] = Default::default();
+    let mut per_seed = Vec::new();
 
     for &seed in &SEEDS {
         let mut rng = Rng::new(seed);
@@ -114,6 +108,12 @@ fn on_demand_profiled_vs_oracle_bias_across_seeds_is_tier_specific() {
             profiled[2],
             profiled[3],
         );
+
+        per_seed.push(serde_json::json!({
+            "seed": format!("{seed:#x}"),
+            "oracle": oracle,
+            "profiled": profiled,
+        }));
 
         for i in 0..4 {
             // Sanity only: neither estimator should diverge or go non-finite/non-positive — this
@@ -170,5 +170,30 @@ fn on_demand_profiled_vs_oracle_bias_across_seeds_is_tier_specific() {
             same_sign_count,
             SEEDS.len(),
         );
+    }
+
+    // Evidence export for `validation/nested_random_effects/README.md` (RQ6): with
+    // `MANTRA_NESTED_GROUP_HUB_REPORT_DIR` set, every seed's estimates are written to
+    // `group_hub_multi_tier_spike.json` there, stamped with the revision; the page computes its
+    // table from them.
+    if let Some(directory) = std::env::var_os("MANTRA_NESTED_GROUP_HUB_REPORT_DIR") {
+        let mut report = serde_json::json!({
+            "issue": 81,
+            "n_studies": N_STUDIES,
+            "n_sites_per_study": N_SITES_PER_STUDY,
+            "n_subjects_per_site": N_SUBJECTS_PER_SITE,
+            "parameters": names,
+            "truth": truth,
+            "seeds": per_seed,
+        });
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        evidence_provenance::stamp(&mut report, &root);
+        let directory = std::path::Path::new(&directory);
+        std::fs::create_dir_all(directory).unwrap();
+        std::fs::write(
+            directory.join("group_hub_multi_tier_spike.json"),
+            serde_json::to_string_pretty(&report).unwrap() + "\n",
+        )
+        .unwrap();
     }
 }
