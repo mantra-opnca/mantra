@@ -6,34 +6,34 @@
         {
           "n": 1,
           "nodes": 1,
-          "seconds": 0.001655291,
+          "seconds": 0.001554625,
           "subjects": 10,
-          "total_error": 0.00470629781460552,
-          "worst": 0.0005861891454337353
+          "total_error": 0.0047062976012473,
+          "worst": 0.0005861891454301826
         },
         {
           "n": 3,
           "nodes": 9,
-          "seconds": 0.008366208,
+          "seconds": 0.00724025,
           "subjects": 10,
-          "total_error": 0.0015940373724792067,
-          "worst": 0.00036707326468032875
+          "total_error": 0.0015940373723593027,
+          "worst": 0.00036707326467677603
         },
         {
           "n": 5,
           "nodes": 25,
-          "seconds": 0.004377334,
+          "seconds": 0.004613666,
           "subjects": 10,
-          "total_error": 5.551413084781132e-06,
+          "total_error": 5.551413067905742e-06,
           "worst": 1.8333646032431261e-06
         },
         {
           "n": 9,
           "nodes": 81,
-          "seconds": 0.004571458,
+          "seconds": 0.004145083,
           "subjects": 10,
-          "total_error": 1.6564714044875473e-09,
-          "worst": 8.667306872212066e-10
+          "total_error": 1.656436765529179e-09,
+          "worst": 8.667200290801702e-10
         }
       ],
       "point": "init",
@@ -51,34 +51,34 @@
         {
           "n": 1,
           "nodes": 1,
-          "seconds": 0.001608875,
+          "seconds": 0.001147208,
           "subjects": 10,
-          "total_error": 0.004715214868910245,
-          "worst": 0.0005882918428561368
+          "total_error": 0.00471521464518343,
+          "worst": 0.0005882918428312678
         },
         {
           "n": 3,
           "nodes": 9,
-          "seconds": 0.004847917,
+          "seconds": 0.003065167,
           "subjects": 10,
-          "total_error": 0.001598293067281098,
-          "worst": 0.00036892786908460096
+          "total_error": 0.001598293067076817,
+          "worst": 0.0003689278690792719
         },
         {
           "n": 5,
           "nodes": 25,
-          "seconds": 0.003991042,
+          "seconds": 0.003633416,
           "subjects": 10,
-          "total_error": 5.5843186208548445e-06,
-          "worst": 1.848627437794903e-06
+          "total_error": 5.584318603091276e-06,
+          "worst": 1.848627427136762e-06
         },
         {
           "n": 9,
           "nodes": 81,
-          "seconds": 0.004357125,
+          "seconds": 0.003259042,
           "subjects": 10,
-          "total_error": 1.677613603590089e-09,
-          "worst": 8.793534789219848e-10
+          "total_error": 1.6775834055238192e-09,
+          "worst": 8.79349926208306e-10
         }
       ],
       "point": "wide_omega",
@@ -96,34 +96,34 @@
         {
           "n": 1,
           "nodes": 1,
-          "seconds": 0.001208916,
+          "seconds": 0.001107667,
           "subjects": 10,
-          "total_error": 0.4052175528908357,
-          "worst": 0.048993031592154956
+          "total_error": 0.4052175538478444,
+          "worst": 0.048993031592140746
         },
         {
           "n": 3,
           "nodes": 9,
-          "seconds": 0.005697625,
+          "seconds": 0.004135625,
           "subjects": 10,
-          "total_error": 0.1859092319382043,
-          "worst": 0.032731558152328866
+          "total_error": 0.18590923193038122,
+          "worst": 0.032731558152314655
         },
         {
           "n": 5,
           "nodes": 25,
-          "seconds": 0.00374525,
+          "seconds": 0.003801917,
           "subjects": 10,
-          "total_error": 0.04283390850133273,
-          "worst": 0.009591824083911682
+          "total_error": 0.04283390849360558,
+          "worst": 0.009591824083897471
         },
         {
           "n": 9,
           "nodes": 81,
-          "seconds": 0.00430525,
+          "seconds": 0.003225417,
           "subjects": 10,
-          "total_error": 0.005483488832641825,
-          "worst": 0.0015957347669841582
+          "total_error": 0.00548348883255656,
+          "worst": 0.0015957347669699473
         }
       ],
       "point": "weak_data",
@@ -141,34 +141,34 @@
         {
           "n": 1,
           "nodes": 1,
-          "seconds": 0.002052166,
+          "seconds": 0.001727584,
           "subjects": 10,
-          "total_error": 0.012251105516664751,
-          "worst": 0.0047357334615445446
+          "total_error": 0.012251102738263242,
+          "worst": 0.004735733461549874
         },
         {
           "n": 3,
           "nodes": 27,
-          "seconds": 0.009677209,
+          "seconds": 0.008208875,
           "subjects": 10,
-          "total_error": 0.006851221643321637,
-          "worst": 0.0027279208230748253
+          "total_error": 0.0068512216402840664,
+          "worst": 0.002727920823078378
         },
         {
           "n": 5,
           "nodes": 125,
-          "seconds": 0.009608958,
+          "seconds": 0.004228542,
           "subjects": 10,
-          "total_error": 0.00010071914759457457,
-          "worst": 8.554628636758821e-05
+          "total_error": 0.00010071914643816626,
+          "worst": 8.554628639068085e-05
         },
         {
           "n": 9,
           "nodes": 729,
-          "seconds": 0.039450917,
+          "seconds": 0.0131575,
           "subjects": 10,
-          "total_error": 5.847141668624545e-07,
-          "worst": 5.75361207566516e-07
+          "total_error": 5.847141757442387e-07,
+          "worst": 5.753612164483002e-07
         }
       ],
       "point": "init",
@@ -186,34 +186,34 @@
         {
           "n": 1,
           "nodes": 1,
-          "seconds": 0.002274625,
+          "seconds": 0.001322,
           "subjects": 10,
-          "total_error": 0.012462198207196629,
-          "worst": 0.004928615223756427
+          "total_error": 0.01246219550980765,
+          "worst": 0.004928615223752875
         },
         {
           "n": 3,
           "nodes": 27,
-          "seconds": 0.009101708,
+          "seconds": 0.008200041,
           "subjects": 10,
-          "total_error": 0.006949698001721849,
-          "worst": 0.0028187459167003936
+          "total_error": 0.006949697998789972,
+          "worst": 0.002818745916712828
         },
         {
           "n": 5,
           "nodes": 125,
-          "seconds": 0.008787125,
+          "seconds": 0.005296167,
           "subjects": 10,
-          "total_error": 0.00010743835549753555,
-          "worst": 9.220657042341429e-05
+          "total_error": 0.00010743835434556814,
+          "worst": 9.220657042163793e-05
         },
         {
           "n": 9,
           "nodes": 729,
-          "seconds": 0.039884041,
+          "seconds": 0.014405708,
           "subjects": 10,
-          "total_error": 6.652463326872748e-07,
-          "worst": 6.558602532180657e-07
+          "total_error": 6.652463255818475e-07,
+          "worst": 6.558602461126384e-07
         }
       ],
       "point": "wide_omega",
@@ -231,34 +231,34 @@
         {
           "n": 1,
           "nodes": 1,
-          "seconds": 0.001583084,
+          "seconds": 0.001459916,
           "subjects": 10,
-          "total_error": 0.9051639195043037,
-          "worst": 0.2081100563633207
+          "total_error": 0.905164062196377,
+          "worst": 0.20811005636335622
         },
         {
           "n": 3,
           "nodes": 27,
-          "seconds": 0.008807625,
+          "seconds": 0.007603875,
           "subjects": 10,
-          "total_error": 0.6044936602100108,
-          "worst": 0.15198089984129481
+          "total_error": 0.6044936667672971,
+          "worst": 0.15198089984133034
         },
         {
           "n": 5,
           "nodes": 125,
-          "seconds": 0.009478292,
+          "seconds": 0.004471667,
           "subjects": 10,
-          "total_error": 0.20475157027223645,
-          "worst": 0.07533577661758173
+          "total_error": 0.20475157212325712,
+          "worst": 0.07533577661761726
         },
         {
           "n": 9,
           "nodes": 729,
-          "seconds": 0.043094583,
+          "seconds": 0.014116083,
           "subjects": 10,
-          "total_error": 0.055826410627503265,
-          "worst": 0.02181319035250695
+          "total_error": 0.05582641084504303,
+          "worst": 0.02181319035254603
         }
       ],
       "point": "weak_data",
@@ -276,34 +276,34 @@
         {
           "n": 1,
           "nodes": 1,
-          "seconds": 0.027260583,
+          "seconds": 0.020009875,
           "subjects": 20,
-          "total_error": 0.027198137213417795,
-          "worst": 0.001658384934170698
+          "total_error": 0.027198136956400276,
+          "worst": 0.0016583849342168833
         },
         {
           "n": 3,
           "nodes": 9,
-          "seconds": 0.082256375,
+          "seconds": 0.079160542,
           "subjects": 20,
-          "total_error": 0.005260440720235238,
-          "worst": 0.0003266159710886285
+          "total_error": 0.005260440693803048,
+          "worst": 0.0003266159705113125
         },
         {
           "n": 5,
           "nodes": 25,
-          "seconds": 0.141276375,
+          "seconds": 0.134476708,
           "subjects": 20,
-          "total_error": 1.8369275437635224e-05,
-          "worst": 2.792544428587007e-06
+          "total_error": 1.836925622455965e-05,
+          "worst": 2.7925445369447743e-06
         },
         {
           "n": 9,
           "nodes": 81,
-          "seconds": 0.349805542,
+          "seconds": 0.327415709,
           "subjects": 20,
-          "total_error": 1.3989784861223598e-05,
-          "worst": 3.0823088081888272e-06
+          "total_error": 1.3989804983793874e-05,
+          "worst": 3.0823283303504923e-06
         }
       ],
       "point": "init",
@@ -321,34 +321,34 @@
         {
           "n": 1,
           "nodes": 1,
-          "seconds": 0.02263125,
+          "seconds": 0.025473917,
           "subjects": 20,
-          "total_error": 0.027207730024315424,
-          "worst": 0.0016588799362509121
+          "total_error": 0.027207729877204656,
+          "worst": 0.001658879936160318
         },
         {
           "n": 3,
           "nodes": 9,
-          "seconds": 0.085720083,
+          "seconds": 0.078185958,
           "subjects": 20,
-          "total_error": 0.005261742973573291,
-          "worst": 0.00032667043059930734
+          "total_error": 0.00526174296857107,
+          "worst": 0.0003266704306881252
         },
         {
           "n": 5,
           "nodes": 25,
-          "seconds": 0.145827541,
+          "seconds": 0.132308542,
           "subjects": 20,
-          "total_error": 1.8413848351883644e-05,
-          "worst": 2.788603122638733e-06
+          "total_error": 1.841385051193356e-05,
+          "worst": 2.788603190140293e-06
         },
         {
           "n": 9,
           "nodes": 81,
-          "seconds": 0.358163834,
+          "seconds": 0.326447667,
           "subjects": 20,
-          "total_error": 1.3973843522308016e-05,
-          "worst": 3.084748305681728e-06
+          "total_error": 1.3973843010717246e-05,
+          "worst": 3.084747998371995e-06
         }
       ],
       "point": "wide_omega",
@@ -366,34 +366,34 @@
         {
           "n": 1,
           "nodes": 1,
-          "seconds": 0.025144084,
+          "seconds": 0.021021541,
           "subjects": 20,
-          "total_error": 1.750473866222194,
-          "worst": 0.11020881646435399
+          "total_error": 1.7504739307336195,
+          "worst": 0.11020881636445878
         },
         {
           "n": 3,
           "nodes": 9,
-          "seconds": 0.076547958,
+          "seconds": 0.080324834,
           "subjects": 20,
-          "total_error": 0.756566303110958,
-          "worst": 0.05388453271481808
+          "total_error": 0.7565663136884382,
+          "worst": 0.05388453261492998
         },
         {
           "n": 5,
           "nodes": 25,
-          "seconds": 0.146574,
+          "seconds": 0.128906166,
           "subjects": 20,
-          "total_error": 0.23731208990227515,
-          "worst": 0.020076319088190075
+          "total_error": 0.23731209346243531,
+          "worst": 0.020076318988309083
         },
         {
           "n": 9,
           "nodes": 81,
-          "seconds": 0.34017875,
+          "seconds": 0.32301525,
           "subjects": 20,
-          "total_error": 0.05139403690418476,
-          "worst": 0.005699179185022274
+          "total_error": 0.051394037495356315,
+          "worst": 0.005699179085127071
         }
       ],
       "point": "weak_data",
@@ -409,62 +409,62 @@
   "calibration": [
     {
       "fit_cost_multiple": 1.0,
-      "ke_bias": -0.010334913907405041,
-      "ke_rmse": 0.1900734509688523,
+      "ke_bias": -0.010334913966010804,
+      "ke_rmse": 0.1900734509682417,
       "n": 1,
-      "omega_bias": -0.22709132824372333,
+      "omega_bias": -0.22709132657089784,
       "omega_coverage_unconditional": 0.7925,
-      "omega_rmse": 0.3852991667399173,
+      "omega_rmse": 0.38529916595931046,
       "scenario": "weak_sparse"
     },
     {
-      "fit_cost_multiple": 2.365370416484927,
-      "ke_bias": 0.013902342516107915,
-      "ke_rmse": 0.20340201174652753,
+      "fit_cost_multiple": 2.383954906649965,
+      "ke_bias": 0.01390234251070095,
+      "ke_rmse": 0.20340201173087197,
       "n": 5,
-      "omega_bias": -0.0842502305612578,
+      "omega_bias": -0.0842502304831951,
       "omega_coverage_unconditional": 0.8925,
-      "omega_rmse": 0.36439266820914873,
+      "omega_rmse": 0.3643926681751269,
       "scenario": "weak_sparse"
     },
     {
-      "fit_cost_multiple": 5.285843969367051,
-      "ke_bias": 0.024714000099336664,
-      "ke_rmse": 0.2125720211863921,
+      "fit_cost_multiple": 5.494642559953278,
+      "ke_bias": 0.024714000108587705,
+      "ke_rmse": 0.2125720211642694,
       "n": 9,
-      "omega_bias": -0.03460452474540655,
+      "omega_bias": -0.034604524671492665,
       "omega_coverage_unconditional": 0.905,
-      "omega_rmse": 0.3936671944288282,
+      "omega_rmse": 0.39366719440060777,
       "scenario": "weak_sparse"
     },
     {
       "fit_cost_multiple": 1.0,
-      "ke_bias": 0.0006053855247835713,
-      "ke_rmse": 0.04052708740917882,
+      "ke_bias": 0.0006053841852269848,
+      "ke_rmse": 0.040527086805071104,
       "n": 1,
-      "omega_bias": -0.029399436116886384,
+      "omega_bias": -0.029399436121825478,
       "omega_coverage_unconditional": 0.8975,
-      "omega_rmse": 0.25203835350059833,
+      "omega_rmse": 0.2520383534924864,
       "scenario": "near_gaussian_control"
     },
     {
-      "fit_cost_multiple": 2.365370416484927,
-      "ke_bias": 0.0006058378629383745,
-      "ke_rmse": 0.04052715732819799,
+      "fit_cost_multiple": 2.383954906649965,
+      "ke_bias": 0.0006058378629383687,
+      "ke_rmse": 0.04052715732819766,
       "n": 5,
-      "omega_bias": -0.029377928061111662,
+      "omega_bias": -0.029377928061115218,
       "omega_coverage_unconditional": 0.8975,
-      "omega_rmse": 0.2520373511467866,
+      "omega_rmse": 0.25203735114678466,
       "scenario": "near_gaussian_control"
     },
     {
-      "fit_cost_multiple": 5.285843969367051,
-      "ke_bias": 0.0006058388717473695,
-      "ke_rmse": 0.040527157559790604,
+      "fit_cost_multiple": 5.494642559953278,
+      "ke_bias": 0.0006058388717471635,
+      "ke_rmse": 0.04052715755979035,
       "n": 9,
-      "omega_bias": -0.029377889992905956,
+      "omega_bias": -0.029377889992910116,
       "omega_coverage_unconditional": 0.8975,
-      "omega_rmse": 0.2520373543538039,
+      "omega_rmse": 0.25203735435380087,
       "scenario": "near_gaussian_control"
     }
   ],
@@ -486,57 +486,57 @@
       "9": 0.02115645273135769
     },
     "identifiability_probe_mean_error": {
-      "1": 0.0112374106919777,
-      "3": 0.009086680300603334,
-      "5": 0.006766547996512884,
-      "9": 0.003721209813033255
+      "1": 0.011237410719715513,
+      "3": 0.009086680281562565,
+      "5": 0.006766547982550719,
+      "9": 0.0037212096526335614
     },
     "identifiability_spectrum_max_error": {
-      "1": 0.3204341948277722,
-      "3": 0.21911096764746169,
-      "5": 0.14642021791785814,
-      "9": 0.057533590265292645
+      "1": 0.32043425700518313,
+      "3": 0.21911102919601966,
+      "5": 0.1464202793634648,
+      "9": 0.05753365181101133
     }
   },
   "cost_model": {
     "gradient": {
-      "fixed_seconds": 0.03595691700413907,
-      "r_squared": 0.9999229814419442,
-      "seconds_per_node_evaluation": 5.0090502448951446e-05
+      "fixed_seconds": 0.0199507112759382,
+      "r_squared": 0.999881299668376,
+      "seconds_per_node_evaluation": 5.509402437454011e-05
     },
     "observed Hessian": {
-      "fixed_seconds": 0.05888442801352095,
-      "r_squared": 0.9999867210794526,
-      "seconds_per_node_evaluation": 0.00010445486077768584
+      "fixed_seconds": 0.03134937936906734,
+      "r_squared": 0.9999669408744613,
+      "seconds_per_node_evaluation": 2.7040194059280725e-05
     },
     "value": {
-      "fixed_seconds": 0.02558773778187088,
-      "r_squared": 0.9999948040092145,
-      "seconds_per_node_evaluation": 4.940671052359272e-05
+      "fixed_seconds": 0.012810372527317926,
+      "r_squared": 0.9999995309153763,
+      "seconds_per_node_evaluation": 4.890384116307949e-05
     }
   },
   "findings": [
-    "Parallel efficiency of the gradient (q = 2, 24 subjects) at 4 / 8 threads: n = 3: 88% / 78%; n = 5: 93% / 82%; n = 9: 93% / 86%; n = 15: 96% / 88%. Efficiency rises with n (more work per subject task) and with the subject count, and the same holds for the value and the observed Hessian (the Hessian, the most work per task, scales best).",
-    "It is not a function of total work alone: at 8 threads the gradient reaches 89% with 96 subjects at n = 5 (2400 node evaluations), 86% with 24 subjects at n = 9 (1944) and 88% with 24 subjects at n = 15 (5400); 88% with 96 subjects at n = 9. Subjects are the unit of parallelism (24 subjects is 3 per thread at 8 threads), so the subject count matters beyond the work it carries.",
-    "The fitted Amdahl serial fraction of the gradient falls from 0.047 at n = 3 to 0.025 at n = 15 (24 subjects).",
-    "A pool per call was a large part of the lost efficiency, and the earlier reading of this report was wrong about it. Building an idle 8-thread pool costs 0.10 ms, which is 0.2% of a one-thread gradient at n = 3, and that was taken to rule the pool out. With the pool kept by its caller (issue #17) the same 8-thread gradient takes 7.2 ms instead of 11.7 ms: efficiency 50% -> 78% at n = 3, 68% -> 86% at n = 9, bitwise unchanged, with one-thread times within a few percent. The saving is tens of times the idle build cost, so a pool per call cost more than building it; running the workload on threads that had only just started is a candidate, and was not isolated.",
-    "What is left is partly the unit of work. Assigning whole subjects to 8 threads as evenly as their own gradient times allow reaches 97% at n = 3 (24 subjects), against 78% measured; the table in section 0 gives that ceiling for every cell. The gap between the ceiling and 100% is what a finer unit (quadrature nodes) could recover; the gap between measured and the ceiling is not explained by granularity and was not isolated here.",
+    "Parallel efficiency of the gradient (q = 2, 24 subjects) at 4 / 8 threads: n = 3: 87% / 73%; n = 5: 92% / 81%; n = 9: 91% / 85%; n = 15: 93% / 85%. Efficiency rises with n (more work per subject task) and with the subject count, and the same holds for the value and the observed Hessian (the Hessian, the most work per task, scales best).",
+    "It is not a function of total work alone: at 8 threads the gradient reaches 87% with 96 subjects at n = 5 (2400 node evaluations), 85% with 24 subjects at n = 9 (1944) and 85% with 24 subjects at n = 15 (5400); 88% with 96 subjects at n = 9. Subjects are the unit of parallelism (24 subjects is 3 per thread at 8 threads), so the subject count matters beyond the work it carries.",
+    "The fitted Amdahl serial fraction of the gradient falls from 0.054 at n = 3 to 0.035 at n = 15 (24 subjects).",
+    "A pool per call was a large part of the lost efficiency, and the earlier reading of this report was wrong about it. Building an idle 8-thread pool costs 0.11 ms, which is 0.3% of a one-thread gradient at n = 3, and that was taken to rule the pool out. With the pool kept by its caller (issue #17) the same 8-thread gradient takes 5.7 ms instead of 11.7 ms: efficiency 50% -> 73% at n = 3, 68% -> 85% at n = 9, bitwise unchanged, with one-thread times within a few percent. The saving is tens of times the idle build cost, so a pool per call cost more than building it; running the workload on threads that had only just started is a candidate, and was not isolated.",
+    "What is left is partly the unit of work. Assigning whole subjects to 8 threads as evenly as their own gradient times allow reaches 95% at n = 3 (24 subjects), against 73% measured; the table in section 0 gives that ceiling for every cell. The gap between the ceiling and 100% is what a finer unit (quadrature nodes) could recover; the gap between measured and the ceiling is not explained by granularity and was not isolated here.",
     "The machine has 14 logical cores (10 performance, 4 efficiency): past 10 threads the added cores are slower, so the 14-thread rows measure that asymmetry as well as the algorithm. Every objective, gradient and Hessian in the grid is bitwise equal to its one-thread result (all 50 cells), and so is every complete fit (all 24).",
-    "At the fit level `rtr` at n = 9 reaches 6.7x on 8 threads (83%) against 5.9x at n = 3; `lbfgs` (gradient only, first-order node blocks) at n = 9 reaches 6.9x.",
-    "The cost is affine in the node count: gradient seconds = 36.0 ms + 50.1 us per node evaluation (R^2 = 0.9999, q = 2, 24 subjects). The fixed part (mode search and its jets, paid at every n) is 77% of the gradient at n = 3, 54% at n = 5, 27% at n = 9 and 12% at n = 15: up to about n = 5 half or more of the time is the mode work, beyond it the node count dominates.",
-    "A node costs 104 us in the observed Hessian against 50 us in the gradient (second-order against first-order node blocks), so observed Hessian / gradient grows with n, from 1.73 at n = 3 to 2.03 at n = 15, toward the per-node ratio of 2.09. `rtr` pays the Hessian every iteration, so it does not benefit from first-order node blocks and its fit-cost multiple is 2.4x at n = 5 and 5.3x at n = 9.",
+    "At the fit level `rtr` at n = 9 reaches 5.9x on 8 threads (73%) against 5.0x at n = 3; `lbfgs` (gradient only, first-order node blocks) at n = 9 reaches 6.9x.",
+    "The cost is affine in the node count: gradient seconds = 20.0 ms + 55.1 us per node evaluation (R^2 = 0.9999, q = 2, 24 subjects). The fixed part (mode search and its jets, paid at every n) is 63% of the gradient at n = 3, 38% at n = 5, 16% at n = 9 and 6% at n = 15: up to about n = 5 half or more of the time is the mode work, beyond it the node count dominates.",
+    "A node costs 27 us in the observed Hessian against 55 us in the gradient (second-order against first-order node blocks), so observed Hessian / gradient grows with n, from 1.11 at n = 3 to 0.56 at n = 15, toward the per-node ratio of 0.49. `rtr` pays the Hessian every iteration, so it does not benefit from first-order node blocks and its fit-cost multiple is 2.4x at n = 5 and 5.5x at n = 9.",
     "Accuracy is regime-dependent, not just n-dependent: a worst-subject error below 1e-2 nats needs n <= 5 in 7 of 9 fixture-regime cells and is not reached by n = 9 in 1 (warfarin_laplace weak_data). The cells that need more than n = 5 are all `weak_data` ones: warfarin_laplace weak_data, mm_oral_ode weak_data.",
     "one random effect (q = 1): the worst-subject error falls as nodes^-4.83 from n = 3 (log-log slope); smallest n holding the error below 1e-2 / 1e-3 / 1e-4 nats: 3 / 9 / 9.",
     "two random effects, dense Omega (q = 2): the worst-subject error falls as nodes^-1.34 from n = 3 (log-log slope); smallest n holding the error below 1e-2 / 1e-3 / 1e-4 nats: 5 / 15 / None.",
-    "The tensor grid pays n^q for the same tolerance: holding the worst-subject error below 1e-2 nats takes n = 3 (3 nodes per subject) at q = 1 and n = 5 (25 nodes per subject) at q = 2 on these fixtures, and the measured q = 3 gradient at n = 5 is 3.1x the q = 2 one.",
-    "weak_sparse: omega^2 coverage 79.2% -> 89.2% (n = 5, 2.4x) -> 90.5% (n = 9, 5.3x); omega^2 bias -22.7% -> -8.4% -> -3.5%; RMSE 0.385 -> 0.364 -> 0.394.",
-    "near_gaussian_control: omega^2 coverage 89.8% -> 89.8% (n = 5, 2.4x) -> 89.8% (n = 9, 5.3x); omega^2 bias -2.9% -> -2.9% -> -2.9%; RMSE 0.252 -> 0.252 -> 0.252."
+    "The tensor grid pays n^q for the same tolerance: holding the worst-subject error below 1e-2 nats takes n = 3 (3 nodes per subject) at q = 1 and n = 5 (25 nodes per subject) at q = 2 on these fixtures, and the measured q = 3 gradient at n = 5 is 3.7x the q = 2 one.",
+    "weak_sparse: omega^2 coverage 79.2% -> 89.2% (n = 5, 2.4x) -> 90.5% (n = 9, 5.5x); omega^2 bias -22.7% -> -8.4% -> -3.5%; RMSE 0.385 -> 0.364 -> 0.394.",
+    "near_gaussian_control: omega^2 coverage 89.8% -> 89.8% (n = 5, 2.4x) -> 89.8% (n = 9, 5.5x); omega^2 bias -2.9% -> -2.9% -> -2.9%; RMSE 0.252 -> 0.252 -> 0.252."
   ],
   "fit_cost_multiples": {
     "1": 1.0,
-    "3": 1.4626715183182024,
-    "5": 2.365370416484927,
-    "9": 5.285843969367051
+    "3": 1.4630491962278966,
+    "5": 2.383954906649965,
+    "9": 5.494642559953278
   },
   "parallel": {
     "available_parallelism": 14,
@@ -546,7 +546,7 @@
     },
     "derivative_cells": [
       {
-        "amdahl_serial_fraction": 0.04191572567296771,
+        "amdahl_serial_fraction": 0.06436840942794667,
         "balance_bound_speedup": {
           "1": 1.0,
           "14": 12.0,
@@ -557,27 +557,27 @@
         "cell": "q=2 matrix_exponential, 24 subjects",
         "efficiency": {
           "1": 1.0,
-          "14": 0.5618324409500699,
-          "2": 0.9741366189211546,
-          "4": 0.8962565343774023,
-          "8": 0.7705578106345854
+          "14": 0.5148143629412154,
+          "2": 0.9254388314797418,
+          "4": 0.8764646127278246,
+          "8": 0.7132732396997913
         },
         "n": 3,
         "node_evaluations": 216,
         "operation": "value",
         "q": 2,
-        "seconds_one_thread": 0.033562416,
+        "seconds_one_thread": 0.022903917,
         "speedup": {
           "1": 1.0,
-          "14": 7.865654173300978,
-          "2": 1.948273237842309,
-          "4": 3.585026137509609,
-          "8": 6.164462485076683
+          "14": 7.207401081177015,
+          "2": 1.8508776629594836,
+          "4": 3.5058584509112984,
+          "8": 5.70618591759833
         },
         "subjects": 24
       },
       {
-        "amdahl_serial_fraction": 0.04737765417899985,
+        "amdahl_serial_fraction": 0.053958915928392845,
         "balance_bound_speedup": {
           "1": 1.0,
           "14": 12.0,
@@ -588,27 +588,27 @@
         "cell": "q=2 matrix_exponential, 24 subjects",
         "efficiency": {
           "1": 1.0,
-          "14": 0.5945718010976266,
-          "2": 0.95373999159907,
-          "4": 0.8753863349207892,
-          "8": 0.7765640900990058
+          "14": 0.5279130611112338,
+          "2": 0.9577789962771638,
+          "4": 0.8710494124484583,
+          "8": 0.7271000721754393
         },
         "n": 3,
         "node_evaluations": 216,
         "operation": "gradient",
         "q": 2,
-        "seconds_one_thread": 0.04503425,
+        "seconds_one_thread": 0.033188,
         "speedup": {
           "1": 1.0,
-          "14": 8.324005215366773,
-          "2": 1.90747998319814,
-          "4": 3.501545339683157,
-          "8": 6.212512720792047
+          "14": 7.390782855557273,
+          "2": 1.9155579925543276,
+          "4": 3.4841976497938334,
+          "8": 5.816800577403514
         },
         "subjects": 24
       },
       {
-        "amdahl_serial_fraction": 0.04588475158790989,
+        "amdahl_serial_fraction": 0.07555672220656837,
         "balance_bound_speedup": {
           "1": 1.0,
           "14": 12.0,
@@ -619,27 +619,27 @@
         "cell": "q=2 matrix_exponential, 24 subjects",
         "efficiency": {
           "1": 1.0,
-          "14": 0.5741878445884032,
-          "2": 0.9545727889054489,
-          "4": 0.8855184267799338,
-          "8": 0.7995689472116123
+          "14": 0.482328397746815,
+          "2": 0.9223735003058307,
+          "4": 0.8206425982246063,
+          "8": 0.6951266587789634
         },
         "n": 3,
         "node_evaluations": 216,
         "operation": "observed Hessian",
         "q": 2,
-        "seconds_one_thread": 0.078320708,
+        "seconds_one_thread": 0.0365625,
         "speedup": {
           "1": 1.0,
-          "14": 8.038629824237645,
-          "2": 1.9091455778108979,
-          "4": 3.542073707119735,
-          "8": 6.3965515776928985
+          "14": 6.7525975684554105,
+          "2": 1.8447470006116613,
+          "4": 3.282570392898425,
+          "8": 5.561013270231707
         },
         "subjects": 24
       },
       {
-        "amdahl_serial_fraction": 0.05467522238357485,
+        "amdahl_serial_fraction": 0.04327256522458041,
         "balance_bound_speedup": {
           "1": 1.0,
           "14": 12.0,
@@ -650,27 +650,27 @@
         "cell": "q=2 matrix_exponential, 24 subjects",
         "efficiency": {
           "1": 1.0,
-          "14": 0.5490219303679841,
-          "2": 0.9184175211191066,
-          "4": 0.9076965944678329,
-          "8": 0.8133249456826146
+          "14": 0.560305057843561,
+          "2": 0.9648746087446795,
+          "4": 0.885700638569354,
+          "8": 0.8109419716670099
         },
         "n": 5,
         "node_evaluations": 600,
         "operation": "value",
         "q": 2,
-        "seconds_one_thread": 0.052066083,
+        "seconds_one_thread": 0.04342,
         "speedup": {
           "1": 1.0,
-          "14": 7.686307025151778,
-          "2": 1.8368350422382131,
-          "4": 3.6307863778713316,
-          "8": 6.506599565460917
+          "14": 7.844270809809855,
+          "2": 1.929749217489359,
+          "4": 3.542802554277416,
+          "8": 6.487535773336079
         },
         "subjects": 24
       },
       {
-        "amdahl_serial_fraction": 0.03390793202684353,
+        "amdahl_serial_fraction": 0.03134092377711449,
         "balance_bound_speedup": {
           "1": 1.0,
           "14": 12.0,
@@ -681,27 +681,27 @@
         "cell": "q=2 matrix_exponential, 24 subjects",
         "efficiency": {
           "1": 1.0,
-          "14": 0.6212018802788185,
-          "2": 0.9686044911121302,
-          "4": 0.9299174553914363,
-          "8": 0.8207918386061439
+          "14": 0.6339450482589764,
+          "2": 0.9805460963728228,
+          "4": 0.9214843396648414,
+          "8": 0.8137139143014877
         },
         "n": 5,
         "node_evaluations": 600,
         "operation": "gradient",
         "q": 2,
-        "seconds_one_thread": 0.064445292,
+        "seconds_one_thread": 0.055620334,
         "speedup": {
           "1": 1.0,
-          "14": 8.696826323903458,
-          "2": 1.9372089822242604,
-          "4": 3.7196698215657453,
-          "8": 6.566334708849151
+          "14": 8.87523067562567,
+          "2": 1.9610921927456455,
+          "4": 3.685937358659366,
+          "8": 6.509711314411901
         },
         "subjects": 24
       },
       {
-        "amdahl_serial_fraction": 0.03230727611324455,
+        "amdahl_serial_fraction": 0.07397919701490652,
         "balance_bound_speedup": {
           "1": 1.0,
           "14": 12.0,
@@ -712,27 +712,27 @@
         "cell": "q=2 matrix_exponential, 24 subjects",
         "efficiency": {
           "1": 1.0,
-          "14": 0.6234957980176183,
-          "2": 0.9717521513475302,
-          "4": 0.934291289444679,
-          "8": 0.8251764075718977
+          "14": 0.49025608476720933,
+          "2": 0.9366096582085957,
+          "4": 0.8199062696094032,
+          "8": 0.6556228903493001
         },
         "n": 5,
         "node_evaluations": 600,
         "operation": "observed Hessian",
         "q": 2,
-        "seconds_one_thread": 0.121561417,
+        "seconds_one_thread": 0.048104583,
         "speedup": {
           "1": 1.0,
-          "14": 8.728941172246657,
-          "2": 1.9435043026950605,
-          "4": 3.737165157778716,
-          "8": 6.601411260575182
+          "14": 6.863585186740931,
+          "2": 1.8732193164171913,
+          "4": 3.2796250784376126,
+          "8": 5.244983122794401
         },
         "subjects": 24
       },
       {
-        "amdahl_serial_fraction": 0.030040112587869424,
+        "amdahl_serial_fraction": 0.04916331209257835,
         "balance_bound_speedup": {
           "1": 1.0,
           "14": 12.0,
@@ -743,27 +743,27 @@
         "cell": "q=2 matrix_exponential, 24 subjects",
         "efficiency": {
           "1": 1.0,
-          "14": 0.6651136435133502,
-          "2": 0.9631566034715211,
-          "4": 0.9397251546786631,
-          "8": 0.8676225228508472
+          "14": 0.5941562098452096,
+          "2": 0.9301061123877349,
+          "4": 0.890603483955686,
+          "8": 0.8360255504064661
         },
         "n": 9,
         "node_evaluations": 1944,
         "operation": "value",
         "q": 2,
-        "seconds_one_thread": 0.12021575,
+        "seconds_one_thread": 0.107160083,
         "speedup": {
           "1": 1.0,
-          "14": 9.311591009186904,
-          "2": 1.9263132069430422,
-          "4": 3.7589006187146525,
-          "8": 6.940980182806777
+          "14": 8.318186937832934,
+          "2": 1.8602122247754698,
+          "4": 3.562413935822744,
+          "8": 6.688204403251729
         },
         "subjects": 24
       },
       {
-        "amdahl_serial_fraction": 0.029812326519577555,
+        "amdahl_serial_fraction": 0.0423043664378053,
         "balance_bound_speedup": {
           "1": 1.0,
           "14": 12.0,
@@ -774,27 +774,27 @@
         "cell": "q=2 matrix_exponential, 24 subjects",
         "efficiency": {
           "1": 1.0,
-          "14": 0.6581198568943297,
-          "2": 0.9693559620542793,
-          "4": 0.9293664736624945,
-          "8": 0.8647540982529451
+          "14": 0.6234212199775969,
+          "2": 0.9402535749409158,
+          "4": 0.9088826241081758,
+          "8": 0.8470686824462991
         },
         "n": 9,
         "node_evaluations": 1944,
         "operation": "gradient",
         "q": 2,
-        "seconds_one_thread": 0.131614709,
+        "seconds_one_thread": 0.1238245,
         "speedup": {
           "1": 1.0,
-          "14": 9.213677996520616,
-          "2": 1.9387119241085586,
-          "4": 3.717465894649978,
-          "8": 6.918032786023561
+          "14": 8.727897079686358,
+          "2": 1.8805071498818315,
+          "4": 3.635530496432703,
+          "8": 6.776549459570393
         },
         "subjects": 24
       },
       {
-        "amdahl_serial_fraction": 0.036517115218591224,
+        "amdahl_serial_fraction": 0.08471177684849351,
         "balance_bound_speedup": {
           "1": 1.0,
           "14": 12.0,
@@ -805,27 +805,27 @@
         "cell": "q=2 matrix_exponential, 24 subjects",
         "efficiency": {
           "1": 1.0,
-          "14": 0.5726981852302128,
-          "2": 0.9732760485082815,
-          "4": 0.9189572401400538,
-          "8": 0.8178343545777254
+          "14": 0.4410970175709702,
+          "2": 0.9209135893370368,
+          "4": 0.8178511506609847,
+          "8": 0.6374137949256139
         },
         "n": 9,
         "node_evaluations": 1944,
         "operation": "observed Hessian",
         "q": 2,
-        "seconds_one_thread": 0.260800833,
+        "seconds_one_thread": 0.084919667,
         "speedup": {
           "1": 1.0,
-          "14": 8.01777459322298,
-          "2": 1.946552097016563,
-          "4": 3.675828960560215,
-          "8": 6.542674836621803
+          "14": 6.175358245993583,
+          "2": 1.8418271786740736,
+          "4": 3.2714046026439387,
+          "8": 5.099310359404911
         },
         "subjects": 24
       },
       {
-        "amdahl_serial_fraction": 0.028840917400321534,
+        "amdahl_serial_fraction": 0.026559396070970763,
         "balance_bound_speedup": {
           "1": 1.0,
           "14": 12.0,
@@ -836,27 +836,27 @@
         "cell": "q=2 matrix_exponential, 24 subjects",
         "efficiency": {
           "1": 1.0,
-          "14": 0.6145401723937394,
-          "2": 0.9695341317196058,
-          "4": 0.9464741385993752,
-          "8": 0.8945458517677752
+          "14": 0.6327231574275282,
+          "2": 0.9837984253592886,
+          "4": 0.9396019099050329,
+          "8": 0.8577537853137477
         },
         "n": 15,
         "node_evaluations": 5400,
         "operation": "value",
         "q": 2,
-        "seconds_one_thread": 0.291630292,
+        "seconds_one_thread": 0.278424875,
         "speedup": {
           "1": 1.0,
-          "14": 8.603562413512352,
-          "2": 1.9390682634392116,
-          "4": 3.785896554397501,
-          "8": 7.156366814142202
+          "14": 8.858124203985394,
+          "2": 1.9675968507185773,
+          "4": 3.7584076396201316,
+          "8": 6.8620302825099815
         },
         "subjects": 24
       },
       {
-        "amdahl_serial_fraction": 0.025412059459038887,
+        "amdahl_serial_fraction": 0.035364445511569864,
         "balance_bound_speedup": {
           "1": 1.0,
           "14": 12.0,
@@ -867,27 +867,27 @@
         "cell": "q=2 matrix_exponential, 24 subjects",
         "efficiency": {
           "1": 1.0,
-          "14": 0.6257233184687693,
-          "2": 0.9766433574961759,
-          "4": 0.9639190435771274,
-          "8": 0.8812825303774895
+          "14": 0.617574810975998,
+          "2": 0.9572872939297172,
+          "4": 0.9315107464645109,
+          "8": 0.8526009569617716
         },
         "n": 15,
         "node_evaluations": 5400,
         "operation": "gradient",
         "q": 2,
-        "seconds_one_thread": 0.30335625,
+        "seconds_one_thread": 0.306307125,
         "speedup": {
           "1": 1.0,
-          "14": 8.76012645856277,
-          "2": 1.9532867149923518,
-          "4": 3.8556761743085097,
-          "8": 7.050260243019916
+          "14": 8.646047353663972,
+          "2": 1.9145745878594345,
+          "4": 3.7260429858580437,
+          "8": 6.820807655694173
         },
         "subjects": 24
       },
       {
-        "amdahl_serial_fraction": 0.03437273268690405,
+        "amdahl_serial_fraction": 0.10748833427359698,
         "balance_bound_speedup": {
           "1": 1.0,
           "14": 12.0,
@@ -898,27 +898,27 @@
         "cell": "q=2 matrix_exponential, 24 subjects",
         "efficiency": {
           "1": 1.0,
-          "14": 0.6145918292737728,
-          "2": 0.9634465247529163,
-          "4": 0.9325867384165679,
-          "8": 0.8399697951718204
+          "14": 0.40507704225415825,
+          "2": 0.8862225130778911,
+          "4": 0.7818310251423658,
+          "8": 0.5991447178053632
         },
         "n": 15,
         "node_evaluations": 5400,
         "operation": "observed Hessian",
         "q": 2,
-        "seconds_one_thread": 0.621812,
+        "seconds_one_thread": 0.179098333,
         "speedup": {
           "1": 1.0,
-          "14": 8.604285609832818,
-          "2": 1.9268930495058325,
-          "4": 3.7303469536662717,
-          "8": 6.719758361374563
+          "14": 5.671078591558215,
+          "2": 1.7724450261557823,
+          "4": 3.127324100569463,
+          "8": 4.793157742442905
         },
         "subjects": 24
       },
       {
-        "amdahl_serial_fraction": 0.02112227745876416,
+        "amdahl_serial_fraction": 0.02867723897448607,
         "balance_bound_speedup": {
           "1": 1.0,
           "14": 13.714285714285714,
@@ -929,27 +929,27 @@
         "cell": "q=2 matrix_exponential, 96 subjects",
         "efficiency": {
           "1": 1.0,
-          "14": 0.686705740863864,
-          "2": 0.9825854665861647,
-          "4": 0.9510757278174721,
-          "8": 0.9077116381766439
+          "14": 0.6754419345195405,
+          "2": 0.9672817298496773,
+          "4": 0.9274948857125466,
+          "8": 0.888851903201074
         },
         "n": 5,
         "node_evaluations": 2400,
         "operation": "value",
         "q": 2,
-        "seconds_one_thread": 0.218635666,
+        "seconds_one_thread": 0.175233,
         "speedup": {
           "1": 1.0,
-          "14": 9.613880372094096,
-          "2": 1.9651709331723295,
-          "4": 3.8043029112698883,
-          "8": 7.261693105413151
+          "14": 9.456187083273567,
+          "2": 1.9345634596993546,
+          "4": 3.7099795428501863,
+          "8": 7.110815225608592
         },
         "subjects": 96
       },
       {
-        "amdahl_serial_fraction": 0.024544096309401197,
+        "amdahl_serial_fraction": 0.023945816793807938,
         "balance_bound_speedup": {
           "1": 1.0,
           "14": 13.714285714285714,
@@ -960,27 +960,27 @@
         "cell": "q=2 matrix_exponential, 96 subjects",
         "efficiency": {
           "1": 1.0,
-          "14": 0.6880886644387711,
-          "2": 0.974747531241156,
-          "4": 0.9462568761102752,
-          "8": 0.885520014414659
+          "14": 0.681834465522905,
+          "2": 0.9816692015250699,
+          "4": 0.9414608601533114,
+          "8": 0.8745665235382589
         },
         "n": 5,
         "node_evaluations": 2400,
         "operation": "gradient",
         "q": 2,
-        "seconds_one_thread": 0.264737125,
+        "seconds_one_thread": 0.224454,
         "speedup": {
           "1": 1.0,
-          "14": 9.633241302142796,
-          "2": 1.949495062482312,
-          "4": 3.785027504441101,
-          "8": 7.084160115317272
+          "14": 9.545682517320671,
+          "2": 1.9633384030501397,
+          "4": 3.7658434406132457,
+          "8": 6.996532188306071
         },
         "subjects": 96
       },
       {
-        "amdahl_serial_fraction": 0.026110488094520247,
+        "amdahl_serial_fraction": 0.05444275066638034,
         "balance_bound_speedup": {
           "1": 1.0,
           "14": 13.714285714285714,
@@ -991,27 +991,27 @@
         "cell": "q=2 matrix_exponential, 96 subjects",
         "efficiency": {
           "1": 1.0,
-          "14": 0.6733488190384381,
-          "2": 0.9783896679710962,
-          "4": 0.9335832697563683,
-          "8": 0.8701196014906388
+          "14": 0.5555927567702872,
+          "2": 0.9429075582531637,
+          "4": 0.8726417311355726,
+          "8": 0.7522714689931418
         },
         "n": 5,
         "node_evaluations": 2400,
         "operation": "observed Hessian",
         "q": 2,
-        "seconds_one_thread": 0.4930205,
+        "seconds_one_thread": 0.196434125,
         "speedup": {
           "1": 1.0,
-          "14": 9.426883466538134,
-          "2": 1.9567793359421923,
-          "4": 3.734333079025473,
-          "8": 6.960956811925111
+          "14": 7.778298594784021,
+          "2": 1.8858151165063275,
+          "4": 3.4905669245422906,
+          "8": 6.018171751945134
         },
         "subjects": 96
       },
       {
-        "amdahl_serial_fraction": 0.024516902668279772,
+        "amdahl_serial_fraction": 0.027318097512721455,
         "balance_bound_speedup": {
           "1": 1.0,
           "14": 13.714285714285714,
@@ -1022,27 +1022,27 @@
         "cell": "q=2 matrix_exponential, 96 subjects",
         "efficiency": {
           "1": 1.0,
-          "14": 0.7115021010756608,
-          "2": 0.9657747628437603,
-          "4": 0.9517428674055247,
-          "8": 0.9076359380214929
+          "14": 0.6804249087572767,
+          "2": 0.9666208271716713,
+          "4": 0.9427137761979433,
+          "8": 0.8861364720622312
         },
         "n": 9,
         "node_evaluations": 7776,
         "operation": "value",
         "q": 2,
-        "seconds_one_thread": 0.486871042,
+        "seconds_one_thread": 0.446395083,
         "speedup": {
           "1": 1.0,
-          "14": 9.96102941505925,
-          "2": 1.9315495256875206,
-          "4": 3.806971469622099,
-          "8": 7.261087504171943
+          "14": 9.525948722601873,
+          "2": 1.9332416543433426,
+          "4": 3.770855104791773,
+          "8": 7.08909177649785
         },
         "subjects": 96
       },
       {
-        "amdahl_serial_fraction": 0.025517100151152706,
+        "amdahl_serial_fraction": 0.024887338142373594,
         "balance_bound_speedup": {
           "1": 1.0,
           "14": 13.714285714285714,
@@ -1053,27 +1053,27 @@
         "cell": "q=2 matrix_exponential, 96 subjects",
         "efficiency": {
           "1": 1.0,
-          "14": 0.6953954052362727,
-          "2": 0.9674636129142342,
-          "4": 0.9582690174802748,
-          "8": 0.8759718884796439
+          "14": 0.6845639199347712,
+          "2": 0.9781393976979534,
+          "4": 0.9367293832206913,
+          "8": 0.8813028225394802
         },
         "n": 9,
         "node_evaluations": 7776,
         "operation": "gradient",
         "q": 2,
-        "seconds_one_thread": 0.532264458,
+        "seconds_one_thread": 0.509051375,
         "speedup": {
           "1": 1.0,
-          "14": 9.735535673307819,
-          "2": 1.9349272258284684,
-          "4": 3.8330760699210993,
-          "8": 7.007775107837151
+          "14": 9.583894879086797,
+          "2": 1.9562787953959069,
+          "4": 3.7469175328827653,
+          "8": 7.050422580315842
         },
         "subjects": 96
       },
       {
-        "amdahl_serial_fraction": 0.02308465067094532,
+        "amdahl_serial_fraction": 0.07520113993273489,
         "balance_bound_speedup": {
           "1": 1.0,
           "14": 13.714285714285714,
@@ -1084,27 +1084,27 @@
         "cell": "q=2 matrix_exponential, 96 subjects",
         "efficiency": {
           "1": 1.0,
-          "14": 0.6660322336427139,
-          "2": 0.9878292703612925,
-          "4": 0.9462132873994821,
-          "8": 0.8639391685212374
+          "14": 0.49405377382242965,
+          "2": 0.9178169750621181,
+          "4": 0.8312461408577487,
+          "8": 0.6878909333293303
         },
         "n": 9,
         "node_evaluations": 7776,
         "operation": "observed Hessian",
         "q": 2,
-        "seconds_one_thread": 1.069603917,
+        "seconds_one_thread": 0.347154709,
         "speedup": {
           "1": 1.0,
-          "14": 9.324451270997995,
-          "2": 1.975658540722585,
-          "4": 3.7848531495979283,
-          "8": 6.911513348169899
+          "14": 6.916752833514015,
+          "2": 1.8356339501242362,
+          "4": 3.324984563430995,
+          "8": 5.503127466634642
         },
         "subjects": 96
       },
       {
-        "amdahl_serial_fraction": 0.044073700678322406,
+        "amdahl_serial_fraction": 0.054231918625651784,
         "balance_bound_speedup": {
           "1": 1.0,
           "14": 12.0,
@@ -1115,27 +1115,27 @@
         "cell": "q=3 matrix_exponential, 24 subjects",
         "efficiency": {
           "1": 1.0,
-          "14": 0.5987645572670778,
-          "2": 0.9472805043200841,
-          "4": 0.8874271996717162,
-          "8": 0.8419828926792104
+          "14": 0.5560726754144446,
+          "2": 0.9313186283696032,
+          "4": 0.8823276726492151,
+          "8": 0.7928866227866878
         },
         "n": 3,
         "node_evaluations": 648,
         "operation": "value",
         "q": 3,
-        "seconds_one_thread": 0.064877584,
+        "seconds_one_thread": 0.051317208,
         "speedup": {
           "1": 1.0,
-          "14": 8.382703801739089,
-          "2": 1.8945610086401683,
-          "4": 3.549708798686865,
-          "8": 6.735863141433684
+          "14": 7.785017455802225,
+          "2": 1.8626372567392064,
+          "4": 3.5293106905968603,
+          "8": 6.343092982293502
         },
         "subjects": 24
       },
       {
-        "amdahl_serial_fraction": 0.03307028671721035,
+        "amdahl_serial_fraction": 0.05749710151725198,
         "balance_bound_speedup": {
           "1": 1.0,
           "14": 12.0,
@@ -1146,27 +1146,27 @@
         "cell": "q=3 matrix_exponential, 24 subjects",
         "efficiency": {
           "1": 1.0,
-          "14": 0.6470484402508333,
-          "2": 0.9824539482581511,
-          "4": 0.8951763073429575,
-          "8": 0.8103708429457056
+          "14": 0.5865274466513233,
+          "2": 0.9195822371406819,
+          "4": 0.8614271116058586,
+          "8": 0.8046165591850085
         },
         "n": 3,
         "node_evaluations": 648,
         "operation": "gradient",
         "q": 3,
-        "seconds_one_thread": 0.085358792,
+        "seconds_one_thread": 0.068871959,
         "speedup": {
           "1": 1.0,
-          "14": 9.058678163511667,
-          "2": 1.9649078965163023,
-          "4": 3.58070522937183,
-          "8": 6.482966743565645
+          "14": 8.211384253118526,
+          "2": 1.8391644742813638,
+          "4": 3.4457084464234344,
+          "8": 6.436932473480068
         },
         "subjects": 24
       },
       {
-        "amdahl_serial_fraction": 0.03904544951087668,
+        "amdahl_serial_fraction": 0.09659914606584519,
         "balance_bound_speedup": {
           "1": 1.0,
           "14": 12.0,
@@ -1177,27 +1177,27 @@
         "cell": "q=3 matrix_exponential, 24 subjects",
         "efficiency": {
           "1": 1.0,
-          "14": 0.5740508809597357,
-          "2": 0.975672954475539,
-          "4": 0.8973609507182848,
-          "8": 0.7985231114743421
+          "14": 0.4943325975057035,
+          "2": 0.8525817225135404,
+          "4": 0.8140364032833212,
+          "8": 0.7089333111345469
         },
         "n": 3,
         "node_evaluations": 648,
         "operation": "observed Hessian",
         "q": 3,
-        "seconds_one_thread": 0.188627666,
+        "seconds_one_thread": 0.083134959,
         "speedup": {
           "1": 1.0,
-          "14": 8.036712333436299,
-          "2": 1.951345908951078,
-          "4": 3.5894438028731392,
-          "8": 6.388184891794737
+          "14": 6.920656365079849,
+          "2": 1.7051634450270807,
+          "4": 3.2561456131332847,
+          "8": 5.6714664890763755
         },
         "subjects": 24
       },
       {
-        "amdahl_serial_fraction": 0.029579882628381304,
+        "amdahl_serial_fraction": 0.03234740567399841,
         "balance_bound_speedup": {
           "1": 1.0,
           "14": 12.0,
@@ -1208,27 +1208,27 @@
         "cell": "q=3 matrix_exponential, 24 subjects",
         "efficiency": {
           "1": 1.0,
-          "14": 0.6624403103989629,
-          "2": 0.962811077098029,
-          "4": 0.9352248405890959,
-          "8": 0.8913728494645513
+          "14": 0.6549662056436987,
+          "2": 0.9564878263251133,
+          "4": 0.9417894081687802,
+          "8": 0.8625101311830545
         },
         "n": 5,
         "node_evaluations": 3000,
         "operation": "value",
         "q": 3,
-        "seconds_one_thread": 0.192062917,
+        "seconds_one_thread": 0.179164917,
         "speedup": {
           "1": 1.0,
-          "14": 9.274164345585481,
-          "2": 1.925622154196058,
-          "4": 3.7408993623563838,
-          "8": 7.1309827957164105
+          "14": 9.169526879011782,
+          "2": 1.9129756526502266,
+          "4": 3.767157632675121,
+          "8": 6.900081049464436
         },
         "subjects": 24
       },
       {
-        "amdahl_serial_fraction": 0.024400041550010076,
+        "amdahl_serial_fraction": 0.02543665994776957,
         "balance_bound_speedup": {
           "1": 1.0,
           "14": 12.0,
@@ -1239,27 +1239,27 @@
         "cell": "q=3 matrix_exponential, 24 subjects",
         "efficiency": {
           "1": 1.0,
-          "14": 0.6223740131259475,
-          "2": 0.9869058350776941,
-          "4": 0.9435012787542626,
-          "8": 0.889767381803573
+          "14": 0.6034174550836509,
+          "2": 0.9853996752149387,
+          "4": 0.9491897495821232,
+          "8": 0.8851793632727667
         },
         "n": 5,
         "node_evaluations": 3000,
         "operation": "gradient",
         "q": 3,
-        "seconds_one_thread": 0.209924,
+        "seconds_one_thread": 0.206695875,
         "speedup": {
           "1": 1.0,
-          "14": 8.713236183763266,
-          "2": 1.9738116701553883,
-          "4": 3.7740051150170504,
-          "8": 7.118139054428584
+          "14": 8.447844371171112,
+          "2": 1.9707993504298773,
+          "4": 3.796758998328493,
+          "8": 7.081434906182134
         },
         "subjects": 24
       },
       {
-        "amdahl_serial_fraction": 0.048432594044915095,
+        "amdahl_serial_fraction": 0.08402788324805872,
         "balance_bound_speedup": {
           "1": 1.0,
           "14": 12.0,
@@ -1270,27 +1270,27 @@
         "cell": "q=3 matrix_exponential, 24 subjects",
         "efficiency": {
           "1": 1.0,
-          "14": 0.5463608407167547,
-          "2": 0.962791300083006,
-          "4": 0.9009975770736613,
-          "8": 0.723527962697604
+          "14": 0.4756114477364051,
+          "2": 0.9019683194785316,
+          "4": 0.80525740192627,
+          "8": 0.6973496804945463
         },
         "n": 5,
         "node_evaluations": 3000,
         "operation": "observed Hessian",
         "q": 3,
-        "seconds_one_thread": 0.505362333,
+        "seconds_one_thread": 0.198049167,
         "speedup": {
           "1": 1.0,
-          "14": 7.649051770034566,
-          "2": 1.925582600166012,
-          "4": 3.6039903082946454,
-          "8": 5.788223701580832
+          "14": 6.658560268309672,
+          "2": 1.8039366389570632,
+          "4": 3.22102960770508,
+          "8": 5.57879744395637
         },
         "subjects": 24
       },
       {
-        "amdahl_serial_fraction": 0.05982732551574223,
+        "amdahl_serial_fraction": 0.052203907666355034,
         "balance_bound_speedup": {
           "1": 1.0,
           "14": 12.0,
@@ -1301,27 +1301,27 @@
         "cell": "q=2 generic_ode, 24 subjects",
         "efficiency": {
           "1": 1.0,
-          "14": 0.5612712972694706,
-          "2": 0.92178921217377,
-          "4": 0.8770562644140887,
-          "8": 0.7500425029258009
+          "14": 0.5649097105952349,
+          "2": 0.9335843174451173,
+          "4": 0.8898622689026657,
+          "8": 0.7935183168224821
         },
         "n": 5,
         "node_evaluations": 600,
         "operation": "value",
         "q": 2,
-        "seconds_one_thread": 0.096404709,
+        "seconds_one_thread": 0.042693666,
         "speedup": {
           "1": 1.0,
-          "14": 7.857798161772587,
-          "2": 1.84357842434754,
-          "4": 3.5082250576563547,
-          "8": 6.000340023406407
+          "14": 7.9087359483332875,
+          "2": 1.8671686348902345,
+          "4": 3.559449075610663,
+          "8": 6.348146534579857
         },
         "subjects": 24
       },
       {
-        "amdahl_serial_fraction": 0.04657945904636737,
+        "amdahl_serial_fraction": 0.041742439527459894,
         "balance_bound_speedup": {
           "1": 1.0,
           "14": 12.0,
@@ -1332,27 +1332,27 @@
         "cell": "q=2 generic_ode, 24 subjects",
         "efficiency": {
           "1": 1.0,
-          "14": 0.5775016929767903,
-          "2": 0.9452933414127461,
-          "4": 0.9013183707938857,
-          "8": 0.8001841077506925
+          "14": 0.5912761358539212,
+          "2": 0.9601691057669467,
+          "4": 0.8955388432894816,
+          "8": 0.8103621901449911
         },
         "n": 5,
         "node_evaluations": 600,
         "operation": "gradient",
         "q": 2,
-        "seconds_one_thread": 0.234237625,
+        "seconds_one_thread": 0.054805333,
         "speedup": {
           "1": 1.0,
-          "14": 8.085023701675064,
-          "2": 1.8905866828254922,
-          "4": 3.6052734831755426,
-          "8": 6.40147286200554
+          "14": 8.277865901954897,
+          "2": 1.9203382115338934,
+          "4": 3.5821553731579265,
+          "8": 6.482897521159929
         },
         "subjects": 24
       },
       {
-        "amdahl_serial_fraction": 0.0448036331006165,
+        "amdahl_serial_fraction": 0.058438639363925696,
         "balance_bound_speedup": {
           "1": 1.0,
           "14": 12.0,
@@ -1363,27 +1363,27 @@
         "cell": "q=2 generic_ode, 24 subjects",
         "efficiency": {
           "1": 1.0,
-          "14": 0.6060087921086843,
-          "2": 0.9510872201440143,
-          "4": 0.8809411698909291,
-          "8": 0.8136174961980976
+          "14": 0.4933259006926945,
+          "2": 0.9605598776999705,
+          "4": 0.8545833196739695,
+          "8": 0.71490248843867
         },
         "n": 5,
         "node_evaluations": 600,
         "operation": "observed Hessian",
         "q": 2,
-        "seconds_one_thread": 0.338659333,
+        "seconds_one_thread": 0.048695583,
         "speedup": {
           "1": 1.0,
-          "14": 8.48412308952158,
-          "2": 1.9021744402880285,
-          "4": 3.5237646795637163,
-          "8": 6.508939969584781
+          "14": 6.906562609697723,
+          "2": 1.921119755399941,
+          "4": 3.418333278695878,
+          "8": 5.71921990750936
         },
         "subjects": 24
       },
       {
-        "amdahl_serial_fraction": 0.05108570876310155,
+        "amdahl_serial_fraction": 0.04148407336652936,
         "balance_bound_speedup": {
           "1": 1.0,
           "14": 12.0,
@@ -1394,27 +1394,27 @@
         "cell": "q=2 generic_ode, 24 subjects",
         "efficiency": {
           "1": 1.0,
-          "14": 0.591850704713147,
-          "2": 0.936023503325749,
-          "4": 0.8924169761377229,
-          "8": 0.7696245391095607
+          "14": 0.616398338928234,
+          "2": 0.943894200565056,
+          "4": 0.9089163985766698,
+          "8": 0.8499476271595143
         },
         "n": 9,
         "node_evaluations": 1944,
         "operation": "value",
         "q": 2,
-        "seconds_one_thread": 0.227570791,
+        "seconds_one_thread": 0.109268417,
         "speedup": {
           "1": 1.0,
-          "14": 8.285909865984058,
-          "2": 1.872047006651498,
-          "4": 3.5696679045508914,
-          "8": 6.156996312876486
+          "14": 8.629576744995276,
+          "2": 1.887788401130112,
+          "4": 3.6356655943066793,
+          "8": 6.799581017276115
         },
         "subjects": 24
       },
       {
-        "amdahl_serial_fraction": 0.0446838513959122,
+        "amdahl_serial_fraction": 0.0314477037319471,
         "balance_bound_speedup": {
           "1": 1.0,
           "14": 12.0,
@@ -1425,27 +1425,27 @@
         "cell": "q=2 generic_ode, 24 subjects",
         "efficiency": {
           "1": 1.0,
-          "14": 0.6277961642031198,
-          "2": 0.9402305440660549,
-          "4": 0.9084163863063585,
-          "8": 0.7989221283821851
+          "14": 0.6420890711823961,
+          "2": 0.9623316952084474,
+          "4": 0.9331299386191116,
+          "8": 0.877826217387145
         },
         "n": 9,
         "node_evaluations": 1944,
         "operation": "gradient",
         "q": 2,
-        "seconds_one_thread": 0.6026725,
+        "seconds_one_thread": 0.128459333,
         "speedup": {
           "1": 1.0,
-          "14": 8.789146298843677,
-          "2": 1.8804610881321098,
-          "4": 3.633665545225434,
-          "8": 6.391377027057481
+          "14": 8.989246996553545,
+          "2": 1.9246633904168948,
+          "4": 3.7325197544764466,
+          "8": 7.02260973909716
         },
         "subjects": 24
       },
       {
-        "amdahl_serial_fraction": 0.04727960460372353,
+        "amdahl_serial_fraction": 0.07380444707770915,
         "balance_bound_speedup": {
           "1": 1.0,
           "14": 12.0,
@@ -1456,22 +1456,22 @@
         "cell": "q=2 generic_ode, 24 subjects",
         "efficiency": {
           "1": 1.0,
-          "14": 0.61243028545193,
-          "2": 0.945909091633457,
-          "4": 0.8800898465015334,
-          "8": 0.7905950385928853
+          "14": 0.4789453347417337,
+          "2": 0.9315823287557766,
+          "4": 0.838468772730932,
+          "8": 0.659149447615249
         },
         "n": 9,
         "node_evaluations": 1944,
         "operation": "observed Hessian",
         "q": 2,
-        "seconds_one_thread": 0.830991542,
+        "seconds_one_thread": 0.086780542,
         "speedup": {
           "1": 1.0,
-          "14": 8.57402399632702,
-          "2": 1.891818183266914,
-          "4": 3.5203593860061337,
-          "8": 6.324760308743082
+          "14": 6.705234686384271,
+          "2": 1.8631646575115532,
+          "4": 3.353875090923728,
+          "8": 5.273195580921992
         },
         "subjects": 24
       }
@@ -1482,18 +1482,18 @@
           "cell": "q=2 matrix_exponential, 24 subjects",
           "gradient_efficiency": {
             "4": {
-              "after": 0.8753863349207892,
+              "after": 0.8710494124484583,
               "before": 0.7161871190418341,
-              "whole_subject_ceiling": 0.9911701383936058
+              "whole_subject_ceiling": 0.9819819950921646
             },
             "8": {
-              "after": 0.7765640900990058,
+              "after": 0.7271000721754393,
               "before": 0.5005633684461299,
-              "whole_subject_ceiling": 0.9719082440847079
+              "whole_subject_ceiling": 0.9545276807011704
             }
           },
           "gradient_seconds_8_threads": {
-            "after": 0.007248959,
+            "after": 0.005705542,
             "before": 0.011685958
           },
           "n": 3
@@ -1502,18 +1502,18 @@
           "cell": "q=2 matrix_exponential, 24 subjects",
           "gradient_efficiency": {
             "4": {
-              "after": 0.9299174553914363,
+              "after": 0.9214843396648414,
               "before": 0.7918397277953773,
-              "whole_subject_ceiling": 0.999556202988793
+              "whole_subject_ceiling": 0.9922104411361693
             },
             "8": {
-              "after": 0.8207918386061439,
+              "after": 0.8137139143014877,
               "before": 0.583588426550448,
-              "whole_subject_ceiling": 0.9859682618435491
+              "whole_subject_ceiling": 0.9717805658368034
             }
           },
           "gradient_seconds_8_threads": {
-            "after": 0.0098145,
+            "after": 0.008544209,
             "before": 0.0144555
           },
           "n": 5
@@ -1522,18 +1522,18 @@
           "cell": "q=2 matrix_exponential, 24 subjects",
           "gradient_efficiency": {
             "4": {
-              "after": 0.9293664736624945,
+              "after": 0.9088826241081758,
               "before": 0.8662746777929708,
-              "whole_subject_ceiling": 0.993593755588412
+              "whole_subject_ceiling": 0.99654652739389
             },
             "8": {
-              "after": 0.8647540982529451,
+              "after": 0.8470686824462991,
               "before": 0.6767173386651126,
-              "whole_subject_ceiling": 0.9767870011576218
+              "whole_subject_ceiling": 0.9823732478840767
             }
           },
           "gradient_seconds_8_threads": {
-            "after": 0.019024875,
+            "after": 0.0182725,
             "before": 0.02488225
           },
           "n": 9
@@ -1542,18 +1542,18 @@
           "cell": "q=2 matrix_exponential, 24 subjects",
           "gradient_efficiency": {
             "4": {
-              "after": 0.9639190435771274,
+              "after": 0.9315107464645109,
               "before": 0.9031370544835273,
-              "whole_subject_ceiling": 0.9977588991424508
+              "whole_subject_ceiling": 0.9989840426385271
             },
             "8": {
-              "after": 0.8812825303774895,
+              "after": 0.8526009569617716,
               "before": 0.7811380293460454,
-              "whole_subject_ceiling": 0.9873961856439354
+              "whole_subject_ceiling": 0.9897748567057628
             }
           },
           "gradient_seconds_8_threads": {
-            "after": 0.043027667,
+            "after": 0.04490775,
             "before": 0.049061125
           },
           "n": 15
@@ -1562,18 +1562,18 @@
           "cell": "q=2 matrix_exponential, 96 subjects",
           "gradient_efficiency": {
             "4": {
-              "after": 0.9462568761102752,
+              "after": 0.9414608601533114,
               "before": 0.8940195086562241,
-              "whole_subject_ceiling": 0.9995536691268113
+              "whole_subject_ceiling": 0.9997118772735921
             },
             "8": {
-              "after": 0.885520014414659,
+              "after": 0.8745665235382589,
               "before": 0.8005880787928347,
-              "whole_subject_ceiling": 0.999055733040651
+              "whole_subject_ceiling": 0.9993839683569102
             }
           },
           "gradient_seconds_8_threads": {
-            "after": 0.037370291,
+            "after": 0.03208075,
             "before": 0.042330042
           },
           "n": 5
@@ -1582,18 +1582,18 @@
           "cell": "q=2 matrix_exponential, 96 subjects",
           "gradient_efficiency": {
             "4": {
-              "after": 0.9582690174802748,
+              "after": 0.9367293832206913,
               "before": 0.9259064182536731,
-              "whole_subject_ceiling": 0.9997370758695823
+              "whole_subject_ceiling": 0.998691183277964
             },
             "8": {
-              "after": 0.8759718884796439,
+              "after": 0.8813028225394802,
               "before": 0.8360243024547629,
-              "whole_subject_ceiling": 0.9985098425589605
+              "whole_subject_ceiling": 0.9983310582220298
             }
           },
           "gradient_seconds_8_threads": {
-            "after": 0.075953416,
+            "after": 0.072201541,
             "before": 0.080428583
           },
           "n": 9
@@ -1602,18 +1602,18 @@
           "cell": "q=3 matrix_exponential, 24 subjects",
           "gradient_efficiency": {
             "4": {
-              "after": 0.8951763073429575,
+              "after": 0.8614271116058586,
               "before": 0.7968717435939155,
-              "whole_subject_ceiling": 0.9975229471077671
+              "whole_subject_ceiling": 0.9966921384341347
             },
             "8": {
-              "after": 0.8103708429457056,
+              "after": 0.8046165591850085,
               "before": 0.6320661372658316,
-              "whole_subject_ceiling": 0.9915041952112058
+              "whole_subject_ceiling": 0.9951287844682047
             }
           },
           "gradient_seconds_8_threads": {
-            "after": 0.013166625,
+            "after": 0.0106995,
             "before": 0.017116583
           },
           "n": 3
@@ -1622,18 +1622,18 @@
           "cell": "q=3 matrix_exponential, 24 subjects",
           "gradient_efficiency": {
             "4": {
-              "after": 0.9435012787542626,
+              "after": 0.9491897495821232,
               "before": 0.8804180079367545,
-              "whole_subject_ceiling": 0.999441897787546
+              "whole_subject_ceiling": 0.998517683674472
             },
             "8": {
-              "after": 0.889767381803573,
+              "after": 0.8851793632727667,
               "before": 0.7502408843398606,
-              "whole_subject_ceiling": 0.996925512327451
+              "whole_subject_ceiling": 0.9874251451065442
             }
           },
           "gradient_seconds_8_threads": {
-            "after": 0.029491416,
+            "after": 0.029188417,
             "before": 0.035393542
           },
           "n": 5
@@ -1642,18 +1642,18 @@
           "cell": "q=2 generic_ode, 24 subjects",
           "gradient_efficiency": {
             "4": {
-              "after": 0.9013183707938857,
+              "after": 0.8955388432894816,
               "before": 0.8948155432517494,
-              "whole_subject_ceiling": 0.9914714704615066
+              "whole_subject_ceiling": 0.9939377188308305
             },
             "8": {
-              "after": 0.8001841077506925,
+              "after": 0.8103621901449911,
               "before": 0.7457338198197488,
-              "whole_subject_ceiling": 0.9456958436894405
+              "whole_subject_ceiling": 0.9752867531164924
             }
           },
           "gradient_seconds_8_threads": {
-            "after": 0.036591208,
+            "after": 0.008453833,
             "before": 0.040348917
           },
           "n": 5
@@ -1662,18 +1662,18 @@
           "cell": "q=2 generic_ode, 24 subjects",
           "gradient_efficiency": {
             "4": {
-              "after": 0.9084163863063585,
+              "after": 0.9331299386191116,
               "before": 0.8971127787945448,
-              "whole_subject_ceiling": 0.9969349354125263
+              "whole_subject_ceiling": 0.9987865689517725
             },
             "8": {
-              "after": 0.7989221283821851,
+              "after": 0.877826217387145,
               "before": 0.7823337601262366,
-              "whole_subject_ceiling": 0.967450898794107
+              "whole_subject_ceiling": 0.9965618772638907
             }
           },
           "gradient_seconds_8_threads": {
-            "after": 0.094294625,
+            "after": 0.01829225,
             "before": 0.099637708
           },
           "n": 9
@@ -1682,97 +1682,97 @@
     },
     "fits": [
       {
-        "amdahl_serial_fraction": 0.04366148438381104,
+        "amdahl_serial_fraction": 0.09205356789515608,
         "iterations": 9,
         "n": 3,
         "optimizer": "Rtr",
         "speedup": {
           "1": 1.0,
-          "2": 1.9353717241430506,
-          "4": 3.5060247811162273,
-          "8": 5.906727813995687
+          "2": 1.8029860513602614,
+          "4": 3.220071552134389,
+          "8": 4.990407543241236
         },
-        "wall_seconds_one_thread": 1.017026792
+        "wall_seconds_one_thread": 0.514172708
       },
       {
-        "amdahl_serial_fraction": 0.04243901354852144,
+        "amdahl_serial_fraction": 0.07185050970366826,
         "iterations": 9,
         "n": 5,
         "optimizer": "Rtr",
         "speedup": {
           "1": 1.0,
-          "2": 1.8901729290717042,
-          "4": 3.631161287032438,
-          "8": 6.412933687267341
+          "2": 1.8516769375237319,
+          "4": 3.3607439852817302,
+          "8": 5.318027862436063
         },
-        "wall_seconds_one_thread": 1.6570390000000002
+        "wall_seconds_one_thread": 0.850218375
       },
       {
-        "amdahl_serial_fraction": 0.030206457308922848,
+        "amdahl_serial_fraction": 0.05824860807304908,
         "iterations": 9,
         "n": 9,
         "optimizer": "Rtr",
         "speedup": {
           "1": 1.0,
-          "2": 1.933711571995976,
-          "4": 3.6890338746649802,
-          "8": 6.679552557630213
+          "2": 1.8782899495412066,
+          "4": 3.4090401824586425,
+          "8": 5.860173552131451
         },
-        "wall_seconds_one_thread": 3.787048583
+        "wall_seconds_one_thread": 1.966860791
       },
       {
-        "amdahl_serial_fraction": 0.04342105963746088,
+        "amdahl_serial_fraction": 0.04705830152554694,
         "iterations": 20,
         "n": 3,
         "optimizer": "Lbfgs",
         "speedup": {
           "1": 1.0,
-          "2": 1.9059923639457739,
-          "4": 3.5732500424649505,
-          "8": 6.211568958724957
+          "2": 1.9013216496060918,
+          "4": 3.5085551299176685,
+          "8": 6.162880962663341
         },
-        "wall_seconds_one_thread": 2.278375542
+        "wall_seconds_one_thread": 1.519812667
       },
       {
-        "amdahl_serial_fraction": 0.03625802853501061,
+        "amdahl_serial_fraction": 0.035322432715945165,
         "iterations": 19,
         "n": 5,
         "optimizer": "Lbfgs",
         "speedup": {
           "1": 1.0,
-          "2": 1.933215443516246,
-          "4": 3.6065554647299694,
-          "8": 6.3238563474806115
+          "2": 1.9123937544198732,
+          "4": 3.666839080307999,
+          "8": 6.616483743768265
         },
-        "wall_seconds_one_thread": 3.080172834
+        "wall_seconds_one_thread": 2.4632375
       },
       {
-        "amdahl_serial_fraction": 0.026532011027751424,
+        "amdahl_serial_fraction": 0.027844317751849923,
         "iterations": 19,
         "n": 9,
         "optimizer": "Lbfgs",
         "speedup": {
           "1": 1.0,
-          "2": 1.9441833300298919,
-          "4": 3.6846249736047887,
-          "8": 6.917481984279655
+          "2": 1.9289909543615757,
+          "4": 3.7217122670503935,
+          "8": 6.940966366137947
         },
-        "wall_seconds_one_thread": 6.709851459
+        "wall_seconds_one_thread": 6.295362208
       }
     ],
     "pool_build_seconds": {
-      "1": 1.7208e-05,
-      "14": 0.000223541,
-      "2": 2.4084e-05,
-      "4": 4.4e-05,
-      "8": 0.00010225
+      "1": 2.0333e-05,
+      "14": 0.000204,
+      "2": 2.2792e-05,
+      "4": 4.6583e-05,
+      "8": 0.000106083
     }
   },
   "schema": "agq-efficiency/v1",
   "value_ladders": [
     {
       "fixture": "one random effect (skewed, weakly identified)",
-      "log_log_slope_worst_error_vs_nodes_n_ge_3": -4.825204864555333,
+      "log_log_slope_worst_error_vs_nodes_n_ge_3": -4.825204858551508,
       "q": 1,
       "smallest_n": {
         "0.0001": 9,
@@ -1783,7 +1783,7 @@
     },
     {
       "fixture": "two random effects, dense Omega (skewed, weakly identified)",
-      "log_log_slope_worst_error_vs_nodes_n_ge_3": -1.336176880130242,
+      "log_log_slope_worst_error_vs_nodes_n_ge_3": -1.3361768800138412,
       "q": 2,
       "smallest_n": {
         "0.0001": null,

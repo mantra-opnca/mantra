@@ -1140,30 +1140,30 @@ measured, not asserted.
 | tier | arm | converged | mean wall | mean outer it. |
 |---|---|---:|---:|---:|
 | 0 (`tier0_normal_intercept`) | `rtr` | 20/20 | 239 ms | 9.0 |
-|  | `joint_simultaneous` | 20/20 | 98 ms | 9.3 |
+|  | `joint_simultaneous` | 20/20 | 125 ms | 9.3 |
 | 1 (`tier1_1cmt_iv_rich`) | `rtr` | 20/20 | 188 ms | 10.8 |
-|  | `joint_simultaneous` | 20/20 | 155 ms | 11.8 |
+|  | `joint_simultaneous` | 20/20 | 357 ms | 11.8 |
 | 2 (`tier2_1cmt_oral_sparse`) | `rtr` | 20/20 | 230 ms | 12.7 |
-|  | `joint_simultaneous` | 17/20 | 204 ms | 41.1 |
+|  | `joint_simultaneous` | 17/20 | 405 ms | 51.1 |
 | 6 (`tier6_mm_oral_sparse`) | `rtr` | 5/5 | 7252 ms | 32.4 |
-|  | `joint_simultaneous` | 5/5 | 976 ms | 25.8 |
+|  | `joint_simultaneous` | 5/5 | 728 ms | 25.4 |
 <!-- generated:ladder-smoke:end -->
 
 Measured, from `reports/joint_simultaneous_comparison_smoke.json` in the calibration ladder's
 reports and the two verification reports beside it:
 
 <!-- generated:ladder-smoke-facts:begin -->
-- Tier 0: 20 of 20 replicates converged under both arms; their largest estimate difference is 1.0e-6 in absolute value and their objective gaps are between 0 and 8.9e-12 nats in absolute value. The 95% coverage counts are identical on every parameter and the mean absolute relative bias differs by at most 0.0000 percentage points.
+- Tier 0: 20 of 20 replicates converged under both arms; their largest estimate difference is 1.0e-6 in absolute value and their objective gaps are between 5.7e-14 and 8.7e-12 nats in absolute value. The 95% coverage counts are identical on every parameter and the mean absolute relative bias differs by at most 0.0000 percentage points.
 - Tier 1: 20 of 20 replicates converged under both arms; their largest estimate difference is 5.6e-4 in absolute value and their objective gaps are between 4.2e-6 and 1.2e-5 nats in absolute value. The 95% coverage counts are identical on every parameter and the mean absolute relative bias differs by at most 0.0046 percentage points.
-- Tier 6: 5 of 5 replicates converged under both arms; their largest estimate difference is 1.1e-3 in absolute value and their objective gaps are between 5.2e-8 and 1.6e-6 nats in absolute value. The 95% coverage counts are identical on every parameter and the mean absolute relative bias differs by at most 0.0031 percentage points.
-- Tier 2: the joint arm does not confirm convergence on 3 of 20 replicates (RTR on 0); it takes 41.1 mean outer iterations against RTR's 12.7.
-- Tier 2, the replicates the joint arm does not confirm (0, 6, 8): objective gaps 23.81, 1.78, 0.28 nats, `V` off by up to 4.6, joint evaluations 87, 143, 159.
-- Tier 2, the 17 replicates both arms converged on: objective gaps between 1.8e-4 and 1.6e-1 nats, largest estimate difference 0.064; joint evaluations of the joint arm's converged replicates 21 to 33; `final_eta_distance_to_modes` 0.010 to 0.074.
-- Tier 2, mean absolute relative bias of `omega_covariance[ETA_V,ETA_CL]`: 26.28% for RTR and 33.07% for the joint arm.
-- Tier 2, `CL` empirical 95% coverage: 18/20 for RTR and 17/20 for the joint arm, whose Wilson interval is [0.640, 0.948].
-- `verify_calibration_ladder.py` on the joint arm's report fails 1 of Tier 2's 8 coverage gates (`CL`).
+- Tier 6: 5 of 5 replicates converged under both arms; their largest estimate difference is 1.1e-3 in absolute value and their objective gaps are between 1.1e-7 and 4.4e-6 nats in absolute value. The 95% coverage counts are identical on every parameter and the mean absolute relative bias differs by at most 0.0031 percentage points.
+- Tier 2: the joint arm does not confirm convergence on 3 of 20 replicates (RTR on 0); it takes 51.1 mean outer iterations against RTR's 12.7.
+- Tier 2, the replicates the joint arm does not confirm (0, 6, 8): objective gaps 10.36, 0.12, 3.43 nats, `V` off by up to 2.0, joint evaluations 251, 155, 201.
+- Tier 2, the 17 replicates both arms converged on: objective gaps between 1.8e-4 and 1.6e-1 nats, largest estimate difference 0.064; joint evaluations of the joint arm's converged replicates 19 to 33; `final_eta_distance_to_modes` 0.010 to 0.074.
+- Tier 2, mean absolute relative bias of `omega_covariance[ETA_V,ETA_CL]`: 26.28% for RTR and 33.52% for the joint arm.
+- Tier 2, `CL` empirical 95% coverage: 18/20 for RTR and 18/20 for the joint arm, whose Wilson interval is [0.699, 0.972].
+- `verify_calibration_ladder.py` on the joint arm's report fails 0 of Tier 2's 8 coverage gates.
 - The same check on RTR's own report fails 0 of 8.
-- Tier 6 mean wall time: 7252 ms for RTR and 976 ms for the joint arm, 7.4 times faster.
+- Tier 6 mean wall time: 7252 ms for RTR and 728 ms for the joint arm, 10.0 times faster.
 - The converged simultaneous Laplace arms on this study's closed-form fixtures carry eta 2.7e-4 to 3.1e-3 from the modes (current run of §§1-5).
 <!-- generated:ladder-smoke-facts:end -->
 
@@ -1217,7 +1217,7 @@ Measured, from `reports/joint_simultaneous_comparison_full.json` and the verific
 - Tier 2, the 420 replicates both arms converged on: objective gaps between 1.8e-4 and 4.5e-1 nats, largest estimate difference 0.321; joint evaluations of the joint arm's converged replicates 16 to 60; `final_eta_distance_to_modes` 0.009 to 0.139.
 - Tier 2, mean absolute relative bias of `omega_covariance[ETA_V,ETA_CL]`: 30.19% for RTR and 34.99% for the joint arm.
 - Tier 2, `CL` empirical 95% coverage: 464/500 for RTR and 446/500 for the joint arm, whose Wilson interval is [0.862, 0.916].
-- `verify_calibration_ladder.py` on the joint arm's report fails 7 of Tier 2's 8 coverage gates (`CL`, `V`, `Ka`, `SIGMA_PROP`, `omega_variance[ETA_CL]`, `omega_covariance[ETA_V,ETA_CL]`, `omega_variance[ETA_V]`).
+- `verify_calibration_ladder.py` on the joint arm's report fails 6 of Tier 2's 8 coverage gates (`CL`, `V`, `Ka`, `omega_variance[ETA_CL]`, `omega_covariance[ETA_V,ETA_CL]`, `omega_variance[ETA_V]`).
 - The same check on RTR's own report fails 2 of 8 (`CL`, `omega_variance[ETA_CL]`).
 - Tier 6 mean wall time: 6272 ms for RTR and 1016 ms for the joint arm, 6.2 times faster.
 <!-- generated:ladder-full-facts:end -->

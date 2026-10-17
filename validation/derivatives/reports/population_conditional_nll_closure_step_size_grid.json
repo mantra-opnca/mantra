@@ -2,13 +2,13 @@
   "closure": {
     "default_eta_tolerance": 0.00001,
     "eta_tolerance": 1e-10,
-    "worst_mode_gradient_norm": 1.3253658979518902e-12
+    "worst_mode_gradient_norm": 1.303849592005015e-12
   },
   "description": "Step-size error grid: exact population-level conditional_nll-only gradient/Hessian (population_conditional_nll_implicit_function_theorem_closure, step-independent) vs. an independent finite-difference oracle that re-optimizes every subject's conditional mode at each perturbed theta = [fixed_log; residual_log; omega_log_cholesky] and sums conditional_nll (not laplace_nll). Deliberately excludes the Laplace log-determinant term; see population_conditional_nll_closure's module doc.",
   "fixture": "fixtures/one_compartment_oral.model.json + fixtures/one_compartment_oral.events.json",
   "gate": {
-    "best_step_gradient_max_abs_error": 2.459157322221017e-10,
-    "best_step_hessian_max_abs_error": 3.3895470752387524e-7,
+    "best_step_gradient_max_abs_error": 2.458242498448726e-10,
+    "best_step_hessian_max_abs_error": 2.5013686222319365e-7,
     "gradient_bound": 1e-8,
     "hessian_bound": 0.00001,
     "passed": true
@@ -18,42 +18,42 @@
     "mode": "production conditional-mode search as the starting point, then full Newton steps on the exact conditional gradient and Hessian",
     "mode_gradient_bound": 1e-12,
     "subject_evaluations": 2430,
-    "worst_mode_gradient_norm": 9.964629733174662e-13
+    "worst_mode_gradient_norm": 9.863879477120031e-13
   },
   "rows": [
     {
-      "default_eta_tolerance_gradient_max_abs_error": 0.0002219814512491869,
-      "default_eta_tolerance_hessian_max_abs_error": 0.0015616465573282667,
-      "gradient_max_abs_error": 0.0002299294521768136,
-      "hessian_max_abs_error": 0.0015632704615082815,
+      "default_eta_tolerance_gradient_max_abs_error": 0.00022198145125451596,
+      "default_eta_tolerance_hessian_max_abs_error": 0.0015616465588073059,
+      "gradient_max_abs_error": 0.00022992945205557724,
+      "hessian_max_abs_error": 0.0015632704629826577,
       "step": 0.01
     },
     {
-      "default_eta_tolerance_gradient_max_abs_error": 5.96094523663826e-6,
-      "default_eta_tolerance_hessian_max_abs_error": 0.000014001665240348515,
-      "gradient_max_abs_error": 2.2990498267372317e-6,
-      "hessian_max_abs_error": 0.000015625569420363306,
+      "default_eta_tolerance_gradient_max_abs_error": 5.96094475252551e-6,
+      "default_eta_tolerance_hessian_max_abs_error": 0.000014001591116752365,
+      "gradient_max_abs_error": 2.2990497352548545e-6,
+      "hessian_max_abs_error": 0.00001562549529210422,
       "step": 0.001
     },
     {
-      "default_eta_tolerance_gradient_max_abs_error": 7.925013418619287e-6,
-      "default_eta_tolerance_hessian_max_abs_error": 1.9085253921691248e-6,
-      "gradient_max_abs_error": 2.2987509007421636e-8,
-      "hessian_max_abs_error": 3.3895470752387524e-7,
+      "default_eta_tolerance_gradient_max_abs_error": 7.925011900944412e-6,
+      "default_eta_tolerance_hessian_max_abs_error": 1.8925082627685441e-6,
+      "gradient_max_abs_error": 2.298890011687149e-8,
+      "hessian_max_abs_error": 2.5013686222319365e-7,
       "step": 0.0001
     },
     {
-      "default_eta_tolerance_gradient_max_abs_error": 7.947755011894486e-6,
-      "default_eta_tolerance_hessian_max_abs_error": 0.000024318955806845732,
-      "gradient_max_abs_error": 2.459157322221017e-10,
-      "hessian_max_abs_error": 0.000024518452228117216,
+      "default_eta_tolerance_gradient_max_abs_error": 7.947754976811439e-6,
+      "default_eta_tolerance_hessian_max_abs_error": 0.000015403538496105984,
+      "gradient_max_abs_error": 2.458242498448726e-10,
+      "hessian_max_abs_error": 0.000015276655946104556,
       "step": 0.00001
     },
     {
-      "default_eta_tolerance_gradient_max_abs_error": 7.947814308240098e-6,
-      "default_eta_tolerance_hessian_max_abs_error": 0.003385982255373454,
-      "gradient_max_abs_error": 1.0253522475522914e-9,
-      "hessian_max_abs_error": 0.0033858469466367946,
+      "default_eta_tolerance_gradient_max_abs_error": 7.94781427315705e-6,
+      "default_eta_tolerance_hessian_max_abs_error": 0.0016096254159653212,
+      "gradient_max_abs_error": 8.324860800712486e-10,
+      "hessian_max_abs_error": 0.0016094901072233325,
       "step": 1e-6
     }
   ],

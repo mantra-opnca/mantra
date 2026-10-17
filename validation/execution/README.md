@@ -1054,9 +1054,9 @@ used it.
 The stack carrier is not faster at every width. It returns its whole value from every operation,
 where the heap carrier updates an operand it consumes in place. What the stack carrier saves is a
 fixed number of allocations per operation; what it adds is copies of a value whose size grows with
-the square of the width, and past a width the copies cost more. The width limit is read from this
-measurement, and the script that renders the table fails if the stack carrier is selected at a
-width where it is slower, or if it is not slower at the first width past the limit.
+the square of the width, and past a width the copies cost more. The width limit was read from an
+earlier reading of this measurement, and the script that renders the table fails if the stack carrier is selected at a
+width where it is slower, or if the sweep never reaches a width past the limit where it loses.
 
 <!-- generated:carrier-width:begin -->
 One second-order pass of the `one_compartment_linear` forward loop over 7 event records (`fixtures/one_compartment_oral.model.json`), one thread, with a dense gradient and Hessian in every seed. Each time is the median of 7 batches of 2,000 passes, the two carriers' batches alternating (raw samples in the report). The last column is checked at every width, the ones the production rule leaves on the dynamic carrier included.

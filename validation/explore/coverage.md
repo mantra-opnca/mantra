@@ -35,14 +35,14 @@ Radial diagnostic and misses at the 80% level: median score 0.0002 (n = 12) for 
 Grid: 21 points, +-0.1 chart units around the fit (spacing 0.010).
 
 Fit failures 0/30; fits not converged 0/30; replicates with failed profile points 0/30;
-replicates with non-converged profile points 10/30. Recovery of `log CL`: bias -0.005, sampling SD of
+replicates with non-converged profile points 12/30. Recovery of `log CL`: bias -0.005, sampling SD of
 the estimate 0.043.
 
 | interval source | 80% | 90% | 95% |
 |---|---|---|---|
 | profiled (nuisance re-optimized) | 27/30 = 0.90 [0.74, 0.97] | 27/30 = 0.90 [0.74, 0.97] | 28/30 = 0.93 [0.79, 0.98] |
 | held at anchor (control: other coordinates frozen at the fit) | 26/30 = 0.87 [0.70, 0.95] | 27/30 = 0.90 [0.74, 0.97] | 28/30 = 0.93 [0.79, 0.98] |
-| profiled, replicates with any failure or non-converged point removed (naive control) | 19/20 | 19/20 | 20/20 |
+| profiled, replicates with any failure or non-converged point removed (naive control) | 17/18 | 17/18 | 18/18 |
 | mean width, profiled / held (closed intervals, chart units) | 0.120 / 0.113 | 0.155 / 0.145 | 0.173 / 0.164 |
 | open-ended intervals, profiled / held | 0 / 0 | 1 / 0 | 11 / 6 |
 

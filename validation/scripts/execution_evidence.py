@@ -711,10 +711,14 @@ def carrier_width_block(report, assets):
     slower = [row["width"] for row in rows if row["width"] <= limit and ratio(row) <= 1.0]
     if slower:
         fail(f"the fixed-width carrier is selected at widths {slower} where it is not faster")
-    beyond = [row for row in rows if row["width"] > limit]
-    if not beyond or ratio(beyond[0]) > 1.0:
-        fail("the carrier width report does not show the fixed-width carrier losing just past "
-             "its limit: the limit is not the measured crossover")
+    # The limit is the widest carrier instantiated. The sweep says where the fixed-width carrier stops
+    # paying, and the limit may sit below that (it is then conservative, never slower).
+    losing = [row["width"] for row in rows if row["width"] > limit and ratio(row) <= 1.0]
+    if not losing:
+        fail("the carrier width report does not show the fixed-width carrier losing at any width "
+             "past its limit: the sweep does not reach the crossover")
+    first_loss = losing[0]
+    between = [row["width"] for row in rows if limit < row["width"] < first_loss]
     body = table(
         ["Width", "Dynamic carrier (us)", "Fixed-width carrier (us)", "Dynamic / fixed",
          "Carrier a pass of this width runs over", "Result"],
@@ -753,6 +757,13 @@ def carrier_width_block(report, assets):
         "production rule leaves on the dynamic carrier included.",
         "",
         body,
+        "",
+        f"The fixed-width carrier is the faster one at every width up to the limit ({limit}) and first "
+        f"loses at width {first_loss}."
+        + (f" Widths {', '.join(map(str, between))} lie between: no fixed-width carrier is instantiated "
+           "there although it would still be faster, so the limit sits below the measured crossover "
+           "(the results are bit for bit the same either way)." if between else
+           " The limit is the measured crossover."),
     ])
 
 

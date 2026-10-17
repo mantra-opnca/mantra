@@ -1,34 +1,34 @@
 {
   "description": "issue #129 round 1: conditional_nll_adjoint_gradient vs. an independent central-finite-difference re-solve of the plain value-only path, on fixtures/one_compartment_iv_bolus_michaelis_menten.",
   "fixture": "fixtures/one_compartment_iv_bolus_michaelis_menten.model.json + fixtures/one_compartment_iv_bolus_michaelis_menten.events.json",
-  "max_rel_error": 0.0009344430717886931,
+  "max_rel_error": 0.0009530692823199738,
   "p": 2,
   "q": 1,
   "r": 1,
   "rows": [
     {
-      "adjoint_gradient": 0.4222055095526519,
+      "adjoint_gradient": 0.42222084226557166,
       "coordinate": 0,
-      "fd_gradient": 0.4231399526244406,
-      "rel_error": 0.0009344430717886931
+      "fd_gradient": 0.42317391154789163,
+      "rel_error": 0.0009530692823199738
     },
     {
-      "adjoint_gradient": -0.3235161889970902,
+      "adjoint_gradient": -0.3235244863762241,
       "coordinate": 1,
-      "fd_gradient": -0.32399103976454846,
-      "rel_error": 0.00047485076745823473
+      "fd_gradient": -0.3240098655443724,
+      "rel_error": 0.0004853791681482811
     },
     {
-      "adjoint_gradient": 5.999840900621716,
+      "adjoint_gradient": 5.999840900860236,
       "coordinate": 2,
-      "fd_gradient": 5.999840940464907,
-      "rel_error": 6.6407078727719366e-9
+      "fd_gradient": 5.999840941488532,
+      "rel_error": 6.771562226237771e-9
     },
     {
-      "adjoint_gradient": 0.42220550955265196,
+      "adjoint_gradient": 0.42222084226557166,
       "coordinate": 3,
-      "fd_gradient": 0.4231399526244406,
-      "rel_error": 0.0009344430717886376
+      "fd_gradient": 0.42317391154789163,
+      "rel_error": 0.0009530692823199738
     }
   ],
   "step_h": 0.0001

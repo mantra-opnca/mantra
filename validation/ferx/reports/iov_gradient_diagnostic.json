@@ -19,66 +19,66 @@
     "pi_log_cholesky_0_0"
    ],
    "reference_objective_fd": {
-    "log_TVCL": 14.999387944641285,
-    "log_TVV": 31.45890471311456,
-    "log_TVKA": 5.073476988692013,
-    "log_PROP_ERR": 13.383294133097934,
-    "omega_log_cholesky_0_0": 1.3897403794752943,
-    "omega_log_cholesky_1_0": -7.786187092622754,
-    "omega_log_cholesky_1_1": 2.1888864818341367,
-    "omega_log_cholesky_2_0": -4.9826700350782485,
-    "omega_log_cholesky_2_1": -4.53081443646397,
-    "omega_log_cholesky_2_2": 6.266348469461984,
-    "pi_log_cholesky_0_0": -13.374429791448014
+    "log_TVCL": 14.999388568011796,
+    "log_TVV": 31.458904715253766,
+    "log_TVKA": 5.073476974437578,
+    "log_PROP_ERR": 13.383294123910144,
+    "omega_log_cholesky_0_0": 1.3897403754659385,
+    "omega_log_cholesky_1_0": -7.786187115405596,
+    "omega_log_cholesky_1_1": 2.1888864860519184,
+    "omega_log_cholesky_2_0": -4.982670134097589,
+    "omega_log_cholesky_2_1": -4.530814479422437,
+    "omega_log_cholesky_2_2": 6.266348467286775,
+    "pi_log_cholesky_0_0": -13.374429774961527
    },
    "settings": [
     {
      "setting": "linearized mode, default (step 1e-4, default mode tolerance)",
      "env": {},
-     "max_abs_error_vs_objective_fd": 1.310188462610995e-06,
-     "worst_coordinate": "log_TVV",
-     "second_worst_abs_error_vs_objective_fd": 7.408032800526598e-07,
-     "max_abs_difference_to_ferx_chart_fd": 5.9980088451538904e-06
+     "max_abs_error_vs_objective_fd": 1.3492485333443938e-06,
+     "worst_coordinate": "log_TVCL",
+     "second_worst_abs_error_vs_objective_fd": 1.333749338527923e-06,
+     "max_abs_difference_to_ferx_chart_fd": 4.20781430499062e-06
     },
     {
      "setting": "linearized mode, step 1e-5",
      "env": {
       "MANTRA_LOGDET_FD_STEP": "1e-5"
      },
-     "max_abs_error_vs_objective_fd": 1.309886481948297e-06,
-     "worst_coordinate": "log_TVV",
-     "second_worst_abs_error_vs_objective_fd": 7.402970183534308e-07,
-     "max_abs_difference_to_ferx_chart_fd": 5.9983108258165885e-06
+     "max_abs_error_vs_objective_fd": 1.3490398114157642e-06,
+     "worst_coordinate": "log_TVCL",
+     "second_worst_abs_error_vs_objective_fd": 1.3334340351889296e-06,
+     "max_abs_difference_to_ferx_chart_fd": 4.20802302691925e-06
     },
     {
      "setting": "linearized mode, step 1e-3",
      "env": {
       "MANTRA_LOGDET_FD_STEP": "1e-3"
      },
-     "max_abs_error_vs_objective_fd": 1.7588699865456192e-06,
+     "max_abs_error_vs_objective_fd": 1.7823037730124724e-06,
      "worst_coordinate": "omega_log_cholesky_1_0",
-     "second_worst_abs_error_vs_objective_fd": 1.3082824317223185e-06,
-     "max_abs_difference_to_ferx_chart_fd": 5.999914876042567e-06
+     "second_worst_abs_error_vs_objective_fd": 1.348889709262835e-06,
+     "max_abs_difference_to_ferx_chart_fd": 4.208173129072179e-06
     },
     {
      "setting": "linearized mode, mode tolerance 1e-12",
      "env": {
       "MANTRA_ETA_TOLERANCE": "1e-12"
      },
-     "max_abs_error_vs_objective_fd": 5.491269298829593e-06,
+     "max_abs_error_vs_objective_fd": 6.138726812210393e-06,
      "worst_coordinate": "log_TVCL",
-     "second_worst_abs_error_vs_objective_fd": 3.711828124863814e-06,
-     "max_abs_difference_to_ferx_chart_fd": 3.5963691829010713e-06
+     "second_worst_abs_error_vs_objective_fd": 3.719919810407646e-06,
+     "max_abs_difference_to_ferx_chart_fd": 2.9570919544141816e-06
     },
     {
      "setting": "re-solved modes (pre-#257 default), step 1e-4",
      "env": {
       "MANTRA_LOGDET_CANDIDATE": "resolve"
      },
-     "max_abs_error_vs_objective_fd": 0.005365724634314617,
+     "max_abs_error_vs_objective_fd": 0.005365724752721235,
      "worst_coordinate": "omega_log_cholesky_2_2",
-     "second_worst_abs_error_vs_objective_fd": 9.223387102963443e-07,
-     "max_abs_difference_to_ferx_chart_fd": 0.005365879231360893
+     "second_worst_abs_error_vs_objective_fd": 1.3423740323759148e-06,
+     "max_abs_difference_to_ferx_chart_fd": 0.005365455355653026
     },
     {
      "setting": "re-solved modes, step 1e-5",
@@ -86,10 +86,10 @@
       "MANTRA_LOGDET_CANDIDATE": "resolve",
       "MANTRA_LOGDET_FD_STEP": "1e-5"
      },
-     "max_abs_error_vs_objective_fd": 0.054785352699292744,
+     "max_abs_error_vs_objective_fd": 0.054785394459308634,
      "worst_coordinate": "omega_log_cholesky_2_1",
-     "second_worst_abs_error_vs_objective_fd": 0.03737289543252409,
-     "max_abs_difference_to_ferx_chart_fd": 0.0547844401198887
+     "second_worst_abs_error_vs_objective_fd": 0.03737289573744729,
+     "max_abs_difference_to_ferx_chart_fd": 0.05478273317549309
     },
     {
      "setting": "re-solved modes, step 1e-3",
@@ -97,10 +97,10 @@
       "MANTRA_LOGDET_CANDIDATE": "resolve",
       "MANTRA_LOGDET_FD_STEP": "1e-3"
      },
-     "max_abs_error_vs_objective_fd": 2.592491231467875e-06,
+     "max_abs_error_vs_objective_fd": 2.600401550978404e-06,
      "worst_coordinate": "log_PROP_ERR",
-     "second_worst_abs_error_vs_objective_fd": 2.1368938210031274e-06,
-     "max_abs_difference_to_ferx_chart_fd": 5.983901019135374e-06
+     "second_worst_abs_error_vs_objective_fd": 2.160356473268621e-06,
+     "max_abs_difference_to_ferx_chart_fd": 4.081075685391511e-06
     },
     {
      "setting": "re-solved modes, mode tolerance 1e-12",
@@ -108,10 +108,10 @@
       "MANTRA_LOGDET_CANDIDATE": "resolve",
       "MANTRA_ETA_TOLERANCE": "1e-12"
      },
-     "max_abs_error_vs_objective_fd": 5.491198244556017e-06,
+     "max_abs_error_vs_objective_fd": 6.138629112584226e-06,
      "worst_coordinate": "log_TVCL",
-     "second_worst_abs_error_vs_objective_fd": 3.711934706274178e-06,
-     "max_abs_difference_to_ferx_chart_fd": 3.5962626014907073e-06
+     "second_worst_abs_error_vs_objective_fd": 3.7201018869836844e-06,
+     "max_abs_difference_to_ferx_chart_fd": 2.9581222413810337e-06
     },
     {
      "setting": "re-solved modes, step 1e-3, mode tolerance 1e-12",
@@ -120,13 +120,13 @@
       "MANTRA_LOGDET_FD_STEP": "1e-3",
       "MANTRA_ETA_TOLERANCE": "1e-12"
      },
-     "max_abs_error_vs_objective_fd": 5.486652547403992e-06,
+     "max_abs_error_vs_objective_fd": 6.134156690151826e-06,
      "worst_coordinate": "log_TVCL",
-     "second_worst_abs_error_vs_objective_fd": 3.716881860071908e-06,
-     "max_abs_difference_to_ferx_chart_fd": 3.5913154476929776e-06
+     "second_worst_abs_error_vs_objective_fd": 3.7250397113552935e-06,
+     "max_abs_difference_to_ferx_chart_fd": 2.4293281783993592e-06
     }
    ],
-   "ferx_chart_fd_vs_objective_fd_max_abs": 7.308197307764885e-06
+   "ferx_chart_fd_vs_objective_fd_max_abs": 5.557062838335014e-06
   },
   {
    "case": "warfarin_iov_uneven",
@@ -145,66 +145,66 @@
     "pi_log_cholesky_0_0"
    ],
    "reference_objective_fd": {
-    "log_TVCL": 18.90851784251974,
-    "log_TVV": 30.826352729796252,
-    "log_TVKA": 3.9928326698107717,
-    "log_PROP_ERR": 16.247740620597522,
-    "omega_log_cholesky_0_0": -3.073432874520184,
-    "omega_log_cholesky_1_0": -19.1089198587927,
-    "omega_log_cholesky_1_1": 2.9041312752193944,
-    "omega_log_cholesky_2_0": -3.27681854996816,
-    "omega_log_cholesky_2_1": -3.8090961495460838,
-    "omega_log_cholesky_2_2": 6.187162935286021,
-    "pi_log_cholesky_0_0": -5.549815240941788
+    "log_TVCL": 18.908518083223196,
+    "log_TVV": 30.826353254433535,
+    "log_TVKA": 3.9928327519438276,
+    "log_PROP_ERR": 16.247740622749046,
+    "omega_log_cholesky_0_0": -3.073432860696812,
+    "omega_log_cholesky_1_0": -19.108921568808533,
+    "omega_log_cholesky_1_1": 2.904131272517437,
+    "omega_log_cholesky_2_0": -3.276818286973556,
+    "omega_log_cholesky_2_1": -3.8090961683640976,
+    "omega_log_cholesky_2_2": 6.187162920745474,
+    "pi_log_cholesky_0_0": -5.5498147978217585
    },
    "settings": [
     {
      "setting": "linearized mode, default (step 1e-4, default mode tolerance)",
      "env": {},
-     "max_abs_error_vs_objective_fd": 1.3689401754390929e-06,
-     "worst_coordinate": "log_TVV",
-     "second_worst_abs_error_vs_objective_fd": 4.965090454334131e-07,
-     "max_abs_difference_to_ferx_chart_fd": 4.755244717102869e-06
+     "max_abs_error_vs_objective_fd": 1.4674265571557044e-06,
+     "worst_coordinate": "omega_log_cholesky_1_0",
+     "second_worst_abs_error_vs_objective_fd": 8.669613613676574e-07,
+     "max_abs_difference_to_ferx_chart_fd": 2.6506254724445455e-06
     },
     {
      "setting": "linearized mode, step 1e-5",
      "env": {
       "MANTRA_LOGDET_FD_STEP": "1e-5"
      },
-     "max_abs_error_vs_objective_fd": 1.3689845843600779e-06,
-     "worst_coordinate": "log_TVV",
-     "second_worst_abs_error_vs_objective_fd": 4.963491733178671e-07,
-     "max_abs_difference_to_ferx_chart_fd": 4.755200308181884e-06
+     "max_abs_error_vs_objective_fd": 1.450344662146108e-06,
+     "worst_coordinate": "omega_log_cholesky_1_0",
+     "second_worst_abs_error_vs_objective_fd": 8.665683424169401e-07,
+     "max_abs_difference_to_ferx_chart_fd": 2.6574666667222857e-06
     },
     {
      "setting": "linearized mode, step 1e-3",
      "env": {
       "MANTRA_LOGDET_FD_STEP": "1e-3"
      },
-     "max_abs_error_vs_objective_fd": 1.4854481307224887e-06,
+     "max_abs_error_vs_objective_fd": 3.1964961095809485e-06,
      "worst_coordinate": "omega_log_cholesky_1_0",
-     "second_worst_abs_error_vs_objective_fd": 1.3619946201970379e-06,
-     "max_abs_difference_to_ferx_chart_fd": 4.762190272344924e-06
+     "second_worst_abs_error_vs_objective_fd": 1.10555270893542e-06,
+     "max_abs_difference_to_ferx_chart_fd": 2.393898409280837e-06
     },
     {
      "setting": "linearized mode, mode tolerance 1e-12",
      "env": {
       "MANTRA_ETA_TOLERANCE": "1e-12"
      },
-     "max_abs_error_vs_objective_fd": 4.291398301603522e-06,
+     "max_abs_error_vs_objective_fd": 4.532499211507002e-06,
      "worst_coordinate": "log_TVCL",
-     "second_worst_abs_error_vs_objective_fd": 2.952638993747314e-06,
-     "max_abs_difference_to_ferx_chart_fd": 3.1715458987946477e-06
+     "second_worst_abs_error_vs_objective_fd": 2.4282356321236875e-06,
+     "max_abs_difference_to_ferx_chart_fd": 2.616363871332794e-06
     },
     {
      "setting": "re-solved modes (pre-#257 default), step 1e-4",
      "env": {
       "MANTRA_LOGDET_CANDIDATE": "resolve"
      },
-     "max_abs_error_vs_objective_fd": 0.0053657038108987365,
+     "max_abs_error_vs_objective_fd": 0.005365716130729226,
      "worst_coordinate": "omega_log_cholesky_2_2",
-     "second_worst_abs_error_vs_objective_fd": 8.93009655555943e-07,
-     "max_abs_difference_to_ferx_chart_fd": 0.005365779278116101
+     "second_worst_abs_error_vs_objective_fd": 1.4933102931991016e-06,
+     "max_abs_difference_to_ferx_chart_fd": 0.005365354997857175
     },
     {
      "setting": "re-solved modes, step 1e-5",
@@ -212,10 +212,10 @@
       "MANTRA_LOGDET_CANDIDATE": "resolve",
       "MANTRA_LOGDET_FD_STEP": "1e-5"
      },
-     "max_abs_error_vs_objective_fd": 0.06201876913284465,
+     "max_abs_error_vs_objective_fd": 0.062018756357822724,
      "worst_coordinate": "omega_log_cholesky_2_2",
-     "second_worst_abs_error_vs_objective_fd": 0.054785327832335806,
-     "max_abs_difference_to_ferx_chart_fd": 0.06201869366562729
+     "second_worst_abs_error_vs_objective_fd": 0.05478534575473226,
+     "max_abs_difference_to_ferx_chart_fd": 0.062019117490694775
     },
     {
      "setting": "re-solved modes, step 1e-3",
@@ -223,10 +223,10 @@
       "MANTRA_LOGDET_CANDIDATE": "resolve",
       "MANTRA_LOGDET_FD_STEP": "1e-3"
      },
-     "max_abs_error_vs_objective_fd": 2.601980089167455e-06,
-     "worst_coordinate": "log_PROP_ERR",
-     "second_worst_abs_error_vs_objective_fd": 1.721179565095099e-06,
-     "max_abs_difference_to_ferx_chart_fd": 4.744381406851517e-06
+     "max_abs_error_vs_objective_fd": 3.4322781701234817e-06,
+     "worst_coordinate": "omega_log_cholesky_1_0",
+     "second_worst_abs_error_vs_objective_fd": 2.5984793730060574e-06,
+     "max_abs_difference_to_ferx_chart_fd": 2.4214652261100866e-06
     },
     {
      "setting": "re-solved modes, mode tolerance 1e-12",
@@ -234,10 +234,10 @@
       "MANTRA_LOGDET_CANDIDATE": "resolve",
       "MANTRA_ETA_TOLERANCE": "1e-12"
      },
-     "max_abs_error_vs_objective_fd": 4.291060793804036e-06,
+     "max_abs_error_vs_objective_fd": 4.532206112628501e-06,
      "worst_coordinate": "log_TVCL",
-     "second_worst_abs_error_vs_objective_fd": 2.952985383330997e-06,
-     "max_abs_difference_to_ferx_chart_fd": 3.1711995092109646e-06
+     "second_worst_abs_error_vs_objective_fd": 2.428470999404908e-06,
+     "max_abs_difference_to_ferx_chart_fd": 2.619776696910492e-06
     },
     {
      "setting": "re-solved modes, step 1e-3, mode tolerance 1e-12",
@@ -246,13 +246,13 @@
       "MANTRA_LOGDET_FD_STEP": "1e-3",
       "MANTRA_ETA_TOLERANCE": "1e-12"
      },
-     "max_abs_error_vs_objective_fd": 4.262077755612381e-06,
+     "max_abs_error_vs_objective_fd": 4.5032948001733075e-06,
      "worst_coordinate": "log_TVCL",
-     "second_worst_abs_error_vs_objective_fd": 2.9634427960445464e-06,
-     "max_abs_difference_to_ferx_chart_fd": 3.1607420964974153e-06
+     "second_worst_abs_error_vs_objective_fd": 3.2324874439382256e-06,
+     "max_abs_difference_to_ferx_chart_fd": 2.2639291232806613e-06
     }
    ],
-   "ferx_chart_fd_vs_objective_fd_max_abs": 6.124184892541962e-06
+   "ferx_chart_fd_vs_objective_fd_max_abs": 3.1098863928491483e-06
   },
   {
    "case": "warfarin_iov_bloq",
@@ -272,65 +272,65 @@
    ],
    "reference_objective_fd": {
     "log_TVCL": 18.01594358430331,
-    "log_TVV": 40.968517000106885,
-    "log_TVKA": 6.849738872685407,
-    "log_PROP_ERR": -451.4153069646426,
-    "omega_log_cholesky_0_0": 0.5626843489807243,
-    "omega_log_cholesky_1_0": -14.901605475506585,
-    "omega_log_cholesky_1_1": -0.18731143078222584,
-    "omega_log_cholesky_2_0": -6.102144038406247,
-    "omega_log_cholesky_2_1": -6.820570264656567,
-    "omega_log_cholesky_2_2": 6.052701407466543,
-    "pi_log_cholesky_0_0": -21.841720527938456
+    "log_TVV": 40.96851700012394,
+    "log_TVKA": 6.849738872696776,
+    "log_PROP_ERR": -451.4153069646265,
+    "omega_log_cholesky_0_0": 0.5626843489740926,
+    "omega_log_cholesky_1_0": -14.901605475499007,
+    "omega_log_cholesky_1_1": -0.18731143078980494,
+    "omega_log_cholesky_2_0": -6.102144038407195,
+    "omega_log_cholesky_2_1": -6.820570264686884,
+    "omega_log_cholesky_2_2": 6.05270140745707,
+    "pi_log_cholesky_0_0": -21.84172052791572
    },
    "settings": [
     {
      "setting": "linearized mode, default (step 1e-4, default mode tolerance)",
      "env": {},
-     "max_abs_error_vs_objective_fd": 1.9436446336840163e-06,
+     "max_abs_error_vs_objective_fd": 1.94362636563028e-06,
      "worst_coordinate": "log_TVV",
-     "second_worst_abs_error_vs_objective_fd": 1.7157742604467785e-07,
-     "max_abs_difference_to_ferx_chart_fd": 0.00034692435801703114
+     "second_worst_abs_error_vs_objective_fd": 1.715270059321483e-07,
+     "max_abs_difference_to_ferx_chart_fd": 0.000346151576903847
     },
     {
      "setting": "linearized mode, step 1e-5",
      "env": {
       "MANTRA_LOGDET_FD_STEP": "1e-5"
      },
-     "max_abs_error_vs_objective_fd": 1.9437245697417893e-06,
+     "max_abs_error_vs_objective_fd": 1.943661892767068e-06,
      "worst_coordinate": "log_TVV",
-     "second_worst_abs_error_vs_objective_fd": 1.9539839968274464e-07,
-     "max_abs_difference_to_ferx_chart_fd": 0.0003469265695812962
+     "second_worst_abs_error_vs_objective_fd": 1.9537014850357082e-07,
+     "max_abs_difference_to_ferx_chart_fd": 0.0003461538195530245
     },
     {
      "setting": "linearized mode, step 1e-3",
      "env": {
       "MANTRA_LOGDET_FD_STEP": "1e-3"
      },
-     "max_abs_error_vs_objective_fd": 2.2095960048318375e-06,
+     "max_abs_error_vs_objective_fd": 2.209574574862927e-06,
      "worst_coordinate": "log_PROP_ERR",
-     "second_worst_abs_error_vs_objective_fd": 1.938581128513306e-06,
-     "max_abs_difference_to_ferx_chart_fd": 0.0003467126322689862
+     "second_worst_abs_error_vs_objective_fd": 1.9385624199230733e-06,
+     "max_abs_difference_to_ferx_chart_fd": 0.0003459398618139431
     },
     {
      "setting": "linearized mode, mode tolerance 1e-12",
      "env": {
       "MANTRA_ETA_TOLERANCE": "1e-12"
      },
-     "max_abs_error_vs_objective_fd": 1.270075757453526e-06,
+     "max_abs_error_vs_objective_fd": 1.2802858329052924e-06,
      "worst_coordinate": "log_TVKA",
-     "second_worst_abs_error_vs_objective_fd": 9.615134537455106e-07,
-     "max_abs_difference_to_ferx_chart_fd": 0.00034691412238135877
+     "second_worst_abs_error_vs_objective_fd": 1.2683985879391457e-06,
+     "max_abs_difference_to_ferx_chart_fd": 0.0003461349121527124
     },
     {
      "setting": "re-solved modes (pre-#257 default), step 1e-4",
      "env": {
       "MANTRA_LOGDET_CANDIDATE": "resolve"
      },
-     "max_abs_error_vs_objective_fd": 1.941282079087614e-06,
+     "max_abs_error_vs_objective_fd": 1.94137483333634e-06,
      "worst_coordinate": "log_TVV",
-     "second_worst_abs_error_vs_objective_fd": 5.806041354361469e-07,
-     "max_abs_difference_to_ferx_chart_fd": 0.00034692529060437183
+     "second_worst_abs_error_vs_objective_fd": 5.805262901503738e-07,
+     "max_abs_difference_to_ferx_chart_fd": 0.0003461525006094035
     },
     {
      "setting": "re-solved modes, step 1e-5",
@@ -338,10 +338,10 @@
       "MANTRA_LOGDET_CANDIDATE": "resolve",
       "MANTRA_LOGDET_FD_STEP": "1e-5"
      },
-     "max_abs_error_vs_objective_fd": 0.019192351349129666,
+     "max_abs_error_vs_objective_fd": 0.01919235111325257,
      "worst_coordinate": "omega_log_cholesky_2_2",
-     "second_worst_abs_error_vs_objective_fd": 0.005075714988315383,
-     "max_abs_difference_to_ferx_chart_fd": 0.019198619542086348
+     "second_worst_abs_error_vs_objective_fd": 0.005075715875550557,
+     "max_abs_difference_to_ferx_chart_fd": 0.01919979903073532
     },
     {
      "setting": "re-solved modes, step 1e-3",
@@ -349,10 +349,10 @@
       "MANTRA_LOGDET_CANDIDATE": "resolve",
       "MANTRA_LOGDET_FD_STEP": "1e-3"
      },
-     "max_abs_error_vs_objective_fd": 3.037663361737941e-06,
+     "max_abs_error_vs_objective_fd": 3.037655744719814e-06,
      "worst_coordinate": "log_PROP_ERR",
-     "second_worst_abs_error_vs_objective_fd": 1.9378057487529077e-06,
-     "max_abs_difference_to_ferx_chart_fd": 0.0003467816543903379
+     "second_worst_abs_error_vs_objective_fd": 1.937788368877591e-06,
+     "max_abs_difference_to_ferx_chart_fd": 0.0003460088870439193
     },
     {
      "setting": "re-solved modes, mode tolerance 1e-12",
@@ -360,10 +360,10 @@
       "MANTRA_LOGDET_CANDIDATE": "resolve",
       "MANTRA_ETA_TOLERANCE": "1e-12"
      },
-     "max_abs_error_vs_objective_fd": 1.269844831064404e-06,
+     "max_abs_error_vs_objective_fd": 1.2802591875527014e-06,
      "worst_coordinate": "log_TVKA",
-     "second_worst_abs_error_vs_objective_fd": 9.614690448245256e-07,
-     "max_abs_difference_to_ferx_chart_fd": 0.00034691482404231033
+     "second_worst_abs_error_vs_objective_fd": 1.2684296741838352e-06,
+     "max_abs_difference_to_ferx_chart_fd": 0.0003461357781266716
     },
     {
      "setting": "re-solved modes, step 1e-3, mode tolerance 1e-12",
@@ -372,13 +372,13 @@
       "MANTRA_LOGDET_FD_STEP": "1e-3",
       "MANTRA_ETA_TOLERANCE": "1e-12"
      },
-     "max_abs_error_vs_objective_fd": 3.0709155680597178e-06,
+     "max_abs_error_vs_objective_fd": 3.098767933806812e-06,
      "worst_coordinate": "log_PROP_ERR",
-     "second_worst_abs_error_vs_objective_fd": 1.26624326757252e-06,
-     "max_abs_difference_to_ferx_chart_fd": 0.0003467828913553128
+     "second_worst_abs_error_vs_objective_fd": 1.2764999723913206e-06,
+     "max_abs_difference_to_ferx_chart_fd": 0.00034600366735990096
     }
    ],
-   "ferx_chart_fd_vs_objective_fd_max_abs": 0.00034688450227804424
+   "ferx_chart_fd_vs_objective_fd_max_abs": 0.0003461117235777633
   }
  ]
 }

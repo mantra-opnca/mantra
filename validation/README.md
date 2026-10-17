@@ -181,6 +181,22 @@ an old report wrong.
   runs (`render_parallel_readmes.py`, `render_joint_simultaneous_step.py`), and what the prose
   states beyond the tables is asserted by the study's verify script. The page then cannot drift
   from its report, and a rerun that changes a conclusion fails until the sentence is rewritten.
+- **A recipe has a class, because a rerun is only worth its cost for some of them** (issue #174,
+  `validation/on_demand.json`, enforced by `check_on_demand_classes.py`). `core` is a guarantee the
+  repository states (an oracle, a recovery, an invariance, a contract): cheap, rerun when the code under
+  it moves. `default` is the evidence a live default or constant rests on (the predictor policy, a
+  dispatch threshold, a stepper or line-search default): a rerun can show that the rationale went stale,
+  as three did at the first full pass (the directional primitive's win over the dense path fell from
+  7-13x to 1.2-2.5x, the predictor's BDF-step regression at 250 iterations went away, and the
+  primal-factorization solve breaks even near `n_phys` 6 where the dispatch threshold is 4). `record` is a
+  decision, a spike or a closed optimization stage: its page and report are the record at the stamped
+  revision, and it is rerun when the decision is revisited. `heavy` costs a quarter of an hour or more
+  (the calibration ladders, FeRx, scaling and large-scale studies): named, never swept.
+  `just on-demand --class core,default --budget 120` runs those classes up to a time budget (never-run
+  recipes first, then the oldest); `--stale N` does the same for the ones N commits behind; a `record` or a
+  `heavy` recipe is run by name. A gate that fails by design is listed in the manifest with its reason
+  (`known_gate_failure`): its reports are still recorded, and the failure is named in the summary.
+  A recipe that takes arguments (`args`) is never swept.
 - **`just evidence-age` lists every on-demand report with the revision it was computed at and how
   many commits have touched `crates/*/src` since**, oldest first (`--by-layer` for one line per
   layer). The revision is the stamp where there is one, and otherwise the last commit that

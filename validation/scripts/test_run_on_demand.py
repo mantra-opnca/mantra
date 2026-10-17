@@ -19,6 +19,11 @@ broken:
 
 slow:
     sleep 30
+
+gate:
+    mkdir -p validation/x/reports
+    echo '{"value": 2}' > validation/x/reports/gate.json
+    false
 """
 
 
@@ -35,6 +40,14 @@ class RunOnDemand(unittest.TestCase):
         for name in ("evidence_age.py", "evidence_provenance.py", "render_all.py", "run_on_demand.py"):
             shutil.copy(SCRIPTS / name, scripts / name)
         (self.root / "validation" / "renderers.json").write_text("[]\n")
+        (self.root / "validation" / "on_demand.json").write_text(json.dumps({
+            "classes": {"core": "", "record": "", "heavy": ""}, "not_studies": [],
+            "recipes": {
+                "study": {"class": "core"},
+                "broken": {"class": "record"},
+                "slow": {"class": "heavy"},
+                "gate": {"class": "core", "known_gate_failure": "fails by design"},
+            }}))
         (self.root / "justfile").write_text(JUSTFILE)
         git(self.root, "init", "-q")
         git(self.root, "config", "user.email", "t@test")
@@ -79,6 +92,24 @@ class RunOnDemand(unittest.TestCase):
         self.assertNotEqual(done.returncode, 0)
         self.assertIn("FAIL slow (exit timeout)", done.stdout)
         self.assertFalse((self.root / "validation/provenance.json").exists())
+
+    def test_a_class_selects_its_recipes_and_a_budget_keeps_the_sweep_short(self):
+        listed = self.run_on_demand("--class", "core", "--dry-run").stdout
+        self.assertIn("gate, study", listed)
+        self.assertNotIn("broken", listed)
+        self.assertNotIn("slow", listed)
+        # nothing has run, so each counts as ten minutes: a budget of fifteen keeps one
+        short = self.run_on_demand("--class", "core", "--budget", "15", "--dry-run").stdout
+        self.assertIn("1 recipes of class core", short)
+
+    def test_a_gate_that_fails_by_design_still_records_its_reports(self):
+        done = self.run_on_demand("gate")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertIn("its documented gate fails", done.stdout)
+        provenance = json.loads((self.root / "validation/provenance.json").read_text())
+        self.assertIn("validation/x/reports/gate.json", provenance["reports"])
+        # a gate that fails and is not documented stays a failure
+        self.assertNotEqual(self.run_on_demand("broken").returncode, 0)
 
     def test_a_tree_with_uncommitted_code_is_refused(self):
         script = self.root / "validation" / "scripts" / "render_all.py"

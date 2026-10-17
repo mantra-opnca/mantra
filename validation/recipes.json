@@ -1,5 +1,240 @@
 {
  "recipes": {
+  "adapter-commutability": {
+   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "reports": [
+    "validation/commutability/reports/commutability_report.json"
+   ],
+   "seconds": 5.7
+  },
+  "adjoint-gradient-backend-benchmark": {
+   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "reports": [
+    "validation/adjoint_laplace/reports/gradient_backend_optimizer_scaling_benchmark.json"
+   ],
+   "seconds": 110.9
+  },
+  "adjoint-gradient-backend-scaling-round2": {
+   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "reports": [
+    "validation/adjoint_laplace/reports/gradient_backend_optimizer_scaling_round2.json"
+   ],
+   "seconds": 288.0
+  },
+  "adjoint-laplace-benchmark-full": {
+   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "reports": [
+    "validation/adjoint_laplace/reports/analytical_benchmark.json"
+   ],
+   "seconds": 1.8
+  },
+  "agq-benchmark": {
+   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "reports": [
+    "validation/agq/reports/agq_benchmark.json"
+   ],
+   "seconds": 143.0
+  },
+  "agq-calibration": {
+   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "reports": [
+    "validation/agq/reports/agq_calibration.json"
+   ],
+   "seconds": 140.2
+  },
+  "agq-consumers": {
+   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "reports": [
+    "validation/agq/reports/agq_consumer_evidence.json"
+   ],
+   "seconds": 143.7
+  },
+  "agq-efficiency": {
+   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "reports": [
+    "validation/agq/reports/agq_efficiency.json"
+   ],
+   "seconds": 2.0
+  },
+  "agq-evidence": {
+   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "reports": [
+    "validation/agq/reports/agq_efficiency.json",
+    "validation/agq/reports/agq_evidence.json"
+   ],
+   "seconds": 167.9
+  },
+  "agq-ferx": {
+   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "reports": [
+    "validation/agq/reports/factor_audit.json",
+    "validation/agq/reports/factor_convention.json",
+    "validation/ferx/reports/agq_audit.json"
+   ],
+   "seconds": 283.2
+  },
+  "agq-first-order-nodes": {
+   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "reports": [
+    "validation/agq/reports/agq_first_order_nodes_after.json"
+   ],
+   "seconds": 108.2
+  },
+  "agq-grid-factor": {
+   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "reports": [
+    "validation/agq/reports/agq_grid_factor.json",
+    "validation/agq/reports/agq_grid_factor.json.values.json",
+    "validation/agq/reports/agq_grid_factor_decision.json"
+   ],
+   "seconds": 452.9
+  },
+  "agq-node-share": {
+   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "reports": [
+    "validation/agq/reports/agq_node_share.json"
+   ],
+   "seconds": 104.8
+  },
+  "agq-parallel-scaling": {
+   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "reports": [
+    "validation/agq/reports/agq_efficiency.json",
+    "validation/agq/reports/agq_parallel_scaling.json"
+   ],
+   "seconds": 206.6
+  },
+  "calibration-ladder-design-scaling": {
+   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "reports": [
+    "validation/calibration_ladder/reports/design_scaling_full.json",
+    "validation/calibration_ladder/reports/design_scaling_summary.json",
+    "validation/calibration_ladder/reports/design_scaling_tier6.json"
+   ],
+   "seconds": 1279.3
+  },
+  "calibration-ladder-joint-simultaneous-smoke": {
+   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "reports": [
+    "validation/calibration_ladder/reports/calibration_ladder_joint_simultaneous_smoke.json",
+    "validation/calibration_ladder/reports/calibration_ladder_joint_simultaneous_smoke_verification_smoke.json",
+    "validation/calibration_ladder/reports/joint_simultaneous_comparison_smoke.json"
+   ],
+   "seconds": 23.8
+  },
+  "calibration-ladder-optimum-audit": {
+   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "reports": [
+    "validation/calibration_ladder/reports/optimum_audit_full.json",
+    "validation/calibration_ladder/reports/optimum_audit_full_summary.json",
+    "validation/calibration_ladder/reports/optimum_audit_tier0_exact.json"
+   ],
+   "seconds": 114.7
+  },
+  "calibration-ladder-smoke": {
+   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "reports": [
+    "validation/calibration_ladder/reports/calibration_ladder_smoke.json",
+    "validation/calibration_ladder/reports/calibration_ladder_verification_smoke.json"
+   ],
+   "seconds": 24.4
+  },
+  "categorical-covariates": {
+   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "reports": [
+    "validation/categorical_covariates/reports/fit_form_step_backward.json",
+    "validation/categorical_covariates/reports/fit_form_step_forward.json",
+    "validation/categorical_covariates/reports/fit_marker_aware.json",
+    "validation/categorical_covariates/reports/fit_marker_naive.json",
+    "validation/categorical_covariates/reports/fit_sex_categorical_generic_ode.json",
+    "validation/categorical_covariates/reports/fit_sex_categorical_ocl.json",
+    "validation/categorical_covariates/reports/fit_sex_naive_generic_ode.json",
+    "validation/categorical_covariates/reports/fit_sex_naive_ocl.json"
+   ],
+   "seconds": 12.6
+  },
+  "checkpointed-adjoint-spike": {
+   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "reports": [
+    "validation/checkpointed_adjoint_spike/reports/adjoint_gradient_finite_difference.json",
+    "validation/checkpointed_adjoint_spike/reports/adjoint_gradient_multisegment_oracle.json",
+    "validation/checkpointed_adjoint_spike/reports/adjoint_gradient_oracle.json",
+    "validation/checkpointed_adjoint_spike/reports/checkpointed_adjoint_benchmark.json"
+   ],
+   "seconds": 291.6
+  },
+  "closure-step-size-grids-full": {
+   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "reports": [
+    "validation/derivatives/reports/population_conditional_nll_closure_step_size_grid.json",
+    "validation/derivatives/reports/population_laplace_nll_closure_step_size_grid.json"
+   ],
+   "seconds": 1.6
+  },
+  "conditional-mode-directional-spike": {
+   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "reports": [
+    "validation/conditional_mode_directional_spike/reports/conditional_mode_directional_oracle_validation.json"
+   ],
+   "seconds": 73.2
+  },
+  "conditional-mode-hessian-spike": {
+   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "reports": [
+    "validation/conditional_mode_hessian/reports/conditional_mode_hessian_spike.json"
+   ],
+   "seconds": 73.5
+  },
+  "conditional-mode-resolution": {
+   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "reports": [
+    "validation/conditional_mode_resolution/reports/evidence.json"
+   ],
+   "seconds": 3.0
+  },
+  "covariance-replication": {
+   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "reports": [
+    "validation/covariance_replication/reports/fit_tied.json",
+    "validation/covariance_replication/reports/fit_tied_at_truth.json",
+    "validation/covariance_replication/reports/fit_untied.json",
+    "validation/covariance_replication/reports/uncertainty_tied_at_truth.json",
+    "validation/covariance_replication/reports/uncertainty_tied_fit.json",
+    "validation/covariance_replication/reports/uncertainty_untied_fit.json"
+   ],
+   "seconds": 7.4
+  },
+  "covariate-series-breakpoint-spike": {
+   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "reports": [
+    "validation/covariate_series_breakpoint_spike/reports/covariate_series_breakpoint_spike.json"
+   ],
+   "seconds": 3.6
+  },
+  "covariates": {
+   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "reports": [
+    "validation/covariates/reports/fit_covariate.json",
+    "validation/covariates/reports/fit_naive.json"
+   ],
+   "seconds": 3.6
+  },
+  "covariates-time-varying": {
+   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "reports": [
+    "validation/covariates_time_varying/reports/evaluate_population_generic_ode_damped_newton.json",
+    "validation/covariates_time_varying/reports/fit_generic_ode_smooth_damped_newton.json",
+    "validation/covariates_time_varying/reports/fit_generic_ode_smooth_fisher_scoring.json",
+    "validation/covariates_time_varying/reports/fit_naive_baseline.json",
+    "validation/covariates_time_varying/reports/fit_series_aware.json",
+    "validation/covariates_time_varying/reports/fit_smooth.json",
+    "validation/covariates_time_varying/reports/fit_step_backward.json",
+    "validation/covariates_time_varying/reports/fit_step_forward.json",
+    "validation/covariates_time_varying/reports/oracle_check.json",
+    "validation/covariates_time_varying/reports/stage3_oracle_check.json"
+   ],
+   "seconds": 27.7
+  },
   "curvature-pkpd-gate": {
    "head": "18ba1d57202cba18e663e76a7e16833f81bc0431",
    "reports": [
@@ -7,6 +242,180 @@
     "validation/curvature_geometry/reports/pkpd_gate_mle.json"
    ],
    "seconds": 203.4
+  },
+  "damped-newton-exchangeable-decoys-spike": {
+   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "reports": [
+    "validation/damped_newton_exchangeable_decoys_spike/reports/spike.json"
+   ],
+   "seconds": 70.7
+  },
+  "decision": {
+   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "reports": [
+    "validation/decision/reports/attainment_joint.json",
+    "validation/decision/reports/band_dp.json",
+    "validation/decision/reports/banded_separable.json",
+    "validation/decision/reports/collision.json",
+    "validation/decision/reports/group_dose.json",
+    "validation/decision/reports/infeasible.json",
+    "validation/decision/reports/interval.json",
+    "validation/decision/reports/multi_target.json",
+    "validation/decision/reports/oracle_summary.json",
+    "validation/decision/reports/shared_auc_target.json"
+   ],
+   "seconds": 2.6
+  },
+  "decision-fresh-draws": {
+   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "reports": [
+    "validation/decision_fresh_draws/reports/evaluate_seed_11.json",
+    "validation/decision_fresh_draws/reports/evaluate_seed_22.json",
+    "validation/decision_fresh_draws/reports/evaluate_seed_33.json",
+    "validation/decision_fresh_draws/reports/evaluate_seed_44.json",
+    "validation/decision_fresh_draws/reports/evaluate_seed_55.json",
+    "validation/decision_fresh_draws/reports/evaluate_seed_66.json",
+    "validation/decision_fresh_draws/reports/evaluate_seed_77.json",
+    "validation/decision_fresh_draws/reports/evaluate_seed_88.json",
+    "validation/decision_fresh_draws/reports/optimize_seed_11.json",
+    "validation/decision_fresh_draws/reports/optimize_seed_20260929.json",
+    "validation/decision_fresh_draws/reports/optimize_seed_22.json",
+    "validation/decision_fresh_draws/reports/optimize_seed_33.json",
+    "validation/decision_fresh_draws/reports/optimize_seed_44.json",
+    "validation/decision_fresh_draws/reports/optimize_seed_55.json",
+    "validation/decision_fresh_draws/reports/optimize_seed_66.json",
+    "validation/decision_fresh_draws/reports/optimize_seed_77.json",
+    "validation/decision_fresh_draws/reports/optimize_seed_88.json"
+   ],
+   "seconds": 12.0
+  },
+  "decision-multiobjective": {
+   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "reports": [
+    "validation/decision_multiobjective/reports/fitted_cutpoints.json",
+    "validation/decision_multiobjective/reports/lexicographic.json",
+    "validation/decision_multiobjective/reports/mixed_interval_dose.json",
+    "validation/decision_multiobjective/reports/pareto.json"
+   ],
+   "seconds": 1.5
+  },
+  "decision-optimize": {
+   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "reports": [
+    "validation/decision_optimize/reports/bound.json",
+    "validation/decision_optimize/reports/constrained.json",
+    "validation/decision_optimize/reports/nonsmooth.json",
+    "validation/decision_optimize/reports/policy_euclidean_chart.json",
+    "validation/decision_optimize/reports/policy_objective_gauss_newton.json",
+    "validation/decision_optimize/reports/policy_target_jacobian_pullback.json",
+    "validation/decision_optimize/reports/scan_check.json",
+    "validation/decision_optimize/reports/shared_mean_squared_error_euclidean_chart.json",
+    "validation/decision_optimize/reports/shared_mean_squared_error_objective_gauss_newton.json",
+    "validation/decision_optimize/reports/shared_mean_squared_error_target_jacobian_pullback.json",
+    "validation/decision_optimize/reports/shared_rmse_euclidean_chart.json",
+    "validation/decision_optimize/reports/shared_rmse_objective_gauss_newton.json",
+    "validation/decision_optimize/reports/shared_rmse_target_jacobian_pullback.json"
+   ],
+   "seconds": 2.0
+  },
+  "decision-sensitivity": {
+   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "reports": [
+    "validation/decision_sensitivity/reports/amount_150.json",
+    "validation/decision_sensitivity/reports/amount_25.json",
+    "validation/decision_sensitivity/reports/amount_300.json",
+    "validation/decision_sensitivity/reports/amount_60.json",
+    "validation/decision_sensitivity/reports/duration_amount_150.json",
+    "validation/decision_sensitivity/reports/duration_amount_60.json",
+    "validation/decision_sensitivity/reports/duration_interval_12.json",
+    "validation/decision_sensitivity/reports/duration_interval_9.json",
+    "validation/decision_sensitivity/reports/interval_16.json",
+    "validation/decision_sensitivity/reports/interval_6.json",
+    "validation/decision_sensitivity/reports/interval_9.json",
+    "validation/decision_sensitivity/reports/lag_0.25.json",
+    "validation/decision_sensitivity/reports/lag_1.json",
+    "validation/decision_sensitivity/reports/lag_3.json",
+    "validation/decision_sensitivity/reports/policy_100_2.json",
+    "validation/decision_sensitivity/reports/policy_60_1.5.json",
+    "validation/decision_sensitivity/reports/refuse_attainment.json",
+    "validation/decision_sensitivity/reports/refuse_near_collision.json",
+    "validation/decision_sensitivity/reports/refuse_sampled_time_of_maximum.json",
+    "validation/decision_sensitivity/reports/regimen_amount_150.json",
+    "validation/decision_sensitivity/reports/regimen_amount_60.json",
+    "validation/decision_sensitivity/reports/regimen_period_10.json",
+    "validation/decision_sensitivity/reports/regimen_period_16.json",
+    "validation/decision_sensitivity/reports/regimen_period_8.json",
+    "validation/decision_sensitivity/reports/tmax_interval_12.json",
+    "validation/decision_sensitivity/reports/tmax_interval_9.json"
+   ],
+   "seconds": 7.4
+  },
+  "decision-uncertainty": {
+   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "reports": [
+    "validation/decision_uncertainty/reports/aggregate_expected_over_parameter_draws_none.json",
+    "validation/decision_uncertainty/reports/aggregate_worst_case_over_draws_0.25.json",
+    "validation/decision_uncertainty/reports/aggregate_worst_case_over_draws_none.json",
+    "validation/decision_uncertainty/reports/reoptimize_continuous.json",
+    "validation/decision_uncertainty/reports/reoptimize_discrete.json",
+    "validation/decision_uncertainty/reports/scenario_minimax.json",
+    "validation/decision_uncertainty/reports/scenario_weighted_mean.json"
+   ],
+   "seconds": 1.5
+  },
+  "derived-metrics": {
+   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "reports": [
+    "validation/derived_metrics/reports/distribution_comparison.json",
+    "validation/derived_metrics/reports/fixed_cycles_iv.json",
+    "validation/derived_metrics/reports/method_comparison.json",
+    "validation/derived_metrics/reports/not_converged_iv.json",
+    "validation/derived_metrics/reports/observed_comparison.json",
+    "validation/derived_metrics/reports/oracle_comparison.json",
+    "validation/derived_metrics/reports/oral_continuous.json",
+    "validation/derived_metrics/reports/oral_individual.json",
+    "validation/derived_metrics/reports/oral_observed.json",
+    "validation/derived_metrics/reports/oral_observed_drop_flagged.json",
+    "validation/derived_metrics/reports/oral_observed_fail_realisation.json",
+    "validation/derived_metrics/reports/oral_observed_keep_value.json",
+    "validation/derived_metrics/reports/oral_observed_population.json",
+    "validation/derived_metrics/reports/oral_parameter_uncertainty.json",
+    "validation/derived_metrics/reports/oral_population.json",
+    "validation/derived_metrics/reports/oral_sampled.json",
+    "validation/derived_metrics/reports/oral_sampled_log_down.json",
+    "validation/derived_metrics/reports/oral_scaled.json",
+    "validation/derived_metrics/reports/pd_concentration.json",
+    "validation/derived_metrics/reports/pd_concentration_auc_adaptive_probe.json",
+    "validation/derived_metrics/reports/pd_concentration_auc_ode_output_integral.json",
+    "validation/derived_metrics/reports/pd_population_adaptive_probe.json",
+    "validation/derived_metrics/reports/pd_population_ode_output_integral.json",
+    "validation/derived_metrics/reports/pd_response.json",
+    "validation/derived_metrics/reports/pd_response_auc_adaptive_probe.json",
+    "validation/derived_metrics/reports/pd_response_auc_ode_output_integral.json",
+    "validation/derived_metrics/reports/peak_at_dose_boundary.json",
+    "validation/derived_metrics/reports/plateau.json",
+    "validation/derived_metrics/reports/steady_state_comparison.json",
+    "validation/derived_metrics/reports/steady_state_iv_bolus.json",
+    "validation/derived_metrics/reports/steady_state_oral_bid.json",
+    "validation/derived_metrics/reports/steady_state_pd.json",
+    "validation/derived_metrics/reports/steady_state_pd_auc_adaptive_probe.json",
+    "validation/derived_metrics/reports/steady_state_pd_auc_ode_output_integral.json",
+    "validation/derived_metrics/reports/steady_state_two_compartment.json",
+    "validation/derived_metrics/reports/step_covariate.json",
+    "validation/derived_metrics/reports/zero_order_revival.json"
+   ],
+   "seconds": 36.0
+  },
+  "design-sampling": {
+   "head": "67b0cd16d9d644b7c07e7259c2e1348b47cf7482",
+   "reports": [
+    "validation/design_sampling/reports/independent_generator.json",
+    "validation/design_sampling/reports/independent_generator_recovery.json",
+    "validation/design_sampling/reports/iv_bolus.design-report.json",
+    "validation/design_sampling/reports/oracle.json",
+    "validation/design_sampling/reports/oral.design-report.json"
+   ],
+   "seconds": 140.8
   },
   "directional-sensitivity-spike": {
    "head": "dfb8ffab270688b08336d26b9bfd3e6546644297",
@@ -32,6 +441,120 @@
     "validation/directional_sensitivity_spike/reports/synthetic_chain_independent_oracle_validation.json"
    ],
    "seconds": 359.6
+  },
+  "explore": {
+   "head": "15f349af55f9f8e7624ef962a6d1aead7bf3c2fb",
+   "reports": [
+    "validation/explore/reports/cl_held.report.json",
+    "validation/explore/reports/cl_materialized.report.json",
+    "validation/explore/reports/cl_profile.report.json"
+   ],
+   "seconds": 137.5
+  },
+  "explore-agq": {
+   "head": "15f349af55f9f8e7624ef962a6d1aead7bf3c2fb",
+   "reports": [
+    "validation/explore/reports/agq_surface_evidence.json"
+   ],
+   "seconds": 129.3
+  },
+  "explore-coverage": {
+   "head": "15f349af55f9f8e7624ef962a6d1aead7bf3c2fb",
+   "reports": [],
+   "seconds": 124.4
+  },
+  "ferx-calibration": {
+   "head": "15f349af55f9f8e7624ef962a6d1aead7bf3c2fb",
+   "reports": [
+    "validation/ferx/reports/calibration/mm_oral_ode.meta.json",
+    "validation/ferx/reports/calibration/mm_oral_ode.rows.jsonl",
+    "validation/ferx/reports/calibration/warfarin_block_omega_laplace.meta.json",
+    "validation/ferx/reports/calibration/warfarin_block_omega_laplace.rows.jsonl",
+    "validation/ferx/reports/calibration/warfarin_bloq_f25.meta.json",
+    "validation/ferx/reports/calibration/warfarin_bloq_f25.rows.jsonl",
+    "validation/ferx/reports/calibration/warfarin_iov.meta.json",
+    "validation/ferx/reports/calibration/warfarin_iov.rows.jsonl",
+    "validation/ferx/reports/calibration/warfarin_laplace.meta.json",
+    "validation/ferx/reports/calibration/warfarin_laplace.rows.jsonl",
+    "validation/ferx/reports/calibration_summary.json",
+    "validation/ferx/reports/ferx_simulate_ode_check.json"
+   ],
+   "seconds": 114.6
+  },
+  "ferx-fixed-point": {
+   "head": "15f349af55f9f8e7624ef962a6d1aead7bf3c2fb",
+   "reports": [
+    "validation/agq/reports/factor_convention.json",
+    "validation/ferx/reports/agq_audit.json",
+    "validation/ferx/reports/bloq_oracle.json",
+    "validation/ferx/reports/dose_rate_mixed.rows.jsonl",
+    "validation/ferx/reports/ferx_fixed_point_report.json",
+    "validation/ferx/reports/ferx_precision_sweeps.json",
+    "validation/ferx/reports/iov_gradient_diagnostic.json",
+    "validation/ferx/reports/mm_ode_oracle.json",
+    "validation/ferx/reports/mm_oral_ode.rows.jsonl",
+    "validation/ferx/reports/mm_oral_ode_default_solver.rows.jsonl",
+    "validation/ferx/reports/one_cpt_infusion.rows.jsonl",
+    "validation/ferx/reports/one_cpt_iv_bolus.rows.jsonl",
+    "validation/ferx/reports/oral_with_lagtime.rows.jsonl",
+    "validation/ferx/reports/oral_with_lagtime_additive.rows.jsonl",
+    "validation/ferx/reports/pkpd_two_endpoint.rows.jsonl",
+    "validation/ferx/reports/reset_iv_washout.rows.jsonl",
+    "validation/ferx/reports/ss_oral_q24_prehistory.rows.jsonl",
+    "validation/ferx/reports/ss_oral_q24_prehistory_upstream_init.rows.jsonl",
+    "validation/ferx/reports/three_cpt_iv.rows.jsonl",
+    "validation/ferx/reports/tier0_random_slope.rows.jsonl",
+    "validation/ferx/reports/two_cpt_iv.rows.jsonl",
+    "validation/ferx/reports/two_cpt_oral_cov.rows.jsonl",
+    "validation/ferx/reports/warfarin_addl.rows.jsonl",
+    "validation/ferx/reports/warfarin_block_omega_laplace.rows.jsonl",
+    "validation/ferx/reports/warfarin_bloq.rows.jsonl",
+    "validation/ferx/reports/warfarin_bloq_f25.rows.jsonl",
+    "validation/ferx/reports/warfarin_bloq_f40.rows.jsonl",
+    "validation/ferx/reports/warfarin_iov.rows.jsonl",
+    "validation/ferx/reports/warfarin_iov_block_kappa.rows.jsonl",
+    "validation/ferx/reports/warfarin_iov_bloq.rows.jsonl",
+    "validation/ferx/reports/warfarin_iov_uneven.rows.jsonl",
+    "validation/ferx/reports/warfarin_laplace.rows.jsonl",
+    "validation/ferx/reports/warfarin_ode_laplace.rows.jsonl",
+    "validation/ferx/reports/warfarin_ode_laplace_as_shipped.rows.jsonl",
+    "validation/ferx/reports/warfarin_ss_prehistory.rows.jsonl"
+   ],
+   "seconds": 1388.6
+  },
+  "ferx-optimizer-benchmark": {
+   "head": "15f349af55f9f8e7624ef962a6d1aead7bf3c2fb",
+   "reports": [
+    "validation/ferx/reports/optimizer_benchmark.json"
+   ],
+   "seconds": 860.5
+  },
+  "ferx-parallel-benchmark": {
+   "head": "15f349af55f9f8e7624ef962a6d1aead7bf3c2fb",
+   "reports": [
+    "validation/ferx/reports/parallel_efficiency.json"
+   ],
+   "seconds": 435.8
+  },
+  "first-order-jac-bench": {
+   "head": "15f349af55f9f8e7624ef962a6d1aead7bf3c2fb",
+   "reports": [],
+   "seconds": 62.1
+  },
+  "first-order-sens-tape-bench": {
+   "head": "15f349af55f9f8e7624ef962a6d1aead7bf3c2fb",
+   "reports": [],
+   "seconds": 19.3
+  },
+  "fixed-jet-tape-bench": {
+   "head": "15f349af55f9f8e7624ef962a6d1aead7bf3c2fb",
+   "reports": [],
+   "seconds": 22.1
+  },
+  "generate-hidden-markov-grid": {
+   "head": "15f349af55f9f8e7624ef962a6d1aead7bf3c2fb",
+   "reports": [],
+   "seconds": 2.2
   },
   "generic-ode-deriv-atol-oracle": {
    "head": "18ba1d57202cba18e663e76a7e16833f81bc0431",

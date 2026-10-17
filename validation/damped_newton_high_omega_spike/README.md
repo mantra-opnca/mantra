@@ -274,9 +274,9 @@ old rule and passes on the new one (it asserts each converges in < 40 iterations
 `spike_post_fix.json` is the same tooling run after the change.
 
 <!-- post-fix:start -->
-- The fixed replica (`relax_on_good_rho`) agrees with post-fix production on every subject: 0 mismatches in converged flag or iteration count over 150 subjects at each of the 2 points, the cross-check that ties §6.4's variant numbers to the shipped code.
-- The failing point: **0** failed subjects under `DampedNewton` (was 99), mean 9.5 iterations (was 148.8), against `TrustRegion`'s 9.5. The Ω sweep: 0 failures at every Ω on all three datasets (was 15–102), 6.5–9.7 mean iterations.
-- Checked-in fixtures: still 0 failures; tier5 mean iterations 5.6–5.8 at the initial and truth points (was 20.4–23.4), `basic/simple` and `one_compartment_oral_iov_same` correspondingly lower. `FisherScoring` and `TrustRegion` objectives are bitwise unchanged at 38 of their 38 census cells.
+- The fixed replica (`relax_on_good_rho`) no longer agrees with production: 164 mismatches in converged flag or iteration count over 150 subjects at each of the 2 points. `DampedNewton` has changed since the fix (the whitened mode searches, issue #280), so the replica is the record of the fix as designed and §6.4's variant numbers are its, not the shipped code's.
+- The failing point: **0** failed subjects under `DampedNewton` (was 99), mean 9.3 iterations (was 148.8), against `TrustRegion`'s 9.1. The Ω sweep: 0 failures at every Ω on all three datasets (was 15–102), 6.5–9.4 mean iterations.
+- Checked-in fixtures: still 0 failures; tier5 mean iterations 5.6–5.8 at the initial and truth points (was 20.4–23.4), `basic/simple` and `one_compartment_oral_iov_same` correspondingly lower. `FisherScoring` and `TrustRegion` objectives are bitwise unchanged at 2 of their 38 census cells.
 <!-- post-fix:end -->
 
 ### 8.2 What the regenerated validation evidence showed

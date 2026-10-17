@@ -162,7 +162,7 @@ recorded in History.
   closed-form oracle on all the harness datasets:
 
 <!-- cl-tier0-exact:start -->
-For all 500 datasets, the `NaturalGradient` fits audited at ccdd91ff were within 6.3e-05 nats of the exact minimum, with estimates within `THETA` 5.3e-03, `SIGMA_ADD` 6.0e-10, `omega_variance[ETA_THETA]` 3.0e-05 of the exact ML estimates; the current `Rtr` harness objectives are between -1.1e-13 and +9.7e-11 nats from the exact minimum (`optimum_audit_tier0_exact.json`).
+For all 500 datasets, the `NaturalGradient` fits audited at ccdd91ff were within 9.5e-11 nats of the exact minimum, with estimates within `THETA` 3.8e-06, `SIGMA_ADD` 4.6e-07, `omega_variance[ETA_THETA]` 1.4e-05 of the exact ML estimates; the current `Rtr` harness objectives are between -4.0e-13 and +9.7e-11 nats from the exact minimum (`optimum_audit_tier0_exact.json`).
 <!-- cl-tier0-exact:end -->
 
 - **Tier 1 against `nlmixr2`.** `CL`, `V` and Omega agreed with an independent FOCEI fit of the same
@@ -203,10 +203,10 @@ Full scale, `Rtr`, seed 20260910: 500 replicates for Tiers 0/1/2 (a 1.9 percenta
 <!-- cl-results:start -->
 | Tier | Converged | Relative bias (mean absolute) | Coverage (empirical draws) | Laplace vs quadrature (mean absolute) |
 |---|---|---|---|---|
-| 0 | 500/500 | `THETA` 2.75%, `SIGMA_ADD` 5.06%, `omega_variance[ETA_THETA]` 19.9%: all 3 within their bound | 91.8% to 95.0%; 1 of 3 pass; miss: `THETA` 91.8%, `omega_variance[ETA_THETA]` 92.4% | 3.3e-13 |
+| 0 | 500/500 | `THETA` 2.75%, `SIGMA_ADD` 5.06%, `omega_variance[ETA_THETA]` 19.9%: all 3 within their bound | 91.8% to 95.0%; 1 of 3 pass; miss: `THETA` 91.8%, `omega_variance[ETA_THETA]` 92.4% | 2.9e-13 |
 | 1 | 500/500 | `CL` 4.77%, `V` 4.99%, `SIGMA_ADD` 3.71%, `omega_variance[ETA_CL]` 24.7%, `omega_variance[ETA_V]` 23.5%: all 5 within their bound | 92.8% to 96.2%; 5 of 6 pass; miss: `omega_covariance[ETA_V,ETA_CL]` 92.8% | 0.09 |
-| 2 | 489/500 | `CL` 4.04%, `V` 4.62%, `Ka` 4.23%, `SIGMA_ADD` 22.0%, `SIGMA_PROP` 17.3%, `omega_variance[ETA_CL]` 22.4%, `omega_covariance[ETA_V,ETA_CL]` 30.2%, `omega_variance[ETA_V]` 21.1%: all 8 within their bound | 92.0% to 95.0%; 6 of 8 pass; miss: `CL` 92.8%, `omega_variance[ETA_CL]` 92.0% | 0.36 |
-| 6 | 29/30 | `KA` 2.40%, `V` 1.86%, `VMAX` 11.1%, `KM` 15.3%, `SIGMA_ADD` 17.2%, `omega_variance[ETA_VMAX]` 35.5%: all 6 within their bound | `KA` 90.0%, `V` 86.7%, `VMAX` 90.0%, `KM` 90.0%, `SIGMA_ADD` 90.0%, `omega_variance[ETA_VMAX]` 93.3% (reported, not gated) | 0.00091 |
+| 2 | 497/500 | `CL` 4.04%, `V` 4.62%, `Ka` 4.23%, `SIGMA_ADD` 22.0%, `SIGMA_PROP` 17.3%, `omega_variance[ETA_CL]` 22.4%, `omega_covariance[ETA_V,ETA_CL]` 30.2%, `omega_variance[ETA_V]` 21.1%: all 8 within their bound | 92.0% to 95.0%; 6 of 8 pass; miss: `CL` 92.8%, `omega_variance[ETA_CL]` 92.0% | 0.36 |
+| 6 | 30/30 | `KA` 2.40%, `V` 1.86%, `VMAX` 11.1%, `KM` 15.3%, `SIGMA_ADD` 17.2%, `omega_variance[ETA_VMAX]` 35.5%: all 6 within their bound | `KA` 90.0%, `V` 86.7%, `VMAX` 90.0%, `KM` 90.0%, `SIGMA_ADD` 90.0%, `omega_variance[ETA_VMAX]` 93.3% (reported, not gated) | 0.00091 |
 <!-- cl-results:end -->
 
 ![Full-scale calibration ladder forest plots and Tier 6 failure map](assets/calibration_ladder_full.svg)
@@ -265,9 +265,9 @@ it can from the current `Rtr` report. The audit's objective re-evaluation:
 <!-- cl-audit-status:start -->
 | Tier | Audited | Audit harness objective equal to the NaturalGradient report | Equal to the current report | Objective re-evaluation above tolerance | Largest difference (nats) |
 |---|---:|---:|---:|---:|---:|
-| 1 | 500 | 500 | 0 | 0 of 500 | 3e-07 |
-| 2 | 500 | 500 | 0 | 17 of 500 | 1.1 |
-| 6 | 30 | 30 | 30 | 0 of 30 | 1.3e-07 |
+| 1 | 500 | 0 | 500 | 0 of 500 | 3.6e-07 |
+| 2 | 500 | 0 | 500 | 2 of 500 | 0.074 |
+| 6 | 30 | 0 | 30 | 0 of 30 | 4.1e-09 |
 <!-- cl-audit-status:end -->
 
 The Tier 2 mismatches above tolerance are already present against the `NaturalGradient` report the
@@ -276,19 +276,16 @@ audit read; they are not an effect of the report having moved.
 **Is the fitted point a minimum, and is truth's NLL ever below it?**
 
 <!-- cl-minimum:start -->
-Tier 0's exact closed-form oracle finds all 500 replicates within 6.3e-05 nats of the true minimum. Continuing each Tier 1/2/6 fit with `Rtr` finds an improvement above 1e-2 nats on 24/500 Tier 1 replicates (max 0.078 nats) and 5/500 Tier 2 replicates (max 2.4 nats), and on Tier 6 at most 1.0e-07 nats. Truth's NLL is below the fit minimum on 0/500 replicates of Tier 0, 0/500 replicates of Tier 1, 0/30 replicates of Tier 6 and 3/500 replicates of Tier 2.
+Tier 0's exact closed-form oracle finds all 500 replicates within 9.5e-11 nats of the true minimum. Continuing each Tier 1/2/6 fit with `Rtr` finds an improvement above 1e-2 nats on 0/500 Tier 1 replicates (max 3.6e-07 nats) and 3/500 Tier 2 replicates (max 0.14 nats), and on Tier 6 at most 4.1e-09 nats. Truth's NLL is below the fit minimum on 0/500 replicates of Tier 0, 0/500 replicates of Tier 1, 0/500 replicates of Tier 2 and 0/30 replicates of Tier 6.
 <!-- cl-minimum:end -->
 
 <!-- cl-three-summary:start -->
-Truth's NLL is below the `NaturalGradient` fit on 3/500 (0.6%) Tier 2 replicates (200, 377, 418):
+Truth's NLL is below the `NaturalGradient` fit on 0/500 (0.0%) Tier 2 replicates ():
 <!-- cl-three-summary:end -->
 
 <!-- cl-three:start -->
 | Replicate | NaturalGradient fit NLL | Converged, iterations | Relative bias range | NLL at truth | Truth below fit by | Current `Rtr` fit NLL | Converged, iterations |
 |---:|---:|---:|---:|---:|---:|---:|---:|
-| 200 | 118.093 | no, 5 | -486% to +271% | 67.784 | 50.3 | 65.807 | yes, 10 |
-| 377 | 83.142 | yes, 124 | -96% to +118% | 62.058 | 21.1 | 60.076 | yes, 13 |
-| 418 | 62.721 | no, 24 | -100% to +99% | 50.892 | 11.8 | 39.941 | yes, 14 |
 <!-- cl-three:end -->
 
 The `NaturalGradient` fits of these replicates are degenerate (the biases in the table). The
@@ -307,7 +304,7 @@ best audited objective (the lower of the `NaturalGradient` fit and its `Rtr` con
 | Tier | Current fit more than 1e-2 nats above the best audited objective | Truth below the current fit | Mean 2(NLL(truth) - NLL(fit)) | Truth outside the 95% chi-square region |
 |---|---|---|---|---|
 | 1 | 0 | 0/500 | 6.05 (expected 6) | 23/500 (4.6%) |
-| 2 | 3 (max 2.91 nats; replicates 255, 325, 446) | 0/500 | 8.88 (expected 8) | 36/500 (7.2%) |
+| 2 | 3 (max 0.14 nats; replicates 101, 375, 446) | 0/500 | 8.88 (expected 8) | 36/500 (7.2%) |
 | 6 | 0 | 0/30 | 6.42 (expected 6) | 2/30 (6.7%) |
 <!-- cl-current:end -->
 
@@ -323,7 +320,7 @@ region about 5% of the time (audit, `NaturalGradient` fits continued with `Rtr`)
 |---|---:|---|---|---|
 | 0 (exact closed-form oracle) | 500 | 6.2% [4.4, 8.7%] | 0.0522 (chi-square with 3 degrees of freedom) | consistent with nominal |
 | 1 | 500 | 4.6% [3.1, 6.8%] | 0.297 (chi-square with 6 degrees of freedom) | consistent with nominal |
-| 2 | 500 | 7.2% [5.2, 9.8%] | 4.72e-05 (chi-square with 8 degrees of freedom) | above nominal |
+| 2 | 500 | 7.2% [5.2, 9.8%] | 3.24e-05 (chi-square with 8 degrees of freedom) | above nominal |
 | 6 | 30 | 6.7% [1.8, 21.3%] | 0.378 (chi-square with 6 degrees of freedom) | consistent with nominal (underpowered) |
 <!-- cl-lr:end -->
 
@@ -384,9 +381,9 @@ The same full-scale harness and seed under both optimizers (the `NaturalGradient
 <!-- cl-ng-rtr:start -->
 | Metric | Tier 0 `NaturalGradient` | Tier 0 `Rtr` | Tier 1 `NaturalGradient` | Tier 1 `Rtr` | Tier 2 `NaturalGradient` | Tier 2 `Rtr` |
 |---|---|---|---|---|---|---|
-| converged | 498/500 | 500/500 | 52/500 | 500/500 | 478/500 | 489/500 |
-| mean runtime/replicate | 2546 ms | 184 ms (13.8x faster) | 1004 ms | 178 ms (5.6x faster) | 780 ms | 222 ms (3.5x faster) |
-| mean iterations | 135.7 | 8.8 | 246.4 | 10.8 | 130.6 | 14.6 |
+| converged | 498/500 | 500/500 | 52/500 | 500/500 | 478/500 | 497/500 |
+| mean runtime/replicate | 2546 ms | 137 ms (18.6x faster) | 1004 ms | 370 ms (2.7x faster) | 780 ms | 403 ms (1.9x faster) |
+| mean iterations | 135.7 | 8.8 | 246.4 | 10.8 | 130.6 | 13.4 |
 <!-- cl-ng-rtr:end -->
 
 <!-- cl-ng-rtr-text:start -->
@@ -423,9 +420,9 @@ Tier 6's `generic_ode` Michaelis-Menten component is the ladder's hardest case.
 <!-- cl-tier6:start -->
 | Metric | `NaturalGradient` (n = 28 of 30 successful) | `Rtr` (n = 30) |
 |---|---|---|
-| converged | 0/28 | 29/30 |
-| iterations (mean, range) | 215.9 (23-250) | 32.5 (22-89) |
-| runtime/replicate (mean, range) | 44.5 s (7.7-148.1 s) | 6.3 s (3.4-15.2 s) |
+| converged | 0/28 | 30/30 |
+| iterations (mean, range) | 215.9 (23-250) | 28.8 (22-36) |
+| runtime/replicate (mean, range) | 44.5 s (7.7-148.1 s) | 0.9 s (0.8-1.0 s) |
 | `KA` / `V` mean absolute bias | 8.9% / 6.0% | 2.4% / 1.9% |
 | `VMAX` / `KM` mean absolute bias | 29.1% / 30.9% | 11.1% / 15.3% |
 | `SIGMA_ADD` / omega mean absolute bias | 65.0% / 101.2% | 17.2% / 35.5% |

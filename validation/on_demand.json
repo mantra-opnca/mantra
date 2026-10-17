@@ -1,0 +1,612 @@
+{
+ "classes": {
+  "core": "a guarantee the repository states (an oracle, a recovery, an invariance, a contract): cheap, rerun when the code under it moves",
+  "default": "the evidence a live default or constant rests on (the predictor policy, a dispatch threshold, a stepper or line-search default): rerun when that default or what it was read from moves; a rerun can flip the rationale",
+  "record": "a decision, spike or closed optimization stage: its page and report are the record at the revision stamped; rerun only when the decision is revisited",
+  "heavy": "costs more than about a quarter of an hour (calibration ladders, FeRx, scaling and large-scale studies): named, never swept"
+ },
+ "not_studies": [
+  "check",
+  "check-heavy",
+  "check-r",
+  "check-renders",
+  "coverage",
+  "evidence-age",
+  "fmt",
+  "on-demand",
+  "render",
+  "schemas",
+  "schemas-check",
+  "validation",
+  "validation-serial",
+  "information-metrics"
+ ],
+ "recipes": {
+  "adapter-check": {
+   "class": "core",
+   "external": "uv and the PharmPy adapter environment"
+  },
+  "adapter-commutability": {
+   "class": "core"
+  },
+  "adjoint-gradient-backend-benchmark": {
+   "class": "core"
+  },
+  "adjoint-gradient-backend-scaling-round2": {
+   "class": "core"
+  },
+  "adjoint-laplace-benchmark-full": {
+   "class": "core"
+  },
+  "agq-benchmark": {
+   "class": "core"
+  },
+  "agq-calibration": {
+   "class": "core"
+  },
+  "agq-consumers": {
+   "class": "core"
+  },
+  "agq-efficiency": {
+   "class": "core"
+  },
+  "agq-evidence": {
+   "class": "core"
+  },
+  "agq-ferx": {
+   "class": "heavy",
+   "external": "the FeRx harness (nightly Rust, native nlopt)"
+  },
+  "agq-first-order-nodes": {
+   "class": "core"
+  },
+  "agq-grid-factor": {
+   "class": "heavy"
+  },
+  "agq-node-share": {
+   "class": "core"
+  },
+  "agq-parallel-scaling": {
+   "class": "core"
+  },
+  "block-evaluation-census": {
+   "class": "core"
+  },
+  "calibration-ladder": {
+   "class": "heavy",
+   "known_gate_failure": "`verify_calibration_ladder.py --mode full` exits nonzero by design: 5 of the 17 gated Tier 0/1/2 coverage checks miss the 95% Wilson interval (validation/calibration_ladder/README.md, \"Empirical draw-based coverage\")"
+  },
+  "calibration-ladder-design-scaling": {
+   "class": "heavy"
+  },
+  "calibration-ladder-joint-simultaneous": {
+   "class": "heavy",
+   "known_gate_failure": "its full verification fails the same gated coverage checks (validation/calibration_ladder/README.md); the report is the evidence"
+  },
+  "calibration-ladder-joint-simultaneous-smoke": {
+   "class": "core"
+  },
+  "calibration-ladder-optimum-audit": {
+   "class": "core"
+  },
+  "calibration-ladder-smoke": {
+   "class": "core"
+  },
+  "categorical-covariates": {
+   "class": "core"
+  },
+  "checkpointed-adjoint-spike": {
+   "class": "record"
+  },
+  "cli-progress": {
+   "class": "core"
+  },
+  "closure-step-size-grids-full": {
+   "class": "core"
+  },
+  "conditional-mode-directional-spike": {
+   "class": "record"
+  },
+  "conditional-mode-hessian-spike": {
+   "class": "record"
+  },
+  "conditional-mode-resolution": {
+   "class": "core"
+  },
+  "consolidation-invariance": {
+   "class": "record",
+   "args": true
+  },
+  "covariance-replication": {
+   "class": "core"
+  },
+  "covariate-series-breakpoint-spike": {
+   "class": "record"
+  },
+  "covariates": {
+   "class": "core"
+  },
+  "covariates-time-varying": {
+   "class": "core"
+  },
+  "curvature-pkpd-gate": {
+   "class": "heavy"
+  },
+  "damped-newton-exchangeable-decoys-spike": {
+   "class": "record"
+  },
+  "damped-newton-high-omega-spike": {
+   "class": "record"
+  },
+  "decision": {
+   "class": "core"
+  },
+  "decision-fresh-draws": {
+   "class": "core"
+  },
+  "decision-multiobjective": {
+   "class": "core"
+  },
+  "decision-optimize": {
+   "class": "core"
+  },
+  "decision-sensitivity": {
+   "class": "core"
+  },
+  "decision-uncertainty": {
+   "class": "core"
+  },
+  "derived-metrics": {
+   "class": "core"
+  },
+  "design-sampling": {
+   "class": "core"
+  },
+  "directional-sensitivity-spike": {
+   "class": "record"
+  },
+  "directional-sensitivity-spike-round2": {
+   "class": "record"
+  },
+  "execution-added-code": {
+   "class": "record",
+   "args": true
+  },
+  "execution-baseline": {
+   "class": "heavy"
+  },
+  "execution-carrier-width": {
+   "class": "default"
+  },
+  "execution-invariance": {
+   "class": "record",
+   "args": true
+  },
+  "execution-lane-fits": {
+   "class": "heavy"
+  },
+  "execution-lane-pass": {
+   "class": "record"
+  },
+  "execution-layer-counters": {
+   "class": "record"
+  },
+  "execution-layer-timing": {
+   "class": "record",
+   "args": true
+  },
+  "execution-ode-gate": {
+   "class": "heavy"
+  },
+  "execution-prepared-counters": {
+   "class": "record"
+  },
+  "execution-prepared-memory": {
+   "class": "record"
+  },
+  "execution-prepared-timing": {
+   "class": "record"
+  },
+  "execution-scaling": {
+   "class": "heavy"
+  },
+  "execution-step-timing": {
+   "class": "record"
+  },
+  "execution-stiff-fixture": {
+   "class": "record"
+  },
+  "execution-stream-lowerings": {
+   "class": "record"
+  },
+  "explore": {
+   "class": "core"
+  },
+  "explore-agq": {
+   "class": "core"
+  },
+  "explore-coverage": {
+   "class": "core"
+  },
+  "ferx-calibration": {
+   "class": "heavy",
+   "external": "the FeRx harness (nightly Rust, native nlopt)"
+  },
+  "ferx-efficiency": {
+   "class": "heavy",
+   "external": "the FeRx harness (nightly Rust, native nlopt)"
+  },
+  "ferx-fixed-point": {
+   "class": "heavy",
+   "external": "the FeRx harness (nightly Rust, native nlopt)"
+  },
+  "ferx-multistart": {
+   "class": "heavy",
+   "external": "the FeRx harness (nightly Rust, native nlopt)"
+  },
+  "ferx-optimizer-benchmark": {
+   "class": "heavy",
+   "external": "the FeRx harness (nightly Rust, native nlopt)"
+  },
+  "ferx-parallel-benchmark": {
+   "class": "heavy",
+   "external": "the FeRx harness (nightly Rust, native nlopt)"
+  },
+  "ferx-scaling": {
+   "class": "heavy",
+   "external": "the FeRx harness (nightly Rust, native nlopt)"
+  },
+  "first-order-jac-bench": {
+   "class": "record"
+  },
+  "first-order-sens-tape-bench": {
+   "class": "record"
+  },
+  "fixed-jet-tape-bench": {
+   "class": "record"
+  },
+  "generate-hidden-markov-grid": {
+   "class": "core"
+  },
+  "generic-ode-admissibility": {
+   "class": "heavy"
+  },
+  "generic-ode-affine-benchmark": {
+   "class": "core"
+  },
+  "generic-ode-dense-jacobian-256-report": {
+   "class": "record"
+  },
+  "generic-ode-deriv-atol-default-256-report": {
+   "class": "record"
+  },
+  "generic-ode-deriv-atol-oracle": {
+   "class": "default"
+  },
+  "generic-ode-directional-solves": {
+   "class": "record"
+  },
+  "generic-ode-first-order-closures": {
+   "class": "record"
+  },
+  "generic-ode-gap-256-report": {
+   "class": "record"
+  },
+  "generic-ode-mode-accuracy": {
+   "class": "default"
+  },
+  "generic-ode-mode-search": {
+   "class": "record"
+  },
+  "generic-ode-solver-comparison-spike": {
+   "class": "record"
+  },
+  "generic-ode-speed-plots": {
+   "class": "record"
+  },
+  "generic-ode-speed-profile": {
+   "class": "record"
+  },
+  "generic-ode-stage1-256-invariance": {
+   "class": "record"
+  },
+  "generic-ode-stage1-256-report": {
+   "class": "record"
+  },
+  "generic-ode-stage2-256-report": {
+   "class": "record"
+  },
+  "generic-ode-stage2c-256-report": {
+   "class": "record"
+  },
+  "generic-ode-stage3-256-report": {
+   "class": "record"
+  },
+  "generic-ode-stepper-default-report": {
+   "class": "default"
+  },
+  "generic-ode-stepper-fit-cost": {
+   "class": "default"
+  },
+  "generic-ode-stepper-grid": {
+   "class": "heavy"
+  },
+  "generic-ode-tape-evaluator-profile": {
+   "class": "record"
+  },
+  "generic-ode-width-sweep": {
+   "class": "record"
+  },
+  "geometric-uncertainty-full": {
+   "class": "core"
+  },
+  "group-hub-mbma-recovery-full": {
+   "class": "core"
+  },
+  "group-metric-profile": {
+   "class": "record"
+  },
+  "group-occasion-recovery-full": {
+   "class": "core"
+  },
+  "group-uncertainty-full": {
+   "class": "core"
+  },
+  "heavy-tail-inner-spike": {
+   "class": "record"
+  },
+  "hidden-markov-eta-search-spike": {
+   "class": "record"
+  },
+  "hidden-markov-evidence-full": {
+   "class": "core"
+  },
+  "hidden-markov-spike-reports": {
+   "class": "record"
+  },
+  "higher-order-dual-scaling": {
+   "class": "core"
+  },
+  "identifiability-design": {
+   "class": "core"
+  },
+  "ift-predictor-spike": {
+   "class": "default"
+  },
+  "intrinsic-hessian-ablation": {
+   "class": "record"
+  },
+  "iov-fit-occasion-spike": {
+   "class": "core"
+  },
+  "iov-fitting-spike": {
+   "class": "record"
+  },
+  "iov-large-scale-ka-full": {
+   "class": "core"
+  },
+  "iov-lumped-eta": {
+   "class": "core"
+  },
+  "iov-lumped-uncertainty-comparison": {
+   "class": "core"
+  },
+  "iov-lumped-uncertainty-comparison-smoke": {
+   "class": "core"
+  },
+  "iov-shrinkage-cohort": {
+   "class": "core"
+  },
+  "iov-shrinkage-full": {
+   "class": "core"
+  },
+  "iov-uncertainty-spike": {
+   "class": "record"
+  },
+  "iov-variance-components-cohort": {
+   "class": "core"
+  },
+  "iov-variance-components-full": {
+   "class": "core"
+  },
+  "joint-simultaneous-stationarity-reaudit": {
+   "class": "record"
+  },
+  "joint-simultaneous-step-spike": {
+   "class": "record"
+  },
+  "joint-step-diagnostics": {
+   "class": "heavy"
+  },
+  "laplace-curvature-mutations": {
+   "class": "core"
+  },
+  "laplace-curvature-study": {
+   "class": "core"
+  },
+  "laplace-hessian-vector-spike": {
+   "class": "record"
+  },
+  "laplace-hessian-vector-uncertainty-spike": {
+   "class": "record"
+  },
+  "laplace-joint-hessian-vector-spike": {
+   "class": "record"
+  },
+  "likelihood-library-evidence-full": {
+   "class": "core"
+  },
+  "line-search-noise": {
+   "class": "default"
+  },
+  "linear-algebra": {
+   "class": "core"
+  },
+  "linear-algebra-full": {
+   "class": "core"
+  },
+  "logdet-chart-curvature-spike": {
+   "class": "record"
+  },
+  "logdet-chart-seeded-solve-benchmark": {
+   "class": "record"
+  },
+  "mammillary-higher-order-full": {
+   "class": "core"
+  },
+  "mammillary-matrix-exponential-benchmark": {
+   "class": "core"
+  },
+  "mbma-biomarker-meta-analysis-full": {
+   "class": "core"
+  },
+  "mbma-evidence-full": {
+   "class": "core"
+  },
+  "model-composition-flatten-full": {
+   "class": "core"
+  },
+  "model-composition-omega-structure-full": {
+   "class": "core"
+  },
+  "model-composition-sequential-full": {
+   "class": "core"
+  },
+  "nested-group-hub-joint-map-spike": {
+   "class": "record"
+  },
+  "nested-group-hub-multi-tier-scaling-full": {
+   "class": "heavy"
+  },
+  "nested-group-hub-multi-tier-spike": {
+   "class": "record"
+  },
+  "nested-group-hub-scaling-full": {
+   "class": "heavy"
+  },
+  "nested-period-recovery-full": {
+   "class": "core"
+  },
+  "nested-period-recovery-smoke": {
+   "class": "core"
+  },
+  "newton-block-triangular-spike": {
+   "class": "record"
+  },
+  "occasion-kernels": {
+   "class": "core"
+  },
+  "occasion-logdet-backend-spike": {
+   "class": "default"
+  },
+  "omega-conditioning": {
+   "class": "core"
+  },
+  "omega-sigma-leaves": {
+   "class": "core"
+  },
+  "omega-sigma-leaves-full": {
+   "class": "core"
+  },
+  "optimizer-ablation": {
+   "class": "core"
+  },
+  "optimizer-invariance": {
+   "class": "core"
+  },
+  "optimizer-invariance-smoke": {
+   "class": "core"
+  },
+  "optimizer-scaling": {
+   "class": "heavy"
+  },
+  "output-traces": {
+   "class": "core"
+  },
+  "parameter-holding": {
+   "class": "core"
+  },
+  "pediatric-ads": {
+   "class": "core"
+  },
+  "pediatric-ads-combined-error": {
+   "class": "core"
+  },
+  "pediatric-ads-full": {
+   "class": "core"
+  },
+  "plateau-rule-study": {
+   "class": "heavy"
+  },
+  "positive-definiteness": {
+   "class": "core"
+  },
+  "profile-large-scale": {
+   "class": "heavy"
+  },
+  "profile-optimizer-scaling-tier4": {
+   "class": "heavy"
+  },
+  "profile-parallel-closure": {
+   "class": "heavy"
+  },
+  "r-cli-parity": {
+   "class": "core",
+   "external": "R with the mantra package installed"
+  },
+  "residual-effect-binding-recovery-full": {
+   "class": "core"
+  },
+  "rodas4-jet-comparison-spike": {
+   "class": "default"
+  },
+  "rodas4-jet-engine-tables": {
+   "class": "default"
+  },
+  "sir-full": {
+   "class": "core"
+  },
+  "stopping-policy-evidence": {
+   "class": "default"
+  },
+  "sufficient-decrease-grid": {
+   "class": "default"
+  },
+  "transform-metric-spike": {
+   "class": "record"
+  },
+  "transit-absorption-recovery-full": {
+   "class": "core"
+  },
+  "uncertainty-failure": {
+   "class": "core"
+  },
+  "uncertainty-failure-full": {
+   "class": "core"
+  },
+  "units": {
+   "class": "core"
+  },
+  "validation-kappa-transforms": {
+   "class": "core"
+  },
+  "validation-large-scale": {
+   "class": "heavy"
+  },
+  "validation-population-mixture-full": {
+   "class": "core"
+  },
+  "validation-random-effect-transforms": {
+   "class": "core"
+  },
+  "validation-solver-spike-plots": {
+   "class": "record"
+  },
+  "weak-direction-probes-gate": {
+   "class": "core"
+  },
+  "weak-direction-probes-outcomes": {
+   "class": "heavy"
+  }
+ }
+}

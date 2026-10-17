@@ -17,7 +17,7 @@
     "best": 20
    },
    "best_fraction": 1.0,
-   "median_wall_seconds": 8.875192999999996
+   "median_wall_seconds": 8.603555625000013
   },
   {
    "case": "mm_oral_ode",
@@ -28,7 +28,7 @@
     "best": 1
    },
    "best_fraction": 1.0,
-   "median_wall_seconds": 105.77548429200002
+   "median_wall_seconds": 106.95492449999998
   },
   {
    "case": "mm_oral_ode",
@@ -36,13 +36,13 @@
    "optimizer": "lbfgs",
    "n": 20,
    "outcomes": {
-    "not_converged": 4,
+    "worse_mode": 5,
     "failed": 8,
-    "worse_mode": 4,
+    "not_converged": 3,
     "best": 4
    },
    "best_fraction": 0.2,
-   "median_wall_seconds": 26.268829874999994
+   "median_wall_seconds": 30.20493691600001
   },
   {
    "case": "mm_oral_ode",
@@ -54,7 +54,7 @@
     "failed": 5
    },
    "best_fraction": 0.75,
-   "median_wall_seconds": 16.843354707999993
+   "median_wall_seconds": 15.053408916999985
   },
   {
    "case": "warfarin_iov",
@@ -67,7 +67,7 @@
     "worse_mode": 4
    },
    "best_fraction": 0.7,
-   "median_wall_seconds": 5.8417918329999985
+   "median_wall_seconds": 5.030646375000001
   },
   {
    "case": "warfarin_iov",
@@ -78,7 +78,7 @@
     "best": 1
    },
    "best_fraction": 1.0,
-   "median_wall_seconds": 99.4866345
+   "median_wall_seconds": 98.809909917
   },
   {
    "case": "warfarin_iov",
@@ -89,7 +89,7 @@
     "best": 20
    },
    "best_fraction": 1.0,
-   "median_wall_seconds": 4.7073554999999985
+   "median_wall_seconds": 0.7475079579999999
   },
   {
    "case": "warfarin_laplace",
@@ -100,7 +100,7 @@
     "best": 20
    },
    "best_fraction": 1.0,
-   "median_wall_seconds": 0.28785529100000007
+   "median_wall_seconds": 0.3293679169999999
   },
   {
    "case": "warfarin_laplace",
@@ -111,7 +111,7 @@
     "best": 1
    },
    "best_fraction": 1.0,
-   "median_wall_seconds": 4.623292375
+   "median_wall_seconds": 4.318751958
   },
   {
    "case": "warfarin_laplace",
@@ -119,11 +119,10 @@
    "optimizer": "lbfgs",
    "n": 20,
    "outcomes": {
-    "not_converged": 1,
-    "best": 19
+    "best": 20
    },
-   "best_fraction": 0.95,
-   "median_wall_seconds": 0.799631583
+   "best_fraction": 1.0,
+   "median_wall_seconds": 0.3457643749999999
   },
   {
    "case": "warfarin_laplace",
@@ -134,7 +133,7 @@
     "best": 20
    },
    "best_fraction": 1.0,
-   "median_wall_seconds": 0.569645291
+   "median_wall_seconds": 0.26357149999999985
   }
  ]
 }

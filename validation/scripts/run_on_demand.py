@@ -7,7 +7,12 @@ An on-demand study is not rerun by `just validation`, so nothing notices when th
     run_on_demand.py ROOT RECIPE [RECIPE ...]    run each in turn
     run_on_demand.py ROOT --stale N [--dry-run]  run the recipes whose reports are N or more source
                                                  commits old (needs validation/recipes.json)
-    run_on_demand.py ROOT --list                 the recipes it knows and their reports
+    run_on_demand.py ROOT --class core,default [--budget MIN] [--dry-run]
+                                                 every recipe of those classes, the oldest first, up to a budget
+    run_on_demand.py ROOT --list                 the recipes, their class, their reports and what they cost
+
+A recipe has a class in `validation/on_demand.json` (what a rerun tells us, and what it costs):
+`core` and `default` are the ones a sweep runs, `record` and `heavy` are named, never swept.
 
 For each recipe it
 
@@ -38,6 +43,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import evidence_age  # noqa: E402
 import evidence_provenance  # noqa: E402
 
+MANIFEST = "validation/on_demand.json"
 PROVENANCE = "validation/provenance.json"
 RECIPES = "validation/recipes.json"
 WATCHED = ("validation", "fixtures")
@@ -88,7 +94,9 @@ def run(root, recipe, timeout=None):
     started = time.monotonic()
     print(f"== just {recipe}", flush=True)
     code = run_recipe(root, recipe, timeout)
-    if code != 0:
+    # A gate that fails by design, documented in the manifest, still wrote the evidence it judged.
+    known = "known_gate_failure" in manifest(root)["recipes"].get(recipe, {})
+    if code is None or (code != 0 and not known):
         return {"recipe": recipe, "ok": False, "exit": "timeout" if code is None else code}
     # A page that cannot be rendered yet (another recipe's report is not written, or a renderer's
     # assertion says the rerun contradicts the page) is reported at the end, not a reason to lose
@@ -112,7 +120,47 @@ def run(root, recipe, timeout=None):
     recipes = load(root / RECIPES, {"recipes": {}})
     recipes["recipes"][recipe] = {"reports": written, "seconds": seconds, "head": head}
     (root / RECIPES).write_text(json.dumps(recipes, indent=1, sort_keys=True) + "\n")
-    return {"recipe": recipe, "ok": True, "reports": len(written), "seconds": seconds, "rendered": rendered}
+    return {"recipe": recipe, "ok": True, "reports": len(written), "seconds": seconds, "rendered": rendered,
+            "documented_gate_failure": code != 0}
+
+
+def manifest(root):
+    return load(root / MANIFEST, {"classes": {}, "not_studies": [], "recipes": {}})
+
+
+UNKNOWN_MINUTES = 10.0
+
+
+def minutes(root, recipe):
+    """What a recipe cost the last time it ran, or a stand-in when it never ran here."""
+    entry = load(root / RECIPES, {"recipes": {}})["recipes"].get(recipe)
+    return entry["seconds"] / 60 if entry else UNKNOWN_MINUTES
+
+
+def of_classes(root, classes, budget=None):
+    """The recipes of `classes` that take no arguments, never-run ones first and then the oldest run,
+    kept to `budget` minutes in that order."""
+    recorded = load(root / RECIPES, {"recipes": {}})["recipes"]
+    chosen = [
+        name for name, entry in manifest(root)["recipes"].items()
+        if entry["class"] in classes and not entry.get("args")
+    ]
+    def when(name):
+        """Never run first, then by the commit date the run was at."""
+        if name not in recorded:
+            return (0, 0, name)
+        stamp = git(root, "show", "-s", "--format=%ct", recorded[name]["head"]).strip()
+        return (1, int(stamp), name)
+
+    chosen.sort(key=when)
+    kept, total = [], 0.0
+    for name in chosen:
+        cost = minutes(root, name)
+        if budget is not None and total + cost > budget:
+            continue
+        kept.append(name)
+        total += cost
+    return kept, total
 
 
 def stale(root, threshold):
@@ -132,6 +180,8 @@ def main():
     parser.add_argument("root")
     parser.add_argument("recipes", nargs="*")
     parser.add_argument("--stale", type=int, metavar="N")
+    parser.add_argument("--class", dest="classes", metavar="LIST", help="comma-separated classes of validation/on_demand.json (core, default, record, heavy)")
+    parser.add_argument("--budget", type=float, metavar="MINUTES", help="with --class: stop adding recipes past this many minutes (a recipe never run counts as %g)" % UNKNOWN_MINUTES)
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--list", action="store_true")
     parser.add_argument("--keep-going", action="store_true", help="continue past a failing recipe")
@@ -141,14 +191,26 @@ def main():
     if not arguments.list and not arguments.dry_run and (reason := dirty(root)):
         sys.exit(f"the tree has uncommitted changes to code, fixtures or scripts; commit them first:\n{reason}")
     if arguments.list:
-        for recipe, entry in sorted(load(root / RECIPES, {"recipes": {}})["recipes"].items()):
-            print(f"{recipe}: {len(entry['reports'])} reports, {entry['seconds']} s at {entry['head'][:10]}")
+        recorded = load(root / RECIPES, {"recipes": {}})["recipes"]
+        for recipe, entry in sorted(manifest(root)["recipes"].items()):
+            ran = recorded.get(recipe)
+            took = f"{len(ran['reports'])} reports, {ran['seconds'] / 60:.1f} min at {ran['head'][:10]}" if ran else "not run here"
+            print(f"{recipe}: {entry['class']}{', takes arguments' if entry.get('args') else ''}; {took}")
         return
     recipes = list(arguments.recipes)
+    classes = set(arguments.classes.split(",")) if arguments.classes else None
     if arguments.stale is not None:
         behind = stale(root, arguments.stale)
-        recipes += [recipe for recipe in sorted(behind, key=lambda r: -behind[r]) if recipe not in recipes]
-        print("stale recipes:", ", ".join(f"{r} ({behind[r]})" for r in recipes) or "none")
+        wanted = classes or {"core", "default"}
+        entries = manifest(root)["recipes"]
+        picked = [r for r in sorted(behind, key=lambda r: -behind[r])
+                  if entries.get(r, {}).get("class") in wanted and not entries.get(r, {}).get("args")]
+        recipes += [recipe for recipe in picked if recipe not in recipes]
+        print("stale recipes:", ", ".join(f"{r} ({behind[r]})" for r in picked) or "none")
+    elif classes:
+        chosen, total = of_classes(root, classes, arguments.budget)
+        recipes += [recipe for recipe in chosen if recipe not in recipes]
+        print(f"{len(chosen)} recipes of class {','.join(sorted(classes))}, about {total:.0f} min:", ", ".join(chosen) or "none")
     if arguments.dry_run or not recipes:
         return
     outcomes = []
@@ -160,7 +222,7 @@ def main():
     failed = [o for o in outcomes if not o["ok"]]
     unrendered = [o for o in outcomes if o["ok"] and not o["rendered"]]
     for outcome in outcomes:
-        print(f"{'ok  ' if outcome['ok'] else 'FAIL'} {outcome['recipe']}" + (f" ({outcome['reports']} reports, {outcome['seconds']} s{'' if outcome['rendered'] else ', PAGES NOT RENDERED'})" if outcome["ok"] else f" (exit {outcome['exit']})"))
+        print(f"{'ok  ' if outcome['ok'] else 'FAIL'} {outcome['recipe']}" + (f" ({outcome['reports']} reports, {outcome['seconds']} s{'' if outcome['rendered'] else ', PAGES NOT RENDERED'}{', its documented gate fails' if outcome['documented_gate_failure'] else ''})" if outcome["ok"] else f" (exit {outcome['exit']})"))
     if failed or unrendered:
         sys.exit(f"{len(failed)} recipe(s) failed, {len(unrendered)} left pages unrendered (run `just render` and read the renderer's message)")
 

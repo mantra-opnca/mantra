@@ -6,76 +6,76 @@
         "eta_max_iterations": 1,
         "iterations_used": 1,
         "converged": false,
-        "gradient_norm": 268.2826076567606
+        "gradient_norm": 268.28256995524515
       },
       {
         "eta_max_iterations": 2,
         "iterations_used": 2,
         "converged": false,
-        "gradient_norm": 84.45063695148642
+        "gradient_norm": 84.45061377912924
       },
       {
         "eta_max_iterations": 4,
         "iterations_used": 4,
         "converged": false,
-        "gradient_norm": 0.6045282229113411
+        "gradient_norm": 0.6045274121106292
       },
       {
         "eta_max_iterations": 8,
         "iterations_used": 7,
         "converged": true,
-        "gradient_norm": 1.2424663964338833e-8
+        "gradient_norm": 1.1610570282982735e-8
       },
       {
         "eta_max_iterations": 16,
         "iterations_used": 7,
         "converged": true,
-        "gradient_norm": 1.2424663964338833e-8
+        "gradient_norm": 1.1610570282982735e-8
       },
       {
         "eta_max_iterations": 32,
         "iterations_used": 7,
         "converged": true,
-        "gradient_norm": 1.2424663964338833e-8
+        "gradient_norm": 1.1610570282982735e-8
       },
       {
         "eta_max_iterations": 50,
         "iterations_used": 7,
         "converged": true,
-        "gradient_norm": 1.2424663964338833e-8
+        "gradient_norm": 1.1610570282982735e-8
       },
       {
         "eta_max_iterations": 75,
         "iterations_used": 7,
         "converged": true,
-        "gradient_norm": 1.2424663964338833e-8
+        "gradient_norm": 1.1610570282982735e-8
       },
       {
         "eta_max_iterations": 100,
         "iterations_used": 7,
         "converged": true,
-        "gradient_norm": 1.2424663964338833e-8
+        "gradient_norm": 1.1610570282982735e-8
       },
       {
         "eta_max_iterations": 150,
         "iterations_used": 7,
         "converged": true,
-        "gradient_norm": 1.2424663964338833e-8
+        "gradient_norm": 1.1610570282982735e-8
       },
       {
         "eta_max_iterations": 200,
         "iterations_used": 7,
         "converged": true,
-        "gradient_norm": 1.2424663964338833e-8
+        "gradient_norm": 1.1610570282982735e-8
       }
     ],
     "curvature_at_true_mode": {
       "eta_star": [
-        -2.0066464966185196
+        -2.006646606540355
       ],
-      "fisher_scoring_converged": false,
+      "fisher_scoring_converged": true,
       "eigenvalues_ascending": [
-        131.2330906917913
+        131.23307076763962
       ],
       "expected_prior_only_eigenvalue": 25.0,
       "eigenvalues_near_prior_only": 0
@@ -88,78 +88,78 @@
         "eta_max_iterations": 1,
         "iterations_used": 1,
         "converged": false,
-        "gradient_norm": 388.41153423563384
+        "gradient_norm": 388.41149605613646
       },
       {
         "eta_max_iterations": 2,
         "iterations_used": 2,
         "converged": false,
-        "gradient_norm": 131.40579965569245
+        "gradient_norm": 131.40577719703955
       },
       {
         "eta_max_iterations": 4,
         "iterations_used": 4,
         "converged": false,
-        "gradient_norm": 3.0746187332707184
+        "gradient_norm": 3.0746177062562117
       },
       {
         "eta_max_iterations": 8,
         "iterations_used": 8,
         "converged": true,
-        "gradient_norm": 6.134665254569246e-12
+        "gradient_norm": 5.35715546902904e-12
       },
       {
         "eta_max_iterations": 16,
         "iterations_used": 8,
         "converged": true,
-        "gradient_norm": 6.134665254569246e-12
+        "gradient_norm": 5.35715546902904e-12
       },
       {
         "eta_max_iterations": 32,
         "iterations_used": 8,
         "converged": true,
-        "gradient_norm": 6.134665254569246e-12
+        "gradient_norm": 5.35715546902904e-12
       },
       {
         "eta_max_iterations": 50,
         "iterations_used": 8,
         "converged": true,
-        "gradient_norm": 6.134665254569246e-12
+        "gradient_norm": 5.35715546902904e-12
       },
       {
         "eta_max_iterations": 75,
         "iterations_used": 8,
         "converged": true,
-        "gradient_norm": 6.134665254569246e-12
+        "gradient_norm": 5.35715546902904e-12
       },
       {
         "eta_max_iterations": 100,
         "iterations_used": 8,
         "converged": true,
-        "gradient_norm": 6.134665254569246e-12
+        "gradient_norm": 5.35715546902904e-12
       },
       {
         "eta_max_iterations": 150,
         "iterations_used": 8,
         "converged": true,
-        "gradient_norm": 6.134665254569246e-12
+        "gradient_norm": 5.35715546902904e-12
       },
       {
         "eta_max_iterations": 200,
         "iterations_used": 8,
         "converged": true,
-        "gradient_norm": 6.134665254569246e-12
+        "gradient_norm": 5.35715546902904e-12
       }
     ],
     "curvature_at_true_mode": {
       "eta_star": [
-        -1.1287816802504005,
-        -1.1287816802504005
+        -1.1287816711390413,
+        -1.1287816711390413
       ],
       "fisher_scoring_converged": true,
       "eigenvalues_ascending": [
         25.0,
-        164.03579422894867
+        164.03579322606097
       ],
       "expected_prior_only_eigenvalue": 25.0,
       "eigenvalues_near_prior_only": 1
@@ -172,80 +172,80 @@
         "eta_max_iterations": 1,
         "iterations_used": 1,
         "converged": false,
-        "gradient_norm": 479.4722668844668
+        "gradient_norm": 479.47222760027205
       },
       {
         "eta_max_iterations": 2,
         "iterations_used": 2,
         "converged": false,
-        "gradient_norm": 166.18950603701194
+        "gradient_norm": 166.18948092360725
       },
       {
         "eta_max_iterations": 4,
         "iterations_used": 4,
         "converged": false,
-        "gradient_norm": 6.0589288014422475
+        "gradient_norm": 6.058926224101924
       },
       {
         "eta_max_iterations": 8,
         "iterations_used": 8,
         "converged": true,
-        "gradient_norm": 4.41614380571567e-9
+        "gradient_norm": 4.3036789484099895e-9
       },
       {
         "eta_max_iterations": 16,
         "iterations_used": 8,
         "converged": true,
-        "gradient_norm": 4.41614380571567e-9
+        "gradient_norm": 4.3036789484099895e-9
       },
       {
         "eta_max_iterations": 32,
         "iterations_used": 8,
         "converged": true,
-        "gradient_norm": 4.41614380571567e-9
+        "gradient_norm": 4.3036789484099895e-9
       },
       {
         "eta_max_iterations": 50,
         "iterations_used": 8,
         "converged": true,
-        "gradient_norm": 4.41614380571567e-9
+        "gradient_norm": 4.3036789484099895e-9
       },
       {
         "eta_max_iterations": 75,
         "iterations_used": 8,
         "converged": true,
-        "gradient_norm": 4.41614380571567e-9
+        "gradient_norm": 4.3036789484099895e-9
       },
       {
         "eta_max_iterations": 100,
         "iterations_used": 8,
         "converged": true,
-        "gradient_norm": 4.41614380571567e-9
+        "gradient_norm": 4.3036789484099895e-9
       },
       {
         "eta_max_iterations": 150,
         "iterations_used": 8,
         "converged": true,
-        "gradient_norm": 4.41614380571567e-9
+        "gradient_norm": 4.3036789484099895e-9
       },
       {
         "eta_max_iterations": 200,
         "iterations_used": 8,
         "converged": true,
-        "gradient_norm": 4.41614380571567e-9
+        "gradient_norm": 4.3036789484099895e-9
       }
     ],
     "curvature_at_true_mode": {
       "eta_star": [
-        -0.7978657270530344,
-        -0.7978657270530344,
-        -0.7978657270530344
+        -0.7978657255807676,
+        -0.7978657255807676,
+        -0.7978657255807676
       ],
       "fisher_scoring_converged": true,
       "eigenvalues_ascending": [
-        24.999999999999993,
-        25.0,
-        182.6933432702896
+        25.000000000000007,
+        25.000000000000007,
+        182.69333962336117
       ],
       "expected_prior_only_eigenvalue": 25.0,
       "eigenvalues_near_prior_only": 2
@@ -258,82 +258,82 @@
         "eta_max_iterations": 1,
         "iterations_used": 1,
         "converged": false,
-        "gradient_norm": 555.8423002504618
+        "gradient_norm": 555.8422525389104
       },
       {
         "eta_max_iterations": 2,
         "iterations_used": 2,
         "converged": false,
-        "gradient_norm": 195.01587920974154
+        "gradient_norm": 195.015852352357
       },
       {
         "eta_max_iterations": 4,
         "iterations_used": 4,
         "converged": false,
-        "gradient_norm": 8.954272514970931
+        "gradient_norm": 8.954269695261965
       },
       {
         "eta_max_iterations": 8,
         "iterations_used": 8,
         "converged": true,
-        "gradient_norm": 1.9595318434539877e-7
+        "gradient_norm": 1.9530717931814934e-7
       },
       {
         "eta_max_iterations": 16,
         "iterations_used": 8,
         "converged": true,
-        "gradient_norm": 1.9595318434539877e-7
+        "gradient_norm": 1.9530717931814934e-7
       },
       {
         "eta_max_iterations": 32,
         "iterations_used": 8,
         "converged": true,
-        "gradient_norm": 1.9595318434539877e-7
+        "gradient_norm": 1.9530717931814934e-7
       },
       {
         "eta_max_iterations": 50,
         "iterations_used": 8,
         "converged": true,
-        "gradient_norm": 1.9595318434539877e-7
+        "gradient_norm": 1.9530717931814934e-7
       },
       {
         "eta_max_iterations": 75,
         "iterations_used": 8,
         "converged": true,
-        "gradient_norm": 1.9595318434539877e-7
+        "gradient_norm": 1.9530717931814934e-7
       },
       {
         "eta_max_iterations": 100,
         "iterations_used": 8,
         "converged": true,
-        "gradient_norm": 1.9595318434539877e-7
+        "gradient_norm": 1.9530717931814934e-7
       },
       {
         "eta_max_iterations": 150,
         "iterations_used": 8,
         "converged": true,
-        "gradient_norm": 1.9595318434539877e-7
+        "gradient_norm": 1.9530717931814934e-7
       },
       {
         "eta_max_iterations": 200,
         "iterations_used": 8,
         "converged": true,
-        "gradient_norm": 1.9595318434539877e-7
+        "gradient_norm": 1.9530717931814934e-7
       }
     ],
     "curvature_at_true_mode": {
       "eta_star": [
-        -0.6215978734985111,
-        -0.6215978734985111,
-        -0.6215978734985111,
-        -0.6215978734985111
+        -0.6215978535452518,
+        -0.6215978535452518,
+        -0.6215978535452518,
+        -0.6215978535452518
       ],
       "fisher_scoring_converged": true,
       "eigenvalues_ascending": [
-        24.99999999999998,
         24.999999999999993,
         25.0,
-        195.58230257441588
+        25.000000000000014,
+        195.5823286876365
       ],
       "expected_prior_only_eigenvalue": 25.0,
       "eigenvalues_near_prior_only": 3

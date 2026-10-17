@@ -131,10 +131,11 @@ EXTRA = {
 
 
 def harvest(root):
-    """Every `./target/release/mantra` line of the justfile's `validation` recipe, as
+    """Every `./target/release/mantra` line of the justfile's `validation-serial` recipe (the flat list
+    `just validation` runs as a dependency graph, issue #174), as
     {name: arguments} with each output path replaced by a scratch placeholder."""
     lines = (root / "justfile").read_text().splitlines()
-    start = lines.index("validation:") + 1
+    start = lines.index("validation-serial:") + 1
     cases = {}
     for line in lines[start:]:
         if line and not line[0].isspace():

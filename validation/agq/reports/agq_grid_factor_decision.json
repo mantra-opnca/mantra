@@ -7,8 +7,8 @@
   ],
   "decision": "keep_default",
   "reproduces_ferx": {
-    "max_abs_gap_default": 0.4709717070259103,
-    "max_abs_gap_other": 1.4006685006506814e-05
+    "max_abs_gap_default": 0.47097169728601784,
+    "max_abs_gap_other": 1.4006515186792967e-05
   },
   "rule": {
     "calibration_tolerance": "2 Monte Carlo SE on |bias| and coverage; 5% on RMSE",
@@ -26,10 +26,10 @@
   "value_criterion_met": false,
   "values_ferx_audit_fixtures": {
     "mm_oral_ode n=3": {
-      "best_ratio": 1.5058530664386007,
+      "best_ratio": 1.5058530673763226,
       "fraction_other_lower": 0.0,
-      "geometric_mean_ratio": 2.690577867481248,
-      "median_error_ratio_other_over_default": 3.2063529866977722,
+      "geometric_mean_ratio": 2.690577867578677,
+      "median_error_ratio_other_over_default": 3.2063529845329857,
       "other_lower": 0,
       "pairs": 60,
       "sign_test_p": 1.734723475976807e-18,
@@ -38,13 +38,13 @@
         -6.938893903907228e-18,
         0.06017393047793289
       ],
-      "worst_ratio": 3.735675049180556
+      "worst_ratio": 3.7356750484770456
     },
     "mm_oral_ode n=5": {
-      "best_ratio": 1.7722708117528772,
+      "best_ratio": 1.7722708184275182,
       "fraction_other_lower": 0.0,
-      "geometric_mean_ratio": 4.710933332224506,
-      "median_error_ratio_other_over_default": 4.689627647305672,
+      "geometric_mean_ratio": 4.710932516974762,
+      "median_error_ratio_other_over_default": 4.689627492913102,
       "other_lower": 0,
       "pairs": 60,
       "sign_test_p": 1.734723475976807e-18,
@@ -53,13 +53,13 @@
         -6.938893903907228e-18,
         0.06017393047793289
       ],
-      "worst_ratio": 152.0175160299005
+      "worst_ratio": 152.0180773166091
     },
     "mm_oral_ode n=9": {
-      "best_ratio": 0.9482536542944826,
+      "best_ratio": 0.9482528246983498,
       "fraction_other_lower": 0.4,
-      "geometric_mean_ratio": 1.4301739320243816,
-      "median_error_ratio_other_over_default": 1.0328796515773684,
+      "geometric_mean_ratio": 1.4301745944658144,
+      "median_error_ratio_other_over_default": 1.0328793836396248,
       "other_lower": 24,
       "pairs": 60,
       "sign_test_p": 0.1550019040032606,
@@ -68,13 +68,13 @@
         0.28569303003765506,
         0.5263417560579315
       ],
-      "worst_ratio": 7.247768898050214
+      "worst_ratio": 7.247978876145733
     },
     "one_cpt_iv_bolus n=3": {
-      "best_ratio": 1.1447045298413898,
+      "best_ratio": 1.144704529841507,
       "fraction_other_lower": 0.0,
-      "geometric_mean_ratio": 2.2373460578838884,
-      "median_error_ratio_other_over_default": 2.07582534871162,
+      "geometric_mean_ratio": 2.2373460575642223,
+      "median_error_ratio_other_over_default": 2.075825348691235,
       "other_lower": 0,
       "pairs": 30,
       "sign_test_p": 1.862645149230957e-09,
@@ -83,13 +83,13 @@
         -1.3877787807814457e-17,
         0.113517091390478
       ],
-      "worst_ratio": 3.422559184277375
+      "worst_ratio": 3.4225591828663764
     },
     "one_cpt_iv_bolus n=5": {
-      "best_ratio": 1.1326585072312245,
+      "best_ratio": 1.1326585072314213,
       "fraction_other_lower": 0.0,
-      "geometric_mean_ratio": 2.969385736701902,
-      "median_error_ratio_other_over_default": 2.8046835028820953,
+      "geometric_mean_ratio": 2.969385731273585,
+      "median_error_ratio_other_over_default": 2.8046835068020277,
       "other_lower": 0,
       "pairs": 30,
       "sign_test_p": 1.862645149230957e-09,
@@ -98,13 +98,13 @@
         -1.3877787807814457e-17,
         0.113517091390478
       ],
-      "worst_ratio": 6.39829440279403
+      "worst_ratio": 6.39829547898001
     },
     "one_cpt_iv_bolus n=9": {
-      "best_ratio": 1.1137023943979492,
+      "best_ratio": 1.1137023943989617,
       "fraction_other_lower": 0.0,
-      "geometric_mean_ratio": 7.882002313217786,
-      "median_error_ratio_other_over_default": 6.058791593781775,
+      "geometric_mean_ratio": 7.88250731612756,
+      "median_error_ratio_other_over_default": 6.059267183769421,
       "other_lower": 0,
       "pairs": 30,
       "sign_test_p": 1.862645149230957e-09,
@@ -113,13 +113,13 @@
         -1.3877787807814457e-17,
         0.113517091390478
       ],
-      "worst_ratio": 66.77033736473584
+      "worst_ratio": 66.874282799949
     },
     "warfarin_laplace n=3": {
-      "best_ratio": 0.621204961711491,
+      "best_ratio": 0.6212049617122599,
       "fraction_other_lower": 0.9333333333333333,
-      "geometric_mean_ratio": 0.8563269675338139,
-      "median_error_ratio_other_over_default": 0.8827528132338702,
+      "geometric_mean_ratio": 0.856326967966124,
+      "median_error_ratio_other_over_default": 0.8827528132635241,
       "other_lower": 28,
       "pairs": 30,
       "sign_test_p": 8.67992639541626e-07,
@@ -128,13 +128,13 @@
         0.7867618227892791,
         0.9815233646723066
       ],
-      "worst_ratio": 1.0359619570027596
+      "worst_ratio": 1.0359619456055054
     },
     "warfarin_laplace n=5": {
-      "best_ratio": 0.6377730697083442,
+      "best_ratio": 0.6377730668841085,
       "fraction_other_lower": 0.6333333333333333,
-      "geometric_mean_ratio": 0.903983870672368,
-      "median_error_ratio_other_over_default": 0.8110885978997855,
+      "geometric_mean_ratio": 0.903983992453357,
+      "median_error_ratio_other_over_default": 0.811088597885772,
       "other_lower": 19,
       "pairs": 30,
       "sign_test_p": 0.20048842206597328,
@@ -143,13 +143,13 @@
         0.45513246433604937,
         0.7812629779598231
       ],
-      "worst_ratio": 1.5925403600877852
+      "worst_ratio": 1.5925424844261917
     },
     "warfarin_laplace n=9": {
-      "best_ratio": 0.2549447073007016,
+      "best_ratio": 0.2549474236351864,
       "fraction_other_lower": 0.6666666666666666,
-      "geometric_mean_ratio": 0.7020630264439058,
-      "median_error_ratio_other_over_default": 0.6980290609160522,
+      "geometric_mean_ratio": 0.702060894105684,
+      "median_error_ratio_other_over_default": 0.6980290605995947,
       "other_lower": 20,
       "pairs": 30,
       "sign_test_p": 0.09873714670538902,
@@ -158,15 +158,15 @@
         0.48779725813830266,
         0.807697044731538
       ],
-      "worst_ratio": 2.0412859814691404
+      "worst_ratio": 2.0410687991057515
     }
   },
   "values_random_q2": {
     "2": {
-      "best_ratio": 0.6864426974169425,
+      "best_ratio": 0.6864426974142082,
       "fraction_other_lower": 0.3020833333333333,
-      "geometric_mean_ratio": 1.2783085078982883,
-      "median_error_ratio_other_over_default": 1.1201085669109974,
+      "geometric_mean_ratio": 1.2783085078909093,
+      "median_error_ratio_other_over_default": 1.1201085669088169,
       "other_lower": 29,
       "pairs": 96,
       "sign_test_p": 0.00013222219842746964,
@@ -175,13 +175,13 @@
         0.2193102457465474,
         0.40008687929952563
       ],
-      "worst_ratio": 3.722658982408291
+      "worst_ratio": 3.7226589822551865
     },
     "3": {
-      "best_ratio": 0.005996162249125443,
+      "best_ratio": 0.005996162255352794,
       "fraction_other_lower": 0.78125,
-      "geometric_mean_ratio": 0.6579811618045772,
-      "median_error_ratio_other_over_default": 0.710560963596533,
+      "geometric_mean_ratio": 0.657981161806918,
+      "median_error_ratio_other_over_default": 0.7105609635901616,
       "other_lower": 75,
       "pairs": 96,
       "sign_test_p": 2.7069291882474876e-08,
@@ -190,13 +190,13 @@
         0.6886190795275433,
         0.8522376375122478
       ],
-      "worst_ratio": 33.073875866102505
+      "worst_ratio": 33.073875881364586
     },
     "4": {
-      "best_ratio": 0.17440464527052013,
+      "best_ratio": 0.17440464522195373,
       "fraction_other_lower": 0.28125,
-      "geometric_mean_ratio": 1.6619320797271733,
-      "median_error_ratio_other_over_default": 1.4500812154645963,
+      "geometric_mean_ratio": 1.6619320797573482,
+      "median_error_ratio_other_over_default": 1.4500812157687721,
       "other_lower": 27,
       "pairs": 96,
       "sign_test_p": 2.148435253799241e-05,
@@ -205,13 +205,13 @@
         0.2010728263750154,
         0.3782608381495917
       ],
-      "worst_ratio": 34.201745350175415
+      "worst_ratio": 34.201745330736536
     },
     "5": {
-      "best_ratio": 0.008837787981133214,
+      "best_ratio": 0.008837787958024238,
       "fraction_other_lower": 0.6666666666666666,
-      "geometric_mean_ratio": 0.6707428515206739,
-      "median_error_ratio_other_over_default": 0.7363977186962609,
+      "geometric_mean_ratio": 0.6707428519601525,
+      "median_error_ratio_other_over_default": 0.736397718799515,
       "other_lower": 64,
       "pairs": 96,
       "sign_test_p": 0.001424496094649118,
@@ -220,13 +220,13 @@
         0.567563189409838,
         0.7529444947618901
       ],
-      "worst_ratio": 41.4471621108629
+      "worst_ratio": 41.44716162478179
     },
     "7": {
-      "best_ratio": 0.0018721172750458812,
+      "best_ratio": 0.001872117330537722,
       "fraction_other_lower": 0.59375,
-      "geometric_mean_ratio": 0.685178140331248,
-      "median_error_ratio_other_over_default": 0.747577576990692,
+      "geometric_mean_ratio": 0.685178141781311,
+      "median_error_ratio_other_over_default": 0.7475775769813349,
       "other_lower": 57,
       "pairs": 96,
       "sign_test_p": 0.08219306855694322,
@@ -235,13 +235,13 @@
         0.4937370157726515,
         0.6865485565739455
       ],
-      "worst_ratio": 12.673928734823498
+      "worst_ratio": 12.67392873409767
     },
     "9": {
-      "best_ratio": 0.010976868095502194,
+      "best_ratio": 0.010976868096194957,
       "fraction_other_lower": 0.5520833333333334,
-      "geometric_mean_ratio": 0.9505552898729376,
-      "median_error_ratio_other_over_default": 0.9234763810216611,
+      "geometric_mean_ratio": 0.9505552692855428,
+      "median_error_ratio_other_over_default": 0.9234763810975826,
       "other_lower": 53,
       "pairs": 96,
       "sign_test_p": 0.3583976321916262,
@@ -250,7 +250,7 @@
         0.45251459064008087,
         0.6476440606635844
       ],
-      "worst_ratio": 265.26451476735883
+      "worst_ratio": 265.26451567097763
     }
   }
 }

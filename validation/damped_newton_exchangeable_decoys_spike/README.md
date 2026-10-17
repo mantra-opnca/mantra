@@ -46,14 +46,14 @@ Curvature oracle (`reports/spike.json`):
 <!-- curvature:start -->
 | `q` | eigenvalues (ascending) | `FisherScoring` converged | eigenvalues at prior-only `25.0` |
 |---:|---|---|---:|
-| 1 | `[131.2]` | **no** | 0/1 (no orthogonal subspace to test) |
+| 1 | `[131.2]` | yes | 0/1 (no orthogonal subspace to test) |
 | 2 | `[25.0, 164.0]` | yes | 1/2 |
 | 3 | `[25.0, 25.0, 182.7]` | yes | 2/3 |
 | 4 | `[25.0, 25.0, 25.0, 195.6]` | yes | 3/4 |
 <!-- curvature:end -->
 
 <!-- curvature-summary:start -->
-For every `q` the oracle finds `q-1` eigenvalues at the prior-only `25.0` and one larger data-term eigenvalue, as the hand analysis predicts; the largest condition number is 7.8, so the surface is not remotely singular or ill-conditioned. `FisherScoring` did not report convergence at `q = 1` (there `eta_star` is its last iterate, so that row is the Hessian at an unconverged point; at `q = 1` it has one eigenvalue and tests nothing about the prior-only direction).
+For every `q` the oracle finds `q-1` eigenvalues at the prior-only `25.0` and one larger data-term eigenvalue, as the hand analysis predicts; the largest condition number is 7.8, so the surface is not remotely singular or ill-conditioned.
 <!-- curvature-summary:end -->
 
 `DampedNewton` iteration trace (`eta_max_iterations` cap swept from 1 to 200), run against the
@@ -62,10 +62,10 @@ search as it stands after the fix below:
 <!-- trace:start -->
 | `q` | converges by iteration | gradient norm at cap 200 |
 |---:|---:|---:|
-| 1 | 7 | 1.242e-08 |
-| 2 | 8 | 6.135e-12 |
-| 3 | 8 | 4.416e-09 |
-| 4 | 8 | 1.960e-07 |
+| 1 | 7 | 1.161e-08 |
+| 2 | 8 | 5.357e-12 |
+| 3 | 8 | 4.304e-09 |
+| 4 | 8 | 1.953e-07 |
 <!-- trace:end -->
 
 <!-- trace-summary:start -->

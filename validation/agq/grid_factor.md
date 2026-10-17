@@ -27,8 +27,8 @@ default **0.471**, with the option **1.4e-05**.
 
 | case | q | cells | max gap, default | max gap, option | max gap at n = 9, default | max gap at n = 9, option |
 |---|---|---|---|---|---|---|
-| `one_cpt_iv_bolus` | 2 | 9 | 1.26e-01 | 4.74e-07 | 4.63e-03 | 3.24e-08 |
-| `warfarin_laplace` | 3 | 9 | 6.44e-02 | 1.78e-06 | 1.63e-02 | 1.56e-07 |
+| `one_cpt_iv_bolus` | 2 | 9 | 1.26e-01 | 4.76e-07 | 4.63e-03 | 3.24e-08 |
+| `warfarin_laplace` | 3 | 9 | 6.44e-02 | 1.77e-06 | 1.63e-02 | 1.56e-07 |
 | `mm_oral_ode` | 2 | 9 | 4.71e-01 | 1.40e-05 | 6.44e-02 | 1.40e-05 |
 
 The `mm_oral_ode` gap of 1e-5 is the `generic_ode` solver tolerance (`validation/agq/README.md`, "Grid orientation"), not the grid: the same rows agree to 1e-13 to 1e-6 on the two closed-form kernels.
@@ -87,31 +87,31 @@ Coverage is the 95% Wald interval from each fit's own declared observed-Hessian 
 
 | parameter | truth | bias, Laplace | bias, default | bias, option (MC SE) | RMSE, Laplace | RMSE, default | RMSE, option | coverage, Laplace | coverage, default | coverage, option |
 |---|---|---|---|---|---|---|---|---|---|---|
-| KE | 0.25 | +2.1% | -0.2% | +0.2% (0.8%) | 0.149 | 0.149 | 0.150 | 53.8% | 88.2% | 93.8% |
-| K12 | 0.6 | +8.8% | +627365.1% | +443078.9% (430721.0%) | 0.375 | 119691.746 | 84957.806 | 51.0% | 83.5% | 88.5% |
-| K21 | 0.4 | +9.1% | +602345.9% | +421719.3% (413968.9%) | 0.420 | 114918.646 | 81651.401 | 51.7% | 85.2% | 90.0% |
-| omega_KE | 0.4 | -7.5% | -1.3% | +0.0% (2.0%) | 0.317 | 0.355 | 0.388 | 50.5% | 84.5% | 89.2% |
-| omega_K12 | 0.3 | -26.5% | -2.3% | -0.2% (3.6%) | 0.610 | 0.663 | 0.707 | 42.8% | 78.5% | 82.2% |
-| omega_cov | 0.15 | +20.1% | -0.3% | -1.2% (4.4%) | 0.687 | 0.774 | 0.872 | 54.2% | 89.2% | 93.5% |
-| SIGMA | 6 | +0.5% | -1.3% | -1.5% (0.4%) | 0.088 | 0.083 | 0.084 | 52.8% | 86.2% | 91.2% |
+| KE | 0.25 | +2.5% | +0.1% | +0.1% (0.8%) | 0.149 | 0.150 | 0.151 | 80.5% | 95.5% | 96.0% |
+| K12 | 0.6 | +5753494.0% | +8931233.0% | +1896663.1% (1532544.8%) | 741847.043 | 1660394.510 | 305177.218 | 77.0% | 91.0% | 91.2% |
+| K21 | 0.4 | +4568010.7% | +5763929.6% | +1325546.9% (1004209.3%) | 607962.960 | 1038916.596 | 200022.354 | 78.0% | 92.2% | 93.0% |
+| omega_KE | 0.4 | -9.2% | -1.9% | -0.3% (2.0%) | 0.328 | 0.359 | 0.390 | 73.5% | 90.2% | 90.5% |
+| omega_K12 | 0.3 | -28.5% | -3.2% | -0.3% (3.6%) | 0.619 | 0.670 | 0.706 | 58.0% | 83.0% | 84.0% |
+| omega_cov | 0.15 | +31.3% | +5.1% | -0.3% (4.4%) | 0.723 | 0.794 | 0.872 | 80.5% | 95.8% | 96.0% |
+| SIGMA | 6 | +1.0% | -1.2% | -1.4% (0.4%) | 0.084 | 0.082 | 0.083 | 79.0% | 93.5% | 93.8% |
 
 Paired difference (option - default)/truth on identical datasets:
 
 | parameter | pairs | mean difference (MC SE) | largest absolute difference |
 |---|---|---|---|
-| K12 | 357 | -170490.33% (170489.75%) | 60864839.7% |
-| K21 | 357 | -163130.91% (163130.57%) | 58237613.6% |
-| KE | 357 | -0.25% (0.07%) | 21.1% |
-| SIGMA | 357 | -0.20% (0.03%) | 7.8% |
-| omega_K12 | 357 | +1.25% (0.79%) | 137.3% |
-| omega_KE | 357 | +1.74% (0.52%) | 180.8% |
-| omega_cov | 357 | -4.68% (1.59%) | 535.9% |
+| K12 | 389 | -7092278.39% (6942188.93%) | 2700021387.5% |
+| K21 | 389 | -4473799.39% (4331047.34%) | 1683980740.9% |
+| KE | 389 | -0.23% (0.07%) | 21.1% |
+| SIGMA | 389 | -0.18% (0.03%) | 7.8% |
+| omega_K12 | 389 | +1.15% (0.72%) | 137.3% |
+| omega_KE | 389 | +1.63% (0.48%) | 180.8% |
+| omega_cov | 389 | -4.32% (1.46%) | 535.9% |
 
 | fit | converged | of which degenerate | replicates | wall seconds |
 |---|---|---|---|---|
-| default_factor | 364 | 13 | 400 | 241 |
-| laplace | 221 | 11 | 400 | 287 |
-| other_factor | 389 | 14 | 400 | 196 |
+| default_factor | 393 | 16 | 400 | 64 |
+| laplace | 331 | 19 | 400 | 59 |
+| other_factor | 396 | 15 | 400 | 53 |
 
 A *degenerate* fit is one that reports `converged` with a positive parameter more than ten times, or less than a tenth of, its truth: a ridge of the likelihood (here `K12` and `K21` trading off), not an estimate.
 They stay in the as-run table above (the pre-registered rule reads that one) and are what makes the as-run `K12` and `K21` bias and RMSE meaningless. Excluding them, and
@@ -119,13 +119,13 @@ using the median bias and the coverage among converged fits, the same comparison
 
 | parameter | median bias, Laplace | median bias, default | median bias, option | RMSE, Laplace | RMSE, default | RMSE, option | coverage (converged), Laplace | coverage (converged), default | coverage (converged), option | fits kept (option) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| KE | +1.2% | -0.5% | -0.6% | 0.149 | 0.150 | 0.152 | 97.1% | 97.2% | 96.5% | 375 |
-| K12 | +3.1% | +2.7% | +2.6% | 0.381 | 0.408 | 0.423 | 93.3% | 92.6% | 91.2% | 375 |
-| K21 | +3.4% | +4.1% | +3.8% | 0.424 | 0.423 | 0.428 | 94.3% | 94.3% | 93.1% | 375 |
-| omega_KE | -12.3% | -7.6% | -6.8% | 0.315 | 0.351 | 0.383 | 91.0% | 92.9% | 92.0% | 375 |
-| omega_K12 | -37.2% | -11.7% | -11.7% | 0.587 | 0.651 | 0.699 | 81.4% | 89.5% | 87.7% | 375 |
-| omega_cov | +18.6% | +1.8% | +2.8% | 0.694 | 0.779 | 0.882 | 98.1% | 98.3% | 96.3% | 375 |
-| SIGMA | +0.3% | -1.3% | -1.8% | 0.088 | 0.083 | 0.084 | 95.2% | 95.2% | 93.9% | 375 |
+| KE | +2.0% | -0.3% | -0.5% | 0.150 | 0.151 | 0.152 | 97.4% | 97.3% | 97.1% | 381 |
+| K12 | +4.2% | +3.3% | +3.2% | 0.393 | 0.409 | 0.421 | 93.9% | 93.1% | 92.4% | 381 |
+| K21 | +3.4% | +3.9% | +3.8% | 0.424 | 0.422 | 0.425 | 94.9% | 94.4% | 94.5% | 381 |
+| omega_KE | -14.1% | -9.1% | -7.3% | 0.324 | 0.352 | 0.384 | 88.8% | 92.0% | 91.6% | 381 |
+| omega_K12 | -40.0% | -13.6% | -11.5% | 0.597 | 0.658 | 0.698 | 74.0% | 87.8% | 87.9% | 381 |
+| omega_cov | +33.6% | +8.9% | +5.1% | 0.736 | 0.803 | 0.881 | 97.1% | 97.6% | 97.1% | 381 |
+| SIGMA | +1.1% | -1.3% | -1.8% | 0.084 | 0.082 | 0.083 | 95.5% | 95.2% | 94.8% | 381 |
 
 ## What a different default would cost
 
@@ -135,7 +135,7 @@ consolidation-invariance gate), and every earlier AGQ number stands. Were the de
 | artifact | how | cost | what changes |
 |---|---|---|---|
 | `validation/agq/README.md` ladders, identities, mutants, adequacy | `just agq-evidence` | about 2 minutes (release) | every AGQ number and figure |
-| `validation/agq/reports/agq_calibration.json` | `just agq-calibration` | 4 minutes of fit wall time at the recorded thread count | bias, RMSE and coverage at n = 5 and 9 |
+| `validation/agq/reports/agq_calibration.json` | `just agq-calibration` | 1 minutes of fit wall time at the recorded thread count | bias, RMSE and coverage at n = 5 and 9 |
 | `validation/agq/consumers.md`, `validation/explore/agq.md` | `just agq-consumers`, `just explore-agq` | about a minute each | geometry, identifiability, explore surfaces |
 | `validation/agq/reports/default_invariance.json` | consolidation-invariance gate | a full gate run | the proof that the default Laplace path is untouched |
 | `validation/ferx` n_agq ladder and the orientation section | `just agq-ferx` (needs the FeRx harness) | minutes | which tool is 'ahead' at each n would swap |

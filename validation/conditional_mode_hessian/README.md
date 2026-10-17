@@ -76,10 +76,10 @@ FD cross-check (truth variant) at `eta=0` and at the stationary point:
 <!-- fd-checks:start -->
 | eta | analytic hessian | FD hessian | relative diff |
 |---:|---:|---:|---:|
-| 0.000000 | 8494.894058 | 8494.782196 | 1.317e-05 |
-| 3.007425 | 6261.050997 | 6260.942732 | 1.729e-05 |
+| 0.000000 | 8494.893418 | 8494.865324 | 3.307e-06 |
+| 3.007425 | 6261.050939 | 6260.946913 | 1.661e-05 |
 
-Both agree to a relative difference of at most 1.73e-5, far tighter than the `1e-3` tolerance the repo's existing
+Both agree to a relative difference of at most 1.66e-5, far tighter than the `1e-3` tolerance the repo's existing
 Hessian FD-oracle tests use elsewhere.
 <!-- fd-checks:end -->
 
@@ -92,13 +92,13 @@ Production search outcomes (truth variant, seeds `-1`, `-0.5`, `0`, `0.5`, `1`, 
 
 | optimizer | seeds landing within 0.001 of the minimum | seeds reporting `converged` | landing distance | gradient norm at landing | errors |
 |---|---:|---:|---:|---:|---|
-| `FisherScoring` | 5/5 | 0/5 | 4.1e-8 to 7.7e-8 | 2.5e-4 to 4.8e-4 | none |
-| `TrustRegion` | 5/5 | 0/5 | 2.4e-6 to 3.9e-5 | 1.5e-2 to 2.4e-1 | none |
-| `DampedNewton` | 5/5 | 5/5 | 3.8e-13 to 4.2e-10 | 2.2e-9 to 2.6e-6 | none |
+| `FisherScoring` | 5/5 | 5/5 | 6.0e-10 to 2.8e-9 | 3.8e-6 to 1.7e-5 | none |
+| `TrustRegion` | 5/5 | 5/5 | 1.3e-7 to 4.5e-5 | 8.2e-4 to 2.8e-1 | none |
+| `DampedNewton` | 5/5 | 5/5 | 3.5e-13 to 7.8e-11 | 2.2e-9 to 4.9e-7 | none |
 <!-- searches:end -->
 
 <!-- search-reading:start -->
-Every optimizer lands on the minimum from every seed. `DampedNewton` report `converged` from every seed. `FisherScoring` and `TrustRegion` report `converged: false` from every seed although they land at the minimum to the distance shown: the landing distance is the evidence that they found it, the flag is the search's own tolerance verdict (its gradient test).
+Every optimizer lands on the minimum from every seed. `FisherScoring`, `TrustRegion`, `DampedNewton` report `converged` from every seed.
 <!-- search-reading:end -->
 
 ## Decision

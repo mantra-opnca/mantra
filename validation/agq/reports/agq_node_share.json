@@ -1,0 +1,61 @@
+{
+  "note": "node_block_share = (second-order blocks per non-centre node x nodes x subjects) / adaptive gradient seconds, capped at 1 (the uncapped value can exceed 1 because the block timing at one fixed eta is cache-friendlier than the grid's); one thread, medians of five",
+  "rows": [
+    {
+      "gradient_seconds": 0.034196416,
+      "kernel": "matrix_exponential",
+      "label": "baseline q=2 matrix_exponential",
+      "node_block_seconds": 0.006281,
+      "node_block_share": 0.18367421895908623,
+      "node_block_share_uncapped": 0.18367421895908623,
+      "nodes_per_dimension": 3,
+      "non_centre_nodes_per_subject": 8,
+      "q": 2
+    },
+    {
+      "gradient_seconds": 0.055244666,
+      "kernel": "matrix_exponential",
+      "label": "baseline q=2 matrix_exponential",
+      "node_block_seconds": 0.016310016,
+      "node_block_share": 0.2952324121210182,
+      "node_block_share_uncapped": 0.2952324121210182,
+      "nodes_per_dimension": 5,
+      "non_centre_nodes_per_subject": 24,
+      "q": 2
+    },
+    {
+      "gradient_seconds": 0.127688042,
+      "kernel": "matrix_exponential",
+      "label": "baseline q=2 matrix_exponential",
+      "node_block_seconds": 0.054133360000000005,
+      "node_block_share": 0.42395011429496277,
+      "node_block_share_uncapped": 0.42395011429496277,
+      "nodes_per_dimension": 9,
+      "non_centre_nodes_per_subject": 80,
+      "q": 2
+    },
+    {
+      "gradient_seconds": 0.205553541,
+      "kernel": "matrix_exponential",
+      "label": "q=3 matrix_exponential",
+      "node_block_seconds": 0.13874050000000002,
+      "node_block_share": 0.6749603987605352,
+      "node_block_share_uncapped": 0.6749603987605352,
+      "nodes_per_dimension": 5,
+      "non_centre_nodes_per_subject": 124,
+      "q": 3
+    },
+    {
+      "gradient_seconds": 0.055390917,
+      "kernel": "generic_ode",
+      "label": "q=2 generic_ode",
+      "node_block_seconds": 0.016202016,
+      "node_block_share": 0.2925031192388456,
+      "node_block_share_uncapped": 0.2925031192388456,
+      "nodes_per_dimension": 5,
+      "non_centre_nodes_per_subject": 24,
+      "q": 2
+    }
+  ],
+  "schema": "agq-node-share/v1"
+}

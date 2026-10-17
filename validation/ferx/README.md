@@ -30,7 +30,7 @@ FeRx drops `(n_obs + q)/2 * log(2 pi)` per subject; the runner adds it back and 
 | `mm_oral_ode_default_solver` | 3 | gated | ode_nonlinear | 4 | 52 | 48 | 4 | ode_reltol=1e-11, ode_abstol=1e-13 appended to [fit_options]; verbatim file hash is under upstream.files |
 | `one_cpt_infusion` | 2 | gated | default | 4 | 52 | 52 | 0 | none (verbatim upstream file) |
 | `one_cpt_iv_bolus` | 2 | gated | default | 4 | 52 | 52 | 0 | none (verbatim upstream file) |
-| `oral_with_lagtime` | 3 | information arm | default | 2 | 26 | 1 | 25 | none (verbatim upstream file) |
+| `oral_with_lagtime` | 3 | information arm | default | 2 | 26 | 2 | 24 | none (verbatim upstream file) |
 | `oral_with_lagtime_additive` | 3 | gated | default | 4 | 52 | 52 | 0 | residual model changed from proportional(PROP_ERR) to additive(ADD_ERR) because pre-lag predictions are exactly 0 and a proportional sd is then 0 (MANTRA refuses, FeRx floors the variance at 1e-12: see oral_with_lagtime); the comparison point uses TVLAGTIME=0.55 because at the upstream 0.5 and eta=0 the individual lag equals the observation time 0.5, where the prediction (t-lag)+ has a kink and no second derivative; verbatim file hash is under upstream.files |
 | `pkpd_two_endpoint` | 6 | gated | ode_nonlinear | 4 | 52 | 52 | 0 | ode_reltol=1e-11, ode_abstol=1e-13 appended to [fit_options]; verbatim file hash is under upstream.files |
 | `reset_iv_washout` | 4 | gated | default | 4 | 52 | 52 | 0 | none (verbatim upstream file) |
@@ -46,7 +46,7 @@ FeRx drops `(n_obs + q)/2 * log(2 pi)` per subject; the runner adds it back and 
 | `warfarin_bloq_f25` | 6 | gated | censored | 4 | 52 | 50 | 2 | none (verbatim upstream file) |
 | `warfarin_bloq_f40` | 6 | gated | censored | 4 | 52 | 50 | 2 | none (verbatim upstream file) |
 | `warfarin_iov` | 5 | gated | default | 4 | 46 | 46 | 0 | none (verbatim upstream file) |
-| `warfarin_iov_block_kappa` | 5 | gated | default | 4 | 46 | 46 | 0 | derived from warfarin_iov: `kappa KAPPA_CL ~ 0.01` becomes `block_kappa (KAPPA_CL, KAPPA_V) = [0.01, 0.004, 0.006]` and V = TVV * exp(ETA_V + KAPPA_V); no upstream file carries this model, so the model hash below is the parent's and does not describe this file |
+| `warfarin_iov_block_kappa` | 5 | gated | default | 2 | 22 | 22 | 0 | derived from warfarin_iov: `kappa KAPPA_CL ~ 0.01` becomes `block_kappa (KAPPA_CL, KAPPA_V) = [0.01, 0.004, 0.006]` and V = TVV * exp(ETA_V + KAPPA_V); no upstream file carries this model, so the model hash below is the parent's and does not describe this file |
 | `warfarin_iov_bloq` | 5 | gated | censored | 4 | 46 | 41 | 5 | none (verbatim upstream file) |
 | `warfarin_iov_uneven` | 5 | gated | default | 4 | 46 | 46 | 0 | none (verbatim upstream file) |
 | `warfarin_laplace` | 1 | gated | default | 4 | 52 | 52 | 0 | none (verbatim upstream file) |
@@ -79,30 +79,30 @@ exactly Gaussian, so the Laplace term equals the exact marginal.
 | case | q_at_eta | mode_eta | score | hessian | laplace_subject | objective_total_jitter_removed | population_gradient | observed_negative_hessian |
 |---|---|---|---|---|---|---|---|---|
 | `dose_rate_mixed` | 8e-15 | 2e-08 | 4e-11 | 3e-09 | 8e-09 | 4e-09 | 8e-06 | 1e-05 |
-| `mm_oral_ode` | 8e-07 | 1e-08 | 2e-04 | 4e-07 | 4e-07 | 2e-08 | 1e-04 | 3e-04 |
-| `mm_oral_ode_default_solver` | 8e-07 | 1e-08 | 2e-04 | 4e-07 | 4e-07 | 2e-08 | 5e-03 | 3e-04 |
+| `mm_oral_ode` | 8e-07 | 1e-08 | 2e-04 | 4e-07 | 4e-07 | 2e-08 | 8e-05 | 2e-04 |
+| `mm_oral_ode_default_solver` | 8e-07 | 1e-08 | 2e-04 | 4e-07 | 4e-07 | 2e-08 | 5e-03 | 2e-04 |
 | `one_cpt_infusion` | 1e-13 | 2e-09 | 2e-08 | 7e-10 | 4e-10 | 6e-11 | 1e-06 | 1e-05 |
-| `one_cpt_iv_bolus` | 2e-14 | 7e-10 | 1e-08 | 3e-08 | 1e-09 | 2e-09 | 2e-06 | 1e-05 |
-| `oral_with_lagtime_additive` | 4e-15 | 2e-07 | 3e-11 | 4e-08 | 2e-07 | 4e-08 | 7e-07 | 1e-04 |
-| `pkpd_two_endpoint` | 8e-09 | 7e-08 | 5e-08 | 4e-08 | 3e-08 | 9e-10 | 1e-05 | 1e-04 |
-| `reset_iv_washout` | 5e-16 | 4e-09 | 7e-11 | 4e-09 | 3e-09 | 8e-10 | 6e-06 | 6e-06 |
-| `ss_oral_q24_prehistory` | 2e-15 | 1e-08 | 4e-09 | 1e-07 | 6e-09 | 2e-09 | 1e-06 | 3e-05 |
-| `three_cpt_iv` | 7e-13 | 7e-08 | 5e-07 | 7e-06 | 4e-09 | 4e-10 | 2e-05 | 2e-04 |
+| `one_cpt_iv_bolus` | 5e-14 | 9e-10 | 1e-08 | 3e-08 | 2e-09 | 2e-09 | 2e-06 | 2e-05 |
+| `oral_with_lagtime_additive` | 4e-15 | 2e-07 | 3e-11 | 4e-08 | 2e-07 | 4e-08 | 4e-07 | 5e-05 |
+| `pkpd_two_endpoint` | 8e-09 | 7e-08 | 5e-08 | 4e-08 | 3e-08 | 9e-10 | 8e-06 | 8e-05 |
+| `reset_iv_washout` | 5e-16 | 4e-09 | 6e-11 | 4e-09 | 3e-09 | 8e-10 | 6e-06 | 2e-06 |
+| `ss_oral_q24_prehistory` | 2e-15 | 4e-09 | 4e-09 | 1e-07 | 6e-09 | 2e-09 | 1e-06 | 3e-05 |
+| `three_cpt_iv` | 7e-13 | 1e-07 | 5e-07 | 7e-06 | 4e-09 | 5e-10 | 3e-05 | 7e-05 |
 | `tier0_random_slope` | 1e-13 | 4e-15 | 1e-11 | 2e-10 | 3e-11 | 7e-15 | 3e-09 | 4e-12 |
-| `two_cpt_iv` | 4e-15 | 1e-06 | 4e-08 | 8e-07 | 2e-08 | 1e-09 | 1e-06 | 4e-05 |
-| `two_cpt_oral_cov` | 6e-14 | 3e-06 | 2e-09 | 3e-06 | 1e-07 | 2e-09 | 4e-06 | 1e-03 |
-| `warfarin_addl` | 2e-15 | 2e-08 | 1e-09 | 1e-06 | 4e-10 | 8e-11 | 1e-06 | 7e-05 |
-| `warfarin_block_omega_laplace` | 3e-15 | 6e-07 | 1e-08 | 3e-06 | 2e-07 | 2e-08 | 4e-07 | 9e-06 |
-| `warfarin_bloq` | 7e-08 | 6e-09 | 2e-05 | 8e-06 | 4e-07 | 3e-09 | 1e-07 | 6e-05 |
-| `warfarin_bloq_f25` | 4e-07 | 2e-09 | 3e-05 | 2e-03 | 1e-07 | 3e-09 | 7e-07 | 1e-04 |
-| `warfarin_bloq_f40` | 6e-07 | 2e-08 | 2e-04 | 1e-03 | 2e-06 | 3e-09 | 2e-07 | 8e-05 |
+| `two_cpt_iv` | 4e-15 | 1e-06 | 4e-08 | 8e-07 | 2e-08 | 1e-09 | 1e-06 | 2e-05 |
+| `two_cpt_oral_cov` | 6e-14 | 3e-06 | 2e-09 | 3e-06 | 2e-07 | 4e-09 | 4e-06 | 1e-03 |
+| `warfarin_addl` | 2e-15 | 2e-08 | 1e-09 | 1e-06 | 4e-10 | 8e-11 | 1e-06 | 1e-04 |
+| `warfarin_block_omega_laplace` | 4e-15 | 6e-07 | 1e-08 | 3e-06 | 2e-07 | 2e-08 | 4e-07 | 7e-06 |
+| `warfarin_bloq` | 7e-08 | 7e-09 | 2e-05 | 8e-06 | 4e-07 | 3e-09 | 4e-07 | 6e-05 |
+| `warfarin_bloq_f25` | 4e-07 | 5e-09 | 3e-05 | 2e-03 | 1e-07 | 2e-09 | 7e-07 | 1e-04 |
+| `warfarin_bloq_f40` | 6e-07 | 2e-08 | 2e-04 | 1e-03 | 2e-06 | 3e-09 | 5e-07 | 8e-05 |
 | `warfarin_iov` | 1e-15 | 2e-08 | 2e-09 | 2e-06 | 7e-10 | 1e-10 | 1e-06 | 2e-04 |
-| `warfarin_iov_block_kappa` | 1e-15 | 2e-08 | 2e-09 | 4e-06 | 2e-09 | 2e-10 | 4e-06 | 3e-04 |
+| `warfarin_iov_block_kappa` | 5e-15 | 2e-08 | 2e-09 | 4e-06 | 2e-09 | 1e-10 | - | - |
 | `warfarin_iov_bloq` | 1e-05 | 9e-07 | 1e-03 | 4e-03 | 7e-08 | 2e-08 | 3e-04 | 1e-02 |
-| `warfarin_iov_uneven` | 1e-15 | 1e-08 | 9e-10 | 2e-06 | 8e-10 | 2e-10 | 9e-07 | 2e-04 |
-| `warfarin_laplace` | 3e-15 | 3e-09 | 1e-08 | 3e-06 | 2e-09 | 4e-10 | 4e-07 | 2e-05 |
-| `warfarin_ode_laplace` | 3e-09 | 3e-09 | 4e-06 | 3e-04 | 1e-08 | 3e-11 | 2e-05 | 3e-05 |
-| `warfarin_ss_prehistory` | 4e-15 | 5e+00 | 1e-09 | 4e-06 | 1e-01 | 3e-02 | 2e-06 | 1e-04 |
+| `warfarin_iov_uneven` | 2e-15 | 1e-08 | 9e-10 | 2e-06 | 8e-10 | 2e-10 | 7e-07 | 1e-04 |
+| `warfarin_laplace` | 1e-15 | 4e-09 | 1e-08 | 3e-06 | 1e-09 | 2e-10 | 2e-07 | 2e-05 |
+| `warfarin_ode_laplace` | 3e-09 | 4e-09 | 4e-06 | 3e-04 | 1e-08 | 3e-10 | 2e-05 | 4e-05 |
+| `warfarin_ss_prehistory` | 4e-15 | 5e+00 | 9e-10 | 4e-06 | 1e-01 | 3e-02 | 3e-06 | 3e-04 |
 | **default tolerance** | 1e-09 | 3e-05 | 1e-06 | 1e-05 | 1e-06 | 2e-07 | 3e-05 | 1e-03 |
 
 ## Precision sweeps behind the tolerances
@@ -112,18 +112,18 @@ which therefore runs at scale 2.0):
 
 | case | step scale | max rel Hessian error | max abs score error |
 |---|---|---|---|
-| warfarin_laplace | 0.05 | 2.8e-07 | 1.1e-10 |
-| warfarin_laplace | 0.1 | 6.7e-08 | 7.4e-11 |
-| warfarin_laplace | 0.25 | 2.4e-08 | 1.9e-10 |
-| warfarin_laplace | 0.5 | 5.5e-09 | 3.2e-09 |
-| warfarin_laplace | 1.0 | 2.4e-08 | 5.1e-08 |
+| warfarin_laplace | 0.05 | 3.0e-07 | 1.4e-10 |
+| warfarin_laplace | 0.1 | 1.8e-07 | 5.7e-11 |
+| warfarin_laplace | 0.25 | 1.9e-08 | 1.9e-10 |
+| warfarin_laplace | 0.5 | 6.6e-09 | 3.2e-09 |
+| warfarin_laplace | 1.0 | 2.6e-08 | 5.1e-08 |
 | warfarin_laplace | 2.0 | 3.9e-07 | 8.1e-07 |
 | warfarin_laplace | 4.0 | 6.3e-06 | 1.3e-05 |
-| warfarin_block_omega_laplace | 0.05 | 8.6e-08 | 1.5e-10 |
-| warfarin_block_omega_laplace | 0.1 | 3.2e-08 | 8.5e-11 |
-| warfarin_block_omega_laplace | 0.25 | 1.8e-09 | 2.0e-10 |
-| warfarin_block_omega_laplace | 0.5 | 3.6e-10 | 3.2e-09 |
-| warfarin_block_omega_laplace | 1.0 | 5.1e-09 | 5.1e-08 |
+| warfarin_block_omega_laplace | 0.05 | 5.2e-08 | 1.9e-10 |
+| warfarin_block_omega_laplace | 0.1 | 3.0e-08 | 6.9e-11 |
+| warfarin_block_omega_laplace | 0.25 | 3.1e-09 | 2.0e-10 |
+| warfarin_block_omega_laplace | 0.5 | 1.0e-09 | 3.2e-09 |
+| warfarin_block_omega_laplace | 1.0 | 5.5e-09 | 5.1e-08 |
 | warfarin_block_omega_laplace | 2.0 | 8.8e-08 | 8.2e-07 |
 | warfarin_block_omega_laplace | 4.0 | 1.4e-06 | 1.3e-05 |
 | three_cpt_iv | 0.05 | 3.6e-02 | 2.0e-06 |
@@ -208,13 +208,13 @@ per-subject AGQ term and no AGQ gradient through the pinned harness, so its colu
 
 | case | point | q | oracle floor | MANTRA n=1 | MANTRA n=3 | MANTRA n=5 | MANTRA n=9 | FeRx n=1 (jitter removed) | FeRx n=3 | FeRx n=5 | FeRx n=9 | MANTRA n=1 worst subject |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| `one_cpt_iv_bolus` | init | 2 | 2e-14 | +4.71e-03 | +1.59e-03 | +5.55e-06 | +1.66e-09 | +4.71e-03 | +3.56e-03 | +1.40e-05 | +6.98e-09 | 5.9e-04 |
-| `one_cpt_iv_bolus` | wide_omega | 2 | 5e-15 | +4.72e-03 | +1.60e-03 | +5.58e-06 | +1.68e-09 | +4.72e-03 | +3.57e-03 | +1.41e-05 | +7.01e-09 | 5.9e-04 |
+| `one_cpt_iv_bolus` | init | 2 | 1e-14 | +4.71e-03 | +1.59e-03 | +5.55e-06 | +1.66e-09 | +4.71e-03 | +3.56e-03 | +1.40e-05 | +6.98e-09 | 5.9e-04 |
+| `one_cpt_iv_bolus` | wide_omega | 2 | 2e-14 | +4.72e-03 | +1.60e-03 | +5.58e-06 | +1.68e-09 | +4.72e-03 | +3.57e-03 | +1.41e-05 | +7.01e-09 | 5.9e-04 |
 | `one_cpt_iv_bolus` | weak_data | 2 | 3e-06 | +4.05e-01 | +1.86e-01 | +4.28e-02 | +5.48e-03 | +4.05e-01 | +3.12e-01 | +7.75e-02 | +1.01e-02 | 4.9e-02 |
-| `warfarin_laplace` | init | 3 | 4e-14 | +1.23e-02 | +6.85e-03 | +1.01e-04 | +5.85e-07 | +1.23e-02 | +5.94e-03 | +8.06e-05 | +3.96e-07 | 4.7e-03 |
+| `warfarin_laplace` | init | 3 | 2e-14 | +1.23e-02 | +6.85e-03 | +1.01e-04 | +5.85e-07 | +1.23e-02 | +5.94e-03 | +8.06e-05 | +3.96e-07 | 4.7e-03 |
 | `warfarin_laplace` | wide_omega | 3 | 2e-14 | +1.25e-02 | +6.95e-03 | +1.07e-04 | +6.65e-07 | +1.25e-02 | +6.04e-03 | +8.66e-05 | +4.59e-07 | 4.9e-03 |
 | `warfarin_laplace` | weak_data | 3 | 1e-03 | +9.05e-01 | +6.04e-01 | +2.05e-01 | +5.58e-02 | +9.05e-01 | +5.40e-01 | +1.70e-01 | +3.95e-02 | 2.1e-01 |
-| `mm_oral_ode` | init | 2 | 2e-12 | +2.72e-02 | +5.26e-03 | +1.84e-05 | -1.40e-05 | +2.72e-02 | +1.81e-02 | +1.69e-04 | +2.55e-07 | 1.7e-03 |
+| `mm_oral_ode` | init | 2 | 2e-11 | +2.72e-02 | +5.26e-03 | +1.84e-05 | -1.40e-05 | +2.72e-02 | +1.81e-02 | +1.69e-04 | +2.55e-07 | 1.7e-03 |
 | `mm_oral_ode` | wide_omega | 2 | 3e-12 | +2.72e-02 | +5.26e-03 | +1.84e-05 | -1.40e-05 | +2.72e-02 | +1.81e-02 | +1.69e-04 | +2.55e-07 | 1.7e-03 |
 | `mm_oral_ode` | weak_data | 2 | 1e-02 | +1.75e+00 | +7.57e-01 | +2.37e-01 | +5.14e-02 | +1.75e+00 | +1.23e+00 | +4.72e-01 | +1.16e-01 | 1.1e-01 |
 
@@ -256,15 +256,15 @@ solver-tolerance floor (default `rtol`), which FeRx's different integrator does 
 | case | point | censored fraction | MANTRA Q error vs oracle | FeRx Q error vs oracle |
 |---|---|---|---|---|
 | `warfarin_bloq` | init_eta0 | 9% | 2.3e-16 | 7.1e-16 |
-| `warfarin_bloq` | init_mode | 9% | 1.3e-15 | 1.3e-08 |
+| `warfarin_bloq` | init_mode | 9% | 2.3e-15 | 1.3e-08 |
 | `warfarin_bloq` | perturbed_eta0 | 9% | 5.9e-16 | 5.9e-16 |
-| `warfarin_bloq` | perturbed_mode | 9% | 2.5e-15 | 7.2e-08 |
+| `warfarin_bloq` | perturbed_mode | 9% | 2.4e-15 | 7.2e-08 |
 | `warfarin_bloq_f25` | init_eta0 | 25% | 5.5e-16 | 1.1e-10 |
-| `warfarin_bloq_f25` | init_mode | 25% | 1.9e-15 | 1.3e-08 |
+| `warfarin_bloq_f25` | init_mode | 25% | 3.9e-15 | 1.3e-08 |
 | `warfarin_bloq_f25` | perturbed_eta0 | 25% | 4.4e-16 | 4.3e-07 |
-| `warfarin_bloq_f25` | perturbed_mode | 25% | 1.0e-15 | 3.4e-08 |
+| `warfarin_bloq_f25` | perturbed_mode | 25% | 8.8e-16 | 3.4e-08 |
 | `warfarin_bloq_f40` | init_eta0 | 40% | 5.6e-16 | 3.8e-10 |
-| `warfarin_bloq_f40` | init_mode | 40% | 4.9e-15 | 1.3e-07 |
+| `warfarin_bloq_f40` | init_mode | 40% | 9.5e-15 | 1.3e-07 |
 | `warfarin_bloq_f40` | perturbed_eta0 | 40% | 4.6e-16 | 6.4e-07 |
 | `warfarin_bloq_f40` | perturbed_mode | 40% | 1.4e-15 | 2.0e-08 |
 
@@ -294,33 +294,33 @@ MANTRA's `ferx_fixed_point` example reports, for an occasion model, the populati
 
 | case | MANTRA gradient setting | max abs error vs MANTRA objective FD | worst coordinate | max abs gap to FeRx chart FD |
 |---|---|---|---|---|
-| `warfarin_iov` | linearized mode, default (step 1e-4, default mode tolerance) | 1.31e-06 | `log_TVV` | 6.00e-06 |
-| `warfarin_iov` | linearized mode, step 1e-5 | 1.31e-06 | `log_TVV` | 6.00e-06 |
-| `warfarin_iov` | linearized mode, step 1e-3 | 1.76e-06 | `omega_log_cholesky_1_0` | 6.00e-06 |
-| `warfarin_iov` | linearized mode, mode tolerance 1e-12 | 5.49e-06 | `log_TVCL` | 3.60e-06 |
+| `warfarin_iov` | linearized mode, default (step 1e-4, default mode tolerance) | 1.35e-06 | `log_TVCL` | 4.21e-06 |
+| `warfarin_iov` | linearized mode, step 1e-5 | 1.35e-06 | `log_TVCL` | 4.21e-06 |
+| `warfarin_iov` | linearized mode, step 1e-3 | 1.78e-06 | `omega_log_cholesky_1_0` | 4.21e-06 |
+| `warfarin_iov` | linearized mode, mode tolerance 1e-12 | 6.14e-06 | `log_TVCL` | 2.96e-06 |
 | `warfarin_iov` | re-solved modes (pre-#257 default), step 1e-4 | 5.37e-03 | `omega_log_cholesky_2_2` | 5.37e-03 |
 | `warfarin_iov` | re-solved modes, step 1e-5 | 5.48e-02 | `omega_log_cholesky_2_1` | 5.48e-02 |
-| `warfarin_iov` | re-solved modes, step 1e-3 | 2.59e-06 | `log_PROP_ERR` | 5.98e-06 |
-| `warfarin_iov` | re-solved modes, mode tolerance 1e-12 | 5.49e-06 | `log_TVCL` | 3.60e-06 |
-| `warfarin_iov` | re-solved modes, step 1e-3, mode tolerance 1e-12 | 5.49e-06 | `log_TVCL` | 3.59e-06 |
-| `warfarin_iov_uneven` | linearized mode, default (step 1e-4, default mode tolerance) | 1.37e-06 | `log_TVV` | 4.76e-06 |
-| `warfarin_iov_uneven` | linearized mode, step 1e-5 | 1.37e-06 | `log_TVV` | 4.76e-06 |
-| `warfarin_iov_uneven` | linearized mode, step 1e-3 | 1.49e-06 | `omega_log_cholesky_1_0` | 4.76e-06 |
-| `warfarin_iov_uneven` | linearized mode, mode tolerance 1e-12 | 4.29e-06 | `log_TVCL` | 3.17e-06 |
+| `warfarin_iov` | re-solved modes, step 1e-3 | 2.60e-06 | `log_PROP_ERR` | 4.08e-06 |
+| `warfarin_iov` | re-solved modes, mode tolerance 1e-12 | 6.14e-06 | `log_TVCL` | 2.96e-06 |
+| `warfarin_iov` | re-solved modes, step 1e-3, mode tolerance 1e-12 | 6.13e-06 | `log_TVCL` | 2.43e-06 |
+| `warfarin_iov_uneven` | linearized mode, default (step 1e-4, default mode tolerance) | 1.47e-06 | `omega_log_cholesky_1_0` | 2.65e-06 |
+| `warfarin_iov_uneven` | linearized mode, step 1e-5 | 1.45e-06 | `omega_log_cholesky_1_0` | 2.66e-06 |
+| `warfarin_iov_uneven` | linearized mode, step 1e-3 | 3.20e-06 | `omega_log_cholesky_1_0` | 2.39e-06 |
+| `warfarin_iov_uneven` | linearized mode, mode tolerance 1e-12 | 4.53e-06 | `log_TVCL` | 2.62e-06 |
 | `warfarin_iov_uneven` | re-solved modes (pre-#257 default), step 1e-4 | 5.37e-03 | `omega_log_cholesky_2_2` | 5.37e-03 |
 | `warfarin_iov_uneven` | re-solved modes, step 1e-5 | 6.20e-02 | `omega_log_cholesky_2_2` | 6.20e-02 |
-| `warfarin_iov_uneven` | re-solved modes, step 1e-3 | 2.60e-06 | `log_PROP_ERR` | 4.74e-06 |
-| `warfarin_iov_uneven` | re-solved modes, mode tolerance 1e-12 | 4.29e-06 | `log_TVCL` | 3.17e-06 |
-| `warfarin_iov_uneven` | re-solved modes, step 1e-3, mode tolerance 1e-12 | 4.26e-06 | `log_TVCL` | 3.16e-06 |
-| `warfarin_iov_bloq` | linearized mode, default (step 1e-4, default mode tolerance) | 1.94e-06 | `log_TVV` | 3.47e-04 |
-| `warfarin_iov_bloq` | linearized mode, step 1e-5 | 1.94e-06 | `log_TVV` | 3.47e-04 |
-| `warfarin_iov_bloq` | linearized mode, step 1e-3 | 2.21e-06 | `log_PROP_ERR` | 3.47e-04 |
-| `warfarin_iov_bloq` | linearized mode, mode tolerance 1e-12 | 1.27e-06 | `log_TVKA` | 3.47e-04 |
-| `warfarin_iov_bloq` | re-solved modes (pre-#257 default), step 1e-4 | 1.94e-06 | `log_TVV` | 3.47e-04 |
+| `warfarin_iov_uneven` | re-solved modes, step 1e-3 | 3.43e-06 | `omega_log_cholesky_1_0` | 2.42e-06 |
+| `warfarin_iov_uneven` | re-solved modes, mode tolerance 1e-12 | 4.53e-06 | `log_TVCL` | 2.62e-06 |
+| `warfarin_iov_uneven` | re-solved modes, step 1e-3, mode tolerance 1e-12 | 4.50e-06 | `log_TVCL` | 2.26e-06 |
+| `warfarin_iov_bloq` | linearized mode, default (step 1e-4, default mode tolerance) | 1.94e-06 | `log_TVV` | 3.46e-04 |
+| `warfarin_iov_bloq` | linearized mode, step 1e-5 | 1.94e-06 | `log_TVV` | 3.46e-04 |
+| `warfarin_iov_bloq` | linearized mode, step 1e-3 | 2.21e-06 | `log_PROP_ERR` | 3.46e-04 |
+| `warfarin_iov_bloq` | linearized mode, mode tolerance 1e-12 | 1.28e-06 | `log_TVKA` | 3.46e-04 |
+| `warfarin_iov_bloq` | re-solved modes (pre-#257 default), step 1e-4 | 1.94e-06 | `log_TVV` | 3.46e-04 |
 | `warfarin_iov_bloq` | re-solved modes, step 1e-5 | 1.92e-02 | `omega_log_cholesky_2_2` | 1.92e-02 |
-| `warfarin_iov_bloq` | re-solved modes, step 1e-3 | 3.04e-06 | `log_PROP_ERR` | 3.47e-04 |
-| `warfarin_iov_bloq` | re-solved modes, mode tolerance 1e-12 | 1.27e-06 | `log_TVKA` | 3.47e-04 |
-| `warfarin_iov_bloq` | re-solved modes, step 1e-3, mode tolerance 1e-12 | 3.07e-06 | `log_PROP_ERR` | 3.47e-04 |
+| `warfarin_iov_bloq` | re-solved modes, step 1e-3 | 3.04e-06 | `log_PROP_ERR` | 3.46e-04 |
+| `warfarin_iov_bloq` | re-solved modes, mode tolerance 1e-12 | 1.28e-06 | `log_TVKA` | 3.46e-04 |
+| `warfarin_iov_bloq` | re-solved modes, step 1e-3, mode tolerance 1e-12 | 3.10e-06 | `log_PROP_ERR` | 3.46e-04 |
 
 On `warfarin_iov` and `warfarin_iov_uneven` the pre-#257 re-solved-mode default was off by 5.4e-3 on one Omega coordinate: the error grows as the log-determinant step shrinks (1/step) and disappears with a larger step or a tighter mode tolerance, so it was mode-solve noise divided by the step. The default now differences `log det H_xx` along `(e_c, dx_hat/dtheta_c)` with no re-solve, which leaves the mode tolerance only as a fixed bias of the base point: it agrees with MANTRA's objective finite difference to 2.3e-6 or better at every step tried (1e-5 to 1e-3, default mode tolerance) on all three cases (issue #257, fixed). On `warfarin_iov_bloq` MANTRA's gradient agrees with its own objective's finite difference to rounding at every setting while FeRx's chart difference is 3.5e-4 away: that gap is FeRx's censored CDF (known finding `ferx-censored-normal-cdf-erf-polynomial`).
 
@@ -344,40 +344,40 @@ Cases whose total objective is a documented known finding (FeRx's wrong basin, F
 | `mm_oral_ode` | 4.0e-07 | 1.9e-08 | 21x |
 | `mm_oral_ode_default_solver` | 4.0e-07 | 1.9e-08 | 21x |
 | `one_cpt_infusion` | 3.0e-07 | 6.1e-11 | 4818x |
-| `one_cpt_iv_bolus` | 6.7e-06 | 2.0e-09 | 3296x |
-| `oral_with_lagtime` | 1.0e+00 | 0.0e+00 | 9999999999990960x |
+| `one_cpt_iv_bolus` | 6.7e-06 | 2.2e-09 | 3105x |
+| `oral_with_lagtime` | 1.0e+00 | 1.0e+00 | 1x |
 | `oral_with_lagtime_additive` | 9.4e-07 | 4.5e-08 | 21x |
 | `pkpd_two_endpoint` | 7.3e-08 | 9.2e-10 | 79x |
 | `reset_iv_washout` | 2.2e-06 | 7.6e-10 | 2947x |
 | `ss_oral_q24_prehistory` | 4.2e-06 | 2.3e-09 | 1848x |
-| `three_cpt_iv` | 1.1e-06 | 3.8e-10 | 2776x |
-| `two_cpt_iv` | 5.2e-07 | 1.1e-09 | 482x |
-| `two_cpt_oral_cov` | 2.1e-06 | 2.2e-09 | 948x |
-| `warfarin_addl` | 2.7e-08 | 8.1e-11 | 337x |
-| `warfarin_block_omega_laplace` | 7.8e-06 | 2.0e-08 | 390x |
-| `warfarin_bloq` | 8.1e-07 | 3.2e-09 | 251x |
-| `warfarin_bloq_f25` | 4.8e-07 | 2.6e-09 | 182x |
-| `warfarin_bloq_f40` | 4.8e-07 | 2.7e-09 | 179x |
-| `warfarin_iov` | 6.4e-07 | 1.1e-10 | 5852x |
-| `warfarin_iov_block_kappa` | 1.0e-06 | 1.7e-10 | 6052x |
+| `three_cpt_iv` | 1.1e-06 | 5.1e-10 | 2072x |
+| `two_cpt_iv` | 5.2e-07 | 1.2e-09 | 451x |
+| `two_cpt_oral_cov` | 2.1e-06 | 4.5e-09 | 474x |
+| `warfarin_addl` | 2.7e-08 | 8.3e-11 | 330x |
+| `warfarin_block_omega_laplace` | 7.8e-06 | 2.0e-08 | 389x |
+| `warfarin_bloq` | 8.1e-07 | 3.2e-09 | 253x |
+| `warfarin_bloq_f25` | 4.8e-07 | 2.5e-09 | 194x |
+| `warfarin_bloq_f40` | 4.8e-07 | 2.6e-09 | 187x |
+| `warfarin_iov` | 6.4e-07 | 1.1e-10 | 5707x |
+| `warfarin_iov_block_kappa` | 1.0e-06 | 1.3e-10 | 8242x |
 | `warfarin_iov_bloq` | 4.2e-07 | 2.5e-08 | 17x |
-| `warfarin_iov_uneven` | 7.6e-07 | 1.7e-10 | 4398x |
-| `warfarin_laplace` | 2.8e-06 | 4.0e-10 | 6960x |
-| `warfarin_ode_laplace` | 2.8e-06 | 3.4e-11 | 82385x |
+| `warfarin_iov_uneven` | 7.6e-07 | 1.8e-10 | 4301x |
+| `warfarin_laplace` | 2.8e-06 | 2.0e-10 | 13877x |
+| `warfarin_ode_laplace` | 2.8e-06 | 2.6e-10 | 10826x |
 | `warfarin_ode_laplace_as_shipped` | 6.4e-05 | 6.3e-06 | 10x |
 
 ### Michaelis-Menten ODE oracle (SciPy DOP853, rtol 1e-12; no analytical twin exists)
 
 | MANTRA stepper | point | max rel error of Q vs DOP853 | wall s (full eval) |
 |---|---|---|---|
-| bdf | init_eta0 | 2.5e-05 | 0.16 |
+| bdf | init_eta0 | 2.5e-05 | 0.17 |
 | bdf | perturbed_eta0 | 2.5e-05 | 0.14 |
-| tsit45 | init_eta0 | 7.3e-08 | 0.12 |
+| tsit45 | init_eta0 | 7.3e-08 | 0.11 |
 | tsit45 | perturbed_eta0 | 2.7e-07 | 0.11 |
 | esdirk34 | init_eta0 | 3.5e-05 | 0.91 |
 | esdirk34 | perturbed_eta0 | 3.8e-05 | 0.88 |
-| rodas4 | init_eta0 | 1.6e-07 | 6.38 |
-| rodas4 | perturbed_eta0 | 2.0e-07 | 5.93 |
+| rodas4 | init_eta0 | 2.2e-07 | 6.14 |
+| rodas4 | perturbed_eta0 | 2.4e-07 | 5.74 |
 
 | arm | point | MANTRA Q error | FeRx Q error |
 |---|---|---|---|
@@ -401,19 +401,21 @@ Cases whose total objective is a documented known finding (FeRx's wrong basin, F
 
 | coordinate | MANTRA exact | FeRx FD h=0.0005 | FeRx FD h=0.001 | FeRx FD h=0.0025 | FeRx FD h=0.005 |
 |---|---|---|---|---|---|
-| log_TVV3 | 2.084209 | 2.084194 | 2.084199 | 2.084185 | 2.084208 |
-| log_TVV1 | -5.177953 | -5.177959 | -5.177939 | -5.177974 | -5.177958 |
+| log_TVV3 | 2.084208 | 2.084185 | 2.084206 | 2.084195 | 2.084210 |
+| log_TVV1 | -5.177953 | -5.177888 | -5.177947 | -5.177947 | -5.177961 |
 
 ### MANTRA evaluation refusals (recorded, not skipped)
 
 | case | point | tool | reason |
 |---|---|---|---|
-| `oral_with_lagtime` | init_eta0 | mantra | evaluate population: Numerical("subject 2 failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite (hint: to accept t |
-| `oral_with_lagtime` | init_mode | mantra | evaluate population: Numerical("subject 10 failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite (hint: to accept  |
-| `ss_oral_q24_prehistory_upstream_init` | init_eta0 | mantra | evaluate population: Numerical("subject 3 failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite (hint: to accept t |
+| `oral_with_lagtime` | perturbed_eta0 | mantra | evaluate population: Numerical("subject 10 failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite (hint: to accept  |
+| `oral_with_lagtime` | perturbed_mode | mantra | evaluate population: Numerical("subject 10 failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite (hint: to accept  |
+| `ss_oral_q24_prehistory_upstream_init` | init_eta0 | mantra | evaluate population: Numerical("subject 1 failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite (hint: to accept t |
 | `ss_oral_q24_prehistory_upstream_init` | init_mode | mantra | evaluate population: Numerical("subject 1 failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite (hint: to accept t |
-| `ss_oral_q24_prehistory_upstream_init` | perturbed_eta0 | mantra | evaluate population: Numerical("subject 4 failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite (hint: to accept t |
-| `ss_oral_q24_prehistory_upstream_init` | perturbed_mode | mantra | evaluate population: Numerical("subject 3 failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite (hint: to accept t |
+| `ss_oral_q24_prehistory_upstream_init` | perturbed_eta0 | mantra | evaluate population: Numerical("subject 1 failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite (hint: to accept t |
+| `ss_oral_q24_prehistory_upstream_init` | perturbed_mode | mantra | evaluate population: Numerical("subject 1 failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite (hint: to accept t |
+| `warfarin_iov_block_kappa` | init_eta0 | mantra | occasion closure at shifted theta: Validation("subject `1`: latent elimination: a prior block's chart was built for another covariance factor than the latent ve |
+| `warfarin_iov_block_kappa` | init_mode | mantra | occasion closure at shifted theta: Validation("subject `1`: latent elimination: a prior block's chart was built for another covariance factor than the latent ve |
 
 ### Upstream fixtures not ported
 
@@ -435,23 +437,23 @@ Protocol: 1 thread, median of up to 3 runs (1 for the ODE case), start values fr
 
 | case | MANTRA fastest converged arm within 1e-3 nats of best | FeRx fastest converged arm within 1e-3 nats of best |
 |---|---|---|
-| one_cpt_iv_bolus | `joint-simultaneous`: 0.00 s, 18 it | `bfgs`: 0.06 s, 33 it |
-| warfarin_laplace | `joint-simultaneous`: 0.03 s, 40 it | `nlopt_lbfgs`: 0.22 s, 48 it |
-| warfarin_block_omega_laplace | `joint-simultaneous`: 0.02 s, 33 it | `bfgs`: 0.25 s, 47 it |
-| two_cpt_iv | `joint-simultaneous`: 0.42 s, 37 it | `mma`: 1.05 s, 53 it |
-| warfarin_ode_laplace | `joint-simultaneous`: 0.92 s, 34 it | `nlopt_lbfgs@default-tol`: 1.06 s, 49 it |
-| mm_oral_ode | `rtr@adaptive+predictor`: 2.59 s, 21 it | `nlopt_lbfgs@default-tol`: 1.01 s, 34 it |
+| one_cpt_iv_bolus | `joint-simultaneous`: 0.01 s, 18 it | `bfgs`: 0.06 s, 33 it |
+| warfarin_laplace | `joint-simultaneous`: 0.03 s, 35 it | `bfgs`: 0.23 s, 48 it |
+| warfarin_block_omega_laplace | `joint-simultaneous`: 0.03 s, 33 it | `bfgs`: 0.25 s, 47 it |
+| two_cpt_iv | `joint-simultaneous`: 0.17 s, 37 it | `mma`: 1.07 s, 53 it |
+| warfarin_ode_laplace | `joint-simultaneous`: 1.08 s, 36 it | `nlopt_lbfgs@default-tol`: 1.08 s, 49 it |
+| mm_oral_ode | `rtr@adaptive+predictor`: 2.36 s, 20 it | `nlopt_lbfgs@default-tol`: 1.02 s, 34 it |
 
 **ODE cases: raw process wall against FeRx's `nlopt_lbfgs`** (same one thread; the tables below report MANTRA net of its fixed one-iteration cost, this one does not)
 
 | case | MANTRA arm | MANTRA raw wall s | FeRx `nlopt_lbfgs` wall s | MANTRA / FeRx |
 |---|---|---|---|---|
-| warfarin_ode_laplace | `rtr` | 5.03 | 2.38 | 2.12x |
-| warfarin_ode_laplace | `rtr@adaptive+predictor` | 2.35 | 2.38 | 0.99x |
-| warfarin_ode_laplace | `lbfgs` | 3.14 | 2.38 | 1.32x |
-| mm_oral_ode | `rtr` | 7.71 | 3.52 | 2.19x |
-| mm_oral_ode | `rtr@adaptive+predictor` | 4.05 | 3.52 | 1.15x |
-| mm_oral_ode | `lbfgs` | 10.60 | 3.52 | 3.01x |
+| warfarin_ode_laplace | `rtr` | 4.97 | 2.36 | 2.10x |
+| warfarin_ode_laplace | `rtr@adaptive+predictor` | 2.28 | 2.36 | 0.96x |
+| warfarin_ode_laplace | `lbfgs` | 3.30 | 2.36 | 1.40x |
+| mm_oral_ode | `rtr` | 7.57 | 3.55 | 2.13x |
+| mm_oral_ode | `rtr@adaptive+predictor` | 3.81 | 3.55 | 1.07x |
+| mm_oral_ode | `lbfgs` | 10.52 | 3.55 | 2.96x |
 
 Reading and caveats: FeRx's `bfgs` and `lbfgs` both resolve to its `nlopt_lbfgs` (identical rows), and its `trust_region` refuses the Laplace objective. MANTRA's `natural-gradient` and `fisher` hit the 300-iteration cap unconverged on every case (up to 13 nats above the best on warfarin). `joint-simultaneous` is the cheapest MANTRA arm per fit but counts one evaluation (its closure is not an iterate-by-iterate objective call) and did not converge on the Michaelis-Menten case. On the ODE cases FeRx runs at `ode_reltol = 1e-8`, `ode_abstol = 1e-10`, matched to MANTRA's fixed 1e-8; FeRx's own default is 1e-4/1e-6, and one extra arm (`nlopt_lbfgs@default-tol`) shows what that tolerance alone is worth (see the ODE gap table below). MANTRA's `euclidean` is the only arm that reaches the cap on the ODE cases (Michaelis-Menten). FeRx's looser stopping criteria leave it up to 2e-3 nats above the optimum on `two_cpt_iv` (and 0.03-0.3 nats for `bobyqa`), which is why the gap column matters. Iteration counts are not the same unit, and FeRx's per-call analytic gradient path is much cheaper per evaluation than MANTRA's exact implicit closure; this is a cost comparison of two different algorithms, not of one algorithm in two languages.
 
@@ -459,119 +461,119 @@ Reading and caveats: FeRx's `bfgs` and `lbfgs` both resolve to its `nlopt_lbfgs`
 
 | tool | optimizer | converged | outer iterations | objective evaluations | wall s | gap to best (nats) | note |
 |---|---|---|---|---|---|---|---|
-| mantra | `rtr` | yes | 20 | 41 | 0.07 | 0.0e+00 |  |
-| mantra | `natural-gradient` | no | 300 | 601 | 0.80 | 3.0e-03 |  |
-| mantra | `fisher` | no | 300 | 601 | 1.18 | 1.3e-03 |  |
-| mantra | `euclidean` | yes | 270 | 4245 | 2.60 | 1.4e-08 |  |
-| mantra | `bfgs` | yes | 22 | 123 | 0.12 | 1.1e-13 |  |
-| mantra | `lbfgs` | yes | 28 | 109 | 0.09 | 4.3e-10 |  |
-| mantra | `rbfgs` | yes | 26 | 30 | 0.10 | 1.5e-07 |  |
-| mantra | `joint-simultaneous` | yes | 18 | 1 | 0.00 | 1.6e-05 |  |
+| mantra | `rtr` | yes | 20 | 41 | 0.03 | 0.0e+00 |  |
+| mantra | `natural-gradient` | no | 300 | 601 | 0.51 | 3.0e-03 |  |
+| mantra | `fisher` | no | 300 | 601 | 0.57 | 1.3e-03 |  |
+| mantra | `euclidean` | yes | 204 | 3435 | 0.87 | 1.7e-08 |  |
+| mantra | `bfgs` | yes | 22 | 123 | 0.06 | 1.3e-13 |  |
+| mantra | `lbfgs` | yes | 28 | 109 | 0.05 | 4.3e-10 |  |
+| mantra | `rbfgs` | yes | 26 | 59 | 0.05 | 1.6e-07 |  |
+| mantra | `joint-simultaneous` | yes | 18 | 1 | 0.01 | 1.6e-05 |  |
 | ferx | `nlopt_lbfgs` | yes | 33 | 33 | 0.06 | 4.9e-08 |  |
 | ferx | `bfgs` | yes | 33 | 33 | 0.06 | 4.9e-08 |  |
 | ferx | `slsqp` | yes | 94 | 93 | 0.13 | 3.4e-04 |  |
 | ferx | `mma` | yes | 35 | 35 | 0.07 | 4.2e-06 |  |
-| ferx | `bobyqa` | yes | 150 | 150 | 0.20 | 8.4e-03 |  |
+| ferx | `bobyqa` | yes | 150 | 150 | 0.21 | 8.4e-03 |  |
 | ferx | `trust_region` | failed | - | - | - | - | optimizer = trust_region does not support the quadrature objective (me |
 
 **`warfarin_laplace`**
 
 | tool | optimizer | converged | outer iterations | objective evaluations | wall s | gap to best (nats) | note |
 |---|---|---|---|---|---|---|---|
-| mantra | `rtr` | yes | 28 | 57 | 0.31 | 1.5e-08 |  |
-| mantra | `natural-gradient` | no | 300 | 625 | 2.60 | 1.3e+01 |  |
-| mantra | `fisher` | no | 300 | 601 | 3.14 | 1.3e+01 |  |
-| mantra | `euclidean` | yes | 251 | 4191 | 6.39 | 1.9e-08 |  |
-| mantra | `bfgs` | yes | 35 | 185 | 0.56 | 0.0e+00 |  |
-| mantra | `lbfgs` | yes | 39 | 105 | 0.39 | 1.1e-09 |  |
-| mantra | `rbfgs` | yes | 50 | 53 | 0.62 | 1.6e-07 |  |
-| mantra | `joint-simultaneous` | yes | 40 | 1 | 0.03 | 2.1e-07 |  |
-| ferx | `nlopt_lbfgs` | yes | 48 | 48 | 0.22 | 1.9e-06 |  |
-| ferx | `bfgs` | yes | 48 | 48 | 0.22 | 1.9e-06 |  |
+| mantra | `rtr` | yes | 28 | 57 | 0.16 | 1.5e-08 |  |
+| mantra | `natural-gradient` | no | 300 | 625 | 1.63 | 1.3e+01 |  |
+| mantra | `fisher` | no | 300 | 601 | 1.75 | 1.3e+01 |  |
+| mantra | `euclidean` | yes | 202 | 3417 | 1.89 | 1.6e-08 |  |
+| mantra | `bfgs` | yes | 34 | 183 | 0.26 | 0.0e+00 |  |
+| mantra | `lbfgs` | yes | 39 | 119 | 0.22 | 2.0e-09 |  |
+| mantra | `rbfgs` | yes | 50 | 105 | 0.29 | 1.6e-07 |  |
+| mantra | `joint-simultaneous` | yes | 35 | 1 | 0.03 | 2.1e-07 |  |
+| ferx | `nlopt_lbfgs` | yes | 48 | 48 | 0.23 | 1.9e-06 |  |
+| ferx | `bfgs` | yes | 48 | 48 | 0.23 | 1.9e-06 |  |
 | ferx | `slsqp` | yes | 105 | 104 | 0.49 | 3.7e-04 |  |
-| ferx | `mma` | yes | 61 | 61 | 0.29 | 5.4e-06 |  |
-| ferx | `bobyqa` | yes | 174 | 174 | 0.69 | 3.3e-03 |  |
+| ferx | `mma` | yes | 61 | 61 | 0.30 | 5.4e-06 |  |
+| ferx | `bobyqa` | yes | 174 | 174 | 0.71 | 3.3e-03 |  |
 | ferx | `trust_region` | failed | - | - | - | - | optimizer = trust_region does not support the quadrature objective (me |
 
 **`warfarin_block_omega_laplace`**
 
 | tool | optimizer | converged | outer iterations | objective evaluations | wall s | gap to best (nats) | note |
 |---|---|---|---|---|---|---|---|
-| mantra | `rtr` | yes | 28 | 57 | 0.29 | 1.0e-09 |  |
-| mantra | `natural-gradient` | no | 300 | 625 | 2.63 | 1.3e+01 |  |
-| mantra | `fisher` | no | 300 | 601 | 3.26 | 1.3e+01 |  |
-| mantra | `euclidean` | yes | 296 | 4707 | 7.46 | 1.6e-08 |  |
-| mantra | `bfgs` | yes | 32 | 185 | 0.52 | 0.0e+00 |  |
-| mantra | `lbfgs` | yes | 37 | 111 | 0.39 | 1.7e-09 |  |
-| mantra | `rbfgs` | yes | 54 | 58 | 0.71 | 3.1e-08 |  |
-| mantra | `joint-simultaneous` | yes | 33 | 1 | 0.02 | 2.1e-07 |  |
+| mantra | `rtr` | yes | 28 | 57 | 0.15 | 1.0e-09 |  |
+| mantra | `natural-gradient` | no | 300 | 625 | 1.64 | 1.3e+01 |  |
+| mantra | `fisher` | no | 300 | 601 | 1.75 | 1.3e+01 |  |
+| mantra | `euclidean` | yes | 193 | 3221 | 1.78 | 1.8e-08 |  |
+| mantra | `bfgs` | yes | 32 | 187 | 0.25 | 0.0e+00 |  |
+| mantra | `lbfgs` | yes | 37 | 109 | 0.20 | 1.8e-09 |  |
+| mantra | `rbfgs` | yes | 54 | 115 | 0.31 | 3.2e-08 |  |
+| mantra | `joint-simultaneous` | yes | 33 | 1 | 0.03 | 2.1e-07 |  |
 | ferx | `nlopt_lbfgs` | yes | 47 | 47 | 0.25 | 8.4e-09 |  |
 | ferx | `bfgs` | yes | 47 | 47 | 0.25 | 8.4e-09 |  |
-| ferx | `slsqp` | yes | 109 | 108 | 0.54 | 4.1e-03 |  |
-| ferx | `mma` | yes | 62 | 62 | 0.29 | 3.4e-05 |  |
-| ferx | `bobyqa` | yes | 239 | 239 | 0.92 | 2.6e-02 |  |
+| ferx | `slsqp` | yes | 109 | 108 | 0.56 | 4.1e-03 |  |
+| ferx | `mma` | yes | 62 | 62 | 0.30 | 3.4e-05 |  |
+| ferx | `bobyqa` | yes | 239 | 239 | 0.95 | 2.6e-02 |  |
 | ferx | `trust_region` | failed | - | - | - | - | optimizer = trust_region does not support the quadrature objective (me |
 
 **`two_cpt_iv`**
 
 | tool | optimizer | converged | outer iterations | objective evaluations | wall s | gap to best (nats) | note |
 |---|---|---|---|---|---|---|---|
-| mantra | `rtr` | yes | 20 | 41 | 2.42 | 0.0e+00 |  |
-| mantra | `natural-gradient` | no | 300 | 603 | 36.70 | 1.1e+01 |  |
-| mantra | `fisher` | no | 300 | 601 | 38.90 | 1.1e+01 |  |
-| mantra | `euclidean` | yes | 182 | 3009 | 36.75 | 2.2e-10 |  |
-| mantra | `bfgs` | yes | 32 | 257 | 5.97 | 1.6e-11 |  |
-| mantra | `lbfgs` | yes | 23 | 65 | 2.92 | 9.0e-10 |  |
-| mantra | `rbfgs` | yes | 46 | 47 | 6.02 | 4.6e-04 |  |
-| mantra | `joint-simultaneous` | yes | 37 | 1 | 0.42 | 2.5e-07 |  |
-| ferx | `nlopt_lbfgs` | yes | 27 | 27 | 0.26 | 1.9e-03 |  |
-| ferx | `bfgs` | yes | 27 | 27 | 0.26 | 1.9e-03 |  |
-| ferx | `slsqp` | yes | 129 | 129 | 1.13 | 1.6e-03 |  |
-| ferx | `mma` | yes | 53 | 53 | 1.05 | 3.3e-05 |  |
-| ferx | `bobyqa` | yes | 145 | 145 | 1.05 | 3.4e-01 |  |
+| mantra | `rtr` | yes | 20 | 41 | 0.74 | 0.0e+00 |  |
+| mantra | `natural-gradient` | no | 300 | 603 | 11.32 | 1.1e+01 |  |
+| mantra | `fisher` | no | 300 | 601 | 11.76 | 1.1e+01 |  |
+| mantra | `euclidean` | yes | 228 | 3917 | 10.94 | 3.3e-10 |  |
+| mantra | `bfgs` | yes | 32 | 257 | 1.58 | 1.8e-11 |  |
+| mantra | `lbfgs` | yes | 23 | 65 | 0.81 | 2.9e-10 |  |
+| mantra | `rbfgs` | yes | 46 | 93 | 1.75 | 4.6e-04 |  |
+| mantra | `joint-simultaneous` | yes | 37 | 1 | 0.17 | 2.5e-07 |  |
+| ferx | `nlopt_lbfgs` | yes | 27 | 27 | 0.27 | 1.9e-03 |  |
+| ferx | `bfgs` | yes | 27 | 27 | 0.27 | 1.9e-03 |  |
+| ferx | `slsqp` | yes | 129 | 129 | 1.15 | 1.6e-03 |  |
+| ferx | `mma` | yes | 53 | 53 | 1.07 | 3.3e-05 |  |
+| ferx | `bobyqa` | yes | 145 | 145 | 1.06 | 3.4e-01 |  |
 | ferx | `trust_region` | failed | - | - | - | - | optimizer = trust_region does not support the quadrature objective (me |
 
 **`warfarin_ode_laplace`**
 
 | tool | optimizer | converged | outer iterations | objective evaluations | wall s | gap to best (nats) | note |
 |---|---|---|---|---|---|---|---|
-| mantra | `rtr` | yes | 28 | 57 | 4.40 | 1.5e-08 |  |
-| mantra | `natural-gradient` | no | 300 | 625 | 46.14 | 1.3e+01 |  |
-| mantra | `fisher` | no | 300 | 601 | 53.05 | 1.3e+01 |  |
-| mantra | `euclidean` | yes | 153 | 2197 | 61.50 | 3.1e-05 |  |
-| mantra | `bfgs` | yes | 35 | 185 | 8.73 | 1.2e-08 |  |
-| mantra | `lbfgs` | yes | 39 | 105 | 2.51 | 1.3e-08 |  |
-| mantra | `rbfgs` | yes | 50 | 53 | 4.21 | 2.4e-07 |  |
-| mantra | `joint-simultaneous` | yes | 34 | 1 | 0.92 | 2.1e-07 |  |
-| mantra | `rtr@adaptive+predictor` | yes | 30 | 61 | 1.73 | 0.0e+00 |  |
-| ferx | `nlopt_lbfgs` | yes | 48 | 48 | 2.38 | 1.9e-06 |  |
-| ferx | `bfgs` | yes | 48 | 48 | 2.30 | 1.9e-06 |  |
-| ferx | `slsqp` | yes | 107 | 106 | 6.19 | 2.1e-03 |  |
-| ferx | `mma` | yes | 61 | 61 | 3.74 | 5.4e-06 |  |
-| ferx | `bobyqa` | yes | 171 | 171 | 4.85 | 2.3e-02 |  |
+| mantra | `rtr` | yes | 28 | 57 | 4.35 | 1.5e-08 |  |
+| mantra | `natural-gradient` | no | 300 | 625 | 45.54 | 1.3e+01 |  |
+| mantra | `fisher` | no | 300 | 601 | 51.20 | 1.3e+01 |  |
+| mantra | `euclidean` | yes | 110 | 1553 | 49.74 | 2.6e-05 |  |
+| mantra | `bfgs` | yes | 34 | 187 | 7.58 | 1.5e-08 |  |
+| mantra | `lbfgs` | yes | 33 | 93 | 2.68 | 8.1e-08 |  |
+| mantra | `rbfgs` | yes | 50 | 105 | 4.08 | 2.3e-07 |  |
+| mantra | `joint-simultaneous` | yes | 36 | 1 | 1.08 | 2.1e-07 |  |
+| mantra | `rtr@adaptive+predictor` | yes | 30 | 61 | 1.66 | 0.0e+00 |  |
+| ferx | `nlopt_lbfgs` | yes | 48 | 48 | 2.36 | 1.9e-06 |  |
+| ferx | `bfgs` | yes | 48 | 48 | 2.33 | 1.9e-06 |  |
+| ferx | `slsqp` | yes | 107 | 106 | 6.27 | 2.1e-03 |  |
+| ferx | `mma` | yes | 61 | 61 | 3.75 | 5.4e-06 |  |
+| ferx | `bobyqa` | yes | 171 | 171 | 4.92 | 2.3e-02 |  |
 | ferx | `trust_region` | failed | - | - | - | - | optimizer = trust_region does not support the quadrature objective (me |
-| ferx | `nlopt_lbfgs@default-tol` | yes | 49 | 49 | 1.06 | 2.5e-06 |  |
+| ferx | `nlopt_lbfgs@default-tol` | yes | 49 | 49 | 1.08 | 2.5e-06 |  |
 
 **`mm_oral_ode`**
 
 | tool | optimizer | converged | outer iterations | objective evaluations | wall s | gap to best (nats) | note |
 |---|---|---|---|---|---|---|---|
-| mantra | `rtr` | yes | 21 | 43 | 6.25 | 5.4e-10 |  |
-| mantra | `natural-gradient` | no | 300 | 601 | 83.51 | 1.4e+00 |  |
-| mantra | `fisher` | no | 300 | 601 | 98.23 | 1.4e+00 |  |
+| mantra | `rtr` | yes | 21 | 43 | 6.11 | 4.6e-11 |  |
+| mantra | `natural-gradient` | no | 300 | 601 | 82.65 | 1.4e+00 |  |
+| mantra | `fisher` | no | 300 | 601 | 96.36 | 1.4e+00 |  |
 | mantra | `euclidean` | failed | - | - | - | - | timeout after 180s |
-| mantra | `bfgs` | yes | 20 | 155 | 11.64 | 3.6e-05 |  |
-| mantra | `lbfgs` | yes | 42 | 125 | 9.14 | 6.3e-05 |  |
-| mantra | `rbfgs` | yes | 39 | 40 | 6.72 | 4.8e-05 |  |
-| mantra | `joint-simultaneous` | no | 99 | 1 | 6.98 | 4.4e+01 |  |
-| mantra | `rtr@adaptive+predictor` | yes | 21 | 43 | 2.59 | 0.0e+00 |  |
-| ferx | `nlopt_lbfgs` | yes | 34 | 34 | 3.52 | 2.0e-04 |  |
-| ferx | `bfgs` | yes | 34 | 34 | 3.49 | 2.0e-04 |  |
-| ferx | `slsqp` | yes | 72 | 71 | 7.03 | 3.3e-04 |  |
-| ferx | `mma` | yes | 41 | 41 | 6.81 | 2.6e-04 |  |
-| ferx | `bobyqa` | yes | 230 | 230 | 11.93 | 1.7e+00 |  |
+| mantra | `bfgs` | yes | 20 | 153 | 14.56 | 4.6e-05 |  |
+| mantra | `lbfgs` | yes | 38 | 111 | 9.07 | 6.5e-05 |  |
+| mantra | `rbfgs` | yes | 39 | 79 | 6.49 | 6.4e-05 |  |
+| mantra | `joint-simultaneous` | no | 102 | 1 | 7.34 | 4.4e+01 |  |
+| mantra | `rtr@adaptive+predictor` | yes | 20 | 41 | 2.36 | 0.0e+00 |  |
+| ferx | `nlopt_lbfgs` | yes | 34 | 34 | 3.55 | 2.0e-04 |  |
+| ferx | `bfgs` | yes | 34 | 34 | 3.51 | 2.0e-04 |  |
+| ferx | `slsqp` | yes | 72 | 71 | 7.07 | 3.3e-04 |  |
+| ferx | `mma` | yes | 41 | 41 | 6.85 | 2.6e-04 |  |
+| ferx | `bobyqa` | yes | 230 | 230 | 11.85 | 1.7e+00 |  |
 | ferx | `trust_region` | failed | - | - | - | - | optimizer = trust_region does not support the quadrature objective (me |
-| ferx | `nlopt_lbfgs@default-tol` | yes | 34 | 34 | 1.01 | 2.2e-04 |  |
+| ferx | `nlopt_lbfgs@default-tol` | yes | 34 | 34 | 1.02 | 2.2e-04 |  |
 
 ## Parallel efficiency (MANTRA vs FeRx)
 
@@ -583,59 +585,59 @@ Protocol: threads [1, 2, 4, 8, 14], median of 3 interleaved repeats, process wal
 
 | tool | optimizer | threads | wall s | speedup | efficiency | Karp-Flatt serial fraction | imbalance ceiling |
 |---|---|---|---|---|---|---|---|
-| mantra | `rtr` | 1 | 5.18 | 1.00 | 1.00 | - | 1.00 |
-| mantra | `rtr` | 2 | 2.76 | 1.88 | 0.94 | 0.065 | 1.99 |
-| mantra | `rtr` | 4 | 1.67 | 3.10 | 0.77 | 0.097 | 3.40 |
-| mantra | `rtr` | 8 | 1.20 | 4.31 | 0.54 | 0.122 | 5.36 |
-| mantra | `rtr` | 14 | 0.81 | 6.42 | 0.46 | 0.091 | 8.79 |
-| mantra | `rtr@adaptive+predictor` | 1 | 2.40 | 1.00 | 1.00 | - | 1.00 |
-| mantra | `rtr@adaptive+predictor` | 2 | 1.33 | 1.81 | 0.90 | 0.108 | 1.99 |
-| mantra | `rtr@adaptive+predictor` | 4 | 0.83 | 2.90 | 0.73 | 0.126 | 3.40 |
-| mantra | `rtr@adaptive+predictor` | 8 | 0.63 | 3.83 | 0.48 | 0.155 | 5.36 |
-| mantra | `rtr@adaptive+predictor` | 14 | 0.46 | 5.16 | 0.37 | 0.132 | 8.79 |
-| mantra | `lbfgs` | 1 | 3.18 | 1.00 | 1.00 | - | 1.00 |
-| mantra | `lbfgs` | 2 | 1.79 | 1.78 | 0.89 | 0.125 | 1.99 |
-| mantra | `lbfgs` | 4 | 1.15 | 2.76 | 0.69 | 0.149 | 3.40 |
-| mantra | `lbfgs` | 8 | 0.88 | 3.60 | 0.45 | 0.174 | 5.36 |
-| mantra | `lbfgs` | 14 | 0.65 | 4.90 | 0.35 | 0.143 | 8.79 |
-| ferx | `nlopt_lbfgs` | 1 | 2.38 | 1.00 | 1.00 | - | 1.00 |
-| ferx | `nlopt_lbfgs` | 2 | 1.25 | 1.91 | 0.95 | 0.049 | 1.98 |
-| ferx | `nlopt_lbfgs` | 4 | 0.78 | 3.07 | 0.77 | 0.101 | 3.58 |
-| ferx | `nlopt_lbfgs` | 8 | 0.55 | 4.33 | 0.54 | 0.121 | 6.19 |
-| ferx | `nlopt_lbfgs` | 14 | 0.46 | 5.16 | 0.37 | 0.132 | 6.20 |
+| mantra | `rtr` | 1 | 5.06 | 1.00 | 1.00 | - | 1.00 |
+| mantra | `rtr` | 2 | 2.62 | 1.93 | 0.97 | 0.035 | 1.99 |
+| mantra | `rtr` | 4 | 1.57 | 3.22 | 0.81 | 0.081 | 3.41 |
+| mantra | `rtr` | 8 | 1.10 | 4.59 | 0.57 | 0.106 | 5.27 |
+| mantra | `rtr` | 14 | 0.69 | 7.28 | 0.52 | 0.071 | 8.82 |
+| mantra | `rtr@adaptive+predictor` | 1 | 2.30 | 1.00 | 1.00 | - | 1.00 |
+| mantra | `rtr@adaptive+predictor` | 2 | 1.24 | 1.86 | 0.93 | 0.074 | 1.99 |
+| mantra | `rtr@adaptive+predictor` | 4 | 0.76 | 3.05 | 0.76 | 0.104 | 3.41 |
+| mantra | `rtr@adaptive+predictor` | 8 | 0.55 | 4.20 | 0.53 | 0.129 | 5.27 |
+| mantra | `rtr@adaptive+predictor` | 14 | 0.37 | 6.17 | 0.44 | 0.098 | 8.82 |
+| mantra | `lbfgs` | 1 | 3.32 | 1.00 | 1.00 | - | 1.00 |
+| mantra | `lbfgs` | 2 | 1.78 | 1.86 | 0.93 | 0.072 | 1.99 |
+| mantra | `lbfgs` | 4 | 1.06 | 3.13 | 0.78 | 0.092 | 3.41 |
+| mantra | `lbfgs` | 8 | 0.76 | 4.37 | 0.55 | 0.118 | 5.27 |
+| mantra | `lbfgs` | 14 | 0.51 | 6.48 | 0.46 | 0.089 | 8.82 |
+| ferx | `nlopt_lbfgs` | 1 | 2.39 | 1.00 | 1.00 | - | 1.00 |
+| ferx | `nlopt_lbfgs` | 2 | 1.25 | 1.91 | 0.96 | 0.046 | 1.97 |
+| ferx | `nlopt_lbfgs` | 4 | 0.76 | 3.13 | 0.78 | 0.093 | 3.58 |
+| ferx | `nlopt_lbfgs` | 8 | 0.57 | 4.18 | 0.52 | 0.131 | 6.18 |
+| ferx | `nlopt_lbfgs` | 14 | 0.46 | 5.23 | 0.37 | 0.129 | 6.19 |
 
 **`mm_oral_ode`** (20 subjects)
 
 | tool | optimizer | threads | wall s | speedup | efficiency | Karp-Flatt serial fraction | imbalance ceiling |
 |---|---|---|---|---|---|---|---|
-| mantra | `rtr` | 1 | 7.85 | 1.00 | 1.00 | - | 1.00 |
-| mantra | `rtr` | 2 | 4.17 | 1.88 | 0.94 | 0.064 | 2.00 |
-| mantra | `rtr` | 4 | 2.27 | 3.46 | 0.86 | 0.052 | 3.99 |
-| mantra | `rtr` | 8 | 1.42 | 5.52 | 0.69 | 0.064 | 7.13 |
-| mantra | `rtr` | 14 | 1.08 | 7.29 | 0.52 | 0.071 | 11.87 |
-| mantra | `rtr@adaptive+predictor` | 1 | 4.12 | 1.00 | 1.00 | - | 1.00 |
-| mantra | `rtr@adaptive+predictor` | 2 | 2.29 | 1.80 | 0.90 | 0.110 | 2.00 |
-| mantra | `rtr@adaptive+predictor` | 4 | 1.26 | 3.27 | 0.82 | 0.074 | 3.99 |
-| mantra | `rtr@adaptive+predictor` | 8 | 0.82 | 5.06 | 0.63 | 0.083 | 7.13 |
-| mantra | `rtr@adaptive+predictor` | 14 | 0.65 | 6.31 | 0.45 | 0.094 | 11.87 |
-| mantra | `lbfgs` | 1 | 10.72 | 1.00 | 1.00 | - | 1.00 |
-| mantra | `lbfgs` | 2 | 5.73 | 1.87 | 0.94 | 0.069 | 2.00 |
-| mantra | `lbfgs` | 4 | 3.13 | 3.43 | 0.86 | 0.055 | 3.99 |
-| mantra | `lbfgs` | 8 | 1.99 | 5.40 | 0.68 | 0.069 | 7.13 |
-| mantra | `lbfgs` | 14 | 1.55 | 6.90 | 0.49 | 0.079 | 11.87 |
-| ferx | `nlopt_lbfgs` | 1 | 3.56 | 1.00 | 1.00 | - | 1.00 |
-| ferx | `nlopt_lbfgs` | 2 | 1.88 | 1.89 | 0.95 | 0.056 | 1.99 |
-| ferx | `nlopt_lbfgs` | 4 | 1.04 | 3.41 | 0.85 | 0.058 | 3.98 |
-| ferx | `nlopt_lbfgs` | 8 | 0.73 | 4.88 | 0.61 | 0.091 | 7.44 |
-| ferx | `nlopt_lbfgs` | 14 | 0.58 | 6.17 | 0.44 | 0.098 | 10.53 |
+| mantra | `rtr` | 1 | 7.56 | 1.00 | 1.00 | - | 1.00 |
+| mantra | `rtr` | 2 | 3.96 | 1.91 | 0.96 | 0.047 | 2.00 |
+| mantra | `rtr` | 4 | 2.14 | 3.53 | 0.88 | 0.044 | 3.99 |
+| mantra | `rtr` | 8 | 1.34 | 5.63 | 0.70 | 0.060 | 7.01 |
+| mantra | `rtr` | 14 | 1.00 | 7.60 | 0.54 | 0.065 | 11.69 |
+| mantra | `rtr@adaptive+predictor` | 1 | 3.83 | 1.00 | 1.00 | - | 1.00 |
+| mantra | `rtr@adaptive+predictor` | 2 | 2.04 | 1.87 | 0.94 | 0.068 | 2.00 |
+| mantra | `rtr@adaptive+predictor` | 4 | 1.11 | 3.44 | 0.86 | 0.054 | 3.99 |
+| mantra | `rtr@adaptive+predictor` | 8 | 0.71 | 5.36 | 0.67 | 0.070 | 7.01 |
+| mantra | `rtr@adaptive+predictor` | 14 | 0.54 | 7.09 | 0.51 | 0.075 | 11.69 |
+| mantra | `lbfgs` | 1 | 10.58 | 1.00 | 1.00 | - | 1.00 |
+| mantra | `lbfgs` | 2 | 5.55 | 1.91 | 0.95 | 0.049 | 2.00 |
+| mantra | `lbfgs` | 4 | 2.96 | 3.58 | 0.89 | 0.040 | 3.99 |
+| mantra | `lbfgs` | 8 | 1.86 | 5.68 | 0.71 | 0.058 | 7.01 |
+| mantra | `lbfgs` | 14 | 1.39 | 7.61 | 0.54 | 0.065 | 11.69 |
+| ferx | `nlopt_lbfgs` | 1 | 3.57 | 1.00 | 1.00 | - | 1.00 |
+| ferx | `nlopt_lbfgs` | 2 | 1.95 | 1.83 | 0.91 | 0.093 | 1.99 |
+| ferx | `nlopt_lbfgs` | 4 | 1.05 | 3.40 | 0.85 | 0.059 | 3.97 |
+| ferx | `nlopt_lbfgs` | 8 | 0.73 | 4.91 | 0.61 | 0.090 | 7.43 |
+| ferx | `nlopt_lbfgs` | 14 | 0.58 | 6.11 | 0.44 | 0.099 | 10.52 |
 
 **Per-subject imbalance (one iteration, 1 thread)**
 
 | case | tool | subjects | heaviest subject share of total | heaviest / lightest | sum of per-subject wall s |
 |---|---|---|---|---|---|
-| warfarin_ode_laplace | mantra | 10 | 0.114 | 1.3x | 0.61 |
-| warfarin_ode_laplace | ferx | 10 | 0.161 | 2.2x | 1.18 |
-| mm_oral_ode | mantra | 20 | 0.080 | 2.1x | 1.46 |
+| warfarin_ode_laplace | mantra | 10 | 0.113 | 1.3x | 0.60 |
+| warfarin_ode_laplace | ferx | 10 | 0.162 | 2.1x | 1.18 |
+| mm_oral_ode | mantra | 20 | 0.079 | 2.1x | 1.42 |
 | mm_oral_ode | ferx | 20 | 0.095 | 3.4x | 1.79 |
 
 **Thread invariance of the final result.** MANTRA's fit document (timing fields removed) is compared bit for bit across the thread counts above; FeRx's objective and parameters are compared as observed.
@@ -828,25 +830,25 @@ Protocol: 20 starting points per case drawn once (seed 20261004): fixed effects 
 
 | case | tool | arm | starts | best | near_best | worse_mode | boundary | not_converged | failed | best share | median wall s |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `mm_oral_ode` | ferx | `nlopt_lbfgs` | 20 | 20 | 0 | 0 | 0 | 0 | 0 | 1.00 | 8.88 |
-| `mm_oral_ode` | ferx | `nlopt_lbfgs+native_n_starts_20` | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 1.00 | 105.78 |
-| `mm_oral_ode` | mantra | `lbfgs` | 20 | 4 | 0 | 4 | 0 | 4 | 8 | 0.20 | 26.27 |
-| `mm_oral_ode` | mantra | `rtr` | 20 | 15 | 0 | 0 | 0 | 0 | 5 | 0.75 | 16.84 |
-| `warfarin_iov` | ferx | `nlopt_lbfgs` | 20 | 14 | 2 | 4 | 0 | 0 | 0 | 0.70 | 5.84 |
-| `warfarin_iov` | ferx | `nlopt_lbfgs+native_n_starts_20` | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 1.00 | 99.49 |
-| `warfarin_iov` | mantra | `fit-occasion` | 20 | 20 | 0 | 0 | 0 | 0 | 0 | 1.00 | 4.71 |
-| `warfarin_laplace` | ferx | `nlopt_lbfgs` | 20 | 20 | 0 | 0 | 0 | 0 | 0 | 1.00 | 0.29 |
-| `warfarin_laplace` | ferx | `nlopt_lbfgs+native_n_starts_20` | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 1.00 | 4.62 |
-| `warfarin_laplace` | mantra | `lbfgs` | 20 | 19 | 0 | 0 | 0 | 1 | 0 | 0.95 | 0.80 |
-| `warfarin_laplace` | mantra | `rtr` | 20 | 20 | 0 | 0 | 0 | 0 | 0 | 1.00 | 0.57 |
+| `mm_oral_ode` | ferx | `nlopt_lbfgs` | 20 | 20 | 0 | 0 | 0 | 0 | 0 | 1.00 | 8.60 |
+| `mm_oral_ode` | ferx | `nlopt_lbfgs+native_n_starts_20` | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 1.00 | 106.95 |
+| `mm_oral_ode` | mantra | `lbfgs` | 20 | 4 | 0 | 5 | 0 | 3 | 8 | 0.20 | 30.20 |
+| `mm_oral_ode` | mantra | `rtr` | 20 | 15 | 0 | 0 | 0 | 0 | 5 | 0.75 | 15.05 |
+| `warfarin_iov` | ferx | `nlopt_lbfgs` | 20 | 14 | 2 | 4 | 0 | 0 | 0 | 0.70 | 5.03 |
+| `warfarin_iov` | ferx | `nlopt_lbfgs+native_n_starts_20` | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 1.00 | 98.81 |
+| `warfarin_iov` | mantra | `fit-occasion` | 20 | 20 | 0 | 0 | 0 | 0 | 0 | 1.00 | 0.75 |
+| `warfarin_laplace` | ferx | `nlopt_lbfgs` | 20 | 20 | 0 | 0 | 0 | 0 | 0 | 1.00 | 0.33 |
+| `warfarin_laplace` | ferx | `nlopt_lbfgs+native_n_starts_20` | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 1.00 | 4.32 |
+| `warfarin_laplace` | mantra | `lbfgs` | 20 | 20 | 0 | 0 | 0 | 0 | 0 | 1.00 | 0.35 |
+| `warfarin_laplace` | mantra | `rtr` | 20 | 20 | 0 | 0 | 0 | 0 | 0 | 1.00 | 0.26 |
 
 **Objective disagreement vs path disagreement.** For the runs where both evaluators scored the terminal point, the difference between each evaluator's own gap-to-best (constants cancel within an evaluator):
 
 | case | runs scored by both | median abs difference of the two gaps (nats) | max |
 |---|---|---|---|
-| `warfarin_laplace` | 61 | 3.50e-09 | 6.06e-09 |
-| `warfarin_iov` | 41 | 6.29e-09 | 0.00268 |
-| `mm_oral_ode` | 47 | 5.42e-09 | 140 |
+| `warfarin_laplace` | 61 | 2.48e-09 | 8.31e-09 |
+| `warfarin_iov` | 41 | 1.49e-08 | 0.00268 |
+| `mm_oral_ode` | 47 | 4.89e-09 | 140 |
 
 A small difference means the two objectives rank the terminal points alike, so differing outcomes between arms are path and stopping differences, not objective disagreement.
 
@@ -924,33 +926,33 @@ At the case's `init_eta0` parameters, one thread, ODE tolerance 1e-8 / 1e-10 on 
 
 | case | tool | setup ms | objective cold ms | objective warm ms | of which mode solves (warm) ms | gradient ms | observed Hessian ms | process wall s | process CPU s | peak RSS MB |
 |---|---|---|---|---|---|---|---|---|---|---|
-| `warfarin_laplace` | mantra | 0.65 | 2.15 | 2.00 | - | 3.06 | 9.98 | 0.01 | 0.00 | 6 |
-| `warfarin_laplace` | ferx | 6.71 | 3.76 | 3.55 | 3.50 | - | - | 0.02 | 0.02 | 9 |
-| `two_cpt_iv` | mantra | 0.75 | 13.86 | 12.08 | - | 30.78 | 132.40 | 0.05 | 0.05 | 7 |
-| `two_cpt_iv` | ferx | 6.83 | 9.18 | 8.89 | 8.77 | - | - | 0.04 | 0.04 | 9 |
-| `mm_oral_ode` | mantra | 0.96 | 240.61 | 239.23 | - | 236.58 | 430.34 | 0.96 | 0.96 | 8 |
-| `mm_oral_ode` | ferx | 7.57 | 189.51 | 188.62 | 183.87 | - | - | 0.76 | 0.76 | 10 |
+| `warfarin_laplace` | mantra | 0.66 | 0.93 | 0.81 | - | 1.98 | 6.61 | 0.00 | 0.00 | 7 |
+| `warfarin_laplace` | ferx | 7.03 | 3.73 | 3.61 | 3.55 | - | - | 0.02 | 0.02 | 9 |
+| `two_cpt_iv` | mantra | 0.69 | 2.96 | 2.77 | - | 9.79 | 41.83 | 0.01 | 0.01 | 8 |
+| `two_cpt_iv` | ferx | 6.68 | 9.09 | 8.89 | 8.77 | - | - | 0.04 | 0.04 | 9 |
+| `mm_oral_ode` | mantra | 0.91 | 166.18 | 164.99 | - | 229.05 | 411.50 | 0.66 | 0.66 | 8 |
+| `mm_oral_ode` | ferx | 7.25 | 187.41 | 187.01 | 182.19 | - | - | 0.75 | 0.75 | 10 |
 
 **Simulation throughput**, 250 replicates of the case's design (`mantra simulate --with-variability` and FeRx `simulate_with_seed`), whole process:
 
 | case | tool | process wall s | process CPU s | peak RSS MB |
 |---|---|---|---|---|
-| `warfarin_laplace` | mantra | 0.03 | 0.02 | 34 |
-| `warfarin_laplace` | ferx | 0.03 | 0.02 | 57 |
-| `two_cpt_iv` | mantra | 0.08 | 0.07 | 45 |
-| `two_cpt_iv` | ferx | 0.04 | 0.03 | 78 |
-| `mm_oral_ode` | mantra | 1.70 | 1.70 | 59 |
-| `mm_oral_ode` | ferx | 1.20 | 1.19 | 93 |
+| `warfarin_laplace` | mantra | 0.02 | 0.01 | 36 |
+| `warfarin_laplace` | ferx | 0.02 | 0.02 | 57 |
+| `two_cpt_iv` | mantra | 0.04 | 0.03 | 47 |
+| `two_cpt_iv` | ferx | 0.04 | 0.03 | 77 |
+| `mm_oral_ode` | mantra | 1.65 | 1.64 | 61 |
+| `mm_oral_ode` | ferx | 0.94 | 0.92 | 91 |
 
 Not measured separately, with the reason: allocation counts and accepted/rejected ODE steps (MANTRA reports solver telemetry through `--solver-telemetry`; FeRx exposes no counter, so there is nothing to put beside it); MANTRA's conditional-mode solve apart from the log-determinant (one public call); objective-evaluation and iteration counts per fit are in the single-core optimizer section.
 
 ## Conclusions
 
-**Agrees.** At fixed parameters, 1426 gated cells over 27 cases (closed form, the three FeRx exact-Laplace anchors, the linear PK ladder, nonlinear and lag models, event semantics, occasions including a correlated two-kappa block, censoring and a two-endpoint model) compare predictions, `Q_i`, conditional scores and Hessians, modes, subject Laplace terms and total objectives, and 0 fail outside the 3 declared findings (Findings section above); the population gradient and observed Hessian are compared for the non-occasion cases and, at `init_mode`, the occasion ones.
+**Agrees.** At fixed parameters, 1402 gated cells over 27 cases (closed form, the three FeRx exact-Laplace anchors, the linear PK ladder, nonlinear and lag models, event semantics, occasions including a correlated two-kappa block, censoring and a two-endpoint model) compare predictions, `Q_i`, conditional scores and Hessians, modes, subject Laplace terms and total objectives, and 0 fail outside the 3 declared findings (Findings section above); the population gradient and observed Hessian are compared for the non-occasion cases and, at `init_mode`, the occasion ones.
 
 **Agrees at the optimum.** On the same simulated dataset the two tools reach the same estimates and the same re-scored objective on the analytic scenarios: the largest per-parameter median |estimate difference| / truth over the analytic scenarios is 1.5e-03 (`warfarin_block_omega_laplace`, data from ferx), so the estimator bias seen in the calibration tables (about -10% on the Omega diagonal with 10 subjects, the small-sample downward bias of maximum-likelihood variance components) is shared by both tools and is not a tool difference.
 
-**Robustness to the start.** Shared grid, best terminal objective per case: `mm_oral_ode` ferx `nlopt_lbfgs` 20/20 best; `mm_oral_ode` ferx `nlopt_lbfgs+n_starts=20` 1/1 best; `mm_oral_ode` mantra `lbfgs` 4/20 best; `mm_oral_ode` mantra `rtr` 15/20 best; `warfarin_iov` ferx `nlopt_lbfgs` 14/20 best; `warfarin_iov` ferx `nlopt_lbfgs+n_starts=20` 1/1 best; `warfarin_iov` mantra `fit-occasion` 20/20 best; `warfarin_laplace` ferx `nlopt_lbfgs` 20/20 best; `warfarin_laplace` ferx `nlopt_lbfgs+n_starts=20` 1/1 best; `warfarin_laplace` mantra `lbfgs` 19/20 best; `warfarin_laplace` mantra `rtr` 20/20 best. The other outcomes (not converged, failed, worse mode) are in the multi-start table.
+**Robustness to the start.** Shared grid, best terminal objective per case: `mm_oral_ode` ferx `nlopt_lbfgs` 20/20 best; `mm_oral_ode` ferx `nlopt_lbfgs+n_starts=20` 1/1 best; `mm_oral_ode` mantra `lbfgs` 4/20 best; `mm_oral_ode` mantra `rtr` 15/20 best; `warfarin_iov` ferx `nlopt_lbfgs` 14/20 best; `warfarin_iov` ferx `nlopt_lbfgs+n_starts=20` 1/1 best; `warfarin_iov` mantra `fit-occasion` 20/20 best; `warfarin_laplace` ferx `nlopt_lbfgs` 20/20 best; `warfarin_laplace` ferx `nlopt_lbfgs+n_starts=20` 1/1 best; `warfarin_laplace` mantra `lbfgs` 20/20 best; `warfarin_laplace` mantra `rtr` 20/20 best. The other outcomes (not converged, failed, worse mode) are in the multi-start table.
 
 **Differs scientifically.** (1) FeRx's censored CDF is the A&S erf polynomial for z > -5, so its BLQ objective, score and Hessian carry up to ~1e-3 nats of approximation error on a moderate-z record; MANTRA's built-in censored term is tail-stable (issue #249, fixed). (2) FeRx's cold-start conditional mode can land in a worse basin and still report converged (`warfarin_ss_prehistory`). (3) MANTRA's default `bdf` `generic_ode` higher-order population gradient is less accurate than `tsit45` on Michaelis-Menten. (4) MANTRA's occasion fixed-effect SEs use the latent = 0 convention, so they undercover (calibration flags). (5) On the Michaelis-Menten ODE case FeRx's simulator departs from its own prediction at small concentrations (generator-consistency table), so the FeRx-generated cells of that scenario measure the simulator as much as the estimators. (6) MANTRA's default `rtr` is path-dependent on near-unidentified models (issue #61, #115 comments).
 

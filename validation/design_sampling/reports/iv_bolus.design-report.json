@@ -2977,10 +2977,10 @@
     "rustc": "rustc 1.98.0"
   },
   "runtime": {
-    "search_wall_seconds": 0.411835041,
-    "comparator_wall_seconds": 0.132802125,
-    "simulation_estimation_wall_seconds": 2.08e-7,
-    "total_wall_seconds": 0.559802791
+    "search_wall_seconds": 0.403730708,
+    "comparator_wall_seconds": 0.132257584,
+    "simulation_estimation_wall_seconds": 1.25e-7,
+    "total_wall_seconds": 0.551093791
   },
   "notes": [
     "The criterion is the log-determinant of the individual expected FIM at eta = 0, summed over the group's identical-design subjects, in the log fixed-effect chart; it is a conditional design approximation that does not marginalize random effects.",

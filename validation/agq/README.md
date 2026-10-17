@@ -27,8 +27,8 @@ n = 1 reduces exactly to LaplaceContinuous: the request resolves to the existing
 | quantity | maximum gap |
 |---|---|
 | value (`n = 1` request vs the existing Laplace path) | 0.0e+00 (bitwise) |
-| gradient, one-node grid closure vs existing exact closure (relative) | 6.4e-15 |
-| observed Hessian, one-node grid closure vs existing exact closure (relative) | 2.7e-15 |
+| gradient, one-node grid closure vs existing exact closure (relative) | 1.0e-14 |
+| observed Hessian, one-node grid closure vs existing exact closure (relative) | 6.8e-15 |
 
 **The default is unchanged.** `just consolidation-invariance 2b0a4330 --expect cli/help/root --expect cli/help/fit` (`reports/default_invariance.json`) runs
 every fit path (all eight optimizers under both gradient backends, the occasion, group, group+occasion and group-chain fitters, every uncertainty report) and a set of
@@ -49,7 +49,7 @@ mode and silently misses the plateau tail of a weakly identified posterior (the 
 one-effect fixture below it is off by up to 0.66 nats on three of eight subjects while a brute-force 280 001-point integral agrees with production to 1e-6 (see
 "Findings"). Entries are total `-log marginal` minus the oracle, in nats.
 
-**one random effect (skewed, weakly identified)** (q = 1, 8 subjects; oracle self-convergence 7.1e-15)
+**one random effect (skewed, weakly identified)** (q = 1, 8 subjects; oracle self-convergence 1.2e-14)
 
 | n | nodes per subject | total error (nats) | worst subject (nats) |
 |---|---|---|---|
@@ -59,7 +59,7 @@ one-effect fixture below it is off by up to 0.66 nats on three of eight subjects
 | 5 | 5 | +4.587e-03 | 2.28e-03 |
 | 9 | 9 | -1.991e-04 | 7.77e-05 |
 | 15 | 15 | -1.108e-06 | 4.41e-06 |
-**two random effects, dense Omega (skewed, weakly identified)** (q = 2, 6 subjects; oracle self-convergence 1.6e-14)
+**two random effects, dense Omega (skewed, weakly identified)** (q = 2, 6 subjects; oracle self-convergence 1.8e-15)
 
 | n | nodes per subject | total error (nats) | worst subject (nats) |
 |---|---|---|---|
@@ -79,22 +79,22 @@ integrates at `rtol = 1e-12` because finite differences amplify solver error by 
 
 | fixture | n | value gap (relative, worst subject) | gradient gap at h = 1e-2 / 3e-3 / 1e-3 | best gradient gap |
 |---|---|---|---|---|
-| one effect, one endpoint | 2 | 7.1e-11 | 9.7e-05 / 8.7e-06 / 1.1e-06 | 1.1e-06 |
-| one effect, one endpoint | 3 | 1.0e-10 | 9.6e-05 / 8.5e-06 / 1.1e-06 | 1.1e-06 |
-| one effect, one endpoint | 5 | 2.9e-12 | 9.5e-05 / 8.6e-06 / 9.7e-07 | 9.7e-07 |
-| one effect, one endpoint | 7 | 6.3e-13 | 9.5e-05 / 8.6e-06 / 9.5e-07 | 9.5e-07 |
-| two effects, dense Omega, two endpoints | 2 | 4.8e-10 | 6.8e-04 / 6.1e-05 / 6.9e-06 | 6.9e-06 |
-| two effects, dense Omega, two endpoints | 3 | 6.4e-10 | 6.7e-04 / 6.0e-05 / 7.0e-06 | 7.0e-06 |
-| two effects, dense Omega, two endpoints | 5 | 1.5e-10 | 6.7e-04 / 6.1e-05 / 6.8e-06 | 6.8e-06 |
-| two effects, dense Omega, two endpoints | 7 | 4.7e-11 | 6.8e-04 / 6.1e-05 / 6.8e-06 | 6.8e-06 |
-| three effects, dense Omega, two endpoints | 2 | 1.5e-09 | 6.6e-05 / 5.5e-06 / 5.1e-06 | 5.1e-06 |
-| three effects, dense Omega, two endpoints | 3 | 1.4e-09 | 8.1e-05 / 6.8e-06 / 3.8e-06 | 3.8e-06 |
-| three effects, dense Omega, two endpoints | 5 | 7.3e-10 | 6.6e-05 / 6.0e-06 / 1.2e-06 | 1.2e-06 |
-| three effects, dense Omega, two endpoints | 7 | 1.4e-10 | 6.5e-05 / 5.8e-06 / 6.3e-07 | 6.3e-07 |
-| generic_ode, two effects, dense Omega | 2 | 3.5e-08 | 2.9e-04 / 1.5e-04 / 1.9e-03 | 1.5e-04 |
-| generic_ode, two effects, dense Omega | 3 | 5.2e-08 | 3.6e-04 / 4.3e-04 / 5.3e-03 | 3.6e-04 |
-| generic_ode, two effects, dense Omega | 5 | 3.0e-08 | 3.3e-04 / 2.2e-04 / 2.3e-03 | 2.2e-04 |
-| generic_ode, two effects, dense Omega | 7 | 1.8e-08 | 3.2e-04 / 1.1e-04 / 1.1e-03 | 1.1e-04 |
+| one effect, one endpoint | 2 | 1.2e-10 | 9.7e-05 / 8.8e-06 / 9.8e-07 | 9.8e-07 |
+| one effect, one endpoint | 3 | 1.3e-10 | 9.6e-05 / 8.7e-06 / 9.5e-07 | 9.5e-07 |
+| one effect, one endpoint | 5 | 1.2e-11 | 9.5e-05 / 8.6e-06 / 9.5e-07 | 9.5e-07 |
+| one effect, one endpoint | 7 | 1.3e-12 | 9.5e-05 / 8.6e-06 / 9.5e-07 | 9.5e-07 |
+| two effects, dense Omega, two endpoints | 2 | 4.5e-10 | 6.8e-04 / 6.1e-05 / 6.6e-06 | 6.6e-06 |
+| two effects, dense Omega, two endpoints | 3 | 5.4e-10 | 6.7e-04 / 6.0e-05 / 8.0e-06 | 8.0e-06 |
+| two effects, dense Omega, two endpoints | 5 | 1.3e-10 | 6.7e-04 / 6.1e-05 / 6.7e-06 | 6.7e-06 |
+| two effects, dense Omega, two endpoints | 7 | 2.7e-11 | 6.8e-04 / 6.1e-05 / 6.8e-06 | 6.8e-06 |
+| three effects, dense Omega, two endpoints | 2 | 1.5e-09 | 6.6e-05 / 6.3e-06 / 6.3e-06 | 6.3e-06 |
+| three effects, dense Omega, two endpoints | 3 | 1.5e-09 | 8.1e-05 / 6.7e-06 / 5.2e-06 | 5.2e-06 |
+| three effects, dense Omega, two endpoints | 5 | 7.4e-10 | 6.6e-05 / 6.0e-06 / 2.1e-06 | 2.1e-06 |
+| three effects, dense Omega, two endpoints | 7 | 1.5e-10 | 6.5e-05 / 5.9e-06 / 6.0e-07 | 6.0e-07 |
+| generic_ode, two effects, dense Omega | 2 | 8.1e-10 | 3.0e-04 / 2.8e-05 / 4.8e-06 | 4.8e-06 |
+| generic_ode, two effects, dense Omega | 3 | 3.2e-09 | 2.8e-04 / 2.5e-05 / 4.9e-06 | 4.9e-06 |
+| generic_ode, two effects, dense Omega | 5 | 1.2e-09 | 3.1e-04 / 2.7e-05 / 3.5e-06 | 3.5e-06 |
+| generic_ode, two effects, dense Omega | 7 | 4.9e-10 | 3.1e-04 / 2.8e-05 / 3.5e-06 | 3.5e-06 |
 
 The step grid shows the two branches of finite-difference error (truncation at large `h`, noise at small `h`); the best step is the figure of merit and all
 three are reported. The Hessian agrees with the reference's second differences to 5e-3 of the matrix scale and with central differences of the analytic
@@ -271,50 +271,50 @@ Times are medians of three runs after a warm-up (`agq_benchmark.rs`).
 
 | n | nodes per subject | node evaluations per objective | value (s) | gradient (s) | observed Hessian (s) |
 |---|---|---|---|---|---|
-| 1 | 1 | 24 | 0.0246 | n/a | n/a |
-| 3 | 9 | 216 | 0.0362 | 0.0467 | 0.0806 |
-| 5 | 25 | 600 | 0.0550 | 0.0671 | 0.1228 |
-| 9 | 81 | 1944 | 0.1220 | 0.1319 | 0.2615 |
-| 15 | 225 | 5400 | 0.2923 | 0.3068 | 0.6230 |
+| 1 | 1 | 24 | 0.0147 | n/a | n/a |
+| 3 | 9 | 216 | 0.0233 | 0.0330 | 0.0367 |
+| 5 | 25 | 600 | 0.0422 | 0.0533 | 0.0480 |
+| 9 | 81 | 1944 | 0.1079 | 0.1250 | 0.0840 |
+| 15 | 225 | 5400 | 0.2769 | 0.3181 | 0.1773 |
 
 One axis at a time:
 
 | axis | configuration | node evaluations | value (s) | gradient (s) | observed Hessian (s) |
 |---|---|---|---|---|---|
-| subjects | S=6, obs=6, q=2, endpoints=2, matrix_exponential, threads=1 | 150 | 0.0153 | 0.0187 | 0.0329 |
-| subjects | S=24, obs=6, q=2, endpoints=2, matrix_exponential, threads=1 | 600 | 0.0554 | 0.0665 | 0.1229 |
-| subjects | S=96, obs=6, q=2, endpoints=2, matrix_exponential, threads=1 | 2400 | 0.2222 | 0.2642 | 0.4923 |
-| observations | S=24, obs=3, q=2, endpoints=2, matrix_exponential, threads=1 | 600 | 0.0325 | 0.0383 | 0.0711 |
-| observations | S=24, obs=6, q=2, endpoints=2, matrix_exponential, threads=1 | 600 | 0.0563 | 0.0676 | 0.1223 |
-| observations | S=24, obs=12, q=2, endpoints=2, matrix_exponential, threads=1 | 600 | 0.1023 | 0.1229 | 0.2236 |
-| random_effect_dimension | S=24, obs=6, q=1, endpoints=2, matrix_exponential, threads=1 | 120 | 0.0236 | 0.0318 | 0.0461 |
-| random_effect_dimension | S=24, obs=6, q=2, endpoints=2, matrix_exponential, threads=1 | 600 | 0.0552 | 0.0679 | 0.1226 |
-| random_effect_dimension | S=24, obs=6, q=3, endpoints=2, matrix_exponential, threads=1 | 3000 | 0.1930 | 0.2122 | 0.5062 |
-| kernel | S=24, obs=6, q=2, endpoints=2, matrix_exponential, threads=1 | 600 | 0.0545 | 0.0669 | 0.1228 |
-| kernel | S=24, obs=6, q=2, endpoints=2, generic_ode, threads=1 | 600 | 0.0989 | 0.2394 | 0.3411 |
-| endpoints | S=24, obs=6, q=2, endpoints=1, matrix_exponential, threads=1 | 600 | 0.0527 | 0.0630 | 0.1177 |
-| endpoints | S=24, obs=6, q=2, endpoints=2, matrix_exponential, threads=1 | 600 | 0.0548 | 0.0667 | 0.1223 |
-| threads | S=24, obs=6, q=2, endpoints=2, matrix_exponential, threads=1 | 600 | 0.0551 | 0.0659 | 0.1237 |
-| threads | S=24, obs=6, q=2, endpoints=2, matrix_exponential, threads=2 | 600 | 0.0308 | 0.0366 | 0.0655 |
-| threads | S=24, obs=6, q=2, endpoints=2, matrix_exponential, threads=4 | 600 | 0.0180 | 0.0216 | 0.0371 |
-| threads | S=24, obs=6, q=2, endpoints=2, matrix_exponential, threads=8 | 600 | 0.0129 | 0.0153 | 0.0248 |
+| subjects | S=6, obs=6, q=2, endpoints=2, matrix_exponential, threads=1 | 150 | 0.0106 | 0.0138 | 0.0123 |
+| subjects | S=24, obs=6, q=2, endpoints=2, matrix_exponential, threads=1 | 600 | 0.0422 | 0.0579 | 0.0475 |
+| subjects | S=96, obs=6, q=2, endpoints=2, matrix_exponential, threads=1 | 2400 | 0.1769 | 0.2248 | 0.1955 |
+| observations | S=24, obs=3, q=2, endpoints=2, matrix_exponential, threads=1 | 600 | 0.0235 | 0.0308 | 0.0286 |
+| observations | S=24, obs=6, q=2, endpoints=2, matrix_exponential, threads=1 | 600 | 0.0452 | 0.0544 | 0.0472 |
+| observations | S=24, obs=12, q=2, endpoints=2, matrix_exponential, threads=1 | 600 | 0.0800 | 0.0994 | 0.0840 |
+| random_effect_dimension | S=24, obs=6, q=1, endpoints=2, matrix_exponential, threads=1 | 120 | 0.0147 | 0.0222 | 0.0227 |
+| random_effect_dimension | S=24, obs=6, q=2, endpoints=2, matrix_exponential, threads=1 | 600 | 0.0431 | 0.0554 | 0.0472 |
+| random_effect_dimension | S=24, obs=6, q=3, endpoints=2, matrix_exponential, threads=1 | 3000 | 0.1719 | 0.2036 | 0.1964 |
+| kernel | S=24, obs=6, q=2, endpoints=2, matrix_exponential, threads=1 | 600 | 0.0429 | 0.0532 | 0.0475 |
+| kernel | S=24, obs=6, q=2, endpoints=2, generic_ode, threads=1 | 600 | 0.0435 | 0.0549 | 0.0478 |
+| endpoints | S=24, obs=6, q=2, endpoints=1, matrix_exponential, threads=1 | 600 | 0.0413 | 0.0557 | 0.0434 |
+| endpoints | S=24, obs=6, q=2, endpoints=2, matrix_exponential, threads=1 | 600 | 0.0431 | 0.0540 | 0.0472 |
+| threads | S=24, obs=6, q=2, endpoints=2, matrix_exponential, threads=1 | 600 | 0.0424 | 0.0549 | 0.0475 |
+| threads | S=24, obs=6, q=2, endpoints=2, matrix_exponential, threads=2 | 600 | 0.0229 | 0.0289 | 0.0266 |
+| threads | S=24, obs=6, q=2, endpoints=2, matrix_exponential, threads=4 | 600 | 0.0122 | 0.0158 | 0.0146 |
+| threads | S=24, obs=6, q=2, endpoints=2, matrix_exponential, threads=8 | 600 | 0.0068 | 0.0087 | 0.0089 |
 
 Complete `rtr` fits (and `lbfgs`/`bfgs` for reference):
 
 | axis | optimizer | kernel | n | threads | wall (s) | converged | iterations | objective evaluations | gradient evaluations |
 |---|---|---|---|---|---|---|---|---|---|
-| nodes | Rtr | matrix_exponential | 1 | 1 | 0.72 | yes | 9 | 10 | 10 |
-| nodes | Rtr | matrix_exponential | 3 | 1 | 1.05 | yes | 9 | 10 | 10 |
-| nodes | Rtr | matrix_exponential | 5 | 1 | 1.70 | yes | 9 | 10 | 10 |
-| nodes | Rtr | matrix_exponential | 9 | 1 | 3.79 | yes | 9 | 10 | 10 |
-| kernel | Rtr | matrix_exponential | 5 | 1 | 0.80 | yes | 8 | 9 | 9 |
-| kernel | Rtr | generic_ode | 5 | 1 | 2.12 | yes | 8 | 9 | 9 |
-| threads | Rtr | matrix_exponential | 5 | 1 | 1.69 | yes | 9 | 10 | 10 |
-| threads | Rtr | matrix_exponential | 5 | 2 | 0.93 | yes | 9 | 10 | 10 |
-| threads | Rtr | matrix_exponential | 5 | 4 | 0.55 | yes | 9 | 10 | 10 |
-| threads | Rtr | matrix_exponential | 5 | 8 | 0.39 | yes | 9 | 10 | 10 |
-| optimizer | Lbfgs | matrix_exponential | 5 | 1 | 3.17 | yes | 19 | 29 | 19 |
-| optimizer | Bfgs | matrix_exponential | 5 | 1 | 7.36 | yes | 17 | 92 | 17 |
+| nodes | Rtr | matrix_exponential | 1 | 1 | 0.35 | yes | 9 | 10 | 10 |
+| nodes | Rtr | matrix_exponential | 3 | 1 | 0.52 | yes | 9 | 10 | 10 |
+| nodes | Rtr | matrix_exponential | 5 | 1 | 0.84 | yes | 9 | 10 | 10 |
+| nodes | Rtr | matrix_exponential | 9 | 1 | 1.94 | yes | 9 | 10 | 10 |
+| kernel | Rtr | matrix_exponential | 5 | 1 | 0.40 | yes | 8 | 9 | 9 |
+| kernel | Rtr | generic_ode | 5 | 1 | 0.40 | yes | 8 | 9 | 9 |
+| threads | Rtr | matrix_exponential | 5 | 1 | 0.83 | yes | 9 | 10 | 10 |
+| threads | Rtr | matrix_exponential | 5 | 2 | 0.45 | yes | 9 | 10 | 10 |
+| threads | Rtr | matrix_exponential | 5 | 4 | 0.26 | yes | 9 | 10 | 10 |
+| threads | Rtr | matrix_exponential | 5 | 8 | 0.16 | yes | 9 | 10 | 10 |
+| optimizer | Lbfgs | matrix_exponential | 5 | 1 | 2.44 | yes | 19 | 29 | 19 |
+| optimizer | Bfgs | matrix_exponential | 5 | 1 | 5.15 | yes | 17 | 92 | 17 |
 
 **Thread invariance.** Objective, gradient, Hessian and a complete fit at 1 thread against 2, 4 and 8 (bitwise):
 
@@ -329,11 +329,11 @@ log-sum-exp whose payload is the per-node total derivative), so memory does not 
 
 | n | nodes per subject | peak resident (MB) |
 |---|---|---|
-| 2 | 4 | 8.49 |
-| 5 | 25 | 8.54 |
-| 9 | 81 | 8.63 |
-| 15 | 225 | 8.77 |
-| 21 | 441 | 8.75 |
+| 2 | 4 | 9.68 |
+| 5 | 25 | 9.73 |
+| 9 | 81 | 10.14 |
+| 15 | 225 | 10.06 |
+| 21 | 441 | 10.26 |
 
 **Centre-node reuse** (the only optimization this pass made). The centre of an odd-`n` grid is the mode, whose derivative blocks the implicit-function closure
 has already evaluated; the grid reuses them instead of evaluating the node again. Gradient and Hessian time, before -> after, against the saving the
@@ -360,15 +360,15 @@ reports and are compared cell by cell):
 
 | cell | n | gradient before (s) | gradient after (s) | time saved | max relative gradient gap |
 |---|---|---|---|---|---|
-| q=2 matrix_exponential | 3 | 0.0579 | 0.0471 | 19% | 4.6e-16 |
-| q=2 matrix_exponential | 5 | 0.0994 | 0.0672 | 32% | 4.4e-16 |
-| q=2 matrix_exponential | 9 | 0.2376 | 0.1337 | 44% | 1.1e-15 |
-| q=3 matrix_exponential | 3 | 0.1346 | 0.0849 | 37% | 1.4e-15 |
-| q=3 matrix_exponential | 5 | 0.4408 | 0.2105 | 52% | 2.3e-15 |
-| q=2 generic_ode | 3 | 0.1427 | 0.1266 | 11% | 1.0e-07 |
-| q=2 generic_ode | 5 | 0.2899 | 0.2395 | 17% | 1.7e-07 |
-| q=2 generic_ode | 9 | 0.7793 | 0.6189 | 21% | 1.7e-07 |
-| q=1 matrix_exponential | 9 | 0.0463 | 0.0362 | 22% | 4.1e-16 |
+| q=2 matrix_exponential | 3 | 0.0579 | 0.0334 | 42% | 1.2e-10 |
+| q=2 matrix_exponential | 5 | 0.0994 | 0.0557 | 44% | 2.3e-11 |
+| q=2 matrix_exponential | 9 | 0.2376 | 0.1276 | 46% | 1.4e-12 |
+| q=3 matrix_exponential | 3 | 0.1346 | 0.0681 | 49% | 1.2e-07 |
+| q=3 matrix_exponential | 5 | 0.4408 | 0.2038 | 54% | 8.8e-08 |
+| q=2 generic_ode | 3 | 0.1427 | 0.0334 | 77% | 7.1e-07 |
+| q=2 generic_ode | 5 | 0.2899 | 0.0558 | 81% | 7.2e-07 |
+| q=2 generic_ode | 9 | 0.7793 | 0.1262 | 84% | 7.2e-07 |
+| q=1 matrix_exponential | 9 | 0.0463 | 0.0282 | 39% | 3.4e-12 |
 
 The gradient is unchanged to round-off for the closed-form kernels and to the solver tolerance for `generic_ode` (the first-order solve and the second-order solve take
 different steps); the saving is largest where the node blocks dominate (large `n`, `q = 3`) and smallest for `generic_ode`, where the ODE solve per node is not

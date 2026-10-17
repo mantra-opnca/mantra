@@ -21,6 +21,8 @@ check:
     python3 validation/scripts/check_evidence_tiers.py .
     python3 validation/scripts/check_test_rules.py .
     python3 validation/scripts/check_readme_markers.py .
+    python3 validation/scripts/check_on_demand_classes.py .
+    python3 validation/scripts/test_on_demand_classes.py
     python3 validation/scripts/test_compare_validation_reports.py
     python3 validation/scripts/test_render_all.py
     python3 validation/scripts/test_run_on_demand.py
@@ -40,8 +42,12 @@ check-renders:
 
 # Issue #174: run on-demand recipes on a clean tree and record the revision each report was computed at
 # (`validation/provenance.json`) and which recipe wrote it (`validation/recipes.json`):
-# `just on-demand agq-evidence ferx-fixed-point`, or `just on-demand --stale 100` for the recipes whose reports
-# are 100 or more source commits behind. Commit the code first, then the reports it wrote.
+# `just on-demand agq-evidence ferx-fixed-point`, or `just on-demand --stale 100` for the core and default recipes
+# whose reports are 100 or more source commits behind, or `just on-demand --class core,default --budget 120` for those
+# classes up to two hours (never-run ones first, then the oldest). Each recipe has a class in
+# `validation/on_demand.json`: `core` (a stated guarantee), `default` (what a live default rests on), `record` (a
+# closed decision) and `heavy` (a quarter of an hour or more); only core and default are swept, the others are named.
+# `just on-demand --list` shows the class and what a recipe cost. Commit the code first, then the reports it wrote.
 on-demand *args:
     python3 validation/scripts/run_on_demand.py . {{args}}
 
@@ -504,6 +510,9 @@ execution-carrier-width:
 # Issue #17 stage 0: thread scaling, execution counters, unit costs and ceilings on seeded 300 / 1,000 /
 # 10,000-subject cohorts; a sampled attribution of single-thread time; peak heap; then the README's tables
 # and plots. On demand (~15 min): the timing rows need an otherwise idle machine.
+# The stage-0 baseline of issue #17 is a record of the tree before the optimization stages: run at a later revision it
+# is no longer a baseline and `execution_evidence.py` then fails ("the closure is not faster than at stage 0").
+# Regenerate it only at the stage-0 revision named in its report.
 execution-baseline:
     cargo run -q --release -p mantra-fit --example execution_baseline
     PYTHONPYCACHEPREFIX=/tmp/mantra-pycache python3 -m unittest validation/scripts/test_execution_attribution.py
@@ -1187,8 +1196,10 @@ validation-kappa-transforms:
     python3 validation/scripts/generate_kappa_transforms_truth_recovery.py .
     python3 validation/scripts/verify_kappa_transforms_truth_recovery.py .
 
+# The adapter's own tests only: run from the repository root, bare `pytest` takes that root as its rootdir,
+# ignores the adapter's `testpaths` and collects every `test_*.py` under validation/scripts too.
 adapter-check:
-    uv run --project adapters/pharmpy pytest -v
+    uv run --project adapters/pharmpy pytest -v adapters/pharmpy/tests
 
 adapter-commutability:
     uv run --project adapters/pharmpy python validation/scripts/verify_pharmpy_commutability.py

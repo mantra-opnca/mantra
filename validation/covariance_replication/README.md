@@ -86,7 +86,7 @@ untied control:
 <!-- tied:end -->
 
 <!-- tied-reading:start -->
-`ω(CL)` and `ω(Ka)` land on the same floating-point value, `0.06638388327135855` in both cells of the fitted `random_effects[0].covariance` matrix, because they are the same free coordinate, not two independently converged estimates that happen to agree. In the untied control the two variances converge to different numbers (0.0591 vs. 0.0780): that difference is what declaring `same` removes.
+`ω(CL)` and `ω(Ka)` land on the same floating-point value, `0.06638388327262376` in both cells of the fitted `random_effects[0].covariance` matrix, because they are the same free coordinate, not two independently converged estimates that happen to agree. In the untied control the two variances converge to different numbers (0.0591 vs. 0.0780): that difference is what declaring `same` removes.
 <!-- tied-reading:end -->
 
 ### Tied model: expected-information uncertainty at the fitted point
@@ -122,7 +122,7 @@ expected_block_product.uncertainty-request.json` produces `uncertainty_tied_at_t
 | Natural parameter | Value | Std. error | Derivation |
 |---|---:|---:|---|
 | `omega_variance[ETA_CL]` | 0.090000 | 0.013171 | independent |
-| `omega_variance[ETA_V]` | 0.160000 | 0.030727 | independent |
+| `omega_variance[ETA_V]` | 0.160000 | 0.030728 | independent |
 | `omega_covariance[ETA_V,ETA_CL]` | 0.000000 | 0.016132 | independent |
 | `omega_variance[ETA_KA]` | **0.090000** | **0.013171** | **tied_to(omega_variance[ETA_CL])** |
 | `omega_covariance[ETA_KA,ETA_CL]` | 0.000000 | 0.000000 | fixed_zero |

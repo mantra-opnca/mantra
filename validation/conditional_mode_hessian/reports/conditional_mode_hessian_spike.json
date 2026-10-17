@@ -26,9 +26,9 @@
       ],
       "stationary_points": [
         {
-          "eta": 3.007425312984923,
-          "gradient": 2.5764279598661233e-11,
-          "hessian": 6261.050997201237,
+          "eta": 3.0074253130385324,
+          "gradient": 1.4807710613240488e-11,
+          "hessian": 6261.05093916845,
           "classification": "minimum"
         }
       ],
@@ -53,9 +53,9 @@
       ],
       "stationary_points": [
         {
-          "eta": 1.3322584005382976,
-          "gradient": 1.8474111129762605e-12,
-          "hessian": 273.0586922176725,
+          "eta": 1.3322584023928017,
+          "gradient": -4.263256414560601e-14,
+          "hessian": 273.0586919626468,
           "classification": "minimum"
         }
       ],
@@ -74,9 +74,9 @@
       ],
       "stationary_points": [
         {
-          "eta": 3.007425312984923,
-          "gradient": 2.5764279598661233e-11,
-          "hessian": 6261.050997201237,
+          "eta": 3.007425311228615,
+          "gradient": -6.0680349633912556e-12,
+          "hessian": 6261.050664320011,
           "classification": "minimum"
         }
       ],
@@ -96,9 +96,9 @@
       ],
       "stationary_points": [
         {
-          "eta": 0.035049084009425246,
-          "gradient": 8.40771896548631e-13,
-          "hessian": 323.44299534063157,
+          "eta": 0.035049081586517594,
+          "gradient": -3.774758283725532e-15,
+          "hessian": 323.44300208046974,
           "classification": "minimum"
         }
       ],
@@ -108,23 +108,23 @@
   "fd_cross_checks": [
     {
       "eta": 0.0,
-      "analytic_gradient": -7965.390219385993,
-      "fd_gradient": -7965.390394174392,
-      "gradient_abs_diff": 0.00017478839890827658,
-      "analytic_hessian": 8494.894057790136,
-      "fd_hessian": 8494.782196066808,
-      "hessian_abs_diff": 0.11186172332782007,
-      "hessian_rel_diff": 0.000013168112817750645
+      "analytic_gradient": -7965.3903003553705,
+      "fd_gradient": -7965.390369972738,
+      "gradient_abs_diff": 0.00006961736744415248,
+      "analytic_hessian": 8494.893418406147,
+      "fd_hessian": 8494.86532388255,
+      "hessian_abs_diff": 0.028094523597246734,
+      "hessian_rel_diff": 3.3072249660453027e-6
     },
     {
-      "eta": 3.007425312984923,
-      "analytic_gradient": 2.5764279598661233e-11,
-      "fd_gradient": -0.0025527984226610275,
-      "gradient_abs_diff": 0.002552798448425307,
-      "analytic_hessian": 6261.050997201237,
-      "fd_hessian": 6260.942732289874,
-      "hessian_abs_diff": 0.10826491136322147,
-      "hessian_rel_diff": 0.000017291811137078607
+      "eta": 3.0074253130385324,
+      "analytic_gradient": 1.4807710613240488e-11,
+      "fd_gradient": -0.002553413863592346,
+      "gradient_abs_diff": 0.0025534138784000567,
+      "analytic_hessian": 6261.05093916845,
+      "fd_hessian": 6260.94691254914,
+      "hessian_abs_diff": 0.10402661931038892,
+      "hessian_rel_diff": 0.00001661488148253351
     }
   ],
   "search_outcomes": [
@@ -133,180 +133,180 @@
       "seed": -1.0,
       "ok": true,
       "converged": true,
-      "landing_eta": 3.0074253125634085,
-      "gradient_norm": 2.638919852415711e-6,
+      "landing_eta": 3.0074253130273405,
+      "gradient_norm": 6.998667423374627e-8,
       "error_kind": null,
       "message": null,
-      "nearest_stationary_point": 3.007425312984923,
-      "nearest_stationary_point_distance": 4.2151437895654453e-10
+      "nearest_stationary_point": 3.0074253130385324,
+      "nearest_stationary_point_distance": 1.1191936266641278e-11
     },
     {
       "optimizer": "damped_newton",
       "seed": -0.5,
       "ok": true,
       "converged": true,
-      "landing_eta": 3.007425312984542,
-      "gradient_norm": 2.2354527118295664e-9,
+      "landing_eta": 3.0074253130381807,
+      "gradient_norm": 2.2155877132945534e-9,
       "error_kind": null,
       "message": null,
-      "nearest_stationary_point": 3.007425312984923,
-      "nearest_stationary_point_distance": 3.810285420513537e-13
+      "nearest_stationary_point": 3.0074253130385324,
+      "nearest_stationary_point_distance": 3.517186542012496e-13
     },
     {
       "optimizer": "damped_newton",
       "seed": 0.0,
       "ok": true,
       "converged": true,
-      "landing_eta": 3.007425312885186,
-      "gradient_norm": 6.242707115688972e-7,
+      "landing_eta": 3.007425313029799,
+      "gradient_norm": 5.4633444435125966e-8,
       "error_kind": null,
       "message": null,
-      "nearest_stationary_point": 3.007425312984923,
-      "nearest_stationary_point_distance": 9.973666337259601e-11
+      "nearest_stationary_point": 3.0074253130385324,
+      "nearest_stationary_point_distance": 8.733458400911331e-12
     },
     {
       "optimizer": "damped_newton",
       "seed": 0.5,
       "ok": true,
       "converged": true,
-      "landing_eta": 3.007425312617744,
-      "gradient_norm": 2.298995852356711e-6,
+      "landing_eta": 3.00742531303807,
+      "gradient_norm": 2.8544988595058385e-9,
       "error_kind": null,
       "message": null,
-      "nearest_stationary_point": 3.007425312984923,
-      "nearest_stationary_point_distance": 3.671787318637598e-10
+      "nearest_stationary_point": 3.0074253130385324,
+      "nearest_stationary_point_distance": 4.622968674539152e-13
     },
     {
       "optimizer": "damped_newton",
       "seed": 1.0,
       "ok": true,
       "converged": true,
-      "landing_eta": 3.007425312906468,
-      "gradient_norm": 4.910181132800062e-7,
+      "landing_eta": 3.0074253129601014,
+      "gradient_norm": 4.909549833342908e-7,
       "error_kind": null,
       "message": null,
-      "nearest_stationary_point": 3.007425312984923,
-      "nearest_stationary_point_distance": 7.845502025816131e-11
+      "nearest_stationary_point": 3.0074253130385324,
+      "nearest_stationary_point_distance": 7.843103944082941e-11
     },
     {
       "optimizer": "fisher_scoring",
       "seed": -1.0,
       "ok": true,
-      "converged": false,
-      "landing_eta": 3.0074253700171694,
-      "gradient_norm": 0.0003570816864311155,
+      "converged": true,
+      "landing_eta": 3.007425313738884,
+      "gradient_norm": 4.385009333418566e-6,
       "error_kind": null,
       "message": null,
-      "nearest_stationary_point": 3.007425312984923,
-      "nearest_stationary_point_distance": 5.703224648101468e-8
+      "nearest_stationary_point": 3.0074253130385324,
+      "nearest_stationary_point_distance": 7.00351776572461e-10
     },
     {
       "optimizer": "fisher_scoring",
       "seed": -0.5,
       "ok": true,
-      "converged": false,
-      "landing_eta": 3.007425353608355,
-      "gradient_norm": 0.00025434560210157997,
+      "converged": true,
+      "landing_eta": 3.007425314183825,
+      "gradient_norm": 7.170807219125663e-6,
       "error_kind": null,
       "message": null,
-      "nearest_stationary_point": 3.007425312984923,
-      "nearest_stationary_point_distance": 4.062343217370312e-8
+      "nearest_stationary_point": 3.0074253130385324,
+      "nearest_stationary_point_distance": 1.145292749527016e-9
     },
     {
       "optimizer": "fisher_scoring",
       "seed": 0.0,
       "ok": true,
-      "converged": false,
-      "landing_eta": 3.0074253700171694,
-      "gradient_norm": 0.0003570816864311155,
+      "converged": true,
+      "landing_eta": 3.0074253137388833,
+      "gradient_norm": 4.384983247618379e-6,
       "error_kind": null,
       "message": null,
-      "nearest_stationary_point": 3.007425312984923,
-      "nearest_stationary_point_distance": 5.703224648101468e-8
+      "nearest_stationary_point": 3.0074253130385324,
+      "nearest_stationary_point_distance": 7.003508883940412e-10
     },
     {
       "optimizer": "fisher_scoring",
       "seed": 0.5,
       "ok": true,
-      "converged": false,
-      "landing_eta": 3.0074253741837214,
-      "gradient_norm": 0.00038316852156583536,
+      "converged": true,
+      "landing_eta": 3.00742531364311,
+      "gradient_norm": 3.7853095591344754e-6,
       "error_kind": null,
       "message": null,
-      "nearest_stationary_point": 3.007425312984923,
-      "nearest_stationary_point_distance": 6.119879847332754e-8
+      "nearest_stationary_point": 3.0074253130385324,
+      "nearest_stationary_point_distance": 6.04577721219357e-10
     },
     {
       "optimizer": "fisher_scoring",
       "seed": 1.0,
       "ok": true,
-      "converged": false,
-      "landing_eta": 3.0074253903610173,
-      "gradient_norm": 0.00048445505133543065,
+      "converged": true,
+      "landing_eta": 3.0074253158094595,
+      "gradient_norm": 0.000017348869949529444,
       "error_kind": null,
       "message": null,
-      "nearest_stationary_point": 3.007425312984923,
-      "nearest_stationary_point_distance": 7.737609442060034e-8
+      "nearest_stationary_point": 3.0074253130385324,
+      "nearest_stationary_point_distance": 2.7709270433717847e-9
     },
     {
       "optimizer": "trust_region",
       "seed": -1.0,
       "ok": true,
-      "converged": false,
-      "landing_eta": 3.0074202042750335,
-      "gradient_norm": 0.03198810071552316,
+      "converged": true,
+      "landing_eta": 3.0074209651673733,
+      "gradient_norm": 0.027223842348904626,
       "error_kind": null,
       "message": null,
-      "nearest_stationary_point": 3.007425312984923,
-      "nearest_stationary_point_distance": 5.10870988934542e-6
+      "nearest_stationary_point": 3.0074253130385324,
+      "nearest_stationary_point_distance": 4.347871159104955e-6
     },
     {
       "optimizer": "trust_region",
       "seed": -0.5,
       "ok": true,
-      "converged": false,
-      "landing_eta": 3.0074008424432366,
-      "gradient_norm": 0.1532619036267846,
+      "converged": true,
+      "landing_eta": 3.007425182497937,
+      "gradient_norm": 0.0008173227529884031,
       "error_kind": null,
       "message": null,
-      "nearest_stationary_point": 3.007425312984923,
-      "nearest_stationary_point_distance": 0.00002447054168630558
+      "nearest_stationary_point": 3.0074253130385324,
+      "nearest_stationary_point_distance": 1.305405952223282e-7
     },
     {
       "optimizer": "trust_region",
       "seed": 0.0,
       "ok": true,
-      "converged": false,
-      "landing_eta": 3.0074202042750335,
-      "gradient_norm": 0.03198810071552316,
+      "converged": true,
+      "landing_eta": 3.007380567951271,
+      "gradient_norm": 0.28032032734051526,
       "error_kind": null,
       "message": null,
-      "nearest_stationary_point": 3.007425312984923,
-      "nearest_stationary_point_distance": 5.10870988934542e-6
+      "nearest_stationary_point": 3.0074253130385324,
+      "nearest_stationary_point_distance": 0.000044745087261599537
     },
     {
       "optimizer": "trust_region",
       "seed": 0.5,
       "ok": true,
-      "converged": false,
-      "landing_eta": 3.0074228961880927,
-      "gradient_norm": 0.015132182524268956,
+      "converged": true,
+      "landing_eta": 3.007407568991704,
+      "gradient_norm": 0.11112299058799735,
       "error_kind": null,
       "message": null,
-      "nearest_stationary_point": 3.007425312984923,
-      "nearest_stationary_point_distance": 2.4167968302180043e-6
+      "nearest_stationary_point": 3.0074253130385324,
+      "nearest_stationary_point_distance": 0.000017744046828305216
     },
     {
       "optimizer": "trust_region",
       "seed": 1.0,
       "ok": true,
-      "converged": false,
-      "landing_eta": 3.007386269887346,
-      "gradient_norm": 0.24457956131537628,
+      "converged": true,
+      "landing_eta": 3.007422896254623,
+      "gradient_norm": 0.01513210188330838,
       "error_kind": null,
       "message": null,
-      "nearest_stationary_point": 3.007425312984923,
-      "nearest_stationary_point_distance": 0.00003904309757674085
+      "nearest_stationary_point": 3.0074253130385324,
+      "nearest_stationary_point_distance": 2.4167839094424437e-6
     }
   ]
 }

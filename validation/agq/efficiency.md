@@ -7,21 +7,21 @@ the committed reports, and the sources differ in fixture, subject count and q, s
 
 ## Findings (computed)
 
-- Parallel efficiency of the gradient (q = 2, 24 subjects) at 4 / 8 threads: n = 3: 88% / 78%; n = 5: 93% / 82%; n = 9: 93% / 86%; n = 15: 96% / 88%. Efficiency rises with n (more work per subject task) and with the subject count, and the same holds for the value and the observed Hessian (the Hessian, the most work per task, scales best).
-- It is not a function of total work alone: at 8 threads the gradient reaches 89% with 96 subjects at n = 5 (2400 node evaluations), 86% with 24 subjects at n = 9 (1944) and 88% with 24 subjects at n = 15 (5400); 88% with 96 subjects at n = 9. Subjects are the unit of parallelism (24 subjects is 3 per thread at 8 threads), so the subject count matters beyond the work it carries.
-- The fitted Amdahl serial fraction of the gradient falls from 0.047 at n = 3 to 0.025 at n = 15 (24 subjects).
-- A pool per call was a large part of the lost efficiency, and the earlier reading of this report was wrong about it. Building an idle 8-thread pool costs 0.10 ms, which is 0.2% of a one-thread gradient at n = 3, and that was taken to rule the pool out. With the pool kept by its caller (issue #17) the same 8-thread gradient takes 7.2 ms instead of 11.7 ms: efficiency 50% -> 78% at n = 3, 68% -> 86% at n = 9, bitwise unchanged, with one-thread times within a few percent. The saving is tens of times the idle build cost, so a pool per call cost more than building it; running the workload on threads that had only just started is a candidate, and was not isolated.
-- What is left is partly the unit of work. Assigning whole subjects to 8 threads as evenly as their own gradient times allow reaches 97% at n = 3 (24 subjects), against 78% measured; the table in section 0 gives that ceiling for every cell. The gap between the ceiling and 100% is what a finer unit (quadrature nodes) could recover; the gap between measured and the ceiling is not explained by granularity and was not isolated here.
+- Parallel efficiency of the gradient (q = 2, 24 subjects) at 4 / 8 threads: n = 3: 87% / 73%; n = 5: 92% / 81%; n = 9: 91% / 85%; n = 15: 93% / 85%. Efficiency rises with n (more work per subject task) and with the subject count, and the same holds for the value and the observed Hessian (the Hessian, the most work per task, scales best).
+- It is not a function of total work alone: at 8 threads the gradient reaches 87% with 96 subjects at n = 5 (2400 node evaluations), 85% with 24 subjects at n = 9 (1944) and 85% with 24 subjects at n = 15 (5400); 88% with 96 subjects at n = 9. Subjects are the unit of parallelism (24 subjects is 3 per thread at 8 threads), so the subject count matters beyond the work it carries.
+- The fitted Amdahl serial fraction of the gradient falls from 0.054 at n = 3 to 0.035 at n = 15 (24 subjects).
+- A pool per call was a large part of the lost efficiency, and the earlier reading of this report was wrong about it. Building an idle 8-thread pool costs 0.11 ms, which is 0.3% of a one-thread gradient at n = 3, and that was taken to rule the pool out. With the pool kept by its caller (issue #17) the same 8-thread gradient takes 5.7 ms instead of 11.7 ms: efficiency 50% -> 73% at n = 3, 68% -> 85% at n = 9, bitwise unchanged, with one-thread times within a few percent. The saving is tens of times the idle build cost, so a pool per call cost more than building it; running the workload on threads that had only just started is a candidate, and was not isolated.
+- What is left is partly the unit of work. Assigning whole subjects to 8 threads as evenly as their own gradient times allow reaches 95% at n = 3 (24 subjects), against 73% measured; the table in section 0 gives that ceiling for every cell. The gap between the ceiling and 100% is what a finer unit (quadrature nodes) could recover; the gap between measured and the ceiling is not explained by granularity and was not isolated here.
 - The machine has 14 logical cores (10 performance, 4 efficiency): past 10 threads the added cores are slower, so the 14-thread rows measure that asymmetry as well as the algorithm. Every objective, gradient and Hessian in the grid is bitwise equal to its one-thread result (all 50 cells), and so is every complete fit (all 24).
-- At the fit level `rtr` at n = 9 reaches 6.7x on 8 threads (83%) against 5.9x at n = 3; `lbfgs` (gradient only, first-order node blocks) at n = 9 reaches 6.9x.
-- The cost is affine in the node count: gradient seconds = 36.0 ms + 50.1 us per node evaluation (R^2 = 0.9999, q = 2, 24 subjects). The fixed part (mode search and its jets, paid at every n) is 77% of the gradient at n = 3, 54% at n = 5, 27% at n = 9 and 12% at n = 15: up to about n = 5 half or more of the time is the mode work, beyond it the node count dominates.
-- A node costs 104 us in the observed Hessian against 50 us in the gradient (second-order against first-order node blocks), so observed Hessian / gradient grows with n, from 1.73 at n = 3 to 2.03 at n = 15, toward the per-node ratio of 2.09. `rtr` pays the Hessian every iteration, so it does not benefit from first-order node blocks and its fit-cost multiple is 2.4x at n = 5 and 5.3x at n = 9.
+- At the fit level `rtr` at n = 9 reaches 5.9x on 8 threads (73%) against 5.0x at n = 3; `lbfgs` (gradient only, first-order node blocks) at n = 9 reaches 6.9x.
+- The cost is affine in the node count: gradient seconds = 20.0 ms + 55.1 us per node evaluation (R^2 = 0.9999, q = 2, 24 subjects). The fixed part (mode search and its jets, paid at every n) is 63% of the gradient at n = 3, 38% at n = 5, 16% at n = 9 and 6% at n = 15: up to about n = 5 half or more of the time is the mode work, beyond it the node count dominates.
+- A node costs 27 us in the observed Hessian against 55 us in the gradient (second-order against first-order node blocks), so observed Hessian / gradient grows with n, from 1.11 at n = 3 to 0.56 at n = 15, toward the per-node ratio of 0.49. `rtr` pays the Hessian every iteration, so it does not benefit from first-order node blocks and its fit-cost multiple is 2.4x at n = 5 and 5.5x at n = 9.
 - Accuracy is regime-dependent, not just n-dependent: a worst-subject error below 1e-2 nats needs n <= 5 in 7 of 9 fixture-regime cells and is not reached by n = 9 in 1 (warfarin_laplace weak_data). The cells that need more than n = 5 are all `weak_data` ones: warfarin_laplace weak_data, mm_oral_ode weak_data.
 - one random effect (q = 1): the worst-subject error falls as nodes^-4.83 from n = 3 (log-log slope); smallest n holding the error below 1e-2 / 1e-3 / 1e-4 nats: 3 / 9 / 9.
 - two random effects, dense Omega (q = 2): the worst-subject error falls as nodes^-1.34 from n = 3 (log-log slope); smallest n holding the error below 1e-2 / 1e-3 / 1e-4 nats: 5 / 15 / None.
-- The tensor grid pays n^q for the same tolerance: holding the worst-subject error below 1e-2 nats takes n = 3 (3 nodes per subject) at q = 1 and n = 5 (25 nodes per subject) at q = 2 on these fixtures, and the measured q = 3 gradient at n = 5 is 3.1x the q = 2 one.
-- weak_sparse: omega^2 coverage 79.2% -> 89.2% (n = 5, 2.4x) -> 90.5% (n = 9, 5.3x); omega^2 bias -22.7% -> -8.4% -> -3.5%; RMSE 0.385 -> 0.364 -> 0.394.
-- near_gaussian_control: omega^2 coverage 89.8% -> 89.8% (n = 5, 2.4x) -> 89.8% (n = 9, 5.3x); omega^2 bias -2.9% -> -2.9% -> -2.9%; RMSE 0.252 -> 0.252 -> 0.252.
+- The tensor grid pays n^q for the same tolerance: holding the worst-subject error below 1e-2 nats takes n = 3 (3 nodes per subject) at q = 1 and n = 5 (25 nodes per subject) at q = 2 on these fixtures, and the measured q = 3 gradient at n = 5 is 3.7x the q = 2 one.
+- weak_sparse: omega^2 coverage 79.2% -> 89.2% (n = 5, 2.4x) -> 90.5% (n = 9, 5.5x); omega^2 bias -22.7% -> -8.4% -> -3.5%; RMSE 0.385 -> 0.364 -> 0.394.
+- near_gaussian_control: omega^2 coverage 89.8% -> 89.8% (n = 5, 2.4x) -> 89.8% (n = 9, 5.5x); omega^2 bias -2.9% -> -2.9% -> -2.9%; RMSE 0.252 -> 0.252 -> 0.252.
 
 ## 0. Parallel efficiency against n
 
@@ -33,36 +33,36 @@ Amdahl serial fraction is solved from each speed-up and averaged. Cells vary the
 
 | cell | n | operation | one thread (s) | speed-up at 2 (efficiency) | speed-up at 4 (efficiency) | speed-up at 8 (efficiency) | speed-up at 14 (efficiency) | Amdahl serial fraction |
 |---|---|---|---|---|---|---|---|---|
-| q=2 matrix_exponential, 24 subjects | 3 | value | 0.034 | 1.95 (97%) | 3.59 (90%) | 6.16 (77%) | 7.87 (56%) | 0.042 |
-| q=2 matrix_exponential, 24 subjects | 3 | gradient | 0.045 | 1.91 (95%) | 3.50 (88%) | 6.21 (78%) | 8.32 (59%) | 0.047 |
-| q=2 matrix_exponential, 24 subjects | 3 | observed Hessian | 0.078 | 1.91 (95%) | 3.54 (89%) | 6.40 (80%) | 8.04 (57%) | 0.046 |
-| q=2 matrix_exponential, 24 subjects | 5 | value | 0.052 | 1.84 (92%) | 3.63 (91%) | 6.51 (81%) | 7.69 (55%) | 0.055 |
-| q=2 matrix_exponential, 24 subjects | 5 | gradient | 0.064 | 1.94 (97%) | 3.72 (93%) | 6.57 (82%) | 8.70 (62%) | 0.034 |
-| q=2 matrix_exponential, 24 subjects | 5 | observed Hessian | 0.122 | 1.94 (97%) | 3.74 (93%) | 6.60 (83%) | 8.73 (62%) | 0.032 |
-| q=2 matrix_exponential, 24 subjects | 9 | value | 0.120 | 1.93 (96%) | 3.76 (94%) | 6.94 (87%) | 9.31 (67%) | 0.030 |
-| q=2 matrix_exponential, 24 subjects | 9 | gradient | 0.132 | 1.94 (97%) | 3.72 (93%) | 6.92 (86%) | 9.21 (66%) | 0.030 |
-| q=2 matrix_exponential, 24 subjects | 9 | observed Hessian | 0.261 | 1.95 (97%) | 3.68 (92%) | 6.54 (82%) | 8.02 (57%) | 0.037 |
-| q=2 matrix_exponential, 24 subjects | 15 | value | 0.292 | 1.94 (97%) | 3.79 (95%) | 7.16 (89%) | 8.60 (61%) | 0.029 |
-| q=2 matrix_exponential, 24 subjects | 15 | gradient | 0.303 | 1.95 (98%) | 3.86 (96%) | 7.05 (88%) | 8.76 (63%) | 0.025 |
-| q=2 matrix_exponential, 24 subjects | 15 | observed Hessian | 0.622 | 1.93 (96%) | 3.73 (93%) | 6.72 (84%) | 8.60 (61%) | 0.034 |
-| q=2 matrix_exponential, 96 subjects | 5 | value | 0.219 | 1.97 (98%) | 3.80 (95%) | 7.26 (91%) | 9.61 (69%) | 0.021 |
-| q=2 matrix_exponential, 96 subjects | 5 | gradient | 0.265 | 1.95 (97%) | 3.79 (95%) | 7.08 (89%) | 9.63 (69%) | 0.025 |
-| q=2 matrix_exponential, 96 subjects | 5 | observed Hessian | 0.493 | 1.96 (98%) | 3.73 (93%) | 6.96 (87%) | 9.43 (67%) | 0.026 |
-| q=2 matrix_exponential, 96 subjects | 9 | value | 0.487 | 1.93 (97%) | 3.81 (95%) | 7.26 (91%) | 9.96 (71%) | 0.025 |
-| q=2 matrix_exponential, 96 subjects | 9 | gradient | 0.532 | 1.93 (97%) | 3.83 (96%) | 7.01 (88%) | 9.74 (70%) | 0.026 |
-| q=2 matrix_exponential, 96 subjects | 9 | observed Hessian | 1.070 | 1.98 (99%) | 3.78 (95%) | 6.91 (86%) | 9.32 (67%) | 0.023 |
-| q=3 matrix_exponential, 24 subjects | 3 | value | 0.065 | 1.89 (95%) | 3.55 (89%) | 6.74 (84%) | 8.38 (60%) | 0.044 |
-| q=3 matrix_exponential, 24 subjects | 3 | gradient | 0.085 | 1.96 (98%) | 3.58 (90%) | 6.48 (81%) | 9.06 (65%) | 0.033 |
-| q=3 matrix_exponential, 24 subjects | 3 | observed Hessian | 0.189 | 1.95 (98%) | 3.59 (90%) | 6.39 (80%) | 8.04 (57%) | 0.039 |
-| q=3 matrix_exponential, 24 subjects | 5 | value | 0.192 | 1.93 (96%) | 3.74 (94%) | 7.13 (89%) | 9.27 (66%) | 0.030 |
-| q=3 matrix_exponential, 24 subjects | 5 | gradient | 0.210 | 1.97 (99%) | 3.77 (94%) | 7.12 (89%) | 8.71 (62%) | 0.024 |
-| q=3 matrix_exponential, 24 subjects | 5 | observed Hessian | 0.505 | 1.93 (96%) | 3.60 (90%) | 5.79 (72%) | 7.65 (55%) | 0.048 |
-| q=2 generic_ode, 24 subjects | 5 | value | 0.096 | 1.84 (92%) | 3.51 (88%) | 6.00 (75%) | 7.86 (56%) | 0.060 |
-| q=2 generic_ode, 24 subjects | 5 | gradient | 0.234 | 1.89 (95%) | 3.61 (90%) | 6.40 (80%) | 8.09 (58%) | 0.047 |
-| q=2 generic_ode, 24 subjects | 5 | observed Hessian | 0.339 | 1.90 (95%) | 3.52 (88%) | 6.51 (81%) | 8.48 (61%) | 0.045 |
-| q=2 generic_ode, 24 subjects | 9 | value | 0.228 | 1.87 (94%) | 3.57 (89%) | 6.16 (77%) | 8.29 (59%) | 0.051 |
-| q=2 generic_ode, 24 subjects | 9 | gradient | 0.603 | 1.88 (94%) | 3.63 (91%) | 6.39 (80%) | 8.79 (63%) | 0.045 |
-| q=2 generic_ode, 24 subjects | 9 | observed Hessian | 0.831 | 1.89 (95%) | 3.52 (88%) | 6.32 (79%) | 8.57 (61%) | 0.047 |
+| q=2 matrix_exponential, 24 subjects | 3 | value | 0.023 | 1.85 (93%) | 3.51 (88%) | 5.71 (71%) | 7.21 (51%) | 0.064 |
+| q=2 matrix_exponential, 24 subjects | 3 | gradient | 0.033 | 1.92 (96%) | 3.48 (87%) | 5.82 (73%) | 7.39 (53%) | 0.054 |
+| q=2 matrix_exponential, 24 subjects | 3 | observed Hessian | 0.037 | 1.84 (92%) | 3.28 (82%) | 5.56 (70%) | 6.75 (48%) | 0.076 |
+| q=2 matrix_exponential, 24 subjects | 5 | value | 0.043 | 1.93 (96%) | 3.54 (89%) | 6.49 (81%) | 7.84 (56%) | 0.043 |
+| q=2 matrix_exponential, 24 subjects | 5 | gradient | 0.056 | 1.96 (98%) | 3.69 (92%) | 6.51 (81%) | 8.88 (63%) | 0.031 |
+| q=2 matrix_exponential, 24 subjects | 5 | observed Hessian | 0.048 | 1.87 (94%) | 3.28 (82%) | 5.24 (66%) | 6.86 (49%) | 0.074 |
+| q=2 matrix_exponential, 24 subjects | 9 | value | 0.107 | 1.86 (93%) | 3.56 (89%) | 6.69 (84%) | 8.32 (59%) | 0.049 |
+| q=2 matrix_exponential, 24 subjects | 9 | gradient | 0.124 | 1.88 (94%) | 3.64 (91%) | 6.78 (85%) | 8.73 (62%) | 0.042 |
+| q=2 matrix_exponential, 24 subjects | 9 | observed Hessian | 0.085 | 1.84 (92%) | 3.27 (82%) | 5.10 (64%) | 6.18 (44%) | 0.085 |
+| q=2 matrix_exponential, 24 subjects | 15 | value | 0.278 | 1.97 (98%) | 3.76 (94%) | 6.86 (86%) | 8.86 (63%) | 0.027 |
+| q=2 matrix_exponential, 24 subjects | 15 | gradient | 0.306 | 1.91 (96%) | 3.73 (93%) | 6.82 (85%) | 8.65 (62%) | 0.035 |
+| q=2 matrix_exponential, 24 subjects | 15 | observed Hessian | 0.179 | 1.77 (89%) | 3.13 (78%) | 4.79 (60%) | 5.67 (41%) | 0.107 |
+| q=2 matrix_exponential, 96 subjects | 5 | value | 0.175 | 1.93 (97%) | 3.71 (93%) | 7.11 (89%) | 9.46 (68%) | 0.029 |
+| q=2 matrix_exponential, 96 subjects | 5 | gradient | 0.224 | 1.96 (98%) | 3.77 (94%) | 7.00 (87%) | 9.55 (68%) | 0.024 |
+| q=2 matrix_exponential, 96 subjects | 5 | observed Hessian | 0.196 | 1.89 (94%) | 3.49 (87%) | 6.02 (75%) | 7.78 (56%) | 0.054 |
+| q=2 matrix_exponential, 96 subjects | 9 | value | 0.446 | 1.93 (97%) | 3.77 (94%) | 7.09 (89%) | 9.53 (68%) | 0.027 |
+| q=2 matrix_exponential, 96 subjects | 9 | gradient | 0.509 | 1.96 (98%) | 3.75 (94%) | 7.05 (88%) | 9.58 (68%) | 0.025 |
+| q=2 matrix_exponential, 96 subjects | 9 | observed Hessian | 0.347 | 1.84 (92%) | 3.32 (83%) | 5.50 (69%) | 6.92 (49%) | 0.075 |
+| q=3 matrix_exponential, 24 subjects | 3 | value | 0.051 | 1.86 (93%) | 3.53 (88%) | 6.34 (79%) | 7.79 (56%) | 0.054 |
+| q=3 matrix_exponential, 24 subjects | 3 | gradient | 0.069 | 1.84 (92%) | 3.45 (86%) | 6.44 (80%) | 8.21 (59%) | 0.057 |
+| q=3 matrix_exponential, 24 subjects | 3 | observed Hessian | 0.083 | 1.71 (85%) | 3.26 (81%) | 5.67 (71%) | 6.92 (49%) | 0.097 |
+| q=3 matrix_exponential, 24 subjects | 5 | value | 0.179 | 1.91 (96%) | 3.77 (94%) | 6.90 (86%) | 9.17 (65%) | 0.032 |
+| q=3 matrix_exponential, 24 subjects | 5 | gradient | 0.207 | 1.97 (99%) | 3.80 (95%) | 7.08 (89%) | 8.45 (60%) | 0.025 |
+| q=3 matrix_exponential, 24 subjects | 5 | observed Hessian | 0.198 | 1.80 (90%) | 3.22 (81%) | 5.58 (70%) | 6.66 (48%) | 0.084 |
+| q=2 generic_ode, 24 subjects | 5 | value | 0.043 | 1.87 (93%) | 3.56 (89%) | 6.35 (79%) | 7.91 (56%) | 0.052 |
+| q=2 generic_ode, 24 subjects | 5 | gradient | 0.055 | 1.92 (96%) | 3.58 (90%) | 6.48 (81%) | 8.28 (59%) | 0.042 |
+| q=2 generic_ode, 24 subjects | 5 | observed Hessian | 0.049 | 1.92 (96%) | 3.42 (85%) | 5.72 (71%) | 6.91 (49%) | 0.058 |
+| q=2 generic_ode, 24 subjects | 9 | value | 0.109 | 1.89 (94%) | 3.64 (91%) | 6.80 (85%) | 8.63 (62%) | 0.041 |
+| q=2 generic_ode, 24 subjects | 9 | gradient | 0.128 | 1.92 (96%) | 3.73 (93%) | 7.02 (88%) | 8.99 (64%) | 0.031 |
+| q=2 generic_ode, 24 subjects | 9 | observed Hessian | 0.087 | 1.86 (93%) | 3.35 (84%) | 5.27 (66%) | 6.71 (48%) | 0.074 |
 
 What building a pool costs. A calling thread pays it once per thread request and keeps the pool (issue #17); before that, every call paid it and ran on the new threads:
 
@@ -70,47 +70,47 @@ What building a pool costs. A calling thread pays it once per thread request and
 |---|---|
 | 1 | 0.02 ms |
 | 2 | 0.02 ms |
-| 4 | 0.04 ms |
-| 8 | 0.10 ms |
-| 14 | 0.22 ms |
+| 4 | 0.05 ms |
+| 8 | 0.11 ms |
+| 14 | 0.20 ms |
 
 Before and after that change, same machine and grid (`agq_parallel_scaling_before_execution_layer.json` against `agq_parallel_scaling.json`), exact gradient. The ceiling column
 is the best that one task per subject can do: each subject's own one-thread gradient time, assigned longest-first to the least-loaded thread.
 
 | cell | n | 8 threads before (ms) | 8 threads after (ms) | efficiency at 4 before | after | whole-subject ceiling | efficiency at 8 before | after | whole-subject ceiling |
 |---|---|---|---|---|---|---|---|---|---|
-| q=2 matrix_exponential, 24 subjects | 3 | 11.7 | 7.2 | 72% | 88% | 99% | 50% | 78% | 97% |
-| q=2 matrix_exponential, 24 subjects | 5 | 14.5 | 9.8 | 79% | 93% | 100% | 58% | 82% | 99% |
-| q=2 matrix_exponential, 24 subjects | 9 | 24.9 | 19.0 | 87% | 93% | 99% | 68% | 86% | 98% |
-| q=2 matrix_exponential, 24 subjects | 15 | 49.1 | 43.0 | 90% | 96% | 100% | 78% | 88% | 99% |
-| q=2 matrix_exponential, 96 subjects | 5 | 42.3 | 37.4 | 89% | 95% | 100% | 80% | 89% | 100% |
-| q=2 matrix_exponential, 96 subjects | 9 | 80.4 | 76.0 | 93% | 96% | 100% | 84% | 88% | 100% |
-| q=3 matrix_exponential, 24 subjects | 3 | 17.1 | 13.2 | 80% | 90% | 100% | 63% | 81% | 99% |
-| q=3 matrix_exponential, 24 subjects | 5 | 35.4 | 29.5 | 88% | 94% | 100% | 75% | 89% | 100% |
-| q=2 generic_ode, 24 subjects | 5 | 40.3 | 36.6 | 89% | 90% | 99% | 75% | 80% | 95% |
-| q=2 generic_ode, 24 subjects | 9 | 99.6 | 94.3 | 90% | 91% | 100% | 78% | 80% | 97% |
+| q=2 matrix_exponential, 24 subjects | 3 | 11.7 | 5.7 | 72% | 87% | 98% | 50% | 73% | 95% |
+| q=2 matrix_exponential, 24 subjects | 5 | 14.5 | 8.5 | 79% | 92% | 99% | 58% | 81% | 97% |
+| q=2 matrix_exponential, 24 subjects | 9 | 24.9 | 18.3 | 87% | 91% | 100% | 68% | 85% | 98% |
+| q=2 matrix_exponential, 24 subjects | 15 | 49.1 | 44.9 | 90% | 93% | 100% | 78% | 85% | 99% |
+| q=2 matrix_exponential, 96 subjects | 5 | 42.3 | 32.1 | 89% | 94% | 100% | 80% | 87% | 100% |
+| q=2 matrix_exponential, 96 subjects | 9 | 80.4 | 72.2 | 93% | 94% | 100% | 84% | 88% | 100% |
+| q=3 matrix_exponential, 24 subjects | 3 | 17.1 | 10.7 | 80% | 86% | 100% | 63% | 80% | 100% |
+| q=3 matrix_exponential, 24 subjects | 5 | 35.4 | 29.2 | 88% | 95% | 100% | 75% | 89% | 99% |
+| q=2 generic_ode, 24 subjects | 5 | 40.3 | 8.5 | 89% | 90% | 99% | 75% | 81% | 98% |
+| q=2 generic_ode, 24 subjects | 9 | 99.6 | 18.3 | 90% | 93% | 100% | 78% | 88% | 100% |
 
 Complete fits, 8 threads:
 
 | optimizer | n | before (s) | after (s) | efficiency before | after |
 |---|---|---|---|---|---|
-| Rtr | 3 | 0.29 | 0.17 | 49% | 74% |
-| Rtr | 5 | 0.38 | 0.26 | 58% | 80% |
-| Rtr | 9 | 0.70 | 0.57 | 71% | 83% |
-| Lbfgs | 3 | 0.59 | 0.37 | 51% | 78% |
-| Lbfgs | 5 | 0.69 | 0.49 | 59% | 79% |
-| Lbfgs | 9 | 1.24 | 0.97 | 70% | 86% |
+| Rtr | 3 | 0.29 | 0.10 | 49% | 62% |
+| Rtr | 5 | 0.38 | 0.16 | 58% | 66% |
+| Rtr | 9 | 0.70 | 0.34 | 71% | 73% |
+| Lbfgs | 3 | 0.59 | 0.25 | 51% | 77% |
+| Lbfgs | 5 | 0.69 | 0.37 | 59% | 83% |
+| Lbfgs | 9 | 1.24 | 0.91 | 70% | 87% |
 
 Complete fits (q = 2, 24 subjects, same start, same iteration count at every thread count; `bitwise` equality of the final objective and iteration count with the one-thread fit is checked for every row):
 
 | optimizer | n | iterations | one thread (s) | speed-up at 2 (efficiency) | 4 | 8 | Amdahl serial fraction |
 |---|---|---|---|---|---|---|---|
-| Rtr | 3 | 9 | 1.02 | 1.94 (97%) | 3.51 (88%) | 5.91 (74%) | 0.044 |
-| Rtr | 5 | 9 | 1.66 | 1.89 (95%) | 3.63 (91%) | 6.41 (80%) | 0.042 |
-| Rtr | 9 | 9 | 3.79 | 1.93 (97%) | 3.69 (92%) | 6.68 (83%) | 0.030 |
-| Lbfgs | 3 | 20 | 2.28 | 1.91 (95%) | 3.57 (89%) | 6.21 (78%) | 0.043 |
-| Lbfgs | 5 | 19 | 3.08 | 1.93 (97%) | 3.61 (90%) | 6.32 (79%) | 0.036 |
-| Lbfgs | 9 | 19 | 6.71 | 1.94 (97%) | 3.68 (92%) | 6.92 (86%) | 0.027 |
+| Rtr | 3 | 9 | 0.51 | 1.80 (90%) | 3.22 (81%) | 4.99 (62%) | 0.092 |
+| Rtr | 5 | 9 | 0.85 | 1.85 (93%) | 3.36 (84%) | 5.32 (66%) | 0.072 |
+| Rtr | 9 | 9 | 1.97 | 1.88 (94%) | 3.41 (85%) | 5.86 (73%) | 0.058 |
+| Lbfgs | 3 | 20 | 1.52 | 1.90 (95%) | 3.51 (88%) | 6.16 (77%) | 0.047 |
+| Lbfgs | 5 | 19 | 2.46 | 1.91 (96%) | 3.67 (92%) | 6.62 (83%) | 0.035 |
+| Lbfgs | 9 | 19 | 6.30 | 1.93 (96%) | 3.72 (93%) | 6.94 (87%) | 0.028 |
 
 ## 1. What a node costs
 
@@ -118,38 +118,38 @@ Closed-form kernel, `q = 2`, two endpoints, 24 subjects x 6 observations, one th
 
 | n | node evaluations | value (s) | value / Laplace value | gradient (s) | observed Hessian (s) |
 |---|---|---|---|---|---|
-| 1 | 24 | 0.0246 | 1.00x | n/a | n/a |
-| 3 | 216 | 0.0362 | 1.47x | 0.0467 | 0.0806 |
-| 5 | 600 | 0.0550 | 2.23x | 0.0671 | 0.1228 |
-| 9 | 1944 | 0.1220 | 4.96x | 0.1319 | 0.2615 |
-| 15 | 5400 | 0.2923 | 11.88x | 0.3068 | 0.6230 |
+| 1 | 24 | 0.0147 | 1.00x | n/a | n/a |
+| 3 | 216 | 0.0233 | 1.59x | 0.0330 | 0.0367 |
+| 5 | 600 | 0.0422 | 2.88x | 0.0533 | 0.0480 |
+| 9 | 1944 | 0.1079 | 7.35x | 0.1250 | 0.0840 |
+| 15 | 5400 | 0.2769 | 18.87x | 0.3181 | 0.1773 |
 
 Affine cost model, least squares on `n >= 3` (`seconds = fixed + per_node x node evaluations`), and the share of the time that is fixed (the mode search and its jets, which every `n` pays):
 
 | quantity | fixed part | per node evaluation | R^2 | fixed share n=3 | n=5 | n=9 | n=15 |
 |---|---|---|---|---|---|---|---|
-| value | 25.6 ms | 49.4 us | 1.0000 | 71% | 46% | 21% | 9% |
-| gradient | 36.0 ms | 50.1 us | 0.9999 | 77% | 54% | 27% | 12% |
-| observed Hessian | 58.9 ms | 104.5 us | 1.0000 | 72% | 48% | 22% | 9% |
+| value | 12.8 ms | 48.9 us | 1.0000 | 55% | 30% | 12% | 5% |
+| gradient | 20.0 ms | 55.1 us | 0.9999 | 63% | 38% | 16% | 6% |
+| observed Hessian | 31.3 ms | 27.0 us | 1.0000 | 84% | 66% | 37% | 18% |
 
 Complete `rtr` fits (same start, same iteration count at every n):
 
 | n | wall (s) | fit-cost multiple | iterations | gradient evaluations |
 |---|---|---|---|---|
-| 1 | 0.72 | 1.00x | 9 | 10 |
-| 3 | 1.05 | 1.46x | 9 | 10 |
-| 5 | 1.70 | 2.37x | 9 | 10 |
-| 9 | 3.79 | 5.29x | 9 | 10 |
+| 1 | 0.35 | 1.00x | 9 | 10 |
+| 3 | 0.52 | 1.46x | 9 | 10 |
+| 5 | 0.84 | 2.38x | 9 | 10 |
+| 9 | 1.94 | 5.49x | 9 | 10 |
 
 Gradient and Hessian relative to the value at n = 5, by dimension and kernel (the axes of `agq_benchmark.json`):
 
 | axis | node evaluations | gradient / value | observed Hessian / value |
 |---|---|---|---|
-| q=1 | 120 | 1.35x | 1.95x |
-| q=2 | 600 | 1.23x | 2.22x |
-| q=3 | 3000 | 1.10x | 2.62x |
-| matrix_exponential | 600 | 1.23x | 2.25x |
-| generic_ode | 600 | 2.42x | 3.45x |
+| q=1 | 120 | 1.51x | 1.54x |
+| q=2 | 600 | 1.29x | 1.09x |
+| q=3 | 3000 | 1.18x | 1.14x |
+| matrix_exponential | 600 | 1.24x | 1.11x |
+| generic_ode | 600 | 1.26x | 1.10x |
 
 ## 2. Accuracy and cost in the same run
 
@@ -160,42 +160,42 @@ faster than n = 3 in a cell), which is why the efficiency is per node, not per s
 
 | case | regime | q | n | nodes per subject | value (ms) | worst error (nats) | error per subject | efficiency (nats per node) |
 |---|---|---|---|---|---|---|---|---|
-| `one_cpt_iv_bolus` | init | 2 | 1 | 1 | 1.66 | 5.86e-04 | 4.71e-04 | n/a |
-| `one_cpt_iv_bolus` | init | 2 | 3 | 9 | 8.37 | 3.67e-04 | 1.59e-04 | 2.74e-05 |
-| `one_cpt_iv_bolus` | init | 2 | 5 | 25 | 4.38 | 1.83e-06 | 5.55e-07 | 2.28e-05 |
-| `one_cpt_iv_bolus` | init | 2 | 9 | 81 | 4.57 | 8.67e-10 | 1.66e-10 | 3.27e-08 |
-| `one_cpt_iv_bolus` | wide_omega | 2 | 1 | 1 | 1.61 | 5.88e-04 | 4.72e-04 | n/a |
-| `one_cpt_iv_bolus` | wide_omega | 2 | 3 | 9 | 4.85 | 3.69e-04 | 1.60e-04 | 2.74e-05 |
-| `one_cpt_iv_bolus` | wide_omega | 2 | 5 | 25 | 3.99 | 1.85e-06 | 5.58e-07 | 2.29e-05 |
-| `one_cpt_iv_bolus` | wide_omega | 2 | 9 | 81 | 4.36 | 8.79e-10 | 1.68e-10 | 3.30e-08 |
-| `one_cpt_iv_bolus` | weak_data | 2 | 1 | 1 | 1.21 | 4.90e-02 | 4.05e-02 | n/a |
-| `one_cpt_iv_bolus` | weak_data | 2 | 3 | 9 | 5.70 | 3.27e-02 | 1.86e-02 | 2.03e-03 |
-| `one_cpt_iv_bolus` | weak_data | 2 | 5 | 25 | 3.75 | 9.59e-03 | 4.28e-03 | 1.45e-03 |
-| `one_cpt_iv_bolus` | weak_data | 2 | 9 | 81 | 4.31 | 1.60e-03 | 5.48e-04 | 1.43e-04 |
-| `warfarin_laplace` | init | 3 | 1 | 1 | 2.05 | 4.74e-03 | 1.23e-03 | n/a |
-| `warfarin_laplace` | init | 3 | 3 | 27 | 9.68 | 2.73e-03 | 6.85e-04 | 7.72e-05 |
-| `warfarin_laplace` | init | 3 | 5 | 125 | 9.61 | 8.55e-05 | 1.01e-05 | 2.70e-05 |
-| `warfarin_laplace` | init | 3 | 9 | 729 | 39.45 | 5.75e-07 | 5.85e-08 | 1.41e-07 |
-| `warfarin_laplace` | wide_omega | 3 | 1 | 1 | 2.27 | 4.93e-03 | 1.25e-03 | n/a |
-| `warfarin_laplace` | wide_omega | 3 | 3 | 27 | 9.10 | 2.82e-03 | 6.95e-04 | 8.11e-05 |
-| `warfarin_laplace` | wide_omega | 3 | 5 | 125 | 8.79 | 9.22e-05 | 1.07e-05 | 2.78e-05 |
-| `warfarin_laplace` | wide_omega | 3 | 9 | 729 | 39.88 | 6.56e-07 | 6.65e-08 | 1.52e-07 |
-| `warfarin_laplace` | weak_data | 3 | 1 | 1 | 1.58 | 2.08e-01 | 9.05e-02 | n/a |
-| `warfarin_laplace` | weak_data | 3 | 3 | 27 | 8.81 | 1.52e-01 | 6.04e-02 | 2.16e-03 |
-| `warfarin_laplace` | weak_data | 3 | 5 | 125 | 9.48 | 7.53e-02 | 2.05e-02 | 7.82e-04 |
-| `warfarin_laplace` | weak_data | 3 | 9 | 729 | 43.09 | 2.18e-02 | 5.58e-03 | 8.86e-05 |
-| `mm_oral_ode` | init | 2 | 1 | 1 | 27.26 | 1.66e-03 | 1.36e-03 | n/a |
-| `mm_oral_ode` | init | 2 | 3 | 9 | 82.26 | 3.27e-04 | 2.63e-04 | 1.66e-04 |
-| `mm_oral_ode` | init | 2 | 5 | 25 | 141.28 | 2.79e-06 | 9.18e-07 | 2.02e-05 |
-| `mm_oral_ode` | init | 2 | 9 | 81 | 349.81 | 3.08e-06 | 6.99e-07 | -5.17e-09 |
-| `mm_oral_ode` | wide_omega | 2 | 1 | 1 | 22.63 | 1.66e-03 | 1.36e-03 | n/a |
-| `mm_oral_ode` | wide_omega | 2 | 3 | 9 | 85.72 | 3.27e-04 | 2.63e-04 | 1.67e-04 |
-| `mm_oral_ode` | wide_omega | 2 | 5 | 25 | 145.83 | 2.79e-06 | 9.21e-07 | 2.02e-05 |
-| `mm_oral_ode` | wide_omega | 2 | 9 | 81 | 358.16 | 3.08e-06 | 6.99e-07 | -5.29e-09 |
-| `mm_oral_ode` | weak_data | 2 | 1 | 1 | 25.14 | 1.10e-01 | 8.75e-02 | n/a |
-| `mm_oral_ode` | weak_data | 2 | 3 | 9 | 76.55 | 5.39e-02 | 3.78e-02 | 7.04e-03 |
-| `mm_oral_ode` | weak_data | 2 | 5 | 25 | 146.57 | 2.01e-02 | 1.19e-02 | 2.11e-03 |
-| `mm_oral_ode` | weak_data | 2 | 9 | 81 | 340.18 | 5.70e-03 | 2.57e-03 | 2.57e-04 |
+| `one_cpt_iv_bolus` | init | 2 | 1 | 1 | 1.55 | 5.86e-04 | 4.71e-04 | n/a |
+| `one_cpt_iv_bolus` | init | 2 | 3 | 9 | 7.24 | 3.67e-04 | 1.59e-04 | 2.74e-05 |
+| `one_cpt_iv_bolus` | init | 2 | 5 | 25 | 4.61 | 1.83e-06 | 5.55e-07 | 2.28e-05 |
+| `one_cpt_iv_bolus` | init | 2 | 9 | 81 | 4.15 | 8.67e-10 | 1.66e-10 | 3.27e-08 |
+| `one_cpt_iv_bolus` | wide_omega | 2 | 1 | 1 | 1.15 | 5.88e-04 | 4.72e-04 | n/a |
+| `one_cpt_iv_bolus` | wide_omega | 2 | 3 | 9 | 3.07 | 3.69e-04 | 1.60e-04 | 2.74e-05 |
+| `one_cpt_iv_bolus` | wide_omega | 2 | 5 | 25 | 3.63 | 1.85e-06 | 5.58e-07 | 2.29e-05 |
+| `one_cpt_iv_bolus` | wide_omega | 2 | 9 | 81 | 3.26 | 8.79e-10 | 1.68e-10 | 3.30e-08 |
+| `one_cpt_iv_bolus` | weak_data | 2 | 1 | 1 | 1.11 | 4.90e-02 | 4.05e-02 | n/a |
+| `one_cpt_iv_bolus` | weak_data | 2 | 3 | 9 | 4.14 | 3.27e-02 | 1.86e-02 | 2.03e-03 |
+| `one_cpt_iv_bolus` | weak_data | 2 | 5 | 25 | 3.80 | 9.59e-03 | 4.28e-03 | 1.45e-03 |
+| `one_cpt_iv_bolus` | weak_data | 2 | 9 | 81 | 3.23 | 1.60e-03 | 5.48e-04 | 1.43e-04 |
+| `warfarin_laplace` | init | 3 | 1 | 1 | 1.73 | 4.74e-03 | 1.23e-03 | n/a |
+| `warfarin_laplace` | init | 3 | 3 | 27 | 8.21 | 2.73e-03 | 6.85e-04 | 7.72e-05 |
+| `warfarin_laplace` | init | 3 | 5 | 125 | 4.23 | 8.55e-05 | 1.01e-05 | 2.70e-05 |
+| `warfarin_laplace` | init | 3 | 9 | 729 | 13.16 | 5.75e-07 | 5.85e-08 | 1.41e-07 |
+| `warfarin_laplace` | wide_omega | 3 | 1 | 1 | 1.32 | 4.93e-03 | 1.25e-03 | n/a |
+| `warfarin_laplace` | wide_omega | 3 | 3 | 27 | 8.20 | 2.82e-03 | 6.95e-04 | 8.11e-05 |
+| `warfarin_laplace` | wide_omega | 3 | 5 | 125 | 5.30 | 9.22e-05 | 1.07e-05 | 2.78e-05 |
+| `warfarin_laplace` | wide_omega | 3 | 9 | 729 | 14.41 | 6.56e-07 | 6.65e-08 | 1.52e-07 |
+| `warfarin_laplace` | weak_data | 3 | 1 | 1 | 1.46 | 2.08e-01 | 9.05e-02 | n/a |
+| `warfarin_laplace` | weak_data | 3 | 3 | 27 | 7.60 | 1.52e-01 | 6.04e-02 | 2.16e-03 |
+| `warfarin_laplace` | weak_data | 3 | 5 | 125 | 4.47 | 7.53e-02 | 2.05e-02 | 7.82e-04 |
+| `warfarin_laplace` | weak_data | 3 | 9 | 729 | 14.12 | 2.18e-02 | 5.58e-03 | 8.86e-05 |
+| `mm_oral_ode` | init | 2 | 1 | 1 | 20.01 | 1.66e-03 | 1.36e-03 | n/a |
+| `mm_oral_ode` | init | 2 | 3 | 9 | 79.16 | 3.27e-04 | 2.63e-04 | 1.66e-04 |
+| `mm_oral_ode` | init | 2 | 5 | 25 | 134.48 | 2.79e-06 | 9.18e-07 | 2.02e-05 |
+| `mm_oral_ode` | init | 2 | 9 | 81 | 327.42 | 3.08e-06 | 6.99e-07 | -5.17e-09 |
+| `mm_oral_ode` | wide_omega | 2 | 1 | 1 | 25.47 | 1.66e-03 | 1.36e-03 | n/a |
+| `mm_oral_ode` | wide_omega | 2 | 3 | 9 | 78.19 | 3.27e-04 | 2.63e-04 | 1.67e-04 |
+| `mm_oral_ode` | wide_omega | 2 | 5 | 25 | 132.31 | 2.79e-06 | 9.21e-07 | 2.02e-05 |
+| `mm_oral_ode` | wide_omega | 2 | 9 | 81 | 326.45 | 3.08e-06 | 6.99e-07 | -5.29e-09 |
+| `mm_oral_ode` | weak_data | 2 | 1 | 1 | 21.02 | 1.10e-01 | 8.75e-02 | n/a |
+| `mm_oral_ode` | weak_data | 2 | 3 | 9 | 80.32 | 5.39e-02 | 3.78e-02 | 7.04e-03 |
+| `mm_oral_ode` | weak_data | 2 | 5 | 25 | 128.91 | 2.01e-02 | 1.19e-02 | 2.11e-03 |
+| `mm_oral_ode` | weak_data | 2 | 9 | 81 | 323.02 | 5.70e-03 | 2.57e-03 | 2.57e-04 |
 
 Smallest node count whose worst-subject error is below the tolerance and stays below it for every larger n tried (1, 3, 5, 9):
 
@@ -246,20 +246,20 @@ different (24 subject) design, so it is the cost of the same node count rather t
 | scenario | n | fit-cost multiple | converged | omega^2 bias | omega^2 coverage (unconditional) | omega^2 RMSE | KE bias | KE RMSE |
 |---|---|---|---|---|---|---|---|---|
 | weak_sparse | 1 | 1.00x | 391/400 | -22.7% | 79.2% | 0.385 | -1.0% | 0.190 |
-| weak_sparse | 5 | 2.37x | 399/400 | -8.4% | 89.2% | 0.364 | +1.4% | 0.203 |
-| weak_sparse | 9 | 5.29x | 400/400 | -3.5% | 90.5% | 0.394 | +2.5% | 0.213 |
+| weak_sparse | 5 | 2.38x | 399/400 | -8.4% | 89.2% | 0.364 | +1.4% | 0.203 |
+| weak_sparse | 9 | 5.49x | 400/400 | -3.5% | 90.5% | 0.394 | +2.5% | 0.213 |
 | near_gaussian_control | 1 | 1.00x | 400/400 | -2.9% | 89.8% | 0.252 | +0.1% | 0.041 |
-| near_gaussian_control | 5 | 2.37x | 400/400 | -2.9% | 89.8% | 0.252 | +0.1% | 0.041 |
-| near_gaussian_control | 9 | 5.29x | 400/400 | -2.9% | 89.8% | 0.252 | +0.1% | 0.041 |
+| near_gaussian_control | 5 | 2.38x | 400/400 | -2.9% | 89.8% | 0.252 | +0.1% | 0.041 |
+| near_gaussian_control | 9 | 5.49x | 400/400 | -2.9% | 89.8% | 0.252 | +0.1% | 0.041 |
 
 Gain per added unit of fit cost (omega^2; positive bias and coverage points mean better, positive RMSE means worse):
 
 | scenario | n | extra fit cost (multiples of the n = 1 fit) | bias magnitude removed | coverage gained | RMSE change |
 |---|---|---|---|---|---|
-| weak_sparse | 5 | 1.37 | +14.3 pts | +10.0 pts | -0.021 |
-| weak_sparse | 9 | 4.29 | +19.2 pts | +11.3 pts | +0.008 |
-| near_gaussian_control | 5 | 1.37 | +0.0 pts | +0.0 pts | -0.000 |
-| near_gaussian_control | 9 | 4.29 | +0.0 pts | +0.0 pts | -0.000 |
+| weak_sparse | 5 | 1.38 | +14.3 pts | +10.0 pts | -0.021 |
+| weak_sparse | 9 | 4.49 | +19.2 pts | +11.3 pts | +0.008 |
+| near_gaussian_control | 5 | 1.38 | +0.0 pts | +0.0 pts | -0.000 |
+| near_gaussian_control | 9 | 4.49 | +0.0 pts | +0.0 pts | -0.000 |
 
 ## 5. What the consumers gain
 
@@ -269,9 +269,9 @@ Error against the true integral of the explored slice, gradient and curvature (`
 | n | slice (max) | gradient (max) | Hessian | spectrum (max) | probes (mean) | value cost | gradient cost (x Laplace value) |
 |---|---|---|---|---|---|---|---|
 | 1 | 1.67e-01 | 8.73e-02 | 5.65e-02 | 3.20e-01 | 1.12e-02 | 1.00x | n/a |
-| 3 | 1.03e-01 | n/a | 4.86e-02 | 2.19e-01 | 9.09e-03 | 1.47x | 1.9x |
-| 5 | 4.80e-02 | 5.79e-02 | 3.64e-02 | 1.46e-01 | 6.77e-03 | 2.23x | 2.7x |
-| 9 | 2.12e-02 | n/a | 2.16e-02 | 5.75e-02 | 3.72e-03 | 4.96x | 5.4x |
+| 3 | 1.03e-01 | n/a | 4.86e-02 | 2.19e-01 | 9.09e-03 | 1.59x | 2.2x |
+| 5 | 4.80e-02 | 5.79e-02 | 3.64e-02 | 1.46e-01 | 6.77e-03 | 2.88x | 3.6x |
+| 9 | 2.12e-02 | n/a | 2.16e-02 | 5.75e-02 | 3.72e-03 | 7.35x | 8.5x |
 
 ## Reading it, and what this does not say
 
@@ -284,4 +284,4 @@ Error against the true integral of the explored slice, gradient and curvature (`
   (`validation/agq/README.md`, "Grid orientation").
 - Timings are one thread and a single machine; the ratios (multiples of n = 1, share of fixed cost) transfer better than the seconds.
 - Gradient seconds are the ones after first-order node blocks (`agq_benchmark.json`); the previous measurement is `agq_benchmark_before_first_order_nodes.json`
-  (gradient at n = 15 was 0.588 s before against 0.307 s now).
+  (gradient at n = 15 was 0.588 s before against 0.318 s now).

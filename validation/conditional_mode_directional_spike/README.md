@@ -107,7 +107,7 @@ basis plus two mixed directions), against `conditional_nll_joint_gradient_hessia
 `joint_hessian[j][p+r+k]` block dotted with the same direction:
 
 <!-- check-1:start -->
-**max relative error: 3.5e-8** (gate `1e-6`).
+**max relative error: 7.3e-10** (gate `1e-6`).
 <!-- check-1:end -->
 
 ### Check 2 — against the production IFT closure
@@ -117,7 +117,7 @@ direction, against `subject_implicit_function_theorem_closure_with_precomputed_c
 `eta_theta_sensitivity` columns, at the same `eta_hat`:
 
 <!-- check-2:start -->
-**max relative error: 2.6e-8** (gate `1e-6`).
+**max relative error: 2.6e-10** (gate `1e-6`).
 <!-- check-2:end -->
 
 ### Check 3 — independent finite-difference oracle
@@ -130,7 +130,7 @@ that never calls the new primitive internally to produce its own answer.
 <!-- check-3:start -->
 Swept `h ∈ {1e-3, 1e-4, 1e-5}`:
 
-**best max relative error: 5.3e-9** (gate `1e-4`).
+**best max relative error: 5.5e-10** (gate `1e-4`).
 <!-- check-3:end -->
 
 ### Benchmark — dimension-sweep crossover
@@ -143,18 +143,18 @@ IFT closure, amortized over up to `p` directions):
 <!-- benchmark:start -->
 | p | directional (µs, per direction) | dense joint Hessian (µs) | dense repeats | crossover directions |
 |---:|---:|---:|---:|---:|
-| 4 | 1136 | 2988 | 30 | 2.6 |
-| 8 | 1434 | 17953 | 27 | 12.5 |
-| 16 | 2118 | 328893 | 2 | 155.3 |
-| 24 | 2753 | 3529742 | 1 | 1282.1 |
+| 4 | 164 | 466 | 30 | 2.8 |
+| 8 | 147 | 884 | 30 | 6.0 |
+| 16 | 167 | 2688 | 30 | 16.1 |
+| 24 | 201 | 6638 | 30 | 33.0 |
 
-The directional primitive's cost grows slowly with `p` (1.1 ms to 2.8 ms from `p=4` to `p=24`,
+The directional primitive's cost grows slowly with `p` (0.2 ms to 0.2 ms from `p=4` to `p=24`,
 roughly the fixed augmented-solve overhead plus a small per-parameter chart contraction), while
-the dense joint Hessian's cost explodes (3.0 ms to 3.5 **seconds** across the same range),
+the dense joint Hessian's cost explodes (0.5 ms to 6.6 ms across the same range),
 consistent with the "quartic-ish blowup" issue #129 recorded for the same function. "Crossover
 directions" is how many directions would need to be requested before the dense joint Hessian's
 amortized per-direction cost beats calling the directional primitive that many times
-separately; at `p=24` that is about 1282 directions, far beyond any realistic
+separately; at `p=24` that is about 33 directions, far beyond any realistic
 Krylov/quasi-Newton use case (which typically needs a handful of directions per outer
 iteration, not `O(p)`). This is the measured runtime crossover research question 2's decision
 gate asks for. The dense timing is time-budgeted (the `dense repeats` column; the directional
@@ -168,8 +168,8 @@ Full report:
 
 <!-- decision:start -->
 A concrete, validated, matrix-free primitive for `Qηθ_fixed · v` exists, agrees with the dense
-joint Hessian and the production IFT closure to within 3.5e-8 relative and with an
-independent finite-difference oracle to 5.3e-9 relative (best step), and decisively beats the
+joint Hessian and the production IFT closure to within 7.3e-10 relative and with an
+independent finite-difference oracle to 5.5e-10 relative (best step), and decisively beats the
 dense approach's amortized cost at realistic direction counts. Consistent with the issue's
 decision gate: it generalizes issue #128's seeding trick to second order and measures the
 runtime crossover the research question asked for.

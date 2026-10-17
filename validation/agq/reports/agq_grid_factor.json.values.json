@@ -1,0 +1,5777 @@
+{
+  "values": {
+    "node_counts": [
+      2,
+      3,
+      4,
+      5,
+      7,
+      9
+    ],
+    "oracle": "unwindowed composite Simpson over [-9, 9]^2 of the exact marginal (mantra-reference Simpson primitive), 240 panels per axis (self-convergence against 480 panels is 1e-14 on the existing q = 2 value ladder)",
+    "q": 2,
+    "regimes": 12,
+    "rows": [
+      {
+        "error_default": 0.056380503877521804,
+        "error_other": 0.09139198754744715,
+        "nodes_per_dimension": 2,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 0,
+        "sigma_add": 5.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 0.062081855213332204,
+        "error_other": 0.06872132308063605,
+        "nodes_per_dimension": 2,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 0,
+        "sigma_add": 5.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 0.05994299513042378,
+        "error_other": 0.09261054699379123,
+        "nodes_per_dimension": 2,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 0,
+        "sigma_add": 5.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": 0.0927549920209767,
+        "error_other": 0.07863855305610912,
+        "nodes_per_dimension": 2,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 0,
+        "sigma_add": 5.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": 0.03198116730711664,
+        "error_other": 0.0763808470531826,
+        "nodes_per_dimension": 2,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 0,
+        "sigma_add": 5.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.02823627713632426,
+        "error_other": 0.09345434976929035,
+        "nodes_per_dimension": 2,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 0,
+        "sigma_add": 5.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": 0.06861231864185235,
+        "error_other": 0.10484013697192296,
+        "nodes_per_dimension": 2,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 0,
+        "sigma_add": 5.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": 0.03788139817673386,
+        "error_other": 0.07306666206025092,
+        "nodes_per_dimension": 2,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 0,
+        "sigma_add": 5.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": 0.04449572910552124,
+        "error_other": 0.019040130406985156,
+        "nodes_per_dimension": 3,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 0,
+        "sigma_add": 5.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": -0.0045226255508445945,
+        "error_other": -0.01079661682107158,
+        "nodes_per_dimension": 3,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 0,
+        "sigma_add": 5.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 0.019099188661623856,
+        "error_other": -0.013226368165716096,
+        "nodes_per_dimension": 3,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 0,
+        "sigma_add": 5.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": -0.012028675622948626,
+        "error_other": -0.006770114903108748,
+        "nodes_per_dimension": 3,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 0,
+        "sigma_add": 5.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": 0.05389544682288072,
+        "error_other": 0.041628930529671315,
+        "nodes_per_dimension": 3,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 0,
+        "sigma_add": 5.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.05679267501159835,
+        "error_other": 0.026784208686006394,
+        "nodes_per_dimension": 3,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 0,
+        "sigma_add": 5.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": 0.05124555875315728,
+        "error_other": 0.021540538791214203,
+        "nodes_per_dimension": 3,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 0,
+        "sigma_add": 5.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": 0.04026052779531053,
+        "error_other": 0.021715797585421193,
+        "nodes_per_dimension": 3,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 0,
+        "sigma_add": 5.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": 0.0034892441833589416,
+        "error_other": 0.0070849057294770645,
+        "nodes_per_dimension": 4,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 0,
+        "sigma_add": 5.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 0.002039715453564739,
+        "error_other": 0.005103655689282505,
+        "nodes_per_dimension": 4,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 0,
+        "sigma_add": 5.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": -0.002174537531564269,
+        "error_other": 0.012004553137119345,
+        "nodes_per_dimension": 4,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 0,
+        "sigma_add": 5.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": 0.00799003995542158,
+        "error_other": 0.006922977496301996,
+        "nodes_per_dimension": 4,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 0,
+        "sigma_add": 5.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": -0.006922380156205499,
+        "error_other": -0.010525535046446599,
+        "nodes_per_dimension": 4,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 0,
+        "sigma_add": 5.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": -0.0038698726678720874,
+        "error_other": -0.004509026477139244,
+        "nodes_per_dimension": 4,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 0,
+        "sigma_add": 5.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": 0.007871740613554223,
+        "error_other": 0.012016046588753326,
+        "nodes_per_dimension": 4,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 0,
+        "sigma_add": 5.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": -0.003568740442874585,
+        "error_other": -0.001899802028287212,
+        "nodes_per_dimension": 4,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 0,
+        "sigma_add": 5.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": 0.009224137407674249,
+        "error_other": 0.00826303301243314,
+        "nodes_per_dimension": 5,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 0,
+        "sigma_add": 5.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 0.0000487420798300775,
+        "error_other": -0.0020202208606452388,
+        "nodes_per_dimension": 5,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 0,
+        "sigma_add": 5.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 0.005062687818528033,
+        "error_other": -0.004550757101691616,
+        "nodes_per_dimension": 5,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 0,
+        "sigma_add": 5.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": -0.006595235585239223,
+        "error_other": -0.0024504952162756055,
+        "nodes_per_dimension": 5,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 0,
+        "sigma_add": 5.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": 0.004902455471438749,
+        "error_other": 0.00963093403067905,
+        "nodes_per_dimension": 5,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 0,
+        "sigma_add": 5.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.004833946883824325,
+        "error_other": 0.00898257655507173,
+        "nodes_per_dimension": 5,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 0,
+        "sigma_add": 5.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": 0.013209234352213883,
+        "error_other": 0.010375551590639631,
+        "nodes_per_dimension": 5,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 0,
+        "sigma_add": 5.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": 0.004415342135691169,
+        "error_other": 0.0067343067231249165,
+        "nodes_per_dimension": 5,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 0,
+        "sigma_add": 5.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": 0.0023539701640160615,
+        "error_other": 0.002614222633145147,
+        "nodes_per_dimension": 7,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 0,
+        "sigma_add": 5.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 0.0005500976340506725,
+        "error_other": -0.0002378281537982474,
+        "nodes_per_dimension": 7,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 0,
+        "sigma_add": 5.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 0.0011466547807312821,
+        "error_other": -0.001487797494950982,
+        "nodes_per_dimension": 7,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 0,
+        "sigma_add": 5.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": -0.001412963985018223,
+        "error_other": -0.0002495035091927278,
+        "nodes_per_dimension": 7,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 0,
+        "sigma_add": 5.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": -0.001984265632226645,
+        "error_other": 0.0012314896625964522,
+        "nodes_per_dimension": 7,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 0,
+        "sigma_add": 5.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": -0.001972371321906863,
+        "error_other": 0.002581153494388033,
+        "nodes_per_dimension": 7,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 0,
+        "sigma_add": 5.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": 0.004383351225708765,
+        "error_other": 0.0038008187706939367,
+        "nodes_per_dimension": 7,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 0,
+        "sigma_add": 5.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": -0.0004186311188005831,
+        "error_other": 0.0012586855006571085,
+        "nodes_per_dimension": 7,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 0,
+        "sigma_add": 5.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": 0.0012423257674969435,
+        "error_other": 0.0010280161058888737,
+        "nodes_per_dimension": 9,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 0,
+        "sigma_add": 5.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 0.00030117780926097737,
+        "error_other": 3.8675955238431925e-6,
+        "nodes_per_dimension": 9,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 0,
+        "sigma_add": 5.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 0.00013863527765600736,
+        "error_other": -0.0005299105184910502,
+        "nodes_per_dimension": 9,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 0,
+        "sigma_add": 5.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": -0.00012990053333616913,
+        "error_other": 0.0003769904284247616,
+        "nodes_per_dimension": 9,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 0,
+        "sigma_add": 5.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": -0.0002744703762891376,
+        "error_other": -0.0002955836357889652,
+        "nodes_per_dimension": 9,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 0,
+        "sigma_add": 5.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": -0.0003210669494091434,
+        "error_other": 0.00032358022919076745,
+        "nodes_per_dimension": 9,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 0,
+        "sigma_add": 5.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": 0.002275855933515203,
+        "error_other": 0.0015938696084880632,
+        "nodes_per_dimension": 9,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 0,
+        "sigma_add": 5.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": -0.0000878147255294337,
+        "error_other": 0.00021321960385201066,
+        "nodes_per_dimension": 9,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 0,
+        "sigma_add": 5.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": 0.11886918964062332,
+        "error_other": 0.13425772841061878,
+        "nodes_per_dimension": 2,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 1,
+        "sigma_add": 5.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 0.04053247656974612,
+        "error_other": 0.12774919349808833,
+        "nodes_per_dimension": 2,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 1,
+        "sigma_add": 5.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 0.040506718538301456,
+        "error_other": 0.1182088123262961,
+        "nodes_per_dimension": 2,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 1,
+        "sigma_add": 5.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": 0.033390362492665915,
+        "error_other": 0.08361772145262414,
+        "nodes_per_dimension": 2,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 1,
+        "sigma_add": 5.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": 0.07651226857481497,
+        "error_other": 0.09456939717282076,
+        "nodes_per_dimension": 2,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 1,
+        "sigma_add": 5.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.025387187858104454,
+        "error_other": 0.09450784291417236,
+        "nodes_per_dimension": 2,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 1,
+        "sigma_add": 5.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": 0.02735282198018396,
+        "error_other": 0.08964105721980431,
+        "nodes_per_dimension": 2,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 1,
+        "sigma_add": 5.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": 0.05238575115123645,
+        "error_other": 0.10768913889860166,
+        "nodes_per_dimension": 2,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 1,
+        "sigma_add": 5.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": 0.02227635677718176,
+        "error_other": 0.0020477285127959988,
+        "nodes_per_dimension": 3,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 1,
+        "sigma_add": 5.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 0.06154880743972946,
+        "error_other": 0.0009531317078579349,
+        "nodes_per_dimension": 3,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 1,
+        "sigma_add": 5.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 0.06113564916224412,
+        "error_other": 0.010040623647274316,
+        "nodes_per_dimension": 3,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 1,
+        "sigma_add": 5.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": 0.05680368604369512,
+        "error_other": 0.03546653164752378,
+        "nodes_per_dimension": 3,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 1,
+        "sigma_add": 5.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": 0.005082917342155824,
+        "error_other": -0.013923417761596113,
+        "nodes_per_dimension": 3,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 1,
+        "sigma_add": 5.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.06044612506072333,
+        "error_other": 0.033303254803326965,
+        "nodes_per_dimension": 3,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 1,
+        "sigma_add": 5.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": 0.05623084777865017,
+        "error_other": 0.029577908297358846,
+        "nodes_per_dimension": 3,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 1,
+        "sigma_add": 5.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": 0.03890724246227251,
+        "error_other": -0.010667049524720085,
+        "nodes_per_dimension": 3,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 1,
+        "sigma_add": 5.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": 0.01009018364812242,
+        "error_other": 0.01535423904221389,
+        "nodes_per_dimension": 4,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 1,
+        "sigma_add": 5.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 0.007653711572238819,
+        "error_other": 0.01872075453518285,
+        "nodes_per_dimension": 4,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 1,
+        "sigma_add": 5.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 0.004466136565186574,
+        "error_other": 0.010576328205768704,
+        "nodes_per_dimension": 4,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 1,
+        "sigma_add": 5.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": -0.004761611959716916,
+        "error_other": -0.007538896308217247,
+        "nodes_per_dimension": 4,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 1,
+        "sigma_add": 5.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": 0.0008925586259742602,
+        "error_other": 0.009692246600266685,
+        "nodes_per_dimension": 4,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 1,
+        "sigma_add": 5.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": -0.0047574707509348,
+        "error_other": -0.007439698121311622,
+        "nodes_per_dimension": 4,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 1,
+        "sigma_add": 5.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": -0.004842502047150532,
+        "error_other": -0.006180203058605116,
+        "nodes_per_dimension": 4,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 1,
+        "sigma_add": 5.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": -0.0006290019478303321,
+        "error_other": 0.016766883065857385,
+        "nodes_per_dimension": 4,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 1,
+        "sigma_add": 5.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": 0.0051751581556800375,
+        "error_other": -0.0019821610041095283,
+        "nodes_per_dimension": 5,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 1,
+        "sigma_add": 5.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 0.0057504264492038715,
+        "error_other": 0.0038418871986536374,
+        "nodes_per_dimension": 5,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 1,
+        "sigma_add": 5.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 0.007107583935827222,
+        "error_other": 0.007630436448140543,
+        "nodes_per_dimension": 5,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 1,
+        "sigma_add": 5.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": 0.005547902298465246,
+        "error_other": 0.009073946193725035,
+        "nodes_per_dimension": 5,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 1,
+        "sigma_add": 5.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": 0.002565765375337037,
+        "error_other": -0.004065530127657979,
+        "nodes_per_dimension": 5,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 1,
+        "sigma_add": 5.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.004821646978937721,
+        "error_other": 0.00959342105782568,
+        "nodes_per_dimension": 5,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 1,
+        "sigma_add": 5.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": 0.004690519469473742,
+        "error_other": 0.008957960378715768,
+        "nodes_per_dimension": 5,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 1,
+        "sigma_add": 5.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": 0.006090274384195737,
+        "error_other": -0.00458509539096319,
+        "nodes_per_dimension": 5,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 1,
+        "sigma_add": 5.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": 0.0014958674881864198,
+        "error_other": -0.0008774406422791259,
+        "nodes_per_dimension": 7,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 1,
+        "sigma_add": 5.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": -0.0004651099880224052,
+        "error_other": 0.0008827610162711608,
+        "nodes_per_dimension": 7,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 1,
+        "sigma_add": 5.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": -0.00027436794124646724,
+        "error_other": 0.0016446862509944538,
+        "nodes_per_dimension": 7,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 1,
+        "sigma_add": 5.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": -0.0014507832112098384,
+        "error_other": 0.002451364191786709,
+        "nodes_per_dimension": 7,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 1,
+        "sigma_add": 5.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": 0.001480282082944484,
+        "error_other": -0.0010403285513422844,
+        "nodes_per_dimension": 7,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 1,
+        "sigma_add": 5.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": -0.002582623472374479,
+        "error_other": 0.0029734888932715364,
+        "nodes_per_dimension": 7,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 1,
+        "sigma_add": 5.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": -0.002109960352949969,
+        "error_other": 0.0025080758647995083,
+        "nodes_per_dimension": 7,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 1,
+        "sigma_add": 5.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": 0.0001321814332424509,
+        "error_other": -0.0013079929468720053,
+        "nodes_per_dimension": 7,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 1,
+        "sigma_add": 5.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": 0.00045940217572137954,
+        "error_other": -0.0003438664301196326,
+        "nodes_per_dimension": 9,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 1,
+        "sigma_add": 5.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 0.00043821428542578644,
+        "error_other": 0.0004240606862762064,
+        "nodes_per_dimension": 9,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 1,
+        "sigma_add": 5.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 0.0003449418266878723,
+        "error_other": 0.0006708642359640749,
+        "nodes_per_dimension": 9,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 1,
+        "sigma_add": 5.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": -0.00031635835449428384,
+        "error_other": 0.00030097187211985954,
+        "nodes_per_dimension": 9,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 1,
+        "sigma_add": 5.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": 0.0006299300818675135,
+        "error_other": -0.000325340373636962,
+        "nodes_per_dimension": 9,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 1,
+        "sigma_add": 5.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": -0.0003205909297321341,
+        "error_other": 0.0003298724442988288,
+        "nodes_per_dimension": 9,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 1,
+        "sigma_add": 5.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": -0.00038284384440245844,
+        "error_other": 0.00025361294165549,
+        "nodes_per_dimension": 9,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 1,
+        "sigma_add": 5.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": -0.000281237147756741,
+        "error_other": -0.00038623798564607625,
+        "nodes_per_dimension": 9,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 1,
+        "sigma_add": 5.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": 0.016833011951888466,
+        "error_other": 0.013753535506406678,
+        "nodes_per_dimension": 2,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 2,
+        "sigma_add": 25.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": -0.0025642302700994435,
+        "error_other": -0.002415033714889603,
+        "nodes_per_dimension": 2,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 2,
+        "sigma_add": 25.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 0.010931486037948801,
+        "error_other": 0.00882285871529298,
+        "nodes_per_dimension": 2,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 2,
+        "sigma_add": 25.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": -0.003758031308043641,
+        "error_other": -0.00634083548945874,
+        "nodes_per_dimension": 2,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 2,
+        "sigma_add": 25.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": 0.009751437247233596,
+        "error_other": 0.010121501936769306,
+        "nodes_per_dimension": 2,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 2,
+        "sigma_add": 25.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.014893372516713299,
+        "error_other": 0.014404368216283103,
+        "nodes_per_dimension": 2,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 2,
+        "sigma_add": 25.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": 0.010892957091149569,
+        "error_other": 0.00803144768263131,
+        "nodes_per_dimension": 2,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 2,
+        "sigma_add": 25.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": 0.014403752427128325,
+        "error_other": 0.012089264918763831,
+        "nodes_per_dimension": 2,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 2,
+        "sigma_add": 25.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": -0.0026142242956694872,
+        "error_other": -0.0015811377914545233,
+        "nodes_per_dimension": 3,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 2,
+        "sigma_add": 25.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 0.000610219121464084,
+        "error_other": 0.00025840870328330823,
+        "nodes_per_dimension": 3,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 2,
+        "sigma_add": 25.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": -0.0018366824265765302,
+        "error_other": -0.0010192160466679923,
+        "nodes_per_dimension": 3,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 2,
+        "sigma_add": 25.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": 0.0012050758411614737,
+        "error_other": 0.0024002526225199716,
+        "nodes_per_dimension": 3,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 2,
+        "sigma_add": 25.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": 0.001711355782536117,
+        "error_other": 0.0015054654474706552,
+        "nodes_per_dimension": 3,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 2,
+        "sigma_add": 25.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": -0.0007023471518561308,
+        "error_other": -0.0005801572686934264,
+        "nodes_per_dimension": 3,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 2,
+        "sigma_add": 25.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": -0.0020168727265215125,
+        "error_other": -0.0008107059917001891,
+        "nodes_per_dimension": 3,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 2,
+        "sigma_add": 25.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": -0.0023686009777428296,
+        "error_other": -0.0015256396170588715,
+        "nodes_per_dimension": 3,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 2,
+        "sigma_add": 25.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": 0.0006707516697446181,
+        "error_other": 0.0003479740115537311,
+        "nodes_per_dimension": 4,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 2,
+        "sigma_add": 25.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": -0.0001493157180014748,
+        "error_other": 0.000040197087320947844,
+        "nodes_per_dimension": 4,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 2,
+        "sigma_add": 25.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 0.0005129608655227713,
+        "error_other": 0.00025141131439276876,
+        "nodes_per_dimension": 4,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 2,
+        "sigma_add": 25.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": -0.00036069014967843316,
+        "error_other": -0.0006388424025818296,
+        "nodes_per_dimension": 4,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 2,
+        "sigma_add": 25.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": -0.0004046271338111751,
+        "error_other": -0.000223025065061222,
+        "nodes_per_dimension": 4,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 2,
+        "sigma_add": 25.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.0001889795288487761,
+        "error_other": 0.00024793475892970207,
+        "nodes_per_dimension": 4,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 2,
+        "sigma_add": 25.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": 0.0005354512221273922,
+        "error_other": 0.00011955796346363456,
+        "nodes_per_dimension": 4,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 2,
+        "sigma_add": 25.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": 0.0006293930399596803,
+        "error_other": 0.0003960175226360718,
+        "nodes_per_dimension": 4,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 2,
+        "sigma_add": 25.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": -0.00016660435671056462,
+        "error_other": -0.00005919497536410745,
+        "nodes_per_dimension": 5,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 2,
+        "sigma_add": 25.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 0.00003837817003748967,
+        "error_other": -0.000035867567310887694,
+        "nodes_per_dimension": 5,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 2,
+        "sigma_add": 25.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": -0.00014735282002931172,
+        "error_other": -0.00005931539641679251,
+        "nodes_per_dimension": 5,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 2,
+        "sigma_add": 25.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": 0.00011546331648482067,
+        "error_other": 0.00012878830220053317,
+        "nodes_per_dimension": 5,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 2,
+        "sigma_add": 25.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": 0.0001668154251692755,
+        "error_other": 0.00012385179089591247,
+        "nodes_per_dimension": 5,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 2,
+        "sigma_add": 25.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 2.8420580608923274e-6,
+        "error_other": -0.000036018813382554526,
+        "nodes_per_dimension": 5,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 2,
+        "sigma_add": 25.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": -0.000148367718859177,
+        "error_other": -5.557340067241512e-6,
+        "nodes_per_dimension": 5,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 2,
+        "sigma_add": 25.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": -0.00016152913049083395,
+        "error_other": -0.00009248619753776666,
+        "nodes_per_dimension": 5,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 2,
+        "sigma_add": 25.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": -0.000014833363088939677,
+        "error_other": -2.5723124004173314e-6,
+        "nodes_per_dimension": 7,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 2,
+        "sigma_add": 25.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 2.7201394079412466e-6,
+        "error_other": -4.422561763917088e-6,
+        "nodes_per_dimension": 7,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 2,
+        "sigma_add": 25.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": -0.00001479414929050904,
+        "error_other": -5.3945820948086975e-6,
+        "nodes_per_dimension": 7,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 2,
+        "sigma_add": 25.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": 0.000011073412133910665,
+        "error_other": -0.00001122277324050458,
+        "nodes_per_dimension": 7,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 2,
+        "sigma_add": 25.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": 0.00001195537982923156,
+        "error_other": 0.000015150820242837426,
+        "nodes_per_dimension": 7,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 2,
+        "sigma_add": 25.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 4.181052229768056e-6,
+        "error_other": -6.029475507318693e-6,
+        "nodes_per_dimension": 7,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 2,
+        "sigma_add": 25.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": -0.000012999312064110313,
+        "error_other": 3.077574756815693e-6,
+        "nodes_per_dimension": 7,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 2,
+        "sigma_add": 25.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": -0.000013673874148523169,
+        "error_other": -8.599079302840096e-6,
+        "nodes_per_dimension": 7,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 2,
+        "sigma_add": 25.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": -1.715446490635486e-6,
+        "error_other": -8.026644771064184e-7,
+        "nodes_per_dimension": 9,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 2,
+        "sigma_add": 25.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 1.4628105304836936e-7,
+        "error_other": -6.325438306475917e-8,
+        "nodes_per_dimension": 9,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 2,
+        "sigma_add": 25.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": -1.8113362774130337e-6,
+        "error_other": -7.097606040673554e-7,
+        "nodes_per_dimension": 9,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 2,
+        "sigma_add": 25.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": 1.3762622632640387e-6,
+        "error_other": -4.441479445560503e-6,
+        "nodes_per_dimension": 9,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 2,
+        "sigma_add": 25.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": -1.6571799577036472e-7,
+        "error_other": 1.9571114702188197e-6,
+        "nodes_per_dimension": 9,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 2,
+        "sigma_add": 25.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 9.604279380681646e-7,
+        "error_other": -8.759255543111522e-7,
+        "nodes_per_dimension": 9,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 2,
+        "sigma_add": 25.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": -1.2882650342049828e-6,
+        "error_other": 5.339488851063834e-7,
+        "nodes_per_dimension": 9,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 2,
+        "sigma_add": 25.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": -1.5654340490556251e-6,
+        "error_other": -1.4792305567112862e-6,
+        "nodes_per_dimension": 9,
+        "observations": 2,
+        "omega_scale": 1.0,
+        "regime": 2,
+        "sigma_add": 25.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": -0.0021260222555330444,
+        "error_other": -0.007562623819671543,
+        "nodes_per_dimension": 2,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 3,
+        "sigma_add": 25.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 0.012604914822668789,
+        "error_other": 0.012458339963322018,
+        "nodes_per_dimension": 2,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 3,
+        "sigma_add": 25.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 0.012768226752580603,
+        "error_other": 0.013088062035462755,
+        "nodes_per_dimension": 2,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 3,
+        "sigma_add": 25.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": 0.024671375887120206,
+        "error_other": 0.021989466704377847,
+        "nodes_per_dimension": 2,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 3,
+        "sigma_add": 25.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": 0.0013164193684751524,
+        "error_other": -0.003906004688964515,
+        "nodes_per_dimension": 2,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 3,
+        "sigma_add": 25.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.014650504721835489,
+        "error_other": 0.014663726643934893,
+        "nodes_per_dimension": 2,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 3,
+        "sigma_add": 25.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": 0.018358378039026846,
+        "error_other": 0.017836333579699826,
+        "nodes_per_dimension": 2,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 3,
+        "sigma_add": 25.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": 0.006449650852236033,
+        "error_other": 0.0051997092233726505,
+        "nodes_per_dimension": 2,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 3,
+        "sigma_add": 25.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": 0.0007608346782213005,
+        "error_other": 0.0036334363057051178,
+        "nodes_per_dimension": 3,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 3,
+        "sigma_add": 25.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": -0.0002428352807140044,
+        "error_other": -0.00022286949335814654,
+        "nodes_per_dimension": 3,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 3,
+        "sigma_add": 25.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 0.0006712502487999927,
+        "error_other": 0.0004127919197927099,
+        "nodes_per_dimension": 3,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 3,
+        "sigma_add": 25.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": -0.0022948928995187856,
+        "error_other": -0.0008370370424017892,
+        "nodes_per_dimension": 3,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 3,
+        "sigma_add": 25.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": -0.00008607653353998046,
+        "error_other": 0.0028468845865994297,
+        "nodes_per_dimension": 3,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 3,
+        "sigma_add": 25.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.0007994432781259775,
+        "error_other": 0.0007049078732173086,
+        "nodes_per_dimension": 3,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 3,
+        "sigma_add": 25.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": 0.00010343941005430679,
+        "error_other": 0.00032846142919495946,
+        "nodes_per_dimension": 3,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 3,
+        "sigma_add": 25.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": -0.0007509716739306782,
+        "error_other": -0.0004597721244579134,
+        "nodes_per_dimension": 3,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 3,
+        "sigma_add": 25.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": -0.00033472217729624276,
+        "error_other": -0.001064983621729354,
+        "nodes_per_dimension": 4,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 3,
+        "sigma_add": 25.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 0.00014658030072034478,
+        "error_other": 0.00017287994930903494,
+        "nodes_per_dimension": 4,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 3,
+        "sigma_add": 25.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": -0.00021172885830544885,
+        "error_other": 0.000045311146294579885,
+        "nodes_per_dimension": 4,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 3,
+        "sigma_add": 25.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": 0.0007171817954318982,
+        "error_other": 0.0002805096487374925,
+        "nodes_per_dimension": 4,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 3,
+        "sigma_add": 25.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": -0.00009280845396908433,
+        "error_other": -0.0011540249020214333,
+        "nodes_per_dimension": 4,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 3,
+        "sigma_add": 25.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": -0.00011880139767583842,
+        "error_other": 0.00007761643010439911,
+        "nodes_per_dimension": 4,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 3,
+        "sigma_add": 25.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": 0.0001321091763060167,
+        "error_other": 0.0002407507498336514,
+        "nodes_per_dimension": 4,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 3,
+        "sigma_add": 25.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": 0.0001241163556660041,
+        "error_other": 0.00009001277945230868,
+        "nodes_per_dimension": 4,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 3,
+        "sigma_add": 25.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": 0.00015335068435895494,
+        "error_other": 0.00018241944068364546,
+        "nodes_per_dimension": 5,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 3,
+        "sigma_add": 25.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 8.2857588399321e-6,
+        "error_other": -8.353645034375745e-6,
+        "nodes_per_dimension": 5,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 3,
+        "sigma_add": 25.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 0.00012145927061801842,
+        "error_other": 0.000026458362929915324,
+        "nodes_per_dimension": 5,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 3,
+        "sigma_add": 25.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": -0.00017076514311931135,
+        "error_other": 2.857675106326951e-6,
+        "nodes_per_dimension": 5,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 3,
+        "sigma_add": 25.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": 0.00005663348215989572,
+        "error_other": 0.0003694298652945349,
+        "nodes_per_dimension": 5,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 3,
+        "sigma_add": 25.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.00011067449842272481,
+        "error_other": 0.00003656529958462329,
+        "nodes_per_dimension": 5,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 3,
+        "sigma_add": 25.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": 0.000042230646318586196,
+        "error_other": -2.7007117662236624e-6,
+        "nodes_per_dimension": 5,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 3,
+        "sigma_add": 25.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": -0.000012386667728847556,
+        "error_other": -0.000017740107114860848,
+        "nodes_per_dimension": 5,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 3,
+        "sigma_add": 25.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": 0.00001818553149846025,
+        "error_other": -0.00005104455733473401,
+        "nodes_per_dimension": 7,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 3,
+        "sigma_add": 25.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 1.4149378717576155e-6,
+        "error_other": -2.540726177002739e-6,
+        "nodes_per_dimension": 7,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 3,
+        "sigma_add": 25.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 0.000015566292280055904,
+        "error_other": 6.3482946153214925e-6,
+        "nodes_per_dimension": 7,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 3,
+        "sigma_add": 25.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": -0.000017434999852738997,
+        "error_other": 4.918377930707152e-6,
+        "nodes_per_dimension": 7,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 3,
+        "sigma_add": 25.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": 9.913869121191965e-6,
+        "error_other": 0.000014461193194037492,
+        "nodes_per_dimension": 7,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 3,
+        "sigma_add": 25.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.00001526316811961692,
+        "error_other": 5.233964358808407e-6,
+        "nodes_per_dimension": 7,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 3,
+        "sigma_add": 25.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": 9.500893133562727e-6,
+        "error_other": -6.332985638124455e-7,
+        "nodes_per_dimension": 7,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 3,
+        "sigma_add": 25.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": 2.0576343366940364e-6,
+        "error_other": -1.0668286503090485e-6,
+        "nodes_per_dimension": 7,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 3,
+        "sigma_add": 25.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": 2.8121687183357835e-6,
+        "error_other": -0.00001762155328144388,
+        "nodes_per_dimension": 9,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 3,
+        "sigma_add": 25.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 2.314248721546619e-7,
+        "error_other": -4.351169007321687e-7,
+        "nodes_per_dimension": 9,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 3,
+        "sigma_add": 25.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 1.58483218370975e-6,
+        "error_other": 2.1045635030247922e-6,
+        "nodes_per_dimension": 9,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 3,
+        "sigma_add": 25.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": -1.8868992590626021e-6,
+        "error_other": 1.1361046219349191e-6,
+        "nodes_per_dimension": 9,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 3,
+        "sigma_add": 25.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": 2.6136516257935227e-6,
+        "error_other": -6.7468093902789406e-6,
+        "nodes_per_dimension": 9,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 3,
+        "sigma_add": 25.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 1.8426567116591741e-6,
+        "error_other": 1.3898467479123155e-6,
+        "nodes_per_dimension": 9,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 3,
+        "sigma_add": 25.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": 1.5700789681716287e-6,
+        "error_other": 3.7876172420681087e-7,
+        "nodes_per_dimension": 9,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 3,
+        "sigma_add": 25.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": 3.872866969345523e-7,
+        "error_other": 1.7805247054525353e-8,
+        "nodes_per_dimension": 9,
+        "observations": 3,
+        "omega_scale": 1.0,
+        "regime": 3,
+        "sigma_add": 25.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": 0.11961685908768249,
+        "error_other": 0.17956780758774737,
+        "nodes_per_dimension": 2,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 4,
+        "sigma_add": 5.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 0.16126176744987575,
+        "error_other": 0.20113555635713531,
+        "nodes_per_dimension": 2,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 4,
+        "sigma_add": 5.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 0.14425908782259267,
+        "error_other": 0.2542050306130337,
+        "nodes_per_dimension": 2,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 4,
+        "sigma_add": 5.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": 0.26107744016431056,
+        "error_other": 0.27130354540513935,
+        "nodes_per_dimension": 2,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 4,
+        "sigma_add": 5.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": 0.16951110744434938,
+        "error_other": 0.21121610346048758,
+        "nodes_per_dimension": 2,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 4,
+        "sigma_add": 5.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.15657160913337176,
+        "error_other": 0.29637612290923965,
+        "nodes_per_dimension": 2,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 4,
+        "sigma_add": 5.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": 0.12098241830450807,
+        "error_other": 0.17043533685537415,
+        "nodes_per_dimension": 2,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 4,
+        "sigma_add": 5.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": 0.13660838891507865,
+        "error_other": 0.18255486966708734,
+        "nodes_per_dimension": 2,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 4,
+        "sigma_add": 5.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": 0.12295265884418694,
+        "error_other": 0.11079867388863196,
+        "nodes_per_dimension": 3,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 4,
+        "sigma_add": 5.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 0.018839207075695086,
+        "error_other": -0.054333399287830986,
+        "nodes_per_dimension": 3,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 4,
+        "sigma_add": 5.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 0.0980180209680741,
+        "error_other": -0.053162727644758156,
+        "nodes_per_dimension": 3,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 4,
+        "sigma_add": 5.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": 0.022739923525905148,
+        "error_other": -0.009449575848663017,
+        "nodes_per_dimension": 3,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 4,
+        "sigma_add": 5.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": 0.11563039487736493,
+        "error_other": 0.08021784825565437,
+        "nodes_per_dimension": 3,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 4,
+        "sigma_add": 5.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.19884586925151115,
+        "error_other": 0.1654357464686269,
+        "nodes_per_dimension": 3,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 4,
+        "sigma_add": 5.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": 0.11722946843738047,
+        "error_other": 0.09875132913976348,
+        "nodes_per_dimension": 3,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 4,
+        "sigma_add": 5.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": 0.11684866878540845,
+        "error_other": 0.09863795409462561,
+        "nodes_per_dimension": 3,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 4,
+        "sigma_add": 5.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": -0.05649235497929528,
+        "error_other": -0.023445001303866952,
+        "nodes_per_dimension": 4,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 4,
+        "sigma_add": 5.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 0.004687277252060085,
+        "error_other": 0.05351031936712225,
+        "nodes_per_dimension": 4,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 4,
+        "sigma_add": 5.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": -0.016773943648423106,
+        "error_other": 0.0647970625550327,
+        "nodes_per_dimension": 4,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 4,
+        "sigma_add": 5.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": 0.048865211178596546,
+        "error_other": 0.060920780539198915,
+        "nodes_per_dimension": 4,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 4,
+        "sigma_add": 5.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": -0.056635843757509186,
+        "error_other": -0.057266577994703916,
+        "nodes_per_dimension": 4,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 4,
+        "sigma_add": 5.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": -0.015304711693237216,
+        "error_other": 0.10045624963743638,
+        "nodes_per_dimension": 4,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 4,
+        "sigma_add": 5.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": -0.06359809083319146,
+        "error_other": -0.049533758317518384,
+        "nodes_per_dimension": 4,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 4,
+        "sigma_add": 5.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": -0.05919961155076958,
+        "error_other": -0.047877886196500796,
+        "nodes_per_dimension": 4,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 4,
+        "sigma_add": 5.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": 0.09260866930432154,
+        "error_other": 0.06739161379811787,
+        "nodes_per_dimension": 5,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 4,
+        "sigma_add": 5.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 0.012892085857092894,
+        "error_other": -0.034890013170903345,
+        "nodes_per_dimension": 5,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 4,
+        "sigma_add": 5.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 0.04405888746679043,
+        "error_other": -0.025076769286425993,
+        "nodes_per_dimension": 5,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 4,
+        "sigma_add": 5.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": -0.001056085039572885,
+        "error_other": -0.02263686232130535,
+        "nodes_per_dimension": 5,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 4,
+        "sigma_add": 5.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": 0.13707286501321203,
+        "error_other": 0.08768397306209064,
+        "nodes_per_dimension": 5,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 4,
+        "sigma_add": 5.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.13581651698117003,
+        "error_other": 0.10082449793475856,
+        "nodes_per_dimension": 5,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 4,
+        "sigma_add": 5.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": 0.10024853996428273,
+        "error_other": 0.06588610329909184,
+        "nodes_per_dimension": 5,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 4,
+        "sigma_add": 5.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": 0.1053853044623656,
+        "error_other": 0.07151069632083296,
+        "nodes_per_dimension": 5,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 4,
+        "sigma_add": 5.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": 0.026163777925188647,
+        "error_other": 0.02921122847290558,
+        "nodes_per_dimension": 7,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 4,
+        "sigma_add": 5.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 0.012021955975471954,
+        "error_other": -0.01855195701688217,
+        "nodes_per_dimension": 7,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 4,
+        "sigma_add": 5.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 0.017919459642851798,
+        "error_other": -0.011156380935378074,
+        "nodes_per_dimension": 7,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 4,
+        "sigma_add": 5.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": -0.0011637438276110856,
+        "error_other": -0.014749206335888942,
+        "nodes_per_dimension": 7,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 4,
+        "sigma_add": 5.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": 0.04739517073407651,
+        "error_other": 0.05778693374000188,
+        "nodes_per_dimension": 7,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 4,
+        "sigma_add": 5.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.05189793360500783,
+        "error_other": 0.05600758537486694,
+        "nodes_per_dimension": 7,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 4,
+        "sigma_add": 5.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": 0.029505417828374014,
+        "error_other": 0.03446026427356852,
+        "nodes_per_dimension": 7,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 4,
+        "sigma_add": 5.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": 0.03153251839679694,
+        "error_other": 0.03709292380290563,
+        "nodes_per_dimension": 7,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 4,
+        "sigma_add": 5.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": -0.0055702500536716215,
+        "error_other": 0.010513529212393458,
+        "nodes_per_dimension": 9,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 4,
+        "sigma_add": 5.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 0.009048058126762015,
+        "error_other": -0.010186178610460672,
+        "nodes_per_dimension": 9,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 4,
+        "sigma_add": 5.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 0.005422864558192408,
+        "error_other": -0.004119710875552407,
+        "nodes_per_dimension": 9,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 4,
+        "sigma_add": 5.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": 0.0009078741353727438,
+        "error_other": -0.008390051487754846,
+        "nodes_per_dimension": 9,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 4,
+        "sigma_add": 5.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": -0.004781559598572294,
+        "error_other": 0.021989387720382503,
+        "nodes_per_dimension": 9,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 4,
+        "sigma_add": 5.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.007030201943147851,
+        "error_other": 0.030138198520838877,
+        "nodes_per_dimension": 9,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 4,
+        "sigma_add": 5.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": -0.006472448305731682,
+        "error_other": 0.012919818972867425,
+        "nodes_per_dimension": 9,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 4,
+        "sigma_add": 5.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": -0.006134792405997125,
+        "error_other": 0.012615688699481709,
+        "nodes_per_dimension": 9,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 4,
+        "sigma_add": 5.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": 0.26639185990936376,
+        "error_other": 0.34112073122365416,
+        "nodes_per_dimension": 2,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 5,
+        "sigma_add": 5.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 0.09320852631810972,
+        "error_other": 0.3142091948933814,
+        "nodes_per_dimension": 2,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 5,
+        "sigma_add": 5.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 0.16897498309098857,
+        "error_other": 0.36427802266509524,
+        "nodes_per_dimension": 2,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 5,
+        "sigma_add": 5.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": 0.14036424462825003,
+        "error_other": 0.1834727954667752,
+        "nodes_per_dimension": 2,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 5,
+        "sigma_add": 5.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": 0.18218243172042747,
+        "error_other": 0.24701169270292667,
+        "nodes_per_dimension": 2,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 5,
+        "sigma_add": 5.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.14555936625929888,
+        "error_other": 0.2760336552899698,
+        "nodes_per_dimension": 2,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 5,
+        "sigma_add": 5.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": 0.13822156903922078,
+        "error_other": 0.22609145559010457,
+        "nodes_per_dimension": 2,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 5,
+        "sigma_add": 5.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": 0.11198628301722202,
+        "error_other": 0.27945643050770563,
+        "nodes_per_dimension": 2,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 5,
+        "sigma_add": 5.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": 0.1338883368019701,
+        "error_other": 0.014303324376378157,
+        "nodes_per_dimension": 3,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 5,
+        "sigma_add": 5.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 0.18293907059381276,
+        "error_other": -0.019777417069914094,
+        "nodes_per_dimension": 3,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 5,
+        "sigma_add": 5.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 0.22921412047001155,
+        "error_other": 0.1270232852881037,
+        "nodes_per_dimension": 3,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 5,
+        "sigma_add": 5.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": 0.1189292298540483,
+        "error_other": 0.06393351835182237,
+        "nodes_per_dimension": 3,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 5,
+        "sigma_add": 5.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": 0.060110409440436996,
+        "error_other": -0.05707492349209531,
+        "nodes_per_dimension": 3,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 5,
+        "sigma_add": 5.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.18424032060114293,
+        "error_other": 0.13996676351116477,
+        "nodes_per_dimension": 3,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 5,
+        "sigma_add": 5.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": 0.14431060811147312,
+        "error_other": 0.09332150319182198,
+        "nodes_per_dimension": 3,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 5,
+        "sigma_add": 5.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": 0.14469174543994434,
+        "error_other": -0.038593794991644614,
+        "nodes_per_dimension": 3,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 5,
+        "sigma_add": 5.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": 0.029546901874635267,
+        "error_other": 0.07054524858871858,
+        "nodes_per_dimension": 4,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 5,
+        "sigma_add": 5.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": -0.004381262846040457,
+        "error_other": 0.059114290431319105,
+        "nodes_per_dimension": 4,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 5,
+        "sigma_add": 5.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 0.0193412240191968,
+        "error_other": 0.08065927370001269,
+        "nodes_per_dimension": 4,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 5,
+        "sigma_add": 5.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": -0.06391040179046747,
+        "error_other": -0.06959006011879154,
+        "nodes_per_dimension": 4,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 5,
+        "sigma_add": 5.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": -0.0037557014903875086,
+        "error_other": 0.07082740009080268,
+        "nodes_per_dimension": 4,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 5,
+        "sigma_add": 5.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": -0.03797356961533005,
+        "error_other": 0.07094218331166324,
+        "nodes_per_dimension": 4,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 5,
+        "sigma_add": 5.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": -0.060018060157412734,
+        "error_other": -0.010467428488663444,
+        "nodes_per_dimension": 4,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 5,
+        "sigma_add": 5.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": -0.019012726010178227,
+        "error_other": 0.053042019319930134,
+        "nodes_per_dimension": 4,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 5,
+        "sigma_add": 5.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": 0.05888899843700379,
+        "error_other": 0.0005204484812466603,
+        "nodes_per_dimension": 5,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 5,
+        "sigma_add": 5.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 0.057552492596288474,
+        "error_other": 0.01281367829907687,
+        "nodes_per_dimension": 5,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 5,
+        "sigma_add": 5.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 0.11390104540502044,
+        "error_other": 0.02449360885380969,
+        "nodes_per_dimension": 5,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 5,
+        "sigma_add": 5.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": 0.14135781478146292,
+        "error_other": 0.08234804383491223,
+        "nodes_per_dimension": 5,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 5,
+        "sigma_add": 5.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": 0.03157620488238777,
+        "error_other": -0.038121154268015545,
+        "nodes_per_dimension": 5,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 5,
+        "sigma_add": 5.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.14448105337051764,
+        "error_other": 0.08117667235942427,
+        "nodes_per_dimension": 5,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 5,
+        "sigma_add": 5.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": 0.13831556869039652,
+        "error_other": 0.05017721018749022,
+        "nodes_per_dimension": 5,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 5,
+        "sigma_add": 5.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": 0.054886189056562174,
+        "error_other": -0.006296731850651938,
+        "nodes_per_dimension": 5,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 5,
+        "sigma_add": 5.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": 0.02495884570705087,
+        "error_other": -0.0012276398786408294,
+        "nodes_per_dimension": 7,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 5,
+        "sigma_add": 5.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 0.0014886268136216074,
+        "error_other": -0.0014872372897940522,
+        "nodes_per_dimension": 7,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 5,
+        "sigma_add": 5.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 0.036492294474250286,
+        "error_other": -0.0010997707594153638,
+        "nodes_per_dimension": 7,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 5,
+        "sigma_add": 5.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": 0.05132884323507625,
+        "error_other": 0.06034864578079002,
+        "nodes_per_dimension": 7,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 5,
+        "sigma_add": 5.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": 0.01910134800624519,
+        "error_other": -0.020002413871445412,
+        "nodes_per_dimension": 7,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 5,
+        "sigma_add": 5.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.051970413632602686,
+        "error_other": 0.03908109227213963,
+        "nodes_per_dimension": 7,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 5,
+        "sigma_add": 5.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": 0.050578025253948056,
+        "error_other": 0.032790296728009594,
+        "nodes_per_dimension": 7,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 5,
+        "sigma_add": 5.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": 0.013467346757943588,
+        "error_other": -0.006039723849303513,
+        "nodes_per_dimension": 7,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 5,
+        "sigma_add": 5.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": 0.009291157570947561,
+        "error_other": 0.00010198781111725452,
+        "nodes_per_dimension": 9,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 5,
+        "sigma_add": 5.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": -0.012690157728449947,
+        "error_other": -0.0010174677658909559,
+        "nodes_per_dimension": 9,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 5,
+        "sigma_add": 5.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 0.0023634738788924636,
+        "error_other": 0.001416676674910633,
+        "nodes_per_dimension": 9,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 5,
+        "sigma_add": 5.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": -0.005498299756020231,
+        "error_other": 0.029721876207899456,
+        "nodes_per_dimension": 9,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 5,
+        "sigma_add": 5.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": 0.010441189802051554,
+        "error_other": -0.010331361869525324,
+        "nodes_per_dimension": 9,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 5,
+        "sigma_add": 5.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": -0.0004993727684183824,
+        "error_other": 0.020708144796090622,
+        "nodes_per_dimension": 9,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 5,
+        "sigma_add": 5.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": -0.0032162888584732485,
+        "error_other": 0.021795430886385248,
+        "nodes_per_dimension": 9,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 5,
+        "sigma_add": 5.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": -0.001787748245320131,
+        "error_other": -0.0015939547287491251,
+        "nodes_per_dimension": 9,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 5,
+        "sigma_add": 5.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": 0.12052026730160748,
+        "error_other": 0.11811530770549794,
+        "nodes_per_dimension": 2,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 6,
+        "sigma_add": 25.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": -0.006083077594901454,
+        "error_other": -0.009762870739027818,
+        "nodes_per_dimension": 2,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 6,
+        "sigma_add": 25.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 0.05301977875481967,
+        "error_other": 0.0508112894809134,
+        "nodes_per_dimension": 2,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 6,
+        "sigma_add": 25.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": 0.061715679521878286,
+        "error_other": 0.04236427752374894,
+        "nodes_per_dimension": 2,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 6,
+        "sigma_add": 25.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": 0.05315087754700443,
+        "error_other": 0.05336427824565604,
+        "nodes_per_dimension": 2,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 6,
+        "sigma_add": 25.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.05899033885095939,
+        "error_other": 0.07055709242040287,
+        "nodes_per_dimension": 2,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 6,
+        "sigma_add": 25.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": 0.07223039852717861,
+        "error_other": 0.06497217556007406,
+        "nodes_per_dimension": 2,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 6,
+        "sigma_add": 25.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": 0.09253971564448449,
+        "error_other": 0.08989314956354022,
+        "nodes_per_dimension": 2,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 6,
+        "sigma_add": 25.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": 0.0019813409027538142,
+        "error_other": 0.004936894364762523,
+        "nodes_per_dimension": 3,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 6,
+        "sigma_add": 25.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 0.001968086044234596,
+        "error_other": 0.005112201627225588,
+        "nodes_per_dimension": 3,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 6,
+        "sigma_add": 25.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": -0.01346612786479362,
+        "error_other": -0.011604493197788557,
+        "nodes_per_dimension": 3,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 6,
+        "sigma_add": 25.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": -0.007277351044061575,
+        "error_other": 0.010331606629154777,
+        "nodes_per_dimension": 3,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 6,
+        "sigma_add": 25.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": 0.014290370066813551,
+        "error_other": 0.01413002474377123,
+        "nodes_per_dimension": 3,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 6,
+        "sigma_add": 25.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": -0.000568740764856912,
+        "error_other": -0.011253459734613003,
+        "nodes_per_dimension": 3,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 6,
+        "sigma_add": 25.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": -0.0198313843387119,
+        "error_other": -0.013807804779670363,
+        "nodes_per_dimension": 3,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 6,
+        "sigma_add": 25.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": -0.008407621557486422,
+        "error_other": -0.005935941364205277,
+        "nodes_per_dimension": 3,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 6,
+        "sigma_add": 25.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": 0.008545357246667606,
+        "error_other": 0.00817381662733041,
+        "nodes_per_dimension": 4,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 6,
+        "sigma_add": 25.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": -0.0028321080672899512,
+        "error_other": -0.0038268634500830956,
+        "nodes_per_dimension": 4,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 6,
+        "sigma_add": 25.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 0.006953085985887952,
+        "error_other": 0.0058250834817688,
+        "nodes_per_dimension": 4,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 6,
+        "sigma_add": 25.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": 0.004054333983729563,
+        "error_other": -0.008384817955949586,
+        "nodes_per_dimension": 4,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 6,
+        "sigma_add": 25.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": -0.0015745240981317465,
+        "error_other": -0.0016651022399880588,
+        "nodes_per_dimension": 4,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 6,
+        "sigma_add": 25.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.002809509249802389,
+        "error_other": 0.007980329586734669,
+        "nodes_per_dimension": 4,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 6,
+        "sigma_add": 25.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": 0.010674115885436208,
+        "error_other": 0.007008405332950218,
+        "nodes_per_dimension": 4,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 6,
+        "sigma_add": 25.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": 0.007886507167064849,
+        "error_other": 0.0070829631104167845,
+        "nodes_per_dimension": 4,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 6,
+        "sigma_add": 25.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": -0.000498995527195234,
+        "error_other": 0.00008126161708155166,
+        "nodes_per_dimension": 5,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 6,
+        "sigma_add": 25.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 0.0020549722460216913,
+        "error_other": 0.0016578412654837393,
+        "nodes_per_dimension": 5,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 6,
+        "sigma_add": 25.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": -0.003110579811403724,
+        "error_other": -0.002383980577306488,
+        "nodes_per_dimension": 5,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 6,
+        "sigma_add": 25.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": -0.0050429327868073415,
+        "error_other": 0.007820763881326798,
+        "nodes_per_dimension": 5,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 6,
+        "sigma_add": 25.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": 0.0029173718294384088,
+        "error_other": 0.0029438241897778994,
+        "nodes_per_dimension": 5,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 6,
+        "sigma_add": 25.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.000558302612725825,
+        "error_other": -0.0026922180140882546,
+        "nodes_per_dimension": 5,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 6,
+        "sigma_add": 25.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": -0.005150992688793821,
+        "error_other": -0.00275291632030239,
+        "nodes_per_dimension": 5,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 6,
+        "sigma_add": 25.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": -0.0019218137781624733,
+        "error_other": -0.0013862313494090728,
+        "nodes_per_dimension": 5,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 6,
+        "sigma_add": 25.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": -0.00009859425653857556,
+        "error_other": -0.0000714105431871559,
+        "nodes_per_dimension": 7,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 6,
+        "sigma_add": 25.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 0.0006595985139927762,
+        "error_other": 0.0000410082789770172,
+        "nodes_per_dimension": 7,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 6,
+        "sigma_add": 25.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": -0.0007567426954331324,
+        "error_other": -0.0004764449482479449,
+        "nodes_per_dimension": 7,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 6,
+        "sigma_add": 25.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": -0.0010289493500597047,
+        "error_other": 0.00458649803496769,
+        "nodes_per_dimension": 7,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 6,
+        "sigma_add": 25.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": 0.0004679012193413712,
+        "error_other": 0.0004809442963580324,
+        "nodes_per_dimension": 7,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 6,
+        "sigma_add": 25.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.0004117165190411498,
+        "error_other": -0.0005338929124061309,
+        "nodes_per_dimension": 7,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 6,
+        "sigma_add": 25.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": -0.001307226386037641,
+        "error_other": -0.000388243539006794,
+        "nodes_per_dimension": 7,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 6,
+        "sigma_add": 25.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": -0.00028956704709948156,
+        "error_other": -0.00022865737440902478,
+        "nodes_per_dimension": 7,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 6,
+        "sigma_add": 25.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": 6.6633345134903266e-6,
+        "error_other": -0.00003946262063436734,
+        "nodes_per_dimension": 9,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 6,
+        "sigma_add": 25.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 0.00022454204506061615,
+        "error_other": -0.0001930178052074183,
+        "nodes_per_dimension": 9,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 6,
+        "sigma_add": 25.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": -0.00019805294587449396,
+        "error_other": -0.0000899059534447133,
+        "nodes_per_dimension": 9,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 6,
+        "sigma_add": 25.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": -8.827532907318414e-6,
+        "error_other": 0.002341631241229436,
+        "nodes_per_dimension": 9,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 6,
+        "sigma_add": 25.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": 0.000013752725351423578,
+        "error_other": 0.000011360034319451984,
+        "nodes_per_dimension": 9,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 6,
+        "sigma_add": 25.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.00015390642674439903,
+        "error_other": -0.00010084642021546131,
+        "nodes_per_dimension": 9,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 6,
+        "sigma_add": 25.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": -0.00036458356022706084,
+        "error_other": -6.290936234165656e-6,
+        "nodes_per_dimension": 9,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 6,
+        "sigma_add": 25.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": -0.000041582358178970935,
+        "error_other": -0.0000644403017275863,
+        "nodes_per_dimension": 9,
+        "observations": 2,
+        "omega_scale": 3.0,
+        "regime": 6,
+        "sigma_add": 25.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": 0.08804020854538308,
+        "error_other": 0.06646239863734849,
+        "nodes_per_dimension": 2,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 7,
+        "sigma_add": 25.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 0.05510516517232489,
+        "error_other": 0.07143102126017453,
+        "nodes_per_dimension": 2,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 7,
+        "sigma_add": 25.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 0.06703266133933816,
+        "error_other": 0.0681256597227744,
+        "nodes_per_dimension": 2,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 7,
+        "sigma_add": 25.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": 0.13900426229304763,
+        "error_other": 0.14005366364303207,
+        "nodes_per_dimension": 2,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 7,
+        "sigma_add": 25.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": 0.07937711058457708,
+        "error_other": 0.05751390061241324,
+        "nodes_per_dimension": 2,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 7,
+        "sigma_add": 25.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.07349466194266085,
+        "error_other": 0.07951872864223652,
+        "nodes_per_dimension": 2,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 7,
+        "sigma_add": 25.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": 0.08855075373645427,
+        "error_other": 0.09322774184117932,
+        "nodes_per_dimension": 2,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 7,
+        "sigma_add": 25.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": 0.03731877588077204,
+        "error_other": 0.03535015772319561,
+        "nodes_per_dimension": 2,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 7,
+        "sigma_add": 25.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": -0.009886813590526344,
+        "error_other": -0.012026748009535737,
+        "nodes_per_dimension": 3,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 7,
+        "sigma_add": 25.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 0.00443431248622872,
+        "error_other": -0.010820614540040907,
+        "nodes_per_dimension": 3,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 7,
+        "sigma_add": 25.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 0.004611478051289808,
+        "error_other": 0.0038267152716660036,
+        "nodes_per_dimension": 3,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 7,
+        "sigma_add": 25.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": 0.006249429777716031,
+        "error_other": 0.004824139063167365,
+        "nodes_per_dimension": 3,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 7,
+        "sigma_add": 25.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": -0.013325962397406244,
+        "error_other": -0.0013417299175078057,
+        "nodes_per_dimension": 3,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 7,
+        "sigma_add": 25.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.004699578349795175,
+        "error_other": -0.0008774124055346277,
+        "nodes_per_dimension": 3,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 7,
+        "sigma_add": 25.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": 0.0053257079531068285,
+        "error_other": 0.0005349370796370323,
+        "nodes_per_dimension": 3,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 7,
+        "sigma_add": 25.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": -0.00856492106102813,
+        "error_other": -0.007206880951883932,
+        "nodes_per_dimension": 3,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 7,
+        "sigma_add": 25.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": 0.019895197682693322,
+        "error_other": 0.012229039950714338,
+        "nodes_per_dimension": 4,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 7,
+        "sigma_add": 25.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 0.0009443842381209322,
+        "error_other": 0.008448912687629928,
+        "nodes_per_dimension": 4,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 7,
+        "sigma_add": 25.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 0.001175469520106276,
+        "error_other": 0.0007818322955142065,
+        "nodes_per_dimension": 4,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 7,
+        "sigma_add": 25.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": 0.012591722883195544,
+        "error_other": 0.013044650641601763,
+        "nodes_per_dimension": 4,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 7,
+        "sigma_add": 25.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": 0.013907448398368771,
+        "error_other": 0.0030874056297580665,
+        "nodes_per_dimension": 4,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 7,
+        "sigma_add": 25.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.003048243322041344,
+        "error_other": 0.004014302358166688,
+        "nodes_per_dimension": 4,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 7,
+        "sigma_add": 25.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": 0.004628521252946882,
+        "error_other": 0.005614835056972467,
+        "nodes_per_dimension": 4,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 7,
+        "sigma_add": 25.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": 0.003463842098005543,
+        "error_other": 0.002806405738995821,
+        "nodes_per_dimension": 4,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 7,
+        "sigma_add": 25.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": -0.004518726793385497,
+        "error_other": 0.00025416198991123906,
+        "nodes_per_dimension": 5,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 7,
+        "sigma_add": 25.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 0.0018789596658912444,
+        "error_other": -0.002850450715005337,
+        "nodes_per_dimension": 5,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 7,
+        "sigma_add": 25.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 0.0015925558800162776,
+        "error_other": 0.0018769490473253825,
+        "nodes_per_dimension": 5,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 7,
+        "sigma_add": 25.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": -0.00028178787799149063,
+        "error_other": -0.0008059180385036058,
+        "nodes_per_dimension": 5,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 7,
+        "sigma_add": 25.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": -0.008342494267791878,
+        "error_other": 0.0024401447322706105,
+        "nodes_per_dimension": 5,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 7,
+        "sigma_add": 25.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.0012950705953702624,
+        "error_other": 0.000534577978561046,
+        "nodes_per_dimension": 5,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 7,
+        "sigma_add": 25.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": 0.0012500774375041601,
+        "error_other": 0.00037311938374529063,
+        "nodes_per_dimension": 5,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 7,
+        "sigma_add": 25.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": -0.0011698732288447644,
+        "error_other": -0.0008597137353749673,
+        "nodes_per_dimension": 5,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 7,
+        "sigma_add": 25.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": -0.0026433402048837706,
+        "error_other": 0.001553067453901491,
+        "nodes_per_dimension": 7,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 7,
+        "sigma_add": 25.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 0.0007495371939469919,
+        "error_other": -0.0006352719109870009,
+        "nodes_per_dimension": 7,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 7,
+        "sigma_add": 25.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 0.00039136089392854956,
+        "error_other": 0.000630955085723528,
+        "nodes_per_dimension": 7,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 7,
+        "sigma_add": 25.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": -0.0002661442451028506,
+        "error_other": -0.0004393910308255755,
+        "nodes_per_dimension": 7,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 7,
+        "sigma_add": 25.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": -0.0030180858554622603,
+        "error_other": 0.002284051849441582,
+        "nodes_per_dimension": 7,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 7,
+        "sigma_add": 25.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.0002692064530194216,
+        "error_other": 0.0003758011758900892,
+        "nodes_per_dimension": 7,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 7,
+        "sigma_add": 25.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": 0.00024793367807518507,
+        "error_other": 0.00024934958775446603,
+        "nodes_per_dimension": 7,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 7,
+        "sigma_add": 25.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": -0.00013461699027494944,
+        "error_other": -0.0000939738429472925,
+        "nodes_per_dimension": 7,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 7,
+        "sigma_add": 25.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": -0.0011090246901943601,
+        "error_other": 0.0014643738782282867,
+        "nodes_per_dimension": 9,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 7,
+        "sigma_add": 25.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 0.00022534032125420822,
+        "error_other": -0.00014074660230534164,
+        "nodes_per_dimension": 9,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 7,
+        "sigma_add": 25.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 0.00007837051825987373,
+        "error_other": 0.0001876114754946201,
+        "nodes_per_dimension": 9,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 7,
+        "sigma_add": 25.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": -0.00006690378828722032,
+        "error_other": -0.0001287869569566169,
+        "nodes_per_dimension": 9,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 7,
+        "sigma_add": 25.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": -0.000873429131882375,
+        "error_other": 0.0016245364193725464,
+        "nodes_per_dimension": 9,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 7,
+        "sigma_add": 25.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.00001540969031843531,
+        "error_other": 0.00016654852141329002,
+        "nodes_per_dimension": 9,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 7,
+        "sigma_add": 25.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": 0.00003471146945699388,
+        "error_other": 0.00012242675417262205,
+        "nodes_per_dimension": 9,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 7,
+        "sigma_add": 25.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": -4.816740066360126e-6,
+        "error_other": -0.000015265707281386653,
+        "nodes_per_dimension": 9,
+        "observations": 3,
+        "omega_scale": 3.0,
+        "regime": 7,
+        "sigma_add": 25.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": 0.40171990989796935,
+        "error_other": 0.32090114973748474,
+        "nodes_per_dimension": 2,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 8,
+        "sigma_add": 5.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 0.2395565936951325,
+        "error_other": 0.2828800933331248,
+        "nodes_per_dimension": 2,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 8,
+        "sigma_add": 5.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 0.2269146975152685,
+        "error_other": 0.36890825014378237,
+        "nodes_per_dimension": 2,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 8,
+        "sigma_add": 5.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": 0.47069534927124046,
+        "error_other": 0.5063618132728092,
+        "nodes_per_dimension": 2,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 8,
+        "sigma_add": 5.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": 0.485336325384627,
+        "error_other": 0.39044306753551705,
+        "nodes_per_dimension": 2,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 8,
+        "sigma_add": 5.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.31201223895074914,
+        "error_other": 0.5110686361746826,
+        "nodes_per_dimension": 2,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 8,
+        "sigma_add": 5.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": 0.4740811354624537,
+        "error_other": 0.38844807313574314,
+        "nodes_per_dimension": 2,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 8,
+        "sigma_add": 5.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": 0.4457795876850241,
+        "error_other": 0.3670705877295539,
+        "nodes_per_dimension": 2,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 8,
+        "sigma_add": 5.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": 0.20823626560970698,
+        "error_other": 0.14729070938471533,
+        "nodes_per_dimension": 3,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 8,
+        "sigma_add": 5.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 0.06571449167424603,
+        "error_other": -0.0878362480806345,
+        "nodes_per_dimension": 3,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 8,
+        "sigma_add": 5.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 0.17260348681828308,
+        "error_other": -0.036650977399307116,
+        "nodes_per_dimension": 3,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 8,
+        "sigma_add": 5.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": 0.21397082024372338,
+        "error_other": 0.09681645358660163,
+        "nodes_per_dimension": 3,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 8,
+        "sigma_add": 5.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": 0.24868527429994547,
+        "error_other": 0.21115087607959016,
+        "nodes_per_dimension": 3,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 8,
+        "sigma_add": 5.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.3217827702070828,
+        "error_other": 0.22968756370033194,
+        "nodes_per_dimension": 3,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 8,
+        "sigma_add": 5.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": 0.2763380693683466,
+        "error_other": 0.25223766910808365,
+        "nodes_per_dimension": 3,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 8,
+        "sigma_add": 5.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": 0.2344841671592679,
+        "error_other": 0.19374012944215124,
+        "nodes_per_dimension": 3,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 8,
+        "sigma_add": 5.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": 0.06083654786591364,
+        "error_other": 0.11670255455181877,
+        "nodes_per_dimension": 4,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 8,
+        "sigma_add": 5.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 0.015288305833280447,
+        "error_other": 0.11263730673145034,
+        "nodes_per_dimension": 4,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 8,
+        "sigma_add": 5.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": -0.006438339883314548,
+        "error_other": 0.06525519118993461,
+        "nodes_per_dimension": 4,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 8,
+        "sigma_add": 5.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": 0.10736326402902385,
+        "error_other": 0.1293079662776737,
+        "nodes_per_dimension": 4,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 8,
+        "sigma_add": 5.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": 0.095813171631554,
+        "error_other": 0.15175095855318954,
+        "nodes_per_dimension": 4,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 8,
+        "sigma_add": 5.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.0630292348026229,
+        "error_other": 0.224669373645491,
+        "nodes_per_dimension": 4,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 8,
+        "sigma_add": 5.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": 0.09273587099772485,
+        "error_other": 0.13809664048400094,
+        "nodes_per_dimension": 4,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 8,
+        "sigma_add": 5.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": 0.08330056521208817,
+        "error_other": 0.13340022616479175,
+        "nodes_per_dimension": 4,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 8,
+        "sigma_add": 5.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": 0.27264164335263263,
+        "error_other": 0.2395092764458573,
+        "nodes_per_dimension": 5,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 8,
+        "sigma_add": 5.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 0.04090353456501994,
+        "error_other": -0.06073433646727544,
+        "nodes_per_dimension": 5,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 8,
+        "sigma_add": 5.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 0.09497330868701237,
+        "error_other": -0.023678390340327482,
+        "nodes_per_dimension": 5,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 8,
+        "sigma_add": 5.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": 0.10211143261882505,
+        "error_other": 0.02479965113721594,
+        "nodes_per_dimension": 5,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 8,
+        "sigma_add": 5.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": 0.2784839937663319,
+        "error_other": 0.25865804167303974,
+        "nodes_per_dimension": 5,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 8,
+        "sigma_add": 5.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.20540546262225945,
+        "error_other": 0.127613713731364,
+        "nodes_per_dimension": 5,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 8,
+        "sigma_add": 5.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": 0.2910322255002029,
+        "error_other": 0.28221128406443086,
+        "nodes_per_dimension": 5,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 8,
+        "sigma_add": 5.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": 0.27838944955592915,
+        "error_other": 0.2574693685707885,
+        "nodes_per_dimension": 5,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 8,
+        "sigma_add": 5.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": 0.20591566528631677,
+        "error_other": 0.15302989813651013,
+        "nodes_per_dimension": 7,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 8,
+        "sigma_add": 5.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 0.03274430567314823,
+        "error_other": -0.0376589495394235,
+        "nodes_per_dimension": 7,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 8,
+        "sigma_add": 5.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 0.05226525997108844,
+        "error_other": -0.013252602765340349,
+        "nodes_per_dimension": 7,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 8,
+        "sigma_add": 5.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": 0.05548355381690229,
+        "error_other": 0.00508145726598741,
+        "nodes_per_dimension": 7,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 8,
+        "sigma_add": 5.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": 0.242315901830211,
+        "error_other": 0.1795838009572739,
+        "nodes_per_dimension": 7,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 8,
+        "sigma_add": 5.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.12528067317887626,
+        "error_other": 0.06633551974887286,
+        "nodes_per_dimension": 7,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 8,
+        "sigma_add": 5.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": 0.25080489363398506,
+        "error_other": 0.20179401744877978,
+        "nodes_per_dimension": 7,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 8,
+        "sigma_add": 5.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": 0.22259454883771923,
+        "error_other": 0.1700897179640677,
+        "nodes_per_dimension": 7,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 8,
+        "sigma_add": 5.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": 0.1352419560309288,
+        "error_other": 0.13848791482517253,
+        "nodes_per_dimension": 9,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 8,
+        "sigma_add": 5.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 0.02610451150182591,
+        "error_other": -0.022711301477501777,
+        "nodes_per_dimension": 9,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 8,
+        "sigma_add": 5.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 0.028664877672041733,
+        "error_other": -0.008237137958910346,
+        "nodes_per_dimension": 9,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 8,
+        "sigma_add": 5.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": 0.0314636983278902,
+        "error_other": 0.0020308829811250817,
+        "nodes_per_dimension": 9,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 8,
+        "sigma_add": 5.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": 0.16389107641169165,
+        "error_other": 0.1705113503350093,
+        "nodes_per_dimension": 9,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 8,
+        "sigma_add": 5.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.06738535209089758,
+        "error_other": 0.031101018396377356,
+        "nodes_per_dimension": 9,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 8,
+        "sigma_add": 5.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": 0.16115151251845994,
+        "error_other": 0.17245879027997724,
+        "nodes_per_dimension": 9,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 8,
+        "sigma_add": 5.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": 0.1461906188676263,
+        "error_other": 0.1558034565340547,
+        "nodes_per_dimension": 9,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 8,
+        "sigma_add": 5.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": 0.390036603968575,
+        "error_other": 0.5075071946596719,
+        "nodes_per_dimension": 2,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 9,
+        "sigma_add": 5.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 0.18468948848510536,
+        "error_other": 0.46479648053427525,
+        "nodes_per_dimension": 2,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 9,
+        "sigma_add": 5.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 0.34359592129610306,
+        "error_other": 0.5044880212792116,
+        "nodes_per_dimension": 2,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 9,
+        "sigma_add": 5.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": 0.4730311184002165,
+        "error_other": 0.33514878777780943,
+        "nodes_per_dimension": 2,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 9,
+        "sigma_add": 5.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": 0.2731619446238387,
+        "error_other": 0.3425218964809602,
+        "nodes_per_dimension": 2,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 9,
+        "sigma_add": 5.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.3475365584598098,
+        "error_other": 0.509980879568861,
+        "nodes_per_dimension": 2,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 9,
+        "sigma_add": 5.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": 0.41903352959850615,
+        "error_other": 0.31146139655681004,
+        "nodes_per_dimension": 2,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 9,
+        "sigma_add": 5.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": 0.19166841811521884,
+        "error_other": 0.4141901930798415,
+        "nodes_per_dimension": 2,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 9,
+        "sigma_add": 5.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": 0.278300433762773,
+        "error_other": 0.14072173151231304,
+        "nodes_per_dimension": 3,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 9,
+        "sigma_add": 5.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 0.2771399247610731,
+        "error_other": 0.0335598914614863,
+        "nodes_per_dimension": 3,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 9,
+        "sigma_add": 5.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 0.33550833007472036,
+        "error_other": 0.2526887945969136,
+        "nodes_per_dimension": 3,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 9,
+        "sigma_add": 5.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": 0.272742078165658,
+        "error_other": 0.22427651261728165,
+        "nodes_per_dimension": 3,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 9,
+        "sigma_add": 5.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": 0.12998800193737736,
+        "error_other": -0.05237852945966104,
+        "nodes_per_dimension": 3,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 9,
+        "sigma_add": 5.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.34566729758889103,
+        "error_other": 0.256433350758412,
+        "nodes_per_dimension": 3,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 9,
+        "sigma_add": 5.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": 0.287736352709425,
+        "error_other": 0.07461566396942132,
+        "nodes_per_dimension": 3,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 9,
+        "sigma_add": 5.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": 0.22966390468691245,
+        "error_other": 0.001377102036700606,
+        "nodes_per_dimension": 3,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 9,
+        "sigma_add": 5.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": 0.10009560363953263,
+        "error_other": 0.11826819837240876,
+        "nodes_per_dimension": 4,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 9,
+        "sigma_add": 5.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": -0.0173909798949623,
+        "error_other": 0.06299681032793103,
+        "nodes_per_dimension": 4,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 9,
+        "sigma_add": 5.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 0.08115005650591733,
+        "error_other": 0.24578670736072006,
+        "nodes_per_dimension": 4,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 9,
+        "sigma_add": 5.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": 0.08515802487199586,
+        "error_other": 0.15456733211051876,
+        "nodes_per_dimension": 4,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 9,
+        "sigma_add": 5.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": 0.013779496282742443,
+        "error_other": 0.09876567395513369,
+        "nodes_per_dimension": 4,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 9,
+        "sigma_add": 5.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.07938583938268451,
+        "error_other": 0.25461933186770125,
+        "nodes_per_dimension": 4,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 9,
+        "sigma_add": 5.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": 0.08503739070343741,
+        "error_other": 0.15047312833802273,
+        "nodes_per_dimension": 4,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 9,
+        "sigma_add": 5.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": -0.018592483223963896,
+        "error_other": 0.054108448614195837,
+        "nodes_per_dimension": 4,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 9,
+        "sigma_add": 5.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": 0.14786053046924863,
+        "error_other": 0.034542104803264806,
+        "nodes_per_dimension": 5,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 9,
+        "sigma_add": 5.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 0.1412802004591569,
+        "error_other": -0.008134588461047088,
+        "nodes_per_dimension": 5,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 9,
+        "sigma_add": 5.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 0.23287947864962177,
+        "error_other": 0.15561408379765673,
+        "nodes_per_dimension": 5,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 9,
+        "sigma_add": 5.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": 0.29107513130512963,
+        "error_other": 0.2665074437679831,
+        "nodes_per_dimension": 5,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 9,
+        "sigma_add": 5.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": 0.07182645897202988,
+        "error_other": -0.04005878768005289,
+        "nodes_per_dimension": 5,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 9,
+        "sigma_add": 5.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.24480854198308322,
+        "error_other": 0.15986030244175176,
+        "nodes_per_dimension": 5,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 9,
+        "sigma_add": 5.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": 0.31164365883519274,
+        "error_other": 0.17064248667555226,
+        "nodes_per_dimension": 5,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 9,
+        "sigma_add": 5.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": 0.12027495371181729,
+        "error_other": -0.02278559597696095,
+        "nodes_per_dimension": 5,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 9,
+        "sigma_add": 5.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": 0.0794384705421276,
+        "error_other": 0.016516343875711215,
+        "nodes_per_dimension": 7,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 9,
+        "sigma_add": 5.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 0.060467641356765967,
+        "error_other": 0.01820986408366565,
+        "nodes_per_dimension": 7,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 9,
+        "sigma_add": 5.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 0.15151662624405127,
+        "error_other": 0.09267796984217824,
+        "nodes_per_dimension": 7,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 9,
+        "sigma_add": 5.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": 0.25524532911419406,
+        "error_other": 0.1629432215447988,
+        "nodes_per_dimension": 7,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 9,
+        "sigma_add": 5.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": 0.045426766225933335,
+        "error_other": -0.027773769421688854,
+        "nodes_per_dimension": 7,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 9,
+        "sigma_add": 5.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.1599870806875554,
+        "error_other": 0.09365441792959395,
+        "nodes_per_dimension": 7,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 9,
+        "sigma_add": 5.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": 0.24483423358548073,
+        "error_other": 0.16905951870803193,
+        "nodes_per_dimension": 7,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 9,
+        "sigma_add": 5.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": 0.0597111521349305,
+        "error_other": -0.0005911850443052202,
+        "nodes_per_dimension": 7,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 9,
+        "sigma_add": 5.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": 0.04280244769199015,
+        "error_other": 0.00988417708926903,
+        "nodes_per_dimension": 9,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 9,
+        "sigma_add": 5.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 0.014783216563753143,
+        "error_other": 0.003123307919281615,
+        "nodes_per_dimension": 9,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 9,
+        "sigma_add": 5.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 0.08657789214012723,
+        "error_other": 0.053929385160650156,
+        "nodes_per_dimension": 9,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 9,
+        "sigma_add": 5.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": 0.1801044006217669,
+        "error_other": 0.16576298675702894,
+        "nodes_per_dimension": 9,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 9,
+        "sigma_add": 5.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": 0.029556619340837642,
+        "error_other": -0.014927765590259767,
+        "nodes_per_dimension": 9,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 9,
+        "sigma_add": 5.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.08955258883606376,
+        "error_other": 0.05279721069017107,
+        "nodes_per_dimension": 9,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 9,
+        "sigma_add": 5.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": 0.1666271302745237,
+        "error_other": 0.0902835143105154,
+        "nodes_per_dimension": 9,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 9,
+        "sigma_add": 5.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": 0.02714261798015727,
+        "error_other": -0.0031936571828659055,
+        "nodes_per_dimension": 9,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 9,
+        "sigma_add": 5.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": 0.2925512736081881,
+        "error_other": 0.30150280999625245,
+        "nodes_per_dimension": 2,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 10,
+        "sigma_add": 25.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 0.0539203945076423,
+        "error_other": 0.03944890108158461,
+        "nodes_per_dimension": 2,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 10,
+        "sigma_add": 25.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 0.10846076175962693,
+        "error_other": 0.1170302478009102,
+        "nodes_per_dimension": 2,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 10,
+        "sigma_add": 25.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": 0.08197632942947308,
+        "error_other": 0.07758961569533085,
+        "nodes_per_dimension": 2,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 10,
+        "sigma_add": 25.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": 0.12363586438836371,
+        "error_other": 0.13053654290528272,
+        "nodes_per_dimension": 2,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 10,
+        "sigma_add": 25.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.10666295903746281,
+        "error_other": 0.15426145049796425,
+        "nodes_per_dimension": 2,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 10,
+        "sigma_add": 25.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": 0.2136917341366047,
+        "error_other": 0.21961136241763057,
+        "nodes_per_dimension": 2,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 10,
+        "sigma_add": 25.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": 0.2510589001480028,
+        "error_other": 0.26097241073110666,
+        "nodes_per_dimension": 2,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 10,
+        "sigma_add": 25.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": 0.07939594419651286,
+        "error_other": 0.06424048197354182,
+        "nodes_per_dimension": 3,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 10,
+        "sigma_add": 25.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": -0.01708114213138323,
+        "error_other": 0.004057158502753566,
+        "nodes_per_dimension": 3,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 10,
+        "sigma_add": 25.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": -0.026197185402446976,
+        "error_other": -0.03762073699484603,
+        "nodes_per_dimension": 3,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 10,
+        "sigma_add": 25.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": -0.01787307167020913,
+        "error_other": -0.03806172796543983,
+        "nodes_per_dimension": 3,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 10,
+        "sigma_add": 25.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": 0.03023448537355833,
+        "error_other": 0.023001599298950737,
+        "nodes_per_dimension": 3,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 10,
+        "sigma_add": 25.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.019311470508645456,
+        "error_other": -0.038440446821274676,
+        "nodes_per_dimension": 3,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 10,
+        "sigma_add": 25.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": -0.005136801560011506,
+        "error_other": -0.014962158812139137,
+        "nodes_per_dimension": 3,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 10,
+        "sigma_add": 25.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": 0.044826041484379076,
+        "error_other": 0.028662993377391643,
+        "nodes_per_dimension": 3,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 10,
+        "sigma_add": 25.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": 0.05240199522786604,
+        "error_other": 0.05283071753266988,
+        "nodes_per_dimension": 4,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 10,
+        "sigma_add": 25.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": -0.0019607217154380407,
+        "error_other": -0.012823045508607578,
+        "nodes_per_dimension": 4,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 10,
+        "sigma_add": 25.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 0.019577157831905723,
+        "error_other": 0.027516387231530715,
+        "nodes_per_dimension": 4,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 10,
+        "sigma_add": 25.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": 0.059740844360547385,
+        "error_other": 0.043037827380977944,
+        "nodes_per_dimension": 4,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 10,
+        "sigma_add": 25.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": 0.005002909794672661,
+        "error_other": 0.007086148109504364,
+        "nodes_per_dimension": 4,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 10,
+        "sigma_add": 25.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.0036667969595765015,
+        "error_other": 0.03317292424167739,
+        "nodes_per_dimension": 4,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 10,
+        "sigma_add": 25.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": 0.033823344007608114,
+        "error_other": 0.03903944088846423,
+        "nodes_per_dimension": 4,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 10,
+        "sigma_add": 25.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": 0.03790139464590503,
+        "error_other": 0.04057528571953917,
+        "nodes_per_dimension": 4,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 10,
+        "sigma_add": 25.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": 0.022364181844034547,
+        "error_other": 0.013957156747546051,
+        "nodes_per_dimension": 5,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 10,
+        "sigma_add": 25.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": -0.0046285515525674725,
+        "error_other": 0.006239874319085459,
+        "nodes_per_dimension": 5,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 10,
+        "sigma_add": 25.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": -0.009004642655854767,
+        "error_other": -0.015590792400791642,
+        "nodes_per_dimension": 5,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 10,
+        "sigma_add": 25.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": -0.00206017728600294,
+        "error_other": -0.008584020200654408,
+        "nodes_per_dimension": 5,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 10,
+        "sigma_add": 25.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": 0.009176266941363309,
+        "error_other": 0.006771330237690165,
+        "nodes_per_dimension": 5,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 10,
+        "sigma_add": 25.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.00887213124642905,
+        "error_other": -0.015373928740940457,
+        "nodes_per_dimension": 5,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 10,
+        "sigma_add": 25.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": -0.00687534511573773,
+        "error_other": -0.01255550343809908,
+        "nodes_per_dimension": 5,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 10,
+        "sigma_add": 25.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": 0.01094059158088534,
+        "error_other": 0.0029988534261189415,
+        "nodes_per_dimension": 5,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 10,
+        "sigma_add": 25.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": 0.006162945748872772,
+        "error_other": 0.0028173416877308455,
+        "nodes_per_dimension": 7,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 10,
+        "sigma_add": 25.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 0.0008690431529991827,
+        "error_other": 0.005856267164780604,
+        "nodes_per_dimension": 7,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 10,
+        "sigma_add": 25.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": -0.002598929757956725,
+        "error_other": -0.006452304340850645,
+        "nodes_per_dimension": 7,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 10,
+        "sigma_add": 25.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": -0.004197963431741059,
+        "error_other": -0.0017094754937634349,
+        "nodes_per_dimension": 7,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 10,
+        "sigma_add": 25.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": 0.0016200669538584123,
+        "error_other": 0.0009343022094121523,
+        "nodes_per_dimension": 7,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 10,
+        "sigma_add": 25.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.005694104998033467,
+        "error_other": -0.006321616987525758,
+        "nodes_per_dimension": 7,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 10,
+        "sigma_add": 25.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": -0.002256477783317834,
+        "error_other": -0.005222307142240368,
+        "nodes_per_dimension": 7,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 10,
+        "sigma_add": 25.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": 0.002961574030097225,
+        "error_other": 5.54441406741546e-6,
+        "nodes_per_dimension": 7,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 10,
+        "sigma_add": 25.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": 0.001744576635108075,
+        "error_other": 0.000642251258359039,
+        "nodes_per_dimension": 9,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 10,
+        "sigma_add": 25.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 0.0012862103487680798,
+        "error_other": 0.0035969802591235833,
+        "nodes_per_dimension": 9,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 10,
+        "sigma_add": 25.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": -0.0005744509368472706,
+        "error_other": -0.0028448482188245805,
+        "nodes_per_dimension": 9,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 10,
+        "sigma_add": 25.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": -0.005456738590671861,
+        "error_other": -0.0001786031133637067,
+        "nodes_per_dimension": 9,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 10,
+        "sigma_add": 25.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": -0.00018452491426046436,
+        "error_other": -0.0005050817246328165,
+        "nodes_per_dimension": 9,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 10,
+        "sigma_add": 25.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.003549043601319468,
+        "error_other": -0.002738108546749274,
+        "nodes_per_dimension": 9,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 10,
+        "sigma_add": 25.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": -0.00055849605662317,
+        "error_other": -0.0021417245968713416,
+        "nodes_per_dimension": 9,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 10,
+        "sigma_add": 25.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": 0.0008461371445172006,
+        "error_other": -0.00016359437152324574,
+        "nodes_per_dimension": 9,
+        "observations": 2,
+        "omega_scale": 6.0,
+        "regime": 10,
+        "sigma_add": 25.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": 0.3052145342628023,
+        "error_other": 0.3024926612797536,
+        "nodes_per_dimension": 2,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 11,
+        "sigma_add": 25.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 0.10552452444276206,
+        "error_other": 0.1604093758889693,
+        "nodes_per_dimension": 2,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 11,
+        "sigma_add": 25.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 0.15918146206897887,
+        "error_other": 0.17681230147111293,
+        "nodes_per_dimension": 2,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 11,
+        "sigma_add": 25.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": 0.2785742388928565,
+        "error_other": 0.30163491900513506,
+        "nodes_per_dimension": 2,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 11,
+        "sigma_add": 25.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": 0.12056213231977253,
+        "error_other": 0.10538637488512848,
+        "nodes_per_dimension": 2,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 11,
+        "sigma_add": 25.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.13980093051229048,
+        "error_other": 0.17793575881961843,
+        "nodes_per_dimension": 2,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 11,
+        "sigma_add": 25.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": 0.17743078248104638,
+        "error_other": 0.20868872734827093,
+        "nodes_per_dimension": 2,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 11,
+        "sigma_add": 25.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": 0.08526477588088,
+        "error_other": 0.0942339004137196,
+        "nodes_per_dimension": 2,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 11,
+        "sigma_add": 25.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": 0.022772363173576338,
+        "error_other": 0.028534336293112972,
+        "nodes_per_dimension": 3,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 11,
+        "sigma_add": 25.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 0.029043109984646875,
+        "error_other": -0.03677349662191176,
+        "nodes_per_dimension": 3,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 11,
+        "sigma_add": 25.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 0.02251592309454864,
+        "error_other": 0.00432646932384273,
+        "nodes_per_dimension": 3,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 11,
+        "sigma_add": 25.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": 0.06118826612150663,
+        "error_other": 0.02357421653264069,
+        "nodes_per_dimension": 3,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 11,
+        "sigma_add": 25.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": -0.028123359369073953,
+        "error_other": -0.025679303372124096,
+        "nodes_per_dimension": 3,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 11,
+        "sigma_add": 25.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.026471746552479303,
+        "error_other": -0.021206318629364063,
+        "nodes_per_dimension": 3,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 11,
+        "sigma_add": 25.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": 0.030060071214130346,
+        "error_other": -0.009593119154509111,
+        "nodes_per_dimension": 3,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 11,
+        "sigma_add": 25.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": -0.019984360482206753,
+        "error_other": -0.028930845879564515,
+        "nodes_per_dimension": 3,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 11,
+        "sigma_add": 25.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": 0.04863817295388273,
+        "error_other": 0.04698662044145152,
+        "nodes_per_dimension": 4,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 11,
+        "sigma_add": 25.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 0.0009788765495546414,
+        "error_other": 0.033479286458097945,
+        "nodes_per_dimension": 4,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 11,
+        "sigma_add": 25.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 0.017158150697689223,
+        "error_other": 0.017692093608463466,
+        "nodes_per_dimension": 4,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 11,
+        "sigma_add": 25.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": 0.044301240550172594,
+        "error_other": 0.055440808138406794,
+        "nodes_per_dimension": 4,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 11,
+        "sigma_add": 25.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": 0.045485886912608464,
+        "error_other": 0.03684426243480843,
+        "nodes_per_dimension": 4,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 11,
+        "sigma_add": 25.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.012990001579266774,
+        "error_other": 0.03011993707805871,
+        "nodes_per_dimension": 4,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 11,
+        "sigma_add": 25.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": 0.02054541098499385,
+        "error_other": 0.03153497148480788,
+        "nodes_per_dimension": 4,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 11,
+        "sigma_add": 25.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": 0.011973726363885717,
+        "error_other": 0.017766101498384756,
+        "nodes_per_dimension": 4,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 11,
+        "sigma_add": 25.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": -0.006584936971659516,
+        "error_other": -0.003287707070455781,
+        "nodes_per_dimension": 5,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 11,
+        "sigma_add": 25.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 0.013012362151718193,
+        "error_other": -0.014471562780871139,
+        "nodes_per_dimension": 5,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 11,
+        "sigma_add": 25.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 0.006580248201149885,
+        "error_other": 0.002097292364979353,
+        "nodes_per_dimension": 5,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 11,
+        "sigma_add": 25.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": 0.020323250918957925,
+        "error_other": 0.0004489332546704361,
+        "nodes_per_dimension": 5,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 11,
+        "sigma_add": 25.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": -0.018707184700257784,
+        "error_other": -0.011272825005194775,
+        "nodes_per_dimension": 5,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 11,
+        "sigma_add": 25.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.010058866867284522,
+        "error_other": -0.009688435735858647,
+        "nodes_per_dimension": 5,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 11,
+        "sigma_add": 25.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": 0.010155085434830013,
+        "error_other": -0.005044676158478367,
+        "nodes_per_dimension": 5,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 11,
+        "sigma_add": 25.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": -0.004917115838647845,
+        "error_other": -0.008719293319234822,
+        "nodes_per_dimension": 5,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 11,
+        "sigma_add": 25.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": -0.005142904077509058,
+        "error_other": -0.0034397072686687125,
+        "nodes_per_dimension": 7,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 11,
+        "sigma_add": 25.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 0.007570705164958724,
+        "error_other": -0.006027597644507665,
+        "nodes_per_dimension": 7,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 11,
+        "sigma_add": 25.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 0.002297336704547348,
+        "error_other": 0.0013972067884857609,
+        "nodes_per_dimension": 7,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 11,
+        "sigma_add": 25.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": 0.007116784412357191,
+        "error_other": -0.0015352795352097104,
+        "nodes_per_dimension": 7,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 11,
+        "sigma_add": 25.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": -0.011193215924375721,
+        "error_other": -0.006337610383685188,
+        "nodes_per_dimension": 7,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 11,
+        "sigma_add": 25.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.005792701182221194,
+        "error_other": -0.003991478001291071,
+        "nodes_per_dimension": 7,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 11,
+        "sigma_add": 25.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": 0.004378378830427465,
+        "error_other": -0.0017882203969517008,
+        "nodes_per_dimension": 7,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 11,
+        "sigma_add": 25.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": -0.0010878598436061537,
+        "error_other": -0.002521560790551547,
+        "nodes_per_dimension": 7,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 11,
+        "sigma_add": 25.0,
+        "subject": "s007"
+      },
+      {
+        "error_default": -0.0027298676418041623,
+        "error_other": -0.0017804333035797981,
+        "nodes_per_dimension": 9,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 11,
+        "sigma_add": 25.0,
+        "subject": "s000"
+      },
+      {
+        "error_default": 0.00439161872550109,
+        "error_other": -0.002557788976261577,
+        "nodes_per_dimension": 9,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 11,
+        "sigma_add": 25.0,
+        "subject": "s001"
+      },
+      {
+        "error_default": 0.0007335455878205721,
+        "error_other": 0.0006796894768967832,
+        "nodes_per_dimension": 9,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 11,
+        "sigma_add": 25.0,
+        "subject": "s002"
+      },
+      {
+        "error_default": 0.0026298406594911228,
+        "error_other": -0.0009379387421475371,
+        "nodes_per_dimension": 9,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 11,
+        "sigma_add": 25.0,
+        "subject": "s003"
+      },
+      {
+        "error_default": -0.006020862159981988,
+        "error_other": -0.003447911242165702,
+        "nodes_per_dimension": 9,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 11,
+        "sigma_add": 25.0,
+        "subject": "s004"
+      },
+      {
+        "error_default": 0.0031559075591243158,
+        "error_other": -0.0015903310187859176,
+        "nodes_per_dimension": 9,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 11,
+        "sigma_add": 25.0,
+        "subject": "s005"
+      },
+      {
+        "error_default": 0.0019180578034649898,
+        "error_other": -0.0006271041652308185,
+        "nodes_per_dimension": 9,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 11,
+        "sigma_add": 25.0,
+        "subject": "s006"
+      },
+      {
+        "error_default": -0.00026915004348282423,
+        "error_other": -0.0006952793220502684,
+        "nodes_per_dimension": 9,
+        "observations": 3,
+        "omega_scale": 6.0,
+        "regime": 11,
+        "sigma_add": 25.0,
+        "subject": "s007"
+      }
+    ]
+  }
+}

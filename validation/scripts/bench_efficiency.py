@@ -20,6 +20,7 @@ import os
 import re
 import statistics
 import subprocess
+import time
 import sys
 import tempfile
 from pathlib import Path
@@ -37,10 +38,14 @@ ENV = {**os.environ, "RAYON_NUM_THREADS": "1", "OMP_NUM_THREADS": "1", "FERX_TIM
 
 
 def timed(cmd, env=ENV):
+    # `time -l` prints real/user/sys to 10 ms, which reads 0.00 for a process that runs in a few ms, so the
+    # wall time is the parent's own clock around the run (it includes starting `time`, a millisecond or so).
+    started = time.perf_counter()
     res = subprocess.run([*TIME, *map(str, cmd)], capture_output=True, text=True, env=env, timeout=1800)
+    wall = time.perf_counter() - started
     rss = re.search(r"(\d+)\s+maximum resident set size", res.stderr)
     cpu = re.search(r"([\d.]+)\s+real\s+([\d.]+)\s+user\s+([\d.]+)\s+sys", res.stderr)
-    return res, {"wall_seconds": float(cpu.group(1)) if cpu else None, "cpu_seconds": (float(cpu.group(2)) + float(cpu.group(3))) if cpu else None,
+    return res, {"wall_seconds": wall if cpu else None, "cpu_seconds": (float(cpu.group(2)) + float(cpu.group(3))) if cpu else None,
                  "peak_rss_bytes": int(rss.group(1)) if rss else None}
 
 

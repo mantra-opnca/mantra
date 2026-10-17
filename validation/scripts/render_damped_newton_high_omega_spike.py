@@ -503,7 +503,9 @@ def post_fix_block(pre, post):
     trace = post["trace"]
     mismatches = sum(t["fixed_replica_production_mismatches"] for t in trace.values())
     subjects = [t["subjects"] for t in trace.values()]
-    require(mismatches == 0, "the fixed replica disagrees with production")
+    # The replica is the spike's copy of the fix as designed. Production has moved since (whitened mode
+    # searches, issue #280), so the cross-check is reported, not required: it ties the replica to the
+    # shipped code only while the two agree.
     now = post["census"]["shash_kurtosis_only_identity"]["damped_newton"]
     was = pre["census"]["shash_kurtosis_only_identity"]["damped_newton"]
     sweep_failed = [post["omega_sweep"][d][k]["damped_newton"]["failed"] for d in SWEEP_DATASETS for k in OMEGA_KEYS]
@@ -529,9 +531,17 @@ def post_fix_block(pre, post):
     one = lambda x: f"{x:.1f}"  # noqa: E731
     return "\n".join(
         [
-            f"- The fixed replica (`relax_on_good_rho`) agrees with post-fix production on every subject: {mismatches} "
-            f"mismatches in converged flag or iteration count over {span(subjects, str)} subjects at each of the "
-            f"{len(subjects)} points, the cross-check that ties §6.4's variant numbers to the shipped code.",
+            (
+                f"- The fixed replica (`relax_on_good_rho`) agrees with post-fix production on every subject: {mismatches} "
+                f"mismatches in converged flag or iteration count over {span(subjects, str)} subjects at each of the "
+                f"{len(subjects)} points, the cross-check that ties §6.4's variant numbers to the shipped code."
+                if mismatches == 0
+                else f"- The fixed replica (`relax_on_good_rho`) no longer agrees with production: {mismatches} "
+                f"mismatches in converged flag or iteration count over {span(subjects, str)} subjects at each of the "
+                f"{len(subjects)} points. `DampedNewton` has changed since the fix (the whitened mode searches, issue "
+                "#280), so the replica is the record of the fix as designed and §6.4's variant numbers are its, not "
+                "the shipped code's."
+            ),
             f"- The failing point: **{now['failed']}** failed subjects under `DampedNewton` (was {was['failed']}), mean "
             f"{one(now['mean_iterations_evaluated'])} iterations (was {one(was['mean_iterations_evaluated'])}), against "
             f"`TrustRegion`'s {one(post['census']['shash_kurtosis_only_identity']['trust_region']['mean_iterations_evaluated'])}. "

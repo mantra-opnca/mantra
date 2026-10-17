@@ -8,14 +8,14 @@
       "name": "tier0_normal_intercept",
       "source": "exact closed-form oracle (audit_calibration_optimum_tier0.py)",
       "truth_nll_below_fit_minimum": 0,
-      "mantra_nll_gap_to_exact_minimum_max": 6.292010652941826e-05,
+      "mantra_nll_gap_to_exact_minimum_max": 9.521272659185342e-11,
       "lr_at_minimum": {
         "n": 500,
         "p": 3,
         "mean": 3.2198,
         "expected_mean": 3,
         "mean_ratio_to_p": 1.0733,
-        "ks_pvalue_vs_chi2_p": 0.05221062602795279,
+        "ks_pvalue_vs_chi2_p": 0.0522106260274503,
         "quantiles": {
           "0.5": {
             "observed": 2.553,
@@ -41,7 +41,8 @@
           0.0867
         ],
         "binomial_pvalue_vs_0.05": 0.21730895659878352
-      }
+      },
+      "parametric_expected_truth_outside_95_lr_region": 0.05261
     },
     {
       "tier": 1,
@@ -52,16 +53,16 @@
       "dataset_identity": {
         "evaluated": 500,
         "evaluation_failures": 0,
-        "max_abs_objective_difference": 3.0240661885727604e-07,
+        "max_abs_objective_difference": 3.597646127673215e-07,
         "count_above_tolerance": 0,
         "tolerance": 1e-05
       },
       "minimum_check_rtr_from_harness_point": {
         "failures": 0,
-        "max_improvement": 0.07795082658290653,
-        "median_improvement": 0.00021800146009809396,
-        "count_gt_1e-3": 141,
-        "count_gt_1e-2": 24,
+        "max_improvement": 3.597646127673215e-07,
+        "median_improvement": -2.970269008528703e-08,
+        "count_gt_1e-3": 0,
+        "count_gt_1e-2": 0,
         "count_gt_0.1": 0
       },
       "truth_objective_evaluation_failures": 0,
@@ -72,7 +73,7 @@
         "mean": 6.0519,
         "expected_mean": 6,
         "mean_ratio_to_p": 1.0086,
-        "ks_pvalue_vs_chi2_p": 0.29712752906137596,
+        "ks_pvalue_vs_chi2_p": 0.29712719441857394,
         "quantiles": {
           "0.5": {
             "observed": 5.617,
@@ -102,21 +103,21 @@
       "lr_at_harness_point": {
         "n": 500,
         "p": 6,
-        "mean": 6.048,
+        "mean": 6.0519,
         "expected_mean": 6,
-        "mean_ratio_to_p": 1.008,
-        "ks_pvalue_vs_chi2_p": 0.29717993680246335,
+        "mean_ratio_to_p": 1.0086,
+        "ks_pvalue_vs_chi2_p": 0.29712719441857394,
         "quantiles": {
           "0.5": {
-            "observed": 5.612,
+            "observed": 5.617,
             "chi2_p": 5.348
           },
           "0.9": {
-            "observed": 10.235,
+            "observed": 10.237,
             "chi2_p": 10.645
           },
           "0.95": {
-            "observed": 12.189,
+            "observed": 12.262,
             "chi2_p": 12.592
           },
           "0.99": {
@@ -133,10 +134,10 @@
         "binomial_pvalue_vs_0.05": 0.7585450748278579
       },
       "lr_by_harness_coverage": {
-        "replicates_missing_any_parameter": 148,
-        "mean_lr_missing_any": 9.391,
-        "replicates_covering_all": 352,
-        "mean_lr_covering_all": 4.648
+        "replicates_missing_any_parameter": 149,
+        "mean_lr_missing_any": 9.366,
+        "replicates_covering_all": 351,
+        "mean_lr_covering_all": 4.645
       }
     },
     {
@@ -148,27 +149,27 @@
       "dataset_identity": {
         "evaluated": 500,
         "evaluation_failures": 0,
-        "max_abs_objective_difference": 1.1196914885634044,
-        "count_above_tolerance": 17,
+        "max_abs_objective_difference": 0.07433587551309984,
+        "count_above_tolerance": 2,
         "tolerance": 1e-05
       },
       "minimum_check_rtr_from_harness_point": {
         "failures": 0,
-        "max_improvement": 2.4386911898402417,
-        "median_improvement": 1.2126004378387734e-07,
-        "count_gt_1e-3": 5,
-        "count_gt_1e-2": 5,
-        "count_gt_0.1": 5
+        "max_improvement": 0.14297440399391803,
+        "median_improvement": -2.307948783197844e-07,
+        "count_gt_1e-3": 3,
+        "count_gt_1e-2": 3,
+        "count_gt_0.1": 1
       },
       "truth_objective_evaluation_failures": 0,
-      "truth_nll_below_fit_minimum": 3,
+      "truth_nll_below_fit_minimum": 0,
       "lr_at_minimum": {
         "n": 500,
         "p": 8,
-        "mean": 8.4999,
+        "mean": 8.8792,
         "expected_mean": 8,
-        "mean_ratio_to_p": 1.0625,
-        "ks_pvalue_vs_chi2_p": 4.718666701722037e-05,
+        "mean_ratio_to_p": 1.1099,
+        "ks_pvalue_vs_chi2_p": 3.2404378685334836e-05,
         "quantiles": {
           "0.5": {
             "observed": 8.091,
@@ -179,11 +180,11 @@
             "chi2_p": 13.362
           },
           "0.95": {
-            "observed": 16.394,
+            "observed": 16.447,
             "chi2_p": 15.507
           },
           "0.99": {
-            "observed": 21.542,
+            "observed": 21.854,
             "chi2_p": 20.09
           }
         },
@@ -198,41 +199,41 @@
       "lr_at_harness_point": {
         "n": 500,
         "p": 8,
-        "mean": 8.4711,
+        "mean": 8.8784,
         "expected_mean": 8,
-        "mean_ratio_to_p": 1.0589,
-        "ks_pvalue_vs_chi2_p": 0.00010631692952765746,
+        "mean_ratio_to_p": 1.1098,
+        "ks_pvalue_vs_chi2_p": 3.2404378685334836e-05,
         "quantiles": {
           "0.5": {
-            "observed": 8.047,
+            "observed": 8.091,
             "chi2_p": 7.344
           },
           "0.9": {
-            "observed": 14.309,
+            "observed": 14.498,
             "chi2_p": 13.362
           },
           "0.95": {
-            "observed": 16.394,
+            "observed": 16.447,
             "chi2_p": 15.507
           },
           "0.99": {
-            "observed": 21.542,
+            "observed": 21.854,
             "chi2_p": 20.09
           }
         },
-        "truth_outside_95_lr_region": 35,
-        "truth_outside_95_lr_region_fraction": 0.07,
+        "truth_outside_95_lr_region": 36,
+        "truth_outside_95_lr_region_fraction": 0.072,
         "truth_outside_wilson": [
-          0.0508,
-          0.0958
+          0.0525,
+          0.0981
         ],
-        "binomial_pvalue_vs_0.05": 0.05011869060862383
+        "binomial_pvalue_vs_0.05": 0.030455346817319713
       },
       "lr_by_harness_coverage": {
-        "replicates_missing_any_parameter": 180,
-        "mean_lr_missing_any": 10.99,
-        "replicates_covering_all": 320,
-        "mean_lr_covering_all": 7.099
+        "replicates_missing_any_parameter": 176,
+        "mean_lr_missing_any": 12.223,
+        "replicates_covering_all": 324,
+        "mean_lr_covering_all": 7.063
       }
     },
     {
@@ -244,14 +245,14 @@
       "dataset_identity": {
         "evaluated": 30,
         "evaluation_failures": 0,
-        "max_abs_objective_difference": 1.2527208692603153e-07,
+        "max_abs_objective_difference": 4.0982959248481166e-09,
         "count_above_tolerance": 0,
         "tolerance": 1e-05
       },
       "minimum_check_rtr_from_harness_point": {
         "failures": 0,
-        "max_improvement": 9.988816707107162e-08,
-        "median_improvement": -4.242192375158993e-09,
+        "max_improvement": 4.0982959248481166e-09,
+        "median_improvement": -2.726756598292468e-10,
         "count_gt_1e-3": 0,
         "count_gt_1e-2": 0,
         "count_gt_0.1": 0
@@ -264,7 +265,7 @@
         "mean": 6.4226,
         "expected_mean": 6,
         "mean_ratio_to_p": 1.0704,
-        "ks_pvalue_vs_chi2_p": 0.3779110816825332,
+        "ks_pvalue_vs_chi2_p": 0.37791609314196983,
         "quantiles": {
           "0.5": {
             "observed": 6.001,
@@ -297,7 +298,7 @@
         "mean": 6.4226,
         "expected_mean": 6,
         "mean_ratio_to_p": 1.0704,
-        "ks_pvalue_vs_chi2_p": 0.3779110816825332,
+        "ks_pvalue_vs_chi2_p": 0.37791609314196983,
         "quantiles": {
           "0.5": {
             "observed": 6.001,
