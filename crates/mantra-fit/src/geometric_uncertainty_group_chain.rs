@@ -567,12 +567,14 @@ impl<'a> GroupChainMetricField<'a> {
                         None,
                         true,
                     ),
+                    // `p = 0` is a legitimate value here, so a percent RSE is not meaningful; the
+                    // chart is the domain's own square chart, as in the sibling fields.
                     ParameterDomain::Nonnegative => (
                         GroupChainNaturalParameterKind::FixedNonnegative,
-                        "log_nonnegative".to_string(),
+                        "square_nonnegative".to_string(),
                         Some(0.0),
                         None,
-                        true,
+                        false,
                     ),
                     ParameterDomain::Bounded { lower, upper } => (
                         GroupChainNaturalParameterKind::FixedBounded,
@@ -581,12 +583,14 @@ impl<'a> GroupChainMetricField<'a> {
                         Some(upper),
                         false,
                     ),
+                    // A shifted parameter is not on a ratio scale, so a percent RSE is not
+                    // meaningful for it (as in the sibling fields).
                     ParameterDomain::GreaterThan { lower } => (
                         GroupChainNaturalParameterKind::FixedGreaterThan,
                         "shifted_log_greater_than".to_string(),
                         Some(lower),
                         None,
-                        true,
+                        false,
                     ),
                     // Mirror of `GreaterThan`: not a ratio scale, so a percent RSE is not meaningful.
                     ParameterDomain::LessThan { upper } => (
