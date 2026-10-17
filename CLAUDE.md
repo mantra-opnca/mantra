@@ -160,8 +160,9 @@ saddle (observed Hessian indefinite), an absent variance, a nearly singular cond
 A line search refuses a step that is too long by its sufficient-decrease test, and the default
 `StoppingPolicy::armijo_c1` is `1e-2` (`DEFAULT_ARMIJO_C1`; `--armijo-c1`), where it was the
 textbook `1e-4`: at `1e-4` the full natural-gradient step from a misspecified start multiplied a
-variance by `e^44`, delivered `0.03%` of the predicted decrease, was accepted, and stranded `Rbfgs`
-and `Fisher` where the information matrix is numerically singular.
+variance by more than `1e15`, delivered a sliver of the predicted decrease, was accepted, and stranded
+`Rbfgs` and `Fisher` where the information matrix is numerically singular (the test
+`a_step_that_delivers_a_sliver_of_the_predicted_decrease_is_refused` holds both thresholds).
 `validation/positive_definiteness/README.md` is the evidence.
 
 ## The grammar boundary
@@ -408,6 +409,10 @@ just schemas-check    # meta-validate schemas, detect checked-in drift, validate
 just validation       # regenerate validation/ fixtures, reports, fits, and diagnostic plots; ~16 min warm (270
                       # commands as a dependency graph, `validation/dag.json`, six at a time; `--serial` ~41 min),
                       # then a gate that fails on any change a rerun makes to the committed evidence
+just on-demand RECIPE # run an on-demand study on a clean committed tree and stamp what it wrote
+                      # (`validation/scripts/run_on_demand.py`; `--stale N` reruns the studies N commits behind)
+just render           # re-render every README table from its reports (`just check-renders` checks them)
+just coverage         # per-crate line/region/function coverage and its ratchet (issue #174; slow, not in check)
 ```
 
 Try the CLI directly:
@@ -495,7 +500,19 @@ regenerates the part that reruns on every commit, and the rest is on demand.
   script asserts what the prose states, so a rerun cannot leave the page describing an older run.
   `just evidence-age` lists every on-demand report by how many source commits it is behind; the
   every-commit set is `validation/every_commit_reports.txt`, written by `just validation` itself.
-  `validation/README.md` ("On-demand evidence and its revision") is the rule.
+  `validation/README.md` ("On-demand evidence and its revision") is the rule. `just on-demand RECIPE`
+  (`run_on_demand.py`) runs a recipe on a clean tree, stamps the reports it wrote in
+  `validation/provenance.json` and maps them to the recipe in `validation/recipes.json`, so `--stale N`
+  can rerun what `evidence-age` shows behind.
+- **The drift gate (issue #174):** `just validation` runs the studies as a dependency graph and ends in
+  `compare_validation_reports.py --gate`, which fails on any change the rerun made to the committed
+  evidence (timing and machine fields, rounding-floor numbers, SVG ids and dates, and the thread a run was
+  given are put back; anything else is named and left). A change it shows is committed (`just render`
+  after it), or its cause is fixed. The pinned environment (`SOURCE_DATE_EPOCH`, one BLAS thread,
+  `validation/matplotlibrc`) is in the justfile: run a producer by hand under it, or its output is not what
+  the gate compares against.
+- **Coverage (issue #174):** every crate holds at least 90% of its lines (`validation/coverage/`,
+  `just coverage`, `coverage_ratchet.py`); raise a floor with `--update`, never lower one silently.
 - **Parallel & Large-Scale Optimizer Benchmarks:** Whenever optimizer efficiencies
   are found or additional optimizers/preconditioners are added to `mantra-fit`,
   update `validation/parallel/` and `validation/large_scale/`: re-benchmark step

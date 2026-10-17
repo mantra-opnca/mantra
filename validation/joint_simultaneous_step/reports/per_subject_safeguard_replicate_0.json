@@ -2908,7 +2908,7 @@
     "outer_iterations": 84
   },
   "eta_gradient_ceiling": 200.0,
-  "head": "18ba1d57202cba18e663e76a7e16833f81bc0431",
+  "head": "78c7a047a7a33307dcbc7c410a445c4e4948ea33",
   "issue": 21,
   "max_iterations": 250,
   "replicate": 0,

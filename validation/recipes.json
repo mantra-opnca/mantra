@@ -33,12 +33,29 @@
    ],
    "seconds": 97.5
   },
+  "joint-step-diagnostics": {
+   "head": "78c7a047a7a33307dcbc7c410a445c4e4948ea33",
+   "reports": [
+    "validation/joint_simultaneous_step/reports/eta_runaway_traces.json",
+    "validation/joint_simultaneous_step/reports/per_subject_safeguard_replicate_0.json",
+    "validation/joint_simultaneous_step/reports/per_subject_safeguard_tier2.json",
+    "validation/joint_simultaneous_step/reports/schur_metric_tier2.json"
+   ],
+   "seconds": 2.9
+  },
   "nested-group-hub-joint-map-spike": {
    "head": "18ba1d57202cba18e663e76a7e16833f81bc0431",
    "reports": [
     "validation/nested_random_effects/reports/group_hub_joint_map_spike.json"
    ],
    "seconds": 4.5
+  },
+  "nested-group-hub-multi-tier-spike": {
+   "head": "78c7a047a7a33307dcbc7c410a445c4e4948ea33",
+   "reports": [
+    "validation/nested_random_effects/reports/group_hub_multi_tier_spike.json"
+   ],
+   "seconds": 193.1
   }
  }
 }

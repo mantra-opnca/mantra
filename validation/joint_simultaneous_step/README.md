@@ -1403,7 +1403,7 @@ known-converged controls (5, 10), before running anything at Monte Carlo scale. 
 to a report when `MANTRA_JOINT_STEP_REPORT_DIR` is set (`just joint-step-diagnostics`).
 
 <!-- generated:schur-metric:begin -->
-Computed at `18ba1d5720` from 20 simulated replicates (seed 20260910), at most 250 outer iterations per fit: [`reports/schur_metric_tier2.json`](reports/schur_metric_tier2.json).
+Computed at `78c7a047a7` from 20 simulated replicates (seed 20260910), at most 250 outer iterations per fit: [`reports/schur_metric_tier2.json`](reports/schur_metric_tier2.json).
 
 | replicate | set | block_jacobi: outer it. (converged) | schur_corrected: outer it. (converged) | merit difference where both converge |
 |---:|---|---:|---:|---:|
@@ -1474,7 +1474,7 @@ over that step; the renderer stops if a joint-only failure does not carry an eta
 the controls' largest.
 
 <!-- generated:runaway:begin -->
-Computed at `18ba1d5720` from 500 simulated replicates (seed 20260910), at most 250 outer iterations per fit: [`reports/eta_runaway_traces.json`](reports/eta_runaway_traces.json).
+Computed at `78c7a047a7` from 500 simulated replicates (seed 20260910), at most 250 outer iterations per fit: [`reports/eta_runaway_traces.json`](reports/eta_runaway_traces.json).
 
 | replicate | set | outer it. | outcome | largest eta gradient | largest one-step growth of it | at iteration | objective over that step | that step |
 |---:|---|---:|---|---:|---:|---:|---|---|
@@ -1571,7 +1571,7 @@ RTR, fail under the joint step), the RTR-shared failure (101), and the known-con
 under its ceiling, if it moves a control's fixed point, or if a joint-only failure converges under it.
 
 <!-- generated:safeguard-replicates:begin -->
-Computed from 500 simulated replicates (seed 20260910), at most 250 outer iterations per fit, in [`reports/per_subject_safeguard_replicate_0.json`](reports/per_subject_safeguard_replicate_0.json) at `18ba1d5720`, [`reports/per_subject_safeguard_tier2.json`](reports/per_subject_safeguard_tier2.json) at `18ba1d5720`, [`reports/eta_runaway_traces.json`](reports/eta_runaway_traces.json) at `18ba1d5720`; the columns without the safeguard are the section 10 runs.
+Computed from 500 simulated replicates (seed 20260910), at most 250 outer iterations per fit, in [`reports/per_subject_safeguard_replicate_0.json`](reports/per_subject_safeguard_replicate_0.json) at `78c7a047a7`, [`reports/per_subject_safeguard_tier2.json`](reports/per_subject_safeguard_tier2.json) at `78c7a047a7`, [`reports/eta_runaway_traces.json`](reports/eta_runaway_traces.json) at `78c7a047a7`; the columns without the safeguard are the section 10 runs.
 
 | replicate | set | disabled: largest eta gradient | disabled: outcome | enabled: largest eta gradient | enabled: outcome |
 |---:|---|---:|---|---:|---|

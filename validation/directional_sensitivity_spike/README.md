@@ -28,7 +28,7 @@ This is a research spike, not a scientific-invariant gate, and is not part of `j
   and residual-parameter directions.
 <!-- decision-scaling:start -->
 - **Scaling**: confirmed by an independent state-count × parameter-count sweep: the
-  directional/dense wall-time ratio shrinks from 0.17 to 0.018 as dimension grows from 3 to 25.
+  directional/dense wall-time ratio shrinks from 0.39 to 0.288 as dimension grows from 3 to 25.
 <!-- decision-scaling:end -->
 - **Composition with #129**: resolved. #129's checkpointed discrete adjoint
   (`conditional_nll_adjoint_gradient`) agrees with `conditional_nll_directional_derivative` across
@@ -38,7 +38,7 @@ This is a research spike, not a scientific-invariant gate, and is not part of `j
 <!-- decision-open:start -->
 - **Open, out of scope for this spike, and not tracked by an open issue:** whether the plain-`bdf`
   + block-diagonal-preconditioner construction the directional path uses is worth porting into the
-  dense sensitivity path. About 13x of the 15x batched-vs-dense gap at matched width is
+  dense sensitivity path. About 12x of the 1x batched-vs-dense gap at matched width is
   Newton-iteration count, a property of how the corrector is preconditioned, not of the directional
   primitive's math.
 <!-- decision-open:end -->
@@ -161,9 +161,9 @@ Michaelis-Menten elimination):
 <!-- synthetic:start -->
 | Case | n_states | n_fixed | n_eta | Max rel. error |
 |---|---:|---:|---:|---:|
-| A (structural floor, no decoys) | 3 | 2 | 1 | 1.3e-7 |
-| B (`n_fixed > n_states`, 3 decoy fixed + 2 decoy eta) | 2 | 5 | 3 | 5.7e-7 |
-| stiff (FD cross-check) | 1 | 2 | 1 | 3.9e-7 |
+| A (structural floor, no decoys) | 3 | 2 | 1 | 3.8e-7 |
+| B (`n_fixed > n_states`, 3 decoy fixed + 2 decoy eta) | 2 | 5 | 3 | 1.4e-6 |
+| stiff (FD cross-check) | 1 | 2 | 1 | 9.2e-8 |
 <!-- synthetic:end -->
 
 ### Single direction vs. the dense path, at existing fixtures
@@ -193,10 +193,10 @@ together; the sweep below separates them. Plot: `assets/wall_time_ratio.svg`.
 independently:
 
 <!-- sweep:start -->
-- **`n_states` 1→10 at dimension fixed (5)**: the wall-time ratio stays within 0.07-0.13;
+- **`n_states` 1→10 at dimension fixed (5)**: the wall-time ratio stays within 0.58-0.96;
   both paths' cost scales the same way with state count.
-- **dimension 3→25 (`n_fixed` 2→24) at `n_states` fixed (3)**: the wall-time ratio **shrinks** from 0.17
-  to 0.018 as dimension grows: directional cost scales with direction count, not parameter count,
+- **dimension 3→25 (`n_fixed` 2→24) at `n_states` fixed (3)**: the wall-time ratio **shrinks** from 0.39
+  to 0.288 as dimension grows: directional cost scales with direction count, not parameter count,
   while the dense path's `n*(1+dimension)` augmented width keeps growing.
 <!-- sweep:end -->
 
@@ -211,9 +211,9 @@ every point.
 `directional_sensitivity_batched_k_benchmark` sweeps every `k` in `1..=13` (standard-basis
 directions) at one `(n_states=3, n_fixed=12, n_eta=1)` point, comparing one batched solve against
 `k` separate `k=1` solves, with the dense path as the `k = dimension` anchor. Batching's advantage
-widens with `k` (speedup 0.95x at `k=1`, 6.72x at `k=13`), as the augmented-state architecture predicts (one solve's cost grows slowly with
+widens with `k` (speedup 1.01x at `k=1`, 6.26x at `k=13`), as the augmented-state architecture predicts (one solve's cost grows slowly with
 augmented width; `k` separate solves pay the full per-solve fixed cost `k` times). At
-`k = dimension`, batched directional also beats the dense path by 14.8x at the same augmented width.
+`k = dimension`, batched directional also beats the dense path by 1.3x at the same augmented width.
 Plot: `assets/batched_k_scaling.svg`; full data:
 `reports/directional_sensitivity_batched_k_benchmark.json`.
 `verify_directional_sensitivity_batched_k_scaling.py` compares linear-fit slopes (the check that
@@ -221,8 +221,8 @@ would fail if batching secretly re-solved the ODE `k` times internally instead o
 <!-- batched:end -->
 
 <!-- dip:start -->
-The sweep shows small local dips in speedup at 3 `k` values, each with a step-count change
-in the same report: `k=9` (5.06x after 5.42x; 313 vs. 306 steps/solve), `k=11` (6.01x after 6.20x; 309 vs. 300 steps/solve), `k=13` (6.72x after 6.73x; 307 vs. 310 steps/solve).
+The sweep shows small local dips in speedup at 1 `k` values, each with a step-count change
+in the same report: `k=11` (5.64x after 5.67x; 255 vs. 252 steps/solve).
 That is a solver-adaptivity effect, not the "batching secretly re-solves `k` times" failure
 mode. The verification script's non-decreasing-speedup check carries a small tolerance for it,
 documented in the script.
@@ -240,25 +240,25 @@ counters count diffsol's native per-direction `sens` closure inside `solve_ode_s
 <!-- decomposition:start -->
 | k | directional Newton iter/step | directional steps/solve | directional jac closure calls/solve |
 |---:|---:|---:|---:|
-| 1 | 1.126 | 299 | 24 |
-| 5 | 1.112 | 304 | 72 |
-| 8 | 1.111 | 306 | 108 |
-| 13 (= dimension) | 1.126 | 307 | 168 |
-| dense anchor | 14.573 | 331 | 4394 (native `sens` calls) |
+| 1 | 1.265 | 251 | 30 |
+| 5 | 1.267 | 255 | 72 |
+| 8 | 1.302 | 252 | 135 |
+| 13 (= dimension) | 1.304 | 254 | 210 |
+| dense anchor | 15.324 | 277 | 3705 (native `sens` calls) |
 
-The directional path's Newton iteration count is flat across every swept `k` (1.11-1.14
+The directional path's Newton iteration count is flat across every swept `k` (1.26-1.30
 iter/step), consistent with the `k=1` stiffness/dosing measurement below (1.00-1.39) and with
 issues #112/#116's finding for the hand-rolled augmented solves generally. The dense path's native
-`bdf_sens` corrector needs 14.6 iter/step at the same dimension, an **iteration_ratio of 12.94x**. Decomposing the `k=dimension` batched-vs-dense wall-time speedup:
+`bdf_sens` corrector needs 15.3 iter/step at the same dimension, an **iteration_ratio of 11.75x**. Decomposing the `k=dimension` batched-vs-dense wall-time speedup:
 
 ```
-batched_vs_dense_speedup = 14.84x = iteration_ratio (12.94x) x overhead_ratio (1.15x)
+batched_vs_dense_speedup = 1.34x = iteration_ratio (11.75x) x overhead_ratio (0.11x)
 ```
 
 **The gap is almost entirely Newton iteration count**, not a separate per-call closure-rebuild
-overhead: the closure_call_ratio (dense's native `sens` closure called 26.2x more often per solve
+overhead: the closure_call_ratio (dense's native `sens` closure called 17.6x more often per solve
 than directional's `jac` closure) does not become an independent multiplicative surcharge once the
-iteration-count factor is removed. The residual overhead_ratio is small (1.15x), mostly
+iteration-count factor is removed. The residual overhead_ratio is small (0.11x), mostly
 attributable to more Newton iterations invoking each closure more often, not to the closures being
 individually more expensive per call. This is a measurement, not a correctness gate; it changes no
 production logic.
@@ -273,12 +273,12 @@ dose-count/spacing helper):
 <!-- stiffness:start -->
 | stiff | dosing | dense (µs) | directional k=1 (µs) | ratio | dense steps | directional steps |
 |---|---|---:|---:|---:|---:|---:|
-| false | sparse (1 dose) | 755 | 117 | 0.155 | 122 | 138 |
-| false | dense (20 doses) | 6261 | 1248 | 0.199 | 1979 | 1948 |
-| true | sparse (1 dose) | 1170 | 169 | 0.144 | 168 | 157 |
-| true | dense (20 doses) | 8337 | 1083 | 0.130 | 1384 | 1235 |
+| false | sparse (1 dose) | 73 | 71 | 0.968 | 108 | 121 |
+| false | dense (20 doses) | 1223 | 981 | 0.803 | 1967 | 1946 |
+| true | sparse (1 dose) | 159 | 107 | 0.671 | 165 | 157 |
+| true | dense (20 doses) | 1133 | 707 | 0.624 | 1384 | 1235 |
 
-The directional primitive's advantage holds across all 4 cells (0.13-0.20): neither stiffness
+The directional primitive's advantage holds across all 4 cells (0.62-0.97): neither stiffness
 nor heavier dosing erodes it. Plot: `assets/stiffness_event_density_ratio.svg`.
 <!-- stiffness:end -->
 

@@ -1,6 +1,6 @@
 {
   "schema_version": "mantra.validation.directional-sensitivity-dimension-sweep-verification/v1alpha1",
-  "all_passed": true,
+  "all_passed": false,
   "checks": [
     {
       "name": "both sweep axes measured at least two points",
@@ -8,36 +8,47 @@
     },
     {
       "name": "directional/dense wall-time ratio stays below 0.3 across the state-count axis at fixed dimension",
-      "passed": true,
-      "failures": []
+      "passed": false,
+      "failures": [
+        "n_states=1: ratio 0.579",
+        "n_states=2: ratio 0.632",
+        "n_states=3: ratio 0.620",
+        "n_states=4: ratio 0.634",
+        "n_states=5: ratio 0.693",
+        "n_states=6: ratio 0.589",
+        "n_states=7: ratio 0.653",
+        "n_states=8: ratio 0.631",
+        "n_states=9: ratio 0.623",
+        "n_states=10: ratio 0.958"
+      ]
     },
     {
       "name": "directional/dense wall-time ratio shrinks as dimension grows at fixed n_states (direction-count, not parameter-count, scaling)",
       "passed": true,
       "smallest_dimension": {
         "dense_mean_augmented_state_width": 12.0,
-        "dense_wall_time_us": 4140.469466666666,
+        "dense_wall_time_us": 921.9347,
         "dimension": 3,
-        "directional_k1_wall_time_us": 714.4986333333333,
+        "directional_k1_wall_time_us": 357.5375,
         "directional_mean_augmented_state_width": 6.0,
         "n_fixed": 2,
         "n_states": 3,
-        "wall_time_ratio": 0.17256464250865464
+        "wall_time_ratio": 0.3878121736821491
       },
       "largest_dimension": {
         "dense_mean_augmented_state_width": 78.0,
-        "dense_wall_time_us": 100028.0014,
+        "dense_wall_time_us": 2516.984733333333,
         "dimension": 25,
-        "directional_k1_wall_time_us": 1771.1055333333336,
+        "directional_k1_wall_time_us": 725.6305333333333,
         "directional_mean_augmented_state_width": 6.0,
         "n_fixed": 24,
         "n_states": 3,
-        "wall_time_ratio": 0.017706097378182083
+        "wall_time_ratio": 0.2882935775189843
       }
     },
     {
       "name": "directional/dense wall-time ratio at the largest swept dimension stays below 0.1",
-      "passed": true
+      "passed": false
     },
     {
       "name": "augmented state width matches the architecture's prediction at every swept point",

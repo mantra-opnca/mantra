@@ -3,55 +3,55 @@
   "points": [
     {
       "dense_error_test_failures": 3,
-      "dense_newton_iterations": 394,
-      "dense_steps": 122,
-      "dense_wall_time_us": 755.0916666666667,
+      "dense_newton_iterations": 365,
+      "dense_steps": 108,
+      "dense_wall_time_us": 72.97083333333333,
       "directional_error_test_failures": 0,
-      "directional_k1_wall_time_us": 116.85416666666667,
-      "directional_newton_iterations": 144,
-      "directional_steps": 138,
+      "directional_k1_wall_time_us": 70.65276666666666,
+      "directional_newton_iterations": 135,
+      "directional_steps": 121,
       "dosing": "sparse",
       "stiff": false,
-      "wall_time_ratio": 0.15475494145302446
+      "wall_time_ratio": 0.9682329697938674
     },
     {
       "dense_error_test_failures": 41,
-      "dense_newton_iterations": 6161,
-      "dense_steps": 1979,
-      "dense_wall_time_us": 6260.672233333334,
+      "dense_newton_iterations": 6130,
+      "dense_steps": 1967,
+      "dense_wall_time_us": 1222.8430666666668,
       "directional_error_test_failures": 0,
-      "directional_k1_wall_time_us": 1247.7375,
-      "directional_newton_iterations": 1988,
-      "directional_steps": 1948,
+      "directional_k1_wall_time_us": 981.3389000000001,
+      "directional_newton_iterations": 1987,
+      "directional_steps": 1946,
       "dosing": "dense",
       "stiff": false,
-      "wall_time_ratio": 0.199297687771729
+      "wall_time_ratio": 0.8025060015877753
     },
     {
-      "dense_error_test_failures": 21,
-      "dense_newton_iterations": 874,
-      "dense_steps": 168,
-      "dense_wall_time_us": 1169.5263666666665,
+      "dense_error_test_failures": 26,
+      "dense_newton_iterations": 885,
+      "dense_steps": 165,
+      "dense_wall_time_us": 158.8875,
       "directional_error_test_failures": 20,
-      "directional_k1_wall_time_us": 168.85416666666666,
+      "directional_k1_wall_time_us": 106.66666666666667,
       "directional_newton_iterations": 219,
       "directional_steps": 157,
       "dosing": "sparse",
       "stiff": true,
-      "wall_time_ratio": 0.14437824702313254
+      "wall_time_ratio": 0.6713345396375843
     },
     {
       "dense_error_test_failures": 39,
-      "dense_newton_iterations": 5740,
+      "dense_newton_iterations": 5739,
       "dense_steps": 1384,
-      "dense_wall_time_us": 8336.874999999998,
+      "dense_wall_time_us": 1133.1639,
       "directional_error_test_failures": 0,
-      "directional_k1_wall_time_us": 1082.7278000000001,
+      "directional_k1_wall_time_us": 707.4041666666667,
       "directional_newton_iterations": 1236,
       "directional_steps": 1235,
       "dosing": "dense",
       "stiff": true,
-      "wall_time_ratio": 0.12987214034035538
+      "wall_time_ratio": 0.6242734759434772
     }
   ],
   "repeats_per_measurement": 30
