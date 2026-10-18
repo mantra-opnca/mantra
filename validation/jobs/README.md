@@ -22,7 +22,7 @@ with `--wait` and materializes the run record back into a bundle.
 | Modes compared | cli, job, monitored, r, project |
 | R | ran |
 | Machine | Darwin arm64 |
-| MANTRA revision | `7c2fb526f1b539deb7fef202256728b80e871ffe` (dirty tree) |
+| MANTRA revision | `eb3a2003f641745c4931c70aa0714614e04325cc` |
 <!-- summary:end -->
 
 <!-- workloads:start -->
@@ -41,7 +41,7 @@ feed's last event.
 <!-- monitor:start -->
 | Workload | Frames | Redraws | Last frame | Exit |
 |---|---:|---:|---|---:|
-| `fit (8 iterations, bundle)` | 2 | 2 | ✓ run ended on screen | 0 |
+| `fit (8 iterations, bundle)` | 1 | 1 | ✓ run ended on screen | 0 |
 | `simulate (20 replicates, output)` | 3 | 3 | ✓ run ended on screen | 0 |
 <!-- monitor:end -->
 
@@ -57,7 +57,7 @@ lost, a half-written exit record, a request the supervisor refuses); `cargo test
 --test jobs` the monitor's controls.
 
 <!-- provenance:start -->
-a working tree based at `7c2fb526f1` with uncommitted changes to the code
+`eb3a2003f6`
 <!-- provenance:end -->
 
 <!-- evidence-tier: full -->
