@@ -921,3 +921,48 @@ fn the_runtime_policy_resolves_for_every_bundle_writing_command_from_its_flags_a
     assert!(resolve(&["units", "mg"]).is_none());
     assert!(resolve(&["verify-bundle", "x"]).is_none());
 }
+
+#[test]
+fn a_submission_without_wait_prints_the_receipt_and_the_supervisor_records_the_attempt() {
+    // Issue #289: the step's `source` directory itself is accepted, the receipt comes back at
+    // once with the job directory, and the attempt is in the store once the job has ended,
+    // written by the supervisor's registrar with no further command.
+    let project = project_with_step("receipt");
+    let p = s(&project);
+    let receipt = json(&[
+        "project",
+        "submit",
+        "--step",
+        &s(&project.join("steps/s1/source")),
+    ]);
+    assert_eq!(receipt["schema_version"], "mantra.step-receipt/v1alpha1");
+    let attempt_id = receipt["attempt_id"].as_str().unwrap().to_string();
+    let job_dir = receipt["job_dir"].as_str().unwrap().to_string();
+    assert!(attempt_id.starts_with("fit-"), "{attempt_id}");
+    assert!(Path::new(&job_dir).join("request.json").is_file());
+    let ended = json(&["job", "attach", &job_dir]);
+    assert!(
+        matches!(ended["state"].as_str(), Some("completed" | "partial")),
+        "{ended}"
+    );
+    // The registrar ran in the supervisor: the attempt is there before anyone asked for it.
+    let started = std::time::Instant::now();
+    let attempt = loop {
+        let shown = mantra(&["project", "show", "--project", &p, &attempt_id]);
+        if shown.status.success() {
+            break serde_json::from_slice::<Value>(&shown.stdout).unwrap();
+        }
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(20),
+            "no attempt recorded: {}",
+            String::from_utf8_lossy(&shown.stderr)
+        );
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    };
+    assert_eq!(attempt["attempt_id"], attempt_id);
+    assert_eq!(attempt["execution"]["state"], ended["state"]);
+    assert!(attempt["run_id"]
+        .as_str()
+        .is_some_and(|r| r == format!("run-{attempt_id}")));
+    let _ = fs::remove_dir_all(project.parent().unwrap());
+}

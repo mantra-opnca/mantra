@@ -588,3 +588,31 @@ fn a_supervisor_refuses_a_request_without_a_subcommand_or_an_executable_that_can
     assert!(!job.join("supervisor.json").exists());
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[cfg(unix)]
+#[test]
+fn a_cancel_that_cannot_write_its_file_fails_by_name() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = scratch("cancel-readonly");
+    let job = dir.join("fit-20261018-120000-0007");
+    fs::create_dir_all(&job).unwrap();
+    fs::write(
+        job.join("request.json"),
+        serde_json::to_vec_pretty(&serde_json::json!({
+            "schema_version": "mantra.job-request/v1alpha1",
+            "job_id": "fit-20261018-120000-0007",
+            "created_at": "2026-10-18T12:00:00Z",
+            "argv": ["mantra", "fit", "m.json", "e.json", "--bundle", s(&dir.join("bundle"))],
+            "cwd": s(&dir),
+            "result": {"kind": "bundle", "path": s(&dir.join("bundle"))},
+            "submitted_by": {"frontend": "test", "pid": 1, "hostname": "h"}
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    fs::set_permissions(&job, fs::Permissions::from_mode(0o555)).unwrap();
+    let text = failure(&["job", "cancel", &s(&job)]);
+    assert!(text.contains("create") && text.contains("cancel"), "{text}");
+    fs::set_permissions(&job, fs::Permissions::from_mode(0o755)).unwrap();
+    let _ = fs::remove_dir_all(&dir);
+}
