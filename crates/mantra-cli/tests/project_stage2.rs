@@ -400,3 +400,165 @@ fn two_fits_are_compared_decided_tabled_exported_moved_imported_and_materialized
     let _ = fs::remove_dir_all(&dir);
     let _ = fs::remove_dir_all(&clean);
 }
+
+#[test]
+fn the_decide_and_export_flags_are_parsed_and_refused_by_name() {
+    let dir = scratch("flags");
+    let project = dir.join("project");
+    let p = s(&project);
+    json(&["project", "init", &p, "--name", "flags"]);
+    json(&[
+        "project",
+        "add-model",
+        "--project",
+        &p,
+        MODEL,
+        "--name",
+        "base",
+    ]);
+    json(&[
+        "project",
+        "add-data",
+        "--project",
+        &p,
+        EVENTS,
+        "--name",
+        "trial",
+    ]);
+    new_step(&p, "one", "1");
+    let one = submit(&project, "one");
+    // The golden bundle as a second attempt on the same model and data.
+    let golden = json(&[
+        "project",
+        "record-attempt",
+        "--project",
+        &p,
+        "--bundle",
+        "validation/run-bundle/golden_bundle",
+        "--name",
+        "golden",
+    ]);
+    let golden_id = golden["attempt_id"].as_str().unwrap().to_string();
+    let comparison = json(&[
+        "project",
+        "compare",
+        "--project",
+        &p,
+        &one,
+        "golden",
+        "--note",
+        "flags",
+    ]);
+    // The golden bundle carries its own events object with the same bytes: another view of the
+    // same effective data, so the cut is the same and the pair is commensurate.
+    assert_eq!(
+        comparison["ranking"]["verdict"], "commensurate",
+        "{comparison}"
+    );
+    let id = comparison["comparison_id"].as_str().unwrap().to_string();
+    let error = failure(&[
+        "project",
+        "decide",
+        "--project",
+        &p,
+        "--comparison",
+        &id,
+        "--indeterminate",
+        "--rationale",
+        "x",
+        "--exclude",
+        "no-equals-sign",
+    ]);
+    assert!(error.contains("--exclude takes ATTEMPT=REASON"), "{error}");
+    let decision = json(&[
+        "project",
+        "decide",
+        "--project",
+        &p,
+        "--comparison",
+        &id,
+        "--indeterminate",
+        "--rationale",
+        "the one-iteration fit stopped short",
+        "--exclude",
+        "golden=an imported bundle",
+        "--criterion",
+        "converged",
+        "--name",
+        "undecided",
+    ]);
+    assert_eq!(decision["exclusions"][0]["attempt_id"], golden_id.as_str());
+    assert_eq!(decision["counts"]["excluded"], 1);
+    let listing = json(&["project", "ls", "--project", &p, "--kind", "decisions"]);
+    assert_eq!(listing["decisions"].as_array().unwrap().len(), 1);
+    let shown = json(&[
+        "project",
+        "show",
+        "--project",
+        &p,
+        "undecided",
+        "--payloads",
+    ]);
+    assert_eq!(shown["kind"], "decision");
+    assert!(shown["payloads"].as_array().unwrap().is_empty());
+    let error = failure(&["project", "ls", "--project", &p, "--kind", "nonsense"]);
+    assert!(error.contains("--kind is one of"), "{error}");
+    // Export with an external payload, and the malformed form.
+    let error = failure(&[
+        "project",
+        "export",
+        "--project",
+        &p,
+        "--archive",
+        &s(&dir.join("x")),
+        "--external",
+        "nope",
+    ]);
+    assert!(error.contains("--external takes HEX=LOCATOR"), "{error}");
+    let run = json(&[
+        "project",
+        "show",
+        "--project",
+        &p,
+        golden["run_id"].as_str().unwrap(),
+    ]);
+    let hex = run["events"]["digest"]["hex"].as_str().unwrap().to_string();
+    let exported = json(&[
+        "project",
+        "export",
+        "--project",
+        &p,
+        "--archive",
+        &s(&dir.join("archive")),
+        "--external",
+        &format!("{hex}=s3://elsewhere/events.json"),
+    ]);
+    let external: Vec<&Value> = exported["payloads"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|q| q["disposition"]["kind"] == "external")
+        .collect();
+    assert_eq!(external.len(), 1);
+    assert_eq!(
+        external[0]["disposition"]["locator"],
+        "s3://elsewhere/events.json"
+    );
+    let output = mantra(&[
+        "project",
+        "import",
+        "--archive",
+        &s(&dir.join("archive")),
+        "--into",
+        &s(&dir.join("into")),
+    ]);
+    assert!(!output.status.success());
+    let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["counts"]["payloads_external"], 1);
+    let error = failure(&["project", "compare", "--project", &p, &one]);
+    assert!(
+        error.contains("required") || error.contains("candidates"),
+        "{error}"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}

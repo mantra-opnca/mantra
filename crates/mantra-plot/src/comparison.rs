@@ -370,6 +370,40 @@ mod tests {
     }
 
     #[test]
+    fn a_zero_reference_estimate_is_a_note_and_an_empty_spectrum_has_a_plain_title() {
+        let rows = [EstimateRow {
+            parameter: "Z".into(),
+            reference_estimate: 0.0,
+            reference_interval: Some((-1.0, 1.0)),
+            candidate_estimate: Some(0.5),
+            candidate_interval: None,
+        }];
+        let spec = estimate_differences("a", "b", &rows, None);
+        assert!(spec.series[1].points.is_empty());
+        assert!(spec
+            .notes
+            .iter()
+            .any(|n| n == "not estimated by b: Z: reference estimate is 0"));
+        let empty = information_spectrum(&[], 1e-10);
+        assert_eq!(empty.title, "metric spectrum");
+        let negative = information_spectrum(
+            &[SpectrumRun {
+                name: "n".into(),
+                operator: "o".into(),
+                chart: "c".into(),
+                eigenvalues: vec![-1.0, 2.0, f64::NAN],
+                rank_tolerance: 2e-10,
+                outcome: "regularized_indefinite".into(),
+            }],
+            1e-10,
+        );
+        assert!(negative
+            .notes
+            .iter()
+            .any(|n| n.contains("1 not positive, off the log axis")));
+    }
+
+    #[test]
     fn a_spectrum_is_sorted_with_its_cutoff_and_a_different_metric_is_said() {
         let runs = [
             SpectrumRun {
