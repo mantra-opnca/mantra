@@ -70,15 +70,15 @@ and `verify_r_cli_parity.py` fails if a masked key is anything but a wall-clock 
 <!-- summary:start -->
 |  |  |
 |---|---|
-| Cases identical | 49 / 49 |
-| CLI subcommands covered (all but `schema`) | 37 / 37 |
+| Cases identical | 52 / 52 |
+| CLI subcommands covered (all but `schema`) | 38 / 38 |
 | Run bundles compared | 12 |
 | Cases with wall-clock keys masked | `design-sampling` |
 | `mantra` CLI version | 0.1.0 |
 | R package version | 0.1.0 |
 | R | R version 4.6.1 (2026-06-24) |
-| MANTRA revision | `eb3a2003f641745c4931c70aa0714614e04325cc` |
-| `bindings/r` revision | `d199c74dc511ab4d25ce5e9f224608f078597f4a` |
+| MANTRA revision | `584ef56a487f5d1f599a588dfecf6abf35fb95b5` |
+| `bindings/r` revision | `72f9d43b0eb7fac4116b32bef8769a295e897a10` |
 <!-- summary:end -->
 
 ![R/CLI parity matrix](assets/r-cli-parity.svg)
@@ -132,6 +132,9 @@ and `verify_r_cli_parity.py` fails if a masked key is anything but a wall-clock 
 | project ls | `project ls` | identical | — | — | — |
 | project show | `project show` | identical | — | — | — |
 | project verify | `project verify` | identical | — | — | — |
+| project runs | `project runs` | identical | — | — | — |
+| project show comparison | `project show` | identical | — | — | — |
+| project show decision | `project show` | identical | — | — | — |
 | job list | `job list` | identical | — | — | — |
 | job status | `job status` | identical | — | — | — |
 | optimizers | `optimizers` | identical | — | — | — |
