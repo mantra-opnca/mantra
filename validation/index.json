@@ -637,9 +637,9 @@
   },
   {
     "dir": "project",
-    "evidence": "The project contract's fixtures (issue #274, Stage 0): revisions with every derivation kind, data artifacts and a view, an analysis with its fingerprint, completed, failed and cancelled attempts, the golden bundle as a run record, a copyable step and its receipt, the three job records and a plot spec; each validated against its generated schema and held to the generator.",
+    "evidence": "The project contract's fixtures (issue #274, Stage 0): revisions with every derivation kind, data artifacts and a view, an analysis with its fingerprint, completed, failed and cancelled attempts, the golden bundle as a run record, a copyable step and its receipt, the three job records and a plot spec; each validated against its generated schema and held to the generator. The committed store (issue #288, Stage 1): a project built through the store API with fixed times, and the acceptance rows of the validation table as tests (shared storage under distinct provenance, relocation, one-byte tampering, the four availability states, the interrupted publication, the refs compare-and-swap, the ordinary-copy step harness, one copy of a dataset per project run).",
     "tier": "tests",
-    "runs": "`cargo test -p mantra-project --test contract`, `cargo test -p mantra-jobs`, `cargo test -p mantra-plot` and `just schemas-check` (in `just check`); `just project-fixtures` rewrites the fixtures"
+    "runs": "`cargo test -p mantra-project`, `cargo test -p mantra-cli --test project_cli`, `cargo test -p mantra-jobs`, `cargo test -p mantra-plot` and `just schemas-check` (in `just check`); `just project-fixtures` rewrites the fixtures and the store"
   },
   {
     "dir": "r_cli_parity",

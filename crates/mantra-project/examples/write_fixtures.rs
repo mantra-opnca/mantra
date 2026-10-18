@@ -1,6 +1,8 @@
 //! Writes the Stage 0 project fixtures (`just project-fixtures`). Run from the repository root.
 
-use mantra_project::fixtures::{fixture_bytes, stage0_fixtures, FIXTURES_DIR};
+use mantra_project::fixtures::{
+    fixture_bytes, stage0_fixtures, stage1_store, FIXTURES_DIR, STORE_FIXTURE,
+};
 use std::path::Path;
 
 fn main() {
@@ -14,4 +16,7 @@ fn main() {
         std::fs::write(&path, fixture_bytes(&value)).expect("write fixture");
         println!("wrote {}", path.display());
     }
+    let store = root.join(STORE_FIXTURE);
+    stage1_store(root, &store).expect("the store fixture builds from the committed inputs");
+    println!("wrote {}", store.display());
 }

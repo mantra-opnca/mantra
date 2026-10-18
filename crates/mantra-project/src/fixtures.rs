@@ -25,6 +25,14 @@ pub const EVENTS_INPUT: &str = "fixtures/one_compartment_oral.events.json";
 pub const GOLDEN_MANIFEST: &str = "validation/run-bundle/golden_bundle/manifest.json";
 /// Where the fixtures live.
 pub const FIXTURES_DIR: &str = "validation/project/fixtures";
+/// The committed Stage 1 store (`stage1_store`): a project the CLI, R and the tests open.
+pub const STORE_FIXTURE: &str = "validation/project/fixtures/store";
+/// The golden bundle the store fixture ingests.
+pub const GOLDEN_BUNDLE: &str = "validation/run-bundle/golden_bundle";
+/// The attempt id the store fixture's ingested bundle takes.
+pub const STORE_IMPORT_ATTEMPT: &str = "import-20261017-120000-0001";
+/// The project id of the store fixture.
+pub const STORE_PROJECT_ID: &str = "proj-20261017-120000-1a2b";
 
 const RECORDED_AT: &str = "2026-10-17T12:00:00Z";
 const ENGINE_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -454,6 +462,162 @@ pub fn stage0_fixtures(root: &Path) -> Result<Vec<(String, serde_json::Value)>, 
         ("jobs/supervisor.json".into(), value(&supervisor)),
         ("jobs/exit.json".into(), value(&exit)),
     ])
+}
+
+/// Builds the Stage 1 store fixture at `target` from the committed inputs under `root`, with
+/// fixed times, so the tree is the same on every run: a root revision of the oral model, its
+/// events as a data artifact and whole view, a `fit` analysis of the two, two names, a step
+/// directory, and the golden bundle ingested as a completed attempt. `target` is removed first.
+pub fn stage1_store(root: &Path, target: &Path) -> Result<(), String> {
+    use crate::register::{
+        ingest_bundle, record_analysis, register_data, register_model, register_whole_view,
+        AnalysisInputs, Recorder,
+    };
+    use crate::steps::{create_step, NewStep, StepAnalysis, STEP_ANALYSIS_SCHEMA};
+    use crate::store::Store;
+    if target.exists() {
+        std::fs::remove_dir_all(target).map_err(|e| e.to_string())?;
+    }
+    std::fs::create_dir_all(target).map_err(|e| e.to_string())?;
+    let store = Store::init(
+        target,
+        Project {
+            schema_version: PROJECT_SCHEMA.into(),
+            project_id: STORE_PROJECT_ID.into(),
+            name: "warfarin-population".into(),
+            created_at: RECORDED_AT.into(),
+            layout_version: crate::layout::LAYOUT_VERSION,
+            store: StoreDeclaration::Local,
+        },
+    )
+    .map_err(|e| e.to_string())?;
+    let recorder = Recorder {
+        agent: agent(),
+        recorded_at: RECORDED_AT.into(),
+    };
+    let model_bytes = std::fs::read(root.join(MODEL_INPUT)).map_err(|e| e.to_string())?;
+    let events_bytes = std::fs::read(root.join(EVENTS_INPUT)).map_err(|e| e.to_string())?;
+    let revision = register_model(
+        &store,
+        &model_bytes,
+        Derivation::Created,
+        Capture::Recorded,
+        Some("a one-compartment oral root".into()),
+        &recorder,
+    )
+    .map_err(|e| e.to_string())?;
+    let data = register_data(
+        &store,
+        &events_bytes,
+        DataKind::CanonicalEvents,
+        None,
+        &recorder,
+    )
+    .map_err(|e| e.to_string())?;
+    let view = register_whole_view(&store, &data).map_err(|e| e.to_string())?;
+    let policy = serde_json::to_vec_pretty(&mantra_model::RuntimePolicy::default())
+        .map_err(|e| e.to_string())?;
+    let analysis = record_analysis(
+        &store,
+        &AnalysisInputs {
+            command: "fit".into(),
+            revision: &revision,
+            view: &view,
+            requests: BTreeMap::new(),
+            runtime_policy: policy.clone(),
+            arguments: vec!["--max-iterations".into(), "2".into()],
+            engine_version: ENGINE_VERSION.into(),
+            events_schema_version: data
+                .events
+                .as_ref()
+                .map(|e| e.schema_version.clone())
+                .unwrap_or_default(),
+        },
+    )
+    .map_err(|e| e.to_string())?;
+    store
+        .set_ref(
+            "base",
+            RefTarget {
+                kind: RefKind::Revision,
+                id: revision.revision_id.clone(),
+            },
+        )
+        .map_err(|e| e.to_string())?;
+    store
+        .set_ref(
+            "trial",
+            RefTarget {
+                kind: RefKind::View,
+                id: view.view_id.clone(),
+            },
+        )
+        .map_err(|e| e.to_string())?;
+    store
+        .set_ref(
+            "base-fit",
+            RefTarget {
+                kind: RefKind::Analysis,
+                id: analysis.analysis_id.clone(),
+            },
+        )
+        .map_err(|e| e.to_string())?;
+    create_step(
+        &store,
+        &NewStep {
+            name: "step-001".into(),
+            revision: &revision,
+            view: &view,
+            analysis: StepAnalysis {
+                schema_version: STEP_ANALYSIS_SCHEMA.into(),
+                command: "fit".into(),
+                arguments: vec!["--max-iterations".into(), "2".into()],
+                requests: BTreeMap::new(),
+            },
+            request_bytes: BTreeMap::new(),
+            runtime_policy: policy,
+            external: None,
+        },
+    )
+    .map_err(|e| e.to_string())?;
+    ingest_bundle(
+        &store,
+        &root.join(GOLDEN_BUNDLE),
+        &JobId::parse(STORE_IMPORT_ATTEMPT)?,
+        &recorder,
+    )
+    .map_err(|e| e.to_string())?;
+    // The writer lock is a runtime file, not part of the fixture.
+    let _ = std::fs::remove_file(target.join(crate::layout::LOCK_FILE));
+    Ok(())
+}
+
+/// Every file under `dir`, relative path to bytes, for holding a generated tree to a
+/// committed one.
+pub fn tree_files(dir: &Path) -> Result<BTreeMap<String, Vec<u8>>, String> {
+    fn walk(base: &Path, dir: &Path, out: &mut BTreeMap<String, Vec<u8>>) -> Result<(), String> {
+        for entry in std::fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))? {
+            let entry = entry.map_err(|e| e.to_string())?;
+            let path = entry.path();
+            if path.is_dir() {
+                walk(base, &path, out)?;
+            } else {
+                let relative = path
+                    .strip_prefix(base)
+                    .map_err(|e| e.to_string())?
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                out.insert(
+                    relative,
+                    std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?,
+                );
+            }
+        }
+        Ok(())
+    }
+    let mut out = BTreeMap::new();
+    walk(dir, dir, &mut out)?;
+    Ok(out)
 }
 
 /// The bytes a fixture file holds: pretty JSON with a trailing newline.

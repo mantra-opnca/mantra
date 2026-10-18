@@ -259,7 +259,7 @@ pub fn lines(app: &App) -> Vec<Line<'static>> {
                 out.push(kv("directory", dir.display().to_string(), KEY, theme));
                 if let Some(request) = &files.request {
                     out.push(kv("argv", request.argv.join(" "), KEY, theme));
-                    out.push(kv("result", request.result.path().to_string(), KEY, theme));
+                    out.push(kv("result", request.result.path(), KEY, theme));
                 }
                 for (name, error) in &files.unreadable {
                     out.push(Line::from(Span::styled(

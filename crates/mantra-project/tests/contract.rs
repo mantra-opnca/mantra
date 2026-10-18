@@ -1,5 +1,8 @@
 use mantra_project::fingerprint::{analysis_fingerprint, ResolvedAnalysis};
-use mantra_project::fixtures::{fixture_bytes, stage0_fixtures, FIXTURES_DIR, GOLDEN_MANIFEST};
+use mantra_project::fixtures::{
+    fixture_bytes, stage0_fixtures, stage1_store, tree_files, FIXTURES_DIR, GOLDEN_MANIFEST,
+    STORE_FIXTURE,
+};
 use mantra_project::identity::Digest;
 use mantra_project::provenance::{Capture, Derivation};
 use mantra_project::*;
@@ -334,4 +337,37 @@ fn a_step_source_carries_no_attempt_identity_or_token() {
     let mut bad = step.clone();
     bad.inputs.model = "../model.json".into();
     assert!(bad.validate().is_err());
+}
+
+#[test]
+fn the_committed_store_fixture_is_what_the_generator_builds_and_verifies() {
+    let committed = tree_files(&root().join(STORE_FIXTURE))
+        .unwrap_or_else(|e| panic!("{e}; run `just project-fixtures`"));
+    let scratch = std::env::temp_dir().join(format!("mantra-store-fixture-{}", std::process::id()));
+    stage1_store(&root(), &scratch).unwrap();
+    let generated = tree_files(&scratch).unwrap();
+    let _ = std::fs::remove_dir_all(&scratch);
+    assert_eq!(
+        committed.keys().collect::<Vec<_>>(),
+        generated.keys().collect::<Vec<_>>(),
+        "the store fixture's files differ from what the generator writes; run `just project-fixtures`"
+    );
+    for (name, bytes) in &generated {
+        assert_eq!(
+            committed[name], *bytes,
+            "{name} differs from what the generator writes; run `just project-fixtures`"
+        );
+    }
+    let store = Store::open(&root().join(STORE_FIXTURE)).unwrap();
+    let verification = store.verify().unwrap();
+    assert!(verification.valid, "{verification:?}");
+    assert_eq!(verification.counts["revisions"], 2);
+    assert_eq!(verification.counts["attempts"], 1);
+    assert_eq!(verification.counts["runs"], 1);
+    // Every payload the store fixture names is present, so a relocation of the checkout is
+    // nothing to it.
+    assert!(verification
+        .payloads
+        .iter()
+        .all(|p| p.state == PayloadState::Present));
 }

@@ -234,6 +234,77 @@ impl RunBundleBuilder {
         self
     }
 
+    /// The manifest this builder's bytes describe, with every digest, count and compilation
+    /// notice computed and nothing written: what `write_atomically` writes as `manifest.json`,
+    /// and what a project run record is made from (issue #274) when the payloads go to a store
+    /// instead of a directory.
+    pub fn manifest(&self, created_at: String) -> Result<RunBundleManifest> {
+        let model_sha256 = compute_sha256(&self.model_bytes);
+        let model_package: ModelPackage = serde_json::from_slice(&self.model_bytes)
+            .map_err(|e| MantraError::Validation(format!("invalid model package: {e}")))?;
+        let semantic_hash = model_package.semantic_hash()?;
+        let model_id = model_package.scientific_model.id.0.clone();
+        let compilation_notices = model_package.compile()?.compilation_notices();
+
+        let events_sha256 = compute_sha256(&self.events_bytes);
+        let events_doc: CanonicalEventDocument = serde_json::from_slice(&self.events_bytes)
+            .map_err(|e| MantraError::Validation(format!("invalid event document: {e}")))?;
+        let record_count = events_doc.records.len();
+        let subject_count = events_doc
+            .records
+            .iter()
+            .map(|r| &r.subject)
+            .collect::<BTreeSet<_>>()
+            .len();
+
+        let policy_sha256 = compute_sha256(&self.runtime_policy_bytes);
+
+        let artifacts = self
+            .artifacts
+            .iter()
+            .map(|art| BundleArtifactEntry {
+                name: art.name.clone(),
+                path: art.path.clone(),
+                kind: art.kind.clone(),
+                sha256: compute_sha256(&art.bytes),
+                size_bytes: art.bytes.len() as u64,
+            })
+            .collect();
+
+        Ok(RunBundleManifest {
+            schema_version: RUN_BUNDLE_SCHEMA.to_string(),
+            bundle_id: self.bundle_id.clone(),
+            created_at,
+            engine_version: env!("CARGO_PKG_VERSION").to_string(),
+            command: self.command.clone(),
+            status: self.status,
+            environment: self.environment.clone(),
+            model: BundleModelEntry {
+                path: self.model_relative_path.clone(),
+                model_id,
+                semantic_hash,
+                sha256: model_sha256,
+                size_bytes: self.model_bytes.len() as u64,
+                compilation_notices,
+            },
+            events: BundleEventsEntry {
+                path: self.events_relative_path.clone(),
+                sha256: events_sha256,
+                size_bytes: self.events_bytes.len() as u64,
+                record_count,
+                subject_count,
+            },
+            runtime_policy: BundleFileEntry {
+                path: self.runtime_policy_relative_path.clone(),
+                sha256: policy_sha256,
+                size_bytes: self.runtime_policy_bytes.len() as u64,
+            },
+            artifacts,
+            warnings_count: self.warnings_count,
+            failures_count: self.failures_count,
+        })
+    }
+
     /// Atomically writes the run bundle to `target_dir`.
     ///
     /// The bundle is assembled in an adjacent staging directory `<target_dir>.staging.<pid>.<nanos>`.
@@ -285,87 +356,32 @@ impl RunBundleBuilder {
         };
 
         let write_res = (|| -> Result<RunBundleManifest> {
-            // 1. Write Model
-            let model_dest = staging_dir.join(&self.model_relative_path);
-            write_file_with_parents(&model_dest, &self.model_bytes)?;
-            let model_sha256 = compute_sha256(&self.model_bytes);
-            let model_package: ModelPackage = serde_json::from_slice(&self.model_bytes)
-                .map_err(|e| MantraError::Validation(format!("invalid model package: {e}")))?;
-            let semantic_hash = model_package.semantic_hash()?;
-            let model_id = model_package.scientific_model.id.0.clone();
-            let compilation_notices = model_package.compile()?.compilation_notices();
-
-            // 2. Write Events
-            let events_dest = staging_dir.join(&self.events_relative_path);
-            write_file_with_parents(&events_dest, &self.events_bytes)?;
-            let events_sha256 = compute_sha256(&self.events_bytes);
-            let events_doc: CanonicalEventDocument = serde_json::from_slice(&self.events_bytes)
-                .map_err(|e| MantraError::Validation(format!("invalid event document: {e}")))?;
-            let record_count = events_doc.records.len();
-            let subject_count = events_doc
-                .records
-                .iter()
-                .map(|r| &r.subject)
-                .collect::<BTreeSet<_>>()
-                .len();
-
-            // 3. Write Runtime Policy
-            let policy_dest = staging_dir.join(&self.runtime_policy_relative_path);
-            write_file_with_parents(&policy_dest, &self.runtime_policy_bytes)?;
-            let policy_sha256 = compute_sha256(&self.runtime_policy_bytes);
-
-            // 4. Write Artifacts
-            let mut artifact_entries = Vec::with_capacity(self.artifacts.len());
-            for art in &self.artifacts {
-                let art_dest = staging_dir.join(&art.path);
-                write_file_with_parents(&art_dest, &art.bytes)?;
-                let sha256 = compute_sha256(&art.bytes);
-                artifact_entries.push(BundleArtifactEntry {
-                    name: art.name.clone(),
-                    path: art.path.clone(),
-                    kind: art.kind.clone(),
-                    sha256,
-                    size_bytes: art.bytes.len() as u64,
-                });
-            }
-
-            // 5. Construct and write Manifest
             let created_at = self
                 .created_at
+                .clone()
                 .unwrap_or_else(|| format_utc_rfc3339(std::time::SystemTime::now()));
-            let manifest = RunBundleManifest {
-                schema_version: RUN_BUNDLE_SCHEMA.to_string(),
-                bundle_id: self.bundle_id,
-                created_at,
-                engine_version: env!("CARGO_PKG_VERSION").to_string(),
-                command: self.command,
-                status: self.status,
-                environment: self.environment,
-                model: BundleModelEntry {
-                    path: self.model_relative_path,
-                    model_id,
-                    semantic_hash,
-                    sha256: model_sha256,
-                    size_bytes: self.model_bytes.len() as u64,
-                    compilation_notices,
-                },
-                events: BundleEventsEntry {
-                    path: self.events_relative_path,
-                    sha256: events_sha256,
-                    size_bytes: self.events_bytes.len() as u64,
-                    record_count,
-                    subject_count,
-                },
-                runtime_policy: BundleFileEntry {
-                    path: self.runtime_policy_relative_path,
-                    sha256: policy_sha256,
-                    size_bytes: self.runtime_policy_bytes.len() as u64,
-                },
-                artifacts: artifact_entries,
-                warnings_count: self.warnings_count,
-                failures_count: self.failures_count,
-            };
+            let manifest = self.manifest(created_at)?;
 
+            // 1. Write Model
+            write_file_with_parents(
+                &staging_dir.join(&self.model_relative_path),
+                &self.model_bytes,
+            )?;
+            // 2. Write Events
+            write_file_with_parents(
+                &staging_dir.join(&self.events_relative_path),
+                &self.events_bytes,
+            )?;
+            // 3. Write Runtime Policy
+            write_file_with_parents(
+                &staging_dir.join(&self.runtime_policy_relative_path),
+                &self.runtime_policy_bytes,
+            )?;
+            // 4. Write Artifacts
+            for art in &self.artifacts {
+                write_file_with_parents(&staging_dir.join(&art.path), &art.bytes)?;
+            }
+            // 5. Write Manifest
             let manifest_bytes = serde_json::to_vec_pretty(&manifest)
                 .map_err(|e| MantraError::Serialization(e.to_string()))?;
             let manifest_dest = staging_dir.join("manifest.json");

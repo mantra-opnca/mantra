@@ -1,0 +1,35 @@
+{
+  "$id": "mantra.step-analysis/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "`source/analysis.json`: the analysis request before resolution. The command, its flags, and\nits request documents by the flag that passes them, each a file beside this one.",
+  "properties": {
+    "arguments": {
+      "description": "The command's flags as written on a command line, `--max-iterations 30`; never a\npositional, a result path or a presentation flag.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "command": {
+      "description": "The subcommand (`fit`, `simulate`, ...), one that writes a bundle.",
+      "type": "string"
+    },
+    "requests": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "Request documents by role: the flag that passes them (`held_request`) to a file name\nbeside this one.",
+      "type": "object"
+    },
+    "schema_version": {
+      "const": "mantra.step-analysis/v1alpha1"
+    }
+  },
+  "required": [
+    "schema_version",
+    "command"
+  ],
+  "title": "MANTRA step analysis request",
+  "type": "object"
+}

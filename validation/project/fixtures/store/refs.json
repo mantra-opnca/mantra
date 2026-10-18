@@ -1,0 +1,18 @@
+{
+  "schema_version": "mantra.project-refs/v1alpha1",
+  "generation": 3,
+  "refs": {
+    "base": {
+      "kind": "revision",
+      "id": "rev:7f64507299a324c502397aa57f6331c72c17f0629b20df0505107c3e8cc56762"
+    },
+    "base-fit": {
+      "kind": "analysis",
+      "id": "an:e803293a05af226e4fb79bf0295b1eeac61d25356136f2c1a1e7388b06b2a54f"
+    },
+    "trial": {
+      "kind": "view",
+      "id": "view:e137ca067fda69f9dfe6906e32c8309e32bd0cc7d9dc6c2bb1ea667fc453de08"
+    }
+  }
+}

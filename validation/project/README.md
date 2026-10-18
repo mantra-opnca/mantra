@@ -1,4 +1,4 @@
-# Project contract fixtures (issue #274, Stage 0)
+# Project contract fixtures and the committed store (issues #274, #288)
 
 The manifests of `docs/project-contract.md`, built from committed inputs so every id and digest is
 real: the model `fixtures/one_compartment_oral.model.json`, the events
@@ -25,3 +25,25 @@ There are no measured numbers on this page, so it has no renderer.
 | `step.json`, `step_receipt.json` | A copyable step's descriptor (no attempt identity or token inside) and the receipt a submission writes outside the copy boundary. |
 | `jobs/request.json`, `jobs/supervisor.json`, `jobs/exit.json` | The three records of a job directory (`docs/job-contract.md`). |
 | `plot_spec_event_timeline.json` | A `mantra.plot-spec/v1alpha1` from the event-timeline builder, one series per record state. |
+
+## The committed store (Stage 1, issue #288)
+
+`store/` is a project built by the same generator through the Stage 1 store API with fixed times:
+a root revision of the oral model, its events as a data artifact and whole view, a `fit` analysis
+of the two with the policy `fit --max-iterations 2` resolves to, the names `base`, `trial` and
+`base-fit`, a copyable step `steps/step-001`, and the golden bundle ingested as the completed
+attempt `import-20261017-120000-0001` (its revision `imported_from` the bundle, its run record
+keeping the bundle's own id). `the_committed_store_fixture_is_what_the_generator_builds_and_verifies`
+holds every file to the generator and verifies the store; `mantra project ls | show | verify` open
+it (`crates/mantra-cli/tests/project_cli.rs`), and so do the R parity cases of the same names
+(`validation/r_cli_parity/`). The store's objects are read-only files; `just project-fixtures`
+rebuilds the directory whole.
+
+The acceptance rows of #274's validation table that Stage 1 answers are tests, not fixtures:
+`crates/mantra-project/tests/store.rs` (shared storage under distinct provenance, opening without
+ancestors, relocation and alias changes, one-byte tampering, the four availability states, the
+interrupted publication, the refs compare-and-swap, the step locator and the submission's
+disposition) and `crates/mantra-cli/tests/project_cli.rs` (a project built through the binary, a
+step run as a job with one copy of its dataset, the ordinary-copy harness with sibling, chained,
+pre-execution and unrecorded-edit copies, concurrent submissions, relocation and a stray copy,
+ingestion of a standalone bundle, and the one resolution of a command's runtime policy).

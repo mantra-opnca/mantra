@@ -117,7 +117,8 @@ fn civil(seconds: u64) -> (String, String) {
 }
 
 /// Where the command's result goes. stdout never carries a job's result: a job is submitted
-/// with `--bundle` or `--output`, and the submitter refuses one with neither.
+/// with `--bundle` or `--output`, and the submitter refuses one with neither; a project job's
+/// result is a run record in the project (`docs/project-contract.md` section 7).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum JobResult {
@@ -125,12 +126,37 @@ pub enum JobResult {
     Bundle { path: String },
     /// A single result file (`--output PATH`), for a command that writes no bundle.
     Output { path: String },
+    /// A `mantra.run-record/v1alpha1` in a project's store: `run-<job id>`, so the record's name
+    /// is known before the command runs and a registrar finds it without a search. `project` is
+    /// the root the submitter resolved, a locator and never the identity.
+    RunRecord { project: String, run_id: String },
 }
 
 impl JobResult {
-    pub fn path(&self) -> &str {
+    /// The path of a bundle or output result; the record's manifest path, relative to the
+    /// project root, for a run record.
+    pub fn path(&self) -> String {
         match self {
-            Self::Bundle { path } | Self::Output { path } => path,
+            Self::Bundle { path } | Self::Output { path } => path.clone(),
+            Self::RunRecord { project, run_id } => {
+                format!("{project}/manifests/runs/{run_id}.json")
+            }
+        }
+    }
+
+    /// Whether the result exists on disk.
+    pub fn is_present(&self) -> bool {
+        std::path::Path::new(&self.path()).exists()
+    }
+}
+
+impl LastProgress {
+    /// The last event a feed holds, as the exit record states it.
+    pub fn of_event(event: &crate::progress_event::ProgressEvent) -> Self {
+        Self {
+            status: event.status,
+            sequence: event.sequence,
+            event: event.event,
         }
     }
 }

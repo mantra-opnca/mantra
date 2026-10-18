@@ -1,0 +1,879 @@
+//! The local project store (issue #288; `docs/project-contract.md` section 8): digest-addressed
+//! objects published by temporary file, fsync and rename and then made read-only;
+//! content-addressed manifests compared by bytes; `refs.json` replaced whole under a
+//! compare-and-swap on its generation with the writer lock taken on `lock`. Readers take no
+//! lock. Nothing here computes anything scientific.
+
+use crate::identity::{Digest, IdKind};
+use crate::layout::*;
+use crate::manifests::*;
+use crate::run_record::RunRecord;
+use mantra_jobs::{write_file_atomically, write_json_atomically};
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::fmt;
+use std::fs::{self, File, OpenOptions};
+use std::io::Write;
+use std::path::{Path, PathBuf};
+
+/// What went wrong in the store, by name.
+#[derive(Debug)]
+pub enum StoreError {
+    /// `root` holds no `project.json`.
+    NotAProject {
+        root: PathBuf,
+    },
+    /// `root` already holds a project.
+    AlreadyAProject {
+        root: PathBuf,
+    },
+    /// A layout version this build does not read.
+    Layout {
+        found: u32,
+        supported: u32,
+    },
+    Io {
+        path: PathBuf,
+        error: std::io::Error,
+    },
+    Parse {
+        path: PathBuf,
+        error: String,
+    },
+    /// A manifest of this id exists with other content.
+    Conflict {
+        path: PathBuf,
+    },
+    /// The refs moved between the caller's read and its write.
+    RefsMoved {
+        expected: u64,
+        found: u64,
+    },
+    /// Another writer holds the refs lock.
+    Locked {
+        path: PathBuf,
+    },
+    /// A manifest, id or payload the caller named does not hold.
+    Invalid(String),
+    /// A manifest id that is not in the store.
+    NotFound {
+        kind: &'static str,
+        id: String,
+    },
+}
+
+impl fmt::Display for StoreError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NotAProject { root } => {
+                write!(f, "{} is not a project: no project.json", root.display())
+            }
+            Self::AlreadyAProject { root } => {
+                write!(f, "{} already holds a project", root.display())
+            }
+            Self::Layout { found, supported } => write!(
+                f,
+                "project layout version {found} is not the supported {supported}"
+            ),
+            Self::Io { path, error } => write!(f, "{}: {error}", path.display()),
+            Self::Parse { path, error } => write!(f, "{}: {error}", path.display()),
+            Self::Conflict { path } => write!(
+                f,
+                "{} exists with different content; a manifest is never overwritten",
+                path.display()
+            ),
+            Self::RefsMoved { expected, found } => write!(
+                f,
+                "refs.json moved from generation {expected} to {found} since it was read; reread and retry"
+            ),
+            Self::Locked { path } => {
+                write!(f, "another writer holds {}", path.display())
+            }
+            Self::Invalid(message) => f.write_str(message),
+            Self::NotFound { kind, id } => write!(f, "no {kind} {id} in the project"),
+        }
+    }
+}
+
+impl std::error::Error for StoreError {}
+
+type Result<T> = std::result::Result<T, StoreError>;
+
+fn io(path: &Path, error: std::io::Error) -> StoreError {
+    StoreError::Io {
+        path: path.to_path_buf(),
+        error,
+    }
+}
+
+/// The condition of one payload, never merged with another: the four states of section 8.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub enum PayloadState {
+    Present,
+    /// No object and no withheld marker.
+    Missing,
+    /// The object's bytes do not hash to its name.
+    Altered {
+        actual_hex: String,
+        actual_size: u64,
+    },
+    /// The object cannot be read here (permissions, a dead mount).
+    Inaccessible {
+        error: String,
+    },
+    /// Deliberately not exported, with the reason the exporter gave.
+    Withheld {
+        reason: String,
+    },
+}
+
+impl PayloadState {
+    pub fn word(&self) -> &'static str {
+        match self {
+            Self::Present => "present",
+            Self::Missing => "missing",
+            Self::Altered { .. } => "altered",
+            Self::Inaccessible { .. } => "inaccessible",
+            Self::Withheld { .. } => "withheld",
+        }
+    }
+}
+
+/// The marker an export leaves for a payload it withholds: `objects/withheld/<hex>.json`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WithheldMarker {
+    pub digest: Digest,
+    pub reason: String,
+    pub recorded_at: String,
+}
+
+/// What a manifest write found.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ManifestWrite {
+    Written,
+    /// A manifest with these exact bytes was already there: discarded.
+    Identical,
+}
+
+/// One manifest's condition in a verification.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ManifestCheck {
+    pub kind: String,
+    pub id: String,
+    pub errors: Vec<String>,
+}
+
+/// One payload's condition in a verification, with the manifests that name it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PayloadCheck {
+    pub digest: Digest,
+    pub referenced_by: Vec<String>,
+    #[serde(flatten)]
+    pub state: PayloadState,
+}
+
+/// `mantra project verify`: every manifest parsed and validated, every payload a manifest names
+/// resolved to one of four states, every ref resolved.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StoreVerification {
+    pub project_id: String,
+    pub valid: bool,
+    pub manifests: Vec<ManifestCheck>,
+    pub payloads: Vec<PayloadCheck>,
+    /// Names whose target manifest is absent.
+    pub dangling_refs: Vec<String>,
+    pub counts: BTreeMap<String, u64>,
+}
+
+/// An open project.
+#[derive(Debug, Clone)]
+pub struct Store {
+    root: PathBuf,
+    project: Project,
+}
+
+const MANIFEST_DIRS: &[(&str, &str)] = &[
+    ("revision", REVISIONS_DIR),
+    ("data", DATA_DIR),
+    ("view", VIEWS_DIR),
+    ("analysis", ANALYSES_DIR),
+    ("attempt", ATTEMPTS_DIR),
+    ("run", RUNS_DIR),
+];
+
+/// The listing name of a manifest kind.
+fn plural(kind: &str) -> &'static str {
+    match kind {
+        "revision" => "revisions",
+        "data" => "data",
+        "view" => "views",
+        "analysis" => "analyses",
+        "attempt" => "attempts",
+        _ => "runs",
+    }
+}
+
+impl Store {
+    /// Creates the layout under `root` and writes `project.json` and an empty `refs.json`.
+    /// `root` may exist and be empty; one that already holds a project is refused.
+    pub fn init(root: &Path, project: Project) -> Result<Self> {
+        if root.join(PROJECT_FILE).exists() {
+            return Err(StoreError::AlreadyAProject {
+                root: root.to_path_buf(),
+            });
+        }
+        if project.schema_version != PROJECT_SCHEMA {
+            return Err(StoreError::Invalid(format!(
+                "project schema `{}`",
+                project.schema_version
+            )));
+        }
+        mantra_jobs::JobId::parse(&project.project_id).map_err(StoreError::Invalid)?;
+        for dir in [
+            OBJECTS_DIR,
+            "objects/sha256",
+            OBJECTS_TMP_DIR,
+            WITHHELD_DIR,
+            REVISIONS_DIR,
+            DATA_DIR,
+            VIEWS_DIR,
+            ANALYSES_DIR,
+            ATTEMPTS_DIR,
+            RUNS_DIR,
+            JOBS_DIR,
+            STEPS_DIR,
+        ] {
+            let path = root.join(dir);
+            fs::create_dir_all(&path).map_err(|e| io(&path, e))?;
+        }
+        let refs = ProjectRefs {
+            schema_version: PROJECT_REFS_SCHEMA.into(),
+            generation: 0,
+            refs: BTreeMap::new(),
+        };
+        let refs_path = root.join(REFS_FILE);
+        write_json_atomically(&refs_path, &refs).map_err(|e| io(&refs_path, e))?;
+        let project_path = root.join(PROJECT_FILE);
+        write_json_atomically(&project_path, &project).map_err(|e| io(&project_path, e))?;
+        Ok(Self {
+            root: root.to_path_buf(),
+            project,
+        })
+    }
+
+    /// Opens the project at `root`. Relocation is nothing: every path inside is relative.
+    pub fn open(root: &Path) -> Result<Self> {
+        let project_path = root.join(PROJECT_FILE);
+        if !project_path.is_file() {
+            return Err(StoreError::NotAProject {
+                root: root.to_path_buf(),
+            });
+        }
+        let project: Project = read_json(&project_path)?;
+        if project.schema_version != PROJECT_SCHEMA {
+            return Err(StoreError::Parse {
+                path: project_path,
+                error: format!("project schema `{}`", project.schema_version),
+            });
+        }
+        if project.layout_version != LAYOUT_VERSION {
+            return Err(StoreError::Layout {
+                found: project.layout_version,
+                supported: LAYOUT_VERSION,
+            });
+        }
+        Ok(Self {
+            root: root.to_path_buf(),
+            project,
+        })
+    }
+
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    pub fn project(&self) -> &Project {
+        &self.project
+    }
+
+    // ---- objects -------------------------------------------------------------------------
+
+    pub fn object_path(&self, digest: &Digest) -> PathBuf {
+        self.root.join(OBJECTS_DIR).join(digest.object_path())
+    }
+
+    fn withheld_path(&self, digest: &Digest) -> PathBuf {
+        self.root
+            .join(WITHHELD_DIR)
+            .join(format!("{}.json", digest.hex))
+    }
+
+    /// Publishes `bytes` as an object and returns its digest. An object already present under
+    /// that digest is left as it is: two registrations of identical bytes share one object.
+    pub fn publish_object(&self, bytes: &[u8]) -> Result<Digest> {
+        let digest = Digest::of_bytes(bytes);
+        let target = self.object_path(&digest);
+        if target.exists() {
+            return Ok(digest);
+        }
+        let tmp_dir = self.root.join(OBJECTS_TMP_DIR);
+        fs::create_dir_all(&tmp_dir).map_err(|e| io(&tmp_dir, e))?;
+        static COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let count = COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let temporary = tmp_dir.join(format!("{}.{}.{count}", digest.hex, std::process::id()));
+        let result = (|| -> std::io::Result<()> {
+            let mut file = OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&temporary)?;
+            file.write_all(bytes)?;
+            file.sync_all()?;
+            drop(file);
+            if let Some(parent) = target.parent() {
+                fs::create_dir_all(parent)?;
+            }
+            match fs::rename(&temporary, &target) {
+                Ok(()) => {}
+                // Another writer published the same bytes first: theirs is as good as ours.
+                Err(_) if target.exists() => {
+                    let _ = fs::remove_file(&temporary);
+                }
+                Err(error) => return Err(error),
+            }
+            let mut permissions = fs::metadata(&target)?.permissions();
+            permissions.set_readonly(true);
+            fs::set_permissions(&target, permissions)?;
+            if let Some(parent) = target.parent() {
+                if let Ok(dir) = File::open(parent) {
+                    let _ = dir.sync_all();
+                }
+            }
+            Ok(())
+        })();
+        if let Err(error) = result {
+            let _ = fs::remove_file(&temporary);
+            return Err(io(&target, error));
+        }
+        Ok(digest)
+    }
+
+    /// The payload's state: present only when its bytes hash to its name.
+    pub fn payload_state(&self, digest: &Digest) -> PayloadState {
+        let path = self.object_path(digest);
+        match fs::read(&path) {
+            Ok(bytes) => {
+                let actual = Digest::of_bytes(&bytes);
+                if actual == *digest {
+                    PayloadState::Present
+                } else {
+                    PayloadState::Altered {
+                        actual_hex: actual.hex,
+                        actual_size: actual.size_bytes,
+                    }
+                }
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                match read_json::<WithheldMarker>(&self.withheld_path(digest)) {
+                    Ok(marker) => PayloadState::Withheld {
+                        reason: marker.reason,
+                    },
+                    Err(_) => PayloadState::Missing,
+                }
+            }
+            Err(error) => PayloadState::Inaccessible {
+                error: error.to_string(),
+            },
+        }
+    }
+
+    /// Reads a payload and checks it against its digest; any other state is the error.
+    pub fn read_object(&self, digest: &Digest) -> Result<Vec<u8>> {
+        let path = self.object_path(digest);
+        match self.payload_state(digest) {
+            PayloadState::Present => fs::read(&path).map_err(|e| io(&path, e)),
+            other => Err(StoreError::Invalid(format!(
+                "payload {digest} is {}: {}",
+                other.word(),
+                serde_json::to_string(&other).unwrap_or_default()
+            ))),
+        }
+    }
+
+    /// Marks a payload withheld with `reason` and removes its object: what a restricted export
+    /// does to a payload it does not ship (Stage 2 writes these; Stage 1 reads them).
+    pub fn withhold(&self, digest: &Digest, reason: &str, recorded_at: &str) -> Result<()> {
+        let marker = WithheldMarker {
+            digest: digest.clone(),
+            reason: reason.to_string(),
+            recorded_at: recorded_at.to_string(),
+        };
+        let path = self.withheld_path(digest);
+        write_json_atomically(&path, &marker).map_err(|e| io(&path, e))?;
+        let object = self.object_path(digest);
+        if object.exists() {
+            let mut permissions = fs::metadata(&object)
+                .map_err(|e| io(&object, e))?
+                .permissions();
+            #[allow(clippy::permissions_set_readonly_false)]
+            permissions.set_readonly(false);
+            fs::set_permissions(&object, permissions).map_err(|e| io(&object, e))?;
+            fs::remove_file(&object).map_err(|e| io(&object, e))?;
+        }
+        Ok(())
+    }
+
+    // ---- manifests -----------------------------------------------------------------------
+
+    fn manifest_file(&self, dir: &str, id: &str) -> PathBuf {
+        self.root.join(manifest_path(dir, id))
+    }
+
+    /// Writes a manifest under its id. One that exists with the same bytes is discarded; one
+    /// with other bytes is a conflict, never overwritten.
+    pub fn write_manifest<T: Serialize>(
+        &self,
+        dir: &str,
+        id: &str,
+        value: &T,
+    ) -> Result<ManifestWrite> {
+        let path = self.manifest_file(dir, id);
+        let mut bytes = serde_json::to_vec_pretty(value).map_err(|e| StoreError::Parse {
+            path: path.clone(),
+            error: e.to_string(),
+        })?;
+        bytes.push(b'\n');
+        if path.exists() {
+            let existing = fs::read(&path).map_err(|e| io(&path, e))?;
+            return if existing == bytes {
+                Ok(ManifestWrite::Identical)
+            } else {
+                Err(StoreError::Conflict { path })
+            };
+        }
+        write_file_atomically(&path, &bytes).map_err(|e| io(&path, e))?;
+        Ok(ManifestWrite::Written)
+    }
+
+    /// Replaces a manifest whatever it held: only for an attempt whose earlier record was
+    /// `unknown` and is now reconciled; every other manifest is written once.
+    pub fn replace_manifest<T: Serialize>(&self, dir: &str, id: &str, value: &T) -> Result<()> {
+        let path = self.manifest_file(dir, id);
+        let mut bytes = serde_json::to_vec_pretty(value).map_err(|e| StoreError::Parse {
+            path: path.clone(),
+            error: e.to_string(),
+        })?;
+        bytes.push(b'\n');
+        write_file_atomically(&path, &bytes).map_err(|e| io(&path, e))
+    }
+
+    pub fn manifest_exists(&self, dir: &str, id: &str) -> bool {
+        self.manifest_file(dir, id).is_file()
+    }
+
+    pub fn read_manifest<T: DeserializeOwned>(&self, dir: &str, id: &str) -> Result<T> {
+        let path = self.manifest_file(dir, id);
+        if !path.is_file() {
+            return Err(StoreError::NotFound {
+                kind: MANIFEST_DIRS
+                    .iter()
+                    .find(|(_, d)| *d == dir)
+                    .map(|(kind, _)| *kind)
+                    .unwrap_or("manifest"),
+                id: id.to_string(),
+            });
+        }
+        read_json(&path)
+    }
+
+    /// The ids under a manifest directory, sorted.
+    pub fn list_ids(&self, dir: &str) -> Result<Vec<String>> {
+        let path = self.root.join(dir);
+        let mut ids = Vec::new();
+        let entries = match fs::read_dir(&path) {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(ids),
+            Err(error) => return Err(io(&path, error)),
+        };
+        for entry in entries {
+            let entry = entry.map_err(|e| io(&path, e))?;
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if let Some(stem) = name.strip_suffix(".json") {
+                ids.push(id_from_file_stem(dir, stem));
+            }
+        }
+        ids.sort();
+        Ok(ids)
+    }
+
+    pub fn record_revision(&self, revision: &ModelRevision) -> Result<ManifestWrite> {
+        revision.validate().map_err(StoreError::Invalid)?;
+        self.write_manifest(REVISIONS_DIR, &revision.revision_id, revision)
+    }
+
+    pub fn record_data(&self, data: &DataArtifact) -> Result<ManifestWrite> {
+        data.validate().map_err(StoreError::Invalid)?;
+        self.write_manifest(DATA_DIR, &data.data_id, data)
+    }
+
+    pub fn record_view(&self, view: &DataView) -> Result<ManifestWrite> {
+        view.validate().map_err(StoreError::Invalid)?;
+        if !self.manifest_exists(DATA_DIR, &view.source) {
+            return Err(StoreError::NotFound {
+                kind: "data",
+                id: view.source.clone(),
+            });
+        }
+        self.write_manifest(VIEWS_DIR, &view.view_id, view)
+    }
+
+    pub fn record_analysis(&self, analysis: &Analysis) -> Result<ManifestWrite> {
+        analysis.validate().map_err(StoreError::Invalid)?;
+        if !self.manifest_exists(REVISIONS_DIR, &analysis.model) {
+            return Err(StoreError::NotFound {
+                kind: "revision",
+                id: analysis.model.clone(),
+            });
+        }
+        if !self.manifest_exists(VIEWS_DIR, &analysis.data) {
+            return Err(StoreError::NotFound {
+                kind: "view",
+                id: analysis.data.clone(),
+            });
+        }
+        self.write_manifest(ANALYSES_DIR, &analysis.analysis_id, analysis)
+    }
+
+    pub fn record_run(&self, run: &RunRecord) -> Result<ManifestWrite> {
+        run.validate().map_err(StoreError::Invalid)?;
+        for digest in run.digests() {
+            if self.payload_state(digest) != PayloadState::Present {
+                return Err(StoreError::Invalid(format!(
+                    "run {} names payload {digest}, which is {}; objects are published before the manifests that name them",
+                    run.run_id,
+                    self.payload_state(digest).word()
+                )));
+            }
+        }
+        self.write_manifest(RUNS_DIR, &run.run_id, run)
+    }
+
+    pub fn record_attempt(&self, attempt: &Attempt) -> Result<ManifestWrite> {
+        attempt.validate().map_err(StoreError::Invalid)?;
+        if !self.manifest_exists(ANALYSES_DIR, &attempt.analysis_id) {
+            return Err(StoreError::NotFound {
+                kind: "analysis",
+                id: attempt.analysis_id.clone(),
+            });
+        }
+        if let Some(run_id) = &attempt.run_id {
+            if !self.manifest_exists(RUNS_DIR, run_id) {
+                return Err(StoreError::NotFound {
+                    kind: "run",
+                    id: run_id.clone(),
+                });
+            }
+        }
+        match self.write_manifest(ATTEMPTS_DIR, &attempt.attempt_id, attempt) {
+            Err(StoreError::Conflict { path }) => {
+                // The one replacement allowed: an attempt recorded `unknown` that a later
+                // registration found ended.
+                let existing: Attempt = read_json(&path)?;
+                if existing.execution.state == mantra_jobs::JobState::Unknown
+                    && attempt.execution.state != mantra_jobs::JobState::Unknown
+                {
+                    self.replace_manifest(ATTEMPTS_DIR, &attempt.attempt_id, attempt)?;
+                    Ok(ManifestWrite::Written)
+                } else {
+                    Err(StoreError::Conflict { path })
+                }
+            }
+            other => other,
+        }
+    }
+
+    pub fn revision(&self, id: &str) -> Result<ModelRevision> {
+        self.read_manifest(REVISIONS_DIR, id)
+    }
+
+    pub fn data(&self, id: &str) -> Result<DataArtifact> {
+        self.read_manifest(DATA_DIR, id)
+    }
+
+    pub fn view(&self, id: &str) -> Result<DataView> {
+        self.read_manifest(VIEWS_DIR, id)
+    }
+
+    pub fn analysis(&self, id: &str) -> Result<Analysis> {
+        self.read_manifest(ANALYSES_DIR, id)
+    }
+
+    pub fn attempt(&self, id: &str) -> Result<Attempt> {
+        self.read_manifest(ATTEMPTS_DIR, id)
+    }
+
+    pub fn run(&self, id: &str) -> Result<RunRecord> {
+        self.read_manifest(RUNS_DIR, id)
+    }
+
+    /// Any manifest by id, as JSON, with the kind its id names.
+    pub fn manifest_by_id(&self, id: &str) -> Result<(&'static str, serde_json::Value)> {
+        let dir = match id.split(':').next() {
+            Some("rev") => REVISIONS_DIR,
+            Some("data") => DATA_DIR,
+            Some("view") => VIEWS_DIR,
+            Some("an") => ANALYSES_DIR,
+            _ if id.starts_with("run-") => RUNS_DIR,
+            _ => ATTEMPTS_DIR,
+        };
+        let kind = MANIFEST_DIRS
+            .iter()
+            .find(|(_, d)| *d == dir)
+            .map(|(kind, _)| *kind)
+            .unwrap_or("manifest");
+        Ok((kind, self.read_manifest(dir, id)?))
+    }
+
+    // ---- refs ----------------------------------------------------------------------------
+
+    pub fn refs(&self) -> Result<ProjectRefs> {
+        read_json(&self.root.join(REFS_FILE))
+    }
+
+    /// Resolves a name to its target, or passes an id through.
+    pub fn resolve(&self, name_or_id: &str) -> Result<String> {
+        if name_or_id.contains(':')
+            || mantra_jobs::JobId::parse(name_or_id).is_ok()
+            || name_or_id.starts_with("run-")
+        {
+            return Ok(name_or_id.to_string());
+        }
+        let refs = self.refs()?;
+        refs.refs
+            .get(name_or_id)
+            .map(|target| target.id.clone())
+            .ok_or_else(|| StoreError::NotFound {
+                kind: "ref",
+                id: name_or_id.to_string(),
+            })
+    }
+
+    /// Replaces the refs under the writer lock. With `expected` the write is a compare-and-swap:
+    /// the generation on disk must be the one the caller read, and the new file carries the next.
+    /// Without it the current generation is taken under the lock.
+    pub fn update_refs(
+        &self,
+        expected: Option<u64>,
+        edit: impl FnOnce(&mut BTreeMap<String, RefTarget>),
+    ) -> Result<ProjectRefs> {
+        let lock_path = self.root.join(LOCK_FILE);
+        let lock = OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(&lock_path)
+            .map_err(|e| io(&lock_path, e))?;
+        match lock.try_lock() {
+            Ok(()) => {}
+            Err(std::fs::TryLockError::WouldBlock) => {
+                return Err(StoreError::Locked { path: lock_path });
+            }
+            Err(std::fs::TryLockError::Error(error)) => return Err(io(&lock_path, error)),
+        }
+        let result = (|| {
+            let mut refs = self.refs()?;
+            if let Some(expected) = expected {
+                if refs.generation != expected {
+                    return Err(StoreError::RefsMoved {
+                        expected,
+                        found: refs.generation,
+                    });
+                }
+            }
+            edit(&mut refs.refs);
+            for (name, target) in &refs.refs {
+                if name.contains(':') || name.is_empty() {
+                    return Err(StoreError::Invalid(format!(
+                        "ref name `{name}` is empty or holds a colon"
+                    )));
+                }
+                let dir = match target.kind {
+                    RefKind::Revision => REVISIONS_DIR,
+                    RefKind::Data => DATA_DIR,
+                    RefKind::View => VIEWS_DIR,
+                    RefKind::Analysis => ANALYSES_DIR,
+                    RefKind::Attempt => ATTEMPTS_DIR,
+                    RefKind::Run => RUNS_DIR,
+                };
+                if !self.manifest_exists(dir, &target.id) {
+                    return Err(StoreError::Invalid(format!(
+                        "ref `{name}` names {}, which is not in the project",
+                        target.id
+                    )));
+                }
+            }
+            refs.generation += 1;
+            let path = self.root.join(REFS_FILE);
+            write_json_atomically(&path, &refs).map_err(|e| io(&path, e))?;
+            Ok(refs)
+        })();
+        let _ = lock.unlock();
+        result
+    }
+
+    /// Points `name` at `target`, under the lock.
+    pub fn set_ref(&self, name: &str, target: RefTarget) -> Result<ProjectRefs> {
+        self.update_refs(None, |refs| {
+            refs.insert(name.to_string(), target);
+        })
+    }
+
+    // ---- verification --------------------------------------------------------------------
+
+    /// Parses and validates every manifest, resolves every payload they name, and every ref.
+    pub fn verify(&self) -> Result<StoreVerification> {
+        let mut manifests = Vec::new();
+        let mut referenced: BTreeMap<String, (Digest, Vec<String>)> = BTreeMap::new();
+        let mut counts: BTreeMap<String, u64> = BTreeMap::new();
+        let mut reference = |digest: &Digest, by: &str| {
+            referenced
+                .entry(digest.hex.clone())
+                .or_insert_with(|| (digest.clone(), Vec::new()))
+                .1
+                .push(by.to_string());
+        };
+        for (kind, dir) in MANIFEST_DIRS {
+            for id in self.list_ids(dir)? {
+                *counts.entry(plural(kind).to_string()).or_default() += 1;
+                let mut errors = Vec::new();
+                let path = self.manifest_file(dir, &id);
+                let outcome: std::result::Result<(), String> = match *kind {
+                    "revision" => read_json::<ModelRevision>(&path)
+                        .map_err(|e| e.to_string())
+                        .and_then(|m| {
+                            m.validate()?;
+                            reference(&m.model.digest, &id);
+                            Ok(())
+                        }),
+                    "data" => read_json::<DataArtifact>(&path)
+                        .map_err(|e| e.to_string())
+                        .and_then(|m| {
+                            m.validate()?;
+                            reference(&m.payload, &id);
+                            Ok(())
+                        }),
+                    "view" => read_json::<DataView>(&path)
+                        .map_err(|e| e.to_string())
+                        .and_then(|m| {
+                            m.validate()?;
+                            reference(&m.effective.digest, &id);
+                            Ok(())
+                        }),
+                    "analysis" => read_json::<Analysis>(&path)
+                        .map_err(|e| e.to_string())
+                        .and_then(|m| {
+                            m.validate()?;
+                            reference(&m.runtime_policy, &id);
+                            for request in m.requests.values() {
+                                reference(&request.digest, &id);
+                            }
+                            Ok(())
+                        }),
+                    "attempt" => read_json::<Attempt>(&path)
+                        .map_err(|e| e.to_string())
+                        .and_then(|m| m.validate()),
+                    _ => read_json::<RunRecord>(&path)
+                        .map_err(|e| e.to_string())
+                        .and_then(|m| {
+                            m.validate()?;
+                            for digest in m.digests() {
+                                reference(digest, &id);
+                            }
+                            Ok(())
+                        }),
+                };
+                if let Err(error) = outcome {
+                    errors.push(error);
+                }
+                manifests.push(ManifestCheck {
+                    kind: kind.to_string(),
+                    id,
+                    errors,
+                });
+            }
+        }
+        let payloads: Vec<PayloadCheck> = referenced
+            .into_values()
+            .map(|(digest, referenced_by)| PayloadCheck {
+                state: self.payload_state(&digest),
+                digest,
+                referenced_by,
+            })
+            .collect();
+        let refs = self.refs()?;
+        let dangling_refs: Vec<String> = refs
+            .refs
+            .iter()
+            .filter(|(_, target)| {
+                let dir = match target.kind {
+                    RefKind::Revision => REVISIONS_DIR,
+                    RefKind::Data => DATA_DIR,
+                    RefKind::View => VIEWS_DIR,
+                    RefKind::Analysis => ANALYSES_DIR,
+                    RefKind::Attempt => ATTEMPTS_DIR,
+                    RefKind::Run => RUNS_DIR,
+                };
+                !self.manifest_exists(dir, &target.id)
+            })
+            .map(|(name, _)| name.clone())
+            .collect();
+        for payload in &payloads {
+            *counts
+                .entry(format!("payloads_{}", payload.state.word()))
+                .or_default() += 1;
+        }
+        let valid = manifests.iter().all(|m| m.errors.is_empty())
+            && payloads
+                .iter()
+                .all(|p| matches!(p.state, PayloadState::Present))
+            && dangling_refs.is_empty();
+        Ok(StoreVerification {
+            project_id: self.project.project_id.clone(),
+            valid,
+            manifests,
+            payloads,
+            dangling_refs,
+            counts,
+        })
+    }
+}
+
+/// The id a manifest file name encodes: `rev-<hex>.json` holds `rev:<hex>`, an attempt or run
+/// file holds its name.
+pub fn id_from_file_stem(dir: &str, stem: &str) -> String {
+    let prefix = match dir {
+        REVISIONS_DIR => Some(IdKind::Revision.prefix()),
+        DATA_DIR => Some(IdKind::Data.prefix()),
+        VIEWS_DIR => Some(IdKind::View.prefix()),
+        ANALYSES_DIR => Some(IdKind::Analysis.prefix()),
+        _ => None,
+    };
+    match prefix {
+        Some(prefix) => match stem.strip_prefix(prefix).and_then(|r| r.strip_prefix('-')) {
+            Some(hex) => format!("{prefix}:{hex}"),
+            None => stem.to_string(),
+        },
+        None => stem.to_string(),
+    }
+}
+
+/// Reads and parses a JSON file, naming the file in the error.
+pub fn read_json<T: DeserializeOwned>(path: &Path) -> Result<T> {
+    let bytes = fs::read(path).map_err(|e| io(path, e))?;
+    serde_json::from_slice(&bytes).map_err(|e| StoreError::Parse {
+        path: path.to_path_buf(),
+        error: e.to_string(),
+    })
+}

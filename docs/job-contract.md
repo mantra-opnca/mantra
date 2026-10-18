@@ -19,7 +19,7 @@ the identity. A project's attempt of the job carries the same id (`docs/project-
 
 | File | Written by | Once? | Holds |
 |---|---|---|---|
-| `request.json` | the submitter | yes, first | `job_id`, `created_at`, `argv` (the user's, `mantra` first, paths made absolute), `cwd`, `result` (`bundle {path}` or `output {path}`), `submitted_by {frontend, pid, hostname}`, `project? {root, analysis_id}` |
+| `request.json` | the submitter | yes, first | `job_id`, `created_at`, `argv` (the user's, `mantra` first, paths made absolute), `cwd`, `result` (`bundle {path}`, `output {path}`, or `run_record {project, run_id}` for a project job, issue #288), `submitted_by {frontend, pid, hostname}`, `project? {root, analysis_id}` |
 | `supervisor.json` | the supervisor | yes, after the command started | `supervisor_pid`, `child_pid`, `child_pgid?`, `started_at`, `hostname`, `mantra_version` |
 | `progress.jsonl` | the command | appended | the `mantra.progress-event/v1alpha1` stream (`docs/cli-output.md`) |
 | `stdout.log`, `stderr.log` | the command | appended | its streams; `stderr.log` holds the `warning:` lines |
@@ -55,6 +55,13 @@ write an `exit.json` with `lost {reason}` so the reason is kept; a reader never 
 reads as `unknown`, not as a success. Tests: `crates/mantra-jobs/tests/state.rs`.
 
 ## 3. The supervisor (Stage 2)
+
+As of issue #288, `mantra project submit` is the one submitter and runs the job in the
+foreground: it writes `request.json`, spawns the `mantra` executable with the flags below
+injected and `--record-run PROJECT --attempt ID` for the destination, writes `supervisor.json`
+(its own pid as the supervisor's) and, when the command has ended, `exit.json`, then runs the
+registrar. Every file is the one this section's supervisor writes, so the reader side is
+unchanged when the arm below detaches it.
 
 A hidden arm of the `mantra` binary, `mantra supervise-job --job-dir DIR`. The submitter writes
 `request.json`, spawns `current_exe() supervise-job` detached (stdin null, stdio to the log

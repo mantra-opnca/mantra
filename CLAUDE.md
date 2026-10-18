@@ -373,6 +373,15 @@ crates/
                        trust-region controller, coordinate layout and uncertainty pipeline
                        (docs/extending-optimizers.md, docs/extending-parameter-blocks.md)
   mantra-interop       rebinding plus atomic, hash-verified run bundles
+  mantra-jobs          the job contract (#189, docs/job-contract.md): the three records of a job directory, the
+                       state as a function of the files present, the bounded progress tail, the jobs root rule
+  mantra-project       modeling projects (#274, docs/project-contract.md): content-addressed manifests, the
+                       derivation vocabulary, the `afp1` fingerprint, the run record, the step directory, and (#288)
+                       the local store (`store.rs`: objects by fsync+rename made read-only, manifests written once,
+                       refs under a compare-and-swap on `lock`), registration, bundle ingestion/materialization and
+                       the registrar (`register.rs`), the copy harness (`steps.rs`); `validation/project/fixtures/store`
+                       is a committed project
+  mantra-plot          `mantra.plot-spec/v1alpha1` and its builders (#189; the plotters engine is #87)
   mantra-api           assembles the supported library surface
   mantra-cli           the `mantra` binary and generated schema surface; a lib+bin whose library holds the
                        clap parser and every command arm, writing through a `Frontend` (issue #43), so
@@ -380,7 +389,14 @@ crates/
                        (#76, `src/progress/`, `docs/cli-output.md`) is resolved once per invocation from
                        whether stdout carries the result and which streams are terminals (`Frontend::
                        streams`; R renders the `mantra.progress-event/v1alpha1` lines it gets through
-                       `Frontend::progress_host` with cli); off a terminal the default is silent
+                       `Frontend::progress_host` with cli); off a terminal the default is silent.
+                       `mantra project` (#288, `src/project_cli.rs`) is a command group whose leaves the spec
+                       names `project init` etc.; `Ctx::write_bundle` is the one bundle-writing site and, under the
+                       hidden `--record-run PROJECT --attempt ID` a submission injects, publishes the run as a
+                       record into the project instead of a directory; `runtime_policy_of` resolves a
+                       bundle-writing command's policy from its flags without running it
+  mantra-tui           the `mantra-ui` executable `mantra ui` execs (#189, docs/tui.md); depends on mantra-cli's
+                       library, never the reverse (a test holds it)
 adapters/pharmpy/    bounded, certificate-producing PharmPy transport adapter (Python)
 bindings/r/          git submodule (private repo mantra-r) — native extendr R package; one function per
                        CLI subcommand, generated from `command_spec()` (`tools/generate-commands.R`),
@@ -435,7 +451,9 @@ it stays a quick tier, so heavy tests and long runs belong in their own recipe, 
 A change to a CLI subcommand or flag reaches R through `just check-r` (the R gate; no CI, #13): it
 installs `bindings/r`, fails when `R/commands.R` was not regenerated from the CLI parser, and runs the
 package tests, which compare every R function's report and bundle with the binary's. A subcommand the
-spec marks `interactive` (`ui`) gets no R function and no parity case.
+spec marks `interactive` (`ui`) gets no R function and no parity case; a `project` command that writes a
+store (#288) has an R function but no parity case, since it records an occurrence id and a time, and the
+package's `test-project.R` is where R and the CLI are held to the same project.
 If `just check` suddenly takes many minutes with high system CPU, look at `target/` first
 (`find target/debug -type f | wc -l`; healthy is ~10k files, not millions) and `cargo clean --profile dev`.
 

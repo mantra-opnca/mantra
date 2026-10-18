@@ -1,10 +1,12 @@
-//! Where a project store puts things. Names only: the store is Stage 1.
+//! Where a project store puts things (`store` is the store itself).
 
 pub const PROJECT_FILE: &str = "project.json";
 pub const REFS_FILE: &str = "refs.json";
 pub const LOCK_FILE: &str = "lock";
 pub const OBJECTS_DIR: &str = "objects";
 pub const OBJECTS_TMP_DIR: &str = "objects/tmp";
+/// Markers of payloads an export withheld, by hex.
+pub const WITHHELD_DIR: &str = "objects/withheld";
 pub const MANIFESTS_DIR: &str = "manifests";
 pub const REVISIONS_DIR: &str = "manifests/revisions";
 pub const DATA_DIR: &str = "manifests/data";

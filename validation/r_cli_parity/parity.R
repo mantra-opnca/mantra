@@ -28,6 +28,7 @@ parity_cases <- function() {
   uncertainty <- "validation/geometric_uncertainty"
   composition <- "validation/model_composition/fixtures"
   parity <- "validation/r_cli_parity/fixtures"
+  store <- "validation/project/fixtures/store"
   oral_model <- file.path(fx, "one_compartment_oral.model.json")
   oral_events <- file.path(fx, "one_compartment_oral.events.json")
   iov_model <- file.path(fx, "one_compartment_oral_iov_formulation.model.json")
@@ -308,6 +309,18 @@ parity_cases <- function() {
     case("verify-bundle", "verify-bundle",
       function(out) mantra::mantra_verify_bundle("validation/run-bundle/golden_bundle"),
       function(out) c("verify-bundle", "validation/run-bundle/golden_bundle")),
+    case("project ls", "project ls",
+      function(out) mantra::mantra_project_ls(project = store),
+      function(out) c("project", "ls", "--project", store),
+      report = "stdout"),
+    case("project show", "project show",
+      function(out) mantra::mantra_project_show(project = store, id = "base", payloads = TRUE),
+      function(out) c("project", "show", "--project", store, "base", "--payloads"),
+      report = "stdout"),
+    case("project verify", "project verify",
+      function(out) mantra::mantra_project_verify(project = store),
+      function(out) c("project", "verify", "--project", store),
+      report = "stdout"),
     case("optimizers", "optimizers",
       function(out) mantra::mantra_optimizers(),
       function(out) c("optimizers"),
@@ -450,9 +463,17 @@ run_parity <- function(root, cli) {
   spec <- mantra::mantra_command_spec()
   commands <- vapply(spec$commands, function(entry) entry$name, "")
   # `schema` is a build tool and an interactive command (`ui`, issue #189) takes the terminal
-  # over: neither has an R function, so neither has a parity case.
+  # over: neither has an R function, so neither has a parity case. The project commands that
+  # write a store (issue #288) record an occurrence id and a time on every call, so two calls
+  # never write the same bytes; their R and CLI agreement is the round trip in the package's
+  # `test-project.R` (a CLI-built project reopened in R and the reverse), and the three that
+  # only read a store are in the matrix.
   interactive <- vapply(spec$commands, function(entry) isTRUE(entry$interactive), logical(1))
-  left_out <- c("schema", commands[interactive])
+  stateful_project <- setdiff(
+    commands[startsWith(commands, "project ")],
+    c("project ls", "project show", "project verify")
+  )
+  left_out <- c("schema", commands[interactive], stateful_project)
   list(
     schema_version = "mantra.r-cli-parity-report/v1alpha1",
     cli_version = mantra::mantra_command_spec()$version,

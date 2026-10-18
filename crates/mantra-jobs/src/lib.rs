@@ -7,12 +7,14 @@
 //! never a field something keeps up to date. Nothing here runs a job: the supervisor arm is the
 //! `mantra` binary's, and this crate is what it and every reader agree on.
 
+pub mod atomic;
 pub mod progress_event;
 pub mod record;
 pub mod root;
 pub mod state;
 pub mod tail;
 
+pub use atomic::{write_file_atomically, write_json_atomically};
 pub use record::{
     ExitOutcome, JobExit, JobId, JobRequest, JobResult, JobSupervisorRecord, LastProgress,
     ProjectBinding, Submitter, JOB_EXIT_SCHEMA, JOB_REQUEST_SCHEMA, JOB_SUPERVISOR_SCHEMA,

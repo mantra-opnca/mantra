@@ -2,8 +2,9 @@
 //! derivation vocabulary, the analysis fingerprint, the project-resident run record and the
 //! copyable step directory.
 //!
-//! Stage 0 (this crate as it stands) settles the contracts and validates their fixtures. It holds
-//! no filesystem store: `layout` names where a store puts things, and the store itself is Stage 1.
+//! Stage 0 settled the contracts and their fixtures; Stage 1 (issue #288) adds the local store
+//! (`store`), registration of models, data, analyses, runs and attempts (`register`) and the
+//! copyable step directory as built (`steps`).
 
 pub mod fingerprint;
 pub mod fixtures;
@@ -11,14 +12,31 @@ pub mod identity;
 pub mod layout;
 pub mod manifests;
 pub mod provenance;
+pub mod register;
 pub mod run_record;
 pub mod step;
+pub mod steps;
+pub mod store;
 
 pub use fingerprint::{analysis_fingerprint, ResolvedAnalysis, FINGERPRINT_PREFIX};
 pub use identity::{content_id, Digest, IdKind};
 pub use manifests::*;
 pub use provenance::{validate_acyclic, Capture, Derivation, ProvenanceError};
+pub use register::{
+    arguments_of_flags, ingest_bundle, materialize_run, publish_run, record_analysis,
+    record_attempt_from_job, register_data, register_model, register_whole_view, AnalysisInputs,
+    Ingested, Recorder, RunPublication, BUNDLE_ADAPTER,
+};
 pub use run_record::{RunRecord, RUN_RECORD_SCHEMA};
 pub use step::{
-    Resolver, StepDescriptor, StepInputs, StepOrigin, StepReceipt, STEP_RECEIPT_SCHEMA, STEP_SCHEMA,
+    ExternalStep, Resolver, StepDescriptor, StepInputDisposition, StepInputs, StepOrigin,
+    StepProject, StepReceipt, STEP_RECEIPT_SCHEMA, STEP_SCHEMA,
+};
+pub use steps::{
+    create_step, prepare_submission, refresh_origin, resolve_step, write_receipt, MissingResolver,
+    NewStep, ResolvedStep, StepAnalysis, StepResolveError, Submission, STEP_ANALYSIS_SCHEMA,
+};
+pub use store::{
+    ManifestCheck, ManifestWrite, PayloadCheck, PayloadState, Store, StoreError, StoreVerification,
+    WithheldMarker,
 };

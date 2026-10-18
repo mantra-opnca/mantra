@@ -12,6 +12,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 pub mod progress;
+pub mod project_cli;
 
 #[derive(Debug, Parser)]
 #[command(
@@ -82,6 +83,27 @@ pub struct Cli {
     generic_ode_state_atol: Vec<String>,
     #[command(flatten)]
     progress: progress::ProgressArgs,
+    /// Issue #288: write the run bundle as a run record into this project's store instead of
+    /// a directory. The submitter of a project job injects it with `--attempt`; it is not a
+    /// user flag, so it is hidden and a binding never sees it.
+    #[arg(
+        long,
+        global = true,
+        hide = true,
+        value_name = "PROJECT",
+        requires = "attempt"
+    )]
+    record_run: Option<PathBuf>,
+    /// The attempt (job) id a `--record-run` run writes its record under: the bundle id becomes
+    /// this id and the run id `run-<id>`.
+    #[arg(
+        long,
+        global = true,
+        hide = true,
+        value_name = "ATTEMPT_ID",
+        requires = "record_run"
+    )]
+    attempt: Option<String>,
 }
 
 impl Command {
@@ -127,6 +149,7 @@ impl Command {
             Command::Optimizers => ("optimizers", true),
             Command::Schema { .. } => ("schema", false),
             Command::Ui { .. } => ("ui", false),
+            Command::Project { action } => (action.name(), true),
         }
     }
 }
@@ -1155,6 +1178,13 @@ enum Command {
         #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
         args: Vec<String>,
     },
+    /// A modeling project (issue #274, `docs/project-contract.md`): immutable model revisions,
+    /// shared data artifacts and views, analyses, attempts and run records in a local store,
+    /// and the copyable step directory an external manager duplicates.
+    Project {
+        #[command(subcommand)]
+        action: project_cli::ProjectCommand,
+    },
 }
 
 /// The execution choices a phase shows at `--verbosity verbose` (issue #76).
@@ -1810,6 +1840,13 @@ simulation-estimation replicates",
             "plot-spec.schema.json",
             contract_schema::<plot::PlotSpec>(plot::PLOT_SPEC_SCHEMA, "MANTRA plot specification")?,
         ),
+        (
+            "step-analysis.schema.json",
+            contract_schema::<mantra_api::project::StepAnalysis>(
+                mantra_api::project::STEP_ANALYSIS_SCHEMA,
+                "MANTRA step analysis request",
+            )?,
+        ),
     ])
 }
 
@@ -1855,7 +1892,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 38] = [
+        let cases: [(&str, &[&str]); 39] = [
             (
                 "model-package.schema.json",
                 &[
@@ -2077,6 +2114,10 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
                 "plot-spec.schema.json",
                 &["validation/project/fixtures/plot_spec_event_timeline.json"],
             ),
+            (
+                "step-analysis.schema.json",
+                &["validation/project/fixtures/store/steps/step-001/source/analysis.json"],
+            ),
         ];
         for (schema_name, paths) in cases {
             let schema = schemas
@@ -2252,6 +2293,9 @@ struct Ctx<'a> {
     backend: model::GenericOdeBackendChoice,
     /// Live status (issue #76): phases, artifacts and captured-failure counts of the run.
     progress: &'a progress::Reporter,
+    /// `--record-run PROJECT --attempt ID` (issue #288): the bundle goes to the project's store
+    /// as a run record under the attempt, and nothing is written at `--bundle`.
+    record_run: Option<(PathBuf, mantra_api::jobs::JobId)>,
 }
 
 impl Ctx<'_> {
@@ -2270,7 +2314,10 @@ impl Ctx<'_> {
         }
     }
 
-    /// Writes a run bundle, as its own phase of the run's status (issue #76).
+    /// Writes a run bundle, as its own phase of the run's status (issue #76). The one site every
+    /// bundle goes through: under `--record-run` (issue #288) the same builder's bytes are
+    /// published to the project's store and its manifest becomes a run record, so a project run
+    /// hashes the events bytes already in memory and writes no second copy of its dataset.
     fn write_bundle(
         &self,
         builder: bundle::RunBundleBuilder,
@@ -2278,6 +2325,22 @@ impl Ctx<'_> {
         overwrite: bool,
     ) -> Result<bundle::RunBundleManifest> {
         let _phase = self.progress.phase("bundle");
+        if let Some((project, attempt)) = &self.record_run {
+            let store = mantra_api::project::Store::open(project).map_err(anyhow::Error::msg)?;
+            let published = mantra_api::project::publish_run(
+                &store,
+                &builder,
+                attempt,
+                bundle::format_utc_rfc3339(std::time::SystemTime::now()),
+            )
+            .map_err(anyhow::Error::msg)?;
+            self.progress
+                .artifact(&project.join(mantra_api::project::layout::manifest_path(
+                    mantra_api::project::layout::RUNS_DIR,
+                    &published.record.run_id,
+                )));
+            return Ok(published.manifest);
+        }
         let manifest = builder
             .write_atomically(directory, overwrite)
             .map_err(anyhow::Error::msg)?;
@@ -2523,10 +2586,18 @@ pub fn execute(cli: Cli, frontend: &dyn Frontend) -> Result<Exit> {
 
 fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Result<Exit> {
     let generic_ode_solver = generic_ode_solver_policy_from_cli(&cli)?;
+    let record_run = match (&cli.record_run, &cli.attempt) {
+        (Some(project), Some(attempt)) => Some((
+            project.clone(),
+            mantra_api::jobs::JobId::parse(attempt).map_err(anyhow::Error::msg)?,
+        )),
+        _ => None,
+    };
     let ctx = &Ctx {
         frontend,
         backend: generic_ode_solver.backend,
         progress: reporter,
+        record_run,
     };
     match cli.command {
         Command::BindData {
@@ -5432,8 +5503,94 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
         }
         Command::Schema { output_dir, check } => write_or_check_schemas(&output_dir, check)?,
         Command::Ui { .. } => anyhow::bail!("`mantra ui` is launched before a run starts"),
+        Command::Project { action } => return project_cli::run(ctx, action),
     }
     Ok(Exit::Success)
+}
+
+/// The runtime policy a bundle-writing command resolves from its flags, without running it
+/// (issue #288): what `mantra project new-step` writes as the step's `runtime-policy.json` and
+/// what the submitter fingerprints an analysis with. Each arm below is the construction its
+/// command's arm makes, and `the_resolved_runtime_policy_is_what_each_bundle_writing_command_records`
+/// holds the two together. `None` for a command that records no policy.
+pub fn runtime_policy_of(cli: &Cli) -> Result<Option<model::RuntimePolicy>> {
+    let generic_ode_solver = generic_ode_solver_policy_from_cli(cli)?;
+    let threads_and_failures =
+        |threads: Option<usize>, capture_failures: bool| model::RuntimePolicy {
+            num_threads: threads,
+            capture_subject_failures: capture_failures,
+            generic_ode_solver,
+            ..model::RuntimePolicy::default()
+        };
+    let threads_only = |threads: Option<usize>| model::RuntimePolicy {
+        num_threads: threads,
+        generic_ode_solver,
+        ..model::RuntimePolicy::default()
+    };
+    Ok(match &cli.command {
+        Command::Simulate {
+            threads,
+            capture_failures,
+            ..
+        }
+        | Command::Uncertainty {
+            threads,
+            capture_failures,
+            ..
+        }
+        | Command::Sir {
+            threads,
+            capture_failures,
+            ..
+        } => Some(threads_and_failures(*threads, *capture_failures)),
+        Command::Classify {
+            capture_failures, ..
+        } => Some(threads_and_failures(None, *capture_failures)),
+        Command::DesignSampling { threads, .. }
+        | Command::Explore { threads, .. }
+        | Command::FitOccasion { threads, .. }
+        | Command::FitGroup { threads, .. }
+        | Command::FitGroupOccasion { threads, .. } => Some(threads_only(*threads)),
+        Command::Fit {
+            marginal,
+            eta_optimizer,
+            laplace_gradient_backend,
+            eta_predictor,
+            rtr_curvature,
+            unidentifiable_eta_policy,
+            identifiability_threshold,
+            threads,
+            lanes,
+            numerical_mode,
+            capture_failures,
+            retry_captured_subjects,
+            no_retry_captured_subjects,
+            ..
+        } => Some(model::RuntimePolicy {
+            num_threads: *threads,
+            lanes: *lanes,
+            execution: types::ExecutionPolicy {
+                numerical_mode: match numerical_mode.as_str() {
+                    "relaxed" => types::NumericalMode::Relaxed,
+                    _ => types::NumericalMode::Strict,
+                },
+            },
+            capture_subject_failures: *capture_failures,
+            retry_captured_subjects: *retry_captured_subjects && !*no_retry_captured_subjects,
+            eta_optimizer: eta_optimizer.parse().map_err(anyhow::Error::msg)?,
+            laplace_gradient_backend: laplace_gradient_backend
+                .parse()
+                .map_err(anyhow::Error::msg)?,
+            eta_predictor: eta_predictor.parse().map_err(anyhow::Error::msg)?,
+            rtr_curvature: rtr_curvature.parse().map_err(anyhow::Error::msg)?,
+            unidentifiable_eta_policy: parse_unidentifiable_eta_policy(unidentifiable_eta_policy)?,
+            identifiability_threshold: *identifiability_threshold,
+            generic_ode_solver,
+            max_quadrature_points_per_subject: marginal.max_points(),
+            ..model::RuntimePolicy::default()
+        }),
+        _ => None,
+    })
 }
 
 /// Every subcommand and flag the parser accepts, read from the parser itself (issue #43): the
@@ -5449,29 +5606,51 @@ pub fn command_spec() -> Value {
         command
             .get_arguments()
             .filter(|arg| !matches!(arg.get_id().as_str(), "help" | "version"))
+            // A hidden flag is the binary's own plumbing (`--record-run`), never a binding's.
+            .filter(|arg| !arg.is_hide_set())
             .filter(|arg| arg.is_global_set() == global)
             .map(argument_spec)
             .collect()
     };
+    let entry = |name: String, command: &clap::Command| {
+        json!({
+            "name": name,
+            "about": command
+                .get_long_about()
+                .or(command.get_about())
+                .map(ToString::to_string),
+            // Interactive-only: a binding lists it so it can refuse it by name, and
+            // generates no function for it (issue #189).
+            "interactive": INTERACTIVE_COMMANDS.iter().any(|(interactive, _)| *interactive == name),
+            "arguments": arguments(command, false),
+        })
+    };
+    let mut commands = Vec::new();
+    for command in root
+        .get_subcommands()
+        // A hidden subcommand is the binary's own machinery, never a binding's function.
+        .filter(|command| command.get_name() != "help" && !command.is_hide_set())
+    {
+        if command.has_subcommands() {
+            // A command group (`project`): one entry per leaf, named `project init`, so a
+            // binding's function is `mantra_project_init` and its argv the two words.
+            for leaf in command
+                .get_subcommands()
+                .filter(|leaf| leaf.get_name() != "help" && !leaf.is_hide_set())
+            {
+                commands.push(entry(
+                    format!("{} {}", command.get_name(), leaf.get_name()),
+                    leaf,
+                ));
+            }
+        } else {
+            commands.push(entry(command.get_name().to_string(), command));
+        }
+    }
     json!({
         "version": env!("CARGO_PKG_VERSION"),
         "global": arguments(&root, true),
-        "commands": root
-            .get_subcommands()
-            // A hidden subcommand is the binary's own machinery, never a binding's function.
-            .filter(|command| command.get_name() != "help" && !command.is_hide_set())
-            .map(|command| json!({
-                "name": command.get_name(),
-                "about": command
-                    .get_long_about()
-                    .or(command.get_about())
-                    .map(ToString::to_string),
-                // Interactive-only: a binding lists it so it can refuse it by name, and
-                // generates no function for it (issue #189).
-                "interactive": INTERACTIVE_COMMANDS.iter().any(|(name, _)| *name == command.get_name()),
-                "arguments": arguments(command, false),
-            }))
-            .collect::<Vec<_>>(),
+        "commands": commands,
     })
 }
 
@@ -5576,6 +5755,56 @@ mod tests {
             assert_ne!(arg["value_type"], "unknown", "{arg}");
             assert_ne!(arg["action"], "other", "{arg}");
         }
+    }
+
+    #[test]
+    fn command_spec_lists_project_leaves_by_two_words_and_no_hidden_flag() {
+        let spec = command_spec();
+        let names: Vec<&str> = spec["commands"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|c| c["name"].as_str().unwrap())
+            .collect();
+        for leaf in [
+            "project init",
+            "project add-model",
+            "project add-data",
+            "project new-step",
+            "project submit",
+            "project record-attempt",
+            "project materialize",
+            "project verify",
+            "project ls",
+            "project show",
+        ] {
+            assert!(names.contains(&leaf), "{leaf} missing from {names:?}");
+        }
+        assert!(
+            !names.contains(&"project"),
+            "the group itself is no command"
+        );
+        let globals: Vec<&str> = spec["global"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|a| a["id"].as_str().unwrap())
+            .collect();
+        assert!(!globals.contains(&"record_run"), "{globals:?}");
+        assert!(!globals.contains(&"attempt"), "{globals:?}");
+        let submit = spec["commands"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["name"] == "project submit")
+            .unwrap();
+        let ids: Vec<&str> = submit["arguments"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|a| a["id"].as_str().unwrap())
+            .collect();
+        assert_eq!(ids, ["step", "project", "jobs_root"]);
     }
 
     #[test]

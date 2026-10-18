@@ -8,6 +8,10 @@ copies, and who finalizes what. The types are `crates/mantra-project`, the fixtu
 real), and `validation/project/README.md` says what each fixture states. The store that holds
 them is Stage 1; comparisons, decisions and the archive are Stage 2.
 
+Stage 1 (issue #288) built the store, the `mantra project` commands, ingestion and
+materialization, the run-record destination, the registrar and the copy harness; section 13
+says what was built and where it departs from the Stage 0 wording.
+
 A project is a versioned collection of immutable scientific artifacts, typed provenance records,
 execution attempts and evidence-backed decisions. It coordinates the existing contracts: the
 model package, the data binding, the analysis request and the runtime policy stay separate
@@ -192,7 +196,17 @@ different, a new revision `transformed_from` the origin with `capture: unknown` 
 fresh attempt id is allocated every time, and a receipt goes to `output/`. A copy is not an
 event: no copy time, recipe or scientific revision is invented because a directory moved.
 Verification against an identified improve or Pirana installation is pending; the generic copy
-harness is Stage 1.
+harness is `crates/mantra-cli/tests/project_cli.rs`
+(`the_ordinary_copy_harness_siblings_chains_pre_execution_and_unrecorded_edits_and_relocation`).
+
+As built, `runtime-policy.json` is *derived*, never authored: the CLI resolves a command's
+runtime policy from its flags, so the one source of truth in a step is `analysis.json`
+(`mantra.step-analysis/v1alpha1`: the command, its flags, its request documents by the flag that
+passes them). `new-step` writes the policy those flags resolve to through the parser's own
+`runtime_policy_of`, `submit` derives it again and refuses a step whose file differs, and the
+registrar refuses a run whose recorded policy is not the one the analysis declared. After a
+submission that recorded a new revision, `step.json`'s origin is refreshed to it (revision and
+analysis, never an attempt), so the next copy chains from what was last submitted.
 
 ## 10. Finalization: who writes what
 
@@ -221,9 +235,9 @@ its records do not show complete.
 
 ## 12. What Stage 1 and Stage 2 build, and the tests they are held to
 
-Stage 1: the store (§8), `mantra project init|add-model|add-data|record-attempt|submit|ls|show`,
-ingestion and materialization (§7), the run-record destination on the bundle-writing commands,
-the registrar (§10), the step harness (§9). Stage 2: comparison and decision records with
+Stage 1 (built; section 13): the store (§8), `mantra project init|add-model|add-data|new-step|
+record-attempt|submit|materialize|verify|ls|show`, ingestion and materialization (§7), the
+run-record destination on the bundle-writing commands, the registrar (§10), the step harness (§9). Stage 2: comparison and decision records with
 declared eligibility, the run table, standalone export, the archive with withheld states. The
 issue's validation table maps to tests by row: snapshot versus history
 (`identical_model_bytes_with_different_derivations_are_different_revisions`, the self-cycle
@@ -233,3 +247,56 @@ recipe in Stage 1, `D + NR`, not `N(D + R)`), data views (Stage 1 onward), crash
 (Stage 1), integrity versus availability (§8's four states, Stage 1), reuse (§6, if enabled),
 scientific comparison (Stage 2), numerical preservation (the existing execution-invariance gate),
 portability and migration (Stage 2).
+
+## 13. Stage 1 as built (issue #288)
+
+- **The store** is `mantra_project::Store` (`crates/mantra-project/src/store.rs`): objects
+  published by temporary file, fsync, rename and `set_readonly`; manifests written once and
+  compared by bytes (an identical write is discarded, a different one is a `Conflict`; the one
+  replacement is an attempt recorded `unknown` that a later registration found ended);
+  `refs.json` replaced whole under `std::fs::File::try_lock` on `lock`, with an optional
+  compare-and-swap on the generation (`RefsMoved` names both generations; `Locked` names the
+  holder's file). `verify` resolves every payload a manifest names to `present`, `missing`,
+  `altered`, `inaccessible` or `withheld` (`objects/withheld/<hex>.json`, which a restricted
+  export writes and this version only reads). No index is built. Registration
+  (`register.rs`) publishes objects before the manifests that name them, and `record_run`
+  refuses a run record while a payload it names is not present.
+- **The commands** are `mantra project init | add-model | add-data | new-step | submit |
+  record-attempt | materialize | verify | ls | show` (`crates/mantra-cli/src/project_cli.rs`),
+  each printing the manifest it recorded or a report. `--name` on `add-model`, `add-data` and
+  `record-attempt` sets a ref; `show`, `new-step` and `materialize` take an id or a ref name.
+- **The run-record destination** is the CLI's one `Ctx::write_bundle`: under the hidden
+  `--record-run PROJECT --attempt ID` that `submit` injects, the builder's bytes are published to
+  the store and its manifest (`RunBundleBuilder::manifest`, the same computation the bundle
+  writer makes) becomes `manifests/runs/run-<attempt id>.json`; the bundle id is the attempt
+  id, nothing is written at `--bundle`, and the events object already in the store is not
+  written again. A one-off run is unchanged.
+- **Ingestion and materialization** (`ingest_bundle`, `materialize_run`): a bundle the
+  standalone verifier accepts becomes objects, a revision `imported_from` the bundle's manifest
+  digest (adapter `mantra.run-bundle/v1alpha1`, capture `unknown`), a data artifact and whole
+  view, an analysis whose requests are the bundle's configuration and request artifacts and
+  whose arguments are the recorded command line's flags, a run record that keeps the bundle's
+  own id, and a completed, partial or failed attempt (`import-...`). A record materializes to
+  a bundle the verifier accepts, byte for byte the golden bundle in the tests.
+- **The registrar** (`record_attempt_from_job`): `mantra project record-attempt --job DIR`,
+  run by `submit` on exit, is idempotent, refuses a job that has not ended, records an
+  `unknown` job as unknown, and reads the run record `run-<job id>` the request names
+  (`JobResult::RunRecord`).
+- **Submission** runs the job in the foreground in this version: the submitter writes
+  `request.json`, spawns the `mantra` executable (`MANTRA_CLI`, itself, or `PATH`) with the feed
+  and destination flags injected, writes `supervisor.json` and `exit.json` as the supervisor
+  contract has them, and returns when the command has ended. The detached supervisor,
+  `cancel` and reattachment are issue #289 and change no file of this contract.
+- **Evidence**: `crates/mantra-project/tests/store.rs` holds the validation table's rows
+  (identical bytes under two derivations share one object; a revision opens without its
+  ancestors; relocation and alias changes preserve pinned inputs; one-byte tampering fails
+  integrity; four distinct availability states; an interrupted publication leaves no record
+  naming incomplete content; the refs swap is a compare-and-swap under the lock);
+  `crates/mantra-cli/tests/project_cli.rs` the copy harness, the no-second-copy rule and the
+  policy resolution; `validation/project/fixtures/store/` is a committed project the CLI, R and
+  the parity matrix open; `bindings/r/tests/testthat/test-project.R` reopens a CLI-built project
+  in R and the reverse.
+- **Not built**: garbage collection, the index, the 1 GiB storage benchmark (issue #291),
+  Windows (issue #292), exact-input reuse, Stage 2 (comparisons, decisions, export, archive;
+  issue #290). The analysis's `arguments` are the flags as given, and `engine_version` pins
+  the defaults they resolve under; resolution to values after defaults is not performed.

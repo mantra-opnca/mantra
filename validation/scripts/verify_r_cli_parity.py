@@ -52,6 +52,12 @@ def main():
     claim("every subcommand but schema and the interactive ones is covered", not report["uncovered_commands"])
     claim("schema is left out", "schema" not in report["commands"])
     claim("the interactive ui command is left out", "ui" not in report["commands"] and "ui" in report.get("left_out", ["schema", "ui"]))
+    stateful = {"project init", "project add-model", "project add-data", "project new-step", "project submit",
+                "project record-attempt", "project materialize"}
+    claim("the project commands that write a store are left out by name",
+          stateful <= set(report.get("left_out", [])) and not (stateful & set(report["commands"])))
+    claim("the project commands that only read a store are in the matrix",
+          {"project ls", "project show", "project verify"} <= ids)
     claim("every case is identical", all(case["passed"] for case in cases))
     for branch in BRANCHES:
         claim(f"the {branch} case is in the matrix", branch in ids)

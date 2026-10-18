@@ -1,0 +1,644 @@
+//! Registration: the operations that turn bytes, bundles and job directories into manifests in
+//! a store, in the order the contract fixes (objects, then the manifests that name them, then
+//! refs). The CLI's `mantra project` arms and its bundle-writing site are thin over these.
+
+use crate::fingerprint::{analysis_fingerprint, ResolvedAnalysis};
+use crate::identity::Digest;
+use crate::layout::*;
+use crate::manifests::*;
+use crate::provenance::{Capture, Derivation};
+use crate::run_record::RunRecord;
+use crate::store::{read_json, ManifestWrite, PayloadState, Store, StoreError};
+use mantra_interop::bundle::{
+    verify_run_bundle, BundleEnvironment, RunBundleBuilder, RunBundleManifest, RunBundleStatus,
+};
+use mantra_jobs::{job_state, JobFiles, JobId, JobResult, JobState};
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::Path;
+
+type Result<T> = std::result::Result<T, StoreError>;
+
+/// Who records and when: the agent the manifests carry and the RFC 3339 time they are stamped.
+#[derive(Debug, Clone)]
+pub struct Recorder {
+    pub agent: Agent,
+    pub recorded_at: String,
+}
+
+/// Validates and publishes a model package and records its revision. The same bytes recorded
+/// again under another derivation are another revision sharing the one object.
+pub fn register_model(
+    store: &Store,
+    model_bytes: &[u8],
+    derivation: Derivation,
+    capture: Capture,
+    note: Option<String>,
+    recorder: &Recorder,
+) -> Result<ModelRevision> {
+    let package = mantra_model::load_model_package(model_bytes)
+        .map_err(|e| StoreError::Invalid(format!("model package: {e}")))?
+        .package;
+    let entry = ModelEntry {
+        digest: Digest::of_bytes(model_bytes),
+        model_id: package.scientific_model.id.0.clone(),
+        semantic_hash: package
+            .semantic_hash()
+            .map_err(|e| StoreError::Invalid(e.to_string()))?,
+        package_hash: package
+            .package_hash()
+            .map_err(|e| StoreError::Invalid(e.to_string()))?,
+        schema_version: package.schema_version.clone(),
+    };
+    for source in derivation.sources() {
+        if !store.manifest_exists(REVISIONS_DIR, source) {
+            return Err(StoreError::NotFound {
+                kind: "revision",
+                id: source.to_string(),
+            });
+        }
+    }
+    let revision = ModelRevision {
+        schema_version: MODEL_REVISION_SCHEMA.into(),
+        revision_id: String::new(),
+        model: entry,
+        derivation,
+        capture,
+        recorded_at: recorder.recorded_at.clone(),
+        agent: recorder.agent.clone(),
+        note,
+    }
+    .with_id()
+    .map_err(StoreError::Invalid)?;
+    store.publish_object(model_bytes)?;
+    store.record_revision(&revision)?;
+    Ok(revision)
+}
+
+/// Publishes a payload and records it as a data artifact of `kind`. A canonical event document
+/// is validated and summarized; `derived_from` names the three artifacts it was bound from.
+pub fn register_data(
+    store: &Store,
+    bytes: &[u8],
+    kind: DataKind,
+    derived_from: Option<DataDerivation>,
+    recorder: &Recorder,
+) -> Result<DataArtifact> {
+    let events = if kind == DataKind::CanonicalEvents {
+        let document = mantra_data::load_event_document(bytes)
+            .map_err(|e| StoreError::Invalid(format!("event document: {e}")))?
+            .document;
+        let subjects: std::collections::BTreeSet<&str> = document
+            .records
+            .iter()
+            .map(|r| r.subject.0.as_str())
+            .collect();
+        Some(EventsSummary {
+            schema_version: document.schema_version.clone(),
+            record_count: document.records.len() as u64,
+            subject_count: subjects.len() as u64,
+            semantic_fingerprint: mantra_data::semantic_fingerprint(&document)
+                .map_err(|e| StoreError::Invalid(e.to_string()))?,
+        })
+    } else {
+        None
+    };
+    if let Some(derived) = &derived_from {
+        for (role, id) in [
+            ("source", &derived.source),
+            ("binding", &derived.binding),
+            ("report", &derived.report),
+        ] {
+            if !store.manifest_exists(DATA_DIR, id) {
+                return Err(StoreError::Invalid(format!(
+                    "derived_from.{role} names {id}, which is not in the project"
+                )));
+            }
+        }
+    }
+    let artifact = DataArtifact {
+        schema_version: DATA_ARTIFACT_SCHEMA.into(),
+        data_id: String::new(),
+        kind,
+        payload: Digest::of_bytes(bytes),
+        events,
+        derived_from,
+        recorded_at: recorder.recorded_at.clone(),
+        agent: recorder.agent.clone(),
+    }
+    .with_id()
+    .map_err(StoreError::Invalid)?;
+    store.publish_object(bytes)?;
+    store.record_data(&artifact)?;
+    Ok(artifact)
+}
+
+/// Records the view that is the whole of a canonical events artifact.
+pub fn register_whole_view(store: &Store, source: &DataArtifact) -> Result<DataView> {
+    let summary = source.events.as_ref().ok_or_else(|| {
+        StoreError::Invalid(format!(
+            "data {} is {:?}, not canonical events; a view selects from events",
+            source.data_id, source.kind
+        ))
+    })?;
+    let view = DataView {
+        schema_version: DATA_VIEW_SCHEMA.into(),
+        view_id: String::new(),
+        source: source.data_id.clone(),
+        selection: Selection::Whole,
+        effective: EffectiveData {
+            digest: source.payload.clone(),
+            record_count: summary.record_count,
+            subject_count: summary.subject_count,
+        },
+    }
+    .with_id()
+    .map_err(StoreError::Invalid)?;
+    store.record_view(&view)?;
+    Ok(view)
+}
+
+/// What an analysis is resolved from.
+#[derive(Debug, Clone)]
+pub struct AnalysisInputs<'a> {
+    pub command: String,
+    pub revision: &'a ModelRevision,
+    pub view: &'a DataView,
+    /// Request documents by role (the flag that passes them, `held_request`), as bytes.
+    pub requests: BTreeMap<String, Vec<u8>>,
+    /// The runtime policy document the command resolves from these arguments.
+    pub runtime_policy: Vec<u8>,
+    /// The command's flags as given, `--name value` pairs and bare flags.
+    pub arguments: Vec<String>,
+    pub engine_version: String,
+    pub events_schema_version: String,
+}
+
+/// Flags as a map: `--max-iterations 30` is `max_iterations: 30`, `--flag` is `true`, a
+/// repeated flag is an array, a number is a number. The positionals are not here: the model
+/// and the view are pinned by id.
+pub fn arguments_of_flags(flags: &[String]) -> BTreeMap<String, serde_json::Value> {
+    let mut map: BTreeMap<String, serde_json::Value> = BTreeMap::new();
+    let mut insert = |key: &str, value: serde_json::Value| {
+        let key = key.replace('-', "_");
+        match map.get_mut(&key) {
+            Some(serde_json::Value::Array(items)) => items.push(value),
+            Some(existing) => {
+                let first = existing.take();
+                *existing = serde_json::Value::Array(vec![first, value]);
+            }
+            None => {
+                map.insert(key, value);
+            }
+        }
+    };
+    let typed = |text: &str| -> serde_json::Value {
+        if let Ok(n) = text.parse::<u64>() {
+            serde_json::Value::from(n)
+        } else if let Ok(x) = text.parse::<f64>() {
+            serde_json::Value::from(x)
+        } else {
+            serde_json::Value::from(text)
+        }
+    };
+    let mut index = 0;
+    while index < flags.len() {
+        let flag = &flags[index];
+        if let Some(name) = flag.strip_prefix("--") {
+            if let Some((name, value)) = name.split_once('=') {
+                insert(name, typed(value));
+            } else if index + 1 < flags.len() && !flags[index + 1].starts_with("--") {
+                insert(name, typed(&flags[index + 1]));
+                index += 1;
+            } else {
+                insert(name, serde_json::Value::Bool(true));
+            }
+        }
+        index += 1;
+    }
+    map
+}
+
+/// Publishes the request and policy documents, computes the fingerprint and records the
+/// analysis. Recording the same inputs again finds the same id.
+pub fn record_analysis(store: &Store, inputs: &AnalysisInputs<'_>) -> Result<Analysis> {
+    let mut requests = BTreeMap::new();
+    for (role, bytes) in &inputs.requests {
+        let schema_version = serde_json::from_slice::<serde_json::Value>(bytes)
+            .ok()
+            .and_then(|v| {
+                v.get("schema_version")
+                    .and_then(|s| s.as_str())
+                    .map(String::from)
+            })
+            .unwrap_or_else(|| "unversioned".to_string());
+        let digest = store.publish_object(bytes)?;
+        requests.insert(
+            role.clone(),
+            RequestRef {
+                digest,
+                schema_version,
+            },
+        );
+    }
+    let policy_digest = store.publish_object(&inputs.runtime_policy)?;
+    let policy_value: serde_json::Value = serde_json::from_slice(&inputs.runtime_policy)
+        .map_err(|e| StoreError::Invalid(format!("runtime policy is not JSON: {e}")))?;
+    let arguments = arguments_of_flags(&inputs.arguments);
+    let resolved = ResolvedAnalysis {
+        command: inputs.command.clone(),
+        model_digest: inputs.revision.model.digest.clone(),
+        model_semantic_hash: inputs.revision.model.semantic_hash.clone(),
+        view_id: inputs.view.view_id.clone(),
+        effective_events_digest: inputs.view.effective.digest.clone(),
+        requests: requests.clone(),
+        runtime_policy: policy_value,
+        arguments: arguments.clone(),
+        engine_version: inputs.engine_version.clone(),
+        schema_versions: BTreeMap::from([
+            (
+                "model".to_string(),
+                inputs.revision.model.schema_version.clone(),
+            ),
+            ("events".to_string(), inputs.events_schema_version.clone()),
+        ]),
+    }
+    .normalized();
+    let analysis = Analysis {
+        schema_version: ANALYSIS_SCHEMA.into(),
+        analysis_id: String::new(),
+        command: inputs.command.clone(),
+        model: inputs.revision.revision_id.clone(),
+        data: inputs.view.view_id.clone(),
+        requests,
+        runtime_policy: policy_digest,
+        arguments: resolved.arguments.clone(),
+        fingerprint: analysis_fingerprint(&resolved).map_err(StoreError::Invalid)?,
+        engine_version: inputs.engine_version.clone(),
+    }
+    .with_id()
+    .map_err(StoreError::Invalid)?;
+    store.record_analysis(&analysis)?;
+    Ok(analysis)
+}
+
+/// The payloads a run record is published from: the builder's bytes, hashed in memory.
+pub struct RunPublication {
+    pub record: RunRecord,
+    pub manifest: RunBundleManifest,
+}
+
+/// Publishes a bundle's payloads as objects and its manifest as a run record under
+/// `attempt_id`, which becomes the bundle id, so `run_id` is `run-<attempt id>`. The events
+/// bytes already in memory are hashed; a dataset already in the store is not written again.
+pub fn publish_run(
+    store: &Store,
+    builder: &RunBundleBuilder,
+    attempt_id: &JobId,
+    created_at: String,
+) -> Result<RunPublication> {
+    let mut builder = builder.clone();
+    builder.bundle_id = attempt_id.as_str().to_string();
+    let manifest = builder
+        .manifest(created_at)
+        .map_err(|e| StoreError::Invalid(e.to_string()))?;
+    store.publish_object(&builder.model_bytes)?;
+    store.publish_object(&builder.events_bytes)?;
+    store.publish_object(&builder.runtime_policy_bytes)?;
+    for artifact in &builder.artifacts {
+        store.publish_object(&artifact.bytes)?;
+    }
+    let record = RunRecord::from_bundle_manifest(&manifest, attempt_id.as_str());
+    store.record_run(&record)?;
+    Ok(RunPublication { record, manifest })
+}
+
+/// What ingesting a standalone bundle recorded.
+#[derive(Debug, Clone)]
+pub struct Ingested {
+    pub revision: ModelRevision,
+    pub data: DataArtifact,
+    pub view: DataView,
+    pub analysis: Analysis,
+    pub run: RunRecord,
+    pub attempt: Attempt,
+}
+
+/// The adapter name an ingested bundle's revision is `imported_from`.
+pub const BUNDLE_ADAPTER: &str = "mantra.run-bundle/v1alpha1";
+
+/// Verifies a standalone bundle with the standalone verifier and splits it into objects, a
+/// revision (`imported_from` the bundle, history unknown), a data artifact and view, an
+/// analysis, a run record and a completed attempt whose id is `import-...` (or the job id a
+/// submitter gives). An invalid bundle is refused with the verifier's own errors.
+pub fn ingest_bundle(
+    store: &Store,
+    bundle_dir: &Path,
+    attempt_id: &JobId,
+    recorder: &Recorder,
+) -> Result<Ingested> {
+    let report = verify_run_bundle(bundle_dir).map_err(|e| StoreError::Invalid(e.to_string()))?;
+    if !report.valid {
+        return Err(StoreError::Invalid(format!(
+            "bundle {} does not verify: {}",
+            bundle_dir.display(),
+            report.errors.join("; ")
+        )));
+    }
+    let manifest_bytes =
+        fs::read(bundle_dir.join("manifest.json")).map_err(|e| StoreError::Io {
+            path: bundle_dir.join("manifest.json"),
+            error: e,
+        })?;
+    let manifest: RunBundleManifest =
+        serde_json::from_slice(&manifest_bytes).map_err(|e| StoreError::Parse {
+            path: bundle_dir.join("manifest.json"),
+            error: e.to_string(),
+        })?;
+    let read = |relative: &str| -> Result<Vec<u8>> {
+        let path = bundle_dir.join(relative);
+        fs::read(&path).map_err(|e| StoreError::Io { path, error: e })
+    };
+    let model_bytes = read(&manifest.model.path)?;
+    let events_bytes = read(&manifest.events.path)?;
+    let policy_bytes = read(&manifest.runtime_policy.path)?;
+    let mut artifacts = Vec::new();
+    for artifact in &manifest.artifacts {
+        artifacts.push((artifact, read(&artifact.path)?));
+    }
+
+    let revision = register_model(
+        store,
+        &model_bytes,
+        Derivation::ImportedFrom {
+            source_digest: Digest::of_bytes(&manifest_bytes).hex,
+            adapter: BUNDLE_ADAPTER.into(),
+            certificate_digest: None,
+        },
+        Capture::Unknown,
+        Some(format!("ingested from bundle {}", manifest.bundle_id)),
+        recorder,
+    )?;
+    let data = register_data(
+        store,
+        &events_bytes,
+        DataKind::CanonicalEvents,
+        None,
+        recorder,
+    )?;
+    let view = register_whole_view(store, &data)?;
+    let events_schema_version = data
+        .events
+        .as_ref()
+        .map(|e| e.schema_version.clone())
+        .unwrap_or_default();
+    // A request document is an artifact the command read: its configuration and requests, by
+    // the artifact's name; the results are not requests.
+    let requests: BTreeMap<String, Vec<u8>> = artifacts
+        .iter()
+        .filter(|(entry, _)| {
+            entry.kind.ends_with("configuration") || entry.kind.ends_with("request")
+        })
+        .map(|(entry, bytes)| (entry.name.clone(), bytes.clone()))
+        .collect();
+    let flags: Vec<String> = manifest
+        .environment
+        .cli_args
+        .iter()
+        .skip_while(|arg| !arg.starts_with("--"))
+        .cloned()
+        .collect();
+    let analysis = record_analysis(
+        store,
+        &AnalysisInputs {
+            command: manifest.command.clone(),
+            revision: &revision,
+            view: &view,
+            requests,
+            runtime_policy: policy_bytes.clone(),
+            arguments: flags,
+            engine_version: manifest.engine_version.clone(),
+            events_schema_version,
+        },
+    )?;
+    for (_, bytes) in &artifacts {
+        store.publish_object(bytes)?;
+    }
+    let run = RunRecord::from_bundle_manifest(&manifest, attempt_id.as_str());
+    store.record_run(&run)?;
+    let state = match manifest.status {
+        RunBundleStatus::Success => JobState::Completed,
+        RunBundleStatus::Partial => JobState::Partial,
+        RunBundleStatus::Failed => JobState::Failed,
+    };
+    let attempt = Attempt {
+        schema_version: ATTEMPT_SCHEMA.into(),
+        attempt_id: attempt_id.as_str().to_string(),
+        analysis_id: analysis.analysis_id.clone(),
+        fingerprint: analysis.fingerprint.clone(),
+        job: None,
+        execution: ExecutionRecord {
+            state,
+            started_at: Some(manifest.created_at.clone()),
+            ended_at: Some(manifest.created_at.clone()),
+            exit: None,
+        },
+        environment: manifest.environment.clone(),
+        runtime: runtime_of_flags(&manifest.environment.cli_args),
+        scientific_status: Some(manifest.status),
+        warnings_count: manifest.warnings_count as u64,
+        failures_count: manifest.failures_count as u64,
+        run_id: Some(run.run_id.clone()),
+        reused_from: None,
+    };
+    store.record_attempt(&attempt)?;
+    Ok(Ingested {
+        revision,
+        data,
+        view,
+        analysis,
+        run,
+        attempt,
+    })
+}
+
+/// `--threads N` and `--lanes N` from an argv, for the attempt's runtime record.
+pub fn runtime_of_flags(argv: &[String]) -> RuntimeRecord {
+    let arguments = arguments_of_flags(argv);
+    RuntimeRecord {
+        num_threads: arguments.get("threads").and_then(|v| v.as_u64()),
+        lanes: arguments.get("lanes").and_then(|v| v.as_u64()),
+    }
+}
+
+/// Writes a run record back as a standalone bundle at `target_dir`: every payload at the path
+/// the record kept, and `manifest.json` as the bundle writer wrote it, so the standalone
+/// verifier passes. A payload that is not present is the error, by state.
+pub fn materialize_run(
+    store: &Store,
+    run_id: &str,
+    target_dir: &Path,
+) -> Result<RunBundleManifest> {
+    let record = store.run(run_id)?;
+    if target_dir.exists() {
+        return Err(StoreError::Invalid(format!(
+            "{} exists; materialize into a new directory",
+            target_dir.display()
+        )));
+    }
+    let manifest = record.to_bundle_manifest();
+    let mut files: Vec<(&str, &Digest)> = vec![
+        (&record.model.path, &record.model.digest),
+        (&record.events.path, &record.events.digest),
+        (&record.runtime_policy.path, &record.runtime_policy.digest),
+    ];
+    files.extend(
+        record
+            .artifacts
+            .iter()
+            .map(|a| (a.path.as_str(), &a.digest)),
+    );
+    for (_, digest) in &files {
+        let state = store.payload_state(digest);
+        if state != PayloadState::Present {
+            return Err(StoreError::Invalid(format!(
+                "run {run_id} cannot be materialized: payload {digest} is {}",
+                state.word()
+            )));
+        }
+    }
+    let parent = target_dir.parent().unwrap_or_else(|| Path::new("."));
+    let staging = parent.join(format!(
+        "{}.staging.{}",
+        target_dir
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("bundle"),
+        std::process::id()
+    ));
+    let result = (|| -> Result<()> {
+        for (relative, digest) in &files {
+            let bytes = store.read_object(digest)?;
+            let path = staging.join(relative);
+            if let Some(parent) = path.parent() {
+                fs::create_dir_all(parent).map_err(|e| StoreError::Io {
+                    path: parent.to_path_buf(),
+                    error: e,
+                })?;
+            }
+            fs::write(&path, bytes).map_err(|e| StoreError::Io { path, error: e })?;
+        }
+        let manifest_path = staging.join("manifest.json");
+        let bytes = serde_json::to_vec_pretty(&manifest).map_err(|e| StoreError::Parse {
+            path: manifest_path.clone(),
+            error: e.to_string(),
+        })?;
+        fs::write(&manifest_path, bytes).map_err(|e| StoreError::Io {
+            path: manifest_path,
+            error: e,
+        })?;
+        fs::rename(&staging, target_dir).map_err(|e| StoreError::Io {
+            path: target_dir.to_path_buf(),
+            error: e,
+        })
+    })();
+    if result.is_err() {
+        let _ = fs::remove_dir_all(&staging);
+    }
+    result?;
+    Ok(manifest)
+}
+
+/// The registrar (section 10): turns a job directory whose command has ended into an attempt
+/// manifest. Idempotent, because the attempt id is the job id and the run id is `run-<job id>`.
+/// A job still running is refused by name; an `unknown` one is recorded as unknown and may be
+/// replaced once it is reconciled. `environment` is what the registrar records when the job
+/// left no run record (a failed or cancelled attempt), with the request's argv.
+pub fn record_attempt_from_job(
+    store: &Store,
+    job_dir: &Path,
+    jobs_root: JobsRootKind,
+    environment: BundleEnvironment,
+) -> Result<Attempt> {
+    let files = JobFiles::read(job_dir);
+    if let Some((name, error)) = files.unreadable.first() {
+        return Err(StoreError::Invalid(format!(
+            "{}: {name} does not parse: {error}",
+            job_dir.display()
+        )));
+    }
+    let request = files.request.clone().ok_or_else(|| {
+        StoreError::Invalid(format!("{} holds no request.json", job_dir.display()))
+    })?;
+    let binding = request.project.clone().ok_or_else(|| {
+        StoreError::Invalid(format!(
+            "job {} was submitted without a project; `record-attempt --bundle` ingests a one-off result",
+            request.job_id
+        ))
+    })?;
+    let analysis = store.analysis(&binding.analysis_id)?;
+    let state = job_state(&files);
+    if matches!(
+        state,
+        JobState::Submitted | JobState::Running | JobState::Cancelling
+    ) {
+        return Err(StoreError::Invalid(format!(
+            "job {} is {}; an attempt is recorded when its command has ended",
+            request.job_id,
+            state.word()
+        )));
+    }
+    let run = match &request.result {
+        JobResult::RunRecord { run_id, .. } if store.manifest_exists(RUNS_DIR, run_id) => {
+            Some(store.run(run_id)?)
+        }
+        _ => None,
+    };
+    let mut env = environment;
+    env.cli_args = request.argv.clone();
+    let attempt = Attempt {
+        schema_version: ATTEMPT_SCHEMA.into(),
+        attempt_id: request.job_id.as_str().to_string(),
+        analysis_id: analysis.analysis_id.clone(),
+        fingerprint: analysis.fingerprint.clone(),
+        job: Some(AttemptJob {
+            job_id: request.job_id.as_str().to_string(),
+            jobs_root,
+        }),
+        execution: ExecutionRecord {
+            state,
+            started_at: files.supervisor.as_ref().map(|s| s.started_at.clone()),
+            ended_at: files
+                .exit
+                .as_ref()
+                .map(|e| e.ended_at.clone())
+                .or_else(|| (state == JobState::Unknown).then(|| request.created_at.clone())),
+            exit: files.exit.as_ref().map(|e| e.outcome.clone()),
+        },
+        environment: run.as_ref().map(|r| r.environment.clone()).unwrap_or(env),
+        runtime: runtime_of_flags(&request.argv),
+        scientific_status: run.as_ref().map(|r| r.status),
+        warnings_count: run.as_ref().map(|r| r.warnings_count).unwrap_or(0),
+        failures_count: run.as_ref().map(|r| r.failures_count).unwrap_or(0),
+        run_id: run.as_ref().map(|r| r.run_id.clone()),
+        reused_from: None,
+    };
+    if let Some(run) = &run {
+        // The record the command wrote must be the analysis it was submitted as.
+        let declared = &analysis.runtime_policy;
+        if run.runtime_policy.digest != *declared {
+            return Err(StoreError::Invalid(format!(
+                "job {} recorded runtime policy {} but its analysis {} declared {declared}; the policy a command resolves from its arguments must be the one the submitter derived",
+                request.job_id, run.runtime_policy.digest, analysis.analysis_id
+            )));
+        }
+    }
+    match store.record_attempt(&attempt)? {
+        ManifestWrite::Written | ManifestWrite::Identical => Ok(attempt),
+    }
+}
+
+/// Reads a manifest-shaped JSON file beside a store, for callers that take paths.
+pub fn read_json_file<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T> {
+    read_json(path)
+}
