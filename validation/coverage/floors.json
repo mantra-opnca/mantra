@@ -13,13 +13,13 @@
   "mantra-identifiability": 92.28,
   "mantra-information": 95.84,
   "mantra-interop": 97.69,
-  "mantra-jobs": 93.13,
+  "mantra-jobs": 95.01,
   "mantra-manifolds": 98.01,
   "mantra-model": 91.81,
-  "mantra-plot": 98.87,
-  "mantra-project": 93.49,
+  "mantra-plot": 99.41,
+  "mantra-project": 93.55,
   "mantra-reference": 98.16,
-  "mantra-tui": 91.45,
+  "mantra-tui": 93.58,
   "mantra-types": 91.88
  }
 }
