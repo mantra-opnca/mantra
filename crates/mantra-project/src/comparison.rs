@@ -1,0 +1,1309 @@
+//! Comparisons (issue #290, Stage 2): a saved assessment over exact attempts. A comparison
+//! names a reference attempt and candidate attempts, records every eligibility check as the
+//! values it compared (never a bare bool), says whether the candidates' objectives may enter one
+//! ranking (`ranking`) and whether their estimates and uncertainty are commensurate
+//! (`uncertainty`), and carries what each compared result reports: the objective by its name,
+//! the estimates with the uncertainty the report declares, the metric spectrum under its
+//! operator and chart with its null cutoff, the conditional-Hessian audit, and every subject's
+//! term of the objective with failed and observation-less subjects kept in the denominator.
+//! A candidate that cannot be compared stays listed with its standing and is counted. A
+//! comparison is an assessment, never an ancestry (`provenance.rs`).
+
+use crate::identity::{canonical_sha256, content_id, IdKind};
+use crate::manifests::*;
+use crate::store::{PayloadState, Store, StoreError};
+use crate::Recorder;
+use mantra_data::EventKind;
+use mantra_fit::uncertainty::ParameterUncertaintyReport;
+use mantra_fit::{FitConfig, FitResult};
+use mantra_interop::bundle::RunBundleStatus;
+use mantra_jobs::JobState;
+use mantra_model::{ParameterDomain, ParameterRole, RuntimePolicy};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet};
+
+pub const COMPARISON_SCHEMA: &str = "mantra.comparison/v1alpha1";
+
+/// The null cutoff every metric spectrum states: `mantra_fit::metric_spectrum`'s relative
+/// tolerance, repeated here so the comparison names it beside the spectrum.
+pub const NULL_EIGENVALUE_RELATIVE_TOLERANCE: f64 =
+    mantra_fit::metric_spectrum::NULL_EIGENVALUE_RELATIVE_TOLERANCE;
+
+/// The eligibility rules, each recorded with the values it compared.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum CheckRule {
+    /// The view's effective dataset digest.
+    DataCut,
+    /// The records by state and the subjects the events hold.
+    EffectiveObservations,
+    /// The objective by its name with its quadrature declaration.
+    ObjectiveDeclaration,
+    /// Each endpoint's likelihood declaration, censored slots included.
+    LikelihoodTreatment,
+    /// The runtime policy's numerical mode.
+    NumericalMode,
+    /// The chart of every parameter the candidates share by id.
+    ParameterCharts,
+    /// The metric operator, chart and provenance of the uncertainty report.
+    UncertaintyDefinition,
+}
+
+impl CheckRule {
+    pub const ALL: [CheckRule; 7] = [
+        Self::DataCut,
+        Self::EffectiveObservations,
+        Self::ObjectiveDeclaration,
+        Self::LikelihoodTreatment,
+        Self::NumericalMode,
+        Self::ParameterCharts,
+        Self::UncertaintyDefinition,
+    ];
+
+    pub fn word(self) -> &'static str {
+        match self {
+            Self::DataCut => "data cut",
+            Self::EffectiveObservations => "effective observations",
+            Self::ObjectiveDeclaration => "objective declaration",
+            Self::LikelihoodTreatment => "likelihood treatment",
+            Self::NumericalMode => "numerical mode",
+            Self::ParameterCharts => "parameter charts",
+            Self::UncertaintyDefinition => "uncertainty definition",
+        }
+    }
+
+    /// What a failing check withholds.
+    pub fn gates(self) -> Vec<Gate> {
+        match self {
+            Self::ParameterCharts | Self::UncertaintyDefinition => vec![Gate::Uncertainty],
+            _ => vec![Gate::Ranking, Gate::Uncertainty],
+        }
+    }
+}
+
+/// What a check gates: a common ranking of objectives, or estimates and uncertainty side by side.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Gate {
+    Ranking,
+    Uncertainty,
+}
+
+/// One rule, evaluated as values: the reference's and each compared candidate's.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Check {
+    pub rule: CheckRule,
+    pub gates: Vec<Gate>,
+    pub holds: bool,
+    pub reference: String,
+    /// By attempt id, for the compared candidates.
+    pub candidates: BTreeMap<String, String>,
+}
+
+/// Why a candidate is, or is not, compared. Every candidate is listed and counted.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Standing {
+    Compared,
+    /// The attempt or its result failed.
+    Failed {
+        reason: String,
+    },
+    /// Nothing to compare: not a fit, no result, a payload not present here.
+    Indeterminate {
+        reason: String,
+    },
+}
+
+impl Standing {
+    pub fn word(&self) -> &'static str {
+        match self {
+            Self::Compared => "compared",
+            Self::Failed { .. } => "failed",
+            Self::Indeterminate { .. } => "indeterminate",
+        }
+    }
+}
+
+/// A candidate of the comparison, by its exact attempt.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Candidate {
+    pub attempt_id: String,
+    pub analysis_id: String,
+    pub revision_id: String,
+    pub view_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub run_id: Option<String>,
+    pub execution_state: JobState,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scientific_status: Option<RunBundleStatus>,
+    pub standing: Standing,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Counts {
+    pub candidates: u64,
+    pub compared: u64,
+    pub failed: u64,
+    pub indeterminate: u64,
+}
+
+/// Whether the compared objectives may enter one ranking.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "verdict", rename_all = "snake_case", deny_unknown_fields)]
+pub enum RankingVerdict {
+    Commensurate,
+    Incompatible { reasons: Vec<String> },
+}
+
+/// Whether the estimates and their uncertainty are commensurate side by side.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "verdict", rename_all = "snake_case", deny_unknown_fields)]
+pub enum UncertaintyVerdict {
+    Commensurate,
+    Incompatible {
+        reasons: Vec<String>,
+    },
+    /// A compared result has no uncertainty report.
+    Unavailable {
+        attempts: Vec<String>,
+    },
+}
+
+/// An interval the uncertainty report declares: the outermost draw quantiles, where draws were
+/// taken. Nothing else is an interval; none is derived here.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Interval {
+    pub definition: String,
+    pub lower: f64,
+    pub upper: f64,
+}
+
+/// One parameter's estimate as a result reports it, with the uncertainty its report declares.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ParameterEstimate {
+    /// The parameter id, or the uncertainty report's name of an Omega cell
+    /// (`omega_variance[ETA]`, `omega_covariance[A,B]`).
+    pub id: String,
+    /// `fixed_positive`, `residual_scale`, `omega_variance`, ... as the uncertainty report's
+    /// descriptor kinds name them; `fixed`, `residual`, `omega_variance`, `omega_covariance`
+    /// from the model where there is no report.
+    pub kind: String,
+    pub chart: String,
+    pub estimate: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub standard_deviation: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rse_percent: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub interval: Option<Interval>,
+}
+
+/// The metric spectrum of the uncertainty report, under its operator and chart.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Spectrum {
+    pub operator: String,
+    pub chart: String,
+    /// Ascending, as the report lists them.
+    pub eigenvalues: Vec<f64>,
+    /// The null cutoff: `NULL_EIGENVALUE_RELATIVE_TOLERANCE` of the largest eigenvalue.
+    pub rank_tolerance: f64,
+    pub numerical_rank: u64,
+    pub outcome: String,
+    pub qualified: bool,
+}
+
+/// A block the conditional-Hessian audit flagged.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AuditFlag {
+    pub block: String,
+    pub finding: String,
+    pub smallest_prior_whitened_eigenvalue: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub variance_ratio_to_prior: Option<f64>,
+}
+
+/// A block the audit could not audit.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AuditGap {
+    pub block: String,
+    pub reason: String,
+    pub detail: String,
+}
+
+/// The fit's conditional-Hessian audit (issue #271), preserved as the result reports it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Audit {
+    pub statistic: String,
+    pub objective: String,
+    pub flag_below: f64,
+    pub total_blocks: u64,
+    pub audited_blocks: u64,
+    pub blocks_without_evaluation: u64,
+    pub flagged: Vec<AuditFlag>,
+    pub not_audited: Vec<AuditGap>,
+    pub message: String,
+}
+
+/// A subject's part in a result.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum SubjectStatus {
+    Evaluated,
+    Failed {
+        stage: String,
+        error_kind: String,
+    },
+    /// In the events with no observed, censored or aggregate record, and not evaluated.
+    NoObservations,
+    /// In the events, neither evaluated nor failed by the result.
+    NotEvaluated,
+}
+
+impl SubjectStatus {
+    pub fn word(&self) -> &'static str {
+        match self {
+            Self::Evaluated => "evaluated",
+            Self::Failed { .. } => "failed",
+            Self::NoObservations => "no observations",
+            Self::NotEvaluated => "not evaluated",
+        }
+    }
+}
+
+/// One subject's term of the objective in one result.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SubjectTerm {
+    pub subject: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub term: Option<f64>,
+    pub status: SubjectStatus,
+}
+
+/// The analysis requests a fit ran under, as recorded in its result and configuration.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Settings {
+    pub marginal_approximation: String,
+    pub latent_coordinates: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub conditional_hessian_flag_below: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub covariance_pivot_floor: Option<f64>,
+    pub fixed_effect_metric: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_iterations: Option<u64>,
+    pub held: bool,
+    pub numerical_mode: String,
+}
+
+/// The quadrature declaration of an adaptive Gauss-Hermite objective.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Quadrature {
+    pub nodes_per_dimension: u64,
+    pub grid_factor: String,
+}
+
+/// What one compared result reports.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CandidateResult {
+    pub attempt_id: String,
+    pub objective: f64,
+    pub objective_name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quadrature: Option<Quadrature>,
+    pub converged: bool,
+    pub stopped_at_noise_floor: bool,
+    pub optimizer: String,
+    pub settings: Settings,
+    pub parameters: Vec<ParameterEstimate>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spectrum: Option<Spectrum>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub audit: Option<Audit>,
+    pub subjects: Vec<SubjectTerm>,
+}
+
+/// A candidate's term and difference for one subject.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SubjectCandidateTerm {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub term: Option<f64>,
+    /// Candidate minus reference, where both have a term.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub difference: Option<f64>,
+    pub status: SubjectStatus,
+}
+
+/// One subject's row of the differences.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SubjectDifference {
+    pub subject: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reference_term: Option<f64>,
+    pub reference_status: SubjectStatus,
+    pub candidates: BTreeMap<String, SubjectCandidateTerm>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SubjectTotals {
+    pub subjects: u64,
+    /// Evaluated in the reference and in every compared candidate.
+    pub compared: u64,
+    pub failed_in_any: u64,
+    pub without_observations: u64,
+}
+
+/// Per-subject objective differences, present only where the ranking is commensurate; every
+/// subject of the data cut is a row, failed and observation-less ones included.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SubjectDifferences {
+    pub objective_name: String,
+    pub rows: Vec<SubjectDifference>,
+    pub totals: SubjectTotals,
+}
+
+/// `manifests/comparisons/<id>.json`: a comparison over exact attempts.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(title = "mantra comparison")]
+pub struct Comparison {
+    /// Always `mantra.comparison/v1alpha1`.
+    pub schema_version: String,
+    /// `cmp:<64 hex>`, the content id of this manifest without this field.
+    pub comparison_id: String,
+    /// The attempt every candidate is compared with.
+    pub reference: String,
+    /// Every candidate named, the reference first.
+    pub candidates: Vec<Candidate>,
+    pub counts: Counts,
+    pub checks: Vec<Check>,
+    pub ranking: RankingVerdict,
+    pub uncertainty: UncertaintyVerdict,
+    /// The compared results, the reference first.
+    pub results: Vec<CandidateResult>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subject_differences: Option<SubjectDifferences>,
+    /// RFC 3339 UTC.
+    pub recorded_at: String,
+    pub agent: Agent,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+}
+
+impl Comparison {
+    pub fn computed_id(&self) -> Result<String, String> {
+        content_id(IdKind::Comparison, self)
+    }
+
+    pub fn with_id(mut self) -> Result<Self, String> {
+        self.comparison_id = self.computed_id()?;
+        Ok(self)
+    }
+
+    /// The attempt ids whose standing is `compared`, the reference first.
+    pub fn compared(&self) -> Vec<&str> {
+        self.candidates
+            .iter()
+            .filter(|c| c.standing == Standing::Compared)
+            .map(|c| c.attempt_id.as_str())
+            .collect()
+    }
+
+    pub fn candidate(&self, attempt_id: &str) -> Option<&Candidate> {
+        self.candidates.iter().find(|c| c.attempt_id == attempt_id)
+    }
+
+    pub fn result(&self, attempt_id: &str) -> Option<&CandidateResult> {
+        self.results.iter().find(|r| r.attempt_id == attempt_id)
+    }
+
+    pub fn validate(&self) -> Result<(), String> {
+        if self.schema_version != COMPARISON_SCHEMA {
+            return Err(format!("comparison schema `{}`", self.schema_version));
+        }
+        IdKind::Comparison.validate(&self.comparison_id)?;
+        if self.computed_id()? != self.comparison_id {
+            return Err(format!(
+                "comparison id {} is not its content's id",
+                self.comparison_id
+            ));
+        }
+        mantra_jobs::JobId::parse(&self.reference)?;
+        if self.candidates.first().map(|c| c.attempt_id.as_str()) != Some(self.reference.as_str()) {
+            return Err("a comparison lists its reference as its first candidate".into());
+        }
+        let mut seen = BTreeSet::new();
+        for candidate in &self.candidates {
+            mantra_jobs::JobId::parse(&candidate.attempt_id)?;
+            if !seen.insert(candidate.attempt_id.as_str()) {
+                return Err(format!(
+                    "candidate {} is listed twice",
+                    candidate.attempt_id
+                ));
+            }
+        }
+        let compared = self.compared();
+        if compared.first() != Some(&self.reference.as_str()) {
+            return Err(format!(
+                "reference {} is not a compared candidate",
+                self.reference
+            ));
+        }
+        let counts = Counts {
+            candidates: self.candidates.len() as u64,
+            compared: compared.len() as u64,
+            failed: self
+                .candidates
+                .iter()
+                .filter(|c| matches!(c.standing, Standing::Failed { .. }))
+                .count() as u64,
+            indeterminate: self
+                .candidates
+                .iter()
+                .filter(|c| matches!(c.standing, Standing::Indeterminate { .. }))
+                .count() as u64,
+        };
+        if counts != self.counts {
+            return Err("the counts are not the candidates' standings".into());
+        }
+        let results: Vec<&str> = self.results.iter().map(|r| r.attempt_id.as_str()).collect();
+        if results != compared {
+            return Err("the results are the compared candidates, in order".into());
+        }
+        if self.subject_differences.is_some() && self.ranking != RankingVerdict::Commensurate {
+            return Err("subject differences exist only where the ranking is commensurate".into());
+        }
+        if self.ranking == RankingVerdict::Commensurate
+            && self
+                .checks
+                .iter()
+                .any(|c| !c.holds && c.gates.contains(&Gate::Ranking))
+        {
+            return Err("a failing ranking check and a commensurate ranking".into());
+        }
+        Ok(())
+    }
+}
+
+// ---- building a comparison -----------------------------------------------------------------
+
+type StoreResult<T> = std::result::Result<T, StoreError>;
+
+/// Everything a compared fit result holds, read from the store's objects.
+struct LoadedFit {
+    result: FitResult,
+    config: Option<FitConfig>,
+    policy: RuntimePolicy,
+    events: mantra_data::CanonicalEventDocument,
+    model: mantra_model::ScientificModel,
+    effective_digest: String,
+}
+
+struct Loaded {
+    candidate: Candidate,
+    fit: Option<LoadedFit>,
+}
+
+fn invalid(message: impl Into<String>) -> StoreError {
+    StoreError::Invalid(message.into())
+}
+
+/// Resolves an attempt to its candidate record and, where it can be compared, its fit.
+fn load(store: &Store, attempt_id: &str) -> StoreResult<Loaded> {
+    let attempt = store.attempt(attempt_id)?;
+    let analysis = store.analysis(&attempt.analysis_id)?;
+    let view = store.view(&analysis.data)?;
+    let mut candidate = Candidate {
+        attempt_id: attempt.attempt_id.clone(),
+        analysis_id: analysis.analysis_id.clone(),
+        revision_id: analysis.model.clone(),
+        view_id: analysis.data.clone(),
+        run_id: attempt.run_id.clone(),
+        execution_state: attempt.execution.state,
+        scientific_status: attempt.scientific_status,
+        standing: Standing::Compared,
+    };
+    let standing = (|| -> std::result::Result<LoadedFit, Standing> {
+        if !matches!(
+            attempt.execution.state,
+            JobState::Completed | JobState::Partial
+        ) {
+            return Err(Standing::Failed {
+                reason: format!("attempt {}", attempt.execution.state.word()),
+            });
+        }
+        if attempt.scientific_status == Some(RunBundleStatus::Failed) {
+            return Err(Standing::Failed {
+                reason: "the result's status is failed".into(),
+            });
+        }
+        if analysis.command != "fit" {
+            return Err(Standing::Indeterminate {
+                reason: format!("command `{}` is not a fit", analysis.command),
+            });
+        }
+        let run_id = attempt
+            .run_id
+            .clone()
+            .ok_or_else(|| Standing::Indeterminate {
+                reason: "no result was recorded".into(),
+            })?;
+        let run = store.run(&run_id).map_err(|e| Standing::Indeterminate {
+            reason: e.to_string(),
+        })?;
+        let read = |digest: &crate::identity::Digest, what: &str| match store.payload_state(digest)
+        {
+            PayloadState::Present => {
+                store
+                    .read_object(digest)
+                    .map_err(|e| Standing::Indeterminate {
+                        reason: format!("{what}: {e}"),
+                    })
+            }
+            other => Err(Standing::Indeterminate {
+                reason: format!("{what} ({digest}) is {}", other.word()),
+            }),
+        };
+        let estimates = run
+            .artifacts
+            .iter()
+            .find(|a| a.kind == "fit_estimates")
+            .ok_or_else(|| Standing::Indeterminate {
+                reason: "the run has no fit_estimates artifact".into(),
+            })?;
+        let result: FitResult = serde_json::from_slice(&read(&estimates.digest, &estimates.path)?)
+            .map_err(|e| Standing::Failed {
+                reason: format!("{} does not parse as a fit result: {e}", estimates.path),
+            })?;
+        let config = match run.artifacts.iter().find(|a| a.kind == "fit_configuration") {
+            Some(entry) => Some(
+                serde_json::from_slice::<FitConfig>(&read(&entry.digest, &entry.path)?).map_err(
+                    |e| Standing::Failed {
+                        reason: format!(
+                            "{} does not parse as a fit configuration: {e}",
+                            entry.path
+                        ),
+                    },
+                )?,
+            ),
+            None => None,
+        };
+        let policy: RuntimePolicy =
+            serde_json::from_slice(&read(&run.runtime_policy.digest, &run.runtime_policy.path)?)
+                .map_err(|e| Standing::Failed {
+                    reason: format!("{} does not parse: {e}", run.runtime_policy.path),
+                })?;
+        let events = mantra_data::load_event_document(&read(&run.events.digest, &run.events.path)?)
+            .map_err(|e| Standing::Failed {
+                reason: format!("{} does not load: {e}", run.events.path),
+            })?
+            .document;
+        let model = mantra_model::load_model_package(&read(&run.model.digest, &run.model.path)?)
+            .map_err(|e| Standing::Failed {
+                reason: format!("{} does not load: {e}", run.model.path),
+            })?
+            .package
+            .scientific_model;
+        Ok(LoadedFit {
+            result,
+            config,
+            policy,
+            events,
+            model,
+            effective_digest: view.effective.digest.to_string(),
+        })
+    })();
+    match standing {
+        Ok(fit) => Ok(Loaded {
+            candidate,
+            fit: Some(fit),
+        }),
+        Err(standing) => {
+            candidate.standing = standing;
+            Ok(Loaded {
+                candidate,
+                fit: None,
+            })
+        }
+    }
+}
+
+/// The observation-class records by state and the subjects a document holds.
+#[derive(Default)]
+struct EventCounts {
+    observed: u64,
+    censored: u64,
+    aggregate: u64,
+    excluded: u64,
+    missing: u64,
+    subjects: BTreeSet<String>,
+    /// Subjects with at least one observed, censored or aggregate record.
+    with_observations: BTreeSet<String>,
+}
+
+fn event_counts(events: &mantra_data::CanonicalEventDocument) -> EventCounts {
+    let mut counts = EventCounts::default();
+    for record in &events.records {
+        counts.subjects.insert(record.subject.0.clone());
+        let informative = match &record.event {
+            EventKind::Observation { .. } => {
+                counts.observed += 1;
+                true
+            }
+            EventKind::CensoredObservation { .. } => {
+                counts.censored += 1;
+                true
+            }
+            EventKind::AggregateObservation { .. } => {
+                counts.aggregate += 1;
+                true
+            }
+            EventKind::ExcludedObservation { .. } => {
+                counts.excluded += 1;
+                false
+            }
+            EventKind::MissingObservation => {
+                counts.missing += 1;
+                false
+            }
+            _ => false,
+        };
+        if informative {
+            counts.with_observations.insert(record.subject.0.clone());
+        }
+    }
+    counts
+}
+
+fn enum_word<T: Serialize>(value: &T) -> String {
+    match serde_json::to_value(value) {
+        Ok(serde_json::Value::String(s)) => s,
+        Ok(other) => other.to_string(),
+        Err(e) => e.to_string(),
+    }
+}
+
+fn objective_declaration(fit: &LoadedFit) -> (String, Option<Quadrature>) {
+    let name = fit.result.population_evaluation.objective_name.clone();
+    let declaration = fit.result.marginal_approximation.as_ref().or(fit
+        .result
+        .population_evaluation
+        .marginal_approximation
+        .as_deref());
+    match declaration {
+        Some(d) if d.nodes_per_dimension > 1 => {
+            let quadrature = Quadrature {
+                nodes_per_dimension: d.nodes_per_dimension as u64,
+                grid_factor: d.grid_factor.name().to_string(),
+            };
+            (
+                format!(
+                    "{} (n = {}, grid factor {})",
+                    d.objective_name, quadrature.nodes_per_dimension, quadrature.grid_factor
+                ),
+                Some(quadrature),
+            )
+        }
+        _ => (name, None),
+    }
+}
+
+fn likelihood_treatment(model: &mantra_model::ScientificModel) -> String {
+    let mut parts = Vec::new();
+    for endpoint in &model.endpoints {
+        let kind = serde_json::to_value(&endpoint.likelihood)
+            .ok()
+            .and_then(|v| v.get("kind").and_then(|k| k.as_str()).map(str::to_string))
+            .unwrap_or_default();
+        let hash = canonical_sha256(&serde_json::json!({
+            "prediction": endpoint.prediction,
+            "likelihood": endpoint.likelihood,
+        }))
+        .unwrap_or_default();
+        parts.push(format!("{}: {kind} {hash}", endpoint.id.0));
+    }
+    parts.join("; ")
+}
+
+/// A block's covariance: as declared, or the product of its declared Cholesky factor.
+fn block_covariance(block: &mantra_model::RandomEffectBlock) -> Vec<Vec<f64>> {
+    if !block.covariance.is_empty() {
+        return block.covariance.clone();
+    }
+    let Some(factor) = &block.covariance_cholesky else {
+        return Vec::new();
+    };
+    let n = factor.len();
+    (0..n)
+        .map(|i| {
+            (0..n)
+                .map(|j| {
+                    (0..n)
+                        .map(|k| {
+                            factor[i].get(k).copied().unwrap_or(0.0)
+                                * factor[j].get(k).copied().unwrap_or(0.0)
+                        })
+                        .sum()
+                })
+                .collect()
+        })
+        .collect()
+}
+
+fn residual_chart(domain: &ParameterDomain) -> &'static str {
+    match domain {
+        ParameterDomain::Nonnegative => ParameterDomain::Positive.chart_name(),
+        other => other.chart_name(),
+    }
+}
+
+/// The estimates a result reports: from its uncertainty report where there is one (every
+/// descriptor, with the standard deviation, RSE and the declared interval), else from the fitted
+/// model with the chart its domain declares and no uncertainty.
+fn parameter_estimates(fit: &LoadedFit) -> Vec<ParameterEstimate> {
+    if let Some(report) = &fit.result.uncertainty {
+        return report
+            .parameter_summaries
+            .iter()
+            .map(|summary| {
+                let quantiles = &summary.natural.quantiles;
+                let interval = match (quantiles.first(), quantiles.last()) {
+                    (Some(low), Some(high)) if quantiles.len() >= 2 => Some(Interval {
+                        definition: format!(
+                            "draw quantiles {} and {} of {} successful {} draws",
+                            low.probability,
+                            high.probability,
+                            report.counts.successful,
+                            report
+                                .provenance
+                                .draw_construction
+                                .as_ref()
+                                .map(enum_word)
+                                .unwrap_or_else(|| "undeclared".into())
+                        ),
+                        lower: low.value,
+                        upper: high.value,
+                    }),
+                    _ => None,
+                };
+                ParameterEstimate {
+                    id: summary.descriptor.parameter.clone(),
+                    kind: enum_word(&summary.descriptor.kind),
+                    chart: summary.descriptor.chart.clone(),
+                    estimate: summary.natural.estimate,
+                    standard_deviation: summary.natural.standard_deviation,
+                    rse_percent: summary.relative_standard_error_percent,
+                    interval,
+                }
+            })
+            .collect();
+    }
+    let model = &fit.result.model;
+    let mut estimates: Vec<ParameterEstimate> = model
+        .parameters
+        .iter()
+        .map(|p| ParameterEstimate {
+            id: p.id.0.clone(),
+            kind: match p.role {
+                ParameterRole::Structural => "fixed".into(),
+                ParameterRole::Residual => "residual".into(),
+            },
+            chart: match p.role {
+                ParameterRole::Structural => p.domain.chart_name().to_string(),
+                ParameterRole::Residual => residual_chart(&p.domain).to_string(),
+            },
+            estimate: p.value,
+            standard_deviation: None,
+            rse_percent: None,
+            interval: None,
+        })
+        .collect();
+    for block in &model.random_effects {
+        let covariance = block_covariance(block);
+        for (i, effect) in block.effects.iter().enumerate() {
+            for j in 0..=i {
+                let value = covariance
+                    .get(i)
+                    .and_then(|row| row.get(j))
+                    .copied()
+                    .unwrap_or(f64::NAN);
+                let (id, kind) = if i == j {
+                    (format!("omega_variance[{}]", effect.0), "omega_variance")
+                } else {
+                    (
+                        format!("omega_covariance[{},{}]", effect.0, block.effects[j].0),
+                        "omega_covariance",
+                    )
+                };
+                estimates.push(ParameterEstimate {
+                    id,
+                    kind: kind.into(),
+                    chart: "row_major_log_cholesky_to_omega_lower_triangle".into(),
+                    estimate: value,
+                    standard_deviation: None,
+                    rse_percent: None,
+                    interval: None,
+                });
+            }
+        }
+    }
+    estimates
+}
+
+fn spectrum(fit: &LoadedFit) -> Option<Spectrum> {
+    let report = fit.result.uncertainty.as_ref()?;
+    let spectrum = &report.metric_spectrum;
+    Some(Spectrum {
+        operator: spectrum.operator.clone(),
+        chart: report.provenance.chart.clone(),
+        eigenvalues: spectrum.directions.iter().map(|d| d.eigenvalue).collect(),
+        rank_tolerance: spectrum.rank_tolerance,
+        numerical_rank: spectrum.numerical_rank as u64,
+        outcome: enum_word(&spectrum.outcome),
+        qualified: report.qualification.qualified,
+    })
+}
+
+fn audit(fit: &LoadedFit) -> Option<Audit> {
+    let audit = fit.result.conditional_hessian_audit.as_ref()?;
+    Some(Audit {
+        statistic: audit.statistic.clone(),
+        objective: audit.objective.clone(),
+        flag_below: audit.flag_below,
+        total_blocks: audit.total_blocks as u64,
+        audited_blocks: audit.audited_blocks as u64,
+        blocks_without_evaluation: audit.blocks_without_evaluation as u64,
+        flagged: audit
+            .flagged
+            .iter()
+            .map(|f| AuditFlag {
+                block: f.block.clone(),
+                finding: enum_word(&f.finding),
+                smallest_prior_whitened_eigenvalue: f.smallest_prior_whitened_eigenvalue,
+                variance_ratio_to_prior: f.variance_ratio_to_prior,
+            })
+            .collect(),
+        not_audited: audit
+            .not_audited
+            .iter()
+            .map(|u| AuditGap {
+                block: u.block.clone(),
+                reason: enum_word(&u.reason),
+                detail: u.detail.clone(),
+            })
+            .collect(),
+        message: audit.message.clone(),
+    })
+}
+
+fn uncertainty_definition(report: Option<&ParameterUncertaintyReport>) -> String {
+    match report {
+        Some(report) => format!(
+            "metric operator {}; request chart {}; {}; spectrum of {}",
+            enum_word(&report.request.metric_operator),
+            enum_word(&report.request.chart),
+            report.provenance.chart,
+            report.metric_spectrum.operator
+        ),
+        None => "no uncertainty report".into(),
+    }
+}
+
+/// Every subject of the data cut with its term and status in this result.
+fn subject_terms(fit: &LoadedFit, counts: &EventCounts) -> Vec<SubjectTerm> {
+    let evaluation = &fit.result.population_evaluation;
+    let evaluated: BTreeMap<&str, f64> = evaluation
+        .subjects
+        .iter()
+        .map(|s| (s.subject.0.as_str(), s.laplace_nll))
+        .collect();
+    let failed: BTreeMap<&str, (String, String)> = evaluation
+        .failures
+        .iter()
+        .map(|f| {
+            (
+                f.subject.0.as_str(),
+                (enum_word(&f.stage), enum_word(&f.error_kind)),
+            )
+        })
+        .collect();
+    let mut subjects: BTreeSet<String> = counts.subjects.clone();
+    subjects.extend(evaluated.keys().map(|s| s.to_string()));
+    subjects.extend(failed.keys().map(|s| s.to_string()));
+    subjects
+        .into_iter()
+        .map(|subject| {
+            let status = if let Some((stage, error_kind)) = failed.get(subject.as_str()) {
+                SubjectStatus::Failed {
+                    stage: stage.clone(),
+                    error_kind: error_kind.clone(),
+                }
+            } else if evaluated.contains_key(subject.as_str()) {
+                SubjectStatus::Evaluated
+            } else if !counts.with_observations.contains(&subject) {
+                SubjectStatus::NoObservations
+            } else {
+                SubjectStatus::NotEvaluated
+            };
+            SubjectTerm {
+                term: evaluated.get(subject.as_str()).copied(),
+                subject,
+                status,
+            }
+        })
+        .collect()
+}
+
+fn settings(fit: &LoadedFit, marginal: &str) -> Settings {
+    let config = fit.config.as_ref();
+    Settings {
+        marginal_approximation: marginal.to_string(),
+        latent_coordinates: config
+            .map(|c| enum_word(&c.latent_coordinates))
+            .unwrap_or_else(|| enum_word(&mantra_fit::LatentCoordinates::default())),
+        conditional_hessian_flag_below: config.and_then(|c| c.conditional_hessian_flag_below),
+        covariance_pivot_floor: config.and_then(|c| c.covariance_pivot_floor),
+        fixed_effect_metric: config
+            .map(|c| enum_word(&c.fixed_effect_metric))
+            .unwrap_or_else(|| enum_word(&mantra_fit::FixedEffectMetric::default())),
+        max_iterations: config.map(|c| c.max_iterations as u64),
+        held: fit.result.held.as_ref().is_some_and(|h| !h.held.is_empty()),
+        numerical_mode: enum_word(&fit.policy.execution.numerical_mode),
+    }
+}
+
+/// The values of the seven rules for one fit.
+struct CheckValues {
+    values: BTreeMap<CheckRule, String>,
+    /// Parameter id to chart, for the shared-id rule.
+    charts: BTreeMap<String, String>,
+    has_uncertainty: bool,
+}
+
+fn check_values(
+    fit: &LoadedFit,
+    counts: &EventCounts,
+    estimates: &[ParameterEstimate],
+) -> CheckValues {
+    let mut values = BTreeMap::new();
+    values.insert(CheckRule::DataCut, fit.effective_digest.clone());
+    values.insert(
+        CheckRule::EffectiveObservations,
+        format!(
+            "observed {}, censored {}, aggregate {}, excluded {}, missing {}; subjects {}, with observations {}",
+            counts.observed,
+            counts.censored,
+            counts.aggregate,
+            counts.excluded,
+            counts.missing,
+            counts.subjects.len(),
+            counts.with_observations.len()
+        ),
+    );
+    values.insert(
+        CheckRule::ObjectiveDeclaration,
+        objective_declaration(fit).0,
+    );
+    values.insert(
+        CheckRule::LikelihoodTreatment,
+        likelihood_treatment(&fit.model),
+    );
+    values.insert(
+        CheckRule::NumericalMode,
+        enum_word(&fit.policy.execution.numerical_mode),
+    );
+    let charts: BTreeMap<String, String> = estimates
+        .iter()
+        .map(|e| (e.id.clone(), e.chart.clone()))
+        .collect();
+    values.insert(
+        CheckRule::ParameterCharts,
+        charts
+            .iter()
+            .map(|(id, chart)| format!("{id}: {chart}"))
+            .collect::<Vec<_>>()
+            .join("; "),
+    );
+    values.insert(
+        CheckRule::UncertaintyDefinition,
+        uncertainty_definition(fit.result.uncertainty.as_ref()),
+    );
+    CheckValues {
+        values,
+        charts,
+        has_uncertainty: fit.result.uncertainty.is_some(),
+    }
+}
+
+/// Compares `candidates` with `reference`, every one an attempt id of the store. The reference
+/// must be comparable; a candidate that is not stays listed with its standing. The comparison
+/// is returned unrecorded; `Store::record_comparison` writes it.
+pub fn compare(
+    store: &Store,
+    reference: &str,
+    candidates: &[String],
+    note: Option<String>,
+    recorder: &Recorder,
+) -> StoreResult<Comparison> {
+    if candidates.is_empty() {
+        return Err(invalid("a comparison names at least one candidate"));
+    }
+    let mut ids: Vec<&str> = vec![reference];
+    for candidate in candidates {
+        if candidate == reference {
+            return Err(invalid(format!(
+                "{candidate} is the reference; a candidate is another attempt"
+            )));
+        }
+        if ids.contains(&candidate.as_str()) {
+            return Err(invalid(format!("candidate {candidate} is named twice")));
+        }
+        ids.push(candidate);
+    }
+    let loaded: Vec<Loaded> = ids
+        .iter()
+        .map(|id| load(store, id))
+        .collect::<StoreResult<_>>()?;
+    if let Standing::Failed { reason } | Standing::Indeterminate { reason } =
+        &loaded[0].candidate.standing
+    {
+        return Err(invalid(format!(
+            "reference {reference} cannot be compared: {reason}"
+        )));
+    }
+
+    // Per compared fit: its counts, estimates, check values and result.
+    struct Compared {
+        attempt_id: String,
+        counts: EventCounts,
+        values: CheckValues,
+        result: CandidateResult,
+    }
+    let mut compared: Vec<Compared> = Vec::new();
+    for entry in &loaded {
+        let Some(fit) = &entry.fit else { continue };
+        let counts = event_counts(&fit.events);
+        let estimates = parameter_estimates(fit);
+        let values = check_values(fit, &counts, &estimates);
+        let (marginal, quadrature) = objective_declaration(fit);
+        let result = CandidateResult {
+            attempt_id: entry.candidate.attempt_id.clone(),
+            objective: fit.result.objective,
+            objective_name: fit.result.population_evaluation.objective_name.clone(),
+            quadrature,
+            converged: fit.result.converged,
+            stopped_at_noise_floor: fit.result.stopped_at_noise_floor,
+            optimizer: fit.result.optimizer.clone(),
+            settings: settings(fit, &marginal),
+            parameters: estimates,
+            spectrum: spectrum(fit),
+            audit: audit(fit),
+            subjects: subject_terms(fit, &counts),
+        };
+        compared.push(Compared {
+            attempt_id: entry.candidate.attempt_id.clone(),
+            counts,
+            values,
+            result,
+        });
+    }
+    let reference_fit = &compared[0];
+
+    let mut checks = Vec::new();
+    let mut ranking_reasons = Vec::new();
+    let mut uncertainty_reasons = Vec::new();
+    for rule in CheckRule::ALL {
+        let reference_value = reference_fit.values.values[&rule].clone();
+        let mut holds = true;
+        let mut candidate_values = BTreeMap::new();
+        for candidate in compared.iter().skip(1) {
+            let value = candidate.values.values[&rule].clone();
+            let same = match rule {
+                CheckRule::ParameterCharts => candidate.values.charts.iter().all(|(id, chart)| {
+                    reference_fit
+                        .values
+                        .charts
+                        .get(id)
+                        .is_none_or(|reference_chart| reference_chart == chart)
+                }),
+                CheckRule::UncertaintyDefinition => {
+                    candidate.values.has_uncertainty
+                        && reference_fit.values.has_uncertainty
+                        && value == reference_value
+                }
+                _ => value == reference_value,
+            };
+            if !same {
+                holds = false;
+                let reason = format!(
+                    "{} differs for {}: reference {reference_value}; candidate {value}",
+                    rule.word(),
+                    candidate.attempt_id
+                );
+                if rule.gates().contains(&Gate::Ranking) {
+                    ranking_reasons.push(reason.clone());
+                }
+                uncertainty_reasons.push(reason);
+            }
+            candidate_values.insert(candidate.attempt_id.clone(), value);
+        }
+        checks.push(Check {
+            rule,
+            gates: rule.gates(),
+            holds,
+            reference: reference_value,
+            candidates: candidate_values,
+        });
+    }
+    let ranking = if ranking_reasons.is_empty() {
+        RankingVerdict::Commensurate
+    } else {
+        RankingVerdict::Incompatible {
+            reasons: ranking_reasons,
+        }
+    };
+    let without_report: Vec<String> = compared
+        .iter()
+        .filter(|c| !c.values.has_uncertainty)
+        .map(|c| c.attempt_id.clone())
+        .collect();
+    let uncertainty = if !without_report.is_empty() {
+        UncertaintyVerdict::Unavailable {
+            attempts: without_report,
+        }
+    } else if uncertainty_reasons.is_empty() {
+        UncertaintyVerdict::Commensurate
+    } else {
+        UncertaintyVerdict::Incompatible {
+            reasons: uncertainty_reasons,
+        }
+    };
+
+    let subject_differences = (ranking == RankingVerdict::Commensurate).then(|| {
+        let mut subjects: BTreeSet<String> = reference_fit.counts.subjects.clone();
+        for candidate in &compared {
+            subjects.extend(candidate.result.subjects.iter().map(|s| s.subject.clone()));
+        }
+        let term_of = |result: &CandidateResult, subject: &str| -> SubjectTerm {
+            result
+                .subjects
+                .iter()
+                .find(|s| s.subject == subject)
+                .cloned()
+                .unwrap_or(SubjectTerm {
+                    subject: subject.to_string(),
+                    term: None,
+                    status: SubjectStatus::NotEvaluated,
+                })
+        };
+        let mut totals = SubjectTotals {
+            subjects: subjects.len() as u64,
+            compared: 0,
+            failed_in_any: 0,
+            without_observations: 0,
+        };
+        let rows: Vec<SubjectDifference> = subjects
+            .iter()
+            .map(|subject| {
+                let reference_term = term_of(&reference_fit.result, subject);
+                let mut all_evaluated = reference_term.status == SubjectStatus::Evaluated;
+                let mut any_failed = matches!(reference_term.status, SubjectStatus::Failed { .. });
+                let mut without = reference_term.status == SubjectStatus::NoObservations;
+                let candidates = compared
+                    .iter()
+                    .skip(1)
+                    .map(|candidate| {
+                        let term = term_of(&candidate.result, subject);
+                        all_evaluated &= term.status == SubjectStatus::Evaluated;
+                        any_failed |= matches!(term.status, SubjectStatus::Failed { .. });
+                        without |= term.status == SubjectStatus::NoObservations;
+                        (
+                            candidate.attempt_id.clone(),
+                            SubjectCandidateTerm {
+                                difference: match (term.term, reference_term.term) {
+                                    (Some(t), Some(r)) => Some(t - r),
+                                    _ => None,
+                                },
+                                term: term.term,
+                                status: term.status,
+                            },
+                        )
+                    })
+                    .collect();
+                if all_evaluated {
+                    totals.compared += 1;
+                }
+                if any_failed {
+                    totals.failed_in_any += 1;
+                }
+                if without {
+                    totals.without_observations += 1;
+                }
+                SubjectDifference {
+                    subject: subject.clone(),
+                    reference_term: reference_term.term,
+                    reference_status: reference_term.status,
+                    candidates,
+                }
+            })
+            .collect();
+        SubjectDifferences {
+            objective_name: reference_fit.result.objective_name.clone(),
+            rows,
+            totals,
+        }
+    });
+
+    let candidates: Vec<Candidate> = loaded.iter().map(|l| l.candidate.clone()).collect();
+    let counts = Counts {
+        candidates: candidates.len() as u64,
+        compared: compared.len() as u64,
+        failed: candidates
+            .iter()
+            .filter(|c| matches!(c.standing, Standing::Failed { .. }))
+            .count() as u64,
+        indeterminate: candidates
+            .iter()
+            .filter(|c| matches!(c.standing, Standing::Indeterminate { .. }))
+            .count() as u64,
+    };
+    let comparison = Comparison {
+        schema_version: COMPARISON_SCHEMA.into(),
+        comparison_id: String::new(),
+        reference: reference.to_string(),
+        candidates,
+        counts,
+        checks,
+        ranking,
+        uncertainty,
+        results: compared.into_iter().map(|c| c.result).collect(),
+        subject_differences,
+        recorded_at: recorder.recorded_at.clone(),
+        agent: recorder.agent.clone(),
+        note,
+    }
+    .with_id()
+    .map_err(StoreError::Invalid)?;
+    comparison.validate().map_err(StoreError::Invalid)?;
+    Ok(comparison)
+}

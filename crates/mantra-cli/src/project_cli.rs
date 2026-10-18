@@ -10,10 +10,12 @@ use mantra_api::jobs::{
     self, write_json_atomically, JobId, JobRequest, JobResult, ProjectBinding, Submitter,
     JOB_REQUEST_SCHEMA,
 };
+use mantra_api::project::decision::{Exclusion, Outcome};
 use mantra_api::project::{
-    self as project, Agent, Capture, DataDerivation, DataKind, Derivation, JobsRootKind, NewStep,
-    Project, Recorder, RefKind, RefTarget, StepAnalysis, StepInputDisposition, StepReceipt, Store,
-    StoreDeclaration, PROJECT_SCHEMA, STEP_ANALYSIS_SCHEMA, STEP_RECEIPT_SCHEMA,
+    self as project, Agent, Capture, DataDerivation, DataKind, DecisionInput, Derivation,
+    ExportOptions, JobsRootKind, NewStep, Project, Recorder, RefKind, RefTarget, StepAnalysis,
+    StepInputDisposition, StepReceipt, Store, StoreDeclaration, PROJECT_SCHEMA,
+    STEP_ANALYSIS_SCHEMA, STEP_RECEIPT_SCHEMA,
 };
 use std::collections::BTreeMap;
 use std::fs;
@@ -133,9 +135,9 @@ pub enum ProjectCommand {
         #[arg(long)]
         bundle: PathBuf,
     },
-    /// Parses and validates every manifest, resolves every payload they name to one of four
-    /// states (present, missing, altered, inaccessible, withheld) and every ref. Exits 1 when
-    /// anything is not as recorded.
+    /// Parses and validates every manifest, resolves every payload they name to one of five
+    /// states (present, missing, altered, inaccessible, withheld, external) and every ref.
+    /// Exits 1 when anything is not as recorded or not present.
     Verify {
         #[arg(long)]
         project: PathBuf,
@@ -144,9 +146,94 @@ pub enum ProjectCommand {
     Ls {
         #[arg(long)]
         project: PathBuf,
-        /// `revisions`, `data`, `views`, `analyses`, `attempts` or `runs`; all when absent.
+        /// `revisions`, `data`, `views`, `analyses`, `attempts`, `runs`, `comparisons` or
+        /// `decisions`; all when absent.
         #[arg(long)]
         kind: Option<String>,
+    },
+    /// Compares candidate attempts with a reference attempt and records the comparison
+    /// (`mantra.comparison/v1alpha1`): every eligibility check as the values it compared, whether
+    /// the objectives may enter one ranking and whether the estimates are commensurate, each
+    /// result's estimates with the uncertainty its report declares, its metric spectrum, its
+    /// conditional-Hessian audit, and every subject's term with failed and observation-less
+    /// subjects in the denominator. A candidate that cannot be compared stays listed and counted.
+    Compare {
+        #[arg(long)]
+        project: PathBuf,
+        /// The reference attempt (an id or ref name).
+        reference: String,
+        /// The candidate attempts (ids or ref names), at least one.
+        #[arg(required = true)]
+        candidates: Vec<String>,
+        #[arg(long)]
+        note: Option<String>,
+        /// A name for the comparison in `refs.json`.
+        #[arg(long)]
+        name: Option<String>,
+    },
+    /// Records a decision over a comparison (`mantra.decision/v1alpha1`): `--select ATTEMPT` or
+    /// `--indeterminate`, with `--rationale`, the `--criterion`s, any `--exclude ATTEMPT=REASON`,
+    /// and `--supersedes` an earlier decision, which stays. The decision freezes the comparison's
+    /// candidate universe and deletes nothing; a selection outside the compared candidates, or an
+    /// excluded one, is refused by name.
+    Decide {
+        #[arg(long)]
+        project: PathBuf,
+        /// A comparison id or ref name.
+        #[arg(long)]
+        comparison: String,
+        #[arg(
+            long,
+            conflicts_with = "indeterminate",
+            required_unless_present = "indeterminate"
+        )]
+        select: Option<String>,
+        #[arg(long)]
+        indeterminate: bool,
+        #[arg(long)]
+        rationale: String,
+        #[arg(long = "exclude", value_name = "ATTEMPT=REASON")]
+        exclusions: Vec<String>,
+        #[arg(long = "criterion", value_name = "TEXT")]
+        criteria: Vec<String>,
+        #[arg(long)]
+        supersedes: Option<String>,
+        /// A name for the decision in `refs.json`.
+        #[arg(long)]
+        name: Option<String>,
+    },
+    /// Prints the run table (`mantra.run-table/v1alpha1`): one row per attempt in id order with
+    /// its analysis, revision and view (and their names), execution state, scientific status,
+    /// run record and, for a fit, the objective by its name and whether it converged. The table
+    /// carries no time of its own, so it is a function of the store.
+    Runs {
+        #[arg(long)]
+        project: PathBuf,
+    },
+    /// Exports the project as an archive directory (`mantra.project-archive/v1alpha1`): its
+    /// manifests and refs, every retained payload once, and the payloads it does not hold declared
+    /// by state. `--withhold-data` withholds every data payload; `--external HEX=LOCATOR` declares
+    /// a payload kept at a locator outside the project. The operations the archive cannot support
+    /// are listed by name.
+    Export {
+        #[arg(long)]
+        project: PathBuf,
+        #[arg(long)]
+        archive: PathBuf,
+        #[arg(long)]
+        withhold_data: bool,
+        #[arg(long = "external", value_name = "HEX=LOCATOR")]
+        external: Vec<String>,
+    },
+    /// Imports an archive into `--into DIR`: a new project, or a merge into the same project
+    /// already there (a manifest with other bytes is a conflict). Objects first, then manifests,
+    /// then the refs not already named; prints the verification, whose exit status is a failure
+    /// when the project is not whole (a withheld or external payload is reported by its word).
+    Import {
+        #[arg(long)]
+        archive: PathBuf,
+        #[arg(long)]
+        into: PathBuf,
     },
     /// Prints one manifest by id or ref name. With `--payloads` the state of every payload it
     /// names is added.
@@ -173,6 +260,11 @@ impl ProjectCommand {
             Self::Verify { .. } => "project-verify",
             Self::Ls { .. } => "project-ls",
             Self::Show { .. } => "project-show",
+            Self::Compare { .. } => "project-compare",
+            Self::Decide { .. } => "project-decide",
+            Self::Runs { .. } => "project-runs",
+            Self::Export { .. } => "project-export",
+            Self::Import { .. } => "project-import",
         }
     }
 }
@@ -504,20 +596,17 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ProjectCommand) -> Result<Exit> {
         }
         ProjectCommand::Ls { project, kind } => {
             let store = open(&project)?;
-            let kinds: Vec<(&str, &str)> = [
-                ("revisions", project::layout::REVISIONS_DIR),
-                ("data", project::layout::DATA_DIR),
-                ("views", project::layout::VIEWS_DIR),
-                ("analyses", project::layout::ANALYSES_DIR),
-                ("attempts", project::layout::ATTEMPTS_DIR),
-                ("runs", project::layout::RUNS_DIR),
-            ]
-            .into_iter()
-            .filter(|(name, _)| kind.as_deref().is_none_or(|k| k == *name))
-            .collect();
+            let kinds: Vec<(&str, &str)> = project::store::manifest_kinds()
+                .map(|(_, listing, dir)| (listing, dir))
+                .filter(|(name, _)| kind.as_deref().is_none_or(|k| k == *name))
+                .collect();
             anyhow::ensure!(
                 !kinds.is_empty(),
-                "--kind is one of revisions, data, views, analyses, attempts, runs"
+                "--kind is one of {}",
+                project::store::manifest_kinds()
+                    .map(|(_, listing, _)| listing)
+                    .collect::<Vec<_>>()
+                    .join(", ")
             );
             let mut listing = serde_json::Map::new();
             listing.insert("project".into(), serde_json::to_value(store.project())?);
@@ -558,6 +647,148 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ProjectCommand) -> Result<Exit> {
                 )?;
             } else {
                 print(ctx, &manifest)?;
+            }
+        }
+        ProjectCommand::Compare {
+            project,
+            reference,
+            candidates,
+            note,
+            name,
+        } => {
+            let store = open(&project)?;
+            let reference = store.resolve(&reference).map_err(anyhow::Error::msg)?;
+            let candidates = candidates
+                .iter()
+                .map(|c| store.resolve(c).map_err(anyhow::Error::msg))
+                .collect::<Result<Vec<_>>>()?;
+            let comparison = project::compare(
+                &store,
+                &reference,
+                &candidates,
+                note,
+                &recorder(ctx.frontend),
+            )
+            .map_err(anyhow::Error::msg)?;
+            store
+                .record_comparison(&comparison)
+                .map_err(anyhow::Error::msg)?;
+            if let Some(name) = name {
+                store
+                    .set_ref(
+                        &name,
+                        RefTarget {
+                            kind: RefKind::Comparison,
+                            id: comparison.comparison_id.clone(),
+                        },
+                    )
+                    .map_err(anyhow::Error::msg)?;
+            }
+            print(ctx, &comparison)?;
+        }
+        ProjectCommand::Decide {
+            project,
+            comparison,
+            select,
+            indeterminate,
+            rationale,
+            exclusions,
+            criteria,
+            supersedes,
+            name,
+        } => {
+            let store = open(&project)?;
+            let comparison = store.resolve(&comparison).map_err(anyhow::Error::msg)?;
+            let outcome = match (select, indeterminate) {
+                (Some(attempt), false) => Outcome::Selected {
+                    attempt_id: store.resolve(&attempt).map_err(anyhow::Error::msg)?,
+                },
+                (None, true) => Outcome::Indeterminate,
+                _ => anyhow::bail!("decide takes --select ATTEMPT or --indeterminate"),
+            };
+            let exclusions = exclusions
+                .iter()
+                .map(|entry| {
+                    let (attempt, reason) = entry.split_once('=').with_context(|| {
+                        format!("--exclude takes ATTEMPT=REASON, not `{entry}`")
+                    })?;
+                    Ok(Exclusion {
+                        attempt_id: store.resolve(attempt).map_err(anyhow::Error::msg)?,
+                        reason: reason.to_string(),
+                    })
+                })
+                .collect::<Result<Vec<_>>>()?;
+            let supersedes = supersedes
+                .map(|earlier| store.resolve(&earlier).map_err(anyhow::Error::msg))
+                .transpose()?;
+            let decision = project::decide(
+                &store,
+                DecisionInput {
+                    comparison,
+                    exclusions,
+                    criteria,
+                    outcome,
+                    rationale,
+                    supersedes,
+                },
+                &recorder(ctx.frontend),
+            )
+            .map_err(anyhow::Error::msg)?;
+            store
+                .record_decision(&decision)
+                .map_err(anyhow::Error::msg)?;
+            if let Some(name) = name {
+                store
+                    .set_ref(
+                        &name,
+                        RefTarget {
+                            kind: RefKind::Decision,
+                            id: decision.decision_id.clone(),
+                        },
+                    )
+                    .map_err(anyhow::Error::msg)?;
+            }
+            print(ctx, &decision)?;
+        }
+        ProjectCommand::Runs { project } => {
+            let store = open(&project)?;
+            let table = project::run_table(&store).map_err(anyhow::Error::msg)?;
+            print(ctx, &table)?;
+        }
+        ProjectCommand::Export {
+            project,
+            archive,
+            withhold_data,
+            external,
+        } => {
+            let store = open(&project)?;
+            let external = external
+                .iter()
+                .map(|entry| {
+                    let (hex, locator) = entry
+                        .split_once('=')
+                        .with_context(|| format!("--external takes HEX=LOCATOR, not `{entry}`"))?;
+                    Ok((hex.to_string(), locator.to_string()))
+                })
+                .collect::<Result<BTreeMap<_, _>>>()?;
+            let manifest = project::export_archive(
+                &store,
+                &archive,
+                &ExportOptions {
+                    withhold_data,
+                    external,
+                },
+                &recorder(ctx.frontend),
+            )
+            .map_err(anyhow::Error::msg)?;
+            print(ctx, &manifest)?;
+        }
+        ProjectCommand::Import { archive, into } => {
+            let (_, report) =
+                project::import_archive(&archive, &into).map_err(anyhow::Error::msg)?;
+            print(ctx, &report)?;
+            if !report.valid {
+                return Ok(Exit::Failure);
             }
         }
     }

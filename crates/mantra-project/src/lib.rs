@@ -6,6 +6,9 @@
 //! (`store`), registration of models, data, analyses, runs and attempts (`register`) and the
 //! copyable step directory as built (`steps`).
 
+pub mod archive;
+pub mod comparison;
+pub mod decision;
 pub mod fingerprint;
 pub mod fixtures;
 pub mod identity;
@@ -14,10 +17,17 @@ pub mod manifests;
 pub mod provenance;
 pub mod register;
 pub mod run_record;
+pub mod run_table;
 pub mod step;
 pub mod steps;
 pub mod store;
 
+pub use archive::{
+    export_archive, import_archive, ArchiveManifest, ExportOptions, PayloadDisposition,
+    PROJECT_ARCHIVE_SCHEMA,
+};
+pub use comparison::{compare, Comparison, COMPARISON_SCHEMA};
+pub use decision::{decide, Decision, DecisionInput, DECISION_SCHEMA};
 pub use fingerprint::{analysis_fingerprint, ResolvedAnalysis, FINGERPRINT_PREFIX};
 pub use identity::{content_id, Digest, IdKind};
 pub use manifests::*;
@@ -28,6 +38,7 @@ pub use register::{
     Ingested, Recorder, RunPublication, BUNDLE_ADAPTER,
 };
 pub use run_record::{RunRecord, RUN_RECORD_SCHEMA};
+pub use run_table::{run_table, RunTable, RUN_TABLE_SCHEMA};
 pub use step::{
     ExternalStep, Resolver, StepDescriptor, StepInputDisposition, StepInputs, StepOrigin,
     StepProject, StepReceipt, STEP_RECEIPT_SCHEMA, STEP_SCHEMA,

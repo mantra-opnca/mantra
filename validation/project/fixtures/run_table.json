@@ -1,0 +1,60 @@
+{
+  "project_id": "proj-20261017-120000-1a2b",
+  "rows": [
+    {
+      "analysis_id": "an:e3548e516ecac18a65a30ad3e5478a8dccd16269ddb39e6428663bbc577bc4e5",
+      "attempt_id": "import-20261017-120000-0001",
+      "attempt_names": [
+        "golden"
+      ],
+      "command": "fit",
+      "execution_state": "completed",
+      "failures_count": 0,
+      "fingerprint": "afp1:4ebf2c6243bc90841a21ffc6f61d91c75003ab181e7534d090db44df59a4d6de",
+      "result": {
+        "converged": true,
+        "objective": -32.984324518410745,
+        "objective_name": "LaplaceContinuous",
+        "stopped_at_noise_floor": false
+      },
+      "revision_id": "rev:aca6e81d1135ec5eb3c8bae0899a92d846afd535476e2a0f4c725e1d63456743",
+      "run_id": "run-run-20261016045547",
+      "scientific_status": "success",
+      "view_id": "view:e87deaefd125dfde533774c0fc3fd518f0fd2318bcfaf7c7fc283212166d5389",
+      "warnings_count": 0
+    },
+    {
+      "analysis_id": "an:b76cb616d277b6241b2cef86e0118efc888d182c31c89abbb7c127a9b161c580",
+      "attempt_id": "import-20261017-120000-0002",
+      "command": "fit",
+      "execution_state": "partial",
+      "failures_count": 0,
+      "fingerprint": "afp1:ed7f33413345e912870add03f6978831b5c52b6ce267a727832638cebd75ca2f",
+      "result": {
+        "converged": false,
+        "objective": -32.98410344860633,
+        "objective_name": "LaplaceContinuous",
+        "stopped_at_noise_floor": false
+      },
+      "revision_id": "rev:d7730658278fd4659becbad013e6f21c66a8aa48b9f88c15fdfd1a3c079c0cac",
+      "run_id": "run-run-20261018190212",
+      "scientific_status": "partial",
+      "view_id": "view:e87deaefd125dfde533774c0fc3fd518f0fd2318bcfaf7c7fc283212166d5389",
+      "warnings_count": 1
+    },
+    {
+      "analysis_id": "an:aeb605a24ecd50aff6edf7ec2024e9e0e3109407ffaa1111fec8c6c14a828197",
+      "attempt_id": "import-20261017-120000-0003",
+      "command": "surface-exploration",
+      "execution_state": "completed",
+      "failures_count": 0,
+      "fingerprint": "afp1:1cc20d8644ba4e8d5e12140404c3b68ea6eca22e347ef2b5dd62248b5d9b831f",
+      "revision_id": "rev:917f20a8404bc527d0829e83b355ca45a2ef2150bac32557dcd13b44575b906e",
+      "run_id": "run-run-20261001035609",
+      "scientific_status": "success",
+      "view_id": "view:e87deaefd125dfde533774c0fc3fd518f0fd2318bcfaf7c7fc283212166d5389",
+      "warnings_count": 0
+    }
+  ],
+  "schema_version": "mantra.run-table/v1alpha1"
+}

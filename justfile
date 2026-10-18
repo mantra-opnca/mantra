@@ -1051,6 +1051,8 @@ validation-serial:
     python3 validation/scripts/plot_identifiability_diagnostics.py .
     ./target/release/mantra fit validation/basic/fixtures/simple_initial.model.json validation/basic/fixtures/simple_population.events.json --max-iterations 30 --overwrite --bundle validation/run-bundle/golden_bundle
     ./target/release/mantra verify-bundle validation/run-bundle/golden_bundle
+    ./target/release/mantra fit validation/basic/fixtures/simple_initial.model.json validation/basic/fixtures/simple_population.events.json --max-iterations 5 --overwrite --bundle validation/run-bundle/golden_bundle_b
+    ./target/release/mantra verify-bundle validation/run-bundle/golden_bundle_b
     python3 validation/scripts/verify_parallel_scaling.py .
     PYTHONPYCACHEPREFIX=/tmp/mantra-pycache python3 -m unittest validation/scripts/test_verify_parallel_scaling.py
     PYTHONPYCACHEPREFIX=/tmp/mantra-pycache python3 -m unittest validation/scripts/test_execution_attribution.py

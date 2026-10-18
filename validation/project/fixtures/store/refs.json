@@ -1,6 +1,6 @@
 {
   "schema_version": "mantra.project-refs/v1alpha1",
-  "generation": 3,
+  "generation": 6,
   "refs": {
     "base": {
       "kind": "revision",
@@ -9,6 +9,18 @@
     "base-fit": {
       "kind": "analysis",
       "id": "an:e803293a05af226e4fb79bf0295b1eeac61d25356136f2c1a1e7388b06b2a54f"
+    },
+    "compared": {
+      "kind": "comparison",
+      "id": "cmp:c58c0ac91fd3c8d886405deb3c856b182334fd8cf410e8f6186ef97662a215df"
+    },
+    "golden": {
+      "kind": "attempt",
+      "id": "import-20261017-120000-0001"
+    },
+    "selected-for-report": {
+      "kind": "decision",
+      "id": "dec:65c5cb1de91518f9ca1e41ce98454a100302075faea762e9b3bf182fe9392e89"
     },
     "trial": {
       "kind": "view",

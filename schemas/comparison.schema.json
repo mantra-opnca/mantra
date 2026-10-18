@@ -1,0 +1,1066 @@
+{
+  "$defs": {
+    "Agent": {
+      "additionalProperties": false,
+      "description": "Who recorded a manifest.",
+      "properties": {
+        "frontend": {
+          "description": "`mantra`, `mantra-ui`, `mantra-r`, an adapter.",
+          "type": "string"
+        },
+        "user": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "frontend"
+      ],
+      "type": "object"
+    },
+    "Audit": {
+      "additionalProperties": false,
+      "description": "The fit's conditional-Hessian audit (issue #271), preserved as the result reports it.",
+      "properties": {
+        "audited_blocks": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "blocks_without_evaluation": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "flag_below": {
+          "format": "double",
+          "type": "number"
+        },
+        "flagged": {
+          "items": {
+            "$ref": "#/$defs/AuditFlag"
+          },
+          "type": "array"
+        },
+        "message": {
+          "type": "string"
+        },
+        "not_audited": {
+          "items": {
+            "$ref": "#/$defs/AuditGap"
+          },
+          "type": "array"
+        },
+        "objective": {
+          "type": "string"
+        },
+        "statistic": {
+          "type": "string"
+        },
+        "total_blocks": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "statistic",
+        "objective",
+        "flag_below",
+        "total_blocks",
+        "audited_blocks",
+        "blocks_without_evaluation",
+        "flagged",
+        "not_audited",
+        "message"
+      ],
+      "type": "object"
+    },
+    "AuditFlag": {
+      "additionalProperties": false,
+      "description": "A block the conditional-Hessian audit flagged.",
+      "properties": {
+        "block": {
+          "type": "string"
+        },
+        "finding": {
+          "type": "string"
+        },
+        "smallest_prior_whitened_eigenvalue": {
+          "format": "double",
+          "type": "number"
+        },
+        "variance_ratio_to_prior": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "block",
+        "finding",
+        "smallest_prior_whitened_eigenvalue"
+      ],
+      "type": "object"
+    },
+    "AuditGap": {
+      "additionalProperties": false,
+      "description": "A block the audit could not audit.",
+      "properties": {
+        "block": {
+          "type": "string"
+        },
+        "detail": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "block",
+        "reason",
+        "detail"
+      ],
+      "type": "object"
+    },
+    "Candidate": {
+      "additionalProperties": false,
+      "description": "A candidate of the comparison, by its exact attempt.",
+      "properties": {
+        "analysis_id": {
+          "type": "string"
+        },
+        "attempt_id": {
+          "type": "string"
+        },
+        "execution_state": {
+          "$ref": "#/$defs/JobState"
+        },
+        "revision_id": {
+          "type": "string"
+        },
+        "run_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "scientific_status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RunBundleStatus"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "standing": {
+          "$ref": "#/$defs/Standing"
+        },
+        "view_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "attempt_id",
+        "analysis_id",
+        "revision_id",
+        "view_id",
+        "execution_state",
+        "standing"
+      ],
+      "type": "object"
+    },
+    "CandidateResult": {
+      "additionalProperties": false,
+      "description": "What one compared result reports.",
+      "properties": {
+        "attempt_id": {
+          "type": "string"
+        },
+        "audit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Audit"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "converged": {
+          "type": "boolean"
+        },
+        "objective": {
+          "format": "double",
+          "type": "number"
+        },
+        "objective_name": {
+          "type": "string"
+        },
+        "optimizer": {
+          "type": "string"
+        },
+        "parameters": {
+          "items": {
+            "$ref": "#/$defs/ParameterEstimate"
+          },
+          "type": "array"
+        },
+        "quadrature": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Quadrature"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "settings": {
+          "$ref": "#/$defs/Settings"
+        },
+        "spectrum": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Spectrum"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "stopped_at_noise_floor": {
+          "type": "boolean"
+        },
+        "subjects": {
+          "items": {
+            "$ref": "#/$defs/SubjectTerm"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "attempt_id",
+        "objective",
+        "objective_name",
+        "converged",
+        "stopped_at_noise_floor",
+        "optimizer",
+        "settings",
+        "parameters",
+        "subjects"
+      ],
+      "type": "object"
+    },
+    "Check": {
+      "additionalProperties": false,
+      "description": "One rule, evaluated as values: the reference's and each compared candidate's.",
+      "properties": {
+        "candidates": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "By attempt id, for the compared candidates.",
+          "type": "object"
+        },
+        "gates": {
+          "items": {
+            "$ref": "#/$defs/Gate"
+          },
+          "type": "array"
+        },
+        "holds": {
+          "type": "boolean"
+        },
+        "reference": {
+          "type": "string"
+        },
+        "rule": {
+          "$ref": "#/$defs/CheckRule"
+        }
+      },
+      "required": [
+        "rule",
+        "gates",
+        "holds",
+        "reference",
+        "candidates"
+      ],
+      "type": "object"
+    },
+    "CheckRule": {
+      "description": "The eligibility rules, each recorded with the values it compared.",
+      "oneOf": [
+        {
+          "const": "data_cut",
+          "description": "The view's effective dataset digest.",
+          "type": "string"
+        },
+        {
+          "const": "effective_observations",
+          "description": "The records by state and the subjects the events hold.",
+          "type": "string"
+        },
+        {
+          "const": "objective_declaration",
+          "description": "The objective by its name with its quadrature declaration.",
+          "type": "string"
+        },
+        {
+          "const": "likelihood_treatment",
+          "description": "Each endpoint's likelihood declaration, censored slots included.",
+          "type": "string"
+        },
+        {
+          "const": "numerical_mode",
+          "description": "The runtime policy's numerical mode.",
+          "type": "string"
+        },
+        {
+          "const": "parameter_charts",
+          "description": "The chart of every parameter the candidates share by id.",
+          "type": "string"
+        },
+        {
+          "const": "uncertainty_definition",
+          "description": "The metric operator, chart and provenance of the uncertainty report.",
+          "type": "string"
+        }
+      ]
+    },
+    "Counts": {
+      "additionalProperties": false,
+      "properties": {
+        "candidates": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "compared": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "indeterminate": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "candidates",
+        "compared",
+        "failed",
+        "indeterminate"
+      ],
+      "type": "object"
+    },
+    "Gate": {
+      "description": "What a check gates: a common ranking of objectives, or estimates and uncertainty side by side.",
+      "enum": [
+        "ranking",
+        "uncertainty"
+      ],
+      "type": "string"
+    },
+    "Interval": {
+      "additionalProperties": false,
+      "description": "An interval the uncertainty report declares: the outermost draw quantiles, where draws were\ntaken. Nothing else is an interval; none is derived here.",
+      "properties": {
+        "definition": {
+          "type": "string"
+        },
+        "lower": {
+          "format": "double",
+          "type": "number"
+        },
+        "upper": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "definition",
+        "lower",
+        "upper"
+      ],
+      "type": "object"
+    },
+    "JobState": {
+      "description": "The execution state. It is never the scientific status: a `completed` job's result still\nsays whether its fit converged, and a `partial` one still holds every captured failure.",
+      "oneOf": [
+        {
+          "const": "submitted",
+          "description": "`request.json` only: the supervisor has not started the command.",
+          "type": "string"
+        },
+        {
+          "const": "running",
+          "description": "The supervisor record is present, no exit record, and the supervisor is alive.",
+          "type": "string"
+        },
+        {
+          "const": "cancelling",
+          "description": "Running, with a cancellation requested that has not yet ended the command.",
+          "type": "string"
+        },
+        {
+          "const": "completed",
+          "description": "Exit 0 and the live feed ended in `run_completed`.",
+          "type": "string"
+        },
+        {
+          "const": "partial",
+          "description": "Exit 0 and the live feed ended in `run_partial`: the result records captured failures.",
+          "type": "string"
+        },
+        {
+          "const": "failed",
+          "description": "A non-zero exit, a signal that was not a cancellation, or a feed that ended in\n`run_failed`.",
+          "type": "string"
+        },
+        {
+          "const": "cancelled",
+          "description": "Ended after a cancellation request.",
+          "type": "string"
+        },
+        {
+          "const": "unknown",
+          "description": "A supervisor record with no exit record, and the supervisor is dead or cannot be asked:\na crash, a power loss, another host. Never coerced to success or failure.",
+          "type": "string"
+        }
+      ]
+    },
+    "ParameterEstimate": {
+      "additionalProperties": false,
+      "description": "One parameter's estimate as a result reports it, with the uncertainty its report declares.",
+      "properties": {
+        "chart": {
+          "type": "string"
+        },
+        "estimate": {
+          "format": "double",
+          "type": "number"
+        },
+        "id": {
+          "description": "The parameter id, or the uncertainty report's name of an Omega cell\n(`omega_variance[ETA]`, `omega_covariance[A,B]`).",
+          "type": "string"
+        },
+        "interval": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Interval"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kind": {
+          "description": "`fixed_positive`, `residual_scale`, `omega_variance`, ... as the uncertainty report's\ndescriptor kinds name them; `fixed`, `residual`, `omega_variance`, `omega_covariance`\nfrom the model where there is no report.",
+          "type": "string"
+        },
+        "rse_percent": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "standard_deviation": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "chart",
+        "estimate"
+      ],
+      "type": "object"
+    },
+    "Quadrature": {
+      "additionalProperties": false,
+      "description": "The quadrature declaration of an adaptive Gauss-Hermite objective.",
+      "properties": {
+        "grid_factor": {
+          "type": "string"
+        },
+        "nodes_per_dimension": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "nodes_per_dimension",
+        "grid_factor"
+      ],
+      "type": "object"
+    },
+    "RankingVerdict": {
+      "description": "Whether the compared objectives may enter one ranking.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "verdict": {
+              "const": "commensurate",
+              "type": "string"
+            }
+          },
+          "required": [
+            "verdict"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "reasons": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "verdict": {
+              "const": "incompatible",
+              "type": "string"
+            }
+          },
+          "required": [
+            "verdict",
+            "reasons"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "RunBundleStatus": {
+      "description": "Overall execution and convergence status of a run bundle.",
+      "enum": [
+        "success",
+        "partial",
+        "failed"
+      ],
+      "type": "string"
+    },
+    "Settings": {
+      "additionalProperties": false,
+      "description": "The analysis requests a fit ran under, as recorded in its result and configuration.",
+      "properties": {
+        "conditional_hessian_flag_below": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "covariance_pivot_floor": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "fixed_effect_metric": {
+          "type": "string"
+        },
+        "held": {
+          "type": "boolean"
+        },
+        "latent_coordinates": {
+          "type": "string"
+        },
+        "marginal_approximation": {
+          "type": "string"
+        },
+        "max_iterations": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "numerical_mode": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "marginal_approximation",
+        "latent_coordinates",
+        "fixed_effect_metric",
+        "held",
+        "numerical_mode"
+      ],
+      "type": "object"
+    },
+    "Spectrum": {
+      "additionalProperties": false,
+      "description": "The metric spectrum of the uncertainty report, under its operator and chart.",
+      "properties": {
+        "chart": {
+          "type": "string"
+        },
+        "eigenvalues": {
+          "description": "Ascending, as the report lists them.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "numerical_rank": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "operator": {
+          "type": "string"
+        },
+        "outcome": {
+          "type": "string"
+        },
+        "qualified": {
+          "type": "boolean"
+        },
+        "rank_tolerance": {
+          "description": "The null cutoff: `NULL_EIGENVALUE_RELATIVE_TOLERANCE` of the largest eigenvalue.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "operator",
+        "chart",
+        "eigenvalues",
+        "rank_tolerance",
+        "numerical_rank",
+        "outcome",
+        "qualified"
+      ],
+      "type": "object"
+    },
+    "Standing": {
+      "description": "Why a candidate is, or is not, compared. Every candidate is listed and counted.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "compared",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The attempt or its result failed.",
+          "properties": {
+            "kind": {
+              "const": "failed",
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "reason"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Nothing to compare: not a fit, no result, a payload not present here.",
+          "properties": {
+            "kind": {
+              "const": "indeterminate",
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "reason"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SubjectCandidateTerm": {
+      "additionalProperties": false,
+      "description": "A candidate's term and difference for one subject.",
+      "properties": {
+        "difference": {
+          "description": "Candidate minus reference, where both have a term.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "status": {
+          "$ref": "#/$defs/SubjectStatus"
+        },
+        "term": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "type": "object"
+    },
+    "SubjectDifference": {
+      "additionalProperties": false,
+      "description": "One subject's row of the differences.",
+      "properties": {
+        "candidates": {
+          "additionalProperties": {
+            "$ref": "#/$defs/SubjectCandidateTerm"
+          },
+          "type": "object"
+        },
+        "reference_status": {
+          "$ref": "#/$defs/SubjectStatus"
+        },
+        "reference_term": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "reference_status",
+        "candidates"
+      ],
+      "type": "object"
+    },
+    "SubjectDifferences": {
+      "additionalProperties": false,
+      "description": "Per-subject objective differences, present only where the ranking is commensurate; every\nsubject of the data cut is a row, failed and observation-less ones included.",
+      "properties": {
+        "objective_name": {
+          "type": "string"
+        },
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/SubjectDifference"
+          },
+          "type": "array"
+        },
+        "totals": {
+          "$ref": "#/$defs/SubjectTotals"
+        }
+      },
+      "required": [
+        "objective_name",
+        "rows",
+        "totals"
+      ],
+      "type": "object"
+    },
+    "SubjectStatus": {
+      "description": "A subject's part in a result.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "evaluated",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "error_kind": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "failed",
+              "type": "string"
+            },
+            "stage": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "stage",
+            "error_kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "In the events with no observed, censored or aggregate record, and not evaluated.",
+          "properties": {
+            "kind": {
+              "const": "no_observations",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "In the events, neither evaluated nor failed by the result.",
+          "properties": {
+            "kind": {
+              "const": "not_evaluated",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SubjectTerm": {
+      "additionalProperties": false,
+      "description": "One subject's term of the objective in one result.",
+      "properties": {
+        "status": {
+          "$ref": "#/$defs/SubjectStatus"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "term": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "subject",
+        "status"
+      ],
+      "type": "object"
+    },
+    "SubjectTotals": {
+      "additionalProperties": false,
+      "properties": {
+        "compared": {
+          "description": "Evaluated in the reference and in every compared candidate.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failed_in_any": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subjects": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "without_observations": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "subjects",
+        "compared",
+        "failed_in_any",
+        "without_observations"
+      ],
+      "type": "object"
+    },
+    "UncertaintyVerdict": {
+      "description": "Whether the estimates and their uncertainty are commensurate side by side.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "verdict": {
+              "const": "commensurate",
+              "type": "string"
+            }
+          },
+          "required": [
+            "verdict"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "reasons": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "verdict": {
+              "const": "incompatible",
+              "type": "string"
+            }
+          },
+          "required": [
+            "verdict",
+            "reasons"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A compared result has no uncertainty report.",
+          "properties": {
+            "attempts": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "verdict": {
+              "const": "unavailable",
+              "type": "string"
+            }
+          },
+          "required": [
+            "verdict",
+            "attempts"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.comparison/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "`manifests/comparisons/<id>.json`: a comparison over exact attempts.",
+  "properties": {
+    "agent": {
+      "$ref": "#/$defs/Agent"
+    },
+    "candidates": {
+      "description": "Every candidate named, the reference first.",
+      "items": {
+        "$ref": "#/$defs/Candidate"
+      },
+      "type": "array"
+    },
+    "checks": {
+      "items": {
+        "$ref": "#/$defs/Check"
+      },
+      "type": "array"
+    },
+    "comparison_id": {
+      "description": "`cmp:<64 hex>`, the content id of this manifest without this field.",
+      "type": "string"
+    },
+    "counts": {
+      "$ref": "#/$defs/Counts"
+    },
+    "note": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "ranking": {
+      "$ref": "#/$defs/RankingVerdict"
+    },
+    "recorded_at": {
+      "description": "RFC 3339 UTC.",
+      "type": "string"
+    },
+    "reference": {
+      "description": "The attempt every candidate is compared with.",
+      "type": "string"
+    },
+    "results": {
+      "description": "The compared results, the reference first.",
+      "items": {
+        "$ref": "#/$defs/CandidateResult"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "mantra.comparison/v1alpha1"
+    },
+    "subject_differences": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SubjectDifferences"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "uncertainty": {
+      "$ref": "#/$defs/UncertaintyVerdict"
+    }
+  },
+  "required": [
+    "schema_version",
+    "comparison_id",
+    "reference",
+    "candidates",
+    "counts",
+    "checks",
+    "ranking",
+    "uncertainty",
+    "results",
+    "recorded_at",
+    "agent"
+  ],
+  "title": "MANTRA comparison over exact attempts",
+  "type": "object"
+}

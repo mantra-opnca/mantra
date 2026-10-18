@@ -4,6 +4,8 @@
 //! compare-and-swap on its generation with the writer lock taken on `lock`. Readers take no
 //! lock. Nothing here computes anything scientific.
 
+use crate::comparison::Comparison;
+use crate::decision::Decision;
 use crate::identity::{Digest, IdKind};
 use crate::layout::*;
 use crate::manifests::*;
@@ -107,7 +109,7 @@ fn io(path: &Path, error: std::io::Error) -> StoreError {
     }
 }
 
-/// The condition of one payload, never merged with another: the four states of section 8.
+/// The condition of one payload, never merged with another: the five states of section 8.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "state", rename_all = "snake_case")]
 pub enum PayloadState {
@@ -127,6 +129,11 @@ pub enum PayloadState {
     Withheld {
         reason: String,
     },
+    /// Kept outside the project, at a declared locator; verification here does not read it.
+    External {
+        locator: String,
+        reason: String,
+    },
 }
 
 impl PayloadState {
@@ -137,6 +144,7 @@ impl PayloadState {
             Self::Altered { .. } => "altered",
             Self::Inaccessible { .. } => "inaccessible",
             Self::Withheld { .. } => "withheld",
+            Self::External { .. } => "external",
         }
     }
 }
@@ -148,6 +156,10 @@ pub struct WithheldMarker {
     pub digest: Digest,
     pub reason: String,
     pub recorded_at: String,
+    /// Where the payload is kept when it is external rather than withheld; a marker without
+    /// one is a withheld payload.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub locator: Option<String>,
 }
 
 /// What a manifest write found.
@@ -176,7 +188,7 @@ pub struct PayloadCheck {
 }
 
 /// `mantra project verify`: every manifest parsed and validated, every payload a manifest names
-/// resolved to one of four states, every ref resolved.
+/// resolved to one of five states, every ref resolved.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StoreVerification {
     pub project_id: String,
@@ -202,7 +214,30 @@ const MANIFEST_DIRS: &[(&str, &str)] = &[
     ("analysis", ANALYSES_DIR),
     ("attempt", ATTEMPTS_DIR),
     ("run", RUNS_DIR),
+    ("comparison", COMPARISONS_DIR),
+    ("decision", DECISIONS_DIR),
 ];
+
+/// Every manifest kind with its listing name and directory, for a listing or a verification.
+pub fn manifest_kinds() -> impl Iterator<Item = (&'static str, &'static str, &'static str)> {
+    MANIFEST_DIRS
+        .iter()
+        .map(|(kind, dir)| (*kind, plural(kind), *dir))
+}
+
+/// The directory a ref kind's targets live in.
+fn ref_dir(kind: RefKind) -> &'static str {
+    match kind {
+        RefKind::Revision => REVISIONS_DIR,
+        RefKind::Data => DATA_DIR,
+        RefKind::View => VIEWS_DIR,
+        RefKind::Analysis => ANALYSES_DIR,
+        RefKind::Attempt => ATTEMPTS_DIR,
+        RefKind::Run => RUNS_DIR,
+        RefKind::Comparison => COMPARISONS_DIR,
+        RefKind::Decision => DECISIONS_DIR,
+    }
+}
 
 /// The listing name of a manifest kind.
 fn plural(kind: &str) -> &'static str {
@@ -212,7 +247,10 @@ fn plural(kind: &str) -> &'static str {
         "view" => "views",
         "analysis" => "analyses",
         "attempt" => "attempts",
-        _ => "runs",
+        "run" => "runs",
+        "comparison" => "comparisons",
+        "decision" => "decisions",
+        other => unreachable!("manifest kind {other}"),
     }
 }
 
@@ -243,6 +281,8 @@ impl Store {
             ANALYSES_DIR,
             ATTEMPTS_DIR,
             RUNS_DIR,
+            COMPARISONS_DIR,
+            DECISIONS_DIR,
             JOBS_DIR,
             STEPS_DIR,
         ] {
@@ -377,6 +417,11 @@ impl Store {
             }
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
                 match read_json::<WithheldMarker>(&self.withheld_path(digest)) {
+                    Ok(WithheldMarker {
+                        locator: Some(locator),
+                        reason,
+                        ..
+                    }) => PayloadState::External { locator, reason },
                     Ok(marker) => PayloadState::Withheld {
                         reason: marker.reason,
                     },
@@ -405,10 +450,33 @@ impl Store {
     /// Marks a payload withheld with `reason` and removes its object: what a restricted export
     /// does to a payload it does not ship (Stage 2 writes these; Stage 1 reads them).
     pub fn withhold(&self, digest: &Digest, reason: &str, recorded_at: &str) -> Result<()> {
+        self.mark(digest, reason, recorded_at, None)
+    }
+
+    /// Marks a payload external: kept at `locator` outside the project, not read here. The
+    /// object, if any, is removed, as for a withheld one; the state is distinct.
+    pub fn withhold_external(
+        &self,
+        digest: &Digest,
+        locator: &str,
+        reason: &str,
+        recorded_at: &str,
+    ) -> Result<()> {
+        self.mark(digest, reason, recorded_at, Some(locator.to_string()))
+    }
+
+    fn mark(
+        &self,
+        digest: &Digest,
+        reason: &str,
+        recorded_at: &str,
+        locator: Option<String>,
+    ) -> Result<()> {
         let marker = WithheldMarker {
             digest: digest.clone(),
             reason: reason.to_string(),
             recorded_at: recorded_at.to_string(),
+            locator,
         };
         let path = self.withheld_path(digest);
         write_json_atomically(&path, &marker).map_err(|e| io(&path, e))?;
@@ -445,6 +513,13 @@ impl Store {
             error: e.to_string(),
         })?;
         bytes.push(b'\n');
+        self.write_manifest_bytes(dir, id, &bytes)
+    }
+
+    /// Writes a manifest's exact bytes under its id, by the same rule: an import carries a
+    /// manifest's bytes as they were, so a merge into a store that holds it finds it identical.
+    pub fn write_manifest_bytes(&self, dir: &str, id: &str, bytes: &[u8]) -> Result<ManifestWrite> {
+        let path = self.manifest_file(dir, id);
         if path.exists() {
             let existing = fs::read(&path).map_err(|e| io(&path, e))?;
             return if existing == bytes {
@@ -453,7 +528,7 @@ impl Store {
                 Err(StoreError::Conflict { path })
             };
         }
-        write_file_atomically(&path, &bytes).map_err(|e| io(&path, e))?;
+        write_file_atomically(&path, bytes).map_err(|e| io(&path, e))?;
         Ok(ManifestWrite::Written)
     }
 
@@ -594,6 +669,49 @@ impl Store {
         }
     }
 
+    /// Records a comparison; every candidate it names must be an attempt of this store.
+    pub fn record_comparison(&self, comparison: &Comparison) -> Result<ManifestWrite> {
+        comparison.validate().map_err(StoreError::Invalid)?;
+        for candidate in &comparison.candidates {
+            if !self.manifest_exists(ATTEMPTS_DIR, &candidate.attempt_id) {
+                return Err(StoreError::NotFound {
+                    kind: "attempt",
+                    id: candidate.attempt_id.clone(),
+                });
+            }
+        }
+        self.write_manifest(COMPARISONS_DIR, &comparison.comparison_id, comparison)
+    }
+
+    /// Records a decision; its comparison and any decision it supersedes must be here. Nothing
+    /// else is written and nothing is removed.
+    pub fn record_decision(&self, decision: &Decision) -> Result<ManifestWrite> {
+        decision.validate().map_err(StoreError::Invalid)?;
+        if !self.manifest_exists(COMPARISONS_DIR, &decision.comparison) {
+            return Err(StoreError::NotFound {
+                kind: "comparison",
+                id: decision.comparison.clone(),
+            });
+        }
+        if let Some(earlier) = &decision.supersedes {
+            if !self.manifest_exists(DECISIONS_DIR, earlier) {
+                return Err(StoreError::NotFound {
+                    kind: "decision",
+                    id: earlier.clone(),
+                });
+            }
+        }
+        self.write_manifest(DECISIONS_DIR, &decision.decision_id, decision)
+    }
+
+    pub fn comparison(&self, id: &str) -> Result<Comparison> {
+        self.read_manifest(COMPARISONS_DIR, id)
+    }
+
+    pub fn decision(&self, id: &str) -> Result<Decision> {
+        self.read_manifest(DECISIONS_DIR, id)
+    }
+
     pub fn revision(&self, id: &str) -> Result<ModelRevision> {
         self.read_manifest(REVISIONS_DIR, id)
     }
@@ -625,6 +743,8 @@ impl Store {
             Some("data") => DATA_DIR,
             Some("view") => VIEWS_DIR,
             Some("an") => ANALYSES_DIR,
+            Some("cmp") => COMPARISONS_DIR,
+            Some("dec") => DECISIONS_DIR,
             _ if id.starts_with("run-") => RUNS_DIR,
             _ => ATTEMPTS_DIR,
         };
@@ -699,15 +819,7 @@ impl Store {
                         "ref name `{name}` is empty or holds a colon"
                     )));
                 }
-                let dir = match target.kind {
-                    RefKind::Revision => REVISIONS_DIR,
-                    RefKind::Data => DATA_DIR,
-                    RefKind::View => VIEWS_DIR,
-                    RefKind::Analysis => ANALYSES_DIR,
-                    RefKind::Attempt => ATTEMPTS_DIR,
-                    RefKind::Run => RUNS_DIR,
-                };
-                if !self.manifest_exists(dir, &target.id) {
+                if !self.manifest_exists(ref_dir(target.kind), &target.id) {
                     return Err(StoreError::Invalid(format!(
                         "ref `{name}` names {}, which is not in the project",
                         target.id
@@ -784,7 +896,7 @@ impl Store {
                     "attempt" => read_json::<Attempt>(&path)
                         .map_err(|e| e.to_string())
                         .and_then(|m| m.validate()),
-                    _ => read_json::<RunRecord>(&path)
+                    "run" => read_json::<RunRecord>(&path)
                         .map_err(|e| e.to_string())
                         .and_then(|m| {
                             m.validate()?;
@@ -793,6 +905,40 @@ impl Store {
                             }
                             Ok(())
                         }),
+                    "comparison" => read_json::<Comparison>(&path)
+                        .map_err(|e| e.to_string())
+                        .and_then(|m| {
+                            m.validate()?;
+                            for candidate in &m.candidates {
+                                if !self.manifest_exists(ATTEMPTS_DIR, &candidate.attempt_id) {
+                                    return Err(format!(
+                                        "candidate {} is not an attempt of the project",
+                                        candidate.attempt_id
+                                    ));
+                                }
+                            }
+                            Ok(())
+                        }),
+                    "decision" => read_json::<Decision>(&path)
+                        .map_err(|e| e.to_string())
+                        .and_then(|m| {
+                            m.validate()?;
+                            if !self.manifest_exists(COMPARISONS_DIR, &m.comparison) {
+                                return Err(format!(
+                                    "comparison {} is not in the project",
+                                    m.comparison
+                                ));
+                            }
+                            if let Some(earlier) = &m.supersedes {
+                                if !self.manifest_exists(DECISIONS_DIR, earlier) {
+                                    return Err(format!(
+                                        "superseded decision {earlier} is not in the project"
+                                    ));
+                                }
+                            }
+                            Ok(())
+                        }),
+                    other => unreachable!("manifest kind {other}"),
                 };
                 if let Err(error) = outcome {
                     errors.push(error);
@@ -816,17 +962,7 @@ impl Store {
         let dangling_refs: Vec<String> = refs
             .refs
             .iter()
-            .filter(|(_, target)| {
-                let dir = match target.kind {
-                    RefKind::Revision => REVISIONS_DIR,
-                    RefKind::Data => DATA_DIR,
-                    RefKind::View => VIEWS_DIR,
-                    RefKind::Analysis => ANALYSES_DIR,
-                    RefKind::Attempt => ATTEMPTS_DIR,
-                    RefKind::Run => RUNS_DIR,
-                };
-                !self.manifest_exists(dir, &target.id)
-            })
+            .filter(|(_, target)| !self.manifest_exists(ref_dir(target.kind), &target.id))
             .map(|(name, _)| name.clone())
             .collect();
         for payload in &payloads {
@@ -834,6 +970,8 @@ impl Store {
                 .entry(format!("payloads_{}", payload.state.word()))
                 .or_default() += 1;
         }
+        // A withheld or external payload is a declared absence, counted by its own word; the
+        // project is still not whole here, so it does not verify as one that is.
         let valid = manifests.iter().all(|m| m.errors.is_empty())
             && payloads
                 .iter()
@@ -858,6 +996,8 @@ pub fn id_from_file_stem(dir: &str, stem: &str) -> String {
         DATA_DIR => Some(IdKind::Data.prefix()),
         VIEWS_DIR => Some(IdKind::View.prefix()),
         ANALYSES_DIR => Some(IdKind::Analysis.prefix()),
+        COMPARISONS_DIR => Some(IdKind::Comparison.prefix()),
+        DECISIONS_DIR => Some(IdKind::Decision.prefix()),
         _ => None,
     };
     match prefix {

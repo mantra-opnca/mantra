@@ -1,0 +1,209 @@
+{
+  "$defs": {
+    "JobState": {
+      "description": "The execution state. It is never the scientific status: a `completed` job's result still\nsays whether its fit converged, and a `partial` one still holds every captured failure.",
+      "oneOf": [
+        {
+          "const": "submitted",
+          "description": "`request.json` only: the supervisor has not started the command.",
+          "type": "string"
+        },
+        {
+          "const": "running",
+          "description": "The supervisor record is present, no exit record, and the supervisor is alive.",
+          "type": "string"
+        },
+        {
+          "const": "cancelling",
+          "description": "Running, with a cancellation requested that has not yet ended the command.",
+          "type": "string"
+        },
+        {
+          "const": "completed",
+          "description": "Exit 0 and the live feed ended in `run_completed`.",
+          "type": "string"
+        },
+        {
+          "const": "partial",
+          "description": "Exit 0 and the live feed ended in `run_partial`: the result records captured failures.",
+          "type": "string"
+        },
+        {
+          "const": "failed",
+          "description": "A non-zero exit, a signal that was not a cancellation, or a feed that ended in\n`run_failed`.",
+          "type": "string"
+        },
+        {
+          "const": "cancelled",
+          "description": "Ended after a cancellation request.",
+          "type": "string"
+        },
+        {
+          "const": "unknown",
+          "description": "A supervisor record with no exit record, and the supervisor is dead or cannot be asked:\na crash, a power loss, another host. Never coerced to success or failure.",
+          "type": "string"
+        }
+      ]
+    },
+    "RunBundleStatus": {
+      "description": "Overall execution and convergence status of a run bundle.",
+      "enum": [
+        "success",
+        "partial",
+        "failed"
+      ],
+      "type": "string"
+    },
+    "RunObjective": {
+      "additionalProperties": false,
+      "description": "What a fit's result reports, read from its `fit_estimates` artifact where it is present.",
+      "properties": {
+        "converged": {
+          "type": "boolean"
+        },
+        "objective": {
+          "format": "double",
+          "type": "number"
+        },
+        "objective_name": {
+          "type": "string"
+        },
+        "stopped_at_noise_floor": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "objective_name",
+        "objective",
+        "converged",
+        "stopped_at_noise_floor"
+      ],
+      "type": "object"
+    },
+    "RunRow": {
+      "additionalProperties": false,
+      "properties": {
+        "analysis_id": {
+          "type": "string"
+        },
+        "attempt_id": {
+          "type": "string"
+        },
+        "attempt_names": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "command": {
+          "type": "string"
+        },
+        "execution_state": {
+          "$ref": "#/$defs/JobState"
+        },
+        "failures_count": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "fingerprint": {
+          "type": "string"
+        },
+        "result": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RunObjective"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Present for a fit whose estimates are present and parse; absent otherwise, with the\nreason in `result_note`."
+        },
+        "result_note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "revision_id": {
+          "type": "string"
+        },
+        "revision_names": {
+          "description": "The names that point at the revision, sorted.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "run_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "scientific_status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RunBundleStatus"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "view_id": {
+          "type": "string"
+        },
+        "view_names": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "warnings_count": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "attempt_id",
+        "analysis_id",
+        "fingerprint",
+        "command",
+        "revision_id",
+        "view_id",
+        "execution_state",
+        "warnings_count",
+        "failures_count"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.run-table/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "`mantra project runs`.",
+  "properties": {
+    "project_id": {
+      "type": "string"
+    },
+    "rows": {
+      "items": {
+        "$ref": "#/$defs/RunRow"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "mantra.run-table/v1alpha1"
+    }
+  },
+  "required": [
+    "schema_version",
+    "project_id",
+    "rows"
+  ],
+  "title": "MANTRA run table",
+  "type": "object"
+}

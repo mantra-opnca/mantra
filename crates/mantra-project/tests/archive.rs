@@ -1,0 +1,471 @@
+//! The run table and the project archive (issue #290): a table whose bytes are a function of
+//! the store; an archive that moves to a clean root, imports, verifies and materializes a run
+//! the standalone verifier accepts; a restricted archive whose withheld and external payloads
+//! are reported by their own words and whose unavailable operations are named.
+
+use mantra_interop::bundle::verify_run_bundle;
+use mantra_jobs::{JobId, JobState};
+use mantra_project::archive::{export_archive, import_archive, read_archive, PayloadDisposition};
+use mantra_project::fixtures::{EVENTS_INPUT, GOLDEN_BUNDLE, MODEL_INPUT};
+use mantra_project::provenance::{Capture, Derivation};
+use mantra_project::*;
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+fn scratch(label: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("mantra-archive-{label}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn recorder() -> Recorder {
+    Recorder {
+        agent: Agent {
+            frontend: "test".into(),
+            user: None,
+        },
+        recorded_at: "2026-10-18T13:00:00Z".into(),
+    }
+}
+
+fn init(dir: &Path, project_id: &str) -> Store {
+    Store::init(
+        dir,
+        Project {
+            schema_version: PROJECT_SCHEMA.into(),
+            project_id: project_id.into(),
+            name: "archive-test".into(),
+            created_at: "2026-10-18T13:00:00Z".into(),
+            layout_version: layout::LAYOUT_VERSION,
+            store: StoreDeclaration::Local,
+        },
+    )
+    .unwrap()
+}
+
+/// A project with a root revision and data of its own, a fit analysis, the golden bundle as a
+/// completed attempt, a failed attempt of the analysis, and names.
+fn populated(dir: &Path) -> Store {
+    let store = init(dir, "proj-20261018-130000-0001");
+    let revision = register_model(
+        &store,
+        &fs::read(root().join(MODEL_INPUT)).unwrap(),
+        Derivation::Created,
+        Capture::Recorded,
+        None,
+        &recorder(),
+    )
+    .unwrap();
+    let data = register_data(
+        &store,
+        &fs::read(root().join(EVENTS_INPUT)).unwrap(),
+        DataKind::CanonicalEvents,
+        None,
+        &recorder(),
+    )
+    .unwrap();
+    let view = register_whole_view(&store, &data).unwrap();
+    let analysis = record_analysis(
+        &store,
+        &AnalysisInputs {
+            command: "fit".into(),
+            revision: &revision,
+            view: &view,
+            requests: BTreeMap::new(),
+            runtime_policy: serde_json::to_vec_pretty(&mantra_model::RuntimePolicy::default())
+                .unwrap(),
+            arguments: vec!["--max-iterations".into(), "2".into()],
+            engine_version: "test".into(),
+            events_schema_version: data.events.as_ref().unwrap().schema_version.clone(),
+        },
+    )
+    .unwrap();
+    let ingested = ingest_bundle(
+        &store,
+        &root().join(GOLDEN_BUNDLE),
+        &JobId::parse("import-20261018-130000-0001").unwrap(),
+        &recorder(),
+    )
+    .unwrap();
+    store
+        .record_attempt(&Attempt {
+            schema_version: ATTEMPT_SCHEMA.into(),
+            attempt_id: "fit-20261018-130000-0002".into(),
+            analysis_id: analysis.analysis_id.clone(),
+            fingerprint: analysis.fingerprint.clone(),
+            job: None,
+            execution: ExecutionRecord {
+                state: JobState::Failed,
+                started_at: Some("2026-10-18T13:00:00Z".into()),
+                ended_at: Some("2026-10-18T13:01:00Z".into()),
+                exit: None,
+            },
+            environment: ingested.run.environment.clone(),
+            runtime: RuntimeRecord::default(),
+            scientific_status: None,
+            warnings_count: 0,
+            failures_count: 0,
+            run_id: None,
+            reused_from: None,
+        })
+        .unwrap();
+    store
+        .set_ref(
+            "base",
+            RefTarget {
+                kind: RefKind::Revision,
+                id: revision.revision_id.clone(),
+            },
+        )
+        .unwrap();
+    store
+        .set_ref(
+            "golden",
+            RefTarget {
+                kind: RefKind::Attempt,
+                id: ingested.attempt.attempt_id.clone(),
+            },
+        )
+        .unwrap();
+    store
+}
+
+#[test]
+fn the_run_table_is_a_function_of_the_store_with_every_attempt_a_row() {
+    let dir = scratch("run-table");
+    let store = populated(&dir);
+    let table = run_table(&store).unwrap();
+    assert_eq!(table.schema_version, RUN_TABLE_SCHEMA);
+    assert_eq!(table.rows.len(), 2);
+    // Sorted by attempt id: `fit-...` before `import-...`.
+    assert_eq!(table.rows[0].attempt_id, "fit-20261018-130000-0002");
+    assert_eq!(table.rows[0].execution_state, JobState::Failed);
+    assert!(table.rows[0].result.is_none());
+    assert_eq!(
+        table.rows[0].result_note.as_deref(),
+        Some("no result was recorded")
+    );
+    assert_eq!(table.rows[0].revision_names, vec!["base".to_string()]);
+    let golden = &table.rows[1];
+    assert_eq!(golden.attempt_names, vec!["golden".to_string()]);
+    assert_eq!(golden.command, "fit");
+    let result = golden.result.as_ref().unwrap();
+    assert_eq!(result.objective_name, "LaplaceContinuous");
+    assert!(result.converged);
+    let fit: mantra_fit::FitResult = serde_json::from_slice(
+        &fs::read(root().join(GOLDEN_BUNDLE).join("estimates.json")).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(result.objective, fit.objective);
+    // Two readings are the same bytes; a renamed ref changes the names and nothing else.
+    let again = serde_json::to_vec(&run_table(&store).unwrap()).unwrap();
+    assert_eq!(again, serde_json::to_vec(&table).unwrap());
+    store
+        .update_refs(None, |refs| {
+            refs.remove("golden");
+        })
+        .unwrap();
+    let renamed = run_table(&store).unwrap();
+    assert!(renamed.rows[1].attempt_names.is_empty());
+    assert_eq!(renamed.rows[1].fingerprint, golden.fingerprint);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn an_archive_moves_to_a_clean_root_imports_verifies_and_materializes() {
+    let dir = scratch("whole");
+    let store = populated(&dir);
+    let archive = dir.join("export");
+    let manifest =
+        export_archive(&store, &archive, &ExportOptions::default(), &recorder()).unwrap();
+    assert_eq!(manifest.schema_version, PROJECT_ARCHIVE_SCHEMA);
+    assert!(manifest
+        .payloads
+        .iter()
+        .all(|p| p.disposition == PayloadDisposition::Included));
+    assert!(manifest.operations_unavailable.is_empty());
+    assert_eq!(manifest.manifests["attempts"].len(), 2);
+    assert_eq!(manifest.manifests["runs"].len(), 1);
+    // Each payload once: the archive's objects are the distinct digests the manifests name.
+    let objects = count_files(&archive.join("objects/sha256"));
+    assert_eq!(objects, manifest.payloads.len());
+    assert!(!archive.join("jobs").exists() && !archive.join("lock").exists());
+    // An export into a directory that exists is refused.
+    let error = export_archive(&store, &archive, &ExportOptions::default(), &recorder())
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("exists"), "{error}");
+
+    let base = store.resolve("base").unwrap();
+    // Move it: a clean root, nothing of the source store reachable.
+    let moved_root = scratch("whole-moved");
+    let moved = moved_root.join("received");
+    fs::rename(&archive, &moved).unwrap();
+    let _ = fs::remove_dir_all(&dir);
+    assert_eq!(read_archive(&moved).unwrap(), manifest);
+    let into = moved_root.join("project");
+    let (imported, verification) = import_archive(&moved, &into).unwrap();
+    assert!(verification.valid, "{verification:?}");
+    assert_eq!(verification.counts["attempts"], 2);
+    assert_eq!(
+        verification.counts["payloads_present"],
+        manifest.payloads.len() as u64
+    );
+    assert_eq!(imported.project().project_id, "proj-20261018-130000-0001");
+    assert_eq!(imported.resolve("base").unwrap(), base);
+    // The run table of the imported project is the source's.
+    let table = run_table(&imported).unwrap();
+    assert_eq!(table.rows.len(), 2);
+    assert!(table.rows[1].result.is_some());
+    // The run materializes and the standalone verifier accepts it.
+    let run_id = imported
+        .attempt("import-20261018-130000-0001")
+        .unwrap()
+        .run_id
+        .unwrap();
+    let bundle = moved_root.join("bundle");
+    materialize_run(&imported, &run_id, &bundle).unwrap();
+    let report = verify_run_bundle(&bundle).unwrap();
+    assert!(report.valid, "{:?}", report.errors);
+    // Importing again merges: every manifest identical, nothing doubled.
+    let (_, again) = import_archive(&moved, &into).unwrap();
+    assert!(again.valid);
+    assert_eq!(again.counts["attempts"], 2);
+    // An altered payload in the archive is refused by name, not published under its name.
+    let altered_root = scratch("whole-altered");
+    let altered = altered_root.join("archive");
+    copy_dir(&moved, &altered);
+    let victim = manifest.payloads[0].digest.object_path();
+    let path = altered.join("objects").join(&victim);
+    let mut permissions = fs::metadata(&path).unwrap().permissions();
+    #[allow(clippy::permissions_set_readonly_false)]
+    permissions.set_readonly(false);
+    fs::set_permissions(&path, permissions).unwrap();
+    fs::write(&path, b"tampered").unwrap();
+    let error = import_archive(&altered, &altered_root.join("project"))
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("is altered"), "{error}");
+    let _ = fs::remove_dir_all(&moved_root);
+    let _ = fs::remove_dir_all(&altered_root);
+}
+
+#[test]
+fn a_restricted_archive_declares_withheld_and_external_payloads_and_what_they_stop() {
+    let dir = scratch("restricted");
+    let store = populated(&dir);
+    let run = store
+        .run(
+            &store
+                .attempt("import-20261018-130000-0001")
+                .unwrap()
+                .run_id
+                .unwrap(),
+        )
+        .unwrap();
+    let estimates = run
+        .artifacts
+        .iter()
+        .find(|a| a.kind == "fit_estimates")
+        .unwrap()
+        .digest
+        .clone();
+    let mut external = BTreeMap::new();
+    external.insert(
+        estimates.hex.clone(),
+        "s3://trial-archive/estimates".to_string(),
+    );
+    let archive = dir.join("restricted");
+    let manifest = export_archive(
+        &store,
+        &archive,
+        &ExportOptions {
+            withhold_data: true,
+            external,
+        },
+        &recorder(),
+    )
+    .unwrap();
+    // Both events payloads (the project's own and the bundle's) are withheld; the estimates are
+    // external; everything else is included.
+    let withheld: Vec<&str> = manifest
+        .payloads
+        .iter()
+        .filter(|p| matches!(p.disposition, PayloadDisposition::Withheld { .. }))
+        .map(|p| p.digest.hex.as_str())
+        .collect();
+    assert_eq!(withheld.len(), 2, "{manifest:?}");
+    assert!(withheld.contains(&run.events.digest.hex.as_str()));
+    assert_eq!(
+        manifest.payload(&estimates.hex).unwrap().disposition,
+        PayloadDisposition::External {
+            locator: "s3://trial-archive/estimates".into(),
+            reason: "declared external at export".into()
+        }
+    );
+    assert!(!archive
+        .join("objects")
+        .join(run.events.digest.object_path())
+        .exists());
+    assert!(archive
+        .join("objects/withheld")
+        .join(format!("{}.json", run.events.digest.hex))
+        .exists());
+    // What the archive cannot do, by name.
+    let unavailable = manifest.operations_unavailable.join("\n");
+    assert!(
+        unavailable.contains(&format!("materialize run {}", run.run_id))
+            && unavailable.contains("is withheld")
+            && unavailable.contains("is external"),
+        "{unavailable}"
+    );
+    assert!(
+        unavailable.contains("compare attempt import-20261018-130000-0001"),
+        "{unavailable}"
+    );
+    assert!(
+        unavailable.contains("submit a step on view"),
+        "{unavailable}"
+    );
+    // A locator for a payload no manifest names is refused.
+    let mut stray = BTreeMap::new();
+    stray.insert("0".repeat(64), "nowhere".to_string());
+    let error = export_archive(
+        &store,
+        &dir.join("stray"),
+        &ExportOptions {
+            withhold_data: false,
+            external: stray,
+        },
+        &recorder(),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("no manifest names payload"), "{error}");
+
+    // Imported on a clean root: the states are reported by their own words, the project is not
+    // whole, and the operations refuse by the state's name. The table is still complete.
+    let moved_root = scratch("restricted-moved");
+    let moved = moved_root.join("archive");
+    fs::rename(&archive, &moved).unwrap();
+    let (imported, verification) = import_archive(&moved, &moved_root.join("project")).unwrap();
+    assert!(!verification.valid);
+    assert!(verification.manifests.iter().all(|m| m.errors.is_empty()));
+    assert_eq!(verification.counts["payloads_withheld"], 2);
+    assert_eq!(verification.counts["payloads_external"], 1);
+    assert!(!verification.counts.contains_key("payloads_missing"));
+    assert_eq!(
+        imported.payload_state(&estimates),
+        PayloadState::External {
+            locator: "s3://trial-archive/estimates".into(),
+            reason: "declared external at export".into()
+        }
+    );
+    assert_eq!(
+        imported.payload_state(&run.events.digest).word(),
+        "withheld"
+    );
+    let error = materialize_run(&imported, &run.run_id, &moved_root.join("bundle"))
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("is withheld") || error.contains("is external"),
+        "{error}"
+    );
+    let error = compare(
+        &imported,
+        "import-20261018-130000-0001",
+        &["fit-20261018-130000-0002".into()],
+        None,
+        &recorder(),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(
+        error.contains("cannot be compared") && error.contains("is external"),
+        "{error}"
+    );
+    let table = run_table(&imported).unwrap();
+    assert_eq!(table.rows.len(), 2);
+    assert!(table.rows[1].result.is_none());
+    assert!(
+        table.rows[1]
+            .result_note
+            .as_deref()
+            .unwrap()
+            .contains("is external"),
+        "{:?}",
+        table.rows[1].result_note
+    );
+    // Re-exporting the restricted project carries the states; nothing becomes "missing".
+    let again = export_archive(
+        &imported,
+        &moved_root.join("again"),
+        &ExportOptions::default(),
+        &recorder(),
+    )
+    .unwrap();
+    assert_eq!(
+        again.payload(&estimates.hex).unwrap().disposition.word(),
+        "external"
+    );
+    assert_eq!(
+        again
+            .payloads
+            .iter()
+            .filter(|p| p.disposition.word() == "withheld")
+            .count(),
+        2
+    );
+    // A merge into a store that holds the bytes keeps them: the import never withholds what is
+    // present.
+    let whole_root = scratch("restricted-into-whole");
+    let whole = whole_root.join("project");
+    copy_dir(&dir, &whole);
+    let (merged, verification) = import_archive(&moved, &whole).unwrap();
+    assert!(verification.valid, "{verification:?}");
+    assert_eq!(merged.payload_state(&estimates), PayloadState::Present);
+    // A different project is refused.
+    let other_root = scratch("restricted-other");
+    init(&other_root.join("other"), "proj-20261018-130000-0009");
+    let error = import_archive(&moved, &other_root.join("other"))
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("holds project"), "{error}");
+    let _ = fs::remove_dir_all(&dir);
+    let _ = fs::remove_dir_all(&moved_root);
+    let _ = fs::remove_dir_all(&whole_root);
+    let _ = fs::remove_dir_all(&other_root);
+}
+
+fn count_files(dir: &Path) -> usize {
+    let mut count = 0;
+    for entry in fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            count += count_files(&path);
+        } else {
+            count += 1;
+        }
+    }
+    count
+}
+
+fn copy_dir(from: &Path, to: &Path) {
+    fs::create_dir_all(to).unwrap();
+    for entry in fs::read_dir(from).unwrap() {
+        let entry = entry.unwrap();
+        let target = to.join(entry.file_name());
+        if entry.path().is_dir() {
+            copy_dir(&entry.path(), &target);
+        } else {
+            fs::copy(entry.path(), target).unwrap();
+        }
+    }
+}

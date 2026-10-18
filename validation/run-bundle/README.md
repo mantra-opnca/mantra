@@ -72,6 +72,12 @@ A reference golden run bundle is preserved under [`golden_bundle/`](golden_bundl
 | [`golden_bundle/parameter-uncertainty.json`](golden_bundle/parameter-uncertainty.json) | `parameter_uncertainty_report` | Parameter uncertainty report for that request. |
 <!-- golden-bundle:end -->
 
+`golden_bundle_b/` (issue #290) is the same fit stopped at five iterations (`--max-iterations 5`): a
+second real attempt on the same data cut that did not converge, whose uncertainty report is
+therefore not qualified, and whose bundle id differs. The committed project store
+(`validation/project/fixtures/store`) ingests it beside the golden bundle as the candidate of its
+comparison fixture; it is produced and verified by the same two lines of `just validation`.
+
 `golden_bundle/` is an unheld run with uncertainty requested, so it carries the two uncertainty artifacts but none of the other conditional ones. For a
 worked example of the `held-request.json` artifact — its manifest entry, its agreement with
 `estimates.json`'s own `held` field, `mantra verify-bundle` passing, and reproducing the held fit

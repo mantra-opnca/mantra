@@ -1749,6 +1749,20 @@
    "command": "python3 validation/scripts/information_metrics.py .",
    "seconds": 5.0,
    "after": []
+  },
+  {
+   "command": "./target/release/mantra fit validation/basic/fixtures/simple_initial.model.json validation/basic/fixtures/simple_population.events.json --max-iterations 5 --overwrite --bundle validation/run-bundle/golden_bundle_b",
+   "seconds": 0.1,
+   "after": [
+    176
+   ]
+  },
+  {
+   "command": "./target/release/mantra verify-bundle validation/run-bundle/golden_bundle_b",
+   "seconds": 0.0,
+   "after": [
+    272
+   ]
   }
  ],
  "epilogue": [

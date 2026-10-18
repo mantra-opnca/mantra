@@ -25,12 +25,21 @@ pub const EVENTS_INPUT: &str = "fixtures/one_compartment_oral.events.json";
 pub const GOLDEN_MANIFEST: &str = "validation/run-bundle/golden_bundle/manifest.json";
 /// Where the fixtures live.
 pub const FIXTURES_DIR: &str = "validation/project/fixtures";
-/// The committed Stage 1 store (`stage1_store`): a project the CLI, R and the tests open.
+/// The committed store (`store_fixture`): a project the CLI, R and the tests open.
 pub const STORE_FIXTURE: &str = "validation/project/fixtures/store";
 /// The golden bundle the store fixture ingests.
 pub const GOLDEN_BUNDLE: &str = "validation/run-bundle/golden_bundle";
+/// The same fit stopped at five iterations (issue #290): a second attempt on the same data cut
+/// that did not converge and whose uncertainty report is not qualified.
+pub const GOLDEN_BUNDLE_B: &str = "validation/run-bundle/golden_bundle_b";
+/// A surface exploration on the same model and data: an attempt that is not a fit, so a
+/// comparison lists it as indeterminate and counts it.
+pub const EXPLORE_BUNDLE: &str = "validation/explore/reports/cl_profile.bundle";
 /// The attempt id the store fixture's ingested bundle takes.
 pub const STORE_IMPORT_ATTEMPT: &str = "import-20261017-120000-0001";
+/// The attempt ids of the second fit and the exploration.
+pub const STORE_IMPORT_ATTEMPT_B: &str = "import-20261017-120000-0002";
+pub const STORE_IMPORT_ATTEMPT_EXPLORE: &str = "import-20261017-120000-0003";
 /// The project id of the store fixture.
 pub const STORE_PROJECT_ID: &str = "proj-20261017-120000-1a2b";
 
@@ -489,11 +498,16 @@ pub fn stage0_fixtures(root: &Path) -> Result<Vec<(String, serde_json::Value)>, 
     ])
 }
 
-/// Builds the Stage 1 store fixture at `target` from the committed inputs under `root`, with
-/// fixed times, so the tree is the same on every run: a root revision of the oral model, its
-/// events as a data artifact and whole view, a `fit` analysis of the two, two names, a step
-/// directory, and the golden bundle ingested as a completed attempt. `target` is removed first.
-pub fn stage1_store(root: &Path, target: &Path) -> Result<(), String> {
+/// Builds the store fixture at `target` from the committed inputs under `root`, with fixed
+/// times, so the tree is the same on every run: a root revision of the oral model, its events
+/// as a data artifact and whole view, a `fit` analysis of the two, names, a step directory,
+/// the golden bundle ingested as a completed attempt (Stage 1), and (Stage 2, issue #290) the
+/// five-iteration bundle and the exploration ingested as two more attempts, one comparison of
+/// the three with the golden fit as reference, and one decision selecting it. `target` is
+/// removed first.
+pub fn store_fixture(root: &Path, target: &Path) -> Result<(), String> {
+    use crate::comparison::compare;
+    use crate::decision::{decide, DecisionInput, Exclusion, Outcome};
     use crate::register::{
         ingest_bundle, record_analysis, register_data, register_model, register_whole_view,
         AnalysisInputs, Recorder,
@@ -612,9 +626,134 @@ pub fn stage1_store(root: &Path, target: &Path) -> Result<(), String> {
         &recorder,
     )
     .map_err(|e| e.to_string())?;
+    store
+        .set_ref(
+            "golden",
+            RefTarget {
+                kind: RefKind::Attempt,
+                id: STORE_IMPORT_ATTEMPT.into(),
+            },
+        )
+        .map_err(|e| e.to_string())?;
+    // Stage 2: two more attempts, a comparison and a decision.
+    ingest_bundle(
+        &store,
+        &root.join(GOLDEN_BUNDLE_B),
+        &JobId::parse(STORE_IMPORT_ATTEMPT_B)?,
+        &recorder,
+    )
+    .map_err(|e| e.to_string())?;
+    ingest_bundle(
+        &store,
+        &root.join(EXPLORE_BUNDLE),
+        &JobId::parse(STORE_IMPORT_ATTEMPT_EXPLORE)?,
+        &recorder,
+    )
+    .map_err(|e| e.to_string())?;
+    let comparison = compare(
+        &store,
+        STORE_IMPORT_ATTEMPT,
+        &[
+            STORE_IMPORT_ATTEMPT_B.to_string(),
+            STORE_IMPORT_ATTEMPT_EXPLORE.to_string(),
+        ],
+        Some("the converged fit against the one stopped at five iterations".into()),
+        &recorder,
+    )
+    .map_err(|e| e.to_string())?;
+    store
+        .record_comparison(&comparison)
+        .map_err(|e| e.to_string())?;
+    store
+        .set_ref(
+            "compared",
+            RefTarget {
+                kind: RefKind::Comparison,
+                id: comparison.comparison_id.clone(),
+            },
+        )
+        .map_err(|e| e.to_string())?;
+    let decision = decide(
+        &store,
+        DecisionInput {
+            comparison: comparison.comparison_id.clone(),
+            exclusions: vec![Exclusion {
+                attempt_id: STORE_IMPORT_ATTEMPT_EXPLORE.into(),
+                reason: "a surface exploration, not a fit".into(),
+            }],
+            criteria: vec![
+                "converged under the declared stopping rule".into(),
+                "uncertainty report qualified".into(),
+            ],
+            outcome: Outcome::Selected {
+                attempt_id: STORE_IMPORT_ATTEMPT.into(),
+            },
+            rationale: "the converged fit; the five-iteration attempt stopped short and its \
+                        uncertainty is not qualified"
+                .into(),
+            supersedes: None,
+        },
+        &recorder,
+    )
+    .map_err(|e| e.to_string())?;
+    store
+        .record_decision(&decision)
+        .map_err(|e| e.to_string())?;
+    store
+        .set_ref(
+            "selected-for-report",
+            RefTarget {
+                kind: RefKind::Decision,
+                id: decision.decision_id.clone(),
+            },
+        )
+        .map_err(|e| e.to_string())?;
     // The writer lock is a runtime file, not part of the fixture.
     let _ = std::fs::remove_file(target.join(crate::layout::LOCK_FILE));
     Ok(())
+}
+
+/// The Stage 2 fixtures (issue #290), read from a store `store_fixture` built: the comparison
+/// and the decision as recorded, the run table, and the archive manifest of a whole export.
+pub fn stage2_fixtures(store: &Path) -> Result<Vec<(String, serde_json::Value)>, String> {
+    use crate::archive::{export_archive, ExportOptions};
+    use crate::register::Recorder;
+    use crate::run_table::run_table;
+    use crate::store::Store;
+    let store = Store::open(store).map_err(|e| e.to_string())?;
+    let comparison = store
+        .comparison(&store.resolve("compared").map_err(|e| e.to_string())?)
+        .map_err(|e| e.to_string())?;
+    let decision = store
+        .decision(
+            &store
+                .resolve("selected-for-report")
+                .map_err(|e| e.to_string())?,
+        )
+        .map_err(|e| e.to_string())?;
+    let table = run_table(&store).map_err(|e| e.to_string())?;
+    let scratch = std::env::temp_dir().join(format!(
+        "mantra-project-archive-fixture-{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&scratch);
+    let archive = export_archive(
+        &store,
+        &scratch,
+        &ExportOptions::default(),
+        &Recorder {
+            agent: agent(),
+            recorded_at: RECORDED_AT.into(),
+        },
+    )
+    .map_err(|e| e.to_string())?;
+    let _ = std::fs::remove_dir_all(&scratch);
+    Ok(vec![
+        ("comparison.json".into(), value(&comparison)),
+        ("decision.json".into(), value(&decision)),
+        ("run_table.json".into(), value(&table)),
+        ("project_archive.json".into(), value(&archive)),
+    ])
 }
 
 /// Every file under `dir`, relative path to bytes, for holding a generated tree to a
@@ -650,4 +789,94 @@ pub fn fixture_bytes(value: &serde_json::Value) -> Vec<u8> {
     let mut bytes = serde_json::to_vec_pretty(value).expect("fixture serializes");
     bytes.push(b'\n');
     bytes
+}
+
+/// A file of a bundle and the edit to make to its JSON (`rewrite_bundle`).
+pub type BundleEdit<'a> = (&'a str, &'a dyn Fn(&mut serde_json::Value));
+
+/// A copy of the bundle at `src` under `bundle_id` with `edits` applied to the named files and
+/// every digest, count and hash the manifest states recomputed, so the standalone verifier
+/// accepts it as a bundle in its own right: for the tests that need a second attempt that
+/// differs from a committed one in exactly one input.
+pub fn rewrite_bundle(
+    src: &Path,
+    dst: &Path,
+    bundle_id: &str,
+    edits: &[BundleEdit<'_>],
+) -> Result<(), String> {
+    fn copy_dir(from: &Path, to: &Path) -> Result<(), String> {
+        std::fs::create_dir_all(to).map_err(|e| e.to_string())?;
+        for entry in std::fs::read_dir(from).map_err(|e| e.to_string())? {
+            let entry = entry.map_err(|e| e.to_string())?;
+            let target = to.join(entry.file_name());
+            if entry.path().is_dir() {
+                copy_dir(&entry.path(), &target)?;
+            } else {
+                std::fs::copy(entry.path(), target).map_err(|e| e.to_string())?;
+            }
+        }
+        Ok(())
+    }
+    copy_dir(src, dst)?;
+    let manifest_path = dst.join("manifest.json");
+    let mut manifest: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&manifest_path).map_err(|e| e.to_string())?)
+            .map_err(|e| e.to_string())?;
+    manifest["bundle_id"] = serde_json::json!(bundle_id);
+    for (relative, edit) in edits {
+        let path = dst.join(relative);
+        let mut value: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&path).map_err(|e| e.to_string())?)
+                .map_err(|e| e.to_string())?;
+        edit(&mut value);
+        let bytes = serde_json::to_vec_pretty(&value).map_err(|e| e.to_string())?;
+        std::fs::write(&path, &bytes).map_err(|e| e.to_string())?;
+        let sha = mantra_interop::bundle::compute_sha256(&bytes);
+        let size = bytes.len();
+        let path_of = |entry: &serde_json::Value| entry["path"].as_str().unwrap_or("").to_string();
+        let entry = if *relative == path_of(&manifest["model"]) {
+            let package = mantra_model::load_model_package(&bytes)
+                .map_err(|e| e.to_string())?
+                .package;
+            manifest["model"]["semantic_hash"] =
+                serde_json::json!(package.semantic_hash().map_err(|e| e.to_string())?);
+            &mut manifest["model"]
+        } else if *relative == path_of(&manifest["events"]) {
+            let document = mantra_data::load_event_document(&bytes)
+                .map_err(|e| e.to_string())?
+                .document;
+            let subjects: std::collections::BTreeSet<&str> = document
+                .records
+                .iter()
+                .map(|r| r.subject.0.as_str())
+                .collect();
+            manifest["events"]["record_count"] = serde_json::json!(document.records.len());
+            manifest["events"]["subject_count"] = serde_json::json!(subjects.len());
+            &mut manifest["events"]
+        } else if *relative == path_of(&manifest["runtime_policy"]) {
+            &mut manifest["runtime_policy"]
+        } else {
+            manifest["artifacts"]
+                .as_array_mut()
+                .ok_or("manifest artifacts")?
+                .iter_mut()
+                .find(|a| a["path"] == *relative)
+                .ok_or_else(|| format!("{relative} is not an artifact of the bundle"))?
+        };
+        entry["sha256"] = serde_json::json!(sha);
+        entry["size_bytes"] = serde_json::json!(size);
+    }
+    std::fs::write(
+        &manifest_path,
+        serde_json::to_vec_pretty(&manifest).map_err(|e| e.to_string())?,
+    )
+    .map_err(|e| e.to_string())?;
+    let report = mantra_interop::bundle::verify_run_bundle(dst).map_err(|e| e.to_string())?;
+    if !report.valid {
+        return Err(format!(
+            "the rewritten bundle does not verify: {:?}",
+            report.errors
+        ));
+    }
+    Ok(())
 }

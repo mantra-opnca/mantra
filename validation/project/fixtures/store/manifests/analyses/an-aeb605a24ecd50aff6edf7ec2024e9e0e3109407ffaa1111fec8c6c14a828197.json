@@ -1,0 +1,29 @@
+{
+  "schema_version": "mantra.analysis/v1alpha1",
+  "analysis_id": "an:aeb605a24ecd50aff6edf7ec2024e9e0e3109407ffaa1111fec8c6c14a828197",
+  "command": "surface-exploration",
+  "model": "rev:917f20a8404bc527d0829e83b355ca45a2ef2150bac32557dcd13b44575b906e",
+  "data": "view:e87deaefd125dfde533774c0fc3fd518f0fd2318bcfaf7c7fc283212166d5389",
+  "requests": {
+    "request": {
+      "digest": {
+        "algorithm": "sha256",
+        "hex": "d1a844d725679e4417e85d3c135cfcf2588e855ba8a615dbf5fa8d0f9e27f320",
+        "size_bytes": 523
+      },
+      "schema_version": "mantra.surface-exploration-request/v1alpha1"
+    }
+  },
+  "runtime_policy": {
+    "algorithm": "sha256",
+    "hex": "92afd7c044625e5fffda56d31da158d31472b00cdbabcb93718298500edcafd5",
+    "size_bytes": 531
+  },
+  "arguments": {
+    "bundle": "/Users/jprybylski/mantra/validation/explore/reports/cl_profile.bundle",
+    "output": "/Users/jprybylski/mantra/validation/explore/reports/cl_profile.report.json",
+    "overwrite": true
+  },
+  "fingerprint": "afp1:1cc20d8644ba4e8d5e12140404c3b68ea6eca22e347ef2b5dd62248b5d9b831f",
+  "engine_version": "0.1.0"
+}

@@ -51,7 +51,9 @@ pub struct RefTarget {
     pub id: String,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
 #[serde(rename_all = "snake_case")]
 pub enum RefKind {
     Revision,
@@ -60,6 +62,8 @@ pub enum RefKind {
     Analysis,
     Attempt,
     Run,
+    Comparison,
+    Decision,
 }
 
 /// `refs.json`: the mutable names. Replaced whole, with a compare-and-swap on `generation`.

@@ -320,8 +320,8 @@ fn one_byte_tampering_fails_integrity_and_a_materialized_bundle_verifies_before_
 }
 
 #[test]
-fn missing_altered_inaccessible_and_withheld_payloads_are_four_distinct_reports() {
-    let dir = scratch("four-states");
+fn missing_altered_inaccessible_withheld_and_external_payloads_are_five_distinct_reports() {
+    let dir = scratch("five-states");
     let store = init(&dir);
     let mut digests = Vec::new();
     for (index, kind) in [
@@ -329,6 +329,7 @@ fn missing_altered_inaccessible_and_withheld_payloads_are_four_distinct_reports(
         DataKind::BindingProfile,
         DataKind::BindingReport,
         DataKind::SourceCsv,
+        DataKind::BindingReport,
     ]
     .into_iter()
     .enumerate()
@@ -364,21 +365,45 @@ fn missing_altered_inaccessible_and_withheld_payloads_are_four_distinct_reports(
         )
         .unwrap();
 
+    // 4: external, kept at a declared locator and not read here
+    store
+        .withhold_external(
+            &digests[4],
+            "https://data.example.org/trial/binding-report.json",
+            "shared data store",
+            "2026-10-18T09:30:00Z",
+        )
+        .unwrap();
+
     let states: Vec<&str> = digests
         .iter()
         .map(|d| store.payload_state(d).word())
         .collect();
     #[cfg(unix)]
-    assert_eq!(states, ["missing", "altered", "inaccessible", "withheld"]);
+    assert_eq!(
+        states,
+        ["missing", "altered", "inaccessible", "withheld", "external"]
+    );
     assert!(matches!(
         store.payload_state(&digests[3]),
         PayloadState::Withheld { ref reason } if reason == "clinical payload not exported"
     ));
+    assert_eq!(
+        store.payload_state(&digests[4]),
+        PayloadState::External {
+            locator: "https://data.example.org/trial/binding-report.json".into(),
+            reason: "shared data store".into()
+        }
+    );
+    assert!(!store.object_path(&digests[4]).exists());
+    let error = store.read_object(&digests[4]).unwrap_err().to_string();
+    assert!(error.contains("is external"), "{error}");
     let verification = store.verify().unwrap();
     assert!(!verification.valid);
     assert_eq!(verification.counts["payloads_missing"], 1);
     assert_eq!(verification.counts["payloads_altered"], 1);
     assert_eq!(verification.counts["payloads_withheld"], 1);
+    assert_eq!(verification.counts["payloads_external"], 1);
     #[cfg(unix)]
     assert_eq!(verification.counts["payloads_inaccessible"], 1);
     // Every manifest still parses: integrity of the record is apart from availability of the bytes.

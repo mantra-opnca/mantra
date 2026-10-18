@@ -1,4 +1,4 @@
-# Project contract fixtures and the committed store (issues #274, #288)
+# Project contract fixtures and the committed store (issues #274, #288, #290)
 
 The manifests of `docs/project-contract.md`, built from committed inputs so every id and digest is
 real: the model `fixtures/one_compartment_oral.model.json`, the events
@@ -25,19 +25,39 @@ There are no measured numbers on this page, so it has no renderer.
 | `step.json`, `step_receipt.json` | A copyable step's descriptor (no attempt identity or token inside) and the receipt a submission writes outside the copy boundary. |
 | `jobs/request.json`, `jobs/supervisor.json`, `jobs/exit.json` | The three records of a job directory (`docs/job-contract.md`). |
 | `plot_spec_event_timeline.json` | A `mantra.plot-spec/v1alpha1` from the event-timeline builder, one series per record state. |
+| `comparison.json` | Stage 2 (issue #290): the golden fit as reference against the five-iteration fit and the surface exploration: every check as the values it compared, the ranking and uncertainty verdicts, each compared result's estimates with the uncertainty its report declares (no interval: no draws were taken), its metric spectrum under its operator and chart with the null cutoff, and every subject's term; the exploration listed `indeterminate` and counted. Read from the committed store. |
+| `decision.json` | The decision over it: the converged fit selected, the exploration excluded for what it is, the candidate universe frozen, the rationale and criteria recorded; nothing removed. |
+| `run_table.json` | `mantra project runs` over the store: one row per attempt in id order with its names, states and, for a fit, the objective by its name; no time of its own. |
+| `project_archive.json` | The `archive.json` of a whole export of the store: every payload `included`, no operation unavailable. |
 
-## The committed store (Stage 1, issue #288)
+## The committed store (Stage 1, issue #288; Stage 2, issue #290)
 
-`store/` is a project built by the same generator through the Stage 1 store API with fixed times:
+`store/` is a project built by the same generator through the store API with fixed times:
 a root revision of the oral model, its events as a data artifact and whole view, a `fit` analysis
 of the two with the policy `fit --max-iterations 2` resolves to, the names `base`, `trial` and
-`base-fit`, a copyable step `steps/step-001`, and the golden bundle ingested as the completed
+`base-fit`, a copyable step `steps/step-001`, the golden bundle ingested as the completed
 attempt `import-20261017-120000-0001` (its revision `imported_from` the bundle, its run record
-keeping the bundle's own id). `the_committed_store_fixture_is_what_the_generator_builds_and_verifies`
-holds every file to the generator and verifies the store; `mantra project ls | show | verify` open
-it (`crates/mantra-cli/tests/project_cli.rs`), and so do the R parity cases of the same names
-(`validation/r_cli_parity/`). The store's objects are read-only files; `just project-fixtures`
-rebuilds the directory whole.
+keeping the bundle's own id; the name `golden`), and, for Stage 2, the five-iteration bundle
+`validation/run-bundle/golden_bundle_b` as `import-20261017-120000-0002` and the surface
+exploration `validation/explore/reports/cl_profile.bundle` as `import-20261017-120000-0003`, one
+comparison of the three with the golden fit as reference (`compared`) and one decision selecting
+it (`selected-for-report`). `the_committed_store_fixture_is_what_the_generator_builds_and_verifies`
+holds every file to the generator and verifies the store; `mantra project ls | show | verify | runs`
+open it (`crates/mantra-cli/tests/project_cli.rs`, `project_stage2.rs`), and so do the R parity
+cases of the same names (`validation/r_cli_parity/`); `mantra ui` opens it as three project runs
+(`crates/mantra-tui/tests/compare.rs`). The store's objects are read-only files;
+`just project-fixtures` rebuilds the directory whole.
+
+The Stage 2 rows (issue #290) are tests too: `crates/mantra-project/tests/comparison.rs` (each
+mismatched input, a data cut, an objective declaration, a likelihood treatment, an uncertainty
+definition and a numerical mode, is a rewritten copy of the golden bundle ingested as its own
+attempt, named in the checks and withheld from the ranking; failed and indeterminate candidates
+stay in the counts; an injected conditional-Hessian audit is carried; a decision's refusals, and
+that a decision changes one file and removes none), `tests/archive.rs` (the run table is a
+function of the store; an archive moves to a clean root, imports, verifies and materializes a
+run the standalone verifier accepts; a restricted archive names its withheld and external
+payloads and what they stop) and `crates/mantra-cli/tests/project_stage2.rs` (the same through
+the binary, with two real fits).
 
 The acceptance rows of #274's validation table that Stage 1 answers are tests, not fixtures:
 `crates/mantra-project/tests/store.rs` (shared storage under distinct provenance, opening without

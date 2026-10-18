@@ -7,7 +7,9 @@
         "view",
         "analysis",
         "attempt",
-        "run"
+        "run",
+        "comparison",
+        "decision"
       ],
       "type": "string"
     },

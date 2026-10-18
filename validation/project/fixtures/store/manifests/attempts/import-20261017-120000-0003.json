@@ -1,0 +1,33 @@
+{
+  "schema_version": "mantra.attempt/v1alpha1",
+  "attempt_id": "import-20261017-120000-0003",
+  "analysis_id": "an:aeb605a24ecd50aff6edf7ec2024e9e0e3109407ffaa1111fec8c6c14a828197",
+  "fingerprint": "afp1:1cc20d8644ba4e8d5e12140404c3b68ea6eca22e347ef2b5dd62248b5d9b831f",
+  "execution": {
+    "state": "completed",
+    "started_at": "2026-10-01T03:56:09Z",
+    "ended_at": "2026-10-01T03:56:09Z"
+  },
+  "environment": {
+    "os": "macos",
+    "arch": "aarch64",
+    "rustc_version": "rustc 1.98.0",
+    "cli_args": [
+      "/Users/jprybylski/mantra/target/release/mantra",
+      "explore",
+      "/Users/jprybylski/mantra/validation/explore/fixtures/simple.model.json",
+      "/Users/jprybylski/mantra/validation/explore/fixtures/simple.events.json",
+      "/Users/jprybylski/mantra/validation/explore/fixtures/cl_profile.request.json",
+      "--bundle",
+      "/Users/jprybylski/mantra/validation/explore/reports/cl_profile.bundle",
+      "--overwrite",
+      "--output",
+      "/Users/jprybylski/mantra/validation/explore/reports/cl_profile.report.json"
+    ]
+  },
+  "runtime": {},
+  "scientific_status": "success",
+  "warnings_count": 0,
+  "failures_count": 0,
+  "run_id": "run-run-20261001035609"
+}

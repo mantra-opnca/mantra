@@ -10,7 +10,9 @@ them is Stage 1; comparisons, decisions and the archive are Stage 2.
 
 Stage 1 (issue #288) built the store, the `mantra project` commands, ingestion and
 materialization, the run-record destination, the registrar and the copy harness; section 13
-says what was built and where it departs from the Stage 0 wording.
+says what was built and where it departs from the Stage 0 wording. Stage 2 (issue #290) built
+the comparison and decision records, the run table, the archive and the fifth payload state;
+section 14 says what was built.
 
 A project is a versioned collection of immutable scientific artifacts, typed provenance records,
 execution attempts and evidence-backed decisions. It coordinates the existing contracts: the
@@ -133,9 +135,10 @@ storage does not depend on it.
 2. **The standalone run bundle** (`mantra.run-bundle/v1alpha1`), unchanged: self-contained,
    atomically published, verified by the existing verifier with no store. A missing bundle file is
    never read as an acceptable external reference, so there is no new bundle schema version.
-3. **The project archive** (Stage 2): a snapshot and the closure of its retained artifacts, each
-   payload once; a restricted export declares the payloads withheld and the operations that are
-   unavailable, and never claims offline reproducibility it cannot give.
+3. **The project archive** (Stage 2, section 14): a snapshot and the closure of its retained
+   artifacts, each payload once; a restricted export declares the payloads withheld or external
+   and the operations that are unavailable, and never claims offline reproducibility it cannot
+   give.
 
 A project job writes its result as a run record directly: the command's one bundle-writing site
 (`Ctx::write_bundle` in the CLI) gains a destination that hashes the events bytes already in
@@ -161,8 +164,9 @@ Order: objects, then the manifests that name them, then refs. Manifests are cont
 two writers producing the same manifest compare bytes and discard; readers take no lock; the lock
 guards only the refs swap, where a writer that read generation `n` may write `n + 1` and is
 refused otherwise. Verification resolves every digest a manifest names and reports each payload
-as one of four states, never merged: **missing**, **altered** (bytes do not match), **inaccessible**
-(cannot be read here), **withheld** (deliberately not exported). A standalone bundle never reaches
+as one of five states, never merged: **missing**, **altered** (bytes do not match), **inaccessible**
+(cannot be read here), **withheld** (deliberately not exported), **external** (kept at a declared
+locator outside the project, not read here; Stage 2). A standalone bundle never reaches
 a project's store through an undeclared path.
 
 Retention: manifests, reachable objects and the metadata of failed, cancelled and lost attempts
@@ -302,3 +306,74 @@ portability and migration (Stage 2).
   Windows (issue #292), exact-input reuse, Stage 2 (comparisons, decisions, export, archive;
   issue #290). The analysis's `arguments` are the flags as given, and `engine_version` pins
   the defaults they resolve under; resolution to values after defaults is not performed.
+
+## 14. Stage 2 as built (issue #290)
+
+- **Comparison** (`mantra.comparison/v1alpha1`, `cmp:<hex>`, `manifests/comparisons/`;
+  `crates/mantra-project/src/comparison.rs`): a saved assessment over exact attempts, a
+  reference and candidates, content-addressed like a revision (the recorder's time and agent are
+  content, so two recordings are two comparisons sharing nothing but their candidates). Every
+  candidate is listed with its **standing**, `compared`, `failed` (the attempt or its result
+  failed, or its estimates do not parse) or `indeterminate` (not a fit, no result, a payload not
+  present here), and counted; the reference must be comparable. Seven **checks** are recorded as
+  the values they compared, never a bare bool: the data cut (the view's effective digest), the
+  effective observations (records by state and subjects, from the events object), the objective
+  declaration (its name with the quadrature's nodes and grid factor), the likelihood treatment
+  (each endpoint's source declaration, censored slots included, by its canonical hash), the
+  numerical mode, the parameter charts (every parameter shared by id; an unshared one is listed,
+  not a failure) and the uncertainty definition (operator, chart, provenance). The first five
+  gate the **ranking** verdict, all seven the **uncertainty** verdict (`unavailable` names a
+  compared result without a report). Each compared result carries the objective by its name, its
+  quadrature, convergence, the fit's settings, every estimate with the standard deviation and RSE
+  its report declares and the interval only where draws were taken (the outermost draw quantiles,
+  named; nothing is derived), the metric spectrum under its operator and chart with the null
+  cutoff (`rank_tolerance`), the conditional-Hessian audit as the result reports it, and every
+  subject's term of the objective with its status. **Subject differences** exist only where the
+  ranking is commensurate: a row per subject of the data cut, failed and observation-less subjects
+  included and counted in the totals. The objective is read through `mantra_fit::FitResult`, so a
+  result that does not parse is a named standing, never a default. `mantra project compare`
+  records it; `mantra ui` builds, shows and saves the same record (`docs/tui.md`).
+- **Decision** (`mantra.decision/v1alpha1`, `dec:<hex>`, `manifests/decisions/`;
+  `decision.rs`): over one recorded comparison, it freezes the comparison's whole candidate
+  universe, its exclusions with reasons, its counts (candidates, eligible, failed, indeterminate,
+  excluded), its criteria, the outcome (`selected` an attempt, or `indeterminate`), the rationale
+  (never empty) and the decision it supersedes, which stays with its evidence. A selection outside
+  the compared candidates, or an excluded one, is refused by name. A decision writes one manifest
+  and removes nothing (`a_decision_freezes_its_universe_and_rationale_and_deletes_nothing`).
+- **The run table** (`mantra.run-table/v1alpha1`, `run_table.rs`, `mantra project runs`): one
+  row per attempt in id order with its analysis, fingerprint, command, revision and view (and
+  the names that point at them), execution state, scientific status, run record and, for a fit
+  whose estimates are present, the objective by its name and whether it converged; a result not
+  readable is a note by its state. It carries no time of its own, so it is a function of the
+  store and two readings are the same bytes.
+- **The archive** (`mantra.project-archive/v1alpha1`, `archive.rs`, `mantra project export |
+  import`): a directory holding `archive.json`, `project.json`, `refs.json`, every manifest and
+  every retained payload once under `objects/sha256/`, written to a staging directory and renamed.
+  Each payload's **disposition** is `included`, `withheld {reason}` or `external {locator,
+  reason}`; `--withhold-data` withholds every data payload, `--external HEX=LOCATOR` declares one
+  kept elsewhere, and the store's own withheld and external states are carried. A payload the
+  store holds as missing, altered or inaccessible refuses the export: a damaged project is not
+  shipped as a whole one. `operations_unavailable` names what a store imported from the archive
+  cannot do (materialize a run, compare an attempt, submit on a view) and the state that stops it.
+  Import creates the project or merges into the same one (a manifest with other bytes is a
+  conflict), publishes objects, then manifests as their exact bytes, then the refs not already
+  named, and verifies; a payload whose bytes do not hash to its name is refused. `verify` is still
+  "every payload present": a restricted project is not whole, and its withheld and external
+  payloads are counted by their own words (`payloads_withheld`, `payloads_external`).
+  `materialize` and `compare` refuse by the state's word. Standalone run export is
+  `materialize`, unchanged, proven after a move to a clean root
+  (`an_archive_moves_to_a_clean_root_imports_verifies_and_materializes`).
+- **The fifth payload state**: `PayloadState::External { locator, reason }`, a marker under
+  `objects/withheld/` with a `locator`; `Store::withhold_external` writes it. Withheld is a payload
+  one cannot get; external is one kept at a locator; merging them is what the four-state rule
+  forbade.
+- **Evidence**: `crates/mantra-project/tests/comparison.rs` and `tests/archive.rs`,
+  `crates/mantra-cli/tests/project_stage2.rs`, `crates/mantra-tui/tests/compare.rs`; the committed
+  store holds one comparison and one decision over the golden fit, the five-iteration fit
+  (`validation/run-bundle/golden_bundle_b`) and the surface exploration
+  (`validation/project/README.md`).
+- **Not built**: exclusions and criteria from `mantra ui` (the CLI takes them); comparisons of
+  occasion, group or mixture fits beyond what their `fit_estimates` parse as (a `FitResult`);
+  a declared interval from a covariance alone (no report declares one, and none is made up); the
+  index, garbage collection, exact-input reuse, the storage benchmark (issue #291), Windows
+  (issue #292).

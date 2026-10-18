@@ -82,6 +82,8 @@ pub enum IdKind {
     Data,
     View,
     Analysis,
+    Comparison,
+    Decision,
 }
 
 impl IdKind {
@@ -91,6 +93,8 @@ impl IdKind {
             Self::Data => "data",
             Self::View => "view",
             Self::Analysis => "an",
+            Self::Comparison => "cmp",
+            Self::Decision => "dec",
         }
     }
 
@@ -101,6 +105,8 @@ impl IdKind {
             Self::Data => "data_id",
             Self::View => "view_id",
             Self::Analysis => "analysis_id",
+            Self::Comparison => "comparison_id",
+            Self::Decision => "decision_id",
         }
     }
 

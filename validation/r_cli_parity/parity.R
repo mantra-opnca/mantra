@@ -321,6 +321,18 @@ parity_cases <- function() {
       function(out) mantra::mantra_project_verify(project = store),
       function(out) c("project", "verify", "--project", store),
       report = "stdout"),
+    case("project runs", "project runs",
+      function(out) mantra::mantra_project_runs(project = store),
+      function(out) c("project", "runs", "--project", store),
+      report = "stdout"),
+    case("project show comparison", "project show",
+      function(out) mantra::mantra_project_show(project = store, id = "compared"),
+      function(out) c("project", "show", "--project", store, "compared"),
+      report = "stdout"),
+    case("project show decision", "project show",
+      function(out) mantra::mantra_project_show(project = store, id = "selected-for-report"),
+      function(out) c("project", "show", "--project", store, "selected-for-report"),
+      report = "stdout"),
     case("job list", "job list",
       function(out) mantra::mantra_job_list(jobs_root = "validation/project/fixtures"),
       function(out) c("job", "list", "--jobs-root", "validation/project/fixtures"),
@@ -481,7 +493,7 @@ run_parity <- function(root, cli) {
   interactive <- vapply(spec$commands, function(entry) isTRUE(entry$interactive), logical(1))
   stateful_project <- setdiff(
     commands[startsWith(commands, "project ")],
-    c("project ls", "project show", "project verify")
+    c("project ls", "project show", "project verify", "project runs")
   )
   stateful_jobs <- setdiff(commands[startsWith(commands, "job ")], c("job list", "job status"))
   left_out <- c("schema", commands[interactive], stateful_project, stateful_jobs)

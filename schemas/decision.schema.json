@@ -1,0 +1,191 @@
+{
+  "$defs": {
+    "Agent": {
+      "additionalProperties": false,
+      "description": "Who recorded a manifest.",
+      "properties": {
+        "frontend": {
+          "description": "`mantra`, `mantra-ui`, `mantra-r`, an adapter.",
+          "type": "string"
+        },
+        "user": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "frontend"
+      ],
+      "type": "object"
+    },
+    "DecisionCounts": {
+      "additionalProperties": false,
+      "properties": {
+        "candidates": {
+          "description": "The frozen universe: every candidate of the comparison.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "eligible": {
+          "description": "Compared and not excluded.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "excluded": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "indeterminate": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "candidates",
+        "eligible",
+        "failed",
+        "indeterminate",
+        "excluded"
+      ],
+      "type": "object"
+    },
+    "Exclusion": {
+      "additionalProperties": false,
+      "description": "A candidate the decision set aside, with the reason.",
+      "properties": {
+        "attempt_id": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "attempt_id",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "Outcome": {
+      "description": "What was decided.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "attempt_id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "selected",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "attempt_id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "No candidate was selected; the reason is the rationale.",
+          "properties": {
+            "kind": {
+              "const": "indeterminate",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.decision/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "`manifests/decisions/<id>.json`.",
+  "properties": {
+    "agent": {
+      "$ref": "#/$defs/Agent"
+    },
+    "candidates": {
+      "description": "The frozen candidate universe: the comparison's candidates, in its order.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "comparison": {
+      "description": "The comparison the decision rests on.",
+      "type": "string"
+    },
+    "counts": {
+      "$ref": "#/$defs/DecisionCounts"
+    },
+    "criteria": {
+      "description": "The criteria the decision was made on, as the decider stated them.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "decision_id": {
+      "description": "`dec:<64 hex>`, the content id of this manifest without this field.",
+      "type": "string"
+    },
+    "exclusions": {
+      "items": {
+        "$ref": "#/$defs/Exclusion"
+      },
+      "type": "array"
+    },
+    "outcome": {
+      "$ref": "#/$defs/Outcome"
+    },
+    "rationale": {
+      "description": "Why, in the decider's words. Never empty.",
+      "type": "string"
+    },
+    "recorded_at": {
+      "description": "RFC 3339 UTC.",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.decision/v1alpha1"
+    },
+    "supersedes": {
+      "description": "An earlier decision this one supersedes; that decision and its evidence stay.",
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "decision_id",
+    "comparison",
+    "candidates",
+    "counts",
+    "outcome",
+    "rationale",
+    "recorded_at",
+    "agent"
+  ],
+  "title": "MANTRA decision over a comparison",
+  "type": "object"
+}

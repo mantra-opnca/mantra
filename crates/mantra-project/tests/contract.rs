@@ -1,7 +1,7 @@
 use mantra_project::fingerprint::{analysis_fingerprint, ResolvedAnalysis};
 use mantra_project::fixtures::{
-    fixture_bytes, stage0_fixtures, stage1_store, tree_files, FIXTURES_DIR, GOLDEN_MANIFEST,
-    STORE_FIXTURE,
+    fixture_bytes, stage0_fixtures, stage2_fixtures, store_fixture, tree_files, FIXTURES_DIR,
+    GOLDEN_MANIFEST, STORE_FIXTURE,
 };
 use mantra_project::identity::Digest;
 use mantra_project::provenance::{Capture, Derivation};
@@ -92,6 +92,30 @@ fn every_project_fixture_parses_and_reserializes_byte_identically() {
     round_trip!("jobs/supervisor.json", mantra_jobs::JobSupervisorRecord);
     round_trip!("jobs/exit.json", mantra_jobs::JobExit);
     round_trip!("job_status.json", mantra_jobs::JobStatus);
+    // The Stage 2 fixtures (issue #290) are read from the committed store.
+    let stage2 = stage2_fixtures(&root().join(STORE_FIXTURE)).unwrap();
+    assert_eq!(stage2.len(), 4);
+    for (name, value) in &stage2 {
+        let committed = std::fs::read(root().join(FIXTURES_DIR).join(name))
+            .unwrap_or_else(|e| panic!("{name}: {e}; run `just project-fixtures`"));
+        assert_eq!(
+            committed,
+            fixture_bytes(value),
+            "{name} differs from what the generator writes; run `just project-fixtures`"
+        );
+    }
+    let comparison = round_trip!("comparison.json", Comparison);
+    comparison.validate().unwrap();
+    assert_eq!(comparison.counts.candidates, 3);
+    assert_eq!(comparison.counts.compared, 2);
+    assert_eq!(comparison.counts.indeterminate, 1);
+    let decision = round_trip!("decision.json", Decision);
+    decision.validate().unwrap();
+    assert_eq!(decision.comparison, comparison.comparison_id);
+    round_trip!("run_table.json", RunTable);
+    round_trip!("project_archive.json", ArchiveManifest)
+        .validate()
+        .unwrap();
 }
 
 #[test]
@@ -354,7 +378,7 @@ fn the_committed_store_fixture_is_what_the_generator_builds_and_verifies() {
     let committed = tree_files(&root().join(STORE_FIXTURE))
         .unwrap_or_else(|e| panic!("{e}; run `just project-fixtures`"));
     let scratch = std::env::temp_dir().join(format!("mantra-store-fixture-{}", std::process::id()));
-    stage1_store(&root(), &scratch).unwrap();
+    store_fixture(&root(), &scratch).unwrap();
     let generated = tree_files(&scratch).unwrap();
     let _ = std::fs::remove_dir_all(&scratch);
     assert_eq!(
@@ -371,9 +395,11 @@ fn the_committed_store_fixture_is_what_the_generator_builds_and_verifies() {
     let store = Store::open(&root().join(STORE_FIXTURE)).unwrap();
     let verification = store.verify().unwrap();
     assert!(verification.valid, "{verification:?}");
-    assert_eq!(verification.counts["revisions"], 2);
-    assert_eq!(verification.counts["attempts"], 1);
-    assert_eq!(verification.counts["runs"], 1);
+    assert_eq!(verification.counts["revisions"], 4);
+    assert_eq!(verification.counts["attempts"], 3);
+    assert_eq!(verification.counts["runs"], 3);
+    assert_eq!(verification.counts["comparisons"], 1);
+    assert_eq!(verification.counts["decisions"], 1);
     // Every payload the store fixture names is present, so a relocation of the checkout is
     // nothing to it.
     assert!(verification

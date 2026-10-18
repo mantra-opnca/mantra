@@ -384,8 +384,13 @@ crates/
                        derivation vocabulary, the `afp1` fingerprint, the run record, the step directory, and (#288)
                        the local store (`store.rs`: objects by fsync+rename made read-only, manifests written once,
                        refs under a compare-and-swap on `lock`), registration, bundle ingestion/materialization and
-                       the registrar (`register.rs`), the copy harness (`steps.rs`); `validation/project/fixtures/store`
-                       is a committed project
+                       the registrar (`register.rs`), the copy harness (`steps.rs`), and (#290) comparisons and
+                       decisions over exact attempts (`comparison.rs`: seven eligibility checks recorded as the values
+                       they compared, a ranking and an uncertainty verdict, failed and indeterminate candidates kept
+                       in the counts, subject terms with failed subjects in the denominator; `decision.rs`: a frozen
+                       universe, exclusions, rationale, nothing removed), the run table (`run_table.rs`) and the
+                       archive with `withheld` and `external` as the fourth and fifth payload states (`archive.rs`);
+                       `validation/project/fixtures/store` is a committed project with one comparison and decision
   mantra-plot          `mantra.plot-spec/v1alpha1` and its builders (#189; the plotters engine is #87)
   mantra-api           assembles the supported library surface
   mantra-cli           the `mantra` binary and generated schema surface; a lib+bin whose library holds the

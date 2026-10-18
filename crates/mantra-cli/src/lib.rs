@@ -1840,6 +1840,31 @@ simulation-estimation replicates",
             )?,
         ),
         (
+            "comparison.schema.json",
+            contract_schema::<project::Comparison>(
+                project::COMPARISON_SCHEMA,
+                "MANTRA comparison over exact attempts",
+            )?,
+        ),
+        (
+            "decision.schema.json",
+            contract_schema::<project::Decision>(
+                project::DECISION_SCHEMA,
+                "MANTRA decision over a comparison",
+            )?,
+        ),
+        (
+            "run-table.schema.json",
+            contract_schema::<project::RunTable>(project::RUN_TABLE_SCHEMA, "MANTRA run table")?,
+        ),
+        (
+            "project-archive.schema.json",
+            contract_schema::<project::ArchiveManifest>(
+                project::PROJECT_ARCHIVE_SCHEMA,
+                "MANTRA project archive",
+            )?,
+        ),
+        (
             "job-request.schema.json",
             contract_schema::<jobs::JobRequest>(jobs::JOB_REQUEST_SCHEMA, "MANTRA job request")?,
         ),
@@ -1914,7 +1939,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 40] = [
+        let cases: [(&str, &[&str]); 44] = [
             (
                 "model-package.schema.json",
                 &[
@@ -2129,6 +2154,13 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
             ),
             ("step.schema.json", &["validation/project/fixtures/step.json"]),
             ("step-receipt.schema.json", &["validation/project/fixtures/step_receipt.json"]),
+            ("comparison.schema.json", &["validation/project/fixtures/comparison.json"]),
+            ("decision.schema.json", &["validation/project/fixtures/decision.json"]),
+            ("run-table.schema.json", &["validation/project/fixtures/run_table.json"]),
+            (
+                "project-archive.schema.json",
+                &["validation/project/fixtures/project_archive.json"],
+            ),
             ("job-request.schema.json", &["validation/project/fixtures/jobs/request.json"]),
             ("job-supervisor.schema.json", &["validation/project/fixtures/jobs/supervisor.json"]),
             ("job-exit.schema.json", &["validation/project/fixtures/jobs/exit.json"]),
@@ -5890,6 +5922,11 @@ mod tests {
             "project verify",
             "project ls",
             "project show",
+            "project compare",
+            "project decide",
+            "project runs",
+            "project export",
+            "project import",
         ] {
             assert!(names.contains(&leaf), "{leaf} missing from {names:?}");
         }
