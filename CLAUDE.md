@@ -374,7 +374,12 @@ crates/
                        (docs/extending-optimizers.md, docs/extending-parameter-blocks.md)
   mantra-interop       rebinding plus atomic, hash-verified run bundles
   mantra-jobs          the job contract (#189, docs/job-contract.md): the three records of a job directory, the
-                       state as a function of the files present, the bounded progress tail, the jobs root rule
+                       state as a function of the files present, the bounded progress tail, the jobs root rule,
+                       and (#289) the directory operations (`directory.rs`: create, list, resolve, cancel,
+                       reconcile, the `job-status` report). The supervisor is `mantra-cli`'s `jobs_cli.rs`: a
+                       hidden `supervise-job` arm started detached by `mantra job submit` and `mantra project
+                       submit`, which inject nothing scientific; `mantra job list|status|attach|cancel|reconcile`
+                       read and request, and `validation/jobs/` holds the byte-identity evidence
   mantra-project       modeling projects (#274, docs/project-contract.md): content-addressed manifests, the
                        derivation vocabulary, the `afp1` fingerprint, the run record, the step directory, and (#288)
                        the local store (`store.rs`: objects by fsync+rename made read-only, manifests written once,

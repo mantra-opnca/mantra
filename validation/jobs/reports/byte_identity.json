@@ -1,0 +1,188 @@
+{
+  "schema_version": "mantra.jobs-byte-identity/v1",
+  "machine": "Darwin arm64",
+  "cli_version": "0.1.0",
+  "r": {
+    "available": true,
+    "reason": null,
+    "package_cli_version": "0.1.0"
+  },
+  "workloads": [
+    {
+      "workload": "fit (8 iterations, bundle)",
+      "argv": [
+        "fit",
+        "validation/basic/fixtures/simple_initial.model.json",
+        "validation/basic/fixtures/simple_population.events.json",
+        "--max-iterations",
+        "8",
+        "--no-uncertainty"
+      ],
+      "result": "bundle",
+      "files_compared": 7,
+      "modes": {
+        "cli": {
+          "ran": true,
+          "seconds": 0.094,
+          "hashes": {
+            "configuration.json": "09a5daac6e80e55468ab1367b9df934e45f64600d63631162066d1c5673ef3e4",
+            "diagnostics.json": "afa1ad84a1981265bcd582e9c41e423c3f72a3b513129db80481302cc9822b33",
+            "estimates.json": "a391e1349e44c001c6552c618d63bd3cb6c55a587908d96616296b18c8d56235",
+            "events.json": "4205ec0acebe71c745c9585b44ebac0124232468fcd00965319b692e5fb16fcf",
+            "model/package.json": "5cb22e4caa296baf543bf11abb608111ec7c843ac77777fb0abe0a239ae6dbc2",
+            "runtime-policy.json": "50271b81bc4ab969ebeb79ed0715bf3da3667b138a4ba9d8d40157942da7ba4a",
+            "subject-results.json": "846c098169df44642e38ec166ce83388f7c6b7aa4c4c29a8124d4770be2fd5da"
+          }
+        },
+        "job": {
+          "ran": true,
+          "seconds": 0.53,
+          "job_state": "completed",
+          "feed_last_event": "run_completed",
+          "hashes": {
+            "configuration.json": "09a5daac6e80e55468ab1367b9df934e45f64600d63631162066d1c5673ef3e4",
+            "diagnostics.json": "afa1ad84a1981265bcd582e9c41e423c3f72a3b513129db80481302cc9822b33",
+            "estimates.json": "a391e1349e44c001c6552c618d63bd3cb6c55a587908d96616296b18c8d56235",
+            "events.json": "4205ec0acebe71c745c9585b44ebac0124232468fcd00965319b692e5fb16fcf",
+            "model/package.json": "5cb22e4caa296baf543bf11abb608111ec7c843ac77777fb0abe0a239ae6dbc2",
+            "runtime-policy.json": "50271b81bc4ab969ebeb79ed0715bf3da3667b138a4ba9d8d40157942da7ba4a",
+            "subject-results.json": "846c098169df44642e38ec166ce83388f7c6b7aa4c4c29a8124d4770be2fd5da"
+          }
+        },
+        "monitored": {
+          "ran": true,
+          "seconds": 9.404,
+          "job_state": "completed",
+          "monitor_exit": 0,
+          "monitor_frames": 2,
+          "monitor_redraws": 2,
+          "monitor_saw_outcome": true,
+          "hashes": {
+            "configuration.json": "09a5daac6e80e55468ab1367b9df934e45f64600d63631162066d1c5673ef3e4",
+            "diagnostics.json": "afa1ad84a1981265bcd582e9c41e423c3f72a3b513129db80481302cc9822b33",
+            "estimates.json": "a391e1349e44c001c6552c618d63bd3cb6c55a587908d96616296b18c8d56235",
+            "events.json": "4205ec0acebe71c745c9585b44ebac0124232468fcd00965319b692e5fb16fcf",
+            "model/package.json": "5cb22e4caa296baf543bf11abb608111ec7c843ac77777fb0abe0a239ae6dbc2",
+            "runtime-policy.json": "50271b81bc4ab969ebeb79ed0715bf3da3667b138a4ba9d8d40157942da7ba4a",
+            "subject-results.json": "846c098169df44642e38ec166ce83388f7c6b7aa4c4c29a8124d4770be2fd5da"
+          }
+        },
+        "r": {
+          "ran": true,
+          "seconds": 0.66,
+          "job_state": "completed",
+          "hashes": {
+            "configuration.json": "09a5daac6e80e55468ab1367b9df934e45f64600d63631162066d1c5673ef3e4",
+            "diagnostics.json": "afa1ad84a1981265bcd582e9c41e423c3f72a3b513129db80481302cc9822b33",
+            "estimates.json": "a391e1349e44c001c6552c618d63bd3cb6c55a587908d96616296b18c8d56235",
+            "events.json": "4205ec0acebe71c745c9585b44ebac0124232468fcd00965319b692e5fb16fcf",
+            "model/package.json": "5cb22e4caa296baf543bf11abb608111ec7c843ac77777fb0abe0a239ae6dbc2",
+            "runtime-policy.json": "50271b81bc4ab969ebeb79ed0715bf3da3667b138a4ba9d8d40157942da7ba4a",
+            "subject-results.json": "846c098169df44642e38ec166ce83388f7c6b7aa4c4c29a8124d4770be2fd5da"
+          }
+        },
+        "project": {
+          "ran": true,
+          "seconds": 0.696,
+          "job_state": "completed",
+          "attempt_id": "fit-20261018-125532-c8f8",
+          "hashes": {
+            "configuration.json": "09a5daac6e80e55468ab1367b9df934e45f64600d63631162066d1c5673ef3e4",
+            "diagnostics.json": "afa1ad84a1981265bcd582e9c41e423c3f72a3b513129db80481302cc9822b33",
+            "estimates.json": "a391e1349e44c001c6552c618d63bd3cb6c55a587908d96616296b18c8d56235",
+            "events.json": "4205ec0acebe71c745c9585b44ebac0124232468fcd00965319b692e5fb16fcf",
+            "model/package.json": "5cb22e4caa296baf543bf11abb608111ec7c843ac77777fb0abe0a239ae6dbc2",
+            "runtime-policy.json": "50271b81bc4ab969ebeb79ed0715bf3da3667b138a4ba9d8d40157942da7ba4a",
+            "subject-results.json": "846c098169df44642e38ec166ce83388f7c6b7aa4c4c29a8124d4770be2fd5da"
+          }
+        }
+      },
+      "modes_ran": [
+        "cli",
+        "job",
+        "monitored",
+        "r",
+        "project"
+      ],
+      "modes_identical": [
+        "cli",
+        "job",
+        "monitored",
+        "r",
+        "project"
+      ],
+      "identical": true
+    },
+    {
+      "workload": "simulate (20 replicates, output)",
+      "argv": [
+        "simulate",
+        "fixtures/one_compartment_oral.model.json",
+        "fixtures/one_compartment_oral.events.json",
+        "--replicates",
+        "20",
+        "--seed",
+        "11"
+      ],
+      "result": "output",
+      "files_compared": 1,
+      "modes": {
+        "cli": {
+          "ran": true,
+          "seconds": 0.01,
+          "hashes": {
+            "result.json": "ae8aee59ae929b42752f993032549791e1fb497ae34b1b7ae702ba6fbb6e47c4"
+          }
+        },
+        "job": {
+          "ran": true,
+          "seconds": 0.539,
+          "job_state": "completed",
+          "feed_last_event": "run_completed",
+          "hashes": {
+            "result.json": "ae8aee59ae929b42752f993032549791e1fb497ae34b1b7ae702ba6fbb6e47c4"
+          }
+        },
+        "monitored": {
+          "ran": true,
+          "seconds": 9.148,
+          "job_state": "completed",
+          "monitor_exit": 0,
+          "monitor_frames": 3,
+          "monitor_redraws": 3,
+          "monitor_saw_outcome": true,
+          "hashes": {
+            "result.json": "ae8aee59ae929b42752f993032549791e1fb497ae34b1b7ae702ba6fbb6e47c4"
+          }
+        },
+        "r": {
+          "ran": true,
+          "seconds": 0.405,
+          "job_state": "completed",
+          "hashes": {
+            "result.json": "ae8aee59ae929b42752f993032549791e1fb497ae34b1b7ae702ba6fbb6e47c4"
+          }
+        },
+        "project": {
+          "ran": false,
+          "reason": "a step runs a bundle-writing command; this workload writes --output"
+        }
+      },
+      "modes_ran": [
+        "cli",
+        "job",
+        "monitored",
+        "r"
+      ],
+      "modes_identical": [
+        "cli",
+        "job",
+        "monitored",
+        "r"
+      ],
+      "identical": true
+    }
+  ],
+  "head": "7c2fb526f1b539deb7fef202256728b80e871ffe",
+  "working_tree_dirty": true
+}

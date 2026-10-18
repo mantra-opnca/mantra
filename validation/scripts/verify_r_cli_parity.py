@@ -58,6 +58,10 @@ def main():
           stateful <= set(report.get("left_out", [])) and not (stateful & set(report["commands"])))
     claim("the project commands that only read a store are in the matrix",
           {"project ls", "project show", "project verify"} <= ids)
+    stateful_jobs = {"job submit", "job attach", "job cancel", "job reconcile"}
+    claim("the job commands that write a job directory are left out by name",
+          stateful_jobs <= set(report.get("left_out", [])) and not (stateful_jobs & set(report["commands"])))
+    claim("the job commands that only read a directory are in the matrix", {"job list", "job status"} <= ids)
     claim("every case is identical", all(case["passed"] for case in cases))
     for branch in BRANCHES:
         claim(f"the {branch} case is in the matrix", branch in ids)

@@ -136,6 +136,14 @@ cli-progress:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/render_cli_progress.py .
     python3 validation/scripts/verify_cli_progress.py .
 
+# Issue #189, Stage 2: a job's result is the command's result. Two workloads run directly, as a detached
+# job, under the workspace's monitor, from R and through a project step, every result hashed; renders
+# validation/jobs/README.md and verifies it. Needs R with the package installed (just check-r). About a minute.
+jobs-evidence:
+    python3 validation/scripts/jobs_byte_identity.py .
+    python3 validation/scripts/render_jobs.py .
+    python3 validation/scripts/verify_jobs.py .
+
 # The R gate (issue #43): there is no CI (#13), so this is where `bindings/r` is checked. It
 # builds the `mantra` binary in release, installs the R package (which links the same
 # `mantra-cli` library), checks that `R/commands.R` was generated from the current CLI parser,
@@ -1055,6 +1063,7 @@ validation-serial:
     python3 validation/scripts/verify_large_scale_fit.py .
     python3 validation/scripts/verify_r_cli_parity.py .
     python3 validation/scripts/verify_cli_progress.py .
+    python3 validation/scripts/verify_jobs.py .
     ./target/release/examples/execution_shape_census
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/execution_evidence.py .
     UV_CACHE_DIR=/tmp/mantra-uv-cache uv run --project adapters/pharmpy python validation/scripts/verify_pharmpy_commutability.py

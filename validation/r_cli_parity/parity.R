@@ -321,6 +321,14 @@ parity_cases <- function() {
       function(out) mantra::mantra_project_verify(project = store),
       function(out) c("project", "verify", "--project", store),
       report = "stdout"),
+    case("job list", "job list",
+      function(out) mantra::mantra_job_list(jobs_root = "validation/project/fixtures"),
+      function(out) c("job", "list", "--jobs-root", "validation/project/fixtures"),
+      report = "stdout"),
+    case("job status", "job status",
+      function(out) mantra::mantra_job_status(job = "validation/project/fixtures/jobs"),
+      function(out) c("job", "status", "validation/project/fixtures/jobs"),
+      report = "stdout"),
     case("optimizers", "optimizers",
       function(out) mantra::mantra_optimizers(),
       function(out) c("optimizers"),
@@ -467,13 +475,16 @@ run_parity <- function(root, cli) {
   # write a store (issue #288) record an occurrence id and a time on every call, so two calls
   # never write the same bytes; their R and CLI agreement is the round trip in the package's
   # `test-project.R` (a CLI-built project reopened in R and the reverse), and the three that
-  # only read a store are in the matrix.
+  # only read a store are in the matrix. The job commands that write a job directory (issue
+  # #289: submit starts a detached supervisor, cancel and reconcile write a file, attach waits)
+  # are left out the same way; `list` and `status` read the committed fixture job.
   interactive <- vapply(spec$commands, function(entry) isTRUE(entry$interactive), logical(1))
   stateful_project <- setdiff(
     commands[startsWith(commands, "project ")],
     c("project ls", "project show", "project verify")
   )
-  left_out <- c("schema", commands[interactive], stateful_project)
+  stateful_jobs <- setdiff(commands[startsWith(commands, "job ")], c("job list", "job status"))
+  left_out <- c("schema", commands[interactive], stateful_project, stateful_jobs)
   list(
     schema_version = "mantra.r-cli-parity-report/v1alpha1",
     cli_version = mantra::mantra_command_spec()$version,

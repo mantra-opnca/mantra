@@ -463,5 +463,10 @@
   "script": "render_tui.py",
   "args": [],
   "write": true
+ },
+ {
+  "script": "render_jobs.py",
+  "args": [],
+  "write": true
  }
 ]

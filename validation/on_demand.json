@@ -411,6 +411,9 @@
   "iov-variance-components-full": {
    "class": "core"
   },
+  "jobs-evidence": {
+   "class": "core"
+  },
   "joint-simultaneous-stationarity-reaudit": {
    "class": "record"
   },

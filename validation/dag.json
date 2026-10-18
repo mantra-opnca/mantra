@@ -1700,6 +1700,11 @@
    "after": []
   },
   {
+   "command": "python3 validation/scripts/verify_jobs.py .",
+   "seconds": 0.0,
+   "after": []
+  },
+  {
    "command": "./target/release/examples/execution_shape_census",
    "seconds": 0.7,
    "after": []
