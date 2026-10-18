@@ -441,3 +441,150 @@ fn a_jobs_root_from_the_environment_or_a_project_is_used_by_every_arm() {
     assert_eq!(listed["jobs"].as_array().unwrap().len(), 0);
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn a_running_job_can_be_attached_with_a_timeout_and_cancelled_with_a_wait() {
+    let dir = scratch("attach-timeout");
+    let jobs = dir.join("jobs");
+    let submitted = json(&[
+        "job",
+        "submit",
+        "--jobs-root",
+        &s(&jobs),
+        "--",
+        "information",
+        BASIC_MODEL,
+        BASIC_EVENTS,
+        "--kind",
+        "monte_carlo_expected_fim",
+        "--samples",
+        "2000000",
+        "--output",
+        &s(&dir.join("information.json")),
+    ]);
+    let id = submitted["request"]["job_id"].as_str().unwrap().to_string();
+    wait_until(&jobs, &id, &["running"], Duration::from_secs(30));
+    // Attach gives up after the timeout with the job still running, the feed echoed to stderr.
+    let output = mantra(&[
+        "job",
+        "attach",
+        &id,
+        "--jobs-root",
+        &s(&jobs),
+        "--timeout",
+        "1s",
+    ]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["state"], "running");
+    assert!(
+        String::from_utf8_lossy(&output.stderr).contains("\"run_started\""),
+        "the feed is echoed"
+    );
+    let cancelled = json(&["job", "cancel", &id, "--jobs-root", &s(&jobs), "--wait"]);
+    assert_eq!(cancelled["state"], "cancelled");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_submission_with_wait_returns_the_ended_job_and_a_project_root_is_used() {
+    let dir = scratch("submit-wait");
+    let project = dir.join("project");
+    json(&["project", "init", &s(&project), "--name", "wait"]);
+    let output = dir.join("sim.json");
+    let done = json(&[
+        "job",
+        "submit",
+        "--project",
+        &s(&project),
+        "--wait",
+        "--",
+        "simulate",
+        MODEL,
+        EVENTS,
+        "--output",
+        &s(&output),
+    ]);
+    assert_eq!(done["state"], "completed");
+    assert!(done["directory"]
+        .as_str()
+        .unwrap()
+        .starts_with(&s(&project.join("jobs"))));
+    assert!(output.is_file());
+    // A failed job fails the waiting submission by exit status.
+    let failing = mantra(&[
+        "job",
+        "submit",
+        "--project",
+        &s(&project),
+        "--wait",
+        "--",
+        "simulate",
+        MODEL,
+        "no-such-events.json",
+        "--output",
+        &s(&dir.join("never.json")),
+    ]);
+    assert!(!failing.status.success());
+    let report: Value = serde_json::from_slice(&failing.stdout).unwrap();
+    assert_eq!(report["state"], "failed");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_supervisor_refuses_a_request_without_a_subcommand_or_an_executable_that_cannot_start() {
+    let dir = scratch("supervisor-start");
+    let write_request = |name: &str, argv: Vec<String>| -> PathBuf {
+        let job = dir.join(name);
+        fs::create_dir_all(&job).unwrap();
+        fs::write(
+            job.join("request.json"),
+            serde_json::to_vec_pretty(&serde_json::json!({
+                "schema_version": "mantra.job-request/v1alpha1",
+                "job_id": name,
+                "created_at": "2026-10-18T12:00:00Z",
+                "argv": argv,
+                "cwd": s(&root()),
+                "result": {"kind": "output", "path": s(&job.join("o.json"))},
+                "submitted_by": {"frontend": "test", "pid": 1, "hostname": "h"}
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        job
+    };
+    let bare = write_request("simulate-20261018-120000-0002", vec!["mantra".into()]);
+    let output = mantra(&["supervise-job", "--job-dir", &s(&bare)]);
+    assert!(!output.status.success());
+    assert!(fs::read_to_string(bare.join("stderr.log"))
+        .unwrap()
+        .contains("names no subcommand"));
+    assert_eq!(status(&dir, &s(&bare))["state"], "failed");
+    // MANTRA_CLI naming a file that is not executable: the command cannot be started.
+    let not_executable = dir.join("not-mantra");
+    fs::write(&not_executable, b"").unwrap();
+    let job = write_request(
+        "simulate-20261018-120000-0003",
+        vec![
+            "mantra".into(),
+            "simulate".into(),
+            s(&root().join(MODEL)),
+            s(&root().join(EVENTS)),
+        ],
+    );
+    let output = Command::new(env!("CARGO_BIN_EXE_mantra"))
+        .current_dir(root())
+        .env("MANTRA_CLI", &not_executable)
+        .args(["supervise-job", "--job-dir", &s(&job)])
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    let stderr = fs::read_to_string(job.join("stderr.log")).unwrap();
+    assert!(stderr.contains("could not be started"), "{stderr}");
+    assert!(!job.join("supervisor.json").exists());
+    let _ = fs::remove_dir_all(&dir);
+}

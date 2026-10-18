@@ -16,7 +16,7 @@ use mantra_api::jobs::{
     ProgressTail, ProjectBinding, Submitter, JOB_EXIT_SCHEMA, JOB_REQUEST_SCHEMA,
     JOB_SUPERVISOR_SCHEMA,
 };
-use mantra_api::project::{self as project, JobsRootKind};
+use mantra_api::project;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -691,11 +691,6 @@ fn signal_group(pid: u32, signal: Signal) {
 #[cfg(not(unix))]
 fn signal_group(_pid: u32, _signal: Signal) {}
 
-/// Which root a job directory is under, for an attempt record.
-pub fn root_kind(store: &project::Store, dir: &Path) -> JobsRootKind {
-    super::project_cli::jobs_root_kind(store, dir)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -781,6 +776,87 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(no_output.contains("not an analysis"), "{no_output}");
+    }
+
+    #[test]
+    fn a_flag_with_an_equals_value_that_names_an_existing_path_is_made_absolute() {
+        let cwd = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let prepared = prepare_one_off(
+            &strings(&[
+                "fit",
+                "m.json",
+                "e.json",
+                "--held-request=fixtures/one_compartment_oral.model.json",
+                "--optimizer=rtr",
+                "--bundle",
+                "out",
+            ]),
+            &cwd,
+        )
+        .unwrap();
+        assert_eq!(
+            prepared.argv[4],
+            format!(
+                "--held-request={}",
+                cwd.join("fixtures/one_compartment_oral.model.json")
+                    .display()
+            )
+        );
+        assert_eq!(prepared.argv[5], "--optimizer=rtr");
+    }
+
+    #[test]
+    fn the_feed_echo_joins_split_lines_and_starts_over_on_a_truncated_file() {
+        let dir = std::env::temp_dir().join(format!("mantra-jobs-echo-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let feed = dir.join("progress.jsonl");
+        let seen = std::cell::RefCell::new(Vec::new());
+        let echo = |line: &str| seen.borrow_mut().push(line.to_string());
+        let mut offset = 0;
+        let mut pending = Vec::new();
+        echo_new_lines(&feed, &mut offset, &mut pending, &echo);
+        assert!(seen.borrow().is_empty(), "an absent file echoes nothing");
+        fs::write(&feed, b"one\ntw").unwrap();
+        echo_new_lines(&feed, &mut offset, &mut pending, &echo);
+        assert_eq!(*seen.borrow(), ["one"]);
+        fs::write(&feed, b"one\ntwo\n\n").unwrap();
+        echo_new_lines(&feed, &mut offset, &mut pending, &echo);
+        assert_eq!(*seen.borrow(), ["one", "two"]);
+        fs::write(&feed, b"x\n").unwrap();
+        echo_new_lines(&feed, &mut offset, &mut pending, &echo);
+        assert_eq!(
+            *seen.borrow(),
+            ["one", "two", "x"],
+            "a shorter file is read from its start"
+        );
+        // A directory with only a request is `submitted`: waiting with a timeout returns it.
+        fs::write(
+            dir.join(jobs::record::REQUEST_FILE),
+            serde_json::to_vec(&JobRequest {
+                schema_version: JOB_REQUEST_SCHEMA.into(),
+                job_id: JobId::parse("fit-20261018-120000-0001").unwrap(),
+                created_at: now(),
+                argv: strings(&["mantra", "fit"]),
+                cwd: "/".into(),
+                result: JobResult::Output {
+                    path: dir.join("o.json").display().to_string(),
+                },
+                submitted_by: Submitter {
+                    frontend: "test".into(),
+                    pid: 1,
+                    hostname: "h".into(),
+                },
+                project: None,
+            })
+            .unwrap(),
+        )
+        .unwrap();
+        let state = wait_for_end(&dir, Some(Duration::from_millis(300)), &echo);
+        assert_eq!(state, JobState::Submitted);
+        assert_eq!(exit_of(state), Exit::Success);
+        assert_eq!(exit_of(JobState::Unknown), Exit::Failure);
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
