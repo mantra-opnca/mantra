@@ -304,4 +304,66 @@ mod tests {
         assert!(spec.notes[0].starts_with("epsilon SD shrinkage"));
         assert_eq!(subjects(&report).len(), report.subjects.len());
     }
+
+    #[test]
+    fn every_kind_names_itself_reads_its_field_and_the_report_s_reasons_are_repeated() {
+        let mut report = report();
+        for kind in ResidualKind::ALL {
+            assert_eq!(ResidualKind::parse(kind.name()), Some(kind));
+        }
+        let record = &report.residuals[0];
+        let values: Vec<Option<f64>> = ResidualKind::ALL.iter().map(|k| k.of(record)).collect();
+        assert_eq!(values[0], record.cwres);
+        assert_eq!(values[3], record.wres);
+        assert_eq!(values[4], record.res);
+        assert_eq!(values[5], record.ires);
+        assert_eq!(values[6], record.dev_res);
+        assert_eq!(values[7], record.geodesic_residual);
+        // One record of each state, one without a prediction, and a reason the report names.
+        let states = [
+            PredictionRecordState::Censored,
+            PredictionRecordState::Aggregate,
+            PredictionRecordState::Missing,
+            PredictionRecordState::Excluded,
+        ];
+        for (i, state) in states.iter().enumerate() {
+            report.residuals[i].record_state = *state;
+        }
+        report.residuals[5].pred = None;
+        report.residuals[5].ipred = None;
+        report
+            .unavailable_residuals
+            .push(mantra_engine::diagnostics::UnavailableResidual {
+                endpoint: None,
+                residual: "cwres".into(),
+                reason: "V is not positive definite for one subject".into(),
+                affected_records: 8,
+            });
+        let spec = residuals(&report, ResidualKind::Cwres, ResidualAxis::Prediction, None);
+        let roles: Vec<SeriesRole> = spec.series.iter().map(|s| s.role).collect();
+        for role in [
+            SeriesRole::Censored,
+            SeriesRole::Aggregate,
+            SeriesRole::Missing,
+            SeriesRole::Excluded,
+        ] {
+            assert!(roles.contains(&role), "{roles:?}");
+        }
+        assert!(spec
+            .notes
+            .iter()
+            .any(|n| n == "1 records have no prediction to draw against"));
+        assert!(spec
+            .notes
+            .iter()
+            .any(|n| n.starts_with("cwres unavailable for 8 records")));
+        assert!(spec.title.starts_with("CWRES vs population prediction"));
+        let time = residuals(
+            &report,
+            ResidualKind::Cwres,
+            ResidualAxis::Time,
+            Some("simple-01"),
+        );
+        assert!(time.title.contains("(subject simple-01)"));
+    }
 }

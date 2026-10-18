@@ -270,4 +270,38 @@ mod tests {
             .series
             .is_empty());
     }
+
+    #[test]
+    fn every_record_state_has_a_role_and_a_valueless_record_is_counted() {
+        assert_eq!(role_of_state("aggregate"), SeriesRole::Aggregate);
+        assert_eq!(role_of_state("excluded"), SeriesRole::Excluded);
+        assert_eq!(role_of_state("missing"), SeriesRole::Missing);
+        assert_eq!(role_of_state("something"), SeriesRole::Other);
+        let subjects = vec![SubjectPredictions {
+            subject: "a".into(),
+            points: vec![
+                PredictedPoint {
+                    time: 1.0,
+                    prediction: 2.0,
+                    observation: None,
+                    record_state: "excluded".into(),
+                    source_row: None,
+                },
+                PredictedPoint {
+                    time: 2.0,
+                    prediction: 2.0,
+                    observation: Some(3.0),
+                    record_state: "aggregate".into(),
+                    source_row: Some(4),
+                },
+            ],
+        }];
+        let spec = observations_with_predictions("obs", &subjects, Some("a"));
+        assert!(spec
+            .notes
+            .iter()
+            .any(|n| n == "1 observation-class records have no value to draw"));
+        assert_eq!(spec.series[0].role, SeriesRole::Aggregate);
+        assert_eq!(spec.series[0].labels, ["a row 4"]);
+    }
 }

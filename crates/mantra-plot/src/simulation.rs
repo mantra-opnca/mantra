@@ -212,4 +212,49 @@ mod tests {
             spec.notes
         );
     }
+
+    #[test]
+    fn titles_name_the_selection_every_state_keeps_its_series_and_a_total_failure_is_a_note() {
+        let mut report = report();
+        let names = subjects(&report);
+        assert!(simulated_observations(&report, Some(&names[0]), None)
+            .title
+            .contains("every replicate"));
+        assert!(simulated_observations(&report, None, Some(2))
+            .title
+            .ends_with("(replicate 2)"));
+        for (i, state) in [
+            PredictionRecordState::Aggregate,
+            PredictionRecordState::Missing,
+            PredictionRecordState::Excluded,
+        ]
+        .iter()
+        .enumerate()
+        {
+            report.records[i].record_state = *state;
+        }
+        let spec = simulated_observations(&report, None, None);
+        let roles: Vec<SeriesRole> = spec.series.iter().map(|s| s.role).collect();
+        for role in [
+            SeriesRole::Aggregate,
+            SeriesRole::Missing,
+            SeriesRole::Excluded,
+        ] {
+            assert!(roles.contains(&role), "{roles:?}");
+        }
+        let bytes = std::fs::read(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../validation/error-handling/reports/simulation_total_failure.json"
+        ))
+        .unwrap();
+        let total: SimulationReport = serde_json::from_slice(&bytes).unwrap();
+        let spec = simulated_observations(&total, None, None);
+        assert!(
+            spec.notes
+                .iter()
+                .any(|n| n.starts_with("simulation failed:")),
+            "{:?}",
+            spec.notes
+        );
+    }
 }
