@@ -2171,30 +2171,45 @@ const INTERACTIVE_COMMANDS: &[(&str, &str)] = &[("ui", "mantra-ui")];
 /// Where `mantra ui` looks for `mantra-ui`: `MANTRA_UI`, then beside the running executable, then
 /// `PATH`. An absent executable is an error that names the places looked.
 pub fn locate_interactive(executable: &str) -> Result<PathBuf> {
+    locate_interactive_with(
+        executable,
+        std::env::var_os("MANTRA_UI"),
+        std::env::current_exe()
+            .ok()
+            .and_then(|exe| exe.parent().map(Path::to_path_buf)),
+        std::env::var_os("PATH"),
+    )
+}
+
+/// `locate_interactive` over explicit inputs: the `MANTRA_UI` value, the directory of the
+/// running executable and the `PATH` value.
+fn locate_interactive_with(
+    executable: &str,
+    configured: Option<std::ffi::OsString>,
+    beside: Option<PathBuf>,
+    search_path: Option<std::ffi::OsString>,
+) -> Result<PathBuf> {
     let file = if cfg!(windows) {
         format!("{executable}.exe")
     } else {
         executable.to_string()
     };
     let mut looked = Vec::new();
-    if let Some(path) = std::env::var_os("MANTRA_UI") {
+    if let Some(path) = configured {
         let path = PathBuf::from(path);
         if path.is_file() {
             return Ok(path);
         }
         looked.push(format!("MANTRA_UI={}", path.display()));
     }
-    if let Some(dir) = std::env::current_exe()
-        .ok()
-        .and_then(|exe| exe.parent().map(Path::to_path_buf))
-    {
+    if let Some(dir) = beside {
         let candidate = dir.join(&file);
         if candidate.is_file() {
             return Ok(candidate);
         }
         looked.push(candidate.display().to_string());
     }
-    if let Some(paths) = std::env::var_os("PATH") {
+    if let Some(paths) = search_path {
         for dir in std::env::split_paths(&paths) {
             let candidate = dir.join(&file);
             if candidate.is_file() {
@@ -5714,6 +5729,79 @@ fn argument_spec(arg: &clap::Arg) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_interactive_executable_is_found_by_variable_beside_the_binary_or_on_path_else_named() {
+        let dir = std::env::temp_dir().join(format!("mantra-locate-ui-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let beside = dir.join("beside");
+        let on_path = dir.join("bin");
+        std::fs::create_dir_all(&beside).unwrap();
+        std::fs::create_dir_all(&on_path).unwrap();
+        let file = if cfg!(windows) {
+            "mantra-ui.exe"
+        } else {
+            "mantra-ui"
+        };
+        let configured = dir.join("configured-ui");
+        std::fs::write(&configured, b"").unwrap();
+        std::fs::write(beside.join(file), b"").unwrap();
+        std::fs::write(on_path.join(file), b"").unwrap();
+        let path_value = std::env::join_paths([dir.join("empty"), on_path.clone()]).unwrap();
+        // The variable wins, then the directory beside the binary, then PATH.
+        assert_eq!(
+            locate_interactive_with(
+                "mantra-ui",
+                Some(configured.clone().into()),
+                Some(beside.clone()),
+                Some(path_value.clone())
+            )
+            .unwrap(),
+            configured
+        );
+        assert_eq!(
+            locate_interactive_with(
+                "mantra-ui",
+                Some(dir.join("missing").into()),
+                Some(beside.clone()),
+                Some(path_value.clone())
+            )
+            .unwrap(),
+            beside.join(file)
+        );
+        assert_eq!(
+            locate_interactive_with("mantra-ui", None, Some(dir.clone()), Some(path_value))
+                .unwrap(),
+            on_path.join(file)
+        );
+        // Nowhere: the error names every place looked and the build command.
+        let error = locate_interactive_with(
+            "mantra-ui",
+            Some(dir.join("missing").into()),
+            Some(dir.clone()),
+            Some(dir.join("empty").into()),
+        )
+        .unwrap_err()
+        .to_string();
+        for word in ["MANTRA_UI=", "missing", "PATH", "cargo build -p mantra-tui"] {
+            assert!(error.contains(word), "{error}");
+        }
+        assert!(
+            error.contains(&dir.join(file).display().to_string()),
+            "{error}"
+        );
+        let none = locate_interactive_with("mantra-ui", None, None, None)
+            .unwrap_err()
+            .to_string();
+        assert!(none.contains("not found ()"), "{none}");
+        // A command that is not interactive is refused before anything is looked for.
+        let error = Terminal
+            .launch_interactive("fit", &[])
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("not an interactive command"), "{error}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     fn schema(name: &str) -> Value {
         generated_schemas()

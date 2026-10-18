@@ -13,6 +13,10 @@ pub const FINGERPRINT_PREFIX: &str = "afp1";
 /// Runtime-policy fields that are runtime, not analysis: left out of the fingerprint.
 pub const RUNTIME_ONLY_POLICY_FIELDS: &[&str] = &["num_threads", "lanes"];
 
+/// Argument ids that are runtime, not analysis (`--threads`, `--lanes`): left out of the
+/// fingerprint and of the analysis's recorded arguments, as their policy fields are.
+pub const RUNTIME_ONLY_ARGUMENTS: &[&str] = &["threads", "lanes"];
+
 /// Argument ids that are presentation: left out of the fingerprint.
 pub const PRESENTATION_ARGUMENTS: &[&str] = &[
     "progress",
@@ -57,7 +61,7 @@ impl ResolvedAnalysis {
                 object.remove(*field);
             }
         }
-        for argument in PRESENTATION_ARGUMENTS {
+        for argument in PRESENTATION_ARGUMENTS.iter().chain(RUNTIME_ONLY_ARGUMENTS) {
             self.arguments.remove(*argument);
         }
         self

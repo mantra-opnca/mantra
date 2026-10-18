@@ -642,26 +642,40 @@ fn analysis_argv(
 /// this executable when it is `mantra` itself, then `PATH`. A language binding's process is not
 /// `mantra`, which is why the variable comes first.
 pub fn locate_mantra() -> Result<PathBuf> {
+    locate_mantra_with(
+        std::env::var_os("MANTRA_CLI"),
+        std::env::current_exe().ok(),
+        std::env::var_os("PATH"),
+    )
+}
+
+/// `locate_mantra` over explicit inputs: the `MANTRA_CLI` value, the running executable and the
+/// `PATH` value.
+fn locate_mantra_with(
+    configured: Option<std::ffi::OsString>,
+    current_exe: Option<PathBuf>,
+    search_path: Option<std::ffi::OsString>,
+) -> Result<PathBuf> {
     let file = if cfg!(windows) {
         "mantra.exe"
     } else {
         "mantra"
     };
     let mut looked = Vec::new();
-    if let Some(path) = std::env::var_os("MANTRA_CLI") {
+    if let Some(path) = configured {
         let path = PathBuf::from(path);
         if path.is_file() {
             return Ok(path);
         }
         looked.push(format!("MANTRA_CLI={}", path.display()));
     }
-    if let Ok(exe) = std::env::current_exe() {
+    if let Some(exe) = current_exe {
         if exe.file_name().is_some_and(|n| n == file) {
             return Ok(exe);
         }
         looked.push(exe.display().to_string());
     }
-    if let Some(paths) = std::env::var_os("PATH") {
+    if let Some(paths) = search_path {
         for dir in std::env::split_paths(&paths) {
             let candidate = dir.join(file);
             if candidate.is_file() {
@@ -895,4 +909,72 @@ fn submit(
     };
     project::write_receipt(&resolved, &receipt).map_err(anyhow::Error::msg)?;
     Ok(attempt)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_mantra_executable_is_found_by_variable_as_this_binary_or_on_path_else_named() {
+        let dir = std::env::temp_dir().join(format!("mantra-locate-cli-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let on_path = dir.join("bin");
+        fs::create_dir_all(&on_path).unwrap();
+        let file = if cfg!(windows) {
+            "mantra.exe"
+        } else {
+            "mantra"
+        };
+        let configured = dir.join("configured");
+        fs::write(&configured, b"").unwrap();
+        fs::write(on_path.join(file), b"").unwrap();
+        let this = dir.join(file);
+        let other = dir.join("not-mantra");
+        let path_value = std::env::join_paths([dir.join("empty"), on_path.clone()]).unwrap();
+        assert_eq!(
+            locate_mantra_with(
+                Some(configured.clone().into()),
+                Some(this.clone()),
+                Some(path_value.clone())
+            )
+            .unwrap(),
+            configured
+        );
+        assert_eq!(
+            locate_mantra_with(
+                Some(dir.join("missing").into()),
+                Some(this.clone()),
+                Some(path_value.clone())
+            )
+            .unwrap(),
+            this,
+            "the running executable is taken by its name alone"
+        );
+        assert_eq!(
+            locate_mantra_with(None, Some(other.clone()), Some(path_value)).unwrap(),
+            on_path.join(file)
+        );
+        let error = locate_mantra_with(
+            Some(dir.join("missing").into()),
+            Some(other.clone()),
+            Some(dir.join("empty").into()),
+        )
+        .unwrap_err()
+        .to_string();
+        for word in [
+            "MANTRA_CLI=",
+            "missing",
+            "not-mantra",
+            "PATH",
+            "set MANTRA_CLI",
+        ] {
+            assert!(error.contains(word), "{error}");
+        }
+        assert!(locate_mantra_with(None, None, None)
+            .unwrap_err()
+            .to_string()
+            .contains("not found ()"));
+        let _ = fs::remove_dir_all(&dir);
+    }
 }

@@ -661,3 +661,241 @@ fn the_resolved_runtime_policy_is_what_each_bundle_writing_command_records() {
     assert!(runtime_policy_of(&cli).unwrap().is_none());
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn data_is_registered_with_its_binding_models_derive_by_name_and_steps_carry_requests() {
+    let dir = scratch("requests");
+    let project = dir.join("project");
+    let p = s(&project);
+    json(&["project", "init", &p, "--name", "requests"]);
+    let base = json(&[
+        "project",
+        "add-model",
+        "--project",
+        &p,
+        MODEL,
+        "--name",
+        "base",
+    ]);
+    let child = json(&[
+        "project",
+        "add-model",
+        "--project",
+        &p,
+        MODEL,
+        "--from",
+        "base",
+        "--note",
+        "the same bytes again",
+    ]);
+    assert_eq!(child["derivation"]["kind"], "transformed_from");
+    assert_eq!(child["derivation"]["source"], base["revision_id"]);
+    assert_eq!(child["capture"], "asserted");
+    let data = json(&[
+        "project",
+        "add-data",
+        "--project",
+        &p,
+        "fixtures/one_compartment_oral.events.json",
+        "--source",
+        "fixtures/one_compartment_oral.csv",
+        "--binding",
+        "fixtures/one_compartment_oral.binding.json",
+        "--report",
+        "validation/events/oral.binding-report.json",
+        "--name",
+        "oral",
+    ]);
+    assert!(data["data"]["derived_from"]["source"]
+        .as_str()
+        .unwrap()
+        .starts_with("data:"));
+    let listing = json(&["project", "ls", "--project", &p, "--kind", "data"]);
+    assert_eq!(listing["data"].as_array().unwrap().len(), 4);
+    assert!(listing.get("revisions").is_none());
+    let text = failure(&["project", "ls", "--project", &p, "--kind", "things"]);
+    assert!(text.contains("--kind is one of"), "{text}");
+    // A step whose analysis passes a held request, submitted under a user jobs root.
+    json(&[
+        "project",
+        "add-data",
+        "--project",
+        &p,
+        EVENTS,
+        "--name",
+        "trial",
+    ]);
+    let step = json(&[
+        "project",
+        "new-step",
+        "--project",
+        &p,
+        "held",
+        "--revision",
+        "base",
+        "--view",
+        "trial",
+        "--command",
+        "fit",
+        "--request",
+        "held_request=validation/basic/fixtures/simple_initial.held-request.json",
+        "--",
+        "--max-iterations",
+        "1",
+    ]);
+    assert!(Path::new(step["step"].as_str().unwrap())
+        .join("source/simple_initial.held-request.json")
+        .is_file());
+    let text = failure(&[
+        "project",
+        "new-step",
+        "--project",
+        &p,
+        "bad",
+        "--revision",
+        "base",
+        "--view",
+        "trial",
+        "--command",
+        "fit",
+        "--request",
+        "held_request",
+    ]);
+    assert!(text.contains("ROLE=PATH"), "{text}");
+    let jobs = dir.join("user-jobs");
+    let attempt = json(&[
+        "project",
+        "submit",
+        "--step",
+        &s(&project.join("steps/held")),
+        "--jobs-root",
+        &s(&jobs),
+    ]);
+    assert_eq!(attempt["job"]["jobs_root"], "user");
+    assert_eq!(attempt["execution"]["state"], "completed");
+    let analysis = json(&[
+        "project",
+        "show",
+        "--project",
+        &p,
+        attempt["analysis_id"].as_str().unwrap(),
+    ]);
+    assert!(analysis["requests"]["held_request"].is_object());
+    let request: Value = serde_json::from_slice(
+        &fs::read(
+            jobs.join(attempt["attempt_id"].as_str().unwrap())
+                .join("request.json"),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    assert!(request["argv"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|a| a == "--held-request"));
+    let again = json(&[
+        "project",
+        "record-attempt",
+        "--project",
+        &p,
+        "--job",
+        &s(&jobs.join(attempt["attempt_id"].as_str().unwrap())),
+        "--name",
+        "held-run",
+    ]);
+    assert_eq!(again["job"]["jobs_root"], "user");
+    // Showing a run with its payload states, and materializing by run id.
+    let run_id = attempt["run_id"].as_str().unwrap();
+    let shown = json(&["project", "show", "--project", &p, run_id, "--payloads"]);
+    assert_eq!(shown["kind"], "run");
+    let states = shown["payloads"].as_array().unwrap();
+    assert!(
+        states.len() >= 4 && states.iter().all(|p| p["state"]["state"] == "present"),
+        "{states:?}"
+    );
+    let out = dir.join("by-run-id");
+    json(&[
+        "project",
+        "materialize",
+        "--project",
+        &p,
+        run_id,
+        "--bundle",
+        &s(&out),
+    ]);
+    assert!(out.join("manifest.json").is_file());
+    let text = failure(&[
+        "project",
+        "materialize",
+        "--project",
+        &p,
+        run_id,
+        "--bundle",
+        &s(&out),
+    ]);
+    assert!(text.contains("exists"), "{text}");
+    let text = failure(&["project", "show", "--project", &p, "nobody"]);
+    assert!(text.contains("no ref nobody"), "{text}");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_runtime_policy_resolves_for_every_bundle_writing_command_from_its_flags_alone() {
+    let resolve = |args: &[&str]| {
+        let mut argv = vec!["mantra"];
+        argv.extend_from_slice(args);
+        runtime_policy_of(&Cli::try_parse_from(argv).unwrap()).unwrap()
+    };
+    let simulate = resolve(&[
+        "simulate",
+        MODEL,
+        EVENTS,
+        "--threads",
+        "3",
+        "--capture-failures",
+    ])
+    .unwrap();
+    assert_eq!(simulate.num_threads, Some(3));
+    assert!(simulate.capture_subject_failures);
+    let sir = resolve(&[
+        "sir",
+        MODEL,
+        EVENTS,
+        "--fit-result",
+        "x.json",
+        "--threads",
+        "2",
+    ])
+    .unwrap();
+    assert_eq!(sir.num_threads, Some(2));
+    let classify = resolve(&["classify", MODEL, EVENTS, "--capture-failures"]).unwrap();
+    assert!(classify.capture_subject_failures && classify.num_threads.is_none());
+    for command in ["fit-occasion", "fit-group", "fit-group-occasion"] {
+        let policy = resolve(&[command, MODEL, EVENTS, "--threads", "5"]).unwrap();
+        assert_eq!(policy.num_threads, Some(5), "{command}");
+    }
+    let design = resolve(&["design-sampling", MODEL, EVENTS, "r.json", "--threads", "4"]).unwrap();
+    assert_eq!(design.num_threads, Some(4));
+    let explore = resolve(&["explore", MODEL, EVENTS, "r.json"]).unwrap();
+    assert!(explore.num_threads.is_none());
+    let fit = resolve(&[
+        "fit",
+        MODEL,
+        EVENTS,
+        "--lanes",
+        "2",
+        "--no-retry-captured-subjects",
+        "--rtr-curvature",
+        "adaptive",
+        "--unidentifiable-eta-policy",
+        "strict-error",
+        "--generic-ode-backend",
+        "integrator",
+    ])
+    .unwrap();
+    assert_eq!(fit.lanes, Some(2));
+    assert!(!fit.retry_captured_subjects);
+    assert!(resolve(&["units", "mg"]).is_none());
+    assert!(resolve(&["verify-bundle", "x"]).is_none());
+}

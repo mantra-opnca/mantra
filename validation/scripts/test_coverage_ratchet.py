@@ -12,8 +12,10 @@ def report(**crates):
 
 class Ratchet(unittest.TestCase):
     def test_a_crate_below_its_floor_fails_and_one_within_the_slack_passes(self):
-        floors = {"crates": {"a": 95.0, "b": 95.0}}
-        below, missing = ratchet.check(report(a=94.95, b=94.0), floors)
+        floors = {"crates": {"a": 95.0, "b": 95.0, "c": 98.01}}
+        # `c` is exactly the slack below its floor: a float subtraction must not turn that into
+        # a failure (98.01 - 0.1 is 97.91000000000001).
+        below, missing = ratchet.check(report(a=94.95, b=94.0, c=97.91), floors)
         self.assertEqual([crate for crate, *_ in below], ["b"])
         self.assertEqual(missing, [])
 

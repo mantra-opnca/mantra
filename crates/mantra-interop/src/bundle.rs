@@ -936,6 +936,71 @@ mod tests {
     }
 
     #[test]
+    fn verify_names_a_model_that_is_json_but_no_package_and_a_directory_it_cannot_scan() {
+        let temp_dir = scratch("json_no_package");
+        let bundle_dir = temp_dir.join("bundle");
+        RunBundleBuilder::new(
+            "run-unreadable",
+            "fit",
+            RunBundleStatus::Success,
+            BundleEnvironment::capture(vec![]),
+            sample_model_bytes(),
+            sample_events_bytes(),
+            sample_policy_bytes(),
+        )
+        .with_artifact("note", "extra/note.json", "note", b"{}".to_vec())
+        .write_atomically(&bundle_dir, false)
+        .unwrap();
+        // The model file is valid JSON that is no model package, with its digest kept current, so
+        // the finding is the deserialization and not a hash.
+        let manifest_path = bundle_dir.join("manifest.json");
+        let mut manifest: RunBundleManifest =
+            serde_json::from_slice(&fs::read(&manifest_path).unwrap()).unwrap();
+        fs::write(bundle_dir.join(&manifest.model.path), b"{}").unwrap();
+        manifest.model.sha256 = compute_sha256(b"{}");
+        manifest.model.size_bytes = 2;
+        fs::write(
+            &manifest_path,
+            serde_json::to_vec_pretty(&manifest).unwrap(),
+        )
+        .unwrap();
+        let report = verify_run_bundle(&bundle_dir).unwrap();
+        assert!(!report.valid);
+        assert!(
+            report
+                .errors
+                .iter()
+                .any(|e| e.contains("failed to deserialize model package")),
+            "{:?}",
+            report.errors
+        );
+        assert!(
+            !report.errors.iter().any(|e| e.contains("sha256")),
+            "{:?}",
+            report.errors
+        );
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let extra = bundle_dir.join("extra");
+            fs::set_permissions(&extra, fs::Permissions::from_mode(0o000)).unwrap();
+            let report = verify_run_bundle(&bundle_dir).unwrap();
+            fs::set_permissions(&extra, fs::Permissions::from_mode(0o755)).unwrap();
+            let scan_failed = report
+                .errors
+                .iter()
+                .any(|e| e.contains("failed to scan bundle directory"));
+            // A superuser reads the directory regardless; everyone else gets the finding.
+            assert!(
+                scan_failed || fs::read_dir(&extra).is_ok(),
+                "{:?}",
+                report.errors
+            );
+        }
+        let _ = fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
     fn verify_detects_model_semantic_hash_mismatch() {
         let temp_dir = std::env::temp_dir().join(format!("test_bundle_sem_{}", std::process::id()));
         let _ = fs::remove_dir_all(&temp_dir);

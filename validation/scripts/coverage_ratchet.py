@@ -31,7 +31,7 @@ def check(report, floors):
         measured = block["lines"]["percent"]
         if crate not in floors["crates"]:
             missing.append(crate)
-        elif measured < floors["crates"][crate] - SLACK:
+        elif measured < floors["crates"][crate] - SLACK - 1e-9:
             below.append((crate, measured, floors["crates"][crate]))
     return below, missing
 

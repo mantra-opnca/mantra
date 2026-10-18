@@ -41,7 +41,8 @@ struct Args {
     /// (`tab,down,down,char:n,resize:40x12`).
     #[arg(long)]
     script: Option<String>,
-    /// Exit after this many frames.
+    /// Exit after this many frames; off-screen, a tick that moves nothing counts as one, so the
+    /// run ends with no feed to drive it.
     #[arg(long)]
     frames: Option<usize>,
     /// Render off-screen at this size (`120x40`) instead of on the terminal: for measurements
@@ -245,6 +246,9 @@ where
             app.handle(action);
             if was_tick && !app.dirty {
                 measure.idle();
+                if headless {
+                    drawn += 1;
+                }
                 continue;
             }
         }

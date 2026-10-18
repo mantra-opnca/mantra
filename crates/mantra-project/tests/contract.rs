@@ -266,6 +266,15 @@ fn the_analysis_fingerprint_ignores_threads_lanes_progress_flags_and_names() {
         base,
         "absent threads and lanes"
     );
+    // The `--threads` and `--lanes` arguments are runtime too (issue #288).
+    let mut a = base_resolved();
+    a.arguments.insert("threads".into(), serde_json::json!(16));
+    a.arguments.insert("lanes".into(), serde_json::json!(4));
+    assert_eq!(
+        analysis_fingerprint(&a).unwrap(),
+        base,
+        "thread and lane arguments"
+    );
     let mut a = base_resolved();
     a.arguments
         .insert("verbosity".into(), serde_json::json!("quiet"));

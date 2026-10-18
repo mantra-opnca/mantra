@@ -112,7 +112,7 @@ availability is a separate report (§8).
 semantic hash, the view id and the effective events digest, every request by role and digest,
 the runtime policy, the resolved arguments after defaults, the engine version and the schema
 versions consumed. Two things are left out because they never change a result: the policy's
-`num_threads` and `lanes`, and every presentation flag (`--progress*`, `-q`, `-v`, `--color`,
+`num_threads` and `lanes` (and the `--threads` and `--lanes` arguments that set them), and every presentation flag (`--progress*`, `-q`, `-v`, `--color`,
 `--solver-telemetry`). The numerical mode stays in: `relaxed` is a different, declared result
 (`docs/execution-contract.md`). Threads and lanes are recorded on the attempt.
 `the_analysis_fingerprint_moves_with_each_effective_input` and
