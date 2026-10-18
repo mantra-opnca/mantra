@@ -11,9 +11,9 @@ use crate::step::*;
 use mantra_interop::bundle::{BundleEnvironment, RunBundleManifest, RunBundleStatus};
 use mantra_jobs::progress_event::{EventKind, Status};
 use mantra_jobs::{
-    ExitOutcome, JobExit, JobId, JobRequest, JobResult, JobState, JobSupervisorRecord,
-    LastProgress, ProjectBinding, Submitter, JOB_EXIT_SCHEMA, JOB_REQUEST_SCHEMA,
-    JOB_SUPERVISOR_SCHEMA,
+    ExitOutcome, JobExit, JobId, JobRequest, JobResult, JobState, JobStatus, JobSupervisorRecord,
+    LastProgress, ProgressSummary, ProjectBinding, Submitter, JOB_EXIT_SCHEMA, JOB_REQUEST_SCHEMA,
+    JOB_STATUS_SCHEMA, JOB_SUPERVISOR_SCHEMA,
 };
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -437,6 +437,30 @@ pub fn stage0_fixtures(root: &Path) -> Result<Vec<(String, serde_json::Value)>, 
             event: EventKind::RunCompleted,
         }),
     };
+    // What `mantra job status` reports for that directory (issue #189, Stage 2): the three
+    // records, the state they imply and what the feed last said.
+    let status = JobStatus {
+        schema_version: JOB_STATUS_SCHEMA.into(),
+        directory: "/project/jobs/fit-20261017-141832-9c3f".into(),
+        state: JobState::Completed,
+        request: Some(request.clone()),
+        supervisor: Some(supervisor.clone()),
+        exit: Some(exit.clone()),
+        supervisor_alive: None,
+        cancel_requested: false,
+        result_present: true,
+        progress: Some(ProgressSummary {
+            command: Some("fit".into()),
+            phases_completed: 4,
+            current_phase: None,
+            iterations_seen: 30,
+            elapsed_ms: 687_000,
+            last: exit.last_progress.clone(),
+            warnings: 0,
+            unparsed_lines: 0,
+        }),
+        unreadable: Vec::new(),
+    };
 
     Ok(vec![
         ("project.json".into(), value(&project)),
@@ -461,6 +485,7 @@ pub fn stage0_fixtures(root: &Path) -> Result<Vec<(String, serde_json::Value)>, 
         ("jobs/request.json".into(), value(&request)),
         ("jobs/supervisor.json".into(), value(&supervisor)),
         ("jobs/exit.json".into(), value(&exit)),
+        ("job_status.json".into(), value(&status)),
     ])
 }
 

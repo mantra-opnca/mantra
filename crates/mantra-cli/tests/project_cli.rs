@@ -146,6 +146,7 @@ fn submit(project: &Path, step: &str) -> Value {
         "submit",
         "--step",
         &s(&project.join("steps").join(step)),
+        "--wait",
     ])
 }
 
@@ -371,7 +372,13 @@ fn the_ordinary_copy_harness_siblings_chains_pre_execution_and_unrecorded_edits_
     let spawn = |step: &str| {
         Command::new(env!("CARGO_BIN_EXE_mantra"))
             .current_dir(root())
-            .args(["project", "submit", "--step", &s(&steps.join(step))])
+            .args([
+                "project",
+                "submit",
+                "--step",
+                &s(&steps.join(step)),
+                "--wait",
+            ])
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::piped())
             .spawn()
@@ -406,7 +413,13 @@ fn the_ordinary_copy_harness_siblings_chains_pre_execution_and_unrecorded_edits_
     let moved = project.parent().unwrap().join("moved");
     fs::rename(&project, &moved).unwrap();
     let m = s(&moved);
-    let a2b = json(&["project", "submit", "--step", &s(&moved.join("steps/s2"))]);
+    let a2b = json(&[
+        "project",
+        "submit",
+        "--step",
+        &s(&moved.join("steps/s2")),
+        "--wait",
+    ]);
     assert_eq!(a2b["execution"]["state"], "completed");
     assert_eq!(json(&["project", "verify", "--project", &m])["valid"], true);
 
@@ -417,7 +430,15 @@ fn the_ordinary_copy_harness_siblings_chains_pre_execution_and_unrecorded_edits_
     for word in ["rebind", "fetch", "materialize"] {
         assert!(text.contains(word), "{text}");
     }
-    let rebound = json(&["project", "submit", "--step", &s(&stray), "--project", &m]);
+    let rebound = json(&[
+        "project",
+        "submit",
+        "--step",
+        &s(&stray),
+        "--project",
+        &m,
+        "--wait",
+    ]);
     assert_eq!(rebound["execution"]["state"], "completed");
     assert!(files_under(&stray.parent().unwrap().join("output")).len() <= 1);
     let _ = fs::remove_dir_all(project.parent().unwrap());
@@ -770,6 +791,7 @@ fn data_is_registered_with_its_binding_models_derive_by_name_and_steps_carry_req
         &s(&project.join("steps/held")),
         "--jobs-root",
         &s(&jobs),
+        "--wait",
     ]);
     assert_eq!(attempt["job"]["jobs_root"], "user");
     assert_eq!(attempt["execution"]["state"], "completed");

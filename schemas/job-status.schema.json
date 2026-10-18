@@ -1,0 +1,595 @@
+{
+  "$defs": {
+    "EventKind": {
+      "description": "What happened.",
+      "oneOf": [
+        {
+          "enum": [
+            "run_started",
+            "phase_started",
+            "phase_completed",
+            "artifact_written",
+            "run_completed",
+            "run_failed"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "progress",
+          "description": "A coalesced count of completed tasks.",
+          "type": "string"
+        },
+        {
+          "const": "fit_iteration",
+          "description": "A coalesced snapshot of a finalized optimizer iteration.",
+          "type": "string"
+        },
+        {
+          "const": "warning_summary",
+          "description": "Counts of the warnings the run gave, with bounded representatives.",
+          "type": "string"
+        },
+        {
+          "const": "run_partial",
+          "description": "The run finished and wrote its result, but the result records captured failures.",
+          "type": "string"
+        }
+      ]
+    },
+    "ExitOutcome": {
+      "description": "How the command ended.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "code": {
+              "format": "int32",
+              "type": "integer"
+            },
+            "kind": {
+              "const": "exited",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "code"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "signaled",
+              "type": "string"
+            },
+            "signal": {
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "signal"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Written by an explicit reconcile, never by a reader: the supervisor died without an exit\nrecord and the reason the reconciler gives is kept.",
+          "properties": {
+            "kind": {
+              "const": "lost",
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "reason"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "JobExit": {
+      "additionalProperties": false,
+      "description": "`exit.json`: written last, once, by the supervisor (or by a reconcile, as `lost`).",
+      "properties": {
+        "cancelled": {
+          "description": "A cancellation was requested before the command ended.",
+          "type": "boolean"
+        },
+        "ended_at": {
+          "description": "RFC 3339 UTC.",
+          "type": "string"
+        },
+        "last_progress": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LastProgress"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "outcome": {
+          "$ref": "#/$defs/ExitOutcome"
+        },
+        "result_present": {
+          "description": "The request's result path existed when the command ended.",
+          "type": "boolean"
+        },
+        "schema_version": {
+          "description": "Always `mantra.job-exit/v1alpha1`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "ended_at",
+        "outcome",
+        "cancelled",
+        "result_present"
+      ],
+      "title": "mantra job exit record",
+      "type": "object"
+    },
+    "JobId": {
+      "description": "A job's identity and its directory name: `<command>-<yyyymmdd>-<hhmmss>-<4 hex>`\n(`fit-20261017-141832-9c3f`). Readable, time-sortable within one root, and the whole string\nis the identity: a project's attempt of the same job carries the same id.",
+      "type": "string"
+    },
+    "JobRequest": {
+      "additionalProperties": false,
+      "description": "`request.json`: written once by the submitter, before the supervisor is started.",
+      "properties": {
+        "argv": {
+          "description": "The user's argv, `mantra` first, every path made absolute. No `--progress*`, `-q` or\n`-v` flag: the supervisor injects the live feed's and refuses a request that carries one.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "created_at": {
+          "description": "RFC 3339 UTC.",
+          "type": "string"
+        },
+        "cwd": {
+          "type": "string"
+        },
+        "job_id": {
+          "$ref": "#/$defs/JobId"
+        },
+        "project": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProjectBinding"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "result": {
+          "$ref": "#/$defs/JobResult"
+        },
+        "schema_version": {
+          "description": "Always `mantra.job-request/v1alpha1`.",
+          "type": "string"
+        },
+        "submitted_by": {
+          "$ref": "#/$defs/Submitter"
+        }
+      },
+      "required": [
+        "schema_version",
+        "job_id",
+        "created_at",
+        "argv",
+        "cwd",
+        "result",
+        "submitted_by"
+      ],
+      "title": "mantra job request",
+      "type": "object"
+    },
+    "JobResult": {
+      "description": "Where the command's result goes. stdout never carries a job's result: a job is submitted\nwith `--bundle` or `--output`, and the submitter refuses one with neither; a project job's\nresult is a run record in the project (`docs/project-contract.md` section 7).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A run bundle directory (`--bundle PATH`).",
+          "properties": {
+            "kind": {
+              "const": "bundle",
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "path"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A single result file (`--output PATH`), for a command that writes no bundle.",
+          "properties": {
+            "kind": {
+              "const": "output",
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "path"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A `mantra.run-record/v1alpha1` in a project's store: `run-<job id>`, so the record's name\nis known before the command runs and a registrar finds it without a search. `project` is\nthe root the submitter resolved, a locator and never the identity.",
+          "properties": {
+            "kind": {
+              "const": "run_record",
+              "type": "string"
+            },
+            "project": {
+              "type": "string"
+            },
+            "run_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "project",
+            "run_id"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "JobState": {
+      "description": "The execution state. It is never the scientific status: a `completed` job's result still\nsays whether its fit converged, and a `partial` one still holds every captured failure.",
+      "oneOf": [
+        {
+          "const": "submitted",
+          "description": "`request.json` only: the supervisor has not started the command.",
+          "type": "string"
+        },
+        {
+          "const": "running",
+          "description": "The supervisor record is present, no exit record, and the supervisor is alive.",
+          "type": "string"
+        },
+        {
+          "const": "cancelling",
+          "description": "Running, with a cancellation requested that has not yet ended the command.",
+          "type": "string"
+        },
+        {
+          "const": "completed",
+          "description": "Exit 0 and the live feed ended in `run_completed`.",
+          "type": "string"
+        },
+        {
+          "const": "partial",
+          "description": "Exit 0 and the live feed ended in `run_partial`: the result records captured failures.",
+          "type": "string"
+        },
+        {
+          "const": "failed",
+          "description": "A non-zero exit, a signal that was not a cancellation, or a feed that ended in\n`run_failed`.",
+          "type": "string"
+        },
+        {
+          "const": "cancelled",
+          "description": "Ended after a cancellation request.",
+          "type": "string"
+        },
+        {
+          "const": "unknown",
+          "description": "A supervisor record with no exit record, and the supervisor is dead or cannot be asked:\na crash, a power loss, another host. Never coerced to success or failure.",
+          "type": "string"
+        }
+      ]
+    },
+    "JobSupervisorRecord": {
+      "additionalProperties": false,
+      "description": "`supervisor.json`: written once by the supervisor after it started the command.",
+      "properties": {
+        "child_pgid": {
+          "description": "The command's process group on unix; absent where there is none.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "child_pid": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "hostname": {
+          "type": "string"
+        },
+        "mantra_version": {
+          "type": "string"
+        },
+        "schema_version": {
+          "description": "Always `mantra.job-supervisor/v1alpha1`.",
+          "type": "string"
+        },
+        "started_at": {
+          "description": "RFC 3339 UTC.",
+          "type": "string"
+        },
+        "supervisor_pid": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "schema_version",
+        "supervisor_pid",
+        "child_pid",
+        "started_at",
+        "hostname",
+        "mantra_version"
+      ],
+      "title": "mantra job supervisor record",
+      "type": "object"
+    },
+    "LastProgress": {
+      "additionalProperties": false,
+      "description": "The last event the supervisor saw on the live feed when the command ended.",
+      "properties": {
+        "event": {
+          "$ref": "#/$defs/EventKind"
+        },
+        "sequence": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "status": {
+          "$ref": "#/$defs/Status"
+        }
+      },
+      "required": [
+        "status",
+        "sequence",
+        "event"
+      ],
+      "type": "object"
+    },
+    "ProgressSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "command": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "current_phase": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "elapsed_ms": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "iterations_seen": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "last": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LastProgress"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "phases_completed": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "unparsed_lines": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "warnings": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "phases_completed",
+        "iterations_seen",
+        "elapsed_ms",
+        "warnings",
+        "unparsed_lines"
+      ],
+      "type": "object"
+    },
+    "ProjectBinding": {
+      "additionalProperties": false,
+      "description": "The project a job belongs to, when it has one: its analysis identity (issue #274). A one-off\njob carries none.",
+      "properties": {
+        "analysis_id": {
+          "description": "`mantra.analysis/v1alpha1` id.",
+          "type": "string"
+        },
+        "root": {
+          "description": "The project root the submitter resolved; a locator, never the identity.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "root",
+        "analysis_id"
+      ],
+      "type": "object"
+    },
+    "Status": {
+      "description": "The run's state as of the event.",
+      "enum": [
+        "running",
+        "completed",
+        "partial",
+        "failed"
+      ],
+      "type": "string"
+    },
+    "Submitter": {
+      "additionalProperties": false,
+      "description": "Who submitted the job.",
+      "properties": {
+        "frontend": {
+          "description": "`mantra`, `mantra-ui`, `mantra-r`, ...",
+          "type": "string"
+        },
+        "hostname": {
+          "type": "string"
+        },
+        "pid": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "frontend",
+        "pid",
+        "hostname"
+      ],
+      "type": "object"
+    },
+    "UnreadableFile": {
+      "additionalProperties": false,
+      "properties": {
+        "error": {
+          "type": "string"
+        },
+        "file": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "file",
+        "error"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.job-status/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "What `mantra job status` and `mantra job list` print for one job: the three records as read,\nthe state they imply, what the feed last said and what could not be read. A report, never a\nstored field.",
+  "properties": {
+    "cancel_requested": {
+      "type": "boolean"
+    },
+    "directory": {
+      "type": "string"
+    },
+    "exit": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/JobExit"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "progress": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ProgressSummary"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The feed's last event, phases completed and iterations seen."
+    },
+    "request": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/JobRequest"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "result_present": {
+      "description": "The request's result path exists now.",
+      "type": "boolean"
+    },
+    "schema_version": {
+      "const": "mantra.job-status/v1alpha1"
+    },
+    "state": {
+      "$ref": "#/$defs/JobState"
+    },
+    "supervisor": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/JobSupervisorRecord"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "supervisor_alive": {
+      "description": "Whether the supervisor is alive on this host; absent where it cannot be asked.",
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "unreadable": {
+      "description": "Files present that did not parse, by name and error.",
+      "items": {
+        "$ref": "#/$defs/UnreadableFile"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "directory",
+    "state",
+    "cancel_requested",
+    "result_present"
+  ],
+  "title": "MANTRA job status",
+  "type": "object"
+}

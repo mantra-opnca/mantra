@@ -11,6 +11,7 @@ use serde_json::{json, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+pub mod jobs_cli;
 pub mod progress;
 pub mod project_cli;
 
@@ -150,6 +151,8 @@ impl Command {
             Command::Schema { .. } => ("schema", false),
             Command::Ui { .. } => ("ui", false),
             Command::Project { action } => (action.name(), true),
+            Command::Job { action } => (action.name(), true),
+            Command::SuperviseJob { .. } => ("supervise-job", false),
         }
     }
 }
@@ -1185,6 +1188,21 @@ enum Command {
         #[command(subcommand)]
         action: project_cli::ProjectCommand,
     },
+    /// Detached local jobs (issue #189, `docs/job-contract.md`): submit a `mantra` command as a
+    /// job that outlives the terminal or session that submitted it, list, report, reattach to,
+    /// cancel and reconcile jobs under a jobs root.
+    Job {
+        #[command(subcommand)]
+        action: jobs_cli::JobCommand,
+    },
+    /// The job supervisor (`docs/job-contract.md` section 3): started detached by a submitter,
+    /// runs the job's command with the live feed injected, writes the supervisor and exit
+    /// records, and registers a project job's attempt. Not a user command.
+    #[command(hide = true)]
+    SuperviseJob {
+        #[arg(long)]
+        job_dir: PathBuf,
+    },
 }
 
 /// The execution choices a phase shows at `--verbosity verbose` (issue #76).
@@ -1837,6 +1855,10 @@ simulation-estimation replicates",
             contract_schema::<jobs::JobExit>(jobs::JOB_EXIT_SCHEMA, "MANTRA job exit record")?,
         ),
         (
+            "job-status.schema.json",
+            contract_schema::<jobs::JobStatus>(jobs::JOB_STATUS_SCHEMA, "MANTRA job status")?,
+        ),
+        (
             "plot-spec.schema.json",
             contract_schema::<plot::PlotSpec>(plot::PLOT_SPEC_SCHEMA, "MANTRA plot specification")?,
         ),
@@ -1892,7 +1914,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 39] = [
+        let cases: [(&str, &[&str]); 40] = [
             (
                 "model-package.schema.json",
                 &[
@@ -2110,6 +2132,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
             ("job-request.schema.json", &["validation/project/fixtures/jobs/request.json"]),
             ("job-supervisor.schema.json", &["validation/project/fixtures/jobs/supervisor.json"]),
             ("job-exit.schema.json", &["validation/project/fixtures/jobs/exit.json"]),
+            ("job-status.schema.json", &["validation/project/fixtures/job_status.json"]),
             (
                 "plot-spec.schema.json",
                 &["validation/project/fixtures/plot_spec_event_timeline.json"],
@@ -5519,6 +5542,8 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
         Command::Schema { output_dir, check } => write_or_check_schemas(&output_dir, check)?,
         Command::Ui { .. } => anyhow::bail!("`mantra ui` is launched before a run starts"),
         Command::Project { action } => return project_cli::run(ctx, action),
+        Command::Job { action } => return jobs_cli::run(ctx, action),
+        Command::SuperviseJob { job_dir } => return jobs_cli::supervise(ctx, &job_dir),
     }
     Ok(Exit::Success)
 }
@@ -5892,7 +5917,7 @@ mod tests {
             .iter()
             .map(|a| a["id"].as_str().unwrap())
             .collect();
-        assert_eq!(ids, ["step", "project", "jobs_root"]);
+        assert_eq!(ids, ["step", "project", "jobs_root", "wait"]);
     }
 
     #[test]

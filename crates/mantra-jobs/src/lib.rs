@@ -8,6 +8,7 @@
 //! `mantra` binary's, and this crate is what it and every reader agree on.
 
 pub mod atomic;
+pub mod directory;
 pub mod progress_event;
 pub mod record;
 pub mod root;
@@ -15,6 +16,10 @@ pub mod state;
 pub mod tail;
 
 pub use atomic::{write_file_atomically, write_json_atomically};
+pub use directory::{
+    create_job_directory, injected_flags, list_jobs, reconcile_lost, request_cancel, reserved_flag,
+    resolve_job, JobStatus, ProgressSummary, UnreadableFile, JOB_STATUS_SCHEMA, RESERVED_FLAGS,
+};
 pub use record::{
     ExitOutcome, JobExit, JobId, JobRequest, JobResult, JobSupervisorRecord, LastProgress,
     ProjectBinding, Submitter, JOB_EXIT_SCHEMA, JOB_REQUEST_SCHEMA, JOB_SUPERVISOR_SCHEMA,
@@ -22,3 +27,29 @@ pub use record::{
 pub use root::{jobs_root, JobsRootSource, ResolvedJobsRoot};
 pub use state::{job_state, JobFiles, JobState};
 pub use tail::{PhaseRecord, ProgressTail};
+
+/// A request record for the crate's own tests: a `simulate` of two paths under `dir`.
+#[cfg(test)]
+pub(crate) fn fixtures_request(dir: &std::path::Path) -> JobRequest {
+    JobRequest {
+        schema_version: JOB_REQUEST_SCHEMA.into(),
+        job_id: JobId::parse(dir.file_name().unwrap().to_str().unwrap()).unwrap(),
+        created_at: "2026-10-17T14:18:32Z".into(),
+        argv: vec![
+            "mantra".into(),
+            "simulate".into(),
+            "m.json".into(),
+            "e.json".into(),
+        ],
+        cwd: dir.display().to_string(),
+        result: JobResult::Output {
+            path: dir.join("out.json").display().to_string(),
+        },
+        submitted_by: Submitter {
+            frontend: "test".into(),
+            pid: 1,
+            hostname: "test".into(),
+        },
+        project: None,
+    }
+}

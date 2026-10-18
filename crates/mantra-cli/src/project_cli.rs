@@ -7,9 +7,8 @@ use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
 use mantra_api::bundle;
 use mantra_api::jobs::{
-    self, write_json_atomically, JobExit, JobFiles, JobId, JobRequest, JobResult,
-    JobSupervisorRecord, LastProgress, ProgressTail, ProjectBinding, Submitter, JOB_EXIT_SCHEMA,
-    JOB_REQUEST_SCHEMA, JOB_SUPERVISOR_SCHEMA,
+    self, write_json_atomically, JobId, JobRequest, JobResult, ProjectBinding, Submitter,
+    JOB_REQUEST_SCHEMA,
 };
 use mantra_api::project::{
     self as project, Agent, Capture, DataDerivation, DataKind, Derivation, JobsRootKind, NewStep,
@@ -92,10 +91,10 @@ pub enum ProjectCommand {
         args: Vec<String>,
     },
     /// Submits a step: hashes its model (the origin revision is reused, or a transform of
-    /// unknown capture is recorded), records the analysis, runs the command as a job under
-    /// `<project>/jobs/<job id>/` whose result is a run record, and records the attempt. In
-    /// this version the job runs in the foreground and this returns when it has ended; the
-    /// detached supervisor is issue #289.
+    /// unknown capture is recorded), records the analysis, starts the command as a detached
+    /// job under `<project>/jobs/<job id>/` whose result is a run record, and prints the step
+    /// receipt. The job's supervisor records the attempt when the command has ended
+    /// (`docs/job-contract.md`); `--wait` waits for that and prints the attempt instead.
     Submit {
         #[arg(long)]
         step: PathBuf,
@@ -104,6 +103,10 @@ pub enum ProjectCommand {
         project: Option<PathBuf>,
         #[arg(long)]
         jobs_root: Option<PathBuf>,
+        /// Wait for the command to end and print the recorded attempt; the exit status is then
+        /// a failure unless the job completed or was partial.
+        #[arg(long)]
+        wait: bool,
     },
     /// Records an attempt: `--bundle DIR` ingests a verified standalone bundle (objects, a
     /// revision imported from it, data, view, analysis, run record and a completed attempt);
@@ -420,16 +423,19 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ProjectCommand) -> Result<Exit> {
             step,
             project,
             jobs_root,
-        } => {
-            let attempt = submit(ctx, &step, project.as_deref(), jobs_root.as_deref())?;
-            print(ctx, &attempt)?;
-            if !matches!(
-                attempt.execution.state,
-                jobs::JobState::Completed | jobs::JobState::Partial
-            ) {
-                return Ok(Exit::Failure);
+            wait,
+        } => match submit(ctx, &step, project.as_deref(), jobs_root.as_deref(), wait)? {
+            Submitted::Receipt(receipt) => print(ctx, &receipt)?,
+            Submitted::Attempt(attempt) => {
+                print(ctx, attempt.as_ref())?;
+                if !matches!(
+                    attempt.execution.state,
+                    jobs::JobState::Completed | jobs::JobState::Partial
+                ) {
+                    return Ok(Exit::Failure);
+                }
             }
-        }
+        },
         ProjectCommand::RecordAttempt {
             project,
             bundle,
@@ -690,7 +696,7 @@ fn locate_mantra_with(
     )
 }
 
-fn jobs_root_kind(store: &Store, job_dir: &Path) -> JobsRootKind {
+pub(crate) fn jobs_root_kind(store: &Store, job_dir: &Path) -> JobsRootKind {
     let project_jobs = store.root().join(project::layout::JOBS_DIR);
     let under_project = absolute(job_dir)
         .parent()
@@ -709,16 +715,18 @@ fn jobs_root_kind(store: &Store, job_dir: &Path) -> JobsRootKind {
     }
 }
 
-/// Submits a step (section 9): prepares the submission, writes the job request, runs the
-/// command as a child of this process with the live feed and the run-record destination
-/// injected, writes the supervisor and exit records as the supervisor contract has them, runs
-/// the registrar and writes the receipt.
+/// Submits a step (section 9): prepares the submission, writes the job request with the
+/// run-record destination and the project binding, writes the receipt, and starts the detached
+/// supervisor, which runs the command with the live feed injected and registers the attempt
+/// when the command has ended (`docs/job-contract.md` section 3). With `wait`, waits for that
+/// and returns the attempt; otherwise returns as soon as the supervisor exists.
 fn submit(
     ctx: &Ctx<'_>,
     step: &Path,
     rebind: Option<&Path>,
     jobs_root: Option<&Path>,
-) -> Result<project::Attempt> {
+    wait: bool,
+) -> Result<Submitted> {
     let source = if step.join("source").is_dir() {
         step.join("source")
     } else {
@@ -753,26 +761,10 @@ fn submit(
         project::refresh_origin(&resolved, &submission).map_err(anyhow::Error::msg)?;
     }
 
-    // The job directory: its name is the attempt id.
+    // The job directory: its name is the attempt id. The command's argv names the store's
+    // objects and a placeholder bundle path (the destination is the run record the supervisor
+    // injects with `--record-run`).
     let root = jobs::jobs_root(jobs_root, Some(store.root()), &jobs::root::process_env);
-    fs::create_dir_all(&root.path).with_context(|| format!("create {}", root.path.display()))?;
-    let (job_id, job_dir) = {
-        let mut salt = u64::from(std::process::id());
-        loop {
-            let id = JobId::new(&step_analysis.command, std::time::SystemTime::now(), salt);
-            let dir = root.path.join(id.as_str());
-            match fs::create_dir(&dir) {
-                Ok(()) => break (id, dir),
-                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
-                    salt = salt.wrapping_add(0x9E37_79B9);
-                }
-                Err(error) => {
-                    return Err(error).with_context(|| format!("create {}", dir.display()))
-                }
-            }
-        }
-    };
-    let run_id = format!("run-{job_id}");
     let model_path = store.object_path(&submission.revision.model.digest);
     let events_path = store.object_path(&submission.view.effective.digest);
     let request_object = |role: &str| -> Option<PathBuf> {
@@ -782,6 +774,9 @@ fn submit(
             .get(role)
             .map(|r| store.object_path(&r.digest))
     };
+    let (job_id, job_dir) = jobs::create_job_directory(&root.path, &step_analysis.command)
+        .with_context(|| format!("create a job directory under {}", root.path.display()))?;
+    let run_id = format!("run-{job_id}");
     let argv = analysis_argv(
         &step_analysis,
         &model_path,
@@ -793,11 +788,11 @@ fn submit(
         schema_version: JOB_REQUEST_SCHEMA.into(),
         job_id: job_id.clone(),
         created_at: now(),
-        argv: argv.clone(),
+        argv,
         cwd: source.display().to_string(),
         result: JobResult::RunRecord {
             project: store.root().display().to_string(),
-            run_id: run_id.clone(),
+            run_id,
         },
         submitted_by: Submitter {
             frontend: recorder.agent.frontend.clone(),
@@ -810,83 +805,25 @@ fn submit(
         }),
     };
     write_json_atomically(&job_dir.join(jobs::record::REQUEST_FILE), &request)?;
-
-    // The command, with the feed and the destination injected (docs/job-contract.md section 1).
-    let executable = locate_mantra()?;
-    let progress_file = job_dir.join(jobs::record::PROGRESS_FILE);
-    let stdout = fs::File::create(job_dir.join(jobs::record::STDOUT_FILE))?;
-    let stderr = fs::File::create(job_dir.join(jobs::record::STDERR_FILE))?;
-    let mut child = std::process::Command::new(&executable);
-    child
-        .args(&argv[1..])
-        .args([
-            "--progress",
-            "on",
-            "--progress-format",
-            "jsonl",
-            "--progress-file",
-        ])
-        .arg(&progress_file)
-        .args([
-            "--progress-interval",
-            "500ms",
-            "--verbosity",
-            "verbose",
-            "--record-run",
-        ])
-        .arg(store.root())
-        .args(["--attempt", job_id.as_str()])
-        .current_dir(&source)
-        .stdin(std::process::Stdio::null())
-        .stdout(stdout)
-        .stderr(stderr);
-    let mut child = child
-        .spawn()
-        .with_context(|| format!("run {}", executable.display()))?;
-    let supervisor = JobSupervisorRecord {
-        schema_version: JOB_SUPERVISOR_SCHEMA.into(),
-        supervisor_pid: std::process::id(),
-        child_pid: child.id(),
-        child_pgid: None,
-        started_at: now(),
-        hostname: jobs::state::local_hostname(),
-        mantra_version: env!("CARGO_PKG_VERSION").into(),
+    // The receipt outside the copy boundary, before the job runs: the attempt id is the job id.
+    let receipt = StepReceipt {
+        schema_version: STEP_RECEIPT_SCHEMA.into(),
+        project_id: store.project().project_id.clone(),
+        attempt_id: job_id.as_str().to_string(),
+        analysis_id: submission.analysis.analysis_id.clone(),
+        revision_id: submission.revision.revision_id.clone(),
+        disposition: submission.disposition,
+        submitted_at: request.created_at.clone(),
+        job_dir: job_dir.display().to_string(),
     };
-    write_json_atomically(&job_dir.join(jobs::record::SUPERVISOR_FILE), &supervisor)?;
-    let status = child.wait().context("wait for the job's command")?;
-    let mut tail = ProgressTail::new(1);
-    let _ = tail.read_from(&progress_file);
-    let outcome = match status.code() {
-        Some(code) => jobs::ExitOutcome::Exited { code },
-        None => {
-            #[cfg(unix)]
-            {
-                use std::os::unix::process::ExitStatusExt;
-                jobs::ExitOutcome::Signaled {
-                    signal: status.signal().unwrap_or(0),
-                }
-            }
-            #[cfg(not(unix))]
-            {
-                jobs::ExitOutcome::Lost {
-                    reason: "no exit code".into(),
-                }
-            }
-        }
-    };
-    let exit = JobExit {
-        schema_version: JOB_EXIT_SCHEMA.into(),
-        ended_at: now(),
-        outcome,
-        cancelled: job_dir.join(jobs::record::CANCEL_FILE).exists(),
-        result_present: request.result.is_present(),
-        last_progress: tail.last_event.as_ref().map(LastProgress::of_event),
-    };
-    write_json_atomically(&job_dir.join(jobs::record::EXIT_FILE), &exit)?;
-
-    // The registrar, then the receipt outside the copy boundary.
-    let files = JobFiles::read(&job_dir);
-    debug_assert!(files.exit.is_some());
+    project::write_receipt(&resolved, &receipt).map_err(anyhow::Error::msg)?;
+    super::jobs_cli::spawn_supervisor(&job_dir)?;
+    if !wait {
+        return Ok(Submitted::Receipt(receipt));
+    }
+    super::jobs_cli::wait_for_end(&job_dir, None, &|_| {});
+    // The supervisor registers the attempt on exit; registering again is idempotent and covers
+    // a supervisor that could not (its log says why).
     let attempt = project::record_attempt_from_job(
         store,
         &job_dir,
@@ -897,18 +834,14 @@ fn submit(
         ctx.frontend.environment(),
     )
     .map_err(anyhow::Error::msg)?;
-    let receipt = StepReceipt {
-        schema_version: STEP_RECEIPT_SCHEMA.into(),
-        project_id: store.project().project_id.clone(),
-        attempt_id: attempt.attempt_id.clone(),
-        analysis_id: submission.analysis.analysis_id.clone(),
-        revision_id: submission.revision.revision_id.clone(),
-        disposition: submission.disposition,
-        submitted_at: request.created_at.clone(),
-        job_dir: job_dir.display().to_string(),
-    };
-    project::write_receipt(&resolved, &receipt).map_err(anyhow::Error::msg)?;
-    Ok(attempt)
+    Ok(Submitted::Attempt(Box::new(attempt)))
+}
+
+/// What `project submit` prints: the receipt as soon as the job is started, the attempt when
+/// asked to wait for it.
+enum Submitted {
+    Receipt(StepReceipt),
+    Attempt(Box<project::Attempt>),
 }
 
 #[cfg(test)]

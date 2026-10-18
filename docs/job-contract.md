@@ -3,9 +3,11 @@
 Issue #189. What a submitted analysis leaves on disk, how any reader tells its state, and what
 the live feed is. A job is a directory; its state is a function of the files in it; closing the
 interface that submitted it does not touch it. The types are `crates/mantra-jobs`
-(`mantra.job-request/v1alpha1`, `mantra.job-supervisor/v1alpha1`, `mantra.job-exit/v1alpha1`),
-the fixtures are `validation/project/fixtures/jobs/`, and the supervisor arm that writes two of
-the three records is Stage 2 of the issue (this document is the contract it implements).
+(`mantra.job-request/v1alpha1`, `mantra.job-supervisor/v1alpha1`, `mantra.job-exit/v1alpha1`,
+and the report `mantra.job-status/v1alpha1`), the fixtures are
+`validation/project/fixtures/jobs/`, and the supervisor arm that writes two of the three records
+is `mantra supervise-job` (issue #289, Stage 2; section 3), started by `mantra job submit`,
+`mantra project submit` and their R wrappers. Section 6 is the command surface.
 
 Execution is not science: a job that `completed` holds a result that says on its own whether the
 fit converged, and a `partial` one holds every captured failure. A reader shows the two side by
@@ -25,6 +27,7 @@ the identity. A project's attempt of the job carries the same id (`docs/project-
 | `stdout.log`, `stderr.log` | the command | appended | its streams; `stderr.log` holds the `warning:` lines |
 | `cancel` | any client | yes | presence alone: a cancellation was requested |
 | `exit.json` | the supervisor | yes, last | `ended_at`, `outcome` (`exited {code}`, `signaled {signal}`, `lost {reason}`), `cancelled`, `result_present`, `last_progress? {status, sequence, event}` |
+| `supervisor.log` | the supervisor | appended | the supervisor's own stdout and stderr: a registrar error, a request it refused |
 
 A result is never on stdout: a request names `--bundle` or `--output`, and a submitter refuses one
 with neither. The request's `argv` carries no `--progress*`, `-q` or `-v` flag; the supervisor
@@ -49,34 +52,48 @@ is kept up to date.
 | `cancelled` | `exit.json` with `cancelled: true` |
 | `unknown` | `supervisor.json` without `exit.json`, and the supervisor dead or on another host; or `exit.json` with `lost` |
 
-`unknown` is never coerced to success or failure. A later `mantra job reconcile` (Stage 2) may
-write an `exit.json` with `lost {reason}` so the reason is kept; a reader never writes one. An
-`exit.json` that does not parse is reported by name and treated as absent, so a half-written one
-reads as `unknown`, not as a success. Tests: `crates/mantra-jobs/tests/state.rs`.
+`unknown` is never coerced to success or failure. `mantra job reconcile JOB --reason TEXT`
+writes an `exit.json` with `lost {reason}` for exactly that state, so the reason is kept and the
+job stays `unknown`; it refuses a running job and one that has an exit record, and a reader never
+writes one. An `exit.json` that does not parse is reported by name (`unreadable` in the status
+report) and treated as absent, so a half-written one reads as `unknown`, not as a success, and
+blocks a reconcile until it is moved aside. Tests: `crates/mantra-jobs/tests/state.rs`,
+`crates/mantra-jobs/src/directory.rs`, `crates/mantra-cli/tests/jobs_cli.rs`.
 
-## 3. The supervisor (Stage 2)
+## 3. The supervisor
 
-As of issue #288, `mantra project submit` is the one submitter and runs the job in the
-foreground: it writes `request.json`, spawns the `mantra` executable with the flags below
-injected and `--record-run PROJECT --attempt ID` for the destination, writes `supervisor.json`
-(its own pid as the supervisor's) and, when the command has ended, `exit.json`, then runs the
-registrar. Every file is the one this section's supervisor writes, so the reader side is
-unchanged when the arm below detaches it.
+A hidden arm of the `mantra` binary, `mantra supervise-job --job-dir DIR`
+(`crates/mantra-cli/src/jobs_cli.rs`). The submitter (`mantra job submit`, `mantra project
+submit`, or the R wrapper of either, which runs the same code in process) checks the command
+(section 1), creates the job directory, writes `request.json`, and starts the supervisor detached:
+the `mantra` executable found by `MANTRA_CLI`, then this executable when it is `mantra`, then
+`PATH`; stdin closed, its own stdout and stderr appended to `supervisor.log`, a new session on
+unix (`setsid`). The submitter never waits for it and returns the job's status report; `--wait`
+polls the directory until the command has ended. A language binding's process is not `mantra`,
+which is why `MANTRA_CLI` is looked at first; the supervisor is reaped by init once the submitter
+exits, and until then a long-lived submitter (an R session) holds a finished one as a zombie
+entry.
 
-A hidden arm of the `mantra` binary, `mantra supervise-job --job-dir DIR`. The submitter writes
-`request.json`, spawns `current_exe() supervise-job` detached (stdin null, stdio to the log
-files, a new session on unix) and returns the id. The supervisor writes `supervisor.json`, spawns
-the command with the injected flags in its own process group, polls it every 250 ms, on `cancel`
-sends the group `SIGTERM`, waits ten seconds, then `SIGKILL`, and writes `exit.json` last, by
-temporary file and rename. Cancellation is forced termination: a bundle write is atomic
-(`validation/run-bundle/`), so no partial bundle survives one, and checkpoint or resume of a fit
-is a separate scientific contract this document does not promise. The supervisor is a
-supervisor: it computes nothing, and a result it did not see in the feed is not a result it
-reports. Windows is declared unsupported until its detachment is measured.
+The supervisor reads `request.json` and refuses, as a failed job with exit code 2 and the reason
+in `stderr.log` and no supervisor record, a request that carries a status flag or whose command
+cannot be started. Otherwise it spawns the command with the request's argv, the feed's flags
+(section 1) and, for a project job (`result.kind = run_record`), `--record-run PROJECT --attempt
+ID`, in its own process group (`child_pgid`), stdout and stderr to the log files, and writes
+`supervisor.json`. It polls the command every 250 ms. When `cancel` appears it sends the group
+`SIGTERM`, and `SIGKILL` ten seconds later if the command is still there. When the command has
+ended it reads the feed's last event and writes `exit.json` last, by temporary file and rename,
+then, for a project job, runs the registrar (`docs/project-contract.md` section 10), whose
+failure it writes to `supervisor.log` without changing the exit record. Cancellation is forced
+termination: a bundle write is atomic (`validation/run-bundle/`), so no partial bundle survives
+one, and checkpoint or resume of a fit is a separate scientific contract this document does not
+promise. The supervisor is a supervisor: it computes nothing, and a result it did not see in the
+feed is not a result it reports. Windows is declared unsupported until its detachment is measured:
+`job submit` and `project submit` refuse there by name.
 
 Reattaching is opening the directory: read the three records, tail `progress.jsonl` from a
-stored offset (`ProgressTail::read_from`), ask the host whether the supervisor is alive. A pid
-reused by another process reads as alive; comparing process start times is a later refinement.
+stored offset (`ProgressTail::read_from`), ask the host whether the supervisor is alive
+(`mantra job attach`, `mantra job status`, the workspace's monitor). A pid reused by another
+process reads as alive; comparing process start times is a later refinement.
 
 ## 4. Where the directories are
 
@@ -96,3 +113,25 @@ bounded reader a monitor uses: the phases, a window of the last iterations, the 
 warnings, the artifacts written and the terminal event. A line split across two reads is joined;
 an unparsable line is counted, not fatal; a truncated file starts the tail over. The type of a
 line, `ProgressEvent`, lives in `mantra-jobs` so a reader of a job needs nothing of the CLI.
+
+## 6. The commands
+
+`mantra job` (`crates/mantra-cli/src/jobs_cli.rs`); every arm prints one JSON document on
+stdout, `--jobs-root DIR` or `--project DIR` chooses the root by section 4, and `JOB` is a job id
+under the root or a path to a job directory. The R package generates `mantra_job_*` from the
+command spec; `submit`, `attach`, `cancel` and `reconcile` write to a root and are left out of
+the R/CLI parity matrix by name, `list` and `status` are in it over the committed fixture job.
+
+| Command | Does | Exit status |
+|---|---|---|
+| `job submit [--wait] -- COMMAND...` | checks the command (an analysis command, `--bundle` or `--output`, no status flag; existing relative paths made absolute), writes the request, starts the supervisor, prints the status | the job's with `--wait`, else success once the supervisor is started |
+| `job list` | every job one level under the root, oldest first, each as its status report | success |
+| `job status JOB` | the `mantra.job-status/v1alpha1` report: the records, the state, the feed's last event, unreadable files | success; the state is in the report |
+| `job attach JOB [--timeout D]` | echoes new feed lines (stderr, or the binding's status host) until the command has ended, prints the status | failure for a failed, cancelled or unknown job |
+| `job cancel JOB [--wait]` | creates `cancel`; an ended job is reported, not an error | success |
+| `job reconcile JOB --reason TEXT` | section 2 | failure where refused |
+
+A project job is submitted by `mantra project submit --step DIR` (`docs/project-contract.md`
+section 9), which prints the step receipt at once and the recorded attempt with `--wait`.
+`validation/jobs/README.md` is the evidence that a job's result is byte-identical to the same
+command run directly, from the CLI, from R and under the workspace's monitor.

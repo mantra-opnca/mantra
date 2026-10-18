@@ -282,11 +282,13 @@ portability and migration (Stage 2).
   run by `submit` on exit, is idempotent, refuses a job that has not ended, records an
   `unknown` job as unknown, and reads the run record `run-<job id>` the request names
   (`JobResult::RunRecord`).
-- **Submission** runs the job in the foreground in this version: the submitter writes
-  `request.json`, spawns the `mantra` executable (`MANTRA_CLI`, itself, or `PATH`) with the feed
-  and destination flags injected, writes `supervisor.json` and `exit.json` as the supervisor
-  contract has them, and returns when the command has ended. The detached supervisor,
-  `cancel` and reattachment are issue #289 and change no file of this contract.
+- **Submission** is detached (issue #289): the submitter writes `request.json` with the
+  run-record destination and the project binding, writes the receipt (the attempt id is the job
+  id, known before the command runs), starts `mantra supervise-job` (`docs/job-contract.md`
+  section 3) and prints the receipt. The supervisor injects the feed and destination flags,
+  writes `supervisor.json` and `exit.json`, and runs the registrar when the command has ended.
+  `project submit --wait` waits for that, registers again (idempotent) and prints the attempt.
+  `mantra job cancel`, `attach` and `status` work on a project job as on any other.
 - **Evidence**: `crates/mantra-project/tests/store.rs` holds the validation table's rows
   (identical bytes under two derivations share one object; a revision opens without its
   ancestors; relocation and alias changes preserve pinned inputs; one-byte tampering fails

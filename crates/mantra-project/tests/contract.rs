@@ -26,7 +26,7 @@ fn read<T: serde::de::DeserializeOwned>(name: &str) -> T {
 #[test]
 fn every_project_fixture_parses_and_reserializes_byte_identically() {
     let generated = stage0_fixtures(&root()).unwrap();
-    assert_eq!(generated.len(), 22);
+    assert_eq!(generated.len(), 23);
     for (name, value) in &generated {
         let path = root().join(FIXTURES_DIR).join(name);
         let committed = std::fs::read(&path)
@@ -91,6 +91,7 @@ fn every_project_fixture_parses_and_reserializes_byte_identically() {
     round_trip!("jobs/request.json", mantra_jobs::JobRequest);
     round_trip!("jobs/supervisor.json", mantra_jobs::JobSupervisorRecord);
     round_trip!("jobs/exit.json", mantra_jobs::JobExit);
+    round_trip!("job_status.json", mantra_jobs::JobStatus);
 }
 
 #[test]
