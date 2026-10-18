@@ -61,7 +61,10 @@ impl Axis {
 #[serde(rename_all = "snake_case")]
 pub enum SeriesRole {
     Observed,
+    /// An individual prediction (at the subject's conditional mode).
     Predicted,
+    /// A population prediction (random effects at their prior mean).
+    PopulationPredicted,
     Censored,
     Excluded,
     Missing,
@@ -196,6 +199,7 @@ impl SeriesRole {
         match self {
             Self::Observed => "○",
             Self::Predicted => "─",
+            Self::PopulationPredicted => "┄",
             Self::Censored => "△",
             Self::Excluded => "✕",
             Self::Missing => "□",
@@ -215,6 +219,7 @@ impl SeriesRole {
         match self {
             Self::Observed => "o",
             Self::Predicted => "-",
+            Self::PopulationPredicted => "~",
             Self::Censored => "^",
             Self::Excluded => "x",
             Self::Missing => "#",
@@ -233,7 +238,8 @@ impl SeriesRole {
     pub fn word(self) -> &'static str {
         match self {
             Self::Observed => "observed",
-            Self::Predicted => "predicted",
+            Self::Predicted => "individual prediction",
+            Self::PopulationPredicted => "population prediction",
             Self::Censored => "censored",
             Self::Excluded => "excluded",
             Self::Missing => "missing",

@@ -211,6 +211,57 @@ pub fn residuals(
     spec
 }
 
+/// The observations of `subject` (or of every subject) in a diagnostics report by record state,
+/// with the subject's individual (`ipred`) and population (`pred`) predictions as lines: the
+/// observations view of an artifact that has a diagnostics report and no event document. The
+/// same shape as `fit::observations_with_predictions`, built from the report's own records.
+pub fn observations_with_predictions(
+    report: &PopulationDiagnostics,
+    subject: Option<&str>,
+) -> PlotSpec {
+    let subjects: Vec<String> = subjects(report);
+    let chosen: Vec<&str> = subjects
+        .iter()
+        .map(String::as_str)
+        .filter(|s| subject.is_none_or(|id| *s == id))
+        .collect();
+    let predictions: Vec<crate::fit::SubjectPredictions> = chosen
+        .iter()
+        .map(|id| crate::fit::SubjectPredictions {
+            subject: id.to_string(),
+            points: report
+                .residuals
+                .iter()
+                .filter(|r| r.subject.0 == *id && r.ipred.is_some())
+                .map(|r| crate::fit::PredictedPoint {
+                    time: r.time,
+                    prediction: r.ipred.unwrap_or(f64::NAN),
+                    observation: r.observation,
+                    population_prediction: r.pred,
+                    record_state: state_word(r.record_state).to_string(),
+                    source_row: Some(r.source_row as u64),
+                })
+                .collect(),
+        })
+        .collect();
+    let title = match subject {
+        Some(id) => format!("Observations (subject {id})"),
+        None => "Observations".to_string(),
+    };
+    let mut spec = crate::fit::observations_with_predictions(&title, &predictions, subject);
+    let without_ipred = report
+        .residuals
+        .iter()
+        .filter(|r| subject.is_none_or(|id| r.subject.0 == id) && r.ipred.is_none())
+        .count();
+    if without_ipred > 0 {
+        spec.notes.push(format!(
+            "{without_ipred} records have no individual prediction and are not drawn"
+        ));
+    }
+    spec
+}
+
 /// SD shrinkage per random effect as bars, in percent, with the empirical and population SDs
 /// as labels; a bar per effect, in the report's order.
 pub fn eta_shrinkage(report: &PopulationDiagnostics) -> PlotSpec {
@@ -291,6 +342,63 @@ mod tests {
         assert_eq!(ResidualKind::parse("CWRES"), Some(ResidualKind::Cwres));
         assert_eq!(ResidualKind::parse("deviance"), Some(ResidualKind::DevRes));
         assert_eq!(ResidualKind::parse("nothing"), None);
+    }
+
+    #[test]
+    fn a_report_s_observations_carry_both_predictions_for_one_subject() {
+        let mut report = report();
+        let subject = report.subjects[0].subject.0.clone();
+        let all = observations_with_predictions(&report, None);
+        assert!(all.notes.iter().any(|n| n.contains("select a subject")));
+        assert!(all.series.iter().all(|s| !matches!(
+            s.role,
+            SeriesRole::Predicted | SeriesRole::PopulationPredicted
+        )));
+        let one = observations_with_predictions(&report, Some(&subject));
+        let roles: Vec<SeriesRole> = one.series.iter().map(|s| s.role).collect();
+        assert!(roles.contains(&SeriesRole::Observed), "{roles:?}");
+        assert!(roles.contains(&SeriesRole::Predicted), "{roles:?}");
+        assert!(
+            roles.contains(&SeriesRole::PopulationPredicted),
+            "{roles:?}"
+        );
+        let records = report
+            .residuals
+            .iter()
+            .filter(|r| r.subject.0 == subject)
+            .count();
+        for role in [SeriesRole::Predicted, SeriesRole::PopulationPredicted] {
+            let series = one.series.iter().find(|s| s.role == role).unwrap();
+            assert_eq!(series.points.len(), records);
+            assert_eq!(series.name, role.word());
+        }
+        let pred = one
+            .series
+            .iter()
+            .find(|s| s.role == SeriesRole::PopulationPredicted)
+            .unwrap();
+        let first = report
+            .residuals
+            .iter()
+            .find(|r| r.subject.0 == subject)
+            .unwrap();
+        assert_eq!(
+            pred.points[0].y,
+            first.pred.unwrap(),
+            "pred is the report's own"
+        );
+        // A record without an individual prediction is counted, never drawn.
+        let index = report
+            .residuals
+            .iter()
+            .position(|r| r.subject.0 == subject)
+            .unwrap();
+        report.residuals[index].ipred = None;
+        let fewer = observations_with_predictions(&report, Some(&subject));
+        assert!(fewer
+            .notes
+            .iter()
+            .any(|n| n == "1 records have no individual prediction and are not drawn"));
     }
 
     #[test]

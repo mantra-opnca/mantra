@@ -29,6 +29,7 @@ pub fn state_of(state: PredictionRecordState) -> (&'static str, SeriesRole, Stat
 /// One row of the strip: the subject it belongs to and its cells.
 pub struct StripRow {
     pub subject: String,
+    pub source_row: usize,
     pub cells: Vec<Cell<'static>>,
 }
 
@@ -55,6 +56,7 @@ pub fn rows(app: &App) -> (Vec<&'static str>, Vec<Constraint>, Vec<StripRow>) {
                 let glyph = theme.glyph(role.glyph(), role.ascii());
                 StripRow {
                     subject: r.subject.0.clone(),
+                    source_row: r.source_row,
                     cells: vec![
                         Cell::from(r.replicate.to_string()),
                         Cell::from(clip(&r.subject.0, 12)),
@@ -100,6 +102,7 @@ pub fn rows(app: &App) -> (Vec<&'static str>, Vec<Constraint>, Vec<StripRow>) {
                 let glyph = theme.glyph(role.glyph(), role.ascii());
                 StripRow {
                     subject: r.subject.0.clone(),
+                    source_row: r.source_row,
                     cells: vec![
                         Cell::from(clip(&r.subject.0, 12)),
                         Cell::from(fmt_num(r.time)),

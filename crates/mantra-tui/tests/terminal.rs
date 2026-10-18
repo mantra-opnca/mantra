@@ -81,6 +81,13 @@ impl Tmux {
         self.send(&["Enter"]);
     }
 
+    /// A palette command from wherever focus is: `Ctrl+P` first, since a letter typed into a
+    /// panel is a shortcut there (`d` detaches the artifact).
+    fn command(&self, text: &str) {
+        self.send(&["C-p"]);
+        self.type_line(text);
+    }
+
     fn capture(&self) -> String {
         self.run(&["capture-pane", "-t", &self.pane(), "-p"])
     }
@@ -243,11 +250,15 @@ fn on_demand_the_terminal_rows_hold_under_tmux() {
         tmux.wait_for(|s| s.contains("RUNS") && s.contains("✓ completed"), Duration::from_secs(10), "the workspace");
         tmux.send(&["-l", "subj"]);
         tmux.wait_for(|s| s.contains("subject    select a subject"), Duration::from_secs(3), "the ranked suggestion");
+        // Enter fills the highlighted command and waits for its argument; Enter again runs it
+        // with the default (the next subject).
+        tmux.send(&["Enter"]);
+        tmux.wait_for(|s| s.contains("> subject "), Duration::from_secs(3), "the palette filled");
         tmux.send(&["Enter"]);
         tmux.wait_for(|s| s.contains("subject simple-01"), Duration::from_secs(3), "the subject selected");
-        tmux.type_line("plot fit");
+        tmux.command("plot fit");
         tmux.wait_for(|s| s.contains("FIT TRACE"), Duration::from_secs(3), "the fit trace");
-        tmux.type_line("details");
+        tmux.command("details");
         tmux.send(&["Down", "Down"]);
         tmux.wait_for(|s| s.contains("DETAILS") && s.contains("LaplaceContinuous"), Duration::from_secs(3), "the details pane");
         Ok("palette, subject, fit trace and details reached".into())
@@ -261,8 +272,20 @@ fn on_demand_the_terminal_rows_hold_under_tmux() {
                 tmux.send(&["Tab"]);
             }
             tmux.resize(60, 20);
+            // One column: the focused panel alone, never two of the three side by side.
             let narrow = tmux.wait_for(
-                |s| !s.contains("DETAILS") && s.lines().all(|l| l.chars().count() <= 60),
+                |s| {
+                    s.lines().all(|l| l.chars().count() <= 60)
+                        && [
+                            s.contains("RUNS"),
+                            s.contains("DETAILS"),
+                            s.contains("EVENTS"),
+                        ]
+                        .iter()
+                        .filter(|p| **p)
+                        .count()
+                            <= 1
+                },
                 Duration::from_secs(5),
                 "one column at 60x20",
             );

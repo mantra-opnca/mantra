@@ -11,6 +11,9 @@ pub struct CommandSpec {
     pub description: &'static str,
     /// What the argument is, where the command takes one.
     pub argument: Option<&'static str>,
+    /// Whether the command does nothing without its argument (`open`); every other argument has
+    /// a default (`plot` shows the default view, `subject` moves to the next one).
+    pub requires_argument: bool,
 }
 
 pub const COMMANDS: &[CommandSpec] = &[
@@ -20,102 +23,126 @@ pub const COMMANDS: &[CommandSpec] = &[
         description:
             "open a bundle, a model and events pair, a fit output, a progress file or a jobs root",
         argument: Some("PATH [EVENTS]"),
+        requires_argument: true,
     },
     CommandSpec {
         id: "refresh",
         title: "refresh",
         description: "re-read every opened path",
         argument: None,
+        requires_argument: false,
     },
     CommandSpec {
         id: "runs",
         title: "runs",
         description: "focus the run list",
         argument: None,
+        requires_argument: false,
     },
     CommandSpec {
         id: "events",
         title: "events",
         description: "focus the event table",
         argument: None,
+        requires_argument: false,
     },
     CommandSpec {
         id: "plot",
         title: "plot",
         description: "show a plot: observations, timeline, fit (the trace), simulation, residuals or shrinkage",
         argument: Some("observations|timeline|fit|simulation|residuals|shrinkage"),
+        requires_argument: false,
     },
     CommandSpec {
         id: "details",
         title: "details",
         description: "focus the details pane",
         argument: None,
+        requires_argument: false,
     },
     CommandSpec {
         id: "monitor",
         title: "monitor",
         description: "show the live monitor of the selected progress stream or job",
         argument: None,
+        requires_argument: false,
     },
     CommandSpec {
         id: "subject",
         title: "subject",
         description: "select a subject by id, or the next or previous one",
         argument: Some("ID|next|prev|all"),
+        requires_argument: false,
     },
     CommandSpec {
         id: "replicate",
         title: "replicate",
         description: "select a simulation replicate by number, or the next or previous one",
         argument: Some("N|next|prev|all"),
+        requires_argument: false,
     },
     CommandSpec {
         id: "residual",
         title: "residual",
         description: "choose the residual drawn (cwres, npde, iwres, wres, res, ires, dev_res, geodesic) and its axis",
         argument: Some("KIND [time|prediction]"),
+        requires_argument: false,
     },
     CommandSpec {
         id: "log",
         title: "log",
         description: "toggle a log scale on the plot's y axis",
         argument: None,
+        requires_argument: false,
+    },
+    CommandSpec {
+        id: "window",
+        title: "window",
+        description: "show only this time window on the plot, or the whole range",
+        argument: Some("FROM TO|all"),
+        requires_argument: false,
     },
     CommandSpec {
         id: "jobs",
         title: "jobs",
         description: "open the jobs root (the one given, the project's, or the user's)",
         argument: Some("[ROOT]"),
+        requires_argument: false,
     },
     CommandSpec {
         id: "cancel",
         title: "cancel",
         description: "request the selected job's cancellation (its supervisor ends the command)",
         argument: None,
+        requires_argument: false,
     },
     CommandSpec {
         id: "detach",
         title: "detach",
         description: "close the selected artifact here; a job keeps running",
         argument: None,
+        requires_argument: false,
     },
     CommandSpec {
         id: "search",
         title: "search",
         description: "filter the run list by name or command",
         argument: Some("TEXT"),
+        requires_argument: false,
     },
     CommandSpec {
         id: "help",
         title: "help",
         description: "list the keys and commands",
         argument: None,
+        requires_argument: false,
     },
     CommandSpec {
         id: "quit",
         title: "quit",
         description: "leave the workspace; a running job is not touched",
         argument: None,
+        requires_argument: false,
     },
 ];
 
@@ -263,12 +290,18 @@ impl Palette {
                 })
                 .collect()
         };
+        let index = |s: &Suggestion| COMMANDS.iter().position(|c| c.id == s.spec.id);
         suggestions.sort_by(|a, b| {
             let avail = |s: &Suggestion| matches!(s.availability, Availability::Available);
             avail(b)
                 .cmp(&avail(a))
                 .then(b.score.cmp(&a.score))
-                .then(a.spec.id.cmp(b.spec.id))
+                .then(if word.is_empty() {
+                    // Nothing typed: the registry's order, as the help lists them.
+                    index(a).cmp(&index(b))
+                } else {
+                    a.spec.id.cmp(b.spec.id)
+                })
         });
         if !word.is_empty() {
             // An exact command word stays first whatever its availability, so Enter means
@@ -294,6 +327,36 @@ impl Palette {
         if !self.suggestions.is_empty() {
             self.selected = (self.selected + self.suggestions.len() - 1) % self.suggestions.len();
         }
+    }
+
+    /// Whether the highlighted suggestion would change the input: something is typed, and the
+    /// highlighted command is not the typed word itself.
+    pub fn completable(&self) -> bool {
+        let (word, _) = self.parsed();
+        !word.is_empty()
+            && self
+                .suggestions
+                .get(self.selected)
+                .is_some_and(|s| s.spec.id != word)
+    }
+
+    /// Fills the input with the highlighted command: its id in place of the typed word, the
+    /// typed argument kept, and one space after a command that takes an argument and has none
+    /// yet. Returns the command filled in.
+    pub fn complete(&mut self) -> Option<CommandSpec> {
+        let spec = self.suggestions.get(self.selected)?.spec;
+        let (_, argument) = self.parsed();
+        let text = if argument.is_empty() {
+            if spec.argument.is_some() {
+                format!("{} ", spec.id)
+            } else {
+                spec.id.to_string()
+            }
+        } else {
+            format!("{} {argument}", spec.id)
+        };
+        self.set(&text);
+        Some(spec)
     }
 
     /// The command Enter runs: the typed word's argument with the selected suggestion's id when

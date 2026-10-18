@@ -193,7 +193,6 @@
         {
           "enum": [
             "observed",
-            "predicted",
             "censored",
             "excluded",
             "missing",
@@ -204,6 +203,16 @@
             "eigenvalue",
             "other"
           ],
+          "type": "string"
+        },
+        {
+          "const": "predicted",
+          "description": "An individual prediction (at the subject's conditional mode).",
+          "type": "string"
+        },
+        {
+          "const": "population_predicted",
+          "description": "A population prediction (random effects at their prior mean).",
           "type": "string"
         },
         {

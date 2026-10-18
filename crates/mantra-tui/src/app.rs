@@ -6,7 +6,7 @@ use crate::command::{spec, Availability, Palette, COMMANDS};
 use crate::layout;
 use crate::open::{open_paths, Opened};
 use crate::theme::{kind_of_status, StateKind, Theme};
-use crate::views;
+use crate::views::{self, clip};
 use mantra_api::data::EventRecord;
 use mantra_api::jobs::{self, JobState};
 use mantra_api::plot::diagnostics::{ResidualAxis, ResidualKind};
@@ -16,7 +16,7 @@ use ratatui::style::Modifier;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Clear, Paragraph, Wrap};
 use ratatui::Frame;
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::path::PathBuf;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -82,6 +82,17 @@ pub enum MainView {
 }
 
 impl MainView {
+    /// The order `v` (`plot next`) cycles the views in; the unavailable ones are skipped.
+    pub const RING: [MainView; 7] = [
+        MainView::Observations,
+        MainView::Timeline,
+        MainView::FitTrace,
+        MainView::Simulation,
+        MainView::Residuals,
+        MainView::Shrinkage,
+        MainView::Monitor,
+    ];
+
     pub fn word(self) -> &'static str {
         match self {
             MainView::Observations => "observations",
@@ -94,6 +105,9 @@ impl MainView {
         }
     }
 }
+
+/// How many suggestions the palette drops below its input; the digit keys pick among these.
+pub const SUGGESTION_ROWS: usize = 6;
 
 pub struct App {
     pub opened: Vec<Opened>,
@@ -115,12 +129,15 @@ pub struct App {
     pub events_cursor: usize,
     pub plot_cursor: usize,
     pub log_y: bool,
+    /// The time window the plots show, where their x axis is time; `None` is the whole range.
+    pub x_window: Option<(f64, f64)>,
     pub runs_filter: String,
     pub status: String,
     pub status_kind: StateKind,
     pub dirty: bool,
     pub quit: bool,
     pub help: bool,
+    pub help_scroll: u16,
     pub details_scroll: u16,
     pub size: (u16, u16),
     pub version: &'static str,
@@ -146,12 +163,14 @@ impl App {
             events_cursor: 0,
             plot_cursor: 0,
             log_y: false,
+            x_window: None,
             runs_filter: String::new(),
             status: String::new(),
             status_kind: StateKind::Neutral,
             dirty: true,
             quit: false,
             help: false,
+            help_scroll: 0,
             details_scroll: 0,
             size: (0, 0),
             version: env!("CARGO_PKG_VERSION"),
@@ -283,7 +302,26 @@ impl App {
             .collect()
     }
 
-    /// The fit's subject predictions in the plot builders' form.
+    /// The population predictions the selected artifact's diagnostics report carries, by
+    /// subject and source row. The fit result has none of its own.
+    fn population_predictions(&self) -> HashMap<(String, u64), f64> {
+        self.selected_entry()
+            .and_then(|e| e.diagnostics())
+            .map(|report| {
+                report
+                    .residuals
+                    .iter()
+                    .filter_map(|r| {
+                        r.pred
+                            .map(|pred| ((r.subject.0.clone(), r.source_row as u64), pred))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    /// The fit's subject predictions in the plot builders' form, each point joined to the
+    /// population prediction the diagnostics report has for its record.
     fn subject_predictions(&self) -> Vec<plot::fit::SubjectPredictions> {
         let Some(population) = self
             .selected_entry()
@@ -292,6 +330,7 @@ impl App {
         else {
             return Vec::new();
         };
+        let pred = self.population_predictions();
         population
             .subjects
             .iter()
@@ -304,12 +343,39 @@ impl App {
                         time: p.time,
                         prediction: p.prediction,
                         observation: p.observation,
+                        population_prediction: p
+                            .source_row
+                            .and_then(|row| pred.get(&(s.subject.clone(), row)).copied()),
                         record_state: p.record_state.clone(),
                         source_row: p.source_row,
                     })
                     .collect(),
             })
             .collect()
+    }
+
+    /// The individual and population predictions at a record, from the diagnostics report or,
+    /// failing that, the fit's population evaluation (individual only).
+    pub fn predictions_at(
+        &self,
+        subject: &str,
+        source_row: u64,
+    ) -> Option<(Option<f64>, Option<f64>)> {
+        let entry = self.selected_entry()?;
+        if let Some(record) = entry.diagnostics().and_then(|d| {
+            d.residuals
+                .iter()
+                .find(|r| r.subject.0 == subject && r.source_row as u64 == source_row)
+        }) {
+            return Some((record.ipred, record.pred));
+        }
+        let population = entry.fit()?.population_evaluation.as_ref()?;
+        let s = population.subjects.iter().find(|s| s.subject == subject)?;
+        let p = s
+            .predictions
+            .iter()
+            .find(|p| p.source_row == Some(source_row))?;
+        Some((Some(p.prediction), None))
     }
 
     /// The plot the main panel shows now.
@@ -333,30 +399,37 @@ impl App {
                             &predictions,
                             self.subject.as_deref(),
                         );
-                        if let Some(predicted) = fitted
-                            .series
-                            .into_iter()
-                            .find(|s| s.role == SeriesRole::Predicted)
-                        {
+                        for predicted in fitted.series.into_iter().filter(|s| {
+                            matches!(
+                                s.role,
+                                SeriesRole::Predicted | SeriesRole::PopulationPredicted
+                            )
+                        }) {
                             spec.series.push(predicted);
                         }
                         for note in fitted.notes {
-                            if note.contains("select a subject") {
+                            if note.contains("select a subject")
+                                || note.contains("population prediction")
+                            {
                                 spec.notes.push(note);
                             }
                         }
                         spec.title = title;
                         spec
                     }
+                    None if !predictions.is_empty() => plot::fit::observations_with_predictions(
+                        &title,
+                        &predictions,
+                        self.subject.as_deref(),
+                    ),
                     None => {
-                        if predictions.is_empty() {
-                            return None;
-                        }
-                        plot::fit::observations_with_predictions(
-                            &title,
-                            &predictions,
+                        // A diagnostics report alone: its observations with both predictions.
+                        let mut spec = plot::diagnostics::observations_with_predictions(
+                            entry.diagnostics()?,
                             self.subject.as_deref(),
-                        )
+                        );
+                        spec.title = title;
+                        spec
                     }
                 };
                 Some(spec)
@@ -400,15 +473,29 @@ impl App {
         }
     }
 
+    /// The window a plot is drawn in: the time window where its x axis is time, else none.
+    pub fn window_for(&self, spec: &PlotSpec) -> Option<(f64, f64)> {
+        self.x_window.filter(|_| spec.x.label == "Time")
+    }
+
     pub fn plot_cursor_for(&self, spec: &PlotSpec) -> Option<usize> {
-        let count = views::plot::cursor_count(spec);
+        let count = views::plot::cursor_count(spec, self.window_for(spec));
         (count > 0).then(|| self.plot_cursor.min(count - 1))
     }
 
-    pub fn cursor_point(&self) -> Option<(String, f64, f64, Option<String>)> {
+    pub fn cursor_point(&self) -> Option<views::plot::CursorPoint> {
         let spec = self.plot_spec()?;
         let cursor = self.plot_cursor_for(&spec)?;
-        views::plot::cursor_point(&spec, cursor)
+        views::plot::cursor_point(&spec, self.window_for(&spec), cursor)
+    }
+
+    /// The time range of the plot shown, for the window keys.
+    fn time_range(&self) -> Option<(f64, f64)> {
+        let spec = self.plot_spec()?;
+        if spec.x.label != "Time" {
+            return None;
+        }
+        spec.bounds().map(|(x, _)| x)
     }
 
     fn after_selection(&mut self) {
@@ -417,6 +504,7 @@ impl App {
         self.details_scroll = 0;
         self.subject = None;
         self.replicate = None;
+        self.x_window = None;
         let entry = self.selected_entry();
         self.view = match entry {
             Some(Opened::Progress(_)) => MainView::Monitor,
@@ -453,7 +541,7 @@ impl App {
                 Some(_) => unavailable("the selected artifact has no events"),
                 None => unavailable("nothing is opened"),
             },
-            "plot" | "log" => match entry {
+            "plot" | "log" | "window" => match entry {
                 Some(e)
                     if e.events().is_some()
                         || e.fit().is_some()
@@ -544,6 +632,7 @@ impl App {
             }
             "help" => {
                 self.help = !self.help;
+                self.help_scroll = 0;
                 Ok(if self.help {
                     "help shown; Esc closes it".into()
                 } else {
@@ -595,6 +684,21 @@ impl App {
                         }
                         _ => MainView::Observations,
                     },
+                    "next" | "prev" | "previous" => {
+                        let step: isize = if argument == "next" { 1 } else { -1 };
+                        let ring = MainView::RING;
+                        let start = ring.iter().position(|v| *v == self.view).unwrap_or(0);
+                        let mut found = None;
+                        for k in 1..=ring.len() {
+                            let i = (start as isize + step * k as isize).rem_euclid(ring.len() as isize);
+                            let candidate = ring[i as usize];
+                            if self.view_available(candidate).is_ok() {
+                                found = Some(candidate);
+                                break;
+                            }
+                        }
+                        found.ok_or_else(|| "plot next: no view to show".to_string())?
+                    }
                     "observations" | "obs" => MainView::Observations,
                     "timeline" | "events" => MainView::Timeline,
                     "fit" | "trace" => MainView::FitTrace,
@@ -604,53 +708,45 @@ impl App {
                     "shrinkage" | "eta" => MainView::Shrinkage,
                     other => {
                         return Err(format!(
-                            "plot: `{other}` is not observations, timeline, fit, simulation, residuals or shrinkage"
+                            "plot: `{other}` is not observations, timeline, fit, simulation, residuals, shrinkage, next or prev"
                         ))
                     }
                 };
-                let entry = self.selected_entry();
-                match view {
-                    MainView::Timeline if entry.and_then(|e| e.events()).is_none() => {
-                        return Err("plot timeline: the selected artifact has no events".into())
-                    }
-                    MainView::FitTrace if entry.and_then(|e| e.fit()).is_none() => {
-                        return Err("plot fit: the selected artifact has no fit".into())
-                    }
-                    MainView::Monitor if entry.and_then(|e| e.progress()).is_none() => {
-                        return Err("monitor: the selected artifact has no progress stream".into())
-                    }
-                    MainView::Simulation if entry.and_then(|e| e.simulation()).is_none() => {
-                        return Err(
-                            "plot simulation: the selected artifact has no simulation report"
-                                .into(),
-                        )
-                    }
-                    MainView::Residuals | MainView::Shrinkage
-                        if entry.and_then(|e| e.diagnostics()).is_none() =>
-                    {
-                        return Err(format!(
-                            "plot {}: the selected artifact has no diagnostics",
-                            view.word()
-                        ))
-                    }
-                    MainView::Observations
-                        if entry.is_some_and(|e| {
-                            e.events().is_none()
-                                && e.fit()
-                                    .and_then(|f| f.population_evaluation.as_ref())
-                                    .is_none()
-                        }) =>
-                    {
-                        return Err(
-                            "plot observations: the selected artifact has no observations".into(),
-                        )
-                    }
-                    _ => {}
-                }
+                self.view_available(view)?;
                 self.view = view;
                 self.focus = Focus::Plot;
                 self.plot_cursor = 0;
                 Ok(format!("plot: {}", view.word()))
+            }
+            "window" => {
+                let words: Vec<&str> = argument.split_whitespace().collect();
+                match words.as_slice() {
+                    [] | ["all"] | ["none"] => {
+                        self.x_window = None;
+                        self.plot_cursor = 0;
+                        Ok("window: the whole range".into())
+                    }
+                    [from, to] => {
+                        let parse = |text: &str| {
+                            text.parse::<f64>()
+                                .ok()
+                                .filter(|v| v.is_finite())
+                                .ok_or_else(|| format!("window: `{text}` is not a number"))
+                        };
+                        let (from, to) = (parse(from)?, parse(to)?);
+                        if from >= to {
+                            return Err(format!(
+                                "window: FROM must be below TO ({} … {})",
+                                views::fmt_num(from),
+                                views::fmt_num(to)
+                            ));
+                        }
+                        self.x_window = Some((from, to));
+                        self.plot_cursor = 0;
+                        Ok(self.window_status())
+                    }
+                    _ => Err("window: FROM TO, or all".into()),
+                }
             }
             "monitor" => {
                 self.view = MainView::Monitor;
@@ -876,7 +972,38 @@ impl App {
         }
     }
 
+    /// Enter in the palette: a highlighted command that is not the typed word fills the input
+    /// first, and waits where it takes an argument that is not typed yet, or where nothing was
+    /// typed at all (a bare Enter never runs a command the user has not seen in the input); then
+    /// what the input says runs.
     fn run_palette(&mut self) {
+        let (word, _) = self.palette.parsed();
+        let nothing_typed = word.is_empty();
+        if self.palette.completable() || (nothing_typed && !self.palette.suggestions.is_empty()) {
+            let Some(spec) = self.palette.complete() else {
+                return;
+            };
+            self.refresh_palette();
+            let (_, argument) = self.palette.parsed();
+            match spec.argument {
+                Some(what) if argument.is_empty() => {
+                    self.set_status(
+                        if spec.requires_argument {
+                            format!("{}: type its {what}, then Enter", spec.id)
+                        } else {
+                            format!("{}: type its {what}, or Enter for the default", spec.id)
+                        },
+                        StateKind::Neutral,
+                    );
+                    return;
+                }
+                None if nothing_typed => {
+                    self.set_status(format!("{}: Enter runs it", spec.id), StateKind::Neutral);
+                    return;
+                }
+                _ => {}
+            }
+        }
         let Some((id, argument)) = self.palette.resolve() else {
             return;
         };
@@ -919,19 +1046,161 @@ impl App {
         self.events_cursor =
             (self.events_cursor as isize + delta).clamp(0, count as isize - 1) as usize;
         self.dirty = true;
+        // The plot cursor follows the row's record where the plot has it.
+        if let Some(row) = self.strip_source_rows().get(self.events_cursor).copied() {
+            if let Some(spec) = self.plot_spec() {
+                if let Some(cursor) =
+                    views::plot::cursor_for_row(&spec, self.window_for(&spec), row)
+                {
+                    self.plot_cursor = cursor;
+                }
+            }
+        }
+    }
+
+    /// The source row of each strip row.
+    fn strip_source_rows(&self) -> Vec<u64> {
+        if self.strip_is_records() {
+            views::records::rows(self)
+                .2
+                .into_iter()
+                .map(|r| r.source_row as u64)
+                .collect()
+        } else {
+            self.filtered_records()
+                .iter()
+                .map(|r| r.source_row as u64)
+                .collect()
+        }
     }
 
     fn move_cursor(&mut self, delta: isize) {
-        let count = self
-            .plot_spec()
-            .map(|s| views::plot::cursor_count(&s))
-            .unwrap_or(0);
+        let Some(spec) = self.plot_spec() else {
+            return;
+        };
+        let window = self.window_for(&spec);
+        let count = views::plot::cursor_count(&spec, window);
         if count == 0 {
             return;
         }
         self.plot_cursor =
             (self.plot_cursor as isize + delta).clamp(0, count as isize - 1) as usize;
         self.dirty = true;
+        // The strip's row follows the point's record.
+        if let Some(row) =
+            views::plot::cursor_point(&spec, window, self.plot_cursor).and_then(|p| p.source_row)
+        {
+            if let Some(index) = self.strip_source_rows().iter().position(|r| *r == row) {
+                self.events_cursor = index;
+            }
+        }
+    }
+
+    fn window_status(&self) -> String {
+        match self.x_window {
+            None => "window: the whole range".to_string(),
+            Some((lo, hi)) => {
+                let unit = self
+                    .plot_spec()
+                    .and_then(|s| s.x.unit)
+                    .map(|u| format!(" {u}"))
+                    .unwrap_or_default();
+                format!(
+                    "window {} {} {}{unit}",
+                    views::fmt_num(lo),
+                    self.theme.glyph("…", ".."),
+                    views::fmt_num(hi)
+                )
+            }
+        }
+    }
+
+    /// Zooms the time window by `factor` (above one narrows it) about the cursor's point, or
+    /// pans it by `shift` of its width; the window stays inside the data and is dropped when
+    /// it covers it.
+    fn move_window(&mut self, factor: f64, shift: f64) {
+        let Some((data_lo, data_hi)) = self.time_range() else {
+            self.set_status("the window applies to a plot against time", StateKind::Fail);
+            return;
+        };
+        let (lo, hi) = self.x_window.unwrap_or((data_lo, data_hi));
+        let width = hi - lo;
+        let centre = if factor != 1.0 {
+            self.cursor_point().map(|p| p.x).unwrap_or((lo + hi) / 2.0)
+        } else {
+            (lo + hi) / 2.0
+        } + shift * width;
+        let new_width = (width / factor).min(data_hi - data_lo);
+        let mut new_lo = centre - new_width / 2.0;
+        let mut new_hi = centre + new_width / 2.0;
+        if new_lo < data_lo {
+            new_hi += data_lo - new_lo;
+            new_lo = data_lo;
+        }
+        if new_hi > data_hi {
+            new_lo -= new_hi - data_hi;
+            new_hi = data_hi;
+        }
+        let new_lo = new_lo.max(data_lo);
+        self.x_window = if new_lo <= data_lo && new_hi >= data_hi {
+            None
+        } else {
+            Some((new_lo, new_hi))
+        };
+        self.plot_cursor = 0;
+        let status = self.window_status();
+        self.set_status(status, StateKind::Ok);
+    }
+
+    /// Esc in a panel: back to every subject while one is selected, else to the palette.
+    fn escape(&mut self) {
+        if self.subject.is_some() {
+            match self.run_command("subject", "all") {
+                Ok(m) => self.set_status(m, StateKind::Ok),
+                Err(m) => self.set_status(m, StateKind::Fail),
+            }
+        } else {
+            self.focus = Focus::Palette;
+        }
+    }
+
+    /// A view's availability on the selected artifact, by name.
+    pub fn view_available(&self, view: MainView) -> Result<(), String> {
+        let entry = self.selected_entry();
+        match view {
+            MainView::Timeline if entry.and_then(|e| e.events()).is_none() => {
+                Err("plot timeline: the selected artifact has no events".into())
+            }
+            MainView::FitTrace if entry.and_then(|e| e.fit()).is_none() => {
+                Err("plot fit: the selected artifact has no fit".into())
+            }
+            MainView::Monitor if entry.and_then(|e| e.progress()).is_none() => {
+                Err("monitor: the selected artifact has no progress stream".into())
+            }
+            MainView::Simulation if entry.and_then(|e| e.simulation()).is_none() => {
+                Err("plot simulation: the selected artifact has no simulation report".into())
+            }
+            MainView::Residuals | MainView::Shrinkage
+                if entry.and_then(|e| e.diagnostics()).is_none() =>
+            {
+                Err(format!(
+                    "plot {}: the selected artifact has no diagnostics",
+                    view.word()
+                ))
+            }
+            MainView::Observations
+                if entry.is_none_or(|e| {
+                    e.events().is_none()
+                        && e.fit()
+                            .and_then(|f| f.population_evaluation.as_ref())
+                            .is_none()
+                        && e.diagnostics().is_none()
+                }) =>
+            {
+                Err("plot observations: the selected artifact has no observations".into())
+            }
+            _ => Ok(()),
+        }
     }
 
     fn page(&self) -> isize {
@@ -975,6 +1244,15 @@ impl App {
                 return;
             }
             Action::FocusNext => {
+                // In the palette, Tab fills the input with the highlighted command while
+                // there is one to fill; with nothing typed, or the word complete, it moves on.
+                if self.focus == Focus::Palette && !self.help && self.palette.completable() {
+                    if let Some(spec) = self.palette.complete() {
+                        self.refresh_palette();
+                        self.set_status(format!("{}: Enter runs it", spec.id), StateKind::Neutral);
+                    }
+                    return;
+                }
                 self.focus = self.focus.next();
                 if self.focus == Focus::Palette {
                     self.refresh_palette();
@@ -991,11 +1269,21 @@ impl App {
             _ => {}
         }
         if self.help {
-            if matches!(
-                action,
-                Action::Escape | Action::Enter | Action::Char('?') | Action::Char('q')
-            ) {
-                self.help = false;
+            let page = self.page() as u16;
+            match action {
+                Action::Escape | Action::Enter | Action::Char('?') | Action::Char('q') => {
+                    self.help = false
+                }
+                Action::Up | Action::Char('k') => {
+                    self.help_scroll = self.help_scroll.saturating_sub(1)
+                }
+                Action::Down | Action::Char('j') => {
+                    self.help_scroll = self.help_scroll.saturating_add(1)
+                }
+                Action::PageUp => self.help_scroll = self.help_scroll.saturating_sub(page),
+                Action::PageDown => self.help_scroll = self.help_scroll.saturating_add(page),
+                Action::Home => self.help_scroll = 0,
+                _ => {}
             }
             return;
         }
@@ -1010,6 +1298,34 @@ impl App {
 
     fn handle_palette(&mut self, action: Action) {
         match action {
+            Action::Char(d)
+                if d.is_ascii_digit()
+                    && self.palette.parsed().0.is_empty()
+                    && !self.palette.suggestions.is_empty() =>
+            {
+                // A row number with nothing typed picks that suggestion; a digit after a
+                // command word is its argument.
+                let index = (d as usize - '0' as usize).saturating_sub(1);
+                let shown = self.palette.suggestions.len().min(SUGGESTION_ROWS);
+                if index < shown {
+                    self.palette.selected = index;
+                    if let Some(spec) = self.palette.complete() {
+                        self.refresh_palette();
+                        self.set_status(
+                            match spec.argument {
+                                Some(what) => format!("{}: type its {what}", spec.id),
+                                None => format!("{}: Enter runs it", spec.id),
+                            },
+                            StateKind::Neutral,
+                        );
+                    }
+                } else {
+                    self.set_status(
+                        format!("no suggestion {d}; 1 to {shown} pick one"),
+                        StateKind::Fail,
+                    );
+                }
+            }
             Action::Char(c) => {
                 self.palette.insert(c);
                 self.refresh_palette();
@@ -1046,9 +1362,53 @@ impl App {
     }
 
     fn shortcut(&mut self, c: char) -> bool {
+        let plot = |app: &mut Self, argument: &str| match app.run_command("plot", argument) {
+            Ok(m) => app.set_status(m, StateKind::Ok),
+            Err(m) => app.set_status(m, StateKind::Fail),
+        };
         match c {
             'q' => self.quit = true,
-            '?' => self.help = true,
+            '?' => {
+                self.help = true;
+                self.help_scroll = 0;
+            }
+            'o' => plot(self, "observations"),
+            't' => plot(self, "timeline"),
+            'f' => plot(self, "fit"),
+            's' => plot(self, "simulation"),
+            'e' => plot(self, "residuals"),
+            'v' => plot(self, "next"),
+            'V' => plot(self, "prev"),
+            'x' => {
+                // The next residual kind.
+                let index = ResidualKind::ALL
+                    .iter()
+                    .position(|k| *k == self.residual)
+                    .unwrap_or(0);
+                let next = ResidualKind::ALL[(index + 1) % ResidualKind::ALL.len()];
+                match self.run_command("residual", next.name()) {
+                    Ok(m) => self.set_status(m, StateKind::Ok),
+                    Err(m) => self.set_status(m, StateKind::Fail),
+                }
+            }
+            'a' => {
+                let axis = match self.residual_axis {
+                    ResidualAxis::Time => "prediction",
+                    ResidualAxis::Prediction => "time",
+                };
+                match self.run_command("residual", &format!("{} {axis}", self.residual.name())) {
+                    Ok(m) => self.set_status(m, StateKind::Ok),
+                    Err(m) => self.set_status(m, StateKind::Fail),
+                }
+            }
+            'N' => match self.run_command("replicate", "next") {
+                Ok(m) => self.set_status(m, StateKind::Ok),
+                Err(m) => self.set_status(m, StateKind::Fail),
+            },
+            'P' => match self.run_command("replicate", "prev") {
+                Ok(m) => self.set_status(m, StateKind::Ok),
+                Err(m) => self.set_status(m, StateKind::Fail),
+            },
             '/' => {
                 self.focus = Focus::Palette;
                 self.palette.set("search ");
@@ -1100,7 +1460,7 @@ impl App {
             Action::Home => self.select_run(-(self.opened.len() as isize)),
             Action::End => self.select_run(self.opened.len() as isize),
             Action::Enter | Action::Right => self.focus = Focus::Details,
-            Action::Escape => self.focus = Focus::Palette,
+            Action::Escape => self.escape(),
             Action::Char('j') => self.select_run(1),
             Action::Char('k') => self.select_run(-1),
             Action::Char(c) => {
@@ -1118,7 +1478,7 @@ impl App {
             Action::PageDown => self.move_events(self.page()),
             Action::Home => self.move_events(-(isize::MAX / 2)),
             Action::End => self.move_events(isize::MAX / 2),
-            Action::Escape => self.focus = Focus::Palette,
+            Action::Escape => self.escape(),
             Action::Enter => {
                 // Select the row's subject, in the event table and the record strip alike.
                 if let Some(id) = self.strip_subjects().get(self.events_cursor).cloned() {
@@ -1144,56 +1504,13 @@ impl App {
             Action::End => self.move_cursor(isize::MAX / 2),
             Action::PageUp => self.move_cursor(-10),
             Action::PageDown => self.move_cursor(10),
-            Action::Escape => self.focus = Focus::Palette,
-            Action::Char('t') => {
-                let _ = self
-                    .run_command("plot", "timeline")
-                    .map(|m| self.set_status(m, StateKind::Ok));
-            }
-            Action::Char('o') => {
-                let _ = self
-                    .run_command("plot", "observations")
-                    .map(|m| self.set_status(m, StateKind::Ok));
-            }
-            Action::Char('f') => match self.run_command("plot", "fit") {
-                Ok(m) => self.set_status(m, StateKind::Ok),
-                Err(m) => self.set_status(m, StateKind::Fail),
-            },
-            Action::Char('s') => match self.run_command("plot", "simulation") {
-                Ok(m) => self.set_status(m, StateKind::Ok),
-                Err(m) => self.set_status(m, StateKind::Fail),
-            },
-            Action::Char('e') => match self.run_command("plot", "residuals") {
-                Ok(m) => self.set_status(m, StateKind::Ok),
-                Err(m) => self.set_status(m, StateKind::Fail),
-            },
-            Action::Char('x') => {
-                // The next residual kind.
-                let index = ResidualKind::ALL
-                    .iter()
-                    .position(|k| *k == self.residual)
-                    .unwrap_or(0);
-                let next = ResidualKind::ALL[(index + 1) % ResidualKind::ALL.len()];
-                match self.run_command("residual", next.name()) {
-                    Ok(m) => self.set_status(m, StateKind::Ok),
-                    Err(m) => self.set_status(m, StateKind::Fail),
-                }
-            }
-            Action::Char('a') => {
-                let axis = match self.residual_axis {
-                    ResidualAxis::Time => "prediction",
-                    ResidualAxis::Prediction => "time",
-                };
-                match self.run_command("residual", &format!("{} {axis}", self.residual.name())) {
-                    Ok(m) => self.set_status(m, StateKind::Ok),
-                    Err(m) => self.set_status(m, StateKind::Fail),
-                }
-            }
-            Action::Char('N') => match self.run_command("replicate", "next") {
-                Ok(m) => self.set_status(m, StateKind::Ok),
-                Err(m) => self.set_status(m, StateKind::Fail),
-            },
-            Action::Char('P') => match self.run_command("replicate", "prev") {
+            Action::Escape => self.escape(),
+            // The time window: zoom about the cursor, pan by a quarter, reset.
+            Action::Char('+') | Action::Char('=') => self.move_window(2.0, 0.0),
+            Action::Char('-') => self.move_window(0.5, 0.0),
+            Action::Char('<') | Action::Char(',') => self.move_window(1.0, -0.25),
+            Action::Char('>') | Action::Char('.') => self.move_window(1.0, 0.25),
+            Action::Char('0') => match self.run_command("window", "all") {
                 Ok(m) => self.set_status(m, StateKind::Ok),
                 Err(m) => self.set_status(m, StateKind::Fail),
             },
@@ -1219,7 +1536,7 @@ impl App {
                 self.details_scroll = self.details_scroll.saturating_add(self.page() as u16)
             }
             Action::Home => self.details_scroll = 0,
-            Action::Escape => self.focus = Focus::Palette,
+            Action::Escape => self.escape(),
             Action::Char(c) => {
                 self.shortcut(c);
             }
@@ -1233,7 +1550,7 @@ impl App {
         let area = frame.area();
         self.size = (area.width, area.height);
         let suggestion_rows = if self.focus == Focus::Palette {
-            self.palette.suggestions.len().min(6) as u16
+            self.palette.suggestions.len().min(SUGGESTION_ROWS) as u16
         } else {
             0
         };
@@ -1289,6 +1606,7 @@ impl App {
                     cursor: self.plot_cursor_for(&spec),
                     normalize_per_series: self.view == MainView::FitTrace,
                     focused: self.focus == Focus::Plot,
+                    x_window: self.window_for(&spec),
                 },
                 &self.theme,
             ),
@@ -1353,29 +1671,42 @@ impl App {
             Span::raw(self.palette.input.clone()),
         ];
         if !focused {
+            let back = match (self.subject.is_some(), theme.glyphs) {
+                (true, true) => " · Esc all subjects",
+                (true, false) => " - Esc all subjects",
+                (false, _) => "",
+            };
             let hint = match (self.focus, theme.glyphs) {
                 (Focus::Runs, true) => {
-                    "↑↓ select · Enter details · / search · n/p subject · q quit"
+                    "↑↓ select · Enter details · / search · v view · n/p subject · q quit"
                 }
                 (Focus::Runs, false) => {
-                    "up/down select - Enter details - / search - n/p subject - q quit"
+                    "up/down select - Enter details - / search - v view - n/p subject - q quit"
                 }
                 (Focus::Events, true) => "↑↓ records · Enter select subject · n/p subject",
                 (Focus::Events, false) => "up/down records - Enter select subject - n/p subject",
                 (Focus::Plot, true) => {
-                    "←→ cursor · o obs · t timeline · f fit · s sim · e residuals · x kind · l log"
+                    "←→ cursor · +/- zoom · </> pan · 0 reset · v view · o/t/f/s/e views · l log"
                 }
                 (Focus::Plot, false) => {
-                    "left/right cursor - o obs - t timeline - f fit - s sim - e residuals - x kind - l log"
+                    "left/right cursor - +/- zoom - </> pan - 0 reset - v view - o/t/f/s/e views - l log"
                 }
                 (Focus::Details, true) => "↑↓ scroll",
                 (Focus::Details, false) => "up/down scroll",
                 (Focus::Palette, _) => "",
             };
             let used: usize = 2 + self.palette.input.chars().count();
+            let hint = clip(
+                &format!("{hint}{back}"),
+                (input_area.width as usize).saturating_sub(used + 1),
+            );
             let pad = (input_area.width as usize).saturating_sub(used + hint.chars().count() + 1);
             spans.push(Span::raw(" ".repeat(pad)));
             spans.push(Span::styled(hint, theme.dim()));
+        } else if let Some(ghost) = self.palette_ghost() {
+            // The highlighted command's remainder, dimmed after the cursor: what Enter or Tab
+            // fills in.
+            spans.push(Span::styled(ghost, theme.dim()));
         }
         frame.render_widget(Paragraph::new(Line::from(spans)), input_area);
         if focused {
@@ -1435,15 +1766,20 @@ impl App {
     fn render_footer(&self, frame: &mut Frame, area: Rect) {
         let theme = &self.theme;
         let keys = if theme.glyphs {
-            "q quit │ ? help │ Ctrl+P palette │ Tab panel │ ↑↓ navigate │ Enter select"
+            "q quit │ ? help │ Ctrl+P palette │ Tab panel │ ↑↓ Enter navigate │ v view │ Esc back"
         } else {
-            "q quit | ? help | Ctrl+P palette | Tab panel | up/down navigate | Enter select"
+            "q quit | ? help | Ctrl+P palette | Tab panel | up/down Enter navigate | v view | Esc back"
         };
         let status = if self.status.is_empty() {
             String::new()
         } else {
             format!("{} ", self.status)
         };
+        // The status has the room first: a long one shortens the key hints, never itself.
+        let keys = clip(
+            keys,
+            (area.width as usize).saturating_sub(status.chars().count() + 2),
+        );
         let status_span = Span::styled(status.clone(), theme.state(self.status_kind));
         let pad =
             (area.width as usize).saturating_sub(keys.chars().count() + status.chars().count() + 2);
@@ -1455,10 +1791,72 @@ impl App {
         frame.render_widget(Paragraph::new(line), area);
     }
 
+    /// The help overlay's lines: one entry per line, grouped, never wrapped.
+    pub fn help_lines(&self, width: usize) -> Vec<Line<'static>> {
+        let theme = &self.theme;
+        let g = |unicode: &'static str, ascii: &'static str| theme.glyph(unicode, ascii);
+        let key = |k: String, text: &str| {
+            Line::from(vec![
+                Span::styled(format!("{k:<18}"), theme.accent()),
+                Span::raw(clip(text, width.saturating_sub(18))),
+            ])
+        };
+        let mut lines = vec![
+            Line::from(Span::styled("Panels", theme.title())),
+            key("Tab / Shift+Tab".into(), "next / previous panel; in the palette, Tab fills the highlighted command"),
+            key("Ctrl+P or :".into(), "the palette"),
+            key("Enter".into(), "palette: fill the highlighted command, then run it (one that takes an argument waits); runs: details; events: the row's subject"),
+            key("1 … 9".into(), "palette, nothing typed: fill that row's command"),
+            key(format!("{} {} j k", g("↑", "up"), g("↓", "down")), "move in a list, scroll the details or this help"),
+            key("Esc".into(), "every subject while one is selected, else the palette (in the palette: clear, then leave)"),
+            key("/".into(), "search the runs"),
+            key("r".into(), "re-read every opened path"),
+            key("q  Ctrl+C".into(), "quit; a running job is not touched"),
+            Line::from(""),
+            Line::from(Span::styled("Subject and views (any panel)", theme.title())),
+            key("n / p".into(), "next / previous subject"),
+            key("N / P".into(), "next / previous simulation replicate"),
+            key("v / V".into(), "next / previous view the artifact supports"),
+            key("o".into(), "observations, with the selected subject's individual and population predictions"),
+            key("t".into(), "event timeline, one lane per record state"),
+            key("f".into(), "the fit trace"),
+            key("s".into(), "simulated observations"),
+            key("e".into(), "residuals"),
+            key("x / a".into(), "the next residual kind / the residual's axis (time or prediction)"),
+            key("l".into(), "log y axis"),
+            Line::from(""),
+            Line::from(Span::styled("Plot panel", theme.title())),
+            key(format!("{} {} [ ] h", g("←", "left"), g("→", "right")), "cursor over the points; the point is highlighted and the strip follows it"),
+            key("+ / -".into(), "zoom the time window in / out about the cursor"),
+            key("< / >".into(), "pan the time window by a quarter"),
+            key("0".into(), "the whole time range"),
+            Line::from(""),
+            Line::from(Span::styled("Jobs", theme.title())),
+            key("c".into(), "request the selected job's cancellation"),
+            key("d".into(), "detach: close the entry here; the job keeps running"),
+            Line::from(""),
+            Line::from(Span::styled("Commands", theme.title())),
+        ];
+        for command in COMMANDS {
+            let argument = command.argument.unwrap_or("");
+            lines.push(Line::from(vec![
+                Span::styled(format!("{:<10}", command.id), theme.accent()),
+                Span::styled(format!("{argument:<28}"), theme.dim()),
+                Span::raw(clip(command.description, width.saturating_sub(38))),
+            ]));
+        }
+        lines
+    }
+
     fn render_help(&self, frame: &mut Frame, area: Rect) {
         let theme = &self.theme;
-        let width = area.width.min(72);
-        let height = area.height.min(24);
+        let width = area.width.saturating_sub(2).clamp(1, 110);
+        let lines = self.help_lines(width.saturating_sub(2) as usize);
+        let height = area
+            .height
+            .saturating_sub(2)
+            .min(lines.len() as u16 + 2)
+            .max(3);
         let popup = Rect::new(
             area.x + (area.width - width) / 2,
             area.y + (area.height - height) / 2,
@@ -1466,42 +1864,44 @@ impl App {
             height,
         );
         frame.render_widget(Clear, popup);
-        let mut lines = vec![
-            Line::from(Span::styled("Keys", theme.accent())),
-            Line::from("Tab / Shift+Tab  next / previous panel        Ctrl+P or :  the palette"),
-            Line::from("↑ ↓ j k          move                          Enter        select"),
-            Line::from("← → [ ]          plot cursor                   l            log y axis"),
-            Line::from("n / p            next / previous subject       /            search runs"),
-            Line::from("o / t / f        observations / timeline / fit r            refresh"),
-            Line::from(
-                "s / e / x / a    simulation / residuals / kind / axis         N / P replicate",
-            ),
-            Line::from(
-                "c / d            cancel / detach the job      Esc          back to the palette",
-            ),
-            Line::from("q  Ctrl+C        quit; a running job is not touched"),
-            Line::from(""),
-            Line::from(Span::styled("Commands", theme.accent())),
-        ];
-        for command in COMMANDS {
-            let argument = command
-                .argument
-                .map(|a| format!(" {a}"))
-                .unwrap_or_default();
-            lines.push(Line::from(vec![
-                Span::styled(format!("{:<10}", command.id), theme.accent()),
-                Span::raw(format!("{argument:<28} {}", command.description)),
-            ]));
-        }
-        let block = Block::bordered()
-            .title(" help (Esc closes) ")
-            .border_style(theme.accent());
+        let visible = height.saturating_sub(2) as usize;
+        let max_scroll = lines.len().saturating_sub(visible) as u16;
+        let scroll = self.help_scroll.min(max_scroll);
+        let title = if theme.glyphs {
+            " help · ↑↓ scroll · Esc closes "
+        } else {
+            " help - up/down scroll - Esc closes "
+        };
+        let block = Block::bordered().title(title).border_style(theme.accent());
         frame.render_widget(
-            Paragraph::new(lines)
-                .block(block)
-                .wrap(Wrap { trim: false }),
+            Paragraph::new(lines).block(block).scroll((scroll, 0)),
             popup,
         );
+    }
+
+    /// The highlighted command's remainder after what is typed, with its argument's name:
+    /// shown dimmed after the palette's cursor.
+    fn palette_ghost(&self) -> Option<String> {
+        let (word, argument) = self.palette.parsed();
+        let selected = self.palette.suggestions.get(self.palette.selected)?;
+        let id = selected.spec.id;
+        if word.is_empty() || !argument.is_empty() || !self.palette.input.ends_with(&word) {
+            return None;
+        }
+        let remainder = if id.starts_with(&word) && id != word {
+            id[word.len()..].to_string()
+        } else if id != word {
+            format!(" {} {id}", self.theme.glyph("→", "->"))
+        } else {
+            String::new()
+        };
+        let argument = selected
+            .spec
+            .argument
+            .map(|a| format!(" {a}"))
+            .unwrap_or_default();
+        let ghost = format!("{remainder}{argument}");
+        (!ghost.is_empty()).then_some(ghost)
     }
 }
 

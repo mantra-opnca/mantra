@@ -8,7 +8,7 @@
     "scale": "linear"
   },
   "y": {
-    "label": "",
+    "label": "record state",
     "scale": "linear"
   },
   "series": [
@@ -19,11 +19,11 @@
       "points": [
         {
           "x": 0.0,
-          "y": 0.0
+          "y": 2.0
         }
       ],
       "labels": [
-        "row 0"
+        "subject-1 row 0"
       ]
     },
     {
@@ -33,31 +33,31 @@
       "points": [
         {
           "x": 0.5,
-          "y": 0.0
+          "y": 1.0
         },
         {
           "x": 1.0,
-          "y": 0.0
+          "y": 1.0
         },
         {
           "x": 2.0,
-          "y": 0.0
+          "y": 1.0
         },
         {
           "x": 4.0,
-          "y": 0.0
+          "y": 1.0
         },
         {
           "x": 8.0,
-          "y": 0.0
+          "y": 1.0
         }
       ],
       "labels": [
-        "row 1",
-        "row 2",
-        "row 3",
-        "row 4",
-        "row 5"
+        "subject-1 row 1",
+        "subject-1 row 2",
+        "subject-1 row 3",
+        "subject-1 row 4",
+        "subject-1 row 5"
       ]
     },
     {
@@ -71,7 +71,7 @@
         }
       ],
       "labels": [
-        "row 6"
+        "subject-1 row 6"
       ]
     }
   ],

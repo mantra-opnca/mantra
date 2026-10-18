@@ -1,12 +1,14 @@
 //! Portable plots: a `mantra.plot-spec/v1alpha1` drawn on a braille canvas, every role with its
-//! glyph, a cursor whose exact value is printed, and a note for whatever the terminal could not
-//! show (log scale on a non-positive value, markers thinned to the width).
+//! glyph, a cursor whose point is highlighted and whose exact value is printed, a time window
+//! that clips what is drawn and counts what it leaves out, and a note for whatever else the
+//! terminal could not show (log scale on a non-positive value, markers thinned to the width).
+//! A timeline is drawn as lanes, one per record state, with the state's word beside its lane.
 
 use super::{clip, fmt_num, panel};
 use crate::theme::{StateKind, Theme};
-use mantra_api::plot::{Marker as PlotMarker, PlotSpec, Series, SeriesRole};
+use mantra_api::plot::{Marker as PlotMarker, PlotKind, PlotSpec, Series, SeriesRole};
 use ratatui::layout::{Constraint, Layout, Rect};
-use ratatui::style::Color;
+use ratatui::style::{Color, Modifier, Style};
 use ratatui::symbols::Marker;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::canvas::{self, Canvas};
@@ -16,18 +18,36 @@ use ratatui::Frame;
 #[derive(Debug, Clone, Copy)]
 pub struct PlotOptions {
     pub log_y: bool,
-    /// Index into the x-sorted points of the first series.
+    /// Index into `cursor_points`: the x-sorted marker points (or, on a line plot, the first
+    /// series' points) inside the window.
     pub cursor: Option<usize>,
     /// Each series scaled to its own range (a fit trace's objective beside its gradient norm).
     pub normalize_per_series: bool,
     pub focused: bool,
+    /// The x range shown; points outside are counted, not drawn.
+    pub x_window: Option<(f64, f64)>,
+}
+
+/// The point under the cursor, for the inspector and the strip.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CursorPoint {
+    pub series: String,
+    pub role: SeriesRole,
+    pub x: f64,
+    pub y: f64,
+    pub label: Option<String>,
+    /// The record's subject and source row, where the point's label names them
+    /// (`<subject> row N`; a timeline or trace label without a subject gives `None`).
+    pub subject: Option<String>,
+    pub source_row: Option<u64>,
 }
 
 fn role_color(role: SeriesRole, theme: &Theme) -> Color {
     let style = match role {
-        SeriesRole::Observed | SeriesRole::Iteration | SeriesRole::Eigenvalue => {
-            theme.state(StateKind::Neutral)
-        }
+        SeriesRole::Observed
+        | SeriesRole::Iteration
+        | SeriesRole::Eigenvalue
+        | SeriesRole::PopulationPredicted => theme.state(StateKind::Neutral),
         SeriesRole::Predicted | SeriesRole::Other => theme.accent(),
         SeriesRole::Censored => theme.state(StateKind::Warn),
         SeriesRole::Excluded | SeriesRole::RejectedIteration => theme.state(StateKind::Fail),
@@ -41,14 +61,22 @@ fn role_color(role: SeriesRole, theme: &Theme) -> Color {
 fn is_line(role: SeriesRole) -> bool {
     matches!(
         role,
-        SeriesRole::Predicted | SeriesRole::Iteration | SeriesRole::Other
+        SeriesRole::Predicted
+            | SeriesRole::PopulationPredicted
+            | SeriesRole::Iteration
+            | SeriesRole::Other
     )
 }
 
 /// A point after the y transform: x, y and the index into the series' points.
 type Transformed = (f64, f64, usize);
 
-/// A series' points after the y transform, x-sorted; with the count that could not be shown.
+fn in_window(x: f64, window: Option<(f64, f64)>) -> bool {
+    window.is_none_or(|(lo, hi)| x >= lo && x <= hi)
+}
+
+/// A series' finite points after the y transform, x-sorted, with the count that could not be
+/// shown on a log axis.
 fn transformed(series: &Series, log_y: bool) -> (Vec<Transformed>, usize) {
     let mut dropped = 0;
     let mut points: Vec<(f64, f64, usize)> = series
@@ -57,7 +85,6 @@ fn transformed(series: &Series, log_y: bool) -> (Vec<Transformed>, usize) {
         .enumerate()
         .filter_map(|(i, p)| {
             if !p.x.is_finite() || !p.y.is_finite() {
-                dropped += 1;
                 return None;
             }
             if log_y {
@@ -74,6 +101,33 @@ fn transformed(series: &Series, log_y: bool) -> (Vec<Transformed>, usize) {
         .collect();
     points.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
     (points, dropped)
+}
+
+/// The points inside the window, keeping one neighbour outside on each side of a line so the
+/// segment that crosses the edge is still drawn (the canvas clips it); the count left out.
+fn windowed(
+    points: Vec<Transformed>,
+    line: bool,
+    window: Option<(f64, f64)>,
+) -> (Vec<Transformed>, usize) {
+    let Some((lo, hi)) = window else {
+        return (points, 0);
+    };
+    let first_in = points.iter().position(|p| p.0 >= lo);
+    let last_in = points.iter().rposition(|p| p.0 <= hi);
+    let (Some(first), Some(last)) = (first_in, last_in) else {
+        return (Vec::new(), points.len());
+    };
+    if first > last {
+        return (Vec::new(), points.len());
+    }
+    let outside = points.len() - (last + 1 - first);
+    let (start, end) = if line {
+        (first.saturating_sub(1), (last + 2).min(points.len()))
+    } else {
+        (first, last + 1)
+    };
+    (points[start..end].to_vec(), outside)
 }
 
 fn range(values: impl Iterator<Item = f64>) -> Option<(f64, f64)> {
@@ -101,42 +155,134 @@ fn label(value: f64, log_y: bool) -> String {
     }
 }
 
-/// The exact point under the cursor, for the inspector: series name, x, y and label.
-pub fn cursor_point(spec: &PlotSpec, cursor: usize) -> Option<(String, f64, f64, Option<String>)> {
-    let first = spec.series.first()?;
-    let (points, _) = transformed(first, false);
-    let (x, y, index) = *points.get(cursor)?;
-    Some((first.name.clone(), x, y, first.labels.get(index).cloned()))
+/// The series the cursor walks: on a line plot the first series; otherwise every marker series,
+/// or the first series where there is no marker series.
+fn cursor_series(spec: &PlotSpec) -> Vec<usize> {
+    if spec.kind == PlotKind::Line {
+        return (!spec.series.is_empty()).then_some(0).into_iter().collect();
+    }
+    let markers: Vec<usize> = spec
+        .series
+        .iter()
+        .enumerate()
+        .filter(|(_, s)| !is_line(s.role) && s.marker != PlotMarker::Bar)
+        .map(|(i, _)| i)
+        .collect();
+    if markers.is_empty() {
+        (!spec.series.is_empty()).then_some(0).into_iter().collect()
+    } else {
+        markers
+    }
 }
 
-pub fn cursor_count(spec: &PlotSpec) -> usize {
-    spec.series.first().map(|s| s.points.len()).unwrap_or(0)
+/// The cursor's stops: `(series index, point index)` over the finite points of the cursor
+/// series inside the window, x-sorted (ties in series order).
+pub fn cursor_points(spec: &PlotSpec, window: Option<(f64, f64)>) -> Vec<(usize, usize)> {
+    let mut stops: Vec<(f64, usize, usize)> = Vec::new();
+    for s in cursor_series(spec) {
+        for (k, p) in spec.series[s].points.iter().enumerate() {
+            if p.x.is_finite() && p.y.is_finite() && in_window(p.x, window) {
+                stops.push((p.x, s, k));
+            }
+        }
+    }
+    stops.sort_by(|a, b| {
+        a.0.partial_cmp(&b.0)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then(a.1.cmp(&b.1))
+    });
+    stops.into_iter().map(|(_, s, k)| (s, k)).collect()
+}
+
+pub fn cursor_count(spec: &PlotSpec, window: Option<(f64, f64)>) -> usize {
+    cursor_points(spec, window).len()
+}
+
+/// The subject and source row a point's label names: the builders write `<subject> row N`.
+pub fn record_of(label: &str) -> Option<(Option<String>, u64)> {
+    let (head, number) = label.trim_end().rsplit_once(' ')?;
+    let subject = head.strip_suffix("row")?.trim_end();
+    let row = number.parse().ok()?;
+    Some(((!subject.is_empty()).then(|| subject.to_string()), row))
+}
+
+pub fn source_row_of(label: &str) -> Option<u64> {
+    record_of(label).map(|(_, row)| row)
+}
+
+/// The exact point under the cursor.
+pub fn cursor_point(
+    spec: &PlotSpec,
+    window: Option<(f64, f64)>,
+    cursor: usize,
+) -> Option<CursorPoint> {
+    let (s, k) = *cursor_points(spec, window).get(cursor)?;
+    let series = &spec.series[s];
+    let point = series.points[k];
+    let label = series.labels.get(k).cloned();
+    let record = label.as_deref().and_then(record_of);
+    Some(CursorPoint {
+        series: series.name.clone(),
+        role: series.role,
+        x: point.x,
+        y: point.y,
+        subject: record.as_ref().and_then(|(subject, _)| subject.clone()),
+        source_row: record.map(|(_, row)| row),
+        label,
+    })
+}
+
+/// The cursor stop whose label names `source_row`, for the strip's row to move the cursor.
+pub fn cursor_for_row(
+    spec: &PlotSpec,
+    window: Option<(f64, f64)>,
+    source_row: u64,
+) -> Option<usize> {
+    cursor_points(spec, window).iter().position(|&(s, k)| {
+        spec.series[s].labels.get(k).and_then(|l| source_row_of(l)) == Some(source_row)
+    })
+}
+
+/// The legend's entries packed into rows of at most `width` columns, an entry never split.
+fn legend_rows<'a>(spec: &PlotSpec, width: usize, theme: &Theme) -> Vec<Line<'a>> {
+    let mut rows: Vec<Line> = Vec::new();
+    let mut row: Vec<Span> = Vec::new();
+    let mut used = 0usize;
+    for s in &spec.series {
+        let glyph = if is_line(s.role)
+            && !matches!(
+                s.role,
+                SeriesRole::Predicted | SeriesRole::PopulationPredicted
+            ) {
+            theme.glyph("─", "-")
+        } else {
+            theme.glyph(s.role.glyph(), s.role.ascii())
+        };
+        let text = format!("{} ({})  ", s.name, s.points.len());
+        let entry_width = glyph.chars().count() + 1 + text.chars().count();
+        if !row.is_empty() && used + entry_width > width {
+            rows.push(Line::from(std::mem::take(&mut row)));
+            used = 0;
+        }
+        row.push(Span::styled(
+            format!("{glyph} "),
+            Style::default().fg(role_color(s.role, theme)),
+        ));
+        row.push(Span::raw(text));
+        used += entry_width;
+    }
+    if !row.is_empty() {
+        rows.push(Line::from(row));
+    }
+    rows
 }
 
 pub fn render(frame: &mut Frame, area: Rect, spec: &PlotSpec, options: PlotOptions, theme: &Theme) {
-    let legend: Vec<Span> = spec
-        .series
-        .iter()
-        .flat_map(|s| {
-            let glyph = if is_line(s.role) {
-                theme.glyph("─", "-")
-            } else {
-                theme.glyph(s.role.glyph(), s.role.ascii())
-            };
-            vec![
-                Span::styled(
-                    format!("{glyph} "),
-                    ratatui::style::Style::default().fg(role_color(s.role, theme)),
-                ),
-                Span::raw(format!("{} ({})  ", s.name, s.points.len())),
-            ]
-        })
-        .collect();
     let context = spec
         .provenance
         .subject
         .as_ref()
-        .map(|subject| format!("subject {subject}"));
+        .map(|subject| format!("subject {subject} {} Esc all", theme.glyph("·", "-")));
     let block = panel(&spec.title, context, options.focused, theme);
     let inner = block.inner(area);
     frame.render_widget(block, area);
@@ -156,15 +302,37 @@ pub fn render(frame: &mut Frame, area: Rect, spec: &PlotSpec, options: PlotOptio
         frame.render_widget(Paragraph::new(Span::styled(text, theme.dim())), inner);
         return;
     }
-    let [legend_area, canvas_area, axis_area] = Layout::vertical([
-        Constraint::Length(1),
+    // The legend takes a second row where one cannot hold every series, an entry never split.
+    let legend = legend_rows(spec, inner.width as usize, theme);
+    let legend_height = if inner.height >= 6 {
+        (legend.len() as u16).clamp(1, 2)
+    } else {
+        1
+    };
+    // Notes that do not fit beside the axis get a row of their own under it.
+    let note_row = inner.height >= 7;
+    let [legend_area, plot_area, axis_area, notes_area] = Layout::vertical([
+        Constraint::Length(legend_height),
         Constraint::Min(2),
         Constraint::Length(1),
+        Constraint::Length(u16::from(note_row)),
     ])
     .areas(inner);
-    frame.render_widget(Paragraph::new(Line::from(legend)), legend_area);
+    frame.render_widget(Paragraph::new(legend), legend_area);
+
+    let timeline = spec.kind == PlotKind::Timeline;
+    // A timeline keeps a column for the lane labels beside the canvas.
+    let (lanes_area, canvas_area) = if timeline {
+        let width = (plot_area.width / 4).clamp(6, 12);
+        let [lanes, canvas] =
+            Layout::horizontal([Constraint::Length(width), Constraint::Min(4)]).areas(plot_area);
+        (Some(lanes), canvas)
+    } else {
+        (None, plot_area)
+    };
 
     let mut notes: Vec<String> = spec.notes.clone();
+    let mut outside = 0usize;
     let series: Vec<(&Series, Vec<Transformed>)> = spec
         .series
         .iter()
@@ -173,19 +341,30 @@ pub fn render(frame: &mut Frame, area: Rect, spec: &PlotSpec, options: PlotOptio
             if dropped > 0 {
                 notes.push(format!("{dropped} {} points not on a log axis", s.name));
             }
+            let (points, left_out) = windowed(points, is_line(s.role), options.x_window);
+            if !is_line(s.role) {
+                outside += left_out;
+            }
             (s, points)
         })
         .collect();
-    let x_range =
+    if outside > 0 {
+        notes.push(format!("{outside} markers outside the window"));
+    }
+    let data_x =
         range(series.iter().flat_map(|(_, p)| p.iter().map(|q| q.0))).unwrap_or((0.0, 1.0));
+    let x_range = options.x_window.unwrap_or(data_x);
     let y_shared =
         range(series.iter().flat_map(|(_, p)| p.iter().map(|q| q.1))).unwrap_or((0.0, 1.0));
     let per_series: Vec<(f64, f64)> = series
         .iter()
         .map(|(_, p)| range(p.iter().map(|q| q.1)).unwrap_or((0.0, 1.0)))
         .collect();
+    let lanes = spec.series.len();
     let y_bounds = if options.normalize_per_series {
         (0.0, 1.0)
+    } else if timeline {
+        (-0.5, lanes as f64 - 0.5)
     } else {
         y_shared
     };
@@ -199,10 +378,14 @@ pub fn render(frame: &mut Frame, area: Rect, spec: &PlotSpec, options: PlotOptio
     };
     // Markers are thinned to the columns available, keeping each series' extrema.
     let columns = canvas_area.width as usize * 2;
-    let cursor_x = options
-        .cursor
-        .and_then(|c| series.first().and_then(|(_, p)| p.get(c)).map(|q| q.0));
-    let y_pad = (y_bounds.1 - y_bounds.0) * 0.05;
+    let stops = cursor_points(spec, options.x_window);
+    let cursor_stop = options.cursor.and_then(|c| stops.get(c).copied());
+    let cursor_x = cursor_stop.map(|(s, k)| spec.series[s].points[k].x);
+    let y_pad = if timeline {
+        0.0
+    } else {
+        (y_bounds.1 - y_bounds.0) * 0.05
+    };
     let canvas = Canvas::default()
         .x_bounds([x_range.0, x_range.1])
         .y_bounds([y_bounds.0 - y_pad, y_bounds.1 + y_pad])
@@ -268,15 +451,38 @@ pub fn render(frame: &mut Frame, area: Rect, spec: &PlotSpec, options: PlotOptio
                     ctx.print(
                         *x,
                         scale(i, *y),
-                        Span::styled(
-                            glyph.to_string(),
-                            ratatui::style::Style::default().fg(color),
-                        ),
+                        Span::styled(glyph.to_string(), Style::default().fg(color)),
+                    );
+                }
+            }
+            // The point under the cursor, in the accent, over everything else.
+            if let Some((s, k)) = cursor_stop {
+                let role = spec.series[s].role;
+                let point = spec.series[s].points[k];
+                let y = if options.log_y {
+                    (point.y > 0.0).then(|| point.y.log10())
+                } else {
+                    Some(point.y)
+                };
+                if let Some(y) = y {
+                    let glyph = if is_line(role) {
+                        theme.glyph("●", "*")
+                    } else {
+                        theme.glyph(role.glyph(), role.ascii())
+                    };
+                    ctx.layer();
+                    ctx.print(
+                        point.x,
+                        scale(s, y),
+                        Span::styled(glyph.to_string(), theme.accent()),
                     );
                 }
             }
         });
     frame.render_widget(canvas, canvas_area);
+    if let Some(lanes_area) = lanes_area {
+        render_lanes(frame, lanes_area, spec, theme);
+    }
     let thinned: Vec<String> = series
         .iter()
         .filter(|(s, p)| !is_line(s.role) && p.len() > columns)
@@ -291,23 +497,20 @@ pub fn render(frame: &mut Frame, area: Rect, spec: &PlotSpec, options: PlotOptio
     notes.extend(thinned);
 
     let x_unit = spec.x.unit.as_deref().unwrap_or("");
-    let left = format!(
-        "{} {}{}",
-        spec.x.label,
-        fmt_num(x_range.0),
-        if x_unit.is_empty() {
-            String::new()
-        } else {
-            format!(" {x_unit}")
-        }
-    );
+    let unit_suffix = if x_unit.is_empty() {
+        String::new()
+    } else {
+        format!(" {x_unit}")
+    };
+    let left = format!("{} {}{}", spec.x.label, fmt_num(x_range.0), unit_suffix);
     let right = format!(
-        "{}{}",
+        "{}{}{}",
         fmt_num(x_range.1),
-        if x_unit.is_empty() {
-            String::new()
+        unit_suffix,
+        if options.x_window.is_some() {
+            " (window)"
         } else {
-            format!(" {x_unit}")
+            ""
         }
     );
     let y_text = if options.normalize_per_series {
@@ -324,6 +527,8 @@ pub fn render(frame: &mut Frame, area: Rect, spec: &PlotSpec, options: PlotOptio
             })
             .collect::<Vec<_>>()
             .join(" · ")
+    } else if timeline {
+        "one lane per record state".to_string()
     } else {
         format!(
             "{} {} … {}{}",
@@ -344,17 +549,53 @@ pub fn render(frame: &mut Frame, area: Rect, spec: &PlotSpec, options: PlotOptio
     };
     let middle_width =
         (axis_area.width as usize).saturating_sub(left.chars().count() + right.chars().count() + 2);
+    let fits = y_text.chars().count() + note_text.chars().count() <= middle_width;
+    let middle = if fits || !note_row {
+        clip(&format!("{y_text}{note_text}"), middle_width)
+    } else {
+        clip(&y_text, middle_width)
+    };
     let axis = Line::from(vec![
         Span::styled(left, theme.dim()),
         Span::raw(" "),
-        Span::styled(
-            clip(&format!("{y_text}{note_text}"), middle_width),
-            theme.dim(),
-        ),
+        Span::styled(middle, theme.dim()),
         Span::raw(" "),
         Span::styled(right, theme.dim()),
     ]);
     frame.render_widget(Paragraph::new(axis), axis_area);
+    if note_row && !fits {
+        frame.render_widget(
+            Paragraph::new(Span::styled(
+                clip(note_text.trim_start(), notes_area.width as usize),
+                theme.dim(),
+            )),
+            notes_area,
+        );
+    }
+}
+
+/// The lane labels of a timeline: each series' word on the row its lane is drawn at (the
+/// builder puts the `i`-th of `n` series at `y = n - 1 - i`, so the first is the top lane).
+fn render_lanes(frame: &mut Frame, area: Rect, spec: &PlotSpec, theme: &Theme) {
+    let lanes = spec.series.len();
+    if lanes == 0 || area.height == 0 {
+        return;
+    }
+    let height = area.height as usize;
+    let mut lines: Vec<Line> = vec![Line::from(""); height];
+    for (i, series) in spec.series.iter().enumerate() {
+        // The lane's centre, from the top: y = n - 1 - i on bounds (-0.5, n - 0.5).
+        let row = (((i as f64) + 0.5) * height as f64 / lanes as f64).floor() as usize;
+        let row = row.min(height - 1);
+        let text = clip(&series.name, area.width.saturating_sub(1) as usize);
+        lines[row] = Line::from(Span::styled(
+            text,
+            Style::default()
+                .fg(role_color(series.role, theme))
+                .add_modifier(Modifier::BOLD),
+        ));
+    }
+    frame.render_widget(Paragraph::new(lines), area);
 }
 
 fn extrema(points: &[Transformed]) -> (usize, usize) {

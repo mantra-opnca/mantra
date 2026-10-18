@@ -26,6 +26,9 @@ pub struct PredictedPoint {
     pub time: f64,
     pub prediction: f64,
     pub observation: Option<f64>,
+    /// The population prediction at the record (random effects at their prior mean), where a
+    /// diagnostics report supplied one; the fit result itself carries none.
+    pub population_prediction: Option<f64>,
     /// `observed`, `censored`, `aggregate`, `missing` or `excluded`: the record's own state.
     pub record_state: String,
     pub source_row: Option<u64>,
@@ -98,8 +101,10 @@ pub fn fit_trace(title: &str, iterations: &[TraceIteration]) -> PlotSpec {
 }
 
 /// The observations of `subject` (or of every subject) by their record state, and the
-/// selected subject's individual prediction as a line. With no subject selected the
-/// prediction is not drawn and the spec says so; a record with no observation is counted.
+/// selected subject's individual prediction as a line, with its population prediction as a
+/// second line where the points carry one (a note says so where none does). With no subject
+/// selected neither prediction is drawn and the spec says so; a record with no observation is
+/// counted.
 pub fn observations_with_predictions(
     title: &str,
     subjects: &[SubjectPredictions],
@@ -169,8 +174,16 @@ pub fn observations_with_predictions(
         ));
     }
     let mut predicted = Series {
-        name: "individual prediction".into(),
+        name: SeriesRole::Predicted.word().into(),
         role: SeriesRole::Predicted,
+        marker: Marker::Line,
+        points: Vec::new(),
+        labels: Vec::new(),
+        uncertainty: None,
+    };
+    let mut population = Series {
+        name: SeriesRole::PopulationPredicted.word().into(),
+        role: SeriesRole::PopulationPredicted,
         marker: Marker::Line,
         points: Vec::new(),
         labels: Vec::new(),
@@ -182,14 +195,24 @@ pub fn observations_with_predictions(
                 x: p.time,
                 y: p.prediction,
             });
+            if let Some(y) = p.population_prediction {
+                population.points.push(Point { x: p.time, y });
+            }
         }
     }
     if !predicted.points.is_empty() {
         if subject.is_some() {
             spec.series.push(predicted);
+            if population.points.is_empty() {
+                spec.notes.push(
+                    "no population prediction: the artifact has no diagnostics report".into(),
+                );
+            } else {
+                spec.series.push(population);
+            }
         } else {
             spec.notes
-                .push("select a subject to draw its prediction".into());
+                .push("select a subject to draw its predictions".into());
         }
     }
     spec
@@ -232,6 +255,7 @@ mod tests {
                     time: 1.0,
                     prediction: 2.0,
                     observation: Some(2.1),
+                    population_prediction: Some(2.5),
                     record_state: "observed".into(),
                     source_row: Some(1),
                 },
@@ -239,6 +263,7 @@ mod tests {
                     time: 2.0,
                     prediction: 1.0,
                     observation: Some(0.5),
+                    population_prediction: Some(1.5),
                     record_state: "censored".into(),
                     source_row: Some(2),
                 },
@@ -246,6 +271,7 @@ mod tests {
                     time: 3.0,
                     prediction: 0.5,
                     observation: None,
+                    population_prediction: None,
                     record_state: "missing".into(),
                     source_row: Some(3),
                 },
@@ -262,10 +288,20 @@ mod tests {
             [
                 SeriesRole::Observed,
                 SeriesRole::Censored,
-                SeriesRole::Predicted
+                SeriesRole::Predicted,
+                SeriesRole::PopulationPredicted
             ]
         );
         assert_eq!(one.series[2].points.len(), 3);
+        assert_eq!(
+            one.series[3].points.len(),
+            2,
+            "the population line has the points that carry one"
+        );
+        assert!(!one
+            .notes
+            .iter()
+            .any(|n| n.contains("no population prediction")));
         assert!(observations_with_predictions("obs", &subjects, Some("b"))
             .series
             .is_empty());
@@ -284,6 +320,7 @@ mod tests {
                     time: 1.0,
                     prediction: 2.0,
                     observation: None,
+                    population_prediction: None,
                     record_state: "excluded".into(),
                     source_row: None,
                 },
@@ -291,6 +328,7 @@ mod tests {
                     time: 2.0,
                     prediction: 2.0,
                     observation: Some(3.0),
+                    population_prediction: None,
                     record_state: "aggregate".into(),
                     source_row: Some(4),
                 },
@@ -301,6 +339,17 @@ mod tests {
             .notes
             .iter()
             .any(|n| n == "1 observation-class records have no value to draw"));
+        assert!(
+            spec.notes
+                .iter()
+                .any(|n| n.starts_with("no population prediction")),
+            "{:?}",
+            spec.notes
+        );
+        assert!(spec
+            .series
+            .iter()
+            .all(|s| s.role != SeriesRole::PopulationPredicted));
         assert_eq!(spec.series[0].role, SeriesRole::Aggregate);
         assert_eq!(spec.series[0].labels, ["a row 4"]);
     }

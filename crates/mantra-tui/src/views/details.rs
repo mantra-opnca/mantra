@@ -60,13 +60,24 @@ pub fn lines(app: &App) -> Vec<Line<'static>> {
             }
         }
     }
-    if let Some((name, x, y, label)) = app.cursor_point() {
+    if let Some(point) = app.cursor_point() {
         out.push(heading("Cursor", theme));
-        out.push(kv("series", name, KEY, theme));
-        out.push(kv("x", fmt_num(x), KEY, theme));
-        out.push(kv("y", fmt_num(y), KEY, theme));
-        if let Some(label) = label {
+        out.push(kv("series", point.series, KEY, theme));
+        out.push(kv("x", fmt_num(point.x), KEY, theme));
+        out.push(kv("y", fmt_num(point.y), KEY, theme));
+        if let Some(label) = point.label {
             out.push(kv("record", label, KEY, theme));
+        }
+        // The predictions at the record under the cursor, from the artifact's own reports.
+        if let (Some(subject), Some(row)) = (point.subject, point.source_row) {
+            if let Some((ipred, pred)) = app.predictions_at(&subject, row) {
+                if let Some(ipred) = ipred {
+                    out.push(kv("ipred", fmt_num(ipred), KEY, theme));
+                }
+                if let Some(pred) = pred {
+                    out.push(kv("pred", fmt_num(pred), KEY, theme));
+                }
+            }
         }
     }
     match entry {

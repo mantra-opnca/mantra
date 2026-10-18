@@ -220,6 +220,7 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
             cursor: app.plot_cursor_for(&spec),
             normalize_per_series: true,
             focused: app.focus == Focus::Plot,
+            x_window: None,
         },
         theme,
     );

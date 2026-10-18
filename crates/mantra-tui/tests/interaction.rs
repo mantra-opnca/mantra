@@ -39,12 +39,16 @@ fn the_palette_stays_visible_while_focus_is_in_the_table_and_plot() {
     }
     let shown = draw(&mut app, &mut terminal);
     assert!(shown[2].contains("> pl"), "{}", shown[2]);
+    // A first Tab fills the highlighted command; the word complete, Tab then moves on.
+    app.handle(Action::FocusNext);
+    assert_eq!(app.focus, Focus::Palette);
+    assert_eq!(app.palette.input, "plot ");
     for target in [Focus::Runs, Focus::Plot, Focus::Events, Focus::Details] {
         app.handle(Action::FocusNext);
         assert_eq!(app.focus, target);
         let shown = draw(&mut app, &mut terminal);
         assert!(
-            shown[2].contains("> pl"),
+            shown[2].contains("> plot"),
             "palette text kept in {:?}: {}",
             target,
             shown[2]
@@ -396,7 +400,7 @@ fn the_fit_trace_and_observations_plots_render_with_a_cursor() {
     let _ = draw(&mut app, &mut terminal);
     app.run_command("help", "").unwrap();
     let shown = draw(&mut app, &mut terminal);
-    assert!(text(&shown).contains("help (Esc closes)"));
+    assert!(text(&shown).contains("help · ↑↓ scroll · Esc closes"));
 }
 
 #[test]

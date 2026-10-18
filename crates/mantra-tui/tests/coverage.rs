@@ -537,8 +537,12 @@ fn every_key_in_every_panel_does_its_work_and_the_help_overlay_closes() {
         .expect("enter on a record selects its subject");
     assert!(app.subjects().contains(&chosen), "{chosen}");
     app.handle(Action::Char('n'));
+    assert!(app.subject.is_some());
     app.handle(Action::Escape);
-    assert_eq!(app.focus, Focus::Palette);
+    assert_eq!(app.subject, None, "Esc first returns to every subject");
+    assert_eq!(app.focus, Focus::Events);
+    app.handle(Action::Escape);
+    assert_eq!(app.focus, Focus::Palette, "then leaves the panel");
     app.focus = Focus::Events;
     app.handle(Action::Char('z'));
     let shown = draw(&mut app, &mut terminal);

@@ -64,7 +64,9 @@ fn selected<'a>(
 }
 
 /// Every record of `subject` (or of the document) as a marker on the time axis, one series per
-/// record state, y = 0.
+/// record state. The series are lanes: with `n` series present the `i`-th has `y = n - 1 - i`,
+/// so the dose lane is the top one, two states at one time never share a cell, and the y axis is
+/// the record state, not a quantity.
 pub fn event_timeline(document: &CanonicalEventDocument, subject: Option<&str>) -> PlotSpec {
     let mut x = Axis::new("Time");
     x.unit = document.units.as_ref().map(|u| u.time.clone());
@@ -72,7 +74,7 @@ pub fn event_timeline(document: &CanonicalEventDocument, subject: Option<&str>) 
         Some(id) => format!("Event timeline (subject {id})"),
         None => "Event timeline".to_string(),
     };
-    let mut spec = PlotSpec::new(title, PlotKind::Timeline, x, Axis::new(""));
+    let mut spec = PlotSpec::new(title, PlotKind::Timeline, x, Axis::new("record state"));
     spec.provenance.subject = subject.map(str::to_string);
     for role in TIMELINE_ROLES {
         let mut series = Series {
@@ -92,10 +94,19 @@ pub fn event_timeline(document: &CanonicalEventDocument, subject: Option<&str>) 
                 x: record.time,
                 y: 0.0,
             });
-            series.labels.push(format!("row {}", record.source_row));
+            series
+                .labels
+                .push(format!("{} row {}", record.subject.0, record.source_row));
         }
         if !series.points.is_empty() {
             spec.series.push(series);
+        }
+    }
+    let lanes = spec.series.len();
+    for (i, series) in spec.series.iter_mut().enumerate() {
+        let y = (lanes - 1 - i) as f64;
+        for point in &mut series.points {
+            point.y = y;
         }
     }
     spec
@@ -197,6 +208,18 @@ mod tests {
             .unwrap();
         assert_eq!(doses.marker, Marker::Tick);
         assert_eq!(doses.labels.len(), doses.points.len());
+        // Lanes: the i-th of n series present sits at y = n - 1 - i, the dose lane on top.
+        let lanes = spec.series.len();
+        assert!(lanes >= 2);
+        for (i, series) in spec.series.iter().enumerate() {
+            let lane = (lanes - 1 - i) as f64;
+            assert!(
+                series.points.iter().all(|p| p.y == lane),
+                "{} is lane {lane}",
+                series.name
+            );
+        }
+        assert_eq!(spec.y.label, "record state");
         let json = serde_json::to_string(&spec).unwrap();
         let back: PlotSpec = serde_json::from_str(&json).unwrap();
         assert_eq!(back, spec);

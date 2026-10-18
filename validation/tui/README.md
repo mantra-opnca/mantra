@@ -33,7 +33,7 @@ one entry of the declared matrix (macOS Terminal.app, iTerm2, kitty, tmux over s
 driven from a test; the others, and Windows, stay untried by this page.
 
 <!-- terminal:start -->
-Driven through tmux by `crates/mantra-tui/tests/terminal.rs` (`just tui-terminal`); revision `ea32de495175`. Rendered from [`reports/terminal_rows.json`](reports/terminal_rows.json) by `validation/scripts/render_tui.py`.
+Driven through tmux by `crates/mantra-tui/tests/terminal.rs` (`just tui-terminal`); revision `f722f80a7787`. Rendered from [`reports/terminal_rows.json`](reports/terminal_rows.json) by `validation/scripts/render_tui.py`.
 
 | Check | Terminal | Outcome |
 |---|---|---|
@@ -47,12 +47,18 @@ Driven through tmux by `crates/mantra-tui/tests/terminal.rs` (`just tui-terminal
 ## Screenshots (text, off-screen, no colour)
 
 - [`assets/results-explorer.txt`](assets/results-explorer.txt): the golden bundle with subject
-  `simple-01` selected, observations and the individual prediction, the cursor's record in the
-  inspector.
+  `simple-01` selected, observations with the individual and the population prediction, the
+  cursor's record with its `ipred` and `pred` in the inspector.
 - [`assets/fit-trace.txt`](assets/fit-trace.txt): objective and gradient norm per iteration,
   each on its own printed scale, the cursor three iterations in.
-- [`assets/event-timeline.txt`](assets/event-timeline.txt): every record as a marker on the time
-  axis, one series per state.
+- [`assets/event-timeline.txt`](assets/event-timeline.txt): every record of the subject as a
+  marker on the time axis, one lane per record state with the state's word beside it.
+- [`assets/observations-window.txt`](assets/observations-window.txt): the same observations in
+  the time window 0 … 4 h (`window 0 4`), the markers outside counted in the note, the axis
+  ends marked `(window)`.
+- [`assets/palette-fill.txt`](assets/palette-fill.txt): `pl` typed, the highlighted command's
+  remainder and argument dimmed after the cursor, the ranked rows numbered for the digit keys.
+- [`assets/help.txt`](assets/help.txt): the help overlay, one entry per line.
 - [`assets/narrow-ascii.txt`](assets/narrow-ascii.txt): 60×20, one column, ASCII glyphs.
 - [`assets/live-monitor.txt`](assets/live-monitor.txt): the monitor over the progress stream of
   the measured fit, written by `just tui-stage0-measure`: the phase stepper, the trace, the
