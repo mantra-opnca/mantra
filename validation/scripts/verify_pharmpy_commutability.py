@@ -54,15 +54,17 @@ def verify_fixture(pkg_name: str, events_name: str | None = None) -> dict[str, A
         ]
         # Compare against MANTRA simulation for fixtures with single dose at t=0
         if len(dose_records) >= 1 and all(r.get("time") == 0.0 for r in dose_records):
+            # The prebuilt binary where it exists, never `cargo run` inside the validation
+            # graph: re-uplifting `target/release/mantra` removes it while another node runs it.
+            prebuilt = repo_root / "target" / "release" / "mantra"
+            mantra_cli = (
+                [str(prebuilt)]
+                if prebuilt.exists()
+                else ["cargo", "run", "-q", "--release", "-p", "mantra-cli", "--"]
+            )
             sim_res = subprocess.run(
                 [
-                    "cargo",
-                    "run",
-                    "-q",
-                    "--release",
-                    "-p",
-                    "mantra-cli",
-                    "--",
+                    *mantra_cli,
                     "simulate",
                     str(pkg_path),
                     str(events_path),

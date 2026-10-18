@@ -44,6 +44,61 @@ Driven through tmux by `crates/mantra-tui/tests/terminal.rs` (`just tui-terminal
 | `q`, Ctrl-C and a forced panic leave the terminal restored | tmux 3.8 with TERM=xterm-256color, 140x45 | ✓ pass: icanon and echo back on, the shell visible, after each |
 <!-- terminal:end -->
 
+## Running the examples yourself
+
+The screenshots below and the sessions this page describes are reproduced from a built
+workspace. Build the two executables once:
+
+```sh
+cargo build --release -p mantra-cli -p mantra-tui
+```
+
+Interactive, in a terminal (`q` quits; `?` lists every key and command; the palette is always
+under the header, `Ctrl+P` or `:` focuses it):
+
+```sh
+# The results explorer over the golden run bundle: Tab to the runs, n/p for a subject,
+# o/t/f for the observations, the timeline and the fit trace, l for the log axis.
+./target/release/mantra ui validation/run-bundle/golden_bundle
+
+# A model and its events, with nothing fitted: the event table and the timeline.
+./target/release/mantra ui fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json
+
+# The comparison workspace over the committed project store (issue #290): Tab to the runs,
+# m on the first run (the reference A), down, m (B), down, m (C), then C to compare;
+# v cycles the estimates, the spectrum and the subject terms; Tab twice reaches the inspector.
+# `compare save compared` records the comparison; `decide A the converged fit` a decision.
+./target/release/mantra ui --project validation/project/fixtures/store
+
+# A live job: submit one, then open its directory (or the jobs root) and watch the monitor;
+# c requests a cancellation, d detaches, q leaves the job running.
+./target/release/mantra job submit --jobs-root /tmp/mantra-jobs -- simulate fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --output /tmp/mantra-jobs/sim.json
+./target/release/mantra ui --jobs-root /tmp/mantra-jobs
+```
+
+Off-screen, the way the screenshots were made (`--headless WxH` draws on a test backend,
+`--script` is a comma-separated list of actions, `--dump` prints the last frame; `--theme none`
+drops colour and `ascii` the Unicode glyphs too). The action names are `tab`, `backtab`,
+`palette`, `up`, `down`, `left`, `right`, `pageup`, `pagedown`, `home`, `end`, `enter`, `escape`,
+`backspace`, `delete`, `tick`, `char:X` for a key, `type:TEXT` for a string and `resize:WxH`
+(`crates/mantra-tui/src/action.rs`):
+
+```sh
+# assets/compare.txt
+./target/release/mantra-ui --headless 140x45 --theme none --project validation/project/fixtures/store \
+  --script "tab,char:m,down,char:m,down,char:m,char:C,tab,tab" --dump > validation/tui/assets/compare.txt
+
+# assets/results-explorer.txt: the golden bundle, subject simple-01, the observations
+./target/release/mantra-ui --headless 140x45 --theme none validation/run-bundle/golden_bundle \
+  --script "tab,enter,type:subject simple-01,enter,char:o" --dump
+
+# assets/narrow-ascii.txt: 60x20, one column, ASCII glyphs
+./target/release/mantra-ui --headless 60x20 --theme ascii validation/run-bundle/golden_bundle --dump
+```
+
+`just tui-stage0-measure` runs the measured workloads this way and `just tui-terminal` the
+real-terminal rows through tmux; both render the tables below.
+
 ## Screenshots (text, off-screen, no colour)
 
 - [`assets/results-explorer.txt`](assets/results-explorer.txt): the golden bundle with subject

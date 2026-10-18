@@ -40,7 +40,9 @@ indep = json.loads((REP / "independent_generator_recovery.json").read_text())
 
 
 def cli(kind, request_name, output):
-    cmd = ["cargo", "run", "-q", "--release", "-p", "mantra-cli", "--", "design-sampling",
+    # The prebuilt binary, never `cargo run`: a relink inside the validation graph removes
+    # `target/release/mantra` while another node is executing it.
+    cmd = [str(ROOT / "target/release/mantra"), "design-sampling",
            str(FIX / f"{kind}.model.json"), str(FIX / f"{kind}.events.json"),
            str(FIX / request_name), "--output", str(REP / output)]
     subprocess.run(cmd, check=True, cwd=ROOT)

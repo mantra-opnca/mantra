@@ -46,7 +46,9 @@ def check(ok, what):
 
 def cli(name, model, events, request, extra=()):
     out = REP / f"{name}.report.json"
-    cmd = ["cargo", "run", "-q", "--release", "-p", "mantra-cli", "--", "identifiability",
+    # The prebuilt binary, never `cargo run`: a relink inside the validation graph removes
+    # `target/release/mantra` while another node is executing it.
+    cmd = [str(ROOT / "target/release/mantra"), "identifiability",
            str(model), str(events), "--request", str(FIX / request), "--output", str(out), *extra]
     subprocess.run(cmd, check=True, cwd=ROOT)
     return json.loads(out.read_text())

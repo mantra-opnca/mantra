@@ -351,6 +351,16 @@ validation/run-bundle/golden_bundle/parameter-uncertainty.json
 validation/run-bundle/golden_bundle/runtime-policy.json
 validation/run-bundle/golden_bundle/subject-results.json
 validation/run-bundle/golden_bundle/uncertainty-request.json
+validation/run-bundle/golden_bundle_b/configuration.json
+validation/run-bundle/golden_bundle_b/diagnostics.json
+validation/run-bundle/golden_bundle_b/estimates.json
+validation/run-bundle/golden_bundle_b/events.json
+validation/run-bundle/golden_bundle_b/manifest.json
+validation/run-bundle/golden_bundle_b/model/package.json
+validation/run-bundle/golden_bundle_b/parameter-uncertainty.json
+validation/run-bundle/golden_bundle_b/runtime-policy.json
+validation/run-bundle/golden_bundle_b/subject-results.json
+validation/run-bundle/golden_bundle_b/uncertainty-request.json
 validation/simulation/reports/oral_simulation_parameter_uncertainty.json
 validation/simulation/reports/oral_simulation_replicates.json
 validation/simulation/reports/parameter_uncertainty_source.json
