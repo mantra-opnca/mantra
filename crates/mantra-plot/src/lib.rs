@@ -5,6 +5,7 @@
 //! `mantra.plot-spec/v1alpha1`. Downsampling belongs to a renderer, which says on the rendered
 //! view what it dropped; a spec always carries every point it was built from.
 
+pub mod comparison;
 pub mod diagnostics;
 pub mod fit;
 pub mod simulation;
@@ -77,6 +78,10 @@ pub enum SeriesRole {
     /// An iteration whose step was rejected.
     RejectedIteration,
     Eigenvalue,
+    /// A subject whose evaluation failed: in the denominator, with no value.
+    Failed,
+    /// A parameter estimate (a comparison's candidate beside its reference).
+    Estimate,
     Other,
 }
 
@@ -210,6 +215,8 @@ impl SeriesRole {
             Self::Iteration => "•",
             Self::RejectedIteration => "✕",
             Self::Eigenvalue => "•",
+            Self::Failed => "✕",
+            Self::Estimate => "◆",
             Self::Other => "•",
         }
     }
@@ -230,6 +237,8 @@ impl SeriesRole {
             Self::Iteration => "*",
             Self::RejectedIteration => "x",
             Self::Eigenvalue => "*",
+            Self::Failed => "x",
+            Self::Estimate => "#",
             Self::Other => "*",
         }
     }
@@ -250,6 +259,8 @@ impl SeriesRole {
             Self::Iteration => "iteration",
             Self::RejectedIteration => "rejected step",
             Self::Eigenvalue => "eigenvalue",
+            Self::Failed => "failed",
+            Self::Estimate => "estimate",
             Self::Other => "other",
         }
     }

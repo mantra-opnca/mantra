@@ -224,6 +224,16 @@
           "const": "rejected_iteration",
           "description": "An iteration whose step was rejected.",
           "type": "string"
+        },
+        {
+          "const": "failed",
+          "description": "A subject whose evaluation failed: in the denominator, with no value.",
+          "type": "string"
+        },
+        {
+          "const": "estimate",
+          "description": "A parameter estimate (a comparison's candidate beside its reference).",
+          "type": "string"
         }
       ]
     }

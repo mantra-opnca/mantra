@@ -24,7 +24,7 @@ pub mod theme;
 pub mod views;
 
 pub use action::Action;
-pub use app::{App, Focus, MainView};
+pub use app::{App, CompareView, ComparisonState, Focus, MainView};
 pub use open::Opened;
 pub use theme::Theme;
 

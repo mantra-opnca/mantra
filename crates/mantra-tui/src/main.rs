@@ -26,8 +26,8 @@ struct Args {
     /// diagnostics output (`--output`), a progress stream (`.jsonl`), a job directory, or a
     /// directory of bundles and jobs.
     paths: Vec<PathBuf>,
-    /// A project whose `jobs/` is opened and monitored (issue #274); its run records are
-    /// materialized bundles, opened by path.
+    /// A project (issue #274): every run record opens as the bundle it materializes to, read
+    /// from the store, and its `jobs/` is opened and monitored (issue #290).
     #[arg(long)]
     project: Option<PathBuf>,
     /// Where one-off job records are; opened and monitored. Without it, `jobs` in the palette
@@ -125,7 +125,7 @@ fn main() -> Result<()> {
             "--project {}: no project.json there",
             project.display()
         );
-        paths.push(project.join("jobs"));
+        paths.push(project.clone());
     }
     let script: Vec<Action> = match &args.script {
         Some(text) => text

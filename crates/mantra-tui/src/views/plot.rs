@@ -48,9 +48,11 @@ fn role_color(role: SeriesRole, theme: &Theme) -> Color {
         | SeriesRole::Iteration
         | SeriesRole::Eigenvalue
         | SeriesRole::PopulationPredicted => theme.state(StateKind::Neutral),
-        SeriesRole::Predicted | SeriesRole::Other => theme.accent(),
+        SeriesRole::Predicted | SeriesRole::Other | SeriesRole::Estimate => theme.accent(),
         SeriesRole::Censored => theme.state(StateKind::Warn),
-        SeriesRole::Excluded | SeriesRole::RejectedIteration => theme.state(StateKind::Fail),
+        SeriesRole::Excluded | SeriesRole::RejectedIteration | SeriesRole::Failed => {
+            theme.state(StateKind::Fail)
+        }
         SeriesRole::Missing => theme.state(StateKind::Running),
         SeriesRole::Dose => theme.state(StateKind::Ok),
         SeriesRole::Reset | SeriesRole::Event | SeriesRole::Aggregate => theme.dim(),
@@ -304,7 +306,10 @@ pub fn render(frame: &mut Frame, area: Rect, spec: &PlotSpec, options: PlotOptio
     }
     // The legend takes a second row where one cannot hold every series, an entry never split.
     let legend = legend_rows(spec, inner.width as usize, theme);
-    let legend_height = if inner.height >= 6 {
+    // The legend takes up to three rows where the plot has the height, an entry never split.
+    let legend_height = if inner.height >= 12 {
+        (legend.len() as u16).clamp(1, 3)
+    } else if inner.height >= 6 {
         (legend.len() as u16).clamp(1, 2)
     } else {
         1
@@ -406,6 +411,22 @@ pub fn render(frame: &mut Frame, area: Rect, spec: &PlotSpec, options: PlotOptio
             }
             for (i, (s, points)) in series.iter().enumerate() {
                 let color = role_color(s.role, theme);
+                // The declared interval of each point, as a whisker along x.
+                if let Some(band) = &s.uncertainty {
+                    if !options.log_y {
+                        for (lower, upper) in band.lower.iter().zip(&band.upper) {
+                            if lower.x.is_finite() && upper.x.is_finite() && lower.y.is_finite() {
+                                ctx.draw(&canvas::Line {
+                                    x1: lower.x,
+                                    y1: scale(i, lower.y),
+                                    x2: upper.x,
+                                    y2: scale(i, lower.y),
+                                    color,
+                                });
+                            }
+                        }
+                    }
+                }
                 if s.marker == PlotMarker::Bar {
                     // A bar from the axis to the value.
                     for (x, y, _) in points {

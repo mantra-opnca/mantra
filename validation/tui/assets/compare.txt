@@ -1,0 +1,45 @@
+ mantra ui │ import-20261017-120000-0003 · compare: estimates                                                                        v0.1.0
+┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│>                                                                                                                               ↑↓ scroll │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+┌ RUNS ──────────── 3 of 3 ┐┌ ESTIMATES: IMPORT-20261017-120000-0002 RELATIVE TO IMPORT-20261017-120┐┌ DETAILS import-20261017-120000-0003 ┐
+│  001 ✓ completed  A      ││○ import-20261017-120000-0001 (11)                                     ││── COMPARISON                        │
+│      import…  project run││◆ import-20261017-120000-0002 (11)                                     ││reference A                          │
+│  002 △ partial  B  1 warn││⡇    ◆ ○                                                               ││import-20261017-120000-0001          │
+│      import…  project run││⡇                                                                      ││candidate B                          │
+│▸ 003 ✓ completed  C      ││⡇      ○        ◆                                                      ││import-20261017-120000-0002 (1 of 1) │
+│      import…  project run││⡇                                                                      ││ranking        ✓ commensurate        │
+│                          ││⡇      ○                                                              ◆││uncertainty    ✓ commensurate        │
+│                          ││⡇                                                                      ││candidates     3 (2 compared, 0      │
+│                          ││⡇   ◆  ○                                                               ││failed, 1 indeterminate)             │
+│                          ││⡇                                                                      ││record         not recorded: `compare│
+│                          ││◆      ○                                                               ││save [NAME]`                         │
+│                          ││⡇                                                                      ││  △ indeterminate                    │
+│                          ││⡇◆     ○                                                               ││import-20261017-120000-0003: command │
+│                          ││⡇      ◆                                                               ││`surface-exploration` is not a fit   │
+│                          ││⡇                                                                      ││── SELECTED RUNS                     │
+│                          ││⡇      ◆                                                               ││A import-20261017-120000-0001        │
+│                          ││⡇                                                                      ││objective      LaplaceContinuous     │
+│                          ││⡇      ◆                                                               ││value          -32.9843              │
+│                          ││⡇                                                                      ││convergence    ✓ converged           │
+│                          ││⡇     ◆○                                                               ││optimizer                            │
+│                          ││⡇                                                                      ││riemannian_trust_region_product_manif│
+│                          ││⡇      ◆                                                               ││old                                  │
+│                          ││⡇                                                                      ││B import-20261017-120000-0002        │
+│                          ││relative difference -0.7715 % parameter 0 … 10.0000 6.6477 %           ││objective      LaplaceContinuous     │
+│                          ││[no interval declared]                                                 ││value          -32.9841              │
+│                          │└───────────────────────────────────────────────────────────────────────┘│convergence    △ not converged       │
+│                          │┌ ESTIMATES SIDE BY SIDE ─────── B import-20261017-120000-0002 (1 of 1) ┐│optimizer                            │
+│                          ││parameter      kind   A esti A sd   A rse%  B esti B sd   B rse% B−A % ││riemannian_trust_region_product_manif│
+│                          ││CL             fixed_ 4.0267 0.1679 4.1695  4.0265 0.1674 4.1562 -0.0  ││old                                  │
+│                          ││V              fixed_ 17.931 0.9795 5.4626  17.924 0.9779 5.4556 -0.0  ││── COMPATIBILITY                     │
+│                          ││Ka             fixed_ 1.0512 0.1084 10.3144 1.0513 0.1084 10.308 +0.0  ││✓ data cut same  gates ranking,      │
+│                          ││SIGMA_ADD      residu 0.0258 0.0064 24.7361 0.0258 0.0064 24.735 -0.0  ││uncertainty                          │
+│                          ││SIGMA_PROP     residu 0.0516 0.0071 13.7396 0.0516 0.0071 13.739 -0.0  ││    A:                               │
+│                          ││omega_variance omega_ 0.0133 0.0069 52.3912 0.0132 0.0069 52.257 -0.7  ││sha256:4205ec0acebe71c745c9585b44ebac│
+│                          ││omega_covarian omega_ 0.0077 0.0071 —       0.0077 0.0071 —      -0.8  ││0124232468fcd00965319b692e5fb16fcf   │
+│                          ││omega_variance omega_ 0.0205 0.0120 58.5674 0.0205 0.0120 58.504 -0.3  ││    B:                               │
+│                          ││omega_covarian omega_ 0.0022 0.0122 —       0.0024 0.0121 —      +6.6  ││sha256:4205ec0acebe71c745c9585b44ebac│
+│                          ││omega_covarian omega_ -0.010 0.0161 —       -0.010 0.0160 —      +0.9  ││0124232468fcd00965319b692e5fb16fcf   │
+└──────────────────────────┘└───────────────────────────────────────────────────────────────────────┘└─────────────────────────────────────┘
+ compared import-20261017-120000-0002, import-20261017-120000-0003 with import-20261017-120000-0001: ranking commensurate, uncertainty comme

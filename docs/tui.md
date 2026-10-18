@@ -1,7 +1,8 @@
 # The terminal workspace (`mantra ui`)
 
-Issue #189: Stage 0 (the interaction and rendering prototype), Stage 1 (the results explorer)
-and Stage 2 (the monitor over detached local jobs). `mantra ui PATH...` execs the
+Issue #189: Stage 0 (the interaction and rendering prototype), Stage 1 (the results explorer),
+Stage 2 (the monitor over detached local jobs) and Stage 3 (the comparison workspace over a
+project's runs, issue #290). `mantra ui PATH...` execs the
 `mantra-ui` executable (`crates/mantra-tui`) found at `MANTRA_UI`, beside the `mantra` binary, or
 on `PATH`; `cargo build -p mantra-tui` makes it. It is a Rust executable, not part of the R
 package: `mantra-tui` depends on the CLI library, never the reverse, and `command_spec()` marks
@@ -23,8 +24,11 @@ Paths on the command line or `open PATH` in the palette, in any mix, nothing reg
 - a fit result, a simulation report or a diagnostics report written with `--output`;
 - a progress stream (`.jsonl`) or a job directory (`request.json`), tailed live;
 - a directory holding bundles or jobs one level down (a jobs root, `--jobs-root`);
-- `--project DIR` opens the project's `jobs/`, where `mantra project submit` puts its attempts;
-  a run record is opened as the bundle `mantra project materialize` writes.
+- `--project DIR`, or `open DIR` on a directory holding a `project.json`, opens every run record
+  of the project as the bundle `mantra project materialize` would write, read from the store's
+  objects without writing it (a payload that is not present is a verification error by its
+  state's word), listed by attempt id in attempt order as `project run`; and the project's
+  `jobs/` where it holds a job. A store that does not open is listed invalid with the reason.
 - `jobs [ROOT]` in the palette opens a root by the job contract's rule (`--jobs-root`,
   `MANTRA_JOBS_ROOT`, the project's `jobs/`, the user's state directory).
 
@@ -151,6 +155,54 @@ floor` or `not converged` (never `yes`), an uncertainty report as `qualified` or
 with its metric outcome, warnings as the CLI's own (boundary diagnostics, the conditional-Hessian
 audit, compilation notices), failed subjects in their denominator (`8 evaluated, 0 failed of 8`).
 
+## The comparison workspace (Stage 3, issue #290)
+
+The workspace presents a `mantra.comparison/v1alpha1` record and records one; it computes
+nothing of its own. `m` (`mark`) marks the selected project run: the first mark is the reference
+A, the next B, C, ... (the letter shows in the run list and the inspector; `mark clear` unmarks
+all). `C` (`compare`) builds the comparison of the marked runs through the same function
+`mantra project compare` runs, over the same store, and shows it; the comparison stays on screen
+while the selection moves over the runs. Its three views are on the `v` ring and under `compare
+estimates|spectrum|subjects`:
+
+- **estimates**: every parameter of the reference as a row (the candidate's extra parameters
+  after them), the reference at zero and the candidate as its relative difference in percent,
+  each with the interval its uncertainty report declares as a whisker where draws were taken
+  (the note names the interval's definition, or says `no interval declared`; a standard
+  deviation is never drawn as an interval). The strip is the table: estimate, SD and RSE for A
+  and B, and the relative difference. The cursor walks the points and moves the row.
+- **spectrum**: the sorted eigenvalues of each run's metric spectrum on a log axis under the
+  operator and chart of the report (the panel title), each run's null cutoff (`1e-10` of its
+  largest eigenvalue, the report's `rank_tolerance`) as a line, and a note per run with how many
+  eigenvalues are at or below it and the metric outcome; a run whose operator or chart differs
+  from the reference's is said so. The strip lists the eigenvalues side by side.
+- **subjects**: every subject of the data cut as a bar of its difference of objective term
+  (candidate minus reference, in the objective's own units, named by the objective), sorted by
+  size, compared subjects first; a subject that failed in either run, or has no observation, is
+  a bar of its own series at zero, so it stays in the picture and in the count (`8 subjects: 7
+  compared, 1 failed, 0 not compared`). Where the ranking is incompatible there are no
+  differences and the panel says why.
+
+The inspector's comparison section comes first while a comparison is shown: the reference and
+the candidate B (`compare next|prev` cycles the compared candidates), the **ranking** and
+**uncertainty** verdicts (`commensurate`, `incompatible`, `unavailable`), the counts with every
+failed or indeterminate candidate listed with its reason; the `INCOMPATIBLE FOR DIRECT
+COMPARISON` box with each reason where the objectives may not enter one ranking; the
+**compatibility** checklist, one line per rule (data cut, effective observations, objective
+declaration, likelihood treatment, numerical mode, parameter charts, uncertainty definition)
+with what it gates and the values A and B were compared on; the **assumptions** of each run
+(objective and quadrature, numerical mode, latent coordinates, metric, held parameters, chart);
+the **subjects** totals with the failed subjects retained in the denominator; and the
+**qualification** of each run's uncertainty report (`qualified`, or `not qualified` with the
+metric outcome), its spectrum's operator, rank and null cutoff, and its conditional-Hessian
+audit where the fit reported one, flagged blocks named.
+
+`compare save [NAME]` records the comparison into the project (`manifests/comparisons/`, named
+in `refs.json` where a name is given) and `decide A|B|ATTEMPT|indeterminate RATIONALE` records a
+decision over it (the comparison first, where it was not recorded yet); both are the records the
+CLI writes, through the same functions, and the inspector shows their ids. A decision made here
+carries no exclusions or criteria; `mantra project decide` takes them.
+
 ## Keys and commands
 
 `Tab`/`Shift+Tab` cycle palette → runs → plot → events → details (in the palette, `Tab` first
@@ -160,14 +212,16 @@ leaves). `↑↓`/`j k` move in a list, `Enter` selects (a run's details, a reco
 `←→` move the plot cursor, `+`/`-`/`<`/`>`/`0` the time window (plot panel). From any panel:
 `n`/`p` the subject, `N`/`P` the replicate, `v`/`V` the next/previous view the artifact
 supports, `o`/`t`/`f`/`s`/`e` a view by name (observations, timeline, fit, simulation,
-residuals), `x` the next residual kind and `a` its axis, `l` the log axis, `c` cancels and `d`
-detaches the selected job, `/` opens a run search, `r` re-reads, `?` help (one entry per line,
-`↑↓` scroll it), `q` or `Ctrl+C` quit (a running job is not touched). The commands are `open`,
-`refresh`, `runs`, `events`, `plot observations|timeline|fit|simulation|residuals|shrinkage|
-next|prev`, `details`, `monitor`, `subject ID|next|prev|all`, `replicate N|next|prev|all`,
-`residual KIND [time|prediction]`, `log`, `window FROM TO|all`, `jobs [ROOT]`, `cancel`,
-`detach`, `search TEXT`, `help`, `quit` (`crates/mantra-tui/src/command.rs`). A paste is one
-action.
+residuals), `x` the next residual kind and `a` its axis, `l` the log axis (a plot that declares
+one, the spectrum, starts on it), `c` cancels and `d` detaches the selected job, `m` marks the
+selected project run and `C` compares the marked ones, `/` opens a run search, `r` re-reads,
+`?` help (one entry per line, `↑↓` scroll it), `q` or `Ctrl+C` quit (a running job is not
+touched). The commands are `open`, `refresh`, `runs`, `events`, `plot observations|timeline|fit|
+simulation|residuals|shrinkage|next|prev`, `details`, `monitor`, `subject ID|next|prev|all`,
+`replicate N|next|prev|all`, `residual KIND [time|prediction]`, `log`, `window FROM TO|all`,
+`jobs [ROOT]`, `cancel`, `detach`, `mark [clear]`, `compare [estimates|spectrum|subjects|next|
+prev|save [NAME]|clear]`, `decide A|B|ATTEMPT|indeterminate RATIONALE`, `search TEXT`, `help`,
+`quit` (`crates/mantra-tui/src/command.rs`). A paste is one action.
 
 ## Implementation
 
@@ -179,8 +233,13 @@ figures and is not wired in Stage 0: there is no rasterizer to transport yet (is
 portable views are the ones the workspace must stand on.
 
 Modules: `app` (state and actions), `command` (registry and palette), `open` (what is opened,
-through `mantra-api` only), `views/{runs,events,records,plot,details,monitor}`, `theme`,
-`layout`, `keys`, `measure`. `tests/explorer.rs` drives the Stage 1 views (a simulation report
+through `mantra-api` only; a project's runs through the store), `views/{runs,events,records,
+plot,details,monitor,compare}`, `theme`, `layout`, `keys`, `measure`. `tests/compare.rs` drives
+the Stage 3 workspace: a project opens its runs from the store; three marked runs compare into
+the checklist, the estimates side by side, the spectrum with its cutoff and the subject terms,
+with the exploration listed indeterminate and counted; an incompatible pair shows the box and no
+differences; `compare save` and `decide` record what `mantra project compare | decide` record
+under the same recorder, byte for byte. `tests/explorer.rs` drives the Stage 1 views (a simulation report
 and a diagnostics report on their own and in a bundle, the subject and replicate selection,
 the residual by name, shrinkage, a report that does not parse, a partial simulation) and
 `tests/jobs.rs` the Stage 2 monitor (a running job's controls, cancel as one file, detach and

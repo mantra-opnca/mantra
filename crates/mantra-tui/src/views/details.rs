@@ -21,7 +21,17 @@ pub fn lines(app: &App) -> Vec<Line<'static>> {
         ))];
     };
     let mut out: Vec<Line<'static>> = Vec::new();
+    if app.strip_is_comparison() {
+        out.extend(super::compare::inspector_lines(app));
+    }
     out.push(heading("General", theme));
+    if let Some((project, attempt)) = entry.project_run() {
+        out.push(kv("attempt", attempt.to_string(), KEY, theme));
+        out.push(kv("project", project.display().to_string(), KEY, theme));
+        if let Some(letter) = app.mark_letter(app.selected) {
+            out.push(kv("marked", format!("{letter} (comparison)"), KEY, theme));
+        }
+    }
     out.push(kv("name", entry.name(), KEY, theme));
     out.push(kv("kind", entry.kind_word(), KEY, theme));
     let status = entry.status_word();

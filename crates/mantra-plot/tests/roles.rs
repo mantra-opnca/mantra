@@ -12,7 +12,7 @@ fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-const ROLES: [SeriesRole; 14] = [
+const ROLES: [SeriesRole; 16] = [
     SeriesRole::Observed,
     SeriesRole::Predicted,
     SeriesRole::PopulationPredicted,
@@ -26,6 +26,8 @@ const ROLES: [SeriesRole; 14] = [
     SeriesRole::Iteration,
     SeriesRole::RejectedIteration,
     SeriesRole::Eigenvalue,
+    SeriesRole::Failed,
+    SeriesRole::Estimate,
     SeriesRole::Other,
 ];
 

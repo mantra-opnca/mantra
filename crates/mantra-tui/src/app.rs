@@ -10,7 +10,12 @@ use crate::views::{self, clip};
 use mantra_api::data::EventRecord;
 use mantra_api::jobs::{self, JobState};
 use mantra_api::plot::diagnostics::{ResidualAxis, ResidualKind};
-use mantra_api::plot::{self, PlotSpec, SeriesRole};
+use mantra_api::plot::{self, AxisScale, PlotSpec, SeriesRole};
+use mantra_api::project::comparison::{
+    CandidateResult, Comparison, RankingVerdict, UncertaintyVerdict,
+};
+use mantra_api::project::decision::{DecisionInput, Outcome};
+use mantra_api::project::{self as project, Agent, Recorder, RefKind, RefTarget, Store};
 use ratatui::layout::{Constraint, Layout, Position, Rect};
 use ratatui::style::Modifier;
 use ratatui::text::{Line, Span};
@@ -79,11 +84,23 @@ pub enum MainView {
     Residuals,
     /// Eta shrinkage per random effect.
     Shrinkage,
+    /// The comparison workspace (issue #290) over the marked project runs.
+    Compare(CompareView),
+}
+
+/// The three views of a comparison: the estimates side by side as relative differences with
+/// their declared intervals, the metric spectra with the null cutoff, and every subject's
+/// difference of objective term.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CompareView {
+    Estimates,
+    Spectrum,
+    Subjects,
 }
 
 impl MainView {
     /// The order `v` (`plot next`) cycles the views in; the unavailable ones are skipped.
-    pub const RING: [MainView; 7] = [
+    pub const RING: [MainView; 10] = [
         MainView::Observations,
         MainView::Timeline,
         MainView::FitTrace,
@@ -91,6 +108,9 @@ impl MainView {
         MainView::Residuals,
         MainView::Shrinkage,
         MainView::Monitor,
+        MainView::Compare(CompareView::Estimates),
+        MainView::Compare(CompareView::Spectrum),
+        MainView::Compare(CompareView::Subjects),
     ];
 
     pub fn word(self) -> &'static str {
@@ -102,7 +122,31 @@ impl MainView {
             MainView::Simulation => "simulation",
             MainView::Residuals => "residuals",
             MainView::Shrinkage => "shrinkage",
+            MainView::Compare(CompareView::Estimates) => "compare: estimates",
+            MainView::Compare(CompareView::Spectrum) => "compare: spectrum",
+            MainView::Compare(CompareView::Subjects) => "compare: subjects",
         }
+    }
+}
+
+/// The comparison shown: the record as `mantra_project::compare` built it (recorded or not),
+/// the project it was built over, and which compared candidate is B.
+#[derive(Debug, Clone)]
+pub struct ComparisonState {
+    pub project: PathBuf,
+    pub comparison: Comparison,
+    /// Index into `comparison.results`: 0 is the reference, so B is at least 1.
+    pub candidate: usize,
+    /// The comparison id once `compare save` recorded it.
+    pub recorded: Option<String>,
+    /// The last decision `decide` recorded over it.
+    pub decided: Option<String>,
+}
+
+impl ComparisonState {
+    /// The compared candidate shown as B, where one was compared.
+    pub fn candidate_result(&self) -> Option<&CandidateResult> {
+        self.comparison.results.get(self.candidate.max(1))
     }
 }
 
@@ -132,6 +176,12 @@ pub struct App {
     /// The time window the plots show, where their x axis is time; `None` is the whole range.
     pub x_window: Option<(f64, f64)>,
     pub runs_filter: String,
+    /// The project runs marked for a comparison, as (project, attempt id), the reference first.
+    pub marks: Vec<(PathBuf, String)>,
+    pub comparison: Option<ComparisonState>,
+    /// A recorder to stamp records with instead of the clock and the user: for the tests, so a
+    /// record the workspace writes is byte for byte the one the CLI writes.
+    pub fixed_recorder: Option<Recorder>,
     pub status: String,
     pub status_kind: StateKind,
     pub dirty: bool,
@@ -165,6 +215,9 @@ impl App {
             log_y: false,
             x_window: None,
             runs_filter: String::new(),
+            marks: Vec::new(),
+            comparison: None,
+            fixed_recorder: None,
             status: String::new(),
             status_kind: StateKind::Neutral,
             dirty: true,
@@ -275,9 +328,176 @@ impl App {
         })
     }
 
+    /// Whether the strip under the plot is a comparison's table.
+    pub fn strip_is_comparison(&self) -> bool {
+        matches!(self.view, MainView::Compare(_)) && self.comparison.is_some()
+    }
+
+    /// The mark of an opened entry: `A` for the reference, `B`, `C`, ... for the candidates.
+    pub fn mark_letter(&self, index: usize) -> Option<char> {
+        let (project, attempt) = self.opened.get(index)?.project_run()?;
+        let position = self
+            .marks
+            .iter()
+            .position(|(p, a)| p == project && a == attempt)?;
+        char::from_u32('A' as u32 + position as u32)
+    }
+
+    fn recorder(&self) -> Recorder {
+        self.fixed_recorder.clone().unwrap_or_else(|| Recorder {
+            agent: Agent {
+                frontend: "mantra-ui".into(),
+                user: std::env::var("USER").ok().filter(|u| !u.is_empty()),
+            },
+            recorded_at: mantra_api::bundle::format_utc_rfc3339(std::time::SystemTime::now()),
+        })
+    }
+
+    /// The marked runs as one project and its attempt ids, the reference first.
+    fn marked_runs(&self) -> Result<(PathBuf, Vec<String>), String> {
+        let Some((project, _)) = self.marks.first() else {
+            return Err("compare: mark two project runs first (m, or `mark`)".into());
+        };
+        if self.marks.len() < 2 {
+            return Err("compare: one run is marked; mark a candidate too".into());
+        }
+        if self.marks.iter().any(|(p, _)| p != project) {
+            return Err("compare: the marked runs are in different projects".into());
+        }
+        Ok((
+            project.clone(),
+            self.marks.iter().map(|(_, a)| a.clone()).collect(),
+        ))
+    }
+
+    /// The plot of a comparison view, from the comparison record.
+    fn comparison_spec(&self, view: CompareView) -> Option<PlotSpec> {
+        let state = self.comparison.as_ref()?;
+        let comparison = &state.comparison;
+        let reference = &comparison.results[0];
+        let candidate = state.candidate_result();
+        let mut spec = match view {
+            CompareView::Estimates => {
+                let rows: Vec<plot::comparison::EstimateRow> = reference
+                    .parameters
+                    .iter()
+                    .map(|p| {
+                        let other =
+                            candidate.and_then(|c| c.parameters.iter().find(|q| q.id == p.id));
+                        plot::comparison::EstimateRow {
+                            parameter: p.id.clone(),
+                            reference_estimate: p.estimate,
+                            reference_interval: p.interval.as_ref().map(|i| (i.lower, i.upper)),
+                            candidate_estimate: other.map(|o| o.estimate),
+                            candidate_interval: other
+                                .and_then(|o| o.interval.as_ref())
+                                .map(|i| (i.lower, i.upper)),
+                        }
+                    })
+                    .collect();
+                let definition = reference
+                    .parameters
+                    .iter()
+                    .find_map(|p| p.interval.as_ref().map(|i| i.definition.clone()));
+                let mut spec = plot::comparison::estimate_differences(
+                    &reference.attempt_id,
+                    candidate.map(|c| c.attempt_id.as_str()).unwrap_or("none"),
+                    &rows,
+                    definition.as_deref(),
+                );
+                if let UncertaintyVerdict::Incompatible { .. }
+                | UncertaintyVerdict::Unavailable { .. } = &comparison.uncertainty
+                {
+                    spec.notes.insert(
+                        0,
+                        format!(
+                            "uncertainty {}",
+                            match &comparison.uncertainty {
+                                UncertaintyVerdict::Incompatible { .. } => "not commensurate",
+                                _ => "unavailable",
+                            }
+                        ),
+                    );
+                }
+                spec
+            }
+            CompareView::Spectrum => {
+                let runs: Vec<plot::comparison::SpectrumRun> = [Some(reference), candidate]
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|r| {
+                        let s = r.spectrum.as_ref()?;
+                        Some(plot::comparison::SpectrumRun {
+                            name: r.attempt_id.clone(),
+                            operator: s.operator.clone(),
+                            chart: s.chart.clone(),
+                            eigenvalues: s.eigenvalues.clone(),
+                            rank_tolerance: s.rank_tolerance,
+                            outcome: s.outcome.clone(),
+                        })
+                    })
+                    .collect();
+                let mut spec = plot::comparison::information_spectrum(
+                    &runs,
+                    project::comparison::NULL_EIGENVALUE_RELATIVE_TOLERANCE,
+                );
+                if runs.is_empty() {
+                    spec.notes
+                        .push("no uncertainty report with a metric spectrum".into());
+                }
+                spec
+            }
+            CompareView::Subjects => {
+                let candidate_id = candidate.map(|c| c.attempt_id.as_str()).unwrap_or("none");
+                let rows: Vec<plot::comparison::SubjectDifferenceRow> =
+                    views::compare::subject_rows(comparison, candidate_id)
+                        .into_iter()
+                        .map(|(subject, _, _, difference, status)| {
+                            plot::comparison::SubjectDifferenceRow {
+                                subject,
+                                difference,
+                                status: if status.contains("failed") {
+                                    "failed".into()
+                                } else if status == "compared" {
+                                    "evaluated".into()
+                                } else {
+                                    status
+                                },
+                            }
+                        })
+                        .collect();
+                let objective = comparison
+                    .subject_differences
+                    .as_ref()
+                    .map(|d| d.objective_name.as_str())
+                    .unwrap_or(reference.objective_name.as_str());
+                let mut spec = plot::comparison::subject_term_differences(
+                    objective,
+                    &reference.attempt_id,
+                    candidate_id,
+                    &rows,
+                );
+                if let RankingVerdict::Incompatible { reasons } = &comparison.ranking {
+                    spec.notes.clear();
+                    spec.notes.push("incompatible for direct comparison".into());
+                    spec.notes.extend(reasons.iter().cloned());
+                }
+                spec
+            }
+        };
+        spec.provenance.run_id = Some(reference.attempt_id.clone());
+        Some(spec)
+    }
+
     /// The rows of the strip and the subject of each, for the cursor and Enter.
     fn strip_subjects(&self) -> Vec<String> {
-        if self.strip_is_records() {
+        if self.strip_is_comparison() {
+            views::compare::rows(self)
+                .2
+                .into_iter()
+                .map(|r| r.subject.unwrap_or_default())
+                .collect()
+        } else if self.strip_is_records() {
             views::records::rows(self)
                 .2
                 .into_iter()
@@ -470,6 +690,7 @@ impl App {
                 self.subject.as_deref(),
             )),
             MainView::Shrinkage => Some(plot::diagnostics::eta_shrinkage(entry.diagnostics()?)),
+            MainView::Compare(view) => self.comparison_spec(view),
         }
     }
 
@@ -506,6 +727,11 @@ impl App {
         self.replicate = None;
         self.x_window = None;
         let entry = self.selected_entry();
+        if self.strip_is_comparison() {
+            // The comparison stays on screen while the selection moves over the runs.
+            self.dirty = true;
+            return;
+        }
         self.view = match entry {
             Some(Opened::Progress(_)) => MainView::Monitor,
             Some(Opened::FitOutput(_)) => MainView::FitTrace,
@@ -598,6 +824,25 @@ impl App {
                     Availability::Available
                 } else {
                     unavailable("nothing is opened")
+                }
+            }
+            "mark" => match entry {
+                Some(e) if e.project_run().is_some() => Availability::Available,
+                Some(_) => unavailable("the selected artifact is not a project run"),
+                None => unavailable("nothing is opened"),
+            },
+            "compare" => {
+                if self.comparison.is_some() || self.marks.len() >= 2 {
+                    Availability::Available
+                } else {
+                    unavailable("mark two project runs first (m)")
+                }
+            }
+            "decide" => {
+                if self.comparison.is_some() {
+                    Availability::Available
+                } else {
+                    unavailable("no comparison is shown; `compare` first")
                 }
             }
             _ => Availability::Available,
@@ -957,6 +1202,231 @@ impl App {
                     format!("closed {name}")
                 })
             }
+            "mark" => {
+                if argument == "clear" {
+                    self.marks.clear();
+                    return Ok("marks cleared".into());
+                }
+                let Some((project, attempt)) = self
+                    .selected_entry()
+                    .and_then(|e| e.project_run())
+                    .map(|(p, a)| (p.to_path_buf(), a.to_string()))
+                else {
+                    return Err("mark: the selected artifact is not a project run".into());
+                };
+                let key = (project, attempt.clone());
+                if let Some(position) = self.marks.iter().position(|m| *m == key) {
+                    self.marks.remove(position);
+                    return Ok(format!("unmarked {attempt}"));
+                }
+                self.marks.push(key);
+                let letter =
+                    char::from_u32('A' as u32 + self.marks.len() as u32 - 1).unwrap_or('?');
+                Ok(if self.marks.len() == 1 {
+                    format!("marked {attempt} as A, the reference")
+                } else {
+                    format!("marked {attempt} as {letter}")
+                })
+            }
+            "compare" => {
+                let mut words = argument.split_whitespace();
+                match words.next() {
+                    None | Some("marked") => {
+                        let (project_dir, attempts) = self.marked_runs()?;
+                        let store = Store::open(&project_dir)
+                            .map_err(|e| format!("compare: {e}"))?;
+                        let comparison = project::compare(
+                            &store,
+                            &attempts[0],
+                            &attempts[1..],
+                            None,
+                            &self.recorder(),
+                        )
+                        .map_err(|e| format!("compare: {e}"))?;
+                        let status = format!(
+                            "compared {} with {}: ranking {}, uncertainty {}",
+                            attempts[1..].join(", "),
+                            attempts[0],
+                            match &comparison.ranking {
+                                RankingVerdict::Commensurate => "commensurate",
+                                RankingVerdict::Incompatible { .. } => "incompatible",
+                            },
+                            match &comparison.uncertainty {
+                                UncertaintyVerdict::Commensurate => "commensurate",
+                                UncertaintyVerdict::Incompatible { .. } => "incompatible",
+                                UncertaintyVerdict::Unavailable { .. } => "unavailable",
+                            }
+                        );
+                        self.comparison = Some(ComparisonState {
+                            project: project_dir,
+                            comparison,
+                            candidate: 1,
+                            recorded: None,
+                            decided: None,
+                        });
+                        self.view = MainView::Compare(CompareView::Estimates);
+                        self.focus = Focus::Plot;
+                        self.plot_cursor = 0;
+                        self.events_cursor = 0;
+                        self.details_scroll = 0;
+                        Ok(status)
+                    }
+                    Some("clear") => {
+                        self.comparison = None;
+                        self.marks.clear();
+                        if matches!(self.view, MainView::Compare(_)) {
+                            self.view = MainView::Observations;
+                        }
+                        Ok("comparison and marks cleared".into())
+                    }
+                    Some(word @ ("estimates" | "spectrum" | "subjects")) => {
+                        if self.comparison.is_none() {
+                            return Err("compare: no comparison is shown; `compare` first".into());
+                        }
+                        self.view = MainView::Compare(match word {
+                            "estimates" => CompareView::Estimates,
+                            "spectrum" => CompareView::Spectrum,
+                            _ => CompareView::Subjects,
+                        });
+                        self.focus = Focus::Plot;
+                        self.plot_cursor = 0;
+                        self.events_cursor = 0;
+                        Ok(format!("compare: {word}"))
+                    }
+                    Some(word @ ("next" | "prev" | "previous")) => {
+                        let Some(state) = &mut self.comparison else {
+                            return Err("compare: no comparison is shown; `compare` first".into());
+                        };
+                        let candidates = state.comparison.results.len().saturating_sub(1);
+                        if candidates == 0 {
+                            return Err("compare: no compared candidate".into());
+                        }
+                        let current = state.candidate.max(1) - 1;
+                        let next = if word == "next" {
+                            (current + 1) % candidates
+                        } else {
+                            (current + candidates - 1) % candidates
+                        };
+                        state.candidate = next + 1;
+                        let id = state.comparison.results[next + 1].attempt_id.clone();
+                        if !matches!(self.view, MainView::Compare(_)) {
+                            self.view = MainView::Compare(CompareView::Estimates);
+                        }
+                        self.plot_cursor = 0;
+                        self.events_cursor = 0;
+                        Ok(format!("candidate B: {id}"))
+                    }
+                    Some("save") => {
+                        let name = words.next().map(str::to_string);
+                        let Some(state) = &mut self.comparison else {
+                            return Err("compare save: no comparison is shown".into());
+                        };
+                        let store = Store::open(&state.project)
+                            .map_err(|e| format!("compare save: {e}"))?;
+                        let write = store
+                            .record_comparison(&state.comparison)
+                            .map_err(|e| format!("compare save: {e}"))?;
+                        let id = state.comparison.comparison_id.clone();
+                        if let Some(name) = &name {
+                            store
+                                .set_ref(
+                                    name,
+                                    RefTarget {
+                                        kind: RefKind::Comparison,
+                                        id: id.clone(),
+                                    },
+                                )
+                                .map_err(|e| format!("compare save: {e}"))?;
+                        }
+                        state.recorded = Some(id.clone());
+                        Ok(format!(
+                            "recorded {id}{}{}",
+                            match write {
+                                project::ManifestWrite::Written => "",
+                                project::ManifestWrite::Identical => " (already recorded)",
+                            },
+                            name.map(|n| format!(" as `{n}`")).unwrap_or_default()
+                        ))
+                    }
+                    Some(other) => Err(format!(
+                        "compare: `{other}` is not estimates, spectrum, subjects, next, prev, save or clear"
+                    )),
+                }
+            }
+            "decide" => {
+                let (choice, rationale) = argument
+                    .split_once(char::is_whitespace)
+                    .map(|(c, r)| (c, r.trim()))
+                    .unwrap_or((argument, ""));
+                if choice.is_empty() {
+                    return Err(
+                        "decide: A, B, an attempt id or indeterminate, then the rationale".into(),
+                    );
+                }
+                if rationale.is_empty() {
+                    return Err("decide: a rationale is needed after the choice".into());
+                }
+                let Some(state) = &mut self.comparison else {
+                    return Err("decide: no comparison is shown; `compare` first".into());
+                };
+                let outcome = match choice {
+                    "indeterminate" | "none" => Outcome::Indeterminate,
+                    "A" | "a" => Outcome::Selected {
+                        attempt_id: state.comparison.reference.clone(),
+                    },
+                    "B" | "b" => Outcome::Selected {
+                        attempt_id: state
+                            .candidate_result()
+                            .map(|c| c.attempt_id.clone())
+                            .ok_or_else(|| "decide: no compared candidate is B".to_string())?,
+                    },
+                    id => Outcome::Selected {
+                        attempt_id: id.to_string(),
+                    },
+                };
+                let store = Store::open(&state.project).map_err(|e| format!("decide: {e}"))?;
+                // A decision rests on a recorded comparison: record it first where it is not.
+                if state.recorded.is_none() {
+                    store
+                        .record_comparison(&state.comparison)
+                        .map_err(|e| format!("decide: {e}"))?;
+                    state.recorded = Some(state.comparison.comparison_id.clone());
+                }
+                let recorder = self.fixed_recorder.clone().unwrap_or_else(|| Recorder {
+                    agent: Agent {
+                        frontend: "mantra-ui".into(),
+                        user: std::env::var("USER").ok().filter(|u| !u.is_empty()),
+                    },
+                    recorded_at: mantra_api::bundle::format_utc_rfc3339(
+                        std::time::SystemTime::now(),
+                    ),
+                });
+                let decision = project::decide(
+                    &store,
+                    DecisionInput {
+                        comparison: state.comparison.comparison_id.clone(),
+                        exclusions: Vec::new(),
+                        criteria: Vec::new(),
+                        outcome,
+                        rationale: rationale.to_string(),
+                        supersedes: None,
+                    },
+                    &recorder,
+                )
+                .map_err(|e| format!("decide: {e}"))?;
+                store
+                    .record_decision(&decision)
+                    .map_err(|e| format!("decide: {e}"))?;
+                state.decided = Some(decision.decision_id.clone());
+                Ok(format!(
+                    "recorded {}: {}",
+                    decision.decision_id,
+                    match &decision.outcome {
+                        Outcome::Selected { attempt_id } => format!("selected {attempt_id}"),
+                        Outcome::Indeterminate => "indeterminate".into(),
+                    }
+                ))
+            }
             "search" => {
                 self.runs_filter = argument.to_string();
                 if let Some(&first) = self.visible_runs().first() {
@@ -1035,7 +1505,9 @@ impl App {
     }
 
     fn move_events(&mut self, delta: isize) {
-        let count = if self.strip_is_records() {
+        let count = if self.strip_is_comparison() {
+            views::compare::rows(self).2.len()
+        } else if self.strip_is_records() {
             views::records::rows(self).2.len()
         } else {
             self.filtered_records().len()
@@ -1060,7 +1532,9 @@ impl App {
 
     /// The source row of each strip row.
     fn strip_source_rows(&self) -> Vec<u64> {
-        if self.strip_is_records() {
+        if self.strip_is_comparison() {
+            Vec::new()
+        } else if self.strip_is_records() {
             views::records::rows(self)
                 .2
                 .into_iter()
@@ -1086,6 +1560,19 @@ impl App {
         self.plot_cursor =
             (self.plot_cursor as isize + delta).clamp(0, count as isize - 1) as usize;
         self.dirty = true;
+        // On a comparison plot the row is the point's index on the other axis.
+        if let MainView::Compare(view) = self.view {
+            if let Some(point) = views::plot::cursor_point(&spec, window, self.plot_cursor) {
+                let row = match view {
+                    CompareView::Estimates => point.y,
+                    CompareView::Spectrum | CompareView::Subjects => point.x,
+                };
+                if row.is_finite() && row >= 0.0 {
+                    self.events_cursor = row as usize;
+                }
+            }
+            return;
+        }
         // The strip's row follows the point's record.
         if let Some(row) =
             views::plot::cursor_point(&spec, window, self.plot_cursor).and_then(|p| p.source_row)
@@ -1187,6 +1674,9 @@ impl App {
                     "plot {}: the selected artifact has no diagnostics",
                     view.word()
                 ))
+            }
+            MainView::Compare(_) if self.comparison.is_none() => {
+                Err("compare: mark two project runs (m) and run `compare` (C)".into())
             }
             MainView::Observations
                 if entry.is_none_or(|e| {
@@ -1446,6 +1936,14 @@ impl App {
                 Ok(m) => self.set_status(m, StateKind::Ok),
                 Err(m) => self.set_status(m, StateKind::Fail),
             },
+            'm' => match self.run_command("mark", "") {
+                Ok(m) => self.set_status(m, StateKind::Ok),
+                Err(m) => self.set_status(m, StateKind::Fail),
+            },
+            'C' => match self.run_command("compare", "") {
+                Ok(m) => self.set_status(m, StateKind::Ok),
+                Err(m) => self.set_status(m, StateKind::Fail),
+            },
             _ => return false,
         }
         true
@@ -1602,7 +2100,8 @@ impl App {
                 plot_area,
                 &spec,
                 views::plot::PlotOptions {
-                    log_y: self.log_y,
+                    // A spec that declares a log axis is drawn on one; `l` toggles it off.
+                    log_y: self.log_y != (spec.y.scale == AxisScale::Log10),
                     cursor: self.plot_cursor_for(&spec),
                     normalize_per_series: self.view == MainView::FitTrace,
                     focused: self.focus == Focus::Plot,
@@ -1622,7 +2121,9 @@ impl App {
                 );
             }
         }
-        if self.strip_is_records() {
+        if self.strip_is_comparison() {
+            views::compare::render(frame, strip, self);
+        } else if self.strip_is_records() {
             views::records::render(frame, strip, self);
         } else {
             views::events::render(frame, strip, self);
@@ -1834,6 +2335,10 @@ impl App {
             Line::from(Span::styled("Jobs", theme.title())),
             key("c".into(), "request the selected job's cancellation"),
             key("d".into(), "detach: close the entry here; the job keeps running"),
+            Line::from(""),
+            Line::from(Span::styled("Comparison (project runs)", theme.title())),
+            key("m".into(), "mark the selected run: the first mark is the reference A, the next B, ..."),
+            key("C".into(), "compare the marked runs; then v cycles estimates, spectrum and subjects"),
             Line::from(""),
             Line::from(Span::styled("Commands", theme.title())),
         ];

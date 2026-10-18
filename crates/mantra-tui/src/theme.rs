@@ -151,9 +151,12 @@ impl Theme {
 /// The state kind of a word the artifacts use.
 pub fn kind_of_status(word: &str) -> StateKind {
     match word {
-        "completed" | "success" | "converged" | "valid" | "ok" => StateKind::Ok,
-        "partial" | "warning" | "unknown" | "not converged" | "not qualified" => StateKind::Warn,
-        "failed" | "invalid" | "cancelled" | "error" => StateKind::Fail,
+        "completed" | "success" | "converged" | "valid" | "ok" | "commensurate" | "compared" => {
+            StateKind::Ok
+        }
+        "partial" | "warning" | "unknown" | "not converged" | "not qualified" | "indeterminate"
+        | "unavailable" => StateKind::Warn,
+        "failed" | "invalid" | "cancelled" | "error" | "incompatible" => StateKind::Fail,
         "running" | "submitted" | "cancelling" => StateKind::Running,
         _ => StateKind::Neutral,
     }

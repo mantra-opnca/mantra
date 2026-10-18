@@ -60,6 +60,10 @@ Driven through tmux by `crates/mantra-tui/tests/terminal.rs` (`just tui-terminal
   remainder and argument dimmed after the cursor, the ranked rows numbered for the digit keys.
 - [`assets/help.txt`](assets/help.txt): the help overlay, one entry per line.
 - [`assets/narrow-ascii.txt`](assets/narrow-ascii.txt): 60×20, one column, ASCII glyphs.
+- [`assets/compare.txt`](assets/compare.txt): the comparison workspace (issue #290) over the
+  committed project store, its three runs marked A, B and C and compared: the estimates of the
+  five-iteration fit relative to the converged one with `no interval declared`, the side-by-side
+  table, and the inspector's checklist, verdicts and the exploration listed indeterminate.
 - [`assets/live-monitor.txt`](assets/live-monitor.txt): the monitor over the progress stream of
   the measured fit, written by `just tui-stage0-measure`: the phase stepper, the trace, the
   progress records, execution state beside scientific state.

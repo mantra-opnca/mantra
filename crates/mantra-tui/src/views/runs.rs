@@ -37,6 +37,9 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
                 Span::styled(format!("{:03} ", index + 1), theme.dim()),
                 theme.state_span(kind, &status),
             ];
+            if let Some(letter) = app.mark_letter(index) {
+                first.push(Span::styled(format!("  {letter}"), theme.accent()));
+            }
             let counts = match (entry.warnings_count(), entry.failures_count()) {
                 (0, 0) => String::new(),
                 (w, 0) => format!("  {w} warn"),

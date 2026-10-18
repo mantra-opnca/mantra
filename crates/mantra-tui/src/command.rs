@@ -124,6 +124,27 @@ pub const COMMANDS: &[CommandSpec] = &[
         requires_argument: false,
     },
     CommandSpec {
+        id: "mark",
+        title: "mark",
+        description: "mark the selected project run for a comparison (the first mark is the reference A); `clear` unmarks all",
+        argument: Some("[clear]"),
+        requires_argument: false,
+    },
+    CommandSpec {
+        id: "compare",
+        title: "compare",
+        description: "compare the marked project runs (reference first); then estimates, spectrum or subjects, next/prev candidate, save [NAME] records it",
+        argument: Some("[estimates|spectrum|subjects|next|prev|save [NAME]|clear]"),
+        requires_argument: false,
+    },
+    CommandSpec {
+        id: "decide",
+        title: "decide",
+        description: "record a decision over the shown comparison: select A, B or an attempt id, or indeterminate, with the rationale",
+        argument: Some("A|B|ATTEMPT|indeterminate RATIONALE"),
+        requires_argument: true,
+    },
+    CommandSpec {
         id: "search",
         title: "search",
         description: "filter the run list by name or command",

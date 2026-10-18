@@ -8,6 +8,7 @@ use mantra_api::engine::diagnostics::{PopulationDiagnostics, DIAGNOSTICS_REPORT_
 use mantra_api::engine::{SimulationReport, SIMULATION_REPORT_SCHEMA};
 use mantra_api::jobs::{job_state, JobFiles, JobState, ProgressTail};
 use mantra_api::model::ModelPackage;
+use mantra_api::project::{self as project, PayloadState, Store};
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -281,9 +282,23 @@ impl UncertaintySummary {
     }
 }
 
+/// Where a bundle entry's bytes came from: a bundle directory, or a project's run record whose
+/// payloads were read from the store's objects (issue #290). A project run is the bundle
+/// `mantra project materialize` would write, read without writing it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum BundleOrigin {
+    Directory,
+    ProjectRun {
+        project: PathBuf,
+        run_id: String,
+        attempt_id: String,
+    },
+}
+
 #[derive(Debug)]
 pub struct BundleEntry {
     pub path: PathBuf,
+    pub origin: BundleOrigin,
     pub manifest: RunBundleManifest,
     pub verification: RunBundleVerificationReport,
     pub model: Option<ModelPackage>,
@@ -351,7 +366,10 @@ impl Opened {
     /// The short name a list shows.
     pub fn name(&self) -> String {
         match self {
-            Self::Bundle(b) => b.manifest.bundle_id.clone(),
+            Self::Bundle(b) => match &b.origin {
+                BundleOrigin::ProjectRun { attempt_id, .. } => attempt_id.clone(),
+                BundleOrigin::Directory => b.manifest.bundle_id.clone(),
+            },
             Self::ModelEvents(m) => file_name(&m.model_path),
             Self::FitOutput(f) => file_name(&f.path),
             Self::Simulation(s) => file_name(&s.path),
@@ -366,7 +384,10 @@ impl Opened {
 
     pub fn kind_word(&self) -> &'static str {
         match self {
-            Self::Bundle(_) => "bundle",
+            Self::Bundle(b) => match b.origin {
+                BundleOrigin::ProjectRun { .. } => "project run",
+                BundleOrigin::Directory => "bundle",
+            },
             Self::ModelEvents(_) => "model + events",
             Self::FitOutput(_) => "fit output",
             Self::Simulation(_) => "simulation report",
@@ -456,6 +477,21 @@ impl Opened {
         match self {
             Self::Bundle(b) => b.events.as_ref(),
             Self::ModelEvents(m) => Some(&m.events),
+            _ => None,
+        }
+    }
+
+    /// The project and attempt a project run came from.
+    pub fn project_run(&self) -> Option<(&Path, &str)> {
+        match self {
+            Self::Bundle(b) => match &b.origin {
+                BundleOrigin::ProjectRun {
+                    project,
+                    attempt_id,
+                    ..
+                } => Some((project.as_path(), attempt_id.as_str())),
+                BundleOrigin::Directory => None,
+            },
             _ => None,
         }
     }
@@ -572,6 +608,9 @@ pub fn open_paths(paths: &[PathBuf]) -> Vec<Opened> {
 }
 
 fn open_directory(path: &Path) -> Vec<Opened> {
+    if path.join("project.json").is_file() {
+        return open_project(path);
+    }
     if path.join("manifest.json").is_file() {
         return vec![open_bundle(path)];
     }
@@ -634,9 +673,146 @@ fn open_bundle(path: &Path) -> Opened {
             errors: vec![error.to_string()],
         },
     };
+    let read = |relative: &str| -> Result<Vec<u8>, String> {
+        let file = path.join(relative);
+        std::fs::read(&file).map_err(|e| format!("read {}: {e}", file.display()))
+    };
+    open_bundle_from(path, manifest, verification, &read, BundleOrigin::Directory)
+}
+
+/// A project's runs, each read from the store's objects by its run record, then the
+/// project's `jobs/` where it holds a job. A store that does not open is listed invalid with
+/// its reason, and `jobs/` is still opened.
+fn open_project(path: &Path) -> Vec<Opened> {
+    let mut opened = Vec::new();
+    match Store::open(path) {
+        Ok(store) => match store.list_ids(project::layout::RUNS_DIR) {
+            Ok(ids) => {
+                // In attempt order: the occurrence is what a run list is a list of.
+                let mut runs: Vec<(String, String)> = ids
+                    .iter()
+                    .map(|id| {
+                        (
+                            store
+                                .run(id)
+                                .map(|r| r.attempt_id)
+                                .unwrap_or_else(|_| id.clone()),
+                            id.clone(),
+                        )
+                    })
+                    .collect();
+                runs.sort();
+                for (_, run_id) in runs {
+                    opened.push(open_project_run(path, &store, &run_id));
+                }
+            }
+            Err(error) => opened.push(Opened::Invalid {
+                path: path.to_path_buf(),
+                reason: error.to_string(),
+            }),
+        },
+        Err(error) => opened.push(Opened::Invalid {
+            path: path.to_path_buf(),
+            reason: error.to_string(),
+        }),
+    }
+    let jobs = path.join(project::layout::JOBS_DIR);
+    let has_jobs = std::fs::read_dir(&jobs)
+        .map(|entries| {
+            entries
+                .flatten()
+                .any(|e| e.path().join("request.json").is_file())
+        })
+        .unwrap_or(false);
+    if has_jobs {
+        opened.extend(open_directory(&jobs));
+    }
+    if opened.is_empty() {
+        opened.push(Opened::Invalid {
+            path: path.to_path_buf(),
+            reason: "the project holds no run record and no job".into(),
+        });
+    }
+    opened
+}
+
+/// One run record as the bundle it materializes to, its payloads read from the store and its
+/// verification the state of every payload the record names.
+fn open_project_run(path: &Path, store: &Store, run_id: &str) -> Opened {
+    let display = path.join(project::layout::manifest_path(
+        project::layout::RUNS_DIR,
+        run_id,
+    ));
+    let record = match store.run(run_id) {
+        Ok(record) => record,
+        Err(error) => {
+            return Opened::Invalid {
+                path: display,
+                reason: error.to_string(),
+            }
+        }
+    };
+    let manifest = record.to_bundle_manifest();
+    let mut files: Vec<(&str, &project::Digest)> = vec![
+        (record.model.path.as_str(), &record.model.digest),
+        (record.events.path.as_str(), &record.events.digest),
+        (
+            record.runtime_policy.path.as_str(),
+            &record.runtime_policy.digest,
+        ),
+    ];
+    files.extend(
+        record
+            .artifacts
+            .iter()
+            .map(|a| (a.path.as_str(), &a.digest)),
+    );
+    let mut errors = Vec::new();
+    let mut verified_files = 0;
+    for (relative, digest) in &files {
+        match store.payload_state(digest) {
+            PayloadState::Present => verified_files += 1,
+            other => errors.push(format!("{relative}: {} ({digest})", other.word())),
+        }
+    }
+    let verification = RunBundleVerificationReport {
+        valid: errors.is_empty(),
+        bundle_id: manifest.bundle_id.clone(),
+        verified_files,
+        errors,
+    };
+    let read = |relative: &str| -> Result<Vec<u8>, String> {
+        let digest = files
+            .iter()
+            .find(|(p, _)| *p == relative)
+            .map(|(_, d)| *d)
+            .ok_or_else(|| format!("{relative}: not in the run record"))?;
+        store.read_object(digest).map_err(|e| e.to_string())
+    };
+    open_bundle_from(
+        &display,
+        manifest,
+        verification,
+        &read,
+        BundleOrigin::ProjectRun {
+            project: path.to_path_buf(),
+            run_id: record.run_id.clone(),
+            attempt_id: record.attempt_id.clone(),
+        },
+    )
+}
+
+/// A bundle from its manifest and a reader of its bundle-relative paths: the one path a
+/// directory bundle and a project run share.
+fn open_bundle_from(
+    path: &Path,
+    manifest: RunBundleManifest,
+    verification: RunBundleVerificationReport,
+    read: &dyn Fn(&str) -> Result<Vec<u8>, String>,
+    origin: BundleOrigin,
+) -> Opened {
     let mut problems = Vec::new();
-    let model = std::fs::read(path.join(&manifest.model.path))
-        .map_err(|e| e.to_string())
+    let model = read(&manifest.model.path)
         .and_then(|bytes| {
             mantra_api::model::load_model_package(&bytes)
                 .map(|r| r.package)
@@ -644,8 +820,7 @@ fn open_bundle(path: &Path) -> Opened {
         })
         .map_err(|e| problems.push(format!("{}: {e}", manifest.model.path)))
         .ok();
-    let events = std::fs::read(path.join(&manifest.events.path))
-        .map_err(|e| e.to_string())
+    let events = read(&manifest.events.path)
         .and_then(|bytes| {
             mantra_api::data::load_event_document(&bytes)
                 .map(|r| r.document)
@@ -653,15 +828,19 @@ fn open_bundle(path: &Path) -> Opened {
         })
         .map_err(|e| problems.push(format!("{}: {e}", manifest.events.path)))
         .ok();
-    let artifact = |kind: &str| {
+    let artifact = |kind: &str| -> Option<String> {
         manifest
             .artifacts
             .iter()
             .find(|a| a.kind == kind)
-            .map(|a| path.join(&a.path))
+            .map(|a| a.path.clone())
+    };
+    let read_value = |relative: &str| -> Result<serde_json::Value, String> {
+        let bytes = read(relative)?;
+        serde_json::from_slice(&bytes).map_err(|e| format!("parse {relative}: {e}"))
     };
     let fit = artifact("fit_estimates").and_then(|p| {
-        match read_json(&p)
+        match read_value(&p)
             .and_then(|v| serde_json::from_value::<FitSummary>(v).map_err(|e| e.to_string()))
         {
             Ok(fit) => Some(fit),
@@ -671,7 +850,7 @@ fn open_bundle(path: &Path) -> Opened {
             }
         }
     });
-    let uncertainty = artifact("parameter_uncertainty_report").and_then(|p| match read_json(&p) {
+    let uncertainty = artifact("parameter_uncertainty_report").and_then(|p| match read_value(&p) {
         Ok(value) => Some(UncertaintySummary::from_value(&value)),
         Err(e) => {
             problems.push(e);
@@ -680,7 +859,7 @@ fn open_bundle(path: &Path) -> Opened {
     });
     // A `simulate` bundle's report is its `report` artifact; any other command's `report`
     // artifact is left alone by its schema.
-    let simulation = artifact("report").and_then(|p| match read_json(&p) {
+    let simulation = artifact("report").and_then(|p| match read_value(&p) {
         Ok(value)
             if value.get("schema_version").and_then(|s| s.as_str())
                 == Some(SIMULATION_REPORT_SCHEMA) =>
@@ -688,7 +867,7 @@ fn open_bundle(path: &Path) -> Opened {
             match serde_json::from_value::<SimulationReport>(value) {
                 Ok(report) => Some(report),
                 Err(e) => {
-                    problems.push(format!("{}: {e}", p.display()));
+                    problems.push(format!("{p}: {e}"));
                     None
                 }
             }
@@ -700,18 +879,19 @@ fn open_bundle(path: &Path) -> Opened {
         }
     });
     let diagnostics = artifact("population_diagnostics").and_then(|p| {
-        match read_json(&p).and_then(|v| {
+        match read_value(&p).and_then(|v| {
             serde_json::from_value::<PopulationDiagnostics>(v).map_err(|e| e.to_string())
         }) {
             Ok(report) => Some(report),
             Err(e) => {
-                problems.push(format!("{}: {e}", p.display()));
+                problems.push(format!("{p}: {e}"));
                 None
             }
         }
     });
     Opened::Bundle(Box::new(BundleEntry {
         path: path.to_path_buf(),
+        origin,
         manifest,
         verification,
         model,
