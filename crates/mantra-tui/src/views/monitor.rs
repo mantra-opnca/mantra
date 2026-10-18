@@ -6,7 +6,7 @@ use super::{clip, fmt_num, heading, kv, kv_styled, panel};
 use crate::app::{App, Focus};
 use crate::theme::{kind_of_status, StateKind};
 use mantra_api::jobs::progress_event::{EventKind, ProgressEvent, Status};
-use mantra_api::jobs::ProgressTail;
+use mantra_api::jobs::{JobState, ProgressTail};
 use mantra_api::plot::{Axis, Marker, PlotKind, PlotSpec, Point, Series, SeriesRole};
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::Modifier;
@@ -382,12 +382,76 @@ pub fn inspector_lines(app: &App) -> Vec<Line<'static>> {
     }
     out.push(heading("Job controls", theme));
     match &progress.job {
-        Some((dir, _)) => {
+        Some((dir, files)) => {
             out.push(kv("job", dir.display().to_string(), KEY, theme));
-            out.push(Line::from(Span::styled(
-                "detach and cancel arrive with the job layer (Stage 2)",
-                theme.dim(),
-            )));
+            if let Some(supervisor) = &files.supervisor {
+                out.push(kv(
+                    "supervisor",
+                    format!(
+                        "pid {} on {}{}",
+                        supervisor.supervisor_pid,
+                        supervisor.hostname,
+                        match files.supervisor_alive {
+                            Some(true) => " (alive)",
+                            Some(false) => " (dead)",
+                            None => " (not on this host)",
+                        }
+                    ),
+                    KEY,
+                    theme,
+                ));
+                out.push(kv(
+                    "command pid",
+                    supervisor.child_pid.to_string(),
+                    KEY,
+                    theme,
+                ));
+            }
+            if let Some(request) = &files.request {
+                out.push(kv("result", request.result.path(), KEY, theme));
+                out.push(kv(
+                    "submitted by",
+                    format!(
+                        "{} pid {} on {}",
+                        request.submitted_by.frontend,
+                        request.submitted_by.pid,
+                        request.submitted_by.hostname
+                    ),
+                    KEY,
+                    theme,
+                ));
+            }
+            if files.cancel_requested {
+                out.push(kv_styled(
+                    "cancel",
+                    theme.state_span(StateKind::Warn, "requested"),
+                    KEY,
+                    theme,
+                ));
+            }
+            for (name, error) in &files.unreadable {
+                out.push(Line::from(Span::styled(
+                    format!("  {name}: {error}"),
+                    theme.state(StateKind::Fail),
+                )));
+            }
+            let cancel = match app.availability("cancel") {
+                crate::command::Availability::Available => "c cancel".to_string(),
+                crate::command::Availability::Unavailable(reason) => {
+                    format!("cancel unavailable: {reason}")
+                }
+            };
+            let detach = match progress.job_state() {
+                Some(JobState::Submitted | JobState::Running | JobState::Cancelling) => {
+                    "d detach (the job keeps running)"
+                }
+                _ => "d detach (close it here)",
+            };
+            out.push(Line::from(vec![
+                Span::styled(cancel, theme.accent()),
+                Span::styled(format!(" {} ", theme.glyph("·", "-")), theme.dim()),
+                Span::styled(detach, theme.accent()),
+            ]));
         }
         None => out.push(Line::from(Span::styled(
             "no job attached: this is a progress file, not a job",

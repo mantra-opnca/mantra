@@ -219,7 +219,7 @@ fn an_unavailable_command_reports_why() {
     assert!(error.contains("not a progress stream"), "{error}");
     let error = app.run_command("plot", "spectrum").unwrap_err();
     assert!(
-        error.contains("is not observations, timeline or fit"),
+        error.contains("is not observations, timeline, fit"),
         "{error}"
     );
 }

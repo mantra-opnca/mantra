@@ -18,17 +18,20 @@ use std::io::{self, IsTerminal, Write};
 use std::path::PathBuf;
 use std::time::Duration;
 
-/// The terminal workspace over MANTRA's artifacts (issue #189, Stage 0).
+/// The terminal workspace over MANTRA's artifacts (issue #189).
 #[derive(Debug, Parser)]
 #[command(name = "mantra-ui", version)]
 struct Args {
-    /// A run bundle, a model file followed by its events file, a fit output (`--output`), a
-    /// progress stream (`.jsonl`), a job directory, or a directory of bundles and jobs.
+    /// A run bundle, a model file followed by its events file, a fit, simulation or
+    /// diagnostics output (`--output`), a progress stream (`.jsonl`), a job directory, or a
+    /// directory of bundles and jobs.
     paths: Vec<PathBuf>,
-    /// A project to open (reserved: the project store is Stage 1).
+    /// A project whose `jobs/` is opened and monitored (issue #274); its run records are
+    /// materialized bundles, opened by path.
     #[arg(long)]
     project: Option<PathBuf>,
-    /// Where one-off job records are; added to the paths opened.
+    /// Where one-off job records are; opened and monitored. Without it, `jobs` in the palette
+    /// opens `MANTRA_JOBS_ROOT` or the user's state directory (`docs/job-contract.md`).
     #[arg(long)]
     jobs_root: Option<PathBuf>,
     /// `auto`, `dark`, `light`, `none` (no colour) or `ascii` (no colour, no Unicode glyphs).
@@ -117,10 +120,12 @@ fn main() -> Result<()> {
         paths.push(root.clone());
     }
     if let Some(project) = &args.project {
-        anyhow::bail!(
-            "--project {}: a project store is Stage 1 of issue #274; open its bundles and jobs by path for now",
+        anyhow::ensure!(
+            project.join("project.json").is_file(),
+            "--project {}: no project.json there",
             project.display()
         );
+        paths.push(project.join("jobs"));
     }
     let script: Vec<Action> = match &args.script {
         Some(text) => text
@@ -135,6 +140,8 @@ fn main() -> Result<()> {
     };
     let frames = args.frames;
     let mut app = App::open(paths.clone(), theme);
+    app.jobs_root = args.jobs_root.clone();
+    app.project = args.project.clone();
     let mut measure = Measure {
         workload: paths.iter().map(|p| p.display().to_string()).collect(),
         ..Measure::default()
@@ -230,6 +237,9 @@ where
                     if frames.is_none() {
                         break;
                     }
+                    // Off-screen with a frame budget, an idle tick is paced as the terminal
+                    // loop's poll is, so a run over a live job tails it in real time.
+                    std::thread::sleep(Duration::from_millis(50));
                     Some(Action::Tick)
                 }
                 None => {

@@ -1,6 +1,7 @@
 # The terminal workspace (`mantra ui`)
 
-Issue #189, Stage 0: the interaction and rendering prototype. `mantra ui PATH...` execs the
+Issue #189: Stage 0 (the interaction and rendering prototype), Stage 1 (the results explorer)
+and Stage 2 (the monitor over detached local jobs). `mantra ui PATH...` execs the
 `mantra-ui` executable (`crates/mantra-tui`) found at `MANTRA_UI`, beside the `mantra` binary, or
 on `PATH`; `cargo build -p mantra-tui` makes it. It is a Rust executable, not part of the R
 package: `mantra-tui` depends on the CLI library, never the reverse, and `command_spec()` marks
@@ -19,10 +20,17 @@ Paths on the command line or `open PATH` in the palette, in any mix, nothing reg
 - a run bundle directory (`manifest.json`), verified on opening with `verify_run_bundle`; an
   invalid one is listed with its verification errors and still opens what reads;
 - a model package followed by its events document;
-- a fit result written with `--output`;
+- a fit result, a simulation report or a diagnostics report written with `--output`;
 - a progress stream (`.jsonl`) or a job directory (`request.json`), tailed live;
 - a directory holding bundles or jobs one level down (a jobs root, `--jobs-root`);
-- `--project DIR` is reserved for the project store of issue #274, Stage 1.
+- `--project DIR` opens the project's `jobs/`, where `mantra project submit` puts its attempts;
+  a run record is opened as the bundle `mantra project materialize` writes.
+- `jobs [ROOT]` in the palette opens a root by the job contract's rule (`--jobs-root`,
+  `MANTRA_JOBS_ROOT`, the project's `jobs/`, the user's state directory).
+
+An artifact that does not parse (a report cut short, a bundle with a tampered file) is listed
+with its reason beside the ones that do, never dropped; a simulation report with failures or a
+diagnostics report with unavailable residuals is `partial`, with the count in the run list.
 
 A bundle is self-contained, so one moved elsewhere opens where it is; `refresh` re-reads every
 opened path after an edit outside the workspace. This is the owner's requirement that the
@@ -91,8 +99,27 @@ columns available (extrema kept), the last N iterations of a long feed. Views in
   feed, the progress records (sequence, time, iteration, `step accepted`/`step rejected` with the
   rejection's name), and an inspector that keeps **execution state** (`↻ running`, iteration,
   elapsed, phase) apart from **scientific state** (`△ not yet converged`, objective, gradient
-  norm, last step) and lists artifacts as pending until `artifact_written`. Job controls arrive
-  with the job layer (Stage 2); the panel says so.
+  norm, last step) and lists artifacts as pending until `artifact_written`. On a job directory
+  the **job controls** section names the supervisor (pid, host, alive or dead), the command's
+  pid, the result path, who submitted it, a requested cancellation, and the two controls:
+  `c cancel` (creates the job's `cancel` file; the supervisor ends the command, the workspace
+  touches no process) and `d detach` (closes the entry here; the job keeps running). A job
+  whose supervisor is gone is `unknown`, by its word, and cannot be cancelled;
+- **simulation** (Stage 1): simulated observations against time by record state, for one
+  subject and one replicate with the template prediction as a line, or for every subject or
+  replicate without it (the note says to select one); the strip is the report's own records;
+- **residuals** (Stage 1): one residual (`cwres`, `npde`, `iwres`, `wres`, `res`, `ires`,
+  `dev_res`, `geodesic`, chosen by name) against time or the population prediction, by record
+  state, with a zero line; records without that residual are counted and the report's
+  `unavailable_residuals` reasons are repeated; the strip is the residual records with the
+  chosen residual's column;
+- **shrinkage** (Stage 1): SD shrinkage per random effect as bars, in percent, with the
+  epsilon shrinkage as a note.
+
+The subject selection is one state: `subject ID`, Enter on a row of the event table or the
+record strip, and `n`/`p` all set it, and the plot, the strip and the inspector (the subject's
+mode search, diagnostics or predictions) follow. The plots are `mantra_plot`'s builders
+(`fit`, `simulation`, `diagnostics`, `timeline`), so a raster renderer draws the same spec.
 
 Scientific names stay scientific: the objective by its name (`LaplaceContinuous`,
 `AdaptiveGaussHermiteContinuous (n = 3)`), convergence as `converged`, `converged at the noise
@@ -105,10 +132,14 @@ audit, compilation notices), failed subjects in their denominator (`8 evaluated,
 `Tab`/`Shift+Tab` cycle palette → runs → plot → events → details; `Esc` returns to the palette
 without clearing it (in the palette, `Esc` clears, then leaves). `↑↓`/`j k` move in a list,
 `Enter` selects (a run's details, a record's subject), `←→` move the plot cursor, `n`/`p` the
-subject, `o`/`t`/`f` the view, `l` the log axis, `/` opens a run search, `r` re-reads, `?` help,
-`q` or `Ctrl+C` quit. The commands are `open`, `refresh`, `runs`, `events`, `plot
-observations|timeline|fit`, `details`, `monitor`, `subject ID|next|prev|all`, `log`, `search
-TEXT`, `help`, `quit` (`crates/mantra-tui/src/command.rs`). A paste is one action.
+subject, `N`/`P` the replicate, `o`/`t`/`f`/`s`/`e` the view (observations, timeline, fit,
+simulation, residuals), `x` the next residual kind and `a` its axis, `l` the log axis, `c`
+cancels and `d` detaches the selected job, `/` opens a run search, `r` re-reads, `?` help, `q`
+or `Ctrl+C` quit (a running job is not touched). The commands are `open`, `refresh`, `runs`,
+`events`, `plot observations|timeline|fit|simulation|residuals|shrinkage`, `details`,
+`monitor`, `subject ID|next|prev|all`, `replicate N|next|prev|all`, `residual KIND
+[time|prediction]`, `log`, `jobs [ROOT]`, `cancel`, `detach`, `search TEXT`, `help`, `quit`
+(`crates/mantra-tui/src/command.rs`). A paste is one action.
 
 ## Implementation
 
@@ -120,8 +151,13 @@ figures and is not wired in Stage 0: there is no rasterizer to transport yet (is
 portable views are the ones the workspace must stand on.
 
 Modules: `app` (state and actions), `command` (registry and palette), `open` (what is opened,
-through `mantra-api` only), `views/{runs,events,plot,details,monitor}`, `theme`, `layout`,
-`keys`, `measure`. The library is driven by the tests on a `TestBackend`
+through `mantra-api` only), `views/{runs,events,records,plot,details,monitor}`, `theme`,
+`layout`, `keys`, `measure`. `tests/explorer.rs` drives the Stage 1 views (a simulation report
+and a diagnostics report on their own and in a bundle, the subject and replicate selection,
+the residual by name, shrinkage, a report that does not parse, a partial simulation) and
+`tests/jobs.rs` the Stage 2 monitor (a running job's controls, cancel as one file, detach and
+quit leaving the job's process alive, a jobs root and a project's `jobs/`, a dead supervisor,
+a half-written exit record); the real supervisor is `crates/mantra-cli/tests/jobs_cli.rs`. The library is driven by the tests on a `TestBackend`
 (`crates/mantra-tui/tests/interaction.rs`): the palette stays while focus moves, focus cycles
 and `Esc` keeps the text, a 40×12 terminal collapses without panicking and 200×60 restores the
 columns, every record state has its word and glyph under both themes, the plain theme paints no

@@ -1,0 +1,307 @@
+//! Plots built from a diagnostics report (issue #189, Stage 1): a residual against time or
+//! against the prediction, and the eta shrinkage by random effect. A record whose residual
+//! could not be produced is counted, with the report's reason where it names one.
+
+use crate::fit::role_of_state;
+use crate::{Axis, Marker, PlotKind, PlotSpec, Point, Series, SeriesRole};
+use mantra_engine::diagnostics::{PopulationDiagnostics, ResidualRecord};
+use mantra_engine::PredictionRecordState;
+
+/// Which residual of a record is drawn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ResidualKind {
+    Cwres,
+    Npde,
+    Iwres,
+    Wres,
+    Res,
+    Ires,
+    DevRes,
+    Geodesic,
+}
+
+impl ResidualKind {
+    pub const ALL: [ResidualKind; 8] = [
+        Self::Cwres,
+        Self::Npde,
+        Self::Iwres,
+        Self::Wres,
+        Self::Res,
+        Self::Ires,
+        Self::DevRes,
+        Self::Geodesic,
+    ];
+
+    pub fn parse(text: &str) -> Option<Self> {
+        Some(match text.to_ascii_lowercase().as_str() {
+            "cwres" => Self::Cwres,
+            "npde" => Self::Npde,
+            "iwres" => Self::Iwres,
+            "wres" => Self::Wres,
+            "res" => Self::Res,
+            "ires" => Self::Ires,
+            "dev_res" | "devres" | "deviance" => Self::DevRes,
+            "geodesic" | "geodesic_residual" => Self::Geodesic,
+            _ => return None,
+        })
+    }
+
+    /// The report's own name for the residual.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Cwres => "cwres",
+            Self::Npde => "npde",
+            Self::Iwres => "iwres",
+            Self::Wres => "wres",
+            Self::Res => "res",
+            Self::Ires => "ires",
+            Self::DevRes => "dev_res",
+            Self::Geodesic => "geodesic_residual",
+        }
+    }
+
+    pub fn of(self, record: &ResidualRecord) -> Option<f64> {
+        match self {
+            Self::Cwres => record.cwres,
+            Self::Npde => record.npde,
+            Self::Iwres => record.iwres,
+            Self::Wres => record.wres,
+            Self::Res => record.res,
+            Self::Ires => record.ires,
+            Self::DevRes => record.dev_res,
+            Self::Geodesic => record.geodesic_residual,
+        }
+    }
+}
+
+/// What the residual is drawn against.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ResidualAxis {
+    Time,
+    /// The population prediction (`pred`), or the individual one where that is absent.
+    Prediction,
+}
+
+fn state_word(state: PredictionRecordState) -> &'static str {
+    match state {
+        PredictionRecordState::Observed => "observed",
+        PredictionRecordState::Censored => "censored",
+        PredictionRecordState::Aggregate => "aggregate",
+        PredictionRecordState::Missing => "missing",
+        PredictionRecordState::Excluded => "excluded",
+    }
+}
+
+/// The subjects of a report, in order.
+pub fn subjects(report: &PopulationDiagnostics) -> Vec<String> {
+    report
+        .subjects
+        .iter()
+        .map(|s| s.subject.0.clone())
+        .collect()
+}
+
+/// `kind` against time or the prediction for `subject` (or every subject), by record state,
+/// with a zero line; records without that residual are counted, and the report's reasons for
+/// an unavailable residual are repeated.
+pub fn residuals(
+    report: &PopulationDiagnostics,
+    kind: ResidualKind,
+    against: ResidualAxis,
+    subject: Option<&str>,
+) -> PlotSpec {
+    let x_label = match against {
+        ResidualAxis::Time => "Time",
+        ResidualAxis::Prediction => "Population prediction",
+    };
+    let title = match subject {
+        Some(s) => format!(
+            "{} vs {} (subject {s})",
+            kind.name().to_uppercase(),
+            x_label.to_lowercase()
+        ),
+        None => format!(
+            "{} vs {}",
+            kind.name().to_uppercase(),
+            x_label.to_lowercase()
+        ),
+    };
+    let mut spec = PlotSpec::new(
+        title,
+        PlotKind::Scatter,
+        Axis::new(x_label),
+        Axis::new(kind.name().to_uppercase()),
+    );
+    spec.provenance.subject = subject.map(str::to_string);
+    let chosen = report
+        .residuals
+        .iter()
+        .filter(|r| subject.is_none_or(|s| r.subject.0 == s));
+    let mut without = 0usize;
+    let mut no_x = 0usize;
+    let (mut x_min, mut x_max) = (f64::INFINITY, f64::NEG_INFINITY);
+    for role in [
+        SeriesRole::Observed,
+        SeriesRole::Censored,
+        SeriesRole::Aggregate,
+        SeriesRole::Excluded,
+        SeriesRole::Missing,
+    ] {
+        let mut series = Series {
+            name: role.word().to_string(),
+            role,
+            marker: Marker::Point,
+            points: Vec::new(),
+            labels: Vec::new(),
+            uncertainty: None,
+        };
+        for record in chosen
+            .clone()
+            .filter(|r| role_of_state(state_word(r.record_state)) == role)
+        {
+            let x = match against {
+                ResidualAxis::Time => Some(record.time),
+                ResidualAxis::Prediction => record.pred.or(record.ipred),
+            };
+            match (x, kind.of(record)) {
+                (Some(x), Some(y)) => {
+                    series.points.push(Point { x, y });
+                    series
+                        .labels
+                        .push(format!("{} row {}", record.subject.0, record.source_row));
+                    x_min = x_min.min(x);
+                    x_max = x_max.max(x);
+                }
+                (None, _) => no_x += 1,
+                (_, None) => without += 1,
+            }
+        }
+        if !series.points.is_empty() {
+            spec.series.push(series);
+        }
+    }
+    if x_min.is_finite() {
+        spec.series.push(Series {
+            name: "zero".into(),
+            role: SeriesRole::Other,
+            marker: Marker::Line,
+            points: vec![Point { x: x_min, y: 0.0 }, Point { x: x_max, y: 0.0 }],
+            labels: Vec::new(),
+            uncertainty: None,
+        });
+    }
+    if without > 0 {
+        spec.notes
+            .push(format!("{without} records have no {}", kind.name()));
+    }
+    if no_x > 0 {
+        spec.notes
+            .push(format!("{no_x} records have no prediction to draw against"));
+    }
+    for unavailable in report
+        .unavailable_residuals
+        .iter()
+        .filter(|u| u.residual == kind.name())
+    {
+        spec.notes.push(format!(
+            "{} unavailable for {} records: {}",
+            unavailable.residual, unavailable.affected_records, unavailable.reason
+        ));
+    }
+    spec
+}
+
+/// SD shrinkage per random effect as bars, in percent, with the empirical and population SDs
+/// as labels; a bar per effect, in the report's order.
+pub fn eta_shrinkage(report: &PopulationDiagnostics) -> PlotSpec {
+    let mut spec = PlotSpec::new(
+        "Eta shrinkage (SD, percent)",
+        PlotKind::Bar,
+        Axis::new("random effect"),
+        Axis::new("shrinkage %"),
+    );
+    let mut series = Series {
+        name: "sd shrinkage".into(),
+        role: SeriesRole::Other,
+        marker: Marker::Bar,
+        points: Vec::new(),
+        labels: Vec::new(),
+        uncertainty: None,
+    };
+    for (index, effect) in report.eta_shrinkage.iter().enumerate() {
+        series.points.push(Point {
+            x: index as f64,
+            y: effect.sd_shrinkage_percent,
+        });
+        series.labels.push(format!(
+            "{}: empirical SD {:.4}, population SD {:.4}",
+            effect.name, effect.empirical_sd, effect.population_sd
+        ));
+    }
+    if !series.points.is_empty() {
+        spec.series.push(series);
+    }
+    spec.notes.push(format!(
+        "epsilon SD shrinkage {:.1}% over {} observations",
+        report.epsilon_shrinkage.sd_shrinkage_percent, report.epsilon_shrinkage.observation_count
+    ));
+    spec
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn report() -> PopulationDiagnostics {
+        let bytes = std::fs::read(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../validation/run-bundle/golden_bundle/diagnostics.json"
+        ))
+        .unwrap();
+        serde_json::from_slice(&bytes).unwrap()
+    }
+
+    #[test]
+    fn residuals_are_drawn_by_state_with_a_zero_line_and_absent_ones_counted() {
+        let report = report();
+        let cwres = residuals(&report, ResidualKind::Cwres, ResidualAxis::Time, None);
+        let drawn = report
+            .residuals
+            .iter()
+            .filter(|r| r.cwres.is_some())
+            .count();
+        assert_eq!(cwres.point_count(), drawn + 2);
+        assert_eq!(cwres.series.last().unwrap().name, "zero");
+        // NPDE was not requested in the golden bundle: every record is counted, none drawn.
+        let npde = residuals(&report, ResidualKind::Npde, ResidualAxis::Prediction, None);
+        assert_eq!(npde.point_count(), 0);
+        assert!(
+            npde.notes.iter().any(|n| n.ends_with("have no npde")),
+            "{:?}",
+            npde.notes
+        );
+        let one = residuals(
+            &report,
+            ResidualKind::Iwres,
+            ResidualAxis::Prediction,
+            Some(&report.subjects[0].subject.0),
+        );
+        assert!(one.point_count() < cwres.point_count());
+        assert_eq!(one.x.label, "Population prediction");
+        assert_eq!(ResidualKind::parse("CWRES"), Some(ResidualKind::Cwres));
+        assert_eq!(ResidualKind::parse("deviance"), Some(ResidualKind::DevRes));
+        assert_eq!(ResidualKind::parse("nothing"), None);
+    }
+
+    #[test]
+    fn shrinkage_is_one_bar_per_effect_in_percent() {
+        let report = report();
+        let spec = eta_shrinkage(&report);
+        assert_eq!(spec.kind, PlotKind::Bar);
+        assert_eq!(spec.series[0].points.len(), report.eta_shrinkage.len());
+        assert_eq!(spec.series[0].marker, Marker::Bar);
+        assert!(spec.series[0].labels[0].starts_with(&report.eta_shrinkage[0].name));
+        assert!(spec.notes[0].starts_with("epsilon SD shrinkage"));
+        assert_eq!(subjects(&report).len(), report.subjects.len());
+    }
+}

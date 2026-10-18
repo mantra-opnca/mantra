@@ -5,6 +5,9 @@
 //! `mantra.plot-spec/v1alpha1`. Downsampling belongs to a renderer, which says on the rendered
 //! view what it dropped; a spec always carries every point it was built from.
 
+pub mod diagnostics;
+pub mod fit;
+pub mod simulation;
 pub mod timeline;
 
 use schemars::JsonSchema;

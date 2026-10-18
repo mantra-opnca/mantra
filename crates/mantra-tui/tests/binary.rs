@@ -111,7 +111,10 @@ fn the_refusals_come_before_any_terminal_is_touched() {
             &["--theme", "sepia", "--headless", "80x24"],
             "use auto, dark, light, none or ascii",
         ),
-        (&["--project", "/nowhere", "--headless", "80x24"], "Stage 1"),
+        (
+            &["--project", "/nowhere", "--headless", "80x24"],
+            "no project.json",
+        ),
         (&["--headless", "wide"], "WxH"),
         (&["--headless", "80x24", "--script", "fly"], "not an action"),
         (&["--frames", "1"], "not a terminal"),

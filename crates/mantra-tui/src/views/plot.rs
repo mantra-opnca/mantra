@@ -4,7 +4,7 @@
 
 use super::{clip, fmt_num, panel};
 use crate::theme::{StateKind, Theme};
-use mantra_api::plot::{PlotSpec, Series, SeriesRole};
+use mantra_api::plot::{Marker as PlotMarker, PlotSpec, Series, SeriesRole};
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::Color;
 use ratatui::symbols::Marker;
@@ -223,6 +223,19 @@ pub fn render(frame: &mut Frame, area: Rect, spec: &PlotSpec, options: PlotOptio
             }
             for (i, (s, points)) in series.iter().enumerate() {
                 let color = role_color(s.role, theme);
+                if s.marker == PlotMarker::Bar {
+                    // A bar from the axis to the value.
+                    for (x, y, _) in points {
+                        ctx.draw(&canvas::Line {
+                            x1: *x,
+                            y1: scale(i, 0.0_f64.max(y_bounds.0)),
+                            x2: *x,
+                            y2: scale(i, *y),
+                            color,
+                        });
+                    }
+                    continue;
+                }
                 if is_line(s.role) {
                     for pair in points.windows(2) {
                         ctx.draw(&canvas::Line {
@@ -240,7 +253,11 @@ pub fn render(frame: &mut Frame, area: Rect, spec: &PlotSpec, options: PlotOptio
                 if is_line(s.role) {
                     continue;
                 }
-                let glyph = theme.glyph(s.role.glyph(), s.role.ascii());
+                let glyph = if s.marker == PlotMarker::Bar {
+                    theme.glyph("▀", "^")
+                } else {
+                    theme.glyph(s.role.glyph(), s.role.ascii())
+                };
                 let color = role_color(s.role, theme);
                 let every = (points.len() / columns.max(1)).max(1);
                 let (lo_i, hi_i) = extrema(points);

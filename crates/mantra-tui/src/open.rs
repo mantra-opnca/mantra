@@ -4,6 +4,8 @@
 
 use mantra_api::bundle::{self, RunBundleManifest, RunBundleVerificationReport};
 use mantra_api::data::CanonicalEventDocument;
+use mantra_api::engine::diagnostics::{PopulationDiagnostics, DIAGNOSTICS_REPORT_SCHEMA};
+use mantra_api::engine::{SimulationReport, SIMULATION_REPORT_SCHEMA};
 use mantra_api::jobs::{job_state, JobFiles, JobState, ProgressTail};
 use mantra_api::model::ModelPackage;
 use serde::Deserialize;
@@ -288,6 +290,10 @@ pub struct BundleEntry {
     pub events: Option<CanonicalEventDocument>,
     pub fit: Option<FitSummary>,
     pub uncertainty: Option<UncertaintySummary>,
+    /// A `simulate` bundle's report.
+    pub simulation: Option<SimulationReport>,
+    /// A `diagnostics` or `fit` bundle's population diagnostics.
+    pub diagnostics: Option<PopulationDiagnostics>,
     /// Files that were present but did not read, by name and error.
     pub problems: Vec<String>,
 }
@@ -316,12 +322,28 @@ pub struct ProgressEntry {
     pub job: Option<(PathBuf, JobFiles)>,
 }
 
+/// A simulation report written with `--output` (`mantra.simulation-report/v1alpha1`).
+#[derive(Debug)]
+pub struct SimulationEntry {
+    pub path: PathBuf,
+    pub report: SimulationReport,
+}
+
+/// A diagnostics report written with `--output` (`mantra.diagnostics-report/v1alpha2`).
+#[derive(Debug)]
+pub struct DiagnosticsEntry {
+    pub path: PathBuf,
+    pub report: PopulationDiagnostics,
+}
+
 #[derive(Debug)]
 pub enum Opened {
-    Bundle(BundleEntry),
-    ModelEvents(ModelEventsEntry),
-    FitOutput(FitOutputEntry),
-    Progress(ProgressEntry),
+    Bundle(Box<BundleEntry>),
+    ModelEvents(Box<ModelEventsEntry>),
+    FitOutput(Box<FitOutputEntry>),
+    Simulation(Box<SimulationEntry>),
+    Diagnostics(Box<DiagnosticsEntry>),
+    Progress(Box<ProgressEntry>),
     Invalid { path: PathBuf, reason: String },
 }
 
@@ -332,6 +354,8 @@ impl Opened {
             Self::Bundle(b) => b.manifest.bundle_id.clone(),
             Self::ModelEvents(m) => file_name(&m.model_path),
             Self::FitOutput(f) => file_name(&f.path),
+            Self::Simulation(s) => file_name(&s.path),
+            Self::Diagnostics(d) => file_name(&d.path),
             Self::Progress(p) => match &p.job {
                 Some((dir, _)) => file_name(dir),
                 None => file_name(&p.path),
@@ -345,6 +369,8 @@ impl Opened {
             Self::Bundle(_) => "bundle",
             Self::ModelEvents(_) => "model + events",
             Self::FitOutput(_) => "fit output",
+            Self::Simulation(_) => "simulation report",
+            Self::Diagnostics(_) => "diagnostics report",
             Self::Progress(p) => {
                 if p.job.is_some() {
                     "job"
@@ -361,6 +387,8 @@ impl Opened {
             Self::Bundle(b) => &b.path,
             Self::ModelEvents(m) => &m.model_path,
             Self::FitOutput(f) => &f.path,
+            Self::Simulation(s) => &s.path,
+            Self::Diagnostics(d) => &d.path,
             Self::Progress(p) => &p.path,
             Self::Invalid { path, .. } => path,
         }
@@ -372,6 +400,8 @@ impl Opened {
             Self::Bundle(b) => b.manifest.command.clone(),
             Self::ModelEvents(_) => "open".into(),
             Self::FitOutput(f) => f.fit.optimizer.clone().unwrap_or_else(|| "fit".into()),
+            Self::Simulation(_) => "simulate".into(),
+            Self::Diagnostics(_) => "diagnostics".into(),
             Self::Progress(p) => p.tail.command.clone().unwrap_or_else(|| "progress".into()),
             Self::Invalid { .. } => String::new(),
         }
@@ -393,6 +423,22 @@ impl Opened {
             }
             Self::ModelEvents(_) => "opened".into(),
             Self::FitOutput(_) => "completed".into(),
+            Self::Simulation(s) => {
+                if s.report.simulation_failure.is_some() {
+                    "failed".into()
+                } else if s.report.failures.is_empty() {
+                    "completed".into()
+                } else {
+                    "partial".into()
+                }
+            }
+            Self::Diagnostics(d) => {
+                if d.report.unavailable_residuals.is_empty() {
+                    "completed".into()
+                } else {
+                    "partial".into()
+                }
+            }
             Self::Progress(p) => match &p.job {
                 Some((_, files)) => job_state(files).word().into(),
                 None => match p.tail.status() {
@@ -424,14 +470,38 @@ impl Opened {
 
     pub fn progress(&self) -> Option<&ProgressEntry> {
         match self {
-            Self::Progress(p) => Some(p),
+            Self::Progress(p) => Some(p.as_ref()),
+            _ => None,
+        }
+    }
+
+    pub fn simulation(&self) -> Option<&SimulationReport> {
+        match self {
+            Self::Simulation(s) => Some(&s.report),
+            Self::Bundle(b) => b.simulation.as_ref(),
+            _ => None,
+        }
+    }
+
+    pub fn diagnostics(&self) -> Option<&PopulationDiagnostics> {
+        match self {
+            Self::Diagnostics(d) => Some(&d.report),
+            Self::Bundle(b) => b.diagnostics.as_ref(),
+            _ => None,
+        }
+    }
+
+    /// The job directory and its records, where the entry is a job.
+    pub fn job(&self) -> Option<(&Path, &JobFiles)> {
+        match self {
+            Self::Progress(p) => p.job.as_ref().map(|(dir, files)| (dir.as_path(), files)),
             _ => None,
         }
     }
 
     pub fn progress_mut(&mut self) -> Option<&mut ProgressEntry> {
         match self {
-            Self::Progress(p) => Some(p),
+            Self::Progress(p) => Some(p.as_mut()),
             _ => None,
         }
     }
@@ -440,6 +510,7 @@ impl Opened {
         match self {
             Self::Bundle(b) => b.manifest.warnings_count as u64,
             Self::Progress(p) => p.tail.warnings.len() as u64,
+            Self::Diagnostics(d) => d.report.unavailable_residuals.len() as u64,
             _ => 0,
         }
     }
@@ -453,6 +524,9 @@ impl Opened {
                 .as_ref()
                 .map(|p| p.failed_subjects)
                 .unwrap_or(0),
+            Self::Simulation(s) => {
+                s.report.failures.len() as u64 + u64::from(s.report.simulation_failure.is_some())
+            }
             _ => 0,
         }
     }
@@ -604,7 +678,39 @@ fn open_bundle(path: &Path) -> Opened {
             None
         }
     });
-    Opened::Bundle(BundleEntry {
+    // A `simulate` bundle's report is its `report` artifact; any other command's `report`
+    // artifact is left alone by its schema.
+    let simulation = artifact("report").and_then(|p| match read_json(&p) {
+        Ok(value)
+            if value.get("schema_version").and_then(|s| s.as_str())
+                == Some(SIMULATION_REPORT_SCHEMA) =>
+        {
+            match serde_json::from_value::<SimulationReport>(value) {
+                Ok(report) => Some(report),
+                Err(e) => {
+                    problems.push(format!("{}: {e}", p.display()));
+                    None
+                }
+            }
+        }
+        Ok(_) => None,
+        Err(e) => {
+            problems.push(e);
+            None
+        }
+    });
+    let diagnostics = artifact("population_diagnostics").and_then(|p| {
+        match read_json(&p).and_then(|v| {
+            serde_json::from_value::<PopulationDiagnostics>(v).map_err(|e| e.to_string())
+        }) {
+            Ok(report) => Some(report),
+            Err(e) => {
+                problems.push(format!("{}: {e}", p.display()));
+                None
+            }
+        }
+    });
+    Opened::Bundle(Box::new(BundleEntry {
         path: path.to_path_buf(),
         manifest,
         verification,
@@ -612,8 +718,10 @@ fn open_bundle(path: &Path) -> Opened {
         events,
         fit,
         uncertainty,
+        simulation,
+        diagnostics,
         problems,
-    })
+    }))
 }
 
 fn open_model_events(model_path: &Path, events_path: &Path) -> Option<Opened> {
@@ -631,14 +739,14 @@ fn open_model_events(model_path: &Path, events_path: &Path) -> Option<Opened> {
                 .collect()
         })
         .unwrap_or_default();
-    Some(Opened::ModelEvents(ModelEventsEntry {
+    Some(Opened::ModelEvents(Box::new(ModelEventsEntry {
         model_path: model_path.to_path_buf(),
         events_path: events_path.to_path_buf(),
         model_semantic_hash: model.semantic_hash().ok(),
         model,
         events: events.document,
         compilation_notices,
-    }))
+    })))
 }
 
 fn open_file(path: &Path) -> Opened {
@@ -646,10 +754,10 @@ fn open_file(path: &Path) -> Opened {
         Ok(value) => {
             if value.get("iterations").is_some() && value.get("objective").is_some() {
                 match serde_json::from_value::<FitSummary>(value) {
-                    Ok(fit) => Opened::FitOutput(FitOutputEntry {
+                    Ok(fit) => Opened::FitOutput(Box::new(FitOutputEntry {
                         path: path.to_path_buf(),
                         fit,
-                    }),
+                    })),
                     Err(e) => Opened::Invalid {
                         path: path.to_path_buf(),
                         reason: format!("fit result: {e}"),
@@ -659,12 +767,38 @@ fn open_file(path: &Path) -> Opened {
                 == Some(bundle::RUN_BUNDLE_SCHEMA)
             {
                 open_bundle(path.parent().unwrap_or(path))
+            } else if value.get("schema_version").and_then(|s| s.as_str())
+                == Some(SIMULATION_REPORT_SCHEMA)
+            {
+                match serde_json::from_value::<SimulationReport>(value) {
+                    Ok(report) => Opened::Simulation(Box::new(SimulationEntry {
+                        path: path.to_path_buf(),
+                        report,
+                    })),
+                    Err(e) => Opened::Invalid {
+                        path: path.to_path_buf(),
+                        reason: format!("simulation report: {e}"),
+                    },
+                }
+            } else if value.get("schema_version").and_then(|s| s.as_str())
+                == Some(DIAGNOSTICS_REPORT_SCHEMA)
+            {
+                match serde_json::from_value::<PopulationDiagnostics>(value) {
+                    Ok(report) => Opened::Diagnostics(Box::new(DiagnosticsEntry {
+                        path: path.to_path_buf(),
+                        report,
+                    })),
+                    Err(e) => Opened::Invalid {
+                        path: path.to_path_buf(),
+                        reason: format!("diagnostics report: {e}"),
+                    },
+                }
             } else {
                 Opened::Invalid {
                     path: path.to_path_buf(),
                     reason: match value.get("schema_version").and_then(|s| s.as_str()) {
                         Some(schema) => format!("{schema} is not something the workspace opens on its own (a model needs its events file after it)"),
-                        None => "not a fit result, a bundle manifest or a progress stream".into(),
+                        None => "not a fit result, a simulation or diagnostics report, a bundle manifest or a progress stream".into(),
                     },
                 }
             }
@@ -691,11 +825,11 @@ fn open_progress(path: &Path, job_dir: Option<&Path>) -> Opened {
             reason: "no such file".into(),
         };
     }
-    Opened::Progress(ProgressEntry {
+    Opened::Progress(Box::new(ProgressEntry {
         path: path.to_path_buf(),
         tail,
         job,
-    })
+    }))
 }
 
 impl ProgressEntry {
@@ -714,5 +848,12 @@ impl ProgressEntry {
 
     pub fn job_state(&self) -> Option<JobState> {
         self.job.as_ref().map(|(_, files)| job_state(files))
+    }
+
+    /// Re-reads the job's records now (after a cancel request, say).
+    pub fn reread_job(&mut self) {
+        if let Some((dir, files)) = &mut self.job {
+            *files = JobFiles::read(dir);
+        }
     }
 }

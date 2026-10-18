@@ -107,6 +107,12 @@ pub fn lines(app: &App) -> Vec<Line<'static>> {
             if let Some(fit) = &b.fit {
                 fit_lines(&mut out, fit, b.uncertainty.as_ref(), app);
             }
+            if let Some(report) = &b.simulation {
+                simulation_lines(&mut out, report, app);
+            }
+            if let Some(report) = &b.diagnostics {
+                diagnostics_lines(&mut out, report, app);
+            }
             out.push(heading("Provenance", theme));
             out.push(kv("model", b.manifest.model.model_id.clone(), KEY, theme));
             out.push(kv(
@@ -229,6 +235,28 @@ pub fn lines(app: &App) -> Vec<Line<'static>> {
             }
         }
         Opened::FitOutput(f) => fit_lines(&mut out, &f.fit, None, app),
+        Opened::Simulation(s) => {
+            simulation_lines(&mut out, &s.report, app);
+            out.push(heading("Provenance", theme));
+            out.push(kv("model", s.report.model_id.0.clone(), KEY, theme));
+            out.push(kv(
+                "model hash",
+                short_hash(&s.report.model_hash),
+                KEY,
+                theme,
+            ));
+        }
+        Opened::Diagnostics(d) => {
+            diagnostics_lines(&mut out, &d.report, app);
+            out.push(heading("Provenance", theme));
+            out.push(kv("model", d.report.model_id.clone(), KEY, theme));
+            out.push(kv(
+                "model hash",
+                short_hash(&d.report.model_hash),
+                KEY,
+                theme,
+            ));
+        }
         Opened::Progress(p) => {
             out.push(heading("Progress", theme));
             out.push(kv(
@@ -388,6 +416,200 @@ fn fit_lines(
         for warning in warnings {
             out.push(Line::from(Span::styled(
                 format!("△ {warning}"),
+                theme.state(StateKind::Warn),
+            )));
+        }
+    }
+    // Every captured failure stays in the denominator and is listed by subject.
+    if let Some(population) = &fit.population_evaluation {
+        if !population.failures.is_empty() {
+            out.push(heading(
+                &format!("Failures ({})", population.failures.len()),
+                theme,
+            ));
+            for failure in &population.failures {
+                let subject = failure
+                    .get("subject")
+                    .and_then(|s| s.as_str())
+                    .unwrap_or("?");
+                let message = failure
+                    .get("message")
+                    .or_else(|| failure.get("error"))
+                    .and_then(|m| m.as_str())
+                    .unwrap_or("captured failure");
+                out.push(Line::from(Span::styled(
+                    format!("✕ {subject}: {message}"),
+                    theme.state(StateKind::Fail),
+                )));
+            }
+        }
+    }
+}
+
+fn simulation_lines(
+    out: &mut Vec<Line<'static>>,
+    report: &mantra_api::engine::SimulationReport,
+    app: &App,
+) {
+    let theme = &app.theme;
+    out.push(heading("Simulation", theme));
+    let provenance = &report.provenance;
+    out.push(kv(
+        "replicates",
+        provenance.replicates.to_string(),
+        KEY,
+        theme,
+    ));
+    out.push(kv("seed", provenance.seed.to_string(), KEY, theme));
+    out.push(kv("rng", provenance.rng_algorithm.clone(), KEY, theme));
+    out.push(kv(
+        "random effects",
+        if provenance.with_random_effects {
+            "drawn"
+        } else {
+            "held at zero"
+        },
+        KEY,
+        theme,
+    ));
+    out.push(kv(
+        "residual noise",
+        if provenance.with_residual_noise {
+            "drawn"
+        } else {
+            "none"
+        },
+        KEY,
+        theme,
+    ));
+    out.push(kv("records", report.records.len().to_string(), KEY, theme));
+    out.push(kv("subjects", app.subjects().len().to_string(), KEY, theme));
+    if let Some(k) = app.replicate {
+        out.push(kv("replicate shown", k.to_string(), KEY, theme));
+    }
+    let failures = report.failures.len();
+    out.push(kv_styled(
+        "failures",
+        Span::styled(
+            failures.to_string(),
+            if failures > 0 {
+                theme.state(StateKind::Fail)
+            } else {
+                theme.state(StateKind::Neutral)
+            },
+        ),
+        KEY,
+        theme,
+    ));
+    if let Some(reason) = &report.simulation_failure {
+        out.push(Line::from(Span::styled(
+            format!("✕ simulation failed: {reason}"),
+            theme.state(StateKind::Fail),
+        )));
+    }
+    if failures > 0 {
+        out.push(heading(&format!("Failures ({failures})"), theme));
+        for failure in &report.failures {
+            out.push(Line::from(Span::styled(
+                format!(
+                    "✕ {} replicate {}: {}",
+                    failure.subject.0, failure.replicate, failure.message
+                ),
+                theme.state(StateKind::Fail),
+            )));
+        }
+    }
+}
+
+fn diagnostics_lines(
+    out: &mut Vec<Line<'static>>,
+    report: &mantra_api::engine::diagnostics::PopulationDiagnostics,
+    app: &App,
+) {
+    let theme = &app.theme;
+    out.push(heading("Diagnostics", theme));
+    out.push(kv("residual shown", app.residual.name(), KEY, theme));
+    out.push(kv(
+        "records",
+        report.residuals.len().to_string(),
+        KEY,
+        theme,
+    ));
+    out.push(kv(
+        "subjects",
+        report.subjects.len().to_string(),
+        KEY,
+        theme,
+    ));
+    out.push(kv(
+        "epsilon shrinkage",
+        format!(
+            "{:.1}% SD over {} observations",
+            report.epsilon_shrinkage.sd_shrinkage_percent,
+            report.epsilon_shrinkage.observation_count
+        ),
+        KEY,
+        theme,
+    ));
+    out.push(heading("Eta shrinkage", theme));
+    out.push(Line::from(Span::styled(
+        format!(
+            "{:<12} {:>8} {:>10} {:>10}",
+            "effect", "sd %", "emp. sd", "pop. sd"
+        ),
+        theme.dim(),
+    )));
+    for effect in &report.eta_shrinkage {
+        out.push(Line::from(format!(
+            "{:<12} {:>8.1} {:>10} {:>10}",
+            effect.name,
+            effect.sd_shrinkage_percent,
+            fmt_num(effect.empirical_sd),
+            fmt_num(effect.population_sd)
+        )));
+    }
+    if let Some(subject) = &app.subject {
+        if let Some(s) = report.subjects.iter().find(|s| &s.subject.0 == subject) {
+            out.push(heading("Subject diagnostics", theme));
+            out.push(kv(
+                "eta",
+                s.eta
+                    .iter()
+                    .map(|e| fmt_num(*e))
+                    .collect::<Vec<_>>()
+                    .join(" "),
+                KEY,
+                theme,
+            ));
+            out.push(kv(
+                "shrinkage %",
+                s.individual_shrinkage_percent
+                    .iter()
+                    .map(|e| format!("{e:.1}"))
+                    .collect::<Vec<_>>()
+                    .join(" "),
+                KEY,
+                theme,
+            ));
+            out.push(kv(
+                "info. distance",
+                fmt_num(s.information_distance),
+                KEY,
+                theme,
+            ));
+        }
+    }
+    if !report.unavailable_residuals.is_empty() {
+        out.push(heading(
+            &format!("Warnings ({})", report.unavailable_residuals.len()),
+            theme,
+        ));
+        for unavailable in &report.unavailable_residuals {
+            out.push(Line::from(Span::styled(
+                format!(
+                    "△ {} unavailable for {} records: {}",
+                    unavailable.residual, unavailable.affected_records, unavailable.reason
+                ),
                 theme.state(StateKind::Warn),
             )));
         }

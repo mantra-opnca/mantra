@@ -885,7 +885,10 @@ fn the_palette_ranks_resolves_and_remembers() {
     let mut palette = Palette::new();
     let all = |_: &str| Availability::Available;
     palette.refresh(&all);
-    assert_eq!(palette.suggestions.len(), 12);
+    assert_eq!(
+        palette.suggestions.len(),
+        mantra_tui::command::COMMANDS.len()
+    );
     palette.set("pl fit");
     palette.refresh(&all);
     assert_eq!(palette.resolve(), Some(("plot".into(), "fit".into())));

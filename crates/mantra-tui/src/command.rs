@@ -42,8 +42,8 @@ pub const COMMANDS: &[CommandSpec] = &[
     CommandSpec {
         id: "plot",
         title: "plot",
-        description: "show a plot: observations, timeline or fit (the fit trace)",
-        argument: Some("observations|timeline|fit"),
+        description: "show a plot: observations, timeline, fit (the trace), simulation, residuals or shrinkage",
+        argument: Some("observations|timeline|fit|simulation|residuals|shrinkage"),
     },
     CommandSpec {
         id: "details",
@@ -64,9 +64,39 @@ pub const COMMANDS: &[CommandSpec] = &[
         argument: Some("ID|next|prev|all"),
     },
     CommandSpec {
+        id: "replicate",
+        title: "replicate",
+        description: "select a simulation replicate by number, or the next or previous one",
+        argument: Some("N|next|prev|all"),
+    },
+    CommandSpec {
+        id: "residual",
+        title: "residual",
+        description: "choose the residual drawn (cwres, npde, iwres, wres, res, ires, dev_res, geodesic) and its axis",
+        argument: Some("KIND [time|prediction]"),
+    },
+    CommandSpec {
         id: "log",
         title: "log",
         description: "toggle a log scale on the plot's y axis",
+        argument: None,
+    },
+    CommandSpec {
+        id: "jobs",
+        title: "jobs",
+        description: "open the jobs root (the one given, the project's, or the user's)",
+        argument: Some("[ROOT]"),
+    },
+    CommandSpec {
+        id: "cancel",
+        title: "cancel",
+        description: "request the selected job's cancellation (its supervisor ends the command)",
+        argument: None,
+    },
+    CommandSpec {
+        id: "detach",
+        title: "detach",
+        description: "close the selected artifact here; a job keeps running",
         argument: None,
     },
     CommandSpec {
