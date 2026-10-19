@@ -1,0 +1,205 @@
+{
+  "schema_version": "mantra.validation.jobs-windows/v1",
+  "machine": "Windows 11 AMD64",
+  "windows_version": "10.0.26200",
+  "cli_version": "0.1.0",
+  "arms": {
+    "submitter_killed": {
+      "submitter_ended": true,
+      "supervisor_alive_after": true,
+      "state": "completed",
+      "supervisor_alive": false,
+      "outcome": {
+        "kind": "exited",
+        "code": 0
+      },
+      "cancelled": false,
+      "result_present": true
+    },
+    "terminal_closed": {
+      "breakaway_allowed": true,
+      "supervisor_log_notes_no_breakaway": false,
+      "supervisor_alive_after": true,
+      "command_alive_after": true,
+      "state": "completed",
+      "supervisor_alive": false,
+      "outcome": {
+        "kind": "exited",
+        "code": 0
+      },
+      "cancelled": false,
+      "result_present": true
+    },
+    "terminal_forbids_breakaway": {
+      "breakaway_allowed": false,
+      "supervisor_log_notes_no_breakaway": true,
+      "supervisor_alive_after": false,
+      "command_alive_after": false,
+      "state": "unknown",
+      "supervisor_alive": false,
+      "outcome": null,
+      "cancelled": null,
+      "result_present": false,
+      "reconciled": true,
+      "after_reconcile": {
+        "state": "unknown",
+        "supervisor_alive": false,
+        "outcome": {
+          "kind": "lost",
+          "reason": "the terminal's job object was closed"
+        },
+        "cancelled": false,
+        "result_present": false
+      }
+    },
+    "cancel_tree": {
+      "tree": [
+        {
+          "pid": 19228,
+          "name": "cmd.exe (the launcher)"
+        },
+        {
+          "pid": 55376,
+          "name": "conhost.exe"
+        },
+        {
+          "pid": 18564,
+          "name": "PING.EXE"
+        },
+        {
+          "pid": 39728,
+          "name": "mantra.exe"
+        }
+      ],
+      "alive_before_cancel": 4,
+      "alive_after_cancel": 0,
+      "supervisor_alive_after": false,
+      "cancel_seconds": 0.59,
+      "output_written": false,
+      "state": "cancelled",
+      "supervisor_alive": false,
+      "outcome": {
+        "kind": "exited",
+        "code": -1073741510
+      },
+      "cancelled": true,
+      "result_present": false
+    },
+    "supervisor_killed": {
+      "state": "unknown",
+      "supervisor_alive": false,
+      "outcome": null,
+      "cancelled": null,
+      "result_present": false,
+      "command_alive_after": true,
+      "reconciled": true,
+      "after_reconcile": {
+        "state": "unknown",
+        "supervisor_alive": false,
+        "outcome": {
+          "kind": "lost",
+          "reason": "the supervisor was killed"
+        },
+        "cancelled": false,
+        "result_present": false,
+        "lost_reason": "the supervisor was killed"
+      }
+    }
+  },
+  "r": {
+    "available": true,
+    "reason": null,
+    "package_cli_version": "0.1.0"
+  },
+  "workloads": [
+    {
+      "workload": "fit (8 iterations, bundle)",
+      "result": "bundle",
+      "files_compared": 7,
+      "modes": {
+        "cli": {
+          "ran": true,
+          "seconds": 0.12
+        },
+        "job": {
+          "ran": true,
+          "seconds": 0.53,
+          "job_state": "completed",
+          "feed_last_event": "run_completed"
+        },
+        "monitored": {
+          "ran": true,
+          "seconds": 8.166,
+          "job_state": "completed",
+          "monitor_exit": 0,
+          "monitor_frames": 4,
+          "monitor_redraws": 4,
+          "monitor_saw_outcome": true
+        },
+        "r": {
+          "ran": true,
+          "seconds": 0.742,
+          "job_state": "completed"
+        },
+        "project": {
+          "ran": true,
+          "seconds": 0.673,
+          "job_state": "completed",
+          "attempt_id": "fit-20261019-154304-06d0"
+        }
+      },
+      "modes_identical": [
+        "cli",
+        "job",
+        "monitored",
+        "r",
+        "project"
+      ],
+      "identical": true
+    },
+    {
+      "workload": "simulate (20 replicates, output)",
+      "result": "output",
+      "files_compared": 1,
+      "modes": {
+        "cli": {
+          "ran": true,
+          "seconds": 0.031
+        },
+        "job": {
+          "ran": true,
+          "seconds": 0.531,
+          "job_state": "completed",
+          "feed_last_event": "run_completed"
+        },
+        "monitored": {
+          "ran": true,
+          "seconds": 8.154,
+          "job_state": "completed",
+          "monitor_exit": 0,
+          "monitor_frames": 3,
+          "monitor_redraws": 3,
+          "monitor_saw_outcome": true
+        },
+        "r": {
+          "ran": true,
+          "seconds": 0.752,
+          "job_state": "completed"
+        },
+        "project": {
+          "ran": false,
+          "reason": "a step runs a bundle-writing command; this workload writes --output"
+        }
+      },
+      "modes_identical": [
+        "cli",
+        "job",
+        "monitored",
+        "r"
+      ],
+      "identical": true
+    }
+  ],
+  "head": "b3f47d5f8d346c5606aff48a84db8c77e5c38b05",
+  "working_tree_dirty": false
+}

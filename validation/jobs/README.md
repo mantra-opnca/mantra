@@ -62,18 +62,34 @@ written. A supervisor killed alone leaves `unknown` behind. As on unix, the comm
 the job object is not kill-on-close.
 
 <!-- windows-summary:start -->
-_Not measured yet: run `just jobs-windows-evidence` on Windows._
+|  |  |
+|---|---|
+| Machine | Windows 11 AMD64 (10.0.26200) |
+| R | ran |
+| MANTRA revision | `b3f47d5f8d346c5606aff48a84db8c77e5c38b05` |
 <!-- windows-summary:end -->
 
 <!-- windows-arms:start -->
+| What happens | Observed | The job reads |
+|---|---|---|
+| The submitter (`job submit --wait`) is killed | supervisor alive after: yes | `completed`, exited 0 |
+| The submitter's kill-on-close job object is closed, breakaway allowed (a terminal closing) | supervisor alive after: yes | `completed`, exited 0 |
+| The same, breakaway forbidden | supervisor alive after: no; `supervisor.log` says so: yes | `unknown`; reconciled: `unknown`, lost |
+| `job cancel --wait` of a command whose tree is 4 processes | alive before: 4, after: 0; cancelled in 0.59 s | `cancelled`, exited -1073741510, `cancelled: true`, output written: no |
+| The supervisor alone is killed | `supervisor_alive`: false; command alive after: yes | `unknown`; reconciled: `unknown`, lost |
 <!-- windows-arms:end -->
 
 The byte-identity workloads above, run on Windows (`cli` is the reference):
 
 <!-- windows-identity:start -->
+| Workload | cli | job | monitored | r | project |
+|---|---|---|---|---|---|
+| `fit (8 iterations, bundle)` | ✓ identical | ✓ identical (completed) | ✓ identical (completed) | ✓ identical (completed) | ✓ identical (completed) |
+| `simulate (20 replicates, output)` | ✓ identical | ✓ identical (completed) | ✓ identical (completed) | ✓ identical (completed) | skipped: a step runs a bundle-writing command; this workload writes --output |
 <!-- windows-identity:end -->
 
 <!-- windows-provenance:start -->
+`b3f47d5f8d`
 <!-- windows-provenance:end -->
 
 ## Reproduce
