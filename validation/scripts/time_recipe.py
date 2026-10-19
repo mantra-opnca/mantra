@@ -20,6 +20,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -94,6 +95,8 @@ def main():
     # just runs recipes in `windows-shell` on Windows (issue #294).
     shell = (dump["settings"].get("windows_shell") if os.name == "nt" else None) or dump["settings"]["shell"]
     command = [shell["command"], *shell["arguments"]] if shell else ["sh", "-cu"]
+    # Found on PATH, as just finds it: Windows' own search tries System32 first, where `bash` is WSL's.
+    command[0] = shutil.which(command[0]) or command[0]
     environment = {**os.environ, **exported(dump)}
     lines = recipe_lines(dump, arguments.recipe)
     pattern = re.compile(arguments.only) if arguments.only else None

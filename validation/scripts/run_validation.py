@@ -32,6 +32,7 @@ import concurrent.futures
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -243,6 +244,8 @@ def main():
     # just runs recipes in `windows-shell` on Windows (issue #294).
     shell = (dumped["settings"].get("windows_shell") if os.name == "nt" else None) or dumped["settings"]["shell"]
     shell = [shell["command"], *shell["arguments"]] if shell else ["sh", "-cu"]
+    # Found on PATH, as just finds it: Windows' own search tries System32 first, where `bash` is WSL's.
+    shell[0] = shutil.which(shell[0]) or shell[0]
     jobs = 1 if arguments.serial else (arguments.jobs or min(6, max(2, (os.cpu_count() or 2) // 2)))
     env = environment(dumped, jobs)
     logs = root / "target" / "validation-logs"
