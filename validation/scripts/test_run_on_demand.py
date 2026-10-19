@@ -49,6 +49,8 @@ class RunOnDemand(unittest.TestCase):
                 "gate": {"class": "core", "known_gate_failure": "fails by design"},
             }}))
         (self.root / "justfile").write_text(JUSTFILE)
+        # As in the repository: the bytecode the runner's imports leave is not a change to the tree.
+        (self.root / ".gitignore").write_text("**/__pycache__/\n")
         git(self.root, "init", "-q")
         git(self.root, "config", "user.email", "t@test")
         git(self.root, "config", "user.name", "t")
