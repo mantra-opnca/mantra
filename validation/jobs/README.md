@@ -45,10 +45,42 @@ feed's last event.
 | `simulate (20 replicates, output)` | 3 | 3 | ✓ run ended on screen | 0 |
 <!-- monitor:end -->
 
+## Windows (issue #292)
+
+The supervisor on Windows uses different mechanisms for the same records (`docs/job-contract.md`
+section 3). It is started with no console and out of the submitter's job object. The command runs in
+a job object of its own, and a cancellation terminates that job. `jobs_windows_detachment.py` checks
+each promise against the operating system's own process table (`tasklist`, `Win32_Process`).
+
+A submitted job outlives the process that submitted it. It also outlives a closed terminal, which
+closes the kill-on-close job object holding its children. Where that job object forbids breakaway
+(some IDE terminals and test harnesses), the supervisor cannot leave it: it ends with the terminal,
+`supervisor.log` says why, and the job reads `unknown`, never a success or a failure, until it is
+reconciled. A cancel ends every process of the command's tree, not only the one the supervisor
+started. The job then reads `cancelled`, exited with `STATUS_CONTROL_C_EXIT`, with no result
+written. A supervisor killed alone leaves `unknown` behind. As on unix, the command runs on, since
+the job object is not kill-on-close.
+
+<!-- windows-summary:start -->
+_Not measured yet: run `just jobs-windows-evidence` on Windows._
+<!-- windows-summary:end -->
+
+<!-- windows-arms:start -->
+<!-- windows-arms:end -->
+
+The byte-identity workloads above, run on Windows (`cli` is the reference):
+
+<!-- windows-identity:start -->
+<!-- windows-identity:end -->
+
+<!-- windows-provenance:start -->
+<!-- windows-provenance:end -->
+
 ## Reproduce
 
 ```sh
 just jobs-evidence      # builds the release binaries, runs every mode (needs R with the package installed, as just check-r leaves it), renders this page, verifies it
+just jobs-windows-evidence   # on Windows: the Windows section, by the same modes and the five detachment arms
 ```
 
 `cargo test -p mantra-cli --test jobs_cli` covers the supervisor's behaviour every commit (a

@@ -13,6 +13,7 @@
   "coverage",
   "evidence-age",
   "fmt",
+  "fmt-check",
   "on-demand",
   "render",
   "schemas",
@@ -412,6 +413,9 @@
    "class": "core"
   },
   "jobs-evidence": {
+   "class": "core"
+  },
+  "jobs-windows-evidence": {
    "class": "core"
   },
   "joint-simultaneous-stationarity-reaudit": {

@@ -165,6 +165,14 @@ jobs-evidence:
     python3 validation/scripts/render_jobs.py .
     python3 validation/scripts/verify_jobs.py .
 
+# Issue #292, on Windows: the supervisor's detachment, cancellation of a whole process tree and a dead
+# supervisor read as unknown, measured against the system's process table, and the byte-identity modes
+# above; renders the Windows section of validation/jobs/README.md and verifies it. A few minutes.
+jobs-windows-evidence:
+    python3 validation/scripts/jobs_windows_detachment.py .
+    python3 validation/scripts/render_jobs_windows.py .
+    python3 validation/scripts/verify_jobs_windows.py .
+
 # The R gate (issue #43): there is no CI (#13), so this is where `bindings/r` is checked. It
 # builds the `mantra` binary in release, installs the R package (which links the same
 # `mantra-cli` library), checks that `R/commands.R` was generated from the current CLI parser,
