@@ -43,19 +43,22 @@ fn tight() -> GenericOdeSolverPolicy {
     }
 }
 
+/// Every `*.model.json` under `fixtures/` and `validation/*/fixtures/`, `/`-separated on every
+/// platform (the report names them; issue #294).
 fn fixtures() -> Vec<String> {
+    let name = |entry: &std::fs::DirEntry| entry.file_name().to_string_lossy().into_owned();
     let mut paths = Vec::new();
     for directory in std::iter::once("fixtures".to_string()).chain(
         std::fs::read_dir("validation")
             .unwrap()
             .filter_map(|entry| entry.ok())
-            .map(|entry| entry.path().join("fixtures").display().to_string()),
+            .map(|entry| format!("validation/{}/fixtures", name(&entry))),
     ) {
         let Ok(entries) = std::fs::read_dir(&directory) else {
             continue;
         };
         for entry in entries.filter_map(|entry| entry.ok()) {
-            let path = entry.path().display().to_string();
+            let path = format!("{directory}/{}", name(&entry));
             if path.ends_with(".model.json") {
                 paths.push(path);
             }
