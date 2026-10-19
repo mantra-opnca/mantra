@@ -7,123 +7,256 @@
 
 use crate::{Axis, AxisScale, Band, Marker, PlotKind, PlotSpec, Point, Series, SeriesRole};
 
-/// One parameter of one run, as the comparison reports it.
+/// One side's estimate of one parameter, as the comparison reports it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct EstimatePoint {
+    pub estimate: f64,
+    /// The report's standard deviation, in the parameter's own units.
+    pub standard_deviation: Option<f64>,
+    /// The interval the report declares (draw quantiles), where draws were taken.
+    pub interval: Option<(f64, f64)>,
+}
+
+/// One parameter across the runs: the reference's estimate and one entry per candidate, in
+/// the candidates' order, `None` where that candidate does not estimate it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct EstimateRow {
     pub parameter: String,
-    pub reference_estimate: f64,
-    pub reference_interval: Option<(f64, f64)>,
-    pub candidate_estimate: Option<f64>,
-    pub candidate_interval: Option<(f64, f64)>,
+    pub reference: EstimatePoint,
+    pub candidates: Vec<Option<EstimatePoint>>,
 }
 
-/// Relative differences of a candidate's estimates from the reference's, one row per
-/// parameter (y is the row index, labelled with the parameter), each side a point with the
-/// interval its report declares as a band; `interval_definition` names that interval. A
-/// parameter the candidate does not estimate is a note, not a point.
+/// The whiskers one side is drawn with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Whisker {
+    /// The report declares an interval for at least one parameter: those intervals, nothing
+    /// for the parameters without one.
+    Interval,
+    /// No interval is declared: one standard deviation either side of the estimate, where
+    /// the report states one. A standard deviation is a declared quantity; it is drawn and
+    /// named as that, never as an interval.
+    StandardDeviation,
+    None,
+}
+
+/// Every candidate's estimates against the reference's, one row per parameter (y is the row
+/// index, labelled with the parameter), one series per run with a whisker per point: the
+/// interval its report declares where draws were taken (`interval_definition` names it), else
+/// one standard deviation either side where the report states one
+/// (`standard_deviation_definition` names the metric it comes from). The notes say which, and
+/// name the sides where they differ. A parameter a candidate does not estimate is a note, not
+/// a point.
+///
+/// The x axis is the difference from the reference in units of the reference's standard
+/// deviation where the reference states one for every parameter: a covariance cell near zero
+/// then takes the same axis as a clearance, and a difference reads at once against the
+/// uncertainty. Where the reference states no standard deviation for some parameter, x is the
+/// relative difference in percent of the reference estimate, and a parameter whose reference
+/// estimate is zero is a note.
+///
+/// A row's runs sit on their own sub-rows (y is the row index plus a small offset per run,
+/// within a third of a row either side), so their whiskers lie beside, not over, one another;
+/// the row of a point is its y rounded.
 pub fn estimate_differences(
     reference: &str,
-    candidate: &str,
+    candidates: &[&str],
     rows: &[EstimateRow],
     interval_definition: Option<&str>,
+    standard_deviation_definition: Option<&str>,
 ) -> PlotSpec {
+    let title = match candidates {
+        [one] => format!("estimates: {one} relative to {reference}"),
+        _ => format!("estimates relative to {reference}"),
+    };
+    let standardized = !rows.is_empty()
+        && rows.iter().all(|row| {
+            row.reference
+                .standard_deviation
+                .is_some_and(|sd| sd.is_finite() && sd > 0.0)
+        });
     let mut spec = PlotSpec::new(
-        format!("estimates: {candidate} relative to {reference}"),
+        title,
         PlotKind::Scatter,
-        Axis {
-            label: "relative difference".into(),
-            unit: Some("%".into()),
-            scale: AxisScale::Linear,
+        if standardized {
+            Axis {
+                label: "difference from the reference".into(),
+                unit: Some("reference sd".into()),
+                scale: AxisScale::Linear,
+            }
+        } else {
+            Axis {
+                label: "relative difference".into(),
+                unit: Some("%".into()),
+                scale: AxisScale::Linear,
+            }
         },
         Axis::new("parameter"),
     );
-    let percent = |value: f64, base: f64| -> Option<f64> {
-        if base == 0.0 || !base.is_finite() || !value.is_finite() {
+    // A value's x against the row's reference: in the reference's standard deviations, or in
+    // percent of the reference estimate.
+    let scaled = |value: f64, row: &EstimateRow| -> Option<f64> {
+        let base = row.reference.estimate;
+        if !value.is_finite() || !base.is_finite() {
+            return None;
+        }
+        if standardized {
+            Some((value - base) / row.reference.standard_deviation?)
+        } else if base == 0.0 {
             None
         } else {
             Some(100.0 * (value - base) / base.abs())
         }
     };
-    let mut reference_series = Series {
-        name: reference.to_string(),
-        role: SeriesRole::Observed,
-        marker: Marker::Point,
-        points: Vec::new(),
-        labels: Vec::new(),
-        uncertainty: None,
-    };
-    let mut candidate_series = Series {
-        name: candidate.to_string(),
-        role: SeriesRole::Estimate,
-        marker: Marker::Point,
-        points: Vec::new(),
-        labels: Vec::new(),
-        uncertainty: None,
-    };
-    let mut reference_band = (Vec::new(), Vec::new());
-    let mut candidate_band = (Vec::new(), Vec::new());
-    let mut not_shared = Vec::new();
-    for (index, row) in rows.iter().enumerate() {
-        let y = index as f64;
-        reference_series.points.push(Point { x: 0.0, y });
-        reference_series.labels.push(row.parameter.clone());
-        if let Some((lower, upper)) = row.reference_interval {
-            if let (Some(lower), Some(upper)) = (
-                percent(lower, row.reference_estimate),
-                percent(upper, row.reference_estimate),
-            ) {
-                reference_band.0.push(Point { x: lower, y });
-                reference_band.1.push(Point { x: upper, y });
-            }
+    struct Side {
+        series: Series,
+        lower: Vec<Point>,
+        upper: Vec<Point>,
+        whisker: Whisker,
+        not_shared: Vec<String>,
+    }
+    fn point_of(row: &EstimateRow, side: usize) -> Option<&EstimatePoint> {
+        if side == 0 {
+            Some(&row.reference)
+        } else {
+            row.candidates.get(side - 1).and_then(|c| c.as_ref())
         }
-        match row.candidate_estimate {
-            Some(estimate) => {
-                let Some(x) = percent(estimate, row.reference_estimate) else {
-                    not_shared.push(format!("{}: reference estimate is 0", row.parameter));
+    }
+    let mut sides: Vec<Side> = std::iter::once((reference, SeriesRole::Observed))
+        .chain(candidates.iter().map(|c| (*c, SeriesRole::Estimate)))
+        .enumerate()
+        .map(|(index, (name, role))| {
+            let points = rows.iter().filter_map(|row| point_of(row, index));
+            let whisker = if points.clone().any(|p| p.interval.is_some()) {
+                Whisker::Interval
+            } else if points.clone().any(|p| p.standard_deviation.is_some()) {
+                Whisker::StandardDeviation
+            } else {
+                Whisker::None
+            };
+            Side {
+                series: Series {
+                    name: name.to_string(),
+                    role,
+                    marker: Marker::Point,
+                    points: Vec::new(),
+                    labels: Vec::new(),
+                    uncertainty: None,
+                },
+                lower: Vec::new(),
+                upper: Vec::new(),
+                whisker,
+                not_shared: Vec::new(),
+            }
+        })
+        .collect();
+    let side_count = sides.len();
+    let offset = |side_index: usize| -> f64 {
+        (side_index as f64 - (side_count as f64 - 1.0) / 2.0) * (0.7 / side_count as f64)
+    };
+    for (index, row) in rows.iter().enumerate() {
+        for (side_index, side) in sides.iter_mut().enumerate() {
+            let y = index as f64 + offset(side_index);
+            let point = match point_of(row, side_index) {
+                Some(point) => point,
+                None => {
+                    side.not_shared.push(row.parameter.clone());
                     continue;
-                };
-                candidate_series.points.push(Point { x, y });
-                candidate_series.labels.push(row.parameter.clone());
-                if let Some((lower, upper)) = row.candidate_interval {
-                    if let (Some(lower), Some(upper)) = (
-                        percent(lower, row.reference_estimate),
-                        percent(upper, row.reference_estimate),
-                    ) {
-                        candidate_band.0.push(Point { x: lower, y });
-                        candidate_band.1.push(Point { x: upper, y });
+                }
+            };
+            let x = if side_index == 0 {
+                0.0
+            } else {
+                match scaled(point.estimate, row) {
+                    Some(x) => x,
+                    None => {
+                        side.not_shared
+                            .push(format!("{}: reference estimate is 0", row.parameter));
+                        continue;
                     }
                 }
+            };
+            side.series.points.push(Point { x, y });
+            side.series.labels.push(row.parameter.clone());
+            let bounds = match side.whisker {
+                Whisker::Interval => point.interval,
+                Whisker::StandardDeviation => point
+                    .standard_deviation
+                    .map(|sd| (point.estimate - sd, point.estimate + sd)),
+                Whisker::None => None,
+            };
+            if let Some((lower, upper)) = bounds {
+                if let (Some(lower), Some(upper)) = (scaled(lower, row), scaled(upper, row)) {
+                    side.lower.push(Point { x: lower, y });
+                    side.upper.push(Point { x: upper, y });
+                }
             }
-            None => not_shared.push(row.parameter.clone()),
         }
     }
-    if let Some(definition) = interval_definition {
-        if !reference_band.0.is_empty() {
-            reference_series.uncertainty = Some(Band {
-                definition: definition.to_string(),
-                lower: reference_band.0,
-                upper: reference_band.1,
+    let interval_words = interval_definition
+        .unwrap_or("declared interval")
+        .to_string();
+    let standard_deviation_words = match standard_deviation_definition {
+        Some(definition) => format!("±1 standard deviation, {definition}"),
+        None => "±1 standard deviation".to_string(),
+    };
+    let named = |sides: &[&Side]| -> String {
+        sides
+            .iter()
+            .map(|s| s.series.name.as_str())
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let with_intervals: Vec<&Side> = sides
+        .iter()
+        .filter(|s| s.whisker == Whisker::Interval)
+        .collect();
+    let with_standard_deviations: Vec<&Side> = sides
+        .iter()
+        .filter(|s| s.whisker == Whisker::StandardDeviation)
+        .collect();
+    let mixed = !with_intervals.is_empty() && !with_standard_deviations.is_empty();
+    if !with_intervals.is_empty() {
+        spec.notes.push(if mixed {
+            format!("interval ({}): {interval_words}", named(&with_intervals))
+        } else {
+            format!("interval: {interval_words}")
+        });
+    }
+    if !with_standard_deviations.is_empty() {
+        spec.notes.push(if mixed {
+            format!(
+                "whiskers ({}): {standard_deviation_words}",
+                named(&with_standard_deviations)
+            )
+        } else {
+            format!("whiskers: {standard_deviation_words}")
+        });
+    }
+    if with_intervals.is_empty() && with_standard_deviations.is_empty() {
+        spec.notes
+            .push("no interval or standard deviation declared".into());
+    }
+    for side in sides {
+        let mut series = side.series;
+        if !side.lower.is_empty() {
+            series.uncertainty = Some(Band {
+                definition: match side.whisker {
+                    Whisker::Interval => interval_words.clone(),
+                    _ => standard_deviation_words.clone(),
+                },
+                lower: side.lower,
+                upper: side.upper,
             });
         }
-        if !candidate_band.0.is_empty() {
-            candidate_series.uncertainty = Some(Band {
-                definition: definition.to_string(),
-                lower: candidate_band.0,
-                upper: candidate_band.1,
-            });
+        if !side.not_shared.is_empty() && series.role == SeriesRole::Estimate {
+            spec.notes.push(format!(
+                "not estimated by {}: {}",
+                series.name,
+                side.not_shared.join(", ")
+            ));
         }
-        spec.notes.push(format!("interval: {definition}"));
-    } else {
-        spec.notes.push("no interval declared".into());
+        spec.series.push(series);
     }
-    if !not_shared.is_empty() {
-        spec.notes.push(format!(
-            "not estimated by {candidate}: {}",
-            not_shared.join(", ")
-        ));
-    }
-    spec.series.push(reference_series);
-    spec.series.push(candidate_series);
     spec
 }
 
@@ -332,30 +465,45 @@ pub fn subject_term_differences(
 mod tests {
     use super::*;
 
+    fn point(estimate: f64, sd: Option<f64>, interval: Option<(f64, f64)>) -> EstimatePoint {
+        EstimatePoint {
+            estimate,
+            standard_deviation: sd,
+            interval,
+        }
+    }
+
     #[test]
     fn relative_differences_keep_unshared_parameters_as_a_note_and_name_the_interval() {
         let rows = [
             EstimateRow {
                 parameter: "CL".into(),
-                reference_estimate: 4.0,
-                reference_interval: Some((3.0, 5.0)),
-                candidate_estimate: Some(5.0),
-                candidate_interval: Some((4.0, 6.0)),
+                reference: point(4.0, Some(0.4), Some((3.0, 5.0))),
+                candidates: vec![Some(point(5.0, Some(0.5), Some((4.0, 6.0))))],
             },
             EstimateRow {
                 parameter: "SIGMA_ADD".into(),
-                reference_estimate: 0.1,
-                reference_interval: None,
-                candidate_estimate: None,
-                candidate_interval: None,
+                reference: point(0.1, None, None),
+                candidates: vec![None],
             },
         ];
-        let spec = estimate_differences("a", "b", &rows, Some("draw quantiles 0.025 and 0.975"));
+        let spec = estimate_differences(
+            "a",
+            &["b"],
+            &rows,
+            Some("draw quantiles 0.025 and 0.975"),
+            None,
+        );
+        assert_eq!(spec.title, "estimates: b relative to a");
+        // SIGMA_ADD's reference states no standard deviation: the axis is percent.
+        assert_eq!(spec.x.unit.as_deref(), Some("%"));
         assert_eq!(spec.series[0].points.len(), 2);
         assert_eq!(spec.series[1].points.len(), 1);
         assert_eq!(spec.series[1].points[0].x, 25.0);
+        // The interval, not the standard deviation, where both are declared.
         let band = spec.series[1].uncertainty.as_ref().unwrap();
         assert_eq!((band.lower[0].x, band.upper[0].x), (0.0, 50.0));
+        assert_eq!(band.definition, "draw quantiles 0.025 and 0.975");
         assert!(spec
             .notes
             .iter()
@@ -364,21 +512,106 @@ mod tests {
             .notes
             .iter()
             .any(|n| n == "not estimated by b: SIGMA_ADD"));
-        let none = estimate_differences("a", "b", &rows, None);
-        assert!(none.series[0].uncertainty.is_none());
-        assert!(none.notes.iter().any(|n| n == "no interval declared"));
+        // The reference's second parameter has no interval: no whisker there, and no standard
+        // deviation drawn in its place.
+        assert_eq!(spec.series[0].uncertainty.as_ref().unwrap().lower.len(), 1);
+    }
+
+    #[test]
+    fn a_standard_deviation_is_a_whisker_named_as_one_and_never_an_interval() {
+        let rows = [EstimateRow {
+            parameter: "CL".into(),
+            reference: point(4.0, Some(0.4), None),
+            candidates: vec![
+                Some(point(5.0, Some(1.0), None)),
+                Some(point(3.0, None, None)),
+            ],
+        }];
+        let spec = estimate_differences(
+            "a",
+            &["b", "c"],
+            &rows,
+            None,
+            Some("full_observed_laplace_hessian · model_declared_product"),
+        );
+        assert_eq!(spec.title, "estimates relative to a");
+        assert_eq!(spec.series.len(), 3);
+        // The reference states a standard deviation for every parameter: x is in units of it,
+        // so the reference's own whisker is one either side.
+        assert_eq!(spec.x.unit.as_deref(), Some("reference sd"));
+        assert_eq!(spec.series[1].points[0].x, 2.5);
+        let a = spec.series[0].uncertainty.as_ref().unwrap();
+        assert!((a.lower[0].x + 1.0).abs() < 1e-9 && (a.upper[0].x - 1.0).abs() < 1e-9);
+        // Each run on its own sub-row of the parameter's row.
+        let ys: Vec<f64> = spec.series.iter().map(|s| s.points[0].y).collect();
+        assert!(ys.windows(2).all(|w| w[0] < w[1]), "{ys:?}");
+        assert!(
+            ys.iter().all(|y| y.abs() < 0.5 && y.round() == 0.0),
+            "{ys:?}"
+        );
+        assert_eq!(
+            a.definition,
+            "±1 standard deviation, full_observed_laplace_hessian · model_declared_product"
+        );
+        let b = spec.series[1].uncertainty.as_ref().unwrap();
+        assert_eq!((b.lower[0].x, b.upper[0].x), (0.0, 5.0));
+        assert!(
+            spec.series[2].uncertainty.is_none(),
+            "c states no standard deviation"
+        );
+        assert_eq!(spec.series[2].points[0].x, -2.5);
+        assert!(spec.notes.iter().any(|n| n
+            == "whiskers: ±1 standard deviation, full_observed_laplace_hessian · model_declared_product"));
+        assert!(!spec.notes.iter().any(|n| n.contains("interval")));
+
+        // Nothing declared on any side.
+        let bare = [EstimateRow {
+            parameter: "CL".into(),
+            reference: point(4.0, None, None),
+            candidates: vec![Some(point(5.0, None, None))],
+        }];
+        let none = estimate_differences("a", &["b"], &bare, None, None);
+        assert_eq!(
+            none.x.unit.as_deref(),
+            Some("%"),
+            "no standard deviation to scale by"
+        );
+        assert_eq!(none.series[1].points[0].x, 25.0);
+        assert!(none.series.iter().all(|s| s.uncertainty.is_none()));
+        assert!(none
+            .notes
+            .iter()
+            .any(|n| n == "no interval or standard deviation declared"));
+
+        // One side with draws and one without: each side's whisker is named with the side.
+        let mixed = [EstimateRow {
+            parameter: "CL".into(),
+            reference: point(4.0, Some(0.4), Some((3.6, 4.4))),
+            candidates: vec![Some(point(5.0, Some(1.0), None))],
+        }];
+        let spec = estimate_differences("a", &["b"], &mixed, Some("draw quantiles"), Some("m"));
+        assert!(spec
+            .notes
+            .iter()
+            .any(|n| n == "interval (a): draw quantiles"));
+        assert!(spec
+            .notes
+            .iter()
+            .any(|n| n == "whiskers (b): ±1 standard deviation, m"));
+        assert_eq!(
+            spec.series[1].uncertainty.as_ref().unwrap().definition,
+            "±1 standard deviation, m"
+        );
     }
 
     #[test]
     fn a_zero_reference_estimate_is_a_note_and_an_empty_spectrum_has_a_plain_title() {
         let rows = [EstimateRow {
             parameter: "Z".into(),
-            reference_estimate: 0.0,
-            reference_interval: Some((-1.0, 1.0)),
-            candidate_estimate: Some(0.5),
-            candidate_interval: None,
+            reference: point(0.0, None, Some((-1.0, 1.0))),
+            candidates: vec![Some(point(0.5, None, None))],
         }];
-        let spec = estimate_differences("a", "b", &rows, None);
+        let spec = estimate_differences("a", &["b"], &rows, None, None);
         assert!(spec.series[1].points.is_empty());
         assert!(spec
             .notes

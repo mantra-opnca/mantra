@@ -70,6 +70,29 @@ fn is_line(role: SeriesRole) -> bool {
     )
 }
 
+/// The marker glyph of the series at `index`: its role's glyph, except that the second, third
+/// and later estimate or eigenvalue series of one plot (a comparison's candidates beside its
+/// reference) take glyphs of their own, so runs of one role stay apart on the canvas and in
+/// the legend.
+fn marker_glyph(spec: &PlotSpec, index: usize, theme: &Theme) -> &'static str {
+    let s = &spec.series[index];
+    if !matches!(s.role, SeriesRole::Estimate | SeriesRole::Eigenvalue) {
+        return theme.glyph(s.role.glyph(), s.role.ascii());
+    }
+    let repeat = spec.series[..index]
+        .iter()
+        .filter(|t| t.role == s.role)
+        .count();
+    const RING: [(&str, &str); 3] = [("■", "%"), ("▲", "&"), ("●", "@")];
+    match repeat {
+        0 => theme.glyph(s.role.glyph(), s.role.ascii()),
+        n => {
+            let (glyph, ascii) = RING[(n - 1) % RING.len()];
+            theme.glyph(glyph, ascii)
+        }
+    }
+}
+
 /// A point after the y transform: x, y and the index into the series' points.
 type Transformed = (f64, f64, usize);
 
@@ -250,7 +273,7 @@ fn legend_rows<'a>(spec: &PlotSpec, width: usize, theme: &Theme) -> Vec<Line<'a>
     let mut rows: Vec<Line> = Vec::new();
     let mut row: Vec<Span> = Vec::new();
     let mut used = 0usize;
-    for s in &spec.series {
+    for (index, s) in spec.series.iter().enumerate() {
         let glyph = if is_line(s.role)
             && !matches!(
                 s.role,
@@ -258,7 +281,7 @@ fn legend_rows<'a>(spec: &PlotSpec, width: usize, theme: &Theme) -> Vec<Line<'a>
             ) {
             theme.glyph("─", "-")
         } else {
-            theme.glyph(s.role.glyph(), s.role.ascii())
+            marker_glyph(spec, index, theme)
         };
         let text = format!("{} ({})  ", s.name, s.points.len());
         let entry_width = glyph.chars().count() + 1 + text.chars().count();
@@ -356,8 +379,22 @@ pub fn render(frame: &mut Frame, area: Rect, spec: &PlotSpec, options: PlotOptio
     if outside > 0 {
         notes.push(format!("{outside} markers outside the window"));
     }
-    let data_x =
-        range(series.iter().flat_map(|(_, p)| p.iter().map(|q| q.0))).unwrap_or((0.0, 1.0));
+    // The x range holds every marker and, where whiskers are drawn, every whisker end: a
+    // standard deviation wider than the differences is then the picture, not a line off the
+    // canvas.
+    let whisker_x = spec
+        .series
+        .iter()
+        .filter(|_| !options.log_y)
+        .filter_map(|s| s.uncertainty.as_ref())
+        .flat_map(|band| band.lower.iter().chain(band.upper.iter()).map(|q| q.x));
+    let data_x = range(
+        series
+            .iter()
+            .flat_map(|(_, p)| p.iter().map(|q| q.0))
+            .chain(whisker_x),
+    )
+    .unwrap_or((0.0, 1.0));
     let x_range = options.x_window.unwrap_or(data_x);
     let y_shared =
         range(series.iter().flat_map(|(_, p)| p.iter().map(|q| q.1))).unwrap_or((0.0, 1.0));
@@ -460,7 +497,7 @@ pub fn render(frame: &mut Frame, area: Rect, spec: &PlotSpec, options: PlotOptio
                 let glyph = if s.marker == PlotMarker::Bar {
                     theme.glyph("▀", "^")
                 } else {
-                    theme.glyph(s.role.glyph(), s.role.ascii())
+                    marker_glyph(spec, i, theme)
                 };
                 let color = role_color(s.role, theme);
                 let every = (points.len() / columns.max(1)).max(1);
@@ -489,7 +526,7 @@ pub fn render(frame: &mut Frame, area: Rect, spec: &PlotSpec, options: PlotOptio
                     let glyph = if is_line(role) {
                         theme.glyph("●", "*")
                     } else {
-                        theme.glyph(role.glyph(), role.ascii())
+                        marker_glyph(spec, s, theme)
                     };
                     ctx.layer();
                     ctx.print(

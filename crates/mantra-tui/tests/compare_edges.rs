@@ -250,9 +250,37 @@ fn the_workspace_shows_missing_reports_extra_parameters_failed_subjects_audits_a
         "{:?}",
         spec.notes
     );
+    // Every compared candidate is drawn beside the reference: A and B with their declared
+    // intervals, C with no report and so no whisker at all (no standard deviation is drawn
+    // where an interval is declared elsewhere, and C declares neither).
+    assert_eq!(
+        spec.series.len(),
+        3,
+        "{:?}",
+        spec.series.iter().map(|s| &s.name).collect::<Vec<_>>()
+    );
     assert!(
-        spec.series.iter().all(|s| s.uncertainty.is_some()),
-        "whiskers on both sides"
+        spec.series[0].name.starts_with("A import-")
+            && spec.series[2].name.starts_with("C import-")
+    );
+    assert!(
+        spec.series[..2].iter().all(|s| s.uncertainty.is_some()),
+        "whiskers on A and B"
+    );
+    assert!(
+        spec.series[2].uncertainty.is_none(),
+        "no report, no whisker"
+    );
+    assert!(spec.series[1]
+        .uncertainty
+        .as_ref()
+        .unwrap()
+        .definition
+        .starts_with("draw quantiles"));
+    assert!(
+        !spec.notes.iter().any(|n| n.contains("standard deviation")),
+        "{:?}",
+        spec.notes
     );
     // The cursor walks the points, the strip follows.
     app.focus = Focus::Plot;
@@ -268,7 +296,7 @@ fn the_workspace_shows_missing_reports_extra_parameters_failed_subjects_audits_a
     // C next: no report, and the extra parameter as a row of its own.
     let status = run(&mut app, "compare", "next");
     assert!(
-        status.contains("candidate B: import-20261018-163000-0003"),
+        status.contains("candidate C: import-20261018-163000-0003 (2 of 2 compared)"),
         "{status}"
     );
     draw(&mut app, &mut terminal);
@@ -280,7 +308,7 @@ fn the_workspace_shows_missing_reports_extra_parameters_failed_subjects_audits_a
     );
     let text = inspector_text(&app);
     assert!(
-        text.contains("B report       no uncertainty report"),
+        text.contains("C report       no uncertainty report"),
         "{text}"
     );
     assert!(text.contains("no uncertainty report for"), "{text}");
@@ -311,6 +339,8 @@ fn the_workspace_shows_missing_reports_extra_parameters_failed_subjects_audits_a
         ("", "then the rationale"),
         ("A", "a rationale is needed"),
         ("bogus", "a rationale is needed"),
+        ("E no fifth run", "no run is marked E"),
+        ("e no fifth run", "no run is marked E"),
     ] {
         let error = app.run_command("decide", argument).unwrap_err();
         assert!(error.contains(expect), "decide {argument}: {error}");
@@ -318,8 +348,11 @@ fn the_workspace_shows_missing_reports_extra_parameters_failed_subjects_audits_a
     let error = app.run_command("compare", "bogus").unwrap_err();
     assert!(error.contains("is not estimates, spectrum"), "{error}");
     assert!(run(&mut app, "decide", "indeterminate not yet").contains("indeterminate"));
-    assert!(run(&mut app, "decide", "B the five-iteration one")
+    // A letter is the mark, whichever candidate the table shows.
+    assert!(run(&mut app, "decide", "C the one without a report")
         .contains("selected import-20261018-163000-0003"));
+    assert!(run(&mut app, "decide", "b the one with a failed subject")
+        .contains("selected import-20261018-163000-0002"));
     assert!(run(&mut app, "decide", "import-20261018-163000-0002 by id")
         .contains("selected import-20261018-163000-0002"));
     assert_eq!(
@@ -327,7 +360,7 @@ fn the_workspace_shows_missing_reports_extra_parameters_failed_subjects_audits_a
             .list_ids(project::layout::DECISIONS_DIR)
             .unwrap()
             .len(),
-        3
+        4
     );
     assert!(store.verify().unwrap().valid);
     // The comparison cleared, the compare views are unavailable again.

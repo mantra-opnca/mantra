@@ -41,7 +41,7 @@ pub type SubjectRow = (String, Option<f64>, Option<f64>, Option<f64>, String);
 
 /// The subjects' rows in the plot's order: by the size of the difference, the compared
 /// subjects first, then the failed and observation-less ones by name.
-pub fn subject_rows(comparison: &Comparison, candidate: &str) -> Vec<SubjectRow> {
+pub fn subject_rows(comparison: &Comparison, candidate: &str, letter: char) -> Vec<SubjectRow> {
     let Some(differences) = &comparison.subject_differences else {
         return Vec::new();
     };
@@ -59,9 +59,9 @@ pub fn subject_rows(comparison: &Comparison, candidate: &str) -> Vec<SubjectRow>
                     }
                     match candidate {
                         Some(status) if *status != SubjectStatus::Evaluated => {
-                            words.push(format!("B {}", status.word()))
+                            words.push(format!("{letter} {}", status.word()))
                         }
-                        None => words.push("B not evaluated".into()),
+                        None => words.push(format!("{letter} not evaluated")),
                         _ => {}
                     }
                     words.join(", ")
@@ -90,7 +90,7 @@ pub fn subject_rows(comparison: &Comparison, candidate: &str) -> Vec<SubjectRow>
 }
 
 /// The header, the column widths and the rows of the strip for the view shown.
-pub fn rows(app: &App) -> (Vec<&'static str>, Vec<Constraint>, Vec<CompareRow>) {
+pub fn rows(app: &App) -> (Vec<String>, Vec<Constraint>, Vec<CompareRow>) {
     let theme = &app.theme;
     let Some(state) = &app.comparison else {
         return (Vec::new(), Vec::new(), Vec::new());
@@ -101,6 +101,7 @@ pub fn rows(app: &App) -> (Vec<&'static str>, Vec<Constraint>, Vec<CompareRow>) 
     let comparison = &state.comparison;
     let reference = &comparison.results[0];
     let candidate = state.candidate_result();
+    let letter = state.candidate_letter();
     match view {
         CompareView::Estimates => {
             let mut rows = Vec::new();
@@ -150,15 +151,15 @@ pub fn rows(app: &App) -> (Vec<&'static str>, Vec<Constraint>, Vec<CompareRow>) 
             }
             (
                 vec![
-                    "parameter",
-                    "kind",
-                    "A estimate",
-                    "A sd",
-                    "A rse%",
-                    "B estimate",
-                    "B sd",
-                    "B rse%",
-                    "B−A %",
+                    "parameter".into(),
+                    "kind".into(),
+                    "A estimate".into(),
+                    "A sd".into(),
+                    "A rse%".into(),
+                    format!("{letter} estimate"),
+                    format!("{letter} sd"),
+                    format!("{letter} rse%"),
+                    format!("{letter}−A %"),
                 ],
                 vec![
                     Constraint::Min(14),
@@ -212,11 +213,11 @@ pub fn rows(app: &App) -> (Vec<&'static str>, Vec<Constraint>, Vec<CompareRow>) 
                 .collect();
             (
                 vec![
-                    "index",
-                    "A eigenvalue",
-                    "A cutoff",
-                    "B eigenvalue",
-                    "B cutoff",
+                    "index".into(),
+                    "A eigenvalue".into(),
+                    "A cutoff".into(),
+                    format!("{letter} eigenvalue"),
+                    format!("{letter} cutoff"),
                 ],
                 vec![
                     Constraint::Length(6),
@@ -232,7 +233,7 @@ pub fn rows(app: &App) -> (Vec<&'static str>, Vec<Constraint>, Vec<CompareRow>) 
             let Some(candidate) = candidate else {
                 return (Vec::new(), Vec::new(), Vec::new());
             };
-            let rows = subject_rows(comparison, &candidate.attempt_id)
+            let rows = subject_rows(comparison, &candidate.attempt_id, letter)
                 .into_iter()
                 .map(|(subject, a, b, delta, status)| {
                     let kind = if status == "compared" {
@@ -258,7 +259,13 @@ pub fn rows(app: &App) -> (Vec<&'static str>, Vec<Constraint>, Vec<CompareRow>) 
                 })
                 .collect();
             (
-                vec!["subject", "A term", "B term", "B−A", "status"],
+                vec![
+                    "subject".into(),
+                    "A term".into(),
+                    "A term".replacen('A', &letter.to_string(), 1),
+                    format!("{letter}−A"),
+                    "status".into(),
+                ],
                 vec![
                     Constraint::Length(16),
                     Constraint::Length(12),
@@ -281,15 +288,18 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         MainView::Compare(CompareView::Spectrum) => "metric spectra",
         _ => "subject terms",
     };
+    // The letter of the candidate the table shows, its position among the compared
+    // candidates, and the keys that move to the next and the previous one.
     let context = app.comparison.as_ref().map(|state| {
-        let candidates = state.comparison.results.len().saturating_sub(1);
         format!(
-            "B {} ({} of {candidates})",
+            "{} {} ({} of {}) b/B",
+            state.candidate_letter(),
             state
                 .candidate_result()
                 .map(|c| c.attempt_id.as_str())
                 .unwrap_or("none"),
-            state.candidate.max(1)
+            state.candidate.max(1),
+            state.compared_candidates()
         )
     });
     let block = panel(title, context, focused, theme);
@@ -368,19 +378,20 @@ pub fn inspector_lines(app: &App) -> Vec<Line<'static>> {
     let comparison = &state.comparison;
     let reference = &comparison.results[0];
     let candidate = state.candidate_result();
+    let letter = state.candidate_letter().to_string();
     let check_glyph =
         |ok: bool| theme.glyph(if ok { "✓" } else { "✕" }, if ok { "+" } else { "x" });
 
     out.push(heading("Comparison", theme));
     out.push(kv("reference A", comparison.reference.clone(), KEY, theme));
     out.push(kv(
-        "candidate B",
+        &format!("candidate {letter}"),
         match candidate {
             Some(c) => format!(
-                "{} ({} of {})",
+                "{} ({} of {} compared; b/B cycle)",
                 c.attempt_id,
                 state.candidate.max(1),
-                comparison.results.len().saturating_sub(1)
+                state.compared_candidates()
             ),
             None => "none compared".into(),
         },
@@ -499,7 +510,7 @@ pub fn inspector_lines(app: &App) -> Vec<Line<'static>> {
     out.push(heading("Selected runs", theme));
     let mut runs: Vec<(&str, &CandidateResult)> = vec![("A", reference)];
     if let Some(c) = candidate {
-        runs.push(("B", c));
+        runs.push((letter.as_str(), c));
     }
     for (letter, result) in &runs {
         out.push(Line::from(Span::styled(
@@ -590,7 +601,7 @@ pub fn inspector_lines(app: &App) -> Vec<Line<'static>> {
             )));
             if let Some(value) = candidate_id.and_then(|id| check.candidates.get(id)) {
                 out.push(Line::from(Span::styled(
-                    format!("    B: {}", clip(value, 160)),
+                    format!("    {letter}: {}", clip(value, 160)),
                     theme.dim(),
                 )));
             }
@@ -658,7 +669,7 @@ pub fn inspector_lines(app: &App) -> Vec<Line<'static>> {
             ));
             out.push(kv(
                 "term",
-                format!("{} subject term, B − A", differences.objective_name),
+                format!("{} subject term, {letter} − A", differences.objective_name),
                 KEY,
                 theme,
             ));

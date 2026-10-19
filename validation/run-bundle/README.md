@@ -72,6 +72,12 @@ A reference golden run bundle is preserved under [`golden_bundle/`](golden_bundl
 | [`golden_bundle/parameter-uncertainty.json`](golden_bundle/parameter-uncertainty.json) | `parameter_uncertainty_report` | Parameter uncertainty report for that request. |
 <!-- golden-bundle:end -->
 
+`golden_bundle_c/` (issue #290) is the same data fitted from the truth values of
+`simple_truth.model.json` (`--max-iterations 30`): a second converged attempt on the same data cut
+under a different model revision, which reaches the same optimum (every estimate within `1e-7`
+relative of `golden_bundle/`'s), so the committed project store's comparison has two commensurate
+candidates beside the five-iteration one and the exploration.
+
 `golden_bundle_b/` (issue #290) is the same fit stopped at five iterations (`--max-iterations 5`): a
 second real attempt on the same data cut that did not converge, whose uncertainty report is
 therefore not qualified, and whose bundle id differs. The committed project store

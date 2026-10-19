@@ -144,9 +144,41 @@ pub struct ComparisonState {
 }
 
 impl ComparisonState {
-    /// The compared candidate shown as B, where one was compared.
+    /// The compared candidate the table and the inspector show, where one was compared.
     pub fn candidate_result(&self) -> Option<&CandidateResult> {
         self.comparison.results.get(self.candidate.max(1))
+    }
+
+    /// How many candidates were compared (the results without the reference).
+    pub fn compared_candidates(&self) -> usize {
+        self.comparison.results.len().saturating_sub(1)
+    }
+
+    /// The mark of an attempt in this comparison: `A` for the reference, then `B`, `C`, ...
+    /// in the order the candidates were named, every standing counted.
+    pub fn letter_of(&self, attempt_id: &str) -> Option<char> {
+        let position = self
+            .comparison
+            .candidates
+            .iter()
+            .position(|c| c.attempt_id == attempt_id)?;
+        char::from_u32('A' as u32 + position as u32)
+    }
+
+    /// The attempt marked with `letter`, where one is.
+    pub fn attempt_of(&self, letter: char) -> Option<&str> {
+        let position = (letter.to_ascii_uppercase() as u32).checked_sub('A' as u32)? as usize;
+        self.comparison
+            .candidates
+            .get(position)
+            .map(|c| c.attempt_id.as_str())
+    }
+
+    /// The letter of the candidate shown (`B` where none was compared).
+    pub fn candidate_letter(&self) -> char {
+        self.candidate_result()
+            .and_then(|c| self.letter_of(&c.attempt_id))
+            .unwrap_or('B')
     }
 }
 
@@ -370,40 +402,67 @@ impl App {
         ))
     }
 
-    /// The plot of a comparison view, from the comparison record.
+    /// The plot of a comparison view, from the comparison record. The estimates and the
+    /// spectra draw every compared candidate beside the reference, each named by its letter;
+    /// the subject terms are a difference against the reference, so they draw the candidate
+    /// the table shows.
     fn comparison_spec(&self, view: CompareView) -> Option<PlotSpec> {
         let state = self.comparison.as_ref()?;
         let comparison = &state.comparison;
         let reference = &comparison.results[0];
         let candidate = state.candidate_result();
+        let named = |result: &CandidateResult| -> String {
+            match state.letter_of(&result.attempt_id) {
+                Some(letter) => format!("{letter} {}", result.attempt_id),
+                None => result.attempt_id.clone(),
+            }
+        };
         let mut spec = match view {
             CompareView::Estimates => {
+                let candidates = &comparison.results[1..];
+                let point =
+                    |p: &project::comparison::ParameterEstimate| plot::comparison::EstimatePoint {
+                        estimate: p.estimate,
+                        standard_deviation: p.standard_deviation,
+                        interval: p.interval.as_ref().map(|i| (i.lower, i.upper)),
+                    };
                 let rows: Vec<plot::comparison::EstimateRow> = reference
                     .parameters
                     .iter()
-                    .map(|p| {
-                        let other =
-                            candidate.and_then(|c| c.parameters.iter().find(|q| q.id == p.id));
-                        plot::comparison::EstimateRow {
-                            parameter: p.id.clone(),
-                            reference_estimate: p.estimate,
-                            reference_interval: p.interval.as_ref().map(|i| (i.lower, i.upper)),
-                            candidate_estimate: other.map(|o| o.estimate),
-                            candidate_interval: other
-                                .and_then(|o| o.interval.as_ref())
-                                .map(|i| (i.lower, i.upper)),
-                        }
+                    .map(|p| plot::comparison::EstimateRow {
+                        parameter: p.id.clone(),
+                        reference: point(p),
+                        candidates: candidates
+                            .iter()
+                            .map(|c| c.parameters.iter().find(|q| q.id == p.id).map(point))
+                            .collect(),
                     })
                     .collect();
-                let definition = reference
-                    .parameters
+                let interval_definition = comparison
+                    .results
                     .iter()
+                    .flat_map(|r| r.parameters.iter())
                     .find_map(|p| p.interval.as_ref().map(|i| i.definition.clone()));
+                // The metric the standard deviations come from: its operator where every
+                // report states the same one, else each report's own.
+                let metrics: BTreeSet<String> = comparison
+                    .results
+                    .iter()
+                    .filter_map(|r| r.spectrum.as_ref())
+                    .map(|s| s.operator.clone())
+                    .collect();
+                let standard_deviation_definition = match metrics.len() {
+                    0 => None,
+                    1 => metrics.iter().next().cloned(),
+                    _ => Some("each report's own metric".to_string()),
+                };
+                let names: Vec<String> = candidates.iter().map(named).collect();
                 let mut spec = plot::comparison::estimate_differences(
-                    &reference.attempt_id,
-                    candidate.map(|c| c.attempt_id.as_str()).unwrap_or("none"),
+                    &named(reference),
+                    &names.iter().map(String::as_str).collect::<Vec<_>>(),
                     &rows,
-                    definition.as_deref(),
+                    interval_definition.as_deref(),
+                    standard_deviation_definition.as_deref(),
                 );
                 if let UncertaintyVerdict::Incompatible { .. }
                 | UncertaintyVerdict::Unavailable { .. } = &comparison.uncertainty
@@ -422,13 +481,13 @@ impl App {
                 spec
             }
             CompareView::Spectrum => {
-                let runs: Vec<plot::comparison::SpectrumRun> = [Some(reference), candidate]
-                    .into_iter()
-                    .flatten()
+                let runs: Vec<plot::comparison::SpectrumRun> = comparison
+                    .results
+                    .iter()
                     .filter_map(|r| {
                         let s = r.spectrum.as_ref()?;
                         Some(plot::comparison::SpectrumRun {
-                            name: r.attempt_id.clone(),
+                            name: named(r),
                             operator: s.operator.clone(),
                             chart: s.chart.clone(),
                             eigenvalues: s.eigenvalues.clone(),
@@ -450,22 +509,26 @@ impl App {
             CompareView::Subjects => {
                 let candidate_id = candidate.map(|c| c.attempt_id.as_str()).unwrap_or("none");
                 let rows: Vec<plot::comparison::SubjectDifferenceRow> =
-                    views::compare::subject_rows(comparison, candidate_id)
-                        .into_iter()
-                        .map(|(subject, _, _, difference, status)| {
-                            plot::comparison::SubjectDifferenceRow {
-                                subject,
-                                difference,
-                                status: if status.contains("failed") {
-                                    "failed".into()
-                                } else if status == "compared" {
-                                    "evaluated".into()
-                                } else {
-                                    status
-                                },
-                            }
-                        })
-                        .collect();
+                    views::compare::subject_rows(
+                        comparison,
+                        candidate_id,
+                        state.candidate_letter(),
+                    )
+                    .into_iter()
+                    .map(|(subject, _, _, difference, status)| {
+                        plot::comparison::SubjectDifferenceRow {
+                            subject,
+                            difference,
+                            status: if status.contains("failed") {
+                                "failed".into()
+                            } else if status == "compared" {
+                                "evaluated".into()
+                            } else {
+                                status
+                            },
+                        }
+                    })
+                    .collect();
                 let objective = comparison
                     .subject_differences
                     .as_ref()
@@ -473,8 +536,8 @@ impl App {
                     .unwrap_or(reference.objective_name.as_str());
                 let mut spec = plot::comparison::subject_term_differences(
                     objective,
-                    &reference.attempt_id,
-                    candidate_id,
+                    &named(reference),
+                    &candidate.map(named).unwrap_or_else(|| "none".into()),
                     &rows,
                 );
                 if let RankingVerdict::Incompatible { reasons } = &comparison.ranking {
@@ -1309,12 +1372,16 @@ impl App {
                         };
                         state.candidate = next + 1;
                         let id = state.comparison.results[next + 1].attempt_id.clone();
+                        let letter = state.candidate_letter();
                         if !matches!(self.view, MainView::Compare(_)) {
                             self.view = MainView::Compare(CompareView::Estimates);
                         }
                         self.plot_cursor = 0;
                         self.events_cursor = 0;
-                        Ok(format!("candidate B: {id}"))
+                        Ok(format!(
+                            "candidate {letter}: {id} ({} of {candidates} compared)",
+                            next + 1
+                        ))
                     }
                     Some("save") => {
                         let name = words.next().map(str::to_string);
@@ -1369,18 +1436,23 @@ impl App {
                 let Some(state) = &mut self.comparison else {
                     return Err("decide: no comparison is shown; `compare` first".into());
                 };
-                let outcome = match choice {
-                    "indeterminate" | "none" => Outcome::Indeterminate,
-                    "A" | "a" => Outcome::Selected {
-                        attempt_id: state.comparison.reference.clone(),
-                    },
-                    "B" | "b" => Outcome::Selected {
+                // A single letter is a mark: A the reference, B, C, ... the candidates in
+                // the order they were named; the store refuses one that was not compared.
+                let letter = match choice.chars().collect::<Vec<_>>()[..] {
+                    [letter] if letter.is_ascii_alphabetic() => Some(letter),
+                    _ => None,
+                };
+                let outcome = match (choice, letter) {
+                    ("indeterminate" | "none", _) => Outcome::Indeterminate,
+                    (_, Some(letter)) => Outcome::Selected {
                         attempt_id: state
-                            .candidate_result()
-                            .map(|c| c.attempt_id.clone())
-                            .ok_or_else(|| "decide: no compared candidate is B".to_string())?,
+                            .attempt_of(letter)
+                            .ok_or_else(|| {
+                                format!("decide: no run is marked {}", letter.to_ascii_uppercase())
+                            })?
+                            .to_string(),
                     },
-                    id => Outcome::Selected {
+                    (id, None) => Outcome::Selected {
                         attempt_id: id.to_string(),
                     },
                 };
@@ -1563,8 +1635,9 @@ impl App {
         // On a comparison plot the row is the point's index on the other axis.
         if let MainView::Compare(view) = self.view {
             if let Some(point) = views::plot::cursor_point(&spec, window, self.plot_cursor) {
+                // The estimates put each run on its own sub-row: the row is the rounded y.
                 let row = match view {
-                    CompareView::Estimates => point.y,
+                    CompareView::Estimates => point.y.round(),
                     CompareView::Spectrum | CompareView::Subjects => point.x,
                 };
                 if row.is_finite() && row >= 0.0 {
@@ -1941,6 +2014,14 @@ impl App {
                 Err(m) => self.set_status(m, StateKind::Fail),
             },
             'C' => match self.run_command("compare", "") {
+                Ok(m) => self.set_status(m, StateKind::Ok),
+                Err(m) => self.set_status(m, StateKind::Fail),
+            },
+            'b' => match self.run_command("compare", "next") {
+                Ok(m) => self.set_status(m, StateKind::Ok),
+                Err(m) => self.set_status(m, StateKind::Fail),
+            },
+            'B' => match self.run_command("compare", "prev") {
                 Ok(m) => self.set_status(m, StateKind::Ok),
                 Err(m) => self.set_status(m, StateKind::Fail),
             },
@@ -2339,6 +2420,7 @@ impl App {
             Line::from(Span::styled("Comparison (project runs)", theme.title())),
             key("m".into(), "mark the selected run: the first mark is the reference A, the next B, ..."),
             key("C".into(), "compare the marked runs; then v cycles estimates, spectrum and subjects"),
+            key("b / B".into(), "the next / previous compared candidate in the table and inspector (the plots show them all)"),
             Line::from(""),
             Line::from(Span::styled("Commands", theme.title())),
         ];

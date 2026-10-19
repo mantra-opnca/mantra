@@ -65,9 +65,12 @@ under the header, `Ctrl+P` or `:` focuses it):
 ./target/release/mantra ui fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json
 
 # The comparison workspace over the committed project store (issue #290): Tab to the runs,
-# m on the first run (the reference A), down, m (B), down, m (C), then C to compare;
-# v cycles the estimates, the spectrum and the subject terms; Tab twice reaches the inspector.
-# `compare save compared` records the comparison; `decide A the converged fit` a decision.
+# m on the first run (the reference A), down, m (B), down, m (C), down, m (D), then C to
+# compare: the plots draw every compared candidate (B and D; C is a surface exploration and
+# stays indeterminate in the counts), the table shows A beside one candidate and b / B move it
+# to the next / previous one; v cycles the estimates, the spectrum and the subject terms;
+# Tab twice reaches the inspector. `compare save compared` records the comparison;
+# `decide A the converged fit` a decision.
 ./target/release/mantra ui --project validation/project/fixtures/store
 
 # A live job: submit one, then open its directory (or the jobs root) and watch the monitor;
@@ -86,7 +89,7 @@ drops colour and `ascii` the Unicode glyphs too). The action names are `tab`, `b
 ```sh
 # assets/compare.txt
 ./target/release/mantra-ui --headless 140x45 --theme none --project validation/project/fixtures/store \
-  --script "tab,char:m,down,char:m,down,char:m,char:C,tab,tab" --dump > validation/tui/assets/compare.txt
+  --script "tab,char:m,down,char:m,down,char:m,down,char:m,char:C,tab,tab" --dump > validation/tui/assets/compare.txt
 
 # assets/results-explorer.txt: the golden bundle, subject simple-01, the observations
 ./target/release/mantra-ui --headless 140x45 --theme none validation/run-bundle/golden_bundle \
@@ -116,9 +119,12 @@ real-terminal rows through tmux; both render the tables below.
 - [`assets/help.txt`](assets/help.txt): the help overlay, one entry per line.
 - [`assets/narrow-ascii.txt`](assets/narrow-ascii.txt): 60×20, one column, ASCII glyphs.
 - [`assets/compare.txt`](assets/compare.txt): the comparison workspace (issue #290) over the
-  committed project store, its three runs marked A, B and C and compared: the estimates of the
-  five-iteration fit relative to the converged one with `no interval declared`, the side-by-side
-  table, and the inspector's checklist, verdicts and the exploration listed indeterminate.
+  committed project store, its four runs marked A, B, C and D and compared: the estimates of
+  the five-iteration fit (B) and of the fit started at the truth values (D) beside the converged
+  reference, each run on its own sub-row with its standard deviation as the whisker (no run took
+  draws, so no interval is declared) on an axis in units of the reference's standard deviation,
+  the side-by-side table for A and B with `b`/`B` to move it to D, and the inspector's
+  checklist, verdicts and the exploration (C) listed indeterminate.
 - [`assets/live-monitor.txt`](assets/live-monitor.txt): the monitor over the progress stream of
   the measured fit, written by `just tui-stage0-measure`: the phase stepper, the trace, the
   progress records, execution state beside scientific state.

@@ -106,8 +106,8 @@ fn every_project_fixture_parses_and_reserializes_byte_identically() {
     }
     let comparison = round_trip!("comparison.json", Comparison);
     comparison.validate().unwrap();
-    assert_eq!(comparison.counts.candidates, 3);
-    assert_eq!(comparison.counts.compared, 2);
+    assert_eq!(comparison.counts.candidates, 4);
+    assert_eq!(comparison.counts.compared, 3);
     assert_eq!(comparison.counts.indeterminate, 1);
     let decision = round_trip!("decision.json", Decision);
     decision.validate().unwrap();
@@ -395,9 +395,9 @@ fn the_committed_store_fixture_is_what_the_generator_builds_and_verifies() {
     let store = Store::open(&root().join(STORE_FIXTURE)).unwrap();
     let verification = store.verify().unwrap();
     assert!(verification.valid, "{verification:?}");
-    assert_eq!(verification.counts["revisions"], 4);
-    assert_eq!(verification.counts["attempts"], 3);
-    assert_eq!(verification.counts["runs"], 3);
+    assert_eq!(verification.counts["revisions"], 5);
+    assert_eq!(verification.counts["attempts"], 4);
+    assert_eq!(verification.counts["runs"], 4);
     assert_eq!(verification.counts["comparisons"], 1);
     assert_eq!(verification.counts["decisions"], 1);
     // Every payload the store fixture names is present, so a relocation of the checkout is

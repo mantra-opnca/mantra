@@ -38,13 +38,15 @@ of the two with the policy `fit --max-iterations 2` resolves to, the names `base
 `base-fit`, a copyable step `steps/step-001`, the golden bundle ingested as the completed
 attempt `import-20261017-120000-0001` (its revision `imported_from` the bundle, its run record
 keeping the bundle's own id; the name `golden`), and, for Stage 2, the five-iteration bundle
-`validation/run-bundle/golden_bundle_b` as `import-20261017-120000-0002` and the surface
-exploration `validation/explore/reports/cl_profile.bundle` as `import-20261017-120000-0003`, one
-comparison of the three with the golden fit as reference (`compared`) and one decision selecting
-it (`selected-for-report`). `the_committed_store_fixture_is_what_the_generator_builds_and_verifies`
+`validation/run-bundle/golden_bundle_b` as `import-20261017-120000-0002`, the surface
+exploration `validation/explore/reports/cl_profile.bundle` as `import-20261017-120000-0003` and
+the fit started at the truth values `validation/run-bundle/golden_bundle_c` as
+`import-20261017-120000-0004`, one comparison of the four with the golden fit as reference
+(`compared`; the two converged fits and the five-iteration one compared, the exploration
+indeterminate) and one decision selecting it (`selected-for-report`). `the_committed_store_fixture_is_what_the_generator_builds_and_verifies`
 holds every file to the generator and verifies the store; `mantra project ls | show | verify | runs`
 open it (`crates/mantra-cli/tests/project_cli.rs`, `project_stage2.rs`), and so do the R parity
-cases of the same names (`validation/r_cli_parity/`); `mantra ui` opens it as three project runs
+cases of the same names (`validation/r_cli_parity/`); `mantra ui` opens it as four project runs
 (`crates/mantra-tui/tests/compare.rs`). The store's objects are read-only files;
 `just project-fixtures` rebuilds the directory whole.
 

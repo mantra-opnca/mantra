@@ -32,6 +32,10 @@ pub const GOLDEN_BUNDLE: &str = "validation/run-bundle/golden_bundle";
 /// The same fit stopped at five iterations (issue #290): a second attempt on the same data cut
 /// that did not converge and whose uncertainty report is not qualified.
 pub const GOLDEN_BUNDLE_B: &str = "validation/run-bundle/golden_bundle_b";
+/// The same fit started at the truth values of `simple_truth.model.json` (issue #290): a
+/// second converged attempt on the same data cut, a different model revision, the same
+/// optimum to within `1e-7` relative on every estimate.
+pub const GOLDEN_BUNDLE_C: &str = "validation/run-bundle/golden_bundle_c";
 /// A surface exploration on the same model and data: an attempt that is not a fit, so a
 /// comparison lists it as indeterminate and counts it.
 pub const EXPLORE_BUNDLE: &str = "validation/explore/reports/cl_profile.bundle";
@@ -40,6 +44,8 @@ pub const STORE_IMPORT_ATTEMPT: &str = "import-20261017-120000-0001";
 /// The attempt ids of the second fit and the exploration.
 pub const STORE_IMPORT_ATTEMPT_B: &str = "import-20261017-120000-0002";
 pub const STORE_IMPORT_ATTEMPT_EXPLORE: &str = "import-20261017-120000-0003";
+/// The attempt id of the fit started at the truth values.
+pub const STORE_IMPORT_ATTEMPT_C: &str = "import-20261017-120000-0004";
 /// The project id of the store fixture.
 pub const STORE_PROJECT_ID: &str = "proj-20261017-120000-1a2b";
 
@@ -635,7 +641,7 @@ pub fn store_fixture(root: &Path, target: &Path) -> Result<(), String> {
             },
         )
         .map_err(|e| e.to_string())?;
-    // Stage 2: two more attempts, a comparison and a decision.
+    // Stage 2: three more attempts, a comparison and a decision.
     ingest_bundle(
         &store,
         &root.join(GOLDEN_BUNDLE_B),
@@ -650,14 +656,26 @@ pub fn store_fixture(root: &Path, target: &Path) -> Result<(), String> {
         &recorder,
     )
     .map_err(|e| e.to_string())?;
+    ingest_bundle(
+        &store,
+        &root.join(GOLDEN_BUNDLE_C),
+        &JobId::parse(STORE_IMPORT_ATTEMPT_C)?,
+        &recorder,
+    )
+    .map_err(|e| e.to_string())?;
     let comparison = compare(
         &store,
         STORE_IMPORT_ATTEMPT,
         &[
             STORE_IMPORT_ATTEMPT_B.to_string(),
             STORE_IMPORT_ATTEMPT_EXPLORE.to_string(),
+            STORE_IMPORT_ATTEMPT_C.to_string(),
         ],
-        Some("the converged fit against the one stopped at five iterations".into()),
+        Some(
+            "the converged fit against the one stopped at five iterations and the one started \
+             at the truth values"
+                .into(),
+        ),
         &recorder,
     )
     .map_err(|e| e.to_string())?;
@@ -688,8 +706,9 @@ pub fn store_fixture(root: &Path, target: &Path) -> Result<(), String> {
             outcome: Outcome::Selected {
                 attempt_id: STORE_IMPORT_ATTEMPT.into(),
             },
-            rationale: "the converged fit; the five-iteration attempt stopped short and its \
-                        uncertainty is not qualified"
+            rationale: "the converged fit; the fit started at the truth values reaches the same \
+                        optimum and adds nothing, and the five-iteration attempt stopped short \
+                        with an uncertainty report that is not qualified"
                 .into(),
             supersedes: None,
         },

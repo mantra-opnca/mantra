@@ -165,32 +165,46 @@ all). `C` (`compare`) builds the comparison of the marked runs through the same 
 while the selection moves over the runs. Its three views are on the `v` ring and under `compare
 estimates|spectrum|subjects`:
 
-- **estimates**: every parameter of the reference as a row (the candidate's extra parameters
-  after them), the reference at zero and the candidate as its relative difference in percent,
-  each with the interval its uncertainty report declares as a whisker where draws were taken
-  (the note names the interval's definition, or says `no interval declared`; a standard
-  deviation is never drawn as an interval). The strip is the table: estimate, SD and RSE for A
-  and B, and the relative difference. The cursor walks the points and moves the row.
-- **spectrum**: the sorted eigenvalues of each run's metric spectrum on a log axis under the
-  operator and chart of the report (the panel title), each run's null cutoff (`1e-10` of its
-  largest eigenvalue, the report's `rank_tolerance`) as a line, and a note per run with how many
-  eigenvalues are at or below it and the metric outcome; a run whose operator or chart differs
-  from the reference's is said so. The strip lists the eigenvalues side by side.
+- **estimates**: every parameter of the reference as a row, the reference at zero and **every
+  compared candidate** beside it on a sub-row of its own, each named by its letter and drawn
+  with its own glyph. The x axis is the difference from the reference in units of the
+  reference's standard deviation where the reference states one for every parameter (so a
+  covariance cell near zero shares the axis with a clearance, and a difference reads at once
+  against the uncertainty); where it does not, the relative difference in percent. Each point
+  carries a whisker: the interval its uncertainty report declares where draws were taken (the
+  note names the interval's definition), else one standard deviation either side where the
+  report states one (the note says `whiskers: ±1 standard deviation` and names the metric
+  operator). A standard deviation is drawn and named as a standard deviation, never as an
+  interval; a run that declares neither has no whisker, and the note says so. The strip is the
+  table for the reference and one candidate: estimate, SD and RSE for A and for the candidate
+  shown (its letter heads the columns, the panel's corner says which of the compared candidates
+  it is), and the relative difference in percent; `b` / `B` (`compare next|prev`) move the table
+  and the inspector to the next / previous compared candidate, and the plot stays the same. The
+  cursor walks the points and moves the row.
+- **spectrum**: the sorted eigenvalues of every compared run's metric spectrum on a log axis
+  under the operator and chart of the report (the panel title), each run's null cutoff (`1e-10`
+  of its largest eigenvalue, the report's `rank_tolerance`) as a line, and a note per run with
+  how many eigenvalues are at or below it and the metric outcome; a run whose operator or chart
+  differs from the reference's is said so. The strip lists the eigenvalues of the reference and
+  the candidate shown side by side.
 - **subjects**: every subject of the data cut as a bar of its difference of objective term
-  (candidate minus reference, in the objective's own units, named by the objective), sorted by
+  (the candidate shown minus the reference, in the objective's own units, named by the
+  objective), sorted by
   size, compared subjects first; a subject that failed in either run, or has no observation, is
   a bar of its own series at zero, so it stays in the picture and in the count (`8 subjects: 7
   compared, 1 failed, 0 not compared`). Where the ranking is incompatible there are no
   differences and the panel says why.
 
 The inspector's comparison section comes first while a comparison is shown: the reference and
-the candidate B (`compare next|prev` cycles the compared candidates), the **ranking** and
+the candidate shown with its letter and its place among the compared candidates (`b` / `B`,
+`compare next|prev`), the **ranking** and
 **uncertainty** verdicts (`commensurate`, `incompatible`, `unavailable`), the counts with every
 failed or indeterminate candidate listed with its reason; the `INCOMPATIBLE FOR DIRECT
 COMPARISON` box with each reason where the objectives may not enter one ranking; the
 **compatibility** checklist, one line per rule (data cut, effective observations, objective
 declaration, likelihood treatment, numerical mode, parameter charts, uncertainty definition)
-with what it gates and the values A and B were compared on; the **assumptions** of each run
+with what it gates and the values A and the shown candidate were compared on; the
+**assumptions** of each run
 (objective and quadrature, numerical mode, latent coordinates, metric, held parameters, chart);
 the **subjects** totals with the failed subjects retained in the denominator; and the
 **qualification** of each run's uncertainty report (`qualified`, or `not qualified` with the
@@ -198,8 +212,10 @@ metric outcome), its spectrum's operator, rank and null cutoff, and its conditio
 audit where the fit reported one, flagged blocks named.
 
 `compare save [NAME]` records the comparison into the project (`manifests/comparisons/`, named
-in `refs.json` where a name is given) and `decide A|B|ATTEMPT|indeterminate RATIONALE` records a
-decision over it (the comparison first, where it was not recorded yet); both are the records the
+in `refs.json` where a name is given) and `decide LETTER|ATTEMPT|indeterminate RATIONALE`
+records a decision over it (the comparison first, where it was not recorded yet): a letter is a
+mark, `A` the reference and `B`, `C`, ... the candidates in the order they were marked, and the
+store refuses one that was not compared by name; both are the records the
 CLI writes, through the same functions, and the inspector shows their ids. A decision made here
 carries no exclusions or criteria; `mantra project decide` takes them.
 
@@ -214,7 +230,8 @@ leaves). `↑↓`/`j k` move in a list, `Enter` selects (a run's details, a reco
 supports, `o`/`t`/`f`/`s`/`e` a view by name (observations, timeline, fit, simulation,
 residuals), `x` the next residual kind and `a` its axis, `l` the log axis (a plot that declares
 one, the spectrum, starts on it), `c` cancels and `d` detaches the selected job, `m` marks the
-selected project run and `C` compares the marked ones, `/` opens a run search, `r` re-reads,
+selected project run, `C` compares the marked ones and `b` / `B` move the comparison's table to
+the next / previous compared candidate, `/` opens a run search, `r` re-reads,
 `?` help (one entry per line, `↑↓` scroll it), `q` or `Ctrl+C` quit (a running job is not
 touched). The commands are `open`, `refresh`, `runs`, `events`, `plot observations|timeline|fit|
 simulation|residuals|shrinkage|next|prev`, `details`, `monitor`, `subject ID|next|prev|all`,
@@ -235,7 +252,7 @@ portable views are the ones the workspace must stand on.
 Modules: `app` (state and actions), `command` (registry and palette), `open` (what is opened,
 through `mantra-api` only; a project's runs through the store), `views/{runs,events,records,
 plot,details,monitor,compare}`, `theme`, `layout`, `keys`, `measure`. `tests/compare.rs` drives
-the Stage 3 workspace: a project opens its runs from the store; three marked runs compare into
+the Stage 3 workspace: a project opens its runs from the store; four marked runs compare into
 the checklist, the estimates side by side, the spectrum with its cutoff and the subject terms,
 with the exploration listed indeterminate and counted; an incompatible pair shows the box and no
 differences; `compare save` and `decide` record what `mantra project compare | decide` record

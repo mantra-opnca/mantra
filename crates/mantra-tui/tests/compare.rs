@@ -1,8 +1,9 @@
 //! The comparison workspace (issue #290, Stage 3) on a `TestBackend`: a project opens with its
 //! runs read from the store; two marked runs compare into the checklist, the estimates side by
 //! side, the spectrum with its null cutoff and the subjects' terms with the failed ones
-//! retained; an incompatible pair shows the box and no differences; `compare save` and
-//! `decide` record what the CLI would, byte for byte.
+//! retained; every compared candidate is drawn beside the reference and `b`/`B` move the table
+//! and the inspector between them; an incompatible pair shows the box and no differences;
+//! `compare save` and `decide` record what the CLI would, byte for byte.
 
 use mantra_api::jobs::JobId;
 use mantra_api::project::fixtures::{rewrite_bundle, BundleEdit, GOLDEN_BUNDLE, STORE_FIXTURE};
@@ -90,7 +91,7 @@ fn select(app: &mut App, attempt: &str) {
 fn a_project_opens_its_runs_from_the_store_and_two_marked_runs_compare() {
     let store_dir = root().join(STORE_FIXTURE);
     let (mut app, mut terminal) = harness(vec![store_dir.clone()]);
-    // Three run records, read from the store: the fits and the exploration, by attempt id.
+    // Four run records, read from the store: the fits and the exploration, by attempt id.
     let names: Vec<String> = app.opened.iter().map(|e| e.name()).collect();
     assert_eq!(
         names,
@@ -98,6 +99,7 @@ fn a_project_opens_its_runs_from_the_store_and_two_marked_runs_compare() {
             "import-20261017-120000-0001",
             "import-20261017-120000-0002",
             "import-20261017-120000-0003",
+            "import-20261017-120000-0004",
         ]
     );
     assert!(app
@@ -117,14 +119,20 @@ fn a_project_opens_its_runs_from_the_store_and_two_marked_runs_compare() {
     assert!(run(&mut app, "mark", "").contains("as B"));
     select(&mut app, "import-20261017-120000-0003");
     assert!(run(&mut app, "mark", "").contains("as C"));
+    select(&mut app, "import-20261017-120000-0004");
+    assert!(run(&mut app, "mark", "").contains("as D"));
     let shown = draw(&mut app, &mut terminal);
     assert!(
-        shown.contains("  A") && shown.contains("  B") && shown.contains("  C"),
+        shown.contains("  A")
+            && shown.contains("  B")
+            && shown.contains("  C")
+            && shown.contains("  D"),
         "{shown}"
     );
     assert_eq!(app.mark_letter(0), Some('A'));
     assert_eq!(app.mark_letter(1), Some('B'));
     assert_eq!(app.mark_letter(2), Some('C'));
+    assert_eq!(app.mark_letter(3), Some('D'));
     // A run that is not a project run cannot be marked, by name.
     let error = app.run_command("compare", "estimates").unwrap_err();
     assert!(error.contains("no comparison is shown"), "{error}");
@@ -140,8 +148,8 @@ fn a_project_opens_its_runs_from_the_store_and_two_marked_runs_compare() {
     for expected in [
         "COMPARISON",
         "reference A    import-20261017-120000-0001",
-        "candidate B    import-20261017-120000-0002 (1 of 1)",
-        "candidates     3 (2 compared, 0 failed, 1 indeterminate)",
+        "candidate B    import-20261017-120000-0002 (1 of 2 compared; b/B cycle)",
+        "candidates     4 (3 compared, 0 failed, 1 indeterminate)",
         "+ commensurate",
         "COMPATIBILITY",
         "+ data cut same",
@@ -173,14 +181,73 @@ fn a_project_opens_its_runs_from_the_store_and_two_marked_runs_compare() {
             || shown.contains("B−A %"),
         "{shown}"
     );
-    assert!(shown.contains("no interval declared"), "{shown}");
+    // No run took draws, so no interval is declared; the standard deviations the reports
+    // state are the whiskers, named as that, for every run drawn.
+    assert!(shown.contains("whiskers: ±1 standard deviation"), "{shown}");
+    let spec = app.plot_spec().unwrap();
+    assert_eq!(spec.series.len(), 3, "A, B and D");
+    assert_eq!(spec.x.unit.as_deref(), Some("reference sd"));
+    assert!(spec.series[0]
+        .name
+        .starts_with("A import-20261017-120000-0001"));
+    assert!(spec.series[2]
+        .name
+        .starts_with("D import-20261017-120000-0004"));
+    for series in &spec.series {
+        let band = series
+            .uncertainty
+            .as_ref()
+            .expect("a standard deviation on every run");
+        assert_eq!(
+            band.definition,
+            "±1 standard deviation, full observed Laplace Hessian"
+        );
+        assert_eq!(band.lower.len(), series.points.len());
+    }
+    assert!(
+        !spec.notes.iter().any(|n| n.contains("interval")),
+        "{:?}",
+        spec.notes
+    );
+    // `b` moves the table and the inspector to the next compared candidate, D; `B` back.
+    app.handle(Action::Char('b'));
+    assert!(
+        app.status
+            .contains("candidate D: import-20261017-120000-0004 (2 of 2 compared)"),
+        "{}",
+        app.status
+    );
+    let shown = draw(&mut app, &mut terminal);
+    assert!(
+        shown.contains("D sd") && (shown.contains("D-A %") || shown.contains("D−A %")),
+        "{shown}"
+    );
+    assert!(shown.contains("(2 of 2) b/B"), "{shown}");
+    let text = inspector_text(&app);
+    assert!(
+        text.contains("candidate D    import-20261017-120000-0004 (2 of 2 compared; b/B cycle)")
+            && text.contains("D report       + qualified")
+            && text.contains("D import-20261017-120000-0004"),
+        "{text}"
+    );
+    // The plot is the same three series whichever candidate the table shows.
+    assert_eq!(app.plot_spec().unwrap().series.len(), 3);
+    app.handle(Action::Char('B'));
+    assert!(
+        app.status
+            .contains("candidate B: import-20261017-120000-0002 (1 of 2 compared)"),
+        "{}",
+        app.status
+    );
     // The plot cursor walks the estimates and the row follows it.
     app.focus = Focus::Plot;
     app.handle(Action::Right);
     app.handle(Action::Right);
     assert_eq!(
         app.events_cursor,
-        app.cursor_point().map(|p| p.y as usize).unwrap_or(99)
+        app.cursor_point()
+            .map(|p| p.y.round() as usize)
+            .unwrap_or(99)
     );
     let text = inspector_text(&app);
     assert!(text.contains("CURSOR"), "{text}");
@@ -197,6 +264,8 @@ fn a_project_opens_its_runs_from_the_store_and_two_marked_runs_compare() {
         shown.contains("METRIC SPECTRA") && shown.contains("A cutoff"),
         "{shown}"
     );
+    // Every run's spectrum and its cutoff: three runs, six series.
+    assert_eq!(app.plot_spec().unwrap().series.len(), 6);
 
     // The subjects' terms: every subject a row, sorted by the difference.
     run(&mut app, "compare", "subjects");
@@ -350,6 +419,8 @@ fn an_incompatible_pair_shows_the_box_and_no_differences_and_the_records_are_the
     assert!(error.contains("is not a candidate"), "{error}");
     let error = app.run_command("decide", "B").unwrap_err();
     assert!(error.contains("rationale"), "{error}");
+    let error = app.run_command("decide", "C a third run").unwrap_err();
+    assert!(error.contains("no run is marked C"), "{error}");
     let _ = fs::remove_dir_all(&dir);
 }
 

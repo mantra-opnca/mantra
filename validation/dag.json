@@ -1763,6 +1763,20 @@
    "after": [
     272
    ]
+  },
+  {
+   "command": "./target/release/mantra fit validation/basic/fixtures/simple_truth.model.json validation/basic/fixtures/simple_population.events.json --max-iterations 30 --overwrite --bundle validation/run-bundle/golden_bundle_c",
+   "seconds": 0.1,
+   "after": [
+    176
+   ]
+  },
+  {
+   "command": "./target/release/mantra verify-bundle validation/run-bundle/golden_bundle_c",
+   "seconds": 0.0,
+   "after": [
+    274
+   ]
   }
  ],
  "epilogue": [
