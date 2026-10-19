@@ -19,7 +19,7 @@ the same code in process and records the same things, with the R frontend as the
   with unknown history. Each record says whether MANTRA captured it, a person asserted it, or
   nobody knows (`capture`).
 - **Data and view.** A data artifact is one immutable payload, stored once however many runs use
-  it. A view is the cut an analysis reads; in this version it is the whole document.
+  it. A view is the cut an analysis reads: the whole document, or a declared selection of it.
 - **Analysis, attempt, run.** An analysis is the exact inputs of one command, fingerprinted. An
   attempt is one occurrence of it, which may fail. A run record is what a completed attempt wrote.
 - **Comparison and decision.** A comparison is a saved assessment of exact attempts, with every
@@ -38,6 +38,25 @@ mantra project add-model --project trial-project base.model.json --name base
 `add-data` stores the event document once and records the view that is all of it. Pass
 `--source CSV --binding PROFILE --report REPORT` to keep the bound source beside it. `add-model`
 without `--from` records a root, `created`, with no ancestor invented.
+
+Other cuts of the same data are views, recorded without copying anything:
+
+```sh
+cat > cut.json <<'JSON'
+[{"op": "drop_subjects", "subjects": ["S017"], "reason": "protocol deviation"},
+ {"op": "exclude_records", "records": [{"subject": "S004", "source_row": 41,
+                                        "reason": "sample mislabelled"}]}]
+JSON
+mantra project add-view --project trial-project --from trial --selection cut.json --name per-protocol
+mantra project add-view --project trial-project --from per-protocol --bootstrap-seed 1 --name boot-1
+```
+
+A dropped subject leaves the analysis population with its reason. An excluded observation stays in
+the data as `excluded_observation`, with its value and reason. Censored, missing and dose records
+cannot be excluded, so they keep their states. A bootstrap view writes its draws into the view:
+each drawn subject is a synthetic subject with all its records and covariates. A view stores no
+data. Its dataset is derived from the registered document when a step runs on it, and checked
+against the digest the view pins. Submit steps on a view with `new-step --view boot-1`.
 
 ## 2. Derive a revision with a recorded transformation
 

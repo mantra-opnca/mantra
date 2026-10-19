@@ -135,6 +135,11 @@ pub enum PayloadState {
         locator: String,
         reason: String,
     },
+    /// Not stored, by design: a filtered view pins this digest and its source is present, so
+    /// the bytes are derived from the source when they are needed (`Store::payload_path`).
+    Derivable {
+        view: String,
+    },
 }
 
 impl PayloadState {
@@ -146,6 +151,7 @@ impl PayloadState {
             Self::Inaccessible { .. } => "inaccessible",
             Self::Withheld { .. } => "withheld",
             Self::External { .. } => "external",
+            Self::Derivable { .. } => "derivable",
         }
     }
 }
@@ -458,8 +464,85 @@ impl Store {
         Ok(())
     }
 
-    /// The payload's state: present only when its bytes hash to its name.
+    /// The payload's state: present only when its bytes hash to its name; derivable when no
+    /// object is kept but a filtered view pins the digest over a source that is present.
     pub fn payload_state(&self, digest: &Digest) -> PayloadState {
+        match self.stored_state(digest) {
+            PayloadState::Missing => match self.deriving_view(digest) {
+                Some(view) => match self.data(&view.source) {
+                    Ok(source) if self.stored_state(&source.payload) == PayloadState::Present => {
+                        PayloadState::Derivable { view: view.view_id }
+                    }
+                    _ => PayloadState::Missing,
+                },
+                None => PayloadState::Missing,
+            },
+            state => state,
+        }
+    }
+
+    /// The filtered view whose effective dataset is `digest`, if one is recorded.
+    pub fn deriving_view(&self, digest: &Digest) -> Option<DataView> {
+        self.list_ids(VIEWS_DIR)
+            .ok()?
+            .into_iter()
+            .filter_map(|id| self.view(&id).ok())
+            .find(|view| {
+                !matches!(view.selection, Selection::Whole) && view.effective.digest == *digest
+            })
+    }
+
+    /// A path holding the payload's bytes: its object, or for a derivable payload the cached
+    /// derivation under `cache/derived/`, made from the view's source if it is absent and
+    /// checked against the pinned digest. A cache entry whose bytes do not match is derived
+    /// again, never served; a source that no longer resolves to the digest is refused by name.
+    pub fn payload_path(&self, digest: &Digest) -> Result<PathBuf> {
+        match self.payload_state(digest) {
+            PayloadState::Present => Ok(self.object_path(digest)),
+            PayloadState::Derivable { view } => self.derive(digest, &self.view(&view)?),
+            other => Err(StoreError::Invalid(format!(
+                "payload {digest} is {}: {}",
+                other.word(),
+                serde_json::to_string(&other).unwrap_or_default()
+            ))),
+        }
+    }
+
+    fn derive(&self, digest: &Digest, view: &DataView) -> Result<PathBuf> {
+        let cache = self.root.join(DERIVED_CACHE_DIR);
+        let target = cache.join(&digest.hex);
+        if let Ok(cached) = File::open(&target).and_then(Digest::of_reader) {
+            if cached == *digest {
+                return Ok(target);
+            }
+        }
+        let source = self.data(&view.source)?;
+        let bytes =
+            crate::views::resolve(&self.read_object(&source.payload)?, &view.selection)?.bytes;
+        let derived = Digest::of_bytes(&bytes);
+        if derived != *digest {
+            return Err(StoreError::Invalid(format!(
+                "view {} no longer resolves to its dataset {digest}: its selection gives {} ({} bytes)",
+                view.view_id, derived.hex, derived.size_bytes
+            )));
+        }
+        fs::create_dir_all(&cache).map_err(|e| io(&cache, e))?;
+        let temporary = cache.join(format!("{}.{}.tmp", digest.hex, std::process::id()));
+        let result = (|| -> std::io::Result<()> {
+            let mut file = File::create(&temporary)?;
+            file.write_all(&bytes)?;
+            file.sync_all()?;
+            fs::rename(&temporary, &target)
+        })();
+        if let Err(error) = result {
+            let _ = fs::remove_file(&temporary);
+            return Err(io(&target, error));
+        }
+        Ok(target)
+    }
+
+    /// The state of the stored object alone, with its markers; never derivable.
+    fn stored_state(&self, digest: &Digest) -> PayloadState {
         let path = self.object_path(digest);
         match File::open(&path).and_then(Digest::of_reader) {
             Ok(actual) => {
@@ -496,6 +579,10 @@ impl Store {
         let path = self.object_path(digest);
         match self.payload_state(digest) {
             PayloadState::Present => fs::read(&path).map_err(|e| io(&path, e)),
+            PayloadState::Derivable { .. } => {
+                let derived = self.payload_path(digest)?;
+                fs::read(&derived).map_err(|e| io(&derived, e))
+            }
             other => Err(StoreError::Invalid(format!(
                 "payload {digest} is {}: {}",
                 other.word(),
@@ -509,7 +596,15 @@ impl Store {
     /// in any state but present is the error, as for `read_object`.
     pub fn copy_object_to(&self, digest: &Digest, target: &Path) -> Result<()> {
         let path = self.object_path(digest);
-        let source = match File::open(&path) {
+        let opened = match File::open(&path) {
+            Ok(file) => Ok(file),
+            Err(_) if matches!(self.payload_state(digest), PayloadState::Derivable { .. }) => {
+                let derived = self.payload_path(digest)?;
+                File::open(&derived).map_err(|e| io(&derived, e))
+            }
+            Err(error) => Err(io(&path, error)),
+        };
+        let source = match opened {
             Ok(file) => file,
             Err(_) => {
                 let state = self.payload_state(digest);
@@ -713,7 +808,10 @@ impl Store {
     pub fn record_run(&self, run: &RunRecord) -> Result<ManifestWrite> {
         run.validate().map_err(StoreError::Invalid)?;
         for digest in run.digests() {
-            if self.payload_state(digest) != PayloadState::Present {
+            if !matches!(
+                self.payload_state(digest),
+                PayloadState::Present | PayloadState::Derivable { .. }
+            ) {
                 return Err(StoreError::Invalid(format!(
                     "run {} names payload {digest}, which is {}; objects are published before the manifests that name them",
                     run.run_id,
@@ -949,6 +1047,40 @@ impl Store {
     // ---- verification --------------------------------------------------------------------
 
     /// Parses and validates every manifest, resolves every payload they name, and every ref.
+    /// `verify`, and every filtered view re-resolved from its source and held to the digest it
+    /// pins: a selection whose bytes no longer resolve fails its view by name. The ordinary
+    /// verification does not re-resolve; every materialization of a derived dataset does.
+    pub fn verify_rederiving(&self) -> Result<StoreVerification> {
+        let mut report = self.verify()?;
+        for check in report.manifests.iter_mut().filter(|m| m.kind == "view") {
+            let Ok(view) = self.view(&check.id) else {
+                continue;
+            };
+            if matches!(view.selection, Selection::Whole) {
+                continue;
+            }
+            let outcome = self
+                .data(&view.source)
+                .and_then(|source| self.read_object(&source.payload))
+                .and_then(|bytes| crate::views::resolve(&bytes, &view.selection));
+            match outcome {
+                Ok(resolved) if resolved.effective == view.effective => {}
+                Ok(resolved) => check.errors.push(format!(
+                    "its selection resolves to {} ({} records, {} subjects), not the pinned {} ({} records, {} subjects)",
+                    resolved.effective.digest,
+                    resolved.effective.record_count,
+                    resolved.effective.subject_count,
+                    view.effective.digest,
+                    view.effective.record_count,
+                    view.effective.subject_count
+                )),
+                Err(error) => check.errors.push(format!("its selection does not resolve: {error}")),
+            }
+        }
+        report.valid = report.valid && report.manifests.iter().all(|m| m.errors.is_empty());
+        Ok(report)
+    }
+
     pub fn verify(&self) -> Result<StoreVerification> {
         let mut manifests = Vec::new();
         let mut referenced: BTreeMap<String, (Digest, Vec<String>)> = BTreeMap::new();
@@ -987,7 +1119,25 @@ impl Store {
                         .map_err(|e| e.to_string())
                         .and_then(|m| {
                             m.validate()?;
-                            reference(&m.effective.digest, &id);
+                            let source = self.data(&m.source).map_err(|_| {
+                                format!("source {} is not in the project", m.source)
+                            })?;
+                            match &m.selection {
+                                // A whole view is its source's payload; a filtered one is derived
+                                // from it, so verifying the source verifies what it derives from.
+                                Selection::Whole => {
+                                    if m.effective.digest != source.payload {
+                                        return Err(format!(
+                                            "a whole view of {} pins {}, not its payload {}",
+                                            m.source, m.effective.digest, source.payload
+                                        ));
+                                    }
+                                    reference(&m.effective.digest, &id);
+                                }
+                                Selection::Select { .. } => {
+                                    reference(&m.effective.digest, &id);
+                                }
+                            }
                             Ok(())
                         }),
                     "analysis" => read_json::<Analysis>(&path)
@@ -1091,9 +1241,12 @@ impl Store {
         // A withheld or external payload is a declared absence, counted by its own word; the
         // project is still not whole here, so it does not verify as one that is.
         let valid = manifests.iter().all(|m| m.errors.is_empty())
-            && payloads
-                .iter()
-                .all(|p| matches!(p.state, PayloadState::Present))
+            && payloads.iter().all(|p| {
+                matches!(
+                    p.state,
+                    PayloadState::Present | PayloadState::Derivable { .. }
+                )
+            })
             && dangling_refs.is_empty();
         Ok(StoreVerification {
             project_id: self.project.project_id.clone(),

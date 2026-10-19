@@ -32,8 +32,17 @@ type Result<T> = std::result::Result<T, StoreError>;
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum PayloadDisposition {
     Included,
-    Withheld { reason: String },
-    External { locator: String, reason: String },
+    Withheld {
+        reason: String,
+    },
+    External {
+        locator: String,
+        reason: String,
+    },
+    /// Not shipped: the filtered view's dataset, derived from its source after import.
+    Derivable {
+        view: String,
+    },
 }
 
 impl PayloadDisposition {
@@ -42,6 +51,7 @@ impl PayloadDisposition {
             Self::Included => "included",
             Self::Withheld { .. } => "withheld",
             Self::External { .. } => "external",
+            Self::Derivable { .. } => "derivable",
         }
     }
 }
@@ -188,6 +198,9 @@ pub fn export_archive(
                     locator: locator.clone(),
                     reason: reason.clone(),
                 },
+                PayloadState::Derivable { view } => {
+                    PayloadDisposition::Derivable { view: view.clone() }
+                }
                 other => {
                     return Err(StoreError::Invalid(format!(
                         "payload {} is {} here (named by {}); an export does not ship a damaged project",
@@ -204,11 +217,28 @@ pub fn export_archive(
             referenced_by: check.referenced_by.clone(),
         });
     }
-    let absent: BTreeMap<&str, &str> = payloads
+    let mut absent: BTreeMap<&str, &str> = payloads
         .iter()
-        .filter(|p| p.disposition != PayloadDisposition::Included)
+        .filter(|p| {
+            !matches!(
+                p.disposition,
+                PayloadDisposition::Included | PayloadDisposition::Derivable { .. }
+            )
+        })
         .map(|p| (p.digest.hex.as_str(), p.disposition.word()))
         .collect();
+    // A derived dataset is available after import only when its source is shipped.
+    for payload in &payloads {
+        if let PayloadDisposition::Derivable { view } = &payload.disposition {
+            let source = store.data(&store.view(view)?.source)?;
+            if absent.contains_key(source.payload.hex.as_str()) {
+                absent.insert(
+                    payload.digest.hex.as_str(),
+                    "not derivable: its source is not shipped",
+                );
+            }
+        }
+    }
     let mut operations_unavailable = Vec::new();
     let mut manifests: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for (kind, listing, dir) in manifest_kinds() {
@@ -303,6 +333,8 @@ pub fn export_archive(
                     Some(locator.clone()),
                     &recorder.recorded_at,
                 )?,
+                // Derived from its source, which the archive ships, after import.
+                PayloadDisposition::Derivable { .. } => {}
             }
         }
         let path = staging.join(ARCHIVE_FILE);
@@ -405,6 +437,7 @@ pub fn import_archive(archive: &Path, into: &Path) -> Result<(Store, StoreVerifi
                     store.withhold(&payload.digest, reason, &manifest.exported_at)?;
                 }
             }
+            PayloadDisposition::Derivable { .. } => {}
             PayloadDisposition::External { locator, reason } => {
                 if store.payload_state(&payload.digest) != PayloadState::Present {
                     store.withhold_external(

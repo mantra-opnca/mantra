@@ -378,10 +378,12 @@ pub fn publish_run(
         &builder.model_bytes,
         &Digest::sha256(&manifest.model.sha256, manifest.model.size_bytes),
     )?;
-    store.publish_object_as(
-        &builder.events_bytes,
-        &Digest::sha256(&manifest.events.sha256, manifest.events.size_bytes),
-    )?;
+    // A filtered view's dataset is derived from its source, never stored: a run over one
+    // publishes no events object, and its record names the digest the view pins.
+    let events = Digest::sha256(&manifest.events.sha256, manifest.events.size_bytes);
+    if store.object_path(&events).exists() || store.deriving_view(&events).is_none() {
+        store.publish_object_as(&builder.events_bytes, &events)?;
+    }
     store.publish_object_as(
         &builder.runtime_policy_bytes,
         &Digest::sha256(
@@ -595,7 +597,10 @@ pub fn materialize_run(
     );
     for (_, digest) in &files {
         let state = store.payload_state(digest);
-        if state != PayloadState::Present {
+        if !matches!(
+            state,
+            PayloadState::Present | PayloadState::Derivable { .. }
+        ) {
             return Err(StoreError::Invalid(format!(
                 "run {run_id} cannot be materialized: payload {digest} is {}",
                 state.word()

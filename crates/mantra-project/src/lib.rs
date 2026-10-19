@@ -29,6 +29,7 @@ pub mod steps;
 pub mod store;
 pub mod transfer;
 pub mod transform;
+pub mod views;
 
 pub use archive::{
     export_archive, import_archive, ArchiveManifest, ExportOptions, PayloadDisposition,

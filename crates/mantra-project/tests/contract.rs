@@ -94,7 +94,7 @@ fn every_project_fixture_parses_and_reserializes_byte_identically() {
     round_trip!("job_status.json", mantra_jobs::JobStatus);
     // The Stage 2 fixtures (issue #290) are read from the committed store.
     let stage2 = stage2_fixtures(&root().join(STORE_FIXTURE)).unwrap();
-    assert_eq!(stage2.len(), 9);
+    assert_eq!(stage2.len(), 10);
     for (name, value) in &stage2 {
         let committed = std::fs::read(root().join(FIXTURES_DIR).join(name))
             .unwrap_or_else(|e| panic!("{name}: {e}; run `just project-fixtures`"));
@@ -451,10 +451,22 @@ fn the_committed_store_fixture_is_what_the_generator_builds_and_verifies() {
     assert_eq!(verification.counts["runs"], 4);
     assert_eq!(verification.counts["comparisons"], 1);
     assert_eq!(verification.counts["decisions"], 1);
-    // Every payload the store fixture names is present, so a relocation of the checkout is
-    // nothing to it.
-    assert!(verification
-        .payloads
-        .iter()
-        .all(|p| p.state == PayloadState::Present));
+    // Every payload the store fixture names is present, or derived from one that is (the
+    // filtered view's dataset), so a relocation of the checkout is nothing to it.
+    let excluded = store
+        .view(&store.resolve("trial-excluded").unwrap())
+        .unwrap();
+    for payload in &verification.payloads {
+        if payload.digest == excluded.effective.digest {
+            assert_eq!(
+                payload.state,
+                PayloadState::Derivable {
+                    view: excluded.view_id.clone()
+                }
+            );
+        } else {
+            assert_eq!(payload.state, PayloadState::Present, "{}", payload.digest);
+        }
+    }
+    assert!(store.verify_rederiving().unwrap().valid);
 }

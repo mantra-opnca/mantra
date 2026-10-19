@@ -2158,7 +2158,13 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
                     "validation/project/fixtures/data_events.json",
                 ],
             ),
-            ("data-view.schema.json", &["validation/project/fixtures/view_whole.json"]),
+            (
+                "data-view.schema.json",
+                &[
+                    "validation/project/fixtures/view_whole.json",
+                    "validation/project/fixtures/view_filtered.json",
+                ],
+            ),
             ("analysis.schema.json", &["validation/project/fixtures/analysis_fit.json"]),
             (
                 "attempt.schema.json",

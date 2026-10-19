@@ -20,6 +20,8 @@ pub const CORRECTIONS_DIR: &str = "manifests/corrections";
 pub const JOBS_DIR: &str = "jobs";
 pub const STEPS_DIR: &str = "steps";
 pub const INDEX_DIR: &str = "index";
+/// Filtered views' datasets, derived from their sources when needed; evictable.
+pub const DERIVED_CACHE_DIR: &str = "cache/derived";
 /// The current on-disk layout.
 pub const LAYOUT_VERSION: u32 = 1;
 

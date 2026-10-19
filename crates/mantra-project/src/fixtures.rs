@@ -819,10 +819,37 @@ pub fn store_fixture(root: &Path, target: &Path) -> Result<(), String> {
             },
         )
         .map_err(|e| e.to_string())?;
+    // A filtered view of the trial: one observation excluded with its reason. Its dataset is
+    // derived from the trial's payload, never stored.
+    let (excluded, _) = crate::views::register_view(
+        &store,
+        &crate::views::ViewBase::View(view.view_id.clone()),
+        vec![SelectionOperation::ExcludeRecords {
+            records: vec![RecordExclusion {
+                subject: "subject-2".into(),
+                source_row: 12,
+                reason: EXCLUSION_REASON.into(),
+            }],
+        }],
+    )
+    .map_err(|e| e.to_string())?;
+    store
+        .set_ref(
+            "trial-excluded",
+            RefTarget {
+                kind: RefKind::View,
+                id: excluded.view_id.clone(),
+            },
+        )
+        .map_err(|e| e.to_string())?;
     // The writer lock is a runtime file, not part of the fixture.
     let _ = std::fs::remove_file(target.join(crate::layout::LOCK_FILE));
     Ok(())
 }
+
+/// Why the store fixture's filtered view excludes its one observation.
+pub const EXCLUSION_REASON: &str =
+    "the sample tube was mislabelled; the laboratory flagged the result as unreliable";
 
 /// Why the store fixture's trial data was corrected.
 pub const CORRECTION_REASON: &str =
@@ -906,6 +933,14 @@ pub fn stage2_fixtures(store: &Path) -> Result<Vec<(String, serde_json::Value)>,
         ("correction.json".into(), value(&correction)),
         ("staleness_report.json".into(), value(&staleness)),
         ("lineage.json".into(), value(&lineage)),
+        (
+            "view_filtered.json".into(),
+            value(
+                &store
+                    .view(&resolve("trial-excluded")?)
+                    .map_err(|e| e.to_string())?,
+            ),
+        ),
     ])
 }
 

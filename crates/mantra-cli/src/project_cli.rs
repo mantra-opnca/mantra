@@ -79,6 +79,32 @@ pub enum ProjectCommand {
         #[arg(long)]
         name: Option<String>,
     },
+    /// Records a filtered view (`docs/project-contract.md` section 17): a canonical events
+    /// artifact or an existing view (`--from`), and declared operations applied in order: those
+    /// in `--selection FILE` (a JSON list of `keep_subjects`, `drop_subjects`, `exclude_records`
+    /// and `resample` operations), then, with `--bootstrap-seed S`, a subject-level resample of
+    /// what they leave, as many draws as subjects unless `--bootstrap-draws N`. The view pins its
+    /// dataset's digest; the dataset itself is derived from the source when it is needed.
+    AddView {
+        #[arg(long)]
+        project: PathBuf,
+        /// A data id, a view id or a ref name.
+        #[arg(long)]
+        from: String,
+        #[arg(long)]
+        selection: Option<PathBuf>,
+        #[arg(long)]
+        bootstrap_seed: Option<u64>,
+        #[arg(long, requires = "bootstrap_seed")]
+        bootstrap_draws: Option<usize>,
+        #[arg(long, requires = "reason")]
+        corrects: Option<String>,
+        #[arg(long, requires = "corrects")]
+        reason: Option<String>,
+        /// A name for the view in `refs.json`.
+        #[arg(long)]
+        name: Option<String>,
+    },
     /// Creates `steps/NAME/source/`, the copyable step directory (section 9): the revision's
     /// model, the analysis request (`--command` and the flags after `--`), its request documents
     /// (`--request ROLE=PATH`, ROLE the flag that passes it, such as `held_request`, or
@@ -178,6 +204,9 @@ pub enum ProjectCommand {
     Verify {
         #[arg(long)]
         project: PathBuf,
+        /// Re-resolve every filtered view from its source and hold it to the dataset it pins.
+        #[arg(long)]
+        rederive: bool,
     },
     /// Lists the project: its identity, its refs and every manifest by kind.
     Ls {
@@ -380,6 +409,7 @@ impl ProjectCommand {
             Self::Init { .. } => "project-init",
             Self::AddModel { .. } => "project-add-model",
             Self::AddData { .. } => "project-add-data",
+            Self::AddView { .. } => "project-add-view",
             Self::NewStep { .. } => "project-new-step",
             Self::Submit { .. } => "project-submit",
             Self::RecordAttempt { .. } => "project-record-attempt",
@@ -633,6 +663,102 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ProjectCommand) -> Result<Exit> {
             }
             print(ctx, &printed)?;
         }
+        ProjectCommand::AddView {
+            project,
+            from,
+            selection,
+            bootstrap_seed,
+            bootstrap_draws,
+            corrects,
+            reason,
+            name,
+        } => {
+            let store = open(&project)?;
+            let from = store.resolve(&from).map_err(anyhow::Error::msg)?;
+            let base = if from.starts_with("view:") {
+                project::views::ViewBase::View(from)
+            } else {
+                project::views::ViewBase::Data(from)
+            };
+            let mut operations: Vec<project::SelectionOperation> = match &selection {
+                Some(path) => serde_json::from_slice(
+                    &fs::read(path).with_context(|| format!("read {}", path.display()))?,
+                )
+                .with_context(|| {
+                    format!("{} is not a list of selection operations", path.display())
+                })?,
+                None => Vec::new(),
+            };
+            if let Some(seed) = bootstrap_seed {
+                // The draws are made from what the earlier operations leave, and written into
+                // the view, so resolving it never runs the generator again.
+                let (source, earlier) = match &base {
+                    project::views::ViewBase::Data(id) => (store.data(id), Vec::new()),
+                    project::views::ViewBase::View(id) => {
+                        let view = store.view(id).map_err(anyhow::Error::msg)?;
+                        let earlier = match view.selection {
+                            project::Selection::Whole => Vec::new(),
+                            project::Selection::Select { operations } => operations,
+                        };
+                        (store.data(&view.source), earlier)
+                    }
+                };
+                let source = source.map_err(anyhow::Error::msg)?;
+                let bytes = store
+                    .read_object(&source.payload)
+                    .map_err(anyhow::Error::msg)?;
+                let mut before = earlier;
+                before.extend(operations.iter().cloned());
+                let left = if before.is_empty() {
+                    bytes
+                } else {
+                    project::views::resolve(
+                        &bytes,
+                        &project::Selection::Select { operations: before },
+                    )
+                    .map_err(anyhow::Error::msg)?
+                    .bytes
+                };
+                let subjects = project::views::subjects(&left).map_err(anyhow::Error::msg)?;
+                let count = bootstrap_draws.unwrap_or(subjects.len());
+                operations.push(project::SelectionOperation::Resample {
+                    seed,
+                    draws: project::views::bootstrap_draws(&subjects, seed, count),
+                });
+            }
+            let (view, _) = project::views::register_view(&store, &base, operations)
+                .map_err(anyhow::Error::msg)?;
+            let recorder = recorder(ctx.frontend);
+            let correction = match (corrects, reason) {
+                (Some(earlier), Some(reason)) => Some(
+                    project::record_correction(
+                        &store,
+                        &store.resolve(&earlier).map_err(anyhow::Error::msg)?,
+                        &view.view_id,
+                        &reason,
+                        &recorder.recorded_at,
+                        recorder.agent.clone(),
+                    )
+                    .map_err(anyhow::Error::msg)?,
+                ),
+                _ => None,
+            };
+            if let Some(name) = name {
+                store
+                    .set_ref(
+                        &name,
+                        RefTarget {
+                            kind: RefKind::View,
+                            id: view.view_id.clone(),
+                        },
+                    )
+                    .map_err(anyhow::Error::msg)?;
+            }
+            print(
+                ctx,
+                &serde_json::json!({"view": view, "correction": correction}),
+            )?;
+        }
         ProjectCommand::NewStep {
             project,
             name,
@@ -809,9 +935,14 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ProjectCommand) -> Result<Exit> {
                 project::materialize_run(&store, &run_id, &bundle).map_err(anyhow::Error::msg)?;
             print(ctx, &manifest)?;
         }
-        ProjectCommand::Verify { project } => {
+        ProjectCommand::Verify { project, rederive } => {
             let store = open(&project)?;
-            let report = store.verify().map_err(anyhow::Error::msg)?;
+            let report = if rederive {
+                store.verify_rederiving()
+            } else {
+                store.verify()
+            }
+            .map_err(anyhow::Error::msg)?;
             print(ctx, &report)?;
             if !report.valid {
                 return Ok(Exit::Failure);
@@ -1364,7 +1495,10 @@ fn submit(
     // injects with `--record-run`).
     let root = jobs::jobs_root(jobs_root, Some(store.root()), &jobs::root::process_env);
     let model_path = store.object_path(&submission.revision.model.digest);
-    let events_path = store.object_path(&submission.view.effective.digest);
+    // A filtered view's dataset is derived into the store's cache when it is not kept.
+    let events_path = store
+        .payload_path(&submission.view.effective.digest)
+        .map_err(anyhow::Error::msg)?;
     let request_object = |role: &str| -> Option<PathBuf> {
         submission
             .analysis

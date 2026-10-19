@@ -771,7 +771,7 @@ fn open_project_run(path: &Path, store: &Store, run_id: &str) -> Opened {
     let mut verified_files = 0;
     for (relative, digest) in &files {
         match store.payload_state(digest) {
-            PayloadState::Present => verified_files += 1,
+            PayloadState::Present | PayloadState::Derivable { .. } => verified_files += 1,
             other => errors.push(format!("{relative}: {} ({digest})", other.word())),
         }
     }

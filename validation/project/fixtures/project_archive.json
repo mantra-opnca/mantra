@@ -48,6 +48,7 @@
     ],
     "views": [
       "view:95ba4163646bf140501df38ad4437d308473666640c2af0a64de3fd73cc8228d",
+      "view:9f9394062bd454f6fa86d743b8edac95aec0224e67ee91b785957c38ccc41791",
       "view:e137ca067fda69f9dfe6906e32c8309e32bd0cc7d9dc6c2bb1ea667fc453de08",
       "view:e87deaefd125dfde533774c0fc3fd518f0fd2318bcfaf7c7fc283212166d5389"
     ]
@@ -90,6 +91,20 @@
       },
       "referenced_by": [
         "run-run-20261018231957"
+      ]
+    },
+    {
+      "digest": {
+        "algorithm": "sha256",
+        "hex": "289dc6e2486682c6489501c6c78cb0a7f3fd5453cdfe80959f78abfee4b2b892",
+        "size_bytes": 2495
+      },
+      "disposition": {
+        "kind": "derivable",
+        "view": "view:9f9394062bd454f6fa86d743b8edac95aec0224e67ee91b785957c38ccc41791"
+      },
+      "referenced_by": [
+        "view:9f9394062bd454f6fa86d743b8edac95aec0224e67ee91b785957c38ccc41791"
       ]
     },
     {
@@ -450,6 +465,6 @@
   ],
   "project_id": "proj-20261017-120000-1a2b",
   "project_name": "warfarin-population",
-  "refs_generation": 9,
+  "refs_generation": 10,
   "schema_version": "mantra.project-archive/v1alpha1"
 }

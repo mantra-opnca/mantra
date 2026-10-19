@@ -74,7 +74,7 @@ generated schema under `schemas/`.
 | `mantra.project-refs/v1alpha1` | `refs.json` | `generation`, `refs: name → {kind, id}`; replaced whole under compare-and-swap |
 | `mantra.model-revision/v1alpha1` | `manifests/revisions/` | `model {digest, model_id, semantic_hash, package_hash, schema_version}`, `derivation` (§5), `capture`, `recorded_at`, `agent`, `note?` |
 | `mantra.data-artifact/v1alpha1` | `manifests/data/` | `kind` (`source_csv`, `binding_profile`, `binding_report`, `canonical_events`), `payload` digest, `events? {schema_version, record_count, subject_count, semantic_fingerprint}`, `derived_from? {source, binding, report}` |
-| `mantra.data-view/v1alpha1` | `manifests/views/` | `source` (a canonical events artifact), `selection` (`whole` in this version; subsets, exclusions and bootstrap multiplicities are later contracts with their own resolution rule), `effective {digest, record_count, subject_count}` |
+| `mantra.data-view/v1alpha1` | `manifests/views/` | `source` (a canonical events artifact), `selection` (`whole`, or `select` with ordered operations: `keep_subjects`, `drop_subjects`, `exclude_records`, `resample`; section 17), `effective {digest, record_count, subject_count}` |
 | `mantra.analysis/v1alpha1` | `manifests/analyses/` | `command`, `model` (revision id), `data` (view id), `requests: role → {digest, schema_version}`, `runtime_policy` digest, resolved `arguments`, `fingerprint` (§6), `engine_version` |
 | `mantra.attempt/v1alpha1` | `manifests/attempts/` | `analysis_id`, `fingerprint`, `job? {job_id, jobs_root}`, `execution {state, started_at, ended_at, exit}`, `environment`, `runtime {num_threads, lanes}`, `scientific_status?`, `warnings_count`, `failures_count`, `run_id?`, `reused_from?` |
 | `mantra.run-record/v1alpha1` | `manifests/runs/` | §7 |
@@ -169,13 +169,14 @@ Order: objects, then the manifests that name them, then refs. Manifests are cont
 two writers producing the same manifest compare bytes and discard; readers take no lock; the lock
 guards only the refs swap, where a writer that read generation `n` may write `n + 1` and is
 refused otherwise. Verification resolves every digest a manifest names and reports each payload
-as one of five states, never merged: **missing**, **altered** (bytes do not match), **inaccessible**
+as one of six states, never merged: **missing**, **altered** (bytes do not match), **inaccessible**
 (cannot be read here), **withheld** (deliberately not exported), **external** (kept at a declared
-locator outside the project, not read here; Stage 2). A standalone bundle never reaches
+locator outside the project, not read here; Stage 2), **derivable** (not kept, by design: a filtered
+view's dataset, derived from its present source; section 17). A standalone bundle never reaches
 a project's store through an undeclared path.
 
 Retention: manifests, reachable objects and the metadata of failed, cancelled and lost attempts
-are durable; `jobs/` directories after registration and `index/` are evictable. Collection is by
+are durable; `jobs/` directories after registration, `index/` and `cache/derived/` are evictable. Collection is by
 reachability from refs, attempts and active job leases, has a dry run, keeps a payload another
 reference still needs, and is not built in Stage 1.
 
@@ -496,3 +497,60 @@ section 10. This section records what holds it and what it costs.
   resolver satisfied; the receipt in `output/` is what the manager shows as the step's result;
   and its launcher passes its own ids, which are then kept on the receipt and the attempt. Until then, only the generic
   contract above is claimed.
+
+## 17. Data views beyond the whole document (issue #274)
+
+A view is a source canonical events artifact plus a selection, resolved to an exact effective
+dataset. `whole` is the document itself. `select` is a list of operations applied in order by one
+rule, `mantra_project::views::resolve`:
+
+- `keep_subjects {subjects}` and `drop_subjects {subjects, reason}` restrict the analysis
+  population. Every named subject must exist, and the remaining subjects keep all their records in
+  source order.
+- `exclude_records {records: [{subject, source_row, reason}]}` turns the observation at that source
+  row into `excluded_observation {value, reason}`. The record count is unchanged and the value is
+  kept. A row holds several records (its series value, its covariate value and its observation),
+  and the target is the row's one observation-class record. A row with no observation, or whose
+  observation is censored, missing, aggregate or already excluded, is refused by name, so a BLQ or
+  missing record keeps its state.
+- `resample {seed, draws: [{source_subject, subject}]}` is a subject-level resample with explicit
+  multiplicity. Each draw copies its source subject's records, covariate values included, under a
+  synthetic id, in draw order. The seed records how the draws were made; resolution reads only the
+  draws. `project add-view --bootstrap-seed S` writes them with SplitMix64: index
+  `(x * n) >> 64` over the sorted subjects, id `boot-<seed>-<k>-<source>`.
+
+Every operation must change the dataset, so no operation is a no-op. The result must compile as a
+canonical document: each subject keeps one value per declared covariate, and records at a shared
+time keep their explicit orders. It is written as `bind-data` writes a document. A view built from
+another view (`add-view --from VIEW`) carries the base's operations followed by its own, over the
+same source. Its id follows its content, so two selections are two views, and the same selection
+recorded twice is one.
+
+**Derived, not stored.** A filtered view pins `effective {digest, record_count, subject_count}`
+by resolving once, and publishes no bytes. Its dataset's payload state is `derivable` while its
+source is present. `Store::payload_path` returns the object, or derives the dataset into
+`cache/derived/<hex>`, checks the digest, and refuses a source that no longer resolves to it. A
+cache entry whose bytes do not match is derived again, never served. Every reader of events
+bytes goes through it: submission, materialization, comparison and the TUI. `publish_run` stores
+no events object for a derivable digest, so a run over a bootstrap replicate adds `R`, not a copy
+of the data, and its record still names the pinned digest. An archive ships the source and
+declares the dataset `derivable`. If the source is withheld or external, the view's operations are
+listed as unavailable. `project verify` checks that a view's source exists and that a whole view
+is its source's payload; `project verify --rederive` re-resolves every filtered view and holds it
+to its pin. Resolution is deterministic for one engine version. A serializer change would show as
+a digest that no longer resolves, never as a silent difference.
+
+**Evidence.** `crates/mantra-project/tests/views.rs` holds the issue's "Data views" row:
+- an exclusion keeps every record and changes only its targets;
+- BLQ, missing and dose rows are refused;
+- a restriction keeps each subject whole with its covariate;
+- a bootstrap keeps multiplicity, synthetic ids, covariates and draw order, and composes with an
+  exclusion;
+- changed semantics never share an identity;
+- the derivation, cache, rederivation and damaged-source cases;
+- a run over a filtered view stores no events object, materializes and travels in an archive.
+
+`crates/mantra-cli/tests/project_views.rs` submits a fit on a bootstrap view through the binary,
+evicts the cache, materializes, and shows that a comparison across two cuts fails its data-cut
+check and is kept out of one ranking. The committed store has one filtered view, `trial-excluded`
+(`validation/project/fixtures/view_filtered.json`).

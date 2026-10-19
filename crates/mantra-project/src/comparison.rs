@@ -573,13 +573,11 @@ fn load(store: &Store, attempt_id: &str) -> StoreResult<Loaded> {
         })?;
         let read = |digest: &crate::identity::Digest, what: &str| match store.payload_state(digest)
         {
-            PayloadState::Present => {
-                store
-                    .read_object(digest)
-                    .map_err(|e| Standing::Indeterminate {
-                        reason: format!("{what}: {e}"),
-                    })
-            }
+            PayloadState::Present | PayloadState::Derivable { .. } => store
+                .read_object(digest)
+                .map_err(|e| Standing::Indeterminate {
+                    reason: format!("{what}: {e}"),
+                }),
             other => Err(Standing::Indeterminate {
                 reason: format!("{what} ({digest}) is {}", other.word()),
             }),

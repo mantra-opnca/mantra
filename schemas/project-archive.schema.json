@@ -121,6 +121,24 @@
             "reason"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Not shipped: the filtered view's dataset, derived from its source after import.",
+          "properties": {
+            "kind": {
+              "const": "derivable",
+              "type": "string"
+            },
+            "view": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "view"
+          ],
+          "type": "object"
         }
       ]
     }
