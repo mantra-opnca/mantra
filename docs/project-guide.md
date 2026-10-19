@@ -201,3 +201,71 @@ The first records a model translated from an earlier tool's control stream as `i
 capture `unknown`, and keeps the control stream. The second ingests a standalone bundle as a
 completed attempt whose model is imported the same way. Transform either to start new work; the
 lineage shows the new branch on top of the unknown history without inventing any.
+
+## 10. Keep your own project manager: copy, edit, run
+
+A project manager such as Scinteco's improve, Pirana, or a folder tree you copy by hand can stay
+the place you organize work. MANTRA's project is the store underneath, holding the data, the
+history and the results. Each step the manager copies is a small directory that names the store
+instead of containing it.
+
+```text
+study/
+  shared-mantra/            the project: data, history, results (never copied)
+  manager-steps/
+    step-001/
+      source/               the copy boundary: model.json, analysis.json, its request
+                            documents, runtime-policy.json, step.json, run
+      output/               receipts of the runs submitted from this step
+```
+
+Create the first step in the manager's folder:
+
+```sh
+mantra project new-step --project study/shared-mantra step-001 --revision base --view trial \
+  --dir study/manager-steps --command fit -- --max-iterations 200
+```
+
+`step.json` names the project by id and finds it through a resolver. The default is the path from
+`source/` to the project (`../../../shared-mantra` here), so a copy made beside the step still
+finds it. `--resolver env:STUDY_PROJECT` names a variable instead, for a step that moves to
+another machine or a staged worker. `analysis.json` holds the command and its flags. The runtime
+policy beside it is derived from those flags, so change the flags, never the policy file.
+
+Then work the way the manager works:
+
+1. **Copy** the step with the manager's own action, or `cp -R step-001 step-002`. Only `source/`
+   needs to travel. It holds no attempt id, token or result, so a copy cannot claim, overwrite or
+   complete another step's work. A copied `output/` keeps its receipts, which name the attempts
+   of the step it came from.
+2. **Edit** `model.json` with any tool, or the flags in `analysis.json`.
+3. **Run** `./run` in `source/`, or `mantra project submit --step step-002`, with `--wait` to wait
+   for the result. The model bytes are hashed. Unchanged, the step's revision is reused; edited,
+   a new revision is recorded as `transformed_from` it with capture `unknown`, because MANTRA did
+   not see the edit happen. Every submission is a new attempt with a fresh id. Its receipt goes to
+   `step-002/output/`, and `step.json` now points at the new revision, so a later copy starts
+   from what you ran. A manager's launcher can pass its own ids with `--manager improve
+   --manager-project P --manager-step S --manager-job J`. They are kept, namespaced, on the
+   receipt and the attempt, so each run can be found from either side. Pass the copy's own step
+   id, not its source's.
+
+Copies made before any run, copies of copies, several siblings submitted at once and a copy with
+edits nobody submitted all work the same way. A copy is not an event: no copy time, recipe or
+revision is recorded because a directory moved, only what was submitted. If a step cannot find its
+project, `submit` says where it looked and names the three ways out. You can rebind with `submit
+--project ROOT`, fetch the project to the place the resolver names, or materialize the inputs as a
+one-off run. It never binds to a store because a directory has the right name.
+
+The cost of a copy is the step itself: about 4 KB in six files, the same before any run and after
+a hundred, and the same over a 2 KB trial as over a 1 GiB one. The 1 GiB dataset is stored once
+however many runs and copies use it. A run adds its outputs and a few manifests, a few tens of
+kilobytes; the dataset, which may be gigabytes, is never added again. Handing a single run to
+someone without the project costs the dataset plus that run (`mantra project materialize`, section
+8). The measurements are in
+[`validation/project_storage/`](../validation/project_storage/README.md).
+
+The manager's own history (its step names, folders and copy actions) and the project's scientific
+history are kept apart. MANTRA records what each run read and produced; the manager records how you
+organized the work. The copy boundary is tested with plain recursive copies. No installation of
+improve or Pirana has been tried, so no adapter for either is claimed
+([`project-contract.md`](project-contract.md) section 16).

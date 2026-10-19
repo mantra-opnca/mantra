@@ -1,5 +1,36 @@
 {
   "$defs": {
+    "ExternalIds": {
+      "additionalProperties": false,
+      "description": "An external project manager's own identifiers for a piece of work (Scinteco's improve,\nPirana, a workflow engine), kept namespaced beside MANTRA's and never used as identity.",
+      "properties": {
+        "job_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "manager": {
+          "type": "string"
+        },
+        "project_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "step_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "manager"
+      ],
+      "type": "object"
+    },
     "JobId": {
       "description": "A job's identity and its directory name: `<command>-<yyyymmdd>-<hhmmss>-<4 hex>`\n(`fit-20261017-141832-9c3f`). Readable, time-sortable within one root, and the whole string\nis the identity: a project's attempt of the same job carries the same id.",
       "type": "string"
@@ -129,6 +160,17 @@
     },
     "cwd": {
       "type": "string"
+    },
+    "external": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ExternalIds"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The ids the submitting manager gave this work, as it gave them."
     },
     "job_id": {
       "$ref": "#/$defs/JobId"

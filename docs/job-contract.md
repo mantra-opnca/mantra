@@ -21,7 +21,7 @@ the identity. A project's attempt of the job carries the same id (`docs/project-
 
 | File | Written by | Once? | Holds |
 |---|---|---|---|
-| `request.json` | the submitter | yes, first | `job_id`, `created_at`, `argv` (the user's, `mantra` first, paths made absolute), `cwd`, `result` (`bundle {path}`, `output {path}`, or `run_record {project, run_id}` for a project job, issue #288), `submitted_by {frontend, pid, hostname}`, `project? {root, analysis_id}` |
+| `request.json` | the submitter | yes, first | `job_id`, `created_at`, `argv` (the user's, `mantra` first, paths made absolute), `cwd`, `result` (`bundle {path}`, `output {path}`, or `run_record {project, run_id}` for a project job, issue #288), `submitted_by {frontend, pid, hostname}`, `project? {root, analysis_id}`, `external? {manager, project_id?, step_id?, job_id?}` (the ids an external project manager gave the work, issue #274) |
 | `supervisor.json` | the supervisor | yes, after the command started | `supervisor_pid`, `child_pid`, `child_pgid?`, `started_at`, `hostname`, `mantra_version` |
 | `progress.jsonl` | the command | appended | the `mantra.progress-event/v1alpha1` stream (`docs/cli-output.md`) |
 | `stdout.log`, `stderr.log` | the command | appended | its streams; `stderr.log` holds the `warning:` lines |

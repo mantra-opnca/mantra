@@ -112,25 +112,57 @@ pub fn register_data(
     recorder: &Recorder,
 ) -> Result<DataArtifact> {
     let events = if kind == DataKind::CanonicalEvents {
-        let document = mantra_data::load_event_document(bytes)
-            .map_err(|e| StoreError::Invalid(format!("event document: {e}")))?
-            .document;
-        let subjects: std::collections::BTreeSet<&str> = document
-            .records
-            .iter()
-            .map(|r| r.subject.0.as_str())
-            .collect();
-        Some(EventsSummary {
-            schema_version: document.schema_version.clone(),
-            record_count: document.records.len() as u64,
-            subject_count: subjects.len() as u64,
-            semantic_fingerprint: mantra_data::semantic_fingerprint(&document)
-                .map_err(|e| StoreError::Invalid(e.to_string()))?,
-        })
+        Some(summarize_events(bytes)?)
     } else {
         None
     };
-    if let Some(derived) = &derived_from {
+    check_derivation(store, derived_from.as_ref())?;
+    let payload = store.publish_object(bytes)?;
+    record_data_artifact(store, payload, kind, events, derived_from, recorder)
+}
+
+/// `register_data` from a file. A source, binding or report payload is hashed and copied a
+/// buffer at a time and never held in memory; a canonical event document is read whole, because
+/// its summary (records, subjects, semantic fingerprint) is computed from the parsed document.
+pub fn register_data_file(
+    store: &Store,
+    path: &Path,
+    kind: DataKind,
+    derived_from: Option<DataDerivation>,
+    recorder: &Recorder,
+) -> Result<DataArtifact> {
+    if kind == DataKind::CanonicalEvents {
+        let bytes = fs::read(path).map_err(|e| StoreError::Io {
+            path: path.to_path_buf(),
+            error: e,
+        })?;
+        return register_data(store, &bytes, kind, derived_from, recorder);
+    }
+    check_derivation(store, derived_from.as_ref())?;
+    let payload = store.publish_file(path, None)?;
+    record_data_artifact(store, payload, kind, None, derived_from, recorder)
+}
+
+fn summarize_events(bytes: &[u8]) -> Result<EventsSummary> {
+    let document = mantra_data::load_event_document(bytes)
+        .map_err(|e| StoreError::Invalid(format!("event document: {e}")))?
+        .document;
+    let subjects: std::collections::BTreeSet<&str> = document
+        .records
+        .iter()
+        .map(|r| r.subject.0.as_str())
+        .collect();
+    Ok(EventsSummary {
+        schema_version: document.schema_version.clone(),
+        record_count: document.records.len() as u64,
+        subject_count: subjects.len() as u64,
+        semantic_fingerprint: mantra_data::semantic_fingerprint(&document)
+            .map_err(|e| StoreError::Invalid(e.to_string()))?,
+    })
+}
+
+fn check_derivation(store: &Store, derived_from: Option<&DataDerivation>) -> Result<()> {
+    if let Some(derived) = derived_from {
         for (role, id) in [
             ("source", &derived.source),
             ("binding", &derived.binding),
@@ -143,11 +175,23 @@ pub fn register_data(
             }
         }
     }
+    Ok(())
+}
+
+/// The data manifest of a payload already published.
+fn record_data_artifact(
+    store: &Store,
+    payload: Digest,
+    kind: DataKind,
+    events: Option<EventsSummary>,
+    derived_from: Option<DataDerivation>,
+    recorder: &Recorder,
+) -> Result<DataArtifact> {
     let artifact = DataArtifact {
         schema_version: DATA_ARTIFACT_SCHEMA.into(),
         data_id: String::new(),
         kind,
-        payload: Digest::of_bytes(bytes),
+        payload,
         events,
         derived_from,
         recorded_at: recorder.recorded_at.clone(),
@@ -155,7 +199,6 @@ pub fn register_data(
     }
     .with_id()
     .map_err(StoreError::Invalid)?;
-    store.publish_object(bytes)?;
     store.record_data(&artifact)?;
     Ok(artifact)
 }
@@ -324,16 +367,33 @@ pub fn publish_run(
     attempt_id: &JobId,
     created_at: String,
 ) -> Result<RunPublication> {
-    let mut builder = builder.clone();
-    builder.bundle_id = attempt_id.as_str().to_string();
-    let manifest = builder
+    // The bundle id is copied into the manifest and enters none of its digests, so the
+    // builder is not cloned (with its events) to change it.
+    let mut manifest = builder
         .manifest(created_at)
         .map_err(|e| StoreError::Invalid(e.to_string()))?;
-    store.publish_object(&builder.model_bytes)?;
-    store.publish_object(&builder.events_bytes)?;
-    store.publish_object(&builder.runtime_policy_bytes)?;
-    for artifact in &builder.artifacts {
-        store.publish_object(&artifact.bytes)?;
+    manifest.bundle_id = attempt_id.as_str().to_string();
+    // The manifest has just hashed these bytes; a dataset is not hashed a second time.
+    store.publish_object_as(
+        &builder.model_bytes,
+        &Digest::sha256(&manifest.model.sha256, manifest.model.size_bytes),
+    )?;
+    store.publish_object_as(
+        &builder.events_bytes,
+        &Digest::sha256(&manifest.events.sha256, manifest.events.size_bytes),
+    )?;
+    store.publish_object_as(
+        &builder.runtime_policy_bytes,
+        &Digest::sha256(
+            &manifest.runtime_policy.sha256,
+            manifest.runtime_policy.size_bytes,
+        ),
+    )?;
+    for (artifact, entry) in builder.artifacts.iter().zip(&manifest.artifacts) {
+        store.publish_object_as(
+            &artifact.bytes,
+            &Digest::sha256(&entry.sha256, entry.size_bytes),
+        )?;
     }
     let record = RunRecord::from_bundle_manifest(&manifest, attempt_id.as_str());
     store.record_run(&record)?;
@@ -479,6 +539,7 @@ pub fn ingest_bundle(
         run_id: Some(run.run_id.clone()),
         reused_from: None,
         failure: None,
+        external: None,
     };
     store.record_attempt(&attempt)?;
     Ok(Ingested {
@@ -547,15 +608,7 @@ pub fn materialize_run(
     ));
     let result = (|| -> Result<()> {
         for (relative, digest) in &files {
-            let bytes = store.read_object(digest)?;
-            let path = staging.join(relative);
-            if let Some(parent) = path.parent() {
-                fs::create_dir_all(parent).map_err(|e| StoreError::Io {
-                    path: parent.to_path_buf(),
-                    error: e,
-                })?;
-            }
-            fs::write(&path, bytes).map_err(|e| StoreError::Io { path, error: e })?;
+            store.copy_object_to(digest, &staging.join(relative))?;
         }
         let manifest_path = staging.join("manifest.json");
         let bytes = serde_json::to_vec_pretty(&manifest).map_err(|e| StoreError::Parse {
@@ -652,6 +705,7 @@ pub fn record_attempt_from_job(
         run_id: run.as_ref().map(|r| r.run_id.clone()),
         reused_from: None,
         failure: failure_message(job_dir),
+        external: request.external.clone(),
     };
     if let Some(run) = &run {
         // The record the command wrote must be the analysis it was submitted as.

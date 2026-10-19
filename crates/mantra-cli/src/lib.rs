@@ -6028,7 +6028,19 @@ mod tests {
             .iter()
             .map(|a| a["id"].as_str().unwrap())
             .collect();
-        assert_eq!(ids, ["step", "project", "jobs_root", "wait"]);
+        assert_eq!(
+            ids,
+            [
+                "step",
+                "project",
+                "jobs_root",
+                "wait",
+                "manager",
+                "manager_project",
+                "manager_step",
+                "manager_job"
+            ]
+        );
     }
 
     #[test]

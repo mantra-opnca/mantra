@@ -101,6 +101,14 @@ pub enum ProjectCommand {
         command: String,
         #[arg(long = "request", value_name = "ROLE=PATH")]
         requests: Vec<String>,
+        /// The directory to create the step in, in place of the project's `steps/`: an
+        /// external project manager's own folder.
+        #[arg(long)]
+        dir: Option<PathBuf>,
+        /// How a copy of the step finds the project: `relative` (default; the path from the
+        /// step's `source/` to the project) or `env:VAR` (the variable VAR holds the root).
+        #[arg(long, default_value = "relative")]
+        resolver: String,
         #[arg(
             trailing_var_arg = true,
             allow_hyphen_values = true,
@@ -125,6 +133,19 @@ pub enum ProjectCommand {
         /// a failure unless the job completed or was partial.
         #[arg(long)]
         wait: bool,
+        /// The external project manager submitting the step (`improve`, `pirana`, ...). Its ids
+        /// below are kept namespaced on the receipt and the attempt, never used as identity.
+        #[arg(long)]
+        manager: Option<String>,
+        /// The manager's id for its project.
+        #[arg(long, requires = "manager")]
+        manager_project: Option<String>,
+        /// The manager's id for the step being submitted (a copy's own id, not its source's).
+        #[arg(long, requires = "manager")]
+        manager_step: Option<String>,
+        /// The manager's id for this submission.
+        #[arg(long, requires = "manager")]
+        manager_job: Option<String>,
     },
     /// Records an attempt: `--bundle DIR` ingests a verified standalone bundle (objects, a
     /// revision imported from it, data, view, analysis, run record and a completed attempt);
@@ -557,10 +578,8 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ProjectCommand) -> Result<Exit> {
                         (binding, DataKind::BindingProfile),
                         (report, DataKind::BindingReport),
                     ] {
-                        let bytes =
-                            fs::read(&path).with_context(|| format!("read {}", path.display()))?;
                         let artifact =
-                            project::register_data(&store, &bytes, kind, None, &recorder)
+                            project::register_data_file(&store, &path, kind, None, &recorder)
                                 .map_err(anyhow::Error::msg)?;
                         ids.push(artifact.data_id);
                     }
@@ -621,9 +640,21 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ProjectCommand) -> Result<Exit> {
             view,
             command,
             requests,
+            dir,
+            resolver,
             args,
         } => {
             let store = open(&project)?;
+            let resolver = match resolver.split_once(':') {
+                None if resolver == "relative" => None,
+                Some(("env", var)) if !var.is_empty() => Some(project::Resolver::Env {
+                    var: var.to_string(),
+                }),
+                _ => anyhow::bail!("--resolver is `relative` or `env:VAR`, got `{resolver}`"),
+            };
+            if let Some(dir) = &dir {
+                fs::create_dir_all(dir).with_context(|| format!("create {}", dir.display()))?;
+            }
             anyhow::ensure!(
                 BUNDLE_WRITING_COMMANDS.contains(&command.as_str()),
                 "`{command}` writes no run bundle; a step runs one of {}",
@@ -674,6 +705,8 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ProjectCommand) -> Result<Exit> {
                     request_bytes,
                     runtime_policy,
                     external: None,
+                    parent: dir,
+                    resolver,
                 },
             )
             .map_err(anyhow::Error::msg)?;
@@ -690,8 +723,24 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ProjectCommand) -> Result<Exit> {
             project,
             jobs_root,
             wait,
-        } => match submit(ctx, &step, project.as_deref(), jobs_root.as_deref(), wait)? {
-            Submitted::Receipt(receipt) => print(ctx, &receipt)?,
+            manager,
+            manager_project,
+            manager_step,
+            manager_job,
+        } => match submit(
+            ctx,
+            &step,
+            project.as_deref(),
+            jobs_root.as_deref(),
+            wait,
+            manager.map(|manager| jobs::ExternalIds {
+                manager,
+                project_id: manager_project,
+                step_id: manager_step,
+                job_id: manager_job,
+            }),
+        )? {
+            Submitted::Receipt(receipt) => print(ctx, receipt.as_ref())?,
             Submitted::Attempt(attempt) => {
                 print(ctx, attempt.as_ref())?;
                 if !matches!(
@@ -1274,6 +1323,7 @@ fn submit(
     rebind: Option<&Path>,
     jobs_root: Option<&Path>,
     wait: bool,
+    external: Option<jobs::ExternalIds>,
 ) -> Result<Submitted> {
     let source = if step.join("source").is_dir() {
         step.join("source")
@@ -1351,6 +1401,7 @@ fn submit(
             root: store.root().display().to_string(),
             analysis_id: submission.analysis.analysis_id.clone(),
         }),
+        external: external.clone(),
     };
     write_json_atomically(&job_dir.join(jobs::record::REQUEST_FILE), &request)?;
     // The receipt outside the copy boundary, before the job runs: the attempt id is the job id.
@@ -1363,11 +1414,12 @@ fn submit(
         disposition: submission.disposition,
         submitted_at: request.created_at.clone(),
         job_dir: job_dir.display().to_string(),
+        external,
     };
     project::write_receipt(&resolved, &receipt).map_err(anyhow::Error::msg)?;
     super::jobs_cli::spawn_supervisor(&job_dir)?;
     if !wait {
-        return Ok(Submitted::Receipt(receipt));
+        return Ok(Submitted::Receipt(Box::new(receipt)));
     }
     super::jobs_cli::wait_for_end(&job_dir, None, &|_| {});
     // The supervisor registers the attempt on exit; registering again is idempotent and covers
@@ -1388,7 +1440,7 @@ fn submit(
 /// What `project submit` prints: the receipt as soon as the job is started, the attempt when
 /// asked to wait for it.
 enum Submitted {
-    Receipt(StepReceipt),
+    Receipt(Box<StepReceipt>),
     Attempt(Box<project::Attempt>),
 }
 

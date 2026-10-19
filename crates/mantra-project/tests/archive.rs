@@ -114,6 +114,7 @@ fn populated(dir: &Path) -> Store {
             run_id: None,
             reused_from: None,
             failure: None,
+            external: None,
         })
         .unwrap();
     store

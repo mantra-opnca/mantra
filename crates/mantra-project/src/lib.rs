@@ -48,8 +48,8 @@ pub use manifests::*;
 pub use provenance::{validate_acyclic, Capture, Derivation, ProvenanceError};
 pub use register::{
     arguments_of_flags, ingest_bundle, materialize_run, publish_run, record_analysis,
-    record_attempt_from_job, register_data, register_model, register_whole_view, AnalysisInputs,
-    Ingested, Recorder, RunPublication, BUNDLE_ADAPTER,
+    record_attempt_from_job, register_data, register_data_file, register_model,
+    register_whole_view, AnalysisInputs, Ingested, Recorder, RunPublication, BUNDLE_ADAPTER,
 };
 pub use run_record::{RunRecord, RUN_RECORD_SCHEMA};
 pub use run_table::{run_table, RunTable, RUN_TABLE_SCHEMA};

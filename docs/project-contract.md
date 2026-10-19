@@ -196,7 +196,9 @@ steps/step-001/output/      receipts and logs, never inside the copy boundary
 ```
 
 The resolver is a locator, never identity: `relative {path}`, `env {var}` or `configured
-{name}`; a missing one fails with the three options named (rebind, fetch, materialize) and never
+{name}` (`new-step` writes the first by default, the path from `source/` to the project wherever
+`--dir` put the step, or the second with `--resolver env:VAR`; no version reads a configuration
+for the third yet, and `new-step` refuses it); a missing one fails with the three options named (rebind, fetch, materialize) and never
 binds to a store by directory name. The origin pins the revision, view, analysis and attempt the
 inputs were last refreshed from, and the manager's own ids beside them. `source/` holds no
 attempt id, token, result or completion marker (`a_step_source_carries_no_attempt_identity_or_token`).
@@ -307,8 +309,7 @@ portability and migration (Stage 2).
   policy resolution; `validation/project/fixtures/store/` is a committed project the CLI, R and
   the parity matrix open; `bindings/r/tests/testthat/test-project.R` reopens a CLI-built project
   in R and the reverse.
-- **Not built**: garbage collection, the index, the 1 GiB storage benchmark (issue #291),
-  Windows (issue #292), exact-input reuse, Stage 2 (comparisons, decisions, export, archive;
+- **Not built**: garbage collection, the index, Windows (issue #292), exact-input reuse, Stage 2 (comparisons, decisions, export, archive;
   issue #290). The analysis's `arguments` are the flags as given, and `engine_version` pins
   the defaults they resolve under; resolution to values after defaults is not performed.
 
@@ -442,3 +443,56 @@ Stage 2 commands left gaps; this is what was built for them.
   lineage both ways), `crates/mantra-cli/tests/project_stage3.rs` (the same through the binary),
   the committed store's transform, transfer and correction with their fixtures
   (`validation/project/README.md`), and the example (`validation/project_example/README.md`).
+
+## 16. The copy/edit/run workflow, measured (issues #274 and #291)
+
+The external-manager workflow of section 9 is written for users in `docs/project-guide.md`
+section 10. This section records what holds it and what it costs.
+
+- **Location and resolver.** `mantra project new-step --dir PARENT` creates the step in a
+  manager's own folder instead of `<project>/steps/`. The default resolver is the relative path
+  from the step's `source/` to the project, computed on canonical paths, so a step under the
+  project's `steps/` still gets `../../..` and a sibling copy resolves wherever the two
+  directories sit. `--resolver env:VAR` binds a step that moves. A missing project names the
+  three ways out; a project found by location is checked by id.
+- **A step's positional request.** A step role named `request` is the command's positional
+  `REQUEST`, the role an ingested bundle already gives that artifact. Before, a step of `explore`
+  or `design-sampling` passed `--request PATH`, which the command refused.
+- **The manager's ids.** `project submit --manager NAME [--manager-project ID]
+  [--manager-step ID] [--manager-job ID]` records the ids the manager gives a submission
+  (`mantra_jobs::ExternalIds`) on the job request, the receipt and the attempt. Each field is
+  omitted when not given, so earlier records keep their bytes. The ids are never identity. A
+  step's `origin.external` names the step its inputs were last recorded from, so a plain copy
+  carries its source's ids; the copy's own ids are the ones its submission is given.
+- **The generic harness.** In `crates/mantra-cli/tests/project_cli.rs`,
+  `the_ordinary_copy_harness_siblings_chains_pre_execution_and_unrecorded_edits_and_relocation`
+  covers pre-execution copies, chains, unrecorded edits, a copied historical receipt and
+  relocation. `a_step_in_a_managers_own_tree_resolves_by_relative_path_or_by_variable_after_a_plain_copy`
+  covers the issue's `shared-mantra/` and `manager-steps/` layout, a plain copy, an edit, both
+  submitted without naming the project, and a variable-bound step moved elsewhere, refused
+  unset and submitted set. `a_step_passes_its_request_role_as_the_positional_request_of_explore`
+  covers the request role. Every copy in these tests is a plain recursive copy, with no MANTRA
+  call.
+- **The costs** (`validation/project_storage/`, issue #291) come from one project with a 1 GiB
+  canonical event document. Its four data representations are stored once. 100 run records
+  reference them, three of them submitted through the CLI, one from an edited copy and one from
+  an unchanged copy. There are 101 `cp -R` copies of one step's `source/`. The store is
+  `D + N R` within the steps and job directories. A copy is the same few kilobytes before any
+  run and after a hundred, and in a project whose data are 2 KB. A standalone export of one run
+  is `D_canonical + R`. The page renders the numbers from its stamped report, and
+  `verify_project_storage.py` holds them to these statements.
+- **Streaming storage.** Verification, export, materialization and import hash and copy payloads
+  a buffer at a time (`Digest::of_reader`, `Digest::copy_hashing`, `Store::publish_file`,
+  `Store::copy_object_to`), and archives and bundles are written by plain reads and writes,
+  never filesystem clones. `register_data_file` streams every representation except the
+  canonical events, whose summary needs the parsed document. `publish_run` neither clones its
+  builder nor hashes the events a second time. The page has the memory before and after.
+- **Vendor verification: pending.** No identified installation of Scinteco's improve or
+  Certara's Pirana was available, so no launch or copy profile has been verified against either.
+  Pirana's NONMEM duplicate feature shows the duplicate-and-edit interaction, not a MANTRA
+  adapter. Claiming a verified integration would require these, against a named version and
+  configuration: the manager's copy action reproduces a step's `source/` and nothing of the
+  store; its launcher runs `source/run` or `mantra project submit --step` with the step's
+  resolver satisfied; the receipt in `output/` is what the manager shows as the step's result;
+  and its launcher passes its own ids, which are then kept on the receipt and the attempt. Until then, only the generic
+  contract above is claimed.

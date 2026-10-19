@@ -359,9 +359,63 @@ impl Store {
     /// that digest is left as it is: two registrations of identical bytes share one object.
     pub fn publish_object(&self, bytes: &[u8]) -> Result<Digest> {
         let digest = Digest::of_bytes(bytes);
-        let target = self.object_path(&digest);
+        self.install(&digest, |file| file.write_all(bytes))?;
+        Ok(digest)
+    }
+
+    /// Publishes `bytes` whose digest the caller has just computed from these same bytes (a run
+    /// bundle's manifest), so a large payload is not hashed a second time.
+    pub(crate) fn publish_object_as(&self, bytes: &[u8], digest: &Digest) -> Result<()> {
+        debug_assert_eq!(digest.size_bytes, bytes.len() as u64);
+        self.install(digest, |file| file.write_all(bytes))
+    }
+
+    /// Publishes the file at `path` as an object without holding it in memory, and returns its
+    /// digest. With `expected`, an object already present under it is not read again; the copy
+    /// is hashed as it is made, and bytes that do not hash to the digest the file was published
+    /// under (a file that changed, or an archive payload that was altered) are refused and
+    /// nothing is published.
+    pub fn publish_file(&self, path: &Path, expected: Option<&Digest>) -> Result<Digest> {
+        let digest = match expected {
+            Some(digest) => digest.clone(),
+            None => File::open(path)
+                .and_then(Digest::of_reader)
+                .map_err(|e| io(path, e))?,
+        };
+        self.install(&digest, |file| {
+            let actual = Digest::copy_hashing(File::open(path)?, file)?;
+            if actual == digest {
+                Ok(())
+            } else {
+                Err(std::io::Error::new(
+                    std::io::ErrorKind::InvalidData,
+                    format!(
+                        "its bytes hash to {} ({} bytes), not {digest}",
+                        actual.hex, actual.size_bytes
+                    ),
+                ))
+            }
+        })
+        .map_err(|error| match error {
+            StoreError::Io { error, .. } if error.kind() == std::io::ErrorKind::InvalidData => {
+                StoreError::Invalid(format!("{} is altered: {error}", path.display()))
+            }
+            other => other,
+        })?;
+        Ok(digest)
+    }
+
+    /// Writes the object `digest` names through `objects/tmp/`: filled by `fill`, fsynced,
+    /// renamed into place and made read-only, its directory fsynced. An object already present
+    /// is left as it is and `fill` is not called.
+    fn install(
+        &self,
+        digest: &Digest,
+        fill: impl FnOnce(&mut File) -> std::io::Result<()>,
+    ) -> Result<()> {
+        let target = self.object_path(digest);
         if target.exists() {
-            return Ok(digest);
+            return Ok(());
         }
         let tmp_dir = self.root.join(OBJECTS_TMP_DIR);
         fs::create_dir_all(&tmp_dir).map_err(|e| io(&tmp_dir, e))?;
@@ -373,7 +427,7 @@ impl Store {
                 .write(true)
                 .create_new(true)
                 .open(&temporary)?;
-            file.write_all(bytes)?;
+            fill(&mut file)?;
             file.sync_all()?;
             drop(file);
             if let Some(parent) = target.parent() {
@@ -401,15 +455,14 @@ impl Store {
             let _ = fs::remove_file(&temporary);
             return Err(io(&target, error));
         }
-        Ok(digest)
+        Ok(())
     }
 
     /// The payload's state: present only when its bytes hash to its name.
     pub fn payload_state(&self, digest: &Digest) -> PayloadState {
         let path = self.object_path(digest);
-        match fs::read(&path) {
-            Ok(bytes) => {
-                let actual = Digest::of_bytes(&bytes);
+        match File::open(&path).and_then(Digest::of_reader) {
+            Ok(actual) => {
                 if actual == *digest {
                     PayloadState::Present
                 } else {
@@ -449,6 +502,38 @@ impl Store {
                 serde_json::to_string(&other).unwrap_or_default()
             ))),
         }
+    }
+
+    /// Copies a payload to `target` without holding it in memory, hashing the copy as it is
+    /// made: bytes that do not hash to the digest are refused and `target` removed. A payload
+    /// in any state but present is the error, as for `read_object`.
+    pub fn copy_object_to(&self, digest: &Digest, target: &Path) -> Result<()> {
+        let path = self.object_path(digest);
+        let source = match File::open(&path) {
+            Ok(file) => file,
+            Err(_) => {
+                let state = self.payload_state(digest);
+                return Err(StoreError::Invalid(format!(
+                    "payload {digest} is {}: {}",
+                    state.word(),
+                    serde_json::to_string(&state).unwrap_or_default()
+                )));
+            }
+        };
+        if let Some(parent) = target.parent() {
+            fs::create_dir_all(parent).map_err(|e| io(parent, e))?;
+        }
+        let copied = File::create(target)
+            .and_then(|out| Digest::copy_hashing(source, out))
+            .map_err(|e| io(target, e))?;
+        if copied != *digest {
+            let _ = fs::remove_file(target);
+            return Err(StoreError::Invalid(format!(
+                "payload {digest} is altered: its bytes hash to {} ({} bytes)",
+                copied.hex, copied.size_bytes
+            )));
+        }
+        Ok(())
     }
 
     /// Marks a payload withheld with `reason` and removes its object: what a restricted export

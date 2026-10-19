@@ -406,6 +406,7 @@ pub fn submit_detached(
             hostname: jobs::state::local_hostname(),
         },
         project: binding,
+        external: None,
     };
     write_json_atomically(&dir.join(jobs::record::REQUEST_FILE), &request)?;
     spawn_supervisor(&dir)?;
@@ -848,6 +849,7 @@ mod tests {
                     hostname: "h".into(),
                 },
                 project: None,
+                external: None,
             })
             .unwrap(),
         )

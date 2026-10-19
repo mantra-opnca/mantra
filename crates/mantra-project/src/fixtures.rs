@@ -304,6 +304,7 @@ pub fn stage0_fixtures(root: &Path) -> Result<Vec<(String, serde_json::Value)>, 
         run_id,
         reused_from: None,
         failure: None,
+        external: None,
     };
     let completed = attempt(
         job_id.as_str(),
@@ -345,6 +346,7 @@ pub fn stage0_fixtures(root: &Path) -> Result<Vec<(String, serde_json::Value)>, 
                 manager: "improve".into(),
                 project_id: Some("IMP-42".into()),
                 step_id: Some("step-001".into()),
+                job_id: None,
             }),
         },
         inputs: StepInputs {
@@ -362,6 +364,7 @@ pub fn stage0_fixtures(root: &Path) -> Result<Vec<(String, serde_json::Value)>, 
         disposition: StepInputDisposition::NewRevision,
         submitted_at: "2026-10-17T16:00:00Z".into(),
         job_dir: "jobs/fit-20261017-160000-c4d5".into(),
+        external: None,
     };
 
     let project = Project {
@@ -432,6 +435,7 @@ pub fn stage0_fixtures(root: &Path) -> Result<Vec<(String, serde_json::Value)>, 
             root: "/project".into(),
             analysis_id: analysis.analysis_id.clone(),
         }),
+        external: None,
     };
     let supervisor = JobSupervisorRecord {
         schema_version: JOB_SUPERVISOR_SCHEMA.into(),
@@ -624,6 +628,8 @@ pub fn store_fixture(root: &Path, target: &Path) -> Result<(), String> {
             request_bytes: BTreeMap::new(),
             runtime_policy: policy,
             external: None,
+            parent: None,
+            resolver: None,
         },
     )
     .map_err(|e| e.to_string())?;

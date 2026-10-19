@@ -180,6 +180,37 @@
         }
       ]
     },
+    "ExternalIds": {
+      "additionalProperties": false,
+      "description": "An external project manager's own identifiers for a piece of work (Scinteco's improve,\nPirana, a workflow engine), kept namespaced beside MANTRA's and never used as identity.",
+      "properties": {
+        "job_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "manager": {
+          "type": "string"
+        },
+        "project_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "step_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "manager"
+      ],
+      "type": "object"
+    },
     "JobState": {
       "description": "The execution state. It is never the scientific status: a `completed` job's result still\nsays whether its fit converged, and a `partial` one still holds every captured failure.",
       "oneOf": [
@@ -282,6 +313,17 @@
     },
     "execution": {
       "$ref": "#/$defs/ExecutionRecord"
+    },
+    "external": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ExternalIds"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The ids an external project manager gave the submission (its request's `external`)."
     },
     "failure": {
       "description": "Why the command failed, in its own words: the message of the run's terminal failure\nevent, kept so a failed attempt says why in the project and in any archive of it, after\nits job directory is gone.",

@@ -1035,3 +1035,172 @@ fn a_step_passes_its_request_role_as_the_positional_request_of_explore() {
     assert_eq!(request["hex"], held["hex"]);
     let _ = fs::remove_dir_all(project.parent().unwrap());
 }
+
+fn mantra_with_env(args: &[&str], var: &str, value: Option<&str>) -> Output {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_mantra"));
+    command.current_dir(root()).args(args);
+    match value {
+        Some(value) => command.env(var, value),
+        None => command.env_remove(var),
+    };
+    command.output().unwrap()
+}
+
+#[test]
+fn a_step_in_a_managers_own_tree_resolves_by_relative_path_or_by_variable_after_a_plain_copy() {
+    // The issue's layout: the project and the manager's steps side by side in a study folder.
+    let study = scratch("manager-tree");
+    let project = study.join("shared-mantra");
+    let steps = study.join("manager-steps");
+    let p = s(&project);
+    json(&["project", "init", &p, "--name", "manager-tree"]);
+    json(&[
+        "project",
+        "add-model",
+        "--project",
+        &p,
+        MODEL,
+        "--name",
+        "base",
+    ]);
+    json(&[
+        "project",
+        "add-data",
+        "--project",
+        &p,
+        EVENTS,
+        "--name",
+        "trial",
+    ]);
+    let created = json(&[
+        "project",
+        "new-step",
+        "--project",
+        &p,
+        "step-001",
+        "--revision",
+        "base",
+        "--view",
+        "trial",
+        "--command",
+        "fit",
+        "--dir",
+        &s(&steps),
+        "--",
+        "--max-iterations",
+        "1",
+    ]);
+    assert_eq!(
+        created["descriptor"]["resolver"]["path"], "../../../shared-mantra",
+        "{created}"
+    );
+    assert!(!project.join("steps/step-001").exists());
+    // An ordinary copy beside it, edited, and both submitted without naming the project.
+    copy_dir(&steps.join("step-001"), &steps.join("step-002"));
+    edit_model(&steps.join("step-002/source/model.json"), 1.5);
+    let first = json(&[
+        "project",
+        "submit",
+        "--step",
+        &s(&steps.join("step-001")),
+        "--wait",
+    ]);
+    let second = json(&[
+        "project",
+        "submit",
+        "--step",
+        &s(&steps.join("step-002")),
+        "--wait",
+        "--manager",
+        "improve",
+        "--manager-step",
+        "step-002",
+        "--manager-job",
+        "run-7",
+    ]);
+    assert_ne!(first["attempt_id"], second["attempt_id"]);
+    // The manager's ids for the copy are the ones its submission was given, kept on the
+    // attempt and the receipt; the first submission was given none.
+    assert_eq!(
+        second["external"],
+        serde_json::json!({"manager": "improve", "step_id": "step-002", "job_id": "run-7"})
+    );
+    assert!(first.get("external").is_none(), "{first}");
+    let receipt: Value = serde_json::from_slice(
+        &fs::read(steps.join("step-002/output").join(format!(
+            "receipt-{}.json",
+            second["attempt_id"].as_str().unwrap()
+        )))
+        .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(receipt["external"], second["external"]);
+    assert_ne!(first["analysis_id"], second["analysis_id"]);
+    assert!(steps
+        .join("step-002/output")
+        .join(format!(
+            "receipt-{}.json",
+            second["attempt_id"].as_str().unwrap()
+        ))
+        .is_file());
+
+    // A step bound by a variable moves anywhere: unset, it names the three ways out; set, it
+    // submits to the same project.
+    json(&[
+        "project",
+        "new-step",
+        "--project",
+        &p,
+        "by-variable",
+        "--revision",
+        "base",
+        "--view",
+        "trial",
+        "--command",
+        "fit",
+        "--dir",
+        &s(&steps),
+        "--resolver",
+        "env:MANTRA_TEST_STUDY_PROJECT",
+        "--",
+        "--max-iterations",
+        "1",
+    ]);
+    let elsewhere = scratch("manager-tree-elsewhere").join("moved");
+    copy_dir(&steps.join("by-variable"), &elsewhere);
+    let submit = ["project", "submit", "--step", &s(&elsewhere), "--wait"];
+    let unset = mantra_with_env(&submit, "MANTRA_TEST_STUDY_PROJECT", None);
+    assert!(!unset.status.success());
+    let message = String::from_utf8_lossy(&unset.stderr);
+    assert!(
+        message.contains("MANTRA_TEST_STUDY_PROJECT (unset)") && message.contains("rebind"),
+        "{message}"
+    );
+    let set = mantra_with_env(&submit, "MANTRA_TEST_STUDY_PROJECT", Some(&p));
+    assert!(
+        set.status.success(),
+        "{}",
+        String::from_utf8_lossy(&set.stderr)
+    );
+    let attempt: Value = serde_json::from_slice(&set.stdout).unwrap();
+    assert_eq!(attempt["execution"]["state"], "completed");
+
+    assert!(failure(&[
+        "project",
+        "new-step",
+        "--project",
+        &p,
+        "bad",
+        "--revision",
+        "base",
+        "--view",
+        "trial",
+        "--command",
+        "fit",
+        "--resolver",
+        "configured:site",
+    ])
+    .contains("--resolver is `relative` or `env:VAR`"));
+    let _ = fs::remove_dir_all(&study);
+    let _ = fs::remove_dir_all(elsewhere.parent().unwrap());
+}

@@ -490,6 +490,7 @@ fn failed_and_indeterminate_candidates_stay_in_the_counts_and_an_audit_is_carrie
         run_id: None,
         reused_from: None,
         failure: None,
+        external: None,
     };
     store.record_attempt(&failed).unwrap();
     // A fit whose audit flagged a block.

@@ -21,8 +21,9 @@ pub use directory::{
     resolve_job, JobStatus, ProgressSummary, UnreadableFile, JOB_STATUS_SCHEMA, RESERVED_FLAGS,
 };
 pub use record::{
-    ExitOutcome, JobExit, JobId, JobRequest, JobResult, JobSupervisorRecord, LastProgress,
-    ProjectBinding, Submitter, JOB_EXIT_SCHEMA, JOB_REQUEST_SCHEMA, JOB_SUPERVISOR_SCHEMA,
+    ExitOutcome, ExternalIds, JobExit, JobId, JobRequest, JobResult, JobSupervisorRecord,
+    LastProgress, ProjectBinding, Submitter, JOB_EXIT_SCHEMA, JOB_REQUEST_SCHEMA,
+    JOB_SUPERVISOR_SCHEMA,
 };
 pub use root::{jobs_root, JobsRootSource, ResolvedJobsRoot};
 pub use state::{job_state, JobFiles, JobState};
@@ -51,5 +52,6 @@ pub(crate) fn fixtures_request(dir: &std::path::Path) -> JobRequest {
             hostname: "test".into(),
         },
         project: None,
+        external: None,
     }
 }

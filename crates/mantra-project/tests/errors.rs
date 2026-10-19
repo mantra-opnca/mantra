@@ -340,6 +340,7 @@ fn registration_refuses_what_the_store_does_not_hold_and_unknown_payloads() {
         run_id: run_id.map(String::from),
         reused_from: None,
         failure: None,
+        external: None,
     };
     assert!(matches!(
         store
@@ -464,6 +465,7 @@ fn ingestion_materialization_and_the_registrar_refuse_by_name() {
             hostname: "h".into(),
         },
         project: None,
+        external: None,
     };
     mantra_jobs::write_json_atomically(&job.join("request.json"), &request).unwrap();
     let error =
@@ -556,7 +558,10 @@ fn step_creation_and_resolution_refuse_bad_names_requests_and_locators() {
             manager: "improve".into(),
             project_id: Some("IMP-1".into()),
             step_id: None,
+            job_id: None,
         }),
+        parent: None,
+        resolver: None,
     };
     let error = create_step(
         &store,
@@ -705,6 +710,7 @@ fn the_manifest_rules_and_the_derivation_vocabulary_are_held_by_name() {
         run_id: Some("run-x".into()),
         reused_from: None,
         failure: None,
+        external: None,
     };
     assert!(attempt
         .validate()

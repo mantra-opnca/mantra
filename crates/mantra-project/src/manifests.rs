@@ -448,6 +448,9 @@ pub struct Attempt {
     /// its job directory is gone.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub failure: Option<String>,
+    /// The ids an external project manager gave the submission (its request's `external`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub external: Option<mantra_jobs::ExternalIds>,
 }
 
 impl Attempt {

@@ -6,6 +6,10 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha256};
 use std::fmt;
+use std::io::{Read, Write};
+
+/// The buffer a streamed hash or copy moves at a time.
+pub const COPY_BUFFER_BYTES: usize = 1 << 20;
 
 /// Byte identity: the algorithm-qualified digest and length of exact stored content. The hex is
 /// what `mantra_interop::bundle::compute_sha256` gives for the same bytes.
@@ -25,6 +29,36 @@ impl Digest {
             hex: format!("{:x}", Sha256::digest(bytes)),
             size_bytes: bytes.len() as u64,
         }
+    }
+
+    /// The digest of everything `reader` yields, read a buffer at a time: a payload of any size
+    /// is hashed in constant memory.
+    pub fn of_reader(reader: impl Read) -> std::io::Result<Self> {
+        Self::copy_hashing(reader, std::io::sink())
+    }
+
+    /// Copies `reader` to `writer` a buffer at a time and returns the digest of what was copied:
+    /// one read of the source both moves and identifies it.
+    pub fn copy_hashing(mut reader: impl Read, mut writer: impl Write) -> std::io::Result<Self> {
+        let mut hasher = Sha256::new();
+        let mut buffer = vec![0u8; COPY_BUFFER_BYTES];
+        let mut size_bytes = 0u64;
+        loop {
+            let read = match reader.read(&mut buffer) {
+                Ok(0) => break,
+                Ok(read) => read,
+                Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
+                Err(error) => return Err(error),
+            };
+            hasher.update(&buffer[..read]);
+            writer.write_all(&buffer[..read])?;
+            size_bytes += read as u64;
+        }
+        Ok(Self {
+            algorithm: "sha256".into(),
+            hex: format!("{:x}", hasher.finalize()),
+            size_bytes,
+        })
     }
 
     /// From a bundle manifest's `sha256` and `size_bytes`.

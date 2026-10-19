@@ -182,6 +182,20 @@ pub struct ProjectBinding {
     pub analysis_id: String,
 }
 
+/// An external project manager's own identifiers for a piece of work (Scinteco's improve,
+/// Pirana, a workflow engine), kept namespaced beside MANTRA's and never used as identity.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ExternalIds {
+    pub manager: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub step_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub job_id: Option<String>,
+}
+
 /// `request.json`: written once by the submitter, before the supervisor is started.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -200,6 +214,9 @@ pub struct JobRequest {
     pub submitted_by: Submitter,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub project: Option<ProjectBinding>,
+    /// The ids the submitting manager gave this work, as it gave them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub external: Option<ExternalIds>,
 }
 
 /// `supervisor.json`: written once by the supervisor after it started the command.

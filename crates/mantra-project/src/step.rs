@@ -29,16 +29,11 @@ pub struct StepProject {
     pub name: String,
 }
 
-/// The manager's own identifiers, kept namespaced beside MANTRA's.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct ExternalStep {
-    pub manager: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub project_id: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub step_id: Option<String>,
-}
+/// The manager's own identifiers, kept namespaced beside MANTRA's. In a step's origin they are
+/// the ids of the step the inputs were last recorded from: a plain copy keeps its source's ids,
+/// so a copy's own ids are the ones its submission is given (`submit --manager ...`), which the
+/// receipt and the attempt keep.
+pub type ExternalStep = mantra_jobs::ExternalIds;
 
 /// The last recorded source this step's inputs were refreshed from. Pinned ids, so a copy made
 /// later starts from the intended revision.
@@ -128,4 +123,7 @@ pub struct StepReceipt {
     pub submitted_at: String,
     /// The job directory the attempt ran in.
     pub job_dir: String,
+    /// The ids the submitting manager gave this submission.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub external: Option<ExternalStep>,
 }

@@ -584,6 +584,7 @@ fn a_manifest_is_written_once_and_only_an_unknown_attempt_is_replaced() {
         run_id: None,
         reused_from: None,
         failure: None,
+        external: None,
     };
     let unknown = attempt(JobState::Unknown, Some("2026-10-18T09:01:00Z"));
     assert_eq!(
@@ -631,6 +632,8 @@ fn a_step_copy_resolves_through_its_relative_locator_and_a_stray_copy_names_the_
             request_bytes: BTreeMap::new(),
             runtime_policy: default_policy(),
             external: None,
+            parent: None,
+            resolver: None,
         },
     )
     .unwrap();
@@ -709,6 +712,8 @@ fn a_submission_reuses_the_origin_for_equal_bytes_and_records_an_unknown_transfo
             request_bytes: BTreeMap::new(),
             runtime_policy: default_policy(),
             external: None,
+            parent: None,
+            resolver: None,
         },
     )
     .unwrap();
@@ -770,4 +775,120 @@ fn copy_dir(from: &Path, to: &Path) {
             fs::copy(entry.path(), &target).unwrap();
         }
     }
+}
+
+/// Bytes whose digest a buffer boundary could get wrong: a pattern with no period of a buffer.
+fn patterned(len: usize) -> Vec<u8> {
+    (0..len).map(|i| (i * 131 + i / 7) as u8).collect()
+}
+
+#[test]
+fn a_streamed_digest_is_the_in_memory_digest_on_either_side_of_a_buffer_boundary() {
+    let buffer = mantra_project::identity::COPY_BUFFER_BYTES;
+    for len in [0, 1, buffer - 1, buffer, buffer + 1, 3 * buffer + 17] {
+        let bytes = patterned(len);
+        let streamed = Digest::of_reader(bytes.as_slice()).unwrap();
+        assert_eq!(streamed, Digest::of_bytes(&bytes), "{len} bytes");
+        let mut copy = Vec::new();
+        let copied = Digest::copy_hashing(bytes.as_slice(), &mut copy).unwrap();
+        assert_eq!(copied, streamed, "{len} bytes copied");
+        assert_eq!(copy, bytes, "{len} bytes copied");
+    }
+}
+
+#[test]
+fn a_file_is_published_as_the_same_object_its_bytes_are_and_a_changed_file_is_refused() {
+    let dir = scratch("publish-file");
+    let store = init(&dir.join("project"));
+    let bytes = patterned(mantra_project::identity::COPY_BUFFER_BYTES + 5);
+    let file = dir.join("payload.bin");
+    fs::write(&file, &bytes).unwrap();
+    let digest = store.publish_file(&file, None).unwrap();
+    assert_eq!(digest, Digest::of_bytes(&bytes));
+    assert_eq!(fs::read(store.object_path(&digest)).unwrap(), bytes);
+    assert_eq!(store.payload_state(&digest), PayloadState::Present);
+    // The same bytes from memory are the same object, left as it is.
+    assert_eq!(store.publish_object(&bytes).unwrap(), digest);
+
+    // A file whose bytes are not the digest it is published under is refused, and nothing is
+    // left under that digest or in the temporary directory.
+    let claimed = Digest::of_bytes(b"something else");
+    let error = store.publish_file(&file, Some(&claimed)).unwrap_err();
+    assert!(error.to_string().contains("is altered"), "{error}");
+    assert_eq!(store.payload_state(&claimed), PayloadState::Missing);
+    let leftovers: Vec<_> = fs::read_dir(dir.join("project/objects/tmp"))
+        .map(|d| d.flatten().collect())
+        .unwrap_or_default();
+    assert!(leftovers.is_empty(), "{leftovers:?}");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn an_object_copy_is_hashed_as_it_is_made_and_an_altered_object_is_not_copied() {
+    let dir = scratch("copy-object");
+    let store = init(&dir.join("project"));
+    let bytes = patterned(2 * mantra_project::identity::COPY_BUFFER_BYTES + 3);
+    let digest = store.publish_object(&bytes).unwrap();
+    let target = dir.join("out/copy.bin");
+    store.copy_object_to(&digest, &target).unwrap();
+    assert_eq!(fs::read(&target).unwrap(), bytes);
+
+    let object = store.object_path(&digest);
+    set_writable(&object, true);
+    let mut altered = bytes.clone();
+    altered[mantra_project::identity::COPY_BUFFER_BYTES + 1] ^= 1;
+    fs::write(&object, &altered).unwrap();
+    // Streaming verification sees the one changed byte past the first buffer.
+    assert!(matches!(
+        store.payload_state(&digest),
+        PayloadState::Altered { .. }
+    ));
+    let again = dir.join("out/again.bin");
+    let error = store.copy_object_to(&digest, &again).unwrap_err();
+    assert!(error.to_string().contains("altered"), "{error}");
+    assert!(!again.exists());
+    fs::remove_file(&object).unwrap();
+    let error = store.copy_object_to(&digest, &again).unwrap_err();
+    assert!(error.to_string().contains("missing"), "{error}");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_data_file_registers_the_artifact_its_bytes_register() {
+    let dir = scratch("data-file");
+    let store = init(&dir.join("project"));
+    let csv = root().join("fixtures/one_compartment_oral.csv");
+    let from_file =
+        register_data_file(&store, &csv, DataKind::SourceCsv, None, &recorder()).unwrap();
+    let from_bytes = register_data(
+        &store,
+        &fs::read(&csv).unwrap(),
+        DataKind::SourceCsv,
+        None,
+        &recorder(),
+    )
+    .unwrap();
+    assert_eq!(from_file, from_bytes);
+    let events = root().join(EVENTS_INPUT);
+    let canonical = register_data_file(
+        &store,
+        &events,
+        DataKind::CanonicalEvents,
+        None,
+        &recorder(),
+    )
+    .unwrap();
+    assert_eq!(
+        canonical,
+        register_data(
+            &store,
+            &events_bytes(),
+            DataKind::CanonicalEvents,
+            None,
+            &recorder()
+        )
+        .unwrap()
+    );
+    assert!(canonical.events.is_some());
+    let _ = fs::remove_dir_all(&dir);
 }

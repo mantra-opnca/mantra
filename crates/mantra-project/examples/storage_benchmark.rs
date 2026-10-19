@@ -187,6 +187,7 @@ fn main() {
             run_id: Some(run.run_id.clone()),
             reused_from: None,
             failure: None,
+            external: None,
         };
         store.record_attempt(&attempt).expect("record the attempt");
         println!(

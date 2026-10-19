@@ -26,6 +26,7 @@ fn request() -> JobRequest {
             hostname: "h".into(),
         },
         project: None,
+        external: None,
     }
 }
 

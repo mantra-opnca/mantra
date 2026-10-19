@@ -107,11 +107,39 @@ pub struct NewStep<'a> {
     /// The runtime policy the command resolves from `analysis.arguments`.
     pub runtime_policy: Vec<u8>,
     pub external: Option<ExternalStep>,
+    /// The directory the step is created in, in place of the project's `steps/`: an external
+    /// project manager's own folder.
+    pub parent: Option<PathBuf>,
+    /// How a copy finds the project. `None` is the path from the step's `source/` to the
+    /// project, relative, so a sibling copy resolves wherever the two directories sit.
+    pub resolver: Option<Resolver>,
 }
 
-/// Creates `steps/<name>/{source,output}` with the descriptor, the model's bytes, the analysis
-/// request, its request documents, the resolved policy and a launcher. The resolver is relative
-/// (`../../..`): a copy made as a sibling under `steps/` still resolves.
+/// The relative path from directory `from` to directory `to`, both absolute and canonical.
+fn relative_path(from: &Path, to: &Path) -> Option<String> {
+    let from: Vec<_> = from.components().collect();
+    let to: Vec<_> = to.components().collect();
+    if from.first() != to.first() {
+        return None;
+    }
+    let common = from.iter().zip(&to).take_while(|(a, b)| a == b).count();
+    let mut parts: Vec<String> = vec!["..".to_string(); from.len() - common];
+    parts.extend(
+        to[common..]
+            .iter()
+            .map(|c| c.as_os_str().to_string_lossy().into_owned()),
+    );
+    Some(if parts.is_empty() {
+        ".".to_string()
+    } else {
+        parts.join("/")
+    })
+}
+
+/// Creates `steps/<name>/{source,output}` (or `<parent>/<name>/...`) with the descriptor, the
+/// model's bytes, the analysis request, its request documents, the resolved policy and a
+/// launcher. The resolver is relative by default (`../../..` under `steps/`): a copy made as a
+/// sibling still resolves.
 pub fn create_step(store: &Store, step: &NewStep<'_>) -> Result<PathBuf> {
     if step.name.is_empty() || step.name.contains('/') || step.name.contains("..") {
         return Err(StoreError::Invalid(format!(
@@ -120,7 +148,17 @@ pub fn create_step(store: &Store, step: &NewStep<'_>) -> Result<PathBuf> {
         )));
     }
     step.analysis.validate().map_err(StoreError::Invalid)?;
-    let dir = store.root().join(crate::layout::STEPS_DIR).join(&step.name);
+    if matches!(step.resolver, Some(Resolver::Configured { .. })) {
+        return Err(StoreError::Invalid(
+            "a configured resolver is read by no version yet; use a relative or env resolver"
+                .into(),
+        ));
+    }
+    let dir = step
+        .parent
+        .clone()
+        .unwrap_or_else(|| store.root().join(crate::layout::STEPS_DIR))
+        .join(&step.name);
     if dir.exists() {
         return Err(StoreError::Invalid(format!(
             "step {} exists; a copy is made by copying it, not by `new-step`",
@@ -162,8 +200,25 @@ pub fn create_step(store: &Store, step: &NewStep<'_>) -> Result<PathBuf> {
             project_id: store.project().project_id.clone(),
             name: store.project().name.clone(),
         },
-        resolver: Resolver::Relative {
-            path: "../../..".into(),
+        resolver: match &step.resolver {
+            Some(resolver) => resolver.clone(),
+            None => {
+                let canonical = |path: &Path| {
+                    fs::canonicalize(path).map_err(|e| StoreError::Io {
+                        path: path.to_path_buf(),
+                        error: e,
+                    })
+                };
+                let path = relative_path(&canonical(&source)?, &canonical(store.root())?)
+                    .ok_or_else(|| {
+                        StoreError::Invalid(format!(
+                            "{} and the project {} share no root a relative locator can name; use an env resolver",
+                            source.display(),
+                            store.root().display()
+                        ))
+                    })?;
+                Resolver::Relative { path }
+            }
         },
         origin: StepOrigin {
             revision_id: step.revision.revision_id.clone(),

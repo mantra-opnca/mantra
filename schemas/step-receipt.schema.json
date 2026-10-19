@@ -1,5 +1,36 @@
 {
   "$defs": {
+    "ExternalIds": {
+      "additionalProperties": false,
+      "description": "An external project manager's own identifiers for a piece of work (Scinteco's improve,\nPirana, a workflow engine), kept namespaced beside MANTRA's and never used as identity.",
+      "properties": {
+        "job_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "manager": {
+          "type": "string"
+        },
+        "project_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "step_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "manager"
+      ],
+      "type": "object"
+    },
     "StepInputDisposition": {
       "description": "What a submission found the step's inputs to be.",
       "oneOf": [
@@ -29,6 +60,17 @@
     },
     "disposition": {
       "$ref": "#/$defs/StepInputDisposition"
+    },
+    "external": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ExternalIds"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The ids the submitting manager gave this submission."
     },
     "job_dir": {
       "description": "The job directory the attempt ran in.",

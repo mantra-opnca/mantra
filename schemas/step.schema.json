@@ -1,9 +1,15 @@
 {
   "$defs": {
-    "ExternalStep": {
+    "ExternalIds": {
       "additionalProperties": false,
-      "description": "The manager's own identifiers, kept namespaced beside MANTRA's.",
+      "description": "An external project manager's own identifiers for a piece of work (Scinteco's improve,\nPirana, a workflow engine), kept namespaced beside MANTRA's and never used as identity.",
       "properties": {
+        "job_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "manager": {
           "type": "string"
         },
@@ -124,7 +130,7 @@
         "external": {
           "anyOf": [
             {
-              "$ref": "#/$defs/ExternalStep"
+              "$ref": "#/$defs/ExternalIds"
             },
             {
               "type": "null"

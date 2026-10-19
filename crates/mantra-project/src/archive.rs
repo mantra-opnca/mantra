@@ -118,8 +118,13 @@ fn copy_file(from: &Path, to: &Path) -> Result<()> {
     if let Some(parent) = to.parent() {
         fs::create_dir_all(parent).map_err(|e| io(parent, e))?;
     }
-    let bytes = fs::read(from).map_err(|e| io(from, e))?;
-    fs::write(to, bytes).map_err(|e| io(to, e))
+    // A plain copy a buffer at a time: never a clone of the file, which a filesystem may make
+    // for `fs::copy` and which would make the archive share blocks with the store.
+    let source = fs::File::open(from).map_err(|e| io(from, e))?;
+    fs::File::create(to)
+        .and_then(|target| Digest::copy_hashing(source, target))
+        .map_err(|e| io(to, e))?;
+    Ok(())
 }
 
 /// Writes the archive at `target` (which must not exist): staging directory, then one rename.
@@ -280,7 +285,7 @@ pub fn export_archive(
             match &payload.disposition {
                 PayloadDisposition::Included => {
                     let relative = Path::new(OBJECTS_DIR).join(payload.digest.object_path());
-                    copy_file(&store.root().join(&relative), &staging.join(&relative))?;
+                    store.copy_object_to(&payload.digest, &staging.join(&relative))?;
                 }
                 PayloadDisposition::Withheld { reason } => {
                     write_marker(
@@ -372,15 +377,16 @@ pub fn import_archive(archive: &Path, into: &Path) -> Result<(Store, StoreVerifi
         match &payload.disposition {
             PayloadDisposition::Included => {
                 let path = archive.join(OBJECTS_DIR).join(payload.digest.object_path());
-                let bytes = fs::read(&path).map_err(|e| io(&path, e))?;
-                let actual = Digest::of_bytes(&bytes);
+                let actual = fs::File::open(&path)
+                    .and_then(Digest::of_reader)
+                    .map_err(|e| io(&path, e))?;
                 if actual != payload.digest {
                     return Err(StoreError::Invalid(format!(
                         "archive payload {} is altered: its bytes hash to {}",
                         payload.digest, actual.hex
                     )));
                 }
-                store.publish_object(&bytes)?;
+                store.publish_file(&path, Some(&payload.digest))?;
             }
             PayloadDisposition::Withheld { reason } => {
                 if store.payload_state(&payload.digest) != PayloadState::Present {
