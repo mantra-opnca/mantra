@@ -1039,3 +1039,585 @@ fn rename_refuses_an_undeclared_or_taken_id_and_leaves_labels_alone() {
         "{message}"
     );
 }
+
+// ---- the branches the fixtures do not reach -----------------------------------------------------
+
+#[test]
+fn a_json_patch_moves_copies_tests_and_names_what_it_cannot_do() {
+    let patch = |ops: Value| TransformOperation::JsonPatch {
+        patch: ops.as_array().unwrap().clone(),
+    };
+    let out = edit(
+        &oral(),
+        &[patch(json!([
+            {"op": "copy", "from": "/scientific_model/parameters/0", "path": "/scientific_model/parameters/-"},
+            {"op": "replace", "path": "/scientific_model/parameters/5/id", "value": "CL2"},
+            {"op": "move", "from": "/scientific_model/parameters/5", "path": "/scientific_model/parameters/0"},
+            {"op": "test", "path": "/scientific_model/parameters/0/id", "value": "CL2"},
+            {"op": "add", "path": "/extensions/note", "value": "x"},
+            {"op": "remove", "path": "/extensions/note"}
+        ]))],
+    );
+    let doc: Value = serde_json::from_slice(&out.bytes).unwrap();
+    assert_eq!(doc["scientific_model"]["parameters"][0]["id"], json!("CL2"));
+    assert_eq!(doc["scientific_model"]["parameters"][1]["id"], json!("CL"));
+    for (ops, message) in [
+        (json!([]), "the patch is empty"),
+        (json!([{"op": "add", "value": 1}]), "has no path"),
+        (
+            json!([{"op": "add", "path": "/extensions/x"}]),
+            "has no value",
+        ),
+        (
+            json!([{"op": "move", "path": "/extensions/x"}]),
+            "has no from",
+        ),
+        (
+            json!([{"op": "copy", "from": "/nothing", "path": "/extensions/x"}]),
+            "nothing at from",
+        ),
+        (
+            json!([{"op": "test", "path": "/schema_version", "value": "no"}]),
+            "test at `/schema_version` failed",
+        ),
+        (
+            json!([{"op": "teleport", "path": "/x"}]),
+            "unknown op `teleport`",
+        ),
+        (
+            json!([{"op": "add", "path": "/scientific_model/parameters/9", "value": 1}]),
+            "index 9 is out of range",
+        ),
+        (
+            json!([{"op": "add", "path": "/scientific_model/parameters/x", "value": 1}]),
+            "`x` is not an index",
+        ),
+        (
+            json!([{"op": "remove", "path": "/scientific_model/parameters/9"}]),
+            "index 9 is out of range",
+        ),
+        (
+            json!([{"op": "remove", "path": "/scientific_model/parameters/x"}]),
+            "`x` is not an index",
+        ),
+        (
+            json!([{"op": "add", "path": "/schema_version/x", "value": 1}]),
+            "the parent is a scalar",
+        ),
+        (
+            json!([{"op": "remove", "path": "/schema_version/x"}]),
+            "the parent is a scalar",
+        ),
+        (
+            json!([{"op": "add", "path": "/schema_version/x/y", "value": 1}]),
+            "is inside a scalar",
+        ),
+        (
+            json!([{"op": "add", "path": "/scientific_model/parameters/9/id", "value": 1}]),
+            "index 9 is out of range",
+        ),
+        (
+            json!([{"op": "add", "path": "/nothing/x", "value": 1}]),
+            "no member `nothing`",
+        ),
+        (
+            json!([{"op": "add", "path": "no-slash", "value": 1}]),
+            "is not a JSON pointer",
+        ),
+    ] {
+        let message_found = refused(&oral(), &[patch(ops.clone())]);
+        assert!(message_found.contains(message), "{ops}: {message_found}");
+    }
+}
+
+#[test]
+fn add_peripheral_reaches_a_mammillary_and_an_intravenous_component_and_refuses_the_rest() {
+    let q = param("Q2", 1.0, "L/h");
+    let v = param("V3", 10.0, "L");
+    let two = fixture("fixtures/mammillary_two_compartment.model.json");
+    let out = edit(
+        &two,
+        &[TransformOperation::AddPeripheral {
+            clearance: q.clone(),
+            volume: v.clone(),
+        }],
+    );
+    let doc: Value = serde_json::from_slice(&out.bytes).unwrap();
+    assert_eq!(
+        doc["scientific_model"]["components"][0]["peripherals"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+    assert!(out.compiles, "{:?}", out.compile_error);
+    let iv = fixture("validation/basic/fixtures/simple_covariate.model.json");
+    let out = edit(
+        &iv,
+        &[TransformOperation::AddPeripheral {
+            clearance: q.clone(),
+            volume: v.clone(),
+        }],
+    );
+    let doc: Value = serde_json::from_slice(&out.bytes).unwrap();
+    assert_eq!(
+        doc["scientific_model"]["components"][0]["dosing"],
+        json!({"mode": "direct", "route": "iv_bolus"})
+    );
+    assert!(out.compiles, "{:?}", out.compile_error);
+    let mut routes = load(&oral());
+    let component = &mut routes["scientific_model"]["components"][0];
+    component.as_object_mut().unwrap().remove("administration");
+    component.as_object_mut().unwrap().remove("absorption_rate");
+    component["routes"] = json!({"iv": {}});
+    let bytes = serde_json::to_vec(&routes).unwrap();
+    assert!(refused(
+        &bytes,
+        &[TransformOperation::AddPeripheral {
+            clearance: q.clone(),
+            volume: v.clone()
+        }]
+    )
+    .contains("does not carry"));
+    let mut extra = load(&oral());
+    extra["scientific_model"]["components"][0]["initial_state"] =
+        json!({"Central": {"source": "literal", "value": 1.0}});
+    let bytes = serde_json::to_vec(&extra).unwrap();
+    assert!(refused(
+        &bytes,
+        &[TransformOperation::AddPeripheral {
+            clearance: q.clone(),
+            volume: v.clone()
+        }]
+    )
+    .contains("does not carry"));
+    let mut two_components = load(&oral());
+    let first = two_components["scientific_model"]["components"][0].clone();
+    two_components["scientific_model"]["components"]
+        .as_array_mut()
+        .unwrap()
+        .push(first);
+    let bytes = serde_json::to_vec(&two_components).unwrap();
+    assert!(refused(
+        &bytes,
+        &[TransformOperation::AddPeripheral {
+            clearance: q.clone(),
+            volume: v.clone()
+        }]
+    )
+    .contains("exactly one"));
+    let generic = fixture("fixtures/one_compartment_iv_bolus_michaelis_menten.model.json");
+    assert!(refused(
+        &generic,
+        &[TransformOperation::AddPeripheral {
+            clearance: q,
+            volume: v
+        }]
+    )
+    .contains("generic_ode"));
+}
+
+#[test]
+fn covariate_effects_come_in_three_forms_and_wrap_a_plain_expression() {
+    let coefficient = |id: &str| param(id, 0.1, "1");
+    for (form, word) in [
+        (CovariateForm::Linear, "add"),
+        (CovariateForm::Exponential, "exp"),
+        (CovariateForm::Power, "pow"),
+    ] {
+        let out = edit(
+            &oral(),
+            &[TransformOperation::AddCovariateEffect {
+                individual_parameter: "V_i".into(),
+                covariate: "WT".into(),
+                form,
+                reference: 70.0,
+                coefficient: coefficient("B"),
+            }],
+        );
+        let doc: Value = serde_json::from_slice(&out.bytes).unwrap();
+        let expression = &doc["scientific_model"]["individual_parameters"][1]["expression"];
+        assert_eq!(expression["op"], json!("multiply"));
+        assert_eq!(
+            expression["args"].as_array().unwrap().last().unwrap()["op"],
+            json!(word),
+            "{form:?}"
+        );
+        assert!(out.compiles, "{form:?}: {:?}", out.compile_error);
+    }
+    assert!(refused(
+        &oral(),
+        &[TransformOperation::AddCovariateEffect {
+            individual_parameter: "V_i".into(),
+            covariate: "WT".into(),
+            form: CovariateForm::Power,
+            reference: 0.0,
+            coefficient: coefficient("B"),
+        }]
+    )
+    .contains("divides by its reference"));
+    assert!(refused(
+        &oral(),
+        &[TransformOperation::AddCovariateEffect {
+            individual_parameter: "Q_i".into(),
+            covariate: "WT".into(),
+            form: CovariateForm::Linear,
+            reference: 1.0,
+            coefficient: coefficient("B"),
+        }]
+    )
+    .contains("no individual parameter `Q_i`"));
+}
+
+#[test]
+fn random_effects_reach_the_factored_and_structured_blocks_and_their_refusals() {
+    // A factored block drops its last effect exactly, and refuses one that is not last.
+    let factored =
+        fixture("validation/positive_definiteness/fixtures/near_singular_omega.factor.model.json");
+    let doc = load(&factored);
+    let block = doc["scientific_model"]["random_effects"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|b| b.get("covariance_cholesky").is_some())
+        .unwrap();
+    let effects: Vec<String> = serde_json::from_value(block["effects"].clone()).unwrap();
+    let last = effects.last().unwrap().clone();
+    let first = effects.first().unwrap().clone();
+    if effects.len() > 1 {
+        assert!(refused(
+            &factored,
+            &[TransformOperation::RemoveRandomEffect { effect: first }]
+        )
+        .contains("not its last"));
+    }
+    let out = edit(
+        &factored,
+        &[TransformOperation::RemoveRandomEffect { effect: last }],
+    );
+    let after: Value = serde_json::from_slice(&out.bytes).unwrap();
+    let block_after = after["scientific_model"]["random_effects"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|b| b.get("covariance_cholesky").is_some());
+    if let Some(block_after) = block_after {
+        assert_eq!(
+            block_after["covariance_cholesky"].as_array().unwrap().len(),
+            effects.len() - 1
+        );
+    }
+    // A block-diagonal structure gains a singleton group and loses an emptied one.
+    let structured =
+        fixture("validation/model_composition/fixtures/chain_three_monolith.model.json");
+    let doc = load(&structured);
+    let (index, block) = doc["scientific_model"]["random_effects"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .enumerate()
+        .find(|(_, b)| b.get("structure").is_some())
+        .unwrap();
+    let groups_before = block["structure"]["blocks"].as_array().unwrap().len();
+    let block_id = block["id"].as_str().unwrap().to_string();
+    let out = edit(
+        &structured,
+        &[TransformOperation::AddRandomEffect {
+            effect: "ETA_NEW".into(),
+            block: block_id,
+            variance: 0.1,
+        }],
+    );
+    let after: Value = serde_json::from_slice(&out.bytes).unwrap();
+    let groups = after["scientific_model"]["random_effects"][index]["structure"]["blocks"]
+        .as_array()
+        .unwrap();
+    assert_eq!(groups.len(), groups_before + 1);
+    assert_eq!(groups.last().unwrap(), &json!(["ETA_NEW"]));
+    let out = edit(
+        &out.bytes,
+        &[TransformOperation::RemoveRandomEffect {
+            effect: "ETA_NEW".into(),
+        }],
+    );
+    let after: Value = serde_json::from_slice(&out.bytes).unwrap();
+    assert_eq!(
+        after["scientific_model"]["random_effects"][index]["structure"]["blocks"]
+            .as_array()
+            .unwrap()
+            .len(),
+        groups_before
+    );
+    // A lumped-IOV group eta is refused by name.
+    let lumped = fixture("fixtures/one_compartment_oral_iov_lumped.model.json");
+    let doc = load(&lumped);
+    let eta = doc["scientific_model"]["iov_lumped"][0]["group_etas"][0]
+        .as_str()
+        .unwrap()
+        .to_string();
+    assert!(refused(
+        &lumped,
+        &[TransformOperation::RemoveRandomEffect { effect: eta }]
+    )
+    .contains("iov_lumped"));
+    // A block whose covariance and effects disagree is refused rather than grown.
+    let mut broken = load(&oral());
+    broken["scientific_model"]["random_effects"][0]["covariance"] =
+        json!([[0.09, 0.0], [0.0, 0.09]]);
+    let bytes = serde_json::to_vec(&broken).unwrap();
+    assert!(refused(
+        &bytes,
+        &[TransformOperation::AddRandomEffect {
+            effect: "ETA_F".into(),
+            block: "IIV".into(),
+            variance: 0.1
+        }]
+    )
+    .contains("covariance of order 2"));
+    let mut broken = load(&oral());
+    broken["scientific_model"]["random_effects"][0]["covariance_cholesky"] = json!([[0.3]]);
+    let bytes = serde_json::to_vec(&broken).unwrap();
+    assert!(refused(
+        &bytes,
+        &[TransformOperation::AddRandomEffect {
+            effect: "ETA_F".into(),
+            block: "IIV".into(),
+            variance: 0.1
+        }]
+    )
+    .contains("Cholesky factor of order 1"));
+}
+
+#[test]
+fn every_dose_value_slot_is_reachable() {
+    use mantra_types::SemanticId;
+    let ops: Vec<TransformOperation> = [
+        DoseSlot::Amount,
+        DoseSlot::Rate,
+        DoseSlot::Duration,
+        DoseSlot::Lag,
+        DoseSlot::Bioavailability,
+    ]
+    .into_iter()
+    .map(|slot| TransformOperation::SetDoseValue {
+        slot,
+        source: DoseValueSource::Individual {
+            id: SemanticId("Ka_i".into()),
+        },
+    })
+    .collect();
+    let out = edit(&oral(), &ops);
+    let doc: Value = serde_json::from_slice(&out.bytes).unwrap();
+    assert_eq!(
+        doc["scientific_model"]["dose_values"]
+            .as_object()
+            .unwrap()
+            .len(),
+        5
+    );
+    let out = edit(
+        &oral(),
+        &[TransformOperation::SetDoseValue {
+            slot: DoseSlot::Lag,
+            source: DoseValueSource::Literal { value: 0.5 },
+        }],
+    );
+    let doc: Value = serde_json::from_slice(&out.bytes).unwrap();
+    assert_eq!(
+        doc["scientific_model"]["dose_values"]["lag"],
+        json!({"source": "literal", "value": 0.5})
+    );
+}
+
+#[test]
+fn set_residual_error_reaches_its_refusals() {
+    assert!(refused(
+        &oral(),
+        &[TransformOperation::SetResidualError {
+            endpoint: "DVX".into(),
+            likelihood: json!({"kind": "additive_normal", "sigma_add": "SIGMA_ADD"}),
+            new_parameters: vec![],
+        }]
+    )
+    .contains("DVX"));
+    assert!(refused(
+        &oral(),
+        &[TransformOperation::SetResidualError {
+            endpoint: "DV".into(),
+            likelihood: json!({"kind": "poisson"}),
+            new_parameters: vec![],
+        }]
+    )
+    .contains("poisson"));
+    assert!(refused(
+        &oral(),
+        &[TransformOperation::SetCovariance {
+            row: "ETA_CL".into(),
+            column: "ETA_Q".into(),
+            value: 0.0
+        }]
+    )
+    .contains("ETA_Q"));
+    let factored =
+        fixture("validation/positive_definiteness/fixtures/near_singular_omega.factor.model.json");
+    let doc = load(&factored);
+    let block = doc["scientific_model"]["random_effects"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|b| b.get("covariance_cholesky").is_some())
+        .unwrap();
+    let effect = block["effects"][0].as_str().unwrap().to_string();
+    assert!(refused(
+        &factored,
+        &[TransformOperation::SetCovariance {
+            row: effect.clone(),
+            column: effect,
+            value: 0.5
+        }]
+    )
+    .contains("not in the matrix"));
+}
+
+#[test]
+fn every_fixture_renders_and_the_optional_sections_show() {
+    let mut rendered = 0;
+    for file in model_files() {
+        let bytes = std::fs::read(&file).unwrap();
+        let Ok(document) = crate::package_document(&bytes, Gate::Load) else {
+            continue;
+        };
+        let package: mantra_model::ModelPackage = serde_json::from_value(document).unwrap();
+        let text = crate::render::render(&package);
+        assert!(
+            text.starts_with(&format!("model {} (", package.scientific_model.id.0)),
+            "{}",
+            file.display()
+        );
+        assert_eq!(text, crate::render::render(&package), "{}", file.display());
+        let described = crate::render::describe(&package);
+        assert_eq!(
+            described["package"]["scientific_model"]["id"],
+            json!(package.scientific_model.id.0)
+        );
+        rendered += 1;
+    }
+    assert!(rendered >= 120);
+    let same = fixture("fixtures/one_compartment_oral_iov_same.model.json");
+    let package = mantra_model::load_model_package(&same).unwrap().package;
+    let text = crate::render::render(&package);
+    assert!(
+        text.contains("    same: ") && text.contains("(subject)"),
+        "{text}"
+    );
+    let occasion = fixture("fixtures/one_compartment_oral_iov_formulation.model.json");
+    let package = mantra_model::load_model_package(&occasion).unwrap().package;
+    assert!(crate::render::render(&package).contains("(occasion)"));
+    let lumped = fixture("fixtures/one_compartment_oral_iov_lumped_and_occasion_block.model.json");
+    let package = mantra_model::load_model_package(&lumped).unwrap().package;
+    let text = crate::render::render(&package);
+    assert!(text.contains("\niov_lumped\n"), "{text}");
+    let five = fixture("fixtures/mammillary_five_compartment.model.json");
+    let package = mantra_model::load_model_package(&five).unwrap().package;
+    let text = crate::render::render(&package);
+    assert!(
+        text.contains("\nnotices (") && text.contains("inferred_matrix_exponential_backend"),
+        "{text}"
+    );
+    let structured =
+        fixture("validation/model_composition/fixtures/chain_three_monolith.model.json");
+    let package = mantra_model::load_model_package(&structured)
+        .unwrap()
+        .package;
+    let text = crate::render::render(&package);
+    assert!(text.contains("    structure: "), "{text}");
+    // A package that does not compile says why, with no hash.
+    let skeleton: mantra_model::ModelPackage = serde_json::from_value(json!({
+        "schema_version": mantra_model::MODEL_PACKAGE_SCHEMA,
+        "scientific_model": {"id": "empty", "parameters": [], "random_effects": [], "individual_parameters": [], "components": [], "endpoints": []},
+        "data_bindings": [], "capability_requirements": [], "extensions": {}
+    })).unwrap();
+    let text = crate::render::render(&skeleton);
+    assert!(
+        text.contains("compiles: no") && !text.contains("semantic hash"),
+        "{text}"
+    );
+    let described = crate::render::describe(&skeleton);
+    assert_eq!(described["compiles"], json!(false));
+    assert_eq!(described["semantic_hash"], Value::Null);
+}
+
+#[test]
+fn the_text_form_reads_scalar_lists_and_names_a_bad_scalar() {
+    use crate::expression_text::{parse_value, Declarations};
+    let d = Declarations::default();
+    let value = parse_value("linear_algebra(function=solve, n=2, matrix=[1.0, 2.0, 3.0, 4.0], vector=[1.0, -1.0], index=0)", &d).unwrap();
+    assert_eq!(value["vector"][1], json!({"op": "constant", "value": -1.0}));
+    let value = parse_value("constant(3.0)", &d).unwrap();
+    assert_eq!(value, json!({"op": "constant", "value": 3.0}));
+    let err = parse_value("summary(+)", &d).unwrap_err();
+    assert!(
+        err.message
+            .contains("expected a number, a word, a string or a list"),
+        "{err}"
+    );
+    let err = parse_value("fixed(\"a b\")", &d).unwrap();
+    assert_eq!(err["id"], json!("a b"));
+    assert_eq!(
+        crate::expression_text::print_value(&json!({"op": "fixed", "id": "a b"}), &d),
+        "fixed(\"a b\")"
+    );
+    assert_eq!(
+        crate::expression_text::print_value(&json!({"op": "teleport", "x": 1}), &d),
+        "{\"op\":\"teleport\",\"x\":1}"
+    );
+    let err = parse_value("exp(", &d).unwrap_err();
+    assert!(err.message.contains("expected an expression"), "{err}");
+    let err = parse_value("1e", &d).unwrap_err();
+    assert!(
+        err.column == 1 || err.message.contains("unexpected"),
+        "{err}"
+    );
+    let err = parse_value("\"a\\", &d).unwrap_err();
+    assert!(err.message.contains("unterminated"), "{err}");
+}
+
+#[test]
+fn rename_classes_have_words_and_a_dangling_result_is_refused() {
+    for class in [
+        IdClass::Parameter,
+        IdClass::RandomEffect,
+        IdClass::Individual,
+        IdClass::Block,
+        IdClass::State,
+        IdClass::Component,
+        IdClass::Endpoint,
+        IdClass::Covariate,
+    ] {
+        assert!(!class.word().is_empty());
+    }
+    assert!(refused(
+        &oral(),
+        &[TransformOperation::Rename {
+            class: IdClass::State,
+            from: "Central".into(),
+            to: "C".into()
+        }]
+    )
+    .contains("declares no state"));
+    let generic = fixture("fixtures/one_compartment_iv_bolus_michaelis_menten.model.json");
+    let out = edit(
+        &generic,
+        &[TransformOperation::Rename {
+            class: IdClass::State,
+            from: "Central".into(),
+            to: "Amount".into(),
+        }],
+    );
+    assert!(out.compiles, "{:?}", out.compile_error);
+    let doc: Value = serde_json::from_slice(&out.bytes).unwrap();
+    assert_eq!(
+        doc["scientific_model"]["endpoints"][0]["prediction"]["compartment"]["id"],
+        json!("Amount")
+    );
+}

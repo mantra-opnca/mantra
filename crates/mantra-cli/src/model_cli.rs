@@ -195,7 +195,8 @@ pub enum ModelCommand {
         states: Vec<String>,
         #[arg(long = "derivative", value_name = "STATE=TEXT")]
         derivatives: Vec<String>,
-        /// `direct`, `direct:STATE`, or `transit:KEY=VALUE,...`.
+        /// `direct`, `direct:STATE` (a `generic_ode`), `direct:route=iv_bolus` (a mammillary
+        /// component), or `MODE:KEY=VALUE,...` in general.
         #[arg(long)]
         dosing: Option<String>,
         /// The component as JSON or `@FILE`; `--set` and the others apply on top of it.
@@ -465,7 +466,11 @@ fn parse_setting(text: &str) -> Result<(String, Value)> {
 fn parse_dosing(text: &str) -> Result<Value> {
     Ok(match text.split_once(':') {
         None => json!({ "mode": text }),
-        Some(("direct", state)) => json!({ "mode": "direct", "dose_compartment": state }),
+        // `direct:STATE` names a `generic_ode`'s dose compartment; `direct:route=iv_bolus` is
+        // the keyed form a `mammillary_linear` takes.
+        Some(("direct", state)) if !state.contains('=') => {
+            json!({ "mode": "direct", "dose_compartment": state })
+        }
         Some((mode, rest)) => {
             let mut object = serde_json::Map::new();
             object.insert("mode".into(), json!(mode));

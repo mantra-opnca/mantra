@@ -86,7 +86,8 @@ mantra model rename MODEL --class C FROM TO
 ```
 
 A domain is `positive`, `real`, `nonnegative`, `bounded:L,U`, `greater-than:L` or `less-than:U`.
-A prediction is `central_concentration`, `compartment=ID` or `output=ID`. A `--set` value is a
+A prediction is `central_concentration`, `compartment=ID` or `output=ID`. A `--dosing` is `direct`, `direct:STATE` (a `generic_ode`),
+`direct:route=iv_bolus` (a mammillary component) or `MODE:KEY=VALUE,...`. A `--set` value is a
 word, a number, or a JSON literal (`--set 'peripherals=[{"clearance":"Q_i","volume":"V2_i"}]'`),
 so every field of every kind is reachable; `--json` gives the whole component and the flags apply
 on top. The five normal-family likelihoods are written by kind and `--residual`; any other kind by

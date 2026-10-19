@@ -466,3 +466,412 @@ fn kinds_and_templates_are_listed_and_every_template_compiles() {
         assert_eq!(report["compiles"], true, "{name}");
     }
 }
+
+#[test]
+fn every_flag_form_is_parsed_or_refused_by_name() {
+    let dir = scratch("forms");
+    let m = dir.join("m.json");
+    let m = m.to_str().unwrap();
+    json(&["model", "new", m, "--template", "one_compartment_oral"]);
+    // Domains.
+    for (domain, expected) in [
+        ("real", serde_json::json!("real")),
+        ("nonnegative", serde_json::json!("nonnegative")),
+        (
+            "bounded:0,1",
+            serde_json::json!({"bounded": {"lower": 0.0, "upper": 1.0}}),
+        ),
+        (
+            "greater-than:0.5",
+            serde_json::json!({"greater_than": {"lower": 0.5}}),
+        ),
+        (
+            "less-than:2",
+            serde_json::json!({"less_than": {"upper": 2.0}}),
+        ),
+    ] {
+        let report = edit(&[
+            "model",
+            "add-parameter",
+            m,
+            "X",
+            "0.75",
+            "--unit",
+            "1",
+            "--domain",
+            domain,
+            "--dry-run",
+        ]);
+        assert_eq!(report["operations"][0]["domain"], expected, "{domain}");
+    }
+    for (domain, message) in [
+        ("weird", "not a domain"),
+        ("weird:1", "not a domain"),
+        ("bounded:1", "takes 2 bound(s)"),
+        ("bounded:a,b", "is not a number"),
+    ] {
+        let refused = failure(&[
+            "model",
+            "add-parameter",
+            m,
+            "X",
+            "1",
+            "--unit",
+            "1",
+            "--domain",
+            domain,
+        ]);
+        assert!(refused.contains(message), "{domain}: {refused}");
+    }
+    let report = edit(&[
+        "model",
+        "set-parameter",
+        m,
+        "CL",
+        "--domain",
+        "greater-than:0",
+        "--unit",
+        "mL/h",
+        "--dry-run",
+    ]);
+    assert_eq!(
+        report["operations"][0]["domain"],
+        serde_json::json!({"greater_than": {"lower": 0.0}})
+    );
+    assert_eq!(report["operations"][0]["unit"], "mL/h");
+    // Dose values.
+    let report = edit(&[
+        "model",
+        "set-dose-value",
+        m,
+        "lag",
+        "--source",
+        "literal:0.5",
+        "--dry-run",
+    ]);
+    assert_eq!(
+        report["operations"][0]["source"],
+        serde_json::json!({"source": "literal", "value": 0.5})
+    );
+    edit(&[
+        "model",
+        "set-dose-value",
+        m,
+        "amount",
+        "--source",
+        "individual:V_i",
+    ]);
+    let report = edit(&["model", "set-dose-value", m, "amount", "--source", "event"]);
+    assert_eq!(
+        report["operations"][0]["source"],
+        serde_json::json!({"source": "event"})
+    );
+    assert!(
+        failure(&["model", "set-dose-value", m, "amount", "--source", "event"])
+            .contains("change nothing")
+    );
+    assert!(failure(&[
+        "model",
+        "set-dose-value",
+        m,
+        "amount",
+        "--source",
+        "literal:x"
+    ])
+    .contains("is not a number"));
+    assert!(
+        failure(&["model", "set-dose-value", m, "amount", "--source", "weird"])
+            .contains("not a source")
+    );
+    assert!(
+        failure(&["model", "set-dose-value", m, "weird", "--source", "event"])
+            .contains("invalid value")
+    );
+    assert!(
+        failure(&["model", "rename", m, "--class", "weird", "CL", "CLR"]).contains("invalid value")
+    );
+    // Effects and covariance.
+    edit(&["model", "remove-effect", m, "ETA_KA"]);
+    let report = edit(&["model", "set-covariance", m, "ETA_CL", "ETA_V", "0.02"]);
+    assert_eq!(report["operations"][0]["kind"], "set_covariance");
+    edit(&["model", "remove-individual", m, "Ka_i"]);
+    // Endpoints: prediction forms, a unit, a likelihood from JSON, and the refusals.
+    edit(&["model", "remove-endpoint", m, "DV"]);
+    let report = edit(&[
+        "model",
+        "add-endpoint",
+        m,
+        "DV",
+        "--component",
+        "PK",
+        "--prediction",
+        "central_concentration",
+        "--likelihood-json",
+        r#"{"kind": "proportional_normal", "sigma_prop": "SIGMA_P"}"#,
+        "--unit",
+        "mg/L",
+    ]);
+    assert_eq!(
+        report["operations"][0]["endpoint"]["unit"],
+        serde_json::json!({"symbol": "mg/L"})
+    );
+    assert_eq!(report["compiles"], false);
+    assert!(failure(&[
+        "model",
+        "add-endpoint",
+        m,
+        "DV2",
+        "--component",
+        "PK",
+        "--prediction",
+        "central_concentration"
+    ])
+    .contains("names its likelihood"));
+    assert!(failure(&[
+        "model",
+        "add-endpoint",
+        m,
+        "DV2",
+        "--component",
+        "PK",
+        "--prediction",
+        "weird",
+        "--likelihood",
+        "additive_normal"
+    ])
+    .contains("not a prediction"));
+    assert!(failure(&[
+        "model",
+        "add-endpoint",
+        m,
+        "DV2",
+        "--component",
+        "PK",
+        "--prediction",
+        "compartment=C",
+        "--likelihood",
+        "additive_normal",
+        "--residual",
+        "nope"
+    ])
+    .contains("not KEY=ID"));
+    assert!(failure(&[
+        "model",
+        "add-endpoint",
+        m,
+        "DV2",
+        "--component",
+        "PK",
+        "--prediction",
+        "output=O",
+        "--likelihood",
+        "teleport"
+    ])
+    .contains("grammar accepts"));
+    let report = edit(&[
+        "model",
+        "add-endpoint",
+        m,
+        "DV3",
+        "--component",
+        "PK",
+        "--prediction",
+        "compartment=Central",
+        "--likelihood",
+        "additive_normal",
+        "--residual",
+        "sigma_add=SIGMA_ADD",
+        "--dry-run",
+    ]);
+    assert_eq!(
+        report["operations"][0]["endpoint"]["prediction"],
+        serde_json::json!({"compartment": {"id": "Central"}})
+    );
+    let report = edit(&[
+        "model",
+        "add-endpoint",
+        m,
+        "DV3",
+        "--component",
+        "PK",
+        "--prediction",
+        "output=Cp",
+        "--likelihood",
+        "additive_normal",
+        "--residual",
+        "sigma_add=SIGMA_ADD",
+        "--dry-run",
+    ]);
+    assert_eq!(
+        report["operations"][0]["endpoint"]["prediction"],
+        serde_json::json!({"output": {"id": "Cp"}})
+    );
+    // Components: `--set` value forms, `--dosing` forms and `--json`.
+    let report = edit(&[
+        "model",
+        "add-component",
+        m,
+        "mammillary_linear",
+        "PK",
+        "--set",
+        "central_clearance=CL_i",
+        "--set",
+        "central_volume=V_i",
+        "--set",
+        r#"peripherals=[{"clearance":"CL_i","volume":"V_i"}]"#,
+        "--dosing",
+        "direct:route=iv_bolus",
+        "--dry-run",
+    ]);
+    assert_eq!(
+        report["operations"][0]["component"]["dosing"],
+        serde_json::json!({"mode": "direct", "route": "iv_bolus"})
+    );
+    let report = edit(&[
+        "model",
+        "add-component",
+        m,
+        "generic_ode",
+        "PK",
+        "--state",
+        "Central",
+        "--derivative",
+        "Central=-CL_i / V_i * Central",
+        "--dosing",
+        "transit:target_compartment=Central,rate=CL_i,n=V_i",
+        "--dry-run",
+    ]);
+    assert_eq!(
+        report["operations"][0]["component"]["dosing"]["mode"],
+        "transit"
+    );
+    // A `--set` value is typed by its form, and the grammar judges it: a boolean where a map
+    // is wanted is refused with the kind's fields.
+    let refused = failure(&[
+        "model",
+        "add-component",
+        m,
+        "generic_ode",
+        "PK",
+        "--state",
+        "Central",
+        "--derivative",
+        "Central=-CL_i / V_i * Central",
+        "--dosing",
+        "direct:Central",
+        "--set",
+        "state_units=null",
+        "--set",
+        "initial_state=true",
+    ]);
+    assert!(
+        refused.contains("invalid type: boolean") && refused.contains("may take `initial_state`"),
+        "{refused}"
+    );
+    let json_component = dir.join("component.json");
+    fs::write(&json_component, r#"{"kind": "one_compartment_linear", "id": "PK", "clearance": "CL_i", "volume": "V_i", "administration": "iv_bolus"}"#).unwrap();
+    let at = format!("@{}", json_component.display());
+    let report = edit(&[
+        "model",
+        "add-component",
+        m,
+        "one_compartment_linear",
+        "PK",
+        "--json",
+        &at,
+        "--set",
+        "administration=infusion",
+    ]);
+    assert_eq!(
+        report["operations"][0]["component"]["administration"],
+        "infusion"
+    );
+    assert!(failure(&[
+        "model",
+        "add-component",
+        m,
+        "one_compartment_linear",
+        "PK",
+        "--json",
+        "[1]"
+    ])
+    .contains("not a JSON object"));
+    assert!(failure(&[
+        "model",
+        "add-component",
+        m,
+        "one_compartment_linear",
+        "PK",
+        "--set",
+        "nonsense"
+    ])
+    .contains("not KEY=VALUE"));
+    assert!(failure(&[
+        "model",
+        "add-component",
+        m,
+        "one_compartment_linear",
+        "PK",
+        "--set",
+        "routes={bad"
+    ])
+    .contains("not JSON"));
+    assert!(failure(&[
+        "model",
+        "add-component",
+        m,
+        "generic_ode",
+        "PK",
+        "--state",
+        "Central",
+        "--derivative",
+        "nonsense"
+    ])
+    .contains("not STATE=TEXT"));
+    assert!(failure(&[
+        "model",
+        "add-component",
+        m,
+        "generic_ode",
+        "PK",
+        "--state",
+        "Central",
+        "--state",
+        "Gut",
+        "--derivative",
+        "Central=1.0"
+    ])
+    .contains("has no --derivative"));
+    // `apply` and `patch` from files and their refusals; `new` refusals; a missing file.
+    let patch = dir.join("patch.json");
+    fs::write(
+        &patch,
+        r#"{"op": "replace", "path": "/scientific_model/parameters/0/value", "value": 7.0}"#,
+    )
+    .unwrap();
+    let at = format!("@{}", patch.display());
+    let report = edit(&["model", "patch", m, "--patch", &at, "--dry-run"]);
+    assert_eq!(
+        report["diff"]["changes"][0]["path"],
+        "scientific_model.parameters[id=CL].value"
+    );
+    assert!(failure(&["model", "patch", m, "--patch", "{bad"]).contains("not JSON"));
+    assert!(failure(&["model", "apply", m, "--op", "{bad"]).contains("not JSON"));
+    assert!(failure(&["model", "apply", m, "--op", "@/nonexistent/ops.json"]).contains("read"));
+    assert!(failure(&[
+        "model",
+        "new",
+        dir.join("t.json").to_str().unwrap(),
+        "--template",
+        "nonsense"
+    ])
+    .contains("no template"));
+    assert!(failure(&["model", "show", "/nonexistent/model.json"]).contains("read"));
+    assert!(
+        failure(&["model", "set-expression", m, "CL_i", "--expression", "CL +"]).contains("column")
+    );
+    // `new` without `--id` names the model after the file.
+    let n = dir.join("named.model.json");
+    let report = json(&["model", "new", n.to_str().unwrap()]);
+    assert_eq!(report["scientific_model"], "named");
+}
