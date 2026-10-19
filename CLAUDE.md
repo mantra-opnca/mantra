@@ -327,6 +327,17 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   integral is its source's unit times a time, one `generic_ode` has one time axis, and an input
   port is checked against the unit the events declare for its covariate.
   `validation/model_composition/` is the evidence.
+- Authoring is a command surface over the file, never a second model object (#59,
+  `docs/model-authoring.md`): `mantra model` (and `mantra_model_*()` in R, which pipe) applies
+  `mantra-authoring`'s typed operation vocabulary — the one `mantra project transform` records —
+  to a package under `Gate::Load` (the result must load against the grammar; whether it compiles
+  is reported, never a refusal, so a model is built step by step), rewrites the file and prints the
+  diff. An expression is given as text (`CL * (WT / 70) ^ 0.75 * exp(ETA_CL)`), bare names resolved
+  by the model's declarations and every other node a call with the grammar's own field names; it is
+  parsed at the command boundary into the typed graph and never stored, and `show` prints the graph
+  back, round trip exact over every fixture. A component kind's slots come from the grammar's schema
+  (`kinds`, the refusal naming every field, `--scaffold`), `new --template` starts from a compiling
+  package, and `rename` classifies every string position or refuses by name.
 - Lua model-structure macros (#19) and arbitrary user-supplied code remain explicit
   unsupported cases. Do not add partial shortcuts: implement the full capability and
   derivative contract or preserve the rejection.

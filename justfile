@@ -1082,6 +1082,9 @@ validation-serial:
     python3 validation/scripts/project_example_inputs.py .
     python3 validation/scripts/project_example.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_project_example.py .
+    # The `mantra model` surface (issue #59): four committed fixtures rebuilt from nothing by
+    # command, each held to the committed semantic hash and its printed expressions re-parsed.
+    python3 validation/scripts/model_authoring.py .
     python3 validation/scripts/render_all.py .
     python3 validation/scripts/check_evidence_tiers.py .
     python3 validation/scripts/evidence_age.py . --record-validation

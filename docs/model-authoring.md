@@ -1,0 +1,231 @@
+# Model authoring: `mantra model`
+
+Issue #59. A model package (`mantra.model-package/v1alpha5`, [`model-ir.md`](model-ir.md)) is a
+typed JSON graph, and that graph is the model: portable, hashed, executed. Writing it by hand is
+slow — an expression is a tree of `{"op": ...}` objects, every structural slot wants an individual
+parameter, and nothing tells you what a component kind needs. `mantra model` is the command surface
+over that file, and the R package has the same functions (`mantra_model_add_parameter(...)`, one
+per leaf, which pipe). Nothing new "is" the model: a command rewrites the package, an expression
+written as text is parsed into the graph at the command boundary and never stored, and `show`
+prints the graph back as text.
+
+## One vocabulary, two entry points
+
+Every edit is a typed operation of `crates/mantra-authoring`'s `TransformOperation` — the same
+closed vocabulary `mantra project transform` records as a revision's derivation
+([`project-contract.md`](project-contract.md) section 15). `apply_operations(bytes, operations,
+gate)` applies a list to a complete package and returns the package, a structural diff, and the
+compile status; the two entry points differ only in the gate:
+
+- `Gate::Compile` (`project transform`): the result must load and compile, or the whole list is
+  refused by name and nothing is registered. A revision is complete.
+- `Gate::Load` (`mantra model`): the result must load against the grammar — every type refuses an
+  unknown field — and whether it compiles is **reported** (`compiles`, `compile_error`,
+  `semantic_hash`), never a refusal. A model under construction has no component yet; it is still
+  a package, written and read back.
+
+A list that changes nothing is refused under either gate. The report of an edit carries the
+operations it applied, so `mantra model apply --op @ops.json` and `mantra project transform --op
+@ops.json` take the same file, and what a session of `mantra model` did can be replayed as a
+revision.
+
+| `kind` | what it does |
+|---|---|
+| `set_initial`, `set_covariance`, `add_peripheral`, `set_residual_error`, `add_covariate_effect`, `json_patch` | issue #274's operations, unchanged |
+| `add_parameter {id, value, unit, domain, role}` | declares a population parameter (the id is new in every class) |
+| `set_parameter {id, value?, unit?, domain?}` | changes one; at least one field |
+| `remove_parameter {id}` | removes one; a reference left behind is what the compile status says |
+| `add_random_effect {effect, block, variance}` | adds an effect; the block's covariance grows by a zero row and column (its Cholesky factor by a `sqrt(variance)` pivot, a block-diagonal structure by a singleton); an absent block is declared at subject level |
+| `remove_random_effect {effect}` | drops the row and column; an emptied block goes; an effect in a `same` group or an `iov_lumped` declaration, or not the last of a factor-declared block, is refused |
+| `add_individual {id, unit, expression}`, `set_expression {individual, expression}`, `remove_individual {id}` | the expression is the grammar's own type |
+| `set_component {component}` | the single structural component, replaced or set |
+| `add_endpoint {endpoint}`, `remove_endpoint {id}` | a residual parameter another endpoint owns is refused; one no likelihood reads afterwards is removed |
+| `rename {class, from, to}` | one id of one class, everywhere the package reads it (below) |
+| `set_dose_value {slot, source}` | one slot of `dose_values`; `event` clears it |
+
+The typed operations read the document as a `ModelPackage`, change it through the grammar's own
+types and write it back, so they can only produce what the grammar holds; `capability_requirements`
+is derived from the result (one word per component kind, route, random-effect presence and
+covariate use — nothing in production reads the list and the semantic hash leaves it out), kept as
+it was where the set is unchanged.
+
+## The command surface
+
+Every editing leaf takes the package path first, rewrites it in place, or at `--output PATH`, or
+nowhere under `--dry-run`, and prints one JSON report:
+
+```text
+{"schema_version", "scientific_model", "model", "output", "operations", "diff",
+ "compiles", "compile_error", "semantic_hash"}
+```
+
+```text
+mantra model new MODEL [--id ID] [--template NAME] [--force]
+mantra model show MODEL [--format text|json]
+mantra model check MODEL                      # exits 1 when it does not compile
+mantra model kinds                            # component kinds with required and optional fields
+mantra model templates
+mantra model apply MODEL --op JSON|@FILE ...  # the vocabulary above
+mantra model patch MODEL --patch JSON|@FILE   # RFC 6902
+mantra model add-parameter MODEL ID VALUE --unit U [--domain D] [--role structural|residual]
+mantra model set-parameter MODEL ID [--value] [--unit] [--domain]
+mantra model remove-parameter MODEL ID
+mantra model add-effect MODEL EFFECT --block B --variance V
+mantra model remove-effect MODEL EFFECT
+mantra model set-covariance MODEL ROW COLUMN VALUE
+mantra model add-individual MODEL ID --unit U --expression TEXT
+mantra model set-expression MODEL ID --expression TEXT
+mantra model remove-individual MODEL ID
+mantra model add-component MODEL KIND ID [--set KEY=VALUE]... [--state S]... [--derivative S=TEXT]...
+                                         [--dosing SPEC] [--json JSON|@FILE] [--scaffold ID=VALUE:UNIT[:DOMAIN]]...
+mantra model add-endpoint MODEL ID --component C --prediction P --likelihood KIND [--residual KEY=ID]...
+                                         [--likelihood-json JSON|@FILE] [--unit U]
+mantra model remove-endpoint MODEL ID
+mantra model set-dose-value MODEL SLOT --source event|individual:ID|literal:X
+mantra model rename MODEL --class C FROM TO
+```
+
+A domain is `positive`, `real`, `nonnegative`, `bounded:L,U`, `greater-than:L` or `less-than:U`.
+A prediction is `central_concentration`, `compartment=ID` or `output=ID`. A `--set` value is a
+word, a number, or a JSON literal (`--set 'peripherals=[{"clearance":"Q_i","volume":"V2_i"}]'`),
+so every field of every kind is reachable; `--json` gives the whole component and the flags apply
+on top. The five normal-family likelihoods are written by kind and `--residual`; any other kind by
+`--likelihood-json`.
+
+The oral one-compartment fixture, from nothing (`validation/model_authoring/` runs this and holds
+the result's semantic hash equal to the committed fixture's):
+
+```text
+mantra model new m.json --id oral-one-compartment
+mantra model add-parameter m.json CL 4.0 --unit L/h
+mantra model add-parameter m.json V 20.0 --unit L
+mantra model add-parameter m.json Ka 1.2 --unit 1/h
+mantra model add-parameter m.json SIGMA_ADD 0.05 --unit mg/L --domain nonnegative --role residual
+mantra model add-parameter m.json SIGMA_PROP 0.1 --unit 1 --domain nonnegative --role residual
+mantra model add-effect m.json ETA_CL --block IIV --variance 0.09
+mantra model add-effect m.json ETA_V --block IIV --variance 0.09
+mantra model add-effect m.json ETA_KA --block IIV --variance 0.16
+mantra model set-covariance m.json ETA_CL ETA_V 0.01
+mantra model add-individual m.json CL_i --unit L/h --expression "CL * exp(ETA_CL)"
+mantra model add-individual m.json V_i --unit L --expression "V * exp(ETA_V)"
+mantra model add-individual m.json Ka_i --unit 1/h --expression "Ka * exp(ETA_KA)"
+mantra model add-component m.json one_compartment_linear PK --set clearance=CL_i --set volume=V_i \
+    --set absorption_rate=Ka_i --set administration=extravascular_first_order
+mantra model add-endpoint m.json DV --component PK --prediction central_concentration \
+    --likelihood combined_normal --residual sigma_add=SIGMA_ADD --residual sigma_prop=SIGMA_PROP
+mantra model check m.json
+mantra model show m.json
+```
+
+Every step before the endpoint reports `compiles: false` with the compiler's reason; the last
+reports the hash. In R the same chain is
+
+```text
+mantra_model_new("m.json", id = "oral-one-compartment") |>
+  mantra_model_add_parameter("CL", 4, unit = "L/h") |>
+  ...
+  mantra_model_add_endpoint("DV", component = "PK", prediction = "central_concentration",
+    likelihood = "combined_normal", residuals = c(sigma_add = "SIGMA_ADD", sigma_prop = "SIGMA_PROP"))
+```
+
+since an editing function's result is the package it wrote (class `mantra_model`, `$path`), which
+every other function takes as `model`. The CLI spec marks each command's `result` (`model`, `text`
+for `show`, `report` for the rest), and that is what the R package reads to know not to route an
+editing leaf's output through a temporary file.
+
+### Presumed parameters
+
+A component kind's slots are its fields: `mantra model kinds` lists each kind's required and
+optional fields from the grammar's own schema, and `add-component` refuses an incomplete one naming
+every field (`component kind one_compartment_linear is not complete: missing field volume; it
+requires clearance, volume and may take absorption_rate, administration, initial_state, routes`).
+A slot names an individual parameter; `--scaffold VMAX=10:mg/h` declares the population parameter
+`VMAX` and `VMAX_i = VMAX` in the same edit, so a structural parameter without variability is one
+flag. `new --template NAME` starts from a complete, compiling package (`mantra model templates`:
+one and two compartments, IV and oral, and a one-compartment `generic_ode`).
+
+A `generic_ode` is written as its states and derivative text:
+
+```text
+mantra model add-component m.json generic_ode PK --state Central \
+    --derivative "Central=-(VMAX_i * Central) / (KM_i + Central)" --dosing direct:Central \
+    --scaffold VMAX=10:mg/h --scaffold KM=5:mg
+```
+
+## Expressions as text
+
+`crates/mantra-authoring/src/expression_text.rs` reads and prints the text form. It is an input
+and a view: the package stores the typed graph (`docs/model-ir.md` is explicit that the grammar is
+not a textual DSL and never embeds one in a value), and `mantra model show` prints the graph back.
+
+```text
+expr    := sum
+sum     := prod (("+" | "-") prod)*        ; a "+" chain is one n-ary add, "-" is binary subtract
+prod    := unary (("*" | "/") unary)*      ; a "*" chain is one n-ary multiply, "/" is binary divide
+unary   := "-" unary | power               ; negate — except "-" glued to a digit, a negative constant
+power   := atom ("^" unary)?               ; right-associative pow
+atom    := number | ident | ident "(" args ")" | "(" expr ")" | keyword
+args    := (arg ("," arg)*)? ; arg := expr | ident "=" value
+value   := expr | string | "[" (value ("," value)*)? "]"
+keyword := prediction | observation | lloq | uloq | lag | has_lag | dt
+```
+
+- A bare identifier is **resolved by the model**: a population parameter is `fixed`, a random
+  effect `random_effect`, an individual parameter `individual`, a covariate (declared, an interface
+  input, a group level's, or one an expression of the model already reads) `covariate`, a
+  `generic_ode` compartment `state`. A name in none of those classes is refused naming them
+  (`Q is not declared as a population parameter, random effect, individual parameter, covariate or
+  state; write covariate(Q) to read it as data, or declare it first`); a name in more than one is
+  refused naming the explicit forms (`fixed(X)` or `individual(X)`), which always work. A keyword
+  shadows a declaration. A composed model's ids keep their dots (`pk.CL`). A covariate needs no
+  declaration in the grammar, so its first reading in a model is written `covariate(WT)`; once any
+  expression of the model reads it, bare `WT` resolves and `show` prints it bare
+  (`validation/model_authoring/` types the covariate fixture that way).
+- Every other node is a **call with the grammar's own field names**, positional where a field
+  order is obvious (`exp(x)`, `min(a, b)`, `pow(a, b)` which is `a ^ b`, `condition(WT,
+  less_than=70, then=1, otherwise=0)`, `omega(IIV, ETA_CL, ETA_V, form=variance)`,
+  `sigma(SIGMA_ADD, form=variance)`, `summary(mean)`, `select(cmp=gt, lhs=observation, rhs=lloq,
+  then=..., otherwise=...)`, `linear_algebra(function=solve, n=2, matrix=[...], vector=[...],
+  index=0)`). A scalar field takes a word, a number, a quoted string or a list of those. The node
+  table is held equal to the generated schema by a test, and an unknown field is refused at its
+  column with the node's fields.
+- The printer is the parser's inverse — `parse(print(e)) == e` for every expression root of every
+  model fixture in the repository, by value — with minimal parentheses by precedence, a
+  same-operator child of an n-ary node always parenthesised (`(a + b) + c` stays nested, `a + b +
+  c` is one `add`), `-(3.0)` for a negated constant against `-3.0` the negative one, and numbers
+  written as serde_json writes them (`70.0`, `0.1`, `1e+21`), read back bit-exactly. Setting an
+  individual parameter's expression to its own printed text is a no-op, and refused as one.
+
+## `show`
+
+The text view is fixed-width, terminal-independent and deterministic: the id and schema, whether
+the package compiles (and the hash, or the compiler's reason), the parameters as a table (value,
+unit, domain, role), each random-effect block with its level, effects and covariance rows,
+individual parameters as `id = <text>  [unit]`, the component's kind with its fields (a
+`generic_ode` as `states:` and `d(S)/dt = <text>`), the endpoints with their prediction and
+likelihood, the optional declarations present, and the compilation notices. `--format json` is
+the same content typed: the package, the compilation, and `text`, every expression's text keyed by
+its JSON pointer within `scientific_model` (`/individual_parameters/0/expression`). The TUI's
+details pane (#189, stage 5) and #223's relation ledger read this rather than rendering their own.
+
+## Rename
+
+`rename {class, from, to}` walks the package as JSON and classifies every string by where it sits:
+the id of a population parameter, random effect, individual parameter, block, state, component,
+endpoint or covariate, or a string that is never one of those (a unit symbol, an enumeration word,
+a label, a data name, a declaration's own id). A string equal to the old id at a position the walk
+does not classify refuses the rename naming the position, and a rename whose result does not
+compile where its source did is refused the same way: nothing is renamed by guess or in part.
+`crates/mantra-authoring/src/tests.rs::rename_reaches_every_position_and_round_trips` renames every
+declared id of every class in every model fixture of the repository to a fresh name and back, and
+holds the package byte-identical and its compile status unchanged.
+
+## What is deliberately not here
+
+- No stored text. The package is the model; the text form is an input and a rendering.
+- No Lua (#19) and no callbacks: an operation composes the grammar and the compiler judges it.
+- A library or custom likelihood is added by `--likelihood-json`, not by flags of its own, this
+  round; a hidden-Markov or aggregate endpoint is best written as JSON anyway.
+- A huge model does not need a second surface: a new component kind arrives with its grammar type,
+  which `add-component --set`/`--json` already reaches, and its own operations if it needs them.
+  The vocabulary is the stable surface.
