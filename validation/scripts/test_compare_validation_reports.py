@@ -29,6 +29,8 @@ class Gate(unittest.TestCase):
         git(self.root, "init", "-q")
         git(self.root, "config", "user.email", "gate@test")
         git(self.root, "config", "user.name", "gate")
+        # The repository's own rule (issue #294): text is LF in every working tree.
+        self.write(".gitattributes", "* text=auto eol=lf\n*.csv -text\n")
         self.write("validation/study/reports/fit.json", {"estimate": 1.5, "wall_seconds": 3.0})
         self.write("validation/study/README.md", "estimate 1.5\n")
         self.write("validation/other/reports/table.json", {"rows": [1, 2]})
@@ -98,6 +100,19 @@ class Gate(unittest.TestCase):
         self.assertEqual(gate.returncode, 0, gate.stdout)
         self.assertIn("2026-01-01", self.text("validation/other/figure.svg"))
         self.write("validation/other/figure.svg", '<svg><path id="m1a2b3c4d5e" d="M 1 2"/></svg>')
+        self.assertEqual(run(self.root, "--gate").returncode, 1)
+
+    def test_a_text_file_written_with_crlf_is_the_committed_file_but_a_csv_is_its_bytes(self):
+        self.write("validation/other/rows.csv", "a,b\r\n1,2\r\n")
+        git(self.root, "add", "-A")
+        git(self.root, "commit", "-q", "-m", "a csv")
+        self.begin()
+        self.write("validation/study/README.md", "estimate 1.5\r\n")
+        gate = run(self.root, "--gate")
+        self.assertEqual(gate.returncode, 0, gate.stdout)
+        self.assertEqual((self.root / "validation/study/README.md").read_bytes(), b"estimate 1.5\n")
+        self.begin()
+        self.write("validation/other/rows.csv", "a,b\n1,2\n")
         self.assertEqual(run(self.root, "--gate").returncode, 1)
 
     def test_prefixed_svg_ids_and_rounding_floor_numbers_are_noise(self):

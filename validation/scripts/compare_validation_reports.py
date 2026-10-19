@@ -192,6 +192,10 @@ def classify(path, base, now, rtol):
         return "substantive", [("(file)", "(absent)", "added")]
     if now is None:
         return "substantive", [("(file)", "present", "(deleted)")]
+    # Issue #294: git stores text LF (`.gitattributes`), so a file a library wrote with CRLF (matplotlib's
+    # SVGs on Windows) is the committed file; a CSV keeps its own row endings and is compared as bytes.
+    if not path.endswith(".csv") and base.replace(b"\r\n", b"\n") == now.replace(b"\r\n", b"\n"):
+        return "noise", []
     if path.endswith((".json", ".jsonl", ".ndjson")):
         try:
             moved = moved_leaves(parse_report(path, base), parse_report(path, now), rtol)
