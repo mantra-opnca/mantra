@@ -548,16 +548,17 @@ fn a_registration_racing_a_collection_loses_no_leased_or_retained_payload() {
             let _ = registrar_store.write_manifest_bytes(ATTEMPTS_DIR, &attempt, &attempt_bytes);
         }
     });
-    let mut collections = 0;
+    // Fifty collections race the fifty registrations; each is applied or refused for the lock,
+    // never anything else. How many land is the scheduler's — under a loaded machine, none —
+    // so the one that must succeed is the one after the registrar is done and the lock is free.
     for _ in 0..50 {
         match collect(&store, &apply()) {
-            Ok(_) => collections += 1,
-            Err(StoreError::Locked { .. }) => {}
+            Ok(_) | Err(StoreError::Locked { .. }) => {}
             Err(other) => panic!("{other}"),
         }
     }
     registrar.join().unwrap();
-    assert!(collections > 0);
+    collect(&store, &apply()).unwrap();
     // Whatever the interleaving: the attempt is registered, and every payload a manifest names
     // is present, derivable or recorded as collected from an unreached run, never missing.
     let verification = store.verify().unwrap();
