@@ -1,0 +1,550 @@
+//! Applying operations to a package document under a gate.
+
+use serde_json::{json, Map, Value};
+use std::collections::BTreeSet;
+use std::fmt;
+
+use crate::diff::{diff, ModelDiff};
+use crate::operations::{CovariateForm, NewParameter, TransformOperation};
+use crate::patch::json_patch;
+
+/// Why a transformation was refused.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TransformError {
+    /// The operation's index in the list, where one operation was at fault.
+    pub operation: Option<usize>,
+    pub message: String,
+}
+
+impl fmt::Display for TransformError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self.operation {
+            Some(index) => write!(f, "operation {index}: {}", self.message),
+            None => write!(f, "{}", self.message),
+        }
+    }
+}
+
+impl std::error::Error for TransformError {}
+
+/// What a result must pass before it is returned.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Gate {
+    /// The result loads against the grammar; whether it compiles is reported in
+    /// [`Transformed::compiles`]. A model under construction passes this gate.
+    Load,
+    /// The result loads and compiles; one that does not is refused by name. A project revision
+    /// passes this gate (issue #274).
+    Compile,
+}
+
+/// The output of a transformation: the package's bytes, the diff from the source, and whether
+/// the result compiles (always `true` under [`Gate::Compile`]).
+#[derive(Debug, Clone)]
+pub struct Transformed {
+    pub bytes: Vec<u8>,
+    pub diff: ModelDiff,
+    pub compiles: bool,
+    /// The compiler's own message where the result does not compile.
+    pub compile_error: Option<String>,
+    /// The scientific model's semantic hash, where it compiles.
+    pub semantic_hash: Option<String>,
+}
+
+pub(crate) type Step<T> = std::result::Result<T, String>;
+
+/// The package document as MANTRA writes it: loaded through `mantra-model` under `gate`, then
+/// serialized. Both sides of a diff are in this form.
+///
+/// Under [`Gate::Load`] a current-version package is deserialized against the grammar (every
+/// type refuses an unknown field) without being compiled; a legacy version is migrated through
+/// `load_model_package`, which compiles it, since a legacy package is complete.
+pub fn package_document(bytes: &[u8], gate: Gate) -> std::result::Result<Value, TransformError> {
+    let package = load(bytes, gate).map_err(|e| whole(format!("source package: {e}")))?;
+    serde_json::to_value(&package).map_err(|e| whole(e.to_string()))
+}
+
+fn load(bytes: &[u8], gate: Gate) -> mantra_types::Result<mantra_model::ModelPackage> {
+    match gate {
+        Gate::Compile => Ok(mantra_model::load_model_package(bytes)?.package),
+        Gate::Load => {
+            let value: Value = serde_json::from_slice(bytes)
+                .map_err(|e| mantra_types::MantraError::Serialization(e.to_string()))?;
+            if value.get("schema_version").and_then(Value::as_str)
+                == Some(mantra_model::MODEL_PACKAGE_SCHEMA)
+            {
+                serde_json::from_value(value)
+                    .map_err(|e| mantra_types::MantraError::Serialization(e.to_string()))
+            } else {
+                Ok(mantra_model::load_model_package(bytes)?.package)
+            }
+        }
+    }
+}
+
+fn whole(message: String) -> TransformError {
+    TransformError {
+        operation: None,
+        message,
+    }
+}
+
+/// Applies `operations` in order to the package `source`, then loads the result under `gate`.
+/// A list that changes nothing is refused: a no-op is not a revision, and not an edit.
+pub fn apply_operations(
+    source: &[u8],
+    operations: &[TransformOperation],
+    gate: Gate,
+) -> std::result::Result<Transformed, TransformError> {
+    if operations.is_empty() {
+        return Err(whole(
+            "a transformation names at least one operation".into(),
+        ));
+    }
+    let before = package_document(source, gate)?;
+    let mut document = before.clone();
+    for (index, operation) in operations.iter().enumerate() {
+        apply(&mut document, operation).map_err(|message| TransformError {
+            operation: Some(index),
+            message: format!("{}: {message}", operation.word()),
+        })?;
+    }
+    let bytes = serde_json::to_vec(&document).map_err(|e| whole(e.to_string()))?;
+    let package = load(&bytes, gate)
+        .map_err(|e| whole(format!("the transformed package does not load: {e}")))?;
+    let compiled = package.compile().map(|_| ());
+    if let (Gate::Compile, Err(e)) = (gate, &compiled) {
+        return Err(whole(format!(
+            "the transformed package does not compile: {e}"
+        )));
+    }
+    let after = serde_json::to_value(&package).map_err(|e| whole(e.to_string()))?;
+    if after == before {
+        return Err(whole(
+            "the operations change nothing; a no-op is not a revision".into(),
+        ));
+    }
+    let mut bytes = serde_json::to_vec_pretty(&after).map_err(|e| whole(e.to_string()))?;
+    bytes.push(b'\n');
+    let semantic_hash = match &compiled {
+        Ok(()) => Some(package.semantic_hash().map_err(|e| whole(e.to_string()))?),
+        Err(_) => None,
+    };
+    Ok(Transformed {
+        bytes,
+        diff: diff(&before, &after),
+        compiles: compiled.is_ok(),
+        compile_error: compiled.err().map(|e| e.to_string()),
+        semantic_hash,
+    })
+}
+
+fn apply(document: &mut Value, operation: &TransformOperation) -> Step<()> {
+    match operation {
+        TransformOperation::SetInitial { parameter, value } => {
+            let entry = parameter_mut(document, parameter)?;
+            entry["value"] = json!(value);
+            Ok(())
+        }
+        TransformOperation::SetCovariance { row, column, value } => {
+            set_covariance(document, row, column, *value)
+        }
+        TransformOperation::AddPeripheral { clearance, volume } => {
+            add_peripheral(document, clearance, volume)
+        }
+        TransformOperation::SetResidualError {
+            endpoint,
+            likelihood,
+            new_parameters,
+        } => set_residual_error(document, endpoint, likelihood, new_parameters),
+        TransformOperation::AddCovariateEffect {
+            individual_parameter,
+            covariate,
+            form,
+            reference,
+            coefficient,
+        } => add_covariate_effect(
+            document,
+            individual_parameter,
+            covariate,
+            *form,
+            *reference,
+            coefficient,
+        ),
+        TransformOperation::JsonPatch { patch } => json_patch(document, patch),
+    }
+}
+
+// ---- helpers over the package document --------------------------------------------------------
+
+fn model_mut(document: &mut Value) -> Step<&mut Map<String, Value>> {
+    document
+        .get_mut("scientific_model")
+        .and_then(Value::as_object_mut)
+        .ok_or_else(|| "the package has no scientific_model object".to_string())
+}
+
+fn array_mut<'a>(model: &'a mut Map<String, Value>, key: &str) -> &'a mut Vec<Value> {
+    let entry = model.entry(key).or_insert_with(|| json!([]));
+    if !entry.is_array() {
+        *entry = json!([]);
+    }
+    entry.as_array_mut().expect("an array")
+}
+
+pub(crate) fn id_of(value: &Value) -> Option<&str> {
+    value.get("id").and_then(Value::as_str)
+}
+
+fn parameter_mut<'a>(document: &'a mut Value, id: &str) -> Step<&'a mut Value> {
+    let model = model_mut(document)?;
+    array_mut(model, "parameters")
+        .iter_mut()
+        .find(|p| id_of(p) == Some(id))
+        .ok_or_else(|| format!("the model has no population parameter `{id}`"))
+}
+
+/// Every id the model declares: parameters, individual parameters, random effects and blocks,
+/// components and endpoints. A new id may be none of them.
+fn declared_ids(document: &Value) -> BTreeSet<String> {
+    let mut ids = BTreeSet::new();
+    let model = &document["scientific_model"];
+    for key in [
+        "parameters",
+        "individual_parameters",
+        "components",
+        "endpoints",
+        "random_effects",
+    ] {
+        for entry in model[key].as_array().into_iter().flatten() {
+            if let Some(id) = id_of(entry) {
+                ids.insert(id.to_string());
+            }
+            for effect in entry["effects"].as_array().into_iter().flatten() {
+                if let Some(effect) = effect.as_str() {
+                    ids.insert(effect.to_string());
+                }
+            }
+        }
+    }
+    ids
+}
+
+fn add_parameter(document: &mut Value, parameter: &NewParameter, role: &str) -> Step<()> {
+    if declared_ids(document).contains(&parameter.id) {
+        return Err(format!(
+            "`{}` is already declared in the model",
+            parameter.id
+        ));
+    }
+    let entry = json!({
+        "id": parameter.id,
+        "value": parameter.value,
+        "unit": {"symbol": parameter.unit},
+        "domain": parameter.domain,
+        "role": role,
+    });
+    array_mut(model_mut(document)?, "parameters").push(entry);
+    Ok(())
+}
+
+fn add_plain_individual(document: &mut Value, parameter: &NewParameter) -> Step<String> {
+    let id = format!("{}_i", parameter.id);
+    if declared_ids(document).contains(&id) {
+        return Err(format!("`{id}` is already declared in the model"));
+    }
+    let entry = json!({
+        "id": id,
+        "unit": {"symbol": parameter.unit},
+        "expression": {"op": "fixed", "id": parameter.id},
+    });
+    array_mut(model_mut(document)?, "individual_parameters").push(entry);
+    Ok(id)
+}
+
+fn capabilities_mut(document: &mut Value) -> Step<&mut Vec<Value>> {
+    let object = document
+        .as_object_mut()
+        .ok_or_else(|| "the package is not an object".to_string())?;
+    Ok(array_mut(object, "capability_requirements"))
+}
+
+fn replace_capability(document: &mut Value, remove: &[&str], add: &[&str]) -> Step<()> {
+    let capabilities = capabilities_mut(document)?;
+    capabilities.retain(|c| !remove.iter().any(|r| c.as_str() == Some(r)));
+    for word in add {
+        if !capabilities.iter().any(|c| c.as_str() == Some(word)) {
+            capabilities.push(json!(word));
+        }
+    }
+    Ok(())
+}
+
+// ---- the operations ------------------------------------------------------------------------
+
+fn set_covariance(document: &mut Value, row: &str, column: &str, value: f64) -> Step<()> {
+    let model = model_mut(document)?;
+    let blocks = array_mut(model, "random_effects");
+    let block = blocks
+        .iter_mut()
+        .find(|b| {
+            let effects: Vec<&str> = b["effects"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .collect();
+            effects.contains(&row) && effects.contains(&column)
+        })
+        .ok_or_else(|| format!("no random-effect block holds both `{row}` and `{column}`"))?;
+    let effects: Vec<String> = block["effects"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .map(String::from)
+        .collect();
+    let i = effects.iter().position(|e| e == row).expect("present");
+    let j = effects.iter().position(|e| e == column).expect("present");
+    let block_id = id_of(block).unwrap_or("?").to_string();
+    let matrix = block
+        .get_mut("covariance")
+        .and_then(Value::as_array_mut)
+        .ok_or_else(|| {
+            format!("block `{block_id}` is not declared by `covariance`; set its factor with json_patch")
+        })?;
+    for (a, b) in [(i, j), (j, i)] {
+        let cell = matrix
+            .get_mut(a)
+            .and_then(Value::as_array_mut)
+            .and_then(|r| r.get_mut(b))
+            .ok_or_else(|| format!("covariance cell ({a}, {b}) is not in the matrix"))?;
+        *cell = json!(value);
+    }
+    Ok(())
+}
+
+fn add_peripheral(
+    document: &mut Value,
+    clearance: &NewParameter,
+    volume: &NewParameter,
+) -> Step<()> {
+    add_parameter(document, clearance, "structural")?;
+    add_parameter(document, volume, "structural")?;
+    let q = add_plain_individual(document, clearance)?;
+    let vp = add_plain_individual(document, volume)?;
+    let peripheral = json!({"clearance": q, "volume": vp});
+    let model = model_mut(document)?;
+    let components = array_mut(model, "components");
+    if components.len() != 1 {
+        return Err(format!(
+            "the model has {} structural components; a peripheral is added to exactly one",
+            components.len()
+        ));
+    }
+    let component = components[0]
+        .as_object_mut()
+        .ok_or_else(|| "the component is not an object".to_string())?;
+    let kind = component
+        .get("kind")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    match kind.as_str() {
+        "mammillary_linear" => {
+            component
+                .entry("peripherals")
+                .or_insert_with(|| json!([]))
+                .as_array_mut()
+                .ok_or_else(|| "peripherals is not an array".to_string())?
+                .push(peripheral);
+            Ok(())
+        }
+        "one_compartment_linear" => {
+            let known: BTreeSet<&str> = [
+                "kind",
+                "id",
+                "administration",
+                "clearance",
+                "volume",
+                "absorption_rate",
+            ]
+            .into_iter()
+            .collect();
+            let other: Vec<&String> = component
+                .keys()
+                .filter(|k| !known.contains(k.as_str()) && !component[*k].is_null())
+                .collect();
+            if !other.is_empty() {
+                return Err(format!(
+                    "the one-compartment component declares {other:?}, which this operation \
+                     does not carry into a mammillary component; author the two-compartment \
+                     model with json_patch"
+                ));
+            }
+            let administration = component
+                .get("administration")
+                .and_then(Value::as_str)
+                .ok_or_else(|| {
+                    "the one-compartment component declares a route set; add_peripheral \
+                     carries only the single-route `administration` form"
+                        .to_string()
+                })?
+                .to_string();
+            let (dosing, remove, add): (Value, Vec<&str>, Vec<&str>) = match administration.as_str()
+            {
+                "extravascular_first_order" => {
+                    let rate = component
+                        .get("absorption_rate")
+                        .and_then(Value::as_str)
+                        .ok_or_else(|| {
+                            "an extravascular_first_order component names its \
+                                 absorption_rate"
+                                .to_string()
+                        })?;
+                    (
+                        json!({"mode": "depot", "depots": [
+                            {"rate_constant": rate, "dosing": "bolus", "dose_fraction": null}
+                        ]}),
+                        vec!["pk.one_compartment", "route.extravascular_first_order"],
+                        vec!["pk.mammillary_n_compartment", "pk.depot_absorption"],
+                    )
+                }
+                "iv_bolus" | "infusion" => (
+                    json!({"mode": "direct", "route": administration}),
+                    vec!["pk.one_compartment"],
+                    vec!["pk.mammillary_n_compartment"],
+                ),
+                other => return Err(format!("administration `{other}` is not known here")),
+            };
+            let id = component.get("id").cloned().unwrap_or(json!("PK"));
+            let central_clearance = component.get("clearance").cloned().unwrap_or(Value::Null);
+            let central_volume = component.get("volume").cloned().unwrap_or(Value::Null);
+            *component = json!({
+                "kind": "mammillary_linear",
+                "id": id,
+                "dosing": dosing,
+                "central_clearance": central_clearance,
+                "central_volume": central_volume,
+                "peripherals": [peripheral],
+            })
+            .as_object()
+            .expect("an object")
+            .clone();
+            replace_capability(document, &remove, &add)
+        }
+        other => Err(format!(
+            "component kind `{other}` has no peripheral compartments to add to"
+        )),
+    }
+}
+
+const NORMAL_KINDS: [&str; 5] = [
+    "additive_normal",
+    "proportional_normal",
+    "combined_normal",
+    "power_normal",
+    "combined_sd_normal",
+];
+
+fn set_residual_error(
+    document: &mut Value,
+    endpoint: &str,
+    likelihood: &Value,
+    new_parameters: &[NewParameter],
+) -> Step<()> {
+    let kind = likelihood
+        .get("kind")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "the likelihood names its kind".to_string())?;
+    if !NORMAL_KINDS.contains(&kind) {
+        return Err(format!(
+            "`{kind}` is not one of the built-in normal kinds {NORMAL_KINDS:?}; write any other \
+             likelihood with json_patch"
+        ));
+    }
+    for parameter in new_parameters {
+        add_parameter(document, parameter, "residual")?;
+    }
+    let model = model_mut(document)?;
+    let endpoints = array_mut(model, "endpoints");
+    let entry = endpoints
+        .iter_mut()
+        .find(|e| id_of(e) == Some(endpoint))
+        .ok_or_else(|| format!("the model has no endpoint `{endpoint}`"))?;
+    entry["likelihood"] = likelihood.clone();
+    // A residual parameter no likelihood reads afterwards is removed.
+    let read: BTreeSet<String> = endpoints
+        .iter()
+        .flat_map(|e| strings(&e["likelihood"]))
+        .collect();
+    let parameters = array_mut(model, "parameters");
+    parameters.retain(|p| {
+        p["role"].as_str() != Some("residual") || id_of(p).is_some_and(|id| read.contains(id))
+    });
+    Ok(())
+}
+
+fn strings(value: &Value) -> Vec<String> {
+    match value {
+        Value::String(s) => vec![s.clone()],
+        Value::Array(items) => items.iter().flat_map(strings).collect(),
+        Value::Object(map) => map.values().flat_map(strings).collect(),
+        _ => Vec::new(),
+    }
+}
+
+fn add_covariate_effect(
+    document: &mut Value,
+    individual: &str,
+    covariate: &str,
+    form: CovariateForm,
+    reference: f64,
+    coefficient: &NewParameter,
+) -> Step<()> {
+    if form == CovariateForm::Power && reference <= 0.0 {
+        return Err(format!(
+            "a power effect divides by its reference, which is {reference}"
+        ));
+    }
+    add_parameter(document, coefficient, "structural")?;
+    let theta = json!({"op": "fixed", "id": coefficient.id});
+    let cov = json!({"op": "covariate", "id": covariate});
+    let reference = json!({"op": "constant", "value": reference});
+    let factor = match form {
+        CovariateForm::Power => json!({
+            "op": "pow",
+            "base": {"op": "divide", "numerator": cov, "denominator": reference},
+            "exponent": theta,
+        }),
+        CovariateForm::Linear => json!({
+            "op": "add",
+            "args": [
+                {"op": "constant", "value": 1.0},
+                {"op": "multiply", "args": [theta, {"op": "subtract", "left": cov, "right": reference}]},
+            ],
+        }),
+        CovariateForm::Exponential => json!({
+            "op": "exp",
+            "arg": {"op": "multiply", "args": [theta, {"op": "subtract", "left": cov, "right": reference}]},
+        }),
+    };
+    let model = model_mut(document)?;
+    let entry = array_mut(model, "individual_parameters")
+        .iter_mut()
+        .find(|p| id_of(p) == Some(individual))
+        .ok_or_else(|| format!("the model has no individual parameter `{individual}`"))?;
+    let expression = entry
+        .get_mut("expression")
+        .ok_or_else(|| format!("`{individual}` has no expression"))?;
+    if expression["op"].as_str() == Some("multiply") && expression["args"].is_array() {
+        expression["args"]
+            .as_array_mut()
+            .expect("an array")
+            .push(factor);
+    } else {
+        let inner = expression.take();
+        *expression = json!({"op": "multiply", "args": [inner, factor]});
+    }
+    replace_capability(document, &[], &["covariate.time_invariant"])
+}

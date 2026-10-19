@@ -1,0 +1,23 @@
+//! Model authoring (issue #59): one typed operation vocabulary with two entry points.
+//!
+//! `mantra project transform` applies operations to a revision under [`Gate::Compile`] (issue #274:
+//! the result is loaded and compiled before anything is registered, and a result that does not
+//! compile is refused by name). `mantra model` applies the same operations to a file under
+//! [`Gate::Load`]: the result must load against the grammar, and whether it compiles is *reported*,
+//! never a refusal, so a model can be built one step at a time from nothing. Neither entry point
+//! replays an operation: the revision records them, the file is rewritten.
+//!
+//! The vocabulary is closed and typed ([`TransformOperation`]). `json_patch` takes any RFC 6902
+//! patch and is recorded under its own name: an edit MANTRA applied, not an operation it understood.
+
+mod apply;
+mod diff;
+mod operations;
+mod patch;
+
+pub use apply::{apply_operations, package_document, Gate, TransformError, Transformed};
+pub use diff::{diff, ChangeKind, DiffEntry, ModelDiff};
+pub use operations::{CovariateForm, NewParameter, TransformOperation};
+
+#[cfg(test)]
+mod tests;

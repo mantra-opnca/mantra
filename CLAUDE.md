@@ -355,6 +355,10 @@ crates/
                        run fans out to and nothing else; there is no process-global counting switch,
                        and no test takes a process-wide lock (`check_execution_layer.py`)
   mantra-model        v1alpha5 grammar, compiler, ExecutableModelPlan, canonical hashing
+  mantra-authoring    model authoring (#59): the one typed operation vocabulary (`TransformOperation`,
+                       moved from mantra-project), `apply_operations` under a `Gate` (`Compile` for a
+                       project revision, `Load` for a file edit, which reports whether the result
+                       compiles instead of refusing it), the structural diff and RFC 6902
   mantra-data          canonical event/data types built on mantra-types
   mantra-engine        analytical/matrix/ODE kernels, likelihood, modes, simulation, diagnostics
   mantra-reference     independent scientific oracles; shares contracts, not algorithms

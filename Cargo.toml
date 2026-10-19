@@ -5,6 +5,7 @@ members = [
   "crates/mantra-exec",
   "crates/mantra-data",
   "crates/mantra-model",
+  "crates/mantra-authoring",
   "crates/mantra-engine",
   "crates/mantra-design",
   "crates/mantra-explore",
