@@ -102,7 +102,7 @@ def run_mantra(root, case, pt, arm_spec, tmp):
             prm["value"] = pt["mantra"]["parameters"][prm["id"]]
     model["scientific_model"]["random_effects"][0]["covariance"] = pt["mantra"]["covariance"]
     mp = Path(tmp) / "m.json"
-    mp.write_text(json.dumps(model))
+    mp.write_bytes(json.dumps(model).encode())
     env = {**os.environ, "MANTRA_ODE_RTOL": rtol, "MANTRA_ODE_ATOL": atol}
     if method != "default":  # `default` leaves the policy untouched: whatever the code now ships per order
         env["MANTRA_ODE_SOLVER"] = method
@@ -151,8 +151,8 @@ def main():
             print(pid, "done", flush=True)
     out = root / OUT / "reports/mode_accuracy.json"
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps({"oracle": "scipy DOP853 rtol=1e-12 atol=1e-14; true mode by Newton on the oracle's score/Hessian",
-                               "arms": arms, "rows": rows}, indent=1) + "\n")
+    out.write_bytes((json.dumps({"oracle": "scipy DOP853 rtol=1e-12 atol=1e-14; true mode by Newton on the oracle's score/Hessian",
+                               "arms": arms, "rows": rows}, indent=1) + "\n").encode())
     for name in arms:
         sub = [r for r in rows if r["arm"] == name]
         print(f"{name:28} conv {sum(r['converged'] for r in sub)}/{len(sub)}  "

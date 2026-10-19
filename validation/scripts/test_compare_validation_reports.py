@@ -45,7 +45,7 @@ class Gate(unittest.TestCase):
     def write(self, path, content):
         target = self.root / path
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(content if isinstance(content, str) else json.dumps(content))
+        target.write_bytes((content if isinstance(content, str) else json.dumps(content)).encode())
 
     def text(self, path):
         return (self.root / path).read_text()

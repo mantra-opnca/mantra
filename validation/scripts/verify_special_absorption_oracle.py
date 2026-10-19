@@ -153,8 +153,8 @@ def main():
         "models": all_summaries,
         "passed": all(item["passed"] for item in all_summaries.values()),
     }
-    (report_dir / "special_absorption_oracle.json").write_text(
-        json.dumps(summary, indent=2) + "\n"
+    (report_dir / "special_absorption_oracle.json").write_bytes(
+        (json.dumps(summary, indent=2) + "\n").encode()
     )
 
     # --- figure 1: multi-dose regression (unchanged) ---
@@ -171,8 +171,8 @@ def main():
     for suffix in ("svg", "png"):
         fig.savefig(asset_dir / f"special-absorption-oracle.{suffix}", dpi=180)
     svg_path = asset_dir / "special-absorption-oracle.svg"
-    svg_path.write_text(
-        "\n".join(line.rstrip() for line in svg_path.read_text().splitlines()) + "\n"
+    svg_path.write_bytes(
+        ("\n".join(line.rstrip() for line in svg_path.read_text().splitlines()) + "\n").encode()
     )
     plt.close(fig)
 
@@ -203,8 +203,8 @@ def main():
     for suffix in ("svg", "png"):
         fig2.savefig(asset_dir / f"special-absorption-holford.{suffix}", dpi=180)
     svg2_path = asset_dir / "special-absorption-holford.svg"
-    svg2_path.write_text(
-        "\n".join(line.rstrip() for line in svg2_path.read_text().splitlines()) + "\n"
+    svg2_path.write_bytes(
+        ("\n".join(line.rstrip() for line in svg2_path.read_text().splitlines()) + "\n").encode()
     )
     plt.close(fig2)
 

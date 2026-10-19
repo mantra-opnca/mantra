@@ -276,5 +276,5 @@ if "<!-- evidence:start -->" in text:
 else:
     marker = "## Cohort fixture and CLI reports"
     text = text.replace(marker, "## Measured evidence\n\n" + block + "\n\n" + marker, 1)
-readme.write_text(text)
+readme.write_bytes(text.encode())
 print(f"wrote figures and README evidence (factorization {factor:.1e}, FD best {best:.1e})")

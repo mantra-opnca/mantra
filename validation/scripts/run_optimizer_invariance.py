@@ -67,7 +67,7 @@ def load(path):
 
 def save(path, doc):
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(doc, indent=1) + "\n")
+    path.write_bytes((json.dumps(doc, indent=1) + "\n").encode())
 
 
 def run_example(*args):
@@ -617,18 +617,18 @@ def main():
                    "declared_commute": p["commute"]} for p in pairs],
         "fixed_point": rows,
     }
-    (REPORTS / "production_fixed_point.json").write_text(json.dumps(report, indent=1))
+    (REPORTS / "production_fixed_point.json").write_bytes(json.dumps(report, indent=1).encode())
     sweep = step_sweep_section(pairs)
-    (REPORTS / "production_step_sweep.json").write_text(json.dumps(
+    (REPORTS / "production_step_sweep.json").write_bytes(json.dumps(
         {"target_slope": SLOPE_TARGET, "tolerance": SLOPE_TOL, "k_min": SLOPE_K_MIN,
-         "noise_floor": SLOPE_NOISE_FLOOR, "rows": sweep}, indent=1))
+         "noise_floor": SLOPE_NOISE_FLOOR, "rows": sweep}, indent=1).encode())
     records, paths, ridge_rows = fit_section(pairs)
     threads = thread_invariance(pairs)
     shutil.rmtree(REPORTS / "_tmp", ignore_errors=True)
     # The oracle, fixed-point and step-sweep reports above do not depend on the tier; the fits do.
-    evidence_tier.report_path(REPORTS, "production_fits", MODE).write_text(json.dumps(
+    evidence_tier.report_path(REPORTS, "production_fits", MODE).write_bytes(json.dumps(
         {"mode": MODE, "fits": records, "paths": paths, "ridge_fits": ridge_rows,
-         "thread_invariance": threads}, indent=1))
+         "thread_invariance": threads}, indent=1).encode())
     n_fail = sum(1 for r in records + ridge_rows if any(r["failed"].values()))
     print(f"fits: {len(records)} pair-fits, {len(ridge_rows)} ridge-fits, {n_fail} with a failed side, "
           f"thread-bitwise: {all(t['fixed_point_bitwise_equal'] and t['rtr_fit_bitwise_equal'] for t in threads)}")

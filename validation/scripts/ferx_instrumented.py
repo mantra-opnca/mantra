@@ -44,7 +44,7 @@ src = _ns["dense_omega"]((case / "ferx/model.ferx").read_text())
 rtol, atol = args.tol.split(",")
 tmp = Path(os.environ.get("TMPDIR", "/tmp")) / f"ferx_instr_{os.getpid()}"
 tmp.mkdir(parents=True, exist_ok=True)
-(tmp / "model.ferx").write_text(src)
+(tmp / "model.ferx").write_bytes(src.encode())
 t0 = time.perf_counter()
 proc = subprocess.run([args.binary, str(tmp / "model.ferx"), str(case / "ferx/data.csv"), args.optimizer, rtol, atol],
                       capture_output=True, text=True, env=env)
@@ -91,7 +91,7 @@ report = {
     "totals_by_jet_type": totals, "per_eval": per_eval,
 }
 dest = root / "validation/generic_ode_speed/reports" / f"ferx_instrumented_{args.case}.json"
-dest.write_text(json.dumps(report, indent=1) + "\n")
+dest.write_bytes((json.dumps(report, indent=1) + "\n").encode())
 print(f"{args.case}: {len(per_eval)} outer evals, ofv={doc.get('ofv')}, wall={wall:.2f}s")
 for ty, t in sorted(totals.items()):
     print(f"  {ty:<14} solves={t['calls']:>7} steps/solve={t['attempted'] / max(t['calls'], 1):7.1f} "

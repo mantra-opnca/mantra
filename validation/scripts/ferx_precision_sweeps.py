@@ -31,7 +31,7 @@ with tempfile.TemporaryDirectory() as tmp:
         point = next(p for p in json.loads((case / "points.json").read_text()) if p["id"] == point_id)
         mt = R.run_mantra(case, template, point, tmp)
         fp = {**point["ferx"], "eta": {str(m["subject"]): m["eta"] for m in mt["subjects"]}, "agq_nodes": []}
-        (Path(tmp) / "p.json").write_text(json.dumps(fp))
+        (Path(tmp) / "p.json").write_bytes(json.dumps(fp).encode())
         for scale in (0.05, 0.1, 0.25, 0.5, 1.0, 2.0, 4.0):
             env = {**os.environ, "FERX_FD_SCALE": str(scale)}
             fx = json.loads(subprocess.run([str(R.FERX_BIN), str(case / "ferx/model.ferx"), str(case / "ferx/data.csv"),
@@ -81,5 +81,5 @@ with tempfile.TemporaryDirectory() as tmp:
                         worst_rel = max(worst_rel, abs(v - exact) / max(1.0, abs(exact)))
                 out["ode_solver_error"].append({"arm": label, "tool": tool, "quantity": q,
                                                 "max_abs_vs_analytical": worst_abs, "max_rel_vs_analytical": worst_rel})
-(root / "validation/ferx/reports/ferx_precision_sweeps.json").write_text(json.dumps(out, indent=1) + "\n")
+(root / "validation/ferx/reports/ferx_precision_sweeps.json").write_bytes((json.dumps(out, indent=1) + "\n").encode())
 print(json.dumps(out, indent=1)[:3500])

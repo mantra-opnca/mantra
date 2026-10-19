@@ -284,9 +284,9 @@ def main(root):
             log_rows += log_down_rows(root, case)
     out = root / "validation/derived_metrics/reports"
     public = {k: v for k, v in control.items() if not k.startswith("_")}
-    (out / "observed_comparison.json").write_text(json.dumps(
+    (out / "observed_comparison.json").write_bytes((json.dumps(
         {"rows": rows, "status": status_rows, "controls": public, "log_down": log_rows},
-        indent=1, default=float) + "\n")
+        indent=1, default=float) + "\n").encode())
     assets = root / "validation/derived_metrics/assets"
     assets.mkdir(parents=True, exist_ok=True)
     figure(root, control, rows, status_rows, assets / "observed_outcome.png")

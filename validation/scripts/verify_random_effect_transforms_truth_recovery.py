@@ -108,7 +108,7 @@ def diagnostics(model_path, events_path, output_path, *, tolerate_subject_failur
 
 
 def write_model(fitted_model, path):
-    path.write_text(
+    path.write_bytes(
         json.dumps(
             {
                 "schema_version": "mantra.model-package/v1alpha5",
@@ -118,7 +118,7 @@ def write_model(fitted_model, path):
                 "extensions": {},
             },
             indent=2,
-        )
+        ).encode()
     )
 
 
@@ -142,7 +142,7 @@ def perturb_and_write(model_path, shape_params, output_path):
         for name in shape_params:
             if parameter["id"] == f"ETA_CL_{name.upper()}":
                 parameter["value"] = perturbation[name]
-    output_path.write_text(json.dumps(model, indent=2))
+    output_path.write_bytes(json.dumps(model, indent=2).encode())
     return output_path
 
 
@@ -288,6 +288,6 @@ summary = {
     "scenarios": results,
     "status": "PASSED",
 }
-(REPORTS / "truth_recovery_summary.json").write_text(json.dumps(summary, indent=2))
+(REPORTS / "truth_recovery_summary.json").write_bytes(json.dumps(summary, indent=2).encode())
 print(f"Summary written to {REPORTS / 'truth_recovery_summary.json'}")
 print("=== TRUTH-RECOVERY STUDY PASSED ===")

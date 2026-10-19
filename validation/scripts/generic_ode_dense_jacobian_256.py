@@ -56,7 +56,7 @@ def prepare(case_name, tmp):
             p["value"] = point["mantra"]["parameters"][p["id"]]
     sm["random_effects"][0]["covariance"] = point["mantra"]["covariance"]
     path = tmp / f"{case_name}.model.json"
-    path.write_text(json.dumps(template))
+    path.write_bytes(json.dumps(template).encode())
     return path, case / "mantra/events.json"
 
 
@@ -143,7 +143,7 @@ report = {"issue": 256, "stage": "gate D, stage 4 (dense Jacobian J s)", "repeat
 rep = root / "validation/generic_ode_speed/reports"
 rep = root / "validation/generic_ode_speed/reports"
 if not args.tables_only:
-    (rep / f"{args.tag}.json").write_text(json.dumps(report, indent=1) + "\n")
+    (rep / f"{args.tag}.json").write_bytes((json.dumps(report, indent=1) + "\n").encode())
 
 lines = ["| case | optimizer | baseline s | now s | change | iterations (base / now) | objective shift (nats) | max param. dev. | "
          "max per-iteration objective diff | rtol 1e-9 objective shift | rtol 1e-9 param. dev. | rtol 1e-9 per-iteration diff |",
@@ -158,7 +158,7 @@ lines += ["", "Solver counts per order, `[solves, steps, Newton iterations, line
 for r in rows:
     for order in ("value", "first", "second", "higher"):
         lines.append(f"| {r['case']} | {r['optimizer']} | {order} | {r['baseline_counts'][order]} | {r['new_counts'][order]} |")
-(rep / f"{args.tag}_tables.md").write_text("\n".join(lines) + "\n")
+(rep / f"{args.tag}_tables.md").write_bytes(("\n".join(lines) + "\n").encode())
 print("\n".join(lines))
 
 fig, axes = plt.subplots(1, 2, figsize=(12, 4.4))
@@ -222,5 +222,5 @@ ax2.set_title("first-order tape passes by closure (left bar stage 3, right stage
 ax2.legend(fontsize=8, loc="upper left", bbox_to_anchor=(1.01, 1.0))
 fig2.tight_layout()
 fig2.savefig(root / f"validation/generic_ode_speed/{args.tag}_closures.png", dpi=130)
-(rep / f"{args.tag}_tables.md").write_text((rep / f"{args.tag}_tables.md").read_text() + "\n".join(extra) + "\n")
+(rep / f"{args.tag}_tables.md").write_bytes(((rep / f"{args.tag}_tables.md").read_text() + "\n".join(extra) + "\n").encode())
 print("\n".join(extra))

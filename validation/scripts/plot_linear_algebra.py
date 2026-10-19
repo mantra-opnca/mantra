@@ -128,8 +128,8 @@ def five_by_five():
     solve_model = json.loads((fixtures / "five_by_five_solve_initial.model.json").read_text())
     literal_model = literalize(solve_model)
     assert "linear_algebra" not in json.dumps(literal_model)
-    (fixtures / "five_by_five_literal_initial.model.json").write_text(
-        json.dumps(literal_model, indent=2) + "\n")
+    (fixtures / "five_by_five_literal_initial.model.json").write_bytes(
+        (json.dumps(literal_model, indent=2) + "\n").encode())
     objectives = {}
     for name, path in (("solve", fixtures / "five_by_five_solve_initial.model.json"),
                        ("literal", fixtures / "five_by_five_literal_initial.model.json")):

@@ -105,8 +105,8 @@ for i, eta_i in enumerate(eta_ids):
         )
 omega_diagonal_recovery = [item for item in omega_recovery if item["kind"] == "variance"]
 
-(BASIC / "reports" / "simple_parameter_recovery.json").write_text(
-    json.dumps(
+(BASIC / "reports" / "simple_parameter_recovery.json").write_bytes(
+    (json.dumps(
         {
             "fit_converged": FIT["converged"],
             "eta_mode_failures": FIT["population_evaluation"]["failed_subjects"],
@@ -119,7 +119,7 @@ omega_diagonal_recovery = [item for item in omega_recovery if item["kind"] == "v
         },
         indent=2,
     )
-    + "\n"
+    + "\n").encode()
 )
 
 W, H = 1200, 1030
@@ -243,4 +243,4 @@ bar_recovery_panel(
 svg.append('</svg>')
 assets = BASIC / "assets"
 assets.mkdir(parents=True, exist_ok=True)
-(assets / "simple-model-diagnostics.svg").write_text("\n".join(svg) + "\n")
+(assets / "simple-model-diagnostics.svg").write_bytes(("\n".join(svg) + "\n").encode())

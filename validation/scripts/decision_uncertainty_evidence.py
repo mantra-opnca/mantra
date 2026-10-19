@@ -57,7 +57,7 @@ def request(treatment, domain, strategy, robustness=None, criteria=None):
 
 def run(root, name, req, extra=()):
     fx = root / "validation/decision_uncertainty/fixtures"
-    (fx / f"{name}.decision-request.json").write_text(json.dumps(req, indent=2) + "\n")
+    (fx / f"{name}.decision-request.json").write_bytes((json.dumps(req, indent=2) + "\n").encode())
     binary = os.environ.get("MANTRA_BIN", str(root / "target" / "release" / "mantra"))
     out = root / f"validation/decision_uncertainty/reports/{name}.json"
     subprocess.run([binary, "design", MODEL, EVENTS, str(fx / f"{name}.decision-request.json"),
@@ -298,7 +298,7 @@ Two structural scenarios (`alpha` = `{SCENARIO_MODEL}`, `beta` = `{MODEL}`), wei
 
 ![reoptimization](assets/reoptimization.png)
 """
-    (root / "validation/decision_uncertainty/README.md").write_text(readme)
+    (root / "validation/decision_uncertainty/README.md").write_bytes(readme.encode())
     if failures:
         print("\n".join(failures), file=sys.stderr)
         sys.exit(1)

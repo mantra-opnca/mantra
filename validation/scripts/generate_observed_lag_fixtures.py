@@ -61,8 +61,8 @@ def model(beta):
     }
 
 
-(OUT / "binary_markov.model.json").write_text(json.dumps(model(BETA), indent=2) + "\n")
-(OUT / "binary_markov_no_persistence.model.json").write_text(json.dumps(model(0.0), indent=2) + "\n")
+(OUT / "binary_markov.model.json").write_bytes((json.dumps(model(BETA), indent=2) + "\n").encode())
+(OUT / "binary_markov_no_persistence.model.json").write_bytes((json.dumps(model(0.0), indent=2) + "\n").encode())
 
 
 def events(subjects=24, seed=7, censor=None):
@@ -94,8 +94,8 @@ def events(subjects=24, seed=7, censor=None):
             "units": {"time": "h", "amount": "mg", "concentration": "1"}, "records": records}
 
 
-(OUT / "binary_markov.events.json").write_text(json.dumps(events(), indent=2) + "\n")
-(OUT / "binary_markov_censored.events.json").write_text(json.dumps(events(censor=(3, 2.0)), indent=2) + "\n")
+(OUT / "binary_markov.events.json").write_bytes((json.dumps(events(), indent=2) + "\n").encode())
+(OUT / "binary_markov_censored.events.json").write_bytes((json.dumps(events(censor=(3, 2.0)), indent=2) + "\n").encode())
 print(f"wrote {OUT.relative_to(ROOT)}")
 
 
@@ -154,8 +154,8 @@ def seizure_model(rho):
     }
 
 
-(OUT / "seizure_clustering.model.json").write_text(json.dumps(seizure_model(RHO), indent=2) + "\n")
-(OUT / "seizure_clustering_no_clustering.model.json").write_text(json.dumps(seizure_model(0.0), indent=2) + "\n")
+(OUT / "seizure_clustering.model.json").write_bytes((json.dumps(seizure_model(RHO), indent=2) + "\n").encode())
+(OUT / "seizure_clustering_no_clustering.model.json").write_bytes((json.dumps(seizure_model(0.0), indent=2) + "\n").encode())
 
 
 def seizure_events(subjects=60, seed=11):
@@ -183,5 +183,5 @@ def seizure_events(subjects=60, seed=11):
             "units": {"time": "wk", "amount": "1", "concentration": "1"}, "records": records}
 
 
-(OUT / "seizure_clustering.events.json").write_text(json.dumps(seizure_events(), indent=2) + "\n")
+(OUT / "seizure_clustering.events.json").write_bytes((json.dumps(seizure_events(), indent=2) + "\n").encode())
 print(f"wrote the seizure-clustering example to {OUT.relative_to(ROOT)}")

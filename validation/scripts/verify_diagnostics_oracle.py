@@ -274,7 +274,7 @@ oracle_report = {
 }
 
 out_file = REPORTS_DIR / "numpy_oracle_comparison.json"
-out_file.write_text(json.dumps(oracle_report, indent=2) + "\n")
+out_file.write_bytes((json.dumps(oracle_report, indent=2) + "\n").encode())
 
 print(f"NumPy/SciPy Oracle Verification completed successfully.")
 print(f"  Max Mahalanobis Error:     {max_cwres_mahalanobis_error:.3e} (tol: 1e-8)")

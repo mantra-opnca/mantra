@@ -96,7 +96,7 @@ def htt_package(identifier, parameters, omega, residual, nu):
 
 
 def write(path, document):
-    path.write_text(json.dumps(document, indent=2) + "\n")
+    path.write_bytes((json.dumps(document, indent=2) + "\n").encode())
 
 
 for dataset in DATASETS:

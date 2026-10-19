@@ -270,5 +270,5 @@ w("* **Saving the wasted trials.** The rule ends the fit after the 25 trials; st
 w("")
 w("Reproduce: `just line-search-noise` (about 10 minutes, release).")
 w("")
-(out / "README.md").write_text("\n".join(lines))
+(out / "README.md").write_bytes("\n".join(lines).encode())
 print("wrote", out / "README.md")

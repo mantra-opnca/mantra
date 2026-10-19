@@ -809,5 +809,5 @@ oracle_report = {
     "comparative_findings": comparative_findings,
     "fixtures": fixture_reports,
 }
-OUTPUT.write_text(json.dumps(oracle_report, indent=2) + "\n")
+OUTPUT.write_bytes((json.dumps(oracle_report, indent=2) + "\n").encode())
 print(f"verified geometric uncertainty oracle; wrote {OUTPUT}")

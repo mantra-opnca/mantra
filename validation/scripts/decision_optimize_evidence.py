@@ -87,7 +87,7 @@ def request(dec, criteria, strategy):
 
 def run(root, name, req):
     fx = root / "validation/decision_optimize/fixtures"
-    (fx / f"{name}.decision-request.json").write_text(json.dumps(req, indent=2) + "\n")
+    (fx / f"{name}.decision-request.json").write_bytes((json.dumps(req, indent=2) + "\n").encode())
     binary = os.environ.get("MANTRA_BIN", str(root / "target" / "release" / "mantra"))
     out = root / f"validation/decision_optimize/reports/{name}.json"
     src = "validation/decision/fixtures"
@@ -278,7 +278,7 @@ A `time_of_maximum` objective on a sampled schedule (piecewise constant in the d
 
 ![optimization](assets/optimization.png)
 """
-    (root / "validation/decision_optimize/README.md").write_text(readme)
+    (root / "validation/decision_optimize/README.md").write_bytes(readme.encode())
     if failures:
         print("\n".join(failures), file=sys.stderr)
         sys.exit(1)

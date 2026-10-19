@@ -391,11 +391,11 @@ def main():
         original = file.read_text()
         if original.count(old) != 1:
             raise SystemExit(f"`{name}`: its anchor is in {path} {original.count(old)} times")
-        file.write_text(original.replace(old, new))
+        file.write_bytes(original.replace(old, new).encode())
         try:
             outcomes = [run(target) for target in targets]
         finally:
-            file.write_text(original)
+            file.write_bytes(original.encode())
         if not all(outcome["compiled"] for outcome in outcomes):
             raise SystemExit(f"`{name}` does not compile: it is not a wrong implementation")
         rows.append({"issue": issue, "mutation": name, "file": path, "outcomes": outcomes,
@@ -406,8 +406,8 @@ def main():
         raise SystemExit(f"partial run, nothing written; missed: {missed or 'none'}")
     head = subprocess.run(["git", "rev-parse", "--short=8", "HEAD"], capture_output=True, text=True,
                           cwd=ROOT).stdout.strip()
-    REPORT.write_text(json.dumps({"issue": 271, "issues": [271, 276, 283], "head": head,
-                                  "mutations": rows}, indent=1) + "\n")
+    REPORT.write_bytes((json.dumps({"issue": 271, "issues": [271, 276, 283], "head": head,
+                                  "mutations": rows}, indent=1) + "\n").encode())
     if not all(row["caught"] for row in rows):
         raise SystemExit("a wrong implementation passed its tests")
 

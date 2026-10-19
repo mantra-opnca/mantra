@@ -37,7 +37,7 @@ def repository(root):
         "README.md",
     ):
         (root / path).parent.mkdir(parents=True, exist_ok=True)
-        (root / path).write_text("committed\n")
+        (root / path).write_bytes("committed\n".encode())
     git(root, "add", "-A")
     git(root, "commit", "-q", "-m", "tree")
     return root
@@ -56,7 +56,7 @@ class ProvenanceTests(unittest.TestCase):
         for path in ("crates/a/src/lib.rs", "fixtures/model.json", "validation/study/fixtures/events.json", "crates/a/src/new.rs"):
             with tempfile.TemporaryDirectory() as directory:
                 root = repository(directory)
-                (root / path).write_text("changed\n")
+                (root / path).write_bytes("changed\n".encode())
                 self.assertIs(evidence_provenance.provenance(root, scripts=False)["working_tree_dirty"], True, path)
 
     def test_a_report_or_a_page_written_by_the_study_itself_is_not(self):
@@ -64,13 +64,13 @@ class ProvenanceTests(unittest.TestCase):
         for path in ("validation/study/reports/report.json", "validation/study/reports/new.json", "README.md"):
             with tempfile.TemporaryDirectory() as directory:
                 root = repository(directory)
-                (root / path).write_text("changed\n")
+                (root / path).write_bytes("changed\n".encode())
                 self.assertIs(evidence_provenance.provenance(root)["working_tree_dirty"], False, path)
 
     def test_a_script_counts_for_a_study_a_script_computes_and_not_for_a_rust_example(self):
         with tempfile.TemporaryDirectory() as directory:
             root = repository(directory)
-            (root / "validation/scripts/study.py").write_text("changed\n")
+            (root / "validation/scripts/study.py").write_bytes("changed\n".encode())
             self.assertIs(evidence_provenance.provenance(root)["working_tree_dirty"], True)
             self.assertIs(evidence_provenance.provenance(root, scripts=False)["working_tree_dirty"], False)
 
@@ -82,9 +82,9 @@ class ProvenanceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = repository(directory)
             report = root / "validation/study/reports/report.json"
-            report.write_text(json.dumps(evidence_provenance.stamp({"rows": []}, root)))
+            report.write_bytes(json.dumps(evidence_provenance.stamp({"rows": []}, root)).encode())
             self.assertEqual(evidence_provenance.read_stamp(report), (git(root, "rev-parse", "HEAD"), False))
-            report.write_text(json.dumps({"rows": [], "head": "of a table"}))
+            report.write_bytes(json.dumps({"rows": [], "head": "of a table"}).encode())
             self.assertIsNone(evidence_provenance.read_stamp(report))
 
     def test_the_rust_helper_looks_at_the_same_paths(self):

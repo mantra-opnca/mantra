@@ -85,7 +85,7 @@ def main():
             f.write(text)
             written += len(text)
             rows += len(chunk)
-    with open(args.out / "binding.json", "w") as f:
+    with open(args.out / "binding.json", "w", newline="\n") as f:
         json.dump(binding(), f, indent=2)
         f.write("\n")
     print(json.dumps({"subjects": subjects, "rows": rows, "source_bytes": written, "seed": args.seed}))

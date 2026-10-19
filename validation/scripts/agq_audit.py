@@ -157,4 +157,4 @@ for case_name, (qdim, n_lo, n_hi) in CASES.items():
         print(case_name, label, f"oracle conv {out[-1]['oracle_convergence_total']:.1e}", f"mantra err {out[-1]['mantra_total_error']:.3e}",
               {n: f"{v['total_error']:.2e}" for n, v in mantra_agq.items() if 'total_error' in v},
               {k: f"{v:.2e}" for k, v in out[-1]["ferx_total_error"].items()}, flush=True)
-(ferx / "reports/agq_audit.json").write_text(json.dumps({"oracle": "adaptive Gauss-Hermite on the exact marginal, nodes doubled-checked", "results": out}, indent=1) + "\n")
+(ferx / "reports/agq_audit.json").write_bytes((json.dumps({"oracle": "adaptive Gauss-Hermite on the exact marginal, nodes doubled-checked", "results": out}, indent=1) + "\n").encode())

@@ -1100,7 +1100,7 @@ def main():
             sys.exit(f"{path} is not what its reports render to; run `python3 validation/scripts/render_joint_simultaneous_step.py .`")
         print(f"render_joint_simultaneous_step: {path.name} matches its reports")
         return
-    path.write_text(text)
+    path.write_bytes(text.encode())
     print(f"rendered {path}")
 
 

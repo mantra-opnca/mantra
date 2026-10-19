@@ -399,7 +399,7 @@ def form_events_template(switches):
 
 
 def simulate_and_fill(truth_model_path, template, template_events_path, simulation_path, population_path):
-    template_events_path.write_text(json.dumps(template, indent=2) + "\n")
+    template_events_path.write_bytes((json.dumps(template, indent=2) + "\n").encode())
     subprocess.run(
         [
             "cargo", "run", "-q", "--release", "-p", "mantra-cli", "--", "simulate",
@@ -414,7 +414,7 @@ def simulate_and_fill(truth_model_path, template, template_events_path, simulati
     for record in records:
         if record["kind"] == "observation":
             record["value"] = max(1e-6, observed[(record["subject"], record["time"])])
-    population_path.write_text(json.dumps({**template, "records": records}, indent=2) + "\n")
+    population_path.write_bytes((json.dumps({**template, "records": records}, indent=2) + "\n").encode())
     template_events_path.unlink()
     simulation_path.unlink()
 
@@ -429,9 +429,9 @@ def main():
         "initial_sex_categorical_ocl.model.json": sex_package("catcov-sex-cat-ocl", SEX_INITIAL, SEX_OMEGA_INITIAL, categorical=True, kernel="one_compartment_linear"),
         "initial_sex_naive_ocl.model.json": sex_package("catcov-sex-naive-ocl", SEX_INITIAL, SEX_OMEGA_INITIAL, categorical=False, kernel="one_compartment_linear"),
     }
-    (FIXTURES / "truth_sex.model.json").write_text(json.dumps(sex_truth, indent=2) + "\n")
+    (FIXTURES / "truth_sex.model.json").write_bytes((json.dumps(sex_truth, indent=2) + "\n").encode())
     for name, value in variants.items():
-        (FIXTURES / name).write_text(json.dumps(value, indent=2) + "\n")
+        (FIXTURES / name).write_bytes((json.dumps(value, indent=2) + "\n").encode())
     simulate_and_fill(
         FIXTURES / "truth_sex.model.json",
         sex_events_template(sexes),
@@ -448,9 +448,9 @@ def main():
         "initial_sex_categorical_generic_ode.model.json": sex_package("catcov-sex-cat-ode", SEX_INITIAL_ODE, SEX_OMEGA_INITIAL, categorical=True, kernel="generic_ode"),
         "initial_sex_naive_generic_ode.model.json": sex_package("catcov-sex-naive-ode", SEX_INITIAL_ODE, SEX_OMEGA_INITIAL, categorical=False, kernel="generic_ode"),
     }
-    (FIXTURES / "truth_sex_generic_ode.model.json").write_text(json.dumps(sex_truth_ode, indent=2) + "\n")
+    (FIXTURES / "truth_sex_generic_ode.model.json").write_bytes((json.dumps(sex_truth_ode, indent=2) + "\n").encode())
     for name, value in ode_variants.items():
-        (FIXTURES / name).write_text(json.dumps(value, indent=2) + "\n")
+        (FIXTURES / name).write_bytes((json.dumps(value, indent=2) + "\n").encode())
     simulate_and_fill(
         FIXTURES / "truth_sex_generic_ode.model.json",
         sex_events_template(sexes),
@@ -466,9 +466,9 @@ def main():
         "initial_marker_aware.model.json": marker_package("catcov-marker-aware", MARKER_INITIAL, MARKER_OMEGA_INITIAL, aware=True),
         "initial_marker_naive.model.json": marker_package("catcov-marker-naive", MARKER_INITIAL, MARKER_OMEGA_INITIAL, aware=False),
     }
-    (FIXTURES / "truth_marker.model.json").write_text(json.dumps(marker_truth, indent=2) + "\n")
+    (FIXTURES / "truth_marker.model.json").write_bytes((json.dumps(marker_truth, indent=2) + "\n").encode())
     for name, value in marker_variants.items():
-        (FIXTURES / name).write_text(json.dumps(value, indent=2) + "\n")
+        (FIXTURES / name).write_bytes((json.dumps(value, indent=2) + "\n").encode())
     simulate_and_fill(
         FIXTURES / "truth_marker.model.json",
         marker_events_template(converts),
@@ -484,9 +484,9 @@ def main():
         "initial_form_step_forward.model.json": form_package("catcov-form-fwd", FORM_INITIAL, FORM_OMEGA_INITIAL, imputation="step_forward"),
         "initial_form_step_backward.model.json": form_package("catcov-form-bwd", FORM_INITIAL, FORM_OMEGA_INITIAL, imputation="step_backward"),
     }
-    (FIXTURES / "truth_form.model.json").write_text(json.dumps(form_truth, indent=2) + "\n")
+    (FIXTURES / "truth_form.model.json").write_bytes((json.dumps(form_truth, indent=2) + "\n").encode())
     for name, value in form_variants.items():
-        (FIXTURES / name).write_text(json.dumps(value, indent=2) + "\n")
+        (FIXTURES / name).write_bytes((json.dumps(value, indent=2) + "\n").encode())
     simulate_and_fill(
         FIXTURES / "truth_form.model.json",
         form_events_template(switches),

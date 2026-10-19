@@ -199,7 +199,7 @@ def write_table(readme, report, names, differing, group_of=None):
     text = readme.read_text()
     if BEGIN in text and END in text:
         head, rest = text.split(BEGIN, 1)
-        readme.write_text(head + "\n".join(lines) + rest.split(END, 1)[1])
+        readme.write_bytes((head + "\n".join(lines) + rest.split(END, 1)[1]).encode())
 
 
 SUITE = {
@@ -278,7 +278,7 @@ def run(suite, argv=None):
             baseline = run_tree(worktree, *baseline_binaries, tmp / "baseline", args.filter,
                                 cli_cases, with_example, normalize_outputs)
             cache.parent.mkdir(parents=True, exist_ok=True)
-            cache.write_text(json.dumps({name: data.decode() for name, data in baseline.items()}))
+            cache.write_bytes(json.dumps({name: data.decode() for name, data in baseline.items()}).encode())
         print("running working tree ...", flush=True)
         new = run_tree(root, *new_binaries, tmp / "new", args.filter, cli_cases, with_example,
                        normalize_outputs)
@@ -328,7 +328,7 @@ def run(suite, argv=None):
     if not args.filter:
         out_path = root / suite["report"]
         out_path.parent.mkdir(parents=True, exist_ok=True)
-        out_path.write_text(json.dumps(report, indent=1) + "\n")
+        out_path.write_bytes((json.dumps(report, indent=1) + "\n").encode())
         write_table(root / suite["readme"], report, names, differing, suite["group_of"])
 
     print(f"{report['identical']}/{len(names)} cases identical to {baseline_rev[:10]}")

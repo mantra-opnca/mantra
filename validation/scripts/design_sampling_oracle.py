@@ -132,7 +132,7 @@ out["iv_bolus_k2"] = {
 }
 p = ROOT / "validation/design_sampling/reports/oracle.json"
 p.parent.mkdir(parents=True, exist_ok=True)
-p.write_text(json.dumps(out, indent=2) + "\n")
+p.write_bytes((json.dumps(out, indent=2) + "\n").encode())
 print(json.dumps({k: out[k] for k in ("oral_k3", "iv_bolus_k2")}, indent=1)[:2500])
 
 # The design request that declares this oracle's optimum as its independent reference.
@@ -155,4 +155,4 @@ request = {
     "simulation_estimation": {"replicates": 400, "seed": 45, "run_id": "design-sampling-v1",
                               "start_multiplier": 1.3, "max_iterations": 200, "level": 0.95},
 }
-(fx / "oral.design-request.json").write_text(json.dumps(request, indent=2) + "\n")
+(fx / "oral.design-request.json").write_bytes((json.dumps(request, indent=2) + "\n").encode())

@@ -64,7 +64,7 @@ def prepare(case_dir, point, tmp):
             p["value"] = pt["mantra"]["parameters"][p["id"]]
     sm["random_effects"][0]["covariance"] = pt["mantra"]["covariance"]
     path = tmp / f"{case_dir.name}_{point}.model.json"
-    path.write_text(json.dumps(template))
+    path.write_bytes(json.dumps(template).encode())
     return path
 
 
@@ -123,7 +123,7 @@ else:
                     row.update(r if "error" in r else {**r, "wall_s": round(statistics.median(walls[arm]), 3)})
                     rows.append(row)
                     print(json.dumps({k: v for k, v in row.items() if k not in ("params", "solves")}), flush=True)
-    (rep / f"{args.tag}.json").write_text(json.dumps({"issue": 256, "repeats": args.repeats, "points_run": POINTS, "rows": rows}, indent=1) + "\n")
+    (rep / f"{args.tag}.json").write_bytes((json.dumps({"issue": 256, "repeats": args.repeats, "points_run": POINTS, "rows": rows}, indent=1) + "\n").encode())
 
 by = {(r["case"], r["point"], r["arm"]): r for r in rows}
 keys = sorted({(r["case"], r["point"]) for r in rows})
@@ -155,7 +155,7 @@ ode = [(c, p) for c, p in keys if c in ODE_CASES]
 for arm in ARMS:
     sub = [by[(c, p, arm)] for c, p in ode if "error" not in by[(c, p, arm)]]
     lines.append(f"`generic_ode` cases, `{arm}`: {sum(r['wall_s'] for r in sub):.1f} s over {len(sub)} fits, {sum(r['mode_iterations'] for r in sub)} mode iterations.")
-(rep / f"{args.tag}_tables.md").write_text("\n".join(lines) + "\n")
+(rep / f"{args.tag}_tables.md").write_bytes(("\n".join(lines) + "\n").encode())
 print("\n".join(lines[-12:]))
 
 ds.use()

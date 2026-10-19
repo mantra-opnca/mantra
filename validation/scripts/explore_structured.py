@@ -60,7 +60,7 @@ events = {"schema_version": "mantra.events/v1alpha5",
           "units": {"time": "h", "amount": "mg", "concentration": "mg/L"}, "records": records}
 model = ROOT / "validation/iov_lumped_eta/fixtures/initial_occasion.model.json"
 events_path = TMP / "structured.events.json"
-events_path.write_text(json.dumps(events))
+events_path.write_bytes(json.dumps(events).encode())
 ANCHOR_CL = 4.3  # the model's declared value; the data were generated at TRUE_CL
 
 
@@ -76,7 +76,7 @@ def explore(nuisance, points, summaries):
         "evaluands": [{"id": "population_nll", "kind": "laplace_continuous_observed_nll"}],
         "design": {"kind": "tensor_grid", "points_per_axis": points}, "summaries": summaries}
     path = TMP / "request.json"
-    path.write_text(json.dumps(request))
+    path.write_bytes(json.dumps(request).encode())
     out = TMP / "report.json"
     mantra("explore", model, events_path, path, "--output", out, "--bundle", TMP / f"bundle-{nuisance['kind']}",
            "--overwrite")
@@ -155,5 +155,5 @@ lines = [
     "product. A multi-tier group chain combined with an occasion block is an explicit error. The objective is one fixed "
     "dataset's Laplace objective: a recovery location, not a coverage study.",
 ]
-(DIR / "structured.md").write_text("\n".join(lines) + "\n")
+(DIR / "structured.md").write_bytes(("\n".join(lines) + "\n").encode())
 sys.exit(0 if all(checks.values()) else 1)

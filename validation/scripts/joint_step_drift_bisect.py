@@ -205,7 +205,7 @@ class Bisect:
             ["cargo", "build", "--release", "--locked", "--offline", "-p", "mantra-fit", "--example", example],
             cwd=self.tree, env=self.env, capture_output=True, text=True,
         )
-        log.write_text(build.stdout + build.stderr)
+        log.write_bytes((build.stdout + build.stderr).encode())
         if build.returncode != 0:
             return "unbuildable"
         binary = self.work / "target" / "release" / "examples" / example
@@ -214,7 +214,7 @@ class Bisect:
             ran = subprocess.run([str(binary), "--output", str(output)], cwd=self.tree, env=env, capture_output=True, text=True, timeout=3600)
         except subprocess.TimeoutExpired:
             return "run timed out"
-        with log.open("a") as handle:
+        with log.open("a", newline="\n") as handle:
             handle.write(ran.stdout + ran.stderr)
         return None if ran.returncode == 0 and output.exists() else "run failed"
 
@@ -238,7 +238,7 @@ class Bisect:
                 if failure is None and (self.tree / "crates/mantra-fit/examples" / f"{REAUDIT}.rs").exists():
                     if self.build_and_run(commit, REAUDIT, reaudit) is not None:
                         reaudit.unlink(missing_ok=True)
-                status.write_text(failure or "ok")
+                status.write_bytes((failure or "ok").encode())
             if needs_single and status.read_text() == "ok":
                 self.build_and_run(commit, SPIKE, single, single_thread=True)
                 self.build_and_run(commit, SPIKE, timed)
@@ -515,7 +515,7 @@ def main():
     commits = report.pop("commits")
     head = json.dumps(report, indent=1)[:-2]
     lines = ",\n".join("  " + json.dumps(commit) for commit in commits)
-    output.write_text(f'{head},\n "commits": [\n{lines}\n ]\n}}\n')
+    output.write_bytes(f'{head},\n "commits": [\n{lines}\n ]\n}}\n'.encode())
     report["commits"] = commits
     for move in report["moves"]:
         print(f"{move['id']}:")

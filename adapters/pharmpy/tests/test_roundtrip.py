@@ -778,7 +778,7 @@ def test_generic_ode_dosing_other_than_direct_is_an_explicit_unsupported():
 def test_two_endpoint_predictions_match_mantra_per_endpoint(tmp_path):
     package = _parent_metabolite_package()
     package_path = tmp_path / "chain.model.json"
-    package_path.write_text(json.dumps(package))
+    package_path.write_bytes(json.dumps(package).encode())
     times = [0.5, 1.0, 2.0, 4.0, 8.0]
     records = [
         {"subject": "s1", "time": 0.0, "order": 0, "source_row": 0, "kind": "dose",
@@ -793,11 +793,11 @@ def test_two_endpoint_predictions_match_mantra_per_endpoint(tmp_path):
             )
             row += 1
     events_path = tmp_path / "chain.events.json"
-    events_path.write_text(json.dumps({
+    events_path.write_bytes(json.dumps({
         "schema_version": "mantra.events/v1alpha5",
         "units": {"time": "h", "amount": "mg", "concentration": "mg"},
         "records": records,
-    }))
+    }).encode())
     simulated = subprocess.run(
         ["cargo", "run", "-q", "--release", "-p", "mantra-cli", "--", "simulate",
          str(package_path), str(events_path)],
@@ -970,7 +970,7 @@ def test_rebuilt_leaf_package_evaluates_to_the_same_objective_in_mantra(tmp_path
 
     def objective(pkg, name):
         path = tmp_path / f"{name}.model.json"
-        path.write_text(json.dumps(pkg))
+        path.write_bytes(json.dumps(pkg).encode())
         out = subprocess.run(
             [str(binary), "evaluate-population", str(path), str(events)],
             capture_output=True, text=True, check=True,

@@ -125,7 +125,7 @@ def events(omega_cl, seed):
     }
 
 
-(OUT / "sweep.model.json").write_text(json.dumps(model(0.09), indent=2) + "\n")
+(OUT / "sweep.model.json").write_bytes((json.dumps(model(0.09), indent=2) + "\n").encode())
 for label, omega_cl, seed in [("data_omega_0p09", 0.09, SEED), ("data_omega_3p26", 3.26, SEED + 1)]:
-    (OUT / f"sweep_{label}.events.json").write_text(json.dumps(events(omega_cl, seed), indent=2) + "\n")
+    (OUT / f"sweep_{label}.events.json").write_bytes((json.dumps(events(omega_cl, seed), indent=2) + "\n").encode())
 print("wrote", OUT)

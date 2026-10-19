@@ -97,7 +97,7 @@ def main():
         runs["live_fit_feed"]["workload"] = "progress stream of a 20-iteration fit on sparse_multidose_study"
         # The monitor over that feed, as a text screenshot beside the committed ones.
         dumped = run([str(ui), "--headless", TERMINAL, "--theme", "none", "--dump", "--frames", "1", str(feed)], root).stdout
-        (root / "validation/tui/assets/live-monitor.txt").write_text(dumped)
+        (root / "validation/tui/assets/live-monitor.txt").write_bytes(dumped.encode())
     report = {
         "schema_version": "mantra.tui-stage0-measurements/v1alpha1",
         "terminal": TERMINAL,
@@ -106,7 +106,7 @@ def main():
         "runs": runs,
     }
     stamp(report, root)
-    (reports / "stage0_measurements.json").write_text(json.dumps(report, indent=2) + "\n")
+    (reports / "stage0_measurements.json").write_bytes((json.dumps(report, indent=2) + "\n").encode())
     print(json.dumps({name: {k: v for k, v in r.items() if k != "workload"} for name, r in runs.items()}, indent=2))
 
 

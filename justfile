@@ -1,4 +1,7 @@
 set shell := ["zsh", "-cu"]
+# Issue #294: on Windows, run just from Git Bash (whose `bash` precedes WSL's System32 bash.exe on its
+# PATH), with a `python3.exe` that is a real interpreter on PATH, not pyenv-win's batch shim (README.md).
+set windows-shell := ["bash", "-cu"]
 
 # Issue #174: a validation output depends on its inputs alone. Figures get no date and SVG ids from a
 # fixed salt (`validation/matplotlibrc`); NumPy and SciPy reduce on one thread. The validation gate
@@ -8,18 +11,36 @@ export MATPLOTLIBRC := "validation/matplotlibrc"
 export OMP_NUM_THREADS := "1"
 export OPENBLAS_NUM_THREADS := "1"
 export VECLIB_MAXIMUM_THREADS := "1"
+# Issue #294: scripts read and write UTF-8 whatever the platform's locale encoding (cp1252 on Windows).
+export PYTHONUTF8 := "1"
 
+# Issue #294: `cargo fmt --all` hands every target's root file to one rustfmt call, which on Windows is
+# longer than a command line may be (os error 206); there the packages are formatted one at a time.
+[unix]
 fmt:
     cargo fmt --all
+
+[windows]
+fmt:
+    for package in $(cargo metadata --no-deps --format-version 1 | python3 -c 'import json, sys; print(" ".join(p["name"] for p in json.load(sys.stdin)["packages"]))'); do cargo fmt -p "$package"; done
+
+[unix]
+fmt-check:
+    cargo fmt --all -- --check
+
+[windows]
+fmt-check:
+    status=0; for package in $(cargo metadata --no-deps --format-version 1 | python3 -c 'import json, sys; print(" ".join(p["name"] for p in json.load(sys.stdin)["packages"]))'); do cargo fmt -p "$package" -- --check || status=1; done; exit $status
 
 # Per-change gate: fmt, clippy `-D warnings` over every target, and the whole test suite.
 # Measured at issue #174: 6.5 min after a change to the engine (it rebuilds the debug tests). It must stay cheaper than `just validation` (~16 min); keep heavy runs in their own recipes
 # (`just check-heavy` runs the `#[ignore]`d recovery/uncertainty tests the gate leaves out).
 check:
-    cargo fmt --all -- --check
+    just fmt-check
     python3 validation/scripts/check_execution_layer.py .
     python3 validation/scripts/check_evidence_tiers.py .
     python3 validation/scripts/check_test_rules.py .
+    python3 validation/scripts/check_script_portability.py .
     python3 validation/scripts/check_readme_markers.py .
     python3 validation/scripts/check_on_demand_classes.py .
     python3 validation/scripts/test_on_demand_classes.py

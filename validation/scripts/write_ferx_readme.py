@@ -419,5 +419,5 @@ python3 validation/scripts/plot_ferx.py . && python3 validation/scripts/plot_agq
 
 On-demand only: it needs the FeRx toolchain, so it is deliberately not part of `just validation`.
 """
-(ferx / "README.md").write_text(readme)
+(ferx / "README.md").write_bytes(readme.encode())
 print("wrote validation/ferx/README.md")

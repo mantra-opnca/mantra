@@ -218,7 +218,7 @@ def fitted_package(start_model, report, tag):
     package["scientific_model"] = report["model"]
     path = SCRATCH / "fitted" / f"{tag}.model.json"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(package))
+    path.write_bytes(json.dumps(package).encode())
     return path
 
 
@@ -348,8 +348,8 @@ def stiff_cases():
             for seed in stiff.SCREEN_SEEDS:
                 tag = f"screen_{len(doses)}_{speed}_{seed}"
                 events = stiff.SCRATCH / f"{tag}.events.json"
-                events.write_text(json.dumps(
-                    stiff.observed(model, stiff.design(speed, doses), seed, tag)))
+                events.write_bytes(json.dumps(
+                    stiff.observed(model, stiff.design(speed, doses), seed, tag)).encode())
                 cases.append({
                     "corpus": "stiff", "tag": f"stiff.{tag}",
                     "label": f"{name}, {speed}x, seed {seed}", "command": "fit",
@@ -371,7 +371,7 @@ def stiff_cases():
     # The issue's data set is also a committed fixture: the heavy test of the fit that names its
     # subject (`crates/mantra-fit/tests/conditional_hessian_audit.rs`) reads it.
     FIXTURE.parent.mkdir(parents=True, exist_ok=True)
-    FIXTURE.write_text((ROOT / issue["arguments"][1]).read_text())
+    FIXTURE.write_bytes((ROOT / issue["arguments"][1]).read_text().encode())
     issue["label"] = f"{SEED_11}, Laplace, 30 iterations (the issue's fit)"
     issue["oracle_subjects"] = "lowest"
     for suffix, label, flags, replayed in [
@@ -546,10 +546,10 @@ def main():
               "wall_seconds": round(time.time() - began)}
     if ONLY:
         # A partial run is a development aid; only the whole corpus is committed.
-        (SCRATCH / f"study.{ONLY.replace(',', '_')}.json").write_text(json.dumps(report))
+        (SCRATCH / f"study.{ONLY.replace(',', '_')}.json").write_bytes(json.dumps(report).encode())
         return
     REPORT.parent.mkdir(parents=True, exist_ok=True)
-    REPORT.write_text(json.dumps(report, separators=(",", ":")) + "\n")
+    REPORT.write_bytes((json.dumps(report, separators=(",", ":")) + "\n").encode())
 
 
 if __name__ == "__main__":

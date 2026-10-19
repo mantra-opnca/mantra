@@ -176,8 +176,8 @@ for suffix in ("png", "svg"):
     output = evidence_tier.asset_path(ASSETS, "adjoint-laplace-evidence", suffix, args.mode)
     fig.savefig(output, dpi=200 if suffix == "png" else None, bbox_inches="tight", facecolor=background)
     if suffix == "svg":
-        output.write_text(
-            "\n".join(line.rstrip() for line in output.read_text().splitlines()) + "\n"
+        output.write_bytes(
+            ("\n".join(line.rstrip() for line in output.read_text().splitlines()) + "\n").encode()
         )
     print(f"Generated {output}")
 plt.close(fig)

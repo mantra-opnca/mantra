@@ -102,7 +102,7 @@ def main() -> None:
         summary["tiers"][tier_name] = tier_summary
 
     output_file = reports_dir / f"eta_predictor_sweep_summary_{mode}.json"
-    with open(output_file, "w") as f:
+    with open(output_file, "w", newline="\n") as f:
         json.dump(summary, f, indent=2)
     print(f"\nwrote {output_file}")
 

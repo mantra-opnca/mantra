@@ -18,7 +18,7 @@ WTS = [6.0, 9.0, 12.0, 16.0, 22.0, 28.0, 35.0, 42.0, 50.0, 58.0, 64.0, 70.0]
 
 
 def w(name, doc):
-    (fx / name).write_text(json.dumps(doc, indent=2) + "\n")
+    (fx / name).write_bytes((json.dumps(doc, indent=2) + "\n").encode())
 
 
 model = {

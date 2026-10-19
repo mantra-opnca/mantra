@@ -245,7 +245,7 @@ def main():
             return 1
         print(f"{path} matches its report")
         return 0
-    path.write_text(text)
+    path.write_bytes(text.encode())
     print(f"wrote {path}")
     return 0
 

@@ -585,7 +585,7 @@ def write_scenario(seed, include_trial_effect, suffix):
             )
         )
     for name, payload in entries:
-        (OUT / name).write_text(json.dumps(payload, indent=1) + "\n")
+        (OUT / name).write_bytes((json.dumps(payload, indent=1) + "\n").encode())
 
     summaries = [record for record in records if record["kind"] == "aggregate_observation"]
     quantile_arms = sum(1 for arm in arms if arm["reports"] == "quantiles")

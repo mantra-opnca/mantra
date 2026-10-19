@@ -590,5 +590,5 @@ The unit and integration tests that gate every commit (`just check`): `crates/ma
 `crates/mantra-engine/tests/agq_value.rs`, `agq_reference.rs`, `crates/mantra-information/tests/agq_gradient.rs`, `crates/mantra-fit/tests/agq_fit.rs`,
 `crates/mantra-geometry/tests/laplace_adequacy.rs`, `crates/mantra-cli/tests/agq_cli.rs`.
 """
-(agq / "README.md").write_text(readme)
+(agq / "README.md").write_bytes(readme.encode())
 print("wrote validation/agq/README.md and assets/{value_ladder,calibration,laplace_adequacy,cost}.png")

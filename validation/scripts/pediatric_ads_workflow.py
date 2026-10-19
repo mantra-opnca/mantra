@@ -146,7 +146,7 @@ def main():
             t = json.loads(line)
             done[t["trial"]] = t
     else:
-        ckpt.write_text("")
+        ckpt.write_bytes("".encode())
     started = time.time()
     with tempfile.TemporaryDirectory() as work:
         request = design_request(GRID_5, population)
@@ -155,7 +155,7 @@ def main():
             tdir = Path(work) / f"trial-{i:04d}"
             tdir.mkdir(parents=True, exist_ok=True)
             write_json(tdir / "design.request.json", request)
-        with cf.ThreadPoolExecutor(args.workers) as pool, open(ckpt, "a") as log:
+        with cf.ThreadPoolExecutor(args.workers) as pool, open(ckpt, "a", newline="\n") as log:
             futures = [pool.submit(one_trial, binary, root, work, i, ref_doses, pop_events, GRID_5,
                                    cfg["trial_children"], population) for i in todo]
             for k, f in enumerate(cf.as_completed(futures), 1):

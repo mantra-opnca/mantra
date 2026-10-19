@@ -149,7 +149,7 @@ def main():
                                  "median_abs_rescored_objective_difference_nats": float(np.median(gaps)) if gaps else None,
                                  "max_abs_rescored_objective_difference_nats": float(max(gaps)) if gaps else None})
         summary["scenarios"][name] = sc
-    summary_path.write_text(json.dumps(summary, indent=1) + "\n")
+    summary_path.write_bytes((json.dumps(summary, indent=1) + "\n").encode())
     for name, sc in summary["scenarios"].items():
         for cell in sc["cells"]:
             print(f"{name:32s} gen={cell['generator']:7s} fit={cell['fitter']:6s} n={cell['n_total']} success={cell['success_probability']:.2f} outcomes={cell['outcomes']}")

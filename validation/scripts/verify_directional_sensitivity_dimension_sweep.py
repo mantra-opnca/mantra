@@ -138,7 +138,7 @@ def main() -> int:
         "checks": checks,
     }
     SUMMARY_PATH.parent.mkdir(parents=True, exist_ok=True)
-    SUMMARY_PATH.write_text(json.dumps(summary, indent=2) + "\n")
+    SUMMARY_PATH.write_bytes((json.dumps(summary, indent=2) + "\n").encode())
     print(f"wrote {SUMMARY_PATH}")
 
     for check in checks:

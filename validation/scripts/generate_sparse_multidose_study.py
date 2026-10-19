@@ -315,7 +315,7 @@ def main():
         },
     }
     binding_file = FIXTURES_DIR / "sparse_multidose_study.binding.json"
-    binding_file.write_text(json.dumps(binding_profile, indent=2) + "\n")
+    binding_file.write_bytes((json.dumps(binding_profile, indent=2) + "\n").encode())
     print(f"Wrote data binding profile to {binding_file}")
 
     # Write CanonicalEventDocument
@@ -325,15 +325,15 @@ def main():
         "records": canonical_records,
     }
     events_file = FIXTURES_DIR / "sparse_multidose_study.events.json"
-    events_file.write_text(json.dumps(events_doc, indent=2) + "\n")
+    events_file.write_bytes((json.dumps(events_doc, indent=2) + "\n").encode())
     print(f"Wrote canonical events document ({len(canonical_records)} records) to {events_file}")
 
     # Write Truth and Initial Model Packages
     truth_pkg = create_model_package("sparse-multidose-truth", TRUTH, OMEGA, RESIDUAL)
-    (FIXTURES_DIR / "sparse_multidose_study.model.json").write_text(json.dumps(truth_pkg, indent=2) + "\n")
+    (FIXTURES_DIR / "sparse_multidose_study.model.json").write_bytes((json.dumps(truth_pkg, indent=2) + "\n").encode())
 
     initial_pkg = create_model_package("sparse-multidose-initial", INITIAL, INITIAL_OMEGA, INITIAL_RESIDUAL)
-    (FIXTURES_DIR / "sparse_multidose_study_initial.model.json").write_text(json.dumps(initial_pkg, indent=2) + "\n")
+    (FIXTURES_DIR / "sparse_multidose_study_initial.model.json").write_bytes((json.dumps(initial_pkg, indent=2) + "\n").encode())
     print("Wrote model packages successfully.")
 
 

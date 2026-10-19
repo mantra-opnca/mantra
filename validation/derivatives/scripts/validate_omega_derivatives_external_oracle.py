@@ -328,7 +328,7 @@ def main():
     }
 
     report_path = REPORTS_DIR / "omega_derivatives_external_oracle.json"
-    report_path.write_text(json.dumps(report, indent=2) + "\n")
+    report_path.write_bytes((json.dumps(report, indent=2) + "\n").encode())
     print(f"\nWrote external oracle validation report: {report_path}")
 
 

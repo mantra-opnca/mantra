@@ -430,7 +430,7 @@ def main():
         "summary": summary,
         "replicates": per_replicate,
     }
-    (root / args.output).write_text(json.dumps(output, indent=2) + "\n")
+    (root / args.output).write_bytes((json.dumps(output, indent=2) + "\n").encode())
     print(json.dumps(summary, indent=2))
     print(f"wrote {args.output}")
 

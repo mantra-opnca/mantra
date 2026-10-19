@@ -216,7 +216,7 @@ def begin(root):
             (before / path).parent.mkdir(parents=True, exist_ok=True)
             (before / path).write_bytes(data)
     (gate / "begin.json").parent.mkdir(parents=True, exist_ok=True)
-    (gate / "begin.json").write_text(json.dumps({"head": head(root), "dirty": dirty}, indent=2) + "\n")
+    (gate / "begin.json").write_bytes((json.dumps({"head": head(root), "dirty": dirty}, indent=2) + "\n").encode())
     print(f"validation gate: begins at {head(root)[:12]}; {len(dirty)} file(s) already differ and are left alone")
 
 

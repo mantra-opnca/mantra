@@ -42,7 +42,7 @@ def prepare(root, case, tmp):
             p["value"] = point["mantra"]["parameters"][p["id"]]
     model["scientific_model"]["random_effects"][0]["covariance"] = point["mantra"]["covariance"]
     path = Path(tmp) / f"{case}.model.json"
-    path.write_text(json.dumps(model))
+    path.write_bytes(json.dumps(model).encode())
     return path, ferx / "mantra/events.json"
 
 
@@ -88,7 +88,7 @@ def main():
     report = evidence_provenance.stamp(
         {"issue": 256, "backend": "integrator", "threads": 1, "max_iterations": 300, "orders": ORDERS, "rows": rows}, root)
     out = root / "validation/generic_ode_speed/reports/directional_solves.json"
-    out.write_text(json.dumps(report, indent=1) + "\n")
+    out.write_bytes((json.dumps(report, indent=1) + "\n").encode())
     print("wrote", out)
 
 

@@ -89,6 +89,6 @@ def events(kind):
 
 
 for kind in ("oral", "iv_bolus"):
-    (OUT / f"{kind}.model.json").write_text(json.dumps(model(kind), indent=2) + "\n")
-    (OUT / f"{kind}.events.json").write_text(json.dumps(events(kind), indent=2) + "\n")
+    (OUT / f"{kind}.model.json").write_bytes((json.dumps(model(kind), indent=2) + "\n").encode())
+    (OUT / f"{kind}.events.json").write_bytes((json.dumps(events(kind), indent=2) + "\n").encode())
 print("wrote fixtures to", OUT)

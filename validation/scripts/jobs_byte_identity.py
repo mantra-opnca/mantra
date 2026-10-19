@@ -222,7 +222,7 @@ def main():
     stamp(report, root)
     out = root / "validation" / "jobs" / "reports" / "byte_identity.json"
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(report, indent=2) + "\n")
+    out.write_bytes((json.dumps(report, indent=2) + "\n").encode())
     for workload in workloads:
         print(f"{workload['workload']}: {'identical' if workload['identical'] else 'DIFFERS'} across {workload['modes_identical']}")
 

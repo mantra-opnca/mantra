@@ -283,7 +283,7 @@ def main():
             raise SystemExit(f"{readme} is not what its reports render to; run "
                              "mammillary_matrix_exponential_evidence.py")
         return
-    readme.write_text(rendered)
+    readme.write_bytes(rendered.encode())
     plot(root, evidence)
 
 

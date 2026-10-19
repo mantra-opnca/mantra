@@ -503,7 +503,7 @@ def main():
         shutil.rmtree(scratch, ignore_errors=True)
     out = root / REPORT
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(example.report(), indent=2, sort_keys=True) + "\n")
+    out.write_bytes((json.dumps(example.report(), indent=2, sort_keys=True) + "\n").encode())
     print(f"wrote {REPORT}: {sum(len(w['claims']) for w in example.workflows)} claims, all hold")
 
 

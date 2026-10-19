@@ -212,5 +212,5 @@ block = "<!-- evidence:start -->\n" + "\n".join(lines) + "\n<!-- evidence:end --
 readme = DIR / "README.md"
 text = readme.read_text()
 text = re.sub(r"<!-- evidence:start -->.*<!-- evidence:end -->", lambda _m: block, text, flags=re.S)
-readme.write_text(text)
+readme.write_bytes(text.encode())
 print(f"wrote {ASSETS} figures and the README evidence block")

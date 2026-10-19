@@ -189,7 +189,7 @@ def write_readme(root, report):
     text = readme.read_text()
     if BEGIN in text and END in text:
         head, rest = text.split(BEGIN, 1)
-        readme.write_text(head + "\n".join(lines) + rest.split(END, 1)[1])
+        readme.write_bytes((head + "\n".join(lines) + rest.split(END, 1)[1]).encode())
 
 
 def plot(root, report):
@@ -308,7 +308,7 @@ def main():
     if args.only:
         print(json.dumps({n: s["summary"] for n, s in report["suites"].items()}, indent=1))
         return
-    report_path.write_text(json.dumps(report, indent=1) + "\n")
+    report_path.write_bytes((json.dumps(report, indent=1) + "\n").encode())
     plot(root, report)
     write_readme(root, report)
     print(json.dumps(report["total"], indent=1))

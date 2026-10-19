@@ -86,9 +86,9 @@ def scenario(tmp, s, ic50):
         if p["id"].startswith("SIGMA_"):
             p["value"] *= s
     mpath = tmp / f"{tag}.model.json"
-    mpath.write_text(json.dumps(model))
+    mpath.write_bytes(json.dumps(model).encode())
     tpath = tmp / "template.json"
-    tpath.write_text(json.dumps(template()))
+    tpath.write_bytes(json.dumps(template()).encode())
     sim = tmp / f"{tag}.sim.json"
     run("simulate", mpath, tpath, "--seed", SEED, "--with-variability", "--output", sim)
     obs = {(r["subject"], r["time"], r["endpoint"]): r["simulated_observation"]
@@ -98,7 +98,7 @@ def scenario(tmp, s, ic50):
         if r["kind"] == "observation":
             r["value"] = obs[(r["subject"], r["time"], r["endpoint"])]
     epath = tmp / f"{tag}.events.json"
-    epath.write_text(json.dumps(ev))
+    epath.write_bytes(json.dumps(ev).encode())
 
     fit_info = None
     if MODE == "mle":
@@ -106,7 +106,7 @@ def scenario(tmp, s, ic50):
         run("fit", mpath, epath, "--output", fit)
         fr = json.loads(fit.read_text())
         model["scientific_model"] = fr["model"]
-        mpath.write_text(json.dumps(model))
+        mpath.write_bytes(json.dumps(model).encode())
         fit_info = {"converged": fr["converged"], "objective": fr["objective"], "iterations": len(fr["iterations"]),
                     "fitted_ic50": next(p["value"] for p in fr["model"]["parameters"] if p["id"] == "IC50")}
 
@@ -144,7 +144,7 @@ def scenario(tmp, s, ic50):
            "design": {"kind": "tensor_grid", "points_per_axis": 7},
            "summaries": [{"kind": "profile_confidence_set", "evaluand": "population_nll", "level": 0.95}]}
     rpath = tmp / f"{tag}.profile.request.json"
-    rpath.write_text(json.dumps(req))
+    rpath.write_bytes(json.dumps(req).encode())
     out = tmp / f"{tag}.profile.json"
     bundle = tmp / f"{tag}.bundle"
     run("explore", mpath, epath, rpath, "--bundle", bundle, "--overwrite", "--output", out)
@@ -188,7 +188,7 @@ def main():
            "wall_seconds": time.monotonic() - started,
            "scenarios": rows}
     evidence_provenance.stamp(out, ROOT)
-    (DIR / ("reports/pkpd_gate.json" if MODE == "data" else "reports/pkpd_gate_mle.json")).write_text(json.dumps(out, indent=1))
+    (DIR / ("reports/pkpd_gate.json" if MODE == "data" else "reports/pkpd_gate_mle.json")).write_bytes(json.dumps(out, indent=1).encode())
 
 
 if __name__ == "__main__":

@@ -293,7 +293,7 @@ def main():
             if check:
                 stale.append(relative)
             else:
-                path.write_text(text)
+                path.write_bytes(text.encode())
                 print(f"rendered {relative}")
     if stale:
         raise SystemExit("stale against the reports (run render_parallel_readmes.py): " + ", ".join(stale))

@@ -49,7 +49,7 @@ def mantra_model(case, tmp):
             p["value"] = point["mantra"]["parameters"][p["id"]]
     sm["random_effects"][0]["covariance"] = point["mantra"]["covariance"]
     path = tmp / f"{case}.model.json"
-    path.write_text(json.dumps(template))
+    path.write_bytes(json.dumps(template).encode())
     return path
 
 
@@ -68,7 +68,7 @@ def run_mantra(model, events, optimizer, extra, tmp):
 def run_ferx(case, tmp):
     case_dir = root / "validation/ferx/cases" / case
     model = tmp / f"{case}.dense.ferx"
-    model.write_text(dense_omega((case_dir / "ferx/model.ferx").read_text()))
+    model.write_bytes(dense_omega((case_dir / "ferx/model.ferx").read_text()).encode())
     t0 = time.perf_counter()
     res = subprocess.run([str(root / "validation/ferx/harness/target/release/ferx_fit"), str(model), str(case_dir / "ferx/data.csv"),
                           "nlopt_lbfgs", "1e-8", "1e-10"], check=True, capture_output=True, text=True, env=ONE_THREAD)
@@ -100,7 +100,7 @@ else:
                              "median_s": round(statistics.median(walls[name]), 2), **last[name]})
                 print(case, name, rows[-1]["median_s"], flush=True)
     report = {"issue": 256, "repeats": args.repeats, "rows": rows}
-    (rep / "gap_now_256.json").write_text(json.dumps(report, indent=1) + "\n")
+    (rep / "gap_now_256.json").write_bytes((json.dumps(report, indent=1) + "\n").encode())
 
 lines = ["| case | arm | median wall (s) | x FeRx | iterations | converged | solves by order |", "|---|---|---|---|---|---|---|"]
 for case in CASES:
@@ -109,5 +109,5 @@ for case in CASES:
         solves = ", ".join(f"{k} {v}" for k, v in r.get("solves", {}).items()) or "-"
         lines.append(f"| {case} | {r['arm']} | {r['median_s']:.2f} | {r['median_s'] / ferx:.2f} | {r['iterations']} | "
                      f"{'yes' if r['converged'] else 'no'} | {solves} |")
-(rep / "gap_now_256_tables.md").write_text("\n".join(lines) + "\n")
+(rep / "gap_now_256_tables.md").write_bytes(("\n".join(lines) + "\n").encode())
 print("\n".join(lines))

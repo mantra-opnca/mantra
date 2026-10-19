@@ -186,7 +186,7 @@ def main() -> None:
     svg.append("</svg>")
 
     output_path = assets_dir / f"calibration_ladder_{mode}.svg"
-    output_path.write_text("".join(svg))
+    output_path.write_bytes("".join(svg).encode())
     print(f"wrote {output_path}")
 
 

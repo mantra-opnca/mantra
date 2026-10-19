@@ -364,7 +364,7 @@ def rewrite_readme(block):
     text = path.read_text()
     begin, end = "<!-- evidence:begin -->", "<!-- evidence:end -->"
     pattern = re.compile(re.escape(begin) + r".*?" + re.escape(end), re.S)
-    path.write_text(pattern.sub(lambda _: f"{begin}\n{block}\n{end}", text))
+    path.write_bytes(pattern.sub(lambda _: f"{begin}\n{block}\n{end}", text).encode())
 
 
 trajectories()
@@ -374,7 +374,7 @@ absorption()
 stages()
 block = tables()
 rewrite_readme(block)
-(REPORTS / "tables.md").write_text(block + "\n")
+(REPORTS / "tables.md").write_bytes((block + "\n").encode())
 if failures:
     print("\n".join(failures), file=sys.stderr)
     sys.exit(1)

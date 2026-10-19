@@ -173,19 +173,19 @@ def main():
                 events.append({"subject": subject, "time": start + offset, "order": None, "source_row": source_row, "kind": "observation", "value": round(value, 8)})
                 source_row += 1
             amount *= math.exp(-cls[occasion] / v * OCCASION_SPACING_H)
-    (FIXTURES / "identity.model.json").write_text(json.dumps(package("kappa-identity", INITIAL, OMEGA_V_INITIAL, PI_INITIAL, None), indent=2) + "\n")
+    (FIXTURES / "identity.model.json").write_bytes((json.dumps(package("kappa-identity", INITIAL, OMEGA_V_INITIAL, PI_INITIAL, None), indent=2) + "\n").encode())
     for declared_fit in DECLARED_FITS:
-        (FIXTURES / f"declared_{declared_fit['kind']}.model.json").write_text(
-            json.dumps(package(f"kappa-declared-{declared_fit['kind']}", INITIAL, OMEGA_V_INITIAL, PI_INITIAL, declared_fit), indent=2) + "\n"
+        (FIXTURES / f"declared_{declared_fit['kind']}.model.json").write_bytes(
+            (json.dumps(package(f"kappa-declared-{declared_fit['kind']}", INITIAL, OMEGA_V_INITIAL, PI_INITIAL, declared_fit), indent=2) + "\n").encode()
         )
-    (FIXTURES / "lumped_declared_shash.model.json").write_text(
-        json.dumps(lumped_package("kappa-lumped-declared-shash", INITIAL, OMEGA_V_INITIAL, PI_INITIAL, DECLARED_FITS[0]), indent=2) + "\n"
+    (FIXTURES / "lumped_declared_shash.model.json").write_bytes(
+        (json.dumps(lumped_package("kappa-lumped-declared-shash", INITIAL, OMEGA_V_INITIAL, PI_INITIAL, DECLARED_FITS[0]), indent=2) + "\n").encode()
     )
-    (FIXTURES / "events.json").write_text(
-        json.dumps({"schema_version": "mantra.events/v1alpha5", "units": {"time": "h", "amount": "mg", "concentration": "mg/L"}, "records": events}, indent=2) + "\n"
+    (FIXTURES / "events.json").write_bytes(
+        (json.dumps({"schema_version": "mantra.events/v1alpha5", "units": {"time": "h", "amount": "mg", "concentration": "mg/L"}, "records": events}, indent=2) + "\n").encode()
     )
-    (FIXTURES / "truth.json").write_text(
-        json.dumps(
+    (FIXTURES / "truth.json").write_bytes(
+        (json.dumps(
             {
                 "subject_count": SUBJECTS,
                 "occasions_per_subject": K,
@@ -199,7 +199,7 @@ def main():
             },
             indent=2,
         )
-        + "\n"
+        + "\n").encode()
     )
     print(f"Wrote kappa-transform fixtures ({SUBJECTS} subjects x {K} occasions) to {FIXTURES}")
 

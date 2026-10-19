@@ -67,7 +67,7 @@ def main():
                     for b, a in zip(before, after)],
     }
     out = root / "validation/execution/reports/execution_prepared_population_memory.json"
-    out.write_text(json.dumps(report, indent=1) + "\n")
+    out.write_bytes((json.dumps(report, indent=1) + "\n").encode())
     print(f"wrote {out}")
 
 

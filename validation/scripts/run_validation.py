@@ -155,7 +155,7 @@ def run_one(root, shell, env, line, log_path, stop):
     if stop.is_set():
         return 0.0
     started = time.monotonic()
-    with open(log_path, "w") as log:
+    with open(log_path, "w", newline="\n") as log:
         log.write(f"### {line}\n")
         log.flush()
         code = subprocess.run([*shell, line], cwd=root, env=env, stdout=log, stderr=log).returncode
@@ -226,7 +226,7 @@ def main():
     if arguments.plan:
         footprint = json.loads(Path(arguments.plan).read_text())
         plan = build_plan(lines, footprint)
-        (root / PLAN).write_text(json.dumps(plan, indent=1) + "\n")
+        (root / PLAN).write_bytes((json.dumps(plan, indent=1) + "\n").encode())
         nodes = plan["nodes"]
         path = max(critical_path(nodes), default=0.0)
         total = sum(node["seconds"] for node in nodes)
@@ -240,7 +240,8 @@ def main():
     if arguments.check_plan:
         print(f"run_validation: {PLAN} matches the {len(lines)} lines of `{arguments.recipe}`")
         return
-    shell = dumped["settings"]["shell"]
+    # just runs recipes in `windows-shell` on Windows (issue #294).
+    shell = (dumped["settings"].get("windows_shell") if os.name == "nt" else None) or dumped["settings"]["shell"]
     shell = [shell["command"], *shell["arguments"]] if shell else ["sh", "-cu"]
     jobs = 1 if arguments.serial else (arguments.jobs or min(6, max(2, (os.cpu_count() or 2) // 2)))
     env = environment(dumped, jobs)

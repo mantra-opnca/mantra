@@ -308,11 +308,11 @@ for family, sets in CASES.items():
         })
 
 OUT.parent.mkdir(parents=True, exist_ok=True)
-OUT.write_text(json.dumps({
+OUT.write_bytes((json.dumps({
     "schema": "mantra.likelihood-library-grid/v1",
     "generator": "validation/scripts/generate_likelihood_library_grid.py",
     "scipy": scipy.__version__,
     "numpy": np.__version__,
     "cases": cases,
-}, indent=1, allow_nan=False) + "\n")
+}, indent=1, allow_nan=False) + "\n").encode())
 print(f"wrote {OUT.relative_to(ROOT)}: {len(cases)} cases over {len(CASES)} families")

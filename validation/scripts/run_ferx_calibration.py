@@ -121,7 +121,7 @@ class Scenario:
         if "covariance_iov" in point["mantra"]:
             sm["random_effects"][1]["covariance"] = point["mantra"]["covariance_iov"]
         path = Path(tmp) / f"{tag}.model.json"
-        path.write_text(json.dumps(model))
+        path.write_bytes(json.dumps(model).encode())
         return path
 
     def ferx_point(self, point):
@@ -159,9 +159,9 @@ def generate_mantra(sc, work):
 
 def generate_ferx(sc, work):
     truth = work / "ferx_truth.json"
-    truth.write_text(json.dumps(sc.ferx_point(sc.truth)))
+    truth.write_bytes(json.dumps(sc.ferx_point(sc.truth)).encode())
     model = work / "ferx_sim.ferx"
-    model.write_text((sc.case / "ferx/model.ferx").read_text())
+    model.write_bytes((sc.case / "ferx/model.ferx").read_text().encode())
     res, _, why = run([str(FERX_SIM), str(model), str(sc.case / "ferx/data.csv"), str(truth), str(N), str(SEED)], ONE_THREAD, timeout=3600)
     if why or res.returncode != 0:
         raise SystemExit(f"ferx_simulate failed: {why or res.stderr[-300:]}")
@@ -201,7 +201,7 @@ def write_dataset(sc, values, work, tag):
                 r["kind"], r["value"] = "observation", v
         records.append(r)
     events = Path(work) / f"{tag}.events.json"
-    events.write_text(json.dumps({**sc.events, "records": records}))
+    events.write_bytes(json.dumps({**sc.events, "records": records}).encode())
     header = sc.csv[0]
     rows = [list(r) for r in sc.csv[1:]]
     i_dv, i_cens = header.index("DV"), (header.index("CENS") if "CENS" in header else None)
@@ -287,9 +287,9 @@ def fit_mantra(sc, events, tmp, tag):
 
 def fit_ferx(sc, data, tmp, tag):
     model_path = Path(tmp) / f"{tag}.ferx"
-    model_path.write_text(dense_omega((sc.case / "ferx/model.ferx").read_text()))
+    model_path.write_bytes(dense_omega((sc.case / "ferx/model.ferx").read_text()).encode())
     init = Path(tmp) / f"{tag}.init.json"
-    init.write_text(json.dumps(sc.ferx_point(sc.start)))
+    init.write_bytes(json.dumps(sc.ferx_point(sc.start)).encode())
     env = {**ONE_THREAD, "FERX_INIT": str(init), "FERX_KEEP_FIT_OPTIONS": "1"}
     if sc.cfg["se"]:
         env["FERX_COVARIANCE"] = "1"
@@ -335,7 +335,7 @@ def rescore(sc, fragment, events, tmp, tag):
     if fragment.get("_omega_iov") is not None:
         sm["random_effects"][1]["covariance"] = fragment["_omega_iov"]
     path = Path(tmp) / f"{tag}.rescore.json"
-    path.write_text(json.dumps(model))
+    path.write_bytes(json.dumps(model).encode())
     env = {**ONE_THREAD, "MANTRA_ODE_SOLVER": sc.ode_solver} if sc.ode_solver else ONE_THREAD
     res, _, why = run([str(POINT_BIN), str(path), str(events), "zero"], env, timeout=300)
     if why or res.returncode != 0:
@@ -387,7 +387,7 @@ def main():
             values = {"mantra": generate_mantra(sc, tmp), "ferx": generate_ferx(sc, tmp)}
             print(f"[{name}] simulated {N} replicates per generator in {time.time() - t0:.1f}s", flush=True)
             tasks = [(g, k, f) for g in values for k in range(N) for f in ("mantra", "ferx") if (g, k, f) not in done]
-            with open(rows_path, "a") as sink, cf.ThreadPoolExecutor(WORKERS) as pool:
+            with open(rows_path, "a", newline="\n") as sink, cf.ThreadPoolExecutor(WORKERS) as pool:
                 futures = {pool.submit(one_task, sc, g, k, f, values[g][k], tmp): (g, k, f) for g, k, f in tasks}
                 for n, fut in enumerate(cf.as_completed(futures), 1):
                     sink.write(json.dumps(fut.result()) + "\n")
@@ -406,11 +406,11 @@ def main():
                 r["gap_to_best_nats"] = r["rescored_objective"] - best[(r["generator"], r["replicate"])]
                 r["worse_mode"] = r["gap_to_best_nats"] > WRONG_MODE_NATS
         rows.sort(key=lambda r: (r["generator"], r["replicate"], r["fitter"]))
-        rows_path.write_text("".join(json.dumps(r) + "\n" for r in rows))
+        rows_path.write_bytes("".join(json.dumps(r) + "\n" for r in rows).encode())
         meta = {"scenario": name, "case": sc.cfg["case"], "replicates": N, "seed": SEED, "workers": WORKERS, "fitters": {"mantra": sc.cfg.get("mantra_command", "fit") + (" rtr " + " ".join(sc.cfg.get("mantra_flags", [])) if sc.cfg.get("mantra_command", "fit") == "fit" else ""),
                 "ferx": FERX_OPTIMIZER}, "truth_point": "init_eta0", "start_point": "perturbed_eta0", "lloq": sc.cfg.get("lloq"),
                 "standard_errors": sc.cfg["se"], "wrong_mode_threshold_nats": WRONG_MODE_NATS, "host": os.uname().machine + " " + os.uname().sysname}
-        (OUT / f"{name}.meta.json").write_text(json.dumps(meta, indent=1) + "\n")
+        (OUT / f"{name}.meta.json").write_bytes((json.dumps(meta, indent=1) + "\n").encode())
         print(f"[{name}] done: {len(rows)} rows", flush=True)
 
 

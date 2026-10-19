@@ -74,7 +74,7 @@ def main():
     evidence_provenance.stamp(report, root)
     out = root / arguments.out
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(report, indent=1) + "\n")
+    out.write_bytes((json.dumps(report, indent=1) + "\n").encode())
     print(f"{'crate':24} {'lines':>8} {'regions':>8} {'functions':>10}")
     for name, block in report["crates"].items():
         print(f"{name:24} {block['lines']['percent']:7.2f}% {block['regions']['percent']:7.2f}% {block['functions']['percent']:9.2f}%")

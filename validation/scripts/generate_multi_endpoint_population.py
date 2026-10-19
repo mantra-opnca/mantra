@@ -102,7 +102,7 @@ def write_initial_model():
     for parameter in document["scientific_model"]["parameters"]:
         parameter["value"] = parameter["value"] * START_FACTORS[parameter["id"]] ** START_EXPONENT
     out = FIXTURES / "parent_metabolite_two_endpoint_initial.model.json"
-    out.write_text(json.dumps(document, indent=2) + "\n")
+    out.write_bytes((json.dumps(document, indent=2) + "\n").encode())
     print(f"wrote {out.relative_to(ROOT)}")
 
 
@@ -145,7 +145,7 @@ def main():
         "records": records,
     }
     out = FIXTURES / "parent_metabolite_two_endpoint.population.events.json"
-    out.write_text(json.dumps(document, indent=2) + "\n")
+    out.write_bytes((json.dumps(document, indent=2) + "\n").encode())
     print(f"wrote {out.relative_to(ROOT)} ({SUBJECT_COUNT} subjects, {len(records)} records)")
 
 

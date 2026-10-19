@@ -88,8 +88,8 @@ def main():
             )
             print(kind, metrics[-1]["diagonal"], metrics[-1]["factorization_status"], flush=True)
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(
-        json.dumps(
+    OUT.write_bytes(
+        (json.dumps(
             {
                 "model": MODEL,
                 "events": EVENTS,
@@ -100,7 +100,7 @@ def main():
             },
             indent=1,
         )
-        + "\n"
+        + "\n").encode()
     )
     print(f"wrote {OUT}")
 

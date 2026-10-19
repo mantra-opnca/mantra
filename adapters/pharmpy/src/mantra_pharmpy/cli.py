@@ -71,13 +71,13 @@ def main() -> None:
 
     if args.command == "export-envelope":
         package = json.loads(args.model.read_text())
-        args.output.write_text(json.dumps(export_envelope(package), indent=2) + "\n")
+        args.output.write_bytes((json.dumps(export_envelope(package), indent=2) + "\n").encode())
 
     elif args.command == "import-envelope":
         envelope = json.loads(args.envelope.read_text())
         package, certificate = import_envelope(envelope)
-        args.model_output.write_text(json.dumps(package, indent=2) + "\n")
-        args.certificate_output.write_text(json.dumps(certificate, indent=2) + "\n")
+        args.model_output.write_bytes((json.dumps(package, indent=2) + "\n").encode())
+        args.certificate_output.write_bytes((json.dumps(certificate, indent=2) + "\n").encode())
 
     elif args.command == "export-model":
         import pharmpy.modeling as pm
@@ -89,16 +89,16 @@ def main() -> None:
         model, cert = to_pharmpy(package, held_request=held_request)
         pm.write_model(model, args.output)
         if args.certificate:
-            args.certificate.write_text(json.dumps(cert, indent=2) + "\n")
+            args.certificate.write_bytes((json.dumps(cert, indent=2) + "\n").encode())
 
     elif args.command == "import-model":
         import pharmpy.modeling as pm
 
         model = pm.read_model(args.model)
         package, cert = from_pharmpy(model)
-        args.output.write_text(json.dumps(package, indent=2) + "\n")
+        args.output.write_bytes((json.dumps(package, indent=2) + "\n").encode())
         if args.certificate:
-            args.certificate.write_text(json.dumps(cert, indent=2) + "\n")
+            args.certificate.write_bytes((json.dumps(cert, indent=2) + "\n").encode())
         # Issue #199: a fixed PharmPy parameter has no representation in the MANTRA package
         # itself (holding is a sidecar analysis-request artifact) — write the companion document
         # `from_pharmpy` derived, so the hold isn't silently dropped on import.
@@ -107,7 +107,7 @@ def main() -> None:
             held_output = args.held_request_output or args.output.with_suffix(
                 ".held-request.json"
             )
-            held_output.write_text(json.dumps(held_request, indent=2) + "\n")
+            held_output.write_bytes((json.dumps(held_request, indent=2) + "\n").encode())
 
     elif args.command == "fingerprint":
         package = json.loads(args.model.read_text())

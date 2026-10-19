@@ -420,7 +420,7 @@ else:
 
 summary["failures"] = FAILURES
 summary["passed"] = not FAILURES
-json.dump(summary, open(OUTPUT, "w"), indent=2)
+json.dump(summary, open(OUTPUT, "w", newline="\n"), indent=2)
 if FAILURES:
     print(f"SIR oracle FAILED with {len(FAILURES)} discrepancies; first 10:", file=sys.stderr)
     for message in FAILURES[:10]:

@@ -208,7 +208,7 @@ def main():
                     record["value"] *= 1 + 0.03 * ((copy * 7) % 11 - 5) / 5
                 records.append(record)
         mixture_events = Path(tmp) / "mixture_80.events.json"
-        mixture_events.write_text(json.dumps(dict(oral, records=records)))
+        mixture_events.write_bytes(json.dumps(dict(oral, records=records)).encode())
         cases.append(
             ("fit, two-class mixture, 80 subjects (two subjects at 40 dose levels)", "nothing",
              ["fit", "validation/population_mixture/fixtures/two_class_recovery.model.json",
@@ -224,7 +224,7 @@ def main():
             for size in sizes:
                 cut = first_subjects(document, size) if how == "first" else copies(document, size)
                 path = Path(tmp) / "sweep.events.json"
-                path.write_text(json.dumps(cut))
+                path.write_bytes(json.dumps(cut).encode())
                 subjects = len({record["subject"] for record in cut["records"]})
                 for threads in SWEEP_THREADS:
                     row = measure(root, binary, f"{label}: {subjects}",
@@ -246,7 +246,7 @@ def main():
         "sweep": sweep,
     }
     out = root / "validation/execution/reports/execution_lane_fits.json"
-    out.write_text(json.dumps(report, indent=1) + "\n")
+    out.write_bytes((json.dumps(report, indent=1) + "\n").encode())
     print(f"wrote {out}")
 
 

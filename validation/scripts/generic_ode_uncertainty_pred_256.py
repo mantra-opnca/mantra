@@ -61,7 +61,7 @@ def prepare(case, tmp):
             p["value"] = pt["mantra"]["parameters"][p["id"]]
     sm["random_effects"][0]["covariance"] = pt["mantra"]["covariance"]
     path = tmp / f"{case}.model.json"
-    path.write_text(json.dumps(template))
+    path.write_bytes(json.dumps(template).encode())
     extra = ["--generic-ode-solver-value-only", mapping["mantra_ode_solver"]] if mapping.get("mantra_ode_solver") else []
     return path, case_dir / "mantra/events.json", extra
 
@@ -96,12 +96,12 @@ if args.binary and not args.tables_only:
                 "base_uncertainty": base.get("uncertainty"), "pred_uncertainty": pred.get("uncertainty"),
                 "embedded_vs_standalone_max_rel_diff_on_pred_optimum": max_rel(pred["uncertainty"], standalone) if pred.get("uncertainty") else None,
             }
-    out_json.write_text(json.dumps(results, indent=1))
+    out_json.write_bytes(json.dumps(results, indent=1).encode())
 
 res = json.loads(out_json.read_text())
 lines = ["| case | converged (default / opt-in) | objective default | objective opt-in | embedded vs stand-alone uncertainty, same optimum: max relative difference |", "|---|---|---|---|---|"]
 for c, r in res.items():
     d = r["embedded_vs_standalone_max_rel_diff_on_pred_optimum"]
     lines.append(f"| {c} | {r['base_converged']} / {r['pred_converged']} | {r['base_objective']:.8f} | {r['pred_objective']:.8f} | {d if d is None else format(d, '.2e')} |")
-(rep / "uncertainty_pred_256_tables.md").write_text("\n".join(lines) + "\n")
+(rep / "uncertainty_pred_256_tables.md").write_bytes(("\n".join(lines) + "\n").encode())
 print("\n".join(lines))

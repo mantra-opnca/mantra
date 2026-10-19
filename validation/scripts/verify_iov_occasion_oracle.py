@@ -262,7 +262,7 @@ def main():
         "mutation_sensitivity": sensitivity,
         "by_rule": rows,
     }
-    (REPORTS / "occasion_oracle_comparison.json").write_text(json.dumps(comparison, indent=2) + "\n")
+    (REPORTS / "occasion_oracle_comparison.json").write_bytes((json.dumps(comparison, indent=2) + "\n").encode())
     with (REPORTS / "occasion_oracle_summary.csv").open("w", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=list(rows[0].keys()))
         writer.writeheader()

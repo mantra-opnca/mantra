@@ -98,7 +98,7 @@ def update_readme():
     head, rest = text.split(begin)
     tail = rest.split(end)[1]
     body = "\n\n".join(table(g) for g in report["groups"])
-    path.write_text(f"{head}{begin}\n{body}\n{end}{tail}")
+    path.write_bytes(f"{head}{begin}\n{body}\n{end}{tail}".encode())
 
 
 plot()

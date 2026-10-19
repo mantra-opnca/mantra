@@ -97,7 +97,7 @@ finally:
     restore()
 
 out_dir.mkdir(parents=True, exist_ok=True)
-(out_dir / "deriv_atol_250_cells.json").write_text(json.dumps(result, indent=1, sort_keys=True) + "\n")
+(out_dir / "deriv_atol_250_cells.json").write_bytes((json.dumps(result, indent=1, sort_keys=True) + "\n").encode())
 lines = ["# Gate C (issue #256): #250 mode cells and FeRx fixed-point gates at deriv_atol_factor 100", "",
          f"verify_ferx_report.py with the factor-100 rows in place: `{result['verify_ferx_report']['last_line']}` (exit {result['verify_ferx_report']['exit_code']})", ""]
 for case, e in result["cases"].items():
@@ -109,5 +109,5 @@ for case, e in result["cases"].items():
         b = e["comparisons"]["committed"]["worst"].get(q, {"diff": float("nan")})["diff"]
         lines.append(f"| {q} | {a:.2e} | {b:.2e} |")
     lines += ["", f"mode_converged changed vs factor 1: {e['comparisons']['factor_1']['mode_converged_changed']}, vs committed: {e['comparisons']['committed']['mode_converged_changed']}; missing rows: {e['comparisons']['factor_1']['missing_rows']} / {e['comparisons']['committed']['missing_rows']}", ""]
-(out_dir / "deriv_atol_250_cells_tables.md").write_text("\n".join(lines))
+(out_dir / "deriv_atol_250_cells_tables.md").write_bytes("\n".join(lines).encode())
 print("\n".join(lines))

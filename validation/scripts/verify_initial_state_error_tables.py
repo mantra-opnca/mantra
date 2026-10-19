@@ -106,7 +106,7 @@ if start not in text or end not in text:
 else:
     head, rest = text.split(start, 1)
     _, tail = rest.split(end, 1)
-    readme.write_text(head + start + "\n" + rendered + end + tail)
+    readme.write_bytes((head + start + "\n" + rendered + end + tail).encode())
 
 if failures:
     print("initial_state error tables FAILED:")

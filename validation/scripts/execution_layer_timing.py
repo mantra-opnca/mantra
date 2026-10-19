@@ -174,7 +174,7 @@ def write_report(root, name, stage, baseline_rev, rows):
         "rows": rows,
     }
     out = root / "validation/execution/reports" / name
-    out.write_text(json.dumps(report, indent=1) + "\n")
+    out.write_bytes((json.dumps(report, indent=1) + "\n").encode())
     if not all(row["outputs_identical"] for row in rows):
         sys.exit("a command's output differs between the two builds")
     print(f"wrote {out.relative_to(root)}")

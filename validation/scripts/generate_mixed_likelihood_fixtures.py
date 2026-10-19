@@ -61,10 +61,10 @@ cub_likelihood = {"kind": "mixed_likelihood", "components": [
      "weight": {"residual": {"id": "LOGIT_UNIFORM"}}},
 ]}
 
-(OUT / "zero_inflated_poisson.model.json").write_text(json.dumps(
-    model("zero-inflated-poisson-fixture", 200.0, [("LOGIT_ZERO", LOGIT_ZERO)], zip_likelihood), indent=2) + "\n")
-(OUT / "cub.model.json").write_text(json.dumps(
-    model("cub-fixture", 60.0, [("LOGIT_UNIFORM", LOGIT_UNIFORM)], cub_likelihood), indent=2) + "\n")
+(OUT / "zero_inflated_poisson.model.json").write_bytes((json.dumps(
+    model("zero-inflated-poisson-fixture", 200.0, [("LOGIT_ZERO", LOGIT_ZERO)], zip_likelihood), indent=2) + "\n").encode())
+(OUT / "cub.model.json").write_bytes((json.dumps(
+    model("cub-fixture", 60.0, [("LOGIT_UNIFORM", LOGIT_UNIFORM)], cub_likelihood), indent=2) + "\n").encode())
 
 
 def events(dose, draw, subjects=24, seed=7, censor=None):
@@ -99,9 +99,9 @@ def cub_draw(rng, conc):
     return rng.integers(1, 6) if rng.random() < w_uniform else 1 + rng.binomial(4, theta)
 
 
-(OUT / "zero_inflated_poisson.events.json").write_text(
-    json.dumps(events(200.0, zip_draw_exact), indent=2) + "\n")
-(OUT / "cub.events.json").write_text(json.dumps(events(60.0, cub_draw), indent=2) + "\n")
-(OUT / "zero_inflated_poisson_censored.events.json").write_text(
-    json.dumps(events(200.0, zip_draw_exact, censor=(3, 2.0)), indent=2) + "\n")
+(OUT / "zero_inflated_poisson.events.json").write_bytes(
+    (json.dumps(events(200.0, zip_draw_exact), indent=2) + "\n").encode())
+(OUT / "cub.events.json").write_bytes((json.dumps(events(60.0, cub_draw), indent=2) + "\n").encode())
+(OUT / "zero_inflated_poisson_censored.events.json").write_bytes(
+    (json.dumps(events(200.0, zip_draw_exact, censor=(3, 2.0)), indent=2) + "\n").encode())
 print(f"wrote {OUT.relative_to(ROOT)}")

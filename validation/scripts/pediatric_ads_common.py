@@ -133,7 +133,7 @@ def design_request(grid, population, target=TARGET_AUC):
 
 
 def write_json(path, doc):
-    Path(path).write_text(json.dumps(doc, indent=1) + "\n")
+    Path(path).write_bytes((json.dumps(doc, indent=1) + "\n").encode())
 
 
 def read_json(path):

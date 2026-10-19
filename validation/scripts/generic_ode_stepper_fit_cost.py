@@ -46,7 +46,7 @@ def fit_arm(root, case, flags, optimizer, timeout, tmp, tag):
             p["value"] = point["mantra"]["parameters"][p["id"]]
     model["scientific_model"]["random_effects"][0]["covariance"] = point["mantra"]["covariance"]
     mpath, opath = Path(tmp) / f"{tag}.model.json", Path(tmp) / f"{tag}.fit.json"
-    mpath.write_text(json.dumps(model))
+    mpath.write_bytes(json.dumps(model).encode())
     cmd = [str(root / "target/release/mantra"), "fit", "--generic-ode-backend", "integrator", str(mpath), str(ferx / "mantra/events.json"), "--optimizer", optimizer,
            "--threads", "1", "--max-iterations", "300", "--output", str(opath), "--no-uncertainty", *flags]
     started = time.perf_counter()
@@ -101,7 +101,7 @@ def main():
         kept = [r for r in json.loads(out.read_text())["rows"] if (r["case"], r["arm"]) not in ran]
         order = {a: i for i, a in enumerate(ARMS)}
         rows = sorted(kept + rows, key=lambda r: (r["case"] != "mm_oral_ode", order[r["arm"]]))
-    out.write_text(json.dumps({"reference_arm": REFERENCE, "optimizer": args.optimizer, "threads": 1, "rows": rows}, indent=1) + "\n")
+    out.write_bytes((json.dumps({"reference_arm": REFERENCE, "optimizer": args.optimizer, "threads": 1, "rows": rows}, indent=1) + "\n").encode())
     print(f"wrote {out}")
 
 

@@ -655,10 +655,10 @@ def main(root):
     distributions, controls = distribution_rows(root)
     out = Path(root) / "validation/derived_metrics/reports"
     out.mkdir(parents=True, exist_ok=True)
-    (out / "oracle_comparison.json").write_text(json.dumps(rows, indent=1, default=float) + "\n")
-    (out / "steady_state_comparison.json").write_text(json.dumps(steady_rows, indent=1) + "\n")
-    (out / "distribution_comparison.json").write_text(
-        json.dumps({"rows": distributions, "mean_curve_controls": controls}, indent=1) + "\n")
+    (out / "oracle_comparison.json").write_bytes((json.dumps(rows, indent=1, default=float) + "\n").encode())
+    (out / "steady_state_comparison.json").write_bytes((json.dumps(steady_rows, indent=1) + "\n").encode())
+    (out / "distribution_comparison.json").write_bytes(
+        (json.dumps({"rows": distributions, "mean_curve_controls": controls}, indent=1) + "\n").encode())
     failed = [r for r in rows if not r["passed"]] + [r for r in steady_rows if not r["passed"]]
     bad = [r for r in distributions if not r["passed"]]
     print(f"{len(rows) - len([r for r in rows if not r['passed']])}/{len(rows)} derived-metric rows agree with the oracle; "

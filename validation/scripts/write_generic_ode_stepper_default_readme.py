@@ -273,5 +273,5 @@ if CHECK:
     if (out / "README.md").read_text() != text:
         raise SystemExit(f"{out / 'README.md'} is not what its reports render to; run write_generic_ode_stepper_default_readme.py")
 else:
-    (out / "README.md").write_text(text)
+    (out / "README.md").write_bytes(text.encode())
     print("wrote", out / "README.md")

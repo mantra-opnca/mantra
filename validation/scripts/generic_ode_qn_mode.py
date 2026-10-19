@@ -41,7 +41,7 @@ base_env = {**os.environ, "RAYON_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"}
 rows = []
 with tempfile.TemporaryDirectory() as tmp:
     tmp = Path(tmp)
-    (tmp / "model.json").write_text(json.dumps(template))
+    (tmp / "model.json").write_bytes(json.dumps(template).encode())
     for opt in args.optimizers.split(","):
         for arm in ("baseline", "quasi_newton"):
             env = dict(base_env)
@@ -78,4 +78,4 @@ for r in rows:
         r["objective_shift_vs_baseline"] = r["objective"] - ref["objective"]
         r["max_rel_param_dev_vs_baseline"] = max(abs(r["parameters"][k] - ref["parameters"][k]) / max(abs(ref["parameters"][k]), 1e-12) for k in ref["parameters"])
 dest = root / "validation/generic_ode_speed/reports" / f"qn_mode_{args.case}{args.tag}.json"
-dest.write_text(json.dumps({"case": args.case, "rows": rows}, indent=1) + "\n")
+dest.write_bytes((json.dumps({"case": args.case, "rows": rows}, indent=1) + "\n").encode())

@@ -194,15 +194,15 @@ def main():
         ("truth_zero.model.json", truth_zero),
         ("truth_zero_reduced.model.json", truth_zero_reduced),
     ):
-        (FIXTURES / name).write_text(json.dumps(value, indent=2) + "\n")
-    (FIXTURES / "held-ka-request.json").write_text(json.dumps(HELD_KA_REQUEST, indent=2) + "\n")
-    (FIXTURES / "held-omega-request.json").write_text(json.dumps(HELD_OMEGA_REQUEST, indent=2) + "\n")
-    (FIXTURES / "held-zero-request.json").write_text(json.dumps(HELD_ZERO_REQUEST, indent=2) + "\n")
+        (FIXTURES / name).write_bytes((json.dumps(value, indent=2) + "\n").encode())
+    (FIXTURES / "held-ka-request.json").write_bytes((json.dumps(HELD_KA_REQUEST, indent=2) + "\n").encode())
+    (FIXTURES / "held-omega-request.json").write_bytes((json.dumps(HELD_OMEGA_REQUEST, indent=2) + "\n").encode())
+    (FIXTURES / "held-zero-request.json").write_bytes((json.dumps(HELD_ZERO_REQUEST, indent=2) + "\n").encode())
 
     template = events_template()
     template_path = FIXTURES / "template.events.json"
     simulation_path = FIXTURES / "simulation.json"
-    template_path.write_text(json.dumps(template, indent=2) + "\n")
+    template_path.write_bytes((json.dumps(template, indent=2) + "\n").encode())
     subprocess.run([
         "cargo", "run", "-q", "--release", "-p", "mantra-cli", "--", "simulate",
         str(FIXTURES / "truth.model.json"), str(template_path), "--replicates", "1",
@@ -214,7 +214,7 @@ def main():
     for record in records:
         if record["kind"] == "observation":
             record["value"] = max(1e-6, observed[(record["subject"], record["time"])])
-    (FIXTURES / "population.events.json").write_text(json.dumps({**template, "records": records}, indent=2) + "\n")
+    (FIXTURES / "population.events.json").write_bytes((json.dumps({**template, "records": records}, indent=2) + "\n").encode())
     template_path.unlink()
     simulation_path.unlink()
     print(f"wrote {SUBJECTS}-subject parameter-holding fixture")

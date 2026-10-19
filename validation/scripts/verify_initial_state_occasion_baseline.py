@@ -104,8 +104,8 @@ separation = max(abs(oracle[i] - stale[i]) / oracle[i] for i in post_reset)
 if separation < 1e-2:
     failures.append(f"oracle and stale alternative differ by only {separation:.2e}; not discriminating")
 
-(BASE / "reports" / "iov_baseline_oracle_comparison.json").write_text(
-    json.dumps(
+(BASE / "reports" / "iov_baseline_oracle_comparison.json").write_bytes(
+    (json.dumps(
         {
             "issue": 105,
             "oracle": "hand-derived piecewise closed form, occasion-specific baseline at each reset",
@@ -115,7 +115,7 @@ if separation < 1e-2:
         },
         indent=2,
     )
-    + "\n"
+    + "\n").encode()
 )
 
 BG_PAGE, BG_CARD, GRID, TEXT, MUTED = "#0b1020", "#111827", "#243047", "#e5e7eb", "#9ca3af"

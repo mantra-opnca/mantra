@@ -46,7 +46,7 @@ truth = copy.deepcopy(sc.ferx_point(sc.truth))
 q = len(truth["omega"])
 truth["omega"] = [[1e-12 if i == j else 0.0 for j in range(q)] for i in range(q)]
 truth["sigma"] = [1e-9]
-(tmp / "truth.json").write_text(json.dumps(truth))
+(tmp / "truth.json").write_bytes(json.dumps(truth).encode())
 text = (sc.case / "ferx/model.ferx").read_text()
 
 
@@ -63,7 +63,7 @@ def relative(values):
 out = {"schema": "mantra.ferx-simulate-ode-check/v1", "oracle": "SciPy DOP853 rtol 1e-12 atol 1e-14 on the same system", "ferx_by_tolerance": [], "mantra": None}
 for rt, at in (("1e-4", "1e-6"), ("1e-8", "1e-10"), ("1e-11", "1e-13"), ("1e-13", "1e-15")):
     m = re.sub(r"ode_abstol\s*=\s*\S+", f"ode_abstol = {at}", re.sub(r"ode_reltol\s*=\s*\S+", f"ode_reltol = {rt}", text))
-    (tmp / "m.ferx").write_text(m)
+    (tmp / "m.ferx").write_bytes(m.encode())
     res = subprocess.run([str(rc.FERX_SIM), str(tmp / "m.ferx"), str(sc.case / "ferx/data.csv"), str(tmp / "truth.json"), "1", "7"], capture_output=True, text=True)
     doc = json.loads(res.stdout[res.stdout.find("{"):])
     values = {(str(x["id"]), round(float(x["time"]), 6)): x["value"] for x in doc["replicates"][0]["rows"]}
@@ -73,7 +73,7 @@ res = subprocess.run([str(rc.MANTRA), "simulate", str(model), str(sc.case / "man
                       "--generic-ode-solver-value-only", sc.ode_solver, "--output", str(tmp / "s.json")], capture_output=True, text=True)
 values = {(str(x["subject"]), round(float(x["time"]), 6)): x["prediction"] for x in json.loads((tmp / "s.json").read_text()) if x.get("prediction") is not None}
 out["mantra"] = {"solver": sc.ode_solver, **relative(values)}
-(root / "validation/ferx/reports/ferx_simulate_ode_check.json").write_text(json.dumps(out, indent=1) + "\n")
+(root / "validation/ferx/reports/ferx_simulate_ode_check.json").write_bytes((json.dumps(out, indent=1) + "\n").encode())
 for r in out["ferx_by_tolerance"]:
     print(f"FeRx simulate ode_reltol {r['ode_reltol']:>6}: max relative error vs oracle {r['max']:.2e} at subject {r['worst_row']['subject']} t={r['worst_row']['time']}, median {r['median']:.1e}")
 print(f"MANTRA {sc.ode_solver}: max relative error {out['mantra']['max']:.2e}, median {out['mantra']['median']:.1e}")

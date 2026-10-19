@@ -210,6 +210,6 @@ text = readme.read_text()
 text = replace_block(text, "acceptance", acceptance_block)
 text = replace_block(text, "recovery", recovery_block)
 text = replace_block(text, "identifiability", ident_block)
-readme.write_text(text)
+readme.write_bytes(text.encode())
 print("wrote", ASSETS / "acceptance-matrix.png", ASSETS / "crossover-recovery.png",
       ASSETS / "identifiability-spectrum.png")

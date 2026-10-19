@@ -128,7 +128,7 @@ def main():
     text = json.dumps({"issue": 162, "inputs": args.inputs, "tiers": tiers}, indent=2)
     print(text)
     if args.output:
-        (args.root / args.output).write_text(text + "\n")
+        (args.root / args.output).write_bytes((text + "\n").encode())
 
 
 if __name__ == "__main__":

@@ -122,11 +122,11 @@ for name, fixture, ode, block, tight, gated in CASES:
         # tolerance, not the objective. The as-shipped arm keeps the verbatim file.
         assert "[fit_options]" in text
         text = text.rstrip("\n") + "\n  ode_reltol  = 1e-11\n  ode_abstol  = 1e-13\n"
-    (case / "ferx/model.ferx").write_text(text)
+    (case / "ferx/model.ferx").write_bytes(text.encode())
     shutil.copy(data_src, case / "ferx/data.csv")
-    (case / "mantra/model.template.json").write_text(json.dumps(model(ode), indent=2) + "\n")
-    (case / "mantra/events.json").write_text(json.dumps(events(data_src, "iv" if ode else "extravascular"), indent=2) + "\n")
-    (case / "points.json").write_text(json.dumps(points(block), indent=2) + "\n")
+    (case / "mantra/model.template.json").write_bytes((json.dumps(model(ode), indent=2) + "\n").encode())
+    (case / "mantra/events.json").write_bytes((json.dumps(events(data_src, "iv" if ode else "extravascular"), indent=2) + "\n").encode())
+    (case / "points.json").write_bytes((json.dumps(points(block), indent=2) + "\n").encode())
     mapping = {
         "case": name, "tier": 1, "gated": gated, "tolerance_class": "ode" if ode else "default",
         "ferx_modification": "ode_reltol=1e-11, ode_abstol=1e-13 appended to [fit_options]; verbatim file hash is under upstream.files" if tight else "none (verbatim upstream file)",
@@ -153,5 +153,5 @@ for name, fixture, ode, block, tight, gated in CASES:
             "ferx": "drops (n_obs+q)/2*log(2*pi) per subject in Q and n_obs/2*log(2*pi) in the Laplace total"}},
         "constructs": {"exact": ["structure", "omega", "sigma", "events", "objective"], "transformed": [], "unsupported": [], "rejected": []},
     }
-    (case / "mapping.json").write_text(json.dumps(mapping, indent=2) + "\n")
+    (case / "mapping.json").write_bytes((json.dumps(mapping, indent=2) + "\n").encode())
     print("wrote", case)

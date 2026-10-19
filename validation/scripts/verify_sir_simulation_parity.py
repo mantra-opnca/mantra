@@ -56,7 +56,7 @@ check(rows["geometry"]["records"] == rows["sir"]["records"], "record counts diff
 ratio = rows["sir"]["median_prediction_cv_across_replicates"] / rows["geometry"]["median_prediction_cv_across_replicates"]
 check(0.3 < ratio < 3.0, f"SIR and geometry prediction spreads are not comparable (ratio {ratio:.2f})")
 out = {"providers": rows, "spread_ratio_sir_over_geometry": ratio, "failures": failures, "passed": not failures}
-json.dump(out, open(R / "sir/reports/sir_simulation_parity_check.json", "w"), indent=2)
+json.dump(out, open(R / "sir/reports/sir_simulation_parity_check.json", "w", newline="\n"), indent=2)
 if failures:
     print("SIR simulation parity FAILED:", *failures, sep="\n  - ", file=sys.stderr)
     sys.exit(1)

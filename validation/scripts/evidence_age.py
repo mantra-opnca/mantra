@@ -67,7 +67,7 @@ def report_files(root):
 def begin_validation(root):
     marker = root / BEGIN_MARKER
     marker.parent.mkdir(parents=True, exist_ok=True)
-    marker.write_text(str(time.time_ns()))
+    marker.write_bytes(str(time.time_ns()).encode())
 
 
 def record_validation(root):
@@ -76,7 +76,7 @@ def record_validation(root):
         sys.exit(f"{BEGIN_MARKER} is missing: `--record-validation` closes a run that `--begin-validation` opened")
     begun = int(marker.read_text())
     written = [path for path in report_files(root) if (root / path).stat().st_mtime_ns >= begun]
-    (root / EVERY_COMMIT).write_text("".join(f"{path}\n" for path in written))
+    (root / EVERY_COMMIT).write_bytes("".join(f"{path}\n" for path in written).encode())
     print(f"evidence_age: `just validation` wrote {len(written)} report files; listed in {EVERY_COMMIT}")
 
 

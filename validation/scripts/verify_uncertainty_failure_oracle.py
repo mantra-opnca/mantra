@@ -298,7 +298,7 @@ def main():
         "passed": len(checks) - len(failed),
         "failed": len(failed),
     }
-    report_path(layer / "reports", "oracle", args.mode).write_text(json.dumps(out, indent=2) + "\n")
+    report_path(layer / "reports", "oracle", args.mode).write_bytes((json.dumps(out, indent=2) + "\n").encode())
     for check in failed:
         print(f"FAILED {check['check']}: {check['value']} (bound {check['bound']})")
     print(f"uncertainty-failure oracle ({args.mode}): {len(checks) - len(failed)} of {len(checks)} checks pass")

@@ -38,5 +38,5 @@ for label, times in schedules.items():
         reps.append(y.reshape(-1).tolist())  # subject-major, then observation slot
     out["schedules"][label] = {"times": list(times), "observations": reps}
 p = ROOT / "validation/design_sampling/reports/independent_generator.json"
-p.write_text(json.dumps(out) + "\n")
+p.write_bytes((json.dumps(out) + "\n").encode())
 print(f"independent generator: {REPLICATES} replicates x {len(schedules)} schedules -> {p}")

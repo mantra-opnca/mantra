@@ -128,5 +128,5 @@ if qn_rows:
                      f"{r.get('objective_shift_vs_baseline', 0):+.1e} | {r.get('max_rel_param_dev_vs_baseline', 0):.1e} |")
     lines.append("")
 
-(rep / "gap_256_tables.md").write_text("\n".join(lines) + "\n")
+(rep / "gap_256_tables.md").write_bytes(("\n".join(lines) + "\n").encode())
 print("\n".join(lines))

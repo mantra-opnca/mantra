@@ -16,7 +16,7 @@ SCHEMA = "mantra.derived-metric-request/v1alpha1"
 
 def write(path, value):
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(value, indent=2) + "\n")
+    path.write_bytes((json.dumps(value, indent=2) + "\n").encode())
 
 
 def pd_model():

@@ -53,7 +53,7 @@ def prepare(case_name, tmp):
             p["value"] = point["mantra"]["parameters"][p["id"]]
     sm["random_effects"][0]["covariance"] = point["mantra"]["covariance"]
     path = tmp / f"{case_name}.model.json"
-    path.write_text(json.dumps(template))
+    path.write_bytes(json.dumps(template).encode())
     return path, case / "mantra/events.json"
 
 
@@ -107,7 +107,7 @@ with tempfile.TemporaryDirectory() as tmp:
 report = {"issue": 256, "stage": args.label, "repeats": args.repeats,
           "all_bitwise_identical": all(r["bitwise_identical"] for r in rows), "rows": rows}
 out_path = root / f"validation/generic_ode_speed/reports/{args.tag}_invariance.json"
-out_path.write_text(json.dumps(report, indent=1) + "\n")
+out_path.write_bytes((json.dumps(report, indent=1) + "\n").encode())
 print("wrote", out_path)
 if not report["all_bitwise_identical"]:
     sys.exit("a fit differs between the baseline and the new binary")

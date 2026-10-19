@@ -89,7 +89,7 @@ def prepare(case_dir, point, tmp):
             p["value"] = pt["mantra"]["parameters"][p["id"]]
     sm["random_effects"][0]["covariance"] = pt["mantra"]["covariance"]
     path = tmp / f"{case_dir.name}_{point}.model.json"
-    path.write_text(json.dumps(template))
+    path.write_bytes(json.dumps(template).encode())
     return path
 
 
@@ -189,7 +189,7 @@ unsupported = [r for r in rows if r not in supported]
 report = {"issue": 256, "stage": "gate A (cheaper rtr curvature)", "repeats": args.repeats, "points_run": POINTS,
           "objective_gate_nats": OBJECTIVE_GATE, "rows": rows}
 if not args.tables_only:
-    (rep / f"{args.tag}.json").write_text(json.dumps(report, indent=1) + "\n")
+    (rep / f"{args.tag}.json").write_bytes((json.dumps(report, indent=1) + "\n").encode())
 
 
 def cell(r):
@@ -249,7 +249,7 @@ if has_landed:
                   f"same converged flag on {sum(1 for c in cmp if c['converged'][0] == c['converged'][1])}, largest |objective shift| {max(abs(c['objective_shift']) for c in cmp):.1e}, "
                   f"largest per-iteration objective difference {max(c['max_trace_diff'] for c in cmp):.1e}, largest relative parameter deviation {max(c['param_dev'] for c in cmp):.1e}."]
 lines += [""]
-(rep / f"{args.tag}_tables.md").write_text("\n".join(lines) + "\n")
+(rep / f"{args.tag}_tables.md").write_bytes(("\n".join(lines) + "\n").encode())
 print("\n".join(lines))
 
 fig, axes = plt.subplots(1, 2, figsize=(14, 6.4))

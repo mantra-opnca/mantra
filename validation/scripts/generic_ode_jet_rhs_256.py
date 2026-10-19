@@ -51,7 +51,7 @@ lines += ["", "### `lbfgs` and `rtr` from the start point, objective and gradien
 lines += ["| case | optimizer | iterations | trace, model, counts bit-equal | median s before | after | change |", "|---|---|---|---|---|---|---|"]
 for r in inv["rows"]:
     lines.append(f"| {r['case']} | {r['optimizer']} | {r['iterations']} | {r['bitwise_identical']} | {r['baseline_median_s']} | {r['new_median_s']} | {r['change_percent']:+.1f}% |")
-(rep / "jet_rhs_256_tables.md").write_text("\n".join(lines) + "\n")
+(rep / "jet_rhs_256_tables.md").write_bytes(("\n".join(lines) + "\n").encode())
 print("\n".join(lines[:40]))
 
 ds.use()

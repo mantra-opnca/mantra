@@ -39,11 +39,11 @@ class Registry(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / "validation" / "scripts").mkdir(parents=True)
-            (root / "validation" / "scripts" / "render_late.py").write_text(
-                "import sys\nsys.exit(1 if '--check' in sys.argv else 0)\n"
+            (root / "validation" / "scripts" / "render_late.py").write_bytes(
+                "import sys\nsys.exit(1 if '--check' in sys.argv else 0)\n".encode()
             )
-            (root / render_all.REGISTRY).write_text(
-                json.dumps([{"script": "render_late.py", "args": [], "write": True, "needs": ["validation/x/report.json"]}])
+            (root / render_all.REGISTRY).write_bytes(
+                json.dumps([{"script": "render_late.py", "args": [], "write": True, "needs": ["validation/x/report.json"]}]).encode()
             )
             script = str(Path(render_all.__file__))
             write = subprocess.run([sys.executable, script, str(root)], capture_output=True, text=True)

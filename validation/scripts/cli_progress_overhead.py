@@ -149,7 +149,7 @@ def main():
     stamp(report, root)
     path = root / "validation" / "cli_progress" / "reports" / "cli_progress.json"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(report, indent=2) + "\n")
+    path.write_bytes((json.dumps(report, indent=2) + "\n").encode())
     print(f"wrote {path}")
 
 

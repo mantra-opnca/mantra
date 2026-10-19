@@ -196,7 +196,7 @@ out = {
     "calibration_violations": violations,
     "value_criterion_met": value_ok, "calibration_criterion_met": calibration_ok, "decision": decision,
 }
-(reports / "agq_grid_factor_decision.json").write_text(json.dumps(out, indent=2, sort_keys=True) + "\n")
+(reports / "agq_grid_factor_decision.json").write_bytes((json.dumps(out, indent=2, sort_keys=True) + "\n").encode())
 
 # ---- figure ----------------------------------------------------------------------------------------------
 fig, axes = plt.subplots(1, 3, figsize=(16, 4.8))
@@ -332,5 +332,5 @@ consolidation-invariance gate), and every earlier AGQ number stands. Were the de
 - Both factors depend on the random-effect order (a Cholesky factor of `H` or of `H^-1`); a rotation-invariant factor (the symmetric square root of `H^-1`) is not implemented and was not benchmarked.
 - The calibration is one two-effect design; it bounds what this evidence can say about fits, not what every model would do.
 """
-(agq / "grid_factor.md").write_text(text)
+(agq / "grid_factor.md").write_bytes(text.encode())
 print("decision:", decision, "value_ok", value_ok, "calibration_ok", calibration_ok, "violations", violations)

@@ -292,7 +292,7 @@ report = {
     "tests": results,
 }
 
-OUTPUT_PATH.write_text(json.dumps(report, indent=2))
+OUTPUT_PATH.write_bytes(json.dumps(report, indent=2).encode())
 print(f"NumPy/SciPy Optimizer Oracle Verification: {'ALL PASSED' if all_passed else 'FAILED'}")
 for r in results:
     print(f"  - {r['test']}: {'PASS' if r['passed'] else 'FAIL'}")

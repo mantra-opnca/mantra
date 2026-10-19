@@ -101,5 +101,5 @@ if __name__ == "__main__":
         "ungated_information_arms": sorted({c["case"] for c in cells if not c["gated"]}),
         "cells": cells,
     }
-    (ferx / "reports/ferx_fixed_point_report.json").write_text(json.dumps(report, indent=1) + "\n")
+    (ferx / "reports/ferx_fixed_point_report.json").write_bytes((json.dumps(report, indent=1) + "\n").encode())
     print(f"{report['n_cells']} cells, {report['n_failed']} failed")

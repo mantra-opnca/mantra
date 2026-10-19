@@ -408,7 +408,7 @@ if "<!-- group-occasion-evidence:start -->" in text:
     )
 else:
     text = text.rstrip() + "\n\n" + block + "\n"
-readme.write_text(text)
+readme.write_bytes(text.encode())
 
 print(
     f"wrote figure and README evidence (exact-control {sci(exact['max_abs_difference'])} nats; "

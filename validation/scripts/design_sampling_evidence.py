@@ -64,7 +64,7 @@ iv_request = {
                   "source": "closed form: det G ~ e^{-2k(t1+t2)} (t2-t1)^2, supremum at t1 -> 0, t2 = V/CL",
                   "times": [1e-3, oracle["iv_bolus_k2"]["supremum_t2"]]},
 }
-(FIX / "iv_bolus.design-request.json").write_text(json.dumps(iv_request, indent=2) + "\n")
+(FIX / "iv_bolus.design-request.json").write_bytes((json.dumps(iv_request, indent=2) + "\n").encode())
 
 oral = cli("oral", "oral.design-request.json", "oral.design-report.json")
 iv = cli("iv_bolus", "iv_bolus.design-request.json", "iv_bolus.design-report.json")
@@ -544,7 +544,7 @@ spacing; both PopED and PFIM adapters (the reference field accepts `poped`/`pfim
 information kinds other than the eta-zero expected FIM; censored/missing/aggregate observation slots (rejected explicitly).
 The R surface is a later generation's work.
 """
-(DIR / "README.md").write_text(readme)
+(DIR / "README.md").write_bytes(readme.encode())
 if failures:
     print("FAILED:\n  " + "\n  ".join(failures))
     sys.exit(1)

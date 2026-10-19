@@ -129,7 +129,7 @@ def main():
     splice_readme_blocks(layer, "full", blocks, TITLE, "cli-progress")
     if args.check:
         after = path.read_text()
-        path.write_text(before)
+        path.write_bytes(before.encode())
         if after != before:
             raise SystemExit(f"{path} is out of date; run python3 validation/scripts/render_cli_progress.py")
         return

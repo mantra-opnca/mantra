@@ -132,11 +132,11 @@ add("zero_inflated_lognormal",
     [0.0, 0.15, 0.4, 0.9, 1.5, 3.0, 7.0])
 
 OUT.parent.mkdir(parents=True, exist_ok=True)
-OUT.write_text(json.dumps({
+OUT.write_bytes((json.dumps({
     "schema": "mantra.mixed-likelihood-grid/v1",
     "generator": "validation/scripts/generate_mixed_likelihood_grid.py",
     "scipy": scipy.__version__,
     "numpy": np.__version__,
     "cases": cases,
-}, indent=1, allow_nan=False) + "\n")
+}, indent=1, allow_nan=False) + "\n").encode())
 print(f"wrote {OUT.relative_to(ROOT)}: {len(cases)} scenarios")

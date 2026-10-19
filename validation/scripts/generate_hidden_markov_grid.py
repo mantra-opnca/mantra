@@ -163,7 +163,7 @@ def main():
             entry["gap_log1p"] = scenario["gap_log1p"]
         out["scenarios"][name] = entry
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(out, indent=1) + "\n")
+    OUT.write_bytes((json.dumps(out, indent=1) + "\n").encode())
     print(f"wrote {OUT} ({sum(len(s['cases']) for s in out['scenarios'].values())} cases)")
 
 

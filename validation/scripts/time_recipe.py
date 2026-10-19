@@ -91,7 +91,8 @@ def main():
             text=True,
         ).stdout
     )
-    shell = dump["settings"]["shell"]
+    # just runs recipes in `windows-shell` on Windows (issue #294).
+    shell = (dump["settings"].get("windows_shell") if os.name == "nt" else None) or dump["settings"]["shell"]
     command = [shell["command"], *shell["arguments"]] if shell else ["sh", "-cu"]
     environment = {**os.environ, **exported(dump)}
     lines = recipe_lines(dump, arguments.recipe)
@@ -101,7 +102,7 @@ def main():
     log_path = out / f"{arguments.recipe}.log"
     rows = []
     started = time.monotonic()
-    with log_path.open("a") as log:
+    with log_path.open("a", newline="\n") as log:
         for number, line in enumerate(lines, 1):
             if number < arguments.start or (pattern and not pattern.search(line)):
                 continue
@@ -122,7 +123,7 @@ def main():
                 break
     total = time.monotonic() - started
     report = {"recipe": arguments.recipe, "total_seconds": round(total, 1), "lines": rows}
-    (out / f"{arguments.recipe}.json").write_text(json.dumps(report, indent=2) + "\n")
+    (out / f"{arguments.recipe}.json").write_bytes((json.dumps(report, indent=2) + "\n").encode())
     print(f"\ntotal {total / 60:.1f} min over {len(rows)} lines; slowest:")
     for row in sorted(rows, key=lambda row: -row["seconds"])[: arguments.top]:
         print(f"  {row['seconds']:8.1f} s  [{row['line']}] {row['command'][:110]}")

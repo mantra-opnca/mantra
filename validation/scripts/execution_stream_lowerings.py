@@ -44,7 +44,7 @@ def main():
         "rows": rows,
     }
     out = root / "validation/execution/reports/execution_stream_lowerings.json"
-    out.write_text(json.dumps(report, indent=1) + "\n")
+    out.write_bytes((json.dumps(report, indent=1) + "\n").encode())
     print(f"wrote {out.relative_to(root)}")
 
 

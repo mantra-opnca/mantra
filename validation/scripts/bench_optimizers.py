@@ -57,7 +57,7 @@ def rescore(case, template, mapping, params_by_name, omega, tmp, tag):
             p["value"] = params_by_name[p["id"]]
     sm["random_effects"][0]["covariance"] = omega
     path = Path(tmp) / f"{tag}.model.json"
-    path.write_text(json.dumps(model))
+    path.write_bytes(json.dumps(model).encode())
     env = {**ONE_THREAD, "MANTRA_ODE_SOLVER": mapping["mantra_ode_solver"]} if mapping.get("mantra_ode_solver") else ONE_THREAD
     out = subprocess.run([str(POINT_BIN), str(path), str(case / "mantra/events.json"), "zero"], capture_output=True, text=True, env=env)
     if out.returncode != 0:
@@ -74,7 +74,7 @@ def mantra_arm(case, template, mapping, optimizer, tmp, tag, max_iter=300):
             p["value"] = point["mantra"]["parameters"][p["id"]]
     sm["random_effects"][0]["covariance"] = point["mantra"]["covariance"]
     mpath, opath = Path(tmp) / f"{tag}.model.json", Path(tmp) / f"{tag}.fit.json"
-    mpath.write_text(json.dumps(model))
+    mpath.write_bytes(json.dumps(model).encode())
     base_optimizer, extra_flags = ARM_FLAGS.get(optimizer, (optimizer, []))
     cmd = [str(MANTRA), "fit", "--generic-ode-backend", "integrator", str(mpath), str(case / "mantra/events.json"), "--optimizer", base_optimizer, "--threads", "1",
            "--max-iterations", str(max_iter), "--output", str(opath), "--no-uncertainty", *extra_flags]
@@ -116,7 +116,7 @@ def dense_omega(text):
 
 def ferx_arm(case, mapping, optimizer, tmp, ode_tol=None):
     model_path = Path(tmp) / f"{case.name}.dense.ferx"
-    model_path.write_text(dense_omega((case / "ferx/model.ferx").read_text()))
+    model_path.write_bytes(dense_omega((case / "ferx/model.ferx").read_text()).encode())
     t0 = time.perf_counter()
     try:
         res = subprocess.run([str(FERX_FIT), str(model_path), str(case / "ferx/data.csv"), optimizer, *(ode_tol or [])], capture_output=True, text=True, env=ONE_THREAD, timeout=TIMEOUT)
@@ -141,14 +141,14 @@ def ferx_arm(case, mapping, optimizer, tmp, ode_tol=None):
 
 
 def write_report(rows):
-    (ferx / "reports/optimizer_benchmark.json").write_text(json.dumps({
+    (ferx / "reports/optimizer_benchmark.json").write_bytes((json.dumps({
         "schema": "mantra.ferx-optimizer-benchmark/v1",
         "protocol": {"threads": 1, "repeats": repeats, "timeout_seconds": TIMEOUT, "mantra_max_iterations": 300, "ferx_maxiter": 300,
                      "objective": "MANTRA exact one-node Laplace re-scored at each arm's final parameters (nats, all constants)",
                      "wall_time": "process wall clock. MANTRA also reports wall_seconds_net_of_fixed = wall minus the wall of a one-iteration run of the same case (startup, evaluation and report writing); FeRx's process wall is raw",
                      "iteration_units": "each tool's own outer iteration count; not the same unit",
                      "host": os.uname().machine + " " + os.uname().sysname},
-        "rows": rows}, indent=1) + "\n")
+        "rows": rows}, indent=1) + "\n").encode())
 
 
 rows = []
