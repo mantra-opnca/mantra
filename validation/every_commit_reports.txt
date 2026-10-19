@@ -339,6 +339,12 @@ validation/population_mixture/reports/evidence_smoke.json
 validation/positive_definiteness/reports/positive_definiteness.json
 validation/positive_definiteness/reports/unit_scaling.json
 validation/profiling/reports/higher_order_dual_scaling.json
+validation/project_example/inputs/base.model.json
+validation/project_example/inputs/legacy/run5.model.json
+validation/project_example/inputs/trial.events.json
+validation/project_example/inputs/trial_corrected.events.json
+validation/project_example/inputs/truth.model.json
+validation/project_example/reports/project_example.json
 validation/random_effect_transforms/reports/random_effect_transforms_report.json
 validation/random_effect_transforms/reports/scipy_oracle_comparison.json
 validation/run-bundle/golden_bundle/configuration.json
