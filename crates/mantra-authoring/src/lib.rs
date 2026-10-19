@@ -17,6 +17,8 @@ pub mod expression_text;
 mod operations;
 mod patch;
 mod rename;
+pub mod render;
+pub mod templates;
 mod typed;
 
 pub use apply::{apply_operations, package_document, Gate, TransformError, Transformed};

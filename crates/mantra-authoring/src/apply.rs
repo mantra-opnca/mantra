@@ -121,9 +121,10 @@ pub fn apply_operations(
     }
     let after = serde_json::to_value(&package).map_err(|e| whole(e.to_string()))?;
     if after == before {
-        return Err(whole(
-            "the operations change nothing; a no-op is not a revision".into(),
-        ));
+        return Err(whole(match gate {
+            Gate::Compile => "the operations change nothing; a no-op is not a revision".into(),
+            Gate::Load => "the operations change nothing; a no-op is not an edit".into(),
+        }));
     }
     let mut bytes = serde_json::to_vec_pretty(&after).map_err(|e| whole(e.to_string()))?;
     bytes.push(b'\n');

@@ -1026,27 +1026,7 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ProjectCommand) -> Result<Exit> {
         } => {
             let store = open(&project)?;
             let source = store.resolve(&revision).map_err(anyhow::Error::msg)?;
-            let mut parsed: Vec<project::TransformOperation> = Vec::new();
-            for entry in &operations {
-                let text = match entry.strip_prefix('@') {
-                    Some(path) => {
-                        fs::read_to_string(path).with_context(|| format!("read {path}"))?
-                    }
-                    None => entry.clone(),
-                };
-                let value: serde_json::Value = serde_json::from_str(&text)
-                    .with_context(|| format!("--op is not JSON: {entry}"))?;
-                let items = match value {
-                    serde_json::Value::Array(items) => items,
-                    one => vec![one],
-                };
-                for item in items {
-                    parsed.push(
-                        serde_json::from_value(item.clone())
-                            .with_context(|| format!("not a transform operation: {item}"))?,
-                    );
-                }
-            }
+            let parsed = super::model_cli::parse_operations(&operations)?;
             let revision =
                 project::transform_model(&store, &source, parsed, note, &recorder(ctx.frontend))
                     .map_err(anyhow::Error::msg)?;

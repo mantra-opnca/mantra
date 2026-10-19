@@ -25,7 +25,14 @@ pub(crate) fn with_package(
     let mut package: ModelPackage = serde_json::from_value(document.clone())
         .map_err(|e| format!("the document is not a model package: {e}"))?;
     f(&mut package)?;
-    package.capability_requirements = derived_capability_requirements(&package);
+    // The derived list replaces the package's only where it differs as a set, so an edit never
+    // reports a reordering it did not make.
+    let derived = derived_capability_requirements(&package);
+    let current: std::collections::BTreeSet<&String> =
+        package.capability_requirements.iter().collect();
+    if derived.iter().collect::<std::collections::BTreeSet<_>>() != current {
+        package.capability_requirements = derived;
+    }
     *document = serde_json::to_value(&package).map_err(|e| e.to_string())?;
     Ok(())
 }
