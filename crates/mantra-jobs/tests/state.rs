@@ -287,3 +287,98 @@ fn the_progress_tail_reads_a_file_incrementally() {
     assert_eq!(tail.status(), Status::Completed);
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn every_job_state_has_the_word_the_contract_names() {
+    // The words are the contract (`docs/job-contract.md`); a live job's state depends on when
+    // it is observed, so the vocabulary is held here, for every state at once.
+    let words: Vec<&str> = [
+        JobState::Submitted,
+        JobState::Running,
+        JobState::Cancelling,
+        JobState::Completed,
+        JobState::Partial,
+        JobState::Failed,
+        JobState::Cancelled,
+        JobState::Unknown,
+    ]
+    .into_iter()
+    .map(JobState::word)
+    .collect();
+    assert_eq!(
+        words,
+        [
+            "submitted",
+            "running",
+            "cancelling",
+            "completed",
+            "partial",
+            "failed",
+            "cancelled",
+            "unknown"
+        ]
+    );
+}
+
+#[test]
+fn a_job_id_outside_the_grammar_is_refused_with_the_shape_it_needs() {
+    for text in [
+        "fit-2026-x",
+        "fit-20261018-120000-zzzz",
+        "20261018-120000-0001",
+        "",
+    ] {
+        let error = JobId::parse(text).unwrap_err();
+        assert!(
+            error.contains("is not <command>-<yyyymmdd>-<hhmmss>-<4 hex>"),
+            "{text}: {error}"
+        );
+    }
+    assert!(JobId::parse("fit-20261018-120000-0a1f").is_ok());
+}
+
+#[test]
+fn the_progress_tail_skips_blank_lines_closes_an_unseen_phase_and_restarts_on_truncation() {
+    let mut tail = ProgressTail::new(4);
+    // A blank line between records is not a record and not an error.
+    let started = serde_json::to_string(&event(EventKind::RunStarted, 1, Status::Running)).unwrap();
+    assert_eq!(tail.feed(format!("{started}\n\n   \n").as_bytes()), 1);
+    // A phase that completes without its start having been seen (a tail that attached late)
+    // is recorded as a phase whose start is its completion.
+    let mut completed = event(EventKind::PhaseCompleted, 2, Status::Running);
+    completed.phase = Some("fit".into());
+    assert_eq!(
+        tail.feed(format!("{}\n", serde_json::to_string(&completed).unwrap()).as_bytes()),
+        1
+    );
+    assert_eq!(tail.phases.len(), 1);
+    assert_eq!(tail.phases[0].name, "fit");
+    assert_eq!(
+        tail.phases[0].started_ms,
+        tail.phases[0].completed_ms.unwrap()
+    );
+
+    // A feed rewritten shorter than what was read is read again from its start.
+    let dir =
+        std::env::temp_dir().join(format!("mantra-jobs-tail-truncated-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("progress.jsonl");
+    let mut tail = ProgressTail::new(4);
+    let long = format!(
+        "{started}\n{}\n",
+        serde_json::to_string(&event(EventKind::RunCompleted, 2, Status::Completed)).unwrap()
+    );
+    std::fs::write(&path, &long).unwrap();
+    assert_eq!(tail.read_from(&path).unwrap(), 2);
+    assert_eq!(tail.status(), Status::Completed);
+    std::fs::write(&path, format!("{started}\n")).unwrap();
+    assert_eq!(
+        tail.read_from(&path).unwrap(),
+        1,
+        "read again from the start"
+    );
+    assert_eq!(tail.status(), Status::Running);
+    assert_eq!(tail.offset, started.len() as u64 + 1);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
