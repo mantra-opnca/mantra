@@ -78,8 +78,9 @@ class Example:
         if self.elsewhere is not None:
             text = text.replace(str(self.elsewhere), "$ELSEWHERE")
         text = text.replace(str(self.project), "$PROJECT").replace(str(self.scratch), "$SCRATCH")
-        text = text.replace(str(self.root) + "/", "")
-        return text
+        text = text.replace(str(self.root) + os.sep, "")
+        # The page shows paths as the repository writes them, `/`-separated (issue #294).
+        return text.replace(os.sep, "/") if os.sep != "/" else text
 
     def alias(self, identifier, name):
         if identifier and identifier not in self.aliases:
