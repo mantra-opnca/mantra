@@ -87,8 +87,21 @@ failure it writes to `supervisor.log` without changing the exit record. Cancella
 termination: a bundle write is atomic (`validation/run-bundle/`), so no partial bundle survives
 one, and checkpoint or resume of a fit is a separate scientific contract this document does not
 promise. The supervisor is a supervisor: it computes nothing, and a result it did not see in the
-feed is not a result it reports. Windows is declared unsupported until its detachment is measured:
-`job submit` and `project submit` refuse there by name.
+feed is not a result it reports.
+
+On Windows (issue #292) the same records are written by different mechanisms. The supervisor is
+started with no console (`DETACHED_PROCESS`), in a new process group, and out of the submitter's
+job object (`CREATE_BREAKAWAY_FROM_JOB`), so closing the console or terminal that submitted it
+does not end it. A submitter whose job object forbids breakaway (a test harness, some IDE
+terminals) gets a supervisor that stays in that job, said in `supervisor.log`. The command is
+started suspended, with no console window, placed in a job object of its own, and resumed, so
+everything it spawns is in that job from its first instruction. Windows has no signal a
+console-less process can catch, so both steps of a cancellation terminate the job at once; the
+command then ends `exited` with code `0xC000013A` (`STATUS_CONTROL_C_EXIT`, `-1073741510` as
+recorded), not `signaled`, and `child_pgid` is absent. The job object is not kill-on-close: as on
+unix, a command outlives a supervisor that died, and the job is `unknown` until reconciled.
+Liveness is `OpenProcess` and `GetExitCodeProcess`; the host is `COMPUTERNAME`.
+`validation/jobs/README.md` (the Windows section) is the measurement.
 
 Reattaching is opening the directory: read the three records, tail `progress.jsonl` from a
 stored offset (`ProgressTail::read_from`), ask the host whether the supervisor is alive
@@ -99,7 +112,7 @@ process reads as alive; comparing process start times is a later refinement.
 
 `--jobs-root` > `MANTRA_JOBS_ROOT` > `<project>/jobs` when a project is given >
 `$XDG_STATE_HOME/mantra/jobs`, else `~/.local/state/mantra/jobs` (macOS
-`~/Library/Application Support/mantra/jobs`). `mantra_jobs::jobs_root` is the rule. A one-off
+`~/Library/Application Support/mantra/jobs`; Windows `%LOCALAPPDATA%\mantra\jobs`). `mantra_jobs::jobs_root` is the rule. A one-off
 job's result is the `--bundle` or `--output` path the user gave. A project job's result is a run
 record in the project (`docs/project-contract.md` §7), written by the command itself through its
 one bundle-writing site: the events bytes already in memory are hashed, never copied, so a run
