@@ -242,7 +242,7 @@ def main():
         }
         out = root / REPORT
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(json.dumps(report, indent=2) + "\n")
+        out.write_bytes((json.dumps(report, indent=2) + "\n").encode())
         print(f"model_authoring: {len(study.fixtures)} fixtures rebuilt, {report['claims_total']} claims hold")
         return 0
     except Failure as failure:
