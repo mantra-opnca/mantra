@@ -7,6 +7,7 @@ use std::fmt;
 use crate::diff::{diff, ModelDiff};
 use crate::operations::{CovariateForm, NewParameter, TransformOperation};
 use crate::patch::json_patch;
+use crate::{rename, typed};
 
 /// Why a transformation was refused.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -172,6 +173,47 @@ fn apply(document: &mut Value, operation: &TransformOperation) -> Step<()> {
             coefficient,
         ),
         TransformOperation::JsonPatch { patch } => json_patch(document, patch),
+        TransformOperation::AddParameter {
+            id,
+            value,
+            unit,
+            domain,
+            role,
+        } => typed::add_parameter(document, id, *value, unit, domain, role),
+        TransformOperation::SetParameter {
+            id,
+            value,
+            unit,
+            domain,
+        } => typed::set_parameter(document, id, *value, unit.as_deref(), domain.as_ref()),
+        TransformOperation::RemoveParameter { id } => typed::remove_parameter(document, id),
+        TransformOperation::AddRandomEffect {
+            effect,
+            block,
+            variance,
+        } => typed::add_random_effect(document, effect, block, *variance),
+        TransformOperation::RemoveRandomEffect { effect } => {
+            typed::remove_random_effect(document, effect)
+        }
+        TransformOperation::AddIndividual {
+            id,
+            unit,
+            expression,
+        } => typed::add_individual(document, id, unit, expression),
+        TransformOperation::SetExpression {
+            individual,
+            expression,
+        } => typed::set_expression(document, individual, expression),
+        TransformOperation::RemoveIndividual { id } => typed::remove_individual(document, id),
+        TransformOperation::SetComponent { component } => typed::set_component(document, component),
+        TransformOperation::AddEndpoint { endpoint } => typed::add_endpoint(document, endpoint),
+        TransformOperation::RemoveEndpoint { id } => typed::remove_endpoint(document, id),
+        TransformOperation::Rename { class, from, to } => {
+            rename::rename(document, *class, from, to)
+        }
+        TransformOperation::SetDoseValue { slot, source } => {
+            typed::set_dose_value(document, *slot, source)
+        }
     }
 }
 
@@ -206,7 +248,7 @@ fn parameter_mut<'a>(document: &'a mut Value, id: &str) -> Step<&'a mut Value> {
 
 /// Every id the model declares: parameters, individual parameters, random effects and blocks,
 /// components and endpoints. A new id may be none of them.
-fn declared_ids(document: &Value) -> BTreeSet<String> {
+pub(crate) fn declared_ids(document: &Value) -> BTreeSet<String> {
     let mut ids = BTreeSet::new();
     let model = &document["scientific_model"];
     for key in [
@@ -485,7 +527,7 @@ fn set_residual_error(
     Ok(())
 }
 
-fn strings(value: &Value) -> Vec<String> {
+pub(crate) fn strings(value: &Value) -> Vec<String> {
     match value {
         Value::String(s) => vec![s.clone()],
         Value::Array(items) => items.iter().flat_map(strings).collect(),

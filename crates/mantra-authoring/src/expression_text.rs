@@ -354,7 +354,8 @@ pub const KEYWORDS: &[&str] = &[
     "dt",
 ];
 
-fn node(op: &str) -> Option<&'static Node> {
+/// The node called `op`, where the grammar has one.
+pub fn node(op: &str) -> Option<&'static Node> {
     NODES.iter().find(|n| n.op == op)
 }
 

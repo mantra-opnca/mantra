@@ -11,14 +11,19 @@
 //! patch and is recorded under its own name: an edit MANTRA applied, not an operation it understood.
 
 mod apply;
+pub mod capabilities;
 mod diff;
 pub mod expression_text;
 mod operations;
 mod patch;
+mod rename;
+mod typed;
 
 pub use apply::{apply_operations, package_document, Gate, TransformError, Transformed};
 pub use diff::{diff, ChangeKind, DiffEntry, ModelDiff};
-pub use operations::{CovariateForm, NewParameter, TransformOperation};
+pub use operations::{CovariateForm, DoseSlot, IdClass, NewParameter, TransformOperation};
 
+#[cfg(test)]
+mod test_support;
 #[cfg(test)]
 mod tests;

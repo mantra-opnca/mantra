@@ -392,8 +392,8 @@ portability and migration (Stage 2).
 driving eight and a fresh R process the seventh, in `just validation`. Walking them against the
 Stage 2 commands left gaps; this is what was built for them.
 
-- **Transformation** (`crates/mantra-project/src/transform.rs`, `authoring.rs`; `mantra project
-  transform REV --op ...`): a closed vocabulary applied to a complete package, `set_initial`,
+- **Transformation** (`crates/mantra-authoring`, re-exported by `crates/mantra-project/src/transform.rs`,
+  `authoring.rs`; `mantra project transform REV --op ...`): a closed vocabulary applied to a complete package, `set_initial`,
   `set_covariance`, `add_peripheral` (a one-compartment component becomes the one-peripheral
   `mammillary_linear` with the same central disposition and dose handling), `set_residual_error`
   (the five built-in normal kinds; a residual parameter no likelihood reads is removed) and
@@ -401,8 +401,13 @@ Stage 2 commands left gaps; this is what was built for them.
   any RFC 6902 patch recorded under its own name. The output is loaded and compiled before anything
   is written; a refused or no-op transformation writes nothing. The revision is `transformed_from`
   its source, capture `recorded`, with the operations and a structural diff (paths name array
-  members by `id`; a list of strings is read as a set). Opening it never replays them. Issue #189's
-  model authoring is to call `transform::apply_operations` rather than grow its own.
+  members by `id`; a list of strings is read as a set). Opening it never replays them. The same
+  vocabulary, with the authoring operations issue #59 added (`add_parameter`, `add_random_effect`,
+  `add_individual`, `set_expression`, `set_component`, `add_endpoint`, `rename`, ...), is what
+  `mantra model` applies to a file: `mantra_authoring::apply_operations` under `Gate::Compile`
+  here and `Gate::Load` there (`docs/model-authoring.md`), so a file edit's operations replay as a
+  revision through `project transform`. Issue #189's model authoring calls the same function
+  rather than growing its own.
 - **Composition** (`authoring::compose_models`; `mantra project compose DOC --child NS=REV`): the
   flattener of `mantra compose` over the children's revisions, named by revision so no semantic
   hash is looked up; the flattened package is `composed_from` every child, each with its structural

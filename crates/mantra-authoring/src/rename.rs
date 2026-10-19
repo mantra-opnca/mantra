@@ -1,0 +1,446 @@
+//! Renaming one id of one class everywhere the package reads it (issue #59).
+//!
+//! The package is walked as JSON, and every string is classified by where it sits — the id of a
+//! population parameter, a random effect, an individual parameter, a block, a state, a component,
+//! an endpoint or a covariate; or a string that is never one of those (a unit symbol, an enum
+//! word, a label, a data name, a declaration's own id). A string equal to the old id at a position
+//! this module does not classify refuses the rename naming the position: nothing is renamed by
+//! guess, and nothing is renamed in part. A rename whose result does not compile where its source
+//! did is refused the same way, so a position the table misses can never leave a dangling
+//! reference behind.
+
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use crate::apply::Step;
+use crate::expression_text::{node, Declarations};
+
+/// The classes an id can be renamed in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum IdClass {
+    Parameter,
+    RandomEffect,
+    Individual,
+    Block,
+    State,
+    Component,
+    Endpoint,
+    Covariate,
+}
+
+impl IdClass {
+    pub fn word(self) -> &'static str {
+        match self {
+            Self::Parameter => "population parameter",
+            Self::RandomEffect => "random effect",
+            Self::Individual => "individual parameter",
+            Self::Block => "random-effect block",
+            Self::State => "state",
+            Self::Component => "component",
+            Self::Endpoint => "endpoint",
+            Self::Covariate => "covariate",
+        }
+    }
+}
+
+/// What a string at a position is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Position {
+    Id(IdClass),
+    /// A string that is never an id of a renameable class.
+    Known,
+    Unknown,
+}
+
+/// Keys whose string value is an enumeration word of the grammar, wherever they sit.
+const ENUM_KEYS: &[&str] = &[
+    "kind",
+    "mode",
+    "op",
+    "domain",
+    "role",
+    "form",
+    "cmp",
+    "function",
+    "model",
+    "link",
+    "transform",
+    "curve",
+    "before_first_boundary",
+    "missing_value",
+    "administration",
+    "imputation",
+    "dosing",
+    "level",
+    "method",
+    "backend",
+    "schema_version",
+];
+
+/// Keys whose string value is a datum's name (a series, a tag, a statistic), a label, or a
+/// declaration's own name: never a renameable id.
+const DATA_KEYS: &[&str] = &[
+    "series",
+    "tag",
+    "tag_change",
+    "statistic",
+    "count",
+    "threshold",
+    "sample_size",
+    "value",
+    "symbol",
+    "description",
+    "mixture",
+    "class",
+];
+
+/// Keys whose string value names a population parameter.
+const PARAMETER_KEYS: &[&str] = &[
+    "sigma_add",
+    "sigma_prop",
+    "sigma_log",
+    "power",
+    "alpha",
+    "intercept",
+    "slope",
+    "lambda",
+    "g",
+    "h",
+    "s",
+    "df",
+    "nu",
+    "mu",
+    "sigma",
+    "delta",
+    "epsilon",
+    "typical_value",
+    "spread",
+    "scale",
+];
+
+/// Keys whose string value names an individual parameter (a component's slots, a dose value's
+/// source, `n` of a transit declaration, the parameter a declaration drives).
+const INDIVIDUAL_KEYS: &[&str] = &[
+    "clearance",
+    "volume",
+    "absorption_rate",
+    "central_clearance",
+    "central_volume",
+    "vmax",
+    "km",
+    "k0",
+    "rate_constant",
+    "dose_fraction",
+    "rate",
+    "bioavailability",
+    "n",
+    "parameter",
+];
+
+/// Keys whose string value (or list of strings) names a random effect.
+const RANDOM_EFFECT_KEYS: &[&str] = &["effects", "effect", "group_etas", "blocks"];
+
+/// Keys whose string value names a state.
+const STATE_KEYS: &[&str] = &[
+    "compartments",
+    "dose_compartment",
+    "target_compartment",
+    "compartment",
+];
+
+/// The class of a string whose key path (array levels removed) is `keys`, the last being the
+/// string's own key; `sibling_source` is the value of a `source` key beside it, where there is one.
+fn position(keys: &[&str], sibling_source: Option<&str>) -> Position {
+    let keys: Vec<&str> = keys.iter().copied().filter(|k| *k != "[]").collect();
+    let keys = keys.as_slice();
+    let last = *keys.last().unwrap_or(&"");
+    let parent = keys.len().checked_sub(2).map(|i| keys[i]).unwrap_or("");
+    let grand = keys.len().checked_sub(3).map(|i| keys[i]).unwrap_or("");
+    match keys {
+        ["schema_version"] | ["capability_requirements"] => return Position::Known,
+        ["data_bindings", ..] | ["extensions", ..] => return Position::Known,
+        ["scientific_model", "id"] => return Position::Known,
+        ["scientific_model", "parameters", "id"] => return Position::Id(IdClass::Parameter),
+        ["scientific_model", "random_effects", "id"] => return Position::Id(IdClass::Block),
+        ["scientific_model", "individual_parameters", "id"] => {
+            return Position::Id(IdClass::Individual)
+        }
+        ["scientific_model", "components", "id"] => return Position::Id(IdClass::Component),
+        ["scientific_model", "endpoints", "id"] => return Position::Id(IdClass::Endpoint),
+        ["scientific_model", "endpoints", "component"] => return Position::Id(IdClass::Component),
+        ["scientific_model", "covariates", "id"] => return Position::Id(IdClass::Covariate),
+        _ => {}
+    }
+    if last == "id" {
+        return match (grand, parent, sibling_source) {
+            (_, _, Some("individual")) => Position::Id(IdClass::Individual),
+            (_, "residual", _) => Position::Id(IdClass::Parameter),
+            (_, "compartment", _) => Position::Id(IdClass::State),
+            (_, "output", _) => Position::Known,
+            // A declaration's own name: iov_lumped, random_effect_transforms, population_mixture
+            // and its classes, gauss_hermite_cohort, residual_effects, bounded_variability, the
+            // interface's ports, hidden states, aggregate terms.
+            (
+                _,
+                "iov_lumped"
+                | "random_effect_transforms"
+                | "population_mixture"
+                | "classes"
+                | "gauss_hermite_cohort"
+                | "residual_effects"
+                | "bounded_variability"
+                | "inputs"
+                | "outputs"
+                | "states"
+                | "terms",
+                _,
+            ) => Position::Known,
+            _ => Position::Unknown,
+        };
+    }
+    if parent == "same" && (last == "source" || last == "replicas") {
+        return Position::Id(IdClass::RandomEffect);
+    }
+    if last == "source" {
+        return Position::Known;
+    }
+    if ENUM_KEYS.contains(&last) || DATA_KEYS.contains(&last) {
+        return Position::Known;
+    }
+    if parent == "group" && (last == "covariate" || last == "parent") {
+        return Position::Id(IdClass::Covariate);
+    }
+    if parent == "inputs" && last == "covariate" {
+        return Position::Id(IdClass::Covariate);
+    }
+    if (last == "from" || last == "to") && parent == "transfers" {
+        return Position::Id(IdClass::State);
+    }
+    if last == "from" || last == "to" || last == "state" {
+        // Hidden Markov rows and targets name hidden states.
+        return Position::Known;
+    }
+    if last == "parameters" && parent == "likelihood"
+        || last == "parameters" && grand == "likelihood"
+    {
+        // A custom likelihood's parameter list.
+        return Position::Id(IdClass::Parameter);
+    }
+    if PARAMETER_KEYS.contains(&last) {
+        return Position::Id(IdClass::Parameter);
+    }
+    if INDIVIDUAL_KEYS.contains(&last) {
+        return Position::Id(IdClass::Individual);
+    }
+    if RANDOM_EFFECT_KEYS.contains(&last) {
+        return Position::Id(IdClass::RandomEffect);
+    }
+    if STATE_KEYS.contains(&last) {
+        return Position::Id(IdClass::State);
+    }
+    Position::Unknown
+}
+
+/// The class of the keys of an object at `keys` (array levels marked `[]`), where the object is
+/// a map keyed by ids; an array's item is never one.
+fn map_key_position(keys: &[&str]) -> Option<Position> {
+    match keys.last().copied() {
+        Some("initial_state" | "state_units") => Some(Position::Id(IdClass::State)),
+        Some(
+            "random_effect_covariance_overrides" | "random_effect_covariance_cholesky_overrides",
+        ) => Some(Position::Id(IdClass::Block)),
+        Some("parameters") => Some(Position::Known),
+        Some("mappings") => Some(Position::Known),
+        _ => None,
+    }
+}
+
+/// The class of a string field of an expression node.
+fn expression_position(op: &str, field: &str) -> Position {
+    match (op, field) {
+        ("fixed", "id") | ("sigma", "id") => Position::Id(IdClass::Parameter),
+        ("random_effect", "id") | ("omega", "row" | "col") => Position::Id(IdClass::RandomEffect),
+        ("transformed_random_effect", "effect") => Position::Id(IdClass::RandomEffect),
+        ("individual", "id") => Position::Id(IdClass::Individual),
+        ("state", "id") => Position::Id(IdClass::State),
+        ("omega", "block") => Position::Id(IdClass::Block),
+        ("covariate" | "has_covariate_occurred" | "categorical_covariate_equals", "id") => {
+            Position::Id(IdClass::Covariate)
+        }
+        ("categorical_select" | "categorical_condition", "covariate") => {
+            Position::Id(IdClass::Covariate)
+        }
+        ("summary" | "has_summary", "id") => Position::Known,
+        (
+            _,
+            "op" | "form" | "cmp" | "function" | "value" | "mixture" | "class" | "equal_to"
+            | "not_equal_to",
+        ) => Position::Known,
+        _ => Position::Unknown,
+    }
+}
+
+struct Renamer<'a> {
+    class: IdClass,
+    from: &'a str,
+    to: &'a str,
+    renamed: usize,
+}
+
+impl Renamer<'_> {
+    fn string(&mut self, s: &mut String, position: Position, path: &str) -> Step<()> {
+        if s != self.from {
+            return Ok(());
+        }
+        match position {
+            Position::Id(class) if class == self.class => {
+                *s = self.to.to_string();
+                self.renamed += 1;
+                Ok(())
+            }
+            Position::Id(_) | Position::Known => Ok(()),
+            Position::Unknown => Err(format!(
+                "`{}` also appears at `{path}`, a position this rename does not classify; nothing \
+                 was renamed",
+                self.from
+            )),
+        }
+    }
+
+    fn walk(&mut self, value: &mut Value, keys: &mut Vec<String>, path: &str) -> Step<()> {
+        match value {
+            Value::Object(map) => {
+                let op = map
+                    .get("op")
+                    .and_then(Value::as_str)
+                    .filter(|op| node(op).is_some())
+                    .map(String::from);
+                let key_refs: Vec<&str> = keys.iter().map(String::as_str).collect();
+                if let Some(key_position) = map_key_position(&key_refs) {
+                    let entries: Vec<(String, Value)> =
+                        map.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
+                    map.clear();
+                    for (mut key, mut child) in entries {
+                        self.string(&mut key, key_position, &format!("{path}.<key>"))?;
+                        keys.push(key.clone());
+                        self.walk(&mut child, keys, &format!("{path}.{key}"))?;
+                        keys.pop();
+                        map.insert(key, child);
+                    }
+                    return Ok(());
+                }
+                let sibling_source = map.get("source").and_then(Value::as_str).map(String::from);
+                for (key, child) in map.iter_mut() {
+                    let child_path = format!("{path}.{key}");
+                    keys.push(key.clone());
+                    if let Value::String(s) = child {
+                        let position = match &op {
+                            Some(op) => expression_position(op, key),
+                            None => {
+                                let key_refs: Vec<&str> = keys.iter().map(String::as_str).collect();
+                                position(&key_refs, sibling_source.as_deref())
+                            }
+                        };
+                        self.string(s, position, &child_path)?;
+                    } else {
+                        self.walk(child, keys, &child_path)?;
+                    }
+                    keys.pop();
+                }
+                Ok(())
+            }
+            Value::Array(items) => {
+                let key_refs: Vec<&str> = keys.iter().map(String::as_str).collect();
+                let list_position = position(&key_refs, None);
+                for (i, item) in items.iter_mut().enumerate() {
+                    let child_path = format!("{path}[{i}]");
+                    if let Value::String(s) = item {
+                        self.string(s, list_position, &child_path)?;
+                    } else {
+                        keys.push("[]".into());
+                        self.walk(item, keys, &child_path)?;
+                        keys.pop();
+                    }
+                }
+                Ok(())
+            }
+            _ => Ok(()),
+        }
+    }
+}
+
+/// What a package declares in each class.
+pub(crate) fn declared_in(document: &Value, class: IdClass) -> Vec<String> {
+    let model = &document["scientific_model"];
+    let d = Declarations::of_value(model);
+    let ids = |key: &str| -> Vec<String> {
+        model[key]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|e| e.get("id").and_then(Value::as_str).map(String::from))
+            .collect()
+    };
+    match class {
+        IdClass::Parameter => d.parameters.into_iter().collect(),
+        IdClass::RandomEffect => d.random_effects.into_iter().collect(),
+        IdClass::Individual => d.individuals.into_iter().collect(),
+        IdClass::Covariate => d.covariates.into_iter().collect(),
+        IdClass::State => d.states.into_iter().collect(),
+        IdClass::Block => ids("random_effects"),
+        IdClass::Component => ids("components"),
+        IdClass::Endpoint => ids("endpoints"),
+    }
+}
+
+/// Renames `from` to `to` in `class` throughout the package document.
+pub(crate) fn rename(document: &mut Value, class: IdClass, from: &str, to: &str) -> Step<()> {
+    if from == to {
+        return Err(format!("`{from}` is renamed to itself"));
+    }
+    if !declared_in(document, class).iter().any(|id| id == from) {
+        return Err(format!("the model declares no {} `{from}`", class.word()));
+    }
+    let taken: Vec<IdClass> = [
+        IdClass::Parameter,
+        IdClass::RandomEffect,
+        IdClass::Individual,
+        IdClass::Block,
+        IdClass::State,
+        IdClass::Component,
+        IdClass::Endpoint,
+        IdClass::Covariate,
+    ]
+    .into_iter()
+    .filter(|c| declared_in(document, *c).iter().any(|id| id == to))
+    .collect();
+    if let Some(class) = taken.first() {
+        return Err(format!("`{to}` is already a {} of the model", class.word()));
+    }
+    let mut renamed = document.clone();
+    let mut renamer = Renamer {
+        class,
+        from,
+        to,
+        renamed: 0,
+    };
+    renamer.walk(&mut renamed, &mut Vec::new(), "$")?;
+    if let Some(error) = compile_error(&renamed) {
+        if compile_error(document).is_none() {
+            return Err(format!(
+                "renaming `{from}` left the model not compiling ({error}); nothing was renamed"
+            ));
+        }
+    }
+    *document = renamed;
+    Ok(())
+}
+
+fn compile_error(document: &Value) -> Option<String> {
+    match serde_json::from_value::<mantra_model::ModelPackage>(document.clone()) {
+        Ok(package) => package.compile().err().map(|e| e.to_string()),
+        Err(e) => Some(e.to_string()),
+    }
+}

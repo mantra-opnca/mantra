@@ -1,5 +1,6 @@
 use super::*;
 use crate::apply::id_of;
+use crate::test_support::{fixture, model_files};
 use serde_json::{json, Value};
 
 fn apply_operations(
@@ -318,5 +319,723 @@ fn a_legacy_package_still_migrates_under_the_load_gate() {
     assert_eq!(
         package["schema_version"],
         json!(mantra_model::MODEL_PACKAGE_SCHEMA)
+    );
+}
+
+// ---- the authoring vocabulary (issue #59) -----------------------------------------------------
+
+use crate::{DoseSlot, IdClass};
+use mantra_model::{DoseValueSource, Expression, ParameterDomain, ParameterRole};
+
+fn load(bytes: &[u8]) -> Value {
+    crate::package_document(bytes, Gate::Load).unwrap()
+}
+
+fn edit(bytes: &[u8], ops: &[TransformOperation]) -> Transformed {
+    crate::apply_operations(bytes, ops, Gate::Load).unwrap_or_else(|e| panic!("{e}"))
+}
+
+fn refused(bytes: &[u8], ops: &[TransformOperation]) -> String {
+    crate::apply_operations(bytes, ops, Gate::Load)
+        .err()
+        .map(|e| e.to_string())
+        .expect("refused")
+}
+
+#[test]
+fn every_operation_word_is_its_serde_tag() {
+    let expression: Expression =
+        serde_json::from_value(json!({"op": "constant", "value": 1.0})).unwrap();
+    let component =
+        serde_json::from_value(load(&oral())["scientific_model"]["components"][0].clone()).unwrap();
+    let endpoint =
+        serde_json::from_value(load(&oral())["scientific_model"]["endpoints"][0].clone()).unwrap();
+    let ops = vec![
+        TransformOperation::SetInitial {
+            parameter: "CL".into(),
+            value: 1.0,
+        },
+        TransformOperation::SetCovariance {
+            row: "a".into(),
+            column: "b".into(),
+            value: 0.0,
+        },
+        TransformOperation::AddPeripheral {
+            clearance: param("Q", 1.0, "L/h"),
+            volume: param("V2", 1.0, "L"),
+        },
+        TransformOperation::SetResidualError {
+            endpoint: "DV".into(),
+            likelihood: json!({}),
+            new_parameters: vec![],
+        },
+        TransformOperation::AddCovariateEffect {
+            individual_parameter: "CL_i".into(),
+            covariate: "WT".into(),
+            form: CovariateForm::Power,
+            reference: 70.0,
+            coefficient: param("B", 0.75, "1"),
+        },
+        TransformOperation::JsonPatch { patch: vec![] },
+        TransformOperation::AddParameter {
+            id: "F".into(),
+            value: 1.0,
+            unit: "1".into(),
+            domain: ParameterDomain::Positive,
+            role: ParameterRole::Structural,
+        },
+        TransformOperation::SetParameter {
+            id: "F".into(),
+            value: Some(1.0),
+            unit: None,
+            domain: None,
+        },
+        TransformOperation::RemoveParameter { id: "F".into() },
+        TransformOperation::AddRandomEffect {
+            effect: "ETA_F".into(),
+            block: "IIV".into(),
+            variance: 0.1,
+        },
+        TransformOperation::RemoveRandomEffect {
+            effect: "ETA_F".into(),
+        },
+        TransformOperation::AddIndividual {
+            id: "F_i".into(),
+            unit: "1".into(),
+            expression: expression.clone(),
+        },
+        TransformOperation::SetExpression {
+            individual: "F_i".into(),
+            expression,
+        },
+        TransformOperation::RemoveIndividual { id: "F_i".into() },
+        TransformOperation::SetComponent { component },
+        TransformOperation::AddEndpoint { endpoint },
+        TransformOperation::RemoveEndpoint { id: "DV".into() },
+        TransformOperation::Rename {
+            class: IdClass::Parameter,
+            from: "CL".into(),
+            to: "CLR".into(),
+        },
+        TransformOperation::SetDoseValue {
+            slot: DoseSlot::Amount,
+            source: DoseValueSource::Event,
+        },
+    ];
+    assert_eq!(ops.len(), 19, "one instance per variant");
+    for op in ops {
+        let value = serde_json::to_value(&op).unwrap();
+        assert_eq!(value["kind"], json!(op.word()));
+        let back: TransformOperation = serde_json::from_value(value).unwrap();
+        assert_eq!(back, op);
+    }
+}
+
+#[test]
+fn parameters_are_added_changed_and_removed_by_id() {
+    let added = edit(
+        &oral(),
+        &[TransformOperation::AddParameter {
+            id: "F".into(),
+            value: 0.9,
+            unit: "1".into(),
+            domain: ParameterDomain::Bounded {
+                lower: 0.0,
+                upper: 1.0,
+            },
+            role: ParameterRole::Structural,
+        }],
+    );
+    assert!(added.compiles);
+    let doc: Value = serde_json::from_slice(&added.bytes).unwrap();
+    let f = &doc["scientific_model"]["parameters"][5];
+    assert_eq!(f["id"], json!("F"));
+    assert_eq!(
+        f["domain"],
+        json!({"bounded": {"lower": 0.0, "upper": 1.0}})
+    );
+    assert_eq!(f["unit"], json!({"symbol": "1"}));
+    assert!(refused(
+        &oral(),
+        &[TransformOperation::AddParameter {
+            id: "ETA_CL".into(),
+            value: 1.0,
+            unit: "1".into(),
+            domain: ParameterDomain::Real,
+            role: ParameterRole::Structural,
+        }]
+    )
+    .contains("`ETA_CL` is already declared"));
+
+    let set = edit(
+        &added.bytes,
+        &[TransformOperation::SetParameter {
+            id: "F".into(),
+            value: None,
+            unit: Some("%".into()),
+            domain: Some(ParameterDomain::Positive),
+        }],
+    );
+    let paths: Vec<&str> = set.diff.changes.iter().map(|c| c.path.as_str()).collect();
+    assert_eq!(
+        paths,
+        [
+            "scientific_model.parameters[id=F].domain",
+            "scientific_model.parameters[id=F].unit.symbol"
+        ]
+    );
+    assert!(refused(
+        &added.bytes,
+        &[TransformOperation::SetParameter {
+            id: "F".into(),
+            value: None,
+            unit: None,
+            domain: None,
+        }]
+    )
+    .contains("names a value, a unit or a domain"));
+
+    let removed = edit(
+        &added.bytes,
+        &[TransformOperation::RemoveParameter { id: "F".into() }],
+    );
+    assert!(removed.compiles);
+    assert_eq!(removed.diff.changes.len(), 1);
+    // Removing a parameter an expression reads is reported, not refused, under the load gate.
+    let dangling = edit(
+        &oral(),
+        &[TransformOperation::RemoveParameter { id: "CL".into() }],
+    );
+    assert!(!dangling.compiles);
+    assert!(dangling.compile_error.unwrap().contains("CL"));
+    assert!(refused(
+        &oral(),
+        &[TransformOperation::RemoveParameter { id: "Q".into() }]
+    )
+    .contains("no population parameter `Q`"));
+}
+
+fn covariance(doc: &Value, block: usize) -> Vec<Vec<f64>> {
+    serde_json::from_value(doc["scientific_model"]["random_effects"][block]["covariance"].clone())
+        .unwrap()
+}
+
+#[test]
+fn add_random_effect_grows_the_covariance_with_a_zero_row_and_column() {
+    let out = edit(
+        &oral(),
+        &[TransformOperation::AddRandomEffect {
+            effect: "ETA_F".into(),
+            block: "IIV".into(),
+            variance: 0.04,
+        }],
+    );
+    assert!(out.compiles);
+    let doc: Value = serde_json::from_slice(&out.bytes).unwrap();
+    assert_eq!(
+        doc["scientific_model"]["random_effects"][0]["effects"],
+        json!(["ETA_CL", "ETA_V", "ETA_KA", "ETA_F"])
+    );
+    assert_eq!(
+        covariance(&doc, 0),
+        vec![
+            vec![0.09, 0.01, 0.0, 0.0],
+            vec![0.01, 0.09, 0.0, 0.0],
+            vec![0.0, 0.0, 0.16, 0.0],
+            vec![0.0, 0.0, 0.0, 0.04],
+        ]
+    );
+    // A new block.
+    let out = edit(
+        &oral(),
+        &[TransformOperation::AddRandomEffect {
+            effect: "ETA_F".into(),
+            block: "IIV2".into(),
+            variance: 0.04,
+        }],
+    );
+    let doc: Value = serde_json::from_slice(&out.bytes).unwrap();
+    assert_eq!(
+        doc["scientific_model"]["random_effects"][1],
+        json!({"id": "IIV2", "effects": ["ETA_F"], "covariance": [[0.04]]})
+    );
+    assert!(refused(
+        &oral(),
+        &[TransformOperation::AddRandomEffect {
+            effect: "ETA_CL".into(),
+            block: "IIV".into(),
+            variance: 0.04,
+        }]
+    )
+    .contains("already declared"));
+    assert!(refused(
+        &oral(),
+        &[TransformOperation::AddRandomEffect {
+            effect: "ETA_F".into(),
+            block: "IIV".into(),
+            variance: 0.0,
+        }]
+    )
+    .contains("positive and finite"));
+    assert!(refused(
+        &oral(),
+        &[TransformOperation::AddRandomEffect {
+            effect: "ETA_F".into(),
+            block: "CL".into(),
+            variance: 0.1,
+        }]
+    )
+    .contains("not a random-effect block"));
+
+    // A block declared by its factor grows its factor, and the product stays the covariance.
+    let factored =
+        fixture("validation/positive_definiteness/fixtures/near_singular_omega.factor.model.json");
+    let before = load(&factored);
+    let (block_index, block) = before["scientific_model"]["random_effects"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .enumerate()
+        .find(|(_, b)| b.get("covariance_cholesky").is_some())
+        .unwrap();
+    let block_id = block["id"].as_str().unwrap().to_string();
+    let l_before: Vec<Vec<f64>> =
+        serde_json::from_value(block["covariance_cholesky"].clone()).unwrap();
+    let out = edit(
+        &factored,
+        &[TransformOperation::AddRandomEffect {
+            effect: "ETA_NEW".into(),
+            block: block_id,
+            variance: 0.25,
+        }],
+    );
+    let doc: Value = serde_json::from_slice(&out.bytes).unwrap();
+    let l_after: Vec<Vec<f64>> = serde_json::from_value(
+        doc["scientific_model"]["random_effects"][block_index]["covariance_cholesky"].clone(),
+    )
+    .unwrap();
+    let n = l_before.len();
+    assert_eq!(l_after.len(), n + 1);
+    for (i, row) in l_before.iter().enumerate() {
+        assert_eq!(&l_after[i][..n], &row[..]);
+        assert_eq!(l_after[i][n], 0.0);
+    }
+    assert_eq!(l_after[n][..n], vec![0.0; n][..]);
+    assert_eq!(l_after[n][n], 0.5);
+    assert!(out.compiles, "{:?}", out.compile_error);
+}
+
+#[test]
+fn remove_random_effect_deletes_its_row_and_column_and_an_emptied_block() {
+    let correlated = fixture("fixtures/two_compartment_iv_bolus_correlated_etas.model.json");
+    let before = load(&correlated);
+    let effects: Vec<String> =
+        serde_json::from_value(before["scientific_model"]["random_effects"][0]["effects"].clone())
+            .unwrap();
+    let c_before = covariance(&before, 0);
+    let k = 1;
+    let out = edit(
+        &correlated,
+        &[TransformOperation::RemoveRandomEffect {
+            effect: effects[k].clone(),
+        }],
+    );
+    let doc: Value = serde_json::from_slice(&out.bytes).unwrap();
+    let c_after = covariance(&doc, 0);
+    assert_eq!(c_after.len(), c_before.len() - 1);
+    for (i, row) in c_after.iter().enumerate() {
+        let bi = if i < k { i } else { i + 1 };
+        for (j, v) in row.iter().enumerate() {
+            let bj = if j < k { j } else { j + 1 };
+            assert_eq!(*v, c_before[bi][bj], "({i},{j})");
+        }
+    }
+    // Removing every effect removes the block.
+    let out = edit(
+        &oral(),
+        &[
+            TransformOperation::RemoveRandomEffect {
+                effect: "ETA_CL".into(),
+            },
+            TransformOperation::RemoveRandomEffect {
+                effect: "ETA_V".into(),
+            },
+            TransformOperation::RemoveRandomEffect {
+                effect: "ETA_KA".into(),
+            },
+        ],
+    );
+    let doc: Value = serde_json::from_slice(&out.bytes).unwrap();
+    assert_eq!(doc["scientific_model"]["random_effects"], json!([]));
+    assert!(!out.compiles);
+    // An effect in a `same` group is refused by name.
+    let same = fixture("fixtures/one_compartment_oral_iov_same.model.json");
+    let doc = load(&same);
+    let group = &doc["scientific_model"]["random_effects"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|b| b.get("same").is_some())
+        .unwrap()["same"][0];
+    let effect = group["source"][0].as_str().unwrap().to_string();
+    assert!(
+        refused(&same, &[TransformOperation::RemoveRandomEffect { effect }])
+            .contains("`same` group")
+    );
+    assert!(refused(
+        &oral(),
+        &[TransformOperation::RemoveRandomEffect {
+            effect: "ETA_Q".into()
+        }]
+    )
+    .contains("no random effect `ETA_Q`"));
+}
+
+#[test]
+fn individual_parameters_are_added_changed_and_removed_with_typed_expressions() {
+    let expression: Expression = serde_json::from_value(json!({"op": "multiply", "args": [{"op": "fixed", "id": "CL"}, {"op": "constant", "value": 2.0}]})).unwrap();
+    let out = edit(
+        &oral(),
+        &[
+            TransformOperation::AddIndividual {
+                id: "CL2_i".into(),
+                unit: "L/h".into(),
+                expression: expression.clone(),
+            },
+            TransformOperation::SetExpression {
+                individual: "CL_i".into(),
+                expression,
+            },
+        ],
+    );
+    assert!(out.compiles);
+    let doc: Value = serde_json::from_slice(&out.bytes).unwrap();
+    assert_eq!(
+        doc["scientific_model"]["individual_parameters"][3]["id"],
+        json!("CL2_i")
+    );
+    assert_eq!(
+        doc["scientific_model"]["individual_parameters"][0]["expression"]["op"],
+        json!("multiply")
+    );
+    let out = edit(
+        &out.bytes,
+        &[TransformOperation::RemoveIndividual { id: "CL2_i".into() }],
+    );
+    assert!(out.compiles);
+    assert!(refused(
+        &oral(),
+        &[TransformOperation::RemoveIndividual { id: "Q_i".into() }]
+    )
+    .contains("no individual parameter `Q_i`"));
+}
+
+#[test]
+fn set_component_replaces_the_single_component_and_refuses_two() {
+    let mut component = load(&oral())["scientific_model"]["components"][0].clone();
+    component["administration"] = json!("iv_bolus");
+    component.as_object_mut().unwrap().remove("absorption_rate");
+    let component = serde_json::from_value(component).unwrap();
+    let out = edit(&oral(), &[TransformOperation::SetComponent { component }]);
+    assert!(out.compiles, "{:?}", out.compile_error);
+    let doc: Value = serde_json::from_slice(&out.bytes).unwrap();
+    assert_eq!(
+        doc["scientific_model"]["components"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    assert_eq!(
+        doc["scientific_model"]["components"][0]["administration"],
+        json!("iv_bolus")
+    );
+    assert_eq!(
+        doc["capability_requirements"],
+        json!(["iiv.lognormal", "pk.one_compartment", "route.iv_bolus"])
+    );
+    // Two components: the grammar executes one, so there is nothing to replace.
+    let mut two = load(&oral());
+    let first = two["scientific_model"]["components"][0].clone();
+    two["scientific_model"]["components"]
+        .as_array_mut()
+        .unwrap()
+        .push(first.clone());
+    two["scientific_model"]["components"][1]["id"] = json!("PK2");
+    let bytes = serde_json::to_vec(&two).unwrap();
+    let component = serde_json::from_value(first).unwrap();
+    assert!(
+        refused(&bytes, &[TransformOperation::SetComponent { component }])
+            .contains("declares 2 structural components")
+    );
+}
+
+#[test]
+fn endpoints_own_disjoint_residual_parameters_and_an_orphan_is_dropped() {
+    let two =
+        fixture("validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.model.json");
+    let doc = load(&two);
+    let mut third = doc["scientific_model"]["endpoints"][0].clone();
+    third["id"] = json!("DV3");
+    let first_id = doc["scientific_model"]["endpoints"][0]["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let endpoint = serde_json::from_value(third).unwrap();
+    let message = refused(&two, &[TransformOperation::AddEndpoint { endpoint }]);
+    assert!(
+        message.contains(&format!("owned by endpoint `{first_id}`")),
+        "{message}"
+    );
+    let residual_before = doc["scientific_model"]["parameters"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|p| p["role"] == "residual")
+        .count();
+    let out = edit(&two, &[TransformOperation::RemoveEndpoint { id: first_id }]);
+    let after: Value = serde_json::from_slice(&out.bytes).unwrap();
+    let residual_after = after["scientific_model"]["parameters"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|p| p["role"] == "residual")
+        .count();
+    assert!(
+        residual_after < residual_before,
+        "{residual_before} -> {residual_after}"
+    );
+    assert_eq!(
+        after["scientific_model"]["endpoints"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    assert!(out.compiles, "{:?}", out.compile_error);
+}
+
+#[test]
+fn a_dose_value_slot_is_set_and_cleared() {
+    let out = edit(
+        &oral(),
+        &[TransformOperation::SetDoseValue {
+            slot: DoseSlot::Bioavailability,
+            source: DoseValueSource::Individual {
+                id: mantra_types::SemanticId("Ka_i".into()),
+            },
+        }],
+    );
+    let doc: Value = serde_json::from_slice(&out.bytes).unwrap();
+    assert_eq!(
+        doc["scientific_model"]["dose_values"],
+        json!({"bioavailability": {"source": "individual", "id": "Ka_i"}})
+    );
+    let cleared = edit(
+        &out.bytes,
+        &[TransformOperation::SetDoseValue {
+            slot: DoseSlot::Bioavailability,
+            source: DoseValueSource::Event,
+        }],
+    );
+    let doc: Value = serde_json::from_slice(&cleared.bytes).unwrap();
+    assert!(doc["scientific_model"].get("dose_values").is_none());
+}
+
+#[test]
+fn the_typed_round_trip_changes_no_scientific_model() {
+    let mut seen = 0;
+    for file in model_files() {
+        let bytes = std::fs::read(&file).unwrap();
+        let Ok(before) = crate::package_document(&bytes, Gate::Load) else {
+            continue;
+        };
+        seen += 1;
+        let mut document = before.clone();
+        crate::typed::with_package(&mut document, |_| Ok(())).unwrap();
+        assert_eq!(
+            document["scientific_model"],
+            before["scientific_model"],
+            "{}",
+            file.display()
+        );
+    }
+    assert!(seen >= 120);
+}
+
+#[test]
+fn derived_capabilities_are_the_one_compartment_family_s_own_lists() {
+    for path in [
+        "fixtures/one_compartment_oral.model.json",
+        "fixtures/one_compartment_oral_iov_same.model.json",
+        "validation/basic/fixtures/simple_covariate.model.json",
+        "validation/basic/fixtures/simple_initial.model.json",
+    ] {
+        let package = mantra_model::load_model_package(&fixture(path))
+            .unwrap()
+            .package;
+        let mut committed = package.capability_requirements.clone();
+        committed.sort();
+        assert_eq!(
+            crate::capabilities::derived_capability_requirements(&package),
+            committed,
+            "{path}"
+        );
+    }
+}
+
+#[test]
+fn rename_reaches_every_position_and_round_trips() {
+    let classes = [
+        IdClass::Parameter,
+        IdClass::RandomEffect,
+        IdClass::Individual,
+        IdClass::Block,
+        IdClass::State,
+        IdClass::Component,
+        IdClass::Endpoint,
+        IdClass::Covariate,
+    ];
+    let mut failures = Vec::new();
+    let mut renames = 0;
+    for file in model_files() {
+        let bytes = std::fs::read(&file).unwrap();
+        let Ok(before) = crate::package_document(&bytes, Gate::Load) else {
+            continue;
+        };
+        let compiles = serde_json::from_value::<mantra_model::ModelPackage>(before.clone())
+            .unwrap()
+            .compile()
+            .is_ok();
+        for class in classes {
+            for id in crate::rename::declared_in(&before, class) {
+                let to = format!("{id}__r");
+                let there = crate::apply_operations(
+                    &bytes,
+                    &[TransformOperation::Rename {
+                        class,
+                        from: id.clone(),
+                        to: to.clone(),
+                    }],
+                    Gate::Load,
+                );
+                let there = match there {
+                    Ok(t) => t,
+                    Err(e) => {
+                        failures.push(format!("{}: {class:?} {id}: {e}", file.display()));
+                        continue;
+                    }
+                };
+                if there.compiles != compiles {
+                    failures.push(format!(
+                        "{}: {class:?} {id}: compiles {} -> {}: {:?}",
+                        file.display(),
+                        compiles,
+                        there.compiles,
+                        there.compile_error
+                    ));
+                }
+                let back = match crate::apply_operations(
+                    &there.bytes,
+                    &[TransformOperation::Rename {
+                        class,
+                        from: to,
+                        to: id.clone(),
+                    }],
+                    Gate::Load,
+                ) {
+                    Ok(b) => b,
+                    Err(e) => {
+                        failures.push(format!("{}: {class:?} {id} back: {e}", file.display()));
+                        continue;
+                    }
+                };
+                let after: Value = serde_json::from_slice(&back.bytes).unwrap();
+                if after != before {
+                    failures.push(format!(
+                        "{}: {class:?} {id}: the round trip changed the package",
+                        file.display()
+                    ));
+                }
+                renames += 1;
+            }
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "{} failures:\n{}",
+        failures.len(),
+        failures.join("\n")
+    );
+    assert!(renames >= 1000, "{renames}");
+}
+
+#[test]
+fn rename_refuses_an_undeclared_or_taken_id_and_leaves_labels_alone() {
+    assert!(refused(
+        &oral(),
+        &[TransformOperation::Rename {
+            class: IdClass::Parameter,
+            from: "Q".into(),
+            to: "R".into()
+        }]
+    )
+    .contains("declares no population parameter `Q`"));
+    assert!(refused(
+        &oral(),
+        &[TransformOperation::Rename {
+            class: IdClass::Parameter,
+            from: "CL".into(),
+            to: "ETA_V".into()
+        }]
+    )
+    .contains("`ETA_V` is already a random effect"));
+    assert!(refused(
+        &oral(),
+        &[TransformOperation::Rename {
+            class: IdClass::Parameter,
+            from: "CL".into(),
+            to: "CL".into()
+        }]
+    )
+    .contains("renamed to itself"));
+    // A categorical label equal to a parameter id is a label, not the parameter.
+    let mut doc = load(&oral());
+    doc["scientific_model"]["individual_parameters"][0]["expression"] = json!({
+        "op": "categorical_select", "covariate": "SEX", "cmp": "eq", "value": "CL",
+        "then": {"op": "fixed", "id": "CL"}, "otherwise": {"op": "constant", "value": 1.0}
+    });
+    let bytes = serde_json::to_vec(&doc).unwrap();
+    let out = edit(
+        &bytes,
+        &[TransformOperation::Rename {
+            class: IdClass::Parameter,
+            from: "CL".into(),
+            to: "CLR".into(),
+        }],
+    );
+    let after: Value = serde_json::from_slice(&out.bytes).unwrap();
+    let expression = &after["scientific_model"]["individual_parameters"][0]["expression"];
+    assert_eq!(expression["value"], json!("CL"));
+    assert_eq!(expression["then"]["id"], json!("CLR"));
+    assert_eq!(
+        after["scientific_model"]["parameters"][0]["id"],
+        json!("CLR")
+    );
+    // A string equal to the id at a position the walk does not classify refuses the rename.
+    let mut doc = load(&oral());
+    doc["scientific_model"]["parameters"][0]["mystery"] = json!("CL");
+    let bytes = serde_json::to_vec(&doc).unwrap();
+    let message = crate::rename::rename(
+        &mut serde_json::from_slice(&bytes).unwrap(),
+        IdClass::Parameter,
+        "CL",
+        "CLR",
+    )
+    .unwrap_err();
+    assert!(
+        message.contains("$.scientific_model.parameters[0].mystery")
+            && message.contains("nothing was renamed"),
+        "{message}"
     );
 }
