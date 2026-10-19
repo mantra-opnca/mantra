@@ -13,6 +13,8 @@ export OPENBLAS_NUM_THREADS := "1"
 export VECLIB_MAXIMUM_THREADS := "1"
 # Issue #294: scripts read and write UTF-8 whatever the platform's locale encoding (cp1252 on Windows).
 export PYTHONUTF8 := "1"
+# The suffix of a built executable, for a path handed to a program that checks it exists (issue #294).
+exe := if os_family() == "windows" { ".exe" } else { "" }
 
 # Issue #294: `cargo fmt --all` hands every target's root file to one rustfmt call, which on Windows is
 # longer than a command line may be (os error 206); there the packages are formatted one at a time.
@@ -183,7 +185,7 @@ check-r:
     cargo build --release -p mantra-cli
     R CMD INSTALL --no-test-load bindings/r
     cd bindings/r && Rscript tools/generate-commands.R --check
-    cd bindings/r && MANTRA_ROOT="$PWD/../.." MANTRA_CLI="$PWD/../../target/release/mantra" Rscript -e 'testthat::test_local(".", load_package = "installed", stop_on_failure = TRUE)'
+    cd bindings/r && MANTRA_ROOT="$PWD/../.." MANTRA_CLI="$PWD/../../target/release/mantra{{exe}}" Rscript -e 'testthat::test_local(".", load_package = "installed", stop_on_failure = TRUE)'
 
 # Issue #231: every fit path (all eight optimizers, the occasion/group fitters, the uncertainty reports and
 # the fit commands' CLI surface) at `baseline` against the working tree, byte for byte. Builds the baseline
