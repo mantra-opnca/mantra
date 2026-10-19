@@ -12,6 +12,7 @@
 
 mod apply;
 mod diff;
+pub mod expression_text;
 mod operations;
 mod patch;
 
