@@ -1,0 +1,32 @@
+# The Python environment every `just` recipe runs its scripts under (validation producers, renderers,
+# the checks in `just check`). `uv sync --frozen` builds `.venv` from `uv.lock`; the justfile puts
+# `.venv/bin` first on PATH, so `python3` in a recipe and in any script a recipe spawns is this
+# interpreter, never whatever the machine's PATH holds. The pins are the versions the committed
+# evidence was produced under: a version change moves figures and rounding-floor numbers, so it is a
+# change of its own, followed by `just validation` and a commit of what the gate shows.
+# The PharmPy adapter keeps its own environment (`adapters/pharmpy`).
+[project]
+name = "mantra-validation"
+version = "0"
+requires-python = "==3.12.*"
+dependencies = [
+    "jsonschema==4.25.1",
+    "matplotlib==3.9.4",
+    "mpmath==1.3.0",
+    "numpy==1.26.4",
+    "scipy==1.13.1",
+    "sympy==1.14.0",
+]
+
+[tool.uv]
+package = false
+constraint-dependencies = [
+    "contourpy==1.3.0",
+    "cycler==0.12.1",
+    "fonttools==4.60.1",
+    "kiwisolver==1.4.7",
+    "packaging==25.0",
+    "pillow==11.3.0",
+    "pyparsing==3.2.5",
+    "python-dateutil==2.9.0.post0",
+]

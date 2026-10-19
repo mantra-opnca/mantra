@@ -9,6 +9,12 @@ export OMP_NUM_THREADS := "1"
 export OPENBLAS_NUM_THREADS := "1"
 export VECLIB_MAXIMUM_THREADS := "1"
 
+# Every recipe's `python3` (and every Python a script spawns) is the repository's environment:
+# `.venv`, built by uv from `pyproject.toml` and `uv.lock` with the versions the committed evidence
+# was produced under, never whatever interpreter the machine's PATH holds. `uv sync --frozen` is a
+# tenth of a second when the environment is current and refuses a lock that disagrees with pyproject.
+export PATH := `uv sync --frozen --quiet >&2 && printf '%s/.venv/bin' "$PWD"` + ":" + env("PATH")
+
 fmt:
     cargo fmt --all
 

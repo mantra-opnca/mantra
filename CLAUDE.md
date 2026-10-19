@@ -562,7 +562,11 @@ regenerates the part that reruns on every commit, and the rest is on demand.
   given are put back; anything else is named and left). A change it shows is committed (`just render`
   after it), or its cause is fixed. The pinned environment (`SOURCE_DATE_EPOCH`, one BLAS thread,
   `validation/matplotlibrc`) is in the justfile: run a producer by hand under it, or its output is not what
-  the gate compares against.
+  the gate compares against Python is part of that environment: every recipe's `python3`
+  is `.venv`, which the justfile syncs with `uv sync --frozen` from `pyproject.toml` and `uv.lock` (Python
+  3.12, the numpy/scipy/matplotlib versions the evidence was made with) and puts first on PATH, so a new
+  interpreter on the machine changes nothing. Run a script by hand as `uv run python3 ...`; a version bump
+  is its own change, followed by `just validation`.
 - **Coverage (issue #174):** every crate holds at least 90% of its lines (`validation/coverage/`,
   `just coverage`, `coverage_ratchet.py`); raise a floor with `--update`, never lower one silently.
 - **Parallel & Large-Scale Optimizer Benchmarks:** Whenever optimizer efficiencies
