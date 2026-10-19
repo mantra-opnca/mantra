@@ -63,10 +63,12 @@ NOISE = re.compile(
     re.IGNORECASE,
 )
 
+# The executable a bundle's command ran as (`environment/cli_args[0]`) is how the system named it
+# (`./target/release/mantra`, or `C:\...\mantra.exe` on Windows), never a result (issue #294).
 # The threads a run was given: a thread count never changes a result, and a parallel `just validation`
 # gives each study a share of the cores. Only where a report records its own run: a `threads` that is a
 # study's design (a scaling sweep's rows) is a leaf like any other.
-RUN_THREADS = re.compile(r"(^|/)(provenance|settings)/threads$")
+RUN_THREADS = re.compile(r"(^|/)(provenance|settings)/threads$|(^|/)environment/cli_args\[0\]$")
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import evidence_platform  # noqa: E402
@@ -87,6 +89,8 @@ def leaves(value, path=""):
             yield from leaves(child, f"{path}/{key}")
     elif isinstance(value, list):
         for index, child in enumerate(value):
+            if RUN_THREADS.search(f"{path}[{index}]"):
+                continue
             yield from leaves(child, f"{path}[{index}]")
     else:
         yield path, value
