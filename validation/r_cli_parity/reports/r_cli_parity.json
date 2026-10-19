@@ -39,6 +39,9 @@
     "project verify",
     "project ls",
     "project runs",
+    "project extract",
+    "project lineage",
+    "project stale",
     "project show",
     "job list",
     "job status"
@@ -57,6 +60,9 @@
     "project decide",
     "project export",
     "project import",
+    "project transform",
+    "project compose",
+    "project transfer",
     "job submit",
     "job attach",
     "job cancel",
@@ -76,7 +82,7 @@
         }
       ],
       "volatile_keys_removed": [],
-      "seconds": 1.43,
+      "seconds": 1.53,
       "passed": true
     },
     {
@@ -96,7 +102,7 @@
       "report_bytes": 563,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.01,
+      "seconds": 0.02,
       "passed": true
     },
     {
@@ -215,7 +221,7 @@
         "r_bundle_valid": true
       },
       "volatile_keys_removed": [],
-      "seconds": 0.12,
+      "seconds": 0.14,
       "passed": true
     },
     {
@@ -235,7 +241,7 @@
       "report_bytes": 49813,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.03,
+      "seconds": 0.01,
       "passed": true
     },
     {
@@ -245,7 +251,7 @@
       "report_bytes": 3588,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.04,
+      "seconds": 0.01,
       "passed": true
     },
     {
@@ -255,7 +261,7 @@
       "report_bytes": 7776,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.03,
+      "seconds": 0.02,
       "passed": true
     },
     {
@@ -272,7 +278,7 @@
       "id": "design-sampling",
       "command": "design-sampling",
       "report_identical": true,
-      "report_bytes": 84672,
+      "report_bytes": 84674,
       "files": [],
       "bundle": {
         "command": "experimental-design-sampling",
@@ -290,7 +296,7 @@
         "simulation_estimation_wall_seconds",
         "total_wall_seconds"
       ],
-      "seconds": 1.23,
+      "seconds": 1.22,
       "passed": true
     },
     {
@@ -380,7 +386,7 @@
         "r_bundle_valid": true
       },
       "volatile_keys_removed": [],
-      "seconds": 0.08,
+      "seconds": 0.07,
       "passed": true
     },
     {
@@ -400,7 +406,7 @@
         "r_bundle_valid": true
       },
       "volatile_keys_removed": [],
-      "seconds": 0.08,
+      "seconds": 0.09,
       "passed": true
     },
     {
@@ -430,7 +436,7 @@
       "report_bytes": 333876,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.04,
+      "seconds": 0.05,
       "passed": true
     },
     {
@@ -490,7 +496,7 @@
       "report_bytes": 47364,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.71,
+      "seconds": 0.76,
       "passed": true
     },
     {
@@ -525,7 +531,7 @@
         }
       ],
       "volatile_keys_removed": [],
-      "seconds": 0.33,
+      "seconds": 0.34,
       "passed": true
     },
     {
@@ -545,7 +551,7 @@
         "r_bundle_valid": true
       },
       "volatile_keys_removed": [],
-      "seconds": 0.16,
+      "seconds": 0.17,
       "passed": true
     },
     {
@@ -595,7 +601,7 @@
         "r_bundle_valid": true
       },
       "volatile_keys_removed": [],
-      "seconds": 0.19,
+      "seconds": 0.17,
       "passed": true
     },
     {
@@ -615,7 +621,7 @@
         "r_bundle_valid": true
       },
       "volatile_keys_removed": [],
-      "seconds": 0.18,
+      "seconds": 0.17,
       "passed": true
     },
     {
@@ -635,7 +641,7 @@
         "r_bundle_valid": true
       },
       "volatile_keys_removed": [],
-      "seconds": 0.25,
+      "seconds": 0.24,
       "passed": true
     },
     {
@@ -645,14 +651,14 @@
       "report_bytes": 95,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.02,
+      "seconds": 0.01,
       "passed": true
     },
     {
       "id": "project ls",
       "command": "project ls",
       "report_identical": true,
-      "report_bytes": 68880,
+      "report_bytes": 78943,
       "files": [],
       "volatile_keys_removed": [],
       "seconds": 0.02,
@@ -672,7 +678,7 @@
       "id": "project verify",
       "command": "project verify",
       "report_identical": true,
-      "report_bytes": 12120,
+      "report_bytes": 13887,
       "files": [],
       "volatile_keys_removed": [],
       "seconds": 0.02,
@@ -685,7 +691,7 @@
       "report_bytes": 3237,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.03,
+      "seconds": 0.01,
       "passed": true
     },
     {
@@ -696,6 +702,36 @@
       "files": [],
       "volatile_keys_removed": [],
       "seconds": 0.01,
+      "passed": true
+    },
+    {
+      "id": "project lineage",
+      "command": "project lineage",
+      "report_identical": true,
+      "report_bytes": 2558,
+      "files": [],
+      "volatile_keys_removed": [],
+      "seconds": 0.01,
+      "passed": true
+    },
+    {
+      "id": "project stale",
+      "command": "project stale",
+      "report_identical": true,
+      "report_bytes": 1618,
+      "files": [],
+      "volatile_keys_removed": [],
+      "seconds": 0.01,
+      "passed": true
+    },
+    {
+      "id": "project extract",
+      "command": "project extract",
+      "report_identical": true,
+      "report_bytes": 4889,
+      "files": [],
+      "volatile_keys_removed": [],
+      "seconds": 0.03,
       "passed": true
     },
     {
@@ -739,10 +775,10 @@
       "passed": true
     }
   ],
-  "head": "b48b22778eefe9b39a2e66225a0a892d6f9522a4",
+  "head": "339eeab66ce3be46fa2360aa3d3b5ddb7b2f423f",
   "working_tree_dirty": false,
   "bindings_r": {
-    "head": "72f9d43b0eb7fac4116b32bef8769a295e897a10",
+    "head": "6cadfef5b06abb607092ca71343a45090c99b27c",
     "working_tree_dirty": false
   }
 }

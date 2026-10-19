@@ -72,15 +72,15 @@ and `verify_r_cli_parity.py` fails if a masked key is anything but a wall-clock 
 <!-- summary:start -->
 |  |  |
 |---|---|
-| Cases identical | 52 / 52 |
-| CLI subcommands covered (all but `schema`) | 38 / 38 |
+| Cases identical | 55 / 55 |
+| CLI subcommands covered (all but `schema`) | 41 / 41 |
 | Run bundles compared | 12 |
 | Cases with wall-clock keys masked | `design-sampling` |
 | `mantra` CLI version | 0.1.0 |
 | R package version | 0.1.0 |
 | R | R version 4.6.1 (2026-06-24) |
-| MANTRA revision | `b48b22778eefe9b39a2e66225a0a892d6f9522a4` |
-| `bindings/r` revision | `72f9d43b0eb7fac4116b32bef8769a295e897a10` |
+| MANTRA revision | `339eeab66ce3be46fa2360aa3d3b5ddb7b2f423f` |
+| `bindings/r` revision | `6cadfef5b06abb607092ca71343a45090c99b27c` |
 <!-- summary:end -->
 
 ![R/CLI parity matrix](assets/r-cli-parity.svg)
@@ -136,6 +136,9 @@ and `verify_r_cli_parity.py` fails if a masked key is anything but a wall-clock 
 | project verify | `project verify` | identical | — | — | — |
 | project runs | `project runs` | identical | — | — | — |
 | project show comparison | `project show` | identical | — | — | — |
+| project lineage | `project lineage` | identical | — | — | — |
+| project stale | `project stale` | identical | — | — | — |
+| project extract | `project extract` | identical | — | — | — |
 | project show decision | `project show` | identical | — | — | — |
 | job list | `job list` | identical | — | — | — |
 | job status | `job status` | identical | — | — | — |

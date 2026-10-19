@@ -935,11 +935,11 @@
    "seconds": 239.5
   },
   "r-cli-parity": {
-   "head": "b48b22778eefe9b39a2e66225a0a892d6f9522a4",
+   "head": "339eeab66ce3be46fa2360aa3d3b5ddb7b2f423f",
    "reports": [
     "validation/r_cli_parity/reports/r_cli_parity.json"
    ],
-   "seconds": 9.3
+   "seconds": 242.1
   },
   "rodas4-jet-engine-tables": {
    "head": "dfb8ffab270688b08336d26b9bfd3e6546644297",
