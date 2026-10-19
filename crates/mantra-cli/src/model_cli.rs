@@ -1012,3 +1012,83 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ModelCommand) -> Result<Exit> {
         ),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn refusal<T: std::fmt::Debug>(result: Result<T>) -> String {
+        result.expect_err("the text is refused").to_string()
+    }
+
+    #[test]
+    fn every_domain_form_reads_and_a_wrong_one_is_refused_by_name() {
+        assert!(matches!(parse_domain("real"), Ok(ParameterDomain::Real)));
+        assert!(matches!(
+            parse_domain("nonnegative"),
+            Ok(ParameterDomain::Nonnegative)
+        ));
+        assert!(matches!(
+            parse_domain("greater-than:1"),
+            Ok(ParameterDomain::GreaterThan { lower }) if lower == 1.0
+        ));
+        assert!(matches!(
+            parse_domain("less-than:2"),
+            Ok(ParameterDomain::LessThan { upper }) if upper == 2.0
+        ));
+        assert!(refusal(parse_domain("posative")).contains("`posative` is not a domain"));
+        assert!(refusal(parse_domain("between:0,1")).contains("`between` is not a domain"));
+        assert!(refusal(parse_domain("bounded:0")).contains("takes 2 bound(s)"));
+        assert!(refusal(parse_domain("bounded:0,x")).contains("`x` is not a number"));
+    }
+
+    #[test]
+    fn a_role_class_slot_or_source_outside_its_list_is_refused_naming_the_list() {
+        assert!(matches!(
+            parse_role("residual"),
+            Ok(ParameterRole::Residual)
+        ));
+        assert!(refusal(parse_role("noise")).contains("structural or residual"));
+        assert!(refusal(parse_class("thing")).contains("is not an id class: parameter"));
+        assert!(matches!(parse_slot("lag"), Ok(DoseSlot::Lag)));
+        assert!(refusal(parse_slot("volume")).contains("is not a dose-value slot: amount"));
+        assert!(matches!(
+            parse_source("literal:2.5"),
+            Ok(DoseValueSource::Literal { value }) if value == 2.5
+        ));
+        assert!(refusal(parse_source("literal:x")).contains("`x` is not a number"));
+        assert!(refusal(parse_source("column:AMT")).contains("event, individual:ID or literal:X"));
+    }
+
+    #[test]
+    fn a_setting_reads_json_numbers_and_words_and_refuses_a_missing_key() {
+        assert_eq!(parse_setting("n=2").unwrap(), ("n".into(), json!(2)));
+        assert_eq!(parse_setting("on=true").unwrap().1, json!(true));
+        assert_eq!(parse_setting("on=false").unwrap().1, json!(false));
+        assert_eq!(parse_setting("x=null").unwrap().1, json!(null));
+        assert_eq!(parse_setting("route=iv").unwrap().1, json!("iv"));
+        assert_eq!(parse_setting("a=[1,2]").unwrap().1, json!([1, 2]));
+        assert!(refusal(parse_setting("a={")).contains("`a`'s value is not JSON"));
+        assert!(refusal(parse_setting("loose")).contains("`loose` is not KEY=VALUE"));
+        assert_eq!(parse_dosing("direct").unwrap(), json!({ "mode": "direct" }));
+        assert_eq!(
+            parse_dosing("transit:n=3,").unwrap(),
+            json!({ "mode": "transit", "n": 3 })
+        );
+    }
+
+    #[test]
+    fn a_scaffold_or_prediction_in_the_wrong_form_is_refused_naming_the_form() {
+        let (id, value, unit, domain) = parse_scaffold("CL=4:L/h:real").unwrap();
+        assert_eq!((id.as_str(), value, unit.as_str()), ("CL", 4.0, "L/h"));
+        assert!(matches!(domain, ParameterDomain::Real));
+        assert!(refusal(parse_scaffold("CL")).contains("is not ID=VALUE:UNIT[:DOMAIN]"));
+        assert!(refusal(parse_scaffold("CL=four:L")).contains("VALUE is a number"));
+        assert!(refusal(parse_scaffold("CL=4")).contains("UNIT is required"));
+        assert_eq!(
+            parse_prediction("output=AUC").unwrap(),
+            json!({ "output": { "id": "AUC" } })
+        );
+        assert!(refusal(parse_prediction("peak")).contains("central_concentration, compartment=ID"));
+    }
+}
