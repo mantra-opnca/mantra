@@ -473,5 +473,13 @@
   "script": "render_project_example.py",
   "args": [],
   "write": true
+ },
+ {
+  "script": "render_project_storage.py",
+  "args": [],
+  "write": true,
+  "needs": [
+   "validation/project_storage/reports/storage_benchmark.json"
+  ]
  }
 ]

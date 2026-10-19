@@ -654,6 +654,12 @@
     "runs": "`just validation` (`validation/scripts/project_example_inputs.py`, `project_example.py`, `plot_project_example.py`, `render_project_example.py`); needs the release binary and the R package installed at this commit (`just check-r`)"
   },
   {
+    "dir": "project_storage",
+    "evidence": "Large-trial project storage (issue #291): a deterministic synthetic trial whose canonical event document is over 1 GiB, registered once as four representations; 100 run records over it, three submitted through the CLI from a step and its copies; 101 `cp -R` copies of a step kept in a manager's folder; the store against `D + N R` and `N (D + R)`, a copy's size against the data and the history, and the time, peak memory and disk bytes of registration, verification, export, materialization and import, before and after the storage layer streamed its payloads.",
+    "tier": "on demand",
+    "runs": "`just project-storage-benchmark` (about half an hour, 12 GiB of scratch disk; revision-stamped report); `just check` checks the README against the report (`just check-renders`) and `just validation` runs `verify_project_storage.py`"
+  },
+  {
     "dir": "r_cli_parity",
     "evidence": "R and CLI produce the same reports and run bundles (issue #43, G1 criterion 12): every subcommand but `schema` run through the R package and the binary with the same arguments, compared byte for byte.",
     "tier": "on demand",

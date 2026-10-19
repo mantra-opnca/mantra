@@ -1798,6 +1798,11 @@
    "after": [
     277
    ]
+  },
+  {
+   "command": "python3 validation/scripts/verify_project_storage.py .",
+   "seconds": 0.1,
+   "after": []
   }
  ],
  "epilogue": [

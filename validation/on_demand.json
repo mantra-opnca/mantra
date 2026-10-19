@@ -558,6 +558,9 @@
   "project-fixtures": {
    "class": "core"
   },
+  "project-storage-benchmark": {
+   "class": "heavy"
+  },
   "r-cli-parity": {
    "class": "core",
    "external": "R with the mantra package installed"

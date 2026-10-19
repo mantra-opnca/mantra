@@ -1068,6 +1068,7 @@ validation-serial:
     python3 validation/scripts/verify_r_cli_parity.py .
     python3 validation/scripts/verify_cli_progress.py .
     python3 validation/scripts/verify_jobs.py .
+    python3 validation/scripts/verify_project_storage.py .
     ./target/release/examples/execution_shape_census
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/execution_evidence.py .
     UV_CACHE_DIR=/tmp/mantra-uv-cache uv run --project adapters/pharmpy python validation/scripts/verify_pharmpy_commutability.py
@@ -2145,6 +2146,17 @@ joint-step-diagnostics:
 project-fixtures:
     cargo run -q -p mantra-project --example write_fixtures
     cargo run -q -p mantra-plot --example write_plot_fixture
+
+# Issue #291: the large-trial storage benchmark of projects. A deterministic synthetic trial whose
+# canonical event document is at least 1 GiB, registered once; 100 run records over it (three through
+# `mantra project submit`, the rest through the run phase of the `storage_benchmark` example); 101 `cp -R`
+# copies of a step kept in a manager's folder; verify, export, materialize and import, each measured
+# for wall time, peak memory and disk bytes. Writes validation/project_storage/reports/storage_benchmark.json
+# (stamped), renders the page and verifies it. About half an hour and 12 GiB of scratch disk (`--scratch DIR`).
+project-storage-benchmark:
+    python3 validation/scripts/project_storage_benchmark.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/render_project_storage.py .
+    python3 validation/scripts/verify_project_storage.py .
 
 # Issue #189, Stage 0: off-screen latency, redraw and memory measurements of `mantra-ui` over the declared
 # workloads (`validation/scripts/tui_stage0_measure.py`), then validation/tui/README.md rendered from the
