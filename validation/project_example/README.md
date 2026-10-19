@@ -271,7 +271,7 @@ functions it calls.
 ## Not covered here
 
 - The 1 GiB storage benchmark is issue #291. This trial is small on purpose.
-- Data views other than the whole cut (subsets, exclusions, bootstrap multiplicities) are later
-  contracts.
-- A vendor-specific project manager (improve, Pirana) is not exercised. The generic copy-step
-  harness is `crates/mantra-cli/tests/project_cli.rs`.
+- Data views other than the whole cut (subsets, exclusions, bootstrap multiplicities) are not
+  exercised here; `crates/mantra-project/tests/views.rs` holds them (`docs/project-contract.md`
+  section 17).
+- The copy-step harness is `crates/mantra-cli/tests/project_cli.rs`.

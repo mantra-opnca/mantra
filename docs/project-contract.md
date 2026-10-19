@@ -182,7 +182,7 @@ reference still needs, and is not built in Stage 1.
 
 ## 9. The copyable step directory
 
-An external project manager (Scinteco's improve, Pirana, a plain recursive copy) duplicates a
+An external project manager, or a plain recursive copy, duplicates a
 small subtree and the copy becomes new work in the same project without copying the project, its
 history or the trial data:
 
@@ -207,8 +207,7 @@ At submission the local model bytes are hashed: equal to the origin's, the revis
 different, a new revision `transformed_from` the origin with `capture: unknown` is recorded; a
 fresh attempt id is allocated every time, and a receipt goes to `output/`. A copy is not an
 event: no copy time, recipe or scientific revision is invented because a directory moved.
-Verification against an identified improve or Pirana installation is pending; the generic copy
-harness is `crates/mantra-cli/tests/project_cli.rs`
+The copy harness is `crates/mantra-cli/tests/project_cli.rs`
 (`the_ordinary_copy_harness_siblings_chains_pre_execution_and_unrecorded_edits_and_relocation`).
 
 As built, `runtime-policy.json` is *derived*, never authored: the CLI resolves a command's
@@ -488,15 +487,6 @@ section 10. This section records what holds it and what it costs.
   never filesystem clones. `register_data_file` streams every representation except the
   canonical events, whose summary needs the parsed document. `publish_run` neither clones its
   builder nor hashes the events a second time. The page has the memory before and after.
-- **Vendor verification: pending.** No identified installation of Scinteco's improve or
-  Certara's Pirana was available, so no launch or copy profile has been verified against either.
-  Pirana's NONMEM duplicate feature shows the duplicate-and-edit interaction, not a MANTRA
-  adapter. Claiming a verified integration would require these, against a named version and
-  configuration: the manager's copy action reproduces a step's `source/` and nothing of the
-  store; its launcher runs `source/run` or `mantra project submit --step` with the step's
-  resolver satisfied; the receipt in `output/` is what the manager shows as the step's result;
-  and its launcher passes its own ids, which are then kept on the receipt and the attempt. Until then, only the generic
-  contract above is claimed.
 
 ## 17. Data views beyond the whole document (issue #274)
 

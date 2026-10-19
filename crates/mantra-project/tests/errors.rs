@@ -555,8 +555,8 @@ fn step_creation_and_resolution_refuse_bad_names_requests_and_locators() {
         request_bytes: bytes,
         runtime_policy: policy(),
         external: Some(ExternalStep {
-            manager: "improve".into(),
-            project_id: Some("IMP-1".into()),
+            manager: "study-tracker".into(),
+            project_id: Some("ST-1".into()),
             step_id: None,
             job_id: None,
         }),

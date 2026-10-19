@@ -182,8 +182,8 @@ pub struct ProjectBinding {
     pub analysis_id: String,
 }
 
-/// An external project manager's own identifiers for a piece of work (Scinteco's improve,
-/// Pirana, a workflow engine), kept namespaced beside MANTRA's and never used as identity.
+/// An external project manager's own identifiers for a piece of work (a project manager or a
+/// workflow engine), kept namespaced beside MANTRA's and never used as identity.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ExternalIds {

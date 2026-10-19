@@ -159,7 +159,7 @@ pub enum ProjectCommand {
         /// a failure unless the job completed or was partial.
         #[arg(long)]
         wait: bool,
-        /// The external project manager submitting the step (`improve`, `pirana`, ...). Its ids
+        /// The name of the external project manager submitting the step. Its ids
         /// below are kept namespaced on the receipt and the attempt, never used as identity.
         #[arg(long)]
         manager: Option<String>,

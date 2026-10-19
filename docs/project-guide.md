@@ -223,8 +223,8 @@ lineage shows the new branch on top of the unknown history without inventing any
 
 ## 10. Keep your own project manager: copy, edit, run
 
-A project manager such as Scinteco's improve, Pirana, or a folder tree you copy by hand can stay
-the place you organize work. MANTRA's project is the store underneath, holding the data, the
+Another project manager, or a folder tree you copy by hand, can stay the place you organize
+work. MANTRA's project is the store underneath, holding the data, the
 history and the results. Each step the manager copies is a small directory that names the store
 instead of containing it.
 
@@ -263,7 +263,7 @@ Then work the way the manager works:
    a new revision is recorded as `transformed_from` it with capture `unknown`, because MANTRA did
    not see the edit happen. Every submission is a new attempt with a fresh id. Its receipt goes to
    `step-002/output/`, and `step.json` now points at the new revision, so a later copy starts
-   from what you ran. A manager's launcher can pass its own ids with `--manager improve
+   from what you ran. A manager's launcher can pass its own ids with `--manager NAME
    --manager-project P --manager-step S --manager-job J`. They are kept, namespaced, on the
    receipt and the attempt, so each run can be found from either side. Pass the copy's own step
    id, not its source's.
@@ -285,6 +285,5 @@ someone without the project costs the dataset plus that run (`mantra project mat
 
 The manager's own history (its step names, folders and copy actions) and the project's scientific
 history are kept apart. MANTRA records what each run read and produced; the manager records how you
-organized the work. The copy boundary is tested with plain recursive copies. No installation of
-improve or Pirana has been tried, so no adapter for either is claimed
+organized the work. The copy boundary is tested with plain recursive copies
 ([`project-contract.md`](project-contract.md) section 16).

@@ -1112,7 +1112,7 @@ fn a_step_in_a_managers_own_tree_resolves_by_relative_path_or_by_variable_after_
         &s(&steps.join("step-002")),
         "--wait",
         "--manager",
-        "improve",
+        "study-tracker",
         "--manager-step",
         "step-002",
         "--manager-job",
@@ -1123,7 +1123,7 @@ fn a_step_in_a_managers_own_tree_resolves_by_relative_path_or_by_variable_after_
     // attempt and the receipt; the first submission was given none.
     assert_eq!(
         second["external"],
-        serde_json::json!({"manager": "improve", "step_id": "step-002", "job_id": "run-7"})
+        serde_json::json!({"manager": "study-tracker", "step_id": "step-002", "job_id": "run-7"})
     );
     assert!(first.get("external").is_none(), "{first}");
     let receipt: Value = serde_json::from_slice(

@@ -148,10 +148,8 @@ however small its outputs.
 
 ## What this does not show
 
-The copy cost is measured for the generic copy boundary with `cp -R`. Verification against an
-identified installation of Scinteco's improve or Certara's Pirana is pending; neither was available,
-and Pirana's NONMEM duplicate feature is not evidence of a MANTRA adapter (`docs/project-contract.md`
-section 16). The run phase records runs through the library rather than 97 more executions of the
+The copy cost is measured for the copy boundary with `cp -R`; a project manager's own copy action
+is not exercised (`docs/project-contract.md` section 16). The run phase records runs through the library rather than 97 more executions of the
 command; the three CLI submissions show that a submitted run adds the same kind of objects and no
 dataset. Garbage collection is not built, so no collection was measured.
 

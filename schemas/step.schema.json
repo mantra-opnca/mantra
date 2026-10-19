@@ -2,7 +2,7 @@
   "$defs": {
     "ExternalIds": {
       "additionalProperties": false,
-      "description": "An external project manager's own identifiers for a piece of work (Scinteco's improve,\nPirana, a workflow engine), kept namespaced beside MANTRA's and never used as identity.",
+      "description": "An external project manager's own identifiers for a piece of work (a project manager or a\nworkflow engine), kept namespaced beside MANTRA's and never used as identity.",
       "properties": {
         "job_id": {
           "type": [
