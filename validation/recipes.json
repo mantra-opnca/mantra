@@ -934,6 +934,13 @@
    ],
    "seconds": 239.5
   },
+  "project-storage-benchmark": {
+   "head": "d56ae6d2024065f70b8fcdaad230fb757d190123",
+   "reports": [
+    "validation/project_storage/reports/storage_benchmark.json"
+   ],
+   "seconds": 1502.2
+  },
   "r-cli-parity": {
    "head": "339eeab66ce3be46fa2360aa3d3b5ddb7b2f423f",
    "reports": [
