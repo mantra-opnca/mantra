@@ -1,0 +1,5 @@
+{
+  "os": "macos",
+  "arch": "aarch64",
+  "why": "Issue #294: the engine's transcendental functions come from the platform's C runtime, so another platform computes the same model to the last bit or so differently. The committed every-commit evidence and the bit-for-bit goldens are recorded here; elsewhere a test that compares bits skips by name, and the validation gate reports numeric drift with its size instead of failing on it."
+}

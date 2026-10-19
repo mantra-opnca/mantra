@@ -115,6 +115,38 @@ class Gate(unittest.TestCase):
         self.write("validation/other/rows.csv", "a,b\n1,2\n")
         self.assertEqual(run(self.root, "--gate").returncode, 1)
 
+    def declare_platform(self, os_name):
+        self.write("validation/evidence_platform.json", {"os": os_name, "arch": "nowhere"})
+        git(self.root, "add", "-A")
+        git(self.root, "commit", "-q", "-m", "platform")
+
+    def test_off_the_evidence_platform_moved_numbers_are_put_back_but_a_changed_string_fails(self):
+        self.declare_platform("elsewhere")
+        self.begin()
+        self.write("validation/study/reports/fit.json", {"estimate": 1.5000001, "wall_seconds": 3.0})
+        self.write("validation/study/README.md", "estimate 1.5000001\n")
+        gate = run(self.root, "--gate")
+        self.assertEqual(gate.returncode, 0, gate.stdout + gate.stderr)
+        self.assertIn("moved only in numbers", gate.stdout)
+        self.assertIn('"estimate": 1.5,', self.text("validation/study/reports/fit.json"))
+        self.assertEqual(self.text("validation/study/README.md"), "estimate 1.5\n")
+        self.begin()
+        self.write("validation/other/reports/table.json", {"rows": [1, 2], "label": "moved"})
+        self.assertEqual(run(self.root, "--gate").returncode, 1)
+
+    def test_on_the_evidence_platform_a_moved_number_still_fails(self):
+        self.declare_platform("never-this-one")
+        # Declare this very platform: the gate holds it to the bits.
+        sys.path.insert(0, str(SCRIPT.parent))
+        import evidence_platform
+        os_name, arch = evidence_platform.current().split("-", 1)
+        self.write("validation/evidence_platform.json", {"os": os_name, "arch": arch})
+        git(self.root, "add", "-A")
+        git(self.root, "commit", "-q", "-m", "this platform")
+        self.begin()
+        self.write("validation/study/reports/fit.json", {"estimate": 1.5000001, "wall_seconds": 3.0})
+        self.assertEqual(run(self.root, "--gate").returncode, 1)
+
     def test_prefixed_svg_ids_and_rounding_floor_numbers_are_noise(self):
         self.write(
             "validation/other/figure.svg",

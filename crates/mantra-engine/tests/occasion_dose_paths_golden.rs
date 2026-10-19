@@ -20,6 +20,9 @@
 //! results carried a Laplace term read from a matrix shifted by over a hundred; they now record
 //! the refusal (`the_misfit_block_searches_have_no_laplace_term`). The other six are unchanged.
 
+#[path = "../../support/evidence_platform.rs"]
+mod evidence_platform;
+
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
@@ -435,6 +438,9 @@ fn occasion_and_iov_loops_reproduce_the_recorded_results_bit_for_bit() {
     if std::env::var_os("MANTRA_UPDATE_GOLDEN").is_some() {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(&path, serde_json::to_string_pretty(&actual).unwrap() + "\n").unwrap();
+        return;
+    }
+    if evidence_platform::off_evidence_platform("the occasion dose-path golden") {
         return;
     }
     let expected: BTreeMap<String, String> =
