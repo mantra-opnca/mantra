@@ -651,3 +651,256 @@ fn a_comparison_computed_before_its_candidates_outputs_were_collected_is_refused
     assert!(error.contains("was collected"), "{error}");
     assert!(error.contains(&candidate), "{error}");
 }
+
+// ---- roots, inputs and refusals the rows above do not reach -------------------------------
+
+/// The run of the attempt no root reaches.
+fn unnamed_run(store: &Store) -> String {
+    store.attempt(UNNAMED_ATTEMPT).unwrap().run_id.unwrap()
+}
+
+#[test]
+fn a_run_named_by_a_ref_is_kept_for_that_name() {
+    let (_dir, store) = committed_copy("run-ref");
+    let run_id = unnamed_run(&store);
+    assert!(plan_collection(&store, &dry())
+        .unwrap()
+        .unreached_runs
+        .contains(&run_id));
+    store
+        .set_ref(
+            "kept-run",
+            RefTarget {
+                kind: RefKind::Run,
+                id: run_id.clone(),
+            },
+        )
+        .unwrap();
+    let plan = plan_collection(&store, &dry()).unwrap();
+    assert!(plan.unreached_runs.is_empty(), "{:?}", plan.unreached_runs);
+    let retained = plan
+        .retained_runs
+        .iter()
+        .find(|r| r.run_id == run_id)
+        .unwrap();
+    assert_eq!(retained.because, vec!["ref kept-run".to_string()]);
+    assert!(plan.run_outputs.is_empty());
+}
+
+#[test]
+fn a_step_whose_origin_names_an_attempt_keeps_that_attempts_run() {
+    let (dir, store) = committed_copy("step-origin");
+    let run_id = unnamed_run(&store);
+    let attempt = store.attempt(UNNAMED_ATTEMPT).unwrap();
+    let analysis = store.analysis(&attempt.analysis_id).unwrap();
+    let source = dir.join(STEPS_DIR).join("warm").join(steps::SOURCE_DIR);
+    fs::create_dir_all(&source).unwrap();
+    let descriptor = StepDescriptor {
+        schema_version: STEP_SCHEMA.into(),
+        project: StepProject {
+            project_id: store.project().project_id.clone(),
+            name: store.project().name.clone(),
+        },
+        resolver: Resolver::Relative {
+            path: "../../..".into(),
+        },
+        origin: StepOrigin {
+            revision_id: analysis.model.clone(),
+            view_id: analysis.data.clone(),
+            analysis_id: Some(analysis.analysis_id.clone()),
+            attempt_id: Some(UNNAMED_ATTEMPT.into()),
+            external: None,
+        },
+        inputs: StepInputs {
+            model: "model.json".into(),
+            analysis: "analysis.json".into(),
+            runtime_policy: "runtime-policy.json".into(),
+        },
+    };
+    mantra_jobs::write_json_atomically(&source.join("step.json"), &descriptor).unwrap();
+    let plan = plan_collection(&store, &dry()).unwrap();
+    let retained = plan
+        .retained_runs
+        .iter()
+        .find(|r| r.run_id == run_id)
+        .unwrap_or_else(|| panic!("{run_id} not retained: {plan:#?}"));
+    assert_eq!(retained.because, vec!["step warm".to_string()]);
+    assert!(!plan.unreached_runs.contains(&run_id));
+    // The committed step names no attempt: it keeps nothing on its own.
+    let committed: StepDescriptor = mantra_project::register::read_json_file(
+        &dir.join(STEPS_DIR)
+            .join("step-001")
+            .join(steps::SOURCE_DIR)
+            .join("step.json"),
+    )
+    .unwrap();
+    assert_eq!(committed.origin.attempt_id, None);
+}
+
+#[test]
+fn the_objects_an_imported_revision_retains_are_inputs_a_collection_keeps() {
+    let (_dir, store) = committed_copy("retained-objects");
+    let certificate = store
+        .publish_object(b"a certificate the import retains")
+        .unwrap();
+    let control = store.publish_object(b"a file nothing names").unwrap();
+    let plan = plan_collection(&store, &dry()).unwrap();
+    let orphans =
+        |plan: &GcReport| -> Vec<String> { plan.orphans.iter().map(|o| o.path.clone()).collect() };
+    assert_eq!(
+        orphans(&plan),
+        vec![
+            format!("objects/{}", certificate.object_path()),
+            format!("objects/{}", control.object_path()),
+        ]
+    );
+    let revision = register_model(
+        &store,
+        &store
+            .read_object(
+                &store
+                    .revision(&store.resolve("base").unwrap())
+                    .unwrap()
+                    .model
+                    .digest,
+            )
+            .unwrap(),
+        Derivation::ImportedFrom {
+            source_digest: certificate.hex.clone(),
+            adapter: "adapter".into(),
+            certificate_digest: Some(certificate.hex.clone()),
+            retained: vec![certificate.clone()],
+        },
+        Capture::Recorded,
+        None,
+        &recorder(),
+    )
+    .unwrap();
+    assert_eq!(revision.derivation.objects(), vec![&certificate]);
+    let plan = plan_collection(&store, &dry()).unwrap();
+    assert_eq!(
+        orphans(&plan),
+        vec![format!("objects/{}", control.object_path())]
+    );
+    collect(&store, &apply()).unwrap();
+    assert_eq!(store.payload_state(&certificate), PayloadState::Present);
+    assert_eq!(store.payload_state(&control), PayloadState::Missing);
+}
+
+#[test]
+fn an_unknown_attempts_job_directory_is_kept_and_an_ended_ones_is_removed_whole() {
+    let (dir, store) = committed_copy("evict-nested");
+    let golden = store.resolve("golden").unwrap();
+    let template = store.attempt(&golden).unwrap();
+    let unknown_id = "fit-20261019-120000-0007";
+    store
+        .record_attempt(&Attempt {
+            attempt_id: unknown_id.into(),
+            execution: ExecutionRecord {
+                state: JobState::Unknown,
+                started_at: Some("2026-10-19T12:00:00Z".into()),
+                ended_at: Some("2026-10-19T12:00:00Z".into()),
+                exit: None,
+            },
+            scientific_status: None,
+            run_id: None,
+            ..template
+        })
+        .unwrap();
+    let unknown_job = dir.join(JOBS_DIR).join(unknown_id);
+    fs::create_dir_all(&unknown_job).unwrap();
+    fs::write(unknown_job.join("stderr.log"), b"still unaccounted for").unwrap();
+    let ended_job = dir.join(JOBS_DIR).join(&golden);
+    fs::create_dir_all(ended_job.join("logs/nested")).unwrap();
+    fs::write(ended_job.join("stderr.log"), b"log").unwrap();
+    fs::write(ended_job.join("logs/nested/trace.log"), b"a trace").unwrap();
+
+    let report = collect(
+        &store,
+        &GcOptions {
+            evict_jobs: true,
+            ..apply()
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        report
+            .job_directories
+            .iter()
+            .map(|p| (p.path.clone(), p.size_bytes))
+            .collect::<Vec<_>>(),
+        vec![(format!("jobs/{golden}"), 3 + 7)]
+    );
+    assert!(!ended_job.exists(), "the nested tree went with it");
+    assert!(unknown_job.join("stderr.log").is_file());
+    assert_eq!(
+        store.attempt(unknown_id).unwrap().execution.state,
+        JobState::Unknown
+    );
+}
+
+#[test]
+fn an_applied_collection_without_a_time_is_refused_before_anything_moves() {
+    let (dir, store) = committed_copy("no-time");
+    let before = tree_files(&dir).unwrap();
+    let error = collect(
+        &store,
+        &GcOptions {
+            apply: true,
+            evict_jobs: false,
+            recorded_at: String::new(),
+        },
+    )
+    .unwrap_err();
+    assert!(
+        matches!(&error, StoreError::Invalid(why) if why.contains("records a time")),
+        "{error}"
+    );
+    assert_eq!(tree_files(&dir).unwrap(), before);
+    // The lock was not taken: a collection with a time follows at once.
+    assert!(collect(&store, &apply()).unwrap().applied);
+}
+
+#[test]
+fn a_cache_directory_that_is_not_a_directory_fails_the_plan_by_name() {
+    let (dir, store) = committed_copy("cache-file");
+    let cache = dir.join(DERIVED_CACHE_DIR);
+    fs::create_dir_all(cache.parent().unwrap()).unwrap();
+    fs::write(&cache, b"not a directory").unwrap();
+    let error = plan_collection(&store, &dry()).unwrap_err();
+    assert!(
+        matches!(&error, StoreError::Io { path, .. } if *path == cache),
+        "{error}"
+    );
+    assert!(error.to_string().contains(DERIVED_CACHE_DIR), "{error}");
+    fs::remove_file(&cache).unwrap();
+    assert!(plan_collection(&store, &dry()).is_ok());
+}
+
+#[test]
+fn an_import_leaves_an_altered_object_altered_rather_than_recording_it_collected() {
+    let (dir, store) = committed_copy("import-over-altered");
+    let report = collect(&store, &apply()).unwrap();
+    let archive = dir.parent().unwrap().join("archive");
+    export_archive(&store, &archive, &ExportOptions::default(), &recorder()).unwrap();
+    let collected = report.run_outputs[0].digest.clone();
+
+    // A second copy of the same project, where that output's object is here but altered.
+    let (other_dir, other) = committed_copy("import-over-altered-target");
+    let object = other.object_path(&collected);
+    make_writable(object.parent().unwrap());
+    fs::write(&object, b"tampered").unwrap();
+    assert!(matches!(
+        other.payload_state(&collected),
+        PayloadState::Altered { .. }
+    ));
+    let (merged, verification) = import_archive(&archive, &other_dir).unwrap();
+    assert!(matches!(
+        merged.payload_state(&collected),
+        PayloadState::Altered { .. }
+    ));
+    assert!(!merged.collected_marker_exists(&collected));
+    assert!(!verification.valid);
+    assert_eq!(verification.counts["payloads_altered"], 1);
+    assert_eq!(verification.counts.get("payloads_collected"), None);
+}

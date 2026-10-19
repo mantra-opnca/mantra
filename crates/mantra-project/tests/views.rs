@@ -523,3 +523,113 @@ fn a_run_over_a_filtered_view_stores_no_events_and_still_materializes_and_travel
     );
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn the_whole_selection_is_the_sources_own_bytes_and_an_empty_or_unknown_subject_list_is_refused() {
+    // The whole document resolves to its own bytes, pinned by their digest and counts.
+    let source = bytes();
+    let whole = resolve(&source, &Selection::Whole).unwrap();
+    assert_eq!(whole.bytes, source);
+    assert_eq!(whole.effective.digest, Digest::of_bytes(&source));
+    assert_eq!(
+        whole.effective.record_count,
+        document()["records"].as_array().unwrap().len() as u64
+    );
+    assert_eq!(whole.effective.subject_count, 3);
+
+    // A subject list that names nothing, or names a subject the data do not hold.
+    for (operation, word) in [
+        (
+            json!({"op": "keep_subjects", "subjects": []}),
+            "keep_subjects names no subject",
+        ),
+        (
+            json!({"op": "drop_subjects", "subjects": [], "reason": "none"}),
+            "drop_subjects names no subject",
+        ),
+        (
+            json!({"op": "keep_subjects", "subjects": ["s9"]}),
+            "keep_subjects names subject `s9`, which is not in the data",
+        ),
+        (
+            json!({"op": "drop_subjects", "subjects": ["s1", "s9"], "reason": "gone"}),
+            "drop_subjects names subject `s9`, which is not in the data",
+        ),
+        (
+            json!({"op": "drop_subjects", "subjects": ["s2", "s2"], "reason": "twice"}),
+            "drop_subjects names subject `s2` twice",
+        ),
+        (
+            json!({"op": "resample", "seed": 1, "draws": []}),
+            "resample draws nothing",
+        ),
+    ] {
+        let error = refused(select(json!([operation])));
+        assert!(error.contains(word), "{error}");
+        assert!(error.starts_with("selection: operation 1:"), "{error}");
+    }
+}
+
+#[test]
+fn a_row_that_holds_several_observations_names_none_of_them() {
+    // A second observation-class record on subject s1's row 1: the row no longer names one
+    // observation, and the exclusion is refused rather than applied to either.
+    let mut doubled = document();
+    doubled["records"].as_array_mut().unwrap().push(json!({
+        "subject": "s1", "time": 0.5, "order": 1, "source_row": 1,
+        "kind": "observation", "value": 9.0}));
+    let mut source = serde_json::to_vec_pretty(&doubled).unwrap();
+    source.push(b'\n');
+    let selection = select(json!([{"op": "exclude_records", "records": [
+        {"subject": "s1", "source_row": 1, "reason": "duplicate assay"}]}]));
+    let error = resolve(&source, &selection).unwrap_err().to_string();
+    assert!(
+        error.contains("subject `s1` row 1, which holds 2 observations"),
+        "{error}"
+    );
+    assert!(error.contains("does not name one"), "{error}");
+    // The same exclusion on the unmodified document names exactly one record.
+    assert!(resolve(&bytes(), &selection).is_ok());
+}
+
+#[test]
+fn a_view_selects_from_canonical_events_with_at_least_one_operation() {
+    let dir = scratch("base");
+    let (store, data) = store_with_data(&dir);
+    let csv = register_data(
+        &store,
+        b"id,time,dv\n1,0,0.5\n",
+        DataKind::SourceCsv,
+        None,
+        &recorder(),
+    )
+    .unwrap();
+    let error = register_view(&store, &ViewBase::Data(csv.data_id.clone()), drop_op("s1"))
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains(&csv.data_id) && error.contains("not a canonical events artifact"),
+        "{error}"
+    );
+    let error = register_view(&store, &ViewBase::Data(data.data_id.clone()), vec![])
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("at least one operation"), "{error}");
+    // Extending the whole view with nothing is the same refusal: the whole view is add-data's.
+    let whole = register_whole_view(&store, &data).unwrap();
+    let error = register_view(&store, &ViewBase::View(whole.view_id.clone()), vec![])
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("at least one operation"), "{error}");
+    // Extending it with one operation is a view over the data, and nothing else was recorded.
+    let (view, _) = register_view(
+        &store,
+        &ViewBase::View(whole.view_id.clone()),
+        drop_op("s1"),
+    )
+    .unwrap();
+    assert_eq!(view.source, data.data_id);
+    assert_eq!(view.effective.subject_count, 2);
+    assert_eq!(store.list_ids(layout::VIEWS_DIR).unwrap().len(), 2);
+    let _ = fs::remove_dir_all(&dir);
+}

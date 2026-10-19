@@ -582,3 +582,87 @@ fn an_export_or_import_interrupted_midway_leaves_no_record_naming_incomplete_con
     assert_eq!(whole.counts["attempts"], 2);
     let _ = fs::remove_dir_all(&dir);
 }
+
+// ---- an archive's manifest directories, and the dispositions' words -----------------------
+
+#[test]
+fn every_disposition_has_its_word() {
+    let words: Vec<&str> = [
+        PayloadDisposition::Included,
+        PayloadDisposition::Withheld { reason: "r".into() },
+        PayloadDisposition::External {
+            locator: "l".into(),
+            reason: "r".into(),
+        },
+        PayloadDisposition::Derivable { view: "v".into() },
+        PayloadDisposition::Collected {
+            recorded_at: "t".into(),
+            runs: Vec::new(),
+        },
+    ]
+    .iter()
+    .map(PayloadDisposition::word)
+    .collect();
+    assert_eq!(
+        words,
+        ["included", "withheld", "external", "derivable", "collected"]
+    );
+}
+
+#[test]
+fn an_archive_without_runs_imports_and_a_manifest_directory_that_is_a_file_or_a_stray_file_is_handled(
+) {
+    let dir = scratch("manifest-dirs");
+    let store = init(&dir.join("project"), "proj-20261018-130000-0002");
+    let revision = register_model(
+        &store,
+        &fs::read(root().join(MODEL_INPUT)).unwrap(),
+        Derivation::Created,
+        Capture::Recorded,
+        None,
+        &recorder(),
+    )
+    .unwrap();
+    let archive = dir.join("archive");
+    let manifest =
+        export_archive(&store, &archive, &ExportOptions::default(), &recorder()).unwrap();
+    assert_eq!(manifest.manifests["runs"], Vec::<String>::new());
+    // No run was exported, so the archive holds no runs directory to check.
+    assert!(!archive.join(layout::RUNS_DIR).exists());
+    let (imported, verification) = import_archive(&archive, &dir.join("imported")).unwrap();
+    assert!(verification.valid, "{verification:#?}");
+    assert_eq!(
+        imported.list_ids(layout::REVISIONS_DIR).unwrap(),
+        vec![revision.revision_id.clone()]
+    );
+
+    // A file beside the manifests that is not one: not a manifest of any id.
+    fs::write(archive.join(layout::REVISIONS_DIR).join("README"), b"notes").unwrap();
+    let (imported, verification) = import_archive(&archive, &dir.join("imported-2")).unwrap();
+    assert!(verification.valid, "{verification:#?}");
+    assert_eq!(
+        imported.list_ids(layout::REVISIONS_DIR).unwrap(),
+        vec![revision.revision_id.clone()]
+    );
+    assert!(!imported
+        .root()
+        .join(layout::REVISIONS_DIR)
+        .join("README")
+        .exists());
+    assert!(!imported
+        .root()
+        .join(layout::REVISIONS_DIR)
+        .join("README.json")
+        .exists());
+
+    // A manifest directory that is a file: an error naming it, never an empty listing.
+    let decisions = archive.join(layout::DECISIONS_DIR);
+    assert!(!decisions.exists());
+    fs::write(&decisions, b"not a directory").unwrap();
+    let error = import_archive(&archive, &dir.join("imported-3")).unwrap_err();
+    assert!(
+        matches!(&error, StoreError::Io { path, .. } if *path == decisions),
+        "{error}"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}

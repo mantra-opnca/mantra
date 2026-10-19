@@ -817,3 +817,355 @@ fn the_manifest_rules_and_the_derivation_vocabulary_are_held_by_name() {
         "inaccessible"
     );
 }
+
+// ---- registration branches the rows above do not reach ------------------------------------
+
+#[test]
+fn a_derivation_naming_an_absent_attempt_or_an_unpublished_payload_is_refused() {
+    let dir = scratch("derivation-refusals");
+    let (store, revision, _, _, _) = populated(&dir);
+    let bytes = model_bytes();
+    // A warm start from an attempt the project does not hold, whose base it does.
+    let error = register_model(
+        &store,
+        &bytes,
+        Derivation::InitializedFrom {
+            attempt: "fit-20261018-100000-0009".into(),
+            base: revision.revision_id.clone(),
+            transfer: ParameterTransfer {
+                parameters: BTreeMap::new(),
+                mappings: BTreeMap::new(),
+                chart: "declared".into(),
+                unmatched: "keep_declared".into(),
+                kept_declared: Vec::new(),
+                not_transferred: Vec::new(),
+                source_status: None,
+            },
+        },
+        Capture::Recorded,
+        None,
+        &recorder(),
+    )
+    .unwrap_err();
+    assert!(
+        matches!(&error, StoreError::NotFound { kind: "attempt", id } if id == "fit-20261018-100000-0009"),
+        "{error}"
+    );
+    // An import retaining a source artifact that was never published.
+    let certificate = Digest::of_bytes(b"a certificate nobody published");
+    let error = register_model(
+        &store,
+        &bytes,
+        Derivation::ImportedFrom {
+            source_digest: certificate.hex.clone(),
+            adapter: "adapter".into(),
+            certificate_digest: Some(certificate.hex.clone()),
+            retained: vec![certificate.clone()],
+        },
+        Capture::Recorded,
+        None,
+        &recorder(),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(
+        error.contains(&format!(
+            "the derivation names payload {certificate}, which is missing"
+        )),
+        "{error}"
+    );
+    assert_eq!(store.list_ids(layout::REVISIONS_DIR).unwrap().len(), 1);
+    // Published first, the same registration is recorded with the object it names.
+    store
+        .publish_object(b"a certificate nobody published")
+        .unwrap();
+    let imported = register_model(
+        &store,
+        &bytes,
+        Derivation::ImportedFrom {
+            source_digest: certificate.hex.clone(),
+            adapter: "adapter".into(),
+            certificate_digest: Some(certificate.hex.clone()),
+            retained: vec![certificate.clone()],
+        },
+        Capture::Recorded,
+        None,
+        &recorder(),
+    )
+    .unwrap();
+    assert_eq!(imported.derivation.objects(), vec![&certificate]);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_canonical_events_file_that_cannot_be_read_is_an_io_error_naming_it() {
+    let dir = scratch("events-file-missing");
+    let store = Store::init(&dir, project("proj-20261018-100000-0006")).unwrap();
+    let missing = dir.join("not-there.events.json");
+    let error = register_data_file(
+        &store,
+        &missing,
+        DataKind::CanonicalEvents,
+        None,
+        &recorder(),
+    )
+    .unwrap_err();
+    assert!(
+        matches!(&error, StoreError::Io { path, .. } if *path == missing),
+        "{error}"
+    );
+    assert!(!error.to_string().contains("event document"), "{error}");
+    assert!(store.list_ids(layout::DATA_DIR).unwrap().is_empty());
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_flag_repeated_more_than_twice_is_one_array_in_order() {
+    let arguments = arguments_of_flags(&[
+        "--held".into(),
+        "a.json".into(),
+        "--held".into(),
+        "b.json".into(),
+        "--held".into(),
+        "c.json".into(),
+        "--threads=4".into(),
+        "--quiet".into(),
+    ]);
+    assert_eq!(
+        arguments["held"],
+        serde_json::json!(["a.json", "b.json", "c.json"])
+    );
+    assert_eq!(arguments["threads"], serde_json::json!(4));
+    assert_eq!(arguments["quiet"], serde_json::json!(true));
+}
+
+/// The golden bundle copied with one of its JSON files edited and the manifest's entry for it
+/// recomputed, so the standalone verifier still accepts it. `edit_manifest` runs last.
+type JsonEdit<'a> = &'a dyn Fn(&mut serde_json::Value);
+
+fn rewritten_golden(
+    dst: &Path,
+    edit_file: Option<(&str, JsonEdit<'_>)>,
+    edit_manifest: impl FnOnce(&mut serde_json::Value),
+) {
+    fn copy_dir(from: &Path, to: &Path) {
+        fs::create_dir_all(to).unwrap();
+        for entry in fs::read_dir(from).unwrap() {
+            let entry = entry.unwrap();
+            let target = to.join(entry.file_name());
+            if entry.path().is_dir() {
+                copy_dir(&entry.path(), &target);
+            } else {
+                fs::copy(entry.path(), target).unwrap();
+            }
+        }
+    }
+    copy_dir(&root().join(GOLDEN_BUNDLE), dst);
+    let manifest_path = dst.join("manifest.json");
+    let mut manifest: serde_json::Value =
+        serde_json::from_slice(&fs::read(&manifest_path).unwrap()).unwrap();
+    if let Some((relative, edit)) = edit_file {
+        let path = dst.join(relative);
+        let mut value: serde_json::Value =
+            serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        edit(&mut value);
+        let bytes = serde_json::to_vec_pretty(&value).unwrap();
+        fs::write(&path, &bytes).unwrap();
+        let entry = ["model", "events", "runtime_policy"]
+            .into_iter()
+            .find(|key| manifest[key]["path"] == relative)
+            .unwrap();
+        manifest[entry]["sha256"] =
+            serde_json::json!(mantra_interop::bundle::compute_sha256(&bytes));
+        manifest[entry]["size_bytes"] = serde_json::json!(bytes.len());
+    }
+    edit_manifest(&mut manifest);
+    fs::write(
+        &manifest_path,
+        serde_json::to_vec_pretty(&manifest).unwrap(),
+    )
+    .unwrap();
+    let report = mantra_interop::bundle::verify_run_bundle(dst).unwrap();
+    assert!(
+        report.valid,
+        "the rewritten bundle verifies: {:?}",
+        report.errors
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn a_bundle_whose_objects_cannot_be_published_is_refused_and_a_failed_bundle_is_a_failed_attempt() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = scratch("ingest-contents");
+    let store = Store::init(&dir.join("project"), project("proj-20261018-100000-0007")).unwrap();
+    let r = recorder();
+    let bundle = root().join(GOLDEN_BUNDLE);
+    let model = Digest::of_bytes(&fs::read(bundle.join("model/package.json")).unwrap());
+    let events = Digest::of_bytes(&fs::read(bundle.join("events.json")).unwrap());
+    let prefix_of = |digest: &Digest| store.object_path(digest).parent().unwrap().to_path_buf();
+    assert_ne!(prefix_of(&model), prefix_of(&events));
+    let locked = |prefix: &Path, on: bool| {
+        fs::create_dir_all(prefix).unwrap();
+        fs::set_permissions(
+            prefix,
+            fs::Permissions::from_mode(if on { 0o555 } else { 0o755 }),
+        )
+        .unwrap();
+    };
+
+    // The bundle verifies, but its model cannot be published: nothing is recorded.
+    locked(&prefix_of(&model), true);
+    let error = ingest_bundle(
+        &store,
+        &bundle,
+        &JobId::parse("import-20261018-100000-0001").unwrap(),
+        &r,
+    )
+    .unwrap_err();
+    assert!(
+        matches!(&error, StoreError::Io { path, .. } if *path == store.object_path(&model)),
+        "{error}"
+    );
+    assert!(store.list_ids(layout::REVISIONS_DIR).unwrap().is_empty());
+    assert!(store.list_ids(layout::ATTEMPTS_DIR).unwrap().is_empty());
+    // The same bytes published from a builder (the bundle-writing site): the same refusal, and
+    // no run record names what was not published.
+    let builder = mantra_interop::bundle::RunBundleBuilder::new(
+        "placeholder",
+        "fit",
+        mantra_interop::bundle::RunBundleStatus::Success,
+        mantra_interop::bundle::BundleEnvironment::capture(vec!["mantra".into()]),
+        fs::read(bundle.join("model/package.json")).unwrap(),
+        fs::read(bundle.join("events.json")).unwrap(),
+        fs::read(bundle.join("runtime-policy.json")).unwrap(),
+    );
+    let error = match publish_run(
+        &store,
+        &builder,
+        &JobId::parse("fit-20261018-100000-0005").unwrap(),
+        "2026-10-18T10:00:00Z".into(),
+    ) {
+        Ok(published) => panic!("published {}", published.record.run_id),
+        Err(error) => error,
+    };
+    assert!(
+        matches!(&error, StoreError::Io { path, .. } if *path == store.object_path(&model)),
+        "{error}"
+    );
+    assert!(store.list_ids(layout::RUNS_DIR).unwrap().is_empty());
+    locked(&prefix_of(&model), false);
+
+    // Its events cannot be published: the revision is recorded, no data, view or attempt is.
+    locked(&prefix_of(&events), true);
+    let error = ingest_bundle(
+        &store,
+        &bundle,
+        &JobId::parse("import-20261018-100000-0002").unwrap(),
+        &r,
+    )
+    .unwrap_err();
+    assert!(
+        matches!(&error, StoreError::Io { path, .. } if *path == store.object_path(&events)),
+        "{error}"
+    );
+    assert_eq!(store.list_ids(layout::REVISIONS_DIR).unwrap().len(), 1);
+    assert!(store.list_ids(layout::DATA_DIR).unwrap().is_empty());
+    assert!(store.list_ids(layout::VIEWS_DIR).unwrap().is_empty());
+    assert!(store.list_ids(layout::ATTEMPTS_DIR).unwrap().is_empty());
+    locked(&prefix_of(&events), false);
+
+    // Its runtime policy cannot be published: the analysis is not recorded, nor the attempt.
+    let policy = Digest::of_bytes(&fs::read(bundle.join("runtime-policy.json")).unwrap());
+    assert_ne!(prefix_of(&policy), prefix_of(&model));
+    assert_ne!(prefix_of(&policy), prefix_of(&events));
+    locked(&prefix_of(&policy), true);
+    let error = ingest_bundle(
+        &store,
+        &bundle,
+        &JobId::parse("import-20261018-100000-0004").unwrap(),
+        &r,
+    )
+    .unwrap_err();
+    assert!(matches!(&error, StoreError::Io { .. }), "{error}");
+    assert!(
+        error
+            .to_string()
+            .contains(&prefix_of(&policy).display().to_string()),
+        "{error}"
+    );
+    assert_eq!(store.list_ids(layout::DATA_DIR).unwrap().len(), 1);
+    assert!(store.list_ids(layout::ANALYSES_DIR).unwrap().is_empty());
+    assert!(store.list_ids(layout::RUNS_DIR).unwrap().is_empty());
+    assert!(store.list_ids(layout::ATTEMPTS_DIR).unwrap().is_empty());
+    locked(&prefix_of(&policy), false);
+
+    // A bundle whose own status is failed is ingested as a failed attempt with that status.
+    let failed = dir.join("failed");
+    rewritten_golden(&failed, None, |m| {
+        m["bundle_id"] = serde_json::json!("run-failed");
+        m["status"] = serde_json::json!("failed");
+    });
+    let ingested = ingest_bundle(
+        &store,
+        &failed,
+        &JobId::parse("import-20261018-100000-0003").unwrap(),
+        &r,
+    )
+    .unwrap();
+    assert_eq!(ingested.attempt.execution.state, JobState::Failed);
+    assert_eq!(
+        ingested.attempt.scientific_status,
+        Some(mantra_interop::bundle::RunBundleStatus::Failed)
+    );
+    assert_eq!(
+        ingested.run.status,
+        mantra_interop::bundle::RunBundleStatus::Failed
+    );
+    assert_eq!(
+        store
+            .attempt(&ingested.attempt.attempt_id)
+            .unwrap()
+            .execution
+            .state,
+        JobState::Failed
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_materialization_whose_target_cannot_be_renamed_into_place_leaves_no_staging() {
+    let dir = scratch("materialize-rename");
+    let (store, _, _, _, _) = populated(&dir);
+    let ingested = ingest_bundle(
+        &store,
+        &root().join(GOLDEN_BUNDLE),
+        &JobId::parse("import-20261018-100000-0004").unwrap(),
+        &recorder(),
+    )
+    .unwrap();
+    // A dangling link where the bundle must go: not a directory, so the staged bundle cannot
+    // take its place; and it does not "exist", so the refusal is the rename's, not the check's.
+    fs::create_dir_all(dir.join("out")).unwrap();
+    let target = dir.join("out/bundle");
+    std::os::unix::fs::symlink(dir.join("out/nowhere"), &target).unwrap();
+    assert!(!target.exists());
+    let staging = dir.join(format!("out/bundle.staging.{}", std::process::id()));
+    let error = materialize_run(&store, &ingested.run.run_id, &target).unwrap_err();
+    assert!(
+        matches!(&error, StoreError::Io { path, .. } if *path == target),
+        "{error}"
+    );
+    assert!(!staging.exists(), "the staging directory was removed");
+    assert!(fs::symlink_metadata(&target)
+        .unwrap()
+        .file_type()
+        .is_symlink());
+    assert_eq!(
+        fs::read_dir(dir.join("out")).unwrap().count(),
+        1,
+        "nothing beside the link"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}

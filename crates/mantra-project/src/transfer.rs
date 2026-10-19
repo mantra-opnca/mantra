@@ -137,11 +137,15 @@ fn block_covariance(block: &Value) -> Option<(Vec<String>, Vec<Vec<f64>>)> {
         .iter()
         .filter_map(|e| e.as_str().map(String::from))
         .collect();
+    // A block declared by its factor alone serializes an empty `covariance` beside it
+    // (`RandomEffectBlock::covariance` defaults to empty): an empty matrix is no declaration.
     let read = |m: &Value| -> Option<Vec<Vec<f64>>> {
-        m.as_array()?
+        let rows: Vec<Vec<f64>> = m
+            .as_array()?
             .iter()
             .map(|row| row.as_array()?.iter().map(Value::as_f64).collect())
-            .collect()
+            .collect::<Option<_>>()?;
+        (!rows.is_empty()).then_some(rows)
     };
     if let Some(matrix) = block.get("covariance").and_then(read) {
         return Some((effects, matrix));
@@ -282,7 +286,12 @@ pub fn transfer_parameters(
             .flatten()
             .filter_map(|e| e.as_str().map(String::from))
             .collect();
-        let Some(matrix) = block.get_mut("covariance").and_then(Value::as_array_mut) else {
+        // As above: a target block declared by its factor alone carries an empty `covariance`.
+        let Some(matrix) = block
+            .get_mut("covariance")
+            .and_then(Value::as_array_mut)
+            .filter(|matrix| !matrix.is_empty())
+        else {
             if effects
                 .iter()
                 .any(|e| source_cells.contains_key(&(e.clone(), e.clone())))
