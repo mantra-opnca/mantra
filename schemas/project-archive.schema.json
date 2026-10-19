@@ -121,6 +121,49 @@
             "reason"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Not shipped: the filtered view's dataset, derived from its source after import.",
+          "properties": {
+            "kind": {
+              "const": "derivable",
+              "type": "string"
+            },
+            "view": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "view"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Not shipped: garbage collection removed it from the exporting project (section 18),\nand the import keeps that record.",
+          "properties": {
+            "kind": {
+              "const": "collected",
+              "type": "string"
+            },
+            "recorded_at": {
+              "type": "string"
+            },
+            "runs": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "recorded_at",
+            "runs"
+          ],
+          "type": "object"
         }
       ]
     }

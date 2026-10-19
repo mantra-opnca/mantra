@@ -7,7 +7,8 @@
 //! copyable step directory as built (`steps`). The worked example's gaps (issue #274's last Stage 2
 //! item) add recorded transformations (`transform`, `authoring`), compositions and imports
 //! (`authoring`), warm starts by declared transfer (`transfer`), data corrections and the
-//! staleness report (`correction`) and the lineage listing (`lineage`).
+//! staleness report (`correction`) and the lineage listing (`lineage`); garbage collection by
+//! reachability (`gc`) closes the issue.
 
 pub mod archive;
 pub mod authoring;
@@ -16,6 +17,7 @@ pub mod correction;
 pub mod decision;
 pub mod fingerprint;
 pub mod fixtures;
+pub mod gc;
 pub mod identity;
 pub mod layout;
 pub mod lineage;
@@ -29,6 +31,7 @@ pub mod steps;
 pub mod store;
 pub mod transfer;
 pub mod transform;
+pub mod views;
 
 pub use archive::{
     export_archive, import_archive, ArchiveManifest, ExportOptions, PayloadDisposition,
@@ -42,6 +45,7 @@ pub use correction::{
 };
 pub use decision::{decide, Decision, DecisionInput, DECISION_SCHEMA};
 pub use fingerprint::{analysis_fingerprint, ResolvedAnalysis, FINGERPRINT_PREFIX};
+pub use gc::{collect, plan_collection, GcOptions, GcReport, PROJECT_GC_SCHEMA};
 pub use identity::{content_id, Digest, IdKind};
 pub use lineage::{lineage, Lineage, LINEAGE_SCHEMA};
 pub use manifests::*;
@@ -62,8 +66,8 @@ pub use steps::{
     NewStep, ResolvedStep, StepAnalysis, StepResolveError, Submission, STEP_ANALYSIS_SCHEMA,
 };
 pub use store::{
-    ManifestCheck, ManifestWrite, PayloadCheck, PayloadState, Store, StoreError, StoreVerification,
-    WithheldMarker,
+    CollectedMarker, CollectionLock, ManifestCheck, ManifestWrite, PayloadCheck, PayloadState,
+    PublicationGuard, Store, StoreError, StoreVerification, WithheldMarker,
 };
 pub use transfer::{transfer_parameters, TransferRequest, Unmatched};
 pub use transform::{apply_operations, ModelDiff, NewParameter, TransformOperation};

@@ -33,6 +33,7 @@ There are no measured numbers on this page, so it has no renderer.
 | `revision_initialized.json` | The two-compartment revision `initialized_from` the golden fit attempt, its base the transform: every value taken, `Q` and `VP` kept as declared, the source converged. |
 | `correction.json` | The trial view superseded by a corrected cut, with its reason. |
 | `staleness_report.json` | The fit analysis on the earlier cut, requiring recomputation, with the fingerprint it would have on the corrected view. |
+| `view_filtered.json` | A filtered view of the trial (issue #274): the trial view's operations plus one excluded observation with its reason; it pins its dataset's digest and stores no bytes. Read from the committed store. |
 | `lineage.json` | The root's lineage: the transform and the warm start below it, its analyses and attempts, its corrected view. |
 
 ## The committed store (Stage 1, issue #288; Stage 2, issue #290)
@@ -51,7 +52,8 @@ the fit started at the truth values `validation/run-bundle/golden_bundle_c` as
 indeterminate) and one decision selecting it (`selected-for-report`), and, for the worked example
 (issue #274), a recorded transform of the root into a two-compartment model (`two-compartment`), a
 warm start of it from the golden fit (`two-compartment-warm`), and a corrected trial cut
-(`trial-corrected`) whose correction leaves the fit analysis requiring recomputation. `the_committed_store_fixture_is_what_the_generator_builds_and_verifies`
+(`trial-corrected`) whose correction leaves the fit analysis requiring recomputation, and a
+filtered view (`trial-excluded`) whose dataset is derived from the trial's payload. `the_committed_store_fixture_is_what_the_generator_builds_and_verifies`
 holds every file to the generator and verifies the store; `mantra project ls | show | verify | runs`
 open it (`crates/mantra-cli/tests/project_cli.rs`, `project_stage2.rs`), and so do the R parity
 cases of the same names (`validation/r_cli_parity/`); `mantra ui` opens it as four project runs

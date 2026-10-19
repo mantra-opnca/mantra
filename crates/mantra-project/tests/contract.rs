@@ -94,7 +94,7 @@ fn every_project_fixture_parses_and_reserializes_byte_identically() {
     round_trip!("job_status.json", mantra_jobs::JobStatus);
     // The Stage 2 fixtures (issue #290) are read from the committed store.
     let stage2 = stage2_fixtures(&root().join(STORE_FIXTURE)).unwrap();
-    assert_eq!(stage2.len(), 9);
+    assert_eq!(stage2.len(), 11);
     for (name, value) in &stage2 {
         let committed = std::fs::read(root().join(FIXTURES_DIR).join(name))
             .unwrap_or_else(|e| panic!("{name}: {e}; run `just project-fixtures`"));
@@ -152,6 +152,15 @@ fn every_project_fixture_parses_and_reserializes_byte_identically() {
     round_trip!("correction.json", DataCorrection)
         .validate()
         .unwrap();
+    // A dry run over the committed store: the comparison, the decision and the golden ref reach
+    // every run, and the attempt a revision was initialized from is named as such.
+    let collection = round_trip!("project_gc.json", GcReport);
+    assert!(!collection.applied && collection.unreached_runs.is_empty());
+    assert!(collection.run_outputs.is_empty() && collection.bytes.total == 0);
+    assert!(collection
+        .retained_runs
+        .iter()
+        .any(|r| r.because.iter().any(|b| b.contains("initialized from it"))));
     let staleness = round_trip!("staleness_report.json", StalenessReport);
     assert_eq!(staleness.counts["requires_recomputation"], 1);
     let lineage = round_trip!("lineage.json", Lineage);
@@ -451,10 +460,22 @@ fn the_committed_store_fixture_is_what_the_generator_builds_and_verifies() {
     assert_eq!(verification.counts["runs"], 4);
     assert_eq!(verification.counts["comparisons"], 1);
     assert_eq!(verification.counts["decisions"], 1);
-    // Every payload the store fixture names is present, so a relocation of the checkout is
-    // nothing to it.
-    assert!(verification
-        .payloads
-        .iter()
-        .all(|p| p.state == PayloadState::Present));
+    // Every payload the store fixture names is present, or derived from one that is (the
+    // filtered view's dataset), so a relocation of the checkout is nothing to it.
+    let excluded = store
+        .view(&store.resolve("trial-excluded").unwrap())
+        .unwrap();
+    for payload in &verification.payloads {
+        if payload.digest == excluded.effective.digest {
+            assert_eq!(
+                payload.state,
+                PayloadState::Derivable {
+                    view: excluded.view_id.clone()
+                }
+            );
+        } else {
+            assert_eq!(payload.state, PayloadState::Present, "{}", payload.digest);
+        }
+    }
+    assert!(store.verify_rederiving().unwrap().valid);
 }

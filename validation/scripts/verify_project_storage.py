@@ -116,7 +116,7 @@ def main():
 
     readme = (layer / "README.md").read_text()
     prose = re.sub(r"<!-- (\w+):start -->.*?<!-- \1:end -->", "", readme, flags=re.S)
-    for phrase in ("D + N R", "N (D + R)", "cp -R", "pending"):
+    for phrase in ("D + N R", "N (D + R)", "cp -R", "copy boundary"):
         claim(f"the page's prose names `{phrase}`", phrase in prose)
     claim("the page names its report and baseline", REPORT in readme and BASELINE in readme)
 

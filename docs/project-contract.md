@@ -26,7 +26,8 @@ In scope at Stage 0: identities, manifests, the vocabulary, the fingerprint, the
 step directory, the publication and locking rules, retention, and the ownership boundaries with
 the issues around this one. Not in scope: Git or any version-control dependency, a server, a
 database as the only record, chunk-level deduplication, replay of transformations, a computation
-cache (exact-input reuse stays off until it meets §6's tests), destructive garbage collection.
+cache (exact-input reuse stays off until it meets §6's tests). Garbage collection, deferred at
+Stage 1, is built by reachability (section 18).
 
 ## 2. The options, and the decision
 
@@ -74,7 +75,7 @@ generated schema under `schemas/`.
 | `mantra.project-refs/v1alpha1` | `refs.json` | `generation`, `refs: name → {kind, id}`; replaced whole under compare-and-swap |
 | `mantra.model-revision/v1alpha1` | `manifests/revisions/` | `model {digest, model_id, semantic_hash, package_hash, schema_version}`, `derivation` (§5), `capture`, `recorded_at`, `agent`, `note?` |
 | `mantra.data-artifact/v1alpha1` | `manifests/data/` | `kind` (`source_csv`, `binding_profile`, `binding_report`, `canonical_events`), `payload` digest, `events? {schema_version, record_count, subject_count, semantic_fingerprint}`, `derived_from? {source, binding, report}` |
-| `mantra.data-view/v1alpha1` | `manifests/views/` | `source` (a canonical events artifact), `selection` (`whole` in this version; subsets, exclusions and bootstrap multiplicities are later contracts with their own resolution rule), `effective {digest, record_count, subject_count}` |
+| `mantra.data-view/v1alpha1` | `manifests/views/` | `source` (a canonical events artifact), `selection` (`whole`, or `select` with ordered operations: `keep_subjects`, `drop_subjects`, `exclude_records`, `resample`; section 17), `effective {digest, record_count, subject_count}` |
 | `mantra.analysis/v1alpha1` | `manifests/analyses/` | `command`, `model` (revision id), `data` (view id), `requests: role → {digest, schema_version}`, `runtime_policy` digest, resolved `arguments`, `fingerprint` (§6), `engine_version` |
 | `mantra.attempt/v1alpha1` | `manifests/attempts/` | `analysis_id`, `fingerprint`, `job? {job_id, jobs_root}`, `execution {state, started_at, ended_at, exit}`, `environment`, `runtime {num_threads, lanes}`, `scientific_status?`, `warnings_count`, `failures_count`, `run_id?`, `reused_from?` |
 | `mantra.run-record/v1alpha1` | `manifests/runs/` | §7 |
@@ -169,19 +170,21 @@ Order: objects, then the manifests that name them, then refs. Manifests are cont
 two writers producing the same manifest compare bytes and discard; readers take no lock; the lock
 guards only the refs swap, where a writer that read generation `n` may write `n + 1` and is
 refused otherwise. Verification resolves every digest a manifest names and reports each payload
-as one of five states, never merged: **missing**, **altered** (bytes do not match), **inaccessible**
+as one of six states, never merged: **missing**, **altered** (bytes do not match), **inaccessible**
 (cannot be read here), **withheld** (deliberately not exported), **external** (kept at a declared
-locator outside the project, not read here; Stage 2). A standalone bundle never reaches
+locator outside the project, not read here; Stage 2), **derivable** (not kept, by design: a filtered
+view's dataset, derived from its present source; section 17). A standalone bundle never reaches
 a project's store through an undeclared path.
 
 Retention: manifests, reachable objects and the metadata of failed, cancelled and lost attempts
-are durable; `jobs/` directories after registration and `index/` are evictable. Collection is by
-reachability from refs, attempts and active job leases, has a dry run, keeps a payload another
-reference still needs, and is not built in Stage 1.
+are durable; `jobs/` directories after registration, `index/` and `cache/derived/` are evictable. Collection is by
+reachability from refs, comparisons, decisions and active job leases, has a dry run, keeps a
+payload another reference still needs, and records what it removed as a seventh payload state,
+**collected** (section 18).
 
 ## 9. The copyable step directory
 
-An external project manager (Scinteco's improve, Pirana, a plain recursive copy) duplicates a
+An external project manager, or a plain recursive copy, duplicates a
 small subtree and the copy becomes new work in the same project without copying the project, its
 history or the trial data:
 
@@ -207,8 +210,7 @@ At submission the local model bytes are hashed: equal to the origin's, the revis
 different, a new revision `transformed_from` the origin with `capture: unknown` is recorded; a
 fresh attempt id is allocated every time, and a receipt goes to `output/`. A copy is not an
 event: no copy time, recipe or scientific revision is invented because a directory moved.
-Verification against an identified improve or Pirana installation is pending; the generic copy
-harness is `crates/mantra-cli/tests/project_cli.rs`
+The copy harness is `crates/mantra-cli/tests/project_cli.rs`
 (`the_ordinary_copy_harness_siblings_chains_pre_execution_and_unrecorded_edits_and_relocation`).
 
 As built, `runtime-policy.json` is *derived*, never authored: the CLI resolves a command's
@@ -310,7 +312,7 @@ portability and migration (Stage 2).
   policy resolution; `validation/project/fixtures/store/` is a committed project the CLI, R and
   the parity matrix open; `bindings/r/tests/testthat/test-project.R` reopens a CLI-built project
   in R and the reverse.
-- **Not built**: garbage collection, the index, Windows (issue #292), exact-input reuse, Stage 2 (comparisons, decisions, export, archive;
+- **Not built**: garbage collection (since built, section 18), the index, Windows (issue #292), exact-input reuse, Stage 2 (comparisons, decisions, export, archive;
   issue #290). The analysis's `arguments` are the flags as given, and `engine_version` pins
   the defaults they resolve under; resolution to values after defaults is not performed.
 
@@ -382,8 +384,8 @@ portability and migration (Stage 2).
 - **Not built**: exclusions and criteria from `mantra ui` (the CLI takes them); comparisons of
   occasion, group or mixture fits beyond what their `fit_estimates` parse as (a `FitResult`);
   a declared interval from a covariance alone (no report declares one, and none is made up); the
-  index, garbage collection, exact-input reuse, the storage benchmark (issue #291), Windows
-  (issue #292).
+  index, garbage collection (since built, section 18), exact-input reuse, the storage benchmark
+  (issue #291, since built), Windows (issue #292).
 
 ## 15. The worked example and what it added (issue #274, the last Stage 2 item)
 
@@ -391,8 +393,8 @@ portability and migration (Stage 2).
 driving eight and a fresh R process the seventh, in `just validation`. Walking them against the
 Stage 2 commands left gaps; this is what was built for them.
 
-- **Transformation** (`crates/mantra-project/src/transform.rs`, `authoring.rs`; `mantra project
-  transform REV --op ...`): a closed vocabulary applied to a complete package, `set_initial`,
+- **Transformation** (`crates/mantra-authoring`, re-exported by `crates/mantra-project/src/transform.rs`,
+  `authoring.rs`; `mantra project transform REV --op ...`): a closed vocabulary applied to a complete package, `set_initial`,
   `set_covariance`, `add_peripheral` (a one-compartment component becomes the one-peripheral
   `mammillary_linear` with the same central disposition and dose handling), `set_residual_error`
   (the five built-in normal kinds; a residual parameter no likelihood reads is removed) and
@@ -400,8 +402,13 @@ Stage 2 commands left gaps; this is what was built for them.
   any RFC 6902 patch recorded under its own name. The output is loaded and compiled before anything
   is written; a refused or no-op transformation writes nothing. The revision is `transformed_from`
   its source, capture `recorded`, with the operations and a structural diff (paths name array
-  members by `id`; a list of strings is read as a set). Opening it never replays them. Issue #189's
-  model authoring is to call `transform::apply_operations` rather than grow its own.
+  members by `id`; a list of strings is read as a set). Opening it never replays them. The same
+  vocabulary, with the authoring operations issue #59 added (`add_parameter`, `add_random_effect`,
+  `add_individual`, `set_expression`, `set_component`, `add_endpoint`, `rename`, ...), is what
+  `mantra model` applies to a file: `mantra_authoring::apply_operations` under `Gate::Compile`
+  here and `Gate::Load` there (`docs/model-authoring.md`), so a file edit's operations replay as a
+  revision through `project transform`. Issue #189's model authoring calls the same function
+  rather than growing its own.
 - **Composition** (`authoring::compose_models`; `mantra project compose DOC --child NS=REV`): the
   flattener of `mantra compose` over the children's revisions, named by revision so no semantic
   hash is looked up; the flattened package is `composed_from` every child, each with its structural
@@ -488,12 +495,133 @@ section 10. This section records what holds it and what it costs.
   never filesystem clones. `register_data_file` streams every representation except the
   canonical events, whose summary needs the parsed document. `publish_run` neither clones its
   builder nor hashes the events a second time. The page has the memory before and after.
-- **Vendor verification: pending.** No identified installation of Scinteco's improve or
-  Certara's Pirana was available, so no launch or copy profile has been verified against either.
-  Pirana's NONMEM duplicate feature shows the duplicate-and-edit interaction, not a MANTRA
-  adapter. Claiming a verified integration would require these, against a named version and
-  configuration: the manager's copy action reproduces a step's `source/` and nothing of the
-  store; its launcher runs `source/run` or `mantra project submit --step` with the step's
-  resolver satisfied; the receipt in `output/` is what the manager shows as the step's result;
-  and its launcher passes its own ids, which are then kept on the receipt and the attempt. Until then, only the generic
-  contract above is claimed.
+
+## 17. Data views beyond the whole document (issue #274)
+
+A view is a source canonical events artifact plus a selection, resolved to an exact effective
+dataset. `whole` is the document itself. `select` is a list of operations applied in order by one
+rule, `mantra_project::views::resolve`:
+
+- `keep_subjects {subjects}` and `drop_subjects {subjects, reason}` restrict the analysis
+  population. Every named subject must exist, and the remaining subjects keep all their records in
+  source order.
+- `exclude_records {records: [{subject, source_row, reason}]}` turns the observation at that source
+  row into `excluded_observation {value, reason}`. The record count is unchanged and the value is
+  kept. A row holds several records (its series value, its covariate value and its observation),
+  and the target is the row's one observation-class record. A row with no observation, or whose
+  observation is censored, missing, aggregate or already excluded, is refused by name, so a BLQ or
+  missing record keeps its state.
+- `resample {seed, draws: [{source_subject, subject}]}` is a subject-level resample with explicit
+  multiplicity. Each draw copies its source subject's records, covariate values included, under a
+  synthetic id, in draw order. The seed records how the draws were made; resolution reads only the
+  draws. `project add-view --bootstrap-seed S` writes them with SplitMix64: index
+  `(x * n) >> 64` over the sorted subjects, id `boot-<seed>-<k>-<source>`.
+
+Every operation must change the dataset, so no operation is a no-op. The result must compile as a
+canonical document: each subject keeps one value per declared covariate, and records at a shared
+time keep their explicit orders. It is written as `bind-data` writes a document. A view built from
+another view (`add-view --from VIEW`) carries the base's operations followed by its own, over the
+same source. Its id follows its content, so two selections are two views, and the same selection
+recorded twice is one.
+
+**Derived, not stored.** A filtered view pins `effective {digest, record_count, subject_count}`
+by resolving once, and publishes no bytes. Its dataset's payload state is `derivable` while its
+source is present. `Store::payload_path` returns the object, or derives the dataset into
+`cache/derived/<hex>`, checks the digest, and refuses a source that no longer resolves to it. A
+cache entry whose bytes do not match is derived again, never served. Every reader of events
+bytes goes through it: submission, materialization, comparison and the TUI. `publish_run` stores
+no events object for a derivable digest, so a run over a bootstrap replicate adds `R`, not a copy
+of the data, and its record still names the pinned digest. An archive ships the source and
+declares the dataset `derivable`. If the source is withheld or external, the view's operations are
+listed as unavailable. `project verify` checks that a view's source exists and that a whole view
+is its source's payload; `project verify --rederive` re-resolves every filtered view and holds it
+to its pin. Resolution is deterministic for one engine version. A serializer change would show as
+a digest that no longer resolves, never as a silent difference.
+
+**Evidence.** `crates/mantra-project/tests/views.rs` holds the issue's "Data views" row:
+- an exclusion keeps every record and changes only its targets;
+- BLQ, missing and dose rows are refused;
+- a restriction keeps each subject whole with its covariate;
+- a bootstrap keeps multiplicity, synthetic ids, covariates and draw order, and composes with an
+  exclusion;
+- changed semantics never share an identity;
+- the derivation, cache, rederivation and damaged-source cases;
+- a run over a filtered view stores no events object, materializes and travels in an archive.
+
+`crates/mantra-cli/tests/project_views.rs` submits a fit on a bootstrap view through the binary,
+evicts the cache, materializes, and shows that a comparison across two cuts fails its data-cut
+check and is kept out of one ranking. The committed store has one filtered view, `trial-excluded`
+(`validation/project/fixtures/view_filtered.json`).
+
+## 18. Garbage collection (issue #274)
+
+`mantra project gc --project P [--apply] [--evict-jobs]` (`crates/mantra-project/src/gc.rs`,
+`mantra.project-gc/v1alpha1`) is a dry run unless `--apply`. It removes no manifest. It also
+removes no payload that a revision (its model and derivation objects), a data artifact, a whole
+view or an analysis (its policy and requests) names. Inputs are never collected, so a step copied
+anywhere still resolves.
+
+**Roots.** A run is retained when any of these reaches it, and the report lists, for each retained
+run, every root that reached it:
+- a ref. An attempt or run name reaches that run; names are the pins, moved with
+  `project set-ref` and `project remove-ref` under the generation compare-and-swap.
+- every comparison: its reference and candidates.
+- every decision: its candidates.
+- a revision `initialized_from` the run's attempt.
+- the attempt named by the origin of one of the project's own steps.
+- **a lease**: a run that no attempt records, or whose attempt is `unknown`. Such a run is in
+  flight, awaiting registration, or ingested without an attempt. This needs no scan of any jobs
+  root, so a job under the user's jobs root is covered too.
+
+**Collectable.**
+- the payloads named only by unreached runs (their outputs), each removed after its marker
+  `objects/collected/<hex>.json {digest, runs, recorded_at}` is written;
+- objects no manifest names;
+- `objects/tmp/` and the `.*.tmp` files of interrupted atomic writes under `manifests/` and the
+  marker directories;
+- `cache/derived/` and `index/`;
+- with `--evict-jobs`, the `jobs/<id>/` directory of an attempt registered as ended. A job without
+  such an attempt is a lease and is never touched.
+
+An output of unreached runs that is not present as stored (altered, inaccessible) is kept and
+listed as `kept_outputs`, so its damage is still reported.
+
+**Collected, not missing.** `PayloadState::Collected {recorded_at, runs}` is the seventh state.
+`project verify` counts it as `payloads_collected` and stays valid: the removal is the project's
+own recorded decision, unlike a withheld payload, which marks a partial copy. Materialization
+refuses by the word. An archive declares the payload `collected` (`PayloadDisposition::Collected`)
+and lists the run's materialization as unavailable; its import keeps the marker. Publishing the
+same bytes again removes the marker and the state is `present`.
+
+**No race.** A collection takes `gc.lock` exclusively with a non-blocking try. While any
+publication holds it shared, the collection is refused by name (`StoreError::Locked`), and it plans
+again under the lock, so nothing published since a dry run is removed.
+`Store::publication_guard` holds the lock shared, blocking while a collection runs. Every object
+install, manifest and marker write takes it. So does each sequence that finds an object present
+and then writes the manifest naming it, or reads objects it copies: registering models, data and
+analyses, `publish_run`, `ingest_bundle`, compositions and imports, transfers, comparisons,
+materialization, export and import. `Store::init` creates the empty lock file, so holding it in a
+committed store writes nothing. A comparison computed before a collection removed a candidate's
+output is refused when recorded, because once recorded it is a root.
+
+**Evidence.** `crates/mantra-project/tests/gc.rs` holds the retention and crash/concurrency rows
+on copies of the committed store, with one unnamed attempt ingested:
+- a dry run leaves the tree byte-identical;
+- an applied collection keeps every manifest, the refs and every input, and reports `collected`
+  (verification valid, nothing missing);
+- the unreached run refuses to materialize and every retained one materializes;
+- leases (no attempt, `unknown` attempt) are kept;
+- a name keeps a run and removing it releases it;
+- leftovers, caches and job directories are removed, the last only on request;
+- a damaged output is kept;
+- a held guard refuses a collection and a held collection lock makes a writer wait;
+- a registrar racing fifty collections loses no leased or retained payload;
+- re-publication restores `present`;
+- an archive round-trips the marker;
+- a stale comparison is refused.
+
+A mutation that stops keeping an analysis's policy, or that drops the install's guard, fails these
+tests. `crates/mantra-cli/tests/project_gc.rs` runs the same path through the binary, and
+`bindings/r/tests/testthat/test-project.R` through R.
+`validation/project/fixtures/project_gc.json` is the dry run over the committed store: every run
+retained, each with its roots.

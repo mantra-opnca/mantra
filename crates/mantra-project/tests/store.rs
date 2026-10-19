@@ -902,3 +902,754 @@ fn a_data_file_registers_the_artifact_its_bytes_register() {
     assert!(canonical.events.is_some());
     let _ = fs::remove_dir_all(&dir);
 }
+
+fn step_analysis() -> StepAnalysis {
+    StepAnalysis {
+        schema_version: STEP_ANALYSIS_SCHEMA.into(),
+        command: "fit".into(),
+        arguments: vec!["--max-iterations".into(), "2".into()],
+        requests: BTreeMap::new(),
+    }
+}
+
+#[test]
+fn a_step_outside_the_project_is_located_relatively_or_by_a_variable_and_never_by_configuration() {
+    let dir = scratch("step-locators");
+    let (store, revision, view, _) = populated(&dir);
+    let parent = scratch("step-locators-parent");
+    let new_step = |name: &str, parent: Option<PathBuf>, resolver: Option<Resolver>| NewStep {
+        name: name.into(),
+        revision: &revision,
+        view: &view,
+        analysis: step_analysis(),
+        request_bytes: BTreeMap::new(),
+        runtime_policy: default_policy(),
+        external: None,
+        parent,
+        resolver,
+    };
+    let descriptor_of = |step_dir: &Path| -> StepDescriptor {
+        mantra_project::register::read_json_file(&step_dir.join("source/step.json")).unwrap()
+    };
+    let env = |_: &str| None;
+
+    // In an external manager's folder: the locator climbs out of it and down into the project,
+    // and the copy resolves from where it sits.
+    let external = create_step(&store, &new_step("ext-001", Some(parent.clone()), None)).unwrap();
+    assert_eq!(external, parent.join("ext-001"));
+    let Resolver::Relative { path } = descriptor_of(&external).resolver else {
+        panic!("{:?}", descriptor_of(&external).resolver);
+    };
+    assert!(path.starts_with("../../"), "{path}");
+    assert!(
+        path.ends_with(dir.file_name().unwrap().to_str().unwrap()),
+        "{path}"
+    );
+    let resolved = resolve_step(&external.join("source"), None, &env).unwrap();
+    assert_eq!(
+        resolved.store.project().project_id,
+        store.project().project_id
+    );
+    // Moved to another depth, the climb lands somewhere else, and the step is a stray copy.
+    let stray = scratch("step-locators-stray");
+    copy_dir(&external, &stray.join("deeper/ext-001"));
+    let error = resolve_step(&stray.join("deeper/ext-001/source"), None, &env).unwrap_err();
+    assert!(matches!(error, StepResolveError::Missing(_)), "{error}");
+
+    // An env resolver is written as asked and read back from the variable.
+    let by_variable = create_step(
+        &store,
+        &new_step(
+            "env-001",
+            Some(parent.clone()),
+            Some(Resolver::Env {
+                var: "MANTRA_STORE_TEST_PROJECT".into(),
+            }),
+        ),
+    )
+    .unwrap();
+    assert_eq!(
+        descriptor_of(&by_variable).resolver,
+        Resolver::Env {
+            var: "MANTRA_STORE_TEST_PROJECT".into()
+        }
+    );
+    let root_text = dir.display().to_string();
+    let set = |name: &str| (name == "MANTRA_STORE_TEST_PROJECT").then(|| root_text.clone());
+    assert!(resolve_step(&by_variable.join("source"), None, &set).is_ok());
+    let error = resolve_step(&by_variable.join("source"), None, &env).unwrap_err();
+    assert!(error.to_string().contains("(unset)"), "{error}");
+
+    // A configured resolver is refused at creation: nothing reads one yet.
+    let error = create_step(
+        &store,
+        &new_step(
+            "cfg-001",
+            Some(parent.clone()),
+            Some(Resolver::Configured {
+                name: "cluster".into(),
+            }),
+        ),
+    )
+    .unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .contains("a configured resolver is read by no version yet"),
+        "{error}"
+    );
+    assert!(!parent.join("cfg-001").exists(), "nothing was written");
+
+    // A directory that already exists is a copy's business, not new-step's.
+    let error = create_step(&store, &new_step("ext-001", Some(parent.clone()), None)).unwrap_err();
+    assert!(error.to_string().contains("exists"), "{error}");
+    assert!(error.to_string().contains("ext-001"), "{error}");
+    // A parent that is a file cannot hold a step.
+    let file = parent.join("not-a-folder");
+    fs::write(&file, b"").unwrap();
+    let error = create_step(&store, &new_step("in-file", Some(file.clone()), None)).unwrap_err();
+    assert!(matches!(error, StoreError::Io { .. }), "{error}");
+    assert!(
+        error.to_string().contains("in-file"),
+        "the refused path is named: {error}"
+    );
+    for d in [&dir, &parent, &stray] {
+        let _ = fs::remove_dir_all(d);
+    }
+}
+
+#[test]
+fn a_submission_refuses_an_edited_model_that_does_not_load_and_a_policy_that_is_not_json() {
+    let dir = scratch("submit-refusals");
+    let (store, revision, view, _) = populated(&dir);
+    let step_dir = create_step(
+        &store,
+        &NewStep {
+            name: "step-001".into(),
+            revision: &revision,
+            view: &view,
+            analysis: step_analysis(),
+            request_bytes: BTreeMap::new(),
+            runtime_policy: default_policy(),
+            external: None,
+            parent: None,
+            resolver: None,
+        },
+    )
+    .unwrap();
+    let source = step_dir.join("source");
+    let env = |_: &str| None;
+    let resolved = resolve_step(&source, None, &env).unwrap();
+    let revisions_before = store.list_ids(layout::REVISIONS_DIR).unwrap().len();
+
+    // Edited bytes that are no model package: the new revision is refused by the loader, and
+    // no revision is recorded for them.
+    let original = fs::read(source.join("model.json")).unwrap();
+    fs::write(
+        source.join("model.json"),
+        b"{\"schema_version\": \"nope\"}\n",
+    )
+    .unwrap();
+    let error = prepare_submission(&resolved, &default_policy(), "0.1.0", &recorder()).unwrap_err();
+    assert!(error.to_string().contains("model package"), "{error}");
+    assert_eq!(
+        store.list_ids(layout::REVISIONS_DIR).unwrap().len(),
+        revisions_before
+    );
+    fs::write(source.join("model.json"), &original).unwrap();
+    assert!(prepare_submission(&resolved, &default_policy(), "0.1.0", &recorder()).is_ok());
+
+    // A policy that is not JSON is refused by name on either side, never compared as equal
+    // because neither parses.
+    let error = prepare_submission(&resolved, b"not json\n", "0.1.0", &recorder()).unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .contains("the resolved runtime policy is not JSON"),
+        "{error}"
+    );
+    fs::write(source.join("runtime-policy.json"), b"not json\n").unwrap();
+    let error = prepare_submission(&resolved, b"not json\n", "0.1.0", &recorder()).unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .contains("runtime-policy.json is not JSON"),
+        "{error}"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_receipt_is_written_beside_the_step_and_refused_where_its_output_cannot_be() {
+    let dir = scratch("receipt");
+    let (store, revision, view, _) = populated(&dir);
+    let step_dir = create_step(
+        &store,
+        &NewStep {
+            name: "step-001".into(),
+            revision: &revision,
+            view: &view,
+            analysis: step_analysis(),
+            request_bytes: BTreeMap::new(),
+            runtime_policy: default_policy(),
+            external: None,
+            parent: None,
+            resolver: None,
+        },
+    )
+    .unwrap();
+    let env = |_: &str| None;
+    let resolved = resolve_step(&step_dir.join("source"), None, &env).unwrap();
+    let receipt = StepReceipt {
+        schema_version: STEP_RECEIPT_SCHEMA.into(),
+        project_id: store.project().project_id.clone(),
+        attempt_id: "fit-20261018-090000-0001".into(),
+        analysis_id: "an-".to_string() + &"0".repeat(64),
+        revision_id: revision.revision_id.clone(),
+        disposition: StepInputDisposition::ReusedOrigin,
+        submitted_at: "2026-10-18T09:00:00Z".into(),
+        job_dir: dir
+            .join("jobs/fit-20261018-090000-0001")
+            .display()
+            .to_string(),
+        external: None,
+    };
+    let output = step_dir.join("output");
+    // The output directory is a file: it cannot be made.
+    fs::remove_dir_all(&output).unwrap();
+    fs::write(&output, b"").unwrap();
+    let error = write_receipt(&resolved, &receipt).unwrap_err();
+    assert!(matches!(error, StoreError::Io { .. }), "{error}");
+    assert!(error.to_string().contains("output"), "{error}");
+    // The receipt's own path is a directory: it cannot be written over.
+    fs::remove_file(&output).unwrap();
+    fs::create_dir_all(output.join("receipt-fit-20261018-090000-0001.json/held")).unwrap();
+    let error = write_receipt(&resolved, &receipt).unwrap_err();
+    assert!(matches!(error, StoreError::Io { .. }), "{error}");
+    assert!(
+        error
+            .to_string()
+            .contains("receipt-fit-20261018-090000-0001.json"),
+        "{error}"
+    );
+    // Cleared, the receipt lands in output/, outside the copy boundary.
+    fs::remove_dir_all(output.join("receipt-fit-20261018-090000-0001.json")).unwrap();
+    let path = write_receipt(&resolved, &receipt).unwrap();
+    assert_eq!(path, output.join("receipt-fit-20261018-090000-0001.json"));
+    let read: StepReceipt = mantra_project::register::read_json_file(&path).unwrap();
+    assert_eq!(read, receipt);
+    assert!(!step_dir
+        .join("source")
+        .join("receipt-fit-20261018-090000-0001.json")
+        .exists());
+    let _ = fs::remove_dir_all(&dir);
+}
+
+// ---- rare branches of the store: refusals, interrupted writes, verification findings ------
+
+/// A copy of the committed store (`validation/project/fixtures/store`) under a scratch root.
+fn committed_copy(label: &str) -> (PathBuf, Store) {
+    let dir = scratch(label).join("store");
+    copy_dir(&root().join(mantra_project::fixtures::STORE_FIXTURE), &dir);
+    let store = Store::open(&dir).unwrap();
+    (dir, store)
+}
+
+#[test]
+fn a_ref_of_every_kind_is_checked_against_its_own_directory() {
+    let (_dir, store) = committed_copy("ref-kinds");
+    let data_id = store.list_ids(layout::DATA_DIR).unwrap()[0].clone();
+    let correction_id = store.list_ids(layout::CORRECTIONS_DIR).unwrap()[0].clone();
+    let revision_id = store.resolve("base").unwrap();
+    let view_id = store.resolve("trial").unwrap();
+    // A data ref and a correction ref name manifests that are there: accepted and resolved.
+    store
+        .set_ref(
+            "events",
+            RefTarget {
+                kind: RefKind::Data,
+                id: data_id.clone(),
+            },
+        )
+        .unwrap();
+    store
+        .set_ref(
+            "fix",
+            RefTarget {
+                kind: RefKind::Correction,
+                id: correction_id.clone(),
+            },
+        )
+        .unwrap();
+    assert_eq!(store.resolve("events").unwrap(), data_id);
+    assert_eq!(store.resolve("fix").unwrap(), correction_id);
+    // The same kinds pointed at an id that exists only in another directory are refused: the
+    // target is looked for where its kind lives, not anywhere in the project.
+    for (kind, id) in [
+        (RefKind::Data, revision_id.clone()),
+        (RefKind::Correction, view_id.clone()),
+    ] {
+        let error = store
+            .set_ref(
+                "wrong",
+                RefTarget {
+                    kind,
+                    id: id.clone(),
+                },
+            )
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("is not in the project"), "{error}");
+        assert!(error.contains(&id), "{error}");
+    }
+    assert!(store.resolve("wrong").is_err());
+    assert!(store.verify().unwrap().dangling_refs.is_empty());
+}
+
+#[cfg(unix)]
+#[test]
+fn an_object_that_cannot_be_installed_is_an_error_naming_it_and_leaves_no_temporary_file() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = scratch("install-failure");
+    let store = init(&dir.join("project"));
+    let tmp = dir.join("project").join(layout::OBJECTS_TMP_DIR);
+    let leftovers = || -> Vec<PathBuf> {
+        fs::read_dir(&tmp)
+            .map(|d| d.flatten().map(|e| e.path()).collect())
+            .unwrap_or_default()
+    };
+
+    // The object's prefix directory cannot be created: a file stands where it must go.
+    let blocked = b"an object whose prefix directory is a file".to_vec();
+    let blocked_digest = Digest::of_bytes(&blocked);
+    let prefix = store.object_path(&blocked_digest);
+    let prefix = prefix.parent().unwrap();
+    fs::write(prefix, b"in the way").unwrap();
+    let error = store.publish_object(&blocked).unwrap_err();
+    assert!(matches!(error, StoreError::Io { .. }), "{error}");
+    assert!(
+        error
+            .to_string()
+            .contains(&store.object_path(&blocked_digest).display().to_string()),
+        "{error}"
+    );
+    // The state says what stands in the way, by the system's own words.
+    assert!(
+        matches!(
+            store.payload_state(&blocked_digest),
+            PayloadState::Inaccessible { .. }
+        ),
+        "{:?}",
+        store.payload_state(&blocked_digest)
+    );
+    assert!(leftovers().is_empty(), "{:?}", leftovers());
+    fs::remove_file(prefix).unwrap();
+    assert_eq!(store.payload_state(&blocked_digest), PayloadState::Missing);
+
+    // The prefix directory exists but the rename into it is refused.
+    let refused = b"an object whose prefix directory is read-only".to_vec();
+    let refused_digest = Digest::of_bytes(&refused);
+    let prefix = store.object_path(&refused_digest);
+    let prefix = prefix.parent().unwrap();
+    fs::create_dir_all(prefix).unwrap();
+    fs::set_permissions(prefix, fs::Permissions::from_mode(0o555)).unwrap();
+    let error = store.publish_object(&refused).unwrap_err();
+    assert!(matches!(error, StoreError::Io { .. }), "{error}");
+    assert_eq!(store.payload_state(&refused_digest), PayloadState::Missing);
+    assert!(leftovers().is_empty(), "{:?}", leftovers());
+    fs::set_permissions(prefix, fs::Permissions::from_mode(0o755)).unwrap();
+    assert_eq!(store.publish_object(&refused).unwrap(), refused_digest);
+    assert_eq!(store.payload_state(&refused_digest), PayloadState::Present);
+
+    // A file published under a digest the caller computed, which cannot be opened: the error
+    // is the file's, not a claim that it was altered.
+    let claimed = Digest::of_bytes(b"a file that is not there");
+    let error = store
+        .publish_file(&dir.join("not-there.bin"), Some(&claimed))
+        .unwrap_err();
+    assert!(matches!(error, StoreError::Io { .. }), "{error}");
+    assert!(!error.to_string().contains("altered"), "{error}");
+    assert_eq!(store.payload_state(&claimed), PayloadState::Missing);
+    assert!(leftovers().is_empty(), "{:?}", leftovers());
+
+    // A copy whose target directory cannot be made: a file stands where it must go.
+    fs::write(dir.join("file"), b"not a directory").unwrap();
+    let error = store
+        .copy_object_to(&refused_digest, &dir.join("file/out.bin"))
+        .unwrap_err();
+    assert!(matches!(error, StoreError::Io { .. }), "{error}");
+    assert!(
+        error
+            .to_string()
+            .contains(&dir.join("file").display().to_string()),
+        "{error}"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_collected_marker_that_cannot_be_removed_fails_the_publication_by_name() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = scratch("marker-stuck");
+    let store = init(&dir.join("project"));
+    let bytes = b"bytes a collection removed".to_vec();
+    let digest = Digest::of_bytes(&bytes);
+    let collected = dir.join("project").join(layout::COLLECTED_DIR);
+    fs::create_dir_all(&collected).unwrap();
+    mantra_jobs::write_json_atomically(
+        &collected.join(format!("{}.json", digest.hex)),
+        &CollectedMarker {
+            digest: digest.clone(),
+            runs: vec!["run-x".into()],
+            recorded_at: "2026-10-18T09:00:00Z".into(),
+        },
+    )
+    .unwrap();
+    assert!(matches!(
+        store.payload_state(&digest),
+        PayloadState::Collected { .. }
+    ));
+    fs::set_permissions(&collected, fs::Permissions::from_mode(0o555)).unwrap();
+    // The marker cannot go: the publication reports it rather than leaving a present object
+    // beside a marker that says it was collected.
+    let error = store.publish_object(&bytes).unwrap_err();
+    assert!(matches!(error, StoreError::Io { .. }), "{error}");
+    assert!(
+        error
+            .to_string()
+            .contains(&store.object_path(&digest).display().to_string()),
+        "{error}"
+    );
+    fs::set_permissions(&collected, fs::Permissions::from_mode(0o755)).unwrap();
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_derived_dataset_that_cannot_be_cached_is_an_error_naming_the_cache() {
+    use std::os::unix::fs::PermissionsExt;
+    let (dir, store) = committed_copy("cache-readonly");
+    let excluded = store
+        .view(&store.resolve("trial-excluded").unwrap())
+        .unwrap();
+    let cache = dir.join(layout::DERIVED_CACHE_DIR);
+    fs::create_dir_all(&cache).unwrap();
+    fs::set_permissions(&cache, fs::Permissions::from_mode(0o555)).unwrap();
+    let error = store.payload_path(&excluded.effective.digest).unwrap_err();
+    assert!(matches!(error, StoreError::Io { .. }), "{error}");
+    assert!(
+        error.to_string().contains(layout::DERIVED_CACHE_DIR),
+        "{error}"
+    );
+    assert!(
+        fs::read_dir(&cache).unwrap().next().is_none(),
+        "nothing was left in the cache"
+    );
+    fs::set_permissions(&cache, fs::Permissions::from_mode(0o755)).unwrap();
+    let derived = store.payload_path(&excluded.effective.digest).unwrap();
+    assert_eq!(
+        Digest::of_bytes(&fs::read(&derived).unwrap()),
+        excluded.effective.digest
+    );
+}
+
+#[test]
+fn a_manifest_that_cannot_be_serialized_is_not_written() {
+    let dir = scratch("unserializable");
+    let store = init(&dir);
+    // serde_json refuses a map whose keys are not strings.
+    let value: BTreeMap<(u8, u8), u8> = BTreeMap::from([((1, 2), 3)]);
+    let path = dir.join(layout::manifest_path(layout::REVISIONS_DIR, "rev:bad"));
+    let error = store
+        .write_manifest(layout::REVISIONS_DIR, "rev:bad", &value)
+        .unwrap_err();
+    assert!(
+        matches!(&error, StoreError::Parse { path: p, .. } if *p == path),
+        "{error}"
+    );
+    assert!(!path.exists());
+    let error = store
+        .replace_manifest(layout::REVISIONS_DIR, "rev:bad", &value)
+        .unwrap_err();
+    assert!(
+        matches!(&error, StoreError::Parse { path: p, .. } if *p == path),
+        "{error}"
+    );
+    assert!(!path.exists());
+    assert!(store.list_ids(layout::REVISIONS_DIR).unwrap().is_empty());
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn listing_a_manifest_directory_that_is_a_file_is_an_error_not_an_empty_listing() {
+    let dir = scratch("list-file");
+    let store = init(&dir);
+    let error = store.list_ids(layout::PROJECT_FILE).unwrap_err();
+    assert!(matches!(error, StoreError::Io { .. }), "{error}");
+    assert!(error.to_string().contains(layout::PROJECT_FILE), "{error}");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_comparison_whose_candidate_has_no_run_is_recorded_with_that_standing() {
+    let dir = scratch("runless-candidate");
+    let (store, _, _, analysis) = populated(&dir);
+    let golden = ingest_bundle(
+        &store,
+        &root().join(GOLDEN_BUNDLE),
+        &JobId::parse("import-20261018-090000-0001").unwrap(),
+        &recorder(),
+    )
+    .unwrap();
+    // An attempt that ended without writing a result: nothing to compare, no run to check.
+    let failed = Attempt {
+        schema_version: ATTEMPT_SCHEMA.into(),
+        attempt_id: "fit-20261018-090000-0002".into(),
+        analysis_id: analysis.analysis_id.clone(),
+        fingerprint: analysis.fingerprint.clone(),
+        job: None,
+        execution: ExecutionRecord {
+            state: JobState::Completed,
+            started_at: Some("2026-10-18T09:00:00Z".into()),
+            ended_at: Some("2026-10-18T09:01:00Z".into()),
+            exit: None,
+        },
+        environment: golden.run.environment.clone(),
+        runtime: RuntimeRecord::default(),
+        scientific_status: None,
+        warnings_count: 0,
+        failures_count: 0,
+        run_id: None,
+        reused_from: None,
+        failure: None,
+        external: None,
+    };
+    store.record_attempt(&failed).unwrap();
+    let comparison = compare(
+        &store,
+        &golden.attempt.attempt_id,
+        std::slice::from_ref(&failed.attempt_id),
+        None,
+        &recorder(),
+    )
+    .unwrap();
+    assert!(matches!(
+        &comparison.candidate(&failed.attempt_id).unwrap().standing,
+        comparison::Standing::Indeterminate { reason } if reason == "no result was recorded"
+    ));
+    // The candidate has no run whose outputs a collection could have taken: nothing to check.
+    assert_eq!(
+        store.record_comparison(&comparison).unwrap(),
+        ManifestWrite::Written
+    );
+    assert_eq!(
+        store.comparison(&comparison.comparison_id).unwrap(),
+        comparison
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_correction_naming_a_view_the_project_lacks_is_refused_and_found_by_verify() {
+    let (_dir, store) = committed_copy("correction-view");
+    let absent = format!("view:{}", "0".repeat(64));
+    let correction = DataCorrection {
+        schema_version: DATA_CORRECTION_SCHEMA.into(),
+        correction_id: String::new(),
+        supersedes: store.resolve("trial").unwrap(),
+        by: absent.clone(),
+        reason: "the corrected view was never registered".into(),
+        recorded_at: "2026-10-18T09:00:00Z".into(),
+        agent: recorder().agent,
+    }
+    .with_id()
+    .unwrap();
+    let error = store.record_correction(&correction).unwrap_err();
+    assert!(
+        matches!(&error, StoreError::NotFound { kind: "view", id } if *id == absent),
+        "{error}"
+    );
+    assert_eq!(
+        error.to_string(),
+        format!("no view {absent} in the project")
+    );
+    assert!(!store.manifest_exists(layout::CORRECTIONS_DIR, &correction.correction_id));
+    // The same manifest placed by hand: verification names the view it cannot find.
+    store
+        .write_manifest(
+            layout::CORRECTIONS_DIR,
+            &correction.correction_id,
+            &correction,
+        )
+        .unwrap();
+    let verification = store.verify().unwrap();
+    assert!(!verification.valid);
+    let check = verification
+        .manifests
+        .iter()
+        .find(|m| m.id == correction.correction_id)
+        .unwrap();
+    assert_eq!(check.kind, "correction");
+    assert_eq!(
+        check.errors,
+        vec![format!("view {absent} is not in the project")]
+    );
+}
+
+#[test]
+fn verify_names_a_view_without_its_source_a_whole_view_off_its_payload_and_a_stray_file() {
+    let (dir, store) = committed_copy("view-findings");
+    let data_id = store
+        .list_ids(layout::DATA_DIR)
+        .unwrap()
+        .into_iter()
+        .find(|id| store.data(id).unwrap().kind == DataKind::CanonicalEvents)
+        .unwrap();
+    let data = store.data(&data_id).unwrap();
+    let summary = data.events.as_ref().unwrap();
+
+    // A whole view that pins a digest other than its source's payload.
+    let off = DataView {
+        schema_version: DATA_VIEW_SCHEMA.into(),
+        view_id: String::new(),
+        source: data_id.clone(),
+        selection: Selection::Whole,
+        effective: EffectiveData {
+            digest: Digest::of_bytes(b"not the source's payload"),
+            record_count: summary.record_count,
+            subject_count: summary.subject_count,
+        },
+    }
+    .with_id()
+    .unwrap();
+    assert_eq!(store.record_view(&off).unwrap(), ManifestWrite::Written);
+
+    // A view whose source is not in the project: refused by the recorder, and found when it
+    // is placed by hand.
+    let orphan_source = format!("data:{}", "0".repeat(64));
+    let sourceless = DataView {
+        schema_version: DATA_VIEW_SCHEMA.into(),
+        view_id: String::new(),
+        source: orphan_source.clone(),
+        selection: Selection::Whole,
+        effective: EffectiveData {
+            digest: data.payload.clone(),
+            record_count: summary.record_count,
+            subject_count: summary.subject_count,
+        },
+    }
+    .with_id()
+    .unwrap();
+    let error = store.record_view(&sourceless).unwrap_err();
+    assert!(
+        matches!(&error, StoreError::NotFound { kind: "data", id } if *id == orphan_source),
+        "{error}"
+    );
+    store
+        .write_manifest(layout::VIEWS_DIR, &sourceless.view_id, &sourceless)
+        .unwrap();
+
+    // A file in the views directory that is not a manifest of that id form.
+    fs::write(dir.join(layout::VIEWS_DIR).join("stray.json"), b"{").unwrap();
+    assert!(store
+        .list_ids(layout::VIEWS_DIR)
+        .unwrap()
+        .contains(&"stray".to_string()));
+    assert_eq!(
+        store::id_from_file_stem(layout::VIEWS_DIR, "stray"),
+        "stray"
+    );
+
+    for verification in [store.verify().unwrap(), store.verify_rederiving().unwrap()] {
+        assert!(!verification.valid);
+        let errors = |id: &str| -> Vec<String> {
+            verification
+                .manifests
+                .iter()
+                .find(|m| m.kind == "view" && m.id == id)
+                .unwrap_or_else(|| panic!("no check for {id}"))
+                .errors
+                .clone()
+        };
+        assert_eq!(
+            errors(&off.view_id),
+            vec![format!(
+                "a whole view of {data_id} pins {}, not its payload {}",
+                off.effective.digest, data.payload
+            )]
+        );
+        assert_eq!(
+            errors(&sourceless.view_id),
+            vec![format!("source {orphan_source} is not in the project")]
+        );
+        let stray = errors("stray");
+        assert_eq!(stray.len(), 1, "{stray:?}");
+        assert!(stray[0].contains("stray.json"), "{stray:?}");
+        // Every other view still verifies: a finding is the manifest's own.
+        assert!(verification
+            .manifests
+            .iter()
+            .filter(|m| m.kind == "view")
+            .filter(
+                |m| ![off.view_id.as_str(), sourceless.view_id.as_str(), "stray"]
+                    .contains(&m.id.as_str())
+            )
+            .all(|m| m.errors.is_empty()));
+    }
+}
+
+#[test]
+fn a_filtered_view_whose_source_object_is_gone_does_not_rederive() {
+    let (_dir, store) = committed_copy("rederive-missing");
+    let excluded_id = store.resolve("trial-excluded").unwrap();
+    let excluded = store.view(&excluded_id).unwrap();
+    let source = store.data(&excluded.source).unwrap();
+    let object = store.object_path(&source.payload);
+    set_writable(&object, true);
+    fs::remove_file(&object).unwrap();
+    // The ordinary verification parses the view and reports the payload; only the
+    // re-deriving one re-resolves the selection, and says why it cannot.
+    let plain = store.verify().unwrap();
+    assert!(plain
+        .manifests
+        .iter()
+        .find(|m| m.id == excluded_id)
+        .unwrap()
+        .errors
+        .is_empty());
+    // Missing: the source's payload, and with it the dataset derived from it.
+    let missing: std::collections::BTreeSet<&str> = plain
+        .payloads
+        .iter()
+        .filter(|p| p.state == PayloadState::Missing)
+        .map(|p| p.digest.hex.as_str())
+        .collect();
+    assert_eq!(
+        missing,
+        [
+            source.payload.hex.as_str(),
+            excluded.effective.digest.hex.as_str()
+        ]
+        .into_iter()
+        .collect()
+    );
+    let rederived = store.verify_rederiving().unwrap();
+    let check = rederived
+        .manifests
+        .iter()
+        .find(|m| m.id == excluded_id)
+        .unwrap();
+    assert_eq!(check.errors.len(), 1, "{:?}", check.errors);
+    assert!(
+        check.errors[0].starts_with("its selection does not resolve: "),
+        "{:?}",
+        check.errors
+    );
+    assert!(
+        check.errors[0].contains(&format!("payload {} is missing", source.payload)),
+        "{:?}",
+        check.errors
+    );
+    assert!(!rederived.valid);
+}

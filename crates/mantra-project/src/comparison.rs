@@ -573,13 +573,11 @@ fn load(store: &Store, attempt_id: &str) -> StoreResult<Loaded> {
         })?;
         let read = |digest: &crate::identity::Digest, what: &str| match store.payload_state(digest)
         {
-            PayloadState::Present => {
-                store
-                    .read_object(digest)
-                    .map_err(|e| Standing::Indeterminate {
-                        reason: format!("{what}: {e}"),
-                    })
-            }
+            PayloadState::Present | PayloadState::Derivable { .. } => store
+                .read_object(digest)
+                .map_err(|e| Standing::Indeterminate {
+                    reason: format!("{what}: {e}"),
+                }),
             other => Err(Standing::Indeterminate {
                 reason: format!("{what} ({digest}) is {}", other.word()),
             }),
@@ -595,6 +593,21 @@ fn load(store: &Store, attempt_id: &str) -> StoreResult<Loaded> {
             .map_err(|e| Standing::Failed {
                 reason: format!("{} does not parse as a fit result: {e}", estimates.path),
             })?;
+        // A fitted block states its covariance, as the matrix or its factor; a result whose
+        // block states neither (or a ragged one) has no estimate to report for its cells, and
+        // nothing is made up for them.
+        for block in &result.model.random_effects {
+            let n = block.effects.len();
+            let covariance = block_covariance(block);
+            if covariance.len() != n || covariance.iter().any(|row| row.len() != n) {
+                return Err(Standing::Failed {
+                    reason: format!(
+                        "{} declares no {n} x {n} covariance for block {}: neither the matrix nor its Cholesky factor",
+                        estimates.path, block.id.0
+                    ),
+                });
+            }
+        }
         let config = match run.artifacts.iter().find(|a| a.kind == "fit_configuration") {
             Some(entry) => Some(
                 serde_json::from_slice::<FitConfig>(&read(&entry.digest, &entry.path)?).map_err(
@@ -1065,6 +1078,9 @@ pub fn compare(
     note: Option<String>,
     recorder: &Recorder,
 ) -> StoreResult<Comparison> {
+    // Holds off a collection while the candidates' outputs are read; `record_comparison`
+    // refuses a comparison whose outputs were collected after it was computed.
+    let _guard = store.publication_guard()?;
     if candidates.is_empty() {
         return Err(invalid("a comparison names at least one candidate"));
     }

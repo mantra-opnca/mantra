@@ -480,6 +480,12 @@
     "runs": "`cargo test -p mantra-cli --test model_migration` and `-p mantra-model` (including `--test semantic_hash_golden`) in `just check`; no generated reports"
   },
   {
+    "dir": "model_authoring",
+    "evidence": "The `mantra model` command surface (issue #59): four committed fixtures rebuilt from nothing by command (one-compartment oral, a covariate model, a Michaelis-Menten `generic_ode` written as derivative text, a two-endpoint matrix-exponential model), each held to the committed fixture's semantic hash; `show` of the rebuilt model equal to `show` of the fixture; every printed expression re-parsing to exactly itself (a no-op edit); the transcripts.",
+    "tier": "every commit",
+    "runs": "`just validation` (`validation/scripts/model_authoring.py`, `render_model_authoring.py`); needs the release binary"
+  },
+  {
     "dir": "model_composition",
     "evidence": "Model composition (issue #34): a declared block-diagonal Omega keeps disconnected subsystems' effects independent under every optimizer; analytical kernels lowered to `generic_ode` held to their closed forms; seven compositions flattened by `mantra compose` equal hand-written monoliths with a gap of exactly zero, twelve invalid ones refused by name; coupled-solve step traces; the sequential methods against the simultaneous fit.",
     "tier": "every commit",

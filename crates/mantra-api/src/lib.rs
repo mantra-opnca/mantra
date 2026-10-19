@@ -1,5 +1,6 @@
 pub mod geometry_probes;
 
+pub use mantra_authoring as authoring;
 pub use mantra_data as data;
 pub use mantra_design as design;
 pub use mantra_engine as engine;

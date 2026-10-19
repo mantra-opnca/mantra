@@ -2473,7 +2473,9 @@ fn resolve_endpoint(
         .ok_or_else(|| MantraError::Validation(format!("unsupported endpoint code '{code}'")))
 }
 
-fn event_state(event: &EventKind) -> &'static str {
+/// The word a binding report counts a record's state under (`observed`, `censored`, `missing`,
+/// `excluded`, `dose`, ...).
+pub fn event_state(event: &EventKind) -> &'static str {
     match event {
         EventKind::Dose { .. } => "dose",
         EventKind::BolusDose { .. } => "bolus_dose",

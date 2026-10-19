@@ -1,6 +1,6 @@
 {
   "schema_version": "mantra.project-refs/v1alpha1",
-  "generation": 9,
+  "generation": 10,
   "refs": {
     "base": {
       "kind": "revision",
@@ -29,6 +29,10 @@
     "trial-corrected": {
       "kind": "view",
       "id": "view:95ba4163646bf140501df38ad4437d308473666640c2af0a64de3fd73cc8228d"
+    },
+    "trial-excluded": {
+      "kind": "view",
+      "id": "view:9f9394062bd454f6fa86d743b8edac95aec0224e67ee91b785957c38ccc41791"
     },
     "two-compartment": {
       "kind": "revision",

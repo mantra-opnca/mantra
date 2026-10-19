@@ -49,9 +49,8 @@ class RunOnDemand(unittest.TestCase):
                 "gate": {"class": "core", "known_gate_failure": "fails by design"},
             }}).encode())
         (self.root / "justfile").write_bytes(JUSTFILE.encode())
-        # Importing the copied scripts writes bytecode beside them unless the interpreter keeps
-        # it elsewhere (Apple's does); it is not a change to the tree.
-        (self.root / ".gitignore").write_bytes("__pycache__/\n".encode())
+        # As in the repository: the bytecode the runner's imports leave is not a change to the tree.
+        (self.root / ".gitignore").write_bytes("**/__pycache__/\n".encode())
         git(self.root, "init", "-q")
         git(self.root, "config", "user.email", "t@test")
         git(self.root, "config", "user.name", "t")

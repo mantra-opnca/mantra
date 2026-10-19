@@ -8,7 +8,7 @@ The page says the following, and this script asserts each claim against
 - every case is identical;
 - every bundle names `mantra-r`, records the argv it ran, and verifies;
 - the dispatch branches named in the page each have their case;
-- the only keys masked are wall-clock times.
+- the only keys masked are wall-clock times, and a `mantra model` case's `model`/`output` path keys.
 
     python3 validation/scripts/verify_r_cli_parity.py [ROOT]
 """
@@ -72,8 +72,11 @@ def main():
     claim("every R bundle names mantra-r", all(bundle["frontend"] == "mantra-r" for bundle in bundles))
     claim("every R bundle records the argv it ran", all(bundle["argv_recorded"] for bundle in bundles))
     claim("every R bundle verifies", all(bundle["r_bundle_valid"] for bundle in bundles))
-    claim("only wall-clock keys are masked",
-          all(key.endswith("_wall_seconds") for case in cases for key in case["volatile_keys_removed"]))
+    # A `mantra model` case edits a fixture into each side's own directory, so the two keys that
+    # name those paths (`model`, `output`) differ by construction and are masked; nothing else is.
+    claim("only wall-clock keys are masked, and a model case's own path keys",
+          all(key.endswith("_wall_seconds") or (case["command"].startswith("model ") and key in ("model", "output"))
+              for case in cases for key in case["volatile_keys_removed"]))
     if failures:
         raise SystemExit("r_cli_parity claims that do not hold:\n  " + "\n  ".join(failures))
     print(f"r_cli_parity: {len(cases)} cases, all claims hold")

@@ -30,7 +30,7 @@ def summary_block(report):
         ["CLI subcommands covered (all but `schema`)",
          f"{len(report['commands']) - len(report['uncovered_commands'])} / {len(report['commands'])}"],
         ["Run bundles compared", str(len(bundles))],
-        ["Cases with wall-clock keys masked", ", ".join(f"`{case}`" for case in masked) or "none"],
+        ["Cases with keys masked", ", ".join(f"`{case}`" for case in masked) or "none"],
         ["`mantra` CLI version", report["cli_version"]],
         ["R package version", report["r_package_version"]],
         ["R", report["r_version"]],
@@ -63,7 +63,7 @@ def cases_block(report):
         masked = ", ".join(f"`{key}`" for key in case["volatile_keys_removed"]) or "—"
         rows.append([case["id"], f"`{case['command']}`", mark(case["report_identical"]), other, bundle_text, masked])
     return table(
-        ["Case", "Command", "Report", "Other files written", "Run bundle", "Masked (wall-clock)"],
+        ["Case", "Command", "Report", "Other files written", "Run bundle", "Masked keys"],
         ["---", "---", "---", "---", "---", "---"],
         rows,
     )

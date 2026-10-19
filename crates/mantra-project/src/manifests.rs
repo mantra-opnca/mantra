@@ -251,12 +251,51 @@ impl DataArtifact {
     }
 }
 
-/// How a view selects from its source. `whole` is the only selection in this version; the
-/// others are reserved names, each a Stage 1 or later contract with its own resolution rule.
+/// How a view selects from its source: the whole document, or declared operations applied in
+/// order (`crate::views::resolve` is the one resolution rule). A filtered view's dataset is
+/// derived from its source on demand, never stored; its digest is pinned in `effective`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Selection {
     Whole,
+    Select { operations: Vec<SelectionOperation> },
+}
+
+/// One operation of a selection. Each must change the dataset; none drops a record silently.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
+pub enum SelectionOperation {
+    /// Restricts the analysis population to these subjects, in source order.
+    KeepSubjects { subjects: Vec<String> },
+    /// Removes these subjects from the analysis population, with the reason.
+    DropSubjects {
+        subjects: Vec<String>,
+        reason: String,
+    },
+    /// Marks observed records excluded (`excluded_observation`, value kept, reason given); the
+    /// record count is unchanged and no other record state may be excluded.
+    ExcludeRecords { records: Vec<RecordExclusion> },
+    /// A subject-level resample with explicit multiplicity: each draw copies a source subject's
+    /// records under a synthetic id, in draw order. `seed` records how the draws were made; the
+    /// resolution reads only the draws.
+    Resample { seed: u64, draws: Vec<ResampleDraw> },
+}
+
+/// A record named by its subject and source row.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RecordExclusion {
+    pub subject: String,
+    pub source_row: u64,
+    pub reason: String,
+}
+
+/// One draw of a resample: the source subject and the synthetic id its copy takes.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ResampleDraw {
+    pub source_subject: String,
+    pub subject: String,
 }
 
 /// The dataset a view resolves to.

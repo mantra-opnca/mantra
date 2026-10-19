@@ -343,8 +343,8 @@ pub fn stage0_fixtures(root: &Path) -> Result<Vec<(String, serde_json::Value)>, 
             analysis_id: Some(analysis.analysis_id.clone()),
             attempt_id: Some(job_id.as_str().into()),
             external: Some(ExternalStep {
-                manager: "improve".into(),
-                project_id: Some("IMP-42".into()),
+                manager: "study-tracker".into(),
+                project_id: Some("ST-42".into()),
                 step_id: Some("step-001".into()),
                 job_id: None,
             }),
@@ -819,10 +819,37 @@ pub fn store_fixture(root: &Path, target: &Path) -> Result<(), String> {
             },
         )
         .map_err(|e| e.to_string())?;
+    // A filtered view of the trial: one observation excluded with its reason. Its dataset is
+    // derived from the trial's payload, never stored.
+    let (excluded, _) = crate::views::register_view(
+        &store,
+        &crate::views::ViewBase::View(view.view_id.clone()),
+        vec![SelectionOperation::ExcludeRecords {
+            records: vec![RecordExclusion {
+                subject: "subject-2".into(),
+                source_row: 12,
+                reason: EXCLUSION_REASON.into(),
+            }],
+        }],
+    )
+    .map_err(|e| e.to_string())?;
+    store
+        .set_ref(
+            "trial-excluded",
+            RefTarget {
+                kind: RefKind::View,
+                id: excluded.view_id.clone(),
+            },
+        )
+        .map_err(|e| e.to_string())?;
     // The writer lock is a runtime file, not part of the fixture.
     let _ = std::fs::remove_file(target.join(crate::layout::LOCK_FILE));
     Ok(())
 }
+
+/// Why the store fixture's filtered view excludes its one observation.
+pub const EXCLUSION_REASON: &str =
+    "the sample tube was mislabelled; the laboratory flagged the result as unreliable";
 
 /// Why the store fixture's trial data was corrected.
 pub const CORRECTION_REASON: &str =
@@ -896,6 +923,9 @@ pub fn stage2_fixtures(store: &Path) -> Result<Vec<(String, serde_json::Value)>,
         .cloned()
         .ok_or("the store records a correction")?;
     let lineage = crate::lineage::lineage(&store, &resolve("base")?).map_err(|e| e.to_string())?;
+    // A dry run: every run the committed store holds is reached, each by the roots it names.
+    let collection = crate::gc::plan_collection(&store, &crate::gc::GcOptions::default())
+        .map_err(|e| e.to_string())?;
     Ok(vec![
         ("comparison.json".into(), value(&comparison)),
         ("decision.json".into(), value(&decision)),
@@ -906,6 +936,15 @@ pub fn stage2_fixtures(store: &Path) -> Result<Vec<(String, serde_json::Value)>,
         ("correction.json".into(), value(&correction)),
         ("staleness_report.json".into(), value(&staleness)),
         ("lineage.json".into(), value(&lineage)),
+        ("project_gc.json".into(), value(&collection)),
+        (
+            "view_filtered.json".into(),
+            value(
+                &store
+                    .view(&resolve("trial-excluded")?)
+                    .map_err(|e| e.to_string())?,
+            ),
+        ),
     ])
 }
 

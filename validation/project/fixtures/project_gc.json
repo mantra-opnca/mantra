@@ -1,0 +1,52 @@
+{
+  "applied": false,
+  "bytes": {
+    "caches": 0,
+    "job_directories": 0,
+    "orphans": 0,
+    "run_outputs": 0,
+    "temporary_files": 0,
+    "total": 0
+  },
+  "caches": [],
+  "job_directories": [],
+  "kept_outputs": [],
+  "orphans": [],
+  "project_id": "proj-20261017-120000-1a2b",
+  "retained_runs": [
+    {
+      "because": [
+        "comparison cmp:6594d6ad317aac9972a38bdee0730351b643224721033f208c28d508a94cbded",
+        "decision dec:342cc99615bd5e71a7a469152609a072457dadeb5c4d686242aff473e1dafc9c"
+      ],
+      "run_id": "run-run-20261001035609"
+    },
+    {
+      "because": [
+        "comparison cmp:6594d6ad317aac9972a38bdee0730351b643224721033f208c28d508a94cbded",
+        "decision dec:342cc99615bd5e71a7a469152609a072457dadeb5c4d686242aff473e1dafc9c",
+        "ref golden",
+        "revision rev:62eca0467aa2302d54f084356c7b4a3f1790bc9d1403c6fb4e44bf6416a19895 initialized from it"
+      ],
+      "run_id": "run-run-20261016045547"
+    },
+    {
+      "because": [
+        "comparison cmp:6594d6ad317aac9972a38bdee0730351b643224721033f208c28d508a94cbded",
+        "decision dec:342cc99615bd5e71a7a469152609a072457dadeb5c4d686242aff473e1dafc9c"
+      ],
+      "run_id": "run-run-20261018190212"
+    },
+    {
+      "because": [
+        "comparison cmp:6594d6ad317aac9972a38bdee0730351b643224721033f208c28d508a94cbded",
+        "decision dec:342cc99615bd5e71a7a469152609a072457dadeb5c4d686242aff473e1dafc9c"
+      ],
+      "run_id": "run-run-20261018231957"
+    }
+  ],
+  "run_outputs": [],
+  "schema_version": "mantra.project-gc/v1alpha1",
+  "temporary_files": [],
+  "unreached_runs": []
+}

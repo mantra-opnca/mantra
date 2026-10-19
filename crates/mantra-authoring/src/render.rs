@@ -1,0 +1,323 @@
+//! A model package as a reader sees it (issue #59): a fixed-width text, and a JSON view that
+//! carries every expression's text form beside the package. Neither depends on a terminal, and
+//! both are deterministic: the same package renders to the same bytes.
+
+use mantra_model::ModelPackage;
+use serde_json::{json, Map, Value};
+use std::fmt::Write as _;
+
+use crate::expression_text::{node, print_value, Declarations};
+
+/// What compiling the package says.
+pub struct Compilation {
+    pub compile_error: Option<String>,
+    pub semantic_hash: Option<String>,
+    pub notices: Vec<String>,
+}
+
+/// Compiles the package and reads what a rendering reports of it.
+pub fn compilation(package: &ModelPackage) -> Compilation {
+    match package.compile() {
+        Ok(plan) => Compilation {
+            compile_error: None,
+            semantic_hash: package.semantic_hash().ok(),
+            notices: plan
+                .compilation_notices()
+                .iter()
+                .map(|n| {
+                    serde_json::to_value(n)
+                        .map(|v| v.to_string())
+                        .unwrap_or_default()
+                })
+                .collect(),
+        },
+        Err(e) => Compilation {
+            compile_error: Some(e.to_string()),
+            semantic_hash: None,
+            notices: Vec::new(),
+        },
+    }
+}
+
+/// Every expression root of the model, by JSON pointer, with its text.
+pub fn expression_texts(model: &Value, declarations: &Declarations) -> Vec<(String, String)> {
+    fn walk(value: &Value, pointer: &str, d: &Declarations, out: &mut Vec<(String, String)>) {
+        match value {
+            Value::Object(map) => {
+                if map
+                    .get("op")
+                    .and_then(Value::as_str)
+                    .is_some_and(|op| node(op).is_some())
+                {
+                    out.push((pointer.to_string(), print_value(value, d)));
+                    return;
+                }
+                for (key, child) in map {
+                    walk(child, &format!("{pointer}/{key}"), d, out);
+                }
+            }
+            Value::Array(items) => {
+                for (i, item) in items.iter().enumerate() {
+                    walk(item, &format!("{pointer}/{i}"), d, out);
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut out = Vec::new();
+    walk(model, "", declarations, &mut out);
+    out
+}
+
+/// The JSON view: the package, the compilation, and `text`, every expression's text form keyed
+/// by its JSON pointer within `scientific_model`.
+pub fn describe(package: &ModelPackage) -> Value {
+    let compilation = compilation(package);
+    let model = serde_json::to_value(&package.scientific_model).expect("a model serializes");
+    let declarations = Declarations::of_value(&model);
+    let text: Map<String, Value> = expression_texts(&model, &declarations)
+        .into_iter()
+        .map(|(pointer, text)| (pointer, Value::String(text)))
+        .collect();
+    json!({
+        "schema_version": package.schema_version,
+        "scientific_model": package.scientific_model.id.0,
+        "compiles": compilation.compile_error.is_none(),
+        "compile_error": compilation.compile_error,
+        "semantic_hash": compilation.semantic_hash,
+        "notices": compilation.notices,
+        "package": serde_json::to_value(package).expect("a package serializes"),
+        "text": text,
+    })
+}
+
+fn scalar(value: &Value) -> String {
+    match value {
+        Value::String(s) => s.clone(),
+        Value::Null => "-".into(),
+        other => other.to_string(),
+    }
+}
+
+fn table(rows: &[Vec<String>]) -> String {
+    let columns = rows.iter().map(Vec::len).max().unwrap_or(0);
+    let widths: Vec<usize> = (0..columns)
+        .map(|c| {
+            rows.iter()
+                .map(|r| r.get(c).map_or(0, |s| s.chars().count()))
+                .max()
+                .unwrap_or(0)
+        })
+        .collect();
+    let mut out = String::new();
+    for row in rows {
+        let mut line = String::from("  ");
+        for (c, cell) in row.iter().enumerate() {
+            if c > 0 {
+                line.push_str("  ");
+            }
+            if c + 1 == row.len() {
+                line.push_str(cell);
+            } else {
+                let _ = write!(line, "{cell:<width$}", width = widths[c]);
+            }
+        }
+        out.push_str(line.trim_end());
+        out.push('\n');
+    }
+    out
+}
+
+/// The text view.
+pub fn render(package: &ModelPackage) -> String {
+    let compilation = compilation(package);
+    let model = serde_json::to_value(&package.scientific_model).expect("a model serializes");
+    let d = Declarations::of_value(&model);
+    let text = |value: &Value| print_value(value, &d);
+    let mut out = String::new();
+    let _ = writeln!(
+        out,
+        "model {} ({})",
+        package.scientific_model.id.0, package.schema_version
+    );
+    match &compilation.compile_error {
+        None => {
+            let _ = writeln!(out, "compiles: yes");
+            if let Some(hash) = &compilation.semantic_hash {
+                let _ = writeln!(out, "semantic hash: {hash}");
+            }
+        }
+        Some(error) => {
+            let _ = writeln!(out, "compiles: no — {error}");
+        }
+    }
+
+    let parameters = model["parameters"].as_array().cloned().unwrap_or_default();
+    let _ = writeln!(out, "\nparameters ({})", parameters.len());
+    let rows: Vec<Vec<String>> = parameters
+        .iter()
+        .map(|p| {
+            vec![
+                scalar(&p["id"]),
+                scalar(&p["value"]),
+                scalar(&p["unit"]["symbol"]),
+                scalar(&p["domain"]),
+                scalar(&p["role"]),
+            ]
+        })
+        .collect();
+    out.push_str(&table(&rows));
+
+    let blocks = model["random_effects"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    let _ = writeln!(out, "\nrandom effects ({} blocks)", blocks.len());
+    for block in &blocks {
+        let effects: Vec<String> = block["effects"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(scalar)
+            .collect();
+        let level = match &block["level"] {
+            Value::Null => "subject".to_string(),
+            Value::String(s) => s.clone(),
+            Value::Object(map) => map.keys().next().cloned().unwrap_or_default(),
+            other => other.to_string(),
+        };
+        let _ = writeln!(
+            out,
+            "  {} ({level}): {}",
+            scalar(&block["id"]),
+            effects.join(" ")
+        );
+        for (key, label) in [
+            ("covariance", "covariance"),
+            ("covariance_cholesky", "cholesky factor"),
+        ] {
+            if let Some(rows) = block[key].as_array() {
+                if !rows.is_empty() {
+                    let _ = writeln!(out, "    {label}:");
+                    let cells: Vec<Vec<String>> = rows
+                        .iter()
+                        .map(|r| r.as_array().into_iter().flatten().map(scalar).collect())
+                        .collect();
+                    for line in table(&cells).lines() {
+                        let _ = writeln!(out, "    {line}");
+                    }
+                }
+            }
+        }
+        for key in ["same", "structure"] {
+            if !block[key].is_null() {
+                let _ = writeln!(out, "    {key}: {}", block[key]);
+            }
+        }
+    }
+
+    let individuals = model["individual_parameters"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    let _ = writeln!(out, "\nindividual parameters ({})", individuals.len());
+    for p in &individuals {
+        let _ = writeln!(
+            out,
+            "  {} = {}  [{}]",
+            scalar(&p["id"]),
+            text(&p["expression"]),
+            scalar(&p["unit"]["symbol"])
+        );
+    }
+
+    let components = model["components"].as_array().cloned().unwrap_or_default();
+    let _ = writeln!(out, "\ncomponents ({})", components.len());
+    for component in &components {
+        let _ = writeln!(
+            out,
+            "  {}: {}",
+            scalar(&component["id"]),
+            scalar(&component["kind"])
+        );
+        if let Some(states) = component["compartments"].as_array() {
+            let names: Vec<String> = states.iter().map(scalar).collect();
+            let _ = writeln!(out, "    states: {}", names.join(" "));
+            if let Some(derivatives) = component["derivatives"].as_array() {
+                for (state, derivative) in names.iter().zip(derivatives) {
+                    let _ = writeln!(out, "    d({state})/dt = {}", text(derivative));
+                }
+            }
+        }
+        if let Some(map) = component.as_object() {
+            for (key, value) in map {
+                if matches!(key.as_str(), "id" | "kind" | "compartments" | "derivatives") {
+                    continue;
+                }
+                let _ = writeln!(out, "    {key} = {}", scalar(value));
+            }
+        }
+    }
+
+    let endpoints = model["endpoints"].as_array().cloned().unwrap_or_default();
+    let _ = writeln!(out, "\nendpoints ({})", endpoints.len());
+    for endpoint in &endpoints {
+        let likelihood = endpoint["likelihood"]
+            .as_object()
+            .cloned()
+            .unwrap_or_default();
+        let kind = likelihood
+            .get("kind")
+            .map(scalar)
+            .unwrap_or_else(|| "?".into());
+        let fields: Vec<String> = likelihood
+            .iter()
+            .filter(|(k, _)| *k != "kind")
+            .map(|(k, v)| {
+                let shown = if v.get("op").is_some() {
+                    text(v)
+                } else {
+                    scalar(v)
+                };
+                format!("{k}={shown}")
+            })
+            .collect();
+        let _ = writeln!(
+            out,
+            "  {}: {} {} — {kind}({})",
+            scalar(&endpoint["id"]),
+            scalar(&endpoint["component"]),
+            scalar(&endpoint["prediction"]),
+            fields.join(", ")
+        );
+    }
+
+    for (key, title) in [
+        ("dose_values", "dose values"),
+        ("covariates", "covariates"),
+        ("iov_lumped", "iov_lumped"),
+        ("random_effect_transforms", "random-effect transforms"),
+        ("population_mixture", "population mixture"),
+        ("gauss_hermite_cohort", "Gauss-Hermite cohort"),
+        ("residual_effects", "residual effects"),
+        ("bounded_variability", "bounded variability"),
+        ("interface", "interface"),
+    ] {
+        let value = &model[key];
+        let empty = value.is_null()
+            || value.as_array().is_some_and(Vec::is_empty)
+            || value.as_object().is_some_and(Map::is_empty);
+        if !empty {
+            let _ = writeln!(out, "\n{title}");
+            let _ = writeln!(out, "  {value}");
+        }
+    }
+
+    if !compilation.notices.is_empty() {
+        let _ = writeln!(out, "\nnotices ({})", compilation.notices.len());
+        for notice in &compilation.notices {
+            let _ = writeln!(out, "  {notice}");
+        }
+    }
+    out
+}

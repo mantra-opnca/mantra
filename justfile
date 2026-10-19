@@ -1,6 +1,6 @@
 set shell := ["zsh", "-cu"]
 # Issue #294: on Windows, run just from Git Bash (whose `bash` precedes WSL's System32 bash.exe on its
-# PATH), with a `python3.exe` that is a real interpreter on PATH, not pyenv-win's batch shim (README.md).
+# PATH); `python3` is the uv environment below (README.md).
 set windows-shell := ["bash", "-cu"]
 
 # Issue #174: a validation output depends on its inputs alone. Figures get no date and SVG ids from a
@@ -15,6 +15,18 @@ export VECLIB_MAXIMUM_THREADS := "1"
 export PYTHONUTF8 := "1"
 # The suffix of a built executable, for a path handed to a program that checks it exists (issue #294).
 exe := if os_family() == "windows" { ".exe" } else { "" }
+
+# Every recipe's `python3` (and every Python a script spawns) is the repository's environment:
+# `.venv`, built by uv from `pyproject.toml` and `uv.lock` with the versions the committed evidence
+# was produced under, never whatever interpreter the machine's PATH holds. `uv sync --frozen` is a
+# tenth of a second when the environment is current and refuses a lock that disagrees with pyproject.
+# On Windows (issue #294) the environment's executables are in `Scripts`, PATH is `;`-separated and
+# native, so the directory is `justfile_directory()`, not Git Bash's `/c/...` `$PWD`; and a uv
+# environment there has no `python3.exe`, so one is copied from its `python.exe`, without which
+# `python3` would fall through to the machine's interpreter.
+venv_bin := if os_family() == "windows" { ".venv/Scripts" } else { ".venv/bin" }
+path_separator := if os_family() == "windows" { ";" } else { ":" }
+export PATH := `uv sync --frozen --quiet >&2 && if [ -e .venv/Scripts/python.exe ] && [ ! -e .venv/Scripts/python3.exe ]; then cp .venv/Scripts/python.exe .venv/Scripts/python3.exe; fi` + justfile_directory() / venv_bin + path_separator + env("PATH")
 
 # Issue #294: `cargo fmt --all` hands every target's root file to one rustfmt call, which on Windows is
 # longer than a command line may be (os error 206); there the packages are formatted one at a time.
@@ -1113,6 +1125,9 @@ validation-serial:
     python3 validation/scripts/project_example_inputs.py .
     python3 validation/scripts/project_example.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_project_example.py .
+    # The `mantra model` surface (issue #59): four committed fixtures rebuilt from nothing by
+    # command, each held to the committed semantic hash and its printed expressions re-parsed.
+    python3 validation/scripts/model_authoring.py .
     python3 validation/scripts/render_all.py .
     python3 validation/scripts/check_evidence_tiers.py .
     python3 validation/scripts/evidence_age.py . --record-validation

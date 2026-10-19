@@ -1,5 +1,5 @@
-//! The copyable step directory: the small subtree an external project manager (improve,
-//! Pirana, a plain `cp -r`) duplicates to start a new piece of work from a recorded one.
+//! The copyable step directory: the small subtree an external project manager (or a plain
+//! `cp -r`) duplicates to start a new piece of work from a recorded one.
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};

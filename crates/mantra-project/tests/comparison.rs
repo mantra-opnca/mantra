@@ -7,6 +7,7 @@
 //! attempt.
 
 use mantra_jobs::{JobId, JobState};
+use mantra_model::ParameterDomain;
 use mantra_project::comparison::*;
 use mantra_project::decision::*;
 use mantra_project::fixtures::{tree_files, BundleEdit, GOLDEN_BUNDLE};
@@ -766,5 +767,441 @@ fn a_decision_freezes_its_universe_and_rationale_and_deletes_nothing() {
     let orphan = orphan.with_id().unwrap();
     let error = store.record_decision(&orphan).unwrap_err().to_string();
     assert!(error.contains("no comparison cmp:1"), "{error}");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// A completed attempt of the reference's analysis, recorded by hand with the run it names.
+fn completed_attempt(
+    store: &Store,
+    reference: &str,
+    attempt_id: &str,
+    run_id: Option<String>,
+    scientific_status: Option<mantra_interop::bundle::RunBundleStatus>,
+) -> Attempt {
+    let origin = store.attempt(reference).unwrap();
+    let attempt = Attempt {
+        schema_version: ATTEMPT_SCHEMA.into(),
+        attempt_id: attempt_id.into(),
+        analysis_id: origin.analysis_id.clone(),
+        fingerprint: origin.fingerprint.clone(),
+        job: None,
+        execution: ExecutionRecord {
+            state: JobState::Completed,
+            started_at: Some("2026-10-18T12:00:00Z".into()),
+            ended_at: Some("2026-10-18T12:01:00Z".into()),
+            exit: None,
+        },
+        environment: origin.environment.clone(),
+        runtime: RuntimeRecord::default(),
+        scientific_status,
+        warnings_count: 0,
+        failures_count: 0,
+        run_id,
+        reused_from: None,
+        failure: None,
+        external: None,
+    };
+    store.record_attempt(&attempt).unwrap();
+    attempt
+}
+
+/// The reference's run record under another bundle id, with `edit` applied, recorded.
+fn derived_run(
+    store: &Store,
+    reference: &str,
+    bundle_id: &str,
+    attempt_id: &str,
+    edit: &dyn Fn(&mut RunRecord),
+) -> String {
+    let origin_run = store.attempt(reference).unwrap().run_id.unwrap();
+    let mut run = store.run(&origin_run).unwrap();
+    run.bundle_id = bundle_id.into();
+    run.run_id = format!("run-{bundle_id}");
+    run.attempt_id = attempt_id.into();
+    edit(&mut run);
+    store.record_run(&run).unwrap();
+    run.run_id
+}
+
+#[test]
+fn every_standing_short_of_a_fit_result_is_named_and_kept_in_the_counts() {
+    use mantra_interop::bundle::RunBundleStatus;
+    let dir = scratch("short-of-a-result");
+    let (store, reference) = with_reference(&dir);
+    let reference_run = store.attempt(&reference).unwrap().run_id.unwrap();
+    let garbage = |bytes: &[u8]| store.publish_object(bytes).unwrap();
+    let not_events = garbage(b"{\"schema_version\": \"mantra.events/v1alpha5\", \"records\": 1}\n");
+    let not_a_model = garbage(b"{\"schema_version\": \"mantra.model-package/v0\"}\n");
+    let not_a_result = garbage(b"{\"objective\": \"none\"}\n");
+
+    // The result's own status is failed, though the attempt completed.
+    let status_failed = "fit-20261018-120000-0011";
+    completed_attempt(
+        &store,
+        &reference,
+        status_failed,
+        Some(reference_run.clone()),
+        Some(RunBundleStatus::Failed),
+    );
+    // Completed with no result recorded.
+    let no_result = "fit-20261018-120000-0012";
+    completed_attempt(&store, &reference, no_result, None, None);
+    // A run record that is gone from the store after the attempt named it.
+    let run_gone = "fit-20261018-120000-0013";
+    let gone = derived_run(&store, &reference, "gone", run_gone, &|_| {});
+    completed_attempt(
+        &store,
+        &reference,
+        run_gone,
+        Some(gone.clone()),
+        Some(RunBundleStatus::Success),
+    );
+    fs::remove_file(dir.join(layout::manifest_path(layout::RUNS_DIR, &gone))).unwrap();
+    // A run without the estimates artifact.
+    let no_estimates = "fit-20261018-120000-0014";
+    let run = derived_run(&store, &reference, "no-estimates", no_estimates, &|run| {
+        run.artifacts.retain(|a| a.kind != "fit_estimates");
+    });
+    completed_attempt(
+        &store,
+        &reference,
+        no_estimates,
+        Some(run),
+        Some(RunBundleStatus::Success),
+    );
+    // A run without the configuration artifact: compared, with the settings it cannot state
+    // left unstated.
+    let no_config = "fit-20261018-120000-0015";
+    let run = derived_run(&store, &reference, "no-config", no_config, &|run| {
+        run.artifacts.retain(|a| a.kind != "fit_configuration");
+    });
+    completed_attempt(
+        &store,
+        &reference,
+        no_config,
+        Some(run),
+        Some(RunBundleStatus::Success),
+    );
+    // Payloads that are present but are not what the record says they are.
+    let bad_events = "fit-20261018-120000-0016";
+    let run = derived_run(&store, &reference, "bad-events", bad_events, &|run| {
+        run.events.digest = not_events.clone();
+    });
+    completed_attempt(
+        &store,
+        &reference,
+        bad_events,
+        Some(run),
+        Some(RunBundleStatus::Success),
+    );
+    let bad_model = "fit-20261018-120000-0017";
+    let run = derived_run(&store, &reference, "bad-model", bad_model, &|run| {
+        run.model.digest = not_a_model.clone();
+    });
+    completed_attempt(
+        &store,
+        &reference,
+        bad_model,
+        Some(run),
+        Some(RunBundleStatus::Success),
+    );
+    let bad_estimates = "fit-20261018-120000-0018";
+    let run = derived_run(&store, &reference, "bad-estimates", bad_estimates, &|run| {
+        for artifact in &mut run.artifacts {
+            if artifact.kind == "fit_estimates" {
+                artifact.digest = not_a_result.clone();
+            }
+        }
+    });
+    completed_attempt(
+        &store,
+        &reference,
+        bad_estimates,
+        Some(run),
+        Some(RunBundleStatus::Success),
+    );
+
+    let ids: Vec<String> = [
+        status_failed,
+        no_result,
+        run_gone,
+        no_estimates,
+        no_config,
+        bad_events,
+        bad_model,
+        bad_estimates,
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect();
+    let comparison = compare(&store, &reference, &ids, None, &recorder()).unwrap();
+    assert!(comparison.validate().is_ok());
+    assert_eq!(
+        comparison.counts,
+        Counts {
+            candidates: 9,
+            compared: 2,
+            failed: 4,
+            indeterminate: 3
+        }
+    );
+    assert_eq!(comparison.compared(), vec![reference.as_str(), no_config]);
+    let standing = |id: &str| comparison.candidate(id).unwrap().standing.clone();
+    let failed = |reason: &str| Standing::Failed {
+        reason: reason.into(),
+    };
+    let indeterminate = |reason: &str| Standing::Indeterminate {
+        reason: reason.into(),
+    };
+    assert_eq!(
+        standing(status_failed),
+        failed("the result's status is failed")
+    );
+    assert_eq!(standing(no_result), indeterminate("no result was recorded"));
+    assert_eq!(
+        standing(run_gone),
+        indeterminate(&format!("no run {gone} in the project"))
+    );
+    assert_eq!(
+        standing(no_estimates),
+        indeterminate("the run has no fit_estimates artifact")
+    );
+    let Standing::Failed { reason } = standing(bad_events) else {
+        panic!("{:?}", standing(bad_events));
+    };
+    assert!(reason.starts_with("events.json does not load"), "{reason}");
+    let Standing::Failed { reason } = standing(bad_model) else {
+        panic!("{:?}", standing(bad_model));
+    };
+    assert!(
+        reason.starts_with("model/package.json does not load"),
+        "{reason}"
+    );
+    let Standing::Failed { reason } = standing(bad_estimates) else {
+        panic!("{:?}", standing(bad_estimates));
+    };
+    assert!(
+        reason.starts_with("estimates.json does not parse as a fit result"),
+        "{reason}"
+    );
+    for id in [status_failed, bad_events, bad_model, bad_estimates] {
+        assert_eq!(standing(id).word(), "failed", "{id}");
+    }
+    for id in [no_result, run_gone, no_estimates] {
+        assert_eq!(standing(id).word(), "indeterminate", "{id}");
+    }
+    assert_eq!(standing(no_config).word(), "compared");
+    assert_eq!(
+        SubjectStatus::Failed {
+            stage: "conditional_mode_search".into(),
+            error_kind: "numerical_divergence".into()
+        }
+        .word(),
+        "failed"
+    );
+    // Without its configuration the compared result states no iteration cap and the defaults
+    // of what it cannot read; the reference states its own.
+    let without = comparison.result(no_config).unwrap();
+    assert!(without.settings.max_iterations.is_none());
+    assert!(without.settings.conditional_hessian_flag_below.is_none());
+    assert_eq!(without.settings.latent_coordinates, "centered");
+    assert_eq!(without.settings.fixed_effect_metric, "auto");
+    let with = comparison.result(&reference).unwrap();
+    assert!(with.settings.max_iterations.is_some());
+    assert_eq!(without.objective, with.objective);
+    assert_eq!(comparison.ranking, RankingVerdict::Commensurate);
+
+    // A candidate named twice is refused by name.
+    let error = compare(
+        &store,
+        &reference,
+        &[no_config.into(), no_config.into()],
+        None,
+        &recorder(),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(
+        error.contains(&format!("candidate {no_config} is named twice")),
+        "{error}"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn without_a_report_the_estimates_take_their_domains_charts_and_an_undeclared_covariance_is_not_made_up(
+) {
+    let dir = scratch("no-report-charts");
+    let (store, reference) = with_reference(&dir);
+    // No uncertainty report, and the additive residual scale declared on the real line.
+    let candidate = "import-20261018-120000-0002";
+    let real_scale = |estimates: &mut Value| {
+        estimates["uncertainty"] = Value::Null;
+        let parameters = estimates["model"]["parameters"].as_array_mut().unwrap();
+        let sigma_add = parameters
+            .iter_mut()
+            .find(|p| p["id"] == "SIGMA_ADD")
+            .unwrap();
+        sigma_add["domain"] = json!("real");
+    };
+    let bundle = dir.join("candidate");
+    rewrite_bundle(&bundle, candidate, &[("estimates.json", &real_scale)]);
+    ingest(&store, &bundle, candidate);
+    // A result whose fitted block declares neither its covariance nor its factor.
+    let undeclared = "import-20261018-120000-0003";
+    let no_covariance = |estimates: &mut Value| {
+        estimates["uncertainty"] = Value::Null;
+        let block = &mut estimates["model"]["random_effects"][0];
+        block["covariance"] = json!([]);
+        block.as_object_mut().unwrap().remove("covariance_cholesky");
+    };
+    let bundle = dir.join("undeclared");
+    rewrite_bundle(&bundle, undeclared, &[("estimates.json", &no_covariance)]);
+    ingest(&store, &bundle, undeclared);
+
+    let comparison = compare(
+        &store,
+        &reference,
+        &[candidate.into(), undeclared.into()],
+        None,
+        &recorder(),
+    )
+    .unwrap();
+    assert!(comparison.validate().is_ok());
+    assert_eq!(comparison.compared(), vec![reference.as_str(), candidate]);
+    let result = comparison.result(candidate).unwrap();
+    let chart = |id: &str| {
+        result
+            .parameters
+            .iter()
+            .find(|p| p.id == id)
+            .unwrap()
+            .chart
+            .clone()
+    };
+    // A residual scale on the real line keeps its own chart; a nonnegative one is charted as
+    // positive, as the fitters chart it.
+    assert_eq!(chart("SIGMA_ADD"), ParameterDomain::Real.chart_name());
+    assert_eq!(chart("SIGMA_PROP"), ParameterDomain::Positive.chart_name());
+    assert_eq!(chart("CL"), "log_positive");
+    let omega: Vec<&ParameterEstimate> = result
+        .parameters
+        .iter()
+        .filter(|p| p.kind.starts_with("omega_"))
+        .collect();
+    assert_eq!(omega.len(), 6, "{omega:?}");
+    assert!(omega.iter().all(|p| p.estimate.is_finite()), "{omega:?}");
+    assert!(omega
+        .iter()
+        .any(|p| p.id == "omega_covariance[ETA_V,ETA_CL]"));
+    // The changed chart is a difference in the shared parameters, which gates the uncertainty
+    // and not the ranking; the missing report leaves the uncertainty unavailable.
+    let charts = check(&comparison, CheckRule::ParameterCharts);
+    assert!(!charts.holds);
+    assert!(charts.candidates[candidate].contains("SIGMA_ADD: identity_euclidean"));
+    assert_eq!(comparison.ranking, RankingVerdict::Commensurate);
+    assert_eq!(
+        comparison.uncertainty,
+        UncertaintyVerdict::Unavailable {
+            attempts: vec![candidate.into()]
+        }
+    );
+    // The block without a covariance has no cell to report: the result is failed by name,
+    // never carried with a number made up for its cells.
+    assert_eq!(
+        comparison.candidate(undeclared).unwrap().standing,
+        Standing::Failed {
+            reason: "estimates.json declares no 3 x 3 covariance for block IIV: neither the matrix nor its Cholesky factor".into()
+        }
+    );
+    assert_eq!(comparison.counts.failed, 1);
+    // Recorded and read back as it was computed.
+    store.record_comparison(&comparison).unwrap();
+    assert_eq!(
+        store.comparison(&comparison.comparison_id).unwrap(),
+        comparison
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_subject_without_observations_and_an_aggregate_record_are_counted_as_what_they_are() {
+    let dir = scratch("without-observations");
+    let store = init(&dir);
+    // simple-08 keeps its records with every observation missing; simple-01's first observation
+    // is a reported summary. The fit evaluated the seven subjects with something to evaluate.
+    let events = |events: &mut Value| {
+        for record in events["records"].as_array_mut().unwrap() {
+            if record["kind"] != "observation" {
+                continue;
+            }
+            if record["subject"] == "simple-08" {
+                record["kind"] = json!("missing_observation");
+                record.as_object_mut().unwrap().remove("value");
+            } else if record["subject"] == "simple-01" && record["source_row"] == 1 {
+                record["kind"] = json!("aggregate_observation");
+            }
+        }
+    };
+    let estimates = |estimates: &mut Value| {
+        let evaluation = &mut estimates["population_evaluation"];
+        evaluation["subjects"]
+            .as_array_mut()
+            .unwrap()
+            .retain(|s| s["subject"] != "simple-08");
+        evaluation["total_subjects"] = json!(7);
+        evaluation["evaluated_subjects"] = json!(7);
+    };
+    let reference = "import-20261018-120000-0001";
+    let candidate = "import-20261018-120000-0002";
+    for attempt in [reference, candidate] {
+        let bundle = dir.join(attempt);
+        rewrite_bundle(
+            &bundle,
+            attempt,
+            &[("events.json", &events), ("estimates.json", &estimates)],
+        );
+        ingest(&store, &bundle, attempt);
+    }
+    let comparison = compare(&store, reference, &[candidate.into()], None, &recorder()).unwrap();
+    assert!(comparison.validate().is_ok());
+    assert_eq!(comparison.ranking, RankingVerdict::Commensurate);
+    let observations = check(&comparison, CheckRule::EffectiveObservations);
+    assert!(observations.holds);
+    assert_eq!(
+        observations.reference,
+        "observed 55, censored 0, aggregate 1, excluded 0, missing 8; subjects 8, with observations 7"
+    );
+    let differences = comparison.subject_differences.as_ref().unwrap();
+    assert_eq!(differences.rows.len(), 8);
+    assert_eq!(
+        differences.totals,
+        SubjectTotals {
+            subjects: 8,
+            compared: 7,
+            failed_in_any: 0,
+            without_observations: 1
+        }
+    );
+    let row = differences
+        .rows
+        .iter()
+        .find(|r| r.subject == "simple-08")
+        .unwrap();
+    assert_eq!(row.reference_status, SubjectStatus::NoObservations);
+    assert!(row.reference_term.is_none());
+    let term = &row.candidates[candidate];
+    assert_eq!(term.status, SubjectStatus::NoObservations);
+    assert_eq!(term.status.word(), "no observations");
+    assert!(term.term.is_none() && term.difference.is_none());
+    let result = comparison.result(reference).unwrap();
+    assert_eq!(
+        result
+            .subjects
+            .iter()
+            .filter(|s| s.status == SubjectStatus::Evaluated)
+            .count(),
+        7
+    );
     let _ = fs::remove_dir_all(&dir);
 }

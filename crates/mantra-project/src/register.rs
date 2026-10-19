@@ -46,6 +46,8 @@ pub fn register_model(
     note: Option<String>,
     recorder: &Recorder,
 ) -> Result<ModelRevision> {
+    // Holds off a collection until what this reads is named by what it writes.
+    let _guard = store.publication_guard()?;
     let package = mantra_model::load_model_package(model_bytes)
         .map_err(|e| StoreError::Invalid(format!("model package: {e}")))?
         .package;
@@ -111,6 +113,8 @@ pub fn register_data(
     derived_from: Option<DataDerivation>,
     recorder: &Recorder,
 ) -> Result<DataArtifact> {
+    // Holds off a collection until what this reads is named by what it writes.
+    let _guard = store.publication_guard()?;
     let events = if kind == DataKind::CanonicalEvents {
         Some(summarize_events(bytes)?)
     } else {
@@ -131,6 +135,8 @@ pub fn register_data_file(
     derived_from: Option<DataDerivation>,
     recorder: &Recorder,
 ) -> Result<DataArtifact> {
+    // Holds off a collection until what this reads is named by what it writes.
+    let _guard = store.publication_guard()?;
     if kind == DataKind::CanonicalEvents {
         let bytes = fs::read(path).map_err(|e| StoreError::Io {
             path: path.to_path_buf(),
@@ -292,6 +298,8 @@ pub fn arguments_of_flags(flags: &[String]) -> BTreeMap<String, serde_json::Valu
 /// Publishes the request and policy documents, computes the fingerprint and records the
 /// analysis. Recording the same inputs again finds the same id.
 pub fn record_analysis(store: &Store, inputs: &AnalysisInputs<'_>) -> Result<Analysis> {
+    // Holds off a collection until what this reads is named by what it writes.
+    let _guard = store.publication_guard()?;
     let mut requests = BTreeMap::new();
     for (role, bytes) in &inputs.requests {
         let schema_version = serde_json::from_slice::<serde_json::Value>(bytes)
@@ -367,6 +375,8 @@ pub fn publish_run(
     attempt_id: &JobId,
     created_at: String,
 ) -> Result<RunPublication> {
+    // Holds off a collection until what this reads is named by what it writes.
+    let _guard = store.publication_guard()?;
     // The bundle id is copied into the manifest and enters none of its digests, so the
     // builder is not cloned (with its events) to change it.
     let mut manifest = builder
@@ -378,10 +388,12 @@ pub fn publish_run(
         &builder.model_bytes,
         &Digest::sha256(&manifest.model.sha256, manifest.model.size_bytes),
     )?;
-    store.publish_object_as(
-        &builder.events_bytes,
-        &Digest::sha256(&manifest.events.sha256, manifest.events.size_bytes),
-    )?;
+    // A filtered view's dataset is derived from its source, never stored: a run over one
+    // publishes no events object, and its record names the digest the view pins.
+    let events = Digest::sha256(&manifest.events.sha256, manifest.events.size_bytes);
+    if store.object_path(&events).exists() || store.deriving_view(&events).is_none() {
+        store.publish_object_as(&builder.events_bytes, &events)?;
+    }
     store.publish_object_as(
         &builder.runtime_policy_bytes,
         &Digest::sha256(
@@ -424,6 +436,8 @@ pub fn ingest_bundle(
     attempt_id: &JobId,
     recorder: &Recorder,
 ) -> Result<Ingested> {
+    // Holds off a collection until what this reads is named by what it writes.
+    let _guard = store.publication_guard()?;
     let report = verify_run_bundle(bundle_dir).map_err(|e| StoreError::Invalid(e.to_string()))?;
     if !report.valid {
         return Err(StoreError::Invalid(format!(
@@ -569,7 +583,14 @@ pub fn materialize_run(
     run_id: &str,
     target_dir: &Path,
 ) -> Result<RunBundleManifest> {
+    // Holds off a collection while the objects this copies are read.
+    let _guard = store.publication_guard()?;
     let record = store.run(run_id)?;
+    // A record that reached the store unchecked (an archive's manifest) names no path outside
+    // the bundle before anything is written.
+    record.validate().map_err(|why| {
+        StoreError::Invalid(format!("run {run_id} cannot be materialized: {why}"))
+    })?;
     if target_dir.exists() {
         return Err(StoreError::Invalid(format!(
             "{} exists; materialize into a new directory",
@@ -590,7 +611,10 @@ pub fn materialize_run(
     );
     for (_, digest) in &files {
         let state = store.payload_state(digest);
-        if state != PayloadState::Present {
+        if !matches!(
+            state,
+            PayloadState::Present | PayloadState::Derivable { .. }
+        ) {
             return Err(StoreError::Invalid(format!(
                 "run {run_id} cannot be materialized: payload {digest} is {}",
                 state.word()

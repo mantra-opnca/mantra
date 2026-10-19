@@ -2,6 +2,7 @@
  "minimum": 90.0,
  "crates": {
   "mantra-api": 99.71,
+  "mantra-authoring": 94.91,
   "mantra-cli": 95.92,
   "mantra-data": 97.51,
   "mantra-design": 92.37,
@@ -13,13 +14,13 @@
   "mantra-identifiability": 92.28,
   "mantra-information": 95.84,
   "mantra-interop": 97.69,
-  "mantra-jobs": 95.53,
+  "mantra-jobs": 96.98,
   "mantra-manifolds": 98.01,
-  "mantra-model": 91.82,
-  "mantra-plot": 99.49,
-  "mantra-project": 93.55,
+  "mantra-model": 91.86,
+  "mantra-plot": 99.54,
+  "mantra-project": 95.75,
   "mantra-reference": 98.16,
-  "mantra-tui": 94.0,
+  "mantra-tui": 94.01,
   "mantra-types": 91.88
  }
 }

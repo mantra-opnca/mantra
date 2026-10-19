@@ -19,7 +19,7 @@ the same code in process and records the same things, with the R frontend as the
   with unknown history. Each record says whether MANTRA captured it, a person asserted it, or
   nobody knows (`capture`).
 - **Data and view.** A data artifact is one immutable payload, stored once however many runs use
-  it. A view is the cut an analysis reads; in this version it is the whole document.
+  it. A view is the cut an analysis reads: the whole document, or a declared selection of it.
 - **Analysis, attempt, run.** An analysis is the exact inputs of one command, fingerprinted. An
   attempt is one occurrence of it, which may fail. A run record is what a completed attempt wrote.
 - **Comparison and decision.** A comparison is a saved assessment of exact attempts, with every
@@ -38,6 +38,25 @@ mantra project add-model --project trial-project base.model.json --name base
 `add-data` stores the event document once and records the view that is all of it. Pass
 `--source CSV --binding PROFILE --report REPORT` to keep the bound source beside it. `add-model`
 without `--from` records a root, `created`, with no ancestor invented.
+
+Other cuts of the same data are views, recorded without copying anything:
+
+```sh
+cat > cut.json <<'JSON'
+[{"op": "drop_subjects", "subjects": ["S017"], "reason": "protocol deviation"},
+ {"op": "exclude_records", "records": [{"subject": "S004", "source_row": 41,
+                                        "reason": "sample mislabelled"}]}]
+JSON
+mantra project add-view --project trial-project --from trial --selection cut.json --name per-protocol
+mantra project add-view --project trial-project --from per-protocol --bootstrap-seed 1 --name boot-1
+```
+
+A dropped subject leaves the analysis population with its reason. An excluded observation stays in
+the data as `excluded_observation`, with its value and reason. Censored, missing and dose records
+cannot be excluded, so they keep their states. A bootstrap view writes its draws into the view:
+each drawn subject is a synthetic subject with all its records and covariates. A view stores no
+data. Its dataset is derived from the registered document when a step runs on it, and checked
+against the digest the view pins. Submit steps on a view with `new-step --view boot-1`.
 
 ## 2. Derive a revision with a recorded transformation
 
@@ -204,8 +223,8 @@ lineage shows the new branch on top of the unknown history without inventing any
 
 ## 10. Keep your own project manager: copy, edit, run
 
-A project manager such as Scinteco's improve, Pirana, or a folder tree you copy by hand can stay
-the place you organize work. MANTRA's project is the store underneath, holding the data, the
+Another project manager, or a folder tree you copy by hand, can stay the place you organize
+work. MANTRA's project is the store underneath, holding the data, the
 history and the results. Each step the manager copies is a small directory that names the store
 instead of containing it.
 
@@ -244,7 +263,7 @@ Then work the way the manager works:
    a new revision is recorded as `transformed_from` it with capture `unknown`, because MANTRA did
    not see the edit happen. Every submission is a new attempt with a fresh id. Its receipt goes to
    `step-002/output/`, and `step.json` now points at the new revision, so a later copy starts
-   from what you ran. A manager's launcher can pass its own ids with `--manager improve
+   from what you ran. A manager's launcher can pass its own ids with `--manager NAME
    --manager-project P --manager-step S --manager-job J`. They are kept, namespaced, on the
    receipt and the attempt, so each run can be found from either side. Pass the copy's own step
    id, not its source's.
@@ -266,6 +285,30 @@ someone without the project costs the dataset plus that run (`mantra project mat
 
 The manager's own history (its step names, folders and copy actions) and the project's scientific
 history are kept apart. MANTRA records what each run read and produced; the manager records how you
-organized the work. The copy boundary is tested with plain recursive copies. No installation of
-improve or Pirana has been tried, so no adapter for either is claimed
+organized the work. The copy boundary is tested with plain recursive copies
 ([`project-contract.md`](project-contract.md) section 16).
+
+## 11. Reclaim space without losing the record
+
+```sh
+mantra project set-ref --project trial-project keep-fit FIT_ONE   # a name is a pin
+mantra project gc --project trial-project                         # what would go, and why the rest stays
+mantra project gc --project trial-project --apply
+mantra project remove-ref --project trial-project keep-fit       # release what only it kept
+```
+
+`gc` prints a plan and removes nothing unless you pass `--apply`. It never removes a record (a
+revision, data cut, analysis, attempt, run record, comparison or decision) or a model, data or
+policy payload, so every step you copied anywhere still resolves. What it removes is the outputs of
+runs nothing keeps: a run is kept when a name reaches it (an attempt or run name), when any
+comparison or decision cites its attempt, when a revision was warm-started from it, when one of the
+project's steps names it, or while its job has not ended and been registered. It also removes
+objects nothing names, interrupted writes and the derived-data cache. `--evict-jobs` also removes
+the job directories, logs included, of attempts already registered as ended; the attempt keeps its
+state, times and failure message.
+
+A collected output is reported as `collected` by `project verify`, with the time and the runs that
+named it. Those runs' records and attempts stay, they still count in run tables and comparisons,
+and `project materialize` refuses them with that word. A failed attempt keeps its record whatever
+happens to its outputs. `gc --apply` refuses while another command is publishing, exporting or
+materializing into the project, and those commands wait while a collection runs.

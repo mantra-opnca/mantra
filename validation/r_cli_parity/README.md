@@ -59,8 +59,12 @@ The R calls pass inputs the way an R user does:
 
 One report records wall-clock time: `design-sampling`'s `*_wall_seconds`. That case differs
 between two runs of the binary itself, so it declares those keys volatile. They are compared with
-their values removed, and so are its bundle artifacts' hashes. The table names every masked key,
-and `verify_r_cli_parity.py` fails if a masked key is anything but a wall-clock time.
+their values removed, and so are its bundle artifacts' hashes. A `mantra model` case (issue #59)
+edits a committed fixture into each side's own directory, so the two keys of its report that name
+those paths, `model` and `output`, differ by construction and are masked the same way; the edited
+package itself is compared byte for byte. The table names every masked key, and
+`verify_r_cli_parity.py` fails if a masked key is anything but a wall-clock time or a model case's
+two path keys.
 
 `validation/r_cli_parity/fixtures/` holds what no other study commits, written by
 `generate_fixtures.py`:
@@ -72,24 +76,46 @@ and `verify_r_cli_parity.py` fails if a masked key is anything but a wall-clock 
 <!-- summary:start -->
 |  |  |
 |---|---|
-| Cases identical | 55 / 55 |
-| CLI subcommands covered (all but `schema`) | 41 / 41 |
+| Cases identical | 77 / 77 |
+| CLI subcommands covered (all but `schema`) | 62 / 62 |
 | Run bundles compared | 12 |
-| Cases with wall-clock keys masked | `design-sampling` |
+| Cases with keys masked | `model-new`, `model-apply`, `model-patch`, `model-add-parameter`, `model-set-parameter`, `model-remove-parameter`, `model-add-effect`, `model-remove-effect`, `model-set-covariance`, `model-add-individual`, `model-set-expression`, `model-remove-individual`, `model-add-component`, `model-add-endpoint`, `model-remove-endpoint`, `model-set-dose-value`, `model-rename`, `design-sampling` |
 | `mantra` CLI version | 0.1.0 |
 | R package version | 0.1.0 |
 | R | R version 4.6.1 (2026-06-24) |
-| MANTRA revision | `339eeab66ce3be46fa2360aa3d3b5ddb7b2f423f` |
-| `bindings/r` revision | `6cadfef5b06abb607092ca71343a45090c99b27c` |
+| MANTRA revision | `462fc65cf2177fce5ed532043989dda2377f58f1` |
+| `bindings/r` revision | `b3e04c5f1a9f4055b037626d766bf4f8d6828880` |
 <!-- summary:end -->
 
 ![R/CLI parity matrix](assets/r-cli-parity.svg)
 
 <!-- cases:start -->
-| Case | Command | Report | Other files written | Run bundle | Masked (wall-clock) |
+| Case | Command | Report | Other files written | Run bundle | Masked keys |
 |---|---|---|---|---|---|
 | bind-data | `bind-data` | identical | 1 / 1 identical | — | — |
 | validate-data | `validate-data` | identical | — | — | — |
+| model-new | `model new` | identical | 1 / 1 identical | — | `model`, `output` |
+| model-show | `model show` | identical | — | — | — |
+| model-show-json | `model show` | identical | — | — | — |
+| model-check | `model check` | identical | — | — | — |
+| model-kinds | `model kinds` | identical | — | — | — |
+| model-templates | `model templates` | identical | — | — | — |
+| model-apply | `model apply` | identical | 1 / 1 identical | — | `model`, `output` |
+| model-patch | `model patch` | identical | 1 / 1 identical | — | `model`, `output` |
+| model-add-parameter | `model add-parameter` | identical | 1 / 1 identical | — | `model`, `output` |
+| model-set-parameter | `model set-parameter` | identical | 1 / 1 identical | — | `model`, `output` |
+| model-remove-parameter | `model remove-parameter` | identical | 1 / 1 identical | — | `model`, `output` |
+| model-add-effect | `model add-effect` | identical | 1 / 1 identical | — | `model`, `output` |
+| model-remove-effect | `model remove-effect` | identical | 1 / 1 identical | — | `model`, `output` |
+| model-set-covariance | `model set-covariance` | identical | 1 / 1 identical | — | `model`, `output` |
+| model-add-individual | `model add-individual` | identical | 1 / 1 identical | — | `model`, `output` |
+| model-set-expression | `model set-expression` | identical | 1 / 1 identical | — | `model`, `output` |
+| model-remove-individual | `model remove-individual` | identical | 1 / 1 identical | — | `model`, `output` |
+| model-add-component | `model add-component` | identical | 1 / 1 identical | — | `model`, `output` |
+| model-add-endpoint | `model add-endpoint` | identical | 1 / 1 identical | — | `model`, `output` |
+| model-remove-endpoint | `model remove-endpoint` | identical | 1 / 1 identical | — | `model`, `output` |
+| model-set-dose-value | `model set-dose-value` | identical | 1 / 1 identical | — | `model`, `output` |
+| model-rename | `model rename` | identical | 1 / 1 identical | — | `model`, `output` |
 | inspect-model | `inspect-model` | identical | — | — | — |
 | compose | `compose` | identical | 1 / 1 identical | — | — |
 | compose-stage | `compose-stage` | identical | 2 / 2 identical | — | — |

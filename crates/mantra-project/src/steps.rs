@@ -382,12 +382,18 @@ pub fn prepare_submission(
     let step_analysis: StepAnalysis = read_json(&source.join(&step.descriptor.inputs.analysis))?;
     step_analysis.validate().map_err(StoreError::Invalid)?;
     let declared_policy = read(&step.descriptor.inputs.runtime_policy)?;
-    let same_policy = serde_json::from_slice::<serde_json::Value>(&declared_policy).ok()
-        == serde_json::from_slice::<serde_json::Value>(resolved_policy).ok();
+    let policy_path = source.join(&step.descriptor.inputs.runtime_policy);
+    let declared_policy: serde_json::Value = serde_json::from_slice(&declared_policy)
+        .map_err(|e| StoreError::Invalid(format!("{} is not JSON: {e}", policy_path.display())))?;
+    let resolved_value: serde_json::Value =
+        serde_json::from_slice(resolved_policy).map_err(|e| {
+            StoreError::Invalid(format!("the resolved runtime policy is not JSON: {e}"))
+        })?;
+    let same_policy = declared_policy == resolved_value;
     if !same_policy {
         return Err(StoreError::Invalid(format!(
             "{} is not the policy `{}` resolves from the step's arguments; the policy document is derived from analysis.json, so change the arguments there",
-            source.join(&step.descriptor.inputs.runtime_policy).display(),
+            policy_path.display(),
             step_analysis.command
         )));
     }

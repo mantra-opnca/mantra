@@ -32,8 +32,23 @@ type Result<T> = std::result::Result<T, StoreError>;
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum PayloadDisposition {
     Included,
-    Withheld { reason: String },
-    External { locator: String, reason: String },
+    Withheld {
+        reason: String,
+    },
+    External {
+        locator: String,
+        reason: String,
+    },
+    /// Not shipped: the filtered view's dataset, derived from its source after import.
+    Derivable {
+        view: String,
+    },
+    /// Not shipped: garbage collection removed it from the exporting project (section 18),
+    /// and the import keeps that record.
+    Collected {
+        recorded_at: String,
+        runs: Vec<String>,
+    },
 }
 
 impl PayloadDisposition {
@@ -42,6 +57,8 @@ impl PayloadDisposition {
             Self::Included => "included",
             Self::Withheld { .. } => "withheld",
             Self::External { .. } => "external",
+            Self::Derivable { .. } => "derivable",
+            Self::Collected { .. } => "collected",
         }
     }
 }
@@ -136,6 +153,8 @@ pub fn export_archive(
     options: &ExportOptions,
     recorder: &Recorder,
 ) -> Result<ArchiveManifest> {
+    // Holds off a collection while the objects this copies are read.
+    let _guard = store.publication_guard()?;
     if target.exists() {
         return Err(StoreError::Invalid(format!(
             "{} exists; export into a new directory",
@@ -188,6 +207,13 @@ pub fn export_archive(
                     locator: locator.clone(),
                     reason: reason.clone(),
                 },
+                PayloadState::Derivable { view } => {
+                    PayloadDisposition::Derivable { view: view.clone() }
+                }
+                PayloadState::Collected { recorded_at, runs } => PayloadDisposition::Collected {
+                    recorded_at: recorded_at.clone(),
+                    runs: runs.clone(),
+                },
                 other => {
                     return Err(StoreError::Invalid(format!(
                         "payload {} is {} here (named by {}); an export does not ship a damaged project",
@@ -204,11 +230,28 @@ pub fn export_archive(
             referenced_by: check.referenced_by.clone(),
         });
     }
-    let absent: BTreeMap<&str, &str> = payloads
+    let mut absent: BTreeMap<&str, &str> = payloads
         .iter()
-        .filter(|p| p.disposition != PayloadDisposition::Included)
+        .filter(|p| {
+            !matches!(
+                p.disposition,
+                PayloadDisposition::Included | PayloadDisposition::Derivable { .. }
+            )
+        })
         .map(|p| (p.digest.hex.as_str(), p.disposition.word()))
         .collect();
+    // A derived dataset is available after import only when its source is shipped.
+    for payload in &payloads {
+        if let PayloadDisposition::Derivable { view } = &payload.disposition {
+            let source = store.data(&store.view(view)?.source)?;
+            if absent.contains_key(source.payload.hex.as_str()) {
+                absent.insert(
+                    payload.digest.hex.as_str(),
+                    "not derivable: its source is not shipped",
+                );
+            }
+        }
+    }
     let mut operations_unavailable = Vec::new();
     let mut manifests: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for (kind, listing, dir) in manifest_kinds() {
@@ -303,6 +346,19 @@ pub fn export_archive(
                     Some(locator.clone()),
                     &recorder.recorded_at,
                 )?,
+                // Derived from its source, which the archive ships, after import.
+                PayloadDisposition::Derivable { .. } => {}
+                PayloadDisposition::Collected { recorded_at, runs } => {
+                    let marker = crate::store::CollectedMarker {
+                        digest: payload.digest.clone(),
+                        runs: runs.clone(),
+                        recorded_at: recorded_at.clone(),
+                    };
+                    let path = staging
+                        .join(COLLECTED_DIR)
+                        .join(format!("{}.json", payload.digest.hex));
+                    write_json_atomically(&path, &marker).map_err(|e| io(&path, e))?;
+                }
             }
         }
         let path = staging.join(ARCHIVE_FILE);
@@ -351,6 +407,18 @@ pub fn read_archive(archive: &Path) -> Result<ArchiveManifest> {
 /// payload.
 pub fn import_archive(archive: &Path, into: &Path) -> Result<(Store, StoreVerification)> {
     let manifest = read_archive(archive)?;
+    // Run records name files inside a bundle: one that names a path outside it is refused
+    // before anything is written.
+    let runs = archive.join(RUNS_DIR);
+    if let Ok(entries) = fs::read_dir(&runs) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let record: RunRecord = read_json(&path)?;
+            record.validate().map_err(|why| {
+                StoreError::Invalid(format!("archive run record {}: {why}", path.display()))
+            })?;
+        }
+    }
     let project: Project = read_json(&archive.join(PROJECT_FILE))?;
     if project.project_id != manifest.project_id {
         return Err(StoreError::Invalid(format!(
@@ -373,6 +441,8 @@ pub fn import_archive(archive: &Path, into: &Path) -> Result<(Store, StoreVerifi
         fs::create_dir_all(into).map_err(|e| io(into, e))?;
         Store::init(into, project)?
     };
+    // Objects before the manifests that name them, with no collection in between.
+    let _guard = store.publication_guard()?;
     for payload in &manifest.payloads {
         match &payload.disposition {
             PayloadDisposition::Included => {
@@ -391,6 +461,12 @@ pub fn import_archive(archive: &Path, into: &Path) -> Result<(Store, StoreVerifi
             PayloadDisposition::Withheld { reason } => {
                 if store.payload_state(&payload.digest) != PayloadState::Present {
                     store.withhold(&payload.digest, reason, &manifest.exported_at)?;
+                }
+            }
+            PayloadDisposition::Derivable { .. } => {}
+            PayloadDisposition::Collected { recorded_at, runs } => {
+                if store.payload_state(&payload.digest) != PayloadState::Present {
+                    store.record_collected(&payload.digest, runs, recorded_at)?;
                 }
             }
             PayloadDisposition::External { locator, reason } => {

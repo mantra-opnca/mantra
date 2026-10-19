@@ -12,6 +12,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 pub mod jobs_cli;
+pub mod model_cli;
 pub mod progress;
 pub mod project_cli;
 
@@ -151,6 +152,7 @@ impl Command {
             Command::Schema { .. } => ("schema", false),
             Command::Ui { .. } => ("ui", false),
             Command::Project { action } => (action.name(), true),
+            Command::Model { action } => (action.name(), true),
             Command::Job { action } => (action.name(), true),
             Command::SuperviseJob { .. } => ("supervise-job", false),
         }
@@ -1188,6 +1190,15 @@ enum Command {
         #[command(subcommand)]
         action: project_cli::ProjectCommand,
     },
+    /// Authoring a model package from the command line (issue #59, `docs/model-authoring.md`):
+    /// a new package from a template or from nothing, parameters, random effects, individual
+    /// parameters with expressions written as text, the component, endpoints and renames, each
+    /// edit rewriting the file (or `--output`) and reporting its diff and compile status;
+    /// `show` prints the model as a reader sees it.
+    Model {
+        #[command(subcommand)]
+        action: model_cli::ModelCommand,
+    },
     /// Detached local jobs (issue #189, `docs/job-contract.md`): submit a `mantra` command as a
     /// job that outlives the terminal or session that submitted it, list, report, reattach to,
     /// cancel and reconcile jobs under a jobs root.
@@ -1883,6 +1894,13 @@ simulation-estimation replicates",
             contract_schema::<project::Lineage>(project::LINEAGE_SCHEMA, "MANTRA revision lineage")?,
         ),
         (
+            "project-gc.schema.json",
+            contract_schema::<project::GcReport>(
+                project::PROJECT_GC_SCHEMA,
+                "MANTRA project garbage collection",
+            )?,
+        ),
+        (
             "job-request.schema.json",
             contract_schema::<jobs::JobRequest>(jobs::JOB_REQUEST_SCHEMA, "MANTRA job request")?,
         ),
@@ -1957,7 +1975,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 47] = [
+        let cases: [(&str, &[&str]); 48] = [
             (
                 "model-package.schema.json",
                 &[
@@ -2158,7 +2176,13 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
                     "validation/project/fixtures/data_events.json",
                 ],
             ),
-            ("data-view.schema.json", &["validation/project/fixtures/view_whole.json"]),
+            (
+                "data-view.schema.json",
+                &[
+                    "validation/project/fixtures/view_whole.json",
+                    "validation/project/fixtures/view_filtered.json",
+                ],
+            ),
             ("analysis.schema.json", &["validation/project/fixtures/analysis_fit.json"]),
             (
                 "attempt.schema.json",
@@ -2187,6 +2211,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
                 &["validation/project/fixtures/staleness_report.json"],
             ),
             ("lineage.schema.json", &["validation/project/fixtures/lineage.json"]),
+            ("project-gc.schema.json", &["validation/project/fixtures/project_gc.json"]),
             ("job-request.schema.json", &["validation/project/fixtures/jobs/request.json"]),
             ("job-supervisor.schema.json", &["validation/project/fixtures/jobs/supervisor.json"]),
             ("job-exit.schema.json", &["validation/project/fixtures/jobs/exit.json"]),
@@ -5642,6 +5667,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
         Command::Schema { output_dir, check } => write_or_check_schemas(&output_dir, check)?,
         Command::Ui { .. } => anyhow::bail!("`mantra ui` is launched before a run starts"),
         Command::Project { action } => return project_cli::run(ctx, action),
+        Command::Model { action } => return model_cli::run(ctx, action),
         Command::Job { action } => return jobs_cli::run(ctx, action),
         Command::SuperviseJob { job_dir } => return jobs_cli::supervise(ctx, &job_dir),
     }
@@ -5762,6 +5788,9 @@ pub fn command_spec() -> Value {
             // Interactive-only: a binding lists it so it can refuse it by name, and
             // generates no function for it (issue #189).
             "interactive": INTERACTIVE_COMMANDS.iter().any(|(interactive, _)| *interactive == name),
+            // What stdout is (issue #59): `report` (one JSON document), `model` (an editing arm
+            // of `mantra model`, whose report names the package it wrote) or `text`.
+            "result": model_cli::result_kind(&name),
             "arguments": arguments(command, false),
         })
     };
@@ -5967,6 +5996,71 @@ mod tests {
         ) {
             assert_ne!(arg["value_type"], "unknown", "{arg}");
             assert_ne!(arg["action"], "other", "{arg}");
+        }
+    }
+
+    #[test]
+    fn command_spec_lists_model_leaves_by_two_words_and_marks_their_result_kind() {
+        let spec = command_spec();
+        let commands = spec["commands"].as_array().unwrap();
+        let kind = |name: &str| -> String {
+            commands
+                .iter()
+                .find(|c| c["name"] == name)
+                .unwrap_or_else(|| panic!("no entry `{name}`"))["result"]
+                .as_str()
+                .unwrap()
+                .to_string()
+        };
+        for leaf in [
+            "model new",
+            "model apply",
+            "model patch",
+            "model add-parameter",
+            "model set-parameter",
+            "model remove-parameter",
+            "model add-effect",
+            "model remove-effect",
+            "model set-covariance",
+            "model add-individual",
+            "model set-expression",
+            "model remove-individual",
+            "model add-component",
+            "model add-endpoint",
+            "model remove-endpoint",
+            "model set-dose-value",
+            "model rename",
+        ] {
+            assert_eq!(kind(leaf), "model", "{leaf}");
+        }
+        assert_eq!(kind("model show"), "text");
+        for leaf in [
+            "model check",
+            "model kinds",
+            "model templates",
+            "project transform",
+            "fit",
+        ] {
+            assert_eq!(kind(leaf), "report", "{leaf}");
+        }
+        assert!(
+            !commands.iter().any(|c| c["name"] == "model"),
+            "a group is listed by its leaves, never nested"
+        );
+        // The keyed flags a binding passes as a named vector carry `=` in their value name.
+        let add_component = commands
+            .iter()
+            .find(|c| c["name"] == "model add-component")
+            .unwrap();
+        for id in ["settings", "derivatives", "scaffold"] {
+            let arg = add_component["arguments"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|a| a["id"] == id)
+                .unwrap_or_else(|| panic!("{id}"));
+            assert!(arg["value_name"].as_str().unwrap().contains('='), "{arg}");
+            assert_eq!(arg["action"], "append");
         }
     }
 

@@ -327,6 +327,17 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   integral is its source's unit times a time, one `generic_ode` has one time axis, and an input
   port is checked against the unit the events declare for its covariate.
   `validation/model_composition/` is the evidence.
+- Authoring is a command surface over the file, never a second model object (#59,
+  `docs/model-authoring.md`): `mantra model` (and `mantra_model_*()` in R, which pipe) applies
+  `mantra-authoring`'s typed operation vocabulary — the one `mantra project transform` records —
+  to a package under `Gate::Load` (the result must load against the grammar; whether it compiles
+  is reported, never a refusal, so a model is built step by step), rewrites the file and prints the
+  diff. An expression is given as text (`CL * (WT / 70) ^ 0.75 * exp(ETA_CL)`), bare names resolved
+  by the model's declarations and every other node a call with the grammar's own field names; it is
+  parsed at the command boundary into the typed graph and never stored, and `show` prints the graph
+  back, round trip exact over every fixture. A component kind's slots come from the grammar's schema
+  (`kinds`, the refusal naming every field, `--scaffold`), `new --template` starts from a compiling
+  package, and `rename` classifies every string position or refuses by name.
 - Lua model-structure macros (#19) and arbitrary user-supplied code remain explicit
   unsupported cases. Do not add partial shortcuts: implement the full capability and
   derivative contract or preserve the rejection.
@@ -355,6 +366,10 @@ crates/
                        run fans out to and nothing else; there is no process-global counting switch,
                        and no test takes a process-wide lock (`check_execution_layer.py`)
   mantra-model        v1alpha5 grammar, compiler, ExecutableModelPlan, canonical hashing
+  mantra-authoring    model authoring (#59): the one typed operation vocabulary (`TransformOperation`,
+                       moved from mantra-project), `apply_operations` under a `Gate` (`Compile` for a
+                       project revision, `Load` for a file edit, which reports whether the result
+                       compiles instead of refusing it), the structural diff and RFC 6902
   mantra-data          canonical event/data types built on mantra-types
   mantra-engine        analytical/matrix/ODE kernels, likelihood, modes, simulation, diagnostics
   mantra-reference     independent scientific oracles; shares contracts, not algorithms
@@ -395,7 +410,9 @@ crates/
                        RFC 6902 patch, compiled before anything is written), compositions and imports (`authoring.rs`),
                        warm starts by declared transfer (`transfer.rs`), data corrections with the staleness report
                        (`correction.rs`) and the lineage listing (`lineage.rs`); `validation/project_example` runs the
-                       issue's nine workflows as one project under `just validation`, R driving the seventh
+                       issue's nine workflows as one project under `just validation`, R driving the seventh;
+                       and garbage collection by reachability (`gc.rs`, `mantra project gc`): run outputs only,
+                       refs/comparisons/decisions/leases as roots, a `collected` payload state, `gc.lock`
   mantra-plot          `mantra.plot-spec/v1alpha1` and its builders (#189; the plotters engine is #87)
   mantra-api           assembles the supported library surface
   mantra-cli           the `mantra` binary and generated schema surface; a lib+bin whose library holds the
@@ -545,7 +562,11 @@ regenerates the part that reruns on every commit, and the rest is on demand.
   given are put back; anything else is named and left). A change it shows is committed (`just render`
   after it), or its cause is fixed. The pinned environment (`SOURCE_DATE_EPOCH`, one BLAS thread,
   `validation/matplotlibrc`) is in the justfile: run a producer by hand under it, or its output is not what
-  the gate compares against.
+  the gate compares against Python is part of that environment: every recipe's `python3`
+  is `.venv`, which the justfile syncs with `uv sync --frozen` from `pyproject.toml` and `uv.lock` (Python
+  3.12, the numpy/scipy/matplotlib versions the evidence was made with) and puts first on PATH, so a new
+  interpreter on the machine changes nothing. Run a script by hand as `uv run python3 ...`; a version bump
+  is its own change, followed by `just validation`.
 - **Coverage (issue #174):** every crate holds at least 90% of its lines (`validation/coverage/`,
   `just coverage`, `coverage_ratchet.py`); raise a floor with `--update`, never lower one silently.
 - **Parallel & Large-Scale Optimizer Benchmarks:** Whenever optimizer efficiencies
