@@ -29,6 +29,15 @@
       ],
       "type": "string"
     },
+    "ChangeKind": {
+      "description": "What a change did at one path.",
+      "enum": [
+        "added",
+        "removed",
+        "changed"
+      ],
+      "type": "string"
+    },
     "ComposedSource": {
       "additionalProperties": false,
       "description": "A component taken from a source revision in a composition.",
@@ -57,6 +66,45 @@
       ],
       "type": "object"
     },
+    "CompositionObjects": {
+      "additionalProperties": false,
+      "description": "The documents a composition was flattened from and what flattening recorded, kept as\nobjects of the store.",
+      "properties": {
+        "document": {
+          "$ref": "#/$defs/Digest",
+          "description": "The `mantra.model-composition/v1alpha1` document."
+        },
+        "record": {
+          "$ref": "#/$defs/Digest",
+          "description": "The `mantra.composition-record/v1alpha1` flattening wrote."
+        }
+      },
+      "required": [
+        "document",
+        "record"
+      ],
+      "type": "object"
+    },
+    "CovariateForm": {
+      "description": "How a covariate scales an individual parameter.",
+      "oneOf": [
+        {
+          "const": "power",
+          "description": "`(covariate / reference) ^ coefficient`.",
+          "type": "string"
+        },
+        {
+          "const": "linear",
+          "description": "`1 + coefficient * (covariate - reference)`.",
+          "type": "string"
+        },
+        {
+          "const": "exponential",
+          "description": "`exp(coefficient * (covariate - reference))`.",
+          "type": "string"
+        }
+      ]
+    },
     "Derivation": {
       "description": "The derivation of a revision. `used`/`generated` are implicit in attempts, and\n`compared_with`/`selected_by` belong to comparisons and decisions (Stage 2), not here: a\ncomparison is an assessment, never an ancestry.",
       "oneOf": [
@@ -79,14 +127,26 @@
           "description": "A declared edit of one revision.",
           "properties": {
             "diff": {
-              "description": "A structural diff from the source, where one was computed."
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ModelDiff"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The structural diff from the source, where one was computed."
             },
             "kind": {
               "const": "transformed_from",
               "type": "string"
             },
-            "operation": {
-              "description": "The operation, where it was authored through a transformation API."
+            "operations": {
+              "description": "The operations, in order, where the revision was authored through\n`transform::apply_operations`; empty for an asserted or unknown edit.",
+              "items": {
+                "$ref": "#/$defs/TransformOperation"
+              },
+              "type": "array"
             },
             "source": {
               "type": "string"
@@ -102,6 +162,17 @@
           "additionalProperties": false,
           "description": "Components taken from several revisions.",
           "properties": {
+            "composition": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/CompositionObjects"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The composition document and flattening record, where the revision was flattened\nhere."
+            },
             "kind": {
               "const": "composed_from",
               "type": "string"
@@ -121,9 +192,13 @@
         },
         {
           "additionalProperties": false,
-          "description": "Estimates copied from an attempt under a declared transfer; not structural descent.",
+          "description": "Estimates copied from an attempt under a declared transfer into the structure of\n`base`; not structural descent from the attempt's model, and not a prior.",
           "properties": {
             "attempt": {
+              "type": "string"
+            },
+            "base": {
+              "description": "The revision whose structure the new one keeps.",
               "type": "string"
             },
             "kind": {
@@ -137,6 +212,7 @@
           "required": [
             "kind",
             "attempt",
+            "base",
             "transfer"
           ],
           "type": "object"
@@ -157,6 +233,13 @@
             "kind": {
               "const": "imported_from",
               "type": "string"
+            },
+            "retained": {
+              "description": "Source artifacts the store keeps for this import (the source file, a certificate).",
+              "items": {
+                "$ref": "#/$defs/Digest"
+              },
+              "type": "array"
             },
             "source_digest": {
               "type": "string"
@@ -189,6 +272,25 @@
         }
       ]
     },
+    "DiffEntry": {
+      "additionalProperties": false,
+      "description": "One entry of a structural diff. Paths name array members by their `id` where they have one\n(`scientific_model.parameters[id=CL].value`), by index otherwise.",
+      "properties": {
+        "after": true,
+        "before": true,
+        "change": {
+          "$ref": "#/$defs/ChangeKind"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "change"
+      ],
+      "type": "object"
+    },
     "Digest": {
       "additionalProperties": false,
       "description": "Byte identity: the algorithm-qualified digest and length of exact stored content. The hex is\nwhat `mantra_interop::bundle::compute_sha256` gives for the same bytes.",
@@ -210,6 +312,22 @@
         "algorithm",
         "hex",
         "size_bytes"
+      ],
+      "type": "object"
+    },
+    "ModelDiff": {
+      "additionalProperties": false,
+      "description": "A structural diff between two model packages.",
+      "properties": {
+        "changes": {
+          "items": {
+            "$ref": "#/$defs/DiffEntry"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "changes"
       ],
       "type": "object"
     },
@@ -243,23 +361,84 @@
       ],
       "type": "object"
     },
+    "NewParameter": {
+      "additionalProperties": false,
+      "description": "A parameter an operation adds.",
+      "properties": {
+        "domain": {
+          "description": "The parameter's domain (`positive`, `real`, `nonnegative`, ...).",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "unit": {
+          "description": "The unit symbol (`L/h`, `1` for a dimensionless coefficient); the grammar requires one.",
+          "type": "string"
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "value",
+        "unit",
+        "domain"
+      ],
+      "type": "object"
+    },
     "ParameterTransfer": {
       "additionalProperties": false,
       "description": "What a parameter transfer took from a run.",
       "properties": {
         "chart": {
-          "description": "The chart the values are written in.",
+          "description": "The chart the values are written in: `declared`, the package's own declared scale.",
           "type": "string"
         },
-        "parameters": {
-          "description": "Parameter ids actually copied.",
+        "kept_declared": {
+          "description": "The target's parameters that kept their declared value.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
+        "mappings": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Renames, source id to target id, where they differ.",
+          "type": "object"
+        },
+        "not_transferred": {
+          "description": "Source parameters the target has no place for.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "parameters": {
+          "additionalProperties": {
+            "format": "double",
+            "type": "number"
+          },
+          "description": "Parameter ids of the new revision actually written, each with the value it took.\nA covariance cell is named `omega(ROW,COLUMN)` by its effect ids.",
+          "type": "object"
+        },
+        "source_status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TransferSourceStatus"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The source attempt's standing when its values were taken, so a warm start from an\nunconverged or audited fit says so."
+        },
         "unmatched": {
-          "description": "What was done with a parameter of the new model the source did not have.",
+          "description": "What was done with a parameter of the new model the source did not have:\n`keep_declared` (its declared value stays) or `refuse`.",
           "type": "string"
         }
       },
@@ -269,6 +448,203 @@
         "unmatched"
       ],
       "type": "object"
+    },
+    "TransferSourceStatus": {
+      "additionalProperties": false,
+      "description": "The source of a transfer as it stood: its execution, its result's status, whether the fit\nconverged, the conditional-Hessian audit's flagged blocks, and whether an unconverged\nsource was accepted by the caller's declared policy.",
+      "properties": {
+        "accepted_unconverged": {
+          "type": "boolean"
+        },
+        "conditional_hessian_flagged": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "converged": {
+          "type": "boolean"
+        },
+        "execution": {
+          "type": "string"
+        },
+        "objective": {
+          "description": "The objective the source fit minimised, by its own name.",
+          "type": "string"
+        },
+        "scientific_status": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "execution",
+        "converged",
+        "objective",
+        "conditional_hessian_flagged",
+        "accepted_unconverged"
+      ],
+      "type": "object"
+    },
+    "TransformOperation": {
+      "description": "One transformation of a model package.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Sets a population parameter's declared value.",
+          "properties": {
+            "kind": {
+              "const": "set_initial",
+              "type": "string"
+            },
+            "parameter": {
+              "type": "string"
+            },
+            "value": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "parameter",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Sets a covariance cell, both triangles, of the block holding both effects.",
+          "properties": {
+            "column": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "set_covariance",
+              "type": "string"
+            },
+            "row": {
+              "type": "string"
+            },
+            "value": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "row",
+            "column",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Adds a peripheral compartment. A `one_compartment_linear` becomes the\n`mammillary_linear` with one peripheral that has the same central disposition and dose\nhandling; a `mammillary_linear` gains one more peripheral. Each new parameter is read\nthrough an individual parameter `<id>_i` with no random effect.",
+          "properties": {
+            "clearance": {
+              "$ref": "#/$defs/NewParameter"
+            },
+            "kind": {
+              "const": "add_peripheral",
+              "type": "string"
+            },
+            "volume": {
+              "$ref": "#/$defs/NewParameter"
+            }
+          },
+          "required": [
+            "kind",
+            "clearance",
+            "volume"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Replaces an endpoint's residual error with one of the five built-in normal kinds,\nadding the residual parameters it names that do not exist; a residual parameter no\nlikelihood reads afterwards is removed.",
+          "properties": {
+            "endpoint": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "set_residual_error",
+              "type": "string"
+            },
+            "likelihood": {
+              "description": "The likelihood declaration, `{\"kind\": \"proportional_normal\", \"sigma_prop\": ...}`."
+            },
+            "new_parameters": {
+              "items": {
+                "$ref": "#/$defs/NewParameter"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "endpoint",
+            "likelihood"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Multiplies an individual parameter by a covariate effect with a new coefficient.",
+          "properties": {
+            "coefficient": {
+              "$ref": "#/$defs/NewParameter"
+            },
+            "covariate": {
+              "type": "string"
+            },
+            "form": {
+              "$ref": "#/$defs/CovariateForm"
+            },
+            "individual_parameter": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "add_covariate_effect",
+              "type": "string"
+            },
+            "reference": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "individual_parameter",
+            "covariate",
+            "form",
+            "reference",
+            "coefficient"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Any RFC 6902 patch of the package document, recorded as such.",
+          "properties": {
+            "kind": {
+              "const": "json_patch",
+              "type": "string"
+            },
+            "patch": {
+              "items": true,
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "patch"
+          ],
+          "type": "object"
+        }
+      ]
     }
   },
   "$id": "mantra.model-revision/v1alpha1",

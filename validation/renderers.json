@@ -468,5 +468,10 @@
   "script": "render_jobs.py",
   "args": [],
   "write": true
+ },
+ {
+  "script": "render_project_example.py",
+  "args": [],
+  "write": true
  }
 ]

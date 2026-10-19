@@ -1,5 +1,7 @@
 //! How a revision came to be, as a typed vocabulary rather than one `parent` field.
 
+use crate::identity::Digest;
+use crate::transform::{ModelDiff, TransformOperation};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -28,21 +30,63 @@ pub struct ComposedSource {
 }
 
 /// What a parameter transfer took from a run.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ParameterTransfer {
-    /// Parameter ids actually copied.
-    pub parameters: Vec<String>,
-    /// The chart the values are written in.
+    /// Parameter ids of the new revision actually written, each with the value it took.
+    /// A covariance cell is named `omega(ROW,COLUMN)` by its effect ids.
+    pub parameters: BTreeMap<String, f64>,
+    /// Renames, source id to target id, where they differ.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub mappings: BTreeMap<String, String>,
+    /// The chart the values are written in: `declared`, the package's own declared scale.
     pub chart: String,
-    /// What was done with a parameter of the new model the source did not have.
+    /// What was done with a parameter of the new model the source did not have:
+    /// `keep_declared` (its declared value stays) or `refuse`.
     pub unmatched: String,
+    /// The target's parameters that kept their declared value.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub kept_declared: Vec<String>,
+    /// Source parameters the target has no place for.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub not_transferred: Vec<String>,
+    /// The source attempt's standing when its values were taken, so a warm start from an
+    /// unconverged or audited fit says so.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_status: Option<TransferSourceStatus>,
+}
+
+/// The source of a transfer as it stood: its execution, its result's status, whether the fit
+/// converged, the conditional-Hessian audit's flagged blocks, and whether an unconverged
+/// source was accepted by the caller's declared policy.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TransferSourceStatus {
+    pub execution: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scientific_status: Option<String>,
+    pub converged: bool,
+    /// The objective the source fit minimised, by its own name.
+    pub objective: String,
+    pub conditional_hessian_flagged: u64,
+    pub accepted_unconverged: bool,
+}
+
+/// The documents a composition was flattened from and what flattening recorded, kept as
+/// objects of the store.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CompositionObjects {
+    /// The `mantra.model-composition/v1alpha1` document.
+    pub document: Digest,
+    /// The `mantra.composition-record/v1alpha1` flattening wrote.
+    pub record: Digest,
 }
 
 /// The derivation of a revision. `used`/`generated` are implicit in attempts, and
 /// `compared_with`/`selected_by` belong to comparisons and decisions (Stage 2), not here: a
 /// comparison is an assessment, never an ancestry.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Derivation {
     /// A new root. No ancestor is invented.
@@ -50,18 +94,28 @@ pub enum Derivation {
     /// A declared edit of one revision.
     TransformedFrom {
         source: String,
-        /// The operation, where it was authored through a transformation API.
+        /// The operations, in order, where the revision was authored through
+        /// `transform::apply_operations`; empty for an asserted or unknown edit.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        operations: Vec<TransformOperation>,
+        /// The structural diff from the source, where one was computed.
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        operation: Option<serde_json::Value>,
-        /// A structural diff from the source, where one was computed.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        diff: Option<serde_json::Value>,
+        diff: Option<ModelDiff>,
     },
     /// Components taken from several revisions.
-    ComposedFrom { sources: Vec<ComposedSource> },
-    /// Estimates copied from an attempt under a declared transfer; not structural descent.
+    ComposedFrom {
+        sources: Vec<ComposedSource>,
+        /// The composition document and flattening record, where the revision was flattened
+        /// here.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        composition: Option<CompositionObjects>,
+    },
+    /// Estimates copied from an attempt under a declared transfer into the structure of
+    /// `base`; not structural descent from the attempt's model, and not a prior.
     InitializedFrom {
         attempt: String,
+        /// The revision whose structure the new one keeps.
+        base: String,
         transfer: ParameterTransfer,
     },
     /// External work brought in through an adapter.
@@ -70,6 +124,9 @@ pub enum Derivation {
         adapter: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         certificate_digest: Option<String>,
+        /// Source artifacts the store keeps for this import (the source file, a certificate).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        retained: Vec<Digest>,
     },
     /// A human assertion or a literature reference: not an executable dependency.
     InspiredBy { assertion: String },
@@ -81,8 +138,10 @@ impl Derivation {
         match self {
             Self::Created | Self::ImportedFrom { .. } | Self::InspiredBy { .. } => Vec::new(),
             Self::TransformedFrom { source, .. } => vec![source.as_str()],
-            Self::ComposedFrom { sources } => sources.iter().map(|s| s.source.as_str()).collect(),
-            Self::InitializedFrom { .. } => Vec::new(),
+            Self::ComposedFrom { sources, .. } => {
+                sources.iter().map(|s| s.source.as_str()).collect()
+            }
+            Self::InitializedFrom { base, .. } => vec![base.as_str()],
         }
     }
 
@@ -94,6 +153,18 @@ impl Derivation {
             Self::InitializedFrom { .. } => "initialized_from",
             Self::ImportedFrom { .. } => "imported_from",
             Self::InspiredBy { .. } => "inspired_by",
+        }
+    }
+
+    /// The store objects this derivation names beside the model itself.
+    pub fn objects(&self) -> Vec<&Digest> {
+        match self {
+            Self::ComposedFrom {
+                composition: Some(objects),
+                ..
+            } => vec![&objects.document, &objects.record],
+            Self::ImportedFrom { retained, .. } => retained.iter().collect(),
+            _ => Vec::new(),
         }
     }
 }
@@ -192,7 +263,7 @@ mod tests {
     fn t(source: &str) -> Derivation {
         Derivation::TransformedFrom {
             source: source.into(),
-            operation: None,
+            operations: Vec::new(),
             diff: None,
         }
     }
@@ -215,6 +286,7 @@ mod tests {
                     mappings: BTreeMap::new(),
                 },
             ],
+            composition: None,
         };
         assert!(validate_acyclic([("a", &a), ("b", &b), ("c", &c), ("d", &d)]).is_ok());
         let loop_b = t("d");

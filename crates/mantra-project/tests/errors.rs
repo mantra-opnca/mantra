@@ -255,7 +255,7 @@ fn registration_refuses_what_the_store_does_not_hold_and_unknown_payloads() {
         &model_bytes(),
         Derivation::TransformedFrom {
             source: format!("rev:{}", "0".repeat(64)),
-            operation: None,
+            operations: Vec::new(),
             diff: None,
         },
         Capture::Recorded,
@@ -339,6 +339,7 @@ fn registration_refuses_what_the_store_does_not_hold_and_unknown_payloads() {
         failures_count: 0,
         run_id: run_id.map(String::from),
         reused_from: None,
+        failure: None,
     };
     assert!(matches!(
         store
@@ -642,7 +643,10 @@ fn the_manifest_rules_and_the_derivation_vocabulary_are_held_by_name() {
     r.note = Some("changed after the id was taken".into());
     assert!(r.validate().unwrap_err().contains("not its content's id"));
     let mut r = revision.clone();
-    r.derivation = Derivation::ComposedFrom { sources: vec![] };
+    r.derivation = Derivation::ComposedFrom {
+        sources: vec![],
+        composition: None,
+    };
     r = r.with_id().unwrap();
     assert!(r.validate().unwrap_err().contains("at least one source"));
     // Data: schema, content, events summary rules.
@@ -700,6 +704,7 @@ fn the_manifest_rules_and_the_derivation_vocabulary_are_held_by_name() {
         failures_count: 0,
         run_id: Some("run-x".into()),
         reused_from: None,
+        failure: None,
     };
     assert!(attempt
         .validate()
@@ -730,10 +735,15 @@ fn the_manifest_rules_and_the_derivation_vocabulary_are_held_by_name() {
     // The derivation vocabulary: kinds, sources, the error words.
     let transfer = Derivation::InitializedFrom {
         attempt: "fit-20261018-100100-0a0a".into(),
+        base: "rev:b".into(),
         transfer: ParameterTransfer {
-            parameters: vec!["CL".into()],
-            chart: "log".into(),
-            unmatched: "kept".into(),
+            parameters: BTreeMap::from([("CL".to_string(), 2.0)]),
+            mappings: BTreeMap::new(),
+            chart: "declared".into(),
+            unmatched: "keep_declared".into(),
+            kept_declared: vec![],
+            not_transferred: vec![],
+            source_status: None,
         },
     };
     let inspired = Derivation::InspiredBy {
@@ -743,6 +753,7 @@ fn the_manifest_rules_and_the_derivation_vocabulary_are_held_by_name() {
         source_digest: "0".repeat(64),
         adapter: "x".into(),
         certificate_digest: Some("1".repeat(64)),
+        retained: vec![],
     };
     let composed = Derivation::ComposedFrom {
         sources: vec![ComposedSource {
@@ -750,12 +761,12 @@ fn the_manifest_rules_and_the_derivation_vocabulary_are_held_by_name() {
             components: vec![],
             mappings: BTreeMap::new(),
         }],
+        composition: None,
     };
-    assert!(
-        transfer.sources().is_empty()
-            && inspired.sources().is_empty()
-            && imported.sources().is_empty()
-    );
+    // A transfer's base is the revision whose structure it keeps: a dependency edge. Its
+    // attempt is not a revision and is not one.
+    assert_eq!(transfer.sources(), vec!["rev:b"]);
+    assert!(inspired.sources().is_empty() && imported.sources().is_empty());
     assert_eq!(composed.sources(), vec!["rev:a"]);
     assert_eq!(
         [

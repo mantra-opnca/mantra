@@ -329,6 +329,20 @@ parity_cases <- function() {
       function(out) mantra::mantra_project_show(project = store, id = "compared"),
       function(out) c("project", "show", "--project", store, "compared"),
       report = "stdout"),
+    case("project lineage", "project lineage",
+      function(out) mantra::mantra_project_lineage(project = store, revision = "base"),
+      function(out) c("project", "lineage", "--project", store, "base"),
+      report = "stdout"),
+    case("project stale", "project stale",
+      function(out) mantra::mantra_project_stale(project = store),
+      function(out) c("project", "stale", "--project", store),
+      report = "stdout"),
+    case("project extract", "project extract",
+      function(out) mantra::mantra_project_extract(project = store, revision = "two-compartment",
+        model_file = file.path(out, "model.json")),
+      function(out) c("project", "extract", "--project", store, "two-compartment",
+        "--model-file", file.path(out, "model.json")),
+      report = "stdout"),
     case("project show decision", "project show",
       function(out) mantra::mantra_project_show(project = store, id = "selected-for-report"),
       function(out) c("project", "show", "--project", store, "selected-for-report"),
@@ -486,14 +500,16 @@ run_parity <- function(root, cli) {
   # over: neither has an R function, so neither has a parity case. The project commands that
   # write a store (issue #288) record an occurrence id and a time on every call, so two calls
   # never write the same bytes; their R and CLI agreement is the round trip in the package's
-  # `test-project.R` (a CLI-built project reopened in R and the reverse), and the three that
-  # only read a store are in the matrix. The job commands that write a job directory (issue
+  # `test-project.R` (a CLI-built project reopened in R and the reverse), and the ones that
+  # only read a store are in the matrix (`extract` writes the revision's bytes to a file).
+  # The job commands that write a job directory (issue
   # #289: submit starts a detached supervisor, cancel and reconcile write a file, attach waits)
   # are left out the same way; `list` and `status` read the committed fixture job.
   interactive <- vapply(spec$commands, function(entry) isTRUE(entry$interactive), logical(1))
   stateful_project <- setdiff(
     commands[startsWith(commands, "project ")],
-    c("project ls", "project show", "project verify", "project runs")
+    c("project ls", "project show", "project verify", "project runs", "project lineage",
+      "project stale", "project extract")
   )
   stateful_jobs <- setdiff(commands[startsWith(commands, "job ")], c("job list", "job status"))
   left_out <- c("schema", commands[interactive], stateful_project, stateful_jobs)

@@ -8,6 +8,7 @@ use crate::manifests::*;
 use crate::provenance::{Capture, ComposedSource, Derivation};
 use crate::run_record::RunRecord;
 use crate::step::*;
+use crate::transform::{NewParameter, TransformOperation};
 use mantra_interop::bundle::{BundleEnvironment, RunBundleManifest, RunBundleStatus};
 use mantra_jobs::progress_event::{EventKind, Status};
 use mantra_jobs::{
@@ -122,12 +123,10 @@ pub fn stage0_fixtures(root: &Path) -> Result<Vec<(String, serde_json::Value)>, 
     let transformed = revision(
         Derivation::TransformedFrom {
             source: root_revision.revision_id.clone(),
-            operation: Some(
-                serde_json::json!({"kind": "set_initial", "parameter": "CL", "value": 2.5}),
-            ),
+            operations: Vec::new(),
             diff: None,
         },
-        Capture::Recorded,
+        Capture::Asserted,
         "the same bytes recorded again as a transform: another revision, one object",
     )?;
     let second_root = revision(
@@ -149,6 +148,7 @@ pub fn stage0_fixtures(root: &Path) -> Result<Vec<(String, serde_json::Value)>, 
                     mappings: BTreeMap::from([("ka".to_string(), "ka_oral".to_string())]),
                 },
             ],
+            composition: None,
         },
         Capture::Recorded,
         "composed from two revisions with explicit component mappings; no single parent is invented",
@@ -158,6 +158,7 @@ pub fn stage0_fixtures(root: &Path) -> Result<Vec<(String, serde_json::Value)>, 
             source_digest: Digest::of_bytes(b"run1.mod").hex,
             adapter: "mantra-pharmpy".into(),
             certificate_digest: None,
+            retained: Vec::new(),
         },
         Capture::Unknown,
         "imported from an external source with unknown ancestry",
@@ -302,6 +303,7 @@ pub fn stage0_fixtures(root: &Path) -> Result<Vec<(String, serde_json::Value)>, 
         failures_count: 0,
         run_id,
         reused_from: None,
+        failure: None,
     };
     let completed = attempt(
         job_id.as_str(),
@@ -727,9 +729,116 @@ pub fn store_fixture(root: &Path, target: &Path) -> Result<(), String> {
             },
         )
         .map_err(|e| e.to_string())?;
+    // The worked example's records (issue #274): a recorded transform of the root into a
+    // two-compartment model, a warm start of it from the selected fit, and a correction of the
+    // trial data cut, which leaves the fit analysis on the earlier cut requiring recomputation.
+    let two_compartment = crate::authoring::transform_model(
+        &store,
+        &revision.revision_id,
+        vec![TransformOperation::AddPeripheral {
+            clearance: NewParameter {
+                id: "Q".into(),
+                value: 2.0,
+                unit: "L/h".into(),
+                domain: "positive".into(),
+            },
+            volume: NewParameter {
+                id: "VP".into(),
+                value: 40.0,
+                unit: "L".into(),
+                domain: "positive".into(),
+            },
+        }],
+        Some("a peripheral compartment added to the root".into()),
+        &recorder,
+    )
+    .map_err(|e| e.to_string())?;
+    store
+        .set_ref(
+            "two-compartment",
+            RefTarget {
+                kind: RefKind::Revision,
+                id: two_compartment.revision_id.clone(),
+            },
+        )
+        .map_err(|e| e.to_string())?;
+    let warm = crate::transfer::transfer_parameters(
+        &store,
+        STORE_IMPORT_ATTEMPT,
+        &two_compartment.revision_id,
+        &crate::transfer::TransferRequest {
+            mappings: BTreeMap::new(),
+            only: None,
+            unmatched: crate::transfer::Unmatched::KeepDeclared,
+            allow_unconverged: false,
+        },
+        Some("the selected one-compartment fit's estimates as the two-compartment start".into()),
+        &recorder,
+    )
+    .map_err(|e| e.to_string())?;
+    store
+        .set_ref(
+            "two-compartment-warm",
+            RefTarget {
+                kind: RefKind::Revision,
+                id: warm.revision_id.clone(),
+            },
+        )
+        .map_err(|e| e.to_string())?;
+    let corrected_bytes = corrected_events(&events_bytes)?;
+    let corrected = register_data(
+        &store,
+        &corrected_bytes,
+        DataKind::CanonicalEvents,
+        None,
+        &recorder,
+    )
+    .map_err(|e| e.to_string())?;
+    let corrected_view = register_whole_view(&store, &corrected).map_err(|e| e.to_string())?;
+    crate::correction::record_correction(
+        &store,
+        &view.view_id,
+        &corrected_view.view_id,
+        CORRECTION_REASON,
+        RECORDED_AT,
+        agent(),
+    )
+    .map_err(|e| e.to_string())?;
+    store
+        .set_ref(
+            "trial-corrected",
+            RefTarget {
+                kind: RefKind::View,
+                id: corrected_view.view_id.clone(),
+            },
+        )
+        .map_err(|e| e.to_string())?;
     // The writer lock is a runtime file, not part of the fixture.
     let _ = std::fs::remove_file(target.join(crate::layout::LOCK_FILE));
     Ok(())
+}
+
+/// Why the store fixture's trial data was corrected.
+pub const CORRECTION_REASON: &str =
+    "the first observation of the first subject was transcribed with its decimal point shifted; \
+     the corrected cut divides it by ten";
+
+/// The oral events with the first observation's value divided by ten: the corrected cut of the
+/// store fixture and of the tests.
+pub fn corrected_events(events_bytes: &[u8]) -> Result<Vec<u8>, String> {
+    let mut document: serde_json::Value =
+        serde_json::from_slice(events_bytes).map_err(|e| e.to_string())?;
+    let record = document["records"]
+        .as_array_mut()
+        .ok_or("events have records")?
+        .iter_mut()
+        .find(|r| r["kind"] == "observation")
+        .ok_or("events have an observation")?;
+    let value = record["value"].as_f64().ok_or("an observation value")?;
+    record["value"] = serde_json::json!(value / 10.0);
+    let mut bytes = serde_json::to_vec_pretty(&document).map_err(|e| e.to_string())?;
+    bytes.push(b'\n');
+    Ok(bytes)
 }
 
 /// The Stage 2 fixtures (issue #290), read from a store `store_fixture` built: the comparison
@@ -767,11 +876,30 @@ pub fn stage2_fixtures(store: &Path) -> Result<Vec<(String, serde_json::Value)>,
     )
     .map_err(|e| e.to_string())?;
     let _ = std::fs::remove_dir_all(&scratch);
+    let resolve = |name: &str| store.resolve(name).map_err(|e| e.to_string());
+    let typed = store
+        .revision(&resolve("two-compartment")?)
+        .map_err(|e| e.to_string())?;
+    let warm = store
+        .revision(&resolve("two-compartment-warm")?)
+        .map_err(|e| e.to_string())?;
+    let staleness = crate::correction::staleness_report(&store).map_err(|e| e.to_string())?;
+    let correction = staleness
+        .corrections
+        .first()
+        .cloned()
+        .ok_or("the store records a correction")?;
+    let lineage = crate::lineage::lineage(&store, &resolve("base")?).map_err(|e| e.to_string())?;
     Ok(vec![
         ("comparison.json".into(), value(&comparison)),
         ("decision.json".into(), value(&decision)),
         ("run_table.json".into(), value(&table)),
         ("project_archive.json".into(), value(&archive)),
+        ("revision_transformed_typed.json".into(), value(&typed)),
+        ("revision_initialized.json".into(), value(&warm)),
+        ("correction.json".into(), value(&correction)),
+        ("staleness_report.json".into(), value(&staleness)),
+        ("lineage.json".into(), value(&lineage)),
     ])
 }
 

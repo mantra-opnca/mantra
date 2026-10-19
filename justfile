@@ -1075,6 +1075,12 @@ validation-serial:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_population_mixture.py . --mode smoke
     ./target/release/examples/mixture_geometry_evidence
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_mixture_geometry.py .
+    # Issue #274: the end-to-end synthetic project example, the nine user workflows as one project,
+    # the CLI driving eight and a fresh R process the seventh (it needs the R package installed at
+    # this commit: `just check-r`). About ten seconds.
+    python3 validation/scripts/project_example_inputs.py .
+    python3 validation/scripts/project_example.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_project_example.py .
     python3 validation/scripts/render_all.py .
     python3 validation/scripts/check_evidence_tiers.py .
     python3 validation/scripts/evidence_age.py . --record-validation

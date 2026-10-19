@@ -92,18 +92,23 @@ happened, a person asserted it, or the history is unknown (a plain copy, an exte
 file):
 
 - `created`: a new root; no ancestor is invented;
-- `transformed_from {source, operation?, diff?}`: a declared edit of one revision;
-- `composed_from [{source, components, mappings}]`: components taken from several revisions,
-  with the symbol mappings; at least one source, and no single parent is fabricated;
-- `initialized_from {attempt, transfer {parameters, chart, unmatched}}`: estimates copied from
-  a run under a declared transfer; a transfer is neither structural descent nor a prior;
-- `imported_from {source_digest, adapter, certificate_digest?}`: external work through an
-  adapter, the certificate kept;
+- `transformed_from {source, operations, diff?}`: a declared edit of one revision, with the typed
+  operations and structural diff where MANTRA applied it (section 15), none where a person
+  asserted it or the edit is unknown;
+- `composed_from {sources: [{source, components, mappings}], composition?}`: components taken from
+  several revisions, with the symbol mappings and, where flattened here, the composition document
+  and flattening record; at least one source, and no single parent is fabricated;
+- `initialized_from {attempt, base, transfer}`: estimates copied from a run into the structure of
+  `base` under a declared transfer (every value taken, renames, what kept its declaration, what had
+  no place, the source's standing); a transfer is neither structural descent from the run's model
+  nor a prior, and `base` is a dependency edge;
+- `imported_from {source_digest, adapter, certificate_digest?, retained}`: external work through
+  an adapter, the source and certificate kept as objects where given;
 - `inspired_by {assertion}`: a human reference, not an executable dependency.
 
 `used` and `generated` are the attempt's own fields; `compared_with` and `selected_by` are the
 comparison and decision records of Stage 2, because an assessment is not an ancestry. The
-dependency graph (`transformed_from` and `composed_from` edges) is validated acyclic, and a
+dependency graph (`transformed_from`, `composed_from` and a transfer's `base` edges) is validated acyclic, and a
 manifest that names its own id is refused (`validate_acyclic`,
 `a_transform_whose_source_is_its_own_digest_is_refused`). A source outside the set is allowed:
 availability is a separate report (§8).
@@ -377,3 +382,63 @@ portability and migration (Stage 2).
   a declared interval from a covariance alone (no report declares one, and none is made up); the
   index, garbage collection, exact-input reuse, the storage benchmark (issue #291), Windows
   (issue #292).
+
+## 15. The worked example and what it added (issue #274, the last Stage 2 item)
+
+`validation/project_example/` runs the nine user workflows of issue #274 as one project, the CLI
+driving eight and a fresh R process the seventh, in `just validation`. Walking them against the
+Stage 2 commands left gaps; this is what was built for them.
+
+- **Transformation** (`crates/mantra-project/src/transform.rs`, `authoring.rs`; `mantra project
+  transform REV --op ...`): a closed vocabulary applied to a complete package, `set_initial`,
+  `set_covariance`, `add_peripheral` (a one-compartment component becomes the one-peripheral
+  `mammillary_linear` with the same central disposition and dose handling), `set_residual_error`
+  (the five built-in normal kinds; a residual parameter no likelihood reads is removed) and
+  `add_covariate_effect` (power, linear or exponential, with a new coefficient), and `json_patch`,
+  any RFC 6902 patch recorded under its own name. The output is loaded and compiled before anything
+  is written; a refused or no-op transformation writes nothing. The revision is `transformed_from`
+  its source, capture `recorded`, with the operations and a structural diff (paths name array
+  members by `id`; a list of strings is read as a set). Opening it never replays them. Issue #189's
+  model authoring is to call `transform::apply_operations` rather than grow its own.
+- **Composition** (`authoring::compose_models`; `mantra project compose DOC --child NS=REV`): the
+  flattener of `mantra compose` over the children's revisions, named by revision so no semantic
+  hash is looked up; the flattened package is `composed_from` every child, each with its structural
+  component and the flattener's id map (`ChildRecord.ids`); the document and the record are objects
+  of the revision, so verification and archives carry them. Composition joins children through
+  declared ports; taking parts of several revisions into one structure is not supported.
+- **Parameter transfer** (`transfer.rs`; `mantra project transfer --from-attempt A --to REV`): the
+  estimates of a fit attempt that wrote its result, read as `mantra_fit::FitResult`, written into
+  the target's package by stable id on its declared scale (population parameters, and covariance
+  cells by effect pair where both effects sit in one source block). An explicit `--map` rename
+  wins over a source of the target's own name, which is then listed as not transferred.
+  `--unmatched refuse` refuses a target parameter the source lacks; an unconverged source is
+  refused unless `--allow-unconverged`, which is recorded with the source's execution, status,
+  objective name and conditional-Hessian findings. A target block declared by its factor is
+  refused rather than refactored.
+- **Corrections and staleness** (`correction.rs`; `mantra project add-data --corrects VIEW --reason
+  TEXT`, `mantra project stale`): `mantra.data-correction/v1alpha1` (`cor:<hex>`,
+  `manifests/corrections/`), a view superseded by another with its reason, content-addressed and
+  written once; a second correction of a view, a self-correction and a loop are refused. The
+  staleness report follows the corrections to the latest view, recomputes each affected analysis's
+  `afp1` there with the inputs `record_analysis` resolved (first checking it reproduces the
+  analysis's own fingerprint, else `not_reproducible`), and reports `requires_recomputation`,
+  `pending` (recorded, no completed attempt) or `recomputed`. Earlier attempts are listed, never
+  marked invalid; the report carries no time of its own.
+- **Reopen, lineage, legacy** (`mantra project extract REV --model-file F`, `mantra project
+  lineage REV`, `add-model --imported-from SOURCE [--adapter] [--certificate]`): extract writes a
+  revision's exact bytes; `mantra.lineage/v1alpha1` lists derivation edges both ways with their
+  capture (a warm start's attempt edge leads to that attempt's revision), the revision's analyses
+  and attempts, corrected views, and the comparisons and decisions that name those attempts, which
+  are never ancestry edges; an import of unknown history keeps its source as an object and invents
+  no ancestor.
+- **Fixed with it**: a stochastic `simulate` writes a bundle (configuration and report, failed
+  tasks counted), so a project step can simulate; an attempt keeps its command's terminal failure
+  message as `failure`; a new parameter's unit is required, as the grammar requires.
+- **Evidence**: `crates/mantra-project/tests/authoring.rs` (a vanishing peripheral reproduces the
+  source's predictions and a real one does not; a refused transform writes nothing; a composition's
+  mappings are the flattener's and a mispinned one is refused; an import travels in the archive; a
+  transfer copies by id with renames, refusals and the source's standing; a correction makes exactly
+  the analyses on the earlier cut stale until a run with the predicted fingerprint exists; the
+  lineage both ways), `crates/mantra-cli/tests/project_stage3.rs` (the same through the binary),
+  the committed store's transform, transfer and correction with their fixtures
+  (`validation/project/README.md`), and the example (`validation/project_example/README.md`).

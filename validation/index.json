@@ -648,6 +648,12 @@
     "runs": "`cargo test -p mantra-project`, `cargo test -p mantra-cli --test project_cli`, `cargo test -p mantra-jobs`, `cargo test -p mantra-plot` and `just schemas-check` (in `just check`); `just project-fixtures` rewrites the fixtures and the store"
   },
   {
+    "dir": "project_example",
+    "evidence": "The end-to-end synthetic project example (issue #274, the last Stage 2 item): the issue's nine user workflows run as one project on a simulated 24-subject trial, the CLI driving eight and a fresh R process the seventh, every claim checked (a recorded transform, a composition, two starts and a failed fit kept with its reason, a warm start by declared transfer, a comparison and a decision that removes nothing, a data correction and the staleness report found by fingerprint, an archive moved and a run reproduced bit for bit, a legacy import of unknown history branched from), the run table and the revision graph.",
+    "tier": "every commit",
+    "runs": "`just validation` (`validation/scripts/project_example_inputs.py`, `project_example.py`, `plot_project_example.py`, `render_project_example.py`); needs the release binary and the R package installed at this commit (`just check-r`)"
+  },
+  {
     "dir": "r_cli_parity",
     "evidence": "R and CLI produce the same reports and run bundles (issue #43, G1 criterion 12): every subcommand but `schema` run through the R package and the binary with the same arguments, compared byte for byte.",
     "tier": "on demand",

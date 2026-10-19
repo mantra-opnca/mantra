@@ -348,7 +348,7 @@ pub fn prepare_submission(
             &model_bytes,
             Derivation::TransformedFrom {
                 source: origin.revision_id.clone(),
-                operation: None,
+                operations: Vec::new(),
                 diff: None,
             },
             Capture::Unknown,

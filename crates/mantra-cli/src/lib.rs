@@ -1865,6 +1865,24 @@ simulation-estimation replicates",
             )?,
         ),
         (
+            "data-correction.schema.json",
+            contract_schema::<project::DataCorrection>(
+                project::DATA_CORRECTION_SCHEMA,
+                "MANTRA data correction",
+            )?,
+        ),
+        (
+            "staleness-report.schema.json",
+            contract_schema::<project::StalenessReport>(
+                project::STALENESS_REPORT_SCHEMA,
+                "MANTRA staleness report",
+            )?,
+        ),
+        (
+            "lineage.schema.json",
+            contract_schema::<project::Lineage>(project::LINEAGE_SCHEMA, "MANTRA revision lineage")?,
+        ),
+        (
             "job-request.schema.json",
             contract_schema::<jobs::JobRequest>(jobs::JOB_REQUEST_SCHEMA, "MANTRA job request")?,
         ),
@@ -1939,7 +1957,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 44] = [
+        let cases: [(&str, &[&str]); 47] = [
             (
                 "model-package.schema.json",
                 &[
@@ -2127,6 +2145,8 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
                     "validation/project/fixtures/revision_second_root.json",
                     "validation/project/fixtures/revision_composed.json",
                     "validation/project/fixtures/revision_imported.json",
+                    "validation/project/fixtures/revision_transformed_typed.json",
+                    "validation/project/fixtures/revision_initialized.json",
                 ],
             ),
             (
@@ -2161,6 +2181,12 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
                 "project-archive.schema.json",
                 &["validation/project/fixtures/project_archive.json"],
             ),
+            ("data-correction.schema.json", &["validation/project/fixtures/correction.json"]),
+            (
+                "staleness-report.schema.json",
+                &["validation/project/fixtures/staleness_report.json"],
+            ),
+            ("lineage.schema.json", &["validation/project/fixtures/lineage.json"]),
             ("job-request.schema.json", &["validation/project/fixtures/jobs/request.json"]),
             ("job-supervisor.schema.json", &["validation/project/fixtures/jobs/supervisor.json"]),
             ("job-exit.schema.json", &["validation/project/fixtures/jobs/exit.json"]),
@@ -3119,10 +3145,6 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                     }
                 }
             } else if with_variability || seed.is_some() || replicates > 1 {
-                anyhow::ensure!(
-                    bundle.is_none(),
-                    "--bundle for simulate currently requires --parameter-uncertainty-report"
-                );
                 let config = engine::SimulationConfig {
                     seed: seed.unwrap_or(20260901),
                     replicates,
@@ -3159,11 +3181,57 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                 };
                 ctx.progress
                     .failures("failed_simulation_tasks", report.failures.len());
-                ctx.write_json(&report, output.as_deref())?;
+                if output.is_some() || bundle.is_none() {
+                    ctx.write_json(&report, output.as_deref())?;
+                }
+                // A stochastic simulation is a result in its own right (issue #274's worked
+                // example: a project step simulates a revision downstream): the configuration and
+                // the report, with every failed task counted, never filtered.
+                if let Some(ref bundle_dir) = bundle {
+                    let failures = report.failures.len();
+                    let status = if failures == 0 {
+                        bundle::RunBundleStatus::Success
+                    } else {
+                        bundle::RunBundleStatus::Partial
+                    };
+                    let builder = bundle::RunBundleBuilder::new(
+                        format!(
+                            "run-{}",
+                            bundle::format_utc_rfc3339(std::time::SystemTime::now())
+                                .replace(['-', ':', 'T', 'Z'], "")
+                        ),
+                        "simulate",
+                        status,
+                        ctx.frontend.environment(),
+                        fs::read(&source)?,
+                        fs::read(&events)?,
+                        serde_json::to_vec_pretty(&policy)?,
+                    )
+                    .with_artifact(
+                        "configuration",
+                        "configuration.json",
+                        "simulation_configuration",
+                        serde_json::to_vec_pretty(&config)?,
+                    )
+                    .with_artifact(
+                        "simulation",
+                        "simulation.json",
+                        "simulation_report",
+                        serde_json::to_vec_pretty(&report)?,
+                    )
+                    .with_counts(0, failures);
+                    let manifest = ctx.write_bundle(builder, bundle_dir, overwrite)?;
+                    if output.is_none() {
+                        ctx.frontend
+                            .stdout(&serde_json::to_string_pretty(&manifest)?);
+                    }
+                }
             } else {
                 anyhow::ensure!(
                     bundle.is_none(),
-                    "--bundle for simulate currently requires --parameter-uncertainty-report"
+                    "--bundle for simulate writes a stochastic simulation (`--seed`, \
+                     `--replicates` or `--with-variability`) or one with \
+                     --parameter-uncertainty-report; the zero-eta template is a report only"
                 );
                 // Issue #175: this branch predicts once at eta = 0 per subject — a deterministic
                 // "typical individual" template with no meaning for a population_mixture, where
@@ -5927,6 +5995,12 @@ mod tests {
             "project runs",
             "project export",
             "project import",
+            "project transform",
+            "project compose",
+            "project transfer",
+            "project extract",
+            "project lineage",
+            "project stale",
         ] {
             assert!(names.contains(&leaf), "{leaf} missing from {names:?}");
         }

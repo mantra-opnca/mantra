@@ -64,6 +64,7 @@ pub enum RefKind {
     Run,
     Comparison,
     Decision,
+    Correction,
 }
 
 /// `refs.json`: the mutable names. Replaced whole, with a compare-and-swap on `generation`.
@@ -104,7 +105,7 @@ pub struct Agent {
 
 /// `manifests/revisions/<id>.json`: a complete, validated model package plus the derivation that
 /// produced it. It opens without its ancestors: the digest is the whole model.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 #[schemars(title = "mantra model revision")]
 pub struct ModelRevision {
@@ -159,7 +160,7 @@ impl ModelRevision {
                 self.revision_id
             ));
         }
-        if let Derivation::ComposedFrom { sources } = &self.derivation {
+        if let Derivation::ComposedFrom { sources, .. } = &self.derivation {
             if sources.is_empty() {
                 return Err("a composition names at least one source".into());
             }
@@ -442,6 +443,11 @@ pub struct Attempt {
     /// enabled). A reused result is never a new replicate.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reused_from: Option<String>,
+    /// Why the command failed, in its own words: the message of the run's terminal failure
+    /// event, kept so a failed attempt says why in the project and in any archive of it, after
+    /// its job directory is gone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub failure: Option<String>,
 }
 
 impl Attempt {

@@ -1,0 +1,15 @@
+$PROBLEM run5: one-compartment oral, first-order absorption
+$INPUT ID TIME AMT DV MDV
+$SUBROUTINES ADVAN2 TRANS2
+$PK
+  CL = THETA(1) * EXP(ETA(1))
+  V  = THETA(2) * EXP(ETA(2))
+  KA = THETA(3) * EXP(ETA(3))
+  S2 = V
+$ERROR
+  IPRED = F
+  Y = IPRED + SQRT(THETA(4)**2 + (THETA(5)*IPRED)**2) * EPS(1)
+$THETA (0, 3.8) (0, 21) (0, 1.1) (0, 0.05) (0, 0.12)
+$OMEGA 0.1 0.1 0.1
+$SIGMA 1 FIX
+$ESTIMATION METHOD=COND INTER

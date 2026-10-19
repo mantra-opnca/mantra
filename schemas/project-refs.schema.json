@@ -9,7 +9,8 @@
         "attempt",
         "run",
         "comparison",
-        "decision"
+        "decision",
+        "correction"
       ],
       "type": "string"
     },

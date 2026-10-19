@@ -94,7 +94,7 @@ fn every_project_fixture_parses_and_reserializes_byte_identically() {
     round_trip!("job_status.json", mantra_jobs::JobStatus);
     // The Stage 2 fixtures (issue #290) are read from the committed store.
     let stage2 = stage2_fixtures(&root().join(STORE_FIXTURE)).unwrap();
-    assert_eq!(stage2.len(), 4);
+    assert_eq!(stage2.len(), 9);
     for (name, value) in &stage2 {
         let committed = std::fs::read(root().join(FIXTURES_DIR).join(name))
             .unwrap_or_else(|e| panic!("{name}: {e}; run `just project-fixtures`"));
@@ -116,6 +116,53 @@ fn every_project_fixture_parses_and_reserializes_byte_identically() {
     round_trip!("project_archive.json", ArchiveManifest)
         .validate()
         .unwrap();
+    // The worked example's records (issue #274), read from the same store.
+    let typed = round_trip!("revision_transformed_typed.json", ModelRevision);
+    typed.validate().unwrap();
+    match &typed.derivation {
+        Derivation::TransformedFrom {
+            operations, diff, ..
+        } => {
+            assert_eq!(operations.len(), 1);
+            assert_eq!(operations[0].word(), "add_peripheral");
+            assert!(diff.as_ref().is_some_and(|d| !d.changes.is_empty()));
+        }
+        other => panic!("a typed transform, not {}", other.kind()),
+    }
+    assert_eq!(typed.capture, Capture::Recorded);
+    let warm = round_trip!("revision_initialized.json", ModelRevision);
+    warm.validate().unwrap();
+    match &warm.derivation {
+        Derivation::InitializedFrom { base, transfer, .. } => {
+            assert_eq!(
+                base, &typed.revision_id,
+                "the structure kept is the transform's"
+            );
+            assert_eq!(
+                transfer.kept_declared,
+                vec!["Q".to_string(), "VP".to_string()]
+            );
+            assert!(transfer.parameters.contains_key("omega(ETA_CL,ETA_V)"));
+            let status = transfer.source_status.as_ref().unwrap();
+            assert!(status.converged && !status.accepted_unconverged);
+            assert_eq!(status.objective, "LaplaceContinuous");
+        }
+        other => panic!("a transfer, not {}", other.kind()),
+    }
+    round_trip!("correction.json", DataCorrection)
+        .validate()
+        .unwrap();
+    let staleness = round_trip!("staleness_report.json", StalenessReport);
+    assert_eq!(staleness.counts["requires_recomputation"], 1);
+    let lineage = round_trip!("lineage.json", Lineage);
+    assert_eq!(
+        lineage
+            .descendants
+            .iter()
+            .map(|e| e.relation.as_str())
+            .collect::<Vec<_>>(),
+        ["transformed_from", "initialized_from_base"]
+    );
 }
 
 #[test]
@@ -147,7 +194,7 @@ fn a_transform_whose_source_is_its_own_digest_is_refused() {
     let mut own = root.clone();
     own.derivation = Derivation::TransformedFrom {
         source: String::new(),
-        operation: None,
+        operations: Vec::new(),
         diff: None,
     };
     // Fix the point: the id depends on the derivation, so a self-reference must be found at
@@ -155,7 +202,7 @@ fn a_transform_whose_source_is_its_own_digest_is_refused() {
     let id = own.clone().with_id().unwrap().revision_id;
     own.derivation = Derivation::TransformedFrom {
         source: id.clone(),
-        operation: None,
+        operations: Vec::new(),
         diff: None,
     };
     own.revision_id = own.computed_id().unwrap();
@@ -163,7 +210,7 @@ fn a_transform_whose_source_is_its_own_digest_is_refused() {
     // the graph check catches a forced one.
     let forced = Derivation::TransformedFrom {
         source: "rev:self".into(),
-        operation: None,
+        operations: Vec::new(),
         diff: None,
     };
     assert_eq!(
@@ -177,7 +224,10 @@ fn a_transform_whose_source_is_its_own_digest_is_refused() {
     let all = [&root, &second, &composed];
     assert!(validate_acyclic(all.iter().map(|r| (r.revision_id.as_str(), &r.derivation))).is_ok());
     let empty = ModelRevision {
-        derivation: Derivation::ComposedFrom { sources: vec![] },
+        derivation: Derivation::ComposedFrom {
+            sources: vec![],
+            composition: None,
+        },
         ..root.clone()
     }
     .with_id()
@@ -395,7 +445,8 @@ fn the_committed_store_fixture_is_what_the_generator_builds_and_verifies() {
     let store = Store::open(&root().join(STORE_FIXTURE)).unwrap();
     let verification = store.verify().unwrap();
     assert!(verification.valid, "{verification:?}");
-    assert_eq!(verification.counts["revisions"], 5);
+    assert_eq!(verification.counts["revisions"], 7);
+    assert_eq!(verification.counts["corrections"], 1);
     assert_eq!(verification.counts["attempts"], 4);
     assert_eq!(verification.counts["runs"], 4);
     assert_eq!(verification.counts["comparisons"], 1);

@@ -1,0 +1,67 @@
+{
+  "$defs": {
+    "Agent": {
+      "additionalProperties": false,
+      "description": "Who recorded a manifest.",
+      "properties": {
+        "frontend": {
+          "description": "`mantra`, `mantra-ui`, `mantra-r`, an adapter.",
+          "type": "string"
+        },
+        "user": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "frontend"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.data-correction/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "`manifests/corrections/<id>.json`: view `supersedes` is corrected by view `by`.",
+  "properties": {
+    "agent": {
+      "$ref": "#/$defs/Agent"
+    },
+    "by": {
+      "description": "The corrected view.",
+      "type": "string"
+    },
+    "correction_id": {
+      "description": "`cor:<64 hex>`.",
+      "type": "string"
+    },
+    "reason": {
+      "description": "What was wrong and what changed. Never empty.",
+      "type": "string"
+    },
+    "recorded_at": {
+      "description": "RFC 3339 UTC.",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.data-correction/v1alpha1"
+    },
+    "supersedes": {
+      "description": "The view the correction replaces for new work.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "correction_id",
+    "supersedes",
+    "by",
+    "reason",
+    "recorded_at",
+    "agent"
+  ],
+  "title": "MANTRA data correction",
+  "type": "object"
+}

@@ -19,6 +19,16 @@ use std::path::Path;
 
 type Result<T> = std::result::Result<T, StoreError>;
 
+/// The message of a job's terminal failure event, where its command ended failed.
+fn failure_message(job_dir: &Path) -> Option<String> {
+    let mut tail = mantra_jobs::ProgressTail::new(1);
+    tail.read_from(&job_dir.join(mantra_jobs::record::PROGRESS_FILE))
+        .ok()?;
+    tail.outcome
+        .filter(|event| event.status == mantra_jobs::progress_event::Status::Failed)
+        .and_then(|event| event.message)
+}
+
 /// Who records and when: the agent the manifests carry and the RFC 3339 time they are stamped.
 #[derive(Debug, Clone)]
 pub struct Recorder {
@@ -56,6 +66,23 @@ pub fn register_model(
                 kind: "revision",
                 id: source.to_string(),
             });
+        }
+    }
+    if let Derivation::InitializedFrom { attempt, .. } = &derivation {
+        if !store.manifest_exists(ATTEMPTS_DIR, attempt) {
+            return Err(StoreError::NotFound {
+                kind: "attempt",
+                id: attempt.clone(),
+            });
+        }
+    }
+    for digest in derivation.objects() {
+        if store.payload_state(digest) != PayloadState::Present {
+            return Err(StoreError::Invalid(format!(
+                "the derivation names payload {digest}, which is {}; objects are published \
+                 before the manifests that name them",
+                store.payload_state(digest).word()
+            )));
         }
     }
     let revision = ModelRevision {
@@ -374,6 +401,7 @@ pub fn ingest_bundle(
             source_digest: Digest::of_bytes(&manifest_bytes).hex,
             adapter: BUNDLE_ADAPTER.into(),
             certificate_digest: None,
+            retained: Vec::new(),
         },
         Capture::Unknown,
         Some(format!("ingested from bundle {}", manifest.bundle_id)),
@@ -450,6 +478,7 @@ pub fn ingest_bundle(
         failures_count: manifest.failures_count as u64,
         run_id: Some(run.run_id.clone()),
         reused_from: None,
+        failure: None,
     };
     store.record_attempt(&attempt)?;
     Ok(Ingested {
@@ -622,6 +651,7 @@ pub fn record_attempt_from_job(
         failures_count: run.as_ref().map(|r| r.failures_count).unwrap_or(0),
         run_id: run.as_ref().map(|r| r.run_id.clone()),
         reused_from: None,
+        failure: failure_message(job_dir),
     };
     if let Some(run) = &run {
         // The record the command wrote must be the analysis it was submitted as.

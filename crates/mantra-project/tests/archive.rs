@@ -113,6 +113,7 @@ fn populated(dir: &Path) -> Store {
             failures_count: 0,
             run_id: None,
             reused_from: None,
+            failure: None,
         })
         .unwrap();
     store

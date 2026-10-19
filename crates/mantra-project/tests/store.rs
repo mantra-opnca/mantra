@@ -175,7 +175,7 @@ fn a_revision_opens_without_its_ancestors_in_the_store() {
         &edited_bytes,
         Derivation::TransformedFrom {
             source: root_revision.revision_id.clone(),
-            operation: None,
+            operations: Vec::new(),
             diff: None,
         },
         Capture::Recorded,
@@ -583,6 +583,7 @@ fn a_manifest_is_written_once_and_only_an_unknown_attempt_is_replaced() {
         failures_count: 0,
         run_id: None,
         reused_from: None,
+        failure: None,
     };
     let unknown = attempt(JobState::Unknown, Some("2026-10-18T09:01:00Z"));
     assert_eq!(
@@ -734,7 +735,7 @@ fn a_submission_reuses_the_origin_for_equal_bytes_and_records_an_unknown_transfo
         second.revision.derivation,
         Derivation::TransformedFrom {
             source: revision.revision_id.clone(),
-            operation: None,
+            operations: Vec::new(),
             diff: None
         }
     );

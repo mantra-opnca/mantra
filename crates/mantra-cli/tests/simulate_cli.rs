@@ -410,19 +410,45 @@ fn simulate_keeps_its_paths_apart_by_refusing_options_that_belong_to_another() {
         "fixtures/one_compartment_oral.events.json",
     ];
 
-    // A bundle is written only for a parameter-uncertainty simulation, on either other path.
-    for extra in [&[][..], &["--replicates", "2"][..]] {
-        let mut args = vec!["simulate", oral[0], oral[1], "--bundle", path_str(&bundle)];
-        args.extend_from_slice(extra);
-        let stderr = failure_of(&args);
-        assert!(
-            stderr.contains(
-                "--bundle for simulate currently requires --parameter-uncertainty-report"
-            ),
-            "{stderr}"
-        );
-        assert!(!bundle.exists());
-    }
+    // The zero-eta template is a report only: a bundle is refused by name and none is written.
+    let stderr = failure_of(&["simulate", oral[0], oral[1], "--bundle", path_str(&bundle)]);
+    assert!(
+        stderr.contains("the zero-eta template is a report only"),
+        "{stderr}"
+    );
+    assert!(!bundle.exists());
+    // A stochastic simulation is a result (issue #274): its bundle holds the configuration and
+    // the report and passes the standalone verifier.
+    let output = Command::new(env!("CARGO_BIN_EXE_mantra"))
+        .current_dir(root())
+        .args([
+            "simulate",
+            oral[0],
+            oral[1],
+            "--replicates",
+            "2",
+            "--bundle",
+            path_str(&bundle),
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let manifest: Value = read_json(bundle.join("manifest.json"));
+    assert_eq!(manifest["command"], "simulate");
+    let kinds: Vec<&str> = manifest["artifacts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|a| a["kind"].as_str().unwrap())
+        .collect();
+    assert_eq!(kinds, ["simulation_configuration", "simulation_report"]);
+    let report = mantra_api::bundle::verify_run_bundle(&bundle).unwrap();
+    assert!(report.valid, "{:?}", report.errors);
+    fs::remove_dir_all(&bundle).unwrap();
 
     // A held-parameter request and a parameter uncertainty report are not yet combined.
     let stderr = failure_of(&[

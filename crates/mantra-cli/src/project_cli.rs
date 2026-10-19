@@ -34,13 +34,22 @@ pub enum ProjectCommand {
     },
     /// Registers a model package as a revision: the bytes become an object, the revision names
     /// their digest and the two scientific hashes. `--from REV` records a `transformed_from`
-    /// that revision (capture `asserted`); without it the revision is a root (`created`).
+    /// that revision (capture `asserted`); `--imported-from SOURCE` records an import of unknown
+    /// history from that source artifact, which is kept, through `--adapter` (`unrecorded` when
+    /// absent) with an optional `--certificate`; without either the revision is a root
+    /// (`created`).
     AddModel {
         #[arg(long)]
         project: PathBuf,
         model: PathBuf,
-        #[arg(long)]
+        #[arg(long, conflicts_with = "imported_from")]
         from: Option<String>,
+        #[arg(long)]
+        imported_from: Option<PathBuf>,
+        #[arg(long, requires = "imported_from")]
+        adapter: Option<String>,
+        #[arg(long, requires = "imported_from")]
+        certificate: Option<PathBuf>,
         #[arg(long)]
         note: Option<String>,
         /// A name for the revision in `refs.json`, moved here if it exists.
@@ -49,11 +58,17 @@ pub enum ProjectCommand {
     },
     /// Registers a canonical event document as a data artifact and the view that is the whole
     /// of it. With `--source CSV --binding PROFILE --report REPORT` the three are registered
-    /// too and the events name them as what they were bound from.
+    /// too and the events name them as what they were bound from. `--corrects VIEW --reason
+    /// TEXT` records a data correction (`mantra.data-correction/v1alpha1`): the new view
+    /// supersedes VIEW for new work, and the evidence on VIEW stays as it was.
     AddData {
         #[arg(long)]
         project: PathBuf,
         events: PathBuf,
+        #[arg(long, requires = "reason")]
+        corrects: Option<String>,
+        #[arg(long, requires = "corrects")]
+        reason: Option<String>,
         #[arg(long, requires = "binding", requires = "report")]
         source: Option<PathBuf>,
         #[arg(long)]
@@ -235,6 +250,96 @@ pub enum ProjectCommand {
         #[arg(long)]
         into: PathBuf,
     },
+    /// Applies recorded transformations to a revision and registers the result as
+    /// `transformed_from` it (capture `recorded`) with the operations and the structural diff.
+    /// Each `--op` is a JSON operation, a JSON list of them, or `@FILE` holding either:
+    /// `set_initial`, `set_covariance`, `add_peripheral`, `set_residual_error`,
+    /// `add_covariate_effect`, or an RFC 6902 `json_patch` recorded as such. The result must
+    /// load and compile; a no-op is refused.
+    Transform {
+        #[arg(long)]
+        project: PathBuf,
+        /// A revision id or ref name.
+        revision: String,
+        #[arg(long = "op", value_name = "JSON|@FILE", required = true)]
+        operations: Vec<String>,
+        #[arg(long)]
+        note: Option<String>,
+        /// A name for the new revision in `refs.json`.
+        #[arg(long)]
+        name: Option<String>,
+    },
+    /// Flattens a composition document over child revisions (`--child NAMESPACE=REV`) and
+    /// registers the flattened package as `composed_from` every child, each with its component
+    /// and its map from its own ids to the composite's; the document and the flattening record
+    /// are kept. A composition the flattener refuses is refused here.
+    Compose {
+        #[arg(long)]
+        project: PathBuf,
+        composition: PathBuf,
+        #[arg(long = "child", value_name = "NAMESPACE=REV", required = true)]
+        children: Vec<String>,
+        #[arg(long)]
+        note: Option<String>,
+        #[arg(long)]
+        name: Option<String>,
+    },
+    /// Writes the estimates of a completed fit attempt into a revision's structure under a
+    /// declared transfer and registers the result as `initialized_from` the attempt, with the
+    /// target as its base: every value taken, renames (`--map SOURCE=TARGET`), what kept its
+    /// declared value, what had no place, and the source's convergence and audit. `--only`
+    /// restricts the transfer (parameter ids or `omega(ROW,COLUMN)`); `--unmatched refuse`
+    /// refuses a target parameter the source lacks; an unconverged source is refused unless
+    /// `--allow-unconverged`, which is recorded.
+    Transfer {
+        #[arg(long)]
+        project: PathBuf,
+        /// The fit attempt (an id or ref name).
+        #[arg(long)]
+        from_attempt: String,
+        /// The revision whose structure is kept (an id or ref name).
+        #[arg(long)]
+        to: String,
+        #[arg(long = "map", value_name = "SOURCE=TARGET")]
+        mappings: Vec<String>,
+        #[arg(long = "only", value_name = "ID")]
+        only: Vec<String>,
+        #[arg(long, default_value = "keep_declared")]
+        unmatched: String,
+        #[arg(long)]
+        allow_unconverged: bool,
+        #[arg(long)]
+        note: Option<String>,
+        #[arg(long)]
+        name: Option<String>,
+    },
+    /// Writes a revision's model package, byte for byte, to `--model-file` and prints the
+    /// revision.
+    Extract {
+        #[arg(long)]
+        project: PathBuf,
+        /// A revision id or ref name.
+        revision: String,
+        #[arg(long)]
+        model_file: PathBuf,
+    },
+    /// Prints a revision's lineage (`mantra.lineage/v1alpha1`): the derivation edges into and
+    /// out of it with their capture, its analyses and attempts, corrected views, and the
+    /// comparisons and decisions naming those attempts.
+    Lineage {
+        #[arg(long)]
+        project: PathBuf,
+        /// A revision id or ref name.
+        revision: String,
+    },
+    /// Prints the staleness report (`mantra.staleness-report/v1alpha1`): every analysis on a
+    /// corrected view, the fingerprint the same analysis has on the latest view, and whether it
+    /// requires recomputation, is pending, or was recomputed. The earlier attempts stay as they
+    /// were.
+    Stale {
+        #[arg(long)]
+        project: PathBuf,
+    },
     /// Prints one manifest by id or ref name. With `--payloads` the state of every payload it
     /// names is added.
     Show {
@@ -265,6 +370,12 @@ impl ProjectCommand {
             Self::Runs { .. } => "project-runs",
             Self::Export { .. } => "project-export",
             Self::Import { .. } => "project-import",
+            Self::Transform { .. } => "project-transform",
+            Self::Compose { .. } => "project-compose",
+            Self::Transfer { .. } => "project-transfer",
+            Self::Extract { .. } => "project-extract",
+            Self::Lineage { .. } => "project-lineage",
+            Self::Stale { .. } => "project-stale",
         }
     }
 }
@@ -299,6 +410,22 @@ fn recorder(frontend: &dyn Frontend) -> Recorder {
         },
         recorded_at: now(),
     }
+}
+
+/// Points `name`, where one was given, at a revision.
+fn name_revision(store: &Store, name: Option<String>, id: &str) -> Result<()> {
+    if let Some(name) = name {
+        store
+            .set_ref(
+                &name,
+                RefTarget {
+                    kind: RefKind::Revision,
+                    id: id.to_string(),
+                },
+            )
+            .map_err(anyhow::Error::msg)?;
+    }
+    Ok(())
 }
 
 fn open(project: &Path) -> Result<Store> {
@@ -345,16 +472,42 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ProjectCommand) -> Result<Exit> {
             project,
             model,
             from,
+            imported_from,
+            adapter,
+            certificate,
             note,
             name,
         } => {
             let store = open(&project)?;
             let bytes = fs::read(&model).with_context(|| format!("read {}", model.display()))?;
+            if let Some(source) = imported_from {
+                let source_bytes =
+                    fs::read(&source).with_context(|| format!("read {}", source.display()))?;
+                let certificate_bytes = match &certificate {
+                    Some(path) => {
+                        Some(fs::read(path).with_context(|| format!("read {}", path.display()))?)
+                    }
+                    None => None,
+                };
+                let revision = project::import_model(
+                    &store,
+                    &bytes,
+                    &source_bytes,
+                    adapter.as_deref().unwrap_or("unrecorded"),
+                    certificate_bytes.as_deref(),
+                    note,
+                    &recorder(ctx.frontend),
+                )
+                .map_err(anyhow::Error::msg)?;
+                name_revision(&store, name, &revision.revision_id)?;
+                print(ctx, &revision)?;
+                return Ok(Exit::Success);
+            }
             let (derivation, capture) = match from {
                 Some(source) => (
                     Derivation::TransformedFrom {
                         source: store.resolve(&source).map_err(anyhow::Error::msg)?,
-                        operation: None,
+                        operations: Vec::new(),
                         diff: None,
                     },
                     Capture::Asserted,
@@ -386,6 +539,8 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ProjectCommand) -> Result<Exit> {
         ProjectCommand::AddData {
             project,
             events,
+            corrects,
+            reason,
             source,
             binding,
             report,
@@ -427,6 +582,20 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ProjectCommand) -> Result<Exit> {
             .map_err(anyhow::Error::msg)?;
             let view =
                 project::register_whole_view(&store, &artifact).map_err(anyhow::Error::msg)?;
+            let correction = match (corrects, reason) {
+                (Some(earlier), Some(reason)) => Some(
+                    project::record_correction(
+                        &store,
+                        &store.resolve(&earlier).map_err(anyhow::Error::msg)?,
+                        &view.view_id,
+                        &reason,
+                        &recorder.recorded_at,
+                        recorder.agent.clone(),
+                    )
+                    .map_err(anyhow::Error::msg)?,
+                ),
+                _ => None,
+            };
             if let Some(name) = name {
                 store
                     .set_ref(
@@ -438,7 +607,11 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ProjectCommand) -> Result<Exit> {
                     )
                     .map_err(anyhow::Error::msg)?;
             }
-            print(ctx, &serde_json::json!({"data": artifact, "view": view}))?;
+            let mut printed = serde_json::json!({"data": artifact, "view": view});
+            if let Some(correction) = correction {
+                printed["correction"] = serde_json::to_value(correction)?;
+            }
+            print(ctx, &printed)?;
         }
         ProjectCommand::NewStep {
             project,
@@ -623,6 +796,136 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ProjectCommand) -> Result<Exit> {
                 listing.insert(name.into(), serde_json::Value::Array(entries));
             }
             print(ctx, &serde_json::Value::Object(listing))?;
+        }
+        ProjectCommand::Transform {
+            project,
+            revision,
+            operations,
+            note,
+            name,
+        } => {
+            let store = open(&project)?;
+            let source = store.resolve(&revision).map_err(anyhow::Error::msg)?;
+            let mut parsed: Vec<project::TransformOperation> = Vec::new();
+            for entry in &operations {
+                let text = match entry.strip_prefix('@') {
+                    Some(path) => {
+                        fs::read_to_string(path).with_context(|| format!("read {path}"))?
+                    }
+                    None => entry.clone(),
+                };
+                let value: serde_json::Value = serde_json::from_str(&text)
+                    .with_context(|| format!("--op is not JSON: {entry}"))?;
+                let items = match value {
+                    serde_json::Value::Array(items) => items,
+                    one => vec![one],
+                };
+                for item in items {
+                    parsed.push(
+                        serde_json::from_value(item.clone())
+                            .with_context(|| format!("not a transform operation: {item}"))?,
+                    );
+                }
+            }
+            let revision =
+                project::transform_model(&store, &source, parsed, note, &recorder(ctx.frontend))
+                    .map_err(anyhow::Error::msg)?;
+            name_revision(&store, name, &revision.revision_id)?;
+            print(ctx, &revision)?;
+        }
+        ProjectCommand::Compose {
+            project,
+            composition,
+            children,
+            note,
+            name,
+        } => {
+            let store = open(&project)?;
+            let bytes = fs::read(&composition)
+                .with_context(|| format!("read {}", composition.display()))?;
+            let mut map = BTreeMap::new();
+            for child in &children {
+                let (namespace, revision) = child
+                    .split_once('=')
+                    .with_context(|| format!("--child takes NAMESPACE=REV, got `{child}`"))?;
+                let id = store.resolve(revision).map_err(anyhow::Error::msg)?;
+                anyhow::ensure!(
+                    map.insert(namespace.to_string(), id).is_none(),
+                    "--child names namespace {namespace} more than once"
+                );
+            }
+            let revision =
+                project::compose_models(&store, &bytes, &map, note, &recorder(ctx.frontend))
+                    .map_err(anyhow::Error::msg)?;
+            name_revision(&store, name, &revision.revision_id)?;
+            print(ctx, &revision)?;
+        }
+        ProjectCommand::Transfer {
+            project,
+            from_attempt,
+            to,
+            mappings,
+            only,
+            unmatched,
+            allow_unconverged,
+            note,
+            name,
+        } => {
+            let store = open(&project)?;
+            let attempt = store.resolve(&from_attempt).map_err(anyhow::Error::msg)?;
+            let target = store.resolve(&to).map_err(anyhow::Error::msg)?;
+            let mut map = BTreeMap::new();
+            for entry in &mappings {
+                let (from, to) = entry
+                    .split_once('=')
+                    .with_context(|| format!("--map takes SOURCE=TARGET, got `{entry}`"))?;
+                map.insert(from.to_string(), to.to_string());
+            }
+            let request = project::TransferRequest {
+                mappings: map,
+                only: (!only.is_empty()).then(|| only.into_iter().collect()),
+                unmatched: project::Unmatched::parse(&unmatched).map_err(anyhow::Error::msg)?,
+                allow_unconverged,
+            };
+            let revision = project::transfer_parameters(
+                &store,
+                &attempt,
+                &target,
+                &request,
+                note,
+                &recorder(ctx.frontend),
+            )
+            .map_err(anyhow::Error::msg)?;
+            name_revision(&store, name, &revision.revision_id)?;
+            print(ctx, &revision)?;
+        }
+        ProjectCommand::Extract {
+            project,
+            revision,
+            model_file,
+        } => {
+            let store = open(&project)?;
+            let id = store.resolve(&revision).map_err(anyhow::Error::msg)?;
+            let revision = store.revision(&id).map_err(anyhow::Error::msg)?;
+            let bytes = project::revision_bytes(&store, &revision).map_err(anyhow::Error::msg)?;
+            jobs::write_file_atomically(&model_file, &bytes)
+                .with_context(|| format!("write {}", model_file.display()))?;
+            print(ctx, &revision)?;
+        }
+        ProjectCommand::Lineage { project, revision } => {
+            let store = open(&project)?;
+            let id = store.resolve(&revision).map_err(anyhow::Error::msg)?;
+            print(
+                ctx,
+                &project::lineage(&store, &id).map_err(anyhow::Error::msg)?,
+            )?;
+        }
+        ProjectCommand::Stale { project } => {
+            let store = open(&project)?;
+            print(
+                ctx,
+                &project::staleness_report(&store).map_err(anyhow::Error::msg)?,
+            )?;
         }
         ProjectCommand::Show {
             project,

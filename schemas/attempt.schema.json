@@ -283,6 +283,13 @@
     "execution": {
       "$ref": "#/$defs/ExecutionRecord"
     },
+    "failure": {
+      "description": "Why the command failed, in its own words: the message of the run's terminal failure\nevent, kept so a failed attempt says why in the project and in any archive of it, after\nits job directory is gone.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "failures_count": {
       "format": "uint64",
       "minimum": 0,

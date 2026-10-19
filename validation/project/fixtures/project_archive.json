@@ -20,14 +20,20 @@
     "comparisons": [
       "cmp:6594d6ad317aac9972a38bdee0730351b643224721033f208c28d508a94cbded"
     ],
+    "corrections": [
+      "cor:34c5dc0dcfa407eaf8ce00c4ac17dc892d8f9d538613105e57c38740c73781a0"
+    ],
     "data": [
       "data:84eef5c852f3a693aa5b2c8fe4f31baf9f953fbec7c8680c47ef8c679a8a7cbf",
+      "data:b1aaa3a7031ce501c77bcd2beda5a12d7f3f21b1a49561a6ece0a3d659867134",
       "data:ea8e7f9e3674bc9e498973aaaf182e644e7c118edbb9c815cd3c2809a527f776"
     ],
     "decisions": [
       "dec:342cc99615bd5e71a7a469152609a072457dadeb5c4d686242aff473e1dafc9c"
     ],
     "revisions": [
+      "rev:1fd4229d113ad22c5955d2f0d3f4187c48c2774f93e0684d21087a498e27a936",
+      "rev:62eca0467aa2302d54f084356c7b4a3f1790bc9d1403c6fb4e44bf6416a19895",
       "rev:7f64507299a324c502397aa57f6331c72c17f0629b20df0505107c3e8cc56762",
       "rev:85475cffd60db719002aba159c0cc4e8fbb310d3bd79c508a1501090de41c09f",
       "rev:917f20a8404bc527d0829e83b355ca45a2ef2150bac32557dcd13b44575b906e",
@@ -41,6 +47,7 @@
       "run-run-20261018231957"
     ],
     "views": [
+      "view:95ba4163646bf140501df38ad4437d308473666640c2af0a64de3fd73cc8228d",
       "view:e137ca067fda69f9dfe6906e32c8309e32bd0cc7d9dc6c2bb1ea667fc453de08",
       "view:e87deaefd125dfde533774c0fc3fd518f0fd2318bcfaf7c7fc283212166d5389"
     ]
@@ -83,6 +90,19 @@
       },
       "referenced_by": [
         "run-run-20261018231957"
+      ]
+    },
+    {
+      "digest": {
+        "algorithm": "sha256",
+        "hex": "2d7e8279a352e69b29c850d4caae963f132cfca37d90739a42ab21b22238c292",
+        "size_bytes": 4429
+      },
+      "disposition": {
+        "kind": "included"
+      },
+      "referenced_by": [
+        "rev:1fd4229d113ad22c5955d2f0d3f4187c48c2774f93e0684d21087a498e27a936"
       ]
     },
     {
@@ -177,6 +197,33 @@
       },
       "referenced_by": [
         "run-run-20261018231957"
+      ]
+    },
+    {
+      "digest": {
+        "algorithm": "sha256",
+        "hex": "6fbe4953082def631e86ba437dc340567ca789e3a5553b5310333ad911a892ad",
+        "size_bytes": 2387
+      },
+      "disposition": {
+        "kind": "included"
+      },
+      "referenced_by": [
+        "data:b1aaa3a7031ce501c77bcd2beda5a12d7f3f21b1a49561a6ece0a3d659867134",
+        "view:95ba4163646bf140501df38ad4437d308473666640c2af0a64de3fd73cc8228d"
+      ]
+    },
+    {
+      "digest": {
+        "algorithm": "sha256",
+        "hex": "706b91363329a6de4f0b9ccb079df9c13c94f1b6039e2d77e123e48051711f07",
+        "size_bytes": 4652
+      },
+      "disposition": {
+        "kind": "included"
+      },
+      "referenced_by": [
+        "rev:62eca0467aa2302d54f084356c7b4a3f1790bc9d1403c6fb4e44bf6416a19895"
       ]
     },
     {
@@ -403,6 +450,6 @@
   ],
   "project_id": "proj-20261017-120000-1a2b",
   "project_name": "warfarin-population",
-  "refs_generation": 6,
+  "refs_generation": 9,
   "schema_version": "mantra.project-archive/v1alpha1"
 }

@@ -84,6 +84,7 @@ pub enum IdKind {
     Analysis,
     Comparison,
     Decision,
+    Correction,
 }
 
 impl IdKind {
@@ -95,6 +96,7 @@ impl IdKind {
             Self::Analysis => "an",
             Self::Comparison => "cmp",
             Self::Decision => "dec",
+            Self::Correction => "cor",
         }
     }
 
@@ -107,6 +109,7 @@ impl IdKind {
             Self::Analysis => "analysis_id",
             Self::Comparison => "comparison_id",
             Self::Decision => "decision_id",
+            Self::Correction => "correction_id",
         }
     }
 

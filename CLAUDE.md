@@ -390,7 +390,12 @@ crates/
                        in the counts, subject terms with failed subjects in the denominator; `decision.rs`: a frozen
                        universe, exclusions, rationale, nothing removed), the run table (`run_table.rs`) and the
                        archive with `withheld` and `external` as the fourth and fifth payload states (`archive.rs`);
-                       `validation/project/fixtures/store` is a committed project with one comparison and decision
+                       `validation/project/fixtures/store` is a committed project with one comparison and decision;
+                       and (#274's worked example) recorded transforms (`transform.rs`, typed operations or a named
+                       RFC 6902 patch, compiled before anything is written), compositions and imports (`authoring.rs`),
+                       warm starts by declared transfer (`transfer.rs`), data corrections with the staleness report
+                       (`correction.rs`) and the lineage listing (`lineage.rs`); `validation/project_example` runs the
+                       issue's nine workflows as one project under `just validation`, R driving the seventh
   mantra-plot          `mantra.plot-spec/v1alpha1` and its builders (#189; the plotters engine is #87)
   mantra-api           assembles the supported library surface
   mantra-cli           the `mantra` binary and generated schema surface; a lib+bin whose library holds the
@@ -434,7 +439,8 @@ just schemas          # regenerate type-derived JSON schemas under schemas/
 just schemas-check    # meta-validate schemas, detect checked-in drift, validate fixtures
 just validation       # regenerate validation/ fixtures, reports, fits, and diagnostic plots; ~16 min warm (270
                       # commands as a dependency graph, `validation/dag.json`, six at a time; `--serial` ~41 min),
-                      # then a gate that fails on any change a rerun makes to the committed evidence
+                      # then a gate that fails on any change a rerun makes to the committed evidence; the
+                      # project example in it needs the R package installed at this commit (`just check-r`)
 just on-demand RECIPE # run an on-demand study on a clean committed tree and stamp what it wrote
                       # (`validation/scripts/run_on_demand.py`; `--stale N` reruns the studies N commits behind)
 just render           # re-render every README table from its reports (`just check-renders` checks them)

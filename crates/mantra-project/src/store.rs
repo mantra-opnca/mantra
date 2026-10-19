@@ -5,6 +5,7 @@
 //! lock. Nothing here computes anything scientific.
 
 use crate::comparison::Comparison;
+use crate::correction::DataCorrection;
 use crate::decision::Decision;
 use crate::identity::{Digest, IdKind};
 use crate::layout::*;
@@ -216,6 +217,7 @@ const MANIFEST_DIRS: &[(&str, &str)] = &[
     ("run", RUNS_DIR),
     ("comparison", COMPARISONS_DIR),
     ("decision", DECISIONS_DIR),
+    ("correction", CORRECTIONS_DIR),
 ];
 
 /// Every manifest kind with its listing name and directory, for a listing or a verification.
@@ -236,6 +238,7 @@ fn ref_dir(kind: RefKind) -> &'static str {
         RefKind::Run => RUNS_DIR,
         RefKind::Comparison => COMPARISONS_DIR,
         RefKind::Decision => DECISIONS_DIR,
+        RefKind::Correction => CORRECTIONS_DIR,
     }
 }
 
@@ -250,6 +253,7 @@ fn plural(kind: &str) -> &'static str {
         "run" => "runs",
         "comparison" => "comparisons",
         "decision" => "decisions",
+        "correction" => "corrections",
         other => unreachable!("manifest kind {other}"),
     }
 }
@@ -704,6 +708,20 @@ impl Store {
         self.write_manifest(DECISIONS_DIR, &decision.decision_id, decision)
     }
 
+    /// Records a data correction; both views must be here.
+    pub fn record_correction(&self, correction: &DataCorrection) -> Result<ManifestWrite> {
+        correction.validate().map_err(StoreError::Invalid)?;
+        for view in [&correction.supersedes, &correction.by] {
+            if !self.manifest_exists(VIEWS_DIR, view) {
+                return Err(StoreError::NotFound {
+                    kind: "view",
+                    id: view.clone(),
+                });
+            }
+        }
+        self.write_manifest(CORRECTIONS_DIR, &correction.correction_id, correction)
+    }
+
     pub fn comparison(&self, id: &str) -> Result<Comparison> {
         self.read_manifest(COMPARISONS_DIR, id)
     }
@@ -745,6 +763,7 @@ impl Store {
             Some("an") => ANALYSES_DIR,
             Some("cmp") => COMPARISONS_DIR,
             Some("dec") => DECISIONS_DIR,
+            Some("cor") => CORRECTIONS_DIR,
             _ if id.starts_with("run-") => RUNS_DIR,
             _ => ATTEMPTS_DIR,
         };
@@ -867,6 +886,9 @@ impl Store {
                         .and_then(|m| {
                             m.validate()?;
                             reference(&m.model.digest, &id);
+                            for digest in m.derivation.objects() {
+                                reference(digest, &id);
+                            }
                             Ok(())
                         }),
                     "data" => read_json::<DataArtifact>(&path)
@@ -938,6 +960,17 @@ impl Store {
                             }
                             Ok(())
                         }),
+                    "correction" => read_json::<DataCorrection>(&path)
+                        .map_err(|e| e.to_string())
+                        .and_then(|m| {
+                            m.validate()?;
+                            for view in [&m.supersedes, &m.by] {
+                                if !self.manifest_exists(VIEWS_DIR, view) {
+                                    return Err(format!("view {view} is not in the project"));
+                                }
+                            }
+                            Ok(())
+                        }),
                     other => unreachable!("manifest kind {other}"),
                 };
                 if let Err(error) = outcome {
@@ -998,6 +1031,7 @@ pub fn id_from_file_stem(dir: &str, stem: &str) -> String {
         ANALYSES_DIR => Some(IdKind::Analysis.prefix()),
         COMPARISONS_DIR => Some(IdKind::Comparison.prefix()),
         DECISIONS_DIR => Some(IdKind::Decision.prefix()),
+        CORRECTIONS_DIR => Some(IdKind::Correction.prefix()),
         _ => None,
     };
     match prefix {

@@ -1777,6 +1777,27 @@
    "after": [
     274
    ]
+  },
+  {
+   "command": "python3 validation/scripts/project_example_inputs.py .",
+   "seconds": 0.3,
+   "after": []
+  },
+  {
+   "command": "python3 validation/scripts/project_example.py .",
+   "seconds": 9.0,
+   "after": [
+    86,
+    250,
+    276
+   ]
+  },
+  {
+   "command": "MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_project_example.py .",
+   "seconds": 1.0,
+   "after": [
+    277
+   ]
   }
  ],
  "epilogue": [

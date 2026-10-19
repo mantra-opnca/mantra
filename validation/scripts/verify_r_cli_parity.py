@@ -53,11 +53,13 @@ def main():
     claim("schema is left out", "schema" not in report["commands"])
     claim("the interactive ui command is left out", "ui" not in report["commands"] and "ui" in report.get("left_out", ["schema", "ui"]))
     stateful = {"project init", "project add-model", "project add-data", "project new-step", "project submit",
-                "project record-attempt", "project materialize"}
+                "project record-attempt", "project materialize", "project transform", "project compose",
+                "project transfer"}
     claim("the project commands that write a store are left out by name",
           stateful <= set(report.get("left_out", [])) and not (stateful & set(report["commands"])))
     claim("the project commands that only read a store are in the matrix",
-          {"project ls", "project show", "project verify"} <= ids)
+          {"project ls", "project show", "project verify", "project lineage", "project stale",
+           "project extract"} <= ids)
     stateful_jobs = {"job submit", "job attach", "job cancel", "job reconcile"}
     claim("the job commands that write a job directory are left out by name",
           stateful_jobs <= set(report.get("left_out", [])) and not (stateful_jobs & set(report["commands"])))

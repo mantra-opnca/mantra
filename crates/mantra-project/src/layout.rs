@@ -16,6 +16,7 @@ pub const ATTEMPTS_DIR: &str = "manifests/attempts";
 pub const RUNS_DIR: &str = "manifests/runs";
 pub const COMPARISONS_DIR: &str = "manifests/comparisons";
 pub const DECISIONS_DIR: &str = "manifests/decisions";
+pub const CORRECTIONS_DIR: &str = "manifests/corrections";
 pub const JOBS_DIR: &str = "jobs";
 pub const STEPS_DIR: &str = "steps";
 pub const INDEX_DIR: &str = "index";

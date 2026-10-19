@@ -1,0 +1,203 @@
+# Working in a MANTRA project
+
+A project keeps the models you considered, the data you used, the analyses you ran, what they
+produced and why you chose what you chose. Nothing in it is overwritten. A model revision, a data
+cut, a result and a decision are each an immutable record, and a name such as `base` is a pointer
+you can move. This guide walks the work a project is for, with the commands that do it. The
+contract behind them is [`project-contract.md`](project-contract.md). A complete run of every step
+below, on a synthetic trial, is [`validation/project_example/`](../validation/project_example/README.md),
+which `just validation` runs on every commit.
+
+Every command prints a JSON document: the record it wrote, or a report. Every command has an R
+function of the same name (`mantra project transform` is `mantra_project_transform()`), which runs
+the same code in process and records the same things, with the R frontend as the agent.
+
+## The words
+
+- **Revision.** A complete model package with the record of how it came to be: created,
+  transformed from another revision, composed from several, initialized from a fit, or imported
+  with unknown history. Each record says whether MANTRA captured it, a person asserted it, or
+  nobody knows (`capture`).
+- **Data and view.** A data artifact is one immutable payload, stored once however many runs use
+  it. A view is the cut an analysis reads; in this version it is the whole document.
+- **Analysis, attempt, run.** An analysis is the exact inputs of one command, fingerprinted. An
+  attempt is one occurrence of it, which may fail. A run record is what a completed attempt wrote.
+- **Comparison and decision.** A comparison is a saved assessment of exact attempts, with every
+  eligibility check recorded. A decision selects one of them, or none, with its reason. Neither
+  removes anything.
+- **Correction.** A record that one view supersedes another for new work, with the reason.
+
+## 1. Start a project and register the data once
+
+```sh
+mantra project init trial-project --name synthetic-trial
+mantra project add-data --project trial-project trial.events.json --name trial
+mantra project add-model --project trial-project base.model.json --name base
+```
+
+`add-data` stores the event document once and records the view that is all of it. Pass
+`--source CSV --binding PROFILE --report REPORT` to keep the bound source beside it. `add-model`
+without `--from` records a root, `created`, with no ancestor invented.
+
+## 2. Derive a revision with a recorded transformation
+
+```sh
+mantra project transform --project trial-project base \
+  --op '{"kind": "add_peripheral",
+         "clearance": {"id": "Q", "value": 2.0, "unit": "L/h", "domain": "positive"},
+         "volume": {"id": "VP", "value": 40.0, "unit": "L", "domain": "positive"}}' \
+  --note "the late profiles fall slower than one compartment allows" --name two-compartment
+```
+
+An operation is one of:
+
+| `kind` | What it does |
+|---|---|
+| `set_initial` | Sets a population parameter's declared value: `{"parameter", "value"}`. |
+| `set_covariance` | Sets a covariance cell, both triangles: `{"row", "column", "value"}` by effect id. |
+| `add_peripheral` | Adds a peripheral compartment with new `clearance` and `volume` parameters. A one-compartment model becomes the two-compartment model with the same central disposition and dosing. |
+| `set_residual_error` | Replaces an endpoint's `likelihood` with one of the five built-in normal kinds, adding `new_parameters`; a residual parameter nothing reads is removed. |
+| `add_covariate_effect` | Multiplies an individual parameter by a `power`, `linear` or `exponential` effect of a covariate around a `reference`, with a new `coefficient`. |
+| `json_patch` | Any RFC 6902 patch of the package, recorded as a patch rather than a scientific operation. |
+
+`--op` takes one operation, a JSON list applied in order, or `@FILE`. The result is compiled before
+anything is written. A transformation that changes nothing, or whose result does not compile, is
+refused and leaves the project as it was. The revision records the operations and a structural
+diff, and opens on its own: nothing is replayed to read it.
+
+You can also edit a model by hand and register it with `add-model --from base`. That revision is
+`transformed_from` base with capture `asserted` and no operations. A step directory whose model you
+edited records the edit with capture `unknown` when you submit it.
+
+To get a model out, by name or id:
+
+```sh
+mantra project extract --project trial-project two-compartment --model-file two.model.json
+```
+
+## 3. Start an alternative and compose revisions
+
+An unrelated model is another root. A composition joins child models through the ports their
+packages declare (a PK model's concentration feeding a PD model's input; see
+[`model-composition.md`](model-composition.md)):
+
+```sh
+mantra project add-model --project trial-project pk.model.json --name pk-alternative
+mantra project add-model --project trial-project pd.model.json --name pd-emax
+mantra project compose --project trial-project pkpd.composition.json \
+  --child pk=pk-alternative --child pd=pd-emax --name pkpd
+```
+
+The flattened package is `composed_from` both revisions, each with its component and the map from
+its own ids to the composite's. The composition document and the flattening record are kept. A
+child that is not the model the document pins is refused. Taking one model's error structure and
+another's compartments into one package is not a composition, and is not supported.
+
+## 4. Run analyses, keep failures, warm-start another model
+
+Work runs as steps: a small directory holding the model, the command and its flags, which you can
+copy with another project manager and submit from anywhere.
+
+```sh
+mantra project new-step --project trial-project fit-base --revision base --view trial \
+  --command fit -- --max-iterations 200
+mantra project submit --step trial-project/steps/fit-base --wait
+```
+
+`--wait` prints the attempt when the command has ended. Without it, `submit` prints a receipt and
+the job runs detached (`mantra job attach` reattaches). A failed attempt is recorded like any
+other, with the command's own failure message in `failure`, and stays in every count.
+
+A second start is a second revision (`transform` with `set_initial`). To start one model from
+another's estimates:
+
+```sh
+mantra project transfer --project trial-project --from-attempt FIT_ATTEMPT --to two-compartment \
+  --name two-compartment-warm
+```
+
+The new revision keeps the two-compartment structure, takes every estimate the fit has for its
+parameter and covariance ids, and records what it took, what kept its declared value, what had no
+place, and whether the source fit converged. `--map CL=CL_CENTRAL` renames, `--only` restricts,
+`--unmatched refuse` refuses a target parameter the fit lacks, and an unconverged source is refused
+unless you pass `--allow-unconverged`, which is recorded. A transfer is a start, not evidence that
+the models are related, and not a prior.
+
+Every attempt on one view reads the same stored events. Adding a run never copies the dataset.
+
+## 5. Compare and decide
+
+```sh
+mantra project compare --project trial-project FIT_A FIT_B FIT_FAILED FIT_TWO --name compared
+mantra project decide --project trial-project --comparison compared --select FIT_TWO \
+  --rationale "fits the late profiles the one-compartment fits miss" \
+  --criterion "lowest LaplaceContinuous objective among converged fits on one data cut" \
+  --name selected
+```
+
+The comparison records every eligibility check as the values it compared. Runs on different data,
+objectives, likelihood treatments or numerical modes are listed side by side but kept out of one
+ranking, with the reason. A failed or indeterminate candidate stays listed and counted. A decision
+freezes the candidates, exclusions, criteria and rationale, and removes nothing.
+`mantra project runs` prints the run table.
+
+## 6. Correct the data and see what needs recomputing
+
+```sh
+mantra project add-data --project trial-project trial_corrected.events.json \
+  --corrects trial --reason "subject s07's dose was entered as 1000 mg; 100 mg was given" \
+  --name trial-corrected
+mantra project stale --project trial-project
+```
+
+The staleness report lists every analysis on a corrected view, the fingerprint the same analysis
+has on the latest view, and whether it requires recomputation, is pending, or was recomputed. Rerun
+what you need with a step on the corrected view; the report finds the rerun by its fingerprint.
+Nothing on the earlier cut is changed or marked invalid: it is evidence on the data it used.
+
+## 7. Reopen anywhere and extend
+
+A project is its directory. A fresh CLI or R session opens it by path and resolves names:
+
+```r
+library(mantra)
+decision <- mantra_project_show(project = "trial-project", id = "selected")
+attempt <- mantra_project_show(project = "trial-project", id = decision$outcome$attempt_id)
+analysis <- mantra_project_show(project = "trial-project", id = attempt$analysis_id)
+mantra_project_extract(project = "trial-project", revision = analysis$model, model_file = "chosen.json")
+mantra_project_transform(project = "trial-project", revision = analysis$model,
+  operations = '{"kind": "set_residual_error", "endpoint": "DV",
+                 "likelihood": {"kind": "proportional_normal", "sigma_prop": "SIGMA_PROP"}}',
+  name = "extended")
+```
+
+`mantra project lineage --project trial-project base` lists what a revision came from and what
+came from it, with each edge's capture, its analyses and attempts, corrected views, and the
+comparisons and decisions that name them.
+
+## 8. Hand work to someone else
+
+```sh
+mantra project materialize --project trial-project FIT_TWO --bundle selected.bundle
+mantra verify-bundle selected.bundle
+mantra project export --project trial-project --archive trial-archive
+mantra project import --archive trial-archive --into elsewhere
+```
+
+A materialized run is a standalone bundle that verifies with no project. An archive holds every
+manifest and every payload once and imports into an empty directory. `--withhold-data` leaves the
+data out and names the operations that then cannot run; the imported project does not verify as
+whole, and says which payloads are withheld.
+
+## 9. Bring in earlier work
+
+```sh
+mantra project add-model --project trial-project run5.model.json \
+  --imported-from run5.ctl --adapter hand-translation --name legacy-run5
+mantra project record-attempt --project trial-project --bundle old-run.bundle --name legacy-fit
+```
+
+The first records a model translated from an earlier tool's control stream as `imported_from` it,
+capture `unknown`, and keeps the control stream. The second ingests a standalone bundle as a
+completed attempt whose model is imported the same way. Transform either to start new work; the
+lineage shows the new branch on top of the unknown history without inventing any.

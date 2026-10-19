@@ -4,15 +4,21 @@
 //!
 //! Stage 0 settled the contracts and their fixtures; Stage 1 (issue #288) adds the local store
 //! (`store`), registration of models, data, analyses, runs and attempts (`register`) and the
-//! copyable step directory as built (`steps`).
+//! copyable step directory as built (`steps`). The worked example's gaps (issue #274's last Stage 2
+//! item) add recorded transformations (`transform`, `authoring`), compositions and imports
+//! (`authoring`), warm starts by declared transfer (`transfer`), data corrections and the
+//! staleness report (`correction`) and the lineage listing (`lineage`).
 
 pub mod archive;
+pub mod authoring;
 pub mod comparison;
+pub mod correction;
 pub mod decision;
 pub mod fingerprint;
 pub mod fixtures;
 pub mod identity;
 pub mod layout;
+pub mod lineage;
 pub mod manifests;
 pub mod provenance;
 pub mod register;
@@ -21,15 +27,23 @@ pub mod run_table;
 pub mod step;
 pub mod steps;
 pub mod store;
+pub mod transfer;
+pub mod transform;
 
 pub use archive::{
     export_archive, import_archive, ArchiveManifest, ExportOptions, PayloadDisposition,
     PROJECT_ARCHIVE_SCHEMA,
 };
+pub use authoring::{compose_models, import_model, revision_bytes, transform_model};
 pub use comparison::{compare, Comparison, COMPARISON_SCHEMA};
+pub use correction::{
+    record_correction, staleness_report, DataCorrection, StalenessReport, DATA_CORRECTION_SCHEMA,
+    STALENESS_REPORT_SCHEMA,
+};
 pub use decision::{decide, Decision, DecisionInput, DECISION_SCHEMA};
 pub use fingerprint::{analysis_fingerprint, ResolvedAnalysis, FINGERPRINT_PREFIX};
 pub use identity::{content_id, Digest, IdKind};
+pub use lineage::{lineage, Lineage, LINEAGE_SCHEMA};
 pub use manifests::*;
 pub use provenance::{validate_acyclic, Capture, Derivation, ProvenanceError};
 pub use register::{
@@ -51,3 +65,5 @@ pub use store::{
     ManifestCheck, ManifestWrite, PayloadCheck, PayloadState, Store, StoreError, StoreVerification,
     WithheldMarker,
 };
+pub use transfer::{transfer_parameters, TransferRequest, Unmatched};
+pub use transform::{apply_operations, ModelDiff, NewParameter, TransformOperation};

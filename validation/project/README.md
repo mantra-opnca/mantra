@@ -29,6 +29,11 @@ There are no measured numbers on this page, so it has no renderer.
 | `decision.json` | The decision over it: the converged fit selected, the exploration excluded for what it is, the candidate universe frozen, the rationale and criteria recorded; nothing removed. |
 | `run_table.json` | `mantra project runs` over the store: one row per attempt in id order with its names, states and, for a fit, the objective by its name; no time of its own. |
 | `project_archive.json` | The `archive.json` of a whole export of the store: every payload `included`, no operation unavailable. |
+| `revision_transformed_typed.json` | The worked example (issue #274): the root `transformed_from` with a recorded `add_peripheral` and its structural diff, a two-compartment model. Read from the committed store. |
+| `revision_initialized.json` | The two-compartment revision `initialized_from` the golden fit attempt, its base the transform: every value taken, `Q` and `VP` kept as declared, the source converged. |
+| `correction.json` | The trial view superseded by a corrected cut, with its reason. |
+| `staleness_report.json` | The fit analysis on the earlier cut, requiring recomputation, with the fingerprint it would have on the corrected view. |
+| `lineage.json` | The root's lineage: the transform and the warm start below it, its analyses and attempts, its corrected view. |
 
 ## The committed store (Stage 1, issue #288; Stage 2, issue #290)
 
@@ -43,7 +48,10 @@ exploration `validation/explore/reports/cl_profile.bundle` as `import-20261017-1
 the fit started at the truth values `validation/run-bundle/golden_bundle_c` as
 `import-20261017-120000-0004`, one comparison of the four with the golden fit as reference
 (`compared`; the two converged fits and the five-iteration one compared, the exploration
-indeterminate) and one decision selecting it (`selected-for-report`). `the_committed_store_fixture_is_what_the_generator_builds_and_verifies`
+indeterminate) and one decision selecting it (`selected-for-report`), and, for the worked example
+(issue #274), a recorded transform of the root into a two-compartment model (`two-compartment`), a
+warm start of it from the golden fit (`two-compartment-warm`), and a corrected trial cut
+(`trial-corrected`) whose correction leaves the fit analysis requiring recomputation. `the_committed_store_fixture_is_what_the_generator_builds_and_verifies`
 holds every file to the generator and verifies the store; `mantra project ls | show | verify | runs`
 open it (`crates/mantra-cli/tests/project_cli.rs`, `project_stage2.rs`), and so do the R parity
 cases of the same names (`validation/r_cli_parity/`); `mantra ui` opens it as four project runs

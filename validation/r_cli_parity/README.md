@@ -28,11 +28,13 @@ translation, in-process execution, input documents passed as R objects, and bund
 `parity.R` defines the matrix. It covers:
 - every subcommand but `schema`, which writes the repository's JSON schemas, the interactive
   `ui`, and the `project` commands that write a store (issue #288: `init`, `add-model`,
-  `add-data`, `new-step`, `submit`, `record-attempt`, `materialize`), each of which records an
-  occurrence id and a time, so two calls never write the same bytes; their R and CLI agreement
-  is the round trip in the package's `test-project.R`, a CLI-built project reopened in R and the
-  reverse. The three `project` commands that only read a store (`ls`, `show`, `verify`) are in
-  the matrix, over the committed store `validation/project/fixtures/store`;
+  `add-data`, `new-step`, `submit`, `record-attempt`, `materialize`; issue #274's worked example:
+  `transform`, `compose`, `transfer`), each of which records an occurrence id and a time, so two
+  calls never write the same bytes; their R and CLI agreement is the round trip in the package's
+  `test-project.R`, a CLI-built project reopened in R and the reverse. The `project` commands that
+  only read a store (`ls`, `show`, `verify`, `runs`, `lineage`, `stale`, and `extract`, which
+  writes a revision's bytes to a file) are in the matrix, over the committed store
+  `validation/project/fixtures/store`;
 - every branch a command dispatches on: simulate's eta-zero, stochastic and
   parameter-uncertainty paths; single-level, occasion and group evaluations; single-level and
   occasion diagnostics; the plain, occasion, group, group-chain and group-occasion fitters;

@@ -1,0 +1,317 @@
+{
+  "$defs": {
+    "Agent": {
+      "additionalProperties": false,
+      "description": "Who recorded a manifest.",
+      "properties": {
+        "frontend": {
+          "description": "`mantra`, `mantra-ui`, `mantra-r`, an adapter.",
+          "type": "string"
+        },
+        "user": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "frontend"
+      ],
+      "type": "object"
+    },
+    "DataCorrection": {
+      "additionalProperties": false,
+      "description": "`manifests/corrections/<id>.json`: view `supersedes` is corrected by view `by`.",
+      "properties": {
+        "agent": {
+          "$ref": "#/$defs/Agent"
+        },
+        "by": {
+          "description": "The corrected view.",
+          "type": "string"
+        },
+        "correction_id": {
+          "description": "`cor:<64 hex>`.",
+          "type": "string"
+        },
+        "reason": {
+          "description": "What was wrong and what changed. Never empty.",
+          "type": "string"
+        },
+        "recorded_at": {
+          "description": "RFC 3339 UTC.",
+          "type": "string"
+        },
+        "schema_version": {
+          "description": "Always `mantra.data-correction/v1alpha1`.",
+          "type": "string"
+        },
+        "supersedes": {
+          "description": "The view the correction replaces for new work.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "correction_id",
+        "supersedes",
+        "by",
+        "reason",
+        "recorded_at",
+        "agent"
+      ],
+      "title": "mantra data correction",
+      "type": "object"
+    },
+    "JobState": {
+      "description": "The execution state. It is never the scientific status: a `completed` job's result still\nsays whether its fit converged, and a `partial` one still holds every captured failure.",
+      "oneOf": [
+        {
+          "const": "submitted",
+          "description": "`request.json` only: the supervisor has not started the command.",
+          "type": "string"
+        },
+        {
+          "const": "running",
+          "description": "The supervisor record is present, no exit record, and the supervisor is alive.",
+          "type": "string"
+        },
+        {
+          "const": "cancelling",
+          "description": "Running, with a cancellation requested that has not yet ended the command.",
+          "type": "string"
+        },
+        {
+          "const": "completed",
+          "description": "Exit 0 and the live feed ended in `run_completed`.",
+          "type": "string"
+        },
+        {
+          "const": "partial",
+          "description": "Exit 0 and the live feed ended in `run_partial`: the result records captured failures.",
+          "type": "string"
+        },
+        {
+          "const": "failed",
+          "description": "A non-zero exit, a signal that was not a cancellation, or a feed that ended in\n`run_failed`.",
+          "type": "string"
+        },
+        {
+          "const": "cancelled",
+          "description": "Ended after a cancellation request.",
+          "type": "string"
+        },
+        {
+          "const": "unknown",
+          "description": "A supervisor record with no exit record, and the supervisor is dead or cannot be asked:\na crash, a power loss, another host. Never coerced to success or failure.",
+          "type": "string"
+        }
+      ]
+    },
+    "ListedAttempt": {
+      "additionalProperties": false,
+      "description": "An attempt as the staleness report lists it.",
+      "properties": {
+        "attempt_id": {
+          "type": "string"
+        },
+        "execution_state": {
+          "$ref": "#/$defs/JobState"
+        }
+      },
+      "required": [
+        "attempt_id",
+        "execution_state"
+      ],
+      "type": "object"
+    },
+    "Recomputation": {
+      "description": "Where an analysis on a superseded view stands.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "No analysis with the fingerprint on the latest view has been recorded.",
+          "properties": {
+            "state": {
+              "const": "requires_recomputation",
+              "type": "string"
+            }
+          },
+          "required": [
+            "state"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An analysis with that fingerprint is recorded but no attempt of it completed.",
+          "properties": {
+            "analysis_id": {
+              "type": "string"
+            },
+            "attempts": {
+              "items": {
+                "$ref": "#/$defs/ListedAttempt"
+              },
+              "type": "array"
+            },
+            "state": {
+              "const": "pending",
+              "type": "string"
+            }
+          },
+          "required": [
+            "state",
+            "analysis_id",
+            "attempts"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An analysis with that fingerprint has a completed attempt.",
+          "properties": {
+            "analysis_id": {
+              "type": "string"
+            },
+            "attempts": {
+              "items": {
+                "$ref": "#/$defs/ListedAttempt"
+              },
+              "type": "array"
+            },
+            "state": {
+              "const": "recomputed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "state",
+            "analysis_id",
+            "attempts"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The analysis's own fingerprint could not be recomputed from the store, so no claim\nabout the latest view is made.",
+          "properties": {
+            "reason": {
+              "type": "string"
+            },
+            "state": {
+              "const": "not_reproducible",
+              "type": "string"
+            }
+          },
+          "required": [
+            "state",
+            "reason"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "StaleAnalysis": {
+      "additionalProperties": false,
+      "description": "One analysis on a superseded view.",
+      "properties": {
+        "analysis_id": {
+          "type": "string"
+        },
+        "attempts": {
+          "description": "The attempts on the earlier cut. They are evidence on that cut and stay as they were.",
+          "items": {
+            "$ref": "#/$defs/ListedAttempt"
+          },
+          "type": "array"
+        },
+        "command": {
+          "type": "string"
+        },
+        "corrections": {
+          "description": "The corrections followed, in order.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "fingerprint": {
+          "type": "string"
+        },
+        "fingerprint_on_latest": {
+          "description": "The fingerprint the same analysis has on the latest view.",
+          "type": "string"
+        },
+        "latest_view": {
+          "type": "string"
+        },
+        "recomputation": {
+          "$ref": "#/$defs/Recomputation"
+        },
+        "revision_id": {
+          "type": "string"
+        },
+        "view_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "analysis_id",
+        "command",
+        "revision_id",
+        "view_id",
+        "fingerprint",
+        "corrections",
+        "latest_view",
+        "fingerprint_on_latest",
+        "attempts",
+        "recomputation"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.staleness-report/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "`mantra project stale`: every analysis whose view has been corrected.",
+  "properties": {
+    "analyses": {
+      "items": {
+        "$ref": "#/$defs/StaleAnalysis"
+      },
+      "type": "array"
+    },
+    "corrections": {
+      "items": {
+        "$ref": "#/$defs/DataCorrection"
+      },
+      "type": "array"
+    },
+    "counts": {
+      "additionalProperties": {
+        "format": "uint64",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "description": "`analyses`, `requires_recomputation`, `pending`, `recomputed`, `not_reproducible`.",
+      "type": "object"
+    },
+    "project_id": {
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.staleness-report/v1alpha1"
+    }
+  },
+  "required": [
+    "schema_version",
+    "project_id",
+    "corrections",
+    "analyses",
+    "counts"
+  ],
+  "title": "MANTRA staleness report",
+  "type": "object"
+}

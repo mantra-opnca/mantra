@@ -1,0 +1,717 @@
+{
+  "revisions": [
+    {
+      "capture": "recorded",
+      "derivation": "created",
+      "revision": "base",
+      "sources": []
+    },
+    {
+      "capture": "recorded",
+      "derivation": "transformed_from",
+      "revision": "base-start-2",
+      "sources": [
+        {
+          "relation": "transformed_from",
+          "source": "base"
+        }
+      ]
+    },
+    {
+      "capture": "recorded",
+      "derivation": "transformed_from",
+      "revision": "base-weight",
+      "sources": [
+        {
+          "relation": "transformed_from",
+          "source": "base"
+        }
+      ]
+    },
+    {
+      "capture": "recorded",
+      "derivation": "transformed_from",
+      "revision": "legacy-branch",
+      "sources": [
+        {
+          "relation": "transformed_from",
+          "source": "legacy-run5"
+        }
+      ]
+    },
+    {
+      "capture": "unknown",
+      "derivation": "imported_from",
+      "revision": "legacy-bundle-model",
+      "sources": []
+    },
+    {
+      "capture": "unknown",
+      "derivation": "imported_from",
+      "revision": "legacy-run5",
+      "sources": []
+    },
+    {
+      "capture": "recorded",
+      "derivation": "created",
+      "revision": "pd-emax",
+      "sources": []
+    },
+    {
+      "capture": "recorded",
+      "derivation": "created",
+      "revision": "pk-alternative",
+      "sources": []
+    },
+    {
+      "capture": "recorded",
+      "derivation": "composed_from",
+      "revision": "pkpd",
+      "sources": [
+        {
+          "relation": "composed_from",
+          "source": "pk-alternative"
+        },
+        {
+          "relation": "composed_from",
+          "source": "pd-emax"
+        }
+      ]
+    },
+    {
+      "capture": "recorded",
+      "derivation": "transformed_from",
+      "revision": "r-extended",
+      "sources": [
+        {
+          "relation": "transformed_from",
+          "source": "two-compartment-warm"
+        }
+      ]
+    },
+    {
+      "capture": "recorded",
+      "derivation": "transformed_from",
+      "revision": "two-compartment",
+      "sources": [
+        {
+          "relation": "transformed_from",
+          "source": "base"
+        }
+      ]
+    },
+    {
+      "capture": "recorded",
+      "derivation": "initialized_from",
+      "revision": "two-compartment-warm",
+      "sources": [
+        {
+          "relation": "initialized_from_base",
+          "source": "two-compartment"
+        },
+        {
+          "relation": "initialized_from_attempt",
+          "source": "attempt:fit-base"
+        }
+      ]
+    }
+  ],
+  "run_table": [
+    {
+      "attempt": "attempt:fit-base",
+      "command": "fit",
+      "converged": true,
+      "execution_state": "completed",
+      "objective": 48.003667,
+      "objective_name": "LaplaceContinuous",
+      "revision": "base",
+      "scientific_status": "success",
+      "view": "trial"
+    },
+    {
+      "attempt": "attempt:fit-base-start-2",
+      "command": "fit",
+      "converged": true,
+      "execution_state": "completed",
+      "objective": 48.003667,
+      "objective_name": "LaplaceContinuous",
+      "revision": "base-start-2",
+      "scientific_status": "success",
+      "view": "trial"
+    },
+    {
+      "attempt": "attempt:fit-base-weight",
+      "command": "fit",
+      "converged": null,
+      "execution_state": "failed",
+      "objective": null,
+      "objective_name": null,
+      "revision": "base-weight",
+      "scientific_status": null,
+      "view": "trial"
+    },
+    {
+      "attempt": "attempt:fit-two-compartment",
+      "command": "fit",
+      "converged": true,
+      "execution_state": "completed",
+      "objective": -67.52695,
+      "objective_name": "LaplaceContinuous",
+      "revision": "two-compartment-warm",
+      "scientific_status": "success",
+      "view": "trial"
+    },
+    {
+      "attempt": "attempt:fit-two-compartment-corrected",
+      "command": "fit",
+      "converged": true,
+      "execution_state": "completed",
+      "objective": -102.00599,
+      "objective_name": "LaplaceContinuous",
+      "revision": "two-compartment-warm",
+      "scientific_status": "success",
+      "view": "trial-corrected"
+    },
+    {
+      "attempt": "attempt:legacy-fit",
+      "command": "fit",
+      "converged": true,
+      "execution_state": "completed",
+      "objective": -32.984325,
+      "objective_name": "LaplaceContinuous",
+      "revision": "legacy-bundle-model",
+      "scientific_status": "success",
+      "view": "<other>"
+    },
+    {
+      "attempt": "attempt:r-simulate",
+      "command": "simulate",
+      "converged": null,
+      "execution_state": "completed",
+      "objective": null,
+      "objective_name": null,
+      "revision": "r-extended",
+      "scientific_status": "success",
+      "view": "trial-corrected"
+    },
+    {
+      "attempt": "attempt:simulate-pkpd",
+      "command": "simulate",
+      "converged": null,
+      "execution_state": "completed",
+      "objective": null,
+      "objective_name": null,
+      "revision": "pkpd",
+      "scientific_status": "success",
+      "view": "pkpd-design"
+    }
+  ],
+  "schema_version": "mantra.project-example-report/v1alpha1",
+  "workflows": [
+    {
+      "claims": [
+        {
+          "claim": "the root is `created`, recorded, with no ancestor",
+          "evidence": {
+            "capture": "recorded",
+            "derivation": "created"
+          },
+          "holds": true
+        },
+        {
+          "claim": "the trial events are one object in the store",
+          "evidence": {
+            "records": 312,
+            "subjects": 24
+          },
+          "holds": true
+        }
+      ],
+      "commands": [
+        "mantra project init $PROJECT --name synthetic-trial",
+        "mantra project add-data --project $PROJECT validation/project_example/inputs/trial.events.json --name trial",
+        "mantra project add-model --project $PROJECT validation/project_example/inputs/base.model.json --name base"
+      ],
+      "number": 1,
+      "title": "Create a project; register the trial data cut and its view once; add a one-compartment root"
+    },
+    {
+      "claims": [
+        {
+          "claim": "the revision is `transformed_from` the root with the operation and its diff, capture recorded",
+          "evidence": {
+            "diff_paths": [
+              "capability_requirements[]",
+              "capability_requirements[]",
+              "capability_requirements[]",
+              "capability_requirements[]",
+              "scientific_model.components[id=PK].absorption_rate",
+              "scientific_model.components[id=PK].administration",
+              "scientific_model.components[id=PK].central_clearance",
+              "scientific_model.components[id=PK].central_volume",
+              "scientific_model.components[id=PK].clearance",
+              "scientific_model.components[id=PK].dosing",
+              "scientific_model.components[id=PK].kind",
+              "scientific_model.components[id=PK].peripherals",
+              "scientific_model.components[id=PK].volume",
+              "scientific_model.individual_parameters[id=Q_i]",
+              "scientific_model.individual_parameters[id=VP_i]",
+              "scientific_model.parameters[id=Q]",
+              "scientific_model.parameters[id=VP]"
+            ],
+            "operations": [
+              "add_peripheral"
+            ]
+          },
+          "holds": true
+        },
+        {
+          "claim": "both revisions open from their own digests and compile",
+          "evidence": {
+            "revisions": [
+              "base",
+              "two-compartment"
+            ]
+          },
+          "holds": true
+        }
+      ],
+      "commands": [
+        "mantra project transform --project $PROJECT base --op {\"kind\": \"add_peripheral\", \"clearance\": {\"id\": \"Q\", \"value\": 2.0, \"unit\": \"L/h\", \"domain\": \"positive\"}, \"volume\": {\"id\": \"VP\", \"value\": 40.0, \"unit\": \"L\", \"domain\": \"positive\"}} --note a peripheral compartment: the late profiles fall slower than one compartment allows --name two-compartment",
+        "mantra project extract --project $PROJECT base --model-file $SCRATCH/base.model.json",
+        "mantra inspect-model $SCRATCH/base.model.json",
+        "mantra project extract --project $PROJECT two-compartment --model-file $SCRATCH/two-compartment.model.json",
+        "mantra inspect-model $SCRATCH/two-compartment.model.json"
+      ],
+      "number": 2,
+      "title": "Derive a two-compartment revision with a concise recorded transformation and an explanation"
+    },
+    {
+      "claims": [
+        {
+          "claim": "the alternative is its own root, sharing no history with `base`",
+          "evidence": {
+            "derivation": "created"
+          },
+          "holds": true
+        },
+        {
+          "claim": "a composition whose children are not the ones the document pins is refused and writes nothing",
+          "evidence": {
+            "refusal": "Error: the composition does not flatten: validation error: child pk is pinned to semantic hash 2f1f60dec303cd9b37273d22ad8262e2ea35e5965fe126110b8859fd8fa116f6 "
+          },
+          "holds": true
+        },
+        {
+          "claim": "the composite is `composed_from` both revisions, each with its component and id map; no single parent",
+          "evidence": {
+            "sources": [
+              {
+                "components": [
+                  "PK"
+                ],
+                "mapped_ids": 15,
+                "source": "pk-alternative"
+              },
+              {
+                "components": [
+                  "PD"
+                ],
+                "mapped_ids": 11,
+                "source": "pd-emax"
+              }
+            ]
+          },
+          "holds": true
+        },
+        {
+          "claim": "the composite executes: a simulation of it completes",
+          "evidence": {
+            "state": "completed"
+          },
+          "holds": true
+        }
+      ],
+      "commands": [
+        "mantra project add-model --project $PROJECT validation/model_composition/fixtures/pk_oral_concentration.model.json --name pk-alternative",
+        "mantra project add-model --project $PROJECT validation/model_composition/fixtures/pd_effect_emax.model.json --name pd-emax",
+        "mantra project compose --project $PROJECT validation/model_composition/fixtures/pkpd_effect_emax.composition.json --child pk=pd-emax --child pd=pk-alternative",
+        "mantra project compose --project $PROJECT validation/model_composition/fixtures/pkpd_effect_emax.composition.json --child pk=pk-alternative --child pd=pd-emax --note the alternative PK feeding an Emax effect --name pkpd",
+        "mantra project extract --project $PROJECT pkpd --model-file $SCRATCH/pkpd.model.json",
+        "mantra compose-rebind-events validation/model_composition/fixtures/pkpd_effect_emax.events.json --model $SCRATCH/pkpd.model.json --output $SCRATCH/pkpd.events.json",
+        "mantra project add-data --project $PROJECT $SCRATCH/pkpd.events.json --name pkpd-design",
+        "mantra project new-step --project $PROJECT simulate-pkpd --revision pkpd --view pkpd-design --command simulate -- --seed 7",
+        "mantra project submit --step $PROJECT/steps/simulate-pkpd --wait"
+      ],
+      "number": 3,
+      "title": "Start an independent alternative; compose components from several revisions with explicit mappings"
+    },
+    {
+      "claims": [
+        {
+          "claim": "the attempt the fitter refused is recorded as failed, with its reason, beside the others",
+          "evidence": {
+            "failure": "validation error: covariate 'WT' is read by the model but the event document declares no such covariate or series",
+            "states": {
+              "fit-base": "completed",
+              "fit-base-start-2": "completed",
+              "fit-base-weight": "failed"
+            }
+          },
+          "holds": true
+        },
+        {
+          "claim": "the warm start is `initialized_from` the fit attempt with the two-compartment structure as its base",
+          "evidence": {
+            "kept_declared": [
+              "Q",
+              "VP"
+            ],
+            "source_status": {
+              "accepted_unconverged": false,
+              "conditional_hessian_flagged": 0,
+              "converged": true,
+              "execution": "completed",
+              "objective": "LaplaceContinuous",
+              "scientific_status": "success"
+            },
+            "transferred": [
+              "CL",
+              "Ka",
+              "SIGMA_ADD",
+              "SIGMA_PROP",
+              "V",
+              "omega(ETA_CL,ETA_CL)",
+              "omega(ETA_CL,ETA_KA)",
+              "omega(ETA_CL,ETA_V)",
+              "omega(ETA_KA,ETA_KA)",
+              "omega(ETA_V,ETA_KA)",
+              "omega(ETA_V,ETA_V)"
+            ]
+          },
+          "holds": true
+        },
+        {
+          "claim": "the two-compartment fit completes on the same data",
+          "evidence": {
+            "state": "completed"
+          },
+          "holds": true
+        },
+        {
+          "claim": "every result references the one canonical events payload, stored once",
+          "evidence": {
+            "copies": 1,
+            "results": 3
+          },
+          "holds": true
+        }
+      ],
+      "commands": [
+        "mantra project new-step --project $PROJECT fit-base --revision base --view trial --command fit -- --max-iterations 200",
+        "mantra project submit --step $PROJECT/steps/fit-base --wait",
+        "mantra project transform --project $PROJECT base --op [{\"kind\": \"set_initial\", \"parameter\": \"CL\", \"value\": 6.0}, {\"kind\": \"set_initial\", \"parameter\": \"V\", \"value\": 15.0}] --note a second start --name base-start-2",
+        "mantra project new-step --project $PROJECT fit-base-start-2 --revision base-start-2 --view trial --command fit -- --max-iterations 200",
+        "mantra project submit --step $PROJECT/steps/fit-base-start-2 --wait",
+        "mantra project transform --project $PROJECT base --op {\"kind\": \"add_covariate_effect\", \"individual_parameter\": \"CL_i\", \"covariate\": \"WT\", \"form\": \"power\", \"reference\": 70.0, \"coefficient\": {\"id\": \"THETA_WT_CL\", \"value\": 0.75, \"unit\": \"1\", \"domain\": \"real\"}} --note allometric clearance; the trial cut carries no body weight --name base-weight",
+        "mantra project new-step --project $PROJECT fit-base-weight --revision base-weight --view trial --command fit -- --max-iterations 200",
+        "mantra project submit --step $PROJECT/steps/fit-base-weight --wait",
+        "mantra project transfer --project $PROJECT --from-attempt attempt:fit-base --to two-compartment --note the one-compartment estimates as the two-compartment start --name two-compartment-warm",
+        "mantra project new-step --project $PROJECT fit-two-compartment --revision two-compartment-warm --view trial --command fit -- --max-iterations 200",
+        "mantra project submit --step $PROJECT/steps/fit-two-compartment --wait",
+        "mantra project show --project $PROJECT run:fit-base",
+        "mantra project show --project $PROJECT run:fit-base-start-2",
+        "mantra project show --project $PROJECT run:fit-two-compartment"
+      ],
+      "number": 4,
+      "title": "Fit one revision twice from different starts, keep a failed attempt, fit another revision on the same data"
+    },
+    {
+      "claims": [
+        {
+          "claim": "the failed attempt stays listed and counted; the compatible fits enter one ranking",
+          "evidence": {
+            "counts": {
+              "candidates": 4,
+              "compared": 3,
+              "failed": 1,
+              "indeterminate": 0
+            },
+            "ranking": "commensurate",
+            "standings": {
+              "attempt:fit-base": "compared",
+              "attempt:fit-base-start-2": "compared",
+              "attempt:fit-base-weight": "failed",
+              "attempt:fit-two-compartment": "compared"
+            }
+          },
+          "holds": true
+        },
+        {
+          "claim": "the two-compartment fit has the lowest objective under one declared objective, by more than 100",
+          "evidence": {
+            "margin": 115.530617,
+            "objective_name": [
+              "LaplaceContinuous"
+            ],
+            "objectives": {
+              "attempt:fit-base": 48.003667,
+              "attempt:fit-base-start-2": 48.003667,
+              "attempt:fit-two-compartment": -67.52695
+            }
+          },
+          "holds": true
+        },
+        {
+          "claim": "the decision writes one manifest and changes or removes nothing",
+          "evidence": {
+            "counts": {
+              "candidates": 4,
+              "eligible": 3,
+              "excluded": 0,
+              "failed": 1,
+              "indeterminate": 0
+            },
+            "outcome": "selected",
+            "written": 1
+          },
+          "holds": true
+        }
+      ],
+      "commands": [
+        "mantra project compare --project $PROJECT attempt:fit-base attempt:fit-base-start-2 attempt:fit-base-weight attempt:fit-two-compartment --note one and two compartments on the trial cut --name compared",
+        "mantra project decide --project $PROJECT --comparison compared --select attempt:fit-two-compartment --rationale the two-compartment model fits the late profiles the one-compartment fits miss, from either start --criterion lowest LaplaceContinuous objective among converged fits on one data cut --name selected"
+      ],
+      "number": 5,
+      "title": "Compare compatible runs and save a decision with its reason; selecting deletes nothing"
+    },
+    {
+      "claims": [
+        {
+          "claim": "exactly the four fit analyses on the earlier cut require recomputation",
+          "evidence": {
+            "analyses": [
+              "analysis:fit-base",
+              "analysis:fit-base-start-2",
+              "analysis:fit-base-weight",
+              "analysis:fit-two-compartment"
+            ],
+            "counts": {
+              "analyses": 4,
+              "requires_recomputation": 4
+            }
+          },
+          "holds": true
+        },
+        {
+          "claim": "the refit on the corrected cut is found by fingerprint; the other three still require recomputation",
+          "evidence": {
+            "states": {
+              "analysis:fit-base": "requires_recomputation",
+              "analysis:fit-base-start-2": "requires_recomputation",
+              "analysis:fit-base-weight": "requires_recomputation",
+              "analysis:fit-two-compartment": "recomputed"
+            }
+          },
+          "holds": true
+        },
+        {
+          "claim": "the attempts, runs, comparison and decision on the earlier cut are unchanged",
+          "evidence": {
+            "unchanged": 11
+          },
+          "holds": true
+        },
+        {
+          "claim": "the earlier fit and the refit differ in data cut, so they are kept out of one ranking",
+          "evidence": {
+            "data_cut_holds": false,
+            "ranking": "incompatible"
+          },
+          "holds": true
+        }
+      ],
+      "commands": [
+        "mantra project add-data --project $PROJECT validation/project_example/inputs/trial_corrected.events.json --corrects trial --reason subject s07's dose was entered as 1000 mg; 100 mg was given --name trial-corrected",
+        "mantra project stale --project $PROJECT",
+        "mantra project new-step --project $PROJECT fit-two-compartment-corrected --revision two-compartment-warm --view trial-corrected --command fit -- --max-iterations 200",
+        "mantra project submit --step $PROJECT/steps/fit-two-compartment-corrected --wait",
+        "mantra project stale --project $PROJECT",
+        "mantra project show --project $PROJECT analysis:fit-two-compartment-corrected",
+        "mantra project compare --project $PROJECT attempt:fit-two-compartment attempt:fit-two-compartment-corrected"
+      ],
+      "number": 6,
+      "title": "Correct the trial data; show what needs recomputation; keep the earlier evidence on its cut"
+    },
+    {
+      "claims": [
+        {
+          "claim": "R resolved the selected attempt's revision by its name and wrote its exact bytes",
+          "evidence": {
+            "selected": "two-compartment-warm"
+          },
+          "holds": true
+        },
+        {
+          "claim": "the CLI reads the revision R recorded: `transformed_from` the selected one, by the R frontend",
+          "evidence": {
+            "frontend": "mantra-r",
+            "operations": [
+              "set_residual_error"
+            ]
+          },
+          "holds": true
+        },
+        {
+          "claim": "the downstream simulation R submitted completed and is in the CLI's run table",
+          "evidence": {
+            "state": "completed"
+          },
+          "holds": true
+        }
+      ],
+      "commands": [
+        "Rscript validation/project_example/workflow7.R $PROJECT $SCRATCH/workflow7.json",
+        "mantra project show --project $PROJECT r-extended",
+        "mantra project show --project $PROJECT attempt:r-simulate",
+        "mantra project runs --project $PROJECT"
+      ],
+      "number": 7,
+      "title": "Reopen from a fresh R process, retrieve a complete model by reference, extend it, simulate downstream"
+    },
+    {
+      "claims": [
+        {
+          "claim": "the archive holds every payload once and imports into an empty store that verifies",
+          "evidence": {
+            "operations_unavailable": 0,
+            "payloads": 37
+          },
+          "holds": true
+        },
+        {
+          "claim": "the selected run materializes from the moved store as a bundle the standalone verifier accepts",
+          "evidence": {
+            "errors": []
+          },
+          "holds": true
+        },
+        {
+          "claim": "refitting the materialized model and events reproduces the objective and estimates bit for bit on this engine",
+          "evidence": {
+            "objective": -67.52695
+          },
+          "holds": true
+        },
+        {
+          "claim": "a restricted archive withholds the data, says what it cannot do, and does not verify as whole",
+          "evidence": {
+            "operations_unavailable": 15,
+            "withheld": 3
+          },
+          "holds": true
+        }
+      ],
+      "commands": [
+        "mantra project export --project $PROJECT --archive $SCRATCH/archive",
+        "mantra project import --archive $ELSEWHERE/archive --into $ELSEWHERE/imported",
+        "mantra project materialize --project $ELSEWHERE/imported attempt:fit-two-compartment --bundle $ELSEWHERE/selected.bundle",
+        "mantra verify-bundle $ELSEWHERE/selected.bundle",
+        "mantra project show --project $ELSEWHERE/imported analysis:fit-two-compartment",
+        "mantra fit $ELSEWHERE/selected.bundle/model/package.json $ELSEWHERE/selected.bundle/events.json --max-iterations 200 --output $ELSEWHERE/refit.json",
+        "mantra project export --project $PROJECT --archive $ELSEWHERE/restricted --withhold-data",
+        "mantra project import --archive $ELSEWHERE/restricted --into $ELSEWHERE/restricted-import"
+      ],
+      "number": 8,
+      "title": "Export a standalone run and a multi-run archive; move them to an empty store; verify and reproduce"
+    },
+    {
+      "claims": [
+        {
+          "claim": "the hand translation is `imported_from` its control stream with unknown capture, and the control stream is kept",
+          "evidence": {
+            "adapter": "hand-translation",
+            "capture": "unknown"
+          },
+          "holds": true
+        },
+        {
+          "claim": "the legacy bundle becomes an attempt whose model is imported with unknown history, nothing invented",
+          "evidence": {
+            "state": "completed"
+          },
+          "holds": true
+        },
+        {
+          "claim": "the branch is recorded on top of the unknown history, which the lineage shows as unknown",
+          "evidence": {
+            "edges": [
+              [
+                "transformed_from",
+                "recorded"
+              ],
+              [
+                "imported_from",
+                "unknown"
+              ]
+            ]
+          },
+          "holds": true
+        }
+      ],
+      "commands": [
+        "mantra project add-model --project $PROJECT validation/project_example/inputs/legacy/run5.model.json --imported-from validation/project_example/inputs/legacy/run5.ctl --adapter hand-translation --note translated by hand from run5.ctl; nobody recorded how --name legacy-run5",
+        "mantra project record-attempt --project $PROJECT --bundle validation/run-bundle/golden_bundle --name legacy-fit",
+        "mantra project show --project $PROJECT an:<id>",
+        "mantra project show --project $PROJECT legacy-bundle-model",
+        "mantra project transform --project $PROJECT legacy-run5 --op {\"kind\": \"set_initial\", \"parameter\": \"CL\", \"value\": 4.0} --note a new branch from the legacy model --name legacy-branch",
+        "mantra project lineage --project $PROJECT legacy-branch"
+      ],
+      "number": 9,
+      "title": "Import a legacy step and bundle with unknown history; keep the sources; branch from them"
+    },
+    {
+      "claims": [
+        {
+          "claim": "the project verifies",
+          "evidence": {
+            "counts": {
+              "analyses": 8,
+              "attempts": 8,
+              "comparisons": 2,
+              "corrections": 1,
+              "data": 4,
+              "decisions": 1,
+              "payloads_present": 47,
+              "revisions": 12,
+              "runs": 7,
+              "views": 4
+            }
+          },
+          "holds": true
+        },
+        {
+          "claim": "the root's lineage reaches every revision derived from it, and no assessment is an ancestry edge",
+          "evidence": {
+            "descendants": [
+              "base-start-2",
+              "base-weight",
+              "r-extended",
+              "two-compartment",
+              "two-compartment-warm"
+            ]
+          },
+          "holds": true
+        }
+      ],
+      "commands": [
+        "mantra project verify --project $PROJECT",
+        "mantra project lineage --project $PROJECT base",
+        "mantra project runs --project $PROJECT",
+        "mantra project ls --project $PROJECT --kind revisions"
+      ],
+      "number": 0,
+      "title": "The project as a whole"
+    }
+  ]
+}

@@ -1,0 +1,288 @@
+{
+  "$defs": {
+    "AnalysisNode": {
+      "additionalProperties": false,
+      "properties": {
+        "analysis_id": {
+          "type": "string"
+        },
+        "attempts": {
+          "items": {
+            "$ref": "#/$defs/AttemptNode"
+          },
+          "type": "array"
+        },
+        "command": {
+          "type": "string"
+        },
+        "view_corrected_to": {
+          "description": "The latest view through the corrections, where the analysis's view was corrected.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "view_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "analysis_id",
+        "command",
+        "view_id",
+        "attempts"
+      ],
+      "type": "object"
+    },
+    "AttemptNode": {
+      "additionalProperties": false,
+      "properties": {
+        "attempt_id": {
+          "type": "string"
+        },
+        "comparisons": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "decisions": {
+          "items": {
+            "$ref": "#/$defs/DecisionMention"
+          },
+          "type": "array"
+        },
+        "execution_state": {
+          "$ref": "#/$defs/JobState"
+        },
+        "names": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "scientific_status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RunBundleStatus"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "attempt_id",
+        "execution_state"
+      ],
+      "type": "object"
+    },
+    "Capture": {
+      "description": "Whether the relationship was captured by MANTRA as it happened, asserted by a person, or\nis unknown history (a plain copy, an externally edited file).",
+      "enum": [
+        "recorded",
+        "asserted",
+        "unknown"
+      ],
+      "type": "string"
+    },
+    "DecisionMention": {
+      "additionalProperties": false,
+      "properties": {
+        "comparison_id": {
+          "type": "string"
+        },
+        "decision_id": {
+          "type": "string"
+        },
+        "standing": {
+          "description": "`selected`, `not_selected`, `excluded` or `indeterminate`, for this attempt.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "decision_id",
+        "comparison_id",
+        "standing"
+      ],
+      "type": "object"
+    },
+    "Edge": {
+      "additionalProperties": false,
+      "description": "One derivation edge: `revision` came from `source` by `relation`. `source` is a revision,\nor an attempt for `initialized_from_attempt`, or an external digest for `imported_from`.",
+      "properties": {
+        "capture": {
+          "$ref": "#/$defs/Capture"
+        },
+        "depth": {
+          "description": "Steps from the listed revision.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "relation": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "revision",
+        "relation",
+        "source",
+        "capture",
+        "depth"
+      ],
+      "type": "object"
+    },
+    "JobState": {
+      "description": "The execution state. It is never the scientific status: a `completed` job's result still\nsays whether its fit converged, and a `partial` one still holds every captured failure.",
+      "oneOf": [
+        {
+          "const": "submitted",
+          "description": "`request.json` only: the supervisor has not started the command.",
+          "type": "string"
+        },
+        {
+          "const": "running",
+          "description": "The supervisor record is present, no exit record, and the supervisor is alive.",
+          "type": "string"
+        },
+        {
+          "const": "cancelling",
+          "description": "Running, with a cancellation requested that has not yet ended the command.",
+          "type": "string"
+        },
+        {
+          "const": "completed",
+          "description": "Exit 0 and the live feed ended in `run_completed`.",
+          "type": "string"
+        },
+        {
+          "const": "partial",
+          "description": "Exit 0 and the live feed ended in `run_partial`: the result records captured failures.",
+          "type": "string"
+        },
+        {
+          "const": "failed",
+          "description": "A non-zero exit, a signal that was not a cancellation, or a feed that ended in\n`run_failed`.",
+          "type": "string"
+        },
+        {
+          "const": "cancelled",
+          "description": "Ended after a cancellation request.",
+          "type": "string"
+        },
+        {
+          "const": "unknown",
+          "description": "A supervisor record with no exit record, and the supervisor is dead or cannot be asked:\na crash, a power loss, another host. Never coerced to success or failure.",
+          "type": "string"
+        }
+      ]
+    },
+    "RevisionNode": {
+      "additionalProperties": false,
+      "description": "A revision as the listing shows it.",
+      "properties": {
+        "capture": {
+          "$ref": "#/$defs/Capture"
+        },
+        "derivation": {
+          "type": "string"
+        },
+        "model_id": {
+          "type": "string"
+        },
+        "names": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "revision_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "revision_id",
+        "model_id",
+        "derivation",
+        "capture"
+      ],
+      "type": "object"
+    },
+    "RunBundleStatus": {
+      "description": "Overall execution and convergence status of a run bundle.",
+      "enum": [
+        "success",
+        "partial",
+        "failed"
+      ],
+      "type": "string"
+    }
+  },
+  "$id": "mantra.lineage/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "`mantra project lineage REF`.",
+  "properties": {
+    "analyses": {
+      "items": {
+        "$ref": "#/$defs/AnalysisNode"
+      },
+      "type": "array"
+    },
+    "ancestors": {
+      "description": "Edges walked back from the revision, breadth first.",
+      "items": {
+        "$ref": "#/$defs/Edge"
+      },
+      "type": "array"
+    },
+    "descendants": {
+      "description": "Edges into revisions derived from it, breadth first.",
+      "items": {
+        "$ref": "#/$defs/Edge"
+      },
+      "type": "array"
+    },
+    "project_id": {
+      "type": "string"
+    },
+    "revision": {
+      "$ref": "#/$defs/RevisionNode"
+    },
+    "revisions": {
+      "additionalProperties": {
+        "$ref": "#/$defs/RevisionNode"
+      },
+      "description": "Every revision an edge names, by id.",
+      "type": "object"
+    },
+    "schema_version": {
+      "const": "mantra.lineage/v1alpha1"
+    }
+  },
+  "required": [
+    "schema_version",
+    "project_id",
+    "revision",
+    "ancestors",
+    "descendants",
+    "revisions",
+    "analyses"
+  ],
+  "title": "MANTRA revision lineage",
+  "type": "object"
+}

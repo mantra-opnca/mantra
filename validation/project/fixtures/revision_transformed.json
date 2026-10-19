@@ -2,14 +2,9 @@
   "agent": {
     "frontend": "mantra"
   },
-  "capture": "recorded",
+  "capture": "asserted",
   "derivation": {
     "kind": "transformed_from",
-    "operation": {
-      "kind": "set_initial",
-      "parameter": "CL",
-      "value": 2.5
-    },
     "source": "rev:7f64507299a324c502397aa57f6331c72c17f0629b20df0505107c3e8cc56762"
   },
   "model": {
@@ -25,6 +20,6 @@
   },
   "note": "the same bytes recorded again as a transform: another revision, one object",
   "recorded_at": "2026-10-17T12:00:00Z",
-  "revision_id": "rev:9e26aa4a727528dc4d0d9e888c7c354fc66d44ce8636c7e4cca250fef94f6c03",
+  "revision_id": "rev:ad660274e6d52cbac3ae36703ffdbb2e07220ccde9cc7431f3ae32a4c39504bc",
   "schema_version": "mantra.model-revision/v1alpha1"
 }
