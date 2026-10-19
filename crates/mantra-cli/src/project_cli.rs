@@ -81,7 +81,8 @@ pub enum ProjectCommand {
     },
     /// Creates `steps/NAME/source/`, the copyable step directory (section 9): the revision's
     /// model, the analysis request (`--command` and the flags after `--`), its request documents
-    /// (`--request ROLE=PATH`, ROLE the flag that passes it, such as `held_request`) and the
+    /// (`--request ROLE=PATH`, ROLE the flag that passes it, such as `held_request`, or
+    /// `request` for the positional `REQUEST` of `explore` and `design-sampling`) and the
     /// runtime policy the command resolves from those flags.
     NewStep {
         #[arg(long)]
@@ -1152,7 +1153,12 @@ fn resolve_policy(
     Ok(serde_json::to_vec_pretty(&policy)?)
 }
 
-/// `mantra <command> MODEL EVENTS <flags> --request-role PATH... --bundle BUNDLE`.
+/// The request role passed as the command's third positional, `REQUEST` (`explore`,
+/// `design-sampling`); the name an ingested bundle gives that artifact. Every other role is the
+/// flag that passes it.
+pub const POSITIONAL_REQUEST_ROLE: &str = "request";
+
+/// `mantra <command> MODEL EVENTS [REQUEST] <flags> --request-role PATH... --bundle BUNDLE`.
 fn analysis_argv(
     analysis: &StepAnalysis,
     model: &Path,
@@ -1166,8 +1172,16 @@ fn analysis_argv(
         model.display().to_string(),
         events.display().to_string(),
     ];
+    if analysis.requests.contains_key(POSITIONAL_REQUEST_ROLE) {
+        if let Some(path) = request_path(POSITIONAL_REQUEST_ROLE) {
+            argv.push(path.display().to_string());
+        }
+    }
     argv.extend(analysis.arguments.iter().cloned());
     for role in analysis.requests.keys() {
+        if role == POSITIONAL_REQUEST_ROLE {
+            continue;
+        }
         if let Some(path) = request_path(role) {
             argv.push(format!("--{}", role.replace('_', "-")));
             argv.push(path.display().to_string());

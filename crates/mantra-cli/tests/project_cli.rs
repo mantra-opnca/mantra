@@ -966,3 +966,72 @@ fn a_submission_without_wait_prints_the_receipt_and_the_supervisor_records_the_a
         .is_some_and(|r| r == format!("run-{attempt_id}")));
     let _ = fs::remove_dir_all(project.parent().unwrap());
 }
+
+#[test]
+fn a_step_passes_its_request_role_as_the_positional_request_of_explore() {
+    let dir = scratch("explore-step");
+    let project = dir.join("project");
+    let p = s(&project);
+    json(&["project", "init", &p, "--name", "explore-step"]);
+    json(&[
+        "project",
+        "add-model",
+        "--project",
+        &p,
+        "fixtures/one_compartment_oral.model.json",
+        "--name",
+        "base",
+    ]);
+    json(&[
+        "project",
+        "add-data",
+        "--project",
+        &p,
+        "fixtures/one_compartment_oral.events.json",
+        "--name",
+        "trial",
+    ]);
+    json(&[
+        "project",
+        "new-step",
+        "--project",
+        &p,
+        "surface",
+        "--revision",
+        "base",
+        "--view",
+        "trial",
+        "--command",
+        "explore",
+        "--request",
+        "request=validation/explore/fixtures/cl_held.request.json",
+    ]);
+    let attempt = submit(&project, "surface");
+    assert_eq!(attempt["execution"]["state"], "completed", "{attempt}");
+    let run = json(&[
+        "project",
+        "show",
+        "--project",
+        &p,
+        attempt["run_id"].as_str().unwrap(),
+    ]);
+    let artifacts: Vec<&str> = run["artifacts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|a| a["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(artifacts, ["request", "report", "points"]);
+    let analysis = json(&[
+        "project",
+        "show",
+        "--project",
+        &p,
+        attempt["analysis_id"].as_str().unwrap(),
+    ]);
+    // The request the command read is the one the step holds, recorded under the same role.
+    let request = &analysis["requests"]["request"]["digest"];
+    let held = run["artifacts"][0]["digest"].clone();
+    assert_eq!(request["hex"], held["hex"]);
+    let _ = fs::remove_dir_all(project.parent().unwrap());
+}
