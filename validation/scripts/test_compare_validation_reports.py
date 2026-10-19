@@ -134,6 +134,22 @@ class Gate(unittest.TestCase):
         self.write("validation/other/reports/table.json", {"rows": [1, 2], "label": "moved"})
         self.assertEqual(run(self.root, "--gate").returncode, 1)
 
+    def test_off_the_evidence_platform_a_digest_of_numbers_and_a_sentence_of_numbers_move_with_them(self):
+        self.declare_platform("elsewhere")
+        self.write("validation/study/reports/fit.json", {
+            "estimate": 1.5, "fitted_model_hash": "a" * 64, "note": "8 of 8 subjects did not converge"})
+        git(self.root, "add", "-A")
+        git(self.root, "commit", "-q", "-m", "digest")
+        self.begin()
+        self.write("validation/study/reports/fit.json", {
+            "estimate": 1.5000001, "fitted_model_hash": "b" * 64, "note": "5 of 8 subjects did not converge"})
+        gate = run(self.root, "--gate")
+        self.assertEqual(gate.returncode, 0, gate.stdout + gate.stderr)
+        self.begin()
+        self.write("validation/study/reports/fit.json", {
+            "estimate": 1.5, "fitted_model_hash": "a" * 64, "note": "8 of 8 subjects converged"})
+        self.assertEqual(run(self.root, "--gate").returncode, 1)
+
     def test_on_the_evidence_platform_a_moved_number_still_fails(self):
         self.declare_platform("never-this-one")
         # Declare this very platform: the gate holds it to the bits.

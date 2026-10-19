@@ -56,6 +56,8 @@ NOISE = re.compile(
     r"generated_at|date$|hostname|hardware|cpu|cores|threads_available|rustc|git_|commit|"
     r"speedup|throughput|per_second|per_sec$|per_eval$|ns_per|evaluations_per|^head$|_head$|"
     r"working_tree_dirty|bundle_id|created_at|"
+    # the platform a run was on (issue #294): a machine field like `hardware`
+    r"^os$|^arch$|"
     # a sentence built from wall times (matrix_exponential_benchmark.rs)
     r"^key_takeaway$)",
     re.IGNORECASE,
@@ -255,7 +257,7 @@ def gate(root, rtol, show, dry_run):
             base = at_head(root, path)
             source = "head"
         verdict, moved = classify(path, base, now, rtol)
-        if verdict == "substantive" and off_platform and moved and all(numeric_move(m) for m in moved):
+        if verdict == "substantive" and off_platform and moved and all(platform_move(m) for m in moved):
             verdict = "platform"
         if verdict != "equal":
             results[path] = [verdict, moved, source]
@@ -304,9 +306,11 @@ def gate(root, rtol, show, dry_run):
             + (" (put back)" if not dry_run else " (dry run: left as they are)")
         )
         for path in platform:
-            moved = [m for m in results[path][1] if numeric_move(m)]
+            moved = results[path][1]
+            numbers = [m for m in moved if numeric_move(m)]
             if moved:
-                print(f"  {path}: {len(moved)} leaves, largest {max(relative_move(m) for m in moved):.2e}")
+                largest = f", largest {max(relative_move(m) for m in numbers):.2e}" if numbers else ""
+                print(f"  {path}: {len(moved)} leaves ({len(moved) - len(numbers)} digests or sentences){largest}")
             else:
                 print(f"  {path}: follows its study")
     for path in substantive:
@@ -324,6 +328,26 @@ def off_evidence_platform(root):
     if not (root / evidence_platform.DECLARATION).exists():
         return False
     return not evidence_platform.on_evidence_platform(root)
+
+
+# A string that hashes numbers, and a number written into a sentence: off the evidence platform these
+# move with the numbers they are made of.
+HASH_KEY = re.compile(r"(hash|sha256|fingerprint)[^/]*$")
+HEX_DIGEST = re.compile(r"^[0-9a-f]{64}$")
+NUMBER = re.compile(r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?")
+
+
+def platform_move(move):
+    """A moved leaf that is the platform's math library at work: a number, a digest of numbers, or a
+    sentence whose words are unchanged and only its numbers moved."""
+    key, old, new = move
+    if numeric_move(move):
+        return True
+    if isinstance(old, str) and isinstance(new, str):
+        if HASH_KEY.search(key) and HEX_DIGEST.match(old) and HEX_DIGEST.match(new):
+            return True
+        return NUMBER.sub("#", old) == NUMBER.sub("#", new)
+    return False
 
 
 def numeric_move(move):
