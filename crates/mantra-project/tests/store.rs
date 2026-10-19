@@ -1049,12 +1049,21 @@ fn a_submission_refuses_an_edited_model_that_does_not_load_and_a_policy_that_is_
     fs::write(source.join("model.json"), &original).unwrap();
     assert!(prepare_submission(&resolved, &default_policy(), "0.1.0", &recorder()).is_ok());
 
-    // A policy that is not JSON on both sides is not told apart by the comparison, and the
-    // registrar refuses to record it.
+    // A policy that is not JSON is refused by name on either side, never compared as equal
+    // because neither parses.
+    let error = prepare_submission(&resolved, b"not json\n", "0.1.0", &recorder()).unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .contains("the resolved runtime policy is not JSON"),
+        "{error}"
+    );
     fs::write(source.join("runtime-policy.json"), b"not json\n").unwrap();
     let error = prepare_submission(&resolved, b"not json\n", "0.1.0", &recorder()).unwrap_err();
     assert!(
-        error.to_string().contains("runtime policy is not JSON"),
+        error
+            .to_string()
+            .contains("runtime-policy.json is not JSON"),
         "{error}"
     );
     let _ = fs::remove_dir_all(&dir);
