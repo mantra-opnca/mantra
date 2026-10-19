@@ -351,6 +351,18 @@ pub fn read_archive(archive: &Path) -> Result<ArchiveManifest> {
 /// payload.
 pub fn import_archive(archive: &Path, into: &Path) -> Result<(Store, StoreVerification)> {
     let manifest = read_archive(archive)?;
+    // Run records name files inside a bundle: one that names a path outside it is refused
+    // before anything is written.
+    let runs = archive.join(RUNS_DIR);
+    if let Ok(entries) = fs::read_dir(&runs) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let record: RunRecord = read_json(&path)?;
+            record.validate().map_err(|why| {
+                StoreError::Invalid(format!("archive run record {}: {why}", path.display()))
+            })?;
+        }
+    }
     let project: Project = read_json(&archive.join(PROJECT_FILE))?;
     if project.project_id != manifest.project_id {
         return Err(StoreError::Invalid(format!(

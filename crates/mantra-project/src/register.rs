@@ -570,6 +570,11 @@ pub fn materialize_run(
     target_dir: &Path,
 ) -> Result<RunBundleManifest> {
     let record = store.run(run_id)?;
+    // A record that reached the store unchecked (an archive's manifest) names no path outside
+    // the bundle before anything is written.
+    record.validate().map_err(|why| {
+        StoreError::Invalid(format!("run {run_id} cannot be materialized: {why}"))
+    })?;
     if target_dir.exists() {
         return Err(StoreError::Invalid(format!(
             "{} exists; materialize into a new directory",

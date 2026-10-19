@@ -193,9 +193,43 @@ impl RunRecord {
             ));
         }
         mantra_jobs::JobId::parse(&self.attempt_id)?;
+        let mut paths = vec![
+            ("model", self.model.path.as_str()),
+            ("events", self.events.path.as_str()),
+            ("runtime_policy", self.runtime_policy.path.as_str()),
+        ];
+        paths.extend(
+            self.artifacts
+                .iter()
+                .map(|a| (a.name.as_str(), a.path.as_str())),
+        );
+        for (role, path) in paths {
+            safe_relative_path(path).map_err(|why| format!("{role} path `{path}` {why}"))?;
+        }
         for digest in self.digests() {
             digest.validate()?;
         }
         Ok(())
     }
+}
+
+/// A path a run record names inside its bundle: relative, and made only of ordinary
+/// components, so materializing it can never write outside the bundle directory.
+pub fn safe_relative_path(path: &str) -> Result<(), String> {
+    use std::path::{Component, Path};
+    if path.is_empty() {
+        return Err("is empty".into());
+    }
+    if path.contains('\\') {
+        return Err("holds a backslash".into());
+    }
+    for component in Path::new(path).components() {
+        match component {
+            Component::Normal(_) => {}
+            Component::CurDir => return Err("holds a `.` component".into()),
+            Component::ParentDir => return Err("leaves the bundle (`..`)".into()),
+            Component::RootDir | Component::Prefix(_) => return Err("is absolute".into()),
+        }
+    }
+    Ok(())
 }

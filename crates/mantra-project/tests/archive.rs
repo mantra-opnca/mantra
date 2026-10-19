@@ -471,3 +471,114 @@ fn copy_dir(from: &Path, to: &Path) {
         }
     }
 }
+
+fn writable(path: &Path) {
+    let mut permissions = fs::metadata(path).unwrap().permissions();
+    #[allow(clippy::permissions_set_readonly_false)]
+    permissions.set_readonly(false);
+    fs::set_permissions(path, permissions).unwrap();
+}
+
+#[cfg(unix)]
+fn unreadable(path: &Path, on: bool) {
+    use std::os::unix::fs::PermissionsExt;
+    fs::set_permissions(
+        path,
+        fs::Permissions::from_mode(if on { 0o000 } else { 0o444 }),
+    )
+    .unwrap();
+}
+
+#[test]
+fn a_run_record_naming_a_path_outside_its_bundle_is_refused_on_import_and_materialize() {
+    for path in [
+        "../../escaped.json",
+        "/tmp/escaped.json",
+        "./estimates.json",
+        "",
+    ] {
+        assert!(run_record::safe_relative_path(path).is_err(), "{path:?}");
+    }
+    assert!(run_record::safe_relative_path("model/package.json").is_ok());
+
+    let dir = scratch("traversal");
+    let store = populated(&dir);
+    let archive = dir.join("export");
+    let manifest =
+        export_archive(&store, &archive, &ExportOptions::default(), &recorder()).unwrap();
+    let run_id = &manifest.manifests["runs"][0];
+    let file = archive
+        .join("manifests/runs")
+        .join(format!("{run_id}.json"));
+    writable(&file);
+    let mut record: serde_json::Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+    record["artifacts"][0]["path"] = "../../escaped.json".into();
+    fs::write(&file, serde_json::to_vec_pretty(&record).unwrap()).unwrap();
+    let into = dir.join("imported");
+    let error = import_archive(&archive, &into).unwrap_err().to_string();
+    assert!(error.contains("leaves the bundle"), "{error}");
+    assert!(!into.join("manifests/runs").exists(), "nothing written");
+
+    // The same record placed in a store by hand: materialize refuses before writing anything.
+    let in_store = store
+        .root()
+        .join("manifests/runs")
+        .join(format!("{run_id}.json"));
+    writable(&in_store);
+    fs::write(&in_store, serde_json::to_vec_pretty(&record).unwrap()).unwrap();
+    let bundle = dir.join("out/bundle");
+    let error = materialize_run(&store, run_id, &bundle)
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("leaves the bundle"), "{error}");
+    assert!(!dir.join("escaped.json").exists() && !dir.join("out").exists());
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[cfg(unix)]
+#[test]
+fn an_export_or_import_interrupted_midway_leaves_no_record_naming_incomplete_content() {
+    let dir = scratch("interrupted");
+    let store = populated(&dir);
+    let archive = dir.join("export");
+    let manifest =
+        export_archive(&store, &archive, &ExportOptions::default(), &recorder()).unwrap();
+    // The largest payload, so the failure falls after other payloads were copied.
+    let victim = manifest
+        .payloads
+        .iter()
+        .max_by_key(|p| p.digest.size_bytes)
+        .unwrap()
+        .digest
+        .clone();
+
+    // Export: the copy fails after the project file, the refs and every manifest were staged
+    // (a file stands where the staging directory's `objects/` must go). The export fails, and
+    // neither the target nor its staging directory is left.
+    let target = dir.join("export-2");
+    let staging = dir.join(format!("export-2.staging.{}", std::process::id()));
+    fs::create_dir_all(&staging).unwrap();
+    fs::write(staging.join("objects"), b"in the way").unwrap();
+    assert!(export_archive(&store, &target, &ExportOptions::default(), &recorder()).is_err());
+    assert!(!target.exists());
+    assert!(!staging.exists(), "the staging directory was removed");
+
+    // Import: the archive's copy of that payload is unreadable midway through the objects. The
+    // import fails before any manifest is written, so nothing in the new store names content it
+    // lacks, and the store verifies.
+    let archived = archive.join("objects").join(victim.object_path());
+    unreadable(&archived, true);
+    let into = dir.join("imported");
+    assert!(import_archive(&archive, &into).is_err());
+    unreadable(&archived, false);
+    let partial = Store::open(&into).unwrap();
+    let verification = partial.verify().unwrap();
+    assert!(verification.valid, "{verification:?}");
+    assert!(verification.manifests.is_empty(), "no manifest was written");
+    assert_eq!(partial.payload_state(&victim), PayloadState::Missing);
+    // Run again with the archive whole, the import completes over the partial one.
+    let (_, whole) = import_archive(&archive, &into).unwrap();
+    assert!(whole.valid);
+    assert_eq!(whole.counts["attempts"], 2);
+    let _ = fs::remove_dir_all(&dir);
+}
