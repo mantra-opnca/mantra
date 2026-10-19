@@ -117,8 +117,10 @@ import read each archived payload whole. Now each is hashed and copied a buffer 
 or bundle is written by plain reads and writes rather than a clone, and a run's events are hashed
 once, by its manifest, and not again when published. Registering a canonical event document still
 reads it whole, because its record, subject and semantic-fingerprint summary is computed from the
-parsed document; registering the other representations streams. A run holds its events in memory
-because the command that produced it does.
+parsed document; registering the other representations streams. A run holds its events in memory because the command that produced it does. What a run still
+costs in time and memory is not storage: building its bundle manifest parses the event document
+again to count records and subjects, so recording a run over this dataset takes several seconds
+however small its outputs.
 
 <!-- phases:start -->
 | Phase | Wall | Peak RSS | Disk read | Disk written | Wall, before streaming | Peak RSS, before streaming |
