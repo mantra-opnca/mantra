@@ -8,6 +8,7 @@ a failure unless the study excludes it by name with a reason.
 """
 
 import json
+import os
 import subprocess
 from functools import lru_cache
 from pathlib import Path
@@ -20,6 +21,8 @@ REPOSITORY = Path(__file__).resolve().parents[2]
 def catalog():
     """The catalog as a list of dicts, in the order `mantra` lists the optimizers."""
     binary = REPOSITORY / "target/release/mantra"
+    if os.name == "nt":
+        binary = binary.with_suffix(".exe")
     if not binary.exists():
         raise SystemExit(f"{binary} is missing; build it with `cargo build --release -p mantra-cli`")
     result = subprocess.run([str(binary), "optimizers"], capture_output=True, text=True)

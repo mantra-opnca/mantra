@@ -10,10 +10,11 @@ use std::path::Path;
 
 /// `os-arch` of the evidence platform, as `std::env::consts` spells it.
 pub fn recorded() -> String {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../validation/evidence_platform.json");
+    let path =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../validation/evidence_platform.json");
     let bytes = std::fs::read(&path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()));
-    let declared: serde_json::Value = serde_json::from_slice(&bytes)
-        .unwrap_or_else(|e| panic!("parse {}: {e}", path.display()));
+    let declared: serde_json::Value =
+        serde_json::from_slice(&bytes).unwrap_or_else(|e| panic!("parse {}: {e}", path.display()));
     let field = |name: &str| {
         declared[name]
             .as_str()

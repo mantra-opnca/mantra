@@ -89,7 +89,7 @@ def survey(root, mantra):
         run = subprocess.run([mantra, "inspect-model", str(root / relative)],
                              capture_output=True, text=True)
         entry = {
-            "path": str(relative),
+            "path": relative.as_posix(),
             "model": model.get("id"),
             "compartments": len(component.get("compartments", [])),
         }

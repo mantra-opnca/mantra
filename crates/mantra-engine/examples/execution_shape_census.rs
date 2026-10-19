@@ -271,7 +271,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut fixtures = Vec::new();
     let mut unreadable = 0usize;
     for path in &files {
-        let relative = path.strip_prefix(&root)?.to_string_lossy().into_owned();
+        let relative = path
+            .strip_prefix(&root)?
+            .components()
+            .map(|c| c.as_os_str().to_string_lossy())
+            .collect::<Vec<_>>()
+            .join("/");
         let outcome = fs::read(path)
             .map_err(|error| error.to_string())
             .and_then(|bytes| load_event_document(&bytes).map_err(|error| error.to_string()))
