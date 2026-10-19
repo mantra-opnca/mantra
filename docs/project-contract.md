@@ -26,7 +26,8 @@ In scope at Stage 0: identities, manifests, the vocabulary, the fingerprint, the
 step directory, the publication and locking rules, retention, and the ownership boundaries with
 the issues around this one. Not in scope: Git or any version-control dependency, a server, a
 database as the only record, chunk-level deduplication, replay of transformations, a computation
-cache (exact-input reuse stays off until it meets §6's tests), destructive garbage collection.
+cache (exact-input reuse stays off until it meets §6's tests). Garbage collection, deferred at
+Stage 1, is built by reachability (section 18).
 
 ## 2. The options, and the decision
 
@@ -177,8 +178,9 @@ a project's store through an undeclared path.
 
 Retention: manifests, reachable objects and the metadata of failed, cancelled and lost attempts
 are durable; `jobs/` directories after registration, `index/` and `cache/derived/` are evictable. Collection is by
-reachability from refs, attempts and active job leases, has a dry run, keeps a payload another
-reference still needs, and is not built in Stage 1.
+reachability from refs, comparisons, decisions and active job leases, has a dry run, keeps a
+payload another reference still needs, and records what it removed as a seventh payload state,
+**collected** (section 18).
 
 ## 9. The copyable step directory
 
@@ -309,7 +311,7 @@ portability and migration (Stage 2).
   policy resolution; `validation/project/fixtures/store/` is a committed project the CLI, R and
   the parity matrix open; `bindings/r/tests/testthat/test-project.R` reopens a CLI-built project
   in R and the reverse.
-- **Not built**: garbage collection, the index, Windows (issue #292), exact-input reuse, Stage 2 (comparisons, decisions, export, archive;
+- **Not built**: garbage collection (since built, section 18), the index, Windows (issue #292), exact-input reuse, Stage 2 (comparisons, decisions, export, archive;
   issue #290). The analysis's `arguments` are the flags as given, and `engine_version` pins
   the defaults they resolve under; resolution to values after defaults is not performed.
 
@@ -381,8 +383,8 @@ portability and migration (Stage 2).
 - **Not built**: exclusions and criteria from `mantra ui` (the CLI takes them); comparisons of
   occasion, group or mixture fits beyond what their `fit_estimates` parse as (a `FitResult`);
   a declared interval from a covariance alone (no report declares one, and none is made up); the
-  index, garbage collection, exact-input reuse, the storage benchmark (issue #291), Windows
-  (issue #292).
+  index, garbage collection (since built, section 18), exact-input reuse, the storage benchmark
+  (issue #291, since built), Windows (issue #292).
 
 ## 15. The worked example and what it added (issue #274, the last Stage 2 item)
 
@@ -544,3 +546,76 @@ a digest that no longer resolves, never as a silent difference.
 evicts the cache, materializes, and shows that a comparison across two cuts fails its data-cut
 check and is kept out of one ranking. The committed store has one filtered view, `trial-excluded`
 (`validation/project/fixtures/view_filtered.json`).
+
+## 18. Garbage collection (issue #274)
+
+`mantra project gc --project P [--apply] [--evict-jobs]` (`crates/mantra-project/src/gc.rs`,
+`mantra.project-gc/v1alpha1`) is a dry run unless `--apply`. It removes no manifest. It also
+removes no payload that a revision (its model and derivation objects), a data artifact, a whole
+view or an analysis (its policy and requests) names. Inputs are never collected, so a step copied
+anywhere still resolves.
+
+**Roots.** A run is retained when any of these reaches it, and the report lists, for each retained
+run, every root that reached it:
+- a ref. An attempt or run name reaches that run; names are the pins, moved with
+  `project set-ref` and `project remove-ref` under the generation compare-and-swap.
+- every comparison: its reference and candidates.
+- every decision: its candidates.
+- a revision `initialized_from` the run's attempt.
+- the attempt named by the origin of one of the project's own steps.
+- **a lease**: a run that no attempt records, or whose attempt is `unknown`. Such a run is in
+  flight, awaiting registration, or ingested without an attempt. This needs no scan of any jobs
+  root, so a job under the user's jobs root is covered too.
+
+**Collectable.**
+- the payloads named only by unreached runs (their outputs), each removed after its marker
+  `objects/collected/<hex>.json {digest, runs, recorded_at}` is written;
+- objects no manifest names;
+- `objects/tmp/` and the `.*.tmp` files of interrupted atomic writes under `manifests/` and the
+  marker directories;
+- `cache/derived/` and `index/`;
+- with `--evict-jobs`, the `jobs/<id>/` directory of an attempt registered as ended. A job without
+  such an attempt is a lease and is never touched.
+
+An output of unreached runs that is not present as stored (altered, inaccessible) is kept and
+listed as `kept_outputs`, so its damage is still reported.
+
+**Collected, not missing.** `PayloadState::Collected {recorded_at, runs}` is the seventh state.
+`project verify` counts it as `payloads_collected` and stays valid: the removal is the project's
+own recorded decision, unlike a withheld payload, which marks a partial copy. Materialization
+refuses by the word. An archive declares the payload `collected` (`PayloadDisposition::Collected`)
+and lists the run's materialization as unavailable; its import keeps the marker. Publishing the
+same bytes again removes the marker and the state is `present`.
+
+**No race.** A collection takes `gc.lock` exclusively with a non-blocking try. While any
+publication holds it shared, the collection is refused by name (`StoreError::Locked`), and it plans
+again under the lock, so nothing published since a dry run is removed.
+`Store::publication_guard` holds the lock shared, blocking while a collection runs. Every object
+install, manifest and marker write takes it. So does each sequence that finds an object present
+and then writes the manifest naming it, or reads objects it copies: registering models, data and
+analyses, `publish_run`, `ingest_bundle`, compositions and imports, transfers, comparisons,
+materialization, export and import. `Store::init` creates the empty lock file, so holding it in a
+committed store writes nothing. A comparison computed before a collection removed a candidate's
+output is refused when recorded, because once recorded it is a root.
+
+**Evidence.** `crates/mantra-project/tests/gc.rs` holds the retention and crash/concurrency rows
+on copies of the committed store, with one unnamed attempt ingested:
+- a dry run leaves the tree byte-identical;
+- an applied collection keeps every manifest, the refs and every input, and reports `collected`
+  (verification valid, nothing missing);
+- the unreached run refuses to materialize and every retained one materializes;
+- leases (no attempt, `unknown` attempt) are kept;
+- a name keeps a run and removing it releases it;
+- leftovers, caches and job directories are removed, the last only on request;
+- a damaged output is kept;
+- a held guard refuses a collection and a held collection lock makes a writer wait;
+- a registrar racing fifty collections loses no leased or retained payload;
+- re-publication restores `present`;
+- an archive round-trips the marker;
+- a stale comparison is refused.
+
+A mutation that stops keeping an analysis's policy, or that drops the install's guard, fails these
+tests. `crates/mantra-cli/tests/project_gc.rs` runs the same path through the binary, and
+`bindings/r/tests/testthat/test-project.R` through R.
+`validation/project/fixtures/project_gc.json` is the dry run over the committed store: every run
+retained, each with its roots.

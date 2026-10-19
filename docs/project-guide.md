@@ -287,3 +287,28 @@ The manager's own history (its step names, folders and copy actions) and the pro
 history are kept apart. MANTRA records what each run read and produced; the manager records how you
 organized the work. The copy boundary is tested with plain recursive copies
 ([`project-contract.md`](project-contract.md) section 16).
+
+## 11. Reclaim space without losing the record
+
+```sh
+mantra project set-ref --project trial-project keep-fit FIT_ONE   # a name is a pin
+mantra project gc --project trial-project                         # what would go, and why the rest stays
+mantra project gc --project trial-project --apply
+mantra project remove-ref --project trial-project keep-fit       # release what only it kept
+```
+
+`gc` prints a plan and removes nothing unless you pass `--apply`. It never removes a record (a
+revision, data cut, analysis, attempt, run record, comparison or decision) or a model, data or
+policy payload, so every step you copied anywhere still resolves. What it removes is the outputs of
+runs nothing keeps: a run is kept when a name reaches it (an attempt or run name), when any
+comparison or decision cites its attempt, when a revision was warm-started from it, when one of the
+project's steps names it, or while its job has not ended and been registered. It also removes
+objects nothing names, interrupted writes and the derived-data cache. `--evict-jobs` also removes
+the job directories, logs included, of attempts already registered as ended; the attempt keeps its
+state, times and failure message.
+
+A collected output is reported as `collected` by `project verify`, with the time and the runs that
+named it. Those runs' records and attempts stay, they still count in run tables and comparisons,
+and `project materialize` refuses them with that word. A failed attempt keeps its record whatever
+happens to its outputs. `gc --apply` refuses while another command is publishing, exporting or
+materializing into the project, and those commands wait while a collection runs.

@@ -1883,6 +1883,13 @@ simulation-estimation replicates",
             contract_schema::<project::Lineage>(project::LINEAGE_SCHEMA, "MANTRA revision lineage")?,
         ),
         (
+            "project-gc.schema.json",
+            contract_schema::<project::GcReport>(
+                project::PROJECT_GC_SCHEMA,
+                "MANTRA project garbage collection",
+            )?,
+        ),
+        (
             "job-request.schema.json",
             contract_schema::<jobs::JobRequest>(jobs::JOB_REQUEST_SCHEMA, "MANTRA job request")?,
         ),
@@ -1957,7 +1964,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 47] = [
+        let cases: [(&str, &[&str]); 48] = [
             (
                 "model-package.schema.json",
                 &[
@@ -2193,6 +2200,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
                 &["validation/project/fixtures/staleness_report.json"],
             ),
             ("lineage.schema.json", &["validation/project/fixtures/lineage.json"]),
+            ("project-gc.schema.json", &["validation/project/fixtures/project_gc.json"]),
             ("job-request.schema.json", &["validation/project/fixtures/jobs/request.json"]),
             ("job-supervisor.schema.json", &["validation/project/fixtures/jobs/supervisor.json"]),
             ("job-exit.schema.json", &["validation/project/fixtures/jobs/exit.json"]),

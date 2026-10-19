@@ -1,0 +1,254 @@
+{
+  "$defs": {
+    "CollectedOutput": {
+      "additionalProperties": false,
+      "description": "A run output the collection removes, or would.",
+      "properties": {
+        "digest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "runs": {
+          "description": "The runs that name it, none of them reached.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "digest",
+        "runs"
+      ],
+      "type": "object"
+    },
+    "CollectedPath": {
+      "additionalProperties": false,
+      "description": "A file or directory the collection removes, or would, relative to the project root.",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "size_bytes": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "path",
+        "size_bytes"
+      ],
+      "type": "object"
+    },
+    "Digest": {
+      "additionalProperties": false,
+      "description": "Byte identity: the algorithm-qualified digest and length of exact stored content. The hex is\nwhat `mantra_interop::bundle::compute_sha256` gives for the same bytes.",
+      "properties": {
+        "algorithm": {
+          "description": "Always `sha256` in this version.",
+          "type": "string"
+        },
+        "hex": {
+          "type": "string"
+        },
+        "size_bytes": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "algorithm",
+        "hex",
+        "size_bytes"
+      ],
+      "type": "object"
+    },
+    "GcBytes": {
+      "additionalProperties": false,
+      "description": "Bytes by category.",
+      "properties": {
+        "caches": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "job_directories": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "orphans": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "run_outputs": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "temporary_files": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "total": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "run_outputs",
+        "orphans",
+        "temporary_files",
+        "caches",
+        "job_directories",
+        "total"
+      ],
+      "type": "object"
+    },
+    "KeptOutput": {
+      "additionalProperties": false,
+      "description": "An output of unreached runs that is not present as stored: kept, so its damage is still\nreported rather than hidden by a removal.",
+      "properties": {
+        "digest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "runs": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "state": {
+          "description": "Its state word (`altered`, `inaccessible`, `missing`, ...).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "digest",
+        "state",
+        "runs"
+      ],
+      "type": "object"
+    },
+    "RetainedRun": {
+      "additionalProperties": false,
+      "description": "A run the collection keeps, with every root that reached it.",
+      "properties": {
+        "because": {
+          "description": "`ref <name>`, `comparison <id>`, `decision <id>`, `revision <id> initialized from it`,\n`step <name>`, `lease: no attempt records it` or `lease: attempt <id> is unknown`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "run_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "run_id",
+        "because"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.project-gc/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "`mantra project gc`: what a collection keeps and removes, and whether it did.",
+  "properties": {
+    "applied": {
+      "description": "Whether the listed removals were made; a dry run writes nothing.",
+      "type": "boolean"
+    },
+    "bytes": {
+      "$ref": "#/$defs/GcBytes"
+    },
+    "caches": {
+      "description": "`cache/derived/` and `index/` entries, rebuilt on demand.",
+      "items": {
+        "$ref": "#/$defs/CollectedPath"
+      },
+      "type": "array"
+    },
+    "job_directories": {
+      "description": "Job directories of attempts registered as ended; listed only with `evict_jobs`.",
+      "items": {
+        "$ref": "#/$defs/CollectedPath"
+      },
+      "type": "array"
+    },
+    "kept_outputs": {
+      "items": {
+        "$ref": "#/$defs/KeptOutput"
+      },
+      "type": "array"
+    },
+    "orphans": {
+      "description": "Objects no manifest names.",
+      "items": {
+        "$ref": "#/$defs/CollectedPath"
+      },
+      "type": "array"
+    },
+    "project_id": {
+      "type": "string"
+    },
+    "recorded_at": {
+      "description": "When an application recorded its markers; absent on a dry run.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "retained_runs": {
+      "items": {
+        "$ref": "#/$defs/RetainedRun"
+      },
+      "type": "array"
+    },
+    "run_outputs": {
+      "items": {
+        "$ref": "#/$defs/CollectedOutput"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "mantra.project-gc/v1alpha1"
+    },
+    "temporary_files": {
+      "description": "Interrupted writes: `objects/tmp/` and the temporary files of atomic manifest writes.",
+      "items": {
+        "$ref": "#/$defs/CollectedPath"
+      },
+      "type": "array"
+    },
+    "unreached_runs": {
+      "description": "Runs no root reached: their manifests and attempts are kept, their outputs are not.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "project_id",
+    "applied",
+    "retained_runs",
+    "unreached_runs",
+    "run_outputs",
+    "kept_outputs",
+    "orphans",
+    "temporary_files",
+    "caches",
+    "job_directories",
+    "bytes"
+  ],
+  "title": "MANTRA project garbage collection",
+  "type": "object"
+}

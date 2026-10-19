@@ -395,7 +395,9 @@ crates/
                        RFC 6902 patch, compiled before anything is written), compositions and imports (`authoring.rs`),
                        warm starts by declared transfer (`transfer.rs`), data corrections with the staleness report
                        (`correction.rs`) and the lineage listing (`lineage.rs`); `validation/project_example` runs the
-                       issue's nine workflows as one project under `just validation`, R driving the seventh
+                       issue's nine workflows as one project under `just validation`, R driving the seventh;
+                       and garbage collection by reachability (`gc.rs`, `mantra project gc`): run outputs only,
+                       refs/comparisons/decisions/leases as roots, a `collected` payload state, `gc.lock`
   mantra-plot          `mantra.plot-spec/v1alpha1` and its builders (#189; the plotters engine is #87)
   mantra-api           assembles the supported library surface
   mantra-cli           the `mantra` binary and generated schema surface; a lib+bin whose library holds the

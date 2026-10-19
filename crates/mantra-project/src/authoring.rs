@@ -58,6 +58,8 @@ pub fn compose_models(
     note: Option<String>,
     recorder: &Recorder,
 ) -> Result<ModelRevision> {
+    // Holds off a collection until what this reads is named by what it writes.
+    let _guard = store.publication_guard()?;
     use mantra_model::composition::document::ModelComposition;
     let document: ModelComposition = serde_json::from_slice(composition)
         .map_err(|e| StoreError::Invalid(format!("composition document: {e}")))?;
@@ -130,6 +132,8 @@ pub fn import_model(
     note: Option<String>,
     recorder: &Recorder,
 ) -> Result<ModelRevision> {
+    // Holds off a collection until what this reads is named by what it writes.
+    let _guard = store.publication_guard()?;
     if adapter.trim().is_empty() {
         return Err(StoreError::Invalid(
             "an import names its adapter (`unrecorded` where it is not known)".into(),

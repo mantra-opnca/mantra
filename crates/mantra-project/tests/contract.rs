@@ -94,7 +94,7 @@ fn every_project_fixture_parses_and_reserializes_byte_identically() {
     round_trip!("job_status.json", mantra_jobs::JobStatus);
     // The Stage 2 fixtures (issue #290) are read from the committed store.
     let stage2 = stage2_fixtures(&root().join(STORE_FIXTURE)).unwrap();
-    assert_eq!(stage2.len(), 10);
+    assert_eq!(stage2.len(), 11);
     for (name, value) in &stage2 {
         let committed = std::fs::read(root().join(FIXTURES_DIR).join(name))
             .unwrap_or_else(|e| panic!("{name}: {e}; run `just project-fixtures`"));
@@ -152,6 +152,15 @@ fn every_project_fixture_parses_and_reserializes_byte_identically() {
     round_trip!("correction.json", DataCorrection)
         .validate()
         .unwrap();
+    // A dry run over the committed store: the comparison, the decision and the golden ref reach
+    // every run, and the attempt a revision was initialized from is named as such.
+    let collection = round_trip!("project_gc.json", GcReport);
+    assert!(!collection.applied && collection.unreached_runs.is_empty());
+    assert!(collection.run_outputs.is_empty() && collection.bytes.total == 0);
+    assert!(collection
+        .retained_runs
+        .iter()
+        .any(|r| r.because.iter().any(|b| b.contains("initialized from it"))));
     let staleness = round_trip!("staleness_report.json", StalenessReport);
     assert_eq!(staleness.counts["requires_recomputation"], 1);
     let lineage = round_trip!("lineage.json", Lineage);

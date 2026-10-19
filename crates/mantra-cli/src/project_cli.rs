@@ -13,8 +13,8 @@ use mantra_api::jobs::{
 use mantra_api::project::decision::{Exclusion, Outcome};
 use mantra_api::project::{
     self as project, Agent, Capture, DataDerivation, DataKind, DecisionInput, Derivation,
-    ExportOptions, JobsRootKind, NewStep, Project, Recorder, RefKind, RefTarget, StepAnalysis,
-    StepInputDisposition, StepReceipt, Store, StoreDeclaration, PROJECT_SCHEMA,
+    ExportOptions, GcOptions, JobsRootKind, NewStep, Project, Recorder, RefKind, RefTarget,
+    StepAnalysis, StepInputDisposition, StepReceipt, Store, StoreDeclaration, PROJECT_SCHEMA,
     STEP_ANALYSIS_SCHEMA, STEP_RECEIPT_SCHEMA,
 };
 use std::collections::BTreeMap;
@@ -198,9 +198,10 @@ pub enum ProjectCommand {
         #[arg(long)]
         bundle: PathBuf,
     },
-    /// Parses and validates every manifest, resolves every payload they name to one of five
-    /// states (present, missing, altered, inaccessible, withheld, external) and every ref.
-    /// Exits 1 when anything is not as recorded or not present.
+    /// Parses and validates every manifest, resolves every payload they name to one of its
+    /// states (present, missing, altered, inaccessible, withheld, external, derivable,
+    /// collected) and every ref. Exits 1 when anything is not as recorded or not present; a
+    /// payload garbage collection removed is counted as collected and does not fail it.
     Verify {
         #[arg(long)]
         project: PathBuf,
@@ -391,6 +392,41 @@ pub enum ProjectCommand {
         #[arg(long)]
         project: PathBuf,
     },
+    /// Garbage collection by reachability (`docs/project-contract.md` section 18). Prints what
+    /// it keeps, each run with the roots that reach it, and what it removes: the outputs of runs
+    /// no root reaches (refs, comparisons, decisions, warm starts, the project's steps; a run
+    /// without an ended attempt is a lease), objects no manifest names, interrupted writes and
+    /// the evictable caches. Manifests and every input payload are always kept. A dry run unless
+    /// `--apply`; refused while a publication, export or materialization is in progress.
+    Gc {
+        #[arg(long)]
+        project: PathBuf,
+        /// Make the removals; a collected output is recorded as `collected`, never missing.
+        #[arg(long)]
+        apply: bool,
+        /// Also remove the job directories (logs) of attempts registered as ended.
+        #[arg(long)]
+        evict_jobs: bool,
+    },
+    /// Points NAME at a manifest id (its kind is the id's), moving it if it exists. A name is
+    /// a pin: garbage collection keeps the run an attempt or run name reaches. With
+    /// `--expect-generation` the write is refused if `refs.json` moved since that generation.
+    SetRef {
+        #[arg(long)]
+        project: PathBuf,
+        name: String,
+        id: String,
+        #[arg(long)]
+        expect_generation: Option<u64>,
+    },
+    /// Removes NAME from `refs.json`; what only it reached is released to garbage collection.
+    RemoveRef {
+        #[arg(long)]
+        project: PathBuf,
+        name: String,
+        #[arg(long)]
+        expect_generation: Option<u64>,
+    },
     /// Prints one manifest by id or ref name. With `--payloads` the state of every payload it
     /// names is added.
     Show {
@@ -428,6 +464,9 @@ impl ProjectCommand {
             Self::Extract { .. } => "project-extract",
             Self::Lineage { .. } => "project-lineage",
             Self::Stale { .. } => "project-stale",
+            Self::Gc { .. } => "project-gc",
+            Self::SetRef { .. } => "project-set-ref",
+            Self::RemoveRef { .. } => "project-remove-ref",
         }
     }
 }
@@ -1100,6 +1139,61 @@ pub(super) fn run(ctx: &Ctx<'_>, command: ProjectCommand) -> Result<Exit> {
                 ctx,
                 &project::lineage(&store, &id).map_err(anyhow::Error::msg)?,
             )?;
+        }
+        ProjectCommand::Gc {
+            project,
+            apply,
+            evict_jobs,
+        } => {
+            let store = open(&project)?;
+            let report = project::collect(
+                &store,
+                &GcOptions {
+                    apply,
+                    evict_jobs,
+                    recorded_at: now(),
+                },
+            )
+            .map_err(anyhow::Error::msg)?;
+            print(ctx, &report)?;
+        }
+        ProjectCommand::SetRef {
+            project,
+            name,
+            id,
+            expect_generation,
+        } => {
+            let store = open(&project)?;
+            let (kind, _) = store.manifest_by_id(&id).map_err(anyhow::Error::msg)?;
+            let kind: RefKind = serde_json::from_value(serde_json::Value::String(kind.into()))
+                .with_context(|| format!("a {kind} cannot be named"))?;
+            let refs = store
+                .update_refs(expect_generation, |refs| {
+                    refs.insert(name, RefTarget { kind, id });
+                })
+                .map_err(anyhow::Error::msg)?;
+            print(ctx, &refs)?;
+        }
+        ProjectCommand::RemoveRef {
+            project,
+            name,
+            expect_generation,
+        } => {
+            let store = open(&project)?;
+            if !store
+                .refs()
+                .map_err(anyhow::Error::msg)?
+                .refs
+                .contains_key(&name)
+            {
+                anyhow::bail!("no ref {name} in the project");
+            }
+            let refs = store
+                .update_refs(expect_generation, |refs| {
+                    refs.remove(&name);
+                })
+                .map_err(anyhow::Error::msg)?;
+            print(ctx, &refs)?;
         }
         ProjectCommand::Stale { project } => {
             let store = open(&project)?;

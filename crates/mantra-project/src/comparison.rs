@@ -1063,6 +1063,9 @@ pub fn compare(
     note: Option<String>,
     recorder: &Recorder,
 ) -> StoreResult<Comparison> {
+    // Holds off a collection while the candidates' outputs are read; `record_comparison`
+    // refuses a comparison whose outputs were collected after it was computed.
+    let _guard = store.publication_guard()?;
     if candidates.is_empty() {
         return Err(invalid("a comparison names at least one candidate"));
     }

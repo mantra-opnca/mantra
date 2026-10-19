@@ -176,6 +176,8 @@ pub fn transfer_parameters(
     note: Option<String>,
     recorder: &Recorder,
 ) -> Result<ModelRevision> {
+    // Holds off a collection until what this reads is named by what it writes.
+    let _guard = store.publication_guard()?;
     let (result, mut status) = source_fit(store, attempt)?;
     if !result.converged {
         if !request.allow_unconverged {

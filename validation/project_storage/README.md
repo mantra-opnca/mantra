@@ -151,7 +151,8 @@ however small its outputs.
 The copy cost is measured for the copy boundary with `cp -R`; a project manager's own copy action
 is not exercised (`docs/project-contract.md` section 16). The run phase records runs through the library rather than 97 more executions of the
 command; the three CLI submissions show that a submitted run adds the same kind of objects and no
-dataset. Garbage collection is not built, so no collection was measured.
+dataset. Garbage collection (`docs/project-contract.md` section 18) never removes a dataset, so it
+would not change `D`; no collection was measured.
 
 <!-- provenance:start -->
 The tables were rendered from `reports/storage_benchmark.json`, computed at `d56ae6d202`, and `reports/storage_benchmark_700085ef.json`, computed at `700085ef23`.

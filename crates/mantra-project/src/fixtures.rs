@@ -923,6 +923,9 @@ pub fn stage2_fixtures(store: &Path) -> Result<Vec<(String, serde_json::Value)>,
         .cloned()
         .ok_or("the store records a correction")?;
     let lineage = crate::lineage::lineage(&store, &resolve("base")?).map_err(|e| e.to_string())?;
+    // A dry run: every run the committed store holds is reached, each by the roots it names.
+    let collection = crate::gc::plan_collection(&store, &crate::gc::GcOptions::default())
+        .map_err(|e| e.to_string())?;
     Ok(vec![
         ("comparison.json".into(), value(&comparison)),
         ("decision.json".into(), value(&decision)),
@@ -933,6 +936,7 @@ pub fn stage2_fixtures(store: &Path) -> Result<Vec<(String, serde_json::Value)>,
         ("correction.json".into(), value(&correction)),
         ("staleness_report.json".into(), value(&staleness)),
         ("lineage.json".into(), value(&lineage)),
+        ("project_gc.json".into(), value(&collection)),
         (
             "view_filtered.json".into(),
             value(

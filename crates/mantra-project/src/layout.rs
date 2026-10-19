@@ -3,10 +3,15 @@
 pub const PROJECT_FILE: &str = "project.json";
 pub const REFS_FILE: &str = "refs.json";
 pub const LOCK_FILE: &str = "lock";
+/// The collection lock: shared by every publication, export and materialization, taken
+/// exclusively by garbage collection (`docs/project-contract.md` section 18).
+pub const COLLECTION_LOCK_FILE: &str = "gc.lock";
 pub const OBJECTS_DIR: &str = "objects";
 pub const OBJECTS_TMP_DIR: &str = "objects/tmp";
 /// Markers of payloads an export withheld, by hex.
 pub const WITHHELD_DIR: &str = "objects/withheld";
+/// Markers of run outputs garbage collection removed, by hex.
+pub const COLLECTED_DIR: &str = "objects/collected";
 pub const MANIFESTS_DIR: &str = "manifests";
 pub const REVISIONS_DIR: &str = "manifests/revisions";
 pub const DATA_DIR: &str = "manifests/data";

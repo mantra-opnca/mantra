@@ -53,7 +53,8 @@ pub enum StoreError {
         expected: u64,
         found: u64,
     },
-    /// Another writer holds the refs lock.
+    /// Another writer holds the refs lock, or a publication holds the collection lock that
+    /// garbage collection needs alone.
     Locked {
         path: PathBuf,
     },
@@ -110,7 +111,7 @@ fn io(path: &Path, error: std::io::Error) -> StoreError {
     }
 }
 
-/// The condition of one payload, never merged with another: the five states of section 8.
+/// The condition of one payload, never merged with another: the states of section 8.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "state", rename_all = "snake_case")]
 pub enum PayloadState {
@@ -140,6 +141,13 @@ pub enum PayloadState {
     Derivable {
         view: String,
     },
+    /// Removed by garbage collection: an output of runs no root reached, recorded with the
+    /// runs that named it (`docs/project-contract.md` section 18). Explicit removal, never a
+    /// cache miss: its runs no longer materialize.
+    Collected {
+        recorded_at: String,
+        runs: Vec<String>,
+    },
 }
 
 impl PayloadState {
@@ -152,8 +160,34 @@ impl PayloadState {
             Self::Withheld { .. } => "withheld",
             Self::External { .. } => "external",
             Self::Derivable { .. } => "derivable",
+            Self::Collected { .. } => "collected",
         }
     }
+}
+
+/// The marker garbage collection leaves for a run output it removes:
+/// `objects/collected/<hex>.json`, written before the object is removed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CollectedMarker {
+    pub digest: Digest,
+    /// The runs that named the payload, none of which a root reached.
+    pub runs: Vec<String>,
+    pub recorded_at: String,
+}
+
+/// A shared hold on the collection lock: while one is held, garbage collection cannot start,
+/// so an object a publication found present stays present until the manifest naming it is
+/// written. Released when dropped.
+#[derive(Debug)]
+pub struct PublicationGuard {
+    _file: File,
+}
+
+/// The exclusive hold garbage collection takes on the collection lock. Released when dropped.
+#[derive(Debug)]
+pub struct CollectionLock {
+    _file: File,
 }
 
 /// The marker an export leaves for a payload it withholds: `objects/withheld/<hex>.json`.
@@ -306,6 +340,10 @@ impl Store {
         };
         let refs_path = root.join(REFS_FILE);
         write_json_atomically(&refs_path, &refs).map_err(|e| io(&refs_path, e))?;
+        // The collection lock exists from the start, so a reader of a committed store that holds
+        // it shared (an export, a materialization) writes nothing there.
+        let lock_path = root.join(COLLECTION_LOCK_FILE);
+        File::create(&lock_path).map_err(|e| io(&lock_path, e))?;
         let project_path = root.join(PROJECT_FILE);
         write_json_atomically(&project_path, &project).map_err(|e| io(&project_path, e))?;
         Ok(Self {
@@ -359,6 +397,48 @@ impl Store {
         self.root
             .join(WITHHELD_DIR)
             .join(format!("{}.json", digest.hex))
+    }
+
+    pub(crate) fn collected_path(&self, digest: &Digest) -> PathBuf {
+        self.root
+            .join(COLLECTED_DIR)
+            .join(format!("{}.json", digest.hex))
+    }
+
+    /// Whether garbage collection's marker for `digest` is here.
+    pub fn collected_marker_exists(&self, digest: &Digest) -> bool {
+        self.collected_path(digest).is_file()
+    }
+
+    fn collection_lock_file(&self) -> Result<(PathBuf, File)> {
+        let path = self.root.join(COLLECTION_LOCK_FILE);
+        let file = OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(&path)
+            .map_err(|e| io(&path, e))?;
+        Ok((path, file))
+    }
+
+    /// Holds the collection lock shared, waiting while a collection runs. Every sequence that
+    /// finds an object present and then writes a manifest naming it, or reads objects for an
+    /// export or a materialization, holds one throughout; guards nest.
+    pub fn publication_guard(&self) -> Result<PublicationGuard> {
+        let (path, file) = self.collection_lock_file()?;
+        file.lock_shared().map_err(|e| io(&path, e))?;
+        Ok(PublicationGuard { _file: file })
+    }
+
+    /// Takes the collection lock exclusively, or refuses by name while any publication holds
+    /// it: a collection never waits behind, or interleaves with, a writer.
+    pub fn collection_lock(&self) -> Result<CollectionLock> {
+        let (path, file) = self.collection_lock_file()?;
+        match file.try_lock() {
+            Ok(()) => Ok(CollectionLock { _file: file }),
+            Err(std::fs::TryLockError::WouldBlock) => Err(StoreError::Locked { path }),
+            Err(std::fs::TryLockError::Error(error)) => Err(io(&path, error)),
+        }
     }
 
     /// Publishes `bytes` as an object and returns its digest. An object already present under
@@ -419,6 +499,7 @@ impl Store {
         digest: &Digest,
         fill: impl FnOnce(&mut File) -> std::io::Result<()>,
     ) -> Result<()> {
+        let _guard = self.publication_guard()?;
         let target = self.object_path(digest);
         if target.exists() {
             return Ok(());
@@ -454,6 +535,12 @@ impl Store {
                 if let Ok(dir) = File::open(parent) {
                     let _ = dir.sync_all();
                 }
+            }
+            // The same bytes published again after a collection: present, not collected.
+            match fs::remove_file(self.collected_path(digest)) {
+                Ok(()) => {}
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                Err(error) => return Err(error),
             }
             Ok(())
         })();
@@ -565,7 +652,13 @@ impl Store {
                     Ok(marker) => PayloadState::Withheld {
                         reason: marker.reason,
                     },
-                    Err(_) => PayloadState::Missing,
+                    Err(_) => match read_json::<CollectedMarker>(&self.collected_path(digest)) {
+                        Ok(marker) => PayloadState::Collected {
+                            recorded_at: marker.recorded_at,
+                            runs: marker.runs,
+                        },
+                        Err(_) => PayloadState::Missing,
+                    },
                 }
             }
             Err(error) => PayloadState::Inaccessible {
@@ -649,6 +742,28 @@ impl Store {
         self.mark(digest, reason, recorded_at, Some(locator.to_string()))
     }
 
+    /// Records a payload as collected without a collection: what an import does for a payload
+    /// its archive declares collected, so the record survives the move. A present object is
+    /// left as it is.
+    pub(crate) fn record_collected(
+        &self,
+        digest: &Digest,
+        runs: &[String],
+        recorded_at: &str,
+    ) -> Result<()> {
+        let _guard = self.publication_guard()?;
+        if self.object_path(digest).exists() {
+            return Ok(());
+        }
+        let marker = CollectedMarker {
+            digest: digest.clone(),
+            runs: runs.to_vec(),
+            recorded_at: recorded_at.to_string(),
+        };
+        let path = self.collected_path(digest);
+        write_json_atomically(&path, &marker).map_err(|e| io(&path, e))
+    }
+
     fn mark(
         &self,
         digest: &Digest,
@@ -656,6 +771,7 @@ impl Store {
         recorded_at: &str,
         locator: Option<String>,
     ) -> Result<()> {
+        let _guard = self.publication_guard()?;
         let marker = WithheldMarker {
             digest: digest.clone(),
             reason: reason.to_string(),
@@ -703,6 +819,7 @@ impl Store {
     /// Writes a manifest's exact bytes under its id, by the same rule: an import carries a
     /// manifest's bytes as they were, so a merge into a store that holds it finds it identical.
     pub fn write_manifest_bytes(&self, dir: &str, id: &str, bytes: &[u8]) -> Result<ManifestWrite> {
+        let _guard = self.publication_guard()?;
         let path = self.manifest_file(dir, id);
         if path.exists() {
             let existing = fs::read(&path).map_err(|e| io(&path, e))?;
@@ -725,6 +842,7 @@ impl Store {
             error: e.to_string(),
         })?;
         bytes.push(b'\n');
+        let _guard = self.publication_guard()?;
         write_file_atomically(&path, &bytes).map_err(|e| io(&path, e))
     }
 
@@ -807,6 +925,7 @@ impl Store {
 
     pub fn record_run(&self, run: &RunRecord) -> Result<ManifestWrite> {
         run.validate().map_err(StoreError::Invalid)?;
+        let _guard = self.publication_guard()?;
         for digest in run.digests() {
             if !matches!(
                 self.payload_state(digest),
@@ -857,14 +976,31 @@ impl Store {
     }
 
     /// Records a comparison; every candidate it names must be an attempt of this store.
+    /// A comparison computed before a collection removed a candidate's outputs is refused: once
+    /// recorded it is a root, and the evidence behind it must still be here.
     pub fn record_comparison(&self, comparison: &Comparison) -> Result<ManifestWrite> {
         comparison.validate().map_err(StoreError::Invalid)?;
+        let _guard = self.publication_guard()?;
         for candidate in &comparison.candidates {
             if !self.manifest_exists(ATTEMPTS_DIR, &candidate.attempt_id) {
                 return Err(StoreError::NotFound {
                     kind: "attempt",
                     id: candidate.attempt_id.clone(),
                 });
+            }
+            let Some(run_id) = self.attempt(&candidate.attempt_id)?.run_id else {
+                continue;
+            };
+            let run = self.run(&run_id)?;
+            if let Some(digest) = run
+                .digests()
+                .into_iter()
+                .find(|digest| self.collected_path(digest).is_file())
+            {
+                return Err(StoreError::Invalid(format!(
+                    "candidate {}'s output {digest} was collected after this comparison was computed; compute it again",
+                    candidate.attempt_id
+                )));
             }
         }
         self.write_manifest(COMPARISONS_DIR, &comparison.comparison_id, comparison)
@@ -1239,12 +1375,16 @@ impl Store {
                 .or_default() += 1;
         }
         // A withheld or external payload is a declared absence, counted by its own word; the
-        // project is still not whole here, so it does not verify as one that is.
+        // project is still not whole here, so it does not verify as one that is. A collected
+        // one is the project's own recorded retention decision (section 18), counted by its
+        // word, and the project is whole by its own rules.
         let valid = manifests.iter().all(|m| m.errors.is_empty())
             && payloads.iter().all(|p| {
                 matches!(
                     p.state,
-                    PayloadState::Present | PayloadState::Derivable { .. }
+                    PayloadState::Present
+                        | PayloadState::Derivable { .. }
+                        | PayloadState::Collected { .. }
                 )
             })
             && dangling_refs.is_empty();
