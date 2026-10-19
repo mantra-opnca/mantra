@@ -1,5 +1,7 @@
 //! Low-thread profiling for issue #95's exact population Laplace closure scaling audit.
 
+#![cfg_attr(not(unix), allow(dead_code, unused_imports))]
+
 use std::collections::HashMap;
 use std::fs::{self, File};
 use std::path::Path;
@@ -8,8 +10,17 @@ use std::time::Instant;
 use mantra_data::compile_events;
 use mantra_information::population_laplace_nll_implicit_function_theorem_closure;
 use mantra_model::{load_model_package, RuntimePolicy};
+#[cfg(unix)]
 use pprof::{ProfilerGuardBuilder, Report};
 
+/// pprof samples with unix signals; there is no sampler to wrap elsewhere.
+#[cfg(not(unix))]
+fn main() {
+    eprintln!("this profiling example needs pprof, which samples only on unix");
+    std::process::exit(2);
+}
+
+#[cfg(unix)]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let fixtures = root.join("validation/large_scale/fixtures");
@@ -60,6 +71,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+#[cfg(unix)]
 fn top_self_time(report: &Report, n: usize) -> Vec<serde_json::Value> {
     let mut counts: HashMap<String, isize> = HashMap::new();
     for (frames, count) in report.data.iter() {

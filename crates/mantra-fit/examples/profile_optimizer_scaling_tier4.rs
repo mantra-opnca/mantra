@@ -14,6 +14,8 @@
 //! `validation/profiling/README.md`. Regenerate with
 //! `just profile-optimizer-scaling-tier4`.
 
+#![cfg_attr(not(unix), allow(dead_code, unused_imports))]
+
 use std::collections::HashMap;
 use std::fs::{self, File};
 use std::path::Path;
@@ -21,8 +23,17 @@ use std::path::Path;
 use mantra_data::compile_events;
 use mantra_fit::{fit_with_optimizer, FitConfig, OptimizerKind};
 use mantra_model::{load_model_package, EtaOptimizerMode, RuntimePolicy};
+#[cfg(unix)]
 use pprof::{ProfilerGuardBuilder, Report};
 
+/// pprof samples with unix signals; there is no sampler to wrap elsewhere.
+#[cfg(not(unix))]
+fn main() {
+    eprintln!("this profiling example needs pprof, which samples only on unix");
+    std::process::exit(2);
+}
+
+#[cfg(unix)]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let fixtures_dir = root.join("validation/optimizer_scaling/fixtures");
@@ -136,6 +147,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 /// Sums per-sample counts by leaf (innermost) frame symbol name and returns the
 /// top `n` by sample count, as a coarse "self time" ranking.
+#[cfg(unix)]
 fn top_self_time(report: &Report, n: usize) -> Vec<serde_json::Value> {
     let mut counts: HashMap<String, isize> = HashMap::new();
     for (frames, count) in report.data.iter() {

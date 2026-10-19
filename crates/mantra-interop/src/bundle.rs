@@ -688,7 +688,12 @@ what the bundled model compiles to"
                 collect_relative_files(base, &path, out)?;
             } else if path.is_file() {
                 if let Ok(rel) = path.strip_prefix(base) {
-                    out.push(rel.to_string_lossy().to_string());
+                    // Manifest paths are `/`-separated on every platform.
+                    let parts: Vec<_> = rel
+                        .components()
+                        .map(|c| c.as_os_str().to_string_lossy())
+                        .collect();
+                    out.push(parts.join("/"));
                 }
             }
         }

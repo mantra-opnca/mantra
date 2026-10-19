@@ -356,6 +356,16 @@ fn missing_altered_inaccessible_withheld_and_external_payloads_are_five_distinct
         )
         .unwrap();
     }
+    // On Windows an object another process holds open with no sharing cannot be read.
+    #[cfg(windows)]
+    let _held = {
+        use std::os::windows::fs::OpenOptionsExt;
+        fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(store.object_path(&digests[2]))
+            .unwrap()
+    };
     // 3: withheld
     store
         .withhold(
@@ -379,7 +389,6 @@ fn missing_altered_inaccessible_withheld_and_external_payloads_are_five_distinct
         .iter()
         .map(|d| store.payload_state(d).word())
         .collect();
-    #[cfg(unix)]
     assert_eq!(
         states,
         ["missing", "altered", "inaccessible", "withheld", "external"]
@@ -404,7 +413,6 @@ fn missing_altered_inaccessible_withheld_and_external_payloads_are_five_distinct
     assert_eq!(verification.counts["payloads_altered"], 1);
     assert_eq!(verification.counts["payloads_withheld"], 1);
     assert_eq!(verification.counts["payloads_external"], 1);
-    #[cfg(unix)]
     assert_eq!(verification.counts["payloads_inaccessible"], 1);
     // Every manifest still parses: integrity of the record is apart from availability of the bytes.
     assert!(verification.manifests.iter().all(|m| m.errors.is_empty()));
@@ -416,6 +424,8 @@ fn missing_altered_inaccessible_withheld_and_external_payloads_are_five_distinct
             fs::Permissions::from_mode(0o644),
         );
     }
+    #[cfg(windows)]
+    drop(_held);
     let _ = fs::remove_dir_all(&dir);
 }
 

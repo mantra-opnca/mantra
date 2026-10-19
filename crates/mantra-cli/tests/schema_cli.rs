@@ -97,8 +97,11 @@ fn schema_check_in_the_default_directory_names_a_listed_artifact_that_is_missing
     assert!(!output.status.success());
     let stderr = String::from_utf8(output.stderr).unwrap();
     // The first artifact the check lists is a model package fixture.
+    // The listed path under the working directory, as the platform displays it (`.\fixtures/...`
+    // on Windows).
+    let listed = Path::new(".").join("fixtures/one_compartment_oral.model.json");
     assert!(
-        stderr.contains("read ./fixtures/one_compartment_oral.model.json"),
+        stderr.contains(&format!("read {}", listed.display())),
         "{stderr}"
     );
     let _ = fs::remove_dir_all(dir);

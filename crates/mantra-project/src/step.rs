@@ -86,7 +86,7 @@ impl StepDescriptor {
             ("analysis", &self.inputs.analysis),
             ("runtime_policy", &self.inputs.runtime_policy),
         ] {
-            if file.contains('/') || file.contains("..") || file.is_empty() {
+            if !is_plain_file_name(file) {
                 return Err(format!(
                     "step input {name} `{file}` must be a file name beside step.json"
                 ));
@@ -126,4 +126,10 @@ pub struct StepReceipt {
     /// The ids the submitting manager gave this submission.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub external: Option<ExternalStep>,
+}
+
+/// A name that is one file beside its descriptor on every platform: no separator of either
+/// kind, no drive or stream colon, no parent reference.
+pub(crate) fn is_plain_file_name(name: &str) -> bool {
+    !name.is_empty() && !name.contains(['/', '\\', ':']) && !name.contains("..")
 }
