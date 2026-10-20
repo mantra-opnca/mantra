@@ -1082,6 +1082,29 @@ pub fn simulate_population_stochastic_with_replicate_models(
     policy: &RuntimePolicy,
     model_hash: &str,
 ) -> Result<SimulationReport> {
+    simulate_population_stochastic_replicates(
+        replicate_models,
+        population,
+        config,
+        policy,
+        model_hash,
+        0..config.replicates.max(1),
+    )
+}
+
+/// [`simulate_population_stochastic_with_replicate_models`] over the replicates in `replicates`
+/// only, a sub-range of `0..config.replicates.max(1)`. Every stream is keyed by its replicate's own
+/// index, so the records of replicate `r` are the same whichever range it is simulated in: a caller
+/// that consumes replicates as they come simulates them a range at a time and holds one range's
+/// records, never all of them (issue #295). The report's `replicates` is the range's length.
+pub fn simulate_population_stochastic_replicates(
+    replicate_models: &[ExecutableModelPlan],
+    population: &SegmentedPopulation,
+    config: &SimulationConfig,
+    policy: &RuntimePolicy,
+    model_hash: &str,
+    replicates: std::ops::Range<usize>,
+) -> Result<SimulationReport> {
     // Issue #81 axis 1, phase 4b-i: a group-bearing replicate model is not rejected here — it is
     // resolved and drawn below instead, then dispatched through `simulate_subject_with_group`
     // rather than the ordinary eta-only path. Topology (`group_chain`'s covariate/parent
@@ -1120,13 +1143,20 @@ pub fn simulate_population_stochastic_with_replicate_models(
             &replicate_models[replicate]
         }
     };
+    if replicates.start > replicates.end || replicates.end > num_replicates {
+        return Err(MantraError::Validation(format!(
+            "replicate range {}..{} is not within the {num_replicates} replicates configured",
+            replicates.start, replicates.end
+        )));
+    }
 
     let membership = group_membership::resolve_group_membership(&replicate_models[0], population)?;
     let group_draws_by_replicate: Vec<Vec<BTreeMap<String, Vec<f64>>>> =
         if membership.subject_group_path.is_empty() {
             Vec::new()
         } else {
-            (0..num_replicates)
+            replicates
+                .clone()
                 .map(|replicate| {
                     draw_group_values(model_for(replicate), &membership, config, replicate)
                 })
@@ -1140,15 +1170,15 @@ pub fn simulate_population_stochastic_with_replicate_models(
             } else {
                 let group = group_vector_for_subject(
                     &membership,
-                    &group_draws_by_replicate[replicate],
+                    &group_draws_by_replicate[replicate - replicates.start],
                     &subject.subject,
                 );
                 simulate_subject_stochastic_with_group(model, subject, replicate, config, &group)
             }
         };
 
-    let mut tasks = Vec::with_capacity(num_replicates * ordered_subjects.len());
-    for replicate in 0..num_replicates {
+    let mut tasks = Vec::with_capacity(replicates.len() * ordered_subjects.len());
+    for replicate in replicates.clone() {
         for (subj_idx, subject) in ordered_subjects.iter().enumerate() {
             tasks.push((replicate, subj_idx, *subject));
         }
@@ -1239,7 +1269,7 @@ pub fn simulate_population_stochastic_with_replicate_models(
         provenance: SimulationProvenance {
             rng_algorithm: "ChaCha8".into(),
             seed: config.seed,
-            replicates: num_replicates,
+            replicates: replicates.len(),
             with_random_effects: config.with_random_effects,
             with_residual_noise: config.with_residual_noise,
             execution: policy.execution.provenance(),
@@ -1268,6 +1298,26 @@ pub fn simulate_population_occasion_aware_stochastic_with_replicate_models(
     config: &SimulationConfig,
     policy: &RuntimePolicy,
     model_hash: &str,
+) -> Result<SimulationReport> {
+    simulate_population_occasion_aware_stochastic_replicates(
+        replicate_models,
+        population,
+        config,
+        policy,
+        model_hash,
+        0..config.replicates.max(1),
+    )
+}
+
+/// [`simulate_population_occasion_aware_stochastic_with_replicate_models`] over the replicates in
+/// `replicates` only, as [`simulate_population_stochastic_replicates`] is to its own counterpart.
+pub fn simulate_population_occasion_aware_stochastic_replicates(
+    replicate_models: &[ExecutableModelPlan],
+    population: &SegmentedPopulation,
+    config: &SimulationConfig,
+    policy: &RuntimePolicy,
+    model_hash: &str,
+    replicates: std::ops::Range<usize>,
 ) -> Result<SimulationReport> {
     for model in replicate_models {
         if model.occasion_block.is_none() {
@@ -1313,6 +1363,12 @@ pub fn simulate_population_occasion_aware_stochastic_with_replicate_models(
             &replicate_models[replicate]
         }
     };
+    if replicates.start > replicates.end || replicates.end > num_replicates {
+        return Err(MantraError::Validation(format!(
+            "replicate range {}..{} is not within the {num_replicates} replicates configured",
+            replicates.start, replicates.end
+        )));
+    }
 
     // Issue #81 axis 1 item C, phase C-xiv: resolved and drawn once per distinct group label,
     // exactly mirroring `simulate_population_stochastic_with_replicate_models`'s own eta-only+
@@ -1323,7 +1379,8 @@ pub fn simulate_population_occasion_aware_stochastic_with_replicate_models(
         if membership.subject_group_path.is_empty() {
             Vec::new()
         } else {
-            (0..num_replicates)
+            replicates
+                .clone()
                 .map(|replicate| {
                     draw_group_values(model_for(replicate), &membership, config, replicate)
                 })
@@ -1380,7 +1437,7 @@ pub fn simulate_population_occasion_aware_stochastic_with_replicate_models(
         } else {
             let group = group_vector_for_subject(
                 &membership,
-                &group_draws_by_replicate[replicate],
+                &group_draws_by_replicate[replicate - replicates.start],
                 &subject.subject,
             );
             simulate_subject_occasion_aware_stochastic_with_group(
@@ -1396,8 +1453,8 @@ pub fn simulate_population_occasion_aware_stochastic_with_replicate_models(
         }
     };
 
-    let mut tasks = Vec::with_capacity(num_replicates * ordered_subjects.len());
-    for replicate in 0..num_replicates {
+    let mut tasks = Vec::with_capacity(replicates.len() * ordered_subjects.len());
+    for replicate in replicates.clone() {
         for (subj_idx, subject) in ordered_subjects.iter().enumerate() {
             tasks.push((replicate, subj_idx, *subject));
         }
@@ -1486,7 +1543,7 @@ pub fn simulate_population_occasion_aware_stochastic_with_replicate_models(
         provenance: SimulationProvenance {
             rng_algorithm: "ChaCha8".into(),
             seed: config.seed,
-            replicates: num_replicates,
+            replicates: replicates.len(),
             with_random_effects: config.with_random_effects,
             with_residual_noise: config.with_residual_noise,
             execution: policy.execution.provenance(),
