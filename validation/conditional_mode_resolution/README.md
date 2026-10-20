@@ -27,9 +27,9 @@ Result: **passed**.
 | DampedNewton | 1e-09 | 922 | 0 | 0 | 1.5e-12 | 5.50 |
 | DampedNewton | 1e-10 | 922 | 0 | 0 | 1.5e-12 | 5.50 |
 | DampedNewton | 1e-11 | 922 | 0 | 0 | 1.5e-12 | 5.50 |
-| DampedNewton | 1e-12 | 922 | 0 | 0 | 2.5e-13 | 6.00 |
-| DampedNewton | 1e-13 | 865 | 57 | 0 | 2.5e-13 | 6.22 |
-| DampedNewton | 1e-14 | 41 | 881 | 0 | 2.5e-13 | 7.20 |
+| DampedNewton | 1e-12 | 922 | 0 | 0 | 2.4e-13 | 6.00 |
+| DampedNewton | 1e-13 | 863 | 59 | 0 | 2.1e-13 | 6.20 |
+| DampedNewton | 1e-14 | 39 | 883 | 0 | 2.2e-13 | 7.20 |
 | TrustRegion | 1e-05 | 922 | 0 | 0 | 2.4e-06 | 5.00 |
 | TrustRegion | 1e-06 | 922 | 0 | 0 | 2.2e-07 | 5.50 |
 | TrustRegion | 1e-07 | 922 | 0 | 0 | 2.5e-13 | 6.00 |
@@ -38,8 +38,8 @@ Result: **passed**.
 | TrustRegion | 1e-10 | 922 | 0 | 0 | 2.5e-13 | 6.00 |
 | TrustRegion | 1e-11 | 922 | 0 | 0 | 2.5e-13 | 6.00 |
 | TrustRegion | 1e-12 | 922 | 0 | 0 | 2.5e-13 | 6.00 |
-| TrustRegion | 1e-13 | 865 | 57 | 0 | 2.1e-13 | 6.24 |
-| TrustRegion | 1e-14 | 22 | 900 | 0 | 2.4e-13 | 7.26 |
+| TrustRegion | 1e-13 | 862 | 60 | 0 | 2.2e-13 | 6.24 |
+| TrustRegion | 1e-14 | 24 | 898 | 0 | 2.2e-13 | 7.25 |
 | FisherScoring | 1e-05 | 922 | 0 | 0 | 9.4e-06 | 5.50 |
 | FisherScoring | 1e-06 | 922 | 0 | 0 | 9.7e-07 | 6.50 |
 | FisherScoring | 1e-07 | 922 | 0 | 0 | 9.9e-08 | 7.00 |
@@ -47,9 +47,9 @@ Result: **passed**.
 | FisherScoring | 1e-09 | 922 | 0 | 0 | 7.2e-10 | 9.00 |
 | FisherScoring | 1e-10 | 922 | 0 | 0 | 1.7e-11 | 10.00 |
 | FisherScoring | 1e-11 | 922 | 0 | 0 | 1.2e-12 | 11.00 |
-| FisherScoring | 1e-12 | 922 | 0 | 0 | 5.4e-13 | 11.50 |
-| FisherScoring | 1e-13 | 818 | 104 | 0 | 2.4e-13 | 12.52 |
-| FisherScoring | 1e-14 | 22 | 900 | 0 | 2.4e-13 | 13.39 |
+| FisherScoring | 1e-12 | 922 | 0 | 0 | 6.0e-13 | 11.50 |
+| FisherScoring | 1e-13 | 802 | 120 | 0 | 2.6e-13 | 12.54 |
+| FisherScoring | 1e-14 | 20 | 902 | 0 | 2.6e-13 | 13.37 |
 
 Down to `1e-12` every mode meets the gradient criterion. Below that the tolerance is under what the gradient itself resolves on this fixture (about `3e-13`), so the search stops at the resolution and says so instead of spending its iteration budget.
 
@@ -64,7 +64,7 @@ The search now runs in the basis where Omega is the identity (issue #280, `valid
 | correlation gap | smallest eigenvalue of Omega | gradient rounding estimate | DampedNewton | TrustRegion | FisherScoring |
 |---:|---:|---:|---|---|---|
 | 1e-24 | 9.0e-26 | 3.6e+08 | gg, 1.2e-06, 4.5 it | gg, 1.1e-06, 4.5 it | gg, 6.5e-06, 5.0 it |
-| 1e-23 | 9.0e-25 | 3.6e+07 | gg, 1.2e-06, 4.5 it | gg, 1.2e-06, 4.5 it | gg, 6.5e-06, 5.0 it |
+| 1e-23 | 9.0e-25 | 3.6e+07 | gg, 1.2e-06, 4.5 it | gg, 1.1e-06, 4.5 it | gg, 6.5e-06, 5.0 it |
 | 1e-22 | 9.0e-24 | 3.6e+06 | gg, 1.2e-06, 4.5 it | gg, 1.2e-06, 4.5 it | gg, 6.5e-06, 5.0 it |
 | 1e-21 | 9.0e-23 | 3.6e+05 | gg, 1.2e-06, 4.5 it | gg, 1.2e-06, 4.5 it | gg, 6.5e-06, 5.0 it |
 | 1e-20 | 9.0e-22 | 3.6e+04 | gg, 1.2e-06, 4.5 it | gg, 1.2e-06, 4.5 it | gg, 6.5e-06, 5.0 it |

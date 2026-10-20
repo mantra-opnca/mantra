@@ -1,11 +1,11 @@
 {
   "schema": "mantra.validation.uncertainty-failure-oracle/v1",
   "mode": "smoke",
-  "study_head": "9d401567da646604ea24e658f4f179971c8ff4c5",
+  "study_head": "54f83f774a831e78d5bdc8c85c67cf666d1c12f8",
   "checks": [
     {
       "check": "S0: objective along the weakest direction has the reported curvature (2 dObj / s^2 at s = +-0.01 vs lambda)",
-      "value": 0.002756749651315893,
+      "value": 0.002756749651301016,
       "bound": 0.02,
       "pass": true
     },
@@ -23,7 +23,7 @@
     },
     {
       "check": "S0 geometry_expected_block_product_information: eigenvalues agree with numpy.linalg.eigh",
-      "value": 8.636944059371293e-17,
+      "value": 2.591083217811387e-16,
       "bound": 1e-09,
       "pass": true
     },
@@ -45,7 +45,7 @@
     },
     {
       "check": "S0 geometry_expected_block_product_information: the smallest ridge leaves the weakest direction's variance where the unregularized metric puts it (relative change at ridge 1e-8)",
-      "value": 1.0429730301630968e-08,
+      "value": 1.0429730190608666e-08,
       "bound": 0.001,
       "pass": true
     },
@@ -63,7 +63,7 @@
     },
     {
       "check": "S0 geometry_full_observed_laplace_hessian: eigenvalues agree with numpy.linalg.eigh",
-      "value": 1.3470091492167991e-15,
+      "value": 6.7350457460839955e-16,
       "bound": 1e-09,
       "pass": true
     },
@@ -97,7 +97,7 @@
     },
     {
       "check": "S0 sir_expected_product_geometry: eigenvalues agree with numpy.linalg.eigh",
-      "value": 8.636944059371293e-17,
+      "value": 2.591083217811387e-16,
       "bound": 1e-09,
       "pass": true
     },
@@ -131,7 +131,7 @@
     },
     {
       "check": "S0 sir_fitted_block_covariance: eigenvalues agree with numpy.linalg.eigh",
-      "value": 8.419943205524581e-17,
+      "value": 4.209971602762294e-17,
       "bound": 1e-09,
       "pass": true
     },
@@ -165,7 +165,7 @@
     },
     {
       "check": "S0 sir_full_observed_geometry: eigenvalues agree with numpy.linalg.eigh",
-      "value": 1.3470091492167991e-15,
+      "value": 6.7350457460839955e-16,
       "bound": 1e-09,
       "pass": true
     },
@@ -187,13 +187,13 @@
     },
     {
       "check": "S1: along the straight weakest line the objective grows as step^4 (order from s = 0.01 to 0.1)",
-      "value": 3.992931004960961,
+      "value": 3.9900139131969667,
       "bound": 4.0,
       "pass": true
     },
     {
       "check": "S1: objective is constant along the exact null curve (F, CL, V scaled together; max |dObj| up to step 0.3)",
-      "value": 6.039613253960852e-14,
+      "value": 5.684341886080802e-14,
       "bound": 1e-09,
       "pass": true
     },
@@ -205,7 +205,7 @@
     },
     {
       "check": "S1 geometry_expected_block_product_information: eigenvalues agree with numpy.linalg.eigh",
-      "value": 5.661623491348713e-16,
+      "value": 3.7711180894748235e-16,
       "bound": 1e-09,
       "pass": true
     },
@@ -227,37 +227,37 @@
     },
     {
       "check": "S1 geometry_expected_block_product_information: coordinate covariance is the inverse of the metric at its ridge",
-      "value": 1.0915056745682552e-10,
+      "value": 2.1364939905143964e-11,
       "bound": 1e-08,
       "pass": true
     },
     {
       "check": "S1 geometry_expected_block_product_information: the previous ridge of the schedule leaves the metric not positive definite (ridge 0)",
-      "value": 1.252221311751161e-16,
+      "value": 7.421754644519175e-17,
       "bound": 1e-12,
       "pass": true
     },
     {
       "check": "S1 geometry_expected_block_product_information: weakest direction is the analytic null direction (radians)",
-      "value": 1.4901161193847656e-08,
+      "value": 0.0,
       "bound": 0.001,
       "pass": true
     },
     {
       "check": "S1 geometry_expected_block_product_information: the unregularized metric annihilates the analytic direction (|A u| / |A|)",
-      "value": 9.509472471057341e-17,
+      "value": 3.952723312146018e-17,
       "bound": 1e-06,
       "pass": true
     },
     {
       "check": "S1 geometry_expected_block_product_information: variance along the null direction scales as 1/ridge (log-log slope)",
-      "value": -0.9994034895548823,
+      "value": -0.9995058607832353,
       "bound": -1.0,
       "pass": true
     },
     {
       "check": "S1 geometry_expected_block_product_information: variances along the identified directions the ridge barely touches do not move with it (largest relative change, ridge 1e-8 to 1e-5, 8 of 8 directions)",
-      "value": 3.9127747969214255e-05,
+      "value": 3.9104831395242456e-05,
       "bound": 0.002,
       "pass": true
     },
@@ -269,7 +269,7 @@
     },
     {
       "check": "S1 geometry_full_observed_laplace_hessian: eigenvalues agree with numpy.linalg.eigh",
-      "value": 1.3432451885858562e-15,
+      "value": 5.033454695447967e-16,
       "bound": 1e-09,
       "pass": true
     },
@@ -291,7 +291,7 @@
     },
     {
       "check": "S1 geometry_full_observed_laplace_hessian: coordinate covariance is the inverse of the metric at its ridge",
-      "value": 6.438597157030246e-11,
+      "value": 5.3048994067769965e-11,
       "bound": 1e-08,
       "pass": true
     },
@@ -303,31 +303,31 @@
     },
     {
       "check": "S1 geometry_full_observed_laplace_hessian: weakest direction is the analytic null direction (radians)",
-      "value": 1.4901161193847656e-08,
+      "value": 0.0,
       "bound": 0.001,
       "pass": true
     },
     {
       "check": "S1 geometry_full_observed_laplace_hessian: the unregularized metric annihilates the analytic direction (|A u| / |A|)",
-      "value": 1.6684751385053234e-10,
+      "value": 3.528885526751478e-09,
       "bound": 1e-06,
       "pass": true
     },
     {
       "check": "S1 geometry_full_observed_laplace_hessian: the reference's value along the analytic direction is within the rank tolerance (|u' R u| / max |lambda|, chart units)",
-      "value": 5.9899010757048e-17,
+      "value": 3.171498215551792e-17,
       "bound": 1e-10,
       "pass": true
     },
     {
       "check": "S1 geometry_full_observed_laplace_hessian: variance along the null direction scales as 1/ridge (log-log slope)",
-      "value": -0.9994331536330722,
+      "value": -0.9990561363648311,
       "bound": -1.0,
       "pass": true
     },
     {
       "check": "S1 geometry_full_observed_laplace_hessian: variances along the identified directions the ridge barely touches do not move with it (largest relative change, ridge 1e-8 to 1e-5, 8 of 9 directions)",
-      "value": 1.0886621578665157e-05,
+      "value": 1.0886605007476291e-05,
       "bound": 0.002,
       "pass": true
     },
@@ -339,7 +339,7 @@
     },
     {
       "check": "S1 sir_expected_product_geometry: eigenvalues agree with numpy.linalg.eigh",
-      "value": 5.661623491348713e-16,
+      "value": 3.7711180894748235e-16,
       "bound": 1e-09,
       "pass": true
     },
@@ -361,19 +361,19 @@
     },
     {
       "check": "S1 sir_expected_product_geometry: the previous ridge of the schedule leaves the metric not positive definite (ridge 0)",
-      "value": 1.252221311751161e-16,
+      "value": 7.421754644519175e-17,
       "bound": 1e-12,
       "pass": true
     },
     {
       "check": "S1 sir_expected_product_geometry: weakest direction is the analytic null direction (radians)",
-      "value": 1.4901161193847656e-08,
+      "value": 0.0,
       "bound": 0.001,
       "pass": true
     },
     {
       "check": "S1 sir_expected_product_geometry: the unregularized metric annihilates the analytic direction (|A u| / |A|)",
-      "value": 9.509472471057341e-17,
+      "value": 3.952723312146018e-17,
       "bound": 1e-06,
       "pass": true
     },
@@ -385,7 +385,7 @@
     },
     {
       "check": "S1 sir_fitted_block_covariance: eigenvalues agree with numpy.linalg.eigh",
-      "value": 5.037833362399819e-16,
+      "value": 1.6780379894927846e-16,
       "bound": 1e-09,
       "pass": true
     },
@@ -419,13 +419,13 @@
     },
     {
       "check": "S1 sir_fitted_block_covariance: the unregularized metric annihilates the analytic direction (|A u| / |A|)",
-      "value": 1.6688995358756554e-10,
+      "value": 3.5297786281412314e-09,
       "bound": 1e-06,
       "pass": true
     },
     {
       "check": "S1 sir_fitted_block_covariance: the reference's value along the analytic direction is within the rank tolerance (|u' R u| / max |lambda|, chart units)",
-      "value": 5.990690552341914e-17,
+      "value": 3.171913613355846e-17,
       "bound": 1e-10,
       "pass": true
     },
@@ -437,7 +437,7 @@
     },
     {
       "check": "S1 sir_full_observed_geometry: eigenvalues agree with numpy.linalg.eigh",
-      "value": 1.3432451885858562e-15,
+      "value": 5.033454695447967e-16,
       "bound": 1e-09,
       "pass": true
     },
@@ -465,25 +465,25 @@
     },
     {
       "check": "S1 sir_full_observed_geometry: weakest direction is the analytic null direction (radians)",
-      "value": 1.4901161193847656e-08,
+      "value": 0.0,
       "bound": 0.001,
       "pass": true
     },
     {
       "check": "S1 sir_full_observed_geometry: the unregularized metric annihilates the analytic direction (|A u| / |A|)",
-      "value": 1.6684751385053234e-10,
+      "value": 3.528885526751478e-09,
       "bound": 1e-06,
       "pass": true
     },
     {
       "check": "S1 sir_full_observed_geometry: the reference's value along the analytic direction is within the rank tolerance (|u' R u| / max |lambda|, chart units)",
-      "value": 5.9899010757048e-17,
+      "value": 3.171498215551792e-17,
       "bound": 1e-10,
       "pass": true
     },
     {
       "check": "S3: objective along the weakest direction has the reported curvature (2 dObj / s^2 at s = +-0.01 vs lambda)",
-      "value": 3.368773873813069e-05,
+      "value": 3.36877555688897e-05,
       "bound": 0.02,
       "pass": true
     },
@@ -501,7 +501,7 @@
     },
     {
       "check": "S3 geometry_expected_block_product_information: eigenvalues agree with numpy.linalg.eigh",
-      "value": 8.302514795489096e-17,
+      "value": 1.3179738567187862e-16,
       "bound": 1e-09,
       "pass": true
     },
@@ -523,37 +523,37 @@
     },
     {
       "check": "S3 geometry_expected_block_product_information: coordinate covariance is the inverse of the metric at its ridge",
-      "value": 6.110868689030748e-11,
+      "value": 1.5954553199516194e-10,
       "bound": 1e-08,
       "pass": true
     },
     {
       "check": "S3 geometry_expected_block_product_information: the previous ridge of the schedule leaves the metric not positive definite (ridge 0)",
-      "value": 1.9742240916164334e-17,
+      "value": 1.3044182635049114e-16,
       "bound": 1e-12,
       "pass": true
     },
     {
       "check": "S3 geometry_expected_block_product_information: weakest direction is the analytic null direction (radians)",
-      "value": 1.4901161193847656e-08,
+      "value": 0.0,
       "bound": 0.001,
       "pass": true
     },
     {
       "check": "S3 geometry_expected_block_product_information: the unregularized metric annihilates the analytic direction (|A u| / |A|)",
-      "value": 6.18832915563713e-17,
+      "value": 1.1741529025583958e-16,
       "bound": 1e-06,
       "pass": true
     },
     {
       "check": "S3 geometry_expected_block_product_information: variance along the null direction scales as 1/ridge (log-log slope)",
-      "value": -0.9999999996897792,
+      "value": -0.9999999998689447,
       "bound": -1.0,
       "pass": true
     },
     {
       "check": "S3 geometry_expected_block_product_information: variances along the identified directions the ridge barely touches do not move with it (largest relative change, ridge 1e-8 to 1e-5, 5 of 5 directions)",
-      "value": 3.5885826450310354e-05,
+      "value": 3.588497462891915e-05,
       "bound": 0.002,
       "pass": true
     },
@@ -565,7 +565,7 @@
     },
     {
       "check": "S3 geometry_full_observed_laplace_hessian: eigenvalues agree with numpy.linalg.eigh",
-      "value": 1.1239597694656827e-16,
+      "value": 3.371879308397047e-16,
       "bound": 1e-09,
       "pass": true
     },
@@ -587,13 +587,13 @@
     },
     {
       "check": "S3 geometry_full_observed_laplace_hessian: coordinate covariance is the inverse of the metric at its ridge",
-      "value": 1.180097923384424e-16,
+      "value": 1.4751224042305297e-17,
       "bound": 1e-08,
       "pass": true
     },
     {
       "check": "S3 geometry_full_observed_laplace_hessian: the previous ridge of the schedule leaves the metric not positive definite (ridge 0.1)",
-      "value": -0.024305394441937092,
+      "value": -0.024305394441936995,
       "bound": 1e-12,
       "pass": true
     },
@@ -605,13 +605,13 @@
     },
     {
       "check": "S3 geometry_full_observed_laplace_hessian: the analytic direction is an eigenvector of the unregularized metric (|A u - (u'Au) u| / |A|)",
-      "value": 1.2274916033456927e-16,
+      "value": 1.1988153167750981e-16,
       "bound": 1e-06,
       "pass": true
     },
     {
       "check": "S3 geometry_full_observed_laplace_hessian: the metric is negative along the analytic direction",
-      "value": -270.2098358542164,
+      "value": -270.2098358542171,
       "bound": "< 0",
       "pass": true
     },
@@ -623,7 +623,7 @@
     },
     {
       "check": "S3 sir_expected_product_geometry: eigenvalues agree with numpy.linalg.eigh",
-      "value": 8.302514795489096e-17,
+      "value": 1.3179738567187862e-16,
       "bound": 1e-09,
       "pass": true
     },
@@ -645,19 +645,19 @@
     },
     {
       "check": "S3 sir_expected_product_geometry: the previous ridge of the schedule leaves the metric not positive definite (ridge 0)",
-      "value": 1.9742240916164334e-17,
+      "value": 1.3044182635049114e-16,
       "bound": 1e-12,
       "pass": true
     },
     {
       "check": "S3 sir_expected_product_geometry: weakest direction is the analytic null direction (radians)",
-      "value": 1.4901161193847656e-08,
+      "value": 0.0,
       "bound": 0.001,
       "pass": true
     },
     {
       "check": "S3 sir_expected_product_geometry: the unregularized metric annihilates the analytic direction (|A u| / |A|)",
-      "value": 6.18832915563713e-17,
+      "value": 1.1741529025583958e-16,
       "bound": 1e-06,
       "pass": true
     },
@@ -669,7 +669,7 @@
     },
     {
       "check": "S3 sir_fitted_block_covariance: eigenvalues agree with numpy.linalg.eigh",
-      "value": 3.3918176954233446e-16,
+      "value": 2.1198860596395899e-16,
       "bound": 1e-09,
       "pass": true
     },
@@ -691,7 +691,7 @@
     },
     {
       "check": "S3 sir_fitted_block_covariance: the previous ridge of the schedule leaves the metric not positive definite (ridge 0.1)",
-      "value": -0.024439502770551846,
+      "value": -0.02443950277055172,
       "bound": 1e-12,
       "pass": true
     },
@@ -703,13 +703,13 @@
     },
     {
       "check": "S3 sir_fitted_block_covariance: the analytic direction is an eigenvector of the unregularized metric (|A u - (u'Au) u| / |A|)",
-      "value": 1.215729960939272e-16,
+      "value": 1.2033452920447958e-16,
       "bound": 1e-06,
       "pass": true
     },
     {
       "check": "S3 sir_fitted_block_covariance: the metric is negative along the analytic direction",
-      "value": -270.2098358542164,
+      "value": -270.2098358542171,
       "bound": "< 0",
       "pass": true
     },
@@ -721,7 +721,7 @@
     },
     {
       "check": "S3 sir_full_observed_geometry: eigenvalues agree with numpy.linalg.eigh",
-      "value": 1.1239597694656827e-16,
+      "value": 3.371879308397047e-16,
       "bound": 1e-09,
       "pass": true
     },
@@ -743,7 +743,7 @@
     },
     {
       "check": "S3 sir_full_observed_geometry: the previous ridge of the schedule leaves the metric not positive definite (ridge 0.1)",
-      "value": -0.024305394441937092,
+      "value": -0.024305394441936995,
       "bound": 1e-12,
       "pass": true
     },
@@ -755,13 +755,13 @@
     },
     {
       "check": "S3 sir_full_observed_geometry: the analytic direction is an eigenvector of the unregularized metric (|A u - (u'Au) u| / |A|)",
-      "value": 1.2274916033456927e-16,
+      "value": 1.1988153167750981e-16,
       "bound": 1e-06,
       "pass": true
     },
     {
       "check": "S3 sir_full_observed_geometry: the metric is negative along the analytic direction",
-      "value": -270.2098358542164,
+      "value": -270.2098358542171,
       "bound": "< 0",
       "pass": true
     }
@@ -772,120 +772,120 @@
         {
           "ridge": 1e-08,
           "factors": true,
-          "weakest_variance": 0.02182119585908441,
+          "weakest_variance": 0.021821195859084423,
           "identified_variances": [
-            0.02182119585908441,
-            0.01115984752978266,
-            0.01039520217789756,
-            0.007999231488456689,
-            0.0014461440012232057,
-            0.00023662672410911965,
-            2.5528236577541686e-05,
+            0.021821195859084423,
+            0.011159847529782654,
+            0.010395202177897555,
+            0.007999231488456859,
+            0.0014461440012231183,
+            0.00023662672410911954,
+            2.552823657754171e-05,
             1.1870525446358681e-05
           ]
         },
         {
           "ridge": 1e-07,
           "factors": true,
-          "weakest_variance": 0.021821193810781948,
+          "weakest_variance": 0.02182119381078196,
           "identified_variances": [
-            0.021821193810781948,
-            0.011159846525419214,
-            0.010395201261462244,
-            0.00799923069178342,
-            0.001446143873578461,
-            0.00023662661499235008,
-            2.55282337245063e-05,
-            1.1870524719129099e-05
+            0.02182119381078196,
+            0.011159846525419211,
+            0.010395201261462239,
+            0.007999230691783593,
+            0.0014461438735783737,
+            0.00023662661499234994,
+            2.5528233724506322e-05,
+            1.1870524719129102e-05
           ]
         },
         {
           "ridge": 1e-06,
           "factors": true,
-          "weakest_variance": 0.021821173327778665,
+          "weakest_variance": 0.021821173327778682,
           "identified_variances": [
-            0.021821173327778665,
-            0.011159836481794706,
+            0.021821173327778682,
+            0.0111598364817947,
             0.010395192097118066,
-            0.00799922272505978,
-            0.0014461425971323113,
-            0.00023662552383047717,
-            2.5528205194218235e-05,
-            1.1870517446839088e-05
+            0.00799922272505995,
+            0.001446142597132224,
+            0.00023662552383047711,
+            2.552820519421825e-05,
+            1.187051744683909e-05
           ]
         },
         {
           "ridge": 1e-05,
           "factors": true,
-          "weakest_variance": 0.021820968499880997,
+          "weakest_variance": 0.021820968499881018,
           "identified_variances": [
-            0.021820968499880997,
-            0.01115973604654394,
-            0.0103951004545746,
-            0.007999143058725778,
-            0.0014461298328001032,
-            0.00023661461279395174,
-            2.552791989791718e-05,
+            0.021820968499881018,
+            0.011159736046543935,
+            0.010395100454574598,
+            0.007999143058725948,
+            0.0014461298328000162,
+            0.00023661461279395152,
+            2.5527919897917183e-05,
             1.1870444724517584e-05
           ]
         },
         {
           "ridge": 0.0001,
           "factors": true,
-          "weakest_variance": 0.02181892043439058,
+          "weakest_variance": 0.02181892043439059,
           "identified_variances": [
-            0.02181892043439058,
-            0.011158731793457728,
-            0.010394184118959758,
-            0.007998346485617628,
-            0.0014460022024059317,
-            0.00023650556061740913,
-            2.5525067592594252e-05,
-            1.1869717559154752e-05
+            0.02181892043439059,
+            0.011158731793457725,
+            0.010394184118959747,
+            0.007998346485617798,
+            0.0014460022024058443,
+            0.00023650556061740908,
+            2.5525067592594262e-05,
+            1.186971755915476e-05
           ]
         },
         {
           "ridge": 0.001,
           "factors": true,
-          "weakest_variance": 0.021798461105483627,
+          "weakest_variance": 0.021798461105483648,
           "identified_variances": [
-            0.021798461105483627,
-            0.011148699194818642,
-            0.01038502973582144,
-            0.007990389767141264,
-            0.0014447271898780248,
-            0.00023542082630853206,
-            2.5496610038410345e-05,
-            1.1862451684165975e-05
+            0.021798461105483648,
+            0.011148699194818637,
+            0.010385029735821434,
+            0.007990389767141432,
+            0.0014447271898779376,
+            0.00023542082630853203,
+            2.5496610038410372e-05,
+            1.1862451684165977e-05
           ]
         },
         {
           "ridge": 0.01,
           "factors": true,
-          "weakest_variance": 0.02159597802906589,
+          "weakest_variance": 0.02159597802906591,
           "identified_variances": [
-            0.02159597802906589,
-            0.011049356606374358,
-            0.010294374321415462,
-            0.007911713387595193,
-            0.0014321048442216882,
-            0.0002251224351174397,
-            2.5218327761304962e-05,
-            1.1790364352856604e-05
+            0.02159597802906591,
+            0.011049356606374353,
+            0.010294374321415457,
+            0.007911713387595366,
+            0.0014321048442216015,
+            0.0002251224351174395,
+            2.5218327761304976e-05,
+            1.1790364352856605e-05
           ]
         }
       ],
-      "unregularized_weakest_variance": 0.0218211960866736,
-      "weakest_eigenvalue": 45.827002150936565,
-      "weakest_lift": 47.796327051852565,
+      "unregularized_weakest_variance": 0.02182119608667361,
+      "weakest_eigenvalue": 45.82700215093654,
+      "weakest_lift": 47.796327051852714,
       "identified_sensitivity": [
-        1.0429730248212572,
-        0.9999773671615423,
-        0.979549551392414,
-        1.106597079276802,
-        0.98072880791455,
-        5.123720541147592,
-        1.2417779354144693,
+        1.0429730248212608,
+        0.999977367161542,
+        0.9795495513924128,
+        1.1065970792767836,
+        0.9807288079145547,
+        5.123720541147591,
+        1.2417779354144702,
         0.6807052777955755
       ]
     },
@@ -894,121 +894,121 @@
         {
           "ridge": 1e-08,
           "factors": true,
-          "weakest_variance": 0.021865147365292468,
+          "weakest_variance": 0.021865147365292135,
           "identified_variances": [
-            0.021865147365292468,
-            0.011153379299700245,
-            0.010409964352573296,
-            0.007639940105697413,
-            0.0020491407072671824,
-            0.0014096577979613454,
-            0.0007536940121216879,
-            0.0001851315260025357
+            0.021865147365292135,
+            0.011153379299700244,
+            0.010409964352572949,
+            0.007639940105697407,
+            0.0020491407072671403,
+            0.0014096577979613445,
+            0.0007536940121216882,
+            0.00018513152600253577
           ]
         },
         {
           "ridge": 1e-07,
           "factors": true,
-          "weakest_variance": 0.02186514531277965,
+          "weakest_variance": 0.021865145312779326,
           "identified_variances": [
-            0.02186514531277965,
-            0.011153378295282585,
-            0.010409963434137286,
-            0.007639939356205057,
-            0.002049140508705591,
-            0.0014096576725422696,
-            0.0007536939362106104,
+            0.021865145312779326,
+            0.011153378295282582,
+            0.010409963434136936,
+            0.007639939356205048,
+            0.0020491405087055487,
+            0.0014096576725422683,
+            0.0007536939362106103,
             0.00018513150995526665
           ]
         },
         {
           "ridge": 1e-06,
           "factors": true,
-          "weakest_variance": 0.02186512478767291,
+          "weakest_variance": 0.021865124787672573,
           "identified_variances": [
-            0.02186512478767291,
-            0.011153368251115929,
-            0.010409954249786168,
-            0.007639931861289824,
-            0.002049138523091851,
-            0.0014096564183527836,
-            0.0007536931771007293,
-            0.00018513134948273835
+            0.021865124787672573,
+            0.011153368251115925,
+            0.01040995424978582,
+            0.007639931861289813,
+            0.002049138523091809,
+            0.0014096564183527828,
+            0.0007536931771007292,
+            0.0001851313494827384
           ]
         },
         {
           "ridge": 1e-05,
           "factors": true,
-          "weakest_variance": 0.021864919538745732,
+          "weakest_variance": 0.021864919538745396,
           "identified_variances": [
-            0.021864919538745732,
-            0.011153267810444664,
-            0.010409862407175787,
-            0.007639856912972557,
-            0.0020491186671719734,
-            0.001409643876585259,
-            0.0007536855860915834,
-            0.00018512974477368274
+            0.021864919538745396,
+            0.011153267810444662,
+            0.010409862407175438,
+            0.0076398569129725495,
+            0.002049118667171932,
+            0.0014096438765852583,
+            0.0007536855860915832,
+            0.00018512974477368283
           ]
         },
         {
           "ridge": 0.0001,
           "factors": true,
-          "weakest_variance": 0.021862867263477147,
+          "weakest_variance": 0.02186286726347681,
           "identified_variances": [
-            0.021862867263477147,
+            0.02186286726347681,
             0.011152263503252205,
-            0.010408944071138817,
-            0.007639107513297293,
-            0.0020489201297232205,
-            0.0014095184716422806,
-            0.0007536096849653342,
-            0.00018511369930572532
+            0.010408944071138465,
+            0.007639107513297286,
+            0.002048920129723178,
+            0.0014095184716422795,
+            0.000753609684965334,
+            0.0001851136993057254
           ]
         },
         {
           "ridge": 0.001,
           "factors": true,
-          "weakest_variance": 0.021842365888414417,
+          "weakest_variance": 0.021842365888414088,
           "identified_variances": [
-            0.021842365888414417,
+            0.021842365888414088,
             0.011142230373400234,
-            0.010399769708452957,
-            0.007631621856640271,
-            0.002046936927766097,
-            0.001408265694085801,
-            0.0007528515691011364,
-            0.00018495340670988047
+            0.010399769708452605,
+            0.00763162185664026,
+            0.0020469369277660546,
+            0.0014082656940858002,
+            0.000752851569101136,
+            0.00018495340670988055
           ]
         },
         {
           "ridge": 0.01,
           "factors": true,
-          "weakest_variance": 0.021639467442459325,
+          "weakest_variance": 0.021639467442458996,
           "identified_variances": [
-            0.021639467442459325,
-            0.011042883435418293,
-            0.01030891693841694,
-            0.007557589769539122,
-            0.002027319718071026,
-            0.0013958637671315068,
-            0.0007453588420217674,
-            0.00018336651509498245
+            0.021639467442458996,
+            0.011042883435418288,
+            0.010308916938416592,
+            0.0075575897695391156,
+            0.002027319718070984,
+            0.001395863767131506,
+            0.0007453588420217673,
+            0.00018336651509498247
           ]
         }
       ],
-      "unregularized_weakest_variance": 0.021865147593349475,
-      "weakest_eigenvalue": 45.73488451110028,
-      "weakest_lift": 47.70222007038898,
+      "unregularized_weakest_variance": 0.021865147593349142,
+      "weakest_eigenvalue": 45.734884511100965,
+      "weakest_lift": 47.70222007039006,
       "identified_sensitivity": [
-        1.043016082369492,
-        1.0006112990660343,
-        0.9802959209265982,
-        1.0900208243129574,
-        1.0766660108347788,
+        1.0430160823695003,
+        1.0006112990660327,
+        0.9802959209265943,
+        1.090020824312958,
+        1.0766660108347852,
         0.9885700158869696,
-        1.119096751750059,
-        0.963115314438326
+        1.1190967517500567,
+        0.9631153144383253
       ]
     },
     "S1 geometry_expected_block_product_information": {
@@ -1016,121 +1016,121 @@
         {
           "ridge": 1e-08,
           "factors": true,
-          "weakest_variance": 6162.230464619499,
+          "weakest_variance": 5157.493024448349,
           "identified_variances": [
-            0.021821196192268712,
-            0.011159847936199823,
-            0.010395202613791692,
-            0.007999231498741731,
-            0.0014461440021642112,
-            0.00023296182407747475,
-            2.15702055251736e-05,
-            1.296879339178222e-05
+            0.021821195853908626,
+            0.011159847575068388,
+            0.010395202171957666,
+            0.00799923137094224,
+            0.0014461440107436543,
+            0.00023158176158461516,
+            2.074546617563669e-05,
+            1.2957462962029835e-05
           ]
         },
         {
           "ridge": 1e-07,
           "factors": true,
-          "weakest_variance": 616.2231030833278,
+          "weakest_variance": 515.7493306000231,
           "identified_variances": [
-            0.021821194143966403,
-            0.011159846931836344,
-            0.010395201697356296,
-            0.007999230702068464,
-            0.001446143874519467,
-            0.00023296174194286528,
-            2.1570204473491082e-05,
-            1.2968792593563073e-05
+            0.021821193805606185,
+            0.011159846570704937,
+            0.010395201255522348,
+            0.007999230574268984,
+            0.0014461438830989095,
+            0.00023158168000172785,
+            2.0745465228756986e-05,
+            1.2957462226144338e-05
           ]
         },
         {
           "ridge": 1e-06,
           "factors": true,
-          "weakest_variance": 61.6223573976616,
+          "weakest_variance": 51.57496565611636,
           "identified_variances": [
-            0.021821173660964626,
-            0.011159836888211469,
-            0.010395192533011329,
-            0.007999222735344813,
-            0.0014461425980733158,
-            0.0002329609207190336,
-            2.157019468699128e-05,
-            1.296878482017793e-05
+            0.021821173322603027,
+            0.011159836527080389,
+            0.010395192091178148,
+            0.00799922260754544,
+            0.0014461426066527522,
+            0.00023158086411979092,
+            2.0745455772725434e-05,
+            1.2957454453063585e-05
           ]
         },
         {
           "ridge": 1e-05,
           "factors": true,
-          "weakest_variance": 6.162282807122448,
+          "weakest_variance": 5.157529165920608,
           "identified_variances": [
-            0.021820968833082002,
-            0.011159736452957068,
-            0.010395100890459927,
-            0.007999143069010733,
-            0.0014461298337410987,
-            0.0002329527088059358,
-            2.1570096730512325e-05,
-            1.2968707057026533e-05
+            0.02182096849470667,
+            0.011159736091829216,
+            0.010395100448634443,
+            0.007999142941212406,
+            0.001446129842320472,
+            0.0002315727056188742,
+            2.074536121059067e-05,
+            1.2957376710626785e-05
           ]
         },
         {
           "ridge": 0.0001,
           "factors": true,
-          "weakest_variance": 0.6162753355887607,
+          "weakest_variance": 0.5157855087852221,
           "identified_variances": [
-            0.021818920767741886,
-            0.011158732199834497,
-            0.010394184554765774,
-            0.007998346495901799,
-            0.0014460022033468344,
-            0.0002328706220084573,
-            2.156911723678412e-05,
-            1.2967929501503096e-05
+            0.0218189204292293,
+            0.011158731838738948,
+            0.010394184113017254,
+            0.00799834636811393,
+            0.0014460022119255796,
+            0.0002314911527270264,
+            2.0744415661452875e-05,
+            1.2956599360048974e-05
           ]
         },
         {
           "ridge": 0.001,
           "factors": true,
-          "weakest_variance": 0.06167446838911148,
+          "weakest_variance": 0.051611060828081506,
           "identified_variances": [
-            0.021798461440334142,
-            0.011148699600832182,
-            0.010385030170835337,
-            0.007990389777417587,
-            0.0014447271908180042,
-            0.00023205297405293337,
-            2.1559328529893585e-05,
-            1.2960161060405292e-05
+            0.02179846110045255,
+            0.011148699240059323,
+            0.010385029729855479,
+            0.007990389649734246,
+            0.0014447271993904736,
+            0.00023067882272135133,
+            2.0734966411092155e-05,
+            1.2948832918078603e-05
           ]
         },
         {
           "ridge": 0.01,
           "factors": true,
-          "weakest_variance": 0.006213223831646263,
+          "weakest_variance": 0.005192822579824331,
           "identified_variances": [
-            0.021595978378533266,
-            0.011049357008791082,
-            0.01029437474860483,
-            0.007911713397793618,
-            0.0014321048451525172,
-            0.0002241861653419662,
-            2.1462055799300695e-05,
-            1.2883174776324224e-05
+            0.021595978025308302,
+            0.011049356651213612,
+            0.01029437431521865,
+            0.007911713271146823,
+            0.0014321048536628548,
+            0.0002228631637037181,
+            2.0641088804223345e-05,
+            1.2871861924061322e-05
           ]
         }
       ],
       "unregularized_weakest_variance": null,
-      "weakest_eigenvalue": 2.4691073690422544e-11,
-      "weakest_lift": 16227.890181856585,
+      "weakest_eigenvalue": -1.8505500506416236e-12,
+      "weakest_lift": 19389.2655026041,
       "identified_sensitivity": [
-        1.0429729323415684,
-        0.999977366948499,
-        0.9795495951006987,
-        1.106597078944541,
-        0.980728807986856,
-        4.393739414705226,
-        0.85455838389442,
-        0.688061963236302
+        1.042973018421843,
+        0.9999773671443369,
+        0.9795495544637438,
+        1.10659708209137,
+        0.9807288069957414,
+        4.300912704502321,
+        0.8003240339315587,
+        0.6887877573671615
       ]
     },
     "S1 geometry_full_observed_laplace_hessian": {
@@ -1138,129 +1138,129 @@
         {
           "ridge": 1e-08,
           "factors": true,
-          "weakest_variance": 239866.113648589,
+          "weakest_variance": 47919.58827155559,
           "identified_variances": [
-            239866.113648589,
-            0.021865147682627886,
-            0.01115337190771309,
-            0.010409968549730399,
-            0.007639913477234567,
-            0.0018147995690102818,
-            0.0014096541448232905,
-            0.000693939092888586,
-            0.000184614211240425
+            47919.58827155559,
+            0.02186514580630981,
+            0.011153375257012897,
+            0.010409966982743801,
+            0.007639908629554839,
+            0.0017721543619610353,
+            0.001409653002275924,
+            0.0006793265776225588,
+            0.00018447806377238206
           ]
         },
         {
           "ridge": 1e-07,
           "factors": true,
-          "weakest_variance": 29108.379637276055,
+          "weakest_variance": 17564.163505975706,
           "identified_variances": [
-            29108.379637276055,
-            0.021865145630161426,
-            0.011153370903307374,
-            0.010409967631294797,
-            0.007639912727920696,
-            0.0018147994390116196,
-            0.0014096540194543405,
-            0.0006939390442790704,
-            0.00018461419534151056
+            17564.163505975706,
+            0.021865143753838936,
+            0.011153374252606176,
+            0.010409966064308232,
+            0.007639907880220572,
+            0.0017721542277791503,
+            0.0014096528769001978,
+            0.000679326529151878,
+            0.00018447804791814102
           ]
         },
         {
           "ridge": 1e-06,
           "factors": true,
-          "weakest_variance": 2974.3488109467385,
+          "weakest_variance": 2394.6808174565076,
           "identified_variances": [
-            2974.3488109467385,
-            0.02186512510551917,
-            0.011153360859260228,
-            0.01040995844694777,
-            0.007639905234796335,
-            0.0018147980921131295,
-            0.0014096527658067513,
-            0.0006939385825815513,
-            0.00018461403674431684
+            2394.6808174565076,
+            0.021865123229194167,
+            0.011153364208557018,
+            0.010409956879963284,
+            0.007639900387104194,
+            0.0017721529023105554,
+            0.0014096516232502262,
+            0.0006793260781691454,
+            0.0001844778897020863
           ]
         },
         {
           "ridge": 1e-05,
           "factors": true,
-          "weakest_variance": 298.08601345744324,
+          "weakest_variance": 248.4987819103646,
           "identified_variances": [
-            298.08601345744324,
-            0.021864919861236738,
-            0.011153260419784053,
-            0.010409866604378284,
-            0.007639830304387646,
-            0.0018147846246833355,
-            0.001409640229454064,
-            0.0006939339642189538,
-            0.0001846124507033884
+            248.4987819103646,
+            0.021864917984908597,
+            0.011153263769064935,
+            0.010409865037415427,
+            0.007639825456887296,
+            0.0017721396529417632,
+            0.0014096390869332803,
+            0.0006793215845988834,
+            0.00018447630749230607
           ]
         },
         {
           "ridge": 0.0001,
           "factors": true,
-          "weakest_variance": 29.815876200733808,
+          "weakest_variance": 24.94446651749596,
           "identified_variances": [
-            29.815876200733808,
-            0.02186286763239348,
-            0.011152256124537024,
-            0.010408948268749857,
-            0.007639081083706643,
-            0.0018146499611938487,
-            0.0014095148786369273,
-            0.0006938877840547432,
-            0.00018459659190061788
+            24.94446651749596,
+            0.02186286575603701,
+            0.011152259473659389,
+            0.010408946702003404,
+            0.0076390762381398645,
+            0.001772007171170472,
+            0.001409513736481837,
+            0.0006792766551629324,
+            0.0001844604870281776
           ]
         },
         {
           "ridge": 0.001,
           "factors": true,
-          "weakest_variance": 2.9824078059441943,
+          "weakest_variance": 2.495917533031734,
           "identified_variances": [
-            2.9824078059441943,
-            0.021842366719369784,
-            0.011142223113594205,
-            0.010399773910104751,
-            0.007631597207867655,
-            0.0018133044574931844,
-            0.0014082626400407962,
-            0.0006934263748314724,
-            0.00018443816594505838
+            2.495917533031734,
+            0.021842364842733858,
+            0.011142226461131539,
+            0.010399772345519984,
+            0.007631592381599064,
+            0.0017706834723842627,
+            0.0014082615015309512,
+            0.0006788277412644452,
+            0.00018430244391157954
           ]
         },
         {
           "ridge": 0.01,
           "factors": true,
-          "weakest_variance": 0.29899180408490095,
+          "weakest_variance": 0.250124282107286,
           "identified_variances": [
-            0.29899180408490095,
-            0.02163947267892025,
-            0.011042877311819924,
-            0.010308921176169546,
-            0.007557582045789335,
-            0.0017999615614409047,
-            0.001395865879232357,
-            0.0006888511457954681,
-            0.00018286993997778005
+            0.250124282107286,
+            0.021639470799828954,
+            0.011042880643511305,
+            0.010308919632960885,
+            0.00755757740864011,
+            0.001757557402935835,
+            0.0013958647759559312,
+            0.0006743762619066794,
+            0.00018273799230657736
           ]
         }
       ],
       "unregularized_weakest_variance": null,
-      "weakest_eigenvalue": 8.150617062882256e-07,
-      "weakest_lift": 335.3930782126186,
+      "weakest_eigenvalue": 1.6860979782245585e-05,
+      "weakest_lift": 400.73130128979034,
       "identified_sensitivity": [
-        411494093.7907534,
-        1.0430037161549133,
-        1.0006044786592723,
-        0.9802959258482694,
-        1.0899179125882812,
-        0.8625987698508384,
-        0.9885292330449957,
-        0.9804452260013119,
-        0.9565671913231077
+        23766786.181177665,
+        1.0430020664827313,
+        1.0006034830861243,
+        0.9802958274506262,
+        1.0899013096853412,
+        0.8479883393551048,
+        0.9885168001242557,
+        0.9497969525942032,
+        0.9548395125328071
       ]
     },
     "S3 geometry_expected_block_product_information": {
@@ -1268,97 +1268,97 @@
         {
           "ridge": 1e-08,
           "factors": true,
-          "weakest_variance": 21539.634148652232,
+          "weakest_variance": 21539.63420196854,
           "identified_variances": [
-            0.01747767725627583,
+            0.017477677256270186,
             0.014524856331215417,
-            0.0013707693562262126,
-            0.0005216212854556003,
-            6.085807695284017e-05
+            0.0013707693562262386,
+            0.0005216212850112552,
+            6.08580764876636e-05
           ]
         },
         {
           "ridge": 1e-07,
           "factors": true,
-          "weakest_variance": 2153.9634214270473,
+          "weakest_variance": 2153.9634219602112,
           "identified_variances": [
-            0.017477674316324198,
+            0.017477674316318557,
             0.014524855023978477,
-            0.0013707692412654672,
-            0.0005216211168760959,
-            6.085807449687428e-05
+            0.0013707692412654935,
+            0.0005216211168791215,
+            6.085807449382499e-05
           ]
         },
         {
           "ridge": 1e-06,
           "factors": true,
-          "weakest_variance": 215.3963424116506,
+          "weakest_variance": 215.39634241698226,
           "identified_variances": [
-            0.01747764491686757,
+            0.017477644916861924,
             0.014524841951622028,
-            0.001370768091659489,
-            0.0005216194304502385,
-            6.08580517884399e-05
+            0.0013707680916595151,
+            0.0005216194304574507,
+            6.085805179543633e-05
           ]
         },
         {
           "ridge": 1e-05,
           "factors": true,
-          "weakest_variance": 21.539634240791848,
+          "weakest_variance": 21.53963424084517,
           "identified_variances": [
-            0.01747735092827236,
+            0.017477350928266716,
             0.014524711229351684,
-            0.0013707565957474302,
-            0.0005216025666446777,
-            6.085782448337165e-05
+            0.0013707565957474562,
+            0.0005216025666446766,
+            6.085782448381944e-05
           ]
         },
         {
           "ridge": 0.0001,
           "factors": true,
-          "weakest_variance": 2.1539634240981504,
+          "weakest_variance": 2.1539634240986842,
           "identified_variances": [
-            0.017474411639302224,
+            0.017474411639296587,
             0.014523404136050374,
-            0.0013706416513967212,
-            0.0005214339892092554,
-            6.085555157010509e-05
+            0.0013706416513967472,
+            0.0005214339892091451,
+            6.085555156999264e-05
           ]
         },
         {
           "ridge": 0.001,
           "factors": true,
-          "weakest_variance": 0.21539634240966155,
+          "weakest_variance": 0.21539634240968014,
           "identified_variances": [
-            0.017445078321734645,
+            0.017445078321729018,
             0.014510346130333645,
-            0.0013694936823416854,
-            0.0005197542601779114,
-            6.0832840137353054e-05
+            0.001369493682341711,
+            0.0005197542601779108,
+            6.083284013735319e-05
           ]
         },
         {
           "ridge": 0.01,
           "factors": true,
-          "weakest_variance": 0.02153963424096808,
+          "weakest_variance": 0.021539634240968136,
           "identified_variances": [
-            0.017157578940537214,
+            0.017157578940531732,
             0.014381046016300969,
-            0.0013581589507092873,
-            0.0005035402919643041,
-            6.0607456580703866e-05
+            0.0013581589507093126,
+            0.0005035402919643038,
+            6.0607456580704584e-05
           ]
         }
       ],
       "unregularized_weakest_variance": null,
-      "weakest_eigenvalue": 5.39651678308251e-13,
-      "weakest_lift": 4642.604367431701,
+      "weakest_eigenvalue": 2.3983201391225696e-12,
+      "weakest_lift": 4642.604367431705,
       "identified_sensitivity": [
-        1.8690204396227788,
+        1.8690204396224233,
         1.0,
-        0.9318429697528895,
-        3.5923220138386345,
-        0.4150112346662733
+        0.9318429697528936,
+        3.5923220138386296,
+        0.41501123466627365
       ]
     },
     "S3 geometry_full_observed_laplace_hessian": {
@@ -1393,14 +1393,14 @@
         }
       ],
       "unregularized_weakest_variance": null,
-      "weakest_eigenvalue": -270.2098358542167,
-      "weakest_lift": 1679.1309931969079,
+      "weakest_eigenvalue": -270.2098358542171,
+      "weakest_lift": 1679.1309931969076,
       "identified_sensitivity": [
-        2.3753497861475483,
-        1.0086091391007226,
-        0.9353866777962249,
-        1.4579598457456495,
-        0.40239104194794756
+        2.3753497861475474,
+        1.0086091391007224,
+        0.9353866777962244,
+        1.4579598457456482,
+        0.4023910419479474
       ]
     }
   },

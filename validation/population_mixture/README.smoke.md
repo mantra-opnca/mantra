@@ -16,10 +16,10 @@
 
 | Fit | Converged | Ended on | Iterations | Rejected steps | Objective | Final gradient norm | Smallest Omega eigenvalue |
 |---|---|---|---:|---:|---:|---:|---:|
-| Rtr, two-class | yes | gradient tolerance | 15 of 60 | 2 | -60.888 | 5.5e-06 | 3.6e-12 |
+| Rtr, two-class | yes | gradient tolerance | 26 of 60 | 7 | -60.888 | 8.4e-06 | 2.7e-13 |
 | Lbfgs, two-class | no | iteration budget | 60 of 60 | 0 | -60.659 | 6.9e+00 | 2.0e-04 |
 | Rtr, fitted weights | yes | gradient tolerance | 21 of 60 | 3 | -73.287 | 4.2e-06 | 4.1e-12 |
-| Rtr, naive single-class control | yes | gradient tolerance | 23 of 60 | 3 | -44.538 | 1.3e-06 | 5.6e-10 |
+| Rtr, naive single-class control | yes | gradient tolerance | 23 of 60 | 3 | -44.538 | 1.3e-06 | 1.2e-10 |
 
 Declared in the script before the run, for the control: it converges on the default `Rtr`; its `CL` is within `0.1` of the classes' geometric mean `4.00` (its start, `5.0`, is not); its `ETA_CL` variance is within `10%` of `(ln 2)^2 = 0.480`; the two-class `Rtr` fit's objective is more than `1` below the control's; and the control's result reports its nearly singular Omega.
 

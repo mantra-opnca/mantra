@@ -20,9 +20,9 @@
 | S0 | SIR from the expected-product geometry | **unqualified** | `positive_definite` | 0 | `sir_proposal_under_dispersed` | — | 0 / 400 candidates |
 | S1 | geometry, full observed Laplace Hessian | **regularized** | `regularized_rank_deficient` | 1.00e-06 | `fit_boundary_diagnostics`, `metric_regularized_rank_deficient`, `d_ofv_cdf_above_chi_square` | — | 0 / 64 draws |
 | S1 | geometry, expected block-product information | **regularized** | `regularized_rank_deficient` | 1.00e-06 | `fit_boundary_diagnostics`, `metric_regularized_rank_deficient`, `d_ofv_cdf_above_chi_square` | — | 0 / 64 draws |
-| S1 | SIR from the fitted block covariance | **regularized** | `regularized_rank_deficient` | 1.00e-06 | `fit_boundary_diagnostics`, `metric_regularized_rank_deficient` | — | 388 / 400 candidates |
-| S1 | SIR from the full observed geometry | **regularized** | `regularized_rank_deficient` | 1.00e-06 | `fit_boundary_diagnostics`, `metric_regularized_rank_deficient` | — | 388 / 400 candidates |
-| S1 | SIR from the expected-product geometry | **regularized** | `regularized_rank_deficient` | 1.00e-06 | `fit_boundary_diagnostics`, `metric_regularized_rank_deficient`, `sir_proposal_under_dispersed` | — | 314 / 400 candidates |
+| S1 | SIR from the fitted block covariance | **regularized** | `regularized_rank_deficient` | 1.00e-06 | `fit_boundary_diagnostics`, `metric_regularized_rank_deficient` | — | 385 / 400 candidates |
+| S1 | SIR from the full observed geometry | **regularized** | `regularized_rank_deficient` | 1.00e-06 | `fit_boundary_diagnostics`, `metric_regularized_rank_deficient` | — | 385 / 400 candidates |
+| S1 | SIR from the expected-product geometry | **regularized** | `regularized_rank_deficient` | 1.00e-06 | `fit_boundary_diagnostics`, `metric_regularized_rank_deficient`, `sir_proposal_under_dispersed` | — | 310 / 400 candidates |
 | S3 | geometry, full observed Laplace Hessian | **regularized** | `regularized_indefinite` | 1 | `fit_boundary_diagnostics`, `metric_regularized_indefinite`, `d_ofv_below_fitted_objective` | — | 0 / 64 draws |
 | S3 | geometry, expected block-product information | **regularized** | `regularized_rank_deficient` | 1.00e-06 | `fit_boundary_diagnostics`, `metric_regularized_rank_deficient`, `d_ofv_cdf_above_chi_square`, `d_ofv_below_fitted_objective` | — | 0 / 64 draws |
 | S3 | SIR from the fitted block covariance | **regularized** | `regularized_indefinite` | 1 | `fit_boundary_diagnostics`, `metric_regularized_indefinite`, `d_ofv_below_fitted_objective`, `sir_proposal_under_dispersed` | — | 0 / 400 candidates |
@@ -36,11 +36,11 @@
 | S0 | full observed Laplace Hessian | 45.73 | 45.73 | 5402 | 5.40e-07 | 8 / 0 / 0 | 118 | yes | +0.990 `omega_log_cholesky_1_0`, +0.139 `omega_log_cholesky_0_0` |
 | S0 | expected block-product information | 45.83 | — | 8.424e+04 | 8.42e-06 | 8 / 0 / 0 | 1.84e+03 | yes | +0.990 `omega_log_cholesky_1_0`, +0.141 `omega_log_cholesky_0_0` |
 | S0 | block-decoupled full observed Laplace Hessian (dense fixed-effect block, diagonal elsewhere) | 46.74 | 46.74 | 5401 | 5.40e-07 | 8 / 0 / 0 | 116 | yes | +1.000 `omega_log_cholesky_1_0` |
-| S1 | full observed Laplace Hessian | 8.151e-07 | 3.156e-13 | 5417 | 5.42e-07 | 8 / 0 / 1 | 6.65e+09 | yes | +0.902 `logit_F`, +0.306 `log_CL`, +0.306 `log_V` |
-| S1 | expected block-product information | 1.178e-13 | — | 7.711e+04 | 7.71e-06 | 8 / 0 / 1 | — | no | +0.902 `logit_F`, +0.306 `log_V`, +0.306 `log_CL` |
-| S1 | block-decoupled full observed Laplace Hessian (dense fixed-effect block, diagonal elsewhere) | 8.151e-07 | 3.142e-13 | 5416 | 5.42e-07 | 8 / 0 / 1 | 6.64e+09 | yes | +0.902 `logit_F`, +0.306 `log_CL`, +0.306 `log_V` |
+| S1 | full observed Laplace Hessian | 1.686e-05 | -8.058e-14 | 5421 | 5.42e-07 | 8 / 0 / 1 | 3.21e+08 | yes | +0.881 `logit_F`, +0.334 `log_CL`, +0.334 `log_V` |
+| S1 | expected block-product information | -8.367e-14 | — | 7.718e+04 | 7.72e-06 | 8 / 0 / 1 | — | no | +0.881 `logit_F`, +0.334 `log_CL`, +0.334 `log_V` |
+| S1 | block-decoupled full observed Laplace Hessian (dense fixed-effect block, diagonal elsewhere) | 1.686e-05 | -7.158e-14 | 5420 | 5.42e-07 | 8 / 0 / 1 | 3.21e+08 | yes | +0.881 `logit_F`, +0.334 `log_CL`, +0.334 `log_V` |
 | S3 | full observed Laplace Hessian | -270.2 | -270.2 | 4046 | 4.05e-07 | 5 / 1 / 0 | — | no | +0.707 `log_KA`, -0.707 `log_KE` |
-| S3 | expected block-product information | 2.829e-13 | — | 1.643e+04 | 1.64e-06 | 5 / 0 / 1 | — | no | +0.707 `log_KA`, -0.707 `log_KE` |
+| S3 | expected block-product information | 2.327e-13 | — | 1.643e+04 | 1.64e-06 | 5 / 0 / 1 | — | no | +0.707 `log_KA`, -0.707 `log_KE` |
 | S3 | block-decoupled full observed Laplace Hessian (dense fixed-effect block, diagonal elsewhere) | -270.2 | -270.2 | 4022 | 4.02e-07 | 5 / 1 / 0 | — | no | +0.707 `log_KA`, -0.707 `log_KE` |
 <!-- spectra:end -->
 
@@ -49,7 +49,7 @@
 |---|---:|---:|---|
 | S0: objective along the weakest direction has the reported curvature (2 dObj / s^2 at s = +-0.01 vs lambda) | 0.00276 | 0.02 | pass |
 | S1: along the straight weakest line the objective grows as step^4 (order from s = 0.01 to 0.1) | 3.99 | 4.0 | pass |
-| S1: objective is constant along the exact null curve (F, CL, V scaled together; max \|dObj\| up to step 0.3) | 6.04e-14 | 1e-09 | pass |
+| S1: objective is constant along the exact null curve (F, CL, V scaled together; max \|dObj\| up to step 0.3) | 5.68e-14 | 1e-09 | pass |
 | S3: objective along the weakest direction has the reported curvature (2 dObj / s^2 at s = +-0.01 vs lambda) | 3.37e-05 | 0.02 | pass |
 | S3: objective falls on both sides of the fitted point along the negative direction (a saddle) | yes | True | pass |
 <!-- profiles:end -->

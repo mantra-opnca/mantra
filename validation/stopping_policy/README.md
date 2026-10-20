@@ -54,7 +54,7 @@ for anything but the shared trust-region controller (which `fit-occasion`, `fit-
 | rtr | historical (1e-5) | yes | plateau | 8 | -32.9843 | 4.00 | 0 |
 | rtr | 1e-1 | yes | plateau | 6 | -32.9843 | 4.00 | 0 |
 | rtr | none | yes | plateau | 6 | -32.9843 | 4.00 | 0 |
-| rtr | 0 (never) | yes | objective's resolution | 16 | -32.9843 | 4.00 | 4 |
+| rtr | 0 (never) | yes | objective's resolution | 10 | -32.9843 | 4.00 | 2 |
 
 **Trust-region acceptance ratio and radius bounds**
 

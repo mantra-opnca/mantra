@@ -117,15 +117,15 @@ are in [`fixtures/`](fixtures/), reports in [`reports/`](reports/).
 
 | Parameter | Truth | Estimate | SE | z = (est − truth)/SE | Reset-blind control estimate |
 |---|---:|---:|---:|---:|---:|
-| CL | 4 | 4.051 | 0.1979 | +0.26 | 2.652 (-7 SE) |
-| V | 20 | 21.22 | 1.082 | +1.13 | 26.62 (+6 SE) |
-| A0 | 60 | 58.25 | 3.497 | -0.50 | 61.04 (+0 SE) |
-| SIGMA_ADD | 0.05 | 0.05121 | 0.01516 | +0.08 | 0.106 (+4 SE) |
-| SIGMA_PROP | 0.06 | 0.0569 | 0.00596 | -0.52 | 0.2392 (+30 SE) |
+| CL | 4 | 4.051 | 0.1979 | +0.26 | 2.647 (-7 SE) |
+| V | 20 | 21.22 | 1.082 | +1.13 | 26.56 (+6 SE) |
+| A0 | 60 | 58.25 | 3.497 | -0.50 | 60.99 (+0 SE) |
+| SIGMA_ADD | 0.05 | 0.05121 | 0.01516 | +0.08 | 0.134 (+6 SE) |
+| SIGMA_PROP | 0.06 | 0.0569 | 0.00596 | -0.52 | 0.2347 (+29 SE) |
 
 Omega diagonal (truth → estimate): ETA_CL 0.04 → 0.0536, ETA_V 0.04 → 0.0566, ETA_A0 0.06 → 0.0812. Twenty-four subjects identify a covariance only loosely, so the check is a factor of 2, not a calibration claim.
 
-Control: the same model and cohort with the `reset` records removed (the model ignores a reset the data contain) reaches objective 190.9 against -41.6 (232 worse), does not converge within its iteration budget, and inflates `SIGMA_PROP` to 0.239 (truth 0.06) to absorb the misfit, so recovery is a property of honoring the baseline and reset, not of a forgiving model.
+Control: the same model and cohort with the `reset` records removed (the model ignores a reset the data contain) reaches objective 190.7 against -41.6 (232 worse), converges within its iteration budget, and inflates `SIGMA_PROP` to 0.235 (truth 0.06) to absorb the misfit, so recovery is a property of honoring the baseline and reset, not of a forgiving model.
 
 Standard errors are the default delta-method natural-scale SE from `mantra uncertainty` (dense observed Hessian, no draws). This is a single-cohort regression fixture, not an estimator-calibration study.
 <!-- fit-recovery:end -->

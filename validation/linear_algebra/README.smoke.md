@@ -71,7 +71,7 @@ on the biomarkers alone (all values MANTRA's):
 
 Evaluated through the real CLI on the seed-1 cohort, the model with every slope a solve has objective
 `377.1532038436` and the same model with every solve replaced by its numpy value gives
-`377.1532038436` (difference `0.0e+00`). The dense and matrix-free derivative routes also
+`377.1532038436` (difference `1.1e-13`). The dense and matrix-free derivative routes also
 agree on this model's first-iteration objective and gradient (the heavy test below). Cost is real: every
 omega cell read is a derivative coordinate, so a model with seven solves over the block is much slower
 per fit than one with literal slopes.

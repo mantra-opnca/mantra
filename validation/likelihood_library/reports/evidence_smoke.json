@@ -17448,18 +17448,18 @@
     {
       "converged": 2,
       "estimates": [
-        27.113622145086534,
-        24.96642854899978
+        27.113622145085994,
+        24.966428548999446
       ],
       "family": "gamma_mean",
       "fits": 2,
-      "max_final_gradient_norm": 2.06996862087713e-6,
-      "median": 27.113622145086534,
+      "max_final_gradient_norm": 2.069968655055309e-6,
+      "median": 27.113622145085994,
       "observations": 360,
       "optimizer": "Rtr",
       "parameter": "SHAPE",
-      "q25": 24.96642854899978,
-      "q75": 27.113622145086534,
+      "q25": 24.966428548999446,
+      "q75": 27.113622145085994,
       "scenario": "gamma_mean (constant-CV concentrations)",
       "start": 12.0,
       "subjects": 60,
@@ -17468,18 +17468,18 @@
     {
       "converged": 2,
       "estimates": [
-        12.24136263828108,
-        6.329736275169422
+        12.241362630727911,
+        6.329736377659987
       ],
       "family": "student_t",
       "fits": 2,
-      "max_final_gradient_norm": 0.00007241620706052455,
-      "median": 12.24136263828108,
+      "max_final_gradient_norm": 0.00007290649914226934,
+      "median": 12.241362630727911,
       "observations": 360,
       "optimizer": "Rtr",
       "parameter": "NU",
-      "q25": 6.329736275169422,
-      "q75": 12.24136263828108,
+      "q25": 6.329736377659987,
+      "q75": 12.241362630727911,
       "scenario": "student_t (heavy-tailed residuals)",
       "start": 12.0,
       "subjects": 60,
@@ -17488,18 +17488,18 @@
     {
       "converged": 2,
       "estimates": [
-        0.29700971211748955,
-        0.24928960204738881
+        0.29700971210202554,
+        0.24928960242054277
       ],
       "family": "student_t",
       "fits": 2,
-      "max_final_gradient_norm": 0.00007241620706052455,
-      "median": 0.29700971211748955,
+      "max_final_gradient_norm": 0.00007290649914226934,
+      "median": 0.29700971210202554,
       "observations": 360,
       "optimizer": "Rtr",
       "parameter": "SCALE",
-      "q25": 0.24928960204738881,
-      "q75": 0.29700971211748955,
+      "q25": 0.24928960242054277,
+      "q75": 0.29700971210202554,
       "scenario": "student_t (heavy-tailed residuals)",
       "start": 0.6,
       "subjects": 60,
@@ -17508,18 +17508,18 @@
     {
       "converged": 2,
       "estimates": [
-        5.878075411717941,
-        7.2660328123900735
+        5.8780754117179495,
+        7.266032812390043
       ],
       "family": "neg_binomial_2",
       "fits": 2,
-      "max_final_gradient_norm": 4.509947249193434e-6,
-      "median": 7.2660328123900735,
+      "max_final_gradient_norm": 4.509947240111712e-6,
+      "median": 7.266032812390043,
       "observations": 360,
       "optimizer": "Rtr",
       "parameter": "PHI",
-      "q25": 5.878075411717941,
-      "q75": 7.2660328123900735,
+      "q25": 5.8780754117179495,
+      "q75": 7.266032812390043,
       "scenario": "neg_binomial_2 (overdispersed counts)",
       "start": 2.5,
       "subjects": 60,
@@ -17528,18 +17528,18 @@
     {
       "converged": 2,
       "estimates": [
-        46.19418365498409,
-        40.122720168825516
+        46.19418365498542,
+        40.12272016918118
       ],
       "family": "beta_proportion",
       "fits": 2,
-      "max_final_gradient_norm": 0.00007063852697181288,
-      "median": 46.19418365498409,
+      "max_final_gradient_norm": 0.0000706385265202884,
+      "median": 46.19418365498542,
       "observations": 360,
       "optimizer": "Lbfgs",
       "parameter": "KAPPA",
-      "q25": 40.122720168825516,
-      "q75": 46.19418365498409,
+      "q25": 40.12272016918118,
+      "q75": 46.19418365498542,
       "scenario": "beta_proportion (bounded responses)",
       "start": 15.0,
       "subjects": 60,
@@ -17548,18 +17548,18 @@
     {
       "converged": 2,
       "estimates": [
-        0.279684451344917,
-        0.3132297616538599
+        0.2796844513449168,
+        0.3132297616538606
       ],
       "family": "skew_normal",
       "fits": 2,
-      "max_final_gradient_norm": 0.0006412975817871244,
-      "median": 0.3132297616538599,
+      "max_final_gradient_norm": 0.0006412975592609997,
+      "median": 0.3132297616538606,
       "observations": 360,
       "optimizer": "Lbfgs",
       "parameter": "OMEGA_SN",
-      "q25": 0.279684451344917,
-      "q75": 0.3132297616538599,
+      "q25": 0.2796844513449168,
+      "q75": 0.3132297616538606,
       "scenario": "skew_normal (skewed continuous responses)",
       "start": 0.7,
       "subjects": 60,

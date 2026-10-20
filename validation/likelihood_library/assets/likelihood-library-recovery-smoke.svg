@@ -129,7 +129,7 @@ z
      </g>
      <g id="text_2">
       <!-- 1.0 -->
-      <g style="fill: #94a3b8" transform="translate(260.023532 401.300875) scale(0.1 -0.1)">
+      <g style="fill: #94a3b8" transform="translate(260.023533 401.300875) scale(0.1 -0.1)">
        <defs>
         <path id="DejaVuSans-31" d="M 794 531 
 L 1825 531 
@@ -170,7 +170,7 @@ z
     <g id="xtick_4">
      <g id="line2d_4">
       <g>
-       <use xlink:href="#m690d5fe8db" x="475.946701" y="386.702437" style="fill: #94a3b8; stroke: #94a3b8; stroke-width: 0.8"/>
+       <use xlink:href="#m690d5fe8db" x="475.946702" y="386.702437" style="fill: #94a3b8; stroke: #94a3b8; stroke-width: 0.8"/>
       </g>
      </g>
      <g id="text_4">
@@ -1339,7 +1339,7 @@ L 4 4
    <g id="line2d_15">
     <g clip-path="url(#p0cf3d75a24)">
      <use xlink:href="#m176c2943eb" x="569.174659" y="103.958438" style="fill: #38bdf8; fill-opacity: 0.7; stroke: #38bdf8; stroke-opacity: 0.7"/>
-     <use xlink:href="#m176c2943eb" x="323.284573" y="103.958438" style="fill: #38bdf8; fill-opacity: 0.7; stroke: #38bdf8; stroke-opacity: 0.7"/>
+     <use xlink:href="#m176c2943eb" x="323.284577" y="103.958438" style="fill: #38bdf8; fill-opacity: 0.7; stroke: #38bdf8; stroke-opacity: 0.7"/>
     </g>
    </g>
    <g id="line2d_16">
@@ -1413,7 +1413,7 @@ L 4 4
    </g>
    <g id="line2d_29">
     <g clip-path="url(#p0cf3d75a24)">
-     <use xlink:href="#m875828176a" x="545.27057" y="370.070438" style="fill: #fb923c; stroke: #fb923c; stroke-width: 2"/>
+     <use xlink:href="#m875828176a" x="545.270571" y="370.070438" style="fill: #fb923c; stroke: #fb923c; stroke-width: 2"/>
     </g>
    </g>
    <g id="line2d_30">

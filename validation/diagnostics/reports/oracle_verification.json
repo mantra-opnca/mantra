@@ -14,7 +14,7 @@
       "npde_reported": 0,
       "npde_unavailable_reason": "numerical failure: the simulated covariance of a subject's continuous observations is not positive definite to working precision; NPDE needs more replicates than a subject has continuous observations",
       "npde_unavailable_records": 576,
-      "oracle_error_subject_1": "reference_cwres_via_eigendecomposition: V = J Omega J^T + Sigma is not positive definite to working precision (eigenvalues from -1.0575648900989807e-16 to 4.281293758230056e0)",
+      "oracle_error_subject_1": "reference_cwres_via_eigendecomposition: V = J Omega J^T + Sigma is not positive definite to working precision (eigenvalues from -5.980017107443088e-17 to 4.281293758230059e0)",
       "residual_parameters_set_to": 1e-9
     },
     "too_few_npde_replicates": {
@@ -27,37 +27,37 @@
     "twelve_observation_fixture": {
       "cwres_reported": 576,
       "max_abs_cwres_error_of_ridge_control": 7.377272126518619e-10,
-      "max_mahalanobis_abs_diff_vs_oracle": 7.247535904753022e-12,
+      "max_mahalanobis_abs_diff_vs_oracle": 7.258194045789423e-12,
       "npde_reported": 576,
       "observations_per_subject": 12,
       "observed_records": 576,
       "subjects": 48,
       "subjects_detail": [
         {
-          "information_distance": 12.120778648004663,
-          "mahalanobis_abs_diff": 1.438849039914203e-13,
+          "information_distance": 12.12077864800466,
+          "mahalanobis_abs_diff": 1.2434497875801753e-13,
           "mean_leverage": 0.1637226732115434,
           "observations": 12,
-          "production_mahalanobis_norm_sq": 10.502128220398449,
-          "reference_jacobi_mahalanobis_norm_sq": 10.502128220398593,
+          "production_mahalanobis_norm_sq": 10.502128220398426,
+          "reference_jacobi_mahalanobis_norm_sq": 10.50212822039855,
           "subject": "geometry-001"
         },
         {
-          "information_distance": 12.21765170306945,
-          "mahalanobis_abs_diff": 8.757439218243235e-13,
+          "information_distance": 12.217651703069446,
+          "mahalanobis_abs_diff": 8.79296635503124e-13,
           "mean_leverage": 0.16346572343996418,
           "observations": 12,
-          "production_mahalanobis_norm_sq": 9.92232792609969,
-          "reference_jacobi_mahalanobis_norm_sq": 9.922327926100566,
+          "production_mahalanobis_norm_sq": 9.922327926099689,
+          "reference_jacobi_mahalanobis_norm_sq": 9.922327926100568,
           "subject": "geometry-002"
         },
         {
-          "information_distance": 6.037957355156473,
-          "mahalanobis_abs_diff": 4.618527782440651e-14,
+          "information_distance": 6.037957355156475,
+          "mahalanobis_abs_diff": 5.1514348342607263e-14,
           "mean_leverage": 0.16354649618111913,
           "observations": 12,
-          "production_mahalanobis_norm_sq": 10.298996346718699,
-          "reference_jacobi_mahalanobis_norm_sq": 10.298996346718653,
+          "production_mahalanobis_norm_sq": 10.298996346718706,
+          "reference_jacobi_mahalanobis_norm_sq": 10.298996346718654,
           "subject": "geometry-003"
         },
         {
@@ -70,147 +70,147 @@
           "subject": "geometry-004"
         },
         {
-          "information_distance": 19.546995777687698,
-          "mahalanobis_abs_diff": 2.113864638886298e-13,
+          "information_distance": 19.54699577768771,
+          "mahalanobis_abs_diff": 1.723066134218243e-13,
           "mean_leverage": 0.16278620320311238,
           "observations": 12,
-          "production_mahalanobis_norm_sq": 15.1047042062139,
-          "reference_jacobi_mahalanobis_norm_sq": 15.104704206213688,
+          "production_mahalanobis_norm_sq": 15.104704206213873,
+          "reference_jacobi_mahalanobis_norm_sq": 15.1047042062137,
           "subject": "geometry-005"
         },
         {
           "information_distance": 16.158194434173886,
-          "mahalanobis_abs_diff": 9.64561763794336e-13,
+          "mahalanobis_abs_diff": 9.698908343125368e-13,
           "mean_leverage": 0.1637661583172351,
           "observations": 12,
-          "production_mahalanobis_norm_sq": 8.742440969922377,
-          "reference_jacobi_mahalanobis_norm_sq": 8.742440969921413,
+          "production_mahalanobis_norm_sq": 8.742440969922379,
+          "reference_jacobi_mahalanobis_norm_sq": 8.74244096992141,
           "subject": "geometry-006"
         },
         {
-          "information_distance": 11.711375438245772,
-          "mahalanobis_abs_diff": 1.971756091734278e-13,
-          "mean_leverage": 0.16353112328746683,
+          "information_distance": 11.711375438245774,
+          "mahalanobis_abs_diff": 1.936228954946273e-13,
+          "mean_leverage": 0.1635311232874668,
           "observations": 12,
-          "production_mahalanobis_norm_sq": 9.893894005930017,
+          "production_mahalanobis_norm_sq": 9.89389400593002,
           "reference_jacobi_mahalanobis_norm_sq": 9.893894005930214,
           "subject": "geometry-007"
         },
         {
           "information_distance": 14.82712159462861,
-          "mahalanobis_abs_diff": 7.638334409421077e-14,
+          "mahalanobis_abs_diff": 9.769962616701378e-14,
           "mean_leverage": 0.16380791706870532,
           "observations": 12,
-          "production_mahalanobis_norm_sq": 15.778526282889503,
-          "reference_jacobi_mahalanobis_norm_sq": 15.77852628288958,
+          "production_mahalanobis_norm_sq": 15.778526282889421,
+          "reference_jacobi_mahalanobis_norm_sq": 15.77852628288952,
           "subject": "geometry-008"
         },
         {
-          "information_distance": 17.805656492450144,
-          "mahalanobis_abs_diff": 9.592326932761353e-13,
-          "mean_leverage": 0.1638100668865812,
+          "information_distance": 17.805656492450137,
+          "mahalanobis_abs_diff": 1.0889067425523535e-12,
+          "mean_leverage": 0.16381006688658115,
           "observations": 12,
-          "production_mahalanobis_norm_sq": 9.915076980147788,
-          "reference_jacobi_mahalanobis_norm_sq": 9.915076980146829,
+          "production_mahalanobis_norm_sq": 9.91507698014786,
+          "reference_jacobi_mahalanobis_norm_sq": 9.915076980146772,
           "subject": "geometry-009"
         },
         {
-          "information_distance": 3.1923142819164334,
-          "mahalanobis_abs_diff": 6.235012506294879e-13,
+          "information_distance": 3.1923142819164343,
+          "mahalanobis_abs_diff": 6.199485369506874e-13,
           "mean_leverage": 0.16353922411446262,
           "observations": 12,
-          "production_mahalanobis_norm_sq": 9.996894290302668,
-          "reference_jacobi_mahalanobis_norm_sq": 9.996894290302045,
+          "production_mahalanobis_norm_sq": 9.996894290302667,
+          "reference_jacobi_mahalanobis_norm_sq": 9.996894290302047,
           "subject": "geometry-010"
         },
         {
-          "information_distance": 15.714993199525194,
-          "mahalanobis_abs_diff": 6.899369964230573e-12,
+          "information_distance": 15.714993199525189,
+          "mahalanobis_abs_diff": 7.037925797703792e-12,
           "mean_leverage": 0.16298104843028344,
           "observations": 12,
-          "production_mahalanobis_norm_sq": 16.719885454063974,
-          "reference_jacobi_mahalanobis_norm_sq": 16.719885454057074,
+          "production_mahalanobis_norm_sq": 16.719885454064045,
+          "reference_jacobi_mahalanobis_norm_sq": 16.719885454057007,
           "subject": "geometry-011"
         },
         {
-          "information_distance": 20.460927249919784,
-          "mahalanobis_abs_diff": 8.313350008393172e-13,
+          "information_distance": 20.460927249919795,
+          "mahalanobis_abs_diff": 8.331113576787175e-13,
           "mean_leverage": 0.1638572410258574,
           "observations": 12,
-          "production_mahalanobis_norm_sq": 10.792550732868596,
+          "production_mahalanobis_norm_sq": 10.792550732868598,
           "reference_jacobi_mahalanobis_norm_sq": 10.792550732867765,
           "subject": "geometry-012"
         },
         {
           "information_distance": 25.39799894664459,
-          "mahalanobis_abs_diff": 6.110667527536862e-13,
+          "mahalanobis_abs_diff": 6.075140390748857e-13,
           "mean_leverage": 0.16397408442664427,
           "observations": 12,
-          "production_mahalanobis_norm_sq": 17.30659233711102,
-          "reference_jacobi_mahalanobis_norm_sq": 17.30659233711163,
+          "production_mahalanobis_norm_sq": 17.30659233711101,
+          "reference_jacobi_mahalanobis_norm_sq": 17.306592337111617,
           "subject": "geometry-013"
         },
         {
-          "information_distance": 15.91839801115153,
-          "mahalanobis_abs_diff": 5.613287612504791e-13,
+          "information_distance": 15.918398011151526,
+          "mahalanobis_abs_diff": 5.595524044110789e-13,
           "mean_leverage": 0.16379058356471657,
           "observations": 12,
-          "production_mahalanobis_norm_sq": 15.446240862623322,
-          "reference_jacobi_mahalanobis_norm_sq": 15.44624086262276,
+          "production_mahalanobis_norm_sq": 15.446240862623323,
+          "reference_jacobi_mahalanobis_norm_sq": 15.446240862622764,
           "subject": "geometry-014"
         },
         {
           "information_distance": 17.349419089828352,
-          "mahalanobis_abs_diff": 8.526512829121202e-14,
+          "mahalanobis_abs_diff": 8.704148513061227e-14,
           "mean_leverage": 0.16362209084026547,
           "observations": 12,
-          "production_mahalanobis_norm_sq": 15.26119803339667,
-          "reference_jacobi_mahalanobis_norm_sq": 15.261198033396585,
+          "production_mahalanobis_norm_sq": 15.261198033396674,
+          "reference_jacobi_mahalanobis_norm_sq": 15.261198033396587,
           "subject": "geometry-015"
         },
         {
-          "information_distance": 10.138125042252202,
-          "mahalanobis_abs_diff": 4.366285111245816e-12,
+          "information_distance": 10.138125042252204,
+          "mahalanobis_abs_diff": 4.364508754406415e-12,
           "mean_leverage": 0.16322846708706423,
           "observations": 12,
-          "production_mahalanobis_norm_sq": 11.591235764857274,
-          "reference_jacobi_mahalanobis_norm_sq": 11.59123576486164,
+          "production_mahalanobis_norm_sq": 11.591235764857277,
+          "reference_jacobi_mahalanobis_norm_sq": 11.591235764861642,
           "subject": "geometry-016"
         },
         {
-          "information_distance": 6.674588684791142,
-          "mahalanobis_abs_diff": 1.3997691894473974e-12,
-          "mean_leverage": 0.1634562357313364,
+          "information_distance": 6.674588684791129,
+          "mahalanobis_abs_diff": 1.4388490399142029e-12,
+          "mean_leverage": 0.16345623573133647,
           "observations": 12,
-          "production_mahalanobis_norm_sq": 15.984788042885608,
+          "production_mahalanobis_norm_sq": 15.984788042885647,
           "reference_jacobi_mahalanobis_norm_sq": 15.984788042884208,
           "subject": "geometry-017"
         },
         {
-          "information_distance": 7.369405597862944,
-          "mahalanobis_abs_diff": 1.5987211554602254e-13,
+          "information_distance": 7.369405597862943,
+          "mahalanobis_abs_diff": 1.580957587066223e-13,
           "mean_leverage": 0.1633797995281472,
           "observations": 12,
           "production_mahalanobis_norm_sq": 14.827675560191162,
-          "reference_jacobi_mahalanobis_norm_sq": 14.827675560191322,
+          "reference_jacobi_mahalanobis_norm_sq": 14.82767556019132,
           "subject": "geometry-018"
         },
         {
-          "information_distance": 5.380079701783087,
-          "mahalanobis_abs_diff": 7.247535904753022e-12,
-          "mean_leverage": 0.16353094357826173,
+          "information_distance": 5.380079701783077,
+          "mahalanobis_abs_diff": 7.258194045789423e-12,
+          "mean_leverage": 0.16353094357826167,
           "observations": 12,
-          "production_mahalanobis_norm_sq": 21.183515524685838,
-          "reference_jacobi_mahalanobis_norm_sq": 21.183515524693085,
+          "production_mahalanobis_norm_sq": 21.183515524685816,
+          "reference_jacobi_mahalanobis_norm_sq": 21.183515524693075,
           "subject": "geometry-019"
         },
         {
-          "information_distance": 13.256224393594291,
-          "mahalanobis_abs_diff": 6.217248937900877e-14,
+          "information_distance": 13.25622439359429,
+          "mahalanobis_abs_diff": 4.618527782440651e-14,
           "mean_leverage": 0.1637587861483846,
           "observations": 12,
           "production_mahalanobis_norm_sq": 13.312169805126073,
-          "reference_jacobi_mahalanobis_norm_sq": 13.312169805126135,
+          "reference_jacobi_mahalanobis_norm_sq": 13.31216980512612,
           "subject": "geometry-020"
         },
         {
@@ -223,7 +223,7 @@
           "subject": "geometry-021"
         },
         {
-          "information_distance": 6.952361089071349,
+          "information_distance": 6.952361089071348,
           "mahalanobis_abs_diff": 1.0658141036401503e-13,
           "mean_leverage": 0.16353428385610233,
           "observations": 12,
@@ -232,7 +232,7 @@
           "subject": "geometry-022"
         },
         {
-          "information_distance": 11.211641910161813,
+          "information_distance": 11.211641910161811,
           "mahalanobis_abs_diff": 2.4868995751603507e-14,
           "mean_leverage": 0.16325896488301714,
           "observations": 12,
@@ -242,11 +242,11 @@
         },
         {
           "information_distance": 9.30234979699192,
-          "mahalanobis_abs_diff": 9.592326932761353e-14,
-          "mean_leverage": 0.1637938948789831,
+          "mahalanobis_abs_diff": 7.993605777301127e-14,
+          "mean_leverage": 0.16379389487898308,
           "observations": 12,
-          "production_mahalanobis_norm_sq": 12.662211188956627,
-          "reference_jacobi_mahalanobis_norm_sq": 12.662211188956723,
+          "production_mahalanobis_norm_sq": 12.662211188956626,
+          "reference_jacobi_mahalanobis_norm_sq": 12.662211188956705,
           "subject": "geometry-024"
         },
         {
@@ -259,21 +259,21 @@
           "subject": "geometry-025"
         },
         {
-          "information_distance": 2.892487179668727,
-          "mahalanobis_abs_diff": 9.237055564881302e-14,
+          "information_distance": 2.892487179668729,
+          "mahalanobis_abs_diff": 1.7763568394002505e-13,
           "mean_leverage": 0.16366647719524338,
           "observations": 12,
-          "production_mahalanobis_norm_sq": 11.39356074816994,
-          "reference_jacobi_mahalanobis_norm_sq": 11.393560748169847,
+          "production_mahalanobis_norm_sq": 11.393560748170014,
+          "reference_jacobi_mahalanobis_norm_sq": 11.393560748169836,
           "subject": "geometry-026"
         },
         {
-          "information_distance": 3.852982625960288,
-          "mahalanobis_abs_diff": 9.325873406851315e-14,
-          "mean_leverage": 0.16353262941293334,
+          "information_distance": 3.8529826259602835,
+          "mahalanobis_abs_diff": 9.592326932761353e-14,
+          "mean_leverage": 0.1635326294129333,
           "observations": 12,
-          "production_mahalanobis_norm_sq": 5.680603721883068,
-          "reference_jacobi_mahalanobis_norm_sq": 5.680603721882974,
+          "production_mahalanobis_norm_sq": 5.680603721883066,
+          "reference_jacobi_mahalanobis_norm_sq": 5.68060372188297,
           "subject": "geometry-027"
         },
         {
@@ -305,29 +305,29 @@
         },
         {
           "information_distance": 15.28129509833326,
-          "mahalanobis_abs_diff": 3.019806626980426e-14,
+          "mahalanobis_abs_diff": 2.6645352591003757e-14,
           "mean_leverage": 0.16296670566035157,
           "observations": 12,
           "production_mahalanobis_norm_sq": 14.04117708948664,
-          "reference_jacobi_mahalanobis_norm_sq": 14.04117708948661,
+          "reference_jacobi_mahalanobis_norm_sq": 14.041177089486613,
           "subject": "geometry-031"
         },
         {
-          "information_distance": 16.344047790382902,
-          "mahalanobis_abs_diff": 2.618349981275969e-12,
-          "mean_leverage": 0.16286313564291915,
+          "information_distance": 16.34404779038289,
+          "mahalanobis_abs_diff": 2.6076918402395677e-12,
+          "mean_leverage": 0.16286313564291913,
           "observations": 12,
-          "production_mahalanobis_norm_sq": 19.430862191542676,
-          "reference_jacobi_mahalanobis_norm_sq": 19.430862191540058,
+          "production_mahalanobis_norm_sq": 19.430862191542648,
+          "reference_jacobi_mahalanobis_norm_sq": 19.43086219154004,
           "subject": "geometry-032"
         },
         {
           "information_distance": 6.679316404206483,
-          "mahalanobis_abs_diff": 2.149391775674303e-13,
+          "mahalanobis_abs_diff": 2.184918912462308e-13,
           "mean_leverage": 0.16353614602421826,
           "observations": 12,
           "production_mahalanobis_norm_sq": 9.267182507156411,
-          "reference_jacobi_mahalanobis_norm_sq": 9.267182507156626,
+          "reference_jacobi_mahalanobis_norm_sq": 9.26718250715663,
           "subject": "geometry-033"
         },
         {
@@ -340,21 +340,21 @@
           "subject": "geometry-034"
         },
         {
-          "information_distance": 14.825333506934184,
-          "mahalanobis_abs_diff": 4.645173135031655e-13,
-          "mean_leverage": 0.16296278161385824,
+          "information_distance": 14.825333506934188,
+          "mahalanobis_abs_diff": 4.583000645652646e-13,
+          "mean_leverage": 0.16296278161385822,
           "observations": 12,
-          "production_mahalanobis_norm_sq": 7.651902773421854,
-          "reference_jacobi_mahalanobis_norm_sq": 7.65190277342139,
+          "production_mahalanobis_norm_sq": 7.6519027734218525,
+          "reference_jacobi_mahalanobis_norm_sq": 7.651902773421394,
           "subject": "geometry-035"
         },
         {
-          "information_distance": 2.888106882866404,
-          "mahalanobis_abs_diff": 7.815970093361102e-13,
+          "information_distance": 2.8881068828664,
+          "mahalanobis_abs_diff": 7.851497230149107e-13,
           "mean_leverage": 0.1635821139417877,
           "observations": 12,
-          "production_mahalanobis_norm_sq": 10.699479271235571,
-          "reference_jacobi_mahalanobis_norm_sq": 10.699479271236353,
+          "production_mahalanobis_norm_sq": 10.69947927123555,
+          "reference_jacobi_mahalanobis_norm_sq": 10.699479271236335,
           "subject": "geometry-036"
         },
         {
@@ -362,8 +362,8 @@
           "mahalanobis_abs_diff": 3.1175062531474396e-13,
           "mean_leverage": 0.16346091455628783,
           "observations": 12,
-          "production_mahalanobis_norm_sq": 5.108912401993451,
-          "reference_jacobi_mahalanobis_norm_sq": 5.108912401993763,
+          "production_mahalanobis_norm_sq": 5.10891240199345,
+          "reference_jacobi_mahalanobis_norm_sq": 5.108912401993762,
           "subject": "geometry-037"
         },
         {
@@ -376,20 +376,20 @@
           "subject": "geometry-038"
         },
         {
-          "information_distance": 8.384253737022085,
-          "mahalanobis_abs_diff": 2.424727085781342e-13,
+          "information_distance": 8.384253737022089,
+          "mahalanobis_abs_diff": 2.398081733190338e-13,
           "mean_leverage": 0.16337580190137538,
           "observations": 12,
-          "production_mahalanobis_norm_sq": 6.751950370729737,
-          "reference_jacobi_mahalanobis_norm_sq": 6.751950370729979,
+          "production_mahalanobis_norm_sq": 6.75195037072974,
+          "reference_jacobi_mahalanobis_norm_sq": 6.75195037072998,
           "subject": "geometry-039"
         },
         {
-          "information_distance": 9.100250272650129,
-          "mahalanobis_abs_diff": 2.5224267119483557e-13,
+          "information_distance": 9.100250272650133,
+          "mahalanobis_abs_diff": 2.0605739337042905e-13,
           "mean_leverage": 0.16368630412209742,
           "observations": 12,
-          "production_mahalanobis_norm_sq": 18.358711001976832,
+          "production_mahalanobis_norm_sq": 18.35871100197688,
           "reference_jacobi_mahalanobis_norm_sq": 18.358711001977085,
           "subject": "geometry-040"
         },
@@ -398,26 +398,26 @@
           "mahalanobis_abs_diff": 3.907985046680551e-14,
           "mean_leverage": 0.16385199888019206,
           "observations": 12,
-          "production_mahalanobis_norm_sq": 9.881375790242133,
-          "reference_jacobi_mahalanobis_norm_sq": 9.881375790242172,
+          "production_mahalanobis_norm_sq": 9.881375790242132,
+          "reference_jacobi_mahalanobis_norm_sq": 9.88137579024217,
           "subject": "geometry-041"
         },
         {
-          "information_distance": 7.713934871414279,
-          "mahalanobis_abs_diff": 2.4868995751603507e-13,
+          "information_distance": 7.713934871414271,
+          "mahalanobis_abs_diff": 2.6645352591003757e-13,
           "mean_leverage": 0.1633577238597496,
           "observations": 12,
-          "production_mahalanobis_norm_sq": 21.20503785929096,
-          "reference_jacobi_mahalanobis_norm_sq": 21.205037859290712,
+          "production_mahalanobis_norm_sq": 21.205037859290986,
+          "reference_jacobi_mahalanobis_norm_sq": 21.20503785929072,
           "subject": "geometry-042"
         },
         {
-          "information_distance": 15.326717460921788,
+          "information_distance": 15.32671746092179,
           "mahalanobis_abs_diff": 1.4210854715202004e-13,
           "mean_leverage": 0.16353238706687726,
           "observations": 12,
-          "production_mahalanobis_norm_sq": 10.398862484176835,
-          "reference_jacobi_mahalanobis_norm_sq": 10.398862484176977,
+          "production_mahalanobis_norm_sq": 10.398862484176837,
+          "reference_jacobi_mahalanobis_norm_sq": 10.398862484176979,
           "subject": "geometry-043"
         },
         {
@@ -430,21 +430,21 @@
           "subject": "geometry-044"
         },
         {
-          "information_distance": 2.1622493646464758,
-          "mahalanobis_abs_diff": 5.577760475716786e-13,
-          "mean_leverage": 0.16366708923045806,
+          "information_distance": 2.162249364646476,
+          "mahalanobis_abs_diff": 5.684341886080801e-13,
+          "mean_leverage": 0.16366708923045808,
           "observations": 12,
-          "production_mahalanobis_norm_sq": 24.416128156101582,
-          "reference_jacobi_mahalanobis_norm_sq": 24.416128156101024,
+          "production_mahalanobis_norm_sq": 24.416128156101568,
+          "reference_jacobi_mahalanobis_norm_sq": 24.416128156101,
           "subject": "geometry-045"
         },
         {
           "information_distance": 18.262610829950592,
-          "mahalanobis_abs_diff": 1.3145040611561853e-13,
-          "mean_leverage": 0.16384875950361133,
+          "mahalanobis_abs_diff": 1.2079226507921703e-13,
+          "mean_leverage": 0.1638487595036113,
           "observations": 12,
-          "production_mahalanobis_norm_sq": 15.833671968374945,
-          "reference_jacobi_mahalanobis_norm_sq": 15.833671968374814,
+          "production_mahalanobis_norm_sq": 15.833671968374983,
+          "reference_jacobi_mahalanobis_norm_sq": 15.833671968374862,
           "subject": "geometry-046"
         },
         {
@@ -452,8 +452,8 @@
           "mahalanobis_abs_diff": 1.438849039914203e-13,
           "mean_leverage": 0.1638500845582647,
           "observations": 12,
-          "production_mahalanobis_norm_sq": 12.077045914416507,
-          "reference_jacobi_mahalanobis_norm_sq": 12.077045914416363,
+          "production_mahalanobis_norm_sq": 12.07704591441651,
+          "reference_jacobi_mahalanobis_norm_sq": 12.077045914416367,
           "subject": "geometry-047"
         },
         {
@@ -470,19 +470,19 @@
     "unit_invariance": [
       {
         "cwres_reported": 576,
-        "max_abs_cwres_change_vs_unit_scale": 3.530509218307998e-14,
+        "max_abs_cwres_change_vs_unit_scale": 2.4424906541753444e-14,
         "max_abs_cwres_error_of_ridge_control": 3.458479701486784,
         "max_abs_npde_change_vs_unit_scale": 0.0,
-        "max_mahalanobis_abs_diff_vs_oracle": 7.066347507134196e-12,
+        "max_mahalanobis_abs_diff_vs_oracle": 7.077005648170598e-12,
         "npde_reported": 576,
         "unit_multiplier": 1e-9
       },
       {
         "cwres_reported": 576,
-        "max_abs_cwres_change_vs_unit_scale": 4.39648317751562e-14,
+        "max_abs_cwres_change_vs_unit_scale": 4.1300296516055823e-14,
         "max_abs_cwres_error_of_ridge_control": 4.6629367034256575e-14,
         "max_abs_npde_change_vs_unit_scale": 0.0,
-        "max_mahalanobis_abs_diff_vs_oracle": 7.034373084024992e-12,
+        "max_mahalanobis_abs_diff_vs_oracle": 6.988187806200585e-12,
         "npde_reported": 576,
         "unit_multiplier": 1000000.0
       }
@@ -490,32 +490,32 @@
   },
   "epsilon_shrinkage": {
     "abs_diff": 0.0,
-    "production_percent": 90.16004439043664,
-    "reference_percent": 90.16004439043664
+    "production_percent": 90.1600443904366,
+    "reference_percent": 90.1600443904366
   },
   "eta_shrinkage_comparisons": [
     {
       "max_abs_diff": 0.0,
       "name": "ETA_CL",
-      "production_sd_shrinkage_percent": 86.39927987692965,
-      "production_var_shrinkage_percent": 98.15020412133909,
-      "reference_sd_shrinkage_percent": 86.39927987692965,
-      "reference_var_shrinkage_percent": 98.15020412133909
+      "production_sd_shrinkage_percent": 86.3992798769297,
+      "production_var_shrinkage_percent": 98.1502041213391,
+      "reference_sd_shrinkage_percent": 86.3992798769297,
+      "reference_var_shrinkage_percent": 98.1502041213391
     },
     {
       "max_abs_diff": 0.0,
       "name": "ETA_V",
-      "production_sd_shrinkage_percent": 91.11951191051529,
-      "production_var_shrinkage_percent": 99.2113693129252,
-      "reference_sd_shrinkage_percent": 91.11951191051529,
-      "reference_var_shrinkage_percent": 99.2113693129252
+      "production_sd_shrinkage_percent": 91.11951191051537,
+      "production_var_shrinkage_percent": 99.21136931292521,
+      "reference_sd_shrinkage_percent": 91.11951191051537,
+      "reference_var_shrinkage_percent": 99.21136931292521
     },
     {
       "max_abs_diff": 0.0,
       "name": "ETA_KA",
-      "production_sd_shrinkage_percent": 81.16071641447984,
+      "production_sd_shrinkage_percent": 81.1607164144798,
       "production_var_shrinkage_percent": 96.4508139398435,
-      "reference_sd_shrinkage_percent": 81.16071641447984,
+      "reference_sd_shrinkage_percent": 81.1607164144798,
       "reference_var_shrinkage_percent": 96.4508139398435
     }
   ],
@@ -524,21 +524,21 @@
   "schema_version": "mantra.oracle-verification-report/v1alpha1",
   "subjects": [
     {
-      "information_distance": 2.3210490722533876,
-      "mahalanobis_abs_diff": 5.551115123125783e-17,
-      "mean_leverage": 0.5054689624938461,
+      "information_distance": 2.3210490722533836,
+      "mahalanobis_abs_diff": 2.498001805406602e-16,
+      "mean_leverage": 0.5054689624938465,
       "observations": 5,
-      "production_mahalanobis_norm_sq": 0.14983187841723242,
-      "reference_jacobi_mahalanobis_norm_sq": 0.14983187841723247,
+      "production_mahalanobis_norm_sq": 0.14983187841723236,
+      "reference_jacobi_mahalanobis_norm_sq": 0.1498318784172326,
       "subject": "subject-1"
     },
     {
-      "information_distance": 0.6557979946902315,
+      "information_distance": 0.6557979946902314,
       "mahalanobis_abs_diff": 5.551115123125783e-17,
       "mean_leverage": 0.5104980039254651,
       "observations": 5,
-      "production_mahalanobis_norm_sq": 0.08162790417385385,
-      "reference_jacobi_mahalanobis_norm_sq": 0.0816279041738539,
+      "production_mahalanobis_norm_sq": 0.08162790417385389,
+      "reference_jacobi_mahalanobis_norm_sq": 0.08162790417385395,
       "subject": "subject-2"
     }
   ],

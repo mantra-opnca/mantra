@@ -27,15 +27,15 @@ at its converged conditional mode:
 | 1e-2 | 1.675e-2 | 8.226e-2 |
 | 1e-3 | 1.675e-4 | 8.226e-4 |
 | 1e-4 | 1.675e-6 | 8.236e-6 |
-| 1e-5 | 1.678e-8 | 7.185e-6 |
-| 1e-6 | 2.622e-10 | 3.176e-4 |
-| 1e-7 | 3.815e-9 | 1.654e-1 |
-| 1e-8 | 3.402e-8 | 7.040e0 |
+| 1e-5 | 1.674e-8 | 6.138e-6 |
+| 1e-6 | 1.819e-10 | 6.910e-4 |
+| 1e-7 | 3.724e-9 | 1.245e-1 |
+| 1e-8 | 3.259e-8 | 1.256e1 |
 
 The error curve is the classic finite-difference U-shape: truncation error falls as the step
 shrinks (roughly `O(step^2)`) until floating-point rounding takes over, below `1e-5` for the
-Hessian (best error `7.185e-6`) and below `1e-6` for the gradient (best error `2.622e-10`), then the FD error
-grows again: at `1e-8` the Hessian estimate's largest absolute error is `7.040e0`. The exact result
+Hessian (best error `6.138e-6`) and below `1e-6` for the gradient (best error `1.819e-10`), then the FD error
+grows again: at `1e-8` the Hessian estimate's largest absolute error is `1.256e1`. The exact result
 has no step parameter at all and sits at the U-curve's floor, which is the strongest evidence an FD
 comparison alone can give.
 <!-- conditional-mode-grid:end -->
