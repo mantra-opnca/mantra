@@ -1111,8 +1111,8 @@
    "working_tree_dirty": false
   },
   "validation/uncertainty_failure/reports/oracle.json": {
-   "finished": "2026-10-20T04:57:21Z",
-   "head": "682dc44186b49ed86edd04a203b7951836d3c2e1",
+   "finished": "2026-10-20T05:43:32Z",
+   "head": "ed00845c2d40dd2e5532b318baa642b003385464",
    "recipe": "uncertainty-failure-full",
    "working_tree_dirty": false
   }

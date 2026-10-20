@@ -293,7 +293,7 @@ five things:
 | the unregularized metric annihilates the analytic direction | 7 / 7 |
 | variance along the null direction scales as 1/ridge | 4 / 4 |
 | variances along the identified directions the ridge barely touches do not move with it | 4 / 4 |
-| the reference annihilates the analytic direction at the rank tolerance | 3 / 3 |
+| the reference's value along the analytic direction is within the rank tolerance | 3 / 3 |
 | objective falls on both sides of the fitted point along the negative direction | 1 / 1 |
 | the analytic direction is an eigenvector of the unregularized metric | 3 / 3 |
 | the metric is negative along the analytic direction | 3 / 3 |

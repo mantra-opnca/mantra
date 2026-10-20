@@ -1,7 +1,7 @@
 {
   "schema": "mantra.validation.uncertainty-failure-oracle/v1",
   "mode": "full",
-  "study_head": "682dc44186b49ed86edd04a203b7951836d3c2e1",
+  "study_head": "ed00845c2d40dd2e5532b318baa642b003385464",
   "checks": [
     {
       "check": "S0: objective along the weakest direction has the reported curvature (2 dObj / s^2 at s = +-0.01 vs lambda)",
@@ -314,14 +314,14 @@
       "pass": true
     },
     {
-      "check": "S1 geometry_full_observed_laplace_hessian: the reference annihilates the analytic direction at the rank tolerance (|R u| / |R|)",
-      "value": 8.166424115037945e-12,
+      "check": "S1 geometry_full_observed_laplace_hessian: the reference's value along the analytic direction is within the rank tolerance (|u' R u| / max |lambda|, chart units)",
+      "value": 6.497871203007146e-17,
       "bound": 1e-10,
       "pass": true
     },
     {
       "check": "S1 geometry_full_observed_laplace_hessian: variance along the null direction scales as 1/ridge (log-log slope)",
-      "value": -1.000881204564866,
+      "value": -0.999896469746817,
       "bound": -1.0,
       "pass": true
     },
@@ -424,8 +424,8 @@
       "pass": true
     },
     {
-      "check": "S1 sir_fitted_block_covariance: the reference annihilates the analytic direction at the rank tolerance (|R u| / |R|)",
-      "value": 8.167838105971244e-12,
+      "check": "S1 sir_fitted_block_covariance: the reference's value along the analytic direction is within the rank tolerance (|u' R u| / max |lambda|, chart units)",
+      "value": 6.498726299948163e-17,
       "bound": 1e-10,
       "pass": true
     },
@@ -476,8 +476,8 @@
       "pass": true
     },
     {
-      "check": "S1 sir_full_observed_geometry: the reference annihilates the analytic direction at the rank tolerance (|R u| / |R|)",
-      "value": 8.166424115037945e-12,
+      "check": "S1 sir_full_observed_geometry: the reference's value along the analytic direction is within the rank tolerance (|u' R u| / max |lambda|, chart units)",
+      "value": 6.497871203007146e-17,
       "bound": 1e-10,
       "pass": true
     },
@@ -1210,6 +1210,8 @@
         }
       ],
       "unregularized_weakest_variance": 0.021821196086673596,
+      "weakest_eigenvalue": 45.82700215093656,
+      "weakest_lift": 47.79632705185264,
       "identified_sensitivity": [
         1.042973024821259,
         0.999977367161542,
@@ -1330,6 +1332,8 @@
         }
       ],
       "unregularized_weakest_variance": 0.02186514759334941,
+      "weakest_eigenvalue": 45.73488451110037,
+      "weakest_lift": 47.702220070389316,
       "identified_sensitivity": [
         1.0430160823694974,
         1.0006112990660334,
@@ -1450,6 +1454,8 @@
         }
       ],
       "unregularized_weakest_variance": null,
+      "weakest_eigenvalue": -2.753335856290346e-12,
+      "weakest_lift": 17047.60513807394,
       "identified_sensitivity": [
         1.042973015594922,
         0.9999773671492881,
@@ -1570,6 +1576,8 @@
         }
       ],
       "unregularized_weakest_variance": null,
+      "weakest_eigenvalue": -5.190243995969187e-08,
+      "weakest_lift": 352.3345461055192,
       "identified_sensitivity": [
         1.0430034128522236,
         1.0006042062940808,
@@ -1704,6 +1712,8 @@
         }
       ],
       "unregularized_weakest_variance": null,
+      "weakest_eigenvalue": 4.1212337017395354e-11,
+      "weakest_lift": 1.0000000000027143,
       "identified_sensitivity": [
         1.2581100220787187,
         1.2413646359197934,
@@ -1847,6 +1857,8 @@
         }
       ],
       "unregularized_weakest_variance": 56653.20666343261,
+      "weakest_eigenvalue": 1.765125151592629e-05,
+      "weakest_lift": 1.000000000002783,
       "identified_sensitivity": [
         56653.206663590274,
         1.3004103100836535,
@@ -1949,6 +1961,8 @@
         }
       ],
       "unregularized_weakest_variance": null,
+      "weakest_eigenvalue": 1.1492499416700959e-12,
+      "weakest_lift": 4642.604367431706,
       "identified_sensitivity": [
         1.8690204396225167,
         1.0,
@@ -1989,6 +2003,8 @@
         }
       ],
       "unregularized_weakest_variance": null,
+      "weakest_eigenvalue": -270.2098358542166,
+      "weakest_lift": 1679.1309931969076,
       "identified_sensitivity": [
         2.3753497861475354,
         1.0086091391007233,
@@ -2120,6 +2136,8 @@
         }
       ],
       "unregularized_weakest_variance": 0.09263836649400929,
+      "weakest_eigenvalue": 10.794663570246216,
+      "weakest_lift": 20.001698305172052,
       "identified_sensitivity": [
         1.8529246580971335,
         1.414606896623025,
@@ -2165,6 +2183,8 @@
         }
       ],
       "unregularized_weakest_variance": null,
+      "weakest_eigenvalue": -2967644.5282190912,
+      "weakest_lift": 1127432.977739651,
       "identified_sensitivity": [
         6604.791487501398,
         594.7471640729702,
