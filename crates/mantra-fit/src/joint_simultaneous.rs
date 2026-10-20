@@ -94,6 +94,7 @@
 //! there).
 
 #![allow(clippy::type_complexity, clippy::needless_range_loop)]
+use mantra_types::math;
 
 use crate::{LatentCoordinates, OptimizerKind};
 use std::collections::BTreeMap;
@@ -1087,7 +1088,7 @@ fn class_evaluation(
     );
     let mut model_blocks = ModelBlocks::from_joint(&blocks);
     let theta_dim = blocks.theta_gradient.len();
-    let normalizer = 0.5 * model.eta_dimension() as f64 * (2.0 * std::f64::consts::PI).ln();
+    let normalizer = 0.5 * model.eta_dimension() as f64 * math::ln(2.0 * std::f64::consts::PI);
     let term = match merit {
         SimultaneousMerit::JointPenalized if centered => ClassMeritTerm {
             value: 0.0,
@@ -1746,14 +1747,14 @@ fn evaluate_mixture(
             // Numerically stable `-logsumexp_k(ln w_k - f_k)` and its softmax responsibilities.
             let log_weighted: Vec<f64> = classes
                 .iter()
-                .map(|(f_k, class, _)| class.weight.ln() - f_k)
+                .map(|(f_k, class, _)| math::ln(class.weight) - f_k)
                 .collect();
             let m = log_weighted
                 .iter()
                 .copied()
                 .fold(f64::NEG_INFINITY, f64::max);
-            let sum_exp: f64 = log_weighted.iter().map(|a| (a - m).exp()).sum();
-            let merit_value = -(m + sum_exp.ln());
+            let sum_exp: f64 = log_weighted.iter().map(|a| math::exp(a - m)).sum();
+            let merit_value = -(m + math::ln(sum_exp));
             let mut theta_gradient = vec![0.0; theta_dim];
             let mut eta_gradient = Vec::new();
             let mut logdet_gradient = Vec::new();
@@ -1761,7 +1762,7 @@ fn evaluate_mixture(
             for ((_, mut class, class_logdet_gradient), a_k) in
                 classes.into_iter().zip(&log_weighted)
             {
-                let responsibility = (a_k - m).exp() / sum_exp;
+                let responsibility = math::exp(a_k - m) / sum_exp;
                 class.responsibility = responsibility;
                 for (t, g) in theta_gradient.iter_mut().zip(&class.theta_gradient) {
                     *t += responsibility * g;
@@ -3131,7 +3132,7 @@ mod tests {
                 .unwrap();
         // `G` is block-diagonal, so `<a, G^-1 b>_G = a·b` for every `a`, `b`: precondition and
         // inner are inverses of each other.
-        let w: Vec<f64> = (0..dim).map(|i| ((i * 3) as f64).sin()).collect();
+        let w: Vec<f64> = (0..dim).map(|i| math::sin((i * 3) as f64)).collect();
         let g_inv_w = metric.precondition(&w).unwrap();
         let recovered = metric.inner(&v, &g_inv_w);
         let direct: f64 = v.iter().zip(&w).map(|(a, b)| a * b).sum();
@@ -4029,14 +4030,14 @@ mod tests {
             let log_weighted: Vec<f64> = toys
                 .iter()
                 .zip(etas)
-                .map(|(toy, &eta_k)| toy.weight.ln() - f(toy, theta, eta_k))
+                .map(|(toy, &eta_k)| math::ln(toy.weight) - f(toy, theta, eta_k))
                 .collect();
             let m = log_weighted
                 .iter()
                 .copied()
                 .fold(f64::NEG_INFINITY, f64::max);
-            let sum_exp: f64 = log_weighted.iter().map(|a| (a - m).exp()).sum();
-            -(m + sum_exp.ln())
+            let sum_exp: f64 = log_weighted.iter().map(|a| math::exp(a - m)).sum();
+            -(m + math::ln(sum_exp))
         };
 
         // `combine_mixture_classes`'s own inputs at `z0`, built from the toy `f_k`'s exact
@@ -4050,19 +4051,19 @@ mod tests {
         let log_weighted: Vec<f64> = toys
             .iter()
             .zip(&f_values)
-            .map(|(toy, f_k)| toy.weight.ln() - f_k)
+            .map(|(toy, f_k)| math::ln(toy.weight) - f_k)
             .collect();
         let m = log_weighted
             .iter()
             .copied()
             .fold(f64::NEG_INFINITY, f64::max);
-        let sum_exp: f64 = log_weighted.iter().map(|a| (a - m).exp()).sum();
+        let sum_exp: f64 = log_weighted.iter().map(|a| math::exp(a - m)).sum();
         let classes: Vec<MixtureClassState> = toys
             .iter()
             .zip(&etas0)
             .zip(&log_weighted)
             .map(|((toy, &eta_k), a_k)| {
-                let responsibility = (a_k - m).exp() / sum_exp;
+                let responsibility = math::exp(a_k - m) / sum_exp;
                 MixtureClassState {
                     weight: toy.weight,
                     responsibility,
@@ -4133,16 +4134,16 @@ mod tests {
             let log_weighted: Vec<f64> = toys
                 .iter()
                 .zip(etas)
-                .map(|(toy, &eta_k)| toy.weight.ln() - f(toy, theta, eta_k))
+                .map(|(toy, &eta_k)| math::ln(toy.weight) - f(toy, theta, eta_k))
                 .collect();
             let m = log_weighted
                 .iter()
                 .copied()
                 .fold(f64::NEG_INFINITY, f64::max);
-            let sum_exp: f64 = log_weighted.iter().map(|a| (a - m).exp()).sum();
+            let sum_exp: f64 = log_weighted.iter().map(|a| math::exp(a - m)).sum();
             let responsibilities: Vec<f64> = log_weighted
                 .iter()
-                .map(|a| (a - m).exp() / sum_exp)
+                .map(|a| math::exp(a - m) / sum_exp)
                 .collect();
             let mut g = vec![0.0; theta_dim + num_classes];
             for (k, (toy, &eta_k)) in toys.iter().zip(etas).enumerate() {
@@ -4287,14 +4288,14 @@ mod tests {
                 .iter()
                 .zip(etas)
                 .zip(weights)
-                .map(|((toy, &eta_k), w)| w.ln() - f(toy, theta, eta_k))
+                .map(|((toy, &eta_k), w)| math::ln(*w) - f(toy, theta, eta_k))
                 .collect();
             let m = log_weighted
                 .iter()
                 .copied()
                 .fold(f64::NEG_INFINITY, f64::max);
-            let sum_exp: f64 = log_weighted.iter().map(|a| (a - m).exp()).sum();
-            -(m + sum_exp.ln())
+            let sum_exp: f64 = log_weighted.iter().map(|a| math::exp(a - m)).sum();
+            -(m + math::ln(sum_exp))
         };
         let w_from_phi = |phi: &[f64]| -> Vec<f64> {
             mantra_manifolds::ProbabilitySimplexPoint::from_coordinates(num_classes, phi)
@@ -4321,20 +4322,20 @@ mod tests {
             .iter()
             .zip(&f_values)
             .zip(&weights0)
-            .map(|((_toy, f_k), w)| w.ln() - f_k)
+            .map(|((_toy, f_k), w)| math::ln(*w) - f_k)
             .collect();
         let m = log_weighted
             .iter()
             .copied()
             .fold(f64::NEG_INFINITY, f64::max);
-        let sum_exp: f64 = log_weighted.iter().map(|a| (a - m).exp()).sum();
+        let sum_exp: f64 = log_weighted.iter().map(|a| math::exp(a - m)).sum();
         let classes: Vec<MixtureClassState> = toys
             .iter()
             .zip(&etas0)
             .zip(&log_weighted)
             .zip(&weights0)
             .map(|(((toy, &eta_k), a_k), &weight)| {
-                let responsibility = (a_k - m).exp() / sum_exp;
+                let responsibility = math::exp(a_k - m) / sum_exp;
                 MixtureClassState {
                     weight,
                     responsibility,
@@ -4382,16 +4383,16 @@ mod tests {
                 .iter()
                 .zip(etas)
                 .zip(&weights)
-                .map(|((toy, &eta_k), w)| w.ln() - f(toy, theta, eta_k))
+                .map(|((toy, &eta_k), w)| math::ln(*w) - f(toy, theta, eta_k))
                 .collect();
             let m = log_weighted
                 .iter()
                 .copied()
                 .fold(f64::NEG_INFINITY, f64::max);
-            let sum_exp: f64 = log_weighted.iter().map(|a| (a - m).exp()).sum();
+            let sum_exp: f64 = log_weighted.iter().map(|a| math::exp(a - m)).sum();
             let responsibilities: Vec<f64> = log_weighted
                 .iter()
-                .map(|a| (a - m).exp() / sum_exp)
+                .map(|a| math::exp(a - m) / sum_exp)
                 .collect();
             let mut g = vec![0.0; d];
             for (k, (toy, &eta_k)) in toys.iter().zip(etas).enumerate() {

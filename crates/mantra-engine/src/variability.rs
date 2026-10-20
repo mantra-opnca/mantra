@@ -23,6 +23,7 @@
 //! 5. **Transformation-Invariant SHASH Diagnostics** (Jones & Pewsey 2009): Sinh-Arcsinh latent manifold
 //!    deformation diagnostics $(\epsilon, \delta)$ with a nuisance-adjusted Rao score gate and
 //!    exact-derivative chart-respecting likelihood-ratio fit.
+use mantra_types::math;
 
 use mantra_model::{DualNumber, HigherOrderDual, ParameterDomain, RandomEffectTransform};
 use mantra_types::{MantraError, Result, SemanticId};
@@ -488,7 +489,7 @@ fn shash_score_at_gaussian_null(etas: &[f64], mean: f64, mle_sd: f64) -> (f64, f
         let root = (1.0 + r * r).sqrt();
         let epsilon_contribution = r.powi(3) / root;
         score_epsilon += epsilon_contribution;
-        score_tau += 1.0 - r.asinh() * epsilon_contribution;
+        score_tau += 1.0 - math::asinh(r) * epsilon_contribution;
     }
     let n = etas.len() as f64;
     let statistic = score_epsilon.powi(2) / (n * SHASH_EFFICIENT_INFORMATION_EPSILON)
@@ -534,7 +535,7 @@ fn shash_chart_objective(xi: &[f64; 4], etas: &[f64]) -> Result<(f64, [f64; 4], 
     let sigma = zeta.exp();
     let delta = tau.exp();
     let constant =
-        HigherOrderDual::constant_through_order(0.5 * (2.0 * std::f64::consts::PI).ln(), 4, 2);
+        HigherOrderDual::constant_through_order(0.5 * math::ln(2.0 * std::f64::consts::PI), 4, 2);
     let one = HigherOrderDual::constant_through_order(1.0, 4, 2);
     let mut total = HigherOrderDual::constant_through_order(0.0, 4, 2);
     for &eta in etas {
@@ -603,7 +604,7 @@ fn optimize_shash_trust_region(x0: [f64; 4], etas: &[f64]) -> Result<ShashNewton
             break;
         }
 
-        let scale = [xi[1].exp().max(1e-8), 1.0, 1.0, 1.0];
+        let scale = [math::exp(xi[1]).max(1e-8), 1.0, 1.0, 1.0];
         let gradient_scaled = SVector::<f64, 4>::from_fn(|i, _| gradient[i] * scale[i]);
         let hessian_scaled = SMatrix::<f64, 4, 4>::from_fn(|i, j| {
             0.5 * (hessian[i][j] + hessian[j][i]) * scale[i] * scale[j]
@@ -702,14 +703,15 @@ pub fn evaluate_shash_diagnostics(eta_id: &str, etas: &[f64]) -> Result<ShashEbe
     let sample_skewness = m3 / sd.powi(3);
     let sample_excess_kurtosis = (m4 / sd.powi(4)) - 3.0;
 
-    let gaussian_nll = 0.5 * n_f * ((2.0 * std::f64::consts::PI).ln() + 1.0) + n_f * mle_sd.ln();
+    let gaussian_nll =
+        0.5 * n_f * (math::ln(2.0 * std::f64::consts::PI) + 1.0) + n_f * math::ln(mle_sd);
     let (_, _, score_statistic) = shash_score_at_gaussian_null(etas, mean, mle_sd);
-    let score_p_value = (-0.5 * score_statistic).exp().clamp(0.0, 1.0);
+    let score_p_value = math::exp(-0.5 * score_statistic).clamp(0.0, 1.0);
     let score_rejects_gaussian = score_statistic > SHASH_SCORE_THRESHOLD_95;
 
     let (best_eps, best_del, shash_nll, iterations, evaluations, gradient_norms, eps_se, del_se) =
         if score_rejects_gaussian {
-            let fitted = optimize_shash_trust_region([mean, mle_sd.ln(), 0.0, 0.0], etas)?;
+            let fitted = optimize_shash_trust_region([mean, math::ln(mle_sd), 0.0, 0.0], etas)?;
             let hessian = SMatrix::<f64, 4, 4>::from_fn(|i, j| fitted.hessian[i][j]);
             let covariance = hessian
                 .cholesky()
@@ -726,7 +728,7 @@ pub fn evaluate_shash_diagnostics(eta_id: &str, etas: &[f64]) -> Result<ShashEbe
                         .into(),
                 ));
             }
-            let delta = fitted.xi[3].exp();
+            let delta = math::exp(fitted.xi[3]);
             (
                 fitted.xi[2],
                 delta,
@@ -745,7 +747,7 @@ pub fn evaluate_shash_diagnostics(eta_id: &str, etas: &[f64]) -> Result<ShashEbe
     let deviance = (2.0 * (gaussian_nll - shash_nll)).max(0.0);
 
     // p-value under Chi-square with 2 degrees of freedom: P(Chi^2_2 >= D) = exp(-D / 2)
-    let p_value = (-0.5 * deviance).exp().clamp(0.0, 1.0);
+    let p_value = math::exp(-0.5 * deviance).clamp(0.0, 1.0);
 
     let decision_p_value = if score_rejects_gaussian {
         p_value
@@ -831,7 +833,7 @@ mod tests {
         let diag =
             compute_parameter_variability("CL", "ETA_CL", &domain, 10.0, 0.3, 32, None).unwrap();
         // For log-normal: CV_exact = 100 * sqrt(exp(omega^2) - 1)
-        let expected_cv = 100.0 * (0.3_f64.powi(2).exp() - 1.0).sqrt();
+        let expected_cv = 100.0 * (math::exp(0.3_f64.powi(2)) - 1.0).sqrt();
         assert!((diag.conventional_integration_cv_percent - expected_cv).abs() < 1e-4);
         assert_eq!(diag.intrinsic_riemannian_dispersion, 0.3);
     }
@@ -992,8 +994,8 @@ mod tests {
                 .wrapping_mul(6364136223846793005)
                 .wrapping_add(1442695040888963407);
             let u2 = ((state >> 11) as f64 / (1u64 << 53) as f64).clamp(1e-12, 1.0 - 1e-12);
-            let z = (-2.0 * u1.ln()).sqrt() * (2.0 * std::f64::consts::PI * u2).cos();
-            skewed_etas.push((z.asinh() + 0.5).sinh());
+            let z = (-2.0 * math::ln(u1)).sqrt() * math::cos(2.0 * std::f64::consts::PI * u2);
+            skewed_etas.push(math::sinh(math::asinh(z) + 0.5));
         }
         let diag_s = evaluate_shash_diagnostics("ETA_V", &skewed_etas).unwrap();
         assert!(diag_s.sample_skewness > 0.5);

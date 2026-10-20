@@ -2,6 +2,7 @@
 //! linear system built from `omega` cells. The scenario is described in
 //! `support/linear_algebra.rs`.
 
+use mantra_types::math;
 #[path = "support/linear_algebra.rs"]
 mod scenario;
 #[path = "support/omega_sigma.rs"]
@@ -35,7 +36,7 @@ fn a_solve_over_omega_cells_recovers_the_conditional_mean_clearance_that_the_mar
     let marginal = median(estimates(false));
     // The marginal model must absorb the difference of the two corrections:
     // CLC' exp(-Omega_CC / 2) = CLC exp(-s2 / 2), so it estimates CLC * exp(beta^2 Omega_VV / 2).
-    let bias = (0.5 * (TRUE_OMEGA[0][0] - conditional_variance(&TRUE_OMEGA))).exp();
+    let bias = math::exp(0.5 * (TRUE_OMEGA[0][0] - conditional_variance(&TRUE_OMEGA)));
     println!(
         "CLC {TRUE_CLC}: solve {by_solve:.4} ({:+.1}%), marginal {marginal:.4} ({:+.1}%), \
 expected marginal bias factor {bias:.4}",
@@ -76,7 +77,7 @@ fn a_five_by_five_conditional_slope_model_recovers_clearance_that_the_marginal_c
     println!("5x5 per seed: solve {solve_estimates:.3?}, marginal {marginal_estimates:.3?}");
     let by_solve = median(solve_estimates);
     let marginal = median(marginal_estimates);
-    let bias = (0.5 * five_explained_variance()).exp();
+    let bias = math::exp(0.5 * five_explained_variance());
     println!(
         "5x5 CLC {TRUE_CLC}: solve {by_solve:.4} ({:+.1}%), marginal {marginal:.4} ({:+.1}%), \
 expected marginal bias factor {bias:.4}",

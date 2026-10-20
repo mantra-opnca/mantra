@@ -35,6 +35,7 @@
 //! dimension range but remains combinatorial and is not a neural-scale derivative strategy; see
 //! `validation/profiling/README.md` for measured timings and exact capacity-planning byte counts.
 
+use mantra_types::math;
 use mantra_types::Result;
 
 // `JetAlgebra` is named by path below and not imported: it shares method names with `DualNumber`.
@@ -476,7 +477,7 @@ fn compose_scalar_owned<S: LaneScalar>(
 /// *exactly* `phi`'s, one order down — `Phi' = phi` — matching this crate's existing exact-vs.
 /// -approximated-CDF convention, see `mantra-engine::likelihood_derivatives`) and directly.
 fn standard_normal_density_derivatives(x: f64) -> [f64; 4] {
-    let phi = (-0.5 * x * x).exp() / (2.0 * std::f64::consts::PI).sqrt();
+    let phi = math::exp(-0.5 * x * x) / (2.0 * std::f64::consts::PI).sqrt();
     let he0 = 1.0;
     let he1 = x;
     let he2 = x * x - 1.0;
@@ -1285,7 +1286,7 @@ impl DualNumber for HigherOrderDual {
     }
 
     fn exp(&self) -> Self {
-        let e = self.value.exp();
+        let e = math::exp(self.value);
         compose_scalar(self, &[e, e, e, e, e])
     }
 
@@ -1373,7 +1374,7 @@ impl DualNumber for HigherOrderDual {
     }
 
     fn exp_owned(self) -> Self {
-        let e = self.value.exp();
+        let e = math::exp(self.value);
         compose_scalar_owned(self, &[e, e, e, e, e])
     }
 
@@ -1385,7 +1386,7 @@ impl DualNumber for HigherOrderDual {
         Ok(compose_scalar_owned(
             self,
             &[
-                x.ln(),
+                math::ln(x),
                 1.0 / x,
                 -1.0 / x.powi(2),
                 2.0 / x.powi(3),
@@ -1621,7 +1622,7 @@ mod tests {
         let mut counter = seed;
         let mut next = || {
             counter += 0.173;
-            1.0 + (counter * 7.31).sin() * 0.45
+            1.0 + math::sin(counter * 7.31) * 0.45
         };
         d.value = next();
         for i in 0..n {
@@ -2047,7 +2048,7 @@ mod tests {
         let x = seeded(n, 0, 0.4).add(&seeded(n, 1, 0.6).scale(0.5));
         let h = x.exp();
         assert_symmetric(&h, 1e-4);
-        let f = |v: &[f64]| (v[0] + 0.5 * v[1]).exp();
+        let f = |v: &[f64]| math::exp(v[0] + 0.5 * v[1]);
         let x0 = [0.4, 0.6];
         for i in 0..n {
             let fd1 = fd_partial(f, &x0, &[i], 1e-4);
@@ -2067,7 +2068,7 @@ mod tests {
         let x = seeded(n, 0, 2.0).add(&seeded(n, 1, 0.3).scale(3.0));
         let h = x.log().unwrap();
         assert_symmetric(&h, 1e-4);
-        let f = |v: &[f64]| (v[0] + 3.0 * v[1]).ln();
+        let f = |v: &[f64]| math::ln(v[0] + 3.0 * v[1]);
         let x0 = [2.0, 0.3];
         for i in 0..n {
             let fd1 = fd_partial(f, &x0, &[i], 1e-5);
@@ -2133,7 +2134,7 @@ mod tests {
         let x = seeded(n, 0, 0.7).add(&seeded(n, 1, -0.3).scale(1.5));
         let h = x.sin();
         assert_symmetric(&h, 1e-4);
-        let f = |v: &[f64]| (v[0] + 1.5 * v[1]).sin();
+        let f = |v: &[f64]| math::sin(v[0] + 1.5 * v[1]);
         let x0 = [0.7, -0.3];
         for i in 0..n {
             let fd1 = fd_partial(f, &x0, &[i], 1e-4);
@@ -2152,7 +2153,7 @@ mod tests {
             }
         }
         // sin is its own fourth derivative along a pure direction.
-        assert!((h.d4[[0, 0, 0, 0]] - x.value.sin()).abs() < 1e-6);
+        assert!((h.d4[[0, 0, 0, 0]] - math::sin(x.value)).abs() < 1e-6);
     }
 
     #[test]
@@ -2161,7 +2162,7 @@ mod tests {
         let x = seeded(n, 0, 0.7).add(&seeded(n, 1, -0.3).scale(1.5));
         let h = x.cos();
         assert_symmetric(&h, 1e-4);
-        let f = |v: &[f64]| (v[0] + 1.5 * v[1]).cos();
+        let f = |v: &[f64]| math::cos(v[0] + 1.5 * v[1]);
         let x0 = [0.7, -0.3];
         for i in 0..n {
             let fd1 = fd_partial(f, &x0, &[i], 1e-4);
@@ -2187,7 +2188,7 @@ mod tests {
         let x = seeded(n, 0, 0.2).add(&seeded(n, 1, 0.1).scale(0.5));
         let h = x.asin().unwrap();
         assert_symmetric(&h, 1e-4);
-        let f = |v: &[f64]| (v[0] + 0.5 * v[1]).asin();
+        let f = |v: &[f64]| math::asin(v[0] + 0.5 * v[1]);
         let x0 = [0.2, 0.1];
         for i in 0..n {
             let fd1 = fd_partial(f, &x0, &[i], 1e-5);
@@ -2225,7 +2226,7 @@ mod tests {
         let x = seeded(n, 0, 1.3).add(&seeded(n, 1, -0.8).scale(0.7));
         let h = x.atan();
         assert_symmetric(&h, 1e-4);
-        let f = |v: &[f64]| (v[0] + 0.7 * v[1]).atan();
+        let f = |v: &[f64]| math::atan(v[0] + 0.7 * v[1]);
         let x0 = [1.3, -0.8];
         for i in 0..n {
             let fd1 = fd_partial(f, &x0, &[i], 1e-4);
@@ -2271,7 +2272,7 @@ mod tests {
         let x = seeded(n, 0, 5.0);
         let h = x.lgamma().unwrap();
         assert!(
-            (h.value - 24.0_f64.ln()).abs() < 1e-9,
+            (h.value - math::ln(24.0_f64)).abs() < 1e-9,
             "lgamma(5) should be ln(4!)"
         );
         let f = |v: &[f64]| crate::special_functions::ln_gamma(v[0]);
@@ -2351,7 +2352,7 @@ mod tests {
         let normal_cdf_value = 0.6914624613; // Phi(0.5), reference value
         let phi = x.standard_normal_cdf(normal_cdf_value);
         assert!((phi.value - normal_cdf_value).abs() < 1e-9);
-        let expected_density = (-0.5_f64 * 0.25).exp() / (2.0 * std::f64::consts::PI).sqrt();
+        let expected_density = math::exp(-0.5_f64 * 0.25) / (2.0 * std::f64::consts::PI).sqrt();
         assert!(
             (phi.d1[0] - expected_density).abs() < 1e-12,
             "phi.d1[0]={}, expected={expected_density}",

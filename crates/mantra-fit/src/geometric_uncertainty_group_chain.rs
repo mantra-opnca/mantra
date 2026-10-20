@@ -23,6 +23,7 @@
 //! README.md`): a chain deeper than one tier has no bias-free guarantee.
 
 #![allow(clippy::needless_range_loop)]
+use mantra_types::math;
 
 use mantra_data::{SegmentedPopulation, SubjectEvents};
 use mantra_engine::group_chain_execution::group_chain_joint_mode_search;
@@ -786,7 +787,7 @@ impl<'a> GroupChainMetricField<'a> {
             coordinates: coordinates.to_vec(),
             natural_values,
             natural_jacobian: jacobian,
-            log_abs_natural_jacobian_determinant: determinant.abs().ln(),
+            log_abs_natural_jacobian_determinant: math::ln(determinant.abs()),
         })
     }
 }

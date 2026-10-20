@@ -7,6 +7,7 @@
 use mantra_data::{compile_events, DoseAdministration, EventKind, EventRecord, SubjectEvents};
 use mantra_engine::{simulate_subject, simulate_subject_with_sensitivities};
 use mantra_model::{load_model_package, ExecutableModelPlan, GenericOdeSolverPolicy};
+use mantra_types::math;
 use mantra_types::SubjectId;
 use serde_json::{json, Value};
 
@@ -37,7 +38,7 @@ fn legacy(compartment: &str) -> Value {
 
 fn eta(plan: &ExecutableModelPlan) -> Vec<f64> {
     (0..plan.eta_dimension())
-        .map(|i| 0.05 * (i as f64 + 1.0).sin())
+        .map(|i| 0.05 * math::sin(i as f64 + 1.0))
         .collect()
 }
 

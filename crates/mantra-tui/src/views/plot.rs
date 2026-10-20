@@ -3,6 +3,7 @@
 //! that clips what is drawn and counts what it leaves out, and a note for whatever else the
 //! terminal could not show (log scale on a non-positive value, markers thinned to the width).
 //! A timeline is drawn as lanes, one per record state, with the state's word beside its lane.
+use mantra_types::math;
 
 use super::{clip, fmt_num, panel};
 use crate::theme::{StateKind, Theme};
@@ -114,7 +115,7 @@ fn transformed(series: &Series, log_y: bool) -> (Vec<Transformed>, usize) {
             }
             if log_y {
                 if p.y > 0.0 {
-                    Some((p.x, p.y.log10(), i))
+                    Some((p.x, math::log10(p.y), i))
                 } else {
                     dropped += 1;
                     None
@@ -518,7 +519,7 @@ pub fn render(frame: &mut Frame, area: Rect, spec: &PlotSpec, options: PlotOptio
                 let role = spec.series[s].role;
                 let point = spec.series[s].points[k];
                 let y = if options.log_y {
-                    (point.y > 0.0).then(|| point.y.log10())
+                    (point.y > 0.0).then(|| math::log10(point.y))
                 } else {
                     Some(point.y)
                 };

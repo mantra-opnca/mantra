@@ -17,6 +17,7 @@ use mantra_model::{
 use mantra_reference::distributions::{
     reference_mixed_mean, reference_mixed_probability, ReferenceComponent,
 };
+use mantra_types::math;
 use mantra_types::{CensoringLimits, SemanticId};
 use std::collections::BTreeMap;
 
@@ -126,13 +127,13 @@ pub fn scenarios() -> Vec<Scenario> {
                 atom(0.0, logit_weight("logit_zero")),
             ],
             params: params(&[("logit_zero", -0.7)]),
-            prediction: 3.2_f64.ln(),
+            prediction: math::ln(3.2_f64),
             grid: count_grid(),
             sample: Sample::Discrete,
             atoms: vec![0.0],
             reference: |p, pred| {
                 vec![
-                    (dist_ref(F::Poisson, vec![pred.exp()], &[]), 0.0),
+                    (dist_ref(F::Poisson, vec![math::exp(pred)], &[]), 0.0),
                     (ReferenceComponent::PointMass(0.0), p[&pid("logit_zero")]),
                 ]
             },
@@ -154,14 +155,14 @@ pub fn scenarios() -> Vec<Scenario> {
                 atom(0.0, logit_weight("logit_zero")),
             ],
             params: params(&[("phi", 4.0), ("logit_zero", -0.4)]),
-            prediction: 5.0_f64.ln(),
+            prediction: math::ln(5.0_f64),
             grid: count_grid(),
             sample: Sample::Discrete,
             atoms: vec![0.0],
             reference: |p, pred| {
                 vec![
                     (
-                        dist_ref(F::NegBinomial2, vec![pred.exp(), p[&pid("phi")]], &[]),
+                        dist_ref(F::NegBinomial2, vec![math::exp(pred), p[&pid("phi")]], &[]),
                         0.0,
                     ),
                     (ReferenceComponent::PointMass(0.0), p[&pid("logit_zero")]),
@@ -182,13 +183,13 @@ pub fn scenarios() -> Vec<Scenario> {
                 atom(0.0, logit_weight("logit_zero")),
             ],
             params: params(&[("logit_zero", 0.3)]),
-            prediction: 2.4_f64.ln(),
+            prediction: math::ln(2.4_f64),
             grid: count_grid(),
             sample: Sample::Discrete,
             atoms: vec![0.0],
             reference: |p, pred| {
                 vec![
-                    (dist_ref(F::Poisson, vec![pred.exp()], &[0.0]), 0.0),
+                    (dist_ref(F::Poisson, vec![math::exp(pred)], &[0.0]), 0.0),
                     (ReferenceComponent::PointMass(0.0), p[&pid("logit_zero")]),
                 ]
             },
@@ -211,12 +212,12 @@ pub fn scenarios() -> Vec<Scenario> {
                 atom(1.0, logit_weight("logit_one")),
             ],
             params: params(&[("kappa", 6.0), ("logit_zero", -1.2), ("logit_one", -0.5)]),
-            prediction: (0.4_f64 / 0.6).ln(),
+            prediction: math::ln(0.4_f64 / 0.6),
             grid: vec![0.0, 0.05, 0.2, 0.4, 0.55, 0.8, 0.95, 1.0],
             sample: Sample::Unit,
             atoms: vec![0.0, 1.0],
             reference: |p, pred| {
-                let mu = 1.0 / (1.0 + (-pred).exp());
+                let mu = 1.0 / (1.0 + math::exp(-pred));
                 vec![
                     (
                         dist_ref(F::BetaProportion, vec![mu, p[&pid("kappa")]], &[]),
@@ -244,12 +245,12 @@ pub fn scenarios() -> Vec<Scenario> {
                 atom(0.0, logit_weight("logit_zero")),
             ],
             params: params(&[("kappa", 6.0), ("logit_zero", -0.6)]),
-            prediction: (0.1_f64 / 0.9).ln(),
+            prediction: math::ln(0.1_f64 / 0.9),
             grid: vec![0.0, 0.001, 0.02, 0.1, 0.3, 0.7, 0.95],
             sample: Sample::Unit,
             atoms: vec![0.0],
             reference: |p, pred| {
-                let mu = 1.0 / (1.0 + (-pred).exp());
+                let mu = 1.0 / (1.0 + math::exp(-pred));
                 vec![
                     (dist_ref(F::BetaProportion, vec![mu, p[&pid("kappa")]], &[]), 0.0),
                     (ReferenceComponent::PointMass(0.0), p[&pid("logit_zero")]),
@@ -279,12 +280,12 @@ pub fn scenarios() -> Vec<Scenario> {
                 ),
             ],
             params: params(&[("logit_uniform", -0.9)]),
-            prediction: (0.3_f64 / 0.7).ln(),
+            prediction: math::ln(0.3_f64 / 0.7),
             grid: (1..=5).map(f64::from).collect(),
             sample: Sample::Discrete,
             atoms: vec![],
             reference: |p, pred| {
-                let theta = 1.0 / (1.0 + (-pred).exp());
+                let theta = 1.0 / (1.0 + math::exp(-pred));
                 vec![
                     (dist_ref(F::ShiftedBinomial, vec![4.0, theta], &[]), 0.0),
                     (
@@ -315,13 +316,13 @@ pub fn scenarios() -> Vec<Scenario> {
                 ),
             ],
             params: params(&[("a", -1.0), ("b", 0.4)]),
-            prediction: 3.0_f64.ln(),
+            prediction: math::ln(3.0_f64),
             grid: count_grid(),
             sample: Sample::Discrete,
             atoms: vec![0.0],
             reference: |p, pred| {
                 vec![
-                    (dist_ref(F::Poisson, vec![pred.exp()], &[]), 0.0),
+                    (dist_ref(F::Poisson, vec![math::exp(pred)], &[]), 0.0),
                     (
                         ReferenceComponent::PointMass(0.0),
                         p[&pid("a")] + p[&pid("b")] * pred,
@@ -359,7 +360,7 @@ pub fn scenarios() -> Vec<Scenario> {
                     (dist_ref(F::Poisson, vec![pred], &[]), 0.0),
                     (
                         ReferenceComponent::PointMass(0.0),
-                        p[&pid("a")] + p[&pid("b")] * pred.ln(),
+                        p[&pid("a")] + p[&pid("b")] * math::ln(pred),
                     ),
                 ]
             },
@@ -437,7 +438,7 @@ pub fn oracle_errors(scenario: &Scenario) -> (f64, f64) {
     let mut nll_error = 0.0_f64;
     for &y in &scenario.grid {
         let production = eval(&built.observed_nll, scenario, y).unwrap();
-        let oracle = -reference_mixed_probability(&reference, y).unwrap().ln();
+        let oracle = -math::ln(reference_mixed_probability(&reference, y).unwrap());
         nll_error = nll_error.max(rel(production, oracle));
     }
     let mean = eval(built.expected_observation.as_ref().unwrap(), scenario, 0.0).unwrap();
@@ -452,7 +453,7 @@ pub fn normalisation_residual(scenario: &Scenario) -> f64 {
     let built = build(&scenario.components).unwrap().built;
     let mass = |y: f64| -> f64 {
         eval(&built.observed_nll, scenario, y)
-            .map(|nll| (-nll).exp())
+            .map(|nll| math::exp(-nll))
             .unwrap_or(0.0)
     };
     let total = match scenario.sample {
@@ -464,10 +465,10 @@ pub fn normalisation_residual(scenario: &Scenario) -> f64 {
             let mut integral = 0.0;
             while u <= 40.0 {
                 let (x, jacobian) = if scenario.sample == Sample::Unit {
-                    let x = 1.0 / (1.0 + (-u).exp());
+                    let x = 1.0 / (1.0 + math::exp(-u));
                     (x, x * (1.0 - x))
                 } else {
-                    (u.exp(), u.exp())
+                    (math::exp(u), math::exp(u))
                 };
                 let value = mass(x) * jacobian;
                 if value.is_finite() {
@@ -532,9 +533,7 @@ pub fn ad_errors(scenario: &Scenario, wrt: Option<&str>) -> [f64; 5] {
                     p.insert(pid(name), x);
                 }
             }
-            -reference_mixed_probability(&(scenario.reference)(&p, pred), y)
-                .unwrap()
-                .ln()
+            -math::ln(reference_mixed_probability(&(scenario.reference)(&p, pred), y).unwrap())
         };
         let stencils = |h: f64| {
             let (f0, fp1, fm1, fp2, fm2) = (
@@ -670,7 +669,7 @@ pub fn oracle_expected_score_squared_at(scenario: &Scenario, prediction: f64) ->
         ) else {
             return 0.0;
         };
-        let score = -(up.ln() - down.ln()) / (2.0 * h);
+        let score = -(math::ln(up) - math::ln(down)) / (2.0 * h);
         p * score * score
     };
     match scenario.sample {
@@ -682,10 +681,10 @@ pub fn oracle_expected_score_squared_at(scenario: &Scenario, prediction: f64) ->
             let mut integral = 0.0;
             while u <= 80.0 {
                 let (x, jacobian) = if scenario.sample == Sample::Unit {
-                    let x = 1.0 / (1.0 + (-u).exp());
+                    let x = 1.0 / (1.0 + math::exp(-u));
                     (x, x * (1.0 - x))
                 } else {
-                    (u.exp(), u.exp())
+                    (math::exp(u), math::exp(u))
                 };
                 let value = term(x) * jacobian;
                 if value.is_finite() {
@@ -753,7 +752,7 @@ pub fn scipy_errors(scenario: &Scenario, y: &[f64], logp: &[f64], mean: f64) -> 
 pub fn production_probability(scenario: &Scenario, y: f64) -> f64 {
     let built = build(&scenario.components).unwrap().built;
     eval(&built.observed_nll, scenario, y)
-        .map(|nll| (-nll).exp())
+        .map(|nll| math::exp(-nll))
         .unwrap_or(0.0)
 }
 

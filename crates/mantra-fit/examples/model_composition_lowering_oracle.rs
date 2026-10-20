@@ -16,6 +16,7 @@
 //! Writes `validation/model_composition/reports/lowering_oracle.json`; every commit, in
 //! `just validation`.
 
+use mantra_types::math;
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -275,7 +276,7 @@ fn row(path: &str) -> Option<Value> {
     }
     let values = |subject: &str, k: usize| {
         let p = predicted[subject][k];
-        p * (1.0 + 0.1 * ((k as f64) * 1.7).sin()) + 0.01
+        p * (1.0 + 0.1 * math::sin((k as f64) * 1.7)) + 0.01
     };
     let events = population(&design(&shapes, &endpoints, &values)).unwrap();
     match compare(&original, &lowered_plan, &events) {

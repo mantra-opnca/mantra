@@ -10,6 +10,7 @@
 //! feeds the Stage 1 decision gate and the phase 4a decision on the group-hub production path.
 
 #![allow(dead_code)]
+use mantra_types::math;
 
 use mantra_model::gauss_hermite::nodes_and_weights;
 
@@ -50,12 +51,12 @@ impl Rng {
 
     pub fn normal(&mut self) -> f64 {
         let (u1, u2) = (self.uniform().max(1e-12), self.uniform());
-        (-2.0 * u1.ln()).sqrt() * (2.0 * std::f64::consts::PI * u2).cos()
+        (-2.0 * math::ln(u1)).sqrt() * math::cos(2.0 * std::f64::consts::PI * u2)
     }
 }
 
 pub fn one_compartment_bolus(cl: f64, t: f64) -> f64 {
-    (DOSE / VOLUME) * (-(cl / VOLUME) * t).exp()
+    (DOSE / VOLUME) * math::exp(-(cl / VOLUME) * t)
 }
 
 pub struct SubjectData {
@@ -81,7 +82,7 @@ pub fn generate_population_sized(
         let kappa_g = TRUE_OMEGA_G * rng.normal();
         for _ in 0..subjects_per_group {
             let eta_i = TRUE_OMEGA_S * rng.normal();
-            let cl_i = TRUE_CL_POP * (kappa_g + eta_i).exp();
+            let cl_i = TRUE_CL_POP * math::exp(kappa_g + eta_i);
             let mut observations = [0.0; SAMPLE_TIMES.len()];
             for (slot, &t) in SAMPLE_TIMES.iter().enumerate() {
                 let pred = one_compartment_bolus(cl_i, t);
@@ -112,7 +113,7 @@ fn data_nll(observations: &[f64; SAMPLE_TIMES.len()], cl_i: f64) -> f64 {
         let pred = one_compartment_bolus(cl_i, t).max(1e-12);
         let sd = SIGMA_PROP * pred;
         let resid = (observations[slot] - pred) / sd;
-        nll += 0.5 * resid * resid + sd.ln() + 0.5 * (2.0 * std::f64::consts::PI).ln();
+        nll += 0.5 * resid * resid + math::ln(sd) + 0.5 * math::ln(2.0 * std::f64::consts::PI);
     }
     nll
 }
@@ -139,8 +140,8 @@ fn subject_log_marginal_given_kappa_obs(
         .iter()
         .map(|node| {
             let eta = std::f64::consts::SQRT_2 * omega_s * node.node;
-            let cl_i = cl_pop * (kappa + eta).exp();
-            node.weight.ln() - data_nll(observations, cl_i)
+            let cl_i = cl_pop * math::exp(kappa + eta);
+            math::ln(node.weight) - data_nll(observations, cl_i)
         })
         .collect();
     log_sum_exp(&log_terms)
@@ -161,7 +162,7 @@ pub fn log_sum_exp(terms: &[f64]) -> f64 {
     if !max.is_finite() {
         return f64::NEG_INFINITY;
     }
-    max + terms.iter().map(|t| (t - max).exp()).sum::<f64>().ln()
+    max + math::ln(terms.iter().map(|t| math::exp(t - max)).sum::<f64>())
 }
 
 /// The exact (up to quadrature order) population marginal NLL: `-sum_g ln integral_kappa
@@ -195,7 +196,7 @@ pub fn marginal_nll_sized(
                         subject_log_marginal_given_kappa(subject, cl_pop, kappa_g, omega_s, &inner)
                     })
                     .sum();
-                node.weight.ln() + log_group_given_kappa
+                math::ln(node.weight) + log_group_given_kappa
             })
             .collect();
         total -= log_sum_exp(&log_terms);
@@ -238,31 +239,55 @@ pub fn oracle_estimate(subjects: &[SubjectData]) -> (f64, f64, f64) {
 
 /// Same coordinate-wise refinement as `oracle_estimate`, with the group count as a real parameter.
 pub fn oracle_estimate_sized(subjects: &[SubjectData], n_groups: usize) -> (f64, f64, f64) {
-    let mut log_cl = TRUE_CL_POP.ln() + 0.3;
-    let mut log_og = TRUE_OMEGA_G.ln() + 0.3;
-    let mut log_os = TRUE_OMEGA_S.ln() - 0.3;
+    let mut log_cl = math::ln(TRUE_CL_POP) + 0.3;
+    let mut log_og = math::ln(TRUE_OMEGA_G) + 0.3;
+    let mut log_os = math::ln(TRUE_OMEGA_S) - 0.3;
     for round in 0..6 {
         let half_width = 0.6 / (round as f64 + 1.0);
         log_cl = golden_section(
             log_cl - half_width,
             log_cl + half_width,
-            |x| marginal_nll_sized(subjects, n_groups, x.exp(), log_og.exp(), log_os.exp()),
+            |x| {
+                marginal_nll_sized(
+                    subjects,
+                    n_groups,
+                    math::exp(x),
+                    math::exp(log_og),
+                    math::exp(log_os),
+                )
+            },
             40,
         );
         log_og = golden_section(
             log_og - half_width,
             log_og + half_width,
-            |x| marginal_nll_sized(subjects, n_groups, log_cl.exp(), x.exp(), log_os.exp()),
+            |x| {
+                marginal_nll_sized(
+                    subjects,
+                    n_groups,
+                    math::exp(log_cl),
+                    math::exp(x),
+                    math::exp(log_os),
+                )
+            },
             40,
         );
         log_os = golden_section(
             log_os - half_width,
             log_os + half_width,
-            |x| marginal_nll_sized(subjects, n_groups, log_cl.exp(), log_og.exp(), x.exp()),
+            |x| {
+                marginal_nll_sized(
+                    subjects,
+                    n_groups,
+                    math::exp(log_cl),
+                    math::exp(log_og),
+                    math::exp(x),
+                )
+            },
             40,
         );
     }
-    (log_cl.exp(), log_og.exp(), log_os.exp())
+    (math::exp(log_cl), math::exp(log_og), math::exp(log_os))
 }
 
 // --- Phase 4a's profiled two-level (subject-then-group) nested Laplace estimator, shared with
@@ -285,8 +310,8 @@ pub fn second_derivative(f: impl Fn(f64) -> f64, x: f64, h: f64) -> f64 {
 /// over `eta`, returning `(eta_hat, q(eta_hat))`.
 pub fn inner_profile(subject: &SubjectData, cl_pop: f64, kappa_g: f64, omega_s: f64) -> (f64, f64) {
     let q = |eta: f64| {
-        let cl_i = cl_pop * (kappa_g + eta).exp();
-        subject_data_nll(subject, cl_i) + 0.5 * (eta / omega_s).powi(2) + omega_s.ln()
+        let cl_i = cl_pop * math::exp(kappa_g + eta);
+        subject_data_nll(subject, cl_i) + 0.5 * (eta / omega_s).powi(2) + math::ln(omega_s)
     };
     let eta_hat = golden_section(-3.0, 3.0, q, 80);
     (eta_hat, q(eta_hat))
@@ -302,11 +327,11 @@ pub fn subject_laplace_given_kappa(
 ) -> f64 {
     let (eta_hat, q_at_hat) = inner_profile(subject, cl_pop, kappa_g, omega_s);
     let q = |eta: f64| {
-        let cl_i = cl_pop * (kappa_g + eta).exp();
-        subject_data_nll(subject, cl_i) + 0.5 * (eta / omega_s).powi(2) + omega_s.ln()
+        let cl_i = cl_pop * math::exp(kappa_g + eta);
+        subject_data_nll(subject, cl_i) + 0.5 * (eta / omega_s).powi(2) + math::ln(omega_s)
     };
     let h_i = second_derivative(q, eta_hat, 1e-3).max(1e-8);
-    q_at_hat + 0.5 * h_i.ln()
+    q_at_hat + 0.5 * math::ln(h_i)
 }
 
 /// The outer profile: for a fixed `theta`, minimizes `G(kappa_g) = sum_i L_i(kappa_g) +
@@ -323,11 +348,11 @@ pub fn group_laplace_contribution(
             .iter()
             .map(|subject| subject_laplace_given_kappa(subject, cl_pop, kappa_g, omega_s))
             .sum();
-        inner_sum + 0.5 * (kappa_g / omega_g).powi(2) + omega_g.ln()
+        inner_sum + 0.5 * (kappa_g / omega_g).powi(2) + math::ln(omega_g)
     };
     let kappa_g_hat = golden_section(-3.0, 3.0, big_g, 80);
     let h_outer = second_derivative(big_g, kappa_g_hat, 1e-2).max(1e-8);
-    big_g(kappa_g_hat) + 0.5 * h_outer.ln()
+    big_g(kappa_g_hat) + 0.5 * math::ln(h_outer)
 }
 
 /// The doubly-nested profiled-Laplace population NLL(theta), summed over every group.
@@ -353,9 +378,9 @@ pub fn profiled_laplace_estimate_sized(
     subjects: &[SubjectData],
     n_groups: usize,
 ) -> (f64, f64, f64) {
-    let mut log_cl = TRUE_CL_POP.ln() + 0.3;
-    let mut log_og = TRUE_OMEGA_G.ln() + 0.3;
-    let mut log_os = TRUE_OMEGA_S.ln() - 0.3;
+    let mut log_cl = math::ln(TRUE_CL_POP) + 0.3;
+    let mut log_og = math::ln(TRUE_OMEGA_G) + 0.3;
+    let mut log_os = math::ln(TRUE_OMEGA_S) - 0.3;
     for round in 0..6 {
         let half_width = 0.6 / (round as f64 + 1.0);
         log_cl = golden_section(
@@ -365,9 +390,9 @@ pub fn profiled_laplace_estimate_sized(
                 profiled_population_nll_sized(
                     subjects,
                     n_groups,
-                    x.exp(),
-                    log_og.exp(),
-                    log_os.exp(),
+                    math::exp(x),
+                    math::exp(log_og),
+                    math::exp(log_os),
                 )
             },
             40,
@@ -379,9 +404,9 @@ pub fn profiled_laplace_estimate_sized(
                 profiled_population_nll_sized(
                     subjects,
                     n_groups,
-                    log_cl.exp(),
-                    x.exp(),
-                    log_os.exp(),
+                    math::exp(log_cl),
+                    math::exp(x),
+                    math::exp(log_os),
                 )
             },
             40,
@@ -393,15 +418,15 @@ pub fn profiled_laplace_estimate_sized(
                 profiled_population_nll_sized(
                     subjects,
                     n_groups,
-                    log_cl.exp(),
-                    log_og.exp(),
-                    x.exp(),
+                    math::exp(log_cl),
+                    math::exp(log_og),
+                    math::exp(x),
                 )
             },
             40,
         );
     }
-    (log_cl.exp(), log_og.exp(), log_os.exp())
+    (math::exp(log_cl), math::exp(log_og), math::exp(log_os))
 }
 
 // --- Issue #81 axis 1 item D1: a multi-tier depth spike, one nested random-effect level deeper
@@ -462,7 +487,7 @@ pub fn generate_population_3tier_sized(
             let kappa_site = TRUE_OMEGA_SITE * rng.normal();
             for _ in 0..n_subjects_per_site {
                 let eta_i = TRUE_OMEGA_S * rng.normal();
-                let cl_i = TRUE_CL_POP * (kappa_study + kappa_site + eta_i).exp();
+                let cl_i = TRUE_CL_POP * math::exp(kappa_study + kappa_site + eta_i);
                 let mut observations = [0.0; SAMPLE_TIMES.len()];
                 for (slot, &t) in SAMPLE_TIMES.iter().enumerate() {
                     let pred = one_compartment_bolus(cl_i, t);
@@ -529,13 +554,13 @@ pub fn marginal_nll_3tier_sized(
                                         )
                                     })
                                     .sum();
-                                site_node.weight.ln() + log_site_given_kappas
+                                math::ln(site_node.weight) + log_site_given_kappas
                             })
                             .collect();
                         log_sum_exp(&log_terms_site)
                     })
                     .sum();
-                study_node.weight.ln() + log_study_given_kappa_study
+                math::ln(study_node.weight) + log_study_given_kappa_study
             })
             .collect();
         total -= log_sum_exp(&log_terms_study);
@@ -551,10 +576,10 @@ pub fn oracle_estimate_3tier_sized(
     n_studies: usize,
     n_sites_per_study: usize,
 ) -> (f64, f64, f64, f64) {
-    let mut log_cl = TRUE_CL_POP.ln() + 0.3;
-    let mut log_ot = TRUE_OMEGA_STUDY.ln() + 0.3;
-    let mut log_oi = TRUE_OMEGA_SITE.ln() - 0.2;
-    let mut log_os = TRUE_OMEGA_S.ln() - 0.3;
+    let mut log_cl = math::ln(TRUE_CL_POP) + 0.3;
+    let mut log_ot = math::ln(TRUE_OMEGA_STUDY) + 0.3;
+    let mut log_oi = math::ln(TRUE_OMEGA_SITE) - 0.2;
+    let mut log_os = math::ln(TRUE_OMEGA_S) - 0.3;
     for round in 0..6 {
         let half_width = 0.6 / (round as f64 + 1.0);
         log_cl = golden_section(
@@ -565,10 +590,10 @@ pub fn oracle_estimate_3tier_sized(
                     subjects,
                     n_studies,
                     n_sites_per_study,
-                    x.exp(),
-                    log_ot.exp(),
-                    log_oi.exp(),
-                    log_os.exp(),
+                    math::exp(x),
+                    math::exp(log_ot),
+                    math::exp(log_oi),
+                    math::exp(log_os),
                 )
             },
             15,
@@ -581,10 +606,10 @@ pub fn oracle_estimate_3tier_sized(
                     subjects,
                     n_studies,
                     n_sites_per_study,
-                    log_cl.exp(),
-                    x.exp(),
-                    log_oi.exp(),
-                    log_os.exp(),
+                    math::exp(log_cl),
+                    math::exp(x),
+                    math::exp(log_oi),
+                    math::exp(log_os),
                 )
             },
             15,
@@ -597,10 +622,10 @@ pub fn oracle_estimate_3tier_sized(
                     subjects,
                     n_studies,
                     n_sites_per_study,
-                    log_cl.exp(),
-                    log_ot.exp(),
-                    x.exp(),
-                    log_os.exp(),
+                    math::exp(log_cl),
+                    math::exp(log_ot),
+                    math::exp(x),
+                    math::exp(log_os),
                 )
             },
             15,
@@ -613,16 +638,21 @@ pub fn oracle_estimate_3tier_sized(
                     subjects,
                     n_studies,
                     n_sites_per_study,
-                    log_cl.exp(),
-                    log_ot.exp(),
-                    log_oi.exp(),
-                    x.exp(),
+                    math::exp(log_cl),
+                    math::exp(log_ot),
+                    math::exp(log_oi),
+                    math::exp(x),
                 )
             },
             15,
         );
     }
-    (log_cl.exp(), log_ot.exp(), log_oi.exp(), log_os.exp())
+    (
+        math::exp(log_cl),
+        math::exp(log_ot),
+        math::exp(log_oi),
+        math::exp(log_os),
+    )
 }
 
 /// The 3-tier inner profile: [`inner_profile`]'s own sibling for `SubjectData3`, taking the
@@ -630,8 +660,8 @@ pub fn oracle_estimate_3tier_sized(
 /// terms, only their sum, exactly like [`subject_log_marginal_given_kappa_obs`]).
 fn inner_profile3(subject: &SubjectData3, cl_pop: f64, kappa: f64, omega_s: f64) -> (f64, f64) {
     let q = |eta: f64| {
-        let cl_i = cl_pop * (kappa + eta).exp();
-        data_nll(&subject.observations, cl_i) + 0.5 * (eta / omega_s).powi(2) + omega_s.ln()
+        let cl_i = cl_pop * math::exp(kappa + eta);
+        data_nll(&subject.observations, cl_i) + 0.5 * (eta / omega_s).powi(2) + math::ln(omega_s)
     };
     let eta_hat = golden_section(-3.0, 3.0, q, 20);
     (eta_hat, q(eta_hat))
@@ -646,11 +676,11 @@ fn subject_laplace_given_kappa3(
 ) -> f64 {
     let (eta_hat, q_at_hat) = inner_profile3(subject, cl_pop, kappa, omega_s);
     let q = |eta: f64| {
-        let cl_i = cl_pop * (kappa + eta).exp();
-        data_nll(&subject.observations, cl_i) + 0.5 * (eta / omega_s).powi(2) + omega_s.ln()
+        let cl_i = cl_pop * math::exp(kappa + eta);
+        data_nll(&subject.observations, cl_i) + 0.5 * (eta / omega_s).powi(2) + math::ln(omega_s)
     };
     let h_i = second_derivative(q, eta_hat, 1e-3).max(1e-8);
-    q_at_hat + 0.5 * h_i.ln()
+    q_at_hat + 0.5 * math::ln(h_i)
 }
 
 /// The site-level (middle) profile: [`group_laplace_contribution`]'s own sibling one level
@@ -676,11 +706,11 @@ fn site_laplace_contribution(
                 )
             })
             .sum();
-        inner_sum + 0.5 * (kappa_site / omega_site).powi(2) + omega_site.ln()
+        inner_sum + 0.5 * (kappa_site / omega_site).powi(2) + math::ln(omega_site)
     };
     let kappa_site_hat = golden_section(-3.0, 3.0, big_g_site, 20);
     let h_site = second_derivative(big_g_site, kappa_site_hat, 1e-2).max(1e-8);
-    big_g_site(kappa_site_hat) + 0.5 * h_site.ln()
+    big_g_site(kappa_site_hat) + 0.5 * math::ln(h_site)
 }
 
 /// The study-level (outer) profile: profiles `kappa_study` over its sites' own
@@ -703,11 +733,11 @@ fn study_laplace_contribution(
                 site_laplace_contribution(&members, cl_pop, kappa_study, omega_site, omega_subject)
             })
             .sum();
-        inner_sum + 0.5 * (kappa_study / omega_study).powi(2) + omega_study.ln()
+        inner_sum + 0.5 * (kappa_study / omega_study).powi(2) + math::ln(omega_study)
     };
     let kappa_study_hat = golden_section(-3.0, 3.0, big_g_study, 20);
     let h_study = second_derivative(big_g_study, kappa_study_hat, 1e-2).max(1e-8);
-    big_g_study(kappa_study_hat) + 0.5 * h_study.ln()
+    big_g_study(kappa_study_hat) + 0.5 * math::ln(h_study)
 }
 
 /// The triply-nested profiled-Laplace population NLL(theta), summed over every study.
@@ -746,10 +776,10 @@ pub fn profiled_laplace_estimate_3tier_sized(
     n_studies: usize,
     n_sites_per_study: usize,
 ) -> (f64, f64, f64, f64) {
-    let mut log_cl = TRUE_CL_POP.ln() + 0.3;
-    let mut log_ot = TRUE_OMEGA_STUDY.ln() + 0.3;
-    let mut log_oi = TRUE_OMEGA_SITE.ln() - 0.2;
-    let mut log_os = TRUE_OMEGA_S.ln() - 0.3;
+    let mut log_cl = math::ln(TRUE_CL_POP) + 0.3;
+    let mut log_ot = math::ln(TRUE_OMEGA_STUDY) + 0.3;
+    let mut log_oi = math::ln(TRUE_OMEGA_SITE) - 0.2;
+    let mut log_os = math::ln(TRUE_OMEGA_S) - 0.3;
     for round in 0..6 {
         let half_width = 0.6 / (round as f64 + 1.0);
         log_cl = golden_section(
@@ -760,10 +790,10 @@ pub fn profiled_laplace_estimate_3tier_sized(
                     subjects,
                     n_studies,
                     n_sites_per_study,
-                    x.exp(),
-                    log_ot.exp(),
-                    log_oi.exp(),
-                    log_os.exp(),
+                    math::exp(x),
+                    math::exp(log_ot),
+                    math::exp(log_oi),
+                    math::exp(log_os),
                 )
             },
             25,
@@ -776,10 +806,10 @@ pub fn profiled_laplace_estimate_3tier_sized(
                     subjects,
                     n_studies,
                     n_sites_per_study,
-                    log_cl.exp(),
-                    x.exp(),
-                    log_oi.exp(),
-                    log_os.exp(),
+                    math::exp(log_cl),
+                    math::exp(x),
+                    math::exp(log_oi),
+                    math::exp(log_os),
                 )
             },
             25,
@@ -792,10 +822,10 @@ pub fn profiled_laplace_estimate_3tier_sized(
                     subjects,
                     n_studies,
                     n_sites_per_study,
-                    log_cl.exp(),
-                    log_ot.exp(),
-                    x.exp(),
-                    log_os.exp(),
+                    math::exp(log_cl),
+                    math::exp(log_ot),
+                    math::exp(x),
+                    math::exp(log_os),
                 )
             },
             25,
@@ -808,14 +838,19 @@ pub fn profiled_laplace_estimate_3tier_sized(
                     subjects,
                     n_studies,
                     n_sites_per_study,
-                    log_cl.exp(),
-                    log_ot.exp(),
-                    log_oi.exp(),
-                    x.exp(),
+                    math::exp(log_cl),
+                    math::exp(log_ot),
+                    math::exp(log_oi),
+                    math::exp(x),
                 )
             },
             25,
         );
     }
-    (log_cl.exp(), log_ot.exp(), log_oi.exp(), log_os.exp())
+    (
+        math::exp(log_cl),
+        math::exp(log_ot),
+        math::exp(log_oi),
+        math::exp(log_os),
+    )
 }

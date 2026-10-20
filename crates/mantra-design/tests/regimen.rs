@@ -7,6 +7,7 @@ use mantra_design::{
 };
 use mantra_engine::derived_metrics::SensitivityStatus;
 use mantra_model::{load_model_package, RuntimePolicy};
+use mantra_types::math;
 use serde_json::{json, Value};
 
 const WEIGHTS: [f64; 12] = [
@@ -45,7 +46,11 @@ fn fixtures() -> (
 }
 
 fn params(weight: f64) -> (f64, f64, f64) {
-    (4.0 * (weight / 70.0).powf(0.75), 20.0 * weight / 70.0, 1.2)
+    (
+        4.0 * math::powf(weight / 70.0, 0.75),
+        20.0 * weight / 70.0,
+        1.2,
+    )
 }
 
 /// Steady-state AUC over `[0, window]` of a unit dose repeated every `tau` (a sum of two geometric
@@ -55,8 +60,8 @@ fn steady_auc(weight: f64, tau: f64, window: f64) -> (f64, f64) {
     let k = cl / v;
     let scale = ka / (v * (ka - k));
     let part = |rate: f64| {
-        let decay = (-rate * tau).exp();
-        let numerator = 1.0 - (-rate * window).exp();
+        let decay = math::exp(-rate * tau);
+        let numerator = 1.0 - math::exp(-rate * window);
         (
             numerator / (rate * (1.0 - decay)),
             -numerator * decay / ((1.0 - decay) * (1.0 - decay)),
@@ -142,7 +147,7 @@ fn sensitivities(request: &DecisionRequest, value: f64) -> DecisionSensitivityRe
 /// their derivatives.
 fn rmse_loss(aucs: &[(f64, f64)]) -> (f64, f64) {
     let n = aucs.len() as f64;
-    let errors: Vec<f64> = aucs.iter().map(|(a, _)| (a / TARGET).ln()).collect();
+    let errors: Vec<f64> = aucs.iter().map(|(a, _)| math::ln(a / TARGET)).collect();
     let loss = (errors.iter().map(|e| e * e).sum::<f64>() / n).sqrt();
     let gradient = errors
         .iter()
@@ -262,7 +267,7 @@ fn enumeration_over_regimen_doses_selects_the_closed_form_optimum() {
         let n = WEIGHTS.len() as f64;
         (WEIGHTS
             .iter()
-            .map(|w| (dose / params(*w).0 / TARGET).ln().powi(2))
+            .map(|w| math::ln(dose / params(*w).0 / TARGET).powi(2))
             .sum::<f64>()
             / n)
             .sqrt()

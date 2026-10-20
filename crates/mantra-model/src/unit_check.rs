@@ -13,6 +13,7 @@
 //! dimensionless elsewhere. The one idiom accepted for a fractional power of a dimensioned value
 //! is normalization by a literal, `(WT / 70) ^ 0.75`, which is reported as unverified.
 
+use mantra_types::math;
 use std::collections::{BTreeMap, BTreeSet};
 
 use mantra_types::units::{UnitDimension, UnitSignature};
@@ -367,7 +368,7 @@ impl Checker<'_> {
             let p = value * f64::from(q);
             if (p - p.round()).abs() < 1e-12 && p.abs() <= 8.0 {
                 if let Ok(root) = s.dimension().checked_root(q) {
-                    let scale = s.scale().powf(1.0 / f64::from(q));
+                    let scale = math::powf(s.scale(), 1.0 / f64::from(q));
                     let rooted = UnitSignature::new(root, scale).map_err(|e| self.err(e))?;
                     return Ok(Ty::Known(
                         rooted.powi(p.round() as i8).map_err(|e| self.err(e))?,

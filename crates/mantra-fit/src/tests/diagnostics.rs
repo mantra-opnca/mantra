@@ -3,6 +3,7 @@
 use super::support::*;
 use crate::*;
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
+use mantra_types::math;
 use mantra_types::MantraError;
 
 #[test]
@@ -54,7 +55,7 @@ fn fixed_effect_uncertainty_is_the_delta_method_on_a_finite_difference_hessian()
         .objective_value()
         .unwrap()
     };
-    let centre = [values[0].1.ln(), values[1].1.ln()];
+    let centre = [math::ln(values[0].1), math::ln(values[1].1)];
     let h = 5e-3;
     let at = |di: f64, dj: f64| objective_at([centre[0] + di * h, centre[1] + dj * h]);
     let f0 = at(0.0, 0.0);
@@ -114,7 +115,7 @@ fn residual_uncertainty_is_the_delta_method_on_the_diagonal_curvature_of_the_sca
         .unwrap()
     };
     let h = 5e-3;
-    let centre = sigma.ln();
+    let centre = math::ln(sigma);
     let curvature = (objective_at(centre + h) - 2.0 * objective_at(centre)
         + objective_at(centre - h))
         / (h * h);
@@ -333,7 +334,7 @@ fn the_occasion_fitter_names_each_block_its_metric_found_uninformed() {
 fn boundary_diagnostics_resolve_the_spectrum_of_a_large_omega() {
     for n in [14usize, 100] {
         let spectrum: Vec<f64> = (0..n)
-            .map(|k| 2e-5_f64.powf(k as f64 / (n - 1) as f64))
+            .map(|k| math::powf(2e-5_f64, k as f64 / (n - 1) as f64))
             .collect();
         let v: Vec<f64> = (0..n).map(|i| 1.0 + 0.37 * i as f64).collect();
         let vv: f64 = v.iter().map(|x| x * x).sum();

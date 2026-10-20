@@ -7,6 +7,7 @@
 use mantra_data::{compile_event_document, load_event_document, SubjectEvents};
 use mantra_model::{load_model_package, DistributionFamily as F, ExecutableModelPlan};
 use mantra_reference::distributions::{reference_log_cdf, reference_log_density};
+use mantra_types::math;
 use serde_json::{json, Value};
 
 /// What a state emits in the oracle.
@@ -49,14 +50,12 @@ pub struct Oracle {
 }
 
 fn softmax(logits: &[f64]) -> Vec<f64> {
-    let z: f64 = logits.iter().map(|l| l.exp()).sum();
-    logits.iter().map(|l| l.exp() / z).collect()
+    let z: f64 = logits.iter().map(|l| math::exp(*l)).sum();
+    logits.iter().map(|l| math::exp(*l) / z).collect()
 }
 
 fn poisson_pmf(y: f64, lambda: f64) -> f64 {
-    reference_log_density(F::Poisson, y, &[lambda])
-        .unwrap()
-        .exp()
+    math::exp(reference_log_density(F::Poisson, y, &[lambda]).unwrap())
 }
 
 impl Oracle {
@@ -82,7 +81,7 @@ impl Oracle {
                             .copied()
                             .unwrap_or(0.0);
                         if coefficient != 0.0 && i >= 1 {
-                            l + coefficient * (self.times[i] - self.times[i - 1]).ln_1p()
+                            l + coefficient * math::ln_1p(self.times[i] - self.times[i - 1])
                         } else {
                             *l
                         }
@@ -98,13 +97,14 @@ impl Oracle {
         if let Emission::Normal { shift, sigma } = self.emissions[state] {
             let params = [prediction + shift, sigma];
             let cdf = |y: f64| {
-                reference_log_cdf(F::Normal, y, &params)
-                    .expect("the normal has a CDF")
-                    .unwrap()
-                    .exp()
+                math::exp(
+                    reference_log_cdf(F::Normal, y, &params)
+                        .expect("the normal has a CDF")
+                        .unwrap(),
+                )
             };
             return match obs {
-                Obs::Value(y) => reference_log_density(F::Normal, y, &params).unwrap().exp(),
+                Obs::Value(y) => math::exp(reference_log_density(F::Normal, y, &params).unwrap()),
                 Obs::Left(l) => cdf(l),
                 Obs::Right(u) => 1.0 - cdf(u),
                 Obs::Interval(l, u) => cdf(u) - cdf(l),
@@ -114,14 +114,14 @@ impl Oracle {
             panic!("a discrete oracle emission has no censored branch")
         };
         match self.emissions[state] {
-            Emission::Poisson { shift } => poisson_pmf(y, (prediction + shift).exp()),
+            Emission::Poisson { shift } => poisson_pmf(y, math::exp(prediction + shift)),
             Emission::PoissonIdentity { shift } => poisson_pmf(y, prediction + shift),
             Emission::ZeroInflated {
                 shift,
                 weight_logit,
             } => {
                 let w = softmax(&[0.0, weight_logit])[1];
-                let pois = poisson_pmf(y, (prediction + shift).exp());
+                let pois = poisson_pmf(y, math::exp(prediction + shift));
                 if y == 0.0 {
                     (1.0 - w) + w * pois
                 } else {
@@ -189,8 +189,8 @@ impl Oracle {
             for i in 0..t {
                 p *= self.emission_mass(path[i], predictions[i], obs[i]);
             }
-            if p.ln() > best.1 {
-                best = (path.clone(), p.ln());
+            if math::ln(p) > best.1 {
+                best = (path.clone(), math::ln(p));
             }
             let mut digit = t;
             loop {
@@ -236,7 +236,7 @@ impl Oracle {
             let mut digit = t;
             loop {
                 if digit == 0 {
-                    return -total.ln();
+                    return -math::ln(total);
                 }
                 digit -= 1;
                 path[digit] += 1;

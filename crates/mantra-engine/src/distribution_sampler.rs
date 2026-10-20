@@ -4,6 +4,7 @@
 //! already evaluated at the record's prediction. Every family is drawn from its own distribution —
 //! by inversion where the quantile function is closed-form, and otherwise through the exact gamma,
 //! beta, binomial and Poisson samplers of [`KeyedRng`] — never from a Gaussian stand-in.
+use mantra_types::math;
 
 use crate::rng::KeyedRng;
 use mantra_model::{
@@ -102,16 +103,16 @@ pub fn sample_distribution(family: F, params: &[f64], rng: &mut KeyedRng) -> Res
             let chi_square = 2.0 * rng.sample_gamma(nu / 2.0);
             mu + sigma * rng.sample_standard_normal() / (chi_square / nu).sqrt()
         }
-        F::Cauchy => params[0] + params[1] * (pi * (rng.sample_uniform() - 0.5)).tan(),
+        F::Cauchy => params[0] + params[1] * math::tan(pi * (rng.sample_uniform() - 0.5)),
         F::DoubleExponential => {
             let u = rng.sample_uniform() - 0.5;
-            params[0] - params[1] * u.signum() * (1.0 - 2.0 * u.abs()).ln()
+            params[0] - params[1] * u.signum() * math::ln(1.0 - 2.0 * u.abs())
         }
         F::Logistic => {
             let u = rng.sample_uniform();
-            params[0] + params[1] * (u / (1.0 - u)).ln()
+            params[0] + params[1] * math::ln(u / (1.0 - u))
         }
-        F::Gumbel => params[0] - params[1] * (-rng.sample_uniform().ln()).ln(),
+        F::Gumbel => params[0] - params[1] * math::ln(-math::ln(rng.sample_uniform())),
         F::SkewNormal => {
             // Azzalini: Z = delta |U0| + sqrt(1 - delta^2) V with delta = alpha / sqrt(1 + alpha^2).
             let (xi, omega, alpha) = (params[0], params[1], params[2]);
@@ -120,27 +121,30 @@ pub fn sample_distribution(family: F, params: &[f64], rng: &mut KeyedRng) -> Res
             let v = rng.sample_standard_normal();
             xi + omega * (delta * u0 + (1.0 - delta * delta).sqrt() * v)
         }
-        F::Lognormal => (params[0] + params[1] * rng.sample_standard_normal()).exp(),
+        F::Lognormal => math::exp(params[0] + params[1] * rng.sample_standard_normal()),
         F::Gamma => rng.sample_gamma(params[0]) / params[1],
         F::GammaMean => rng.sample_gamma(params[1]) * params[0] / params[1],
         F::InvGamma => params[1] / rng.sample_gamma(params[0]),
         F::ChiSquare => 2.0 * rng.sample_gamma(params[0] / 2.0),
         F::Exponential => rng.sample_standard_exponential() / params[0],
-        F::Weibull => params[1] * rng.sample_standard_exponential().powf(1.0 / params[0]),
+        F::Weibull => params[1] * math::powf(rng.sample_standard_exponential(), 1.0 / params[0]),
         // Inverse-CDF on `S(t) = exp(-E)` with `E ~ Exp(1)`: `lambda t^k = E`.
-        F::WeibullPh => (rng.sample_standard_exponential() / params[0]).powf(1.0 / params[1]),
+        F::WeibullPh => math::powf(
+            rng.sample_standard_exponential() / params[0],
+            1.0 / params[1],
+        ),
         // `lambda (e^(gamma t) - 1) / gamma = E`.
         F::Gompertz => {
-            (params[1] * rng.sample_standard_exponential() / params[0]).ln_1p() / params[1]
+            math::ln_1p(params[1] * rng.sample_standard_exponential() / params[0]) / params[1]
         }
         // `F^-1(u) = alpha (u / (1 - u))^(1 / beta)`.
         F::LogLogistic => {
             let u = rng.sample_uniform();
-            params[0] * ((u.ln() - (-u).ln_1p()) / params[1]).exp()
+            params[0] * math::exp((math::ln(u) - math::ln_1p(-u)) / params[1])
         }
-        F::Frechet => params[1] * rng.sample_standard_exponential().powf(-1.0 / params[0]),
+        F::Frechet => params[1] * math::powf(rng.sample_standard_exponential(), -1.0 / params[0]),
         F::Rayleigh => params[0] * (2.0 * rng.sample_standard_exponential()).sqrt(),
-        F::Pareto => params[0] * rng.sample_uniform().powf(-1.0 / params[1]),
+        F::Pareto => params[0] * math::powf(rng.sample_uniform(), -1.0 / params[1]),
         F::Beta => rng.sample_beta(params[0], params[1]),
         F::BetaProportion => {
             let (mu, kappa) = (params[0], params[1]);
@@ -156,7 +160,7 @@ pub fn sample_distribution(family: F, params: &[f64], rng: &mut KeyedRng) -> Res
         }
         F::Geometric => {
             // Failures before the first success: floor(ln U / ln(1 - p)).
-            (rng.sample_uniform().ln() / (1.0 - params[0]).ln()).floor()
+            (math::ln(rng.sample_uniform()) / math::ln(1.0 - params[0])).floor()
         }
         F::ShiftedBinomial => 1.0 + rng.sample_binomial(params[0] as u64, params[1]) as f64,
         F::DiscreteUniform => {
@@ -166,7 +170,7 @@ pub fn sample_distribution(family: F, params: &[f64], rng: &mut KeyedRng) -> Res
         F::OrderedLogistic => {
             // Latent logistic variable: category = 1 + #{cutpoints below eta + logistic noise}.
             let u = rng.sample_uniform();
-            let latent = params[0] + (u / (1.0 - u)).ln();
+            let latent = params[0] + math::ln(u / (1.0 - u));
             let mut cutpoint = params[1];
             let mut category = 1.0;
             let mut next = 2;

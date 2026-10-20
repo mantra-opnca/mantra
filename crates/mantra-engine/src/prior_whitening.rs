@@ -52,6 +52,7 @@
 
 use crate::prior_whitened_curvature::PriorBlock;
 use crate::{solve_cholesky, solve_cholesky_forward_substitution, SubjectModeCarrier};
+use mantra_types::math;
 use mantra_types::{MantraError, Result};
 use std::cmp::Ordering;
 
@@ -221,7 +222,7 @@ impl PriorWhitening {
 
     /// `ln|I + L^T A L|` from the log-determinant of a search's Hessian.
     pub fn whitened_log_determinant(&self, log_determinant: f64) -> f64 {
-        log_determinant - 2.0 * self.scale.iter().map(|c| c.ln()).sum::<f64>()
+        log_determinant - 2.0 * self.scale.iter().map(|c| math::ln(*c)).sum::<f64>()
     }
 
     /// `ln|H|` of the latent-basis Hessian `(L C)^-T W (L C)^-1` from the log-determinant of the
@@ -526,7 +527,7 @@ impl PriorWhitening {
     pub fn prior_nll(&self, z: &[f64]) -> f64 {
         self.prior_quadratic(z)
             + 0.5 * self.prior_log_determinant()
-            + 0.5 * self.dimension as f64 * (2.0 * std::f64::consts::PI).ln()
+            + 0.5 * self.dimension as f64 * math::ln(2.0 * std::f64::consts::PI)
     }
 
     /// `diag(L W^-1 L^T)` from the Cholesky factor of the whitened Hessian `W`: the diagonal of
@@ -710,7 +711,7 @@ mod tests {
                 .map(|(u, v)| u * v)
                 .sum::<f64>()
             + 0.5 * crate::logdet_from_cholesky(&sigma_lower)
-            + 0.5 * n as f64 * (2.0 * std::f64::consts::PI).ln();
+            + 0.5 * n as f64 * math::ln(2.0 * std::f64::consts::PI);
         assert!((carrier.conditional_nll - (observation_value + prior)).abs() < 1e-12);
 
         // Its gradient and Hessian in x, mapped to z.

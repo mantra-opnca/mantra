@@ -14,6 +14,7 @@
 //! intended numerical change: `MANTRA_UPDATE_GOLDEN=1 cargo test -p mantra-engine --test
 //! absorption_history_golden`.
 
+use mantra_types::math;
 #[path = "../../support/evidence_platform.rs"]
 mod evidence_platform;
 
@@ -323,7 +324,7 @@ fn absorption_history_kernels_reproduce_the_recorded_results_bit_for_bit() {
         let plan = plan_of(&case.model);
         let subject = subject(case.supplied);
         let eta: Vec<f64> = (0..plan.eta_dimension())
-            .map(|i| 0.11 * ((i as f64 * 1.9).sin()) + 0.04 - 0.02 * i as f64)
+            .map(|i| 0.11 * (math::sin(i as f64 * 1.9)) + 0.04 - 0.02 * i as f64)
             .collect();
         let mut put = |what: &str, value: String| {
             actual.insert(format!("{}/{what}", case.name), value);

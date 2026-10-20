@@ -6,6 +6,7 @@ use mantra_design::{
     UncertaintyInputs,
 };
 use mantra_model::{load_model_package, ExecutableModelPlan, RuntimePolicy};
+use mantra_types::math;
 use serde_json::{json, Value};
 
 fn root() -> String {
@@ -88,7 +89,7 @@ fn draws(
 
 fn cum_auc(t: f64, [cl, v, ka]: [f64; 3]) -> f64 {
     let k = cl / v;
-    ka / (v * (ka - k)) * ((1.0 - (-k * t).exp()) / k - (1.0 - (-ka * t).exp()) / ka)
+    ka / (v * (ka - k)) * ((1.0 - math::exp(-k * t)) / k - (1.0 - math::exp(-ka * t)) / ka)
 }
 
 const TARGET: f64 = 40.0;
@@ -150,7 +151,7 @@ fn discrete(values: &[f64]) -> Value {
 fn per_world_losses(natural: &[[f64; 3]], dose: f64) -> Vec<f64> {
     natural
         .iter()
-        .map(|p| (dose * cum_auc(24.0, *p) / TARGET).ln().abs())
+        .map(|p| math::ln(dose * cum_auc(24.0, *p) / TARGET).abs())
         .collect()
 }
 
@@ -327,9 +328,12 @@ fn draw_and_reoptimize_recovers_each_worlds_closed_form_optimum() {
     );
     let report = run(&request, &inputs, None).unwrap();
     // The expected-loss optimum: ln D* = ln T - mean_w ln A_w.
-    let logs: Vec<f64> = natural.iter().map(|p| cum_auc(24.0, *p).ln()).collect();
+    let logs: Vec<f64> = natural
+        .iter()
+        .map(|p| math::ln(cum_auc(24.0, *p)))
+        .collect();
     let mean_log = logs.iter().sum::<f64>() / logs.len() as f64;
-    let main = (TARGET.ln() - mean_log).exp();
+    let main = math::exp(math::ln(TARGET) - mean_log);
     let start = &report.optimization.as_ref().unwrap().starts[0];
     assert!(start.converged, "{:?}", start.reason);
     assert!((start.final_point["dose"][0] - main).abs() < 1e-4 * main);
@@ -386,7 +390,7 @@ fn a_discrete_reoptimization_reports_selection_frequencies_and_no_covariance() {
             .iter()
             .copied()
             .min_by(|a, b| {
-                let f = |d: f64| (d * cum_auc(24.0, *p) / TARGET).ln().abs();
+                let f = |d: f64| math::ln(d * cum_auc(24.0, *p) / TARGET).abs();
                 f(*a).total_cmp(&f(*b))
             })
             .unwrap();
@@ -457,8 +461,8 @@ fn a_scenario_set_weights_structural_alternatives_and_minimax_takes_the_worst() 
     let pb = param(&package(MODEL));
     let _ = population;
     let dose = 60.0;
-    let la = (dose * cum_auc(24.0, pa) / TARGET).ln().abs();
-    let lb = (dose * cum_auc(24.0, pb) / TARGET).ln().abs();
+    let la = math::ln(dose * cum_auc(24.0, pa) / TARGET).abs();
+    let lb = math::ln(dose * cum_auc(24.0, pb) / TARGET).abs();
     let inputs = UncertaintyInputs {
         draws: None,
         scenarios: vec![("alpha".into(), plan_a), ("beta".into(), plan_b)],
@@ -495,9 +499,9 @@ fn fitted_natural() -> [f64; 3] {
         "the fixture's fixed effects are CL, V, ka"
     );
     [
-        coordinates[0].exp(),
-        coordinates[1].exp(),
-        coordinates[2].exp(),
+        math::exp(coordinates[0]),
+        math::exp(coordinates[1]),
+        math::exp(coordinates[2]),
     ]
 }
 
@@ -541,15 +545,14 @@ fn the_delta_covariance_matches_the_closed_form_implicit_function_and_the_empiri
     let optimum = TARGET / cum_auc(24.0, fitted);
     assert!((result.optimum["dose"][0] - optimum).abs() < 1e-4 * optimum);
     let log_auc = |shift: [f64; 3]| {
-        cum_auc(
+        math::ln(cum_auc(
             24.0,
             [
-                fitted[0] * shift[0].exp(),
-                fitted[1] * shift[1].exp(),
-                fitted[2] * shift[2].exp(),
+                fitted[0] * math::exp(shift[0]),
+                fitted[1] * math::exp(shift[1]),
+                fitted[2] * math::exp(shift[2]),
             ],
-        )
-        .ln()
+        ))
     };
     let h = 1e-5;
     let jacobian: Vec<f64> = (0..3)
@@ -563,7 +566,7 @@ fn the_delta_covariance_matches_the_closed_form_implicit_function_and_the_empiri
         .collect();
     let logs: Vec<[f64; 3]> = natural
         .iter()
-        .map(|p| [p[0].ln(), p[1].ln(), p[2].ln()])
+        .map(|p| [math::ln(p[0]), math::ln(p[1]), math::ln(p[2])])
         .collect();
     let n = logs.len() as f64;
     let mean: Vec<f64> = (0..3)

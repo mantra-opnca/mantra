@@ -10,6 +10,7 @@
 //! layout and adding the group-level prior exactly once) — checked directly against finite
 //! differences below, the same validation currency this repo uses for every other exact-derivative
 //! claim.
+use mantra_types::math;
 
 use mantra_data::{DoseAdministration, EventKind, EventRecord, SubjectEvents};
 use mantra_engine::group_execution::{
@@ -273,8 +274,8 @@ fn group_full_nll_at(base: &ExecutableModelPlan, members: &[&SubjectEvents], the
     );
     let sigma_group_var = plan.group_chain[0].sigma_group[0][0];
     nll += 0.5 * group[0] * group[0] / sigma_group_var
-        + 0.5 * sigma_group_var.ln()
-        + 0.5 * (2.0 * std::f64::consts::PI).ln();
+        + 0.5 * math::ln(sigma_group_var)
+        + 0.5 * math::ln(2.0 * std::f64::consts::PI);
     nll
 }
 

@@ -1,3 +1,4 @@
+use mantra_types::math;
 pub mod agq;
 pub use agq::{
     evaluate_population_with_approximation,
@@ -4377,7 +4378,7 @@ fn normal_cdf(z: f64) -> f64 {
         * (0.319_381_530
             + t * (-0.356_563_782
                 + t * (1.781_477_937 + t * (-1.821_255_978 + t * 1.330_274_429))));
-    let upper = (-0.5 * x * x).exp() * poly / (2.0 * PI).sqrt();
+    let upper = math::exp(-0.5 * x * x) * poly / (2.0 * PI).sqrt();
     if z >= 0.0 {
         1.0 - upper
     } else {
@@ -4475,14 +4476,14 @@ pub fn observation_nll(predictions: &[Prediction], residual: &ResidualError) -> 
                         ));
                     }
                     let variance = sigma_log.powi(2);
-                    let residual = value.ln() - row.prediction.ln();
-                    nll += 0.5 * ((2.0 * PI * variance).ln() + residual.powi(2) / variance)
-                        + value.ln();
+                    let residual = math::ln(value) - math::ln(row.prediction);
+                    nll += 0.5 * (math::ln(2.0 * PI * variance) + residual.powi(2) / variance)
+                        + math::ln(value);
                 }
                 _ => {
                     let variance = residual.variance(row.prediction, row.lag).max(1e-24);
                     nll += 0.5
-                        * ((2.0 * PI * variance).ln()
+                        * (math::ln(2.0 * PI * variance)
                             + (value - row.prediction).powi(2) / variance);
                 }
             }
@@ -4494,7 +4495,7 @@ pub fn observation_nll(predictions: &[Prediction], residual: &ResidualError) -> 
                             "lognormal prediction must be positive".into(),
                         ));
                     }
-                    ((lloq.ln() - row.prediction.ln()) / sigma_log, 0.0)
+                    ((math::ln(lloq) - math::ln(row.prediction)) / sigma_log, 0.0)
                 }
                 _ => (
                     (lloq - row.prediction) / residual.variance(row.prediction, row.lag).sqrt(),
@@ -4551,7 +4552,7 @@ pub fn solve_cholesky_transpose_back_substitution(
 }
 
 pub(crate) fn logdet_from_cholesky(lower: &[Vec<f64>]) -> f64 {
-    2.0 * (0..lower.len()).map(|i| lower[i][i].ln()).sum::<f64>()
+    2.0 * (0..lower.len()).map(|i| math::ln(lower[i][i])).sum::<f64>()
 }
 
 /// The Gaussian eta-prior term `0.5*eta'*Omega^-1*eta + 0.5*log|Omega| + 0.5*q*log(2*pi)`,
@@ -4589,7 +4590,7 @@ fn eta_prior_nll_from_reduced_factor(
     let quad = eta.iter().zip(&solved).map(|(a, b)| a * b).sum::<f64>();
     let logdet = logdet_from_cholesky(lower);
     let free_count = free.len();
-    Ok(0.5 * quad + 0.5 * logdet + 0.5 * free_count as f64 * (2.0 * PI).ln())
+    Ok(0.5 * quad + 0.5 * logdet + 0.5 * free_count as f64 * math::ln(2.0 * PI))
 }
 
 /// The eta prior's negative log density under a plan's Omega, held-zero effects excluded.
@@ -4748,7 +4749,7 @@ pub(crate) fn conditional_nll_gradient_hessian_internal(
         .map(|(a, b)| a * b)
         .sum::<f64>();
     let prior_nll =
-        0.5 * quad + 0.5 * logdet + 0.5 * free_count as f64 * (2.0 * std::f64::consts::PI).ln();
+        0.5 * quad + 0.5 * logdet + 0.5 * free_count as f64 * math::ln(2.0 * std::f64::consts::PI);
     let total_nll = observation_nll_val + prior_nll;
 
     for (g, o) in gradient.iter_mut().zip(&omega_inv_eta) {
@@ -5315,7 +5316,8 @@ pub fn add_eta_prior_to_joint(
         .map(|(a, b)| a * b)
         .sum::<f64>();
     let logdet = logdet_from_cholesky(omega_lower);
-    let prior_nll = 0.5 * quad + 0.5 * logdet + 0.5 * q as f64 * (2.0 * std::f64::consts::PI).ln();
+    let prior_nll =
+        0.5 * quad + 0.5 * logdet + 0.5 * q as f64 * math::ln(2.0 * std::f64::consts::PI);
     let total_nll = observation_nll + prior_nll;
 
     for (k, o) in omega_inv_eta.into_iter().enumerate() {
@@ -5450,7 +5452,7 @@ impl<'a> SecondOrderJoint<'a> {
             let r_local = endpoint.residual_range.len();
             let mut mult = vec![1.0; r_local];
             for binding in &bindings {
-                mult[binding.scale_index] = eta[binding.effect_index].exp();
+                mult[binding.scale_index] = math::exp(eta[binding.effect_index]);
             }
             add_record_joint_gradient(
                 &mut gradient,
@@ -5637,7 +5639,8 @@ pub fn conditional_nll_joint_gradient(
         .map(|(a, b)| a * b)
         .sum::<f64>();
     let logdet = logdet_from_cholesky(omega_lower);
-    let prior_nll = 0.5 * quad + 0.5 * logdet + 0.5 * q as f64 * (2.0 * std::f64::consts::PI).ln();
+    let prior_nll =
+        0.5 * quad + 0.5 * logdet + 0.5 * q as f64 * math::ln(2.0 * std::f64::consts::PI);
     for (k, o) in omega_inv_eta.into_iter().enumerate() {
         gradient[p + r + k] += o;
     }
@@ -5702,7 +5705,7 @@ pub fn observation_nll_joint_gradient(
         let residual_start = endpoint.residual_range.start;
         let mut mult = vec![1.0; endpoint.residual_range.len()];
         for binding in &bindings {
-            mult[binding.scale_index] = eta[binding.effect_index].exp();
+            mult[binding.scale_index] = math::exp(eta[binding.effect_index]);
         }
         add_record_joint_gradient(
             &mut gradient,
@@ -5823,7 +5826,8 @@ pub fn conditional_nll_with_group_joint_gradient_hessian(
         .map(|(a, b)| a * b)
         .sum::<f64>();
     let logdet = logdet_from_cholesky(omega_lower);
-    let prior_nll = 0.5 * quad + 0.5 * logdet + 0.5 * q as f64 * (2.0 * std::f64::consts::PI).ln();
+    let prior_nll =
+        0.5 * quad + 0.5 * logdet + 0.5 * q as f64 * math::ln(2.0 * std::f64::consts::PI);
     let total_nll = observation_nll_val + prior_nll;
 
     for (k, o) in omega_inv_eta.into_iter().enumerate() {
@@ -5975,7 +5979,7 @@ group-aware yet"
                     unreachable!("no occasion block can exist here (rejected above)")
                 }
             };
-            mult[binding.scale_index] = effect_value.exp();
+            mult[binding.scale_index] = math::exp(effect_value);
         }
         for la in 0..r_local {
             let a = residual_start + la;
@@ -6767,7 +6771,7 @@ pub fn conditional_nll_gradient(
         .map(|(a, b)| a * b)
         .sum::<f64>();
     let prior_nll =
-        0.5 * quad + 0.5 * logdet + 0.5 * free_count as f64 * (2.0 * std::f64::consts::PI).ln();
+        0.5 * quad + 0.5 * logdet + 0.5 * free_count as f64 * math::ln(2.0 * std::f64::consts::PI);
     let total_nll = observation_nll_val + prior_nll;
 
     for (g, o) in gradient.iter_mut().zip(&omega_inv_eta) {
@@ -7904,7 +7908,7 @@ impl EtaSearchBasis {
         };
         let (free_lower, free) = model.omega_reduced_lower()?;
         let prior_constant =
-            0.5 * logdet_from_cholesky(free_lower) + 0.5 * free.len() as f64 * (2.0 * PI).ln();
+            0.5 * logdet_from_cholesky(free_lower) + 0.5 * free.len() as f64 * math::ln(2.0 * PI);
         Ok(Self {
             projection: std::sync::Arc::new(SubspaceProjection::new(model, searched, rest)?),
             whitening,
@@ -8544,7 +8548,7 @@ fn evaluate_subject_detailed_inner(
     let logdet = logdet_from_cholesky(&lower) - laplace_basis.whitening.prior_log_determinant();
     let free_q = laplace_basis.dimension();
     let conditional_nll = laplace_basis.objective(&z, observation.conditional_nll);
-    let laplace = conditional_nll + 0.5 * logdet - 0.5 * free_q as f64 * (2.0 * PI).ln();
+    let laplace = conditional_nll + 0.5 * logdet - 0.5 * free_q as f64 * math::ln(2.0 * PI);
 
     Ok(SubjectEvaluation {
         quadrature: None,
@@ -8717,7 +8721,7 @@ pub(crate) fn combine_mixture_classes(
 ) -> SubjectEvaluation {
     let ln_terms: Vec<f64> = classes
         .iter()
-        .map(|(_, weight, evaluation)| weight.ln() - evaluation.laplace_nll)
+        .map(|(_, weight, evaluation)| math::ln(*weight) - evaluation.laplace_nll)
         .collect();
     let log_marginal = logsumexp_f64(&ln_terms);
     let marginal_laplace_nll = -log_marginal;
@@ -8728,7 +8732,7 @@ pub(crate) fn combine_mixture_classes(
         .zip(ln_terms)
         .enumerate()
         .map(|(index, ((class, weight, evaluation), ln_term))| {
-            let posterior_probability = (ln_term - log_marginal).exp();
+            let posterior_probability = math::exp(ln_term - log_marginal);
             if posterior_probability > map_posterior {
                 map_posterior = posterior_probability;
                 map_index = index;
@@ -8767,11 +8771,7 @@ fn logsumexp_f64(terms: &[f64]) -> f64 {
     if !max.is_finite() {
         return max;
     }
-    max + terms
-        .iter()
-        .map(|term| (term - max).exp())
-        .sum::<f64>()
-        .ln()
+    max + math::ln(terms.iter().map(|term| math::exp(term - max)).sum::<f64>())
 }
 
 /// Per-subject conditional-mode ("EBE") warm-start store shared across a fit's outer
@@ -9451,7 +9451,7 @@ mod tests {
         use std::cell::Cell;
         const A: f64 = 1.0e4;
         const MODE: f64 = 0.37;
-        let noise = |x: f64| 1.0e-8 * (1.0 + (x * 3.0e7).sin().abs());
+        let noise = |x: f64| 1.0e-8 * (1.0 + math::sin(x * 3.0e7).abs());
         let run = |floor: f64| {
             let evals = Cell::new(0usize);
             let objective = |x: &[f64]| -> Result<f64> {
@@ -9754,7 +9754,7 @@ mod tests {
         .unwrap();
         let q = model.omega.len();
         let mut lower = cholesky(&model.omega).unwrap();
-        lower[0][0] = (lower[0][0].ln() + log_l00_shift).exp();
+        lower[0][0] = math::exp(math::ln(lower[0][0]) + log_l00_shift);
         lower[1][0] += l10_shift;
         let mut omega = vec![vec![0.0; q]; q];
         for i in 0..q {
@@ -9953,7 +9953,7 @@ mod tests {
                         subject.iterations,
                         at_reference.iterations
                     );
-                    let expected = at_reference.laplace_nll + (standard_deviation / 1e3).ln();
+                    let expected = at_reference.laplace_nll + math::ln(standard_deviation / 1e3);
                     assert!(
                         (subject.laplace_nll - expected).abs() < 1e-5,
                         "{optimizer:?}, {} at {standard_deviation:e}: Laplace term {} against {expected}",
@@ -10911,8 +10911,8 @@ mod tests {
         let ka = 1.2_f64;
         let k = cl / v;
         for point in &probes {
-            let expected =
-                dose * ka / (v * (ka - k)) * ((-k * point.time).exp() - (-ka * point.time).exp());
+            let expected = dose * ka / (v * (ka - k))
+                * (math::exp(-k * point.time) - math::exp(-ka * point.time));
             assert!(
                 (point.value - expected).abs() < 1e-9,
                 "time {}: probe {} vs closed-form {}",
@@ -11026,15 +11026,15 @@ mod tests {
             let mut w = if x < 1.0 {
                 x
             } else {
-                x.ln() - x.ln().ln().max(0.0)
+                math::ln(x) - math::ln(math::ln(x)).max(0.0)
             };
             for _ in 0..100 {
-                let e = w.exp();
+                let e = math::exp(w);
                 w -= (w * e - x) / (e * (w + 1.0));
             }
             w
         };
-        let decay = |a0: f64, dt: f64| km * lambert(a0 / km * ((a0 - vmax * dt) / km).exp());
+        let decay = |a0: f64, dt: f64| km * lambert(a0 / km * math::exp((a0 - vmax * dt) / km));
         let times = [0.5, 2.0, 6.0, 8.0, 9.0, 20.0];
         let probes = probes_at(
             &model,
@@ -11073,7 +11073,7 @@ mod tests {
         let disc = (sum * sum - 4.0 * k10 * k21).sqrt();
         let (l1, l2) = ((-sum + disc) / 2.0, (-sum - disc) / 2.0);
         let central = |dose: f64, tau: f64| {
-            dose / (l1 - l2) * ((l1 + k21) * (l1 * tau).exp() - (l2 + k21) * (l2 * tau).exp())
+            dose / (l1 - l2) * ((l1 + k21) * math::exp(l1 * tau) - (l2 + k21) * math::exp(l2 * tau))
         };
         let times = [0.5, 2.0, 5.0, 6.5, 12.0, 23.0];
         let probes = probes_at(
@@ -11151,10 +11151,10 @@ mod tests {
             let mut w = if x < 1.0 {
                 x
             } else {
-                x.ln() - x.ln().ln().max(0.0)
+                math::ln(x) - math::ln(math::ln(x)).max(0.0)
             };
             for _ in 0..100 {
-                let e = w.exp();
+                let e = math::exp(w);
                 w -= (w * e - x) / (e * (w + 1.0));
             }
             w
@@ -11168,7 +11168,7 @@ mod tests {
         );
         assert_eq!(probes.len(), times.len());
         for point in &probes {
-            let expected = km * lambert(100.0 / km * ((100.0 - vmax * point.time) / km).exp());
+            let expected = km * lambert(100.0 / km * math::exp((100.0 - vmax * point.time) / km));
             assert!(
                 (point.value - expected).abs() < 1e-3 * expected.max(1.0),
                 "t={}: {} vs {}",
@@ -12664,7 +12664,7 @@ mod tests {
         )
         .unwrap()[0]
             .prediction;
-        let expected = 5.0_f64 * (-0.4_f64).exp();
+        let expected = 5.0_f64 * math::exp(-0.4_f64);
         assert!((prediction - expected).abs() < 1e-12);
     }
 
@@ -12684,9 +12684,9 @@ mod tests {
         )
         .unwrap()
         .remove(0);
-        let clearance = 4.0 * eta[0].exp();
-        let volume = 20.0 * eta[1].exp();
-        let prediction = 100.0 / volume * (-clearance / volume * 2.0).exp();
+        let clearance = 4.0 * math::exp(eta[0]);
+        let volume = 20.0 * math::exp(eta[1]);
+        let prediction = 100.0 / volume * math::exp(-clearance / volume * 2.0);
         let kt = clearance / volume * 2.0;
         let expected = [prediction * -kt, prediction * (-1.0 + kt)];
         assert!((sensitivity.prediction.prediction - prediction).abs() < 1e-12);
@@ -12731,7 +12731,7 @@ mod tests {
         .unwrap()
         .remove(0);
         let kt = 0.4_f64;
-        let decay = (-kt).exp();
+        let decay = math::exp(-kt);
         let prediction = 10.0 / 4.0 * (1.0 - decay);
         let transient_ratio = kt * decay / (1.0 - decay);
         let expected = [
@@ -12769,7 +12769,7 @@ mod tests {
         .unwrap()
         .remove(0);
         let kt = 0.4_f64;
-        let prediction = 100.0 / 20.0 * 0.2 * 2.0 * (-kt).exp();
+        let prediction = 100.0 / 20.0 * 0.2 * 2.0 * math::exp(-kt);
         let expected = [
             prediction * -kt / 2.0,
             prediction * (-1.0 + kt / 2.0),
@@ -12839,7 +12839,7 @@ mod tests {
         )
         .unwrap()[0]
             .prediction;
-        let expected = 7.5 * (-0.2_f64).exp();
+        let expected = 7.5 * math::exp(-0.2_f64);
         assert!((prediction - expected).abs() < 1e-12);
     }
 
@@ -12876,8 +12876,8 @@ mod tests {
             GenericOdeSolverPolicy::default(),
         )
         .unwrap();
-        let at_stop = 10.0 / 4.0 * (1.0 - (-0.2_f64).exp());
-        let after_stop = at_stop * (-0.2_f64).exp();
+        let at_stop = 10.0 / 4.0 * (1.0 - math::exp(-0.2_f64));
+        let after_stop = at_stop * math::exp(-0.2_f64);
         assert_eq!(predictions[0].prediction, 0.0);
         assert!((predictions[1].prediction - at_stop).abs() < 1e-12);
         assert!((predictions[2].prediction - after_stop).abs() < 1e-12);
@@ -13171,8 +13171,8 @@ mod tests {
             (ResidualError::Additive { sigma_add: 1.0 }, 0.0, 2.0),
             (
                 ResidualError::LogNormal { sigma_log: 1.0 },
-                (-1.0_f64).exp(),
-                1.0_f64.exp(),
+                math::exp(-1.0_f64),
+                math::exp(1.0_f64),
             ),
         ] {
             let prediction = |value| Prediction {
@@ -13191,8 +13191,8 @@ mod tests {
             };
             let below_lloq = observation_nll(&[prediction(low_prediction)], &residual).unwrap();
             let above_lloq = observation_nll(&[prediction(high_prediction)], &residual).unwrap();
-            assert!((below_lloq + UPPER_AT_ONE.ln()).abs() < 1e-12);
-            assert!((above_lloq + LOWER_AT_ONE.ln()).abs() < 1e-12);
+            assert!((below_lloq + math::ln(UPPER_AT_ONE)).abs() < 1e-12);
+            assert!((above_lloq + math::ln(LOWER_AT_ONE)).abs() < 1e-12);
             assert!(above_lloq > below_lloq);
         }
     }
@@ -14297,7 +14297,7 @@ mod tests {
         let skewness = |draws: &[f64]| {
             let n = draws.len() as f64;
             let (mean, variance) = stats(draws);
-            draws.iter().map(|x| (x - mean).powi(3)).sum::<f64>() / n / variance.powf(1.5)
+            draws.iter().map(|x| (x - mean).powi(3)).sum::<f64>() / n / math::powf(variance, 1.5)
         };
         // Poisson above the old rounded-Gaussian cutoff (30): variance equals the mean and every
         // draw is a nonnegative integer.
@@ -15317,11 +15317,11 @@ mod tests {
     ) -> f64 {
         let k1 = cl * (wt1 / 70.0) / v;
         let amount = if t <= t_break {
-            dose * (-k1 * t).exp()
+            dose * math::exp(-k1 * t)
         } else {
             let k2 = cl * (wt2 / 70.0) / v;
-            let y_break = dose * (-k1 * t_break).exp();
-            y_break * (-k2 * (t - t_break)).exp()
+            let y_break = dose * math::exp(-k1 * t_break);
+            y_break * math::exp(-k2 * (t - t_break))
         };
         amount / v
     }
@@ -15711,7 +15711,7 @@ mod tests {
         for window in grid.windows(2) {
             let (t0, t1) = (window[0], window[1]);
             let k = cl * (wt_at(t0) / 70.0) / v;
-            y *= (-k * (t1 - t0)).exp();
+            y *= math::exp(-k * (t1 - t0));
             // `y` tracks the central *amount*; the prediction is `CentralConcentration` = amount/V.
             expected.push(y / v);
         }
@@ -15810,7 +15810,7 @@ mod tests {
         for window in grid.windows(2) {
             let (t0, t1) = (window[0], window[1]);
             let k = cl * (wt_at(t0) / 70.0) / v;
-            y *= (-k * (t1 - t0)).exp();
+            y *= math::exp(-k * (t1 - t0));
             expected.push(y / v);
         }
 
@@ -15966,13 +15966,13 @@ mod tests {
             .expect("fast class evaluates");
 
         let ln_terms = [
-            0.5_f64.ln() - slow_eval.laplace_nll,
-            0.5_f64.ln() - fast_eval.laplace_nll,
+            math::ln(0.5_f64) - slow_eval.laplace_nll,
+            math::ln(0.5_f64) - fast_eval.laplace_nll,
         ];
         let expected_marginal = -logsumexp_f64(&ln_terms);
         let log_marginal = -expected_marginal;
-        let expected_posterior_slow = (ln_terms[0] - log_marginal).exp();
-        let expected_posterior_fast = (ln_terms[1] - log_marginal).exp();
+        let expected_posterior_slow = math::exp(ln_terms[0] - log_marginal);
+        let expected_posterior_fast = math::exp(ln_terms[1] - log_marginal);
 
         let evaluation = evaluate_subject_seeded(&model, &subject, &policy, None)
             .expect("mixture subject evaluates");

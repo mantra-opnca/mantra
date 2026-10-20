@@ -17,6 +17,7 @@
 //!   of the same density;
 //! - the exact derivative contract comes through the existing `custom` AD tape;
 //! - and the structural rejections hold.
+use mantra_types::math;
 
 use mantra_data::{
     compile_event_document, load_event_document, SegmentedPopulation, SubjectEvents,
@@ -132,10 +133,10 @@ fn three_term_plan() -> ExecutableModelPlan {
                          "right": {"op": "lgamma", "arg": {"op": "add", "args": [leaf("observation"), c(1.0)]}}},
                      "right": {"op": "lgamma", "arg": {"op": "add", "args": [
                          {"op": "subtract", "left": summary("n"), "right": leaf("observation")}, c(1.0)]}}},
-                 {"op": "multiply", "args": [leaf("observation"), c(0.25_f64.ln())]},
+                 {"op": "multiply", "args": [leaf("observation"), c(math::ln(0.25_f64))]},
                  {"op": "multiply", "args": [
                      {"op": "subtract", "left": summary("n"), "right": leaf("observation")},
-                     c(0.75_f64.ln())]}]}},
+                     c(math::ln(0.75_f64))]}]}},
              "fisher_weight": c(0.0)}}
     ])))
 }
@@ -180,15 +181,16 @@ fn the_terms_sum_to_a_hand_computed_joint_density() {
     // 1. The reported mean: N(pred, (sigma_prop*pred)^2 / n).
     let variance = (SIGMA_PROP * pred).powi(2) / n;
     let mean_nll =
-        0.5 * ((2.0 * std::f64::consts::PI * variance).ln() + (value - pred).powi(2) / variance);
+        0.5 * (math::ln(2.0 * std::f64::consts::PI * variance) + (value - pred).powi(2) / variance);
     // 2. The reported SD: gamma(alpha = SD_SHAPE, beta = 3) evaluated at `sd`.
     let beta = 3.0_f64;
-    let sd_nll =
-        -(SD_SHAPE * beta.ln() - ln_gamma(SD_SHAPE) + (SD_SHAPE - 1.0) * sd.ln() - beta * sd);
+    let sd_nll = -(SD_SHAPE * math::ln(beta) - ln_gamma(SD_SHAPE)
+        + (SD_SHAPE - 1.0) * math::ln(sd)
+        - beta * sd);
     // 3. The censored count: binomial(m; n, 0.25).
     let count_nll = -(ln_gamma(n + 1.0) - ln_gamma(m + 1.0) - ln_gamma(n - m + 1.0)
-        + m * 0.25_f64.ln()
-        + (n - m) * 0.75_f64.ln());
+        + m * math::ln(0.25_f64)
+        + (n - m) * math::ln(0.75_f64));
 
     let expected = mean_nll + sd_nll + count_nll;
     assert!(
@@ -272,7 +274,7 @@ fn one_custom_term_equals_the_multi_term_spelling() {
     // The same gamma density for `sd`, written directly against the `sd` leaf.
     let sd = json!({"op": "negate", "arg": {"op": "subtract",
         "left": {"op": "add", "args": [
-            {"op": "multiply", "args": [{"op": "fixed", "id": "SD_SHAPE"}, c(3.0_f64.ln())]},
+            {"op": "multiply", "args": [{"op": "fixed", "id": "SD_SHAPE"}, c(math::ln(3.0_f64))]},
             {"op": "multiply", "args": [
                 {"op": "subtract", "left": {"op": "fixed", "id": "SD_SHAPE"}, "right": c(1.0)},
                 {"op": "log", "arg": summary("sd")}]}]},
@@ -430,5 +432,5 @@ fn ln_gamma(k: f64) -> f64 {
         k >= 1.0 && k.fract() == 0.0,
         "integer arguments only, got {k}"
     );
-    (1..k as u64).map(|i| (i as f64).ln()).sum()
+    (1..k as u64).map(|i| math::ln(i as f64)).sum()
 }

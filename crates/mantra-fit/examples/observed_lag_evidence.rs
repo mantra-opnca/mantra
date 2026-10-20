@@ -9,6 +9,7 @@
 //! `validation/scripts/plot_observed_lag_likelihoods.py` renders the figures and README tables from this
 //! file; nothing in the README is typed by hand.
 
+use mantra_types::math;
 #[path = "../tests/support/library_recovery.rs"]
 mod recovery;
 #[path = "../../mantra-engine/tests/support/observed_lag_scenarios.rs"]
@@ -150,7 +151,7 @@ fn main() {
                         })
                         .expect("every case is in the scipy grid");
                     nll_scipy = nll_scipy.max(rel(got, scipy["nll"].as_f64().unwrap()));
-                    mass += (-got).exp();
+                    mass += math::exp(-got);
 
                     let (_, d1, d2) = evaluate_custom_nll_derivatives(&record, custom).unwrap();
                     let at = |p: f64| oracle_nll(name, &values, p, y, lag);
@@ -191,8 +192,9 @@ fn main() {
                             let y = lo + step * f64::from(i);
                             let w = if i == 0 || i == n { 0.5 } else { 1.0 };
                             w * step
-                                * (-evaluate_custom_nll(&row(pred, Some(y), lag), custom).unwrap())
-                                    .exp()
+                                * math::exp(
+                                    -evaluate_custom_nll(&row(pred, Some(y), lag), custom).unwrap(),
+                                )
                         })
                         .sum()
                 } else {
@@ -200,7 +202,7 @@ fn main() {
                         .filter_map(|y| {
                             evaluate_custom_nll(&row(pred, Some(f64::from(y)), lag), custom).ok()
                         })
-                        .map(|nll| (-nll).exp())
+                        .map(|nll| math::exp(-nll))
                         .sum()
                 };
                 normalisation = normalisation.max((total - 1.0).abs());
@@ -250,9 +252,10 @@ fn main() {
                 outcomes
                     .iter()
                     .map(|&y| {
-                        (-evaluate_custom_nll(&row(REPORT_PREDICTION, Some(y), lag), custom)
-                            .unwrap())
-                        .exp()
+                        math::exp(
+                            -evaluate_custom_nll(&row(REPORT_PREDICTION, Some(y), lag), custom)
+                                .unwrap(),
+                        )
                     })
                     .collect()
             })

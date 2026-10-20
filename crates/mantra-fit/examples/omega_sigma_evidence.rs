@@ -17,6 +17,7 @@
 //! demand to regenerate the committed evidence at a larger scale.
 //!
 //! Run: `cargo run -p mantra-fit --release --example omega_sigma_evidence -- --mode smoke`
+use mantra_types::math;
 
 #[path = "../tests/support/omega_sigma.rs"]
 mod support;
@@ -322,7 +323,7 @@ fn main() {
                 [leaf[i].omega[0][0], leaf[i].omega[0][1]],
                 [leaf[i].omega[1][0], leaf[i].omega[1][1]],
             ];
-            let implied = naive[i].fixed["K"] * (0.5 * rate_log_variance(&omega)).exp();
+            let implied = naive[i].fixed["K"] * math::exp(0.5 * rate_log_variance(&omega));
             json!({
                 "seed": seeds[i],
                 "reparametrization_relative_error": (leaf[i].fixed["K"] - implied).abs() / implied,
@@ -340,8 +341,8 @@ fn main() {
     let sigma_equivalence: Vec<Value> = (0..seeds.len())
         .map(|i| {
             let sigma = naive[i].residual["SIGMA_LN"];
-            let implied = naive[i].fixed["V"] * (-0.5 * sigma * sigma).exp();
-            let implied_wrong = naive[i].fixed["V"] * (-0.5 * sigma).exp();
+            let implied = naive[i].fixed["V"] * math::exp(-0.5 * sigma * sigma);
+            let implied_wrong = naive[i].fixed["V"] * math::exp(-0.5 * sigma);
             json!({
                 "seed": seeds[i],
                 "reparametrization_relative_error": (leaf[i].fixed["V"] - implied).abs() / implied,

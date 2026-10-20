@@ -4,6 +4,7 @@
 //! `AnalysisProbe` placed in the subject's own event stream (record-relative for event rows, at
 //! the boundary extremes for time rows), so state amounts and endpoint predictions come from the
 //! same kernels as ordinary predictions. Quantities are then derived from those reads.
+use mantra_types::math;
 
 use super::report::*;
 use super::request::*;
@@ -2679,8 +2680,8 @@ fn eval_expression(
         Negate { args: a } => -args(a)?[0],
         Abs { args: a } => args(a)?[0].abs(),
         Sqrt { args: a } => args(a)?[0].sqrt(),
-        Exp { args: a } => args(a)?[0].exp(),
-        Log { args: a } => args(a)?[0].ln(),
+        Exp { args: a } => math::exp(args(a)?[0]),
+        Log { args: a } => math::ln(args(a)?[0]),
         Min { args: a } => args(a)?.into_iter().fold(f64::INFINITY, f64::min),
         Max { args: a } => args(a)?.into_iter().fold(f64::NEG_INFINITY, f64::max),
     })

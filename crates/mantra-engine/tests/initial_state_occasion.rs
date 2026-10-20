@@ -5,6 +5,7 @@
 //! *active* occasion's baseline), and everything else is piecewise mono-exponential decay under
 //! each interval's own occasion's `k`. A kernel that draws the baseline once per subject, keeps
 //! occasion 0's kappa at a later reset, or drops the baseline's kappa derivative fails.
+use mantra_types::math;
 
 use mantra_data::{compile_events, DoseAdministration, EventKind, EventRecord, SubjectEvents};
 use mantra_engine::occasion_execution::{
@@ -181,22 +182,23 @@ fn oracle_amounts(
     let eta = latent[0];
     let kappa_cl = |g: usize| latent[1 + 2 * g];
     let kappa_a = |g: usize| latent[2 + 2 * g];
-    let k = |g: usize| cl * (eta + kappa_cl(g)).exp() / v;
-    let baseline = |g: usize| a0 * (eta + kappa_a(if stale_reset_baseline { 0 } else { g })).exp();
+    let k = |g: usize| cl * math::exp(eta + kappa_cl(g)) / v;
+    let baseline =
+        |g: usize| a0 * math::exp(eta + kappa_a(if stale_reset_baseline { 0 } else { g }));
 
     // Occasion 0: baseline A0_0 at t = 0, then the dose at t = 0.
     let a_0 = baseline(0) + DOSE;
-    let at_1 = a_0 * (-k(0) * 1.0).exp();
-    let at_12 = a_0 * (-k(0) * 12.0).exp();
+    let at_1 = a_0 * math::exp(-k(0) * 1.0);
+    let at_12 = a_0 * math::exp(-k(0) * 12.0);
     // The interval ending at the t = 24 switch decays under the outgoing occasion's k.
-    let at_24 = a_0 * (-k(0) * 24.0).exp() + DOSE;
-    let at_25 = at_24 * (-k(1) * 1.0).exp();
+    let at_24 = a_0 * math::exp(-k(0) * 24.0) + DOSE;
+    let at_25 = at_24 * math::exp(-k(1) * 1.0);
     // Reset at t = 30 in occasion 1 restores occasion 1's own baseline.
-    let at_31 = baseline(1) * (-k(1) * 1.0).exp();
-    let at_40 = baseline(1) * (-k(1) * 10.0).exp();
+    let at_31 = baseline(1) * math::exp(-k(1) * 1.0);
+    let at_40 = baseline(1) * math::exp(-k(1) * 10.0);
     // Reset at t = 50 in occasion 2 restores occasion 2's baseline.
-    let at_51 = baseline(2) * (-k(2) * 1.0).exp();
-    let at_60 = baseline(2) * (-k(2) * 10.0).exp();
+    let at_51 = baseline(2) * math::exp(-k(2) * 1.0);
+    let at_60 = baseline(2) * math::exp(-k(2) * 10.0);
     [at_1, at_12, at_25, at_31, at_40, at_51, at_60]
 }
 
@@ -261,8 +263,8 @@ fn the_time_zero_baseline_uses_the_first_occasions_kappa() {
     let latent = latent();
     let model = plan("analytical").unwrap();
     let first = amounts("analytical", &model, &latent)[0];
-    let expected = (A0 * (latent[0] + latent[2]).exp() + DOSE)
-        * (-CL * (latent[0] + latent[1]).exp() / V).exp();
+    let expected = (A0 * math::exp(latent[0] + latent[2]) + DOSE)
+        * math::exp(-CL * math::exp(latent[0] + latent[1]) / V);
     assert!((first - expected).abs() < 1e-12 * expected);
 }
 
@@ -431,8 +433,8 @@ fn fixed_effect_sensitivities_include_the_baselines_dependence_on_a0() {
                 .map(|p| p.prediction)
                 .collect()
         };
-        let up = at(A0 * h.exp());
-        let down = at(A0 * (-h).exp());
+        let up = at(A0 * math::exp(h));
+        let down = at(A0 * math::exp(-h));
         let tolerance = if kernel == "analytical" { 1e-7 } else { 2e-4 };
         for (record, (u, d)) in up.iter().zip(&down).enumerate() {
             let fd = (u - d) / (2.0 * h);

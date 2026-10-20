@@ -5,6 +5,7 @@
 //! the additive log-ratio (multinomial logit) diffeomorphism with exact Jacobians,
 //! Hessians, retractions, and boundary diagnostics.
 
+use mantra_types::math;
 use mantra_types::{MantraError, Result};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -74,7 +75,7 @@ impl ProbabilitySimplexPoint {
 
         let mut coords = Vec::with_capacity(k - 1);
         for &p in &self.probabilities[..k - 1] {
-            coords.push((p / p_ref).ln());
+            coords.push(math::ln(p / p_ref));
         }
         Ok(coords)
     }
@@ -112,7 +113,7 @@ impl ProbabilitySimplexPoint {
         let mut exp_u = Vec::with_capacity(count);
         let mut sum_exp = 0.0;
         for &val in &u {
-            let e = (val - max_u).exp();
+            let e = math::exp(val - max_u);
             exp_u.push(e);
             sum_exp += e;
         }

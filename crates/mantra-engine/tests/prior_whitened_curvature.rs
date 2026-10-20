@@ -24,6 +24,7 @@ use mantra_model::held::{resolve_held_parameters, HeldParameterRequest, HeldTarg
 use mantra_model::{
     load_model_package, ExecutableModelPlan, RuntimePolicy, UnidentifiableEtaPolicy,
 };
+use mantra_types::math;
 use mantra_types::{SemanticId, SubjectId};
 use serde_json::{json, Value};
 use std::path::PathBuf;
@@ -121,7 +122,7 @@ fn data_curvature(rate: f64, eta_1: f64, observations: &[(f64, f64)]) -> f64 {
     observations
         .iter()
         .map(|(time, value)| {
-            let g = rate * eta_1.exp() * time;
+            let g = rate * math::exp(eta_1) * time;
             (g * g - (value - DOSE - g) * g) / (SIGMA * SIGMA)
         })
         .sum()
@@ -135,7 +136,7 @@ fn constructed_subject_has_the_closed_form_eigenvalue_at_its_mode() {
     let (omega, eta_star, target) = (0.25, 1.0_f64, 0.2);
     // 1 + J omega = 1 - eta* + omega g^2 / sigma^2 at a stationary point.
     let g = ((target - 1.0 + eta_star) * SIGMA * SIGMA / omega).sqrt();
-    let rate = g / eta_star.exp();
+    let rate = g / math::exp(eta_star);
     let value = DOSE + g + eta_star * SIGMA * SIGMA / (omega * g);
     let observations = [(1.0, value)];
     // ETA2 is given its own unit variance and no data, so it adds the eigenvalue 1.
@@ -179,7 +180,7 @@ fn constructed_subject_has_the_closed_form_eigenvalue_at_its_mode() {
         );
         // ln|H| = ln|W| - ln|Omega|.
         let whitened = audited.curvature.log_determinant().unwrap();
-        assert!((whitened - omega.ln() - evaluation.hessian_log_determinant).abs() < 1e-9);
+        assert!((whitened - math::ln(omega) - evaluation.hessian_log_determinant).abs() < 1e-9);
     }
 }
 
@@ -282,8 +283,8 @@ fn held_zero_effects_are_left_out_of_the_audited_matrix() {
     let data: f64 = observations
         .iter()
         .map(|(time, value)| {
-            let u = clearance / volume * evaluation.eta[0].exp() * time;
-            let f = DOSE / volume * (-u).exp();
+            let u = clearance / volume * math::exp(evaluation.eta[0]) * time;
+            let f = DOSE / volume * math::exp(-u);
             ((u * f).powi(2) - (value - f) * u * (u - 1.0) * f) / (SIGMA * SIGMA)
         })
         .sum();
@@ -389,7 +390,7 @@ fn recomputed_hessian_is_the_one_behind_the_reported_log_determinant() {
             // factors on the other.
             let omega_lower = mantra_model::cholesky(&plan.omega).unwrap();
             let omega_logdet: f64 = (0..omega_lower.len())
-                .map(|i| 2.0 * omega_lower[i][i].ln())
+                .map(|i| 2.0 * math::ln(omega_lower[i][i]))
                 .sum();
             assert!(
                 (audited.curvature.log_determinant().unwrap() - reported - omega_logdet).abs()

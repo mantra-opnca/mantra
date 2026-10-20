@@ -50,6 +50,7 @@
 //! sensitivity`, the exact failure mode occasion washout's own diagnostic exists to catch, with no
 //! period-tier analogue. Production `block_elimination` itself stays at `period_lookahead = 0`
 //! (bit-for-bit unchanged cost) — only the recheck passes above widen it.
+use mantra_types::math;
 
 use mantra_data::SubjectEvents;
 use mantra_model::{cholesky_with_damping_floor, ExecutableModelPlan};
@@ -954,7 +955,7 @@ fn estimate_carry_over_error(
     )?;
     // The block's own logdet, recovered from its Laplace value: `L = f + ½logdet − ½n·ln 2π`.
     let block_logdet = 2.0 * (block.laplace_nll - block.conditional_nll)
-        + n as f64 * (2.0 * std::f64::consts::PI).ln();
+        + n as f64 * math::ln(2.0 * std::f64::consts::PI);
     // A coordinate stays pinned only if both the block carrier and the check carrier screen it;
     // the check sees information the truncation hid (a carry-over-only group's), so it can free
     // coordinates, and then the decrement measures what pinning them costs.
@@ -1239,7 +1240,7 @@ fn screen(
         .map(|(offset, &relative)| {
             let curvature = information_diagonal[q + offset] + precision_at(offset);
             let g = gradient[q + offset];
-            0.5 * g * g / curvature + 0.5 * relative.ln_1p()
+            0.5 * g * g / curvature + 0.5 * math::ln_1p(relative)
         })
         .collect();
     let shrunk = match rule {
@@ -1882,7 +1883,7 @@ mod tests {
             assert!(logdet.is_finite(), "{name}");
             let n = result.reduced_latent_dimension;
             let expected = result.conditional_nll + 0.5 * logdet
-                - 0.5 * n as f64 * (2.0 * std::f64::consts::PI).ln();
+                - 0.5 * n as f64 * math::ln(2.0 * std::f64::consts::PI);
             assert!(
                 (result.laplace_nll - expected).abs() < 1e-9,
                 "{name}: laplace={} expected={expected}",
@@ -1916,7 +1917,7 @@ mod tests {
             .iter()
             .zip(&result.relative_information)
         {
-            let logdet_half = 0.5 * relative.ln_1p();
+            let logdet_half = 0.5 * math::ln_1p(*relative);
             assert!(
                 *cost >= logdet_half - 1e-12,
                 "cost={cost} logdet_half={logdet_half}"
@@ -2683,7 +2684,7 @@ mod tests {
             // The peak is right after the second dose, 100·(1 + e), e = exp(−k·gap). At κ = 0 the
             // dropped gradient is k·gap·100e and the dropped Hessian (κκ plus both η–κ entries, all
             // equal for CL = CL·exp(η + κ)) has Frobenius norm √3·|k·gap·(k·gap − 1)|·100e.
-            let (kt, e) = (k * gap, (-k * gap).exp());
+            let (kt, e) = (k * gap, math::exp(-k * gap));
             let expected = kt.max(3.0_f64.sqrt() * (kt * (kt - 1.0)).abs()) * e / (1.0 + e);
             assert!(
                 relative_error(normalized, expected) < 1e-9,
@@ -2691,7 +2692,7 @@ mod tests {
             );
             // The rejected alternative — dividing by the state at the switch — is k·gap and grows
             // with washout: it would flag exactly the switches the truncation handles best.
-            let at_switch = raw / (100.0 * (-k * gap).exp());
+            let at_switch = raw / (100.0 * math::exp(-k * gap));
             assert!(relative_error(at_switch, k * gap) < 1e-9);
             assert!(at_switch > previous_at_switch);
             previous_normalized = normalized;
@@ -3092,7 +3093,7 @@ mod tests {
                 o.mode
             );
         }
-        let shifted = o.laplace_nll - 12.0 * 20.0_f64.ln();
+        let shifted = o.laplace_nll - 12.0 * math::ln(20.0_f64);
         assert!((a.laplace_nll - shifted).abs() < 1e-3);
         let normalized = |result: &ComposedLatentTreatmentResult| {
             result

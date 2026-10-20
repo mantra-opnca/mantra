@@ -27,6 +27,7 @@
 //! (`~5e-9` in the far tail below that) and a value below `~1e-300` is not representable.
 
 use crate::{DualNumber, MantraError, Result, SpecialUnary};
+use mantra_types::math;
 use std::sync::OnceLock;
 
 const NODES: usize = 48;
@@ -40,7 +41,7 @@ fn nodes() -> &'static [(f64, f64)] {
         let n = NODES;
         (0..n)
             .map(|i| {
-                let mut x = (std::f64::consts::PI * (i as f64 + 0.75) / (n as f64 + 0.5)).cos();
+                let mut x = math::cos(std::f64::consts::PI * (i as f64 + 0.75) / (n as f64 + 0.5));
                 let mut derivative = 1.0;
                 for _ in 0..100 {
                     let (mut p0, mut p1) = (1.0, x);
@@ -216,7 +217,7 @@ mod tests {
                 if alpha * z > 15.0 || alpha * z < -15.0 {
                     continue;
                 }
-                let total = ln_f(z, alpha).exp() + ln_f(-z, -alpha).exp();
+                let total = math::exp(ln_f(z, alpha)) + math::exp(ln_f(-z, -alpha));
                 assert!((total - 1.0).abs() < 1e-13, "alpha {alpha}, z {z}: {total}");
             }
         }

@@ -18,6 +18,7 @@
 //! `reports/flatten_oracle_smoke.json`. Both write `reports/error_matrix.json`, which does not
 //! depend on the mode.
 
+use mantra_types::math;
 #[path = "../../support/evidence_provenance.rs"]
 mod evidence_provenance;
 
@@ -203,7 +204,7 @@ fn row(name: &str, monolith: &str, strip: bool, fit_it: bool) -> Value {
         })
         .collect();
     let eta: Vec<f64> = (0..flat.eta_dimension())
-        .map(|k| 0.1 * (1.0 + k as f64).sin())
+        .map(|k| 0.1 * math::sin(1.0 + k as f64))
         .collect();
     let hand_eta: Vec<f64> = {
         let mut out = vec![0.0; eta.len()];

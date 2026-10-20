@@ -23,6 +23,7 @@ use crate::{
     ExpectedInformationSupport, Expression, ForwardValue, MixedExpectation, ParameterDomain,
     ParameterRole, PopulationParameter, SelectComparison,
 };
+use mantra_types::math;
 use mantra_types::{MantraError, ObservedLag, Result, SemanticId};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -709,7 +710,7 @@ impl<'a> ScoreEvaluator<'a> {
             self.lag,
         )
         .ok()?;
-        let (mass, score) = ((-nll.value).exp(), nll.derivatives[0]);
+        let (mass, score) = (math::exp(-nll.value), nll.derivatives[0]);
         (mass.is_finite() && score.is_finite()).then_some((score, mass))
     }
 }
@@ -797,10 +798,10 @@ pub fn expected_score_squared(
             // `(probability, information)` density in the transformed variable `u`.
             let integrand = |u: f64| -> (f64, f64) {
                 let (y, jacobian) = if unit {
-                    let y = 1.0 / (1.0 + (-u).exp());
+                    let y = 1.0 / (1.0 + math::exp(-u));
                     (y, y * (1.0 - y))
                 } else {
-                    (u.exp(), u.exp())
+                    (math::exp(u), math::exp(u))
                 };
                 evaluator.at(y).map_or((0.0, 0.0), |(score, density)| {
                     (density * jacobian, density * score * score * jacobian)
@@ -870,7 +871,7 @@ pub fn expected_score_squared(
                             (edge.1, next.1, &mut information),
                         ] {
                             if edge_value > 0.0 && next_value > 0.0 {
-                                let rate = (next_value / edge_value).ln() / inward.abs();
+                                let rate = math::ln(next_value / edge_value) / inward.abs();
                                 // The integrand grows inward, so `rate > 0` is a decaying tail.
                                 if rate > 1e-3 {
                                     *total += edge_value / rate;

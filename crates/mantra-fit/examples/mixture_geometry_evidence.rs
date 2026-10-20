@@ -19,6 +19,7 @@
 //!   objective along the additive-log-ratio coordinate, and what including it does to the spectrum.
 //! - **q4_class_attribution** — the per-class shares of the theta block.
 //! - **q5_curvature** — curvature/geodesics stay rejected on this kind.
+use mantra_types::math;
 
 #[path = "../tests/support/population_mixture.rs"]
 mod support;
@@ -71,7 +72,7 @@ fn compile(package: &ModelPackage) -> ExecutableModelPlan {
 /// Closed-form one-compartment oral concentration at eta = 0.
 fn oral(cl: f64, time: f64) -> f64 {
     let k = cl / TRUE_V;
-    DOSE * TRUE_KA / (TRUE_V * (TRUE_KA - k)) * ((-k * time).exp() - (-TRUE_KA * time).exp())
+    DOSE * TRUE_KA / (TRUE_V * (TRUE_KA - k)) * (math::exp(-k * time) - math::exp(-TRUE_KA * time))
 }
 
 fn central(plus: f64, minus: f64, h: f64) -> f64 {
@@ -134,7 +135,7 @@ fn q1() -> Value {
     for (label, cl_slow, cl_fast) in [("separated", CL_SLOW, CL_FAST), ("overlapping", 4.5, 5.5)] {
         let at = |delta: f64| {
             compile(&package(
-                cl_slow * delta.exp(),
+                cl_slow * math::exp(delta),
                 cl_fast,
                 fixed_weights(),
                 &[],
@@ -195,8 +196,8 @@ fn q1() -> Value {
             "max_abs_error_vs_closed_form": worst,
             "prior_weighted_prediction_t4": prior_weighted,
             "prior_weighted_derivative": central(
-                0.5 * oral(cl_slow * 1e-4_f64.exp(), 4.0) + 0.5 * oral(cl_fast, 4.0),
-                0.5 * oral(cl_slow * (-1e-4_f64).exp(), 4.0) + 0.5 * oral(cl_fast, 4.0),
+                0.5 * oral(cl_slow * math::exp(1e-4_f64), 4.0) + 0.5 * oral(cl_fast, 4.0),
+                0.5 * oral(cl_slow * math::exp(-1e-4_f64), 4.0) + 0.5 * oral(cl_fast, 4.0),
                 1e-4,
             ),
             "subjects": subjects,
@@ -328,7 +329,7 @@ fn q3() -> Value {
     // Finite difference of the objective along the additive-log-ratio coordinate phi = ln(w1/w2).
     let plan = compile(&fit_package);
     let objective_at = |phi: f64| {
-        let w = 1.0 / (1.0 + (-phi).exp());
+        let w = 1.0 / (1.0 + math::exp(-phi));
         marginal_objective(&plan.with_mixture_weights(vec![w, 1.0 - w]).unwrap())
     };
     let h = 1e-3;

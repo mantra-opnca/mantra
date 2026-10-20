@@ -216,6 +216,7 @@ pub(crate) mod exponential_count {
 mod tests {
     use super::*;
     use mantra_model::ForwardValue;
+    use mantra_types::math;
 
     fn value(x: f64) -> ForwardValue {
         ForwardValue::constant(x, 0)
@@ -231,7 +232,7 @@ mod tests {
                 .wrapping_mul(6_364_136_223_846_793_005)
                 .wrapping_add(1_442_695_040_888_963_407);
             let unit = (self.0 >> 11) as f64 / (1u64 << 53) as f64;
-            10f64.powf(lo + (hi - lo) * unit)
+            math::powf(10f64, lo + (hi - lo) * unit)
         }
     }
 

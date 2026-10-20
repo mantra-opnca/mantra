@@ -335,6 +335,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+    use mantra_types::math;
 
     fn m2(a: f64, b: f64, c: f64) -> Result<MetricTensor> {
         MetricTensor::new(vec![vec![a, b], vec![b, c]])
@@ -343,7 +344,7 @@ mod tests {
     // Independent closed forms (no shared code with the numerical path).
     // Sphere, metric dtheta^2 + sin^2(theta) dphi^2, coords (theta, phi): K = +1.
     fn sphere(x: &[f64]) -> Result<MetricTensor> {
-        m2(1.0, 0.0, x[0].sin().powi(2))
+        m2(1.0, 0.0, math::sin(x[0]).powi(2))
     }
     // Hyperbolic upper half plane (dx^2+dy^2)/y^2: K = -1.
     fn hyperbolic(x: &[f64]) -> Result<MetricTensor> {
@@ -386,7 +387,7 @@ mod tests {
         let c = curvature_at(&[0.3, 0.1], 1e-3, &|_: &[f64]| m2(2.0, 0.3, 1.0)).unwrap();
         assert!(c.scalar.abs() < 1e-9);
         let c1 = curvature_at(&[0.2], 1e-3, &|x: &[f64]| {
-            MetricTensor::new(vec![vec![(2.0 * x[0]).exp()]])
+            MetricTensor::new(vec![vec![math::exp(2.0 * x[0])]])
         })
         .unwrap();
         assert!(c1.scalar.abs() < 1e-9 && c1.riemann[0][0][0][0].abs() < 1e-9);

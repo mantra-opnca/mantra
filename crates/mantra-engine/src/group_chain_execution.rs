@@ -32,6 +32,7 @@
 //! A single, unparented tier degenerates to exactly `group_execution.rs`'s own shape (one unit,
 //! one hub slot, hub_dimension == group_dimension()) — verified bit-for-bit against it in this
 //! module's own tests.
+use mantra_types::math;
 
 use std::collections::BTreeMap;
 
@@ -340,7 +341,7 @@ fn group_chain_full_joint_terms(
             .sum::<f64>();
         let logdet = logdet_from_cholesky(sigma_lower);
         let prior_nll =
-            0.5 * quad + 0.5 * logdet + 0.5 * dim as f64 * (2.0 * std::f64::consts::PI).ln();
+            0.5 * quad + 0.5 * logdet + 0.5 * dim as f64 * math::ln(2.0 * std::f64::consts::PI);
         conditional_nll += prior_nll;
         for (k, o) in sigma_inv_kappa.into_iter().enumerate() {
             gradient[theta_prefix + offset + k] += o;

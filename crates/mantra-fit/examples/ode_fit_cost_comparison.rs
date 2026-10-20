@@ -33,6 +33,7 @@
 //!
 //! Generates `validation/ode_fit_cost/reports/ode_fit_cost_comparison.json`. Wired into
 //! `just validation`.
+use mantra_types::math;
 
 use std::fs;
 use std::path::Path;
@@ -196,9 +197,9 @@ fn synthetic_population() -> SegmentedPopulation {
             event: EventKind::BolusDose { amount: dose },
         });
         source_row += 1;
-        let cl_i = TRUTH_CL * eta_cl.exp();
+        let cl_i = TRUTH_CL * math::exp(*eta_cl);
         for (time_index, time) in times.iter().enumerate() {
-            let prediction = dose * (-cl_i * time).exp();
+            let prediction = dose * math::exp(-cl_i * time);
             let noise = NOISE_UNITS[(subject_index * times.len() + time_index) % NOISE_UNITS.len()];
             records.push(EventRecord {
                 endpoint: None,

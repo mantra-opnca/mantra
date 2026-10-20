@@ -2,6 +2,7 @@
 //! implementation changes: ignoring a parameter-dependent variance term, treating an amount as a
 //! concentration, dropping an endpoint, or silently filtering a failed subject.
 
+use mantra_types::math;
 mod support;
 
 use mantra_identifiability::*;
@@ -49,9 +50,15 @@ fn parameter_dependent_variance_contributes_exactly_its_closed_form_term() {
         &request(OperatorSpec::EtaZeroExpectedFim),
     );
     let sigma = 0.2_f64;
-    let base = [4.0_f64.ln(), 20.0_f64.ln(), 1.2_f64.ln()];
+    let base = [math::ln(4.0_f64), math::ln(20.0_f64), math::ln(1.2_f64)];
     let mu = |p: [f64; 3], t: f64| {
-        mantra_reference::one_compartment_oral(100.0, p[0].exp(), p[1].exp(), p[2].exp(), t)
+        mantra_reference::one_compartment_oral(
+            100.0,
+            math::exp(p[0]),
+            math::exp(p[1]),
+            math::exp(p[2]),
+            t,
+        )
     };
     let h = 1e-6;
     let mut g = vec![vec![0.0; 3]; 3];

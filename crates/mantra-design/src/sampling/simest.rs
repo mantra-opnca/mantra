@@ -12,6 +12,7 @@ use mantra_engine::simulate::{simulate_population_stochastic, SimulationConfig};
 use mantra_fit::uncertainty::{estimate_parameter_uncertainty, ParameterUncertaintyRequest};
 use mantra_fit::{fit_with_optimizer, FitConfig, OptimizerKind};
 use mantra_model::{ExecutableModelPlan, ModelPackage, RuntimePolicy};
+use mantra_types::math;
 use mantra_types::{MantraError, Result};
 use std::collections::BTreeMap;
 
@@ -56,7 +57,7 @@ fn statistics(values: &[f64], truth_log: f64) -> RecoveryStatistics {
             sd: None,
         };
     }
-    let errors: Vec<f64> = values.iter().map(|v| v.ln() - truth_log).collect();
+    let errors: Vec<f64> = values.iter().map(|v| math::ln(*v) - truth_log).collect();
     let mean = errors.iter().sum::<f64>() / n as f64;
     let rmse = (errors.iter().map(|e| e * e).sum::<f64>() / n as f64).sqrt();
     let sd = (n > 1).then(|| {
@@ -290,7 +291,7 @@ pub fn simulate_and_estimate(
                         .filter(|v| v.is_finite() && *v > 0.0)
                         .collect()
                 };
-                let truth_log = value.ln();
+                let truth_log = math::ln(*value);
                 let converged_only = statistics(&pick(true), truth_log);
                 let all_returned = statistics(&pick(false), truth_log);
                 let predicted_se = schedule.predicted_se.as_ref().map(|s| s[p]);
@@ -300,7 +301,7 @@ pub fn simulate_and_estimate(
                         o.status == ReplicateStatus::Converged
                             && o.estimates.as_ref().is_some_and(|e| {
                                 predicted_se
-                                    .is_some_and(|se| (e[p].ln() - truth_log).abs() <= z * se)
+                                    .is_some_and(|se| (math::ln(e[p]) - truth_log).abs() <= z * se)
                             })
                     })
                     .count();
@@ -332,7 +333,7 @@ pub fn simulate_and_estimate(
                     .filter_map(|o| {
                         let e = o.estimates.as_ref()?[p];
                         let se = o.fit_se_log.as_ref()?[p];
-                        (e.is_finite() && e > 0.0).then(|| (e.ln() - truth_log, se))
+                        (e.is_finite() && e > 0.0).then(|| (math::ln(e) - truth_log, se))
                     })
                     .collect();
                 let fit_hits = reported.iter().filter(|(e, se)| e.abs() <= z * se).count();

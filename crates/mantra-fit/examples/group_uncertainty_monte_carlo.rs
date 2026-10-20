@@ -13,6 +13,7 @@
 //! into a shared module — the same convention `occasion_uncertainty_monte_carlo.rs` follows).
 
 #![allow(clippy::needless_range_loop, clippy::type_complexity)]
+use mantra_types::math;
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -51,7 +52,7 @@ const SUBJECTS_PER_GROUP: usize = 4;
 const SAMPLE_TIMES: [f64; 3] = [0.5, 1.0, 4.0];
 
 fn one_compartment_bolus(cl: f64, v: f64, dose: f64, t: f64) -> f64 {
-    (dose / v) * (-(cl / v) * t).exp()
+    (dose / v) * math::exp(-(cl / v) * t)
 }
 
 fn group_model(
@@ -264,7 +265,7 @@ fn reference_cohort(truth: &ExecutableModelPlan) -> SegmentedPopulation {
         let kappa_g = kappas[group % kappas.len()];
         for member in 0..SUBJECTS_PER_GROUP {
             let eta_i = etas[member % etas.len()];
-            let cl_i = truth.model.parameters[0].value * (eta_i + kappa_g).exp();
+            let cl_i = truth.model.parameters[0].value * math::exp(eta_i + kappa_g);
             let observations: Vec<f64> = SAMPLE_TIMES
                 .iter()
                 .map(|&t| {
@@ -301,7 +302,7 @@ fn random_cohort(rng: &mut KeyedRng) -> SegmentedPopulation {
         let kappa_g = sigma_group_sd * rng.sample_standard_normal();
         for member in 0..SUBJECTS_PER_GROUP {
             let eta_i = omega_sd * rng.sample_standard_normal();
-            let cl_i = TRUTH.0 * (eta_i + kappa_g).exp();
+            let cl_i = TRUTH.0 * math::exp(eta_i + kappa_g);
             let observations: Vec<f64> = SAMPLE_TIMES
                 .iter()
                 .map(|&t| {

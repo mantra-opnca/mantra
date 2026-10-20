@@ -44,6 +44,7 @@
 //! Like `evaluate_subject_seeded_mixture`, this has no partial-subject-failure capture support
 //! (`RuntimePolicy.capture_subject_failures` is not consulted): any class evaluation failure for
 //! any subject fails the whole population closure.
+use mantra_types::math;
 
 use mantra_data::{SegmentedPopulation, SubjectEvents};
 use mantra_engine::{
@@ -80,11 +81,7 @@ pub(crate) fn logsumexp(terms: &[f64]) -> f64 {
     if !max.is_finite() {
         return max;
     }
-    max + terms
-        .iter()
-        .map(|term| (term - max).exp())
-        .sum::<f64>()
-        .ln()
+    max + math::ln(terms.iter().map(|term| math::exp(term - max)).sum::<f64>())
 }
 
 /// The closure-order `theta` range (`[fixed; residual; omega_log_cholesky; ...]`) of the plan's
@@ -429,12 +426,12 @@ fn subject_mixture_closure(
     let ln_terms: Vec<f64> = weights
         .iter()
         .zip(&nll)
-        .map(|(weight, subject_nll)| weight.ln() - subject_nll)
+        .map(|(weight, subject_nll)| math::ln(*weight) - subject_nll)
         .collect();
     let log_marginal = logsumexp(&ln_terms);
     let posterior: Vec<f64> = ln_terms
         .iter()
-        .map(|term| (term - log_marginal).exp())
+        .map(|term| math::exp(term - log_marginal))
         .collect();
 
     let mut g_bar = vec![0.0; theta_dim];
@@ -1416,12 +1413,12 @@ fn subject_mixture_adjoint_closure(
     let ln_terms: Vec<f64> = weights
         .iter()
         .zip(&nll)
-        .map(|(weight, subject_nll)| weight.ln() - subject_nll)
+        .map(|(weight, subject_nll)| math::ln(*weight) - subject_nll)
         .collect();
     let log_marginal = logsumexp(&ln_terms);
     let posterior: Vec<f64> = ln_terms
         .iter()
-        .map(|term| (term - log_marginal).exp())
+        .map(|term| math::exp(term - log_marginal))
         .collect();
 
     let mut g_bar = vec![0.0; theta_dim];

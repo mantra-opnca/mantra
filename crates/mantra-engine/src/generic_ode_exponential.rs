@@ -313,6 +313,7 @@ mod tests {
     use mantra_data::{
         compile_events, AnalysisProbeSide, DoseAdministration, EventKind, EventRecord,
     };
+    use mantra_types::math;
     use mantra_types::SubjectId;
 
     /// `fixtures/two_compartment_iv_bolus` (`CL = 4, V1 = 20, Q = 8, V2 = 40`), which compilation
@@ -370,7 +371,7 @@ mod tests {
             (k21 - beta) / (alpha - beta),
         );
         let part = |coefficient: f64, rate: f64| {
-            coefficient / rate * ((-rate * t0).exp() - (-rate * t1).exp())
+            coefficient / rate * (math::exp(-rate * t0) - math::exp(-rate * t1))
         };
         100.0 * (part(a, alpha) + part(b, beta))
     }

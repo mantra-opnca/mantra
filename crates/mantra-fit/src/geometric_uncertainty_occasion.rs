@@ -20,6 +20,7 @@
 //! eta-only path's `ObservedLaplaceHessian` kind is out of scope.
 
 #![allow(clippy::needless_range_loop)]
+use mantra_types::math;
 
 use mantra_data::SegmentedPopulation;
 use mantra_engine::occasion_population::evaluate_population_occasion_aware;
@@ -658,7 +659,7 @@ impl<'a> OccasionMetricField<'a> {
             coordinates: coordinates.to_vec(),
             natural_values,
             natural_jacobian: jacobian,
-            log_abs_natural_jacobian_determinant: determinant.abs().ln(),
+            log_abs_natural_jacobian_determinant: math::ln(determinant.abs()),
         })
     }
 
@@ -727,7 +728,7 @@ impl<'a> OccasionMetricField<'a> {
                             id.0
                         )));
                     }
-                    value.ln()
+                    math::ln(*value)
                 }
                 _ => parameter.domain.to_coordinate(*value)?,
             });

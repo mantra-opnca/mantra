@@ -18,6 +18,7 @@
 //! paired subject comparisons and did not worsen bias or coverage. On-demand
 //! (`just agq-grid-factor`), not part of `just validation`.
 
+use mantra_types::math;
 #[path = "support/agq_models.rs"]
 mod agq_models;
 #[path = "support/agq_oracle.rs"]
@@ -177,7 +178,7 @@ impl Lcg {
     }
     fn normal(&mut self) -> f64 {
         let (u1, u2) = (self.uniform(), self.uniform());
-        (-2.0 * u1.ln()).sqrt() * (2.0 * std::f64::consts::PI * u2).cos()
+        (-2.0 * math::ln(u1)).sqrt() * math::cos(2.0 * std::f64::consts::PI * u2)
     }
 }
 

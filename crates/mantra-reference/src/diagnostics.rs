@@ -3,6 +3,7 @@
 //! Uses eigendecomposition-based matrix square roots ($V = Q \Lambda Q^T \implies V^{-1/2} = Q \Lambda^{-1/2} Q^T$)
 //! and explicit summation rather than Cholesky forward substitution, guaranteeing independent validation
 //! of production algorithms.
+use mantra_types::math;
 
 /// Independent eigendecomposition for a real symmetric matrix via Jacobi rotations.
 ///
@@ -234,7 +235,7 @@ fn xlogy(x: f64, y: f64) -> f64 {
     if x == 0.0 {
         0.0
     } else {
-        x * y.ln()
+        x * math::ln(y)
     }
 }
 
@@ -255,12 +256,12 @@ pub fn reference_binomial_unit_deviance(y: f64, n: f64, theta: f64) -> f64 {
 
 /// The same for the mean-`mu`, dispersion-`phi` negative binomial (`Var = mu + mu^2 / phi`).
 pub fn reference_negative_binomial_unit_deviance(y: f64, mu: f64, phi: f64) -> f64 {
-    2.0 * (xlogy(y, y / mu) - (y + phi) * ((y + phi) / (mu + phi)).ln())
+    2.0 * (xlogy(y, y / mu) - (y + phi) * math::ln((y + phi) / (mu + phi)))
 }
 
 /// The same for a gamma with mean `mu` and shape `alpha`.
 pub fn reference_gamma_unit_deviance(y: f64, mu: f64, alpha: f64) -> f64 {
-    2.0 * alpha * ((y - mu) / mu - (y / mu).ln())
+    2.0 * alpha * ((y - mu) / mu - math::ln(y / mu))
 }
 
 /// The same for `Normal(mu, sigma)` with `sigma` held fixed.
@@ -272,7 +273,10 @@ pub fn reference_normal_unit_deviance(y: f64, mu: f64, sigma: f64) -> f64 {
 /// (Chyzak and Nielsen), `2 KL = 2 ln(1 + z^2 / 4)`.
 pub fn reference_cauchy_unit_deviance_and_twice_kl(y: f64, mu: f64, sigma: f64) -> (f64, f64) {
     let z = (y - mu) / sigma;
-    (2.0 * (1.0 + z * z).ln(), 2.0 * (1.0 + z * z / 4.0).ln())
+    (
+        2.0 * math::ln(1.0 + z * z),
+        2.0 * math::ln(1.0 + z * z / 4.0),
+    )
 }
 
 /// The pmf of a discrete library family at each integer of `start ..= end`, by natural-scale
@@ -285,7 +289,7 @@ pub fn reference_pmf(
 ) -> Result<Vec<f64>, String> {
     (start..=end)
         .map(|k| {
-            crate::distributions::reference_log_density(family, k as f64, params).map(f64::exp)
+            crate::distributions::reference_log_density(family, k as f64, params).map(math::exp)
         })
         .collect()
 }
@@ -318,7 +322,7 @@ pub fn reference_discrete_kl(
     for k in start..=end {
         let lp = crate::distributions::reference_log_density(family, k as f64, p_params)?;
         let lq = crate::distributions::reference_log_density(family, k as f64, q_params)?;
-        kl += lp.exp() * (lp - lq);
+        kl += math::exp(lp) * (lp - lq);
     }
     Ok(kl)
 }
@@ -489,7 +493,7 @@ mod tests {
             let mut expected: Vec<f64> = (1..=n)
                 .map(|k| {
                     let angle = (2 * k - 1) as f64 * std::f64::consts::PI / (4 * n + 2) as f64;
-                    1.0 / (4.0 * angle.sin().powi(2))
+                    1.0 / (4.0 * math::sin(angle).powi(2))
                 })
                 .collect();
             expected.sort_by(|a, b| b.total_cmp(a));
@@ -548,7 +552,7 @@ mod tests {
 
     #[test]
     fn unit_deviances_equal_their_textbook_closed_forms() {
-        let ln = f64::ln;
+        let ln = math::ln;
         // Poisson(mu): 2 (y ln(y/mu) - (y - mu)); at y = 0 the log term is the limit 0, so it is 2 mu.
         assert!(
             (reference_poisson_unit_deviance(3.0, 2.0) - 2.0 * (3.0 * ln(1.5) - 1.0)).abs() < 1e-14
@@ -587,7 +591,7 @@ mod tests {
     fn poisson_pmf_pit_interval_and_kl_follow_their_sums() {
         use mantra_model::DistributionFamily::Poisson;
         // Poisson(2): P(k) = e^-2 2^k / k!  ->  e^-2 (1, 2, 2, 4/3).
-        let e2 = (-2.0f64).exp();
+        let e2 = math::exp(-2.0f64);
         let pmf = reference_pmf(Poisson, &[2.0], 0, 3).unwrap();
         for (value, expected) in pmf.iter().zip([1.0, 2.0, 2.0, 4.0 / 3.0]) {
             assert!((value - e2 * expected).abs() < 1e-15, "{pmf:?}");
@@ -603,7 +607,7 @@ mod tests {
         // KL(Poisson(2) || Poisson(3)) = 2 ln(2/3) - 2 + 3, summed far enough into the tail.
         let kl = reference_discrete_kl(Poisson, &[2.0], &[3.0], 0, 80).unwrap();
         assert!(
-            (kl - (2.0 * (2.0f64 / 3.0).ln() + 1.0)).abs() < 1e-12,
+            (kl - (2.0 * math::ln(2.0f64 / 3.0) + 1.0)).abs() < 1e-12,
             "{kl}"
         );
         // A value outside the support is the density oracle's error, not a zero mass.

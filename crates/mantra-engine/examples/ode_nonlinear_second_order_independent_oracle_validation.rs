@@ -24,6 +24,7 @@
 //! Run with `cargo run --release -p mantra-engine --example ode_nonlinear_second_order_independent_oracle_validation`
 //! and commit the regenerated `validation/ode/reports/one_compartment_michaelis_menten_second_order.json`
 //! whenever the underlying algorithms change enough to move the numbers.
+use mantra_types::math;
 
 use std::fs;
 
@@ -78,7 +79,7 @@ fn main() {
     let km = 80.0;
     let dose = 100.0;
     let eta: Vec<f64> = vec![0.15]; // Nontrivial, so eta-direction Hessian entries are exercised.
-    let vmax_i = vmax * eta[0].exp();
+    let vmax_i = vmax * math::exp(eta[0]);
     let values = [vmax_i, km];
 
     let production =

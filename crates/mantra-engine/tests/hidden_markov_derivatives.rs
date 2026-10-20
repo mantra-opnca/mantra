@@ -6,6 +6,7 @@
 
 #![allow(clippy::needless_range_loop)]
 
+use mantra_types::math;
 #[path = "support/hidden_markov_scenarios.rs"]
 mod support;
 
@@ -39,7 +40,7 @@ fn coordinates(plan: &ExecutableModelPlan) -> (Vec<f64>, Vec<f64>) {
     let fixed = plan
         .fixed_parameter_values()
         .iter()
-        .map(|(_, v)| v.ln())
+        .map(|(_, v)| math::ln(*v))
         .collect();
     // Every residual here is a `real` logit or shift, on the identity chart.
     let residual = plan

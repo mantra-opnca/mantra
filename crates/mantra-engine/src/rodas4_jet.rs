@@ -58,6 +58,7 @@
 //! stage-matrix solve, invisible to callers — see its own doc comment for the measured
 //! crossover the dispatch threshold is set from. Full decision-gate evidence across both phases:
 //! `validation/rodas4_jet_comparison/README.md`.
+use mantra_types::math;
 
 use std::collections::BTreeMap;
 
@@ -559,7 +560,7 @@ fn attempt_jet_step<T: DualNumber + StageLinearSolve, F: FnMut(&[T]) -> Vec<T>>(
         } else if err_norm == 0.0 {
             6.0
         } else {
-            (safety * err_norm.powf(-RODAS4.err_exp)).clamp(0.1, 6.0)
+            (safety * math::powf(err_norm, -RODAS4.err_exp)).clamp(0.1, 6.0)
         };
 
         if err_norm <= 1.0 {
@@ -1083,7 +1084,7 @@ mod tests {
         .expect("a transient non-finite trial is a rejection, not a failure");
         assert!(rejected_attempts >= 1);
         assert!(step.dt <= 0.1, "dt = {}", step.dt);
-        let exact = (-step.dt).exp();
+        let exact = math::exp(-step.dt);
         assert!((step.y_end[0].value() - exact).abs() < 1e-6);
     }
 }

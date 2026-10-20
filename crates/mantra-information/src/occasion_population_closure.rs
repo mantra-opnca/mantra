@@ -913,6 +913,7 @@ mod tests {
         evaluate_population_occasion_aware, OccasionPopulationSettings, OccasionPopulationTreatment,
     };
     use mantra_model::load_model_package;
+    use mantra_types::math;
 
     fn fixture() -> (ExecutableModelPlan, SegmentedPopulation) {
         let model = load_model_package(include_bytes!(
@@ -1018,7 +1019,7 @@ mod tests {
             for exponent in 1..=6 {
                 let pivot = 10f64.powi(-exponent);
                 let mut theta = base_theta.clone();
-                theta[coordinate] = pivot.ln();
+                theta[coordinate] = math::ln(pivot);
                 let closure = population_occasion_laplace_nll_closure(
                     &occasion_model_at_theta(&model, &theta).unwrap(),
                     &population,

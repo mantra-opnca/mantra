@@ -51,6 +51,7 @@
 //! *structure* recovers a sane point (bounding how wrong "just add a hub block" would be), but a
 //! group-level Stage 2 production path inherits the same log-determinant-correction requirement
 //! #21 already found for the subject-only case, rather than needing a new bias mechanism.
+use mantra_types::math;
 
 #[path = "../../support/evidence_provenance.rs"]
 mod evidence_provenance;
@@ -67,20 +68,20 @@ use support::{
 /// hub to a per-group hub. `x` layout: `[log cl_pop, log omega_g, log omega_s, kappa_0..kappa_{G-1},
 /// eta_0..eta_{N-1}]`.
 fn joint_penalized_nll(subjects: &[SubjectData], x: &[f64]) -> f64 {
-    let cl_pop = x[0].exp();
-    let omega_g = x[1].exp();
-    let omega_s = x[2].exp();
+    let cl_pop = math::exp(x[0]);
+    let omega_g = math::exp(x[1]);
+    let omega_s = math::exp(x[2]);
     let kappas = &x[3..3 + N_GROUPS];
     let etas = &x[3 + N_GROUPS..3 + N_GROUPS + N_SUBJECTS];
 
     let mut total = 0.0;
     for &kappa_g in kappas {
-        total += 0.5 * (kappa_g / omega_g).powi(2) + omega_g.ln();
+        total += 0.5 * (kappa_g / omega_g).powi(2) + math::ln(omega_g);
     }
     for (index, subject) in subjects.iter().enumerate() {
         let eta_i = etas[index];
-        total += 0.5 * (eta_i / omega_s).powi(2) + omega_s.ln();
-        let cl_i = cl_pop * (kappas[subject.group] + eta_i).exp();
+        total += 0.5 * (eta_i / omega_s).powi(2) + math::ln(omega_s);
+        let cl_i = cl_pop * math::exp(kappas[subject.group] + eta_i);
         total += subject_data_nll(subject, cl_i);
     }
     total
@@ -193,9 +194,9 @@ fn solve_damped(mut a: Vec<Vec<f64>>, b: &[f64], lambda: f64) -> Vec<f64> {
 fn joint_map_estimate(subjects: &[SubjectData]) -> (f64, f64, f64) {
     let dim = 3 + N_GROUPS + N_SUBJECTS;
     let mut x = vec![0.0; dim];
-    x[0] = TRUE_CL_POP.ln();
-    x[1] = TRUE_OMEGA_G.ln();
-    x[2] = TRUE_OMEGA_S.ln();
+    x[0] = math::ln(TRUE_CL_POP);
+    x[1] = math::ln(TRUE_OMEGA_G);
+    x[2] = math::ln(TRUE_OMEGA_S);
 
     let objective = |point: &[f64]| joint_penalized_nll(subjects, point);
     let mut lambda = 1e-2;
@@ -227,7 +228,7 @@ fn joint_map_estimate(subjects: &[SubjectData]) -> (f64, f64, f64) {
             break;
         }
     }
-    (x[0].exp(), x[1].exp(), x[2].exp())
+    (math::exp(x[0]), math::exp(x[1]), math::exp(x[2]))
 }
 
 #[test]

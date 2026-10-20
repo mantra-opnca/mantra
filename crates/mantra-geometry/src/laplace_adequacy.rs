@@ -446,6 +446,7 @@ pub fn analyze_laplace_adequacy(
 mod tests {
     use super::*;
     use mantra_model::gauss_hermite::nodes_and_weights;
+    use mantra_types::math;
 
     fn identity_tensors(q: usize) -> Vec<Vec<f64>> {
         (0..q)
@@ -461,12 +462,12 @@ mod tests {
         let t3 = |i: usize, j: usize, k: usize| -> f64 {
             let mut idx = [i, j, k];
             idx.sort_unstable();
-            ((idx[0] * 7 + idx[1] * 3 + idx[2]) as f64 * 0.37).sin() * 0.8
+            math::sin((idx[0] * 7 + idx[1] * 3 + idx[2]) as f64 * 0.37) * 0.8
         };
         let t4 = |i: usize, j: usize, k: usize, l: usize| -> f64 {
             let mut idx = [i, j, k, l];
             idx.sort_unstable();
-            ((idx[0] * 11 + idx[1] * 5 + idx[2] * 3 + idx[3]) as f64 * 0.23).cos() * 0.6
+            math::cos((idx[0] * 11 + idx[1] * 5 + idx[2] * 3 + idx[3]) as f64 * 0.23) * 0.6
         };
         let a = (0..q)
             .map(|i| {
@@ -522,11 +523,11 @@ mod tests {
                     }
                 }
             }
-            total += weight * (-cubic / 6.0 - quartic / 24.0).exp();
+            total += weight * math::exp(-cubic / 6.0 - quartic / 24.0);
             let mut axis = q;
             loop {
                 if axis == 0 {
-                    return total.ln();
+                    return math::ln(total);
                 }
                 axis -= 1;
                 index[axis] += 1;

@@ -28,6 +28,7 @@
 //! and commit the regenerated
 //! `validation/directional_sensitivity_spike/reports/synthetic_chain_independent_oracle_validation.json`
 //! whenever the underlying algorithms change enough to move the numbers.
+use mantra_types::math;
 
 use std::fs;
 
@@ -202,7 +203,7 @@ fn check_stiff_spec(spec: SyntheticChainSpec, dose: f64) -> (f64, serde_json::Va
                 .iter()
                 .position(|id| *id == parameter.id)
             {
-                parameter.value *= (sign * h * direction[idx]).exp();
+                parameter.value *= math::exp(sign * h * direction[idx]);
             }
         }
         let eta_perturbed: Vec<f64> = eta
@@ -289,7 +290,7 @@ fn main() {
         })
         .chain(std::iter::once(
             (0..n_b)
-                .map(|i| 0.5 + 0.3 * ((i as f64) * 0.9).cos())
+                .map(|i| 0.5 + 0.3 * math::cos((i as f64) * 0.9))
                 .collect(),
         ))
         .collect();

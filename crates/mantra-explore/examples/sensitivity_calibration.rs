@@ -4,6 +4,7 @@
 //! `explore_surface_with`, i.e. exactly the code the CLI uses).
 
 use mantra_explore::*;
+use mantra_types::math;
 use std::f64::consts::PI;
 
 const G_A: [f64; 6] = [0.0, 1.0, 4.5, 9.0, 99.0, 99.0];
@@ -19,7 +20,11 @@ fn main() {
     };
     let f = move |x: &[f64]| -> Result<f64, String> {
         Ok(match name {
-            "ishigami" => x[0].sin() + 7.0 * x[1].sin().powi(2) + 0.1 * x[2].powi(4) * x[0].sin(),
+            "ishigami" => {
+                math::sin(x[0])
+                    + 7.0 * math::sin(x[1]).powi(2)
+                    + 0.1 * x[2].powi(4) * math::sin(x[0])
+            }
             _ => x
                 .iter()
                 .zip(G_A)

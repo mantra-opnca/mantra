@@ -1,4 +1,5 @@
 //! The chart round-trips every block through the model plan.
+use mantra_types::math;
 
 use super::support::*;
 use crate::*;
@@ -127,7 +128,7 @@ fn coordinates_round_trip_the_pi_block_and_stay_empty_without_one() {
     moved.block_mut(ParameterBlockKind::Pi)[0] += 0.3;
     let applied = apply_coordinates(&iov, &moved).unwrap();
     let moved_pi = &applied.occasion_block.as_ref().unwrap().pi;
-    assert!((moved_pi[0][0] - block.pi[0][0] * (0.6_f64).exp()).abs() < 1e-9);
+    assert!((moved_pi[0][0] - block.pi[0][0] * math::exp(0.6_f64)).abs() < 1e-9);
     for (row, expected) in applied.omega.iter().zip(&iov.omega) {
         for (a, b) in row.iter().zip(expected) {
             assert!((a - b).abs() < 1e-12, "Omega must be untouched: {a} vs {b}");
@@ -186,7 +187,7 @@ fn coordinates_round_trip_the_rho_block_and_stay_empty_without_one() {
     moved.block_mut(ParameterBlockKind::Rho)[0] += 0.3;
     let applied = apply_coordinates(&period_plan, &moved).unwrap();
     let moved_rho = &applied.period_block.as_ref().unwrap().rho;
-    assert!((moved_rho[0][0] - period_block.rho[0][0] * (0.6_f64).exp()).abs() < 1e-9);
+    assert!((moved_rho[0][0] - period_block.rho[0][0] * math::exp(0.6_f64)).abs() < 1e-9);
     let applied_pi = &applied.occasion_block.as_ref().unwrap().pi;
     let original_pi = &period_plan.occasion_block.as_ref().unwrap().pi;
     for (row, expected) in applied_pi.iter().zip(original_pi) {

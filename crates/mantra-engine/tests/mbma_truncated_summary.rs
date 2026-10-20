@@ -11,6 +11,7 @@
 //! from a hand-summed binomial, and the Fisher weights from finite differences of the terms'
 //! scores. The naive uncensored answer is included as a negative control that each check must
 //! reject.
+use mantra_types::math;
 
 use mantra_data::{
     compile_event_document, load_event_document, SegmentedPopulation, SubjectEvents,
@@ -125,7 +126,7 @@ fn score(plan: &ExecutableModelPlan, subject: &SubjectEvents) -> (f64, f64) {
 
 /// The standard normal density and CDF, by their own definitions.
 fn phi(x: f64) -> f64 {
-    (-0.5 * x * x).exp() / (2.0 * std::f64::consts::PI).sqrt()
+    math::exp(-0.5 * x * x) / (2.0 * std::f64::consts::PI).sqrt()
 }
 /// `Phi(x)` by composite-Simpson integration of `phi` over the tail, for the same reason
 /// [`truncated_moments`] integrates: an independent quadrature, and accurate enough that the
@@ -208,10 +209,10 @@ fn the_mean_term_uses_numerically_integrated_truncated_moments() {
     let k = n - m;
     let variance = sigma_t2 / k;
     let mean_nll =
-        0.5 * ((2.0 * std::f64::consts::PI * variance).ln() + (value - mu_t).powi(2) / variance);
+        0.5 * (math::ln(2.0 * std::f64::consts::PI * variance) + (value - mu_t).powi(2) / variance);
 
     let p = big_phi((threshold - pred) / SIGMA);
-    let count_nll = -(ln_choose(n, m) + m * p.ln() + k * (1.0 - p).ln());
+    let count_nll = -(ln_choose(n, m) + m * math::ln(p) + k * math::ln(1.0 - p));
 
     let expected = mean_nll + count_nll;
     assert!(
@@ -222,7 +223,7 @@ fn the_mean_term_uses_numerically_integrated_truncated_moments() {
     // Negative control: the naive `N(pred, sigma^2/n)` with no count term.
     let naive_variance = SIGMA * SIGMA / n;
     let naive = 0.5
-        * ((2.0 * std::f64::consts::PI * naive_variance).ln()
+        * (math::ln(2.0 * std::f64::consts::PI * naive_variance)
             + (value - pred).powi(2) / naive_variance);
     assert!(
         (nll - naive).abs() > 1.0,
@@ -239,7 +240,7 @@ fn with_no_censoring_it_reduces_to_the_plain_sample_size_scaling() {
     let (pred, nll) = score(&uncensored_plan(), &subject);
     let variance = SIGMA * SIGMA / n;
     let expected =
-        0.5 * ((2.0 * std::f64::consts::PI * variance).ln() + (value - pred).powi(2) / variance);
+        0.5 * (math::ln(2.0 * std::f64::consts::PI * variance) + (value - pred).powi(2) / variance);
     assert!((nll - expected).abs() < 1e-10, "{nll} vs {expected}");
 
     // And it agrees with the `sample_size_scaled` kind spelled out separately.
@@ -352,7 +353,7 @@ fn a_fully_censored_sample_scores_on_the_count_alone() {
         .remove(0);
     let (pred, nll) = score(&plan, &subject);
     // P(m = n | n) = Phi(alpha)^n exactly, with no binomial coefficient and no mean factor.
-    let expected = -n * big_phi((threshold - pred) / SIGMA).ln();
+    let expected = -n * math::ln(big_phi((threshold - pred) / SIGMA));
     assert!(
         nll.is_finite() && (nll - expected).abs() < 1e-8,
         "fully-censored record scored {nll}, expected the count factor alone {expected}"
@@ -437,7 +438,7 @@ fn simulation_draws_the_reported_summary_from_its_truncated_moments() {
     let log_likelihood = |mu: f64, v: f64| {
         drawn
             .iter()
-            .map(|y| -0.5 * ((2.0 * std::f64::consts::PI * v).ln() + (y - mu).powi(2) / v))
+            .map(|y| -0.5 * (math::ln(2.0 * std::f64::consts::PI * v) + (y - mu).powi(2) / v))
             .sum::<f64>()
     };
     let truncated = log_likelihood(mu_t, expected_variance);
@@ -538,6 +539,6 @@ fn record_with(n: f64, m: f64, threshold: f64) -> mantra_model::LikelihoodRecord
 }
 
 fn ln_choose(n: f64, m: f64) -> f64 {
-    let ln_factorial = |k: f64| (1..=k as u64).map(|i| (i as f64).ln()).sum::<f64>();
+    let ln_factorial = |k: f64| (1..=k as u64).map(|i| math::ln(i as f64)).sum::<f64>();
     ln_factorial(n) - ln_factorial(m) - ln_factorial(n - m)
 }

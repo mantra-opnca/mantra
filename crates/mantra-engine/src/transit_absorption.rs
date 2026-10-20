@@ -25,6 +25,7 @@ use crate::mammillary::mammillary_spectral_decomposition;
 use crate::{Prediction, PredictionRecordState};
 use mantra_data::{EventKind, SubjectEvents};
 use mantra_model::{CompiledComponent, DualNumber, ExecutableModelPlan, MantraError, Result};
+use mantra_types::math;
 
 /// The age beyond which a dose's remaining contribution to central is below `1e-15` of its
 /// amount (issue #196), for disposition slowest decay rate `mu_min`, transit rate `ktr` and shape
@@ -42,7 +43,7 @@ pub(crate) fn dose_pruning_cutoff(mu_min: f64, ktr: f64, n: f64) -> f64 {
     }
     let disposition = 2.0 * LOG_TOLERANCE / mu_min;
     // Smallest x > n with x - n - n ln(x/n) >= LOG_TOLERANCE (the exponent is increasing there).
-    let exponent = |x: f64| x - n - n * (x / n).ln();
+    let exponent = |x: f64| x - n - n * math::ln(x / n);
     let mut high = n + 2.0 * LOG_TOLERANCE + 2.0 * (n * LOG_TOLERANCE).sqrt() + 1.0;
     while exponent(high) < LOG_TOLERANCE {
         high *= 2.0;
@@ -71,7 +72,7 @@ pub(crate) fn generic_ode_transit_dose_pruning_cutoff(ktr: f64, n: f64) -> f64 {
     if !(ktr > 0.0 && ktr.is_finite() && n > 0.0) {
         return f64::INFINITY;
     }
-    let exponent = |x: f64| x - n - n * (x / n).ln();
+    let exponent = |x: f64| x - n - n * math::ln(x / n);
     let mut high = n + 2.0 * LOG_TOLERANCE + 2.0 * (n * LOG_TOLERANCE).sqrt() + 1.0;
     while exponent(high) < LOG_TOLERANCE {
         high *= 2.0;
@@ -115,7 +116,7 @@ pub(crate) fn transit_input_rate<T: DualNumber>(
     let log_density = n
         .multiply(&ktr.log()?)
         .subtract(&n.lgamma()?)
-        .add(&n.clone().add_scalar_owned(-1.0).scale(elapsed.ln()))
+        .add(&n.clone().add_scalar_owned(-1.0).scale(math::ln(elapsed)))
         .subtract(&ktr.scale(elapsed));
     let density = log_density.exp();
     let f_bio = bioavailability
@@ -1592,6 +1593,7 @@ mod tests {
         transit_absorption_matrix_exponential, transit_absorption_multi_dose_quadrature,
         transit_absorption_quadrature,
     };
+    use mantra_types::math;
     use mantra_types::SubjectId;
 
     fn make_subject(events: Vec<(f64, EventKind)>) -> SubjectEvents {
@@ -1958,7 +1960,7 @@ mod tests {
                     if tau <= 0.0 {
                         0.0
                     } else {
-                        (log_prefactor + (a - 1.0) * tau.ln() - tau).exp()
+                        math::exp(log_prefactor + (a - 1.0) * math::ln(tau) - tau)
                     }
                 };
                 let upper = x.min(a + 60.0);

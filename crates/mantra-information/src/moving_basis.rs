@@ -832,6 +832,7 @@ impl MovingBasis {
 mod tests {
     use super::*;
     use mantra_model::DualNumber;
+    use mantra_types::math;
 
     /// `f(x) = exp(a.x) + (b.x)^4 + x_0 x_last^2` on coordinates given as duals.
     fn objective(x: &[HigherOrderDual]) -> HigherOrderDual {
@@ -867,7 +868,7 @@ mod tests {
             let mut chart = Vec::new();
             for (i, row) in lower.iter().enumerate() {
                 for (j, value) in row.iter().enumerate().take(i + 1) {
-                    chart.push(if i == j { value.ln() } else { *value });
+                    chart.push(if i == j { math::ln(*value) } else { *value });
                 }
             }
             Self {
@@ -1127,7 +1128,7 @@ mod tests {
         constant[3][4] = 0.8;
         let case = Case {
             theta: vec![0.3],
-            chart: vec![0.6f64.ln(), 0.25, 0.3f64.ln()],
+            chart: vec![math::ln(0.6f64), 0.25, math::ln(0.3f64)],
             constant,
             w,
             basis,

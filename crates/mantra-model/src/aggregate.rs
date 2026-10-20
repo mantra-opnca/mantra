@@ -563,6 +563,7 @@ pub(crate) fn value_term(terms: &[AggregateTerm]) -> Option<&AggregateTerm> {
 mod tests {
     use super::*;
     use crate::CensoringLimits;
+    use mantra_types::math;
     use serde_json::json;
 
     fn id(name: &str) -> SemanticId {
@@ -630,7 +631,7 @@ mod tests {
     }
 
     fn gaussian(variance: f64, prediction: f64, observation: f64) -> f64 {
-        0.5 * ((2.0 * std::f64::consts::PI * variance).ln()
+        0.5 * (math::ln(2.0 * std::f64::consts::PI * variance)
             + (observation - prediction).powi(2) / variance)
     }
 
@@ -668,7 +669,7 @@ mod tests {
                 json!({"kind": "power_normal", "sigma_prop": "P", "power": "K"}),
                 vec![("P", 0.2), ("K", 1.5)],
                 |u| {
-                    let v = 0.04 * u.abs().powf(3.0);
+                    let v = 0.04 * math::powf(u.abs(), 3.0);
                     (v, 3.0 * v / u)
                 },
             ),
@@ -717,9 +718,9 @@ mod tests {
             let z = (lloq - prediction) / v.sqrt();
             let phi = 0.5 * (1.0 + libm_erf(z / std::f64::consts::SQRT_2));
             assert!(
-                (censored + phi.ln()).abs() < 1e-9,
+                (censored + math::ln(phi)).abs() < 1e-9,
                 "{name}: censored {censored}, expected {}",
-                -phi.ln()
+                -math::ln(phi)
             );
             assert!(parts.right_censored_nll.is_none() && parts.interval_censored_nll.is_none());
             let weight = evaluate(

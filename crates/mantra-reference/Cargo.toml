@@ -9,8 +9,8 @@ publish.workspace = true
 
 [dependencies]
 mantra-model = { path = "../mantra-model" }
+mantra-types = { path = "../mantra-types" }
 
 
 [dev-dependencies]
-mantra-types = { path = "../mantra-types" }
 serde_json.workspace = true

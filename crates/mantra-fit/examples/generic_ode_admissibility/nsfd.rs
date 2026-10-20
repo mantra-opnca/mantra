@@ -15,12 +15,13 @@
 
 use crate::mprk::Work;
 use crate::pds::Pds;
+use mantra_types::math;
 
 pub fn phi(lambda: f64, dt: f64) -> f64 {
     if lambda * dt < 1e-8 {
         dt * (1.0 + 0.5 * lambda * dt)
     } else {
-        (lambda * dt).exp_m1() / lambda
+        math::exp_m1(lambda * dt) / lambda
     }
 }
 

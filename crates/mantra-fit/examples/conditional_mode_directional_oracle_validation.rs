@@ -19,6 +19,7 @@
 //!
 //! Run with `cargo run --release -p mantra-fit --example conditional_mode_directional_oracle_validation`
 //! and commit the regenerated `validation/conditional_mode_directional_spike/reports/*.json`.
+use mantra_types::math;
 
 use std::fs;
 use std::time::Instant;
@@ -60,7 +61,7 @@ fn directions(p: usize) -> Vec<Vec<f64>> {
     directions.push(vec![1.0; p]);
     directions.push(
         (0..p)
-            .map(|i| 0.3 + 0.4 * ((i as f64) * 1.7).sin())
+            .map(|i| 0.3 + 0.4 * math::sin((i as f64) * 1.7))
             .collect(),
     );
     directions

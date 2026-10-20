@@ -2,6 +2,7 @@
 
 use mantra_design::{run_decision, DecisionReport, DecisionRequest};
 use mantra_model::{load_model_package, RuntimePolicy};
+use mantra_types::math;
 use serde_json::{json, Value};
 
 const WTS: [f64; 12] = [
@@ -9,7 +10,7 @@ const WTS: [f64; 12] = [
 ];
 
 fn params(wt: f64) -> (f64, f64, f64) {
-    (4.0 * (wt / 70.0).powf(0.75), 20.0 * wt / 70.0, 1.2)
+    (4.0 * math::powf(wt / 70.0, 0.75), 20.0 * wt / 70.0, 1.2)
 }
 
 fn cum_auc(t: f64, wt: f64) -> f64 {
@@ -18,7 +19,7 @@ fn cum_auc(t: f64, wt: f64) -> f64 {
     }
     let (cl, v, ka) = params(wt);
     let k = cl / v;
-    ka / (v * (ka - k)) * ((1.0 - (-k * t).exp()) / k - (1.0 - (-ka * t).exp()) / ka)
+    ka / (v * (ka - k)) * ((1.0 - math::exp(-k * t)) / k - (1.0 - math::exp(-ka * t)) / ka)
 }
 
 /// AUC(0-24) of a unit dose given at 0 and 12.
@@ -81,8 +82,8 @@ fn request(strategy: Value, criteria: Value) -> Value {
 fn the_shared_dose_recovers_the_closed_form_target_matching_dose() {
     // Minimising RMSE of ln(D A_i / T) over D: ln D* = ln T - mean(ln A_i).
     let target: f64 = 40.0;
-    let mean_log: f64 = WTS.iter().map(|w| unit_auc(*w).ln()).sum::<f64>() / WTS.len() as f64;
-    let expected = (target.ln() - mean_log).exp();
+    let mean_log: f64 = WTS.iter().map(|w| math::ln(unit_auc(*w))).sum::<f64>() / WTS.len() as f64;
+    let expected = math::exp(math::ln(target) - mean_log);
     for reduction in ["rmse", "mean_squared_error"] {
         for metric in [
             json!({"kind": "euclidean_chart"}),
@@ -114,8 +115,8 @@ fn every_named_metric_reaches_the_same_optimum_on_a_badly_scaled_domain() {
     // A decision spanning five decades with a start far from the optimum. The metric changes the
     // path (the iteration counts are recorded in validation/decision_optimize), not the answer.
     let target: f64 = 40.0;
-    let mean_log: f64 = WTS.iter().map(|w| unit_auc(*w).ln()).sum::<f64>() / WTS.len() as f64;
-    let expected = (target.ln() - mean_log).exp();
+    let mean_log: f64 = WTS.iter().map(|w| math::ln(unit_auc(*w))).sum::<f64>() / WTS.len() as f64;
+    let expected = math::exp(math::ln(target) - mean_log);
     for metric in [
         json!({"kind": "euclidean_chart"}),
         json!({"kind": "target_jacobian_pullback"}),
@@ -187,8 +188,8 @@ fn a_hard_constraint_limits_the_dose_and_is_reported_active() {
     let c = &report.candidates[start.candidate].criteria[1];
     assert!(c.satisfied == Some(true), "{c:?}");
     // The unconstrained optimum's dose is larger than the constrained one.
-    let mean_log: f64 = WTS.iter().map(|w| unit_auc(*w).ln()).sum::<f64>() / WTS.len() as f64;
-    let free = (40.0_f64.ln() - mean_log).exp();
+    let mean_log: f64 = WTS.iter().map(|w| math::ln(unit_auc(*w))).sum::<f64>() / WTS.len() as f64;
+    let free = math::exp(math::ln(40.0_f64) - mean_log);
     assert!(start.final_point["dose"][0] < free);
 }
 
@@ -229,8 +230,8 @@ fn a_sobol_scan_is_stable_indexed_and_finds_the_closed_form_dose() {
     // One continuous coordinate: a scrambled Sobol' net puts exactly one point in every interval of
     // width (500 - 5) / 2^7, so the nearest scanned dose to the closed-form optimum is within that.
     let target: f64 = 40.0;
-    let mean_log: f64 = WTS.iter().map(|w| unit_auc(*w).ln()).sum::<f64>() / WTS.len() as f64;
-    let expected = (target.ln() - mean_log).exp();
+    let mean_log: f64 = WTS.iter().map(|w| math::ln(unit_auc(*w))).sum::<f64>() / WTS.len() as f64;
+    let expected = math::exp(math::ln(target) - mean_log);
     let strategy = json!({"kind": "scan", "scrambled_sobol": {"log2_points": 7, "seed": 11}});
     let first = run(request(strategy.clone(), json!([auc_loss(target, "rmse")])));
     let second = run(request(strategy, json!([auc_loss(target, "rmse")])));

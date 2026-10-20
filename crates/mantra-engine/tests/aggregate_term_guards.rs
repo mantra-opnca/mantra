@@ -14,6 +14,7 @@
 //!   probability of one, which would flatter a fit whose guards missed a reporting style;
 //! - a named composite used as a term lowers into the outer list and scores its records exactly as
 //!   it does standing alone, so the sugar means the same thing in both positions.
+use mantra_types::math;
 
 use mantra_data::{compile_event_document, load_event_document, SegmentedPopulation};
 use mantra_engine::{observation_nll_for_plan, simulate_subject};
@@ -186,7 +187,7 @@ fn a_guard_decides_which_terms_a_record_takes() {
     let quartile_trial = population(3.2, reported(&[("n", 24.0), ("q1", 2.9)]));
     let pred = prediction(&plan, &mean_trial);
     let gaussian = |y: f64, variance: f64| {
-        0.5 * ((2.0 * std::f64::consts::PI * variance).ln() + (y - pred).powi(2) / variance)
+        0.5 * (math::ln(2.0 * std::f64::consts::PI * variance) + (y - pred).powi(2) / variance)
     };
 
     let mean_expected = gaussian(3.7, SIGMA_ADD * SIGMA_ADD / 24.0);

@@ -17,6 +17,7 @@ use mantra_data::{
     compile_events, DoseAdministration, EventKind, EventRecord, SegmentedPopulation,
 };
 use mantra_model::{load_model_package, ExecutableModelPlan};
+use mantra_types::math;
 use mantra_types::SubjectId;
 use serde_json::{json, Value};
 
@@ -84,16 +85,16 @@ pub fn cohort(design: Design, seed: u64, subjects: usize) -> SegmentedPopulation
     let mut records = Vec::new();
     for index in 0..subjects {
         let name = format!("S{index:03}");
-        let cl = TRUE_CL * (TRUE_OMEGA[0].sqrt() * rng.normal()).exp();
-        let v = TRUE_V * (TRUE_OMEGA[1].sqrt() * rng.normal()).exp();
-        let ka = TRUE_KA * (TRUE_OMEGA[2].sqrt() * rng.normal()).exp();
+        let cl = TRUE_CL * math::exp(TRUE_OMEGA[0].sqrt() * rng.normal());
+        let v = TRUE_V * math::exp(TRUE_OMEGA[1].sqrt() * rng.normal());
+        let ka = TRUE_KA * math::exp(TRUE_OMEGA[2].sqrt() * rng.normal());
         let k = cl / v;
-        let iv = |t: f64| IV_DOSE / v * (-k * t).exp();
+        let iv = |t: f64| IV_DOSE / v * math::exp(-k * t);
         let oral = |t: f64| {
             if t <= 0.0 {
                 0.0
             } else {
-                TRUE_F * ORAL_DOSE * ka / (v * (ka - k)) * ((-k * t).exp() - (-ka * t).exp())
+                TRUE_F * ORAL_DOSE * ka / (v * (ka - k)) * (math::exp(-k * t) - math::exp(-ka * t))
             }
         };
         let mut row = 0usize;

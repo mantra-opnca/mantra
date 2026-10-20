@@ -2,6 +2,7 @@
 //! how they bind into event fields, the criteria a candidate is scored against, and the search
 //! strategy. A decision request is a detachable analysis artifact — it never edits the scientific
 //! model (its hash is unchanged) and a decision is never a model parameter.
+use mantra_types::math;
 
 use mantra_engine::derived_metrics::{
     EndpointTarget, MetricKind, NumericsPolicy, PeriodicRegimen, PopulationSpec, TrajectorySpec,
@@ -178,10 +179,10 @@ impl DecisionPolicy {
             }
             Self::Power { reference, .. } => {
                 let ratio = x / reference;
-                let power = ratio.powf(coefficients[1]);
+                let power = math::powf(ratio, coefficients[1]);
                 (
                     coefficients[0] * power,
-                    [power, coefficients[0] * power * ratio.ln()],
+                    [power, coefficients[0] * power * math::ln(ratio)],
                 )
             }
         }
@@ -700,11 +701,11 @@ mod tests {
         assert_eq!(policy.covariate(), "WT");
         // 50 * (35 / 70)^0.75 = 50 * 2^-0.75 at a weight of 35 kg.
         let (value, gradient) = policy.value_and_gradient(&[50.0, 0.75], 35.0);
-        let power = 0.5_f64.powf(0.75);
+        let power = math::powf(0.5_f64, 0.75);
         assert!((value - 50.0 * power).abs() < 1e-14);
         // d/dc = (x/ref)^e and d/de = c (x/ref)^e ln(x/ref).
         assert!((gradient[0] - power).abs() < 1e-15);
-        assert!((gradient[1] - 50.0 * power * 0.5_f64.ln()).abs() < 1e-13);
+        assert!((gradient[1] - 50.0 * power * math::ln(0.5_f64)).abs() < 1e-13);
         // Against a central difference of the value itself.
         let h = 1e-6;
         let at = |c: f64, e: f64| policy.value_and_gradient(&[c, e], 35.0).0;

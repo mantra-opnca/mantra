@@ -50,6 +50,7 @@
 //! cannot share symbols; this repo duplicates rather than factoring).
 
 #![allow(clippy::needless_range_loop, clippy::type_complexity)]
+use mantra_types::math;
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -158,11 +159,11 @@ fn synthetic_population(
             event: EventKind::BolusDose { amount: dose },
         });
         source_row += 1;
-        let cl_i = cl * eta_cl.exp();
-        let v_i = v * eta_v.exp();
+        let cl_i = cl * math::exp(*eta_cl);
+        let v_i = v * math::exp(*eta_v);
         let k = cl_i / v_i;
         for (time_index, time) in times.iter().enumerate() {
-            let prediction = dose / v_i * (-k * time).exp();
+            let prediction = dose / v_i * math::exp(-k * time);
             let noise = noise_units[(subject_index * times.len() + time_index) % noise_units.len()];
             records.push(EventRecord {
                 endpoint: None,

@@ -23,6 +23,7 @@
 //! Generates `validation/rodas4_jet_comparison/reports/rodas4_jet_fit_cost_comparison.json`.
 //! On-demand only, folded into `just rodas4-jet-comparison-spike` as a second `cargo run` line —
 //! deliberately not part of `just validation`.
+use mantra_types::math;
 
 use std::fs;
 use std::path::Path;
@@ -176,9 +177,9 @@ fn synthetic_population() -> SegmentedPopulation {
             event: EventKind::BolusDose { amount: DOSE },
         });
         source_row += 1;
-        let cl_i = TRUTH_CL0 * eta_cl.exp();
+        let cl_i = TRUTH_CL0 * math::exp(*eta_cl);
         for (time_index, &time) in TIMES.iter().enumerate() {
-            let prediction = DOSE * (-cl_i * time).exp();
+            let prediction = DOSE * math::exp(-cl_i * time);
             let noise = NOISE_UNITS[(subject_index * TIMES.len() + time_index) % NOISE_UNITS.len()];
             records.push(EventRecord {
                 endpoint: None,

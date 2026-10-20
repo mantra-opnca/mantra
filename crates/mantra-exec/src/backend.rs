@@ -34,6 +34,7 @@
 //!   and a backend is checked against the host. Neither check calls the code it checks.
 
 use crate::reduce::{Accumulator, Summand};
+use mantra_types::math;
 use mantra_types::{MantraError, ReductionOrder, Result};
 
 /// The floating-point width a request is computed in.
@@ -465,7 +466,7 @@ impl BatchBackend for HostBackend {
                 let shifted: Vec<f64> = (0..items)
                     .map(|item| {
                         if accepted(item) {
-                            (log_weights[item] - maximum).exp()
+                            math::exp(log_weights[item] - maximum)
                         } else {
                             0.0
                         }
@@ -787,8 +788,10 @@ mod tests {
 
     #[test]
     fn importance_weights_keep_a_rejected_draw_in_the_count_and_out_of_the_weights() {
-        let mut log_weights: Vec<f64> =
-            buffer(40).iter().map(|value| 30.0 * value.tanh()).collect();
+        let mut log_weights: Vec<f64> = buffer(40)
+            .iter()
+            .map(|value| 30.0 * math::tanh(*value))
+            .collect();
         log_weights[7] = f64::NEG_INFINITY;
         log_weights[11] = f64::NAN;
         let mut offered = vec![true; 40];
@@ -814,7 +817,7 @@ mod tests {
                 .fold(f64::NEG_INFINITY, f64::max);
             let shifted: Vec<f64> = kept
                 .iter()
-                .map(|item| (log_weights[*item] - maximum).exp())
+                .map(|item| math::exp(log_weights[*item] - maximum))
                 .collect();
             let total = reference_sum(order, &shifted);
             let normalized: Vec<f64> = shifted.iter().map(|value| value / total).collect();

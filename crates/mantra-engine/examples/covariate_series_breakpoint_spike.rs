@@ -50,6 +50,7 @@
 //! Run with `cargo run --release -p mantra-engine --example covariate_series_breakpoint_spike`
 //! and commit the regenerated `validation/covariate_series_breakpoint_spike/reports/*.json`
 //! whenever the design changes enough to move the numbers.
+use mantra_types::math;
 
 use mantra_model::{DualNumber, ForwardValue};
 use serde::Serialize;
@@ -87,7 +88,7 @@ impl Case {
     /// value is resolved in production (`mantra_engine::covariates::resolve_subject_covariates`).
     fn allometric_clearance(cl_pop: &ForwardValue, theta: &ForwardValue, wt: f64) -> ForwardValue {
         let ratio = wt / WT_REF;
-        let power = theta.scale(ratio.ln()).exp(); // ratio^theta, dual only in theta
+        let power = theta.scale(math::ln(ratio)).exp(); // ratio^theta, dual only in theta
         cl_pop.multiply(&power)
     }
 
@@ -119,15 +120,15 @@ impl Case {
     /// `t=0` and never re-reads it at the breakpoint (as if the boundary were silently dropped
     /// from the lowered execution stream, which is exactly what happens today before Stage 2).
     fn monolithic_wrong_value(&self) -> f64 {
-        let cl = self.cl_pop * (self.wt1 / WT_REF).powf(self.theta);
-        self.y0 * (-(cl / self.v) * self.t_end).exp()
+        let cl = self.cl_pop * math::powf(self.wt1 / WT_REF, self.theta);
+        self.y0 * math::exp(-(cl / self.v) * self.t_end)
     }
 
     fn closed_form_value_at(&self, cl_pop: f64, v: f64, theta: f64) -> f64 {
-        let cl1 = cl_pop * (self.wt1 / WT_REF).powf(theta);
-        let cl2 = cl_pop * (self.wt2 / WT_REF).powf(theta);
+        let cl1 = cl_pop * math::powf(self.wt1 / WT_REF, theta);
+        let cl2 = cl_pop * math::powf(self.wt2 / WT_REF, theta);
         let s = cl1 * self.t_break + cl2 * (self.t_end - self.t_break);
-        self.y0 * (-s / v).exp()
+        self.y0 * math::exp(-s / v)
     }
 
     fn closed_form_value(&self) -> f64 {
@@ -140,16 +141,16 @@ impl Case {
         let dt2 = self.t_end - self.t_break;
         let r1 = self.wt1 / WT_REF;
         let r2 = self.wt2 / WT_REF;
-        let r1_theta = r1.powf(self.theta);
-        let r2_theta = r2.powf(self.theta);
+        let r1_theta = math::powf(r1, self.theta);
+        let r2_theta = math::powf(r2, self.theta);
         let cl1 = self.cl_pop * r1_theta;
         let cl2 = self.cl_pop * r2_theta;
         let s = cl1 * self.t_break + cl2 * dt2;
-        let f = self.y0 * (-s / self.v).exp();
+        let f = self.y0 * math::exp(-s / self.v);
 
         let d_s_d_cl_pop = self.t_break * r1_theta + dt2 * r2_theta;
         let d_s_d_theta =
-            self.cl_pop * (self.t_break * r1_theta * r1.ln() + dt2 * r2_theta * r2.ln());
+            self.cl_pop * (self.t_break * r1_theta * math::ln(r1) + dt2 * r2_theta * math::ln(r2));
 
         let mut gradient = [0.0; DIM];
         gradient[CL_POP_INDEX] = f * (-d_s_d_cl_pop / self.v);

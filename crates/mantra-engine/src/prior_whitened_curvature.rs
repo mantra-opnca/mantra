@@ -39,6 +39,7 @@ use crate::{
 };
 use mantra_data::{SegmentedPopulation, SubjectEvents};
 use mantra_model::{ExecutableModelPlan, GenericOdeSolverPolicy, RuntimePolicy};
+use mantra_types::math;
 use mantra_types::{MantraError, Result, SubjectId};
 use nalgebra::DMatrix;
 use std::collections::BTreeMap;
@@ -80,7 +81,7 @@ impl PriorWhitenedCurvature {
         self.eigenvalues
             .iter()
             .all(|value| *value > 0.0)
-            .then(|| self.eigenvalues.iter().map(|value| value.ln()).sum())
+            .then(|| self.eigenvalues.iter().map(|value| math::ln(*value)).sum())
     }
 }
 

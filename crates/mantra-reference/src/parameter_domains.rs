@@ -5,12 +5,13 @@
 //! computes 1st through 4th order derivatives via finite-difference stencils rather than
 //! analytical recurrence.
 
+use mantra_types::math;
 /// Retraction map from unconstrained coordinate theta to bounded parameter p in (lower, upper).
 pub fn reference_bounded_retract(lower: f64, upper: f64, theta: f64) -> f64 {
     let s = if theta >= 0.0 {
-        1.0 / (1.0 + (-theta).exp())
+        1.0 / (1.0 + math::exp(-theta))
     } else {
-        let e = theta.exp();
+        let e = math::exp(theta);
         e / (1.0 + e)
     };
     lower + (upper - lower) * s
@@ -19,7 +20,7 @@ pub fn reference_bounded_retract(lower: f64, upper: f64, theta: f64) -> f64 {
 /// Inverse map from bounded parameter p in (lower, upper) to unconstrained coordinate theta.
 pub fn reference_bounded_coordinate(lower: f64, upper: f64, p: f64) -> f64 {
     assert!(p > lower && p < upper, "p must be in (lower, upper)");
-    ((p - lower) / (upper - p)).ln()
+    math::ln((p - lower) / (upper - p))
 }
 
 /// Computes the 1st through 4th order derivatives of the retraction map with respect to theta
@@ -38,13 +39,13 @@ pub fn reference_bounded_finite_difference_derivatives(
 /// Retraction map from unconstrained coordinate theta to a greater-than parameter p in
 /// `(lower, inf)` (issue #190's shifted-log chart).
 pub fn reference_greater_than_retract(lower: f64, theta: f64) -> f64 {
-    lower + theta.exp()
+    lower + math::exp(theta)
 }
 
 /// Inverse map from a greater-than parameter p in `(lower, inf)` to its coordinate theta.
 pub fn reference_greater_than_coordinate(lower: f64, p: f64) -> f64 {
     assert!(p > lower, "p must be in (lower, inf)");
-    (p - lower).ln()
+    math::ln(p - lower)
 }
 
 /// 1st through 4th order derivatives of the greater-than retraction with respect to theta, by

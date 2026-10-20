@@ -10,6 +10,7 @@
 
 #![allow(clippy::needless_range_loop, clippy::useless_vec)]
 
+use mantra_types::math;
 use std::fs;
 use std::path::Path;
 
@@ -143,7 +144,7 @@ fn main() {
 
     for pred in &production_sim {
         let t = pred.time;
-        let analytical = a_coef * (-alpha * t).exp() + b_coef * (-beta * t).exp();
+        let analytical = a_coef * math::exp(-alpha * t) + b_coef * math::exp(-beta * t);
         let abs_err = (pred.prediction - analytical).abs();
         let rel_err = abs_err / analytical.abs();
         if abs_err > two_comp_max_err {
@@ -217,7 +218,7 @@ fn main() {
         let aug_x = lcs
             .propagate_state(&[0.0], &[inf_rate], t)
             .expect("propagate");
-        let exact = (inf_rate / k_elim) * (1.0 - (-k_elim * t).exp());
+        let exact = (inf_rate / k_elim) * (1.0 - math::exp(-k_elim * t));
         let abs_err = (aug_x[0] - exact).abs();
         if abs_err > inf_max_err {
             inf_max_err = abs_err;

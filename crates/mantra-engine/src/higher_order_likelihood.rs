@@ -23,6 +23,7 @@
 //! Not part of `likelihood_derivatives.rs` itself: that module's existing order-≤2 functions stay
 //! exactly as they are (already validated, already in production) — this is new, additive
 //! machinery for the orders they don't cover.
+use mantra_types::math;
 
 use mantra_model::{DualNumber, HigherOrderDual, ResidualError, SpecialUnary};
 use mantra_types::{MantraError, Result};
@@ -132,9 +133,10 @@ pub(crate) fn observed_nll_dual(
             }
             let sigma_log = &sigma_duals[0];
             let variance = sigma_log.multiply(sigma_log);
-            let u = HigherOrderDual::constant(observation.ln(), n).subtract_owned(&pred.log()?);
+            let u =
+                HigherOrderDual::constant(math::ln(observation), n).subtract_owned(&pred.log()?);
             let nll = gaussian_dual(u, variance)?;
-            Ok(nll.add_owned(&HigherOrderDual::constant(observation.ln(), n)))
+            Ok(nll.add_owned(&HigherOrderDual::constant(math::ln(observation), n)))
         }
         _ => {
             let variance = floor_value(variance_dual(residual, pred, sigma_duals)?, 1e-24);
@@ -161,7 +163,7 @@ pub(crate) fn censored_nll_dual(
                 ));
             }
             let sigma_log = &sigma_duals[0];
-            let w = HigherOrderDual::constant(lloq.ln(), n).subtract_owned(&pred.log()?);
+            let w = HigherOrderDual::constant(math::ln(lloq), n).subtract_owned(&pred.log()?);
             let z = w.divide_owned(sigma_log);
             censored_link_dual(z)
         }

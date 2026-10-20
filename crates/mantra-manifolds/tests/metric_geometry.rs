@@ -3,6 +3,7 @@
 //! field is injected by call count, so the stage of the integrator that met the failure is the
 //! thing under test.
 
+use mantra_types::math;
 use std::cell::Cell;
 
 use mantra_manifolds::{
@@ -71,7 +72,7 @@ fn a_metric_tensor_reports_its_factor_log_determinant_and_inverse_action() {
     close(lower[0][0], 2.0, 1e-15);
     close(lower[1][0], 1.0, 1e-15);
     close(lower[1][1], 2.0, 1e-15);
-    close(tensor.log_determinant(), 16.0_f64.ln(), 1e-14);
+    close(tensor.log_determinant(), math::ln(16.0_f64), 1e-14);
 
     // G x = (1, 2) with G = [[4, 1], [1, 3]]: x = (1, 7) / 11.
     let g = MetricTensor::new(vec![vec![4.0, 1.0], vec![1.0, 3.0]]).unwrap();

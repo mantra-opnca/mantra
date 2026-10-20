@@ -14,6 +14,7 @@
 //! parameter per readable name reports every compartment and stage at each observation (through
 //! `simulate_subject_with_event_scoped_values`), so a wrong stage formula, a stale read, a
 //! mis-timed lag, or a dropped derivative fails a specific assertion.
+use mantra_types::math;
 
 use std::collections::BTreeMap;
 
@@ -473,14 +474,14 @@ impl Scenario {
     fn resolve(self, dose: usize, reads: &Reads, eta: &[f64]) -> Vec<StagePlan> {
         let names = self.stage_names();
         let crowd = |name: &str| 1.0 + reads.get(name, names) / D50;
-        let f_from = |name: &str| F0 * eta[4].exp() / crowd(name);
+        let f_from = |name: &str| F0 * math::exp(eta[4]) / crowd(name);
         let recorded = RECORDED_AMOUNTS[dose];
-        let ka_plain = KA * eta[1].exp();
-        let dur_plain = TK0 * eta[3].exp();
+        let ka_plain = KA * math::exp(eta[1]);
+        let dur_plain = TK0 * math::exp(eta[3]);
         match self {
             Self::FirstOrder => {
-                let ka = KA * eta[1].exp() / crowd("unabsorbed");
-                let lag = L0 * eta[2].exp() * crowd("central");
+                let ka = KA * math::exp(eta[1]) / crowd("unabsorbed");
+                let lag = L0 * math::exp(eta[2]) * crowd("central");
                 let delivered = recorded * f_from("absorption");
                 vec![StagePlan {
                     name: 0,
@@ -494,7 +495,7 @@ impl Scenario {
             }
             Self::ZeroOrderDuration => {
                 let amount = A0 / crowd("peripheral_1");
-                let duration = TK0 * eta[3].exp() * crowd("unabsorbed");
+                let duration = TK0 * math::exp(eta[3]) * crowd("unabsorbed");
                 let delivered = amount * f_from("absorption");
                 vec![StagePlan {
                     name: 0,
@@ -510,7 +511,7 @@ impl Scenario {
                 let delivered = recorded * f_from("unabsorbed");
                 let fz = 0.7 / crowd("absorption_1");
                 let fo = 1.0 - fz;
-                let lag = L0 * eta[2].exp() * crowd("central");
+                let lag = L0 * math::exp(eta[2]) * crowd("central");
                 let zero_amount = delivered * fz;
                 vec![
                     StagePlan {
@@ -536,9 +537,9 @@ impl Scenario {
             Self::K0ka | Self::K0kaStar => {
                 let delivered = recorded * f_from("unabsorbed");
                 let f0 = 0.3 + 0.4 / crowd("absorption_zero");
-                let duration = TK0 * eta[3].exp() * crowd("absorption_first");
+                let duration = TK0 * math::exp(eta[3]) * crowd("absorption_first");
                 let (ka, lag) = if self == Self::K0ka {
-                    (ka_plain, TLAG * eta[2].exp())
+                    (ka_plain, TLAG * math::exp(eta[2]))
                 } else {
                     (f0 / ((1.0 - f0) * duration), RECORDED_LAGS[dose])
                 };
@@ -709,7 +710,7 @@ fn oracle_on(
     eta: &[f64],
     reset_at: Option<f64>,
 ) -> Vec<(f64, Reads)> {
-    let mut chain = Chain::new(scenario.peripherals(), CL * eta[0].exp());
+    let mut chain = Chain::new(scenario.peripherals(), CL * math::exp(eta[0]));
     let mut queue: Vec<(f64, u64, Action)> = Vec::new();
     let mut sequence = 0;
     let mut push = |queue: &mut Vec<(f64, u64, Action)>, time: f64, action: Action| {
@@ -1342,16 +1343,16 @@ fn transit_resolve(kind: Transit, dose: usize, reads: &TransitReads, eta: &[f64]
     } else {
         reads.unabsorbed
     };
-    let f = F0 * eta[4].exp() / crowd(f_read);
+    let f = F0 * math::exp(eta[4]) / crowd(f_read);
     match kind {
         Transit::Chain3 => {
             let amount = A0 / crowd(reads.peripheral);
-            let lag = L0 * eta[2].exp() * crowd(reads.unabsorbed);
+            let lag = L0 * math::exp(eta[2]) * crowd(reads.unabsorbed);
             (lag, amount * f)
         }
         Transit::Literal25 => (RECORDED_LAGS[dose], RECORDED_AMOUNTS[dose] * f),
         Transit::Savic => (
-            L0 * eta[2].exp() * crowd(reads.unabsorbed),
+            L0 * math::exp(eta[2]) * crowd(reads.unabsorbed),
             RECORDED_AMOUNTS[dose] * f,
         ),
     }
@@ -1362,12 +1363,12 @@ fn survival(n: f64, ktr: f64, elapsed: f64) -> f64 {
     if elapsed <= 0.0 {
         return 1.0;
     }
-    let log_prefactor = n * ktr.ln() - mantra_reference::independent_lgamma(n);
+    let log_prefactor = n * math::ln(ktr) - mantra_reference::independent_lgamma(n);
     let integrand = |tau: f64| {
         if tau <= 0.0 {
             0.0
         } else {
-            (log_prefactor + (n - 1.0) * tau.ln() - ktr * tau).exp()
+            math::exp(log_prefactor + (n - 1.0) * math::ln(tau) - ktr * tau)
         }
     };
     1.0 - mantra_reference::adaptive_simpson(&integrand, 0.0, elapsed, 1e-14, 50)
@@ -1383,12 +1384,12 @@ fn transit_oracle_on(
     eta: &[f64],
     reset_at: Option<f64>,
 ) -> Vec<(f64, TransitReads)> {
-    let cl = CL * eta[0].exp();
-    let ktr = KTR * eta[1].exp();
+    let cl = CL * math::exp(eta[0]);
+    let ktr = KTR * math::exp(eta[1]);
     let n = match kind {
         Transit::Chain3 => 3.0,
         Transit::Literal25 => 2.5,
-        Transit::Savic => NN * eta[3].exp(),
+        Transit::Savic => NN * math::exp(eta[3]),
     };
     let mut doses: Vec<OracleDose> = Vec::new();
     let mut observations = Vec::new();
@@ -1836,13 +1837,13 @@ fn doses_at_the_same_time_see_each_other_in_order_because_a_started_dose_is_visi
     // resolved: the second reads `absorption = F1·amount1` and its F is reduced accordingly.
     // Closed form (one compartment, first-order input): C(t) = Σ Δ ka/(ka − k) (e^{-kτ} − e^{-ka τ})/V.
     let plan = plan(&simple_first_order_document());
-    let (ka, k) = (0.9_f64, CL * ETA[0].exp() / V);
+    let (ka, k) = (0.9_f64, CL * math::exp(ETA[0]) / V);
     let concentration = |t: f64, deliveries: &[(f64, f64)]| -> f64 {
         deliveries
             .iter()
             .map(|(time, delivered)| {
                 let tau = t - time;
-                delivered * ka / (ka - k) * ((-k * tau).exp() - (-ka * tau).exp()) / V
+                delivered * ka / (ka - k) * (math::exp(-k * tau) - math::exp(-ka * tau)) / V
             })
             .sum()
     };
@@ -1904,10 +1905,10 @@ fn transit_doses_at_the_same_time_also_see_each_other() {
     .subjects
     .remove(0);
     let actual = values(&plan, &subject, &ETA);
-    let f = |unabsorbed: f64| F0 * ETA[4].exp() / (1.0 + unabsorbed / D50);
+    let f = |unabsorbed: f64| F0 * math::exp(ETA[4]) / (1.0 + unabsorbed / D50);
     let first = 100.0 * f(0.0);
     let second = 50.0 * f(first);
-    let (ktr, cl) = (KTR * ETA[1].exp(), CL * ETA[0].exp());
+    let (ktr, cl) = (KTR * math::exp(ETA[1]), CL * math::exp(ETA[0]));
     let expected: f64 = [first, second]
         .iter()
         .map(|delivered| {
@@ -2151,7 +2152,7 @@ fn joint_derivative_styles_agree_for_state_dependent_absorption() {
                 values(&plan(&shifted), &subject, &ETA)
             };
             let h: f64 = 1e-6;
-            let (up, down) = (run(h.exp()), run((-h).exp()));
+            let (up, down) = (run(math::exp(h)), run(math::exp(-h)));
             for (record, row) in joint.iter().enumerate() {
                 let fd = (up[record] - down[record]) / (2.0 * h);
                 assert!(

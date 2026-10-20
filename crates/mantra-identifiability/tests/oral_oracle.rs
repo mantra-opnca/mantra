@@ -3,6 +3,7 @@
 //! oracle differentiates the closed-form concentration by central differences with no MANTRA
 //! information code, then takes its eigenvalues with an independent Jacobi routine.
 
+use mantra_types::math;
 mod support;
 
 use mantra_identifiability::*;
@@ -15,9 +16,15 @@ const EVENTS: &str = include_str!("../../../validation/design_sampling/fixtures/
 fn oracle_eigenvalues(times: &[f64], subjects: usize) -> Vec<f64> {
     let (dose, cl, v, ka, sigma) = (100.0, 4.0, 20.0, 1.2, 0.25);
     let concentration = |p: [f64; 3], t: f64| {
-        mantra_reference::one_compartment_oral(dose, p[0].exp(), p[1].exp(), p[2].exp(), t)
+        mantra_reference::one_compartment_oral(
+            dose,
+            math::exp(p[0]),
+            math::exp(p[1]),
+            math::exp(p[2]),
+            t,
+        )
     };
-    let base = [f64::ln(cl), f64::ln(v), f64::ln(ka)];
+    let base = [math::ln(cl), math::ln(v), math::ln(ka)];
     let h = 1e-6;
     let mut g = vec![vec![0.0; 3]; 3];
     for &t in times {

@@ -1,5 +1,6 @@
 //! Independent closed-form reference functions used only by validation.
 
+use mantra_types::math;
 pub mod agq;
 pub mod diagnostics;
 pub mod distributions;
@@ -20,15 +21,15 @@ pub use manifolds::*;
 pub use transit_absorption::*;
 
 pub fn one_compartment_iv_bolus(dose: f64, cl: f64, v: f64, time: f64) -> f64 {
-    dose / v * (-cl / v * time).exp()
+    dose / v * math::exp(-cl / v * time)
 }
 
 pub fn one_compartment_oral(dose: f64, cl: f64, v: f64, ka: f64, time: f64) -> f64 {
     let k = cl / v;
     if (ka - k).abs() < 1e-10 {
-        dose / v * ka * time * (-k * time).exp()
+        dose / v * ka * time * math::exp(-k * time)
     } else {
-        dose / v * ka / (ka - k) * ((-k * time).exp() - (-ka * time).exp())
+        dose / v * ka / (ka - k) * (math::exp(-k * time) - math::exp(-ka * time))
     }
 }
 
@@ -152,7 +153,7 @@ fn reference_omega_lower_triangle(dimension: usize, coordinates: &[f64]) -> Vec<
     for (i, row) in lower.iter_mut().enumerate() {
         for (j, entry) in row.iter_mut().enumerate().take(i + 1) {
             *entry = if i == j {
-                coordinates[cursor].exp()
+                math::exp(coordinates[cursor])
             } else {
                 coordinates[cursor]
             };
@@ -235,9 +236,9 @@ mod tests {
         let (a, b, c) = (0.3f64, -0.7f64, 0.1f64);
         let jacobian = finite_difference_log_cholesky_omega_jacobian(2, &[a, b, c], 1e-5).unwrap();
         let exact = [
-            [2.0 * (2.0 * a).exp(), 0.0, 0.0],
-            [b * a.exp(), a.exp(), 0.0],
-            [0.0, 2.0 * b, 2.0 * (2.0 * c).exp()],
+            [2.0 * math::exp(2.0 * a), 0.0, 0.0],
+            [b * math::exp(a), math::exp(a), 0.0],
+            [0.0, 2.0 * b, 2.0 * math::exp(2.0 * c)],
         ];
         for row in 0..3 {
             for column in 0..3 {
@@ -277,12 +278,13 @@ mod tests {
         let (dose, cl, v, time) = (100.0, 4.0, 20.0, 3.0);
         let k = cl / v;
         let limit = one_compartment_oral(dose, cl, v, k, time);
-        assert!((limit - dose / v * k * time * (-k * time).exp()).abs() < 1e-15);
+        assert!((limit - dose / v * k * time * math::exp(-k * time)).abs() < 1e-15);
         let nearby = one_compartment_oral(dose, cl, v, k * (1.0 + 1e-6), time);
         assert!((nearby / limit - 1.0).abs() < 1e-5, "{nearby} vs {limit}");
         assert_eq!(one_compartment_iv_bolus(dose, cl, v, 0.0), dose / v);
         assert!(
-            (one_compartment_iv_bolus(dose, cl, v, 5.0) - dose / v * (-1.0f64).exp()).abs() < 1e-14
+            (one_compartment_iv_bolus(dose, cl, v, 5.0) - dose / v * math::exp(-1.0f64)).abs()
+                < 1e-14
         );
     }
 }

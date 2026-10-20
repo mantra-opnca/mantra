@@ -6,6 +6,7 @@
 //! censoring fraction against `S(c)`, interval-censored errors, and parameter recovery through the
 //! production optimizer. `validation/scripts/plot_tte.py` renders the figures and README tables from
 //! this file and recomputes the Kaplan–Meier curves independently from the raw data it stores.
+use mantra_types::math;
 
 #[path = "../tests/support/tte.rs"]
 mod tte;
@@ -48,12 +49,8 @@ fn main() {
     for s in scenarios() {
         let production = Production::new(&s);
         let canonical: Vec<f64> = s.params.iter().map(|(_, v)| *v).collect();
-        let reference_survival = |t: f64| {
-            reference_log_sf(s.family, t, &canonical)
-                .unwrap()
-                .unwrap()
-                .exp()
-        };
+        let reference_survival =
+            |t: f64| math::exp(reference_log_sf(s.family, t, &canonical).unwrap().unwrap());
 
         // Hazard and survival curves from the production expressions.
         let grid: Vec<f64> = (1..=GRID_POINTS)
@@ -99,7 +96,7 @@ fn main() {
             .iter()
             .map(|&(l, u)| {
                 let mass = reference_survival(l) - reference_survival(u);
-                (production.interval_nll(l, u) + mass.ln()).abs()
+                (production.interval_nll(l, u) + math::ln(mass)).abs()
             })
             .fold(0.0, f64::max);
 

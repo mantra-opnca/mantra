@@ -1,5 +1,6 @@
 //! Riemannian product-manifold charts, sampling-time simplices, and vector transport.
 
+use mantra_types::math;
 pub mod boundary;
 pub mod cholesky_pattern;
 pub mod connection;
@@ -146,7 +147,7 @@ impl SpdPoint {
         for &(i, j) in pattern.entries() {
             let position = i * (i + 1) / 2 + j;
             lower[i][j] = if i == j {
-                dense[position].exp()
+                math::exp(dense[position])
             } else {
                 dense[position]
             };
@@ -205,7 +206,7 @@ impl SpdPoint {
         let mut coordinates = Vec::new();
         for (i, row) in lower.iter().enumerate() {
             for (j, value) in row.iter().enumerate().take(i + 1) {
-                coordinates.push(if i == j { value.ln() } else { *value });
+                coordinates.push(if i == j { math::ln(*value) } else { *value });
             }
         }
         match &self.pattern {
@@ -225,7 +226,7 @@ impl SpdPoint {
         for (i, row) in lower.iter_mut().enumerate() {
             for (j, value) in row.iter_mut().enumerate().take(i + 1) {
                 *value = if i == j {
-                    coordinates[cursor].exp()
+                    math::exp(coordinates[cursor])
                 } else {
                     coordinates[cursor]
                 };
@@ -380,7 +381,7 @@ pub fn log_retract(point: &[f64], tangent: &[f64], step: f64) -> Result<Vec<f64>
     Ok(point
         .iter()
         .zip(tangent)
-        .map(|(x, v)| x.ln().mul_add(1.0, step * v).exp())
+        .map(|(x, v)| math::exp(math::mul_add(math::ln(*x), 1.0, step * v)))
         .collect())
 }
 
@@ -432,12 +433,12 @@ pub fn bounded_retract(
                 "point value {val} outside open bounds ({lower}, {upper})"
             )));
         }
-        let coord = ((val - lower) / (upper - val)).ln();
+        let coord = math::ln((val - lower) / (upper - val));
         let next_coord = coord + step * v;
         let s = if next_coord >= 0.0 {
-            1.0 / (1.0 + (-next_coord).exp())
+            1.0 / (1.0 + math::exp(-next_coord))
         } else {
-            let e = next_coord.exp();
+            let e = math::exp(next_coord);
             e / (1.0 + e)
         };
         let eps = f64::EPSILON * (upper - lower);
@@ -482,7 +483,7 @@ mod tests {
     fn log_cholesky_to_natural_omega_jacobian_matches_formula_and_independent_oracle() {
         // L = [[a, 0], [b, c]], so lower(Omega) = [a^2, ab, b^2 + c^2].
         let (a, b, c) = (0.4_f64, -0.12_f64, 0.7_f64);
-        let coordinates = vec![a.ln(), b, c.ln()];
+        let coordinates = vec![math::ln(a), b, math::ln(c)];
         let point = SpdPoint::from_coordinates(2, &coordinates).unwrap();
         let (values, jacobian) = point
             .natural_lower_triangle_and_coordinate_jacobian()
@@ -505,8 +506,22 @@ mod tests {
         // This independently finite-differenced oracle exercises a dense 3x3 factor so a
         // plausible implementation that only transforms diagonal variances cannot pass.
         for dense_coordinates in [
-            vec![0.2_f64.ln(), 0.07, 0.8_f64.ln(), -0.03, 0.11, 1.4_f64.ln()],
-            vec![0.02_f64.ln(), -0.4, 2.0_f64.ln(), 0.15, -1.2, 5.0_f64.ln()],
+            vec![
+                math::ln(0.2_f64),
+                0.07,
+                math::ln(0.8_f64),
+                -0.03,
+                0.11,
+                math::ln(1.4_f64),
+            ],
+            vec![
+                math::ln(0.02_f64),
+                -0.4,
+                math::ln(2.0_f64),
+                0.15,
+                -1.2,
+                math::ln(5.0_f64),
+            ],
         ] {
             let dense = SpdPoint::from_coordinates(3, &dense_coordinates).unwrap();
             let (_, production) = dense
@@ -531,7 +546,14 @@ mod tests {
     fn natural_lower_triangle_second_coordinate_derivatives_is_symmetric_and_matches_finite_differences(
     ) {
         let dimension = 3;
-        let coordinates = vec![0.2_f64.ln(), 0.07, 0.8_f64.ln(), -0.03, 0.11, 1.4_f64.ln()];
+        let coordinates = vec![
+            math::ln(0.2_f64),
+            0.07,
+            math::ln(0.8_f64),
+            -0.03,
+            0.11,
+            math::ln(1.4_f64),
+        ];
         let point = SpdPoint::from_coordinates(dimension, &coordinates).unwrap();
         let (values, hessians) = point
             .natural_lower_triangle_second_coordinate_derivatives()
@@ -609,7 +631,7 @@ mod tests {
     #[test]
     fn log_positive_coordinate_jacobian_matches_finite_differences() {
         let values = vec![0.3_f64, 1.7, 0.05];
-        let log_coordinates: Vec<f64> = values.iter().map(|v| v.ln()).collect();
+        let log_coordinates: Vec<f64> = values.iter().map(|v| math::ln(*v)).collect();
         let jacobian = log_positive_coordinate_jacobian(&values);
         assert_eq!(jacobian, values);
         for i in 0..values.len() {
@@ -618,7 +640,7 @@ mod tests {
             let mut minus = log_coordinates.clone();
             plus[i] += h;
             minus[i] -= h;
-            let fd = (plus[i].exp() - minus[i].exp()) / (2.0 * h);
+            let fd = (math::exp(plus[i]) - math::exp(minus[i])) / (2.0 * h);
             assert!((jacobian[i] - fd).abs() < 1e-6, "index {i}");
         }
     }
@@ -820,7 +842,7 @@ mod tests {
             .collect();
         let eigenvalue = |k: usize| {
             let angle = (2 * k - 1) as f64 * std::f64::consts::PI / (4 * n + 2) as f64;
-            1.0 / (4.0 * angle.sin().powi(2))
+            1.0 / (4.0 * math::sin(angle).powi(2))
         };
         let (largest, smallest) = (eigenvalue(1), eigenvalue(n));
 

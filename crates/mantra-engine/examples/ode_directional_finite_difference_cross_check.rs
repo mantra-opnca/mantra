@@ -37,6 +37,7 @@
 //! and commit the regenerated
 //! `validation/directional_sensitivity_spike/reports/one_compartment_michaelis_menten_directional_fd.json`
 //! whenever the underlying algorithms change enough to move the numbers.
+use mantra_types::math;
 
 use std::fs;
 
@@ -64,7 +65,7 @@ fn perturb_fixed_effects(
             .iter()
             .position(|id| *id == parameter.id)
         {
-            parameter.value *= (h * direction[idx]).exp();
+            parameter.value *= math::exp(h * direction[idx]);
         }
     }
     perturbed

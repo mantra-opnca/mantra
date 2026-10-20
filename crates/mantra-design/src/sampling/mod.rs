@@ -10,6 +10,7 @@
 //! This is a design artifact, distinct from #66 decisions: the time schedule is a property of the
 //! event scenario, never of the scientific model.
 
+use mantra_types::math;
 mod report;
 mod request;
 mod schedule;
@@ -98,7 +99,7 @@ fn check_local_point(point: &LocalPoint, plan: &mantra_model::ExecutableModelPla
 
 /// Efficiency of `a` relative to `b` in `p` parameters: `exp((Phi_a - Phi_b) / p)`.
 fn efficiency(a: Option<f64>, b: Option<f64>, p: usize) -> Option<f64> {
-    Some(((a? - b?) / p as f64).exp())
+    Some(math::exp((a? - b?) / p as f64))
 }
 
 /// Runs an experimental-design request against a package and a template event scenario.

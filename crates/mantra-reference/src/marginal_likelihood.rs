@@ -35,6 +35,7 @@
 //! negligible, integrates the excluded tails with their own panels. A well-identified subject takes
 //! the unchanged single-window path. The probe is mode-centred and one-dimensional per axis, so a
 //! separate narrow secondary mode off the slice through the mode is still not found.
+use mantra_types::math;
 
 use crate::variability::reference_simpson_normal_expectation_on_interval;
 
@@ -138,7 +139,7 @@ fn weighted_mass_estimate<F: Fn(f64) -> f64>(
     let h = (hi - lo) / points as f64;
     let node = |i: usize| {
         let z = lo + i as f64 * h;
-        (-(g(z) - baseline)).exp() * crate::variability::reference_normal_pdf(z)
+        math::exp(-(g(z) - baseline)) * crate::variability::reference_normal_pdf(z)
     };
     let interior: f64 = (1..points).map(node).sum();
     h * (0.5 * (node(0) + node(points)) + interior)
@@ -209,9 +210,9 @@ pub fn reference_normal_intercept_marginal_loglik(
 
     let denominator = sigma_sq + n * omega_sq;
     let quadratic_form = (sum_sq - (omega_sq / denominator) * sum * sum) / sigma_sq;
-    let log_det = (n - 1.0) * sigma_sq.ln() + denominator.ln();
+    let log_det = (n - 1.0) * math::ln(sigma_sq) + math::ln(denominator);
 
-    -0.5 * n * (2.0 * std::f64::consts::PI).ln() - 0.5 * log_det - 0.5 * quadratic_form
+    -0.5 * n * math::ln(2.0 * std::f64::consts::PI) - 0.5 * log_det - 0.5 * quadratic_form
 }
 
 /// Exact marginal log-likelihood of a model linear in its latent vector with independent normal
@@ -267,7 +268,7 @@ pub fn reference_gaussian_marginal_loglik(
         let diagonal = matrix[column][column];
         // A row swap flips the determinant's sign; the covariance's determinant is positive, so
         // only the magnitudes enter the log.
-        log_det += diagonal.abs().ln();
+        log_det += math::ln(diagonal.abs());
         for row in column + 1..n {
             let factor = matrix[row][column] / diagonal;
             if factor != 0.0 {
@@ -286,7 +287,7 @@ pub fn reference_gaussian_marginal_loglik(
         solution[row] = (rhs[row] - tail) / matrix[row][row];
     }
     let quadratic_form: f64 = deviations.iter().zip(&solution).map(|(d, s)| d * s).sum();
-    -0.5 * n as f64 * (2.0 * std::f64::consts::PI).ln() - 0.5 * log_det - 0.5 * quadratic_form
+    -0.5 * n as f64 * math::ln(2.0 * std::f64::consts::PI) - 0.5 * log_det - 0.5 * quadratic_form
 }
 
 /// Numerically stable `log(E_z[exp(-g(z))])` for `z ~ N(0, 1)`, via Simpson's rule under a
@@ -299,8 +300,8 @@ fn log_expectation_of_negated<F: Fn(f64) -> f64>(g: F, truncation: f64, interval
     let window = adaptive_window(&g, mode, baseline, truncation);
     let segments = axis_segments(&g, baseline, window, truncation);
     let shifted_expectation =
-        integrate_segments(|z| (-(g(z) - baseline)).exp(), &segments, intervals);
-    -baseline + shifted_expectation.ln()
+        integrate_segments(|z| math::exp(-(g(z) - baseline)), &segments, intervals);
+    -baseline + math::ln(shifted_expectation)
 }
 
 /// Single-random-effect adaptive-quadrature oracle for the subject marginal log-likelihood
@@ -383,12 +384,18 @@ pub fn reference_marginal_loglik_2d<F: Fn(f64, f64) -> f64>(
     );
 
     let shifted_expectation = integrate_segments(
-        |z1| integrate_segments(|z2| (-(g(z1, z2) - baseline)).exp(), &segments2, intervals),
+        |z1| {
+            integrate_segments(
+                |z2| math::exp(-(g(z1, z2) - baseline)),
+                &segments2,
+                intervals,
+            )
+        },
         &segments1,
         intervals,
     );
 
-    -baseline + shifted_expectation.ln()
+    -baseline + math::ln(shifted_expectation)
 }
 
 /// Per-axis quadrature windows for [`reference_marginal_loglik_3d`], centred on the located mode
@@ -519,7 +526,7 @@ pub fn reference_marginal_loglik_3d<F: Fn(f64, f64, f64) -> f64>(
             integrate_segments(
                 |z2| {
                     integrate_segments(
-                        |z3| (-(g(z1, z2, z3) - baseline)).exp(),
+                        |z3| math::exp(-(g(z1, z2, z3) - baseline)),
                         &segments3,
                         intervals,
                     )
@@ -532,7 +539,7 @@ pub fn reference_marginal_loglik_3d<F: Fn(f64, f64, f64) -> f64>(
         intervals,
     );
 
-    -baseline + shifted_expectation.ln()
+    -baseline + math::ln(shifted_expectation)
 }
 
 #[cfg(test)]
@@ -579,7 +586,8 @@ mod tests {
         let det = v00 * v11 - v01 * v01;
         let (d0, d1) = (y[0] - mean[0], y[1] - mean[1]);
         let quadratic = (v11 * d0 * d0 - 2.0 * v01 * d0 * d1 + v00 * d1 * d1) / det;
-        let expected = -(2.0 * std::f64::consts::PI).ln() - 0.5 * det.ln() - 0.5 * quadratic;
+        let expected =
+            -math::ln(2.0 * std::f64::consts::PI) - 0.5 * math::ln(det) - 0.5 * quadratic;
         let value = reference_gaussian_marginal_loglik(&y, &mean, &residual, &z, &g);
         assert!((value - expected).abs() < 1e-12, "{value} vs {expected}");
     }
@@ -604,8 +612,9 @@ mod tests {
         let d0 = y[0] - theta;
         let d1 = y[1] - theta;
         let quadratic_form = inv_a * d0 * d0 + 2.0 * inv_b * d0 * d1 + inv_a * d1 * d1;
-        let expected =
-            -0.5 * 2.0 * (2.0 * std::f64::consts::PI).ln() - 0.5 * det.ln() - 0.5 * quadratic_form;
+        let expected = -0.5 * 2.0 * math::ln(2.0 * std::f64::consts::PI)
+            - 0.5 * math::ln(det)
+            - 0.5 * quadratic_form;
 
         let actual = reference_normal_intercept_marginal_loglik(&y, theta, omega, sigma);
         assert!(
@@ -627,7 +636,7 @@ mod tests {
             let mean = theta + eta;
             let resid = y0 - mean;
             0.5 * (resid * resid) / (sigma * sigma)
-                + 0.5 * (2.0 * std::f64::consts::PI * sigma * sigma).ln()
+                + 0.5 * math::ln(2.0 * std::f64::consts::PI * sigma * sigma)
         };
 
         let quadrature = reference_marginal_loglik_1d(data_conditional_nll, omega, 10.0, 400);
@@ -657,7 +666,7 @@ mod tests {
         let data_conditional_nll = |eta: f64| {
             let resid = y0 - (theta + eta);
             0.5 * (resid * resid) / (sigma * sigma)
-                + 0.5 * (2.0 * std::f64::consts::PI * sigma * sigma).ln()
+                + 0.5 * math::ln(2.0 * std::f64::consts::PI * sigma * sigma)
         };
 
         let quadrature = reference_marginal_loglik_1d(data_conditional_nll, omega, 8.0, 800);
@@ -688,7 +697,7 @@ mod tests {
         let data_conditional_nll = |eta: f64| {
             let resid = y0 - (theta + eta);
             0.5 * (resid * resid) / (sigma * sigma)
-                + 0.5 * (2.0 * std::f64::consts::PI * sigma * sigma).ln()
+                + 0.5 * math::ln(2.0 * std::f64::consts::PI * sigma * sigma)
         };
 
         // The exact production call signature (`subject_marginal_loglik_1d` in
@@ -826,13 +835,14 @@ mod tests {
         }
         let det = c[0][0] * c[1][1] - c[0][1] * c[1][0];
         let quadratic = (c[1][1] * y1 * y1 - 2.0 * c[0][1] * y1 * y2 + c[0][0] * y2 * y2) / det;
-        let closed_form = -(2.0 * std::f64::consts::PI).ln() - 0.5 * det.ln() - 0.5 * quadratic;
+        let closed_form =
+            -math::ln(2.0 * std::f64::consts::PI) - 0.5 * math::ln(det) - 0.5 * quadratic;
 
         let data_nll = |e1: f64, e2: f64, e3: f64| {
             let r1 = y1 - e1 - e2;
             let r2 = y2 - e1 - e3;
             0.5 * (r1 * r1 + r2 * r2) / (sigma * sigma)
-                + (2.0 * std::f64::consts::PI * sigma * sigma).ln()
+                + math::ln(2.0 * std::f64::consts::PI * sigma * sigma)
         };
         let three_d = reference_marginal_loglik_3d(data_nll, l, 8.0, 96);
         assert!(
@@ -848,12 +858,12 @@ mod tests {
             .map(|i| g(-9.0 + 18.0 * i as f64 / 2000.0))
             .fold(f64::INFINITY, f64::min);
         let integral = reference_simpson_normal_expectation_on_interval(
-            |z| (-(g(z) - minimum)).exp(),
+            |z| math::exp(-(g(z) - minimum)),
             -9.0,
             9.0,
             panels,
         );
-        -minimum + integral.ln()
+        -minimum + math::ln(integral)
     }
 
     /// The pre-#265 oracle, kept here only as the control that proves the regression tests below
@@ -862,12 +872,12 @@ mod tests {
         let (mode, baseline) = golden_section_minimize(&g, -truncation, truncation, 60);
         let (lo, hi) = adaptive_window(&g, mode, baseline, truncation);
         let shifted = reference_simpson_normal_expectation_on_interval(
-            |z| (-(g(z) - baseline)).exp(),
+            |z| math::exp(-(g(z) - baseline)),
             lo,
             hi,
             intervals,
         );
-        -baseline + shifted.ln()
+        -baseline + math::ln(shifted)
     }
 
     /// One-compartment IV bolus with `k = k0 exp(eta)` and sparse, noisy observations: as eta goes to
@@ -879,7 +889,7 @@ mod tests {
         observations
             .iter()
             .map(|&(t, y)| {
-                let prediction = concentration * (-k0 * eta.exp() * t).exp();
+                let prediction = concentration * math::exp(-k0 * math::exp(eta) * t);
                 0.5 * ((y - prediction) / sigma).powi(2)
             })
             .sum()

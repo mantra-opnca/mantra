@@ -13,6 +13,7 @@ use mantra_engine::{simulate_subject_stochastic, SimulationConfig};
 use mantra_fit::{estimate_parameter_uncertainty, ParameterUncertaintyRequest};
 use mantra_fit::{fit_with_optimizer, FitConfig, FitResult, OptimizerKind};
 use mantra_model::{load_model_package, ExecutableModelPlan, ModelPackage, RuntimePolicy};
+use mantra_types::math;
 use mantra_types::{SemanticId, SubjectId};
 use serde_json::json;
 
@@ -212,7 +213,7 @@ fn assert_estimates_each_endpoints_own_sigma(optimizer: OptimizerKind) {
         let truth = value_of(&TRUTH, id);
         let fitted = fitted_value(&result, id);
         assert!(
-            (fitted / truth).ln().abs() < (start / truth).ln().abs(),
+            math::ln(fitted / truth).abs() < math::ln(start / truth).abs(),
             "{optimizer:?}: {id} fitted {fitted} is no closer to {truth} than the start {start}"
         );
     }
@@ -232,7 +233,7 @@ fn rtr_recovers_the_simulation_truth_for_both_endpoints() {
         let fitted = fitted_value(&result, id);
         // 16 subjects x 6 times x 2 endpoints: structural and error parameters land within 25%.
         assert!(
-            (fitted / truth).ln().abs() < 0.25,
+            math::ln(fitted / truth).abs() < 0.25,
             "RTR {id}: fitted {fitted} vs simulation truth {truth}"
         );
     }

@@ -11,6 +11,7 @@
 //! term) — see its own doc comment. The finite-difference check below evaluates against
 //! `conditional_nll_with_group`, the matching value-only sibling that excludes the same term, so
 //! the comparison is apples to apples.
+use mantra_types::math;
 
 use std::collections::BTreeMap;
 
@@ -445,8 +446,8 @@ fn the_returned_nll_excludes_the_group_prior_term() {
     let predictions = simulate_subject_with_group(&plan, &events, &eta, &group, solver()).unwrap();
     let data_nll = mantra_engine::observation_nll_for_plan(&predictions, &plan).unwrap();
     let eta_prior = 0.5 * eta[0] * eta[0] / plan.omega[0][0]
-        + 0.5 * plan.omega[0][0].ln()
-        + 0.5 * (2.0 * std::f64::consts::PI).ln();
+        + 0.5 * math::ln(plan.omega[0][0])
+        + 0.5 * math::ln(2.0 * std::f64::consts::PI);
     assert!(
         (nll - (data_nll + eta_prior)).abs() < 1e-8,
         "nll {nll} should equal data_nll {data_nll} + eta_prior {eta_prior} exactly, with no \

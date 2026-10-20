@@ -10,13 +10,14 @@ use mantra_data::{compile_events, DoseAdministration, EventKind, EventRecord, Su
 use mantra_engine::simulate::{simulate_subject_stochastic, SimulatedRecord, SimulationConfig};
 use mantra_engine::PredictionRecordState;
 use mantra_model::{load_model_package, ExecutableModelPlan};
+use mantra_types::math;
 use mantra_types::SubjectId;
 use serde_json::{json, Value};
 
 const BETA: f64 = 0.9;
 
 fn expit(x: f64) -> f64 {
-    1.0 / (1.0 + (-x).exp())
+    1.0 / (1.0 + math::exp(-x))
 }
 
 fn binary_plan() -> ExecutableModelPlan {

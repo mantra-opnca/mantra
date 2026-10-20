@@ -8,6 +8,7 @@
 //! (`mantra_reference::nonlinear_ode::michaelis_menten_state_jet`,
 //! `zero_order_elimination::zero_order_elimination_jet`, and [`expm_jet`] for linear systems).
 
+use mantra_types::math;
 /// Value plus dense derivatives through third order in `m` coordinates.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Jet3 {
@@ -129,13 +130,13 @@ impl Jet3 {
     }
 
     pub fn exp(&self) -> Jet3 {
-        let e = self.v.exp();
+        let e = math::exp(self.v);
         self.compose(e, e, e, e)
     }
 
     pub fn ln(&self) -> Jet3 {
         let x = self.v;
-        self.compose(x.ln(), 1.0 / x, -1.0 / (x * x), 2.0 / (x * x * x))
+        self.compose(math::ln(x), 1.0 / x, -1.0 / (x * x), 2.0 / (x * x * x))
     }
 
     pub fn recip(&self) -> Jet3 {
@@ -264,7 +265,7 @@ mod tests {
         let [x0, x1, x2] = vars();
         let arg = x0.scale(0.5).add(&x1.scale(-0.3)).add(&x2.scale(0.2));
         let f = arg.exp().mul(&x0).mul(&x1);
-        let e = (0.5 * X[0] - 0.3 * X[1] + 0.2 * X[2]).exp();
+        let e = math::exp(0.5 * X[0] - 0.3 * X[1] + 0.2 * X[2]);
         assert!((f.v - e * X[0] * X[1]).abs() < 1e-14);
         // d/dx2 = 0.2 f
         assert!((f.g[2] - 0.2 * f.v).abs() < 1e-14);
@@ -287,7 +288,7 @@ mod tests {
     fn ln_recip_and_div_match_hand_derived_derivatives() {
         let [x0, x1, _] = vars();
         let f = x0.ln().sub(&x1.ln()); // ln(x0/x1)
-        assert!((f.v - (X[0] / X[1]).ln()).abs() < 1e-14);
+        assert!((f.v - math::ln(X[0] / X[1])).abs() < 1e-14);
         assert!((f.g[0] - 1.0 / X[0]).abs() < 1e-14);
         assert!((f.h_at(1, 1) - 1.0 / (X[1] * X[1])).abs() < 1e-14);
         assert!((f.t_at(0, 0, 0) - 2.0 / X[0].powi(3)).abs() < 1e-13);

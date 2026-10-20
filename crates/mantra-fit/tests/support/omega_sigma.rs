@@ -18,6 +18,7 @@
 //! itself, from a plain xorshift, and evaluates the truth's own closed forms.
 
 #![allow(dead_code)]
+use mantra_types::math;
 
 use mantra_data::{compile_events, EventKind, EventRecord, SegmentedPopulation};
 use mantra_fit::{fit_with_optimizer, FitConfig, OptimizerKind};
@@ -66,7 +67,7 @@ impl Rng {
 
     pub fn normal(&mut self) -> f64 {
         let (u1, u2) = (self.uniform(), self.uniform());
-        (-2.0 * u1.ln()).sqrt() * (2.0 * std::f64::consts::PI * u2).cos()
+        (-2.0 * math::ln(u1)).sqrt() * math::cos(2.0 * std::f64::consts::PI * u2)
     }
 }
 
@@ -116,12 +117,12 @@ pub fn omega_cohort(seed: u64, subjects: usize) -> SegmentedPopulation {
     for index in 0..subjects {
         let (z0, z1) = (rng.normal(), rng.normal());
         let (eta_cl, eta_v) = (l00 * z0, l10 * z0 + l11 * z1);
-        let v = TRUE_V * eta_v.exp();
-        let k = TRUE_K_MEAN * (eta_cl - eta_v - correction).exp();
+        let v = TRUE_V * math::exp(eta_v);
+        let k = TRUE_K_MEAN * math::exp(eta_cl - eta_v - correction);
         let observations: Vec<(f64, f64)> = TIMES
             .iter()
             .map(|&t| {
-                let f = DOSE / v * (-k * t).exp();
+                let f = DOSE / v * math::exp(-k * t);
                 let y = f * (1.0 + TRUE_SIGMA_PROP * rng.normal()) + TRUE_SIGMA_ADD * rng.normal();
                 (t, y.max(1e-6))
             })
@@ -136,16 +137,19 @@ pub fn omega_cohort(seed: u64, subjects: usize) -> SegmentedPopulation {
 pub fn sigma_cohort(seed: u64, subjects: usize) -> SegmentedPopulation {
     let mut rng = Rng::seeded(seed);
     let sd = TRUE_OMEGA_DIAG.sqrt();
-    let median_volume = TRUE_V_MEAN * (0.5 * TRUE_SIGMA_LN * TRUE_SIGMA_LN).exp();
+    let median_volume = TRUE_V_MEAN * math::exp(0.5 * TRUE_SIGMA_LN * TRUE_SIGMA_LN);
     let mut records = Vec::new();
     for index in 0..subjects {
         let (eta_cl, eta_v) = (sd * rng.normal(), sd * rng.normal());
-        let (cl, v) = (TRUE_CL * eta_cl.exp(), median_volume * eta_v.exp());
+        let (cl, v) = (
+            TRUE_CL * math::exp(eta_cl),
+            median_volume * math::exp(eta_v),
+        );
         let observations: Vec<(f64, f64)> = TIMES
             .iter()
             .map(|&t| {
-                let median = DOSE / v * (-cl / v * t).exp();
-                (t, median * (TRUE_SIGMA_LN * rng.normal()).exp())
+                let median = DOSE / v * math::exp(-cl / v * t);
+                (t, median * math::exp(TRUE_SIGMA_LN * rng.normal()))
             })
             .collect();
         records.extend(subject_records(&format!("S{index:03}"), &observations));

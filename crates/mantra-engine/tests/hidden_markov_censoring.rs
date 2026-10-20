@@ -7,6 +7,7 @@
 
 #![allow(clippy::needless_range_loop)]
 
+use mantra_types::math;
 #[path = "support/hidden_markov_scenarios.rs"]
 mod support;
 
@@ -290,8 +291,8 @@ fn with_simulated(
 }
 
 fn softmax(l: &[f64]) -> Vec<f64> {
-    let z: f64 = l.iter().map(|x| x.exp()).sum();
-    l.iter().map(|x| x.exp() / z).collect()
+    let z: f64 = l.iter().map(|x| math::exp(*x)).sum();
+    l.iter().map(|x| math::exp(*x) / z).collect()
 }
 
 #[test]
@@ -319,14 +320,15 @@ fn simulated_censoring_follows_the_state_mixture_and_the_chain_still_steps() {
             .map(|k| {
                 let shift = if k == 1 { SHIFT_HIGH } else { 0.0 };
                 initial[k]
-                    * mantra_reference::distributions::reference_log_cdf(
-                        mantra_model::DistributionFamily::Normal,
-                        5.0,
-                        &[first.prediction + shift, SIGMA],
+                    * math::exp(
+                        mantra_reference::distributions::reference_log_cdf(
+                            mantra_model::DistributionFamily::Normal,
+                            5.0,
+                            &[first.prediction + shift, SIGMA],
+                        )
+                        .unwrap()
+                        .unwrap(),
                     )
-                    .unwrap()
-                    .unwrap()
-                    .exp()
             })
             .sum();
         expected += p;

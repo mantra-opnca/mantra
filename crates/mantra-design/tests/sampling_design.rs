@@ -8,6 +8,7 @@
 use mantra_data::CanonicalEventDocument;
 use mantra_design::sampling::*;
 use mantra_model::{ModelPackage, RuntimePolicy};
+use mantra_types::math;
 use serde_json::Value;
 use std::path::PathBuf;
 
@@ -416,7 +417,7 @@ fn simulation_estimation_keeps_every_replicate_and_shares_random_numbers_across_
         let (ea, eb) = (a.estimates.as_ref().unwrap(), b.estimates.as_ref().unwrap());
         for (x, y) in ea.iter().zip(eb) {
             assert!(
-                (x.ln() - y.ln()).abs() < 1e-3,
+                (math::ln(*x) - math::ln(*y)).abs() < 1e-3,
                 "replicate {}: {ea:?} vs {eb:?}",
                 a.replicate
             );
@@ -473,7 +474,7 @@ fn the_optimized_schedule_recovers_parameters_the_baseline_schedule_cannot() {
         s.replicates
             .iter()
             .filter_map(|x| x.estimates.as_ref())
-            .filter(|e| (e[i] / 1.2).ln().abs() > 1.0)
+            .filter(|e| math::ln(e[i] / 1.2).abs() > 1.0)
             .count()
     };
     assert_eq!(runaway(selected), 0);
@@ -719,7 +720,7 @@ fn fit_reported_se_metrics_are_recomputable_from_the_replicates_and_keep_every_d
             assert_eq!(rows.len(), d.covariance_succeeded);
             let hits = rows
                 .iter()
-                .filter(|(e, se)| (e.ln() - truth.ln()).abs() <= z * se)
+                .filter(|(e, se)| (math::ln(*e) - math::ln(truth)).abs() <= z * se)
                 .count();
             assert_eq!(
                 rec.fit_coverage_all_requested.unwrap(),
@@ -755,7 +756,10 @@ fn fit_reported_se_metrics_are_recomputable_from_the_replicates_and_keep_every_d
 }
 
 fn log_error_stats(estimates: &[f64], truth: f64) -> (f64, f64) {
-    let e: Vec<f64> = estimates.iter().map(|v| v.ln() - truth.ln()).collect();
+    let e: Vec<f64> = estimates
+        .iter()
+        .map(|v| math::ln(*v) - math::ln(truth))
+        .collect();
     let mean = e.iter().sum::<f64>() / e.len() as f64;
     let sd = (e.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / (e.len() as f64 - 1.0)).sqrt();
     (mean, sd)

@@ -1,4 +1,5 @@
 //! Held parameters stay at their declared values while the rest of the fit proceeds.
+use mantra_types::math;
 
 use super::support::*;
 use crate::*;
@@ -243,5 +244,5 @@ fn a_held_rho_coordinate_is_excluded_from_the_chart_and_stays_at_its_declared_va
     // KAPPA_PERIOD1 (index 0) is held: exactly its declared value, untouched by the move.
     assert_eq!(applied_rho[0][0], declared_rho[0][0]);
     // KAPPA_PERIOD2 (index 1) is free: moved by the chart.
-    assert!((applied_rho[1][1] - declared_rho[1][1] * (0.6_f64).exp()).abs() < 1e-9);
+    assert!((applied_rho[1][1] - declared_rho[1][1] * math::exp(0.6_f64)).abs() < 1e-9);
 }

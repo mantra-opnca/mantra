@@ -11,6 +11,7 @@ use mantra_fit::geometric_uncertainty::{
 };
 use mantra_fit::sir::chi_square_quantile;
 use mantra_manifolds::{LeviCivitaConnection, MetricTensor};
+use mantra_types::math;
 use mantra_types::MantraError;
 
 fn validation_message(error: MantraError) -> String {
@@ -36,7 +37,7 @@ fn box_cox_maps_are_the_textbook_power_and_log_transforms_and_invert_each_other(
     // d/dx = (x + shift)^(lambda - 1), so its log is (lambda - 1) ln(x + shift)
     assert!(close(
         power.log_abs_forward_derivative(3.0).unwrap(),
-        -0.5 * 4.0_f64.ln(),
+        -0.5 * math::ln(4.0_f64),
         1e-14
     ));
 
@@ -50,7 +51,11 @@ fn box_cox_maps_are_the_textbook_power_and_log_transforms_and_invert_each_other(
         1.0,
         1e-14
     ));
-    assert!(close(logarithm.inverse(2.0).unwrap(), 2.0_f64.exp(), 1e-14));
+    assert!(close(
+        logarithm.inverse(2.0).unwrap(),
+        math::exp(2.0_f64),
+        1e-14
+    ));
 
     // `None` is the identity and has a zero log-derivative.
     let identity = BoxCoxTransform {
@@ -130,7 +135,7 @@ fn box_cox_maps_over_a_vector_check_their_lengths_and_sum_the_log_jacobian() {
     // -0.5 ln 4 + 0 + (2 - 1) ln 4
     assert!(close(
         box_cox_log_abs_jacobian(&natural, &transforms).unwrap(),
-        0.5 * 4.0_f64.ln(),
+        0.5 * math::ln(4.0_f64),
         1e-14
     ));
     assert_eq!(
@@ -159,7 +164,7 @@ fn normal_quantiles(n: usize) -> Vec<f64> {
 #[test]
 fn the_box_cox_search_finds_the_log_for_lognormal_draws_and_the_identity_for_normal_ones() {
     let z = normal_quantiles(60);
-    let lognormal: Vec<Vec<f64>> = z.iter().map(|&q| vec![q.exp(), 10.0 + q]).collect();
+    let lognormal: Vec<Vec<f64>> = z.iter().map(|&q| vec![math::exp(q), 10.0 + q]).collect();
     let fitted = [1.0, 10.0];
     let transforms = fit_box_cox_transforms(&lognormal, &fitted).unwrap();
     // Column 0: transformed by lambda = 0 (the grid's -3 + 15 * 0.2) it is exactly normal.
@@ -179,7 +184,7 @@ fn the_box_cox_search_finds_the_log_for_lognormal_draws_and_the_identity_for_nor
 #[test]
 fn the_box_cox_search_shifts_a_sample_that_reaches_zero_just_inside_the_positive_axis() {
     let z = normal_quantiles(60);
-    let samples: Vec<Vec<f64>> = z.iter().map(|&q| vec![q.exp() - 3.0]).collect();
+    let samples: Vec<Vec<f64>> = z.iter().map(|&q| vec![math::exp(q) - 3.0]).collect();
     let minimum = samples
         .iter()
         .map(|sample| sample[0])
@@ -258,16 +263,16 @@ fn draw_summaries_are_the_sample_standard_deviation_interpolated_quantiles_and_b
     let b = [10.0, 10.0, 12.0, 14.0, 16.0];
     let c = [-2.0, -1.0, 0.0, 1.0, 2.0];
     let draws: Vec<ParameterPoint> = (0..5)
-        .map(|i| point(&[a[i].ln(), b[i], c[i]], &[a[i], b[i], c[i]]))
+        .map(|i| point(&[math::ln(a[i]), b[i], c[i]], &[a[i], b[i], c[i]]))
         .collect();
-    let fitted = point(&[3.0_f64.ln(), 12.0, 0.0], &[3.0, 12.0, 0.0]);
+    let fitted = point(&[math::ln(3.0_f64), 12.0, 0.0], &[3.0, 12.0, 0.0]);
     let summaries = summarize_parameter_draws(&descriptors, &fitted, &draws).unwrap();
     assert_eq!(summaries.len(), 3);
 
     let first = &summaries[0];
     assert_eq!(first.parameter, "A");
     assert_eq!(first.estimate_natural, 3.0);
-    assert_eq!(first.estimate_coordinate, 3.0_f64.ln());
+    assert_eq!(first.estimate_coordinate, math::ln(3.0_f64));
     // sample variance of 1..5 is 2.5
     assert!(close(
         first.natural_standard_deviation,
@@ -289,7 +294,7 @@ fn draw_summaries_are_the_sample_standard_deviation_interpolated_quantiles_and_b
     );
     assert_eq!(first.minimum_lower_boundary_distance, Some(0.5)); // 1 - 0.5
     assert_eq!(first.minimum_upper_boundary_distance, Some(5.0)); // 10 - 5
-    let logs: Vec<f64> = a.iter().map(|v| v.ln()).collect();
+    let logs: Vec<f64> = a.iter().map(|v| math::ln(*v)).collect();
     let mean = logs.iter().sum::<f64>() / 5.0;
     let variance = logs.iter().map(|v| (v - mean) * (v - mean)).sum::<f64>() / 4.0;
     assert!(close(
@@ -344,13 +349,14 @@ fn draw_summaries_refuse_no_draws_or_draws_of_the_wrong_dimension_by_name() {
 #[test]
 fn importance_weights_are_the_softmax_of_the_log_weights_with_their_effective_sample_size() {
     // weights proportional to 1 : 3
-    let (weights, ess) = normalize_log_weights(&[0.0, 3.0_f64.ln()]).unwrap();
+    let (weights, ess) = normalize_log_weights(&[0.0, math::ln(3.0_f64)]).unwrap();
     assert!(close(weights[0], 0.25, 1e-14));
     assert!(close(weights[1], 0.75, 1e-14));
     // 1 / (0.25^2 + 0.75^2)
     assert!(close(ess, 1.6, 1e-13));
     // Only differences matter: shifting every log weight by a large constant changes nothing.
-    let (shifted, shifted_ess) = normalize_log_weights(&[500.0, 500.0 + 3.0_f64.ln()]).unwrap();
+    let (shifted, shifted_ess) =
+        normalize_log_weights(&[500.0, 500.0 + math::ln(3.0_f64)]).unwrap();
     assert!(close(shifted[1], 0.75, 1e-12));
     assert!(close(shifted_ess, 1.6, 1e-12));
     // Equal weights have an effective sample size of the draw count.
@@ -554,7 +560,7 @@ fn standard_normal_draws_are_reproducible_per_seed_and_independent_across_replic
 #[test]
 fn the_chi_square_quantile_inverts_the_cdf_at_closed_forms_and_known_percentiles() {
     for p in [0.025, 0.5, 0.9, 0.975, 0.999] {
-        let expected = -2.0 * (1.0_f64 - p).ln();
+        let expected = -2.0 * math::ln(1.0_f64 - p);
         assert!(
             close(chi_square_quantile(p, 2), expected, 1e-12),
             "df 2 at {p}"

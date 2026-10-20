@@ -10,6 +10,7 @@
 //! a second-order forward-mode AD pass through the user's expression using the same `DualNumber`
 //! contract `mantra-model` exposes, not a hand-derived closed form like the ones below.
 
+use mantra_types::math;
 use std::f64::consts::PI;
 
 use mantra_model::ResidualError;
@@ -34,8 +35,8 @@ fn variance_derivatives(residual: &ResidualError, prediction: f64) -> (f64, f64,
             let v = residual.variance(prediction, None);
             let a = prediction.abs();
             let k = 2.0 * power;
-            let dv = sigma_prop.powi(2) * k * a.powf(k - 1.0) * prediction.signum();
-            let d2v = sigma_prop.powi(2) * k * (k - 1.0) * a.powf(k - 2.0);
+            let dv = sigma_prop.powi(2) * k * math::powf(a, k - 1.0) * prediction.signum();
+            let d2v = sigma_prop.powi(2) * k * (k - 1.0) * math::powf(a, k - 2.0);
             (v, dv, d2v)
         }
         ResidualError::CombinedSd {
@@ -98,8 +99,9 @@ pub(crate) fn observed_nll_derivatives(
                 ));
             }
             let variance = sigma_log.powi(2);
-            let u = observation.ln() - prediction.ln();
-            let nll = 0.5 * ((2.0 * PI * variance).ln() + u.powi(2) / variance) + observation.ln();
+            let u = math::ln(observation) - math::ln(prediction);
+            let nll = 0.5 * (math::ln(2.0 * PI * variance) + u.powi(2) / variance)
+                + math::ln(observation);
             let d1 = -u / (variance * prediction);
             let d2 = (1.0 + u) / (variance * prediction * prediction);
             Ok((nll, d1, d2))
@@ -108,7 +110,7 @@ pub(crate) fn observed_nll_derivatives(
             let (v, v_prime, v_double_prime) = variance_derivatives(residual, prediction);
             let variance = v.max(1e-24);
             let r = observation - prediction;
-            let nll = 0.5 * ((2.0 * PI * variance).ln() + r.powi(2) / variance);
+            let nll = 0.5 * (math::ln(2.0 * PI * variance) + r.powi(2) / variance);
             let (d1, d2) = gaussian_nll_derivatives(r, variance, v_prime, v_double_prime);
             Ok((nll, d1, d2))
         }
@@ -128,7 +130,7 @@ pub(crate) fn censored_nll_derivatives(
                     "lognormal prediction must be positive".into(),
                 ));
             }
-            let z = (lloq.ln() - prediction.ln()) / sigma_log;
+            let z = (math::ln(lloq) - math::ln(prediction)) / sigma_log;
             let z_prime = -1.0 / (sigma_log * prediction);
             let z_double_prime = 1.0 / (sigma_log * prediction * prediction);
             Ok(censored_from_z(z, z_prime, z_double_prime))
@@ -198,10 +200,10 @@ fn variance_joint_derivatives(
             let a = prediction.abs();
             let sign = prediction.signum();
             let k = 2.0 * power;
-            let ln_a = a.ln();
-            let a_k = a.powf(k);
-            let a_km1 = a.powf(k - 1.0);
-            let a_km2 = a.powf(k - 2.0);
+            let ln_a = math::ln(a);
+            let a_k = math::powf(a, k);
+            let a_km1 = math::powf(a, k - 1.0);
+            let a_km2 = math::powf(a, k - 2.0);
             // Joint order matches `residual_parameter_ids`: [pred, sigma_prop, power].
             let dv = vec![
                 sigma_prop.powi(2) * k * a_km1 * sign,
@@ -289,7 +291,7 @@ fn gaussian_style_nll_sensitivities(
     d2v: &[Vec<f64>],
 ) -> (f64, Vec<f64>, Vec<Vec<f64>>) {
     let n = dr.len();
-    let nll = 0.5 * ((2.0 * PI * v).ln() + r * r / v);
+    let nll = 0.5 * (math::ln(2.0 * PI * v) + r * r / v);
     let n_r = r / v;
     let n_v = 0.5 / v - 0.5 * r * r / (v * v);
     let n_rr = 1.0 / v;
@@ -374,14 +376,14 @@ pub(crate) fn observed_nll_joint_derivatives(
                 ));
             }
             let variance = sigma_log.powi(2);
-            let u = observation.ln() - prediction.ln();
+            let u = math::ln(observation) - math::ln(prediction);
             let dr = vec![-1.0 / prediction, 0.0];
             let d2r = vec![vec![1.0 / prediction.powi(2), 0.0], vec![0.0, 0.0]];
             let dv = vec![0.0, 2.0 * sigma_log];
             let d2v = vec![vec![0.0, 0.0], vec![0.0, 2.0]];
             let (nll, gradient, hessian) =
                 gaussian_style_nll_sensitivities(u, variance, &dr, &dv, &d2r, &d2v);
-            Ok((nll + observation.ln(), gradient, hessian))
+            Ok((nll + math::ln(observation), gradient, hessian))
         }
         _ => {
             let (v, dv, d2v) = variance_joint_derivatives(residual, prediction);
@@ -414,7 +416,7 @@ pub(crate) fn censored_nll_joint_derivatives(
                 ));
             }
             let variance = sigma_log.powi(2);
-            let w = lloq.ln() - prediction.ln();
+            let w = math::ln(lloq) - math::ln(prediction);
             let dw = vec![-1.0 / prediction, 0.0];
             let d2w = vec![vec![1.0 / prediction.powi(2), 0.0], vec![0.0, 0.0]];
             let dv = vec![0.0, 2.0 * sigma_log];

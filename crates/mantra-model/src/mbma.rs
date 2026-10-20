@@ -88,6 +88,7 @@
 //! error: the other quantiles below it would be censored too, so the joint density is not the
 //! marginal, and that has not been derived.
 
+use mantra_types::math;
 use mantra_types::{MantraError, Result, SemanticId};
 
 use crate::{
@@ -194,7 +195,7 @@ impl Truncation {
         // `log_ndtr` evaluates stably in both tails.
         let ln_phi = sub(
             neg(div(sq(alpha.clone()), c(2.0))),
-            c(0.5 * (2.0 * std::f64::consts::PI).ln()),
+            c(0.5 * math::ln(2.0 * std::f64::consts::PI)),
         );
         let lambda = exp(sub(ln_phi, log_ndtr(neg(alpha.clone()))));
         Self {
@@ -274,7 +275,7 @@ fn count_term(
     //   ln I = ln n + 2*ln phi(alpha) - 2*ln sigma - ln Phi(alpha) - ln Phi(-alpha).
     let ln_phi = sub(
         neg(div(sq(truncation.alpha.clone()), c(2.0))),
-        c(0.5 * (2.0 * std::f64::consts::PI).ln()),
+        c(0.5 * math::ln(2.0 * std::f64::consts::PI)),
     );
     let fisher_weight = exp(sub(
         add(vec![
@@ -509,7 +510,7 @@ fn ln_normal_density(z: &Expression, sigma: &Expression) -> Expression {
     sub(
         sub(
             neg(div(sq(z.clone()), c(2.0))),
-            c(0.5 * (2.0 * std::f64::consts::PI).ln()),
+            c(0.5 * math::ln(2.0 * std::f64::consts::PI)),
         ),
         Expression::Log {
             arg: Box::new(sigma.clone()),

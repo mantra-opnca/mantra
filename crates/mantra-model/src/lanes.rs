@@ -25,6 +25,7 @@
 //! method scope: name `JetAlgebra` by path in a bound and leave it out of `use`, or the compiler
 //! reports every such call as ambiguous.
 
+use mantra_types::math;
 use std::fmt::Debug;
 use std::ops::{Add, AddAssign, Div, DivAssign, Mul, MulAssign, Neg, Sub, SubAssign};
 
@@ -205,12 +206,12 @@ impl LaneScalar for f64 {
 
     #[inline]
     fn exp(self) -> Self {
-        f64::exp(self)
+        math::exp(self)
     }
 
     #[inline]
     fn ln(self) -> Self {
-        f64::ln(self)
+        math::ln(self)
     }
 
     #[inline]
@@ -317,12 +318,12 @@ impl<const L: usize> LaneScalar for F64x<L> {
 
     #[inline]
     fn exp(self) -> Self {
-        Self(std::array::from_fn(|lane| self.0[lane].exp()))
+        Self(std::array::from_fn(|lane| math::exp(self.0[lane])))
     }
 
     #[inline]
     fn ln(self) -> Self {
-        Self(std::array::from_fn(|lane| self.0[lane].ln()))
+        Self(std::array::from_fn(|lane| math::ln(self.0[lane])))
     }
 
     #[inline]

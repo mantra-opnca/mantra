@@ -13,6 +13,7 @@ use mantra_model::{
     ResidualError,
 };
 use mantra_reference::distributions::reference_log_density;
+use mantra_types::math;
 use mantra_types::{ObservedLag, SubjectId};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -145,7 +146,7 @@ pub fn custom(plan: &ExecutableModelPlan) -> &CompiledCustomLikelihood {
 // ---------------------------------------------------------------------------------------------
 
 pub fn expit(x: f64) -> f64 {
-    1.0 / (1.0 + (-x).exp())
+    1.0 / (1.0 + math::exp(-x))
 }
 
 /// `-ln p(y | pred, lag)` for `scenario`, with natural residual values `values`.
@@ -188,14 +189,14 @@ pub fn try_oracle_nll(
         }
         "count" => {
             let log_rate = match lag {
-                Some(l) => pred + values["RHO"] * (1.0 + l.value).ln(),
+                Some(l) => pred + values["RHO"] * math::ln(1.0 + l.value),
                 None => pred,
             };
-            (F::Poisson, vec![log_rate.exp()])
+            (F::Poisson, vec![math::exp(log_rate)])
         }
         "gauss" => {
             let mu = match lag {
-                Some(l) => pred + values["RHO"] * l.value + values["TAU"] * (1.0 + l.dt).ln(),
+                Some(l) => pred + values["RHO"] * l.value + values["TAU"] * math::ln(1.0 + l.dt),
                 None => pred,
             };
             (F::Normal, vec![mu, values["SIG"]])
@@ -284,14 +285,14 @@ pub fn oracle_expected_score_squared(name: &str, pred: f64, lag: Option<Observed
             .map(|i| {
                 let y = lo + step * f64::from(i);
                 let w = if i == 0 || i == n { 0.5 } else { 1.0 };
-                w * step * (-oracle_nll(name, &values, pred, y, lag)).exp() * score(y).powi(2)
+                w * step * math::exp(-oracle_nll(name, &values, pred, y, lag)) * score(y).powi(2)
             })
             .sum()
     } else {
         (0..=400)
             .filter_map(|y| {
                 let y = f64::from(y);
-                let mass = (-try_oracle_nll(name, &values, pred, y, lag)?).exp();
+                let mass = math::exp(-try_oracle_nll(name, &values, pred, y, lag)?);
                 let plus = try_oracle_nll(name, &values, pred + h, y, lag)?;
                 let minus = try_oracle_nll(name, &values, pred - h, y, lag)?;
                 Some(mass * ((plus - minus) / (2.0 * h)).powi(2))

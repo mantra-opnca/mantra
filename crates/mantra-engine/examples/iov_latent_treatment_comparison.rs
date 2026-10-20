@@ -22,6 +22,7 @@
 //!
 //! Writes `validation/iov/reports/latent_treatment_comparison.json`;
 //! `validation/scripts/plot_iov_latent_treatments.py` renders it.
+use mantra_types::math;
 
 use mantra_data::{DoseAdministration, EventKind, EventRecord, SubjectEvents};
 use mantra_engine::block_elimination::{
@@ -74,7 +75,7 @@ const PI_SWEEP_INTERVALS: usize = 96;
 fn proportional_normal_nll(observed: f64, predicted: f64) -> f64 {
     let variance = (SIGMA_PROP * predicted).powi(2).max(1e-24);
     let residual = observed - predicted;
-    0.5 * ((2.0 * std::f64::consts::PI * variance).ln() + residual * residual / variance)
+    0.5 * (math::ln(2.0 * std::f64::consts::PI * variance) + residual * residual / variance)
 }
 
 fn plan(pi: f64) -> ExecutableModelPlan {
@@ -174,7 +175,7 @@ fn subject(records: &[(f64, Option<f64>)], occasion_scale: &[f64]) -> SubjectEve
                 None => EventKind::Observation {
                     value: occasion_scale.get(occasion).copied().unwrap_or(1.0)
                         * 5.0
-                        * (-0.2 * (time - last_dose)).exp(),
+                        * math::exp(-0.2 * (time - last_dose)),
                 },
             },
         })
@@ -567,7 +568,7 @@ fn main() {
     let mut cost_sweep = Vec::new();
     for k in [1usize, 2, 4, 8, 16] {
         let scale: Vec<f64> = (0..k)
-            .map(|i| 1.0 + 0.15 * ((i as f64) * 1.7).sin())
+            .map(|i| 1.0 + 0.15 * math::sin((i as f64) * 1.7))
             .collect();
         let subject = repeated_occasions(k, 24.0, 3, &scale);
         let schedule = build_subject_schedule(&rule, &subject).unwrap();

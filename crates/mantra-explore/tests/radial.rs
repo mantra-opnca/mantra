@@ -5,6 +5,7 @@
 //! would each miss one of these.
 
 use mantra_explore::*;
+use mantra_types::math;
 
 type Obj = dyn Fn(&[f64]) -> Result<f64, String> + Sync;
 type Met = dyn Fn(&[f64]) -> Result<Vec<Vec<f64>>, String> + Sync;
@@ -154,7 +155,7 @@ fn quadratic_has_unit_q_for_every_direction_curve_and_radius() {
 #[test]
 fn nonlinear_surface_matches_the_closed_form_and_exposes_the_asymmetry() {
     // f = e^x - x - 1 is stationary at 0 with f'' = 1; the constant metric 1 is the anchor Fisher.
-    let f = |x: &[f64]| Ok(x[0].exp() - x[0] - 1.0);
+    let f = |x: &[f64]| Ok(math::exp(x[0]) - x[0] - 1.0);
     let g = |_: &[f64]| Ok(vec![vec![1.0]]);
     let radii = [0.25, 1.0, 2.0];
     let req = request(
@@ -168,13 +169,14 @@ fn nonlinear_surface_matches_the_closed_form_and_exposes_the_asymmetry() {
     let a = audit(&out);
     for e in &a.directions[0].entries {
         let r = e.radius;
-        let qp = 2.0 * (r.exp() - r - 1.0) / (r * r);
-        let qm = 2.0 * ((-r).exp() + r - 1.0) / (r * r);
+        let qp = 2.0 * (math::exp(r) - r - 1.0) / (r * r);
+        let qm = 2.0 * (math::exp(-r) + r - 1.0) / (r * r);
         assert!((e.q_plus.unwrap() - qp).abs() < 1e-12);
         assert!((e.q_minus.unwrap() - qm).abs() < 1e-12);
-        assert!((e.q_even.unwrap() - 2.0 * (r.cosh() - 1.0) / (r * r)).abs() < 1e-12);
+        assert!((e.q_even.unwrap() - 2.0 * (math::cosh(r) - 1.0) / (r * r)).abs() < 1e-12);
         assert!(
-            (e.odd_slope.unwrap() - (r.exp() - (-r).exp() - 2.0 * r) / (2.0 * r)).abs() < 1e-12
+            (e.odd_slope.unwrap() - (math::exp(r) - math::exp(-r) - 2.0 * r) / (2.0 * r)).abs()
+                < 1e-12
         );
     }
     // The positive side is stiffer than the metric says, the negative side softer.
@@ -187,7 +189,7 @@ fn nonlinear_surface_matches_the_closed_form_and_exposes_the_asymmetry() {
 fn geodesic_follows_the_exact_curve_of_a_varying_metric() {
     // g(x) = e^{2x}: arc length is e^x - 1, so the geodesic from 0 with unit speed is ln(1 + s).
     let f = |x: &[f64]| Ok(x[0]);
-    let g = |x: &[f64]| Ok(vec![vec![(2.0 * x[0]).exp()]]);
+    let g = |x: &[f64]| Ok(vec![vec![math::exp(2.0 * x[0])]]);
     let radii = [0.25, 0.5, 0.75];
     let req = request(
         &["a"],
@@ -205,7 +207,7 @@ fn geodesic_follows_the_exact_curve_of_a_varying_metric() {
         if tag.direction.is_none() {
             continue;
         }
-        let exact = (1.0 + f64::from(tag.sign) * tag.radius).ln();
+        let exact = math::ln(1.0 + f64::from(tag.sign) * tag.radius);
         assert!(
             (p.axis_values[0] - exact).abs() < 1e-6,
             "sign {} r {}: {} vs {exact}",
@@ -248,7 +250,7 @@ fn natural_ray_leaves_the_positive_domain_at_a_predicted_radius_and_keeps_the_fa
     assert_eq!(out.report.denominators.requested, 1 + 6);
     assert_eq!(out.report.denominators.failed, 2);
     let q = d.entries[0].q_plus.unwrap();
-    assert!((q - 2.0 * 0.5 * 1.5f64.ln().powi(2) / 0.25).abs() < 1e-12);
+    assert!((q - 2.0 * 0.5 * math::ln(1.5f64).powi(2) / 0.25).abs() < 1e-12);
     assert!(out
         .points
         .iter()

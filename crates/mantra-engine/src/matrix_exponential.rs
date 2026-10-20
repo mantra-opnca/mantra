@@ -957,6 +957,7 @@ pub(crate) fn evaluate_probes(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use mantra_types::math;
 
     /// Issue #64 stage 1: an `AnalysisProbe` reads the same compartment amount an `Observation`
     /// does, and matches the closed-form biexponential solution of the two-compartment IV bolus
@@ -1003,7 +1004,8 @@ mod tests {
         let (l1, l2) = ((-sum + disc) / 2.0, (-sum - disc) / 2.0);
         for point in &probes {
             let expected = dose / (l1 - l2)
-                * ((l1 + k21) * (l1 * point.time).exp() - (l2 + k21) * (l2 * point.time).exp());
+                * ((l1 + k21) * math::exp(l1 * point.time)
+                    - (l2 + k21) * math::exp(l2 * point.time));
             assert!(
                 (point.value - expected).abs() < 1e-8,
                 "time {}: probe {} vs closed-form {}",
@@ -1023,7 +1025,7 @@ mod tests {
         a[(0, 0)] = -k;
 
         let exp_a = matrix_exp(&(&a * t)).unwrap();
-        let expected = (-k * t).exp();
+        let expected = math::exp(-k * t);
         assert!(
             (exp_a[(0, 0)] - expected).abs() < 1e-13,
             "expected {expected}, got {}",
@@ -1102,7 +1104,7 @@ mod tests {
 
         for t in [0.5, 2.0, 10.0] {
             let state = sys.propagate_state(&[0.0], &[r_inf], t).unwrap();
-            let expected = (r_inf / k) * (1.0 - (-k * t).exp());
+            let expected = (r_inf / k) * (1.0 - math::exp(-k * t));
             // Relative to the amount: the inflow column gives the augmented generator a norm
             // near `R t`, and each of the squarings that brings it to `PADE_THETA` adds a rounding
             // (two more since issue #284), about `2e-14` of the amount at `t = 2`.

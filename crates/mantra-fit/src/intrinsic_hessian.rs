@@ -413,6 +413,7 @@ mod oracle_tests {
     //! coordinate-transformation law under a nonlinear chart change, and equality of the intrinsic
     //! and pullback Hessians at a stationary point.
     use super::connection_correction_action;
+    use mantra_types::math;
 
     /// 1D toy from the issue: `G(x) = exp(2x)`, `f(x) = (x-a)^2/2`. Closed form: `Gamma = 1`
     /// (constant), `H_intrinsic(x) = 1 - (x-a)`, `H_pullback(x) = 1` (the bilinear-form value
@@ -420,8 +421,8 @@ mod oracle_tests {
     /// `G^{-1}H_euc`, is the fair comparison point). `dg[0]` is the single 1x1 Jacobian matrix
     /// `[dG/dx] = [2 exp(2x)]`.
     fn one_d_case(x: f64, a: f64) -> (f64, f64, f64) {
-        let g = (2.0 * x).exp();
-        let dg_dx = 2.0 * (2.0 * x).exp();
+        let g = math::exp(2.0 * x);
+        let dg_dx = 2.0 * math::exp(2.0 * x);
         let f_prime = x - a;
         let h_euc = 1.0_f64; // f''(x)
 
@@ -438,8 +439,8 @@ mod oracle_tests {
     fn one_d_christoffel_matches_closed_form() {
         // Gamma = (1/2) G^-1 dG/dx = (1/2) exp(-2x) * 2 exp(2x) = 1, everywhere.
         for &x in &[-1.3f64, -0.2, 0.0, 0.7, 2.1] {
-            let g = (2.0 * x).exp();
-            let dg_dx = 2.0 * (2.0 * x).exp();
+            let g = math::exp(2.0 * x);
+            let dg_dx = 2.0 * math::exp(2.0 * x);
             let gamma = 0.5 * (dg_dx / g);
             assert!(
                 (gamma - 1.0).abs() < 1e-12,
@@ -504,7 +505,7 @@ mod oracle_tests {
             x
         };
 
-        let g_x = |x: f64| (2.0 * x).exp();
+        let g_x = |x: f64| math::exp(2.0 * x);
         let f_x = |x: f64| 0.5 * (x - a).powi(2);
         let f_y = |y: f64| f_x(invert(y));
         let g_y = |y: f64| {
@@ -545,7 +546,7 @@ mod oracle_tests {
     /// intrinsic and pullback agree exactly at a stationary point of `f` even with a genuinely
     /// off-diagonal, two-coordinate-dependent metric — not just the 1D case above.
     fn metric_2d(x1: f64, x2: f64) -> Vec<Vec<f64>> {
-        vec![vec![(2.0 * x1).exp(), x2], vec![x2, 1.0 + x1 * x1]]
+        vec![vec![math::exp(2.0 * x1), x2], vec![x2, 1.0 + x1 * x1]]
     }
 
     fn metric_jacobian_2d(x1: f64, x2: f64) -> Vec<Vec<Vec<f64>>> {

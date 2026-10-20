@@ -33,6 +33,7 @@
 //! joint derivatives with their eta slots contracted with `Omega`'s Cholesky factor and the
 //! whitened chart derivatives, so that no `Omega^-1` is formed. In the eta basis they lost the
 //! Omega-coordinate gradient as `1 / lambda_min^2` when `Omega` went singular.
+use mantra_types::math;
 
 use std::sync::Arc;
 
@@ -675,7 +676,7 @@ impl OmegaPrecomputedDerivatives {
         let basis = self.moving_basis()?;
         let q = whitening.lower.len();
         let m = self.m;
-        let value: f64 = (0..q).map(|i| whitening.lower[i][i].ln()).sum();
+        let value: f64 = (0..q).map(|i| math::ln(whitening.lower[i][i])).sum();
         let gradient: Vec<f64> = basis
             .log_determinant_gradient()
             .iter()
@@ -1021,9 +1022,9 @@ pub fn subject_whitened_joint_blocks_at(
         .lower
         .iter()
         .enumerate()
-        .map(|(i, row)| row[i].ln())
+        .map(|(i, row)| math::ln(row[i]))
         .sum::<f64>()
-        + 0.5 * eta.len() as f64 * (2.0 * std::f64::consts::PI).ln();
+        + 0.5 * eta.len() as f64 * math::ln(2.0 * std::f64::consts::PI);
     let blocks_of = |plan: &ExecutableModelPlan| -> Result<SubjectJointBlocks> {
         let mut blocks = whitened_joint_blocks_from(
             plan,
@@ -1211,8 +1212,8 @@ fn logdet_first_order(
     }
     let mut damping = 0.0_f64;
     let lower = mantra_model::cholesky_with_damping_floor(&whitened_hessian, &mut damping)?;
-    let value: f64 =
-        (0..q).map(|i| lower[i][i].ln()).sum::<f64>() - 0.5 * whitening.prior_log_determinant();
+    let value: f64 = (0..q).map(|i| math::ln(lower[i][i])).sum::<f64>()
+        - 0.5 * whitening.prior_log_determinant();
     let mut h_inverse = vec![vec![0.0; q]; q];
     for a in 0..q {
         let mut basis = vec![0.0; q];
@@ -1612,7 +1613,7 @@ impl MovingLogDet {
         }
         let mut damping = 0.0_f64;
         let lower = mantra_model::cholesky_with_damping_floor(&block, &mut damping)?;
-        let value: f64 = (0..k).map(|i| lower[i][i].ln()).sum();
+        let value: f64 = (0..k).map(|i| math::ln(lower[i][i])).sum();
         let mut w_inverse = vec![vec![0.0; k]; k];
         for a in 0..k {
             let mut unit = vec![0.0; k];
@@ -3672,7 +3673,7 @@ mod tests {
                     order: None,
                     source_row: row,
                     event: EventKind::Observation {
-                        value: 5.0 * (-0.2 * (weight / 70.0f64).powf(0.75) * time).exp(),
+                        value: 5.0 * math::exp(-0.2 * math::powf(weight / 70.0f64, 0.75) * time),
                     },
                 });
                 row += 1;

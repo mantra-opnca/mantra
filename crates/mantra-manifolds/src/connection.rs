@@ -5,6 +5,7 @@
 //! Fisher information, observed curvature, a pullback, or a regularized approximation.
 
 use mantra_model::cholesky;
+use mantra_types::math;
 use mantra_types::{MantraError, Result};
 use serde::{Deserialize, Serialize};
 
@@ -69,7 +70,7 @@ impl MetricTensor {
             .lower
             .iter()
             .enumerate()
-            .map(|(i, row)| row[i].ln())
+            .map(|(i, row)| math::ln(row[i]))
             .sum::<f64>()
     }
 
@@ -408,7 +409,7 @@ mod tests {
     #[test]
     fn one_dimensional_exponential_metric_matches_analytic_geodesic() {
         // g(x)=exp(2x), Gamma=1, and exp_x(v)=x+ln(1+v) for v>-1.
-        let field = |x: &[f64]| MetricTensor::new(vec![vec![(2.0 * x[0]).exp()]]);
+        let field = |x: &[f64]| MetricTensor::new(vec![vec![math::exp(2.0 * x[0])]]);
         let x = vec![0.2];
         let v = vec![0.4];
         let result = exponential_map(
@@ -421,7 +422,7 @@ mod tests {
             field,
         )
         .unwrap();
-        let expected = x[0] + v[0].ln_1p();
+        let expected = x[0] + math::ln_1p(v[0]);
         assert!((result.coordinates[0] - expected).abs() < 2e-8);
     }
 
@@ -429,8 +430,8 @@ mod tests {
     fn connection_is_symmetric_in_lower_indices() {
         let field = |x: &[f64]| {
             MetricTensor::new(vec![
-                vec![1.0 + x[0].exp(), 0.0],
-                vec![0.0, 1.0 + x[1].exp()],
+                vec![1.0 + math::exp(x[0]), 0.0],
+                vec![0.0, 1.0 + math::exp(x[1])],
             ])
         };
         let jet = finite_difference_metric_jet(&[0.2, -0.3], 1e-5, &field).unwrap();

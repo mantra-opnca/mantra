@@ -24,6 +24,7 @@ use mantra_fit::occasion_fit::{
 use mantra_fit::FitConfig;
 use mantra_information::LogdetGradientCandidate;
 use mantra_model::{ExecutableModelPlan, RuntimePolicy, ScientificModel};
+use mantra_types::math;
 use serde_json::{json, Value};
 
 pub const SUBJECTS: usize = 40;
@@ -55,7 +56,7 @@ impl Rng {
 
     pub fn normal(&mut self) -> f64 {
         let (u1, u2) = (self.uniform().max(1e-12), self.uniform());
-        (-2.0 * u1.ln()).sqrt() * (2.0 * std::f64::consts::PI * u2).cos()
+        (-2.0 * math::ln(u1)).sqrt() * math::cos(2.0 * std::f64::consts::PI * u2)
     }
 }
 
@@ -122,10 +123,10 @@ pub fn document(seed: u64, subjects: usize, weights: Weights) -> Value {
         let id = format!("s{s}");
         let eta = OMEGA_VAR.sqrt() * rng.normal();
         // The baseline weight varies between subjects; each later change is a log-normal step.
-        let mut weight = 70.0 * (0.25 * rng.normal()).exp();
+        let mut weight = 70.0 * math::exp(0.25 * rng.normal());
         let mut changes = vec![(0.0, weight)];
         for &time in &WEIGHT_TIMES {
-            weight = (weight * (0.35 * rng.normal()).exp()).clamp(15.0, 250.0);
+            weight = (weight * math::exp(0.35 * rng.normal())).clamp(15.0, 250.0);
             changes.push((time, weight));
         }
         let mut row = 0;
@@ -182,8 +183,9 @@ pub fn document(seed: u64, subjects: usize, weights: Weights) -> Value {
         let mut dosed = false;
         for (time, kind, _) in timeline {
             if dosed {
-                let cl = CL * (weight_at(&changes, at) / 70.0).powf(THETA) * (eta + kappa).exp();
-                amount *= (-cl / V * (time - at)).exp();
+                let cl =
+                    CL * math::powf(weight_at(&changes, at) / 70.0, THETA) * math::exp(eta + kappa);
+                amount *= math::exp(-cl / V * (time - at));
             }
             at = time;
             match kind {

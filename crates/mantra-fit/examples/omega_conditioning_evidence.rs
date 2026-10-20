@@ -46,6 +46,7 @@
 //! `plot_omega_conditioning.py` sets the two beside each other. Past a pivot of `1e-6` those
 //! commits refuse the matrix, and the row says so.
 
+use mantra_types::math;
 #[path = "../tests/support/population_mixture.rs"]
 mod support;
 
@@ -356,7 +357,7 @@ fn occasion_theta(model: &ExecutableModelPlan, names: &[String], pivot: f64) -> 
     for (name, value) in [
         ("omega_log_cholesky_2_0", 0.03),
         ("omega_log_cholesky_2_1", 0.01),
-        ("omega_log_cholesky_2_2", pivot.ln()),
+        ("omega_log_cholesky_2_2", math::ln(pivot)),
     ] {
         theta[names.iter().position(|n| n == name).unwrap()] = value;
     }
@@ -508,7 +509,7 @@ fn group_row(model: &ExecutableModelPlan, people: &SegmentedPopulation, pivot: f
         + model.omega_coordinate_dimension();
     let mut theta = group_theta_coordinates(model).unwrap();
     theta[omega_end - 2] = 0.03;
-    theta[omega_end - 1] = pivot.ln();
+    theta[omega_end - 1] = math::ln(pivot);
     let closure_at = |point: &[f64]| {
         population_group_laplace_nll_closure(
             &group_model_at_theta(model, point).unwrap(),

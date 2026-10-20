@@ -2740,6 +2740,7 @@ mod tests {
         load_model_package, AbsorptionModel, DoseValueSource, ForwardValue, GenericOdeSolverPolicy,
         ParallelAbsorptionPathway, StructuralComponent,
     };
+    use mantra_types::math;
     use mantra_types::SemanticId;
 
     fn value(x: f64) -> ForwardValue {
@@ -2857,10 +2858,11 @@ mod tests {
         }
         let zero_rate = dose * bio * fraction / duration;
         let zero = if elapsed <= duration {
-            zero_rate * (1.0 - (-elimination * elapsed).exp()) / elimination
+            zero_rate * (1.0 - math::exp(-elimination * elapsed)) / elimination
         } else {
             zero_rate
-                * ((-elimination * (elapsed - duration)).exp() - (-elimination * elapsed).exp())
+                * (math::exp(-elimination * (elapsed - duration))
+                    - math::exp(-elimination * elapsed))
                 / elimination
         };
         let first_elapsed = elapsed - duration;
@@ -2873,7 +2875,7 @@ mod tests {
             dose * bio
                 * (1.0 - fraction)
                 * ka
-                * ((-elimination * first_elapsed).exp() - (-ka * first_elapsed).exp())
+                * (math::exp(-elimination * first_elapsed) - math::exp(-ka * first_elapsed))
                 / (ka - elimination)
         } else {
             0.0
@@ -2915,7 +2917,7 @@ mod tests {
             * 0.8
             * 0.35
             * 0.45
-            * ((-(1.4_f64 / 12.0) * elapsed).exp() - (-0.45_f64 * elapsed).exp())
+            * (math::exp(-(1.4_f64 / 12.0) * elapsed) - math::exp(-0.45_f64 * elapsed))
             / (0.45 - 1.4 / 12.0)
             / 12.0;
         assert!(wrong_parallel_first > 0.5);
@@ -3137,14 +3139,15 @@ mod tests {
         let zero_elapsed = 4.0 - 0.6;
         let zero_rate = 100.0 * 0.8 * 0.65 / 2.5;
         let zero_amount = zero_rate
-            * ((-elimination * (zero_elapsed - 2.5)).exp() - (-elimination * zero_elapsed).exp())
+            * (math::exp(-elimination * (zero_elapsed - 2.5))
+                - math::exp(-elimination * zero_elapsed))
             / elimination;
         let first_elapsed = 4.0 - 1.2;
         let first_amount = 100.0
             * 0.8
             * 0.35
             * 0.45
-            * ((-elimination * first_elapsed).exp() - (-0.45 * first_elapsed).exp())
+            * (math::exp(-elimination * first_elapsed) - math::exp(-0.45 * first_elapsed))
             / (0.45 - elimination);
         let expected = (zero_amount + first_amount) / 12.0;
         assert!((actual - expected).abs() < 2e-12);
@@ -3324,7 +3327,7 @@ mod tests {
         .unwrap();
         assert!((state.compartments[0].value() - 58.580_992_19).abs() < 1e-5);
         assert!((state.compartments[1].value() - 18.094_978_25).abs() < 1e-5);
-        let expected_depot = 100.0 * (-0.8_f64 * 3.0).exp();
+        let expected_depot = 100.0 * math::exp(-0.8_f64 * 3.0);
         assert!((state.depot_amounts[0].value() - expected_depot).abs() < 1e-6);
     }
 

@@ -13,6 +13,7 @@
 //! compartment, reads a compartment instead of a declared output or ignores a covariate change
 //! disagrees by far more than the tolerance; `the_comparison_detects_a_one_percent_change_in_a_rate`
 //! confirms the comparison sees it.
+use mantra_types::math;
 
 use mantra_data::{compile_events, DoseAdministration, EventKind, EventRecord, SubjectEvents};
 use mantra_engine::{
@@ -294,7 +295,7 @@ fn observe(times: &[f64]) -> Vec<(f64, Option<&'static str>, EventKind)> {
 
 fn eta(plan: &ExecutableModelPlan) -> Vec<f64> {
     (0..plan.eta_dimension())
-        .map(|i| 0.12 * (i as f64 * 1.7 + 0.4).sin() - 0.03)
+        .map(|i| 0.12 * math::sin(i as f64 * 1.7 + 0.4) - 0.03)
         .collect()
 }
 

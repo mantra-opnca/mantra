@@ -1,6 +1,7 @@
 //! Issue #39 research harness: single-pass geometric uncertainty, heterogeneous charts, and an
 //! iterative SIR extension.
 //! Generates `validation/geometric_uncertainty/reports/draws.json`.
+use mantra_types::math;
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -695,7 +696,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             integration_steps: 64,
             metric_derivative_step: 1e-5,
         },
-        |x| MetricTensor::new(vec![vec![(2.0 * x[0]).exp()]]),
+        |x| MetricTensor::new(vec![vec![math::exp(2.0 * x[0])]]),
     )?;
     let fixtures = vec![
         run_fixture(
@@ -732,7 +733,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "metric": "g(x)=exp(2x)",
             "initial_coordinate": 0.2,
             "initial_velocity": 0.4,
-            "expected_endpoint": 0.2 + 0.4_f64.ln_1p(),
+            "expected_endpoint": 0.2 + math::ln_1p(0.4_f64),
             "computed_endpoint": analytic_geodesic.coordinates[0],
         },
         "fixtures": fixtures,

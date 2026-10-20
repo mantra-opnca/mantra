@@ -11,6 +11,7 @@
 //! an emission nor a transition (the chain continues across the gap); a censored record is an
 //! explicit error, as it is for every likelihood without a censored branch.
 
+use mantra_types::math;
 use std::collections::BTreeMap;
 
 use mantra_model::{
@@ -111,8 +112,8 @@ pub(crate) fn gap_value(transform: mantra_model::LagTransform, dt: f64) -> Resul
     use mantra_model::LagTransform;
     match transform {
         LagTransform::Identity => Ok(dt),
-        LagTransform::Log if dt > 0.0 => Ok(dt.ln()),
-        LagTransform::Log1p if dt > -1.0 => Ok(dt.ln_1p()),
+        LagTransform::Log if dt > 0.0 => Ok(math::ln(dt)),
+        LagTransform::Log1p if dt > -1.0 => Ok(math::ln_1p(dt)),
         _ => Err(MantraError::Numerical(format!(
             "a hidden-Markov gap term received the gap {dt}, outside the domain of its transform"
         ))),
@@ -777,8 +778,8 @@ pub(crate) fn probabilities(
         })
         .collect();
     let max = values.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-    let total: f64 = values.iter().map(|v| (v - max).exp()).sum();
-    values.iter().map(|v| (v - max).exp() / total).collect()
+    let total: f64 = values.iter().map(|v| math::exp(v - max)).sum();
+    values.iter().map(|v| math::exp(v - max) / total).collect()
 }
 
 /// The natural-scale transition probabilities at gap `dt` (rows sum to one): each base logit plus its
@@ -841,8 +842,8 @@ pub(crate) fn transition_probabilities_at(
             values.push(value);
         }
         let max = values.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-        let total: f64 = values.iter().map(|v| (v - max).exp()).sum();
-        rows.push(values.iter().map(|v| (v - max).exp() / total).collect());
+        let total: f64 = values.iter().map(|v| math::exp(v - max)).sum();
+        rows.push(values.iter().map(|v| math::exp(v - max) / total).collect());
     }
     Ok(rows)
 }

@@ -25,6 +25,7 @@
 //!
 //! [`sampled`] reduces an explicit list of `(time, value)` samples with linear interpolation
 //! between them, and is never labelled as the continuous-trajectory metric.
+use mantra_types::math;
 
 use crate::derived_metrics::probe::AnalysisProbeSide;
 use crate::derived_metrics::report::MetricStatus;
@@ -1114,7 +1115,7 @@ pub(crate) mod sampled {
                         effort("non_positive_in_log_down"),
                     );
                 }
-                (y1 - y2) * dt / (y1 / y2).ln()
+                (y1 - y2) * dt / math::ln(y1 / y2)
             } else {
                 0.5 * (y1 + y2) * dt
             };

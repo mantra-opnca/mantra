@@ -9,6 +9,7 @@
 //! hand-coded `V_eff(pred)`, not by calling any `mantra_model` internals).
 //! `validation/scripts/plot_tbs_likelihoods.py` renders the figure and README table from this
 //! file; nothing in the README is typed by hand.
+use mantra_types::math;
 
 use mantra_data::{
     compile_events, DoseAdministration, EventKind, EventRecord, SegmentedPopulation,
@@ -150,7 +151,7 @@ fn box_cox_case(lambda: f64, sigma_add: f64) -> Value {
         ],
     );
     let params = params_of(&[("LAMBDA", lambda), ("SIGMA", sigma_add)]);
-    let g = |z: f64| (z.powf(lambda) - 1.0) / lambda;
+    let g = |z: f64| (math::powf(z, lambda) - 1.0) / lambda;
 
     let mut nll_errors = Vec::new();
     for &pred in &[0.5_f64, 1.0, 2.0, 5.0, 10.0] {
@@ -158,8 +159,8 @@ fn box_cox_case(lambda: f64, sigma_add: f64) -> Value {
             let variance = sigma_add * sigma_add;
             let diff = g(obs) - g(pred);
             let reference = 0.5
-                * ((2.0 * std::f64::consts::PI * variance).ln() + diff * diff / variance)
-                - (lambda - 1.0) * obs.ln();
+                * (math::ln(2.0 * std::f64::consts::PI * variance) + diff * diff / variance)
+                - (lambda - 1.0) * math::ln(obs);
             let production = production_nll(&residual, &params, pred, obs);
             nll_errors.push(rel_err(production, reference));
         }
@@ -168,7 +169,7 @@ fn box_cox_case(lambda: f64, sigma_add: f64) -> Value {
     for &pred in &[0.5_f64, 1.0, 2.0, 5.0, 10.0] {
         // mu(pred) = g(pred), mu'(pred) = pred^(lambda-1); V_eff is additive_normal's constant
         // sigma_add^2 (no pred-dependence at all).
-        let mu_prime = pred.powf(lambda - 1.0);
+        let mu_prime = math::powf(pred, lambda - 1.0);
         let expected = expected_fisher_weight(mu_prime, |_| sigma_add * sigma_add, pred);
         let production = production_fisher_weight(&residual, &params, pred);
         fisher_errors.push(rel_err(production, expected));
@@ -195,14 +196,15 @@ fn tukey_gh_case(g_param: f64, h_param: f64, sigma_prop: f64) -> Value {
         if lambda.abs() < 1e-8 {
             z
         } else {
-            ((lambda * z).exp() - 1.0) / lambda
+            (math::exp(lambda * z) - 1.0) / lambda
         }
     };
-    let g = |z: f64| boxcox(g_param, z) * (h_param * z * z / 2.0).exp();
+    let g = |z: f64| boxcox(g_param, z) * math::exp(h_param * z * z / 2.0);
     // g'(z) = exp(h*z^2/2) * [exp(g*z) + h*z*boxcox(g,z)] — reused for both the observed
     // branch's Jacobian (at `obs`) and the Fisher weight's `mu'(pred)` (at `pred`).
     let g_prime = |z: f64| {
-        (h_param * z * z / 2.0).exp() * ((g_param * z).exp() + h_param * z * boxcox(g_param, z))
+        math::exp(h_param * z * z / 2.0)
+            * (math::exp(g_param * z) + h_param * z * boxcox(g_param, z))
     };
 
     let mut nll_errors = Vec::new();
@@ -212,8 +214,8 @@ fn tukey_gh_case(g_param: f64, h_param: f64, sigma_prop: f64) -> Value {
             let variance = (sigma_prop * g_pred).powi(2);
             let diff = g(obs) - g_pred;
             let reference = 0.5
-                * ((2.0 * std::f64::consts::PI * variance).ln() + diff * diff / variance)
-                - g_prime(obs).abs().ln();
+                * (math::ln(2.0 * std::f64::consts::PI * variance) + diff * diff / variance)
+                - math::ln(g_prime(obs).abs());
             let production = production_nll(&residual, &params, pred, obs);
             nll_errors.push(rel_err(production, reference));
         }
@@ -265,8 +267,8 @@ fn heavy_tail_t_dist_case(df: f64, sigma_add: f64) -> Value {
             let variance = sigma_add * sigma_add;
             let diff = g(obs) - g(pred);
             let reference = 0.5
-                * ((2.0 * std::f64::consts::PI * variance).ln() + diff * diff / variance)
-                - g_prime(obs).abs().ln();
+                * (math::ln(2.0 * std::f64::consts::PI * variance) + diff * diff / variance)
+                - math::ln(g_prime(obs).abs());
             let production = production_nll(&residual, &params, pred, obs);
             nll_errors.push(rel_err(production, reference));
         }
@@ -396,7 +398,7 @@ fn simulate_tbs_population(
         let mut rng = KeyedRng::new(seed, None, 0, &subject.subject.0, "tbs_box_cox_noise");
         for r in simulated {
             let pred = r.prediction;
-            let g_pred = (pred.powf(lambda) - 1.0) / lambda;
+            let g_pred = (math::powf(pred, lambda) - 1.0) / lambda;
             // additive_normal on the transformed scale: g(Y) ~ N(g_pred, sigma_add^2), i.e.
             // g(Y) = g_pred + sigma_add * z. Guard the removable domain (1 + lambda*g(Y) must
             // stay positive); resampling on a rare invalid draw is exact (not a biased
@@ -406,7 +408,7 @@ fn simulate_tbs_population(
                 let g_y = g_pred + sigma_add * z;
                 let base = 1.0 + lambda * g_y;
                 if base > 0.0 {
-                    break base.powf(1.0 / lambda);
+                    break math::powf(base, 1.0 / lambda);
                 }
             };
             observed.push((subject.subject.0.clone(), r.source_row, y));
@@ -531,7 +533,7 @@ fn main() {
             "nll_sum_at_fit_median": nll_at(fit_lambda, fit_sigma),
         })
     };
-    let g = |z: f64| (z.powf(TRUE_LAMBDA) - 1.0) / TRUE_LAMBDA;
+    let g = |z: f64| (math::powf(z, TRUE_LAMBDA) - 1.0) / TRUE_LAMBDA;
     let raw_residuals: Vec<f64> = pairs.iter().map(|(pred, y)| y - pred).collect();
     let transformed_residuals: Vec<f64> = pairs.iter().map(|(pred, y)| g(*y) - g(*pred)).collect();
 

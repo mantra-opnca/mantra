@@ -23,6 +23,7 @@
 //! the `LaplaceContinuous` subject term, term for term.
 
 use crate::gauss_hermite::nodes_and_weights;
+use mantra_types::math;
 use mantra_types::{MantraError, Result};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -375,7 +376,7 @@ impl AgqRule {
                 )));
             }
             z.push(std::f64::consts::SQRT_2 * node.node);
-            ln_weight.push(node.weight.ln());
+            ln_weight.push(math::ln(node.weight));
         }
         Ok(Self { z, ln_weight })
     }
@@ -539,7 +540,7 @@ impl OnlineLogSumExp {
             let scale = if self.max == f64::NEG_INFINITY {
                 0.0
             } else {
-                (self.max - g).exp()
+                math::exp(self.max - g)
             };
             self.sum *= scale;
             for a in &mut self.acc {
@@ -547,7 +548,7 @@ impl OnlineLogSumExp {
             }
             self.max = g;
         }
-        let w = (g - self.max).exp();
+        let w = math::exp(g - self.max);
         self.sum += w;
         for (a, p) in self.acc.iter_mut().zip(payload) {
             *a += w * p;
@@ -563,7 +564,7 @@ impl OnlineLogSumExp {
         if self.sum == 0.0 {
             f64::NEG_INFINITY
         } else {
-            self.max + self.sum.ln()
+            self.max + math::ln(self.sum)
         }
     }
 
@@ -719,7 +720,7 @@ mod tests {
                     .z
                     .iter()
                     .zip(&rule.ln_weight)
-                    .map(|(z, lw)| lw.exp() * z.powi(degree as i32))
+                    .map(|(z, lw)| math::exp(*lw) * z.powi(degree as i32))
                     .collect();
                 let quad: f64 = terms.iter().sum();
                 // Rounding of a monomial is relative to the magnitude of its terms, not to the
@@ -757,7 +758,7 @@ mod tests {
         seen.sort();
         seen.dedup();
         assert_eq!(seen.len(), 27);
-        let weight_sum: f64 = points.iter().map(|p| p.ln_weight.exp()).sum();
+        let weight_sum: f64 = points.iter().map(|p| math::exp(p.ln_weight)).sum();
         assert!((weight_sum - 1.0).abs() < 1e-12);
     }
 
@@ -789,14 +790,14 @@ mod tests {
     /// Reference two-pass log-sum-exp and softmax-weighted mean, with the max subtracted once.
     fn batch(gs: &[f64], payloads: &[[f64; 2]]) -> (f64, [f64; 2]) {
         let max = gs.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
-        let weights: Vec<f64> = gs.iter().map(|g| (g - max).exp()).collect();
+        let weights: Vec<f64> = gs.iter().map(|g| math::exp(g - max)).collect();
         let total: f64 = weights.iter().sum();
         let mut mean = [0.0; 2];
         for (w, p) in weights.iter().zip(payloads) {
             mean[0] += w * p[0] / total;
             mean[1] += w * p[1] / total;
         }
-        (max + total.ln(), mean)
+        (max + math::ln(total), mean)
     }
 
     #[test]
@@ -808,7 +809,8 @@ mod tests {
             let base: Vec<f64> = (0..64)
                 .map(|k| offset - 1500.0 * (k as f64) + 3.0 * ((k * 7) % 5) as f64)
                 .collect();
-            let payloads: Vec<[f64; 2]> = (0..64).map(|k| [k as f64, (k as f64).sin()]).collect();
+            let payloads: Vec<[f64; 2]> =
+                (0..64).map(|k| [k as f64, math::sin(k as f64)]).collect();
             let (ref_lse, ref_mean) = batch(&base, &payloads);
             for order in 0..3 {
                 let mut idx: Vec<usize> = (0..64).collect();
@@ -832,7 +834,7 @@ mod tests {
                 );
             }
             if offset != 0.0 {
-                let naive: f64 = base.iter().map(|g| g.exp()).sum::<f64>().ln();
+                let naive: f64 = math::ln(base.iter().map(|g| math::exp(*g)).sum::<f64>());
                 assert!(
                     !naive.is_finite(),
                     "offset {offset}: the control must break direct exponentiation"

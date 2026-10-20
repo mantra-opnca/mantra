@@ -185,6 +185,7 @@ pub(crate) fn half_logdet_central_differences(
 mod tests {
     use super::*;
     use mantra_model::load_model_package;
+    use mantra_types::math;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     fn plan() -> ExecutableModelPlan {
@@ -312,7 +313,7 @@ mod tests {
         // 1 / weight = (row + 1) exp(c0) + exp(2 c1), read from the plan it is asked on.
         let weight = |plan: &ExecutableModelPlan, row: usize| -> Result<f64> {
             let c = plan.free_residual_log_coordinates();
-            Ok(1.0 / ((row + 1) as f64 * c[0].exp() + (2.0 * c[1]).exp()))
+            Ok(1.0 / ((row + 1) as f64 * math::exp(c[0]) + math::exp(2.0 * c[1])))
         };
         let perturbed = PerturbedPlans::new(
             step,
@@ -331,9 +332,9 @@ mod tests {
                     }
                 }
                 let analytic = if b == 0 {
-                    (row + 1) as f64 * coordinates[0].exp()
+                    (row + 1) as f64 * math::exp(coordinates[0])
                 } else {
-                    2.0 * (2.0 * coordinates[1]).exp()
+                    2.0 * math::exp(2.0 * coordinates[1])
                 };
                 assert!(
                     (cells[row] / analytic - 1.0).abs() < 1.0e-7,
@@ -420,7 +421,7 @@ mod tests {
                 // One search of the four did not converge: coordinate 0's plus side, the one asked
                 // for first.
                 Ok(PerturbedLogdet {
-                    value: at[0].exp() + 3.0 * (2.0 * at[1]).exp(),
+                    value: math::exp(at[0]) + 3.0 * math::exp(2.0 * at[1]),
                     converged: (c, side) != (0, 1.0),
                 })
             };
@@ -431,8 +432,8 @@ mod tests {
         // The count is over both sides of every coordinate asked for (issue #276).
         assert_eq!(all, LogdetDifferences { unconverged: 1 });
         let analytic = [
-            0.5 * coordinates[0].exp(),
-            0.5 * 6.0 * (2.0 * coordinates[1]).exp(),
+            0.5 * math::exp(coordinates[0]),
+            0.5 * 6.0 * math::exp(2.0 * coordinates[1]),
         ];
         for c in 0..2 {
             assert!(

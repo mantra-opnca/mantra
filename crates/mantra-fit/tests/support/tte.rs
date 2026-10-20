@@ -15,6 +15,7 @@
 //! tables and figures).
 
 #![allow(dead_code)]
+use mantra_types::math;
 
 use mantra_data::{
     compile_events, DoseAdministration, EventKind, EventRecord, SegmentedPopulation,
@@ -189,16 +190,16 @@ pub fn closed_form_hazard(s: &Scenario, t: f64) -> f64 {
     let p = |name: &str| s.params.iter().find(|(n, _)| *n == name).unwrap().1;
     match s.family {
         F::Exponential => p("beta"),
-        F::Weibull => p("alpha") / p("sigma") * (t / p("sigma")).powf(p("alpha") - 1.0),
-        F::WeibullPh => p("lambda") * p("k") * t.powf(p("k") - 1.0),
-        F::Gompertz => p("lambda") * (p("gamma") * t).exp(),
+        F::Weibull => p("alpha") / p("sigma") * math::powf(t / p("sigma"), p("alpha") - 1.0),
+        F::WeibullPh => p("lambda") * p("k") * math::powf(t, p("k") - 1.0),
+        F::Gompertz => p("lambda") * math::exp(p("gamma") * t),
         F::LogLogistic => {
-            let x = (t / p("alpha")).powf(p("beta"));
-            p("beta") / p("alpha") * (t / p("alpha")).powf(p("beta") - 1.0) / (1.0 + x)
+            let x = math::powf(t / p("alpha"), p("beta"));
+            p("beta") / p("alpha") * math::powf(t / p("alpha"), p("beta") - 1.0) / (1.0 + x)
         }
         F::Lognormal => {
-            let z = (t.ln() - p("mu")) / p("sigma");
-            let pdf = (-0.5 * z * z).exp() / (2.0 * std::f64::consts::PI).sqrt();
+            let z = (math::ln(t) - p("mu")) / p("sigma");
+            let pdf = math::exp(-0.5 * z * z) / (2.0 * std::f64::consts::PI).sqrt();
             pdf / (p("sigma") * t * reference_normal_cdf(-z))
         }
         other => panic!("no closed-form hazard for {}", other.name()),
@@ -285,12 +286,12 @@ impl Production {
     }
 
     pub fn hazard(&self, t: f64) -> f64 {
-        self.log_hazard(t).exp()
+        math::exp(self.log_hazard(t))
     }
 
     /// `S(t) = P(Y > t)`.
     pub fn survival(&self, t: f64) -> f64 {
-        (-self.eval(&self.right, None, CensoringLimits::new(None, Some(t)))).exp()
+        math::exp(-self.eval(&self.right, None, CensoringLimits::new(None, Some(t))))
     }
 
     /// `-ln P(lower < Y < upper)`.
@@ -532,7 +533,7 @@ pub fn sup_gap(steps: &[KmStep], survival: &dyn Fn(f64) -> f64) -> f64 {
 /// The two-sided Dvoretzky–Kiefer–Wolfowitz bound at confidence `1 - alpha` for `n` subjects; the
 /// KM-vs-model gap of a correct simulator stays below it, and a wrong censoring direction exceeds it.
 pub fn dkw_bound(n: usize, alpha: f64) -> f64 {
-    ((2.0 / alpha).ln() / (2.0 * n as f64)).sqrt()
+    (math::ln(2.0 / alpha) / (2.0 * n as f64)).sqrt()
 }
 
 // ---- recovery ----------------------------------------------------------------------------------------

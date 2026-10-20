@@ -10,6 +10,7 @@
 //! state, so the flows conserve the total exactly and each fixture's mass balance is a linear
 //! invariant.
 
+use mantra_types::math;
 use serde_json::Value;
 
 /// One fixture's flows at its individual parameter values.
@@ -140,11 +141,11 @@ impl Pds {
             }
             Pds::Hill { vmax, km, h } => {
                 let c = pos(y[0]);
-                let ch = c.powf(h);
-                flow(1, 0, vmax * ch / (km.powf(h) + ch));
+                let ch = math::powf(c, h);
+                flow(1, 0, vmax * ch / (math::powf(km, h) + ch));
             }
             Pds::Power { k, gamma } => {
-                flow(1, 0, k * pos(y[0]).powf(gamma));
+                flow(1, 0, k * math::powf(pos(y[0]), gamma));
             }
             Pds::Tmdd {
                 kel,

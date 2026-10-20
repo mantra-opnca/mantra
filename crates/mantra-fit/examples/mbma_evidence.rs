@@ -22,6 +22,7 @@
 //! nothing in the README's evidence block is typed by hand. The generator, oracles and model
 //! builders are shared with `tests/mbma_recovery.rs`, so the committed numbers and the every-commit
 //! test run identical code.
+use mantra_types::math;
 
 #[path = "../tests/support/mbma.rs"]
 mod support;
@@ -203,7 +204,7 @@ fn order_statistic_evidence() -> Value {
         let subject = &population.subjects[0];
         let predictions =
             mantra_engine::simulate_subject(&plan, subject, &eta, Default::default()).unwrap();
-        (-mantra_engine::observation_nll_for_plan(&predictions, &plan).unwrap()).exp()
+        math::exp(-mantra_engine::observation_nll_for_plan(&predictions, &plan).unwrap())
     };
 
     // 1. Normalization, by Simpson, at integer and non-integer ranks.
@@ -311,7 +312,7 @@ fn clt_grid_agreement() -> Value {
     let eta = vec![0.0; plan.eta_dimension()];
     let reference = truncated_record_population(40.0, 0.0, -1e6, 1.0);
     let pred = probe_prediction(&plan, &reference);
-    let jacobian = TRUE_SIGMA.ln();
+    let jacobian = math::ln(TRUE_SIGMA);
 
     let mut points = Vec::new();
     let (mut worst_nll, mut worst_moment) = (0.0_f64, 0.0_f64);

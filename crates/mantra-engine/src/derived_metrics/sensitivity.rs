@@ -24,6 +24,7 @@
 //! Ties, plateaus, tangential crossings, an extremum or crossing on a moved event, an extremum time
 //! that sits on an event or window edge, and a sampled extremum time are `NonDifferentiable` with a
 //! typed reason: a gradient is never a chosen branch of a tie and never a smoothed surrogate.
+use mantra_types::math;
 
 use crate::derived_metrics::primitives::{self, Detail, Extremum, Outcome, Sampler, Segment};
 use crate::derived_metrics::probe::AnalysisProbeSide;
@@ -701,7 +702,7 @@ pub(crate) fn sampled(
                             // catastrophically, and the log mean equals the arithmetic mean to
                             // `O(delta^2)`, so the trapezoid partials (each `dt / 2`) apply.
                             if log_down && y1 > y2 && y1 - y2 >= 1e-4 * y1 {
-                                let l = (y1 / y2).ln();
+                                let l = math::ln(y1 / y2);
                                 let d1 = dt * (l - (y1 - y2) / y1) / (l * l);
                                 let d2 = dt * ((y1 - y2) / y2 - l) / (l * l);
                                 d1 * g1 + d2 * g2

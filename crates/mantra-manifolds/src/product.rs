@@ -12,6 +12,7 @@ use crate::probability_simplex::ProbabilitySimplexPoint;
 use crate::{
     bounded_coordinate_jacobian, log_positive_coordinate_jacobian, symmetric_eigenvalues, SpdPoint,
 };
+use mantra_types::math;
 use mantra_types::{MantraError, Result};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -115,7 +116,7 @@ impl ProductPoint {
                                 "positive factor value {x} is non-positive"
                             )));
                         }
-                        all_coords.push(x.ln());
+                        all_coords.push(math::ln(x));
                     }
                 }
                 ProductPointFactor::Bounded(_) => {
@@ -172,7 +173,7 @@ impl ProductPoint {
                                 "positive factor value is non-positive".into(),
                             ));
                         }
-                        all_coords.push(x.ln());
+                        all_coords.push(math::ln(x));
                     }
                 }
                 (ProductPointFactor::Bounded(v), ManifoldFactor::Bounded { bounds }) => {
@@ -187,7 +188,7 @@ impl ProductPoint {
                                 "bounded value {val} outside ({l}, {u})"
                             )));
                         }
-                        all_coords.push(((val - l) / (u - val)).ln());
+                        all_coords.push(math::ln((val - l) / (u - val)));
                     }
                 }
                 (ProductPointFactor::OrderedSimplex(pt), ManifoldFactor::OrderedSimplex { .. }) => {
@@ -230,15 +231,15 @@ impl ProductPoint {
             let pt_factor = match mf_factor {
                 ManifoldFactor::Real { .. } => ProductPointFactor::Real(slice.to_vec()),
                 ManifoldFactor::LogPositive { .. } => {
-                    ProductPointFactor::LogPositive(slice.iter().map(|&c| c.exp()).collect())
+                    ProductPointFactor::LogPositive(slice.iter().map(|&c| math::exp(c)).collect())
                 }
                 ManifoldFactor::Bounded { bounds } => {
                     let mut vals = Vec::with_capacity(bounds.len());
                     for (&c, &(l, u)) in slice.iter().zip(bounds) {
                         let s = if c >= 0.0 {
-                            1.0 / (1.0 + (-c).exp())
+                            1.0 / (1.0 + math::exp(-c))
                         } else {
-                            let e = c.exp();
+                            let e = math::exp(c);
                             e / (1.0 + e)
                         };
                         let eps = f64::EPSILON * (u - l);

@@ -142,6 +142,7 @@ mod tests {
     use crate::occasions::{build_subject_schedule, OccasionInformativeness};
     use mantra_data::{DoseAdministration, EventKind, EventRecord};
     use mantra_model::{load_model_package, OccasionSharing, OccasionTrigger, PreBoundaryPolicy};
+    use mantra_types::math;
     use mantra_types::SubjectId;
     use std::collections::BTreeMap;
 
@@ -251,7 +252,7 @@ mod tests {
         row += 1;
         for i in 1..=observations {
             let time = i as f64 * 9.0 / observations as f64;
-            events.push(observation(time, row, 5.0 * (-0.2 * time).exp()));
+            events.push(observation(time, row, 5.0 * math::exp(-0.2 * time)));
             row += 1;
         }
         for occasion in 0..trailing_doses {

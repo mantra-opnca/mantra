@@ -385,6 +385,7 @@ mod tests {
         EventRecord, MissingnessDeclaration, SegmentedPopulation, SubjectEvents,
     };
     use mantra_model::load_model_package;
+    use mantra_types::math;
     use mantra_types::SubjectId;
     use serde_json::json;
 
@@ -425,12 +426,12 @@ mod tests {
         }
         fn normal(&mut self) -> f64 {
             let (u1, u2) = (self.uniform().max(1e-12), self.uniform());
-            (-2.0 * u1.ln()).sqrt() * (2.0 * std::f64::consts::PI * u2).cos()
+            (-2.0 * math::ln(u1)).sqrt() * math::cos(2.0 * std::f64::consts::PI * u2)
         }
     }
 
     fn one_compartment_bolus(cl: f64, v: f64, dose: f64, t: f64) -> f64 {
-        (dose / v) * (-(cl / v) * t).exp()
+        (dose / v) * math::exp(-(cl / v) * t)
     }
 
     /// Deliberately off in every block (fixed effect, omega, pi, and sigma_group) relative to
@@ -543,8 +544,8 @@ mod tests {
                 let eta_i = TRUE_OMEGA_VAR.sqrt() * rng.normal();
                 let kappa_occ_1 = TRUE_PI_VAR.sqrt() * rng.normal();
                 let kappa_occ_2 = TRUE_PI_VAR.sqrt() * rng.normal();
-                let cl_1 = TRUE_CL * (eta_i + kappa_occ_1 + kappa_g).exp();
-                let cl_2 = TRUE_CL * (eta_i + kappa_occ_2 + kappa_g).exp();
+                let cl_1 = TRUE_CL * math::exp(eta_i + kappa_occ_1 + kappa_g);
+                let cl_2 = TRUE_CL * math::exp(eta_i + kappa_occ_2 + kappa_g);
                 let dv = [
                     (one_compartment_bolus(cl_1, TRUE_V, 100.0, SAMPLE_TIMES[0])
                         + TRUE_SIGMA_ADD * rng.normal())

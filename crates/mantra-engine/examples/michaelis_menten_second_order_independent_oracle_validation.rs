@@ -25,6 +25,7 @@
 //! and commit the regenerated
 //! `validation/michaelis_menten/reports/one_compartment_michaelis_menten_multi_dose_second_order.json`
 //! whenever the underlying algorithms change enough to move the numbers.
+use mantra_types::math;
 
 use std::fs;
 
@@ -129,7 +130,7 @@ fn main() {
     )
     .expect("production prediction + Hessian");
 
-    let vmax_i = vmax * eta[0].exp();
+    let vmax_i = vmax * math::exp(eta[0]);
 
     let mut rows = Vec::new();
     let mut gradient_max_abs_error: f64 = 0.0;

@@ -29,6 +29,7 @@
 //!
 //! Writes `validation/iov/reports/composed_latent_treatment_evidence.json`;
 //! `validation/scripts/plot_iov_composed_latent_treatment.py` renders it.
+use mantra_types::math;
 
 use mantra_data::{DoseAdministration, EventKind, EventRecord, SubjectEvents};
 use mantra_engine::block_elimination::{
@@ -250,7 +251,7 @@ fn simulate_values(
     let mut index = 0.0;
     for event in &mut subject.events {
         if let EventKind::Observation { value } = &mut event.event {
-            *value = by_row[&event.source_row] * (1.0 + noise * (2.3 * index + phase).sin());
+            *value = by_row[&event.source_row] * (1.0 + noise * math::sin(2.3 * index + phase));
             index += 1.0;
         }
     }
@@ -260,7 +261,7 @@ fn simulate_values(
 fn true_latent(plan: &ExecutableModelPlan, group_count: usize) -> Vec<f64> {
     let r = plan.kappa_dimension();
     let mut latent = TRUE_ETA[..plan.eta_dimension()].to_vec();
-    latent.extend((0..group_count * r).map(|g| PI_KA * (1.7 * g as f64 + 0.4).sin()));
+    latent.extend((0..group_count * r).map(|g| PI_KA * math::sin(1.7 * g as f64 + 0.4)));
     latent
 }
 

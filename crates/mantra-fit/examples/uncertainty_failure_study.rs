@@ -18,6 +18,7 @@
 //!
 //! Writes `validation/uncertainty_failure/reports/study{_smoke}.json`.
 
+use mantra_types::math;
 #[path = "../../support/evidence_provenance.rs"]
 mod evidence_provenance;
 
@@ -409,8 +410,8 @@ fn bioavailability_null_curve(
             match name.as_str() {
                 "log_CL" | "log_V" => point[index] += step,
                 "logit_F" => {
-                    let f = 1.0 / (1.0 + (-base[index]).exp()) * step.exp();
-                    point[index] = (f / (1.0 - f)).ln();
+                    let f = 1.0 / (1.0 + math::exp(-base[index])) * math::exp(step);
+                    point[index] = math::ln(f / (1.0 - f));
                 }
                 _ => {}
             }

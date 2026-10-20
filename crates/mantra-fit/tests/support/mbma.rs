@@ -8,6 +8,7 @@
 //! reporting step, with its own RNG — so the data owe nothing to the likelihood being fitted.
 
 #![allow(dead_code)]
+use mantra_types::math;
 
 use mantra_data::{compile_event_document, CanonicalEventDocument, DeclaredValueType, EventRecord};
 use mantra_data::{
@@ -50,13 +51,13 @@ impl Rng {
 
     pub fn normal(&mut self) -> f64 {
         let (u1, u2) = (self.uniform(), self.uniform());
-        (-2.0 * u1.ln()).sqrt() * (2.0 * std::f64::consts::PI * u2).cos()
+        (-2.0 * math::ln(u1)).sqrt() * math::cos(2.0 * std::f64::consts::PI * u2)
     }
 }
 
 /// One subject's IV-bolus concentration at `time` under its own cleared volume.
 pub fn concentration(time: f64, cl: f64, v: f64, dose: f64) -> f64 {
-    dose / v * (-cl / v * time).exp()
+    dose / v * math::exp(-cl / v * time)
 }
 
 /// What a study reports about one timepoint's sample, having drawn and censored it.
@@ -208,7 +209,7 @@ pub fn cohort(shape: Shape, seed: u64) -> SegmentedPopulation {
     let mut records = Vec::new();
     for index in 0..SUBJECTS {
         let subject = format!("S{index:03}");
-        let cl = TRUE_CL * (0.3 * rng.normal()).exp();
+        let cl = TRUE_CL * math::exp(0.3 * rng.normal());
         let mut row = 0;
         records.push(dose(&subject, row, 100.0));
         for (slot, &time) in TIMES.iter().enumerate() {
@@ -407,7 +408,7 @@ pub fn median(mut values: Vec<f64>) -> f64 {
 // ---- independent oracles, for the committed evidence ----------------------------------------
 
 pub fn phi(x: f64) -> f64 {
-    (-0.5 * x * x).exp() / (2.0 * std::f64::consts::PI).sqrt()
+    math::exp(-0.5 * x * x) / (2.0 * std::f64::consts::PI).sqrt()
 }
 
 /// `Phi(x)` by composite-Simpson integration of `phi` over the small tail. An erf approximation is
@@ -464,7 +465,7 @@ pub fn truncated_moments(mu: f64, sigma: f64, c: f64) -> (f64, f64) {
 }
 
 pub fn ln_factorial(k: u64) -> f64 {
-    (1..=k).map(|i| (i as f64).ln()).sum()
+    (1..=k).map(|i| math::ln(i as f64)).sum()
 }
 
 /// The **discrete** density of the `r`-th order statistic of `n` i.i.d. `N(mu, sigma^2)` draws, from
@@ -473,7 +474,11 @@ pub fn discrete_order_statistic_density(x: f64, mu: f64, sigma: f64, n: u64, r: 
     let z = (x - mu) / sigma;
     let f = big_phi(z);
     let ln_c = ln_factorial(n) - ln_factorial(r - 1) - ln_factorial(n - r);
-    (ln_c + (r - 1) as f64 * f.ln() + (n - r) as f64 * (1.0 - f).ln() + (phi(z) / sigma).ln()).exp()
+    math::exp(
+        ln_c + (r - 1) as f64 * math::ln(f)
+            + (n - r) as f64 * math::ln(1.0 - f)
+            + math::ln(phi(z) / sigma),
+    )
 }
 
 /// A one-record population reporting a median alone, for probing the order-statistic density.

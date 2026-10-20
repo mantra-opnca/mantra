@@ -8,6 +8,7 @@
 use mantra_data::compile_event_document;
 use mantra_explore::*;
 use mantra_model::{load_model_package, RuntimePolicy};
+use mantra_types::math;
 use serde_json::json;
 
 const DOSE: f64 = 100.0;
@@ -67,17 +68,17 @@ fn trajectory(times: &[f64], definition: serde_json::Value, chart: &str) -> serd
 
 fn conc(t: f64) -> f64 {
     let k = CL / V;
-    DOSE * KA / (V * (KA - k)) * ((-k * t).exp() - (-KA * t).exp())
+    DOSE * KA / (V * (KA - k)) * (math::exp(-k * t) - math::exp(-KA * t))
 }
 
 /// `d C / d ln theta` for CL, V, Ka from the product rule, no differencing.
 fn dlog(t: f64) -> [f64; 3] {
     let k = CL / V;
     let (f, g) = (DOSE * KA / V, 1.0 / (KA - k));
-    let h = (-k * t).exp() - (-KA * t).exp();
+    let h = math::exp(-k * t) - math::exp(-KA * t);
     let c = f * g * h;
-    let dk = f * (g * g * h - g * t * (-k * t).exp());
-    let dka = DOSE / V * g * h + f * (-g * g * h + g * t * (-KA * t).exp());
+    let dk = f * (g * g * h - g * t * math::exp(-k * t));
+    let dka = DOSE / V * g * h + f * (-g * g * h + g * t * math::exp(-KA * t));
     [CL * dk / V, -c - k * dk, KA * dka]
 }
 
@@ -224,13 +225,13 @@ fn derived_metric_elasticities_match_closed_forms() {
     // the closed form with a different, tight step (the engine's metric is not involved).
     let tmax_of = |cl: f64, v: f64, ka: f64| {
         let k = cl / v;
-        (ka / k).ln() / (ka - k)
+        math::ln(ka / k) / (ka - k)
     };
     let h: f64 = 1e-6;
     let fd = [
-        (tmax_of(CL * h.exp(), V, KA) - tmax_of(CL * (-h).exp(), V, KA)) / (2.0 * h),
-        (tmax_of(CL, V * h.exp(), KA) - tmax_of(CL, V * (-h).exp(), KA)) / (2.0 * h),
-        (tmax_of(CL, V, KA * h.exp()) - tmax_of(CL, V, KA * (-h).exp())) / (2.0 * h),
+        (tmax_of(CL * math::exp(h), V, KA) - tmax_of(CL * math::exp(-h), V, KA)) / (2.0 * h),
+        (tmax_of(CL, V * math::exp(h), KA) - tmax_of(CL, V * math::exp(-h), KA)) / (2.0 * h),
+        (tmax_of(CL, V, KA * math::exp(h)) - tmax_of(CL, V, KA * math::exp(-h))) / (2.0 * h),
     ];
     let tmax = row("tmax", "time");
     let t0 = tmax_of(CL, V, KA);
@@ -373,8 +374,8 @@ fn occasion_effects_are_reported_per_coordinate_with_carry_over() {
     )
     .unwrap();
     assert_eq!(report.denominators.failed, 0);
-    let v = v0 * eta_v.exp();
-    let k = |g: usize| cl0 * kappa[g].exp() / v;
+    let v = v0 * math::exp(eta_v);
+    let k = |g: usize| cl0 * math::exp(kappa[g]) / v;
     let kappa_at = |row: &TrajectorySensitivityRow, g: usize| {
         row.latent_sensitivities
             .iter()
@@ -385,7 +386,7 @@ fn occasion_effects_are_reported_per_coordinate_with_carry_over() {
     };
     // t = 3, occasion 0: C = D/V exp(-k0 t).
     let first = &report.trajectory_rows[0];
-    let c3 = 100.0 / v * (-k(0) * 3.0).exp();
+    let c3 = 100.0 / v * math::exp(-k(0) * 3.0);
     assert_eq!(first.occasion_group, Some(0));
     let want = -k(0) * 3.0 * c3;
     assert!((first.sensitivities[0].unwrap() - want).abs() < 1e-7 * want.abs());
@@ -393,11 +394,11 @@ fn occasion_effects_are_reported_per_coordinate_with_carry_over() {
     assert_eq!(kappa_at(first, 1), 0.0);
     // t = 15, occasion 1: the dose at 12 adds to what is left of the first.
     let second = &report.trajectory_rows[1];
-    let carried = 100.0 * (-k(0) * 12.0).exp();
-    let decay = (-k(1) * 3.0).exp();
+    let carried = 100.0 * math::exp(-k(0) * 12.0);
+    let decay = math::exp(-k(1) * 3.0);
     let c15 = (carried + 100.0) * decay / v;
     assert!((second.value.unwrap() - c15).abs() < 1e-9);
-    let d0 = -100.0 * k(0) * 12.0 * (-k(0) * 12.0).exp() * decay / v;
+    let d0 = -100.0 * k(0) * 12.0 * math::exp(-k(0) * 12.0) * decay / v;
     let d1 = -(carried + 100.0) * k(1) * 3.0 * decay / v;
     assert!(
         (kappa_at(second, 0) - d0).abs() < 1e-7 * d0.abs(),

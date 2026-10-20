@@ -1446,6 +1446,7 @@ pub(crate) mod tests {
     use super::*;
     use mantra_model::cholesky;
     use mantra_reference::optimizers::reference_steihaug_toint_tcg;
+    use mantra_types::math;
 
     /// Same `two_compartment_iv_bolus` fixture `mantra-information`'s own
     /// `laplace_hessian_vector.rs` tests use, loaded independently here so this test exercises
@@ -2342,9 +2343,9 @@ pub(crate) mod tests {
             } else {
                 MIXTURE_TRUTH_CL_FAST
             };
-            let cl_i = cl_typical * eta_cl.exp();
-            let v_i = MIXTURE_TRUTH_V * eta_v.exp();
-            let ka_i = MIXTURE_TRUTH_KA * eta_ka.exp();
+            let cl_i = cl_typical * math::exp(*eta_cl);
+            let v_i = MIXTURE_TRUTH_V * math::exp(*eta_v);
+            let ka_i = MIXTURE_TRUTH_KA * math::exp(*eta_ka);
             let k = cl_i / v_i;
             records.push(mantra_data::EventRecord {
                 endpoint: None,
@@ -2356,8 +2357,8 @@ pub(crate) mod tests {
             });
             source_row += 1;
             for (time_index, time) in times.iter().enumerate() {
-                let prediction =
-                    (dose * ka_i) / (v_i * (ka_i - k)) * ((-k * time).exp() - (-ka_i * time).exp());
+                let prediction = (dose * ka_i) / (v_i * (ka_i - k))
+                    * (math::exp(-k * time) - math::exp(-ka_i * time));
                 let noise =
                     noise_units[(subject_index * times.len() + time_index) % noise_units.len()];
                 records.push(mantra_data::EventRecord {

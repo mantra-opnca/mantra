@@ -14,6 +14,7 @@
     clippy::needless_range_loop,
     clippy::excessive_precision
 )]
+use mantra_types::math;
 
 use std::f64::consts::PI;
 
@@ -40,7 +41,7 @@ pub fn independent_lgamma(x: f64) -> f64 {
         sum += c / (z + i as f64);
     }
     let t = z + 7.5;
-    0.5 * (2.0 * PI).ln() + (z + 0.5) * t.ln() - t + sum.ln()
+    0.5 * math::ln(2.0 * PI) + (z + 0.5) * math::ln(t) - t + math::ln(sum)
 }
 
 /// Recursive adaptive Simpson quadrature over $[a, b]$.
@@ -255,8 +256,8 @@ pub fn transit_absorption_quadrature(
     let f_bio = bioavailability.unwrap_or(1.0);
     let modes = mammillary_central_spectral_decomposition(cl, v1, peripherals);
     let ln_gamma_n = independent_lgamma(n);
-    let log_prefactor = n * ktr.ln() - ln_gamma_n;
-    let prefactor = log_prefactor.exp();
+    let log_prefactor = n * math::ln(ktr) - ln_gamma_n;
+    let prefactor = math::exp(log_prefactor);
 
     let mut central_amount = 0.0;
     for (c_j, mu_j) in modes {
@@ -265,7 +266,7 @@ pub fn transit_absorption_quadrature(
             if tau <= 0.0 {
                 0.0
             } else {
-                tau.powf(n - 1.0) * (-delta * tau).exp()
+                math::powf(tau, n - 1.0) * math::exp(-delta * tau)
             }
         };
         let b = if delta > 0.0 {
@@ -274,7 +275,7 @@ pub fn transit_absorption_quadrature(
             t
         };
         let integral = adaptive_simpson(&integrand, 0.0, b, 1e-14, 50);
-        let mode_val = c_j * (-mu_j * t).exp() * integral;
+        let mode_val = c_j * math::exp(-mu_j * t) * integral;
         central_amount += mode_val;
     }
 

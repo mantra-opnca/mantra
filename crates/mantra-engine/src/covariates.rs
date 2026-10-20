@@ -60,6 +60,7 @@
 //!   re-evaluate per solver segment (a likelihood expression reached through an individual
 //!   parameter, a `dose_values` source, an `initial_state` source, or — for a series-backed
 //!   categorical covariate reached through an individual parameter specifically — `generic_ode`).
+use mantra_types::math;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -519,9 +520,9 @@ strictly positive; `smooth` imputation's `log` curve requires every declared poi
                 //
                 // Positivity of every declared point is enforced at construction
                 // (`from_change_points`), so `v0 > 0` always holds here.
-                let log_ratio = ((v1 - v0) / v0).ln_1p();
+                let log_ratio = math::ln_1p((v1 - v0) / v0);
                 let exponent = frac * log_ratio;
-                v0 + v0 * exponent.exp_m1()
+                v0 + v0 * math::exp_m1(exponent)
             }
         }
     }
@@ -1861,7 +1862,7 @@ mod tests {
             "test's own premise: v1 must be distinguishable from v0"
         );
         assert_eq!(
-            v1.ln() - v0.ln(),
+            math::ln(v1) - math::ln(v0),
             0.0,
             "test's own premise: naive log subtraction must vanish at this separation"
         );

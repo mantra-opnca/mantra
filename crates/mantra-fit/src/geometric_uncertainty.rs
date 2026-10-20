@@ -2,6 +2,7 @@
 //!
 //! This module is public only so the checked-in validation executable can exercise it. It is not
 //! part of MANTRA's supported API surface and deliberately does not alter the simulation report.
+use mantra_types::math;
 
 use mantra_data::SegmentedPopulation;
 use mantra_engine::{diagnostics::standard_normal_quantile, evaluate_population, KeyedRng};
@@ -158,9 +159,9 @@ impl BoxCoxTransform {
             ));
         }
         if lambda.abs() < 1e-5 {
-            Ok(shifted.ln())
+            Ok(math::ln(shifted))
         } else {
-            Ok((shifted.powf(lambda) - 1.0) / lambda)
+            Ok((math::powf(shifted, lambda) - 1.0) / lambda)
         }
     }
 
@@ -169,7 +170,7 @@ impl BoxCoxTransform {
             return Ok(value);
         };
         let shifted = if lambda.abs() < 1e-5 {
-            value.exp()
+            math::exp(value)
         } else {
             let base = lambda * value + 1.0;
             if !base.is_finite() || base <= 0.0 {
@@ -177,7 +178,7 @@ impl BoxCoxTransform {
                     "Box-Cox inverse is outside its real-valued support".into(),
                 ));
             }
-            base.powf(1.0 / lambda)
+            math::powf(base, 1.0 / lambda)
         };
         let result = shifted - self.shift;
         if !result.is_finite() {
@@ -198,7 +199,7 @@ impl BoxCoxTransform {
                 "Box-Cox derivative requires a positive shifted input".into(),
             ));
         }
-        Ok((lambda - 1.0) * shifted.ln())
+        Ok((lambda - 1.0) * math::ln(shifted))
     }
 }
 
@@ -1334,7 +1335,7 @@ impl<'a> PopulationMetricField<'a> {
             coordinates: coordinates.to_vec(),
             natural_values,
             natural_jacobian: jacobian,
-            log_abs_natural_jacobian_determinant: determinant.abs().ln(),
+            log_abs_natural_jacobian_determinant: math::ln(determinant.abs()),
         })
     }
 
@@ -1396,7 +1397,7 @@ impl<'a> PopulationMetricField<'a> {
                             id.0
                         )));
                     }
-                    value.ln()
+                    math::ln(*value)
                 }
                 _ => parameter.domain.to_coordinate(*value)?,
             });

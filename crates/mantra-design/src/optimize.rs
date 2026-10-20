@@ -24,6 +24,7 @@ use mantra_fit::rtr_core::{
     RtrCoreReason,
 };
 use mantra_manifolds::{ManifoldFactor, ProductManifold, ProductPoint};
+use mantra_types::math;
 use mantra_types::{MantraError, Result};
 
 fn unsupported(message: impl Into<String>) -> MantraError {
@@ -221,7 +222,7 @@ impl Context<'_> {
         match bound {
             Some((l, u)) => {
                 let s = ((x - l) / (u - l)).clamp(1e-9, 1.0 - 1e-9);
-                (s / (1.0 - s)).ln()
+                math::ln(s / (1.0 - s))
             }
             None => x,
         }

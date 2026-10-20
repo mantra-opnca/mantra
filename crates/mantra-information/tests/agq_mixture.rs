@@ -33,6 +33,7 @@ use mantra_model::{
     MarginalApproximation, RuntimePolicy,
 };
 use mantra_reference::agq::{reference_agq_nll, Variant};
+use mantra_types::math;
 use mantra_types::{SemanticId, SubjectId};
 use serde_json::{json, Value};
 
@@ -288,11 +289,11 @@ fn reference_total(
                         reference_agq_nll(&q, &vec![0.0; plan.eta_dimension()], nodes, variant)
                             .expect("reference mode search converges")
                             .nll;
-                    weight.ln() - nll
+                    math::ln(*weight) - nll
                 })
                 .collect();
             let max = terms.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
-            -(max + terms.iter().map(|t| (t - max).exp()).sum::<f64>().ln())
+            -(max + math::ln(terms.iter().map(|t| math::exp(t - max)).sum::<f64>()))
         })
         .sum()
 }

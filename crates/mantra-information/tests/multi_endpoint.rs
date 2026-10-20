@@ -23,6 +23,7 @@ use mantra_information::{
 use mantra_model::{
     load_model_package, ExecutableModelPlan, GenericOdeSolverPolicy, RuntimePolicy,
 };
+use mantra_types::math;
 use mantra_types::{SemanticId, SubjectId};
 use serde_json::{json, Value};
 
@@ -219,19 +220,19 @@ fn solver() -> GenericOdeSolverPolicy {
 }
 
 fn parent_amount(t: f64) -> f64 {
-    DOSE * (-(K12 + KE) * t).exp()
+    DOSE * math::exp(-(K12 + KE) * t)
 }
 
 /// `M(t) = D K12 / (a - KM) (e^{-KM t} - e^{-a t})`, `a = K12 + KE`, at `eta = 0`.
 fn metabolite_amount(k12: f64, ke: f64, km: f64, t: f64) -> f64 {
     let a = k12 + ke;
-    DOSE * k12 / (a - km) * ((-km * t).exp() - (-a * t).exp())
+    DOSE * k12 / (a - km) * (math::exp(-km * t) - math::exp(-a * t))
 }
 
 /// Central difference of `f` in `log x`, an independent oracle for a sensitivity.
 fn dlog(f: impl Fn(f64) -> f64, x: f64) -> f64 {
     let h: f64 = 1e-5;
-    (f(x * h.exp()) - f(x * (-h).exp())) / (2.0 * h)
+    (f(x * math::exp(h)) - f(x * math::exp(-h))) / (2.0 * h)
 }
 
 /// Per-included-record fixed-effect sensitivities `[dK12, dKE, dKM]` (log chart) and the error

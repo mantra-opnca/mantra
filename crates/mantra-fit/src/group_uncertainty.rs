@@ -376,6 +376,7 @@ mod tests {
         PredictionSource, RandomEffectBlock, RandomEffectLevel, ScientificModel, SemanticId,
         StructuralComponent, Unit,
     };
+    use mantra_types::math;
     use mantra_types::SubjectId;
     use serde_json::json;
 
@@ -419,12 +420,12 @@ mod tests {
         }
         fn normal(&mut self) -> f64 {
             let (u1, u2) = (self.uniform().max(1e-12), self.uniform());
-            (-2.0 * u1.ln()).sqrt() * (2.0 * std::f64::consts::PI * u2).cos()
+            (-2.0 * math::ln(u1)).sqrt() * math::cos(2.0 * std::f64::consts::PI * u2)
         }
     }
 
     fn one_compartment_bolus(cl: f64, v: f64, dose: f64, t: f64) -> f64 {
-        (dose / v) * (-(cl / v) * t).exp()
+        (dose / v) * math::exp(-(cl / v) * t)
     }
 
     fn group_model(
@@ -599,7 +600,7 @@ mod tests {
             let kappa_g = TRUE_SIGMA_GROUP_VAR.sqrt() * rng.normal();
             for member in 0..SUBJECTS_PER_GROUP {
                 let eta_i = TRUE_OMEGA_VAR.sqrt() * rng.normal();
-                let cl_i = TRUE_CL * (eta_i + kappa_g).exp();
+                let cl_i = TRUE_CL * math::exp(eta_i + kappa_g);
                 let observations: Vec<f64> = SAMPLE_TIMES
                     .iter()
                     .map(|&t| {

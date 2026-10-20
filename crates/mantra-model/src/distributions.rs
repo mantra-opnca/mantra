@@ -17,6 +17,7 @@
 use crate::{
     ExpectedInformationSupport, Expression, ParameterDomain, ParameterRole, SelectComparison,
 };
+use mantra_types::math;
 use mantra_types::{MantraError, Result, SemanticId};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -675,7 +676,7 @@ fn lloq() -> E {
 }
 
 fn ln_2pi() -> f64 {
-    (2.0 * std::f64::consts::PI).ln()
+    math::ln(2.0 * std::f64::consts::PI)
 }
 
 /// `ln(-1)` when `lhs cmp rhs` fails and `ln(1) = 0` otherwise: a data-only support condition that
@@ -2104,11 +2105,13 @@ mod censoring_tests {
 
         // P(Y < 1) = 1 - theta = 0.7.
         assert!(
-            (eval(&left, CensoringLimits::new(Some(1.0), None)) - (-0.7_f64.ln())).abs() < 1e-12
+            (eval(&left, CensoringLimits::new(Some(1.0), None)) - (-math::ln(0.7_f64))).abs()
+                < 1e-12
         );
         // P(Y > 0) = theta = 0.3.
         assert!(
-            (eval(&right, CensoringLimits::new(None, Some(0.0))) - (-0.3_f64.ln())).abs() < 1e-12
+            (eval(&right, CensoringLimits::new(None, Some(0.0))) - (-math::ln(0.3_f64))).abs()
+                < 1e-12
         );
         // A non-integer threshold is an explicit record error, not a silently interpolated value.
         assert!(eval_err(&left, CensoringLimits::new(Some(0.5), None)));
@@ -2125,13 +2128,14 @@ mod censoring_tests {
         // P(Y < 3) = 1 - (1-p)^3 = 1 - 0.75^3 = 0.578125.
         let expected_left = 1.0 - 0.75_f64.powi(3);
         assert!(
-            (eval(&left, CensoringLimits::new(Some(3.0), None)) - (-expected_left.ln())).abs()
+            (eval(&left, CensoringLimits::new(Some(3.0), None)) - (-math::ln(expected_left))).abs()
                 < 1e-12
         );
         // P(Y > 3) = (1-p)^4 = 0.75^4 = 0.31640625.
         let expected_right = 0.75_f64.powi(4);
         assert!(
-            (eval(&right, CensoringLimits::new(None, Some(3.0))) - (-expected_right.ln())).abs()
+            (eval(&right, CensoringLimits::new(None, Some(3.0))) - (-math::ln(expected_right)))
+                .abs()
                 < 1e-12
         );
         assert!(eval_err(&left, CensoringLimits::new(Some(2.5), None)));
@@ -2156,16 +2160,19 @@ mod censoring_tests {
 
         // Uniform over {1, ..., 10}: P(Y < 4) = (4-1)/10 = 0.3.
         assert!(
-            (eval(&left, CensoringLimits::new(Some(4.0), None)) - (-0.3_f64.ln())).abs() < 1e-12
+            (eval(&left, CensoringLimits::new(Some(4.0), None)) - (-math::ln(0.3_f64))).abs()
+                < 1e-12
         );
         // P(Y > 7) = (10-7)/10 = 0.3.
         assert!(
-            (eval(&right, CensoringLimits::new(None, Some(7.0))) - (-0.3_f64.ln())).abs() < 1e-12
+            (eval(&right, CensoringLimits::new(None, Some(7.0))) - (-math::ln(0.3_f64))).abs()
+                < 1e-12
         );
         // P(4 < Y < 8)... i.e. interval contribution for lloq=4, uloq=8: P(4<=Y<8) here reads as
         // -[ln F(8) + ln(1 - F(4)/F(8))] = -ln(F(8) - F(4)) = -ln(0.7 - 0.3) = -ln(0.4).
         assert!(
-            (eval(&interval, CensoringLimits::new(Some(4.0), Some(8.0))) - (-0.4_f64.ln())).abs()
+            (eval(&interval, CensoringLimits::new(Some(4.0), Some(8.0))) - (-math::ln(0.4_f64)))
+                .abs()
                 < 1e-9
         );
         assert!(eval_err(&left, CensoringLimits::new(Some(3.5), None)));
@@ -2192,13 +2199,13 @@ mod censoring_tests {
         // scipy.stats.gamma(2.5, scale=1/1.5): cdf(3) = 0.8909358420502275, sf(3) = 0.10906415794977249.
         assert!(
             (eval(&left, CensoringLimits::new(Some(3.0), None))
-                - (-0.890_935_842_050_227_5_f64.ln()))
+                - (-math::ln(0.890_935_842_050_227_5_f64)))
             .abs()
                 < 1e-10
         );
         assert!(
             (eval(&right, CensoringLimits::new(None, Some(3.0)))
-                - (-0.109_064_157_949_772_49_f64.ln()))
+                - (-math::ln(0.109_064_157_949_772_49_f64)))
             .abs()
                 < 1e-10
         );
@@ -2218,7 +2225,7 @@ mod censoring_tests {
         // scipy.stats.gamma(2.5, scale=1/(2.5/4.0)).cdf(5) = 0.7173527034059329.
         assert!(
             (eval(&left, CensoringLimits::new(Some(5.0), None))
-                - (-0.717_352_703_405_932_9_f64.ln()))
+                - (-math::ln(0.717_352_703_405_932_9_f64)))
             .abs()
                 < 1e-10
         );
@@ -2242,13 +2249,13 @@ mod censoring_tests {
         // scipy.stats.invgamma(3.0, scale=2.0): cdf(1.5) = 0.8493685561506752, sf(1.5) = 0.15063144384932478.
         assert!(
             (eval(&left, CensoringLimits::new(Some(1.5), None))
-                - (-0.849_368_556_150_675_2_f64.ln()))
+                - (-math::ln(0.849_368_556_150_675_2_f64)))
             .abs()
                 < 1e-10
         );
         assert!(
             (eval(&right, CensoringLimits::new(None, Some(1.5)))
-                - (-0.150_631_443_849_324_78_f64.ln()))
+                - (-math::ln(0.150_631_443_849_324_78_f64)))
             .abs()
                 < 1e-9
         );
@@ -2264,13 +2271,13 @@ mod censoring_tests {
         // scipy.stats.chi2(5): cdf(3) = 0.3000141641213724, sf(3) = 0.6999858358786276.
         assert!(
             (eval(&left, CensoringLimits::new(Some(3.0), None))
-                - (-0.300_014_164_121_372_4_f64.ln()))
+                - (-math::ln(0.300_014_164_121_372_4_f64)))
             .abs()
                 < 1e-9
         );
         assert!(
             (eval(&right, CensoringLimits::new(None, Some(3.0)))
-                - (-0.699_985_835_878_627_6_f64.ln()))
+                - (-math::ln(0.699_985_835_878_627_6_f64)))
             .abs()
                 < 1e-9
         );
@@ -2296,7 +2303,7 @@ mod censoring_tests {
             &fisher_weight,
             &BTreeMap::new(),
             &BTreeMap::new(),
-            nu.ln(), // prediction = ln(nu) under the log link
+            math::ln(nu), // prediction = ln(nu) under the log link
             None,
             CensoringLimits::NONE,
         )
@@ -2316,13 +2323,13 @@ mod censoring_tests {
         // scipy.stats.poisson(4): P(Y<3) = cdf(2) = 0.2381033055535443, P(Y>3) = sf(3) = 0.566529879633291.
         assert!(
             (eval(&left, CensoringLimits::new(Some(3.0), None))
-                - (-0.238_103_305_553_544_3_f64.ln()))
+                - (-math::ln(0.238_103_305_553_544_3_f64)))
             .abs()
                 < 1e-10
         );
         assert!(
             (eval(&right, CensoringLimits::new(None, Some(3.0)))
-                - (-0.566_529_879_633_291_f64.ln()))
+                - (-math::ln(0.566_529_879_633_291_f64)))
             .abs()
                 < 1e-9
         );
@@ -2349,13 +2356,13 @@ mod censoring_tests {
         // scipy.stats.beta(2,5): cdf(0.3) = 0.5798250000000003, sf(0.3) = 0.4201749999999998.
         assert!(
             (eval(&left, CensoringLimits::new(Some(0.3), None))
-                - (-0.579_825_000_000_000_3_f64.ln()))
+                - (-math::ln(0.579_825_000_000_000_3_f64)))
             .abs()
                 < 1e-10
         );
         assert!(
             (eval(&right, CensoringLimits::new(None, Some(0.3)))
-                - (-0.420_174_999_999_999_8_f64.ln()))
+                - (-math::ln(0.420_174_999_999_999_8_f64)))
             .abs()
                 < 1e-10
         );
@@ -2387,7 +2394,7 @@ mod censoring_tests {
             &fisher_weight,
             &BTreeMap::new(),
             &BTreeMap::new(),
-            alpha.ln(),
+            math::ln(alpha),
             None,
             CensoringLimits::NONE,
         )
@@ -2409,7 +2416,7 @@ mod censoring_tests {
         // scipy.stats.beta(mu*kappa, (1-mu)*kappa).cdf(0.3) = 0.27034090199999994.
         assert!(
             (eval(&left, CensoringLimits::new(Some(0.3), None))
-                - (-0.270_340_901_999_999_94_f64.ln()))
+                - (-math::ln(0.270_340_901_999_999_94_f64)))
             .abs()
                 < 1e-10
         );
@@ -2434,7 +2441,7 @@ mod censoring_tests {
         let info_mu = 46.514_591_147_423_054;
         let jacobian = mu * (1.0 - mu);
         let expected = info_mu * jacobian * jacobian;
-        let prediction = (mu / (1.0 - mu)).ln(); // logit(mu)
+        let prediction = math::ln(mu / (1.0 - mu)); // logit(mu)
         let value = crate::evaluate_likelihood_expression(
             &fisher_weight,
             &BTreeMap::new(),
@@ -2463,13 +2470,13 @@ mod censoring_tests {
         // scipy.stats.t(5): at x=3.5 (t=1.25, above mu): cdf=0.8666918885237438, sf=0.13330811147625618.
         assert!(
             (eval(&left, CensoringLimits::new(Some(3.5), None))
-                - (-0.866_691_888_523_743_8_f64.ln()))
+                - (-math::ln(0.866_691_888_523_743_8_f64)))
             .abs()
                 < 1e-9
         );
         assert!(
             (eval(&right, CensoringLimits::new(None, Some(3.5)))
-                - (-0.133_308_111_476_256_18_f64.ln()))
+                - (-math::ln(0.133_308_111_476_256_18_f64)))
             .abs()
                 < 1e-9
         );
@@ -2479,13 +2486,13 @@ mod censoring_tests {
         // this CDF uses has no such restriction.
         assert!(
             (eval(&left, CensoringLimits::new(Some(-2.0), None))
-                - (-0.096_951_840_121_236_57_f64.ln()))
+                - (-math::ln(0.096_951_840_121_236_57_f64)))
             .abs()
                 < 1e-9
         );
         assert!(
             (eval(&right, CensoringLimits::new(None, Some(-2.0)))
-                - (-0.903_048_159_878_763_4_f64.ln()))
+                - (-math::ln(0.903_048_159_878_763_4_f64)))
             .abs()
                 < 1e-9
         );
@@ -2506,13 +2513,13 @@ mod censoring_tests {
         // scipy.stats.binom(10, 0.3): P(Y<4) = cdf(3) = 0.6496107184000002, P(Y>6) = sf(6) = 0.010592078399999996.
         assert!(
             (eval(&left, CensoringLimits::new(Some(4.0), None))
-                - (-0.649_610_718_400_000_2_f64.ln()))
+                - (-math::ln(0.649_610_718_400_000_2_f64)))
             .abs()
                 < 1e-9
         );
         assert!(
             (eval(&right, CensoringLimits::new(None, Some(6.0)))
-                - (-0.010_592_078_399_999_996_f64.ln()))
+                - (-math::ln(0.010_592_078_399_999_996_f64)))
             .abs()
                 < 1e-8
         );
@@ -2530,13 +2537,14 @@ mod censoring_tests {
         let right = built.right_censored_nll.unwrap();
         // scipy.stats.nbinom(phi, phi/(phi+mu)): P(Y<2) = cdf(1) = 0.28940322484679, P(Y>5) = sf(5) = 0.13467680844490562.
         assert!(
-            (eval(&left, CensoringLimits::new(Some(2.0), None)) - (-0.289_403_224_846_79_f64.ln()))
-                .abs()
+            (eval(&left, CensoringLimits::new(Some(2.0), None))
+                - (-math::ln(0.289_403_224_846_79_f64)))
+            .abs()
                 < 1e-9
         );
         assert!(
             (eval(&right, CensoringLimits::new(None, Some(5.0)))
-                - (-0.134_676_808_444_905_62_f64.ln()))
+                - (-math::ln(0.134_676_808_444_905_62_f64)))
             .abs()
                 < 1e-8
         );

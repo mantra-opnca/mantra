@@ -19,6 +19,7 @@
 //! truncated Hessian has no Cholesky factor where either block search ends, and the recorded
 //! results carried a Laplace term read from a matrix shifted by over a hundred; they now record
 //! the refusal (`the_misfit_block_searches_have_no_laplace_term`). The other six are unchanged.
+use mantra_types::math;
 
 #[path = "../../support/evidence_platform.rs"]
 mod evidence_platform;
@@ -298,7 +299,7 @@ fn occasion_scenarios(out: &mut BTreeMap<String, String>) {
         let groups = schedule.group_count();
         assert_eq!(groups, 3, "{name}: the subject must open three occasions");
         let latent: Vec<f64> = (0..model.eta_dimension() + model.kappa_dimension() * groups)
-            .map(|i| 0.12 * ((i as f64 * 1.7).sin()) + 0.05)
+            .map(|i| 0.12 * (math::sin(i as f64 * 1.7)) + 0.05)
             .collect();
         let mut put = |what: &str, value: String| {
             out.insert(format!("occasion/{name}/{what}"), value);
@@ -380,7 +381,7 @@ fn iov_scenarios(out: &mut BTreeMap<String, String>) {
         let model = plan_of(&iov_document(route));
         let subject = subject(administration, infusion);
         let eta: Vec<f64> = (0..model.eta_dimension())
-            .map(|i| 0.1 * ((i as f64 * 1.3).cos()) - 0.02)
+            .map(|i| 0.1 * (math::cos(i as f64 * 1.3)) - 0.02)
             .collect();
         let mut put = |what: &str, value: String| {
             out.insert(format!("iov_lumped/{name}/{what}"), value);

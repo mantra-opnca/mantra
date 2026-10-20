@@ -32,6 +32,7 @@
 //! [`UNCONVERGED_SEARCH`]).
 
 use crate::latent_elimination::BlockRegularization;
+use mantra_types::math;
 use mantra_types::{Diagnostic, Status};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -85,7 +86,7 @@ pub fn significant(value: f64) -> String {
     if !(1e-4..1e6).contains(&magnitude) {
         return format!("{value:.2e}");
     }
-    let decimals = (2 - magnitude.log10().floor() as i32).max(0) as usize;
+    let decimals = (2 - math::log10(magnitude).floor() as i32).max(0) as usize;
     format!("{value:.decimals$}")
 }
 

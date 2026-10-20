@@ -4,6 +4,7 @@
 //! Evaluates coordinate mappings and derivatives via clean-room central finite differences
 //! without sharing any algebraic formulas with `mantra-manifolds`.
 
+use mantra_types::math;
 type Result<T> = std::result::Result<T, String>;
 
 /// Clean-room reconstruction of ordered sampling times from unconstrained coordinates
@@ -27,12 +28,12 @@ pub fn reference_ordered_simplex_times(
     let mut exp_vals = Vec::with_capacity(count + 1);
     let mut sum_exp = 0.0;
     for &c in coordinates {
-        let e = (c - max_c).exp();
+        let e = math::exp(c - max_c);
         exp_vals.push(e);
         sum_exp += e;
     }
     // reference baseline at 0.0
-    let e_ref = (-max_c).exp();
+    let e_ref = math::exp(-max_c);
     exp_vals.push(e_ref);
     sum_exp += e_ref;
 
@@ -151,11 +152,11 @@ pub fn reference_probability_simplex_probs(count: usize, coordinates: &[f64]) ->
     let mut exp_vals = Vec::with_capacity(count);
     let mut sum_exp = 0.0;
     for &c in coordinates {
-        let e = (c - max_c).exp();
+        let e = math::exp(c - max_c);
         exp_vals.push(e);
         sum_exp += e;
     }
-    let e_ref = (-max_c).exp();
+    let e_ref = math::exp(-max_c);
     exp_vals.push(e_ref);
     sum_exp += e_ref;
 

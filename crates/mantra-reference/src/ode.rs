@@ -11,6 +11,7 @@
 //! directly from a fixture's own known structure (see
 //! `crates/mantra-engine/examples/ode_independent_oracle_validation.rs`) — never derived from the
 //! model's own compiled `Expression` tree, which would defeat the independence this oracle is for.
+use mantra_types::math;
 
 use std::collections::BTreeMap;
 
@@ -70,7 +71,7 @@ pub fn expm(a: &Mat, t: f64) -> Mat {
         .flat_map(|row| row.iter())
         .fold(0.0_f64, |m, x| m.max(x.abs()))
         .max(1e-300);
-    let squarings = (norm / 0.25).log2().ceil().max(0.0) as u32;
+    let squarings = math::log2(norm / 0.25).ceil().max(0.0) as u32;
     let scale = 1.0 / 2f64.powi(squarings as i32);
     let scaled: Mat = at
         .iter()
@@ -384,7 +385,7 @@ mod tests {
         let t = 2.5_f64;
         let a: Mat = vec![vec![-k]];
         let m = expm(&a, t);
-        let expected = (-k * t).exp();
+        let expected = math::exp(-k * t);
         assert!((m[0][0] - expected).abs() < 1e-12);
     }
 
@@ -397,8 +398,8 @@ mod tests {
         let a: Mat = vec![vec![-k]];
         let da: Mat = vec![vec![-1.0]];
         let (y, sensitivity) = linear_ode_state_and_sensitivity(&a, &[da], &[dose], t);
-        let expected_y = dose * (-k * t).exp();
-        let expected_dy_dk = -t * dose * (-k * t).exp();
+        let expected_y = dose * math::exp(-k * t);
+        let expected_dy_dk = -t * dose * math::exp(-k * t);
         assert!((y[0] - expected_y).abs() / expected_y.abs() < 1e-10);
         assert!((sensitivity[0][0] - expected_dy_dk).abs() / expected_dy_dk.abs() < 1e-8);
     }
@@ -415,9 +416,9 @@ mod tests {
         let d2a: Mat = vec![vec![0.0]];
         let (y, first, second) =
             linear_ode_state_and_second_order_sensitivity(&a, &[da], &[vec![d2a]], &[dose], t);
-        let expected_y = dose * (-k * t).exp();
-        let expected_dy_dk = -t * dose * (-k * t).exp();
-        let expected_d2y_dk2 = t * t * dose * (-k * t).exp();
+        let expected_y = dose * math::exp(-k * t);
+        let expected_dy_dk = -t * dose * math::exp(-k * t);
+        let expected_d2y_dk2 = t * t * dose * math::exp(-k * t);
         assert!((y[0] - expected_y).abs() / expected_y.abs() < 1e-10);
         assert!((first[0][0] - expected_dy_dk).abs() / expected_dy_dk.abs() < 1e-8);
         assert!((second[0][0][0] - expected_d2y_dk2).abs() / expected_d2y_dk2.abs() < 1e-8);
@@ -459,7 +460,7 @@ mod tests {
         let blocks =
             linear_ode_state_and_higher_order_sensitivity(&a, 1, 4, &a_derivative, &[dose], t);
 
-        let expected = dose * (-k * t).exp();
+        let expected = dose * math::exp(-k * t);
         for order in 0..=4 {
             let idx = vec![0usize; order];
             let got = blocks[&idx][0];

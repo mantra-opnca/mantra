@@ -33,6 +33,7 @@
 //! Run with `cargo run --release -p mantra-engine --example ode_higher_order_independent_oracle_validation`
 //! and commit the regenerated `validation/ode/reports/two_compartment_iv_bolus_higher_order.json`
 //! whenever the underlying algorithms change enough to move the numbers.
+use mantra_types::math;
 
 use std::fs;
 
@@ -128,7 +129,7 @@ fn main() {
     let v2 = 40.0;
     let dose = 100.0;
     let eta: Vec<f64> = vec![0.15];
-    let cl_i = cl * eta[0].exp();
+    let cl_i = cl * math::exp(eta[0]);
     let values = [cl_i, v1, q, v2];
 
     let production = simulate_subject_with_joint_higher_order_sensitivities(

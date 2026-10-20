@@ -19,6 +19,7 @@
 //! narrower than chi-square passes it), so a reverse-direction statistic
 //! (`SirDofvDiagnostic::significantly_below_chi_square`) diagnoses the *proposal*: a proposal
 //! whose dOFV curve is significantly below chi-square is under-dispersed.
+use mantra_types::math;
 
 use crate::geometric_uncertainty::{
     apply_box_cox, box_cox_log_abs_jacobian, deterministic_resample_indices,
@@ -775,7 +776,7 @@ fn skewness(values: &[f64]) -> Option<f64> {
     let m2 = values.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / n as f64;
     let m3 = values.iter().map(|v| (v - mean).powi(3)).sum::<f64>() / n as f64;
     (m2 > 0.0)
-        .then(|| m3 / m2.powf(1.5))
+        .then(|| m3 / math::powf(m2, 1.5))
         .filter(|v| v.is_finite())
 }
 
@@ -943,7 +944,7 @@ fn dofv_diagnostic(
     });
     let mut qualification = d_ofv_qualification(values, dimension, policy, below, unconverged);
     if !values.is_empty() {
-        let allowance = (policy.alpha.recip().ln() / (2.0 * effective_n)).sqrt();
+        let allowance = (math::ln(policy.alpha.recip()) / (2.0 * effective_n)).sqrt();
         qualification.one_sided_dkw_allowance = Some(allowance);
         qualification.cdf_adequate = qualification
             .maximum_chi_square_cdf_excess_over_empirical

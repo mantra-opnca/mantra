@@ -37,6 +37,7 @@
 //! Run with `cargo run --release -p mantra-fit --example laplace_hessian_vector_uncertainty_boundary`.
 //! Commit the regenerated
 //! `validation/laplace_hessian_vector_spike/reports/laplace_hessian_vector_uncertainty_boundary.json`.
+use mantra_types::math;
 
 use std::fs;
 use std::time::Instant;
@@ -70,7 +71,7 @@ fn self_consistent_subject(model: &ExecutableModelPlan, dose: f64) -> SubjectEve
     let subject_id = SubjectId("s1".into());
     let q = model.eta_dimension();
     let eta: Vec<f64> = (0..q)
-        .map(|k| 0.6 * model.omega[k][k].sqrt() * ((k + 1) as f64).sin())
+        .map(|k| 0.6 * model.omega[k][k].sqrt() * math::sin((k + 1) as f64))
         .collect();
     let placeholder_records: Vec<EventRecord> = std::iter::once(EventRecord {
         endpoint: None,
@@ -114,7 +115,7 @@ fn self_consistent_subject(model: &ExecutableModelPlan, dose: f64) -> SubjectEve
             .zip(&predictions)
             .enumerate()
             .map(|(k, (&t, prediction))| {
-                let perturbation = 1.0 + 0.03 * ((k * 7 + 3) as f64).sin();
+                let perturbation = 1.0 + 0.03 * math::sin((k * 7 + 3) as f64);
                 EventRecord {
                     endpoint: None,
                     subject: subject_id.clone(),

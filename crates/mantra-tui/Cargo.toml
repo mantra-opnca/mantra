@@ -19,6 +19,7 @@ anyhow.workspace = true
 clap.workspace = true
 crossterm = { workspace = true, features = ["bracketed-paste"] }
 mantra-api = { path = "../mantra-api" }
+mantra-types = { path = "../mantra-types" }
 mantra-cli = { path = "../mantra-cli" }
 nucleo-matcher.workspace = true
 ratatui.workspace = true

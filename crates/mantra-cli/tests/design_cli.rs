@@ -2,6 +2,7 @@
 //! request is a separate artifact from the model (the model hash never moves), candidates are
 //! materialised into ordinary event scenarios, and every result below is checked against an
 //! independent closed-form one-compartment oral solution — not against the engine it exercises.
+use mantra_types::math;
 
 use serde_json::{json, Value};
 use std::fs;
@@ -81,25 +82,25 @@ fn run_json(label: &str, request: &Value) -> (Output, Option<Value>) {
 
 // Independent oracle: typical subject, one-compartment first-order absorption.
 fn parameters(wt: f64) -> (f64, f64, f64) {
-    (4.0 * (wt / 70.0).powf(0.75), 20.0 * wt / 70.0, 1.2)
+    (4.0 * math::powf(wt / 70.0, 0.75), 20.0 * wt / 70.0, 1.2)
 }
 
 fn auc(dose: f64, wt: f64, horizon: f64) -> f64 {
     let (cl, v, ka) = parameters(wt);
     let ke = cl / v;
     dose * ka / (v * (ka - ke))
-        * ((1.0 - (-ke * horizon).exp()) / ke - (1.0 - (-ka * horizon).exp()) / ka)
+        * ((1.0 - math::exp(-ke * horizon)) / ke - (1.0 - math::exp(-ka * horizon)) / ka)
 }
 
 fn conc(dose: f64, wt: f64, t: f64) -> f64 {
     let (cl, v, ka) = parameters(wt);
     let ke = cl / v;
-    dose * ka / (v * (ka - ke)) * ((-ke * t).exp() - (-ka * t).exp())
+    dose * ka / (v * (ka - ke)) * (math::exp(-ke * t) - math::exp(-ka * t))
 }
 
 fn log_rmse(dose: f64, wts: &[f64], target: f64) -> f64 {
     (wts.iter()
-        .map(|w| (auc(dose, *w, 12.0) / target).ln().powi(2))
+        .map(|w| math::ln(auc(dose, *w, 12.0) / target).powi(2))
         .sum::<f64>()
         / wts.len() as f64)
         .sqrt()
@@ -335,7 +336,7 @@ fn banded_costs(values: &[f64]) -> Vec<Vec<f64>> {
         .iter()
         .map(|d| {
             WTS.iter()
-                .map(|w| (auc(*d, *w, 12.0) / 12.0).ln().powi(2))
+                .map(|w| math::ln(auc(*d, *w, 12.0) / 12.0).powi(2))
                 .collect()
         })
         .collect()

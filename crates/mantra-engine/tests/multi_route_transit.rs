@@ -17,6 +17,7 @@ use mantra_engine::{
     simulate_subject_with_sensitivities,
 };
 use mantra_model::{load_model_package, ExecutableModelPlan, GenericOdeSolverPolicy};
+use mantra_types::math;
 use mantra_types::SubjectId;
 use serde_json::{json, Value};
 
@@ -163,7 +164,7 @@ fn disposition_oracle(name: &str) -> ExecutableModelPlan {
 }
 
 fn volume_at(eta: &[f64]) -> f64 {
-    20.0 * eta[1].exp()
+    20.0 * math::exp(eta[1])
 }
 
 const ONE: &str = "one_compartment_transit_multi_route.model.json";
@@ -171,7 +172,7 @@ const TWO: &str = "two_compartment_transit_savic_multi_route.model.json";
 
 fn eta_for(plan: &ExecutableModelPlan) -> Vec<f64> {
     (0..plan.eta_dimension())
-        .map(|i| 0.06 * (i as f64 + 1.1).sin())
+        .map(|i| 0.06 * math::sin(i as f64 + 1.1))
         .collect()
 }
 
@@ -234,7 +235,7 @@ fn a_peripheral_disposition_and_a_fitted_shape_agree_with_the_oracle_too() {
     let oracle = disposition_oracle(TWO);
     let eta = eta_for(&model);
     // V = 15 in this fixture.
-    let volume = 15.0 * eta[1].exp();
+    let volume = 15.0 * math::exp(eta[1]);
     let subject = design(&[
         dose(0.0, Iv),
         Dose {

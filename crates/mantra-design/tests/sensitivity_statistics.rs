@@ -9,6 +9,7 @@ use mantra_design::{
     decision_sensitivities, Assignment, DecisionRequest, DecisionSensitivityReport,
 };
 use mantra_model::{load_model_package, ExecutableModelPlan, RuntimePolicy};
+use mantra_types::math;
 use serde_json::{json, Value};
 
 const WTS: [f64; 12] = [
@@ -17,10 +18,10 @@ const WTS: [f64; 12] = [
 const DOSE: f64 = 20.0;
 
 fn unit_auc(wt: f64) -> f64 {
-    let (cl, v, ka) = (4.0 * (wt / 70.0).powf(0.75), 20.0 * wt / 70.0, 1.2);
+    let (cl, v, ka) = (4.0 * math::powf(wt / 70.0, 0.75), 20.0 * wt / 70.0, 1.2);
     let k = cl / v;
     let t = 12.0;
-    ka / (v * (ka - k)) * ((1.0 - (-k * t).exp()) / k - (1.0 - (-ka * t).exp()) / ka)
+    ka / (v * (ka - k)) * ((1.0 - math::exp(-k * t)) / k - (1.0 - math::exp(-ka * t)) / ka)
 }
 
 fn fixtures() -> (ExecutableModelPlan, CanonicalEventDocument, String) {
@@ -188,7 +189,7 @@ fn each_error_kind_and_reduction_differentiates_by_the_chain_rule() {
         r.iter().zip(&a).map(|(r, a)| r * a / target).sum::<f64>() / (n * rmse),
     );
     // Log ratio: l_i = ln(d A_i / T), dl/dd = 1 / d for every subject.
-    let l: Vec<f64> = values.iter().map(|v| (v / target).ln()).collect();
+    let l: Vec<f64> = values.iter().map(|v| math::ln(v / target)).collect();
     close(
         gradient(&request(
             bounded(),

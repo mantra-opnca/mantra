@@ -12,6 +12,7 @@
 //! grammar's `x > 0` requirement for `lgamma`/`digamma` is enforced by their `DualNumber` trait
 //! methods, not here.
 
+use mantra_types::math;
 /// `ln(Gamma(x))` via the Lanczos approximation (`g = 7`, 9-term coefficient series), valid for
 /// `x > 0`. No reflection formula for the negative real axis: the grammar restricts `lgamma`
 /// to `x > 0`, so it is never needed.
@@ -35,7 +36,7 @@ pub(crate) fn ln_gamma(x: f64) -> f64 {
         a += c / (xm1 + i as f64);
     }
     let t = xm1 + G + 0.5;
-    0.5 * (2.0 * std::f64::consts::PI).ln() + (xm1 + 0.5) * t.ln() - t + a.ln()
+    0.5 * math::ln(2.0 * std::f64::consts::PI) + (xm1 + 0.5) * math::ln(t) - t + math::ln(a)
 }
 
 /// The even-indexed Bernoulli numbers `B_2, B_4, ..., B_16`, used by the asymptotic series below.
@@ -77,7 +78,7 @@ pub(crate) fn polygamma(n: u32, x0: f64) -> f64 {
     }
 
     if n == 0 {
-        let mut series = x.ln() - 1.0 / (2.0 * x);
+        let mut series = math::ln(x) - 1.0 / (2.0 * x);
         for &(order, coefficient) in &BERNOULLI_EVEN {
             series -= coefficient / (order as f64 * x.powi(order as i32));
         }
@@ -138,13 +139,13 @@ pub(crate) const INCOMPLETE_GAMMA_TINY: f64 = 1e-300;
 /// `P(a,x)` by direct series summation, accurate for `x < a + 1`.
 fn gamma_series(a: f64, x: f64) -> f64 {
     let (sum, log_prefactor) = gamma_series_core(a, x);
-    sum * log_prefactor.exp()
+    sum * math::exp(log_prefactor)
 }
 
 /// `Q(a,x)` by the modified Lentz continued fraction, accurate for `x >= a + 1`.
 fn gamma_continued_fraction(a: f64, x: f64) -> f64 {
     let (h, log_prefactor) = gamma_continued_fraction_core(a, x);
-    log_prefactor.exp() * h
+    math::exp(log_prefactor) * h
 }
 
 /// `ln P(a, x)`, computed directly in log space (`ln(sum) + log_prefactor`, never forming the
@@ -160,11 +161,11 @@ pub(crate) fn ln_regularized_gamma_p(a: f64, x: f64) -> f64 {
     }
     if x < a + 1.0 {
         let (sum, log_prefactor) = gamma_series_core(a, x);
-        sum.ln() + log_prefactor
+        math::ln(sum) + log_prefactor
     } else {
         // P = 1 - Q; Q itself is not near zero in this branch (that is why the algorithm uses the
         // continued fraction here instead of the series), so `ln(1 - Q)` needs no special care.
-        (1.0 - gamma_continued_fraction(a, x)).ln()
+        math::ln(1.0 - gamma_continued_fraction(a, x))
     }
 }
 
@@ -174,10 +175,10 @@ pub(crate) fn ln_regularized_gamma_q(a: f64, x: f64) -> f64 {
         return 0.0;
     }
     if x < a + 1.0 {
-        (1.0 - gamma_series(a, x)).ln()
+        math::ln(1.0 - gamma_series(a, x))
     } else {
         let (h, log_prefactor) = gamma_continued_fraction_core(a, x);
-        h.ln() + log_prefactor
+        math::ln(h) + log_prefactor
     }
 }
 
@@ -197,7 +198,7 @@ fn gamma_series_core(a: f64, x: f64) -> (f64, f64) {
             break;
         }
     }
-    (sum, -x + a * x.ln() - gln)
+    (sum, -x + a * math::ln(x) - gln)
 }
 
 /// The continued-fraction core shared by `gamma_continued_fraction` (linear value) and
@@ -226,7 +227,7 @@ fn gamma_continued_fraction_core(a: f64, x: f64) -> (f64, f64) {
             break;
         }
     }
-    (h, -x + a * x.ln() - gln)
+    (h, -x + a * math::ln(x) - gln)
 }
 
 /// Shared with the `T: DualNumber` mirror (`incomplete_beta_ix_dual` in `lib.rs`); see
@@ -247,8 +248,9 @@ pub(crate) fn regularized_incomplete_beta(x: f64, a: f64, b: f64) -> f64 {
     if x >= 1.0 {
         return 1.0;
     }
-    let front =
-        (ln_gamma(a + b) - ln_gamma(a) - ln_gamma(b) + a * x.ln() + b * (1.0 - x).ln()).exp();
+    let front = math::exp(
+        ln_gamma(a + b) - ln_gamma(a) - ln_gamma(b) + a * math::ln(x) + b * math::ln(1.0 - x),
+    );
     if x < (a + 1.0) / (a + b + 2.0) {
         front * incomplete_beta_continued_fraction(a, b, x) / a
     } else {
@@ -269,10 +271,10 @@ pub(crate) fn ln_regularized_incomplete_beta(x: f64, a: f64, b: f64) -> f64 {
     }
     if x < (a + 1.0) / (a + b + 2.0) {
         let log_front =
-            ln_gamma(a + b) - ln_gamma(a) - ln_gamma(b) + a * x.ln() + b * (1.0 - x).ln();
-        log_front + incomplete_beta_continued_fraction(a, b, x).ln() - a.ln()
+            ln_gamma(a + b) - ln_gamma(a) - ln_gamma(b) + a * math::ln(x) + b * math::ln(1.0 - x);
+        log_front + math::ln(incomplete_beta_continued_fraction(a, b, x)) - math::ln(a)
     } else {
-        regularized_incomplete_beta(x, a, b).ln()
+        math::ln(regularized_incomplete_beta(x, a, b))
     }
 }
 
@@ -341,7 +343,7 @@ fn erf_series(x: f64) -> f64 {
             break;
         }
     }
-    2.0 / std::f64::consts::PI.sqrt() * (-x2).exp() * sum
+    2.0 / std::f64::consts::PI.sqrt() * math::exp(-x2) * sum
 }
 
 /// `exp(u^2) * erfc(u)` for `u >= 1` via the continued fraction
@@ -362,7 +364,7 @@ pub(crate) fn erf(x: f64) -> f64 {
     if a < 1.0 {
         erf_series(x)
     } else {
-        let erfc = (-a * a).exp() * erfcx_continued_fraction(a);
+        let erfc = math::exp(-a * a) * erfcx_continued_fraction(a);
         (1.0 - erfc).copysign(x)
     }
 }
@@ -371,7 +373,7 @@ pub(crate) fn erf(x: f64) -> f64 {
 /// forms `1 - erf` for `x >= 1`).
 pub(crate) fn erfc(x: f64) -> f64 {
     if x >= 1.0 {
-        (-x * x).exp() * erfcx_continued_fraction(x)
+        math::exp(-x * x) * erfcx_continued_fraction(x)
     } else if x <= -1.0 {
         2.0 - erfc(-x)
     } else {
@@ -385,11 +387,11 @@ pub(crate) fn erfc(x: f64) -> f64 {
 pub(crate) fn ln_ndtr(x: f64) -> f64 {
     let u = -x / std::f64::consts::SQRT_2;
     if u >= 1.0 {
-        -std::f64::consts::LN_2 - u * u + erfcx_continued_fraction(u).ln()
+        -std::f64::consts::LN_2 - u * u + math::ln(erfcx_continued_fraction(u))
     } else if u > -1.0 {
-        (0.5 * (1.0 - erf_series(u))).ln()
+        math::ln(0.5 * (1.0 - erf_series(u)))
     } else {
-        (-0.5 * erfc(-u)).ln_1p()
+        math::ln_1p(-0.5 * erfc(-u))
     }
 }
 
@@ -403,7 +405,7 @@ pub(crate) fn ln_ndtr_with_mills(x: f64) -> (f64, f64) {
     let lambda = if u >= 1.0 {
         (2.0 / std::f64::consts::PI).sqrt() / erfcx_continued_fraction(u)
     } else {
-        (-0.5 * x * x - 0.5 * (2.0 * std::f64::consts::PI).ln() - value).exp()
+        math::exp(-0.5 * x * x - 0.5 * math::ln(2.0 * std::f64::consts::PI) - value)
     };
     (value, lambda)
 }
@@ -424,13 +426,13 @@ mod tests {
 
     #[test]
     fn ln_gamma_matches_known_closed_forms() {
-        assert_close(ln_gamma(0.5), 0.5 * std::f64::consts::PI.ln(), 1e-12);
+        assert_close(ln_gamma(0.5), 0.5 * math::ln(std::f64::consts::PI), 1e-12);
         assert_close(ln_gamma(1.0), 0.0, 1e-12);
         assert_close(ln_gamma(2.0), 0.0, 1e-12);
-        assert_close(ln_gamma(5.0), 24.0_f64.ln(), 1e-12);
+        assert_close(ln_gamma(5.0), math::ln(24.0_f64), 1e-12);
         assert_close(
             ln_gamma(10.0),
-            (1..=9_u32).map(f64::from).product::<f64>().ln(),
+            math::ln((1..=9_u32).map(f64::from).product::<f64>()),
             1e-10,
         );
     }
@@ -440,7 +442,7 @@ mod tests {
         assert_close(polygamma(0, 1.0), -EULER_MASCHERONI, 1e-12);
         assert_close(
             polygamma(0, 0.5),
-            -EULER_MASCHERONI - 2.0 * 2.0_f64.ln(),
+            -EULER_MASCHERONI - 2.0 * math::ln(2.0_f64),
             1e-12,
         );
     }
@@ -468,7 +470,7 @@ mod tests {
     fn regularized_gamma_p_matches_known_closed_forms() {
         // P(1, x) = 1 - e^-x (the exponential CDF).
         for &x in &[0.1, 0.5, 1.0, 2.0, 5.0, 20.0] {
-            assert_relative(regularized_gamma_p(1.0, x), 1.0 - (-x).exp(), 1e-13);
+            assert_relative(regularized_gamma_p(1.0, x), 1.0 - math::exp(-x), 1e-13);
         }
         // P(a, 0) = 0, Q(a, 0) = 1, for any a > 0.
         assert_close(regularized_gamma_p(3.0, 0.0), 0.0, 1e-300);
@@ -522,12 +524,12 @@ mod tests {
         for &(a, x) in &[(2.5, 3.0), (0.4, 0.3), (10.0, 12.0), (0.5, 20.0)] {
             assert_close(
                 ln_regularized_gamma_p(a, x),
-                regularized_gamma_p(a, x).ln(),
+                math::ln(regularized_gamma_p(a, x)),
                 1e-9,
             );
             assert_close(
                 ln_regularized_gamma_q(a, x),
-                regularized_gamma_q(a, x).ln(),
+                math::ln(regularized_gamma_q(a, x)),
                 1e-9,
             );
         }
@@ -552,7 +554,7 @@ mod tests {
         for &(x, a, b) in &[(0.3, 2.0, 5.0), (0.7, 1.5, 0.5), (0.5, 10.0, 10.0)] {
             assert_close(
                 ln_regularized_incomplete_beta(x, a, b),
-                regularized_incomplete_beta(x, a, b).ln(),
+                math::ln(regularized_incomplete_beta(x, a, b)),
                 1e-9,
             );
         }

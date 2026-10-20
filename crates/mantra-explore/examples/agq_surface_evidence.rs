@@ -22,6 +22,7 @@ use mantra_model::{
     load_model_package, ExecutableModelPlan, GenericOdeSolverPolicy, RuntimePolicy,
 };
 use mantra_reference::variability::reference_simpson_normal_expectation_on_interval;
+use mantra_types::math;
 use mantra_types::{SemanticId, SubjectId};
 use serde_json::{json, Value};
 
@@ -130,12 +131,12 @@ fn neg_log_marginal(g: &dyn Fn(f64) -> f64, intervals: usize) -> f64 {
         .map(|i| g(lo + (hi - lo) * i as f64 / 400.0))
         .fold(f64::INFINITY, f64::min);
     let integral = reference_simpson_normal_expectation_on_interval(
-        |z| (-(g(z) - minimum)).exp(),
+        |z| math::exp(-(g(z) - minimum)),
         lo,
         hi,
         intervals,
     );
-    minimum - integral.ln()
+    minimum - math::ln(integral)
 }
 
 /// The true total negative log marginal at `log_KE = c` (other coordinates at the anchor).

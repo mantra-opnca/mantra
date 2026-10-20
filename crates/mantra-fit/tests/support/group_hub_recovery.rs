@@ -42,6 +42,7 @@
 //! module-only-partially-used-per-binary shape `tests/support/nested_group_hub.rs` already has.
 
 #![allow(dead_code)]
+use mantra_types::math;
 
 use std::path::{Path, PathBuf};
 
@@ -225,7 +226,7 @@ pub const INDIVIDUAL_TRUE_GROUP_VARIANCE: f64 = 0.09;
 const INDIVIDUAL_SAMPLE_TIMES: [f64; 3] = [0.5, 1.0, 4.0];
 
 fn individual_one_compartment_bolus(cl: f64, v: f64, dose: f64, t: f64) -> f64 {
-    (dose / v) * (-(cl / v) * t).exp()
+    (dose / v) * math::exp(-(cl / v) * t)
 }
 
 fn individual_model(
@@ -438,7 +439,7 @@ pub fn individual_cohort(
         let kappa_g = INDIVIDUAL_TRUE_GROUP_VARIANCE.sqrt() * rng.normal();
         for member in 0..subjects_per_group {
             let eta_i = INDIVIDUAL_TRUE_OMEGA_VARIANCE.sqrt() * rng.normal();
-            let cl_i = INDIVIDUAL_TRUE_CL * (eta_i + kappa_g).exp();
+            let cl_i = INDIVIDUAL_TRUE_CL * math::exp(eta_i + kappa_g);
             let observations: Vec<f64> = INDIVIDUAL_SAMPLE_TIMES
                 .iter()
                 .map(|&t| {
@@ -584,7 +585,7 @@ impl Rng {
             (x >> 11) as f64 / (1_u64 << 53) as f64
         };
         let (u1, u2) = (next().max(1e-12), next());
-        (-2.0 * u1.ln()).sqrt() * (2.0 * std::f64::consts::PI * u2).cos()
+        (-2.0 * math::ln(u1)).sqrt() * math::cos(2.0 * std::f64::consts::PI * u2)
     }
 }
 

@@ -16,6 +16,7 @@ use mantra_model::{
     load_model_package, ExecutableModelPlan, GenericOdeSolverPolicy, GenericOdeTolerances,
     GradingPolicy, ModelPackage,
 };
+use mantra_types::math;
 use serde_json::{json, Value};
 
 fn tight() -> GenericOdeSolverPolicy {
@@ -168,7 +169,7 @@ fn the_output_reads_the_record_it_is_observed_at_at_every_order() {
     let concentrations = simulate_subject_predictions(&ode_plan, subject, &ETA, tight()).unwrap();
     let amounts = simulate_subject_predictions(&amount_plan, subject, &ETA, tight()).unwrap();
     let oracle = simulate_subject_predictions(&reference, subject, &ETA, tight()).unwrap();
-    let volume = 20.0 * ETA[1].exp();
+    let volume = 20.0 * math::exp(ETA[1]);
     for ((c, a), o) in concentrations.iter().zip(&amounts).zip(&oracle) {
         assert_eq!(c.time, o.time);
         close(c.prediction, o.prediction, 1e-8, "prediction");

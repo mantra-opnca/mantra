@@ -12,6 +12,7 @@ use mantra_engine::{
     simulate_subject_with_second_order_sensitivities, simulate_subject_with_sensitivities,
 };
 use mantra_model::{load_model_package, ExecutableModelPlan, GenericOdeSolverPolicy};
+use mantra_types::math;
 use mantra_types::SubjectId;
 use serde_json::{json, Value};
 
@@ -223,17 +224,17 @@ fn bioavailability_reads_the_pre_dose_amount_at_every_dose() {
     let plan = plan(&Spec::bioavailability());
     let k = CL / V;
     let mut amount = 100.0 * saturating_f(0.0, V, C50);
-    let at_1 = amount * (-k * 1.0_f64).exp();
-    amount *= (-k * 6.0_f64).exp();
+    let at_1 = amount * math::exp(-k * 1.0_f64);
+    amount *= math::exp(-k * 6.0_f64);
     let f2 = saturating_f(amount, V, C50);
     amount += 100.0 * f2;
-    let at_625 = amount * (-k * 0.25_f64).exp();
-    let at_675 = amount * (-k * 0.75_f64).exp();
-    amount *= (-k * 6.0_f64).exp();
+    let at_625 = amount * math::exp(-k * 0.25_f64);
+    let at_675 = amount * math::exp(-k * 0.75_f64);
+    amount *= math::exp(-k * 6.0_f64);
     let f3 = saturating_f(amount, V, C50);
     amount += 100.0 * f3;
-    let at_1225 = amount * (-k * 0.25_f64).exp();
-    let at_24 = amount * (-k * 12.0_f64).exp();
+    let at_1225 = amount * math::exp(-k * 0.25_f64);
+    let at_24 = amount * math::exp(-k * 12.0_f64);
     let expected = [at_1, at_625, at_675, at_1225, at_24].map(|a| a / V);
     let actual = predictions(&plan, &schedule(), &[0.0, 0.0]);
     assert_eq!(actual.len(), expected.len());
@@ -251,27 +252,27 @@ fn lag_is_evaluated_at_the_nominal_time_and_shifts_the_dose() {
     let k = CL / V;
     // Dose 1 nominal 0: pre-dose amount 0 -> lag = LAG0, applied at t = 0.5.
     let lag1 = LAG0;
-    let obs1 = 100.0 * (-k * (1.0 - lag1)).exp();
+    let obs1 = 100.0 * math::exp(-k * (1.0 - lag1));
     // Just before dose 2's nominal time (t=6).
-    let pre2 = 100.0 * (-k * (6.0 - lag1)).exp();
+    let pre2 = 100.0 * math::exp(-k * (6.0 - lag1));
     let lag2 = LAG0 + LAGC * pre2 / V;
     assert!(
         6.0 + lag2 > 6.75,
         "the shifted dose must land after both observations"
     );
-    let at_625 = pre2 * (-k * 0.25).exp();
-    let at_675 = pre2 * (-k * 0.75).exp();
+    let at_625 = pre2 * math::exp(-k * 0.25);
+    let at_675 = pre2 * math::exp(-k * 0.75);
     let applied2 = 6.0 + lag2;
-    let pre3_amount = pre2 * (-k * lag2).exp() + 100.0;
-    let pre3 = pre3_amount * (-k * (12.0 - applied2)).exp();
+    let pre3_amount = pre2 * math::exp(-k * lag2) + 100.0;
+    let pre3 = pre3_amount * math::exp(-k * (12.0 - applied2));
     let lag3 = LAG0 + LAGC * pre3 / V;
     let applied3 = 12.0 + lag3;
     assert!(
         applied3 > 12.25,
         "third dose must land after its observation"
     );
-    let at_1225 = pre3 * (-k * 0.25).exp();
-    let at_24 = (pre3 * (-k * lag3).exp() + 100.0) * (-k * (24.0 - applied3)).exp();
+    let at_1225 = pre3 * math::exp(-k * 0.25);
+    let at_24 = (pre3 * math::exp(-k * lag3) + 100.0) * math::exp(-k * (24.0 - applied3));
     let expected = [obs1, at_625, at_675, at_1225, at_24].map(|a| a / V);
     let actual = predictions(&plan, &schedule(), &[0.0, 0.0]);
     for (a, e) in actual.iter().zip(expected) {
@@ -290,7 +291,7 @@ fn bioavailability_and_lag_compose_from_the_same_pre_dose_state() {
     let (f, lag) = (saturating_f(amount, V, C50), LAG0 + LAGC * amount / V);
     let mut pending = (lag, 100.0 * f);
     // Walk the event list by hand.
-    let step = |amount: f64, from: f64, to: f64| amount * (-k * (to - from)).exp();
+    let step = |amount: f64, from: f64, to: f64| amount * math::exp(-k * (to - from));
     // observe t=1: applies pending dose 1 at 0.5 first
     amount = step(amount, applied, pending.0);
     applied = pending.0;
@@ -385,13 +386,13 @@ fn first_order_sensitivities_match_finite_differences_through_state_and_timing()
                         individuals: spec.individuals.clone(),
                     };
                     match pick {
-                        0 => moved.c50 = x.exp(),
-                        1 => moved.lag0 = x.exp(),
-                        _ => moved.lagc = x.exp(),
+                        0 => moved.c50 = math::exp(x),
+                        1 => moved.lag0 = math::exp(x),
+                        _ => moved.lagc = math::exp(x),
                     }
                     predictions(&compile(&document(&moved)).unwrap(), &records, &eta)
                 },
-                base.ln(),
+                math::ln(base),
                 1e-6,
             );
             for (row, expected) in sens.iter().zip(fd) {
@@ -602,7 +603,7 @@ fn event_scoped_values_are_available_at_observation_records() {
     let k = CL / V;
     let mut amount = 100.0 * saturating_f(0.0, V, C50);
     // Observation at t=1 reads the state after dose 1.
-    amount *= (-k * 1.0_f64).exp();
+    amount *= math::exp(-k * 1.0_f64);
     let f_at_1 = saturating_f(amount, V, C50);
     assert_eq!(rows[0].time, 1.0);
     assert!(
@@ -611,10 +612,10 @@ fn event_scoped_values_are_available_at_observation_records() {
         rows[0]
     );
     // Observation at t=6.25 sees dose 2 already added (F was read before it, at t=6).
-    amount *= (-k * 5.0_f64).exp();
+    amount *= math::exp(-k * 5.0_f64);
     let f_dose_2 = saturating_f(amount, V, C50);
     amount += 100.0 * f_dose_2;
-    amount *= (-k * 0.25_f64).exp();
+    amount *= math::exp(-k * 0.25_f64);
     assert_eq!(rows[1].time, 6.25);
     assert!(
         (rows[1].values["F_i"] - saturating_f(amount, V, C50)).abs() < 1e-12,

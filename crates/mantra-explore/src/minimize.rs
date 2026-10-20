@@ -348,6 +348,7 @@ pub fn least_squares(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use mantra_types::math;
 
     fn settings(max_iterations: usize) -> MinimizeSettings {
         MinimizeSettings {
@@ -407,7 +408,7 @@ mod tests {
             if x[0] > 3.0 {
                 Err("outside the domain".into())
             } else {
-                Ok(vec![x[0].exp() - 1.0_f64.exp()])
+                Ok(vec![math::exp(x[0]) - math::exp(1.0_f64)])
             }
         };
         let result = least_squares(&r, &[-3.0], &[(-5.0, 5.0)], &settings(200)).unwrap();

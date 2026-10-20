@@ -22,6 +22,7 @@
 
 // Index loops over `(record, coordinate)` pairs read as the maths they check.
 #![allow(clippy::needless_range_loop)]
+use mantra_types::math;
 
 use mantra_data::{compile_event_document, load_event_document, SubjectEvents};
 use mantra_engine::block_elimination::{
@@ -83,7 +84,7 @@ impl Scenario {
                 1.0
             }
         } else {
-            (raw / 70.0).powf(theta)
+            math::powf(raw / 70.0, theta)
         }
     }
 
@@ -232,7 +233,7 @@ fn events_scaled(scenario: Scenario, scale: f64) -> Value {
     // Laplace search starts from a well-posed problem.
     let truth = oracle(&LATENT, WEIGHT, Imputation::StepForward, Wrong::None);
     for (i, time) in OBS.iter().enumerate() {
-        let value = scale * truth[i] * (1.0 + 0.05 * (i as f64 + 1.0).sin());
+        let value = scale * truth[i] * (1.0 + 0.05 * math::sin(i as f64 + 1.0));
         push(*time, 2, json!({"kind": "observation", "value": value}));
     }
     let value = if scenario.categorical {
@@ -346,8 +347,8 @@ fn oracle_with_shift(
                 Wrong::DropBreakpoints => initial,
                 Wrong::FreezeAtOccasionEntry => frozen,
             };
-            let cl = cl_typical * scenario.multiplier(raw, theta) * log_shift(d).exp();
-            amount *= (-cl / V * (time - at)).exp();
+            let cl = cl_typical * scenario.multiplier(raw, theta) * math::exp(log_shift(d));
+            amount *= math::exp(-cl / V * (time - at));
         }
         at = time;
         match kind {
@@ -378,7 +379,7 @@ fn oracle_continuous(latent: &[f64], scenario: Scenario) -> Vec<f64> {
             let rate = |t: f64, a: f64| {
                 let cl = CL
                     * scenario.multiplier(Imputation::Smooth.at(scenario, t), THETA)
-                    * (eta + kappa[g]).exp();
+                    * math::exp(eta + kappa[g]);
                 -cl / V * a
             };
             let steps = ((time - at) / 0.002).ceil().max(1.0) as usize;
@@ -800,9 +801,9 @@ fn the_joint_pass_differentiates_the_fixed_effects_a_covariate_enters_through() 
             let wt = |cl: f64, theta: f64| {
                 oracle_at(&LATENT, WEIGHT, imputation, Wrong::None, cl, theta)
             };
-            let d_log_cl: Vec<f64> = wt(CL * h.exp(), THETA)
+            let d_log_cl: Vec<f64> = wt(CL * math::exp(h), THETA)
                 .iter()
-                .zip(wt(CL * (-h).exp(), THETA))
+                .zip(wt(CL * math::exp(-h), THETA))
                 .map(|(a, b)| (a - b) / (2.0 * h))
                 .collect();
             let d_theta: Vec<f64> = wt(CL, THETA + h)
@@ -837,7 +838,7 @@ fn oracle_conditional_nll(
     let prior: f64 = latent
         .iter()
         .zip([0.09_f64, 0.04, 0.04, 0.04])
-        .map(|(x, omega)| 0.5 * (std::f64::consts::TAU * omega).ln() + x * x / (2.0 * omega))
+        .map(|(x, omega)| 0.5 * math::ln(std::f64::consts::TAU * omega) + x * x / (2.0 * omega))
         .sum();
     prior
         + oracle(latent, WEIGHT, imputation, Wrong::None)
@@ -846,7 +847,8 @@ fn oracle_conditional_nll(
             .map(|(f, y)| {
                 let f = &(f * scale);
                 let variance = sigma_add * sigma_add + (sigma_prop * f).powi(2);
-                0.5 * (std::f64::consts::TAU * variance).ln() + (y - f).powi(2) / (2.0 * variance)
+                0.5 * math::ln(std::f64::consts::TAU * variance)
+                    + (y - f).powi(2) / (2.0 * variance)
             })
             .sum::<f64>()
 }
@@ -858,7 +860,7 @@ fn check_laplace_paths(name: &str, scale: f64, tolerance: f64) {
     let observed: Vec<f64> = {
         let truth = oracle(&LATENT, scenario, Imputation::StepForward, Wrong::None);
         (0..OBS.len())
-            .map(|i| scale * truth[i] * (1.0 + 0.05 * (i as f64 + 1.0).sin()))
+            .map(|i| scale * truth[i] * (1.0 + 0.05 * math::sin(i as f64 + 1.0)))
             .collect()
     };
     let (plan, subject, sch) = bound_scaled(

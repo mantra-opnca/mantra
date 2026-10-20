@@ -23,6 +23,7 @@
 //! non-convergence are recorded, never dropped.
 //!
 //! `validation/scripts/plot_iov_large_scale_ka.py` renders the report.
+use mantra_types::math;
 
 use mantra_data::{compile_event_document, load_event_document, EventKind, SubjectEvents};
 use mantra_engine::block_elimination::{
@@ -151,13 +152,13 @@ fn true_latent(plan: &ExecutableModelPlan, groups: usize, subject_index: usize) 
     }
     let s = subject_index as f64;
     let z: Vec<f64> = (0..q)
-        .map(|j| std::f64::consts::SQRT_2 * (2.1 * s + 1.3 * j as f64 + 0.7).sin())
+        .map(|j| std::f64::consts::SQRT_2 * math::sin(2.1 * s + 1.3 * j as f64 + 0.7))
         .collect();
     let mut latent: Vec<f64> = (0..q)
         .map(|i| (0..=i).map(|j| lower[i][j] * z[j]).sum())
         .collect();
     let phase = 0.37 * s;
-    latent.extend((0..groups).map(|g| PI_KA * (1.7 * g as f64 + phase).sin()));
+    latent.extend((0..groups).map(|g| PI_KA * math::sin(1.7 * g as f64 + phase)));
     latent
 }
 
@@ -193,8 +194,8 @@ fn resimulate(
     for event in &mut subject.events {
         if let EventKind::Observation { value } = &mut event.event {
             let prediction = by_row[&event.source_row];
-            *value = prediction * (1.0 + sigma_prop * (2.3 * index + phase).sin())
-                + sigma_add * (1.1 * index + 2.0 * phase).sin();
+            *value = prediction * (1.0 + sigma_prop * math::sin(2.3 * index + phase))
+                + sigma_add * math::sin(1.1 * index + 2.0 * phase);
             index += 1.0;
         }
     }

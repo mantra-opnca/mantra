@@ -16,6 +16,7 @@
 //! exact role.
 
 #![allow(dead_code)]
+use mantra_types::math;
 
 use std::collections::BTreeMap;
 
@@ -62,12 +63,12 @@ impl Rng {
     }
     pub fn normal(&mut self) -> f64 {
         let (u1, u2) = (self.uniform().max(1e-12), self.uniform());
-        (-2.0 * u1.ln()).sqrt() * (2.0 * std::f64::consts::PI * u2).cos()
+        (-2.0 * math::ln(u1)).sqrt() * math::cos(2.0 * std::f64::consts::PI * u2)
     }
 }
 
 pub fn one_compartment_iv_bolus(cl: f64, v: f64, dose: f64, t: f64) -> f64 {
-    (dose / v) * (-(cl / v) * t).exp()
+    (dose / v) * math::exp(-(cl / v) * t)
 }
 
 /// **Variant A** ("dual-purpose"): `ETA_CL` drives both the structural `CL_i` and (via the
@@ -224,8 +225,8 @@ pub fn simulate_population(seed: u64, n_subjects: usize) -> SegmentedPopulation 
     let mut total_records = 0;
     for i in 0..n_subjects {
         let eta_cl = rng.normal() * TRUE_OMEGA_CL.sqrt();
-        let cl_i = TRUE_CL * eta_cl.exp();
-        let sigma_eff = TRUE_SIGMA_PROP * eta_cl.exp();
+        let cl_i = TRUE_CL * math::exp(eta_cl);
+        let sigma_eff = TRUE_SIGMA_PROP * math::exp(eta_cl);
         let subject_id = SubjectId(format!("s{i}"));
         let mut events = vec![EventRecord {
             endpoint: None,
@@ -278,8 +279,8 @@ pub fn simulate_population_variant_b(seed: u64, n_subjects: usize) -> SegmentedP
     for i in 0..n_subjects {
         let eta_cl = rng.normal() * TRUE_OMEGA_CL.sqrt();
         let eta_sigma = rng.normal() * TRUE_OMEGA_SIGMA.sqrt();
-        let cl_i = TRUE_CL * eta_cl.exp();
-        let sigma_eff = TRUE_SIGMA_PROP * eta_sigma.exp();
+        let cl_i = TRUE_CL * math::exp(eta_cl);
+        let sigma_eff = TRUE_SIGMA_PROP * math::exp(eta_sigma);
         let subject_id = SubjectId(format!("s{i}"));
         let mut events = vec![EventRecord {
             endpoint: None,

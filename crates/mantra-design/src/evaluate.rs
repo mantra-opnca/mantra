@@ -5,6 +5,7 @@
 //! (`compute_derived_metrics`); this module only composes them — per-realisation error first,
 //! population reduction second, so `E[loss(metric_i)]` is never replaced by `loss(metric(mean
 //! curve))`. Failures stay in every denominator.
+use mantra_types::math;
 
 use crate::bind::{resolve, BindingPlan};
 use crate::report::*;
@@ -1171,7 +1172,7 @@ pub(crate) fn error_of(kind: ErrorKind, metric: f64, target: f64) -> Option<f64>
             if metric <= 0.0 {
                 return None;
             }
-            (metric / target).ln()
+            math::ln(metric / target)
         }
     };
     e.is_finite().then_some(e)

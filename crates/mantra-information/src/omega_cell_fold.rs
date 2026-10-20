@@ -18,6 +18,7 @@
 //! `T` is the identity except for the cell rows, which hold `dc_k/d(omega chart)`. Only first and
 //! second derivatives of `c` are needed: the closures already carry the third and fourth order
 //! data tensors in the cell coordinates, and the objective's Hessian is second order in `theta`.
+use mantra_types::math;
 
 use crate::population_conditional_nll_closure::OmegaPrecomputedDerivatives;
 use mantra_model::{ExecutableModelPlan, OmegaCellRead, OmegaForm};
@@ -72,7 +73,7 @@ fn cell_function(cell: &OmegaCellRead, omega: &[Vec<f64>]) -> Result<CellFunctio
             Ok(CellFunction {
                 entries: vec![triangle_row(i, i)],
                 gradient: vec![0.5 / v.sqrt()],
-                hessian: vec![vec![-0.25 * v.powf(-1.5)]],
+                hessian: vec![vec![-0.25 * math::powf(v, -1.5)]],
             })
         }
         (OmegaForm::Sd, false) => {

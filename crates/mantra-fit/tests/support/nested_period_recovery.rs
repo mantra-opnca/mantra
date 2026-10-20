@@ -12,6 +12,7 @@
 //! coincident-boundary finding).
 
 #![allow(dead_code)]
+use mantra_types::math;
 
 use mantra_data::{compile_events, EventKind, EventRecord, SegmentedPopulation, SubjectEvents};
 use mantra_engine::observation_nll;
@@ -51,7 +52,7 @@ impl Rng {
 
     pub fn normal(&mut self) -> f64 {
         let (u1, u2) = (self.uniform(), self.uniform());
-        (-2.0 * u1.ln()).sqrt() * (2.0 * std::f64::consts::PI * u2).cos()
+        (-2.0 * math::ln(u1)).sqrt() * math::cos(2.0 * std::f64::consts::PI * u2)
     }
 }
 

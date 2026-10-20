@@ -19,6 +19,7 @@
 //! and commit the regenerated
 //! `validation/checkpointed_adjoint_spike/reports/adjoint_gradient_finite_difference.json`
 //! whenever the underlying algorithms change enough to move the numbers.
+use mantra_types::math;
 
 use std::fs;
 
@@ -43,7 +44,7 @@ fn perturb_one_fixed_effect(
             .position(|id| *id == parameter.id)
         {
             if idx == index {
-                parameter.value *= h.exp();
+                parameter.value *= math::exp(h);
             }
         }
     }

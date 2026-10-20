@@ -13,6 +13,7 @@
 //! fits the same likelihood and simply estimates the median, so it is off by the factor the leaf
 //! supplies. The generator, model builders and fit helper live in `support/omega_sigma.rs`, shared
 //! with `examples/omega_sigma_evidence.rs` so the committed evidence runs identical code.
+use mantra_types::math;
 
 #[path = "support/omega_sigma.rs"]
 mod support;
@@ -85,7 +86,7 @@ fn the_leaf_fit_is_the_median_fit_reparametrized_at_the_fitted_covariance() {
             [leaf.omega[0][0], leaf.omega[0][1]],
             [leaf.omega[1][0], leaf.omega[1][1]],
         ];
-        let implied = naive.fixed["K"] * (0.5 * rate_log_variance(&omega)).exp();
+        let implied = naive.fixed["K"] * math::exp(0.5 * rate_log_variance(&omega));
         assert!(
             (leaf.fixed["K"] - implied).abs() < 1e-4 * implied,
             "seed {seed}: leaf K {} vs median K reparametrized {implied}",
@@ -176,13 +177,13 @@ fn the_sigma_fit_is_the_median_fit_reparametrized_at_the_fitted_sigma() {
         let naive = fit(&SigmaModel::Naive.start_plan(), &population);
         let wrong = fit(&SigmaModel::WrongForm.start_plan(), &population);
         let sigma = naive.residual["SIGMA_LN"];
-        let implied = naive.fixed["V"] * (-0.5 * sigma * sigma).exp();
+        let implied = naive.fixed["V"] * math::exp(-0.5 * sigma * sigma);
         assert!(
             (leaf.fixed["V"] - implied).abs() < 1e-4 * implied,
             "seed {seed}: leaf V {} vs reparametrized {implied}",
             leaf.fixed["V"]
         );
-        let implied_wrong = naive.fixed["V"] * (-0.5 * sigma).exp();
+        let implied_wrong = naive.fixed["V"] * math::exp(-0.5 * sigma);
         assert!(
             (wrong.fixed["V"] - implied_wrong).abs() < 1e-4 * implied_wrong,
             "seed {seed}: scale-form V {} vs {implied_wrong}",

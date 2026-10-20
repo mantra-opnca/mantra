@@ -10,6 +10,7 @@ use mantra_engine::{evaluate_population, simulate_subject_with_sensitivities};
 use mantra_model::{
     load_model_package, ExecutableModelPlan, GenericOdeSolverPolicy, RuntimePolicy,
 };
+use mantra_types::math;
 use serde_json::{json, Value};
 
 const MODEL: &[u8] = include_bytes!(
@@ -49,7 +50,7 @@ fn report(model: &ExecutableModelPlan, replicates: usize) -> PopulationDiagnosti
 }
 
 fn poisson_pmf(lambda: f64, k: u32) -> f64 {
-    let mut p = (-lambda).exp();
+    let mut p = math::exp(-lambda);
     for i in 1..=k {
         p *= lambda / i as f64;
     }
@@ -95,7 +96,12 @@ fn poisson_report_carries_closed_form_deviance_geodesic_and_pit() {
     for (record, lambda) in diag.residuals.iter().zip(lambdas) {
         let y = record.observation.unwrap();
         let sign = if y >= lambda { 1.0 } else { -1.0 };
-        let dev = 2.0 * (if y == 0.0 { 0.0 } else { y * (y / lambda).ln() } - (y - lambda));
+        let dev = 2.0
+            * (if y == 0.0 {
+                0.0
+            } else {
+                y * math::ln(y / lambda)
+            } - (y - lambda));
         let expected = sign * dev.sqrt();
         assert!((record.dev_res.unwrap() - expected).abs() < 1e-8, "dev_res");
         assert!(
@@ -138,10 +144,10 @@ fn a_hurdle_and_zero_inflated_poisson_have_a_pit_where_no_censoring_cdf_exists()
         diag.unavailable_residuals
     );
     let lambdas = individual_predictions(&model);
-    let pi = logit_zero.exp() / (1.0 + logit_zero.exp());
+    let pi = math::exp(logit_zero) / (1.0 + math::exp(logit_zero));
     for (record, lambda) in diag.residuals.iter().zip(&lambdas) {
         let y = record.observation.unwrap();
-        let p0 = pi + (1.0 - pi) * (-lambda).exp();
+        let p0 = pi + (1.0 - pi) * math::exp(-lambda);
         let k = y as u32;
         let (lower, upper) = if k == 0 {
             (0.0, p0)
@@ -181,8 +187,8 @@ fn a_cauchy_has_deviance_and_kl_residuals_but_no_pearson_variance() {
     for (record, mu) in diag.residuals.iter().zip(mus) {
         let z = (record.observation.unwrap() - mu) / sigma;
         let sign = if z >= 0.0 { 1.0 } else { -1.0 };
-        let dev = sign * (2.0 * (1.0 + z * z).ln()).sqrt();
-        let geo = sign * (2.0 * (1.0 + z * z / 4.0).ln()).sqrt();
+        let dev = sign * (2.0 * math::ln(1.0 + z * z)).sqrt();
+        let geo = sign * (2.0 * math::ln(1.0 + z * z / 4.0)).sqrt();
         assert!((record.dev_res.unwrap() - dev).abs() < 1e-7, "dev_res");
         assert!(
             (record.geodesic_residual.unwrap() - geo).abs() < 2e-3,

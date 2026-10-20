@@ -23,6 +23,7 @@
 //! partial derivative) is already what the eta/kappa_group cross-check itself is built on.
 
 #![allow(dead_code)]
+use mantra_types::math;
 
 use std::collections::BTreeMap;
 
@@ -166,7 +167,7 @@ impl Rng {
             (x >> 11) as f64 / (1_u64 << 53) as f64
         };
         let (u1, u2) = (next().max(1e-12), next());
-        (-2.0 * u1.ln()).sqrt() * (2.0 * std::f64::consts::PI * u2).cos()
+        (-2.0 * math::ln(u1)).sqrt() * math::cos(2.0 * std::f64::consts::PI * u2)
     }
 }
 

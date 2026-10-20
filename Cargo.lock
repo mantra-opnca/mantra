@@ -1638,6 +1638,7 @@ dependencies = [
  "libc",
  "mantra-api",
  "mantra-reference",
+ "mantra-types",
  "schemars",
  "serde",
  "serde_json",
@@ -1896,6 +1897,7 @@ dependencies = [
  "crossterm",
  "mantra-api",
  "mantra-cli",
+ "mantra-types",
  "nucleo-matcher",
  "ratatui",
  "serde",
@@ -1906,6 +1908,7 @@ dependencies = [
 name = "mantra-types"
 version = "0.1.0"
 dependencies = [
+ "libm",
  "schemars",
  "serde",
  "thiserror 2.0.20",

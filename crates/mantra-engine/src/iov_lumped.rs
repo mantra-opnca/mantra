@@ -996,6 +996,7 @@ mod tests {
         RandomEffectTransform, RandomEffectTransformDeclaration, ScientificModel, SemanticId,
         StructuralComponent,
     };
+    use mantra_types::math;
     use mantra_types::{SubjectId, Unit};
 
     fn every_dose_rule() -> mantra_model::OccasionRule {
@@ -1575,20 +1576,20 @@ when OCC1 is the masked/inactive group, not sinh(epsilon/delta)"
         // (doses of 100 at t=0/10/20, observations at t=5/15/25, elimination rate switching to
         // the newly-dosed occasion's own clearance at each dose) rather than reusing any of
         // `simulate_subject_with_iov_lumped`'s own machinery.
-        let v = 50.0_f64 * eta[0].exp();
+        let v = 50.0_f64 * math::exp(eta[0]);
         let k = [
-            5.0 * eta[1].exp() / v,
-            5.0 * eta[2].exp() / v,
-            5.0 * eta[3].exp() / v,
+            5.0 * math::exp(eta[1]) / v,
+            5.0 * math::exp(eta[2]) / v,
+            5.0 * math::exp(eta[3]) / v,
         ];
         let mut central = 100.0_f64; // t=0 dose, occasion 0 active
-        let expected_t5 = central * (-k[0] * 5.0).exp() / v;
-        central *= (-k[0] * 10.0).exp(); // decay 0 -> 10 (t=5 is a read, not a state mutation)
+        let expected_t5 = central * math::exp(-k[0] * 5.0) / v;
+        central *= math::exp(-k[0] * 10.0); // decay 0 -> 10 (t=5 is a read, not a state mutation)
         central += 100.0; // t=10 dose, occasion 1 now active
-        let expected_t15 = central * (-k[1] * 5.0).exp() / v;
-        central *= (-k[1] * 10.0).exp(); // decay 10 -> 20
+        let expected_t15 = central * math::exp(-k[1] * 5.0) / v;
+        central *= math::exp(-k[1] * 10.0); // decay 10 -> 20
         central += 100.0; // t=20 dose, occasion 2 now active
-        let expected_t25 = central * (-k[2] * 5.0).exp() / v;
+        let expected_t25 = central * math::exp(-k[2] * 5.0) / v;
 
         for (prediction, expected) in
             predictions
@@ -1685,8 +1686,8 @@ when OCC1 is the masked/inactive group, not sinh(epsilon/delta)"
 
         let eta_v = eta[0];
         let eta_1 = eta[1];
-        let k0 = 0.1 * (eta_1 - eta_v).exp();
-        let pred1 = 2.0 * (-5.0 * k0 - eta_v).exp();
+        let k0 = 0.1 * math::exp(eta_1 - eta_v);
+        let pred1 = 2.0 * math::exp(-5.0 * k0 - eta_v);
         assert!((first.prediction.prediction - pred1).abs() < 1e-9);
 
         let d_pred_d_eta1 = pred1 * (-5.0 * k0);
@@ -2242,17 +2243,17 @@ when OCC1 is the masked/inactive group, not sinh(epsilon/delta)"
     /// so `k_g = CL * exp(eta_g) / V_i`, `A0_g = A0 * exp(eta_g)`, and each reset restores the
     /// *active* occasion's baseline.
     fn baseline_oracle(eta: &[f64; 4]) -> [f64; 4] {
-        let (cl, v, a0, dose) = (5.0, 50.0 * eta[0].exp(), 60.0, 100.0);
+        let (cl, v, a0, dose) = (5.0, 50.0 * math::exp(eta[0]), 60.0, 100.0);
         let occasion_eta = |g: usize| eta[1 + g];
-        let k = |g: usize| cl * occasion_eta(g).exp() / v;
-        let baseline = |g: usize| a0 * occasion_eta(g).exp();
-        let at_5 = (baseline(0) + dose) * (-k(0) * 5.0).exp();
-        let at_18 = baseline(1) * (-k(1) * 1.0).exp();
-        let at_25 = baseline(2) * (-k(2) * 3.0).exp();
+        let k = |g: usize| cl * math::exp(occasion_eta(g)) / v;
+        let baseline = |g: usize| a0 * math::exp(occasion_eta(g));
+        let at_5 = (baseline(0) + dose) * math::exp(-k(0) * 5.0);
+        let at_18 = baseline(1) * math::exp(-k(1) * 1.0);
+        let at_25 = baseline(2) * math::exp(-k(2) * 3.0);
         // t = 15 sits in occasion 1 before its reset: occasion 0's decayed state, the second dose,
         // then five hours of occasion 1's clearance.
-        let at_10 = (baseline(0) + dose) * (-k(0) * 10.0).exp() + dose;
-        let at_15 = at_10 * (-k(1) * 5.0).exp();
+        let at_10 = (baseline(0) + dose) * math::exp(-k(0) * 10.0) + dose;
+        let at_15 = at_10 * math::exp(-k(1) * 5.0);
         [at_5 / v, at_15 / v, at_18 / v, at_25 / v]
     }
 
@@ -2282,9 +2283,13 @@ when OCC1 is the masked/inactive group, not sinh(epsilon/delta)"
         }
         // Using occasion 0's baseline at the resets (the plausible wrong implementation) gives a
         // different answer at both post-reset records.
-        let (v, k1, k2) = (50.0 * eta[0].exp(), 5.0 * eta[2].exp(), 5.0 * eta[3].exp());
-        let stale_18 = 60.0 * eta[1].exp() * (-(k1 / v)).exp() / v;
-        let stale_25 = 60.0 * eta[1].exp() * (-(k2 / v) * 3.0).exp() / v;
+        let (v, k1, k2) = (
+            50.0 * math::exp(eta[0]),
+            5.0 * math::exp(eta[2]),
+            5.0 * math::exp(eta[3]),
+        );
+        let stale_18 = 60.0 * math::exp(eta[1]) * math::exp(-(k1 / v)) / v;
+        let stale_25 = 60.0 * math::exp(eta[1]) * math::exp(-(k2 / v) * 3.0) / v;
         assert!((got[2] - stale_18).abs() > 1e-3 * got[2]);
         assert!((got[3] - stale_25).abs() > 1e-3 * got[3]);
     }
@@ -2308,9 +2313,9 @@ when OCC1 is the masked/inactive group, not sinh(epsilon/delta)"
         );
         assert_eq!(a, b);
         let unmasked_a0 = 60.0
-            * (eta[1] + eta[2] + eta[3]).exp()
-            * (-(5.0 * eta[2].exp() / (50.0 * eta[0].exp()))).exp()
-            / (50.0 * eta[0].exp());
+            * math::exp(eta[1] + eta[2] + eta[3])
+            * math::exp(-(5.0 * math::exp(eta[2]) / (50.0 * math::exp(eta[0]))))
+            / (50.0 * math::exp(eta[0]));
         assert!((a[0] - unmasked_a0).abs() > 1e-3 * a[0]);
     }
 
@@ -2376,7 +2381,7 @@ when OCC1 is the masked/inactive group, not sinh(epsilon/delta)"
             let mut model = plan.model.clone();
             for parameter in &mut model.parameters {
                 if parameter.id.0 == "A0" {
-                    parameter.value *= (sign * h).exp();
+                    parameter.value *= math::exp(sign * h);
                 }
             }
             let plan = model.compile().unwrap();

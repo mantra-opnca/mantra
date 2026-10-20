@@ -3,6 +3,7 @@
 //! The scenarios and checks live in `support/tte.rs`, shared with the evidence example that renders
 //! `validation/tte/README.md`. Each test names the wrong implementation it fails under.
 
+use mantra_types::math;
 #[path = "support/tte.rs"]
 mod support;
 
@@ -48,12 +49,8 @@ fn production_survival_and_interval_mass_agree_with_the_independent_oracle() {
     for s in scenarios() {
         let production = Production::new(&s);
         let canonical = canonical(&s);
-        let survival = |t: f64| {
-            reference_log_sf(s.family, t, &canonical)
-                .unwrap()
-                .unwrap()
-                .exp()
-        };
+        let survival =
+            |t: f64| math::exp(reference_log_sf(s.family, t, &canonical).unwrap().unwrap());
         for &t in &grid(s.censor, 40) {
             let (got, want) = (production.survival(t), survival(t));
             assert!(
@@ -70,10 +67,10 @@ fn production_survival_and_interval_mass_agree_with_the_independent_oracle() {
             let mass = survival(lower) - survival(upper);
             let got = production.interval_nll(lower, upper);
             assert!(
-                (got + mass.ln()).abs() < 1e-8,
+                (got + math::ln(mass)).abs() < 1e-8,
                 "{}: interval ({lower}, {upper}): {got} vs {}",
                 s.label,
-                -mass.ln()
+                -math::ln(mass)
             );
         }
     }

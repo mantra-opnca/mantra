@@ -21,6 +21,7 @@
 use mantra_data::{compile_events, load_event_document, SegmentedPopulation};
 use mantra_engine::{conditional_nll_gradient_hessian, evaluate_subject};
 use mantra_model::{load_model_package, EtaOptimizerMode, ExecutableModelPlan, RuntimePolicy};
+use mantra_types::math;
 use serde_json::json;
 
 /// The correlation gaps of the singular sweep, `1e-1` to `1e-24`. It stopped at `1e-13` while a
@@ -83,7 +84,7 @@ fn with_perturbed_factor(
 ) -> ExecutableModelPlan {
     let q = model.omega.len();
     let mut lower = cholesky(&model.omega);
-    lower[0][0] = (lower[0][0].ln() + log_l00_shift).exp();
+    lower[0][0] = math::exp(math::ln(lower[0][0]) + log_l00_shift);
     lower[1][0] += l10_shift;
     let mut omega = vec![vec![0.0; q]; q];
     for i in 0..q {

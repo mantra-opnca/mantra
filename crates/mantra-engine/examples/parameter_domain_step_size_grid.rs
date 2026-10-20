@@ -6,6 +6,7 @@
 //! commit the regenerated `validation/parameter_domains/reports/parameter_domain_step_size_grid.json`
 //! whenever the underlying algorithms change.
 
+use mantra_types::math;
 use std::fs;
 
 use mantra_model::ParameterDomain;
@@ -121,7 +122,7 @@ fn main() {
         // Box-Muller normal sample
         let u1: f64 = rng.random();
         let u2: f64 = rng.random();
-        let z0 = (-2.0 * u1.ln()).sqrt() * (2.0 * std::f64::consts::PI * u2).cos();
+        let z0 = (-2.0 * math::ln(u1)).sqrt() * math::cos(2.0 * std::f64::consts::PI * u2);
         let sample_theta = mu_theta + sigma_theta * z0;
 
         let sample_p = domain.from_coordinate(sample_theta).unwrap();

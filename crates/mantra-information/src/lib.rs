@@ -2615,6 +2615,7 @@ mod tests {
         load_model_package, AdministrationRoute, EtaOptimizerMode, ObservationLikelihood,
         StructuralComponent,
     };
+    use mantra_types::math;
     use mantra_types::{SemanticId, SubjectId};
 
     /// [`fixtures/one_compartment_oral.model.json`] with `SIGMA_PROP` bound to `ETA_CL`
@@ -3683,7 +3684,7 @@ mod tests {
                     // Deliberately offset from the true CL=4.0, V=20.0 (k=0.2) trajectory so
                     // the conditional mode is pulled away from eta=0, distinguishing
                     // eta-zero and conditional-mode-based operators in tests below.
-                    value: 6.0 * (-0.35 * time).exp(),
+                    value: 6.0 * math::exp(-0.35 * time),
                 },
             });
         }
@@ -4361,7 +4362,7 @@ mod tests {
                     order: None,
                     source_row,
                     event: EventKind::Observation {
-                        value: (6.0 + offset) * (-0.35 * time).exp(),
+                        value: (6.0 + offset) * math::exp(-0.35 * time),
                     },
                 });
                 source_row += 1;
@@ -6630,7 +6631,7 @@ mod tests {
             let theta0 = theta_coordinates(&model);
             let objective = |theta: &[f64]| -> f64 {
                 let moved = apply_theta(&model, theta);
-                let (l00, l10, l11) = (theta[p].exp(), theta[p + 1], theta[p + 2].exp());
+                let (l00, l10, l11) = (math::exp(theta[p]), theta[p + 1], math::exp(theta[p + 2]));
                 let w0 = eta[0] / l00;
                 let w1 = (eta[1] - l10 * w0) / l11;
                 mantra_engine::observation_nll_joint_gradient(&moved, subject, &eta, solver)
@@ -6698,7 +6699,7 @@ mod tests {
         let half_logdet = |theta: &[f64]| -> f64 {
             let h = eta_hessian_of(theta);
             let lower = mantra_model::cholesky(&h).unwrap();
-            (0..h.len()).map(|i| lower[i][i].ln()).sum()
+            (0..h.len()).map(|i| math::ln(lower[i][i])).sum()
         };
         let h = 1e-4;
         let (_, logdet_gradient, _, _) =
@@ -6867,7 +6868,7 @@ mod tests {
                 let eta_lower = mantra_model::cholesky(&hessian).unwrap();
                 let omega_lower = &precomputed.whitening().unwrap().lower;
                 let want: f64 = (0..eta.len())
-                    .map(|i| eta_lower[i][i].ln() + omega_lower[i][i].ln())
+                    .map(|i| math::ln(eta_lower[i][i]) + math::ln(omega_lower[i][i]))
                     .sum();
                 assert!(
                     (logdet - want).abs() <= 1e-9 * want.abs().max(1.0),

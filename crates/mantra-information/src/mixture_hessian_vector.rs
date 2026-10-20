@@ -45,6 +45,7 @@
 //! for two independent per-subject-per-class third-order-jet sweeps (one for the adjoint gradient,
 //! one for the Hessian-vector operator's own construction) — a known, documented cost, not an
 //! oversight.
+use mantra_types::math;
 
 use std::sync::Arc;
 
@@ -168,12 +169,12 @@ PopulationMixtureLaplaceHessianVectorOperator construction ({:?}): {}",
     let ln_terms: Vec<f64> = weights
         .iter()
         .zip(&nll)
-        .map(|(weight, subject_nll)| weight.ln() - subject_nll)
+        .map(|(weight, subject_nll)| math::ln(*weight) - subject_nll)
         .collect();
     let log_marginal = logsumexp(&ln_terms);
     let posterior: Vec<f64> = ln_terms
         .iter()
-        .map(|term| (term - log_marginal).exp())
+        .map(|term| math::exp(term - log_marginal))
         .collect();
 
     let mut g_bar = vec![0.0; theta_dim];

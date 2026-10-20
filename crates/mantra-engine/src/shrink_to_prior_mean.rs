@@ -19,6 +19,7 @@
 //! *is* at the prior mean, and the result agrees with `joint_laplace` and
 //! `structural_marginalization`. For `CarryOverOnly` groups — which `structural_marginalization`
 //! cannot touch — it is a genuine approximation whose error falls with the group's information.
+use mantra_types::math;
 
 use mantra_data::SubjectEvents;
 use mantra_model::ExecutableModelPlan;
@@ -647,7 +648,7 @@ where
     let prior_nll = |w: &[f64]| {
         searched_whitening.prior_quadratic(w)
             + 0.5 * full_whitening.prior_log_determinant()
-            + 0.5 * full_whitening.dimension() as f64 * (2.0 * std::f64::consts::PI).ln()
+            + 0.5 * full_whitening.dimension() as f64 * math::ln(2.0 * std::f64::consts::PI)
     };
     let (searched_algebra, full_algebra): (Box<dyn ModeLinearAlgebra>, Box<dyn ModeLinearAlgebra>) =
         match curvature {
@@ -1167,7 +1168,7 @@ mod tests {
         }
         // Amount vs concentration shifts every proportional-normal record NLL by ln(20).
         let observations = 6.0;
-        let shifted = o.laplace_nll - observations * 20.0_f64.ln();
+        let shifted = o.laplace_nll - observations * math::ln(20.0_f64);
         assert!(
             (a.laplace_nll - shifted).abs() < 1e-3,
             "analytical={}, ode(shifted)={shifted}",

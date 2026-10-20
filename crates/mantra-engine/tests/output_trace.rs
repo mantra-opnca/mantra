@@ -11,6 +11,7 @@ use mantra_engine::{evaluate_population, PopulationEvaluation};
 use mantra_model::{
     load_model_package, ExecutableModelPlan, GenericOdeSolverPolicy, RuntimePolicy,
 };
+use mantra_types::math;
 use serde_json::json;
 
 const DOSE: f64 = 100.0;
@@ -47,7 +48,7 @@ fn fixture() -> (
 
 fn conc(t: f64, cl: f64, v: f64, ka: f64) -> f64 {
     let k = cl / v;
-    DOSE * ka / (v * (ka - k)) * ((-k * t).exp() - (-ka * t).exp())
+    DOSE * ka / (v * (ka - k)) * (math::exp(-k * t) - math::exp(-ka * t))
 }
 
 fn request(value: serde_json::Value) -> OutputTraceRequest {
@@ -124,7 +125,7 @@ fn between_event_times_match_the_bateman_solution() {
         );
         assert!((value(&report, i, "central") - c * V).abs() < 1e-7, "t={t}");
         assert!(
-            (value(&report, i, "gut") - DOSE * (-KA * t).exp()).abs() < 1e-7,
+            (value(&report, i, "gut") - DOSE * math::exp(-KA * t)).abs() < 1e-7,
             "t={t}"
         );
     }
@@ -205,10 +206,10 @@ fn explicit_latents_change_individual_parameters_and_predictions() {
     );
     let with = run(&explicit, None).unwrap();
     let without = run(&typical, None).unwrap();
-    assert!((value(&with, 0, "cl_i") - CL * eta.exp()).abs() < 1e-12);
+    assert!((value(&with, 0, "cl_i") - CL * math::exp(eta)).abs() < 1e-12);
     assert!((value(&without, 0, "cl_i") - CL).abs() < 1e-12);
     assert!((value(&with, 0, "eta_cl") - eta).abs() < 1e-15);
-    assert!((value(&with, 0, "conc") - conc(4.0, CL * eta.exp(), V, KA)).abs() < 1e-9);
+    assert!((value(&with, 0, "conc") - conc(4.0, CL * math::exp(eta), V, KA)).abs() < 1e-9);
     assert!(value(&with, 0, "conc") < value(&without, 0, "conc"));
 }
 
@@ -730,7 +731,7 @@ fn series_covariate_changes_are_resolved_before_and_after_a_shared_timestamp() {
             iv_record(6.0, 1, 3, json!({"kind": "observation", "value": 1.0})),
         ]
     });
-    let cl = |wt: f64| CL * (wt / 70.0_f64).powf(0.75);
+    let cl = |wt: f64| CL * math::powf(wt / 70.0_f64, 0.75);
     let quantity = json!([
         {"id": "cl", "source": {"kind": "individual_parameter", "parameter": "CL_i"}},
         {"id": "conc", "source": {"kind": "endpoint_prediction", "endpoint": "DV"}}]);
@@ -784,7 +785,7 @@ fn record_log_likelihood_matches_the_closed_form_normal_density_and_censoring() 
             let f = value(&report, i, "f");
             let variance = sa * sa + (sp * f) * (sp * f);
             if let mantra_data::EventKind::Observation { value: y } = record.event {
-                let expected = -0.5 * (2.0 * std::f64::consts::PI * variance).ln()
+                let expected = -0.5 * math::ln(2.0 * std::f64::consts::PI * variance)
                     - 0.5 * (y - f) * (y - f) / variance;
                 assert!((value(&report, i, "ll") - expected).abs() < 1e-9, "row {i}");
                 checked += 1;
@@ -879,7 +880,7 @@ fn transit_absorption_stage_amounts_match_the_erlang_closed_form() {
         let mut stage = vec![0.0; n];
         for td in (0..10).map(|k| 12.0 * k as f64).filter(|td| *td <= t) {
             let x = ktr * (t - td);
-            let mut term = (-x).exp();
+            let mut term = math::exp(-x);
             for (j, slot) in stage.iter_mut().enumerate() {
                 *slot += dose * term;
                 term *= x / (j as f64 + 1.0);
@@ -1114,7 +1115,7 @@ fn smooth_covariates_are_read_continuously_and_the_closed_form_approximation_is_
             iv_record(8.0, 1, 4, json!({"kind": "observation", "value": 1.0})),
         ]
     });
-    let cl = |t: f64| CL * ((50.0 + 40.0 * t / 8.0) / 70.0_f64).powf(0.75);
+    let cl = |t: f64| CL * math::powf((50.0 + 40.0 * t / 8.0) / 70.0_f64, 0.75);
     let quantity = json!([
         {"id": "cl", "source": {"kind": "individual_parameter", "parameter": "CL_i"}},
         {"id": "conc", "source": {"kind": "endpoint_prediction", "endpoint": "DV"}}]);
@@ -1185,12 +1186,12 @@ fn bolus_amount(
         if !boundary_in_force {
             break;
         }
-        amount *= (-k * (dose_time - clock)).exp();
+        amount *= math::exp(-k * (dose_time - clock));
         amount += DOSE;
         clock = dose_time;
         k = cl_by_occasion[g] / v;
     }
-    amount * (-k * (t - clock)).exp()
+    amount * math::exp(-k * (t - clock))
 }
 
 fn iov_events() -> serde_json::Value {
@@ -1212,8 +1213,8 @@ fn iov_events() -> serde_json::Value {
 fn occasion_levels_are_read_under_the_draw_in_force_at_each_row() {
     let (cl0, v0) = (4.3_f64, 44.0_f64);
     let (eta_v, kappa) = (0.1_f64, [0.3_f64, -0.2, 0.05]);
-    let v = v0 * eta_v.exp();
-    let cl: Vec<f64> = kappa.iter().map(|k| cl0 * k.exp()).collect();
+    let v = v0 * math::exp(eta_v);
+    let cl: Vec<f64> = kappa.iter().map(|k| cl0 * math::exp(*k)).collect();
     let quantities = json!([
         {"id": "central", "source": {"kind": "state", "compartment": "central"}},
         {"id": "conc", "source": {"kind": "endpoint_prediction", "endpoint": "DV"}},
@@ -1305,8 +1306,8 @@ fn lumped_etas_act_only_in_their_own_occasion_group() {
         ("ETA_CL_OCC2", -0.2),
         ("ETA_CL_OCC3", 0.05),
     ];
-    let v = v0 * 0.1_f64.exp();
-    let cl: Vec<f64> = eta[1..].iter().map(|(_, e)| cl0 * e.exp()).collect();
+    let v = v0 * math::exp(0.1_f64);
+    let cl: Vec<f64> = eta[1..].iter().map(|(_, e)| cl0 * math::exp(*e)).collect();
     let values: Vec<_> = eta
         .iter()
         .map(|(id, e)| json!({"level": "subject", "effect": id, "value": e}))
@@ -1385,7 +1386,7 @@ fn group_and_period_levels_are_read_with_their_own_identities() {
     let (eta, kappa, site) = (0.1_f64, [0.9_f64, 0.3, -0.2], 0.25_f64);
     let cl: Vec<f64> = kappa[1..]
         .iter()
-        .map(|k| cl0 * (eta + k + site).exp())
+        .map(|k| cl0 * math::exp(eta + k + site))
         .collect();
     let req = request(json!({
         "schema_version": "mantra.output-trace-request/v1alpha1",
@@ -1440,7 +1441,7 @@ fn group_and_period_levels_are_read_with_their_own_identities() {
         (24.0, 1, 2),
         (36.0, 1, 3),
     ];
-    let cl_of = |g: usize, pg: usize| cl0 * (eta + occ[g] + per[pg]).exp();
+    let cl_of = |g: usize, pg: usize| cl0 * math::exp(eta + occ[g] + per[pg]);
     let mut values = vec![latent("subject", "ETA_CL", eta, None)];
     for (g, v) in occ.iter().enumerate() {
         values.push(latent("occasion", "KAPPA_CL", *v, Some(g)));
@@ -1501,8 +1502,8 @@ fn generic_ode_occasion_reads_match_the_analytical_occasion_closed_form() {
     std::fs::write(&scratch, serde_json::to_vec(&model).unwrap()).unwrap();
     let (cl0, v0) = (4.3_f64, 44.0_f64);
     let (eta_v, kappa) = (0.1_f64, [0.3_f64, -0.2, 0.05]);
-    let v = v0 * eta_v.exp();
-    let cl: Vec<f64> = kappa.iter().map(|k| cl0 * k.exp()).collect();
+    let v = v0 * math::exp(eta_v);
+    let cl: Vec<f64> = kappa.iter().map(|k| cl0 * math::exp(*k)).collect();
     let _ = cl0;
     let mut values = vec![latent("subject", "ETA_V", eta_v, None)];
     for (g, k) in kappa.iter().enumerate() {
@@ -1549,7 +1550,7 @@ fn group_only_models_are_read_with_the_supplied_group_value() {
         ]
     });
     let (cl0, v0, eta, site) = (4.0_f64, 20.0_f64, 0.1_f64, 0.25_f64);
-    let cl = cl0 * (eta + site).exp();
+    let cl = cl0 * math::exp(eta + site);
     let quantities = json!([
         {"id": "conc", "source": {"kind": "endpoint_prediction", "endpoint": "DV"}},
         {"id": "cl", "source": {"kind": "individual_parameter", "parameter": "CL_i"}},
@@ -1563,7 +1564,7 @@ fn group_only_models_are_read_with_the_supplied_group_value() {
     }));
     let path = "fixtures/one_compartment_iv_bolus_group_only.model.json";
     let report = run_on(path, events.clone(), &req).unwrap();
-    assert!((value(&report, 0, "conc") - DOSE * (-cl / v0 * 6.0).exp() / v0).abs() < 1e-10);
+    assert!((value(&report, 0, "conc") - DOSE * math::exp(-cl / v0 * 6.0) / v0).abs() < 1e-10);
     assert!((value(&report, 0, "cl") - cl).abs() < 1e-12);
     assert_eq!(value(&report, 0, "site"), site);
     assert_eq!(report.rows[0].occasion_group, None);
@@ -1776,7 +1777,7 @@ fn zero_order_elimination_under_occasion_draws_matches_the_piecewise_closed_form
     );
     let path = scratch_model("zero", &model);
     let (k0, v, eta, kappa) = (20.0_f64, 50.0_f64, 0.1_f64, [0.3_f64, -0.4, 0.2]);
-    let rate: Vec<f64> = kappa.iter().map(|k| k0 * (eta + k).exp()).collect();
+    let rate: Vec<f64> = kappa.iter().map(|k| k0 * math::exp(eta + k)).collect();
     let times = [3.0, 11.0, 12.0, 15.0, 24.0, 26.0, 40.0];
     let req = request(json!({
         "schema_version": "mantra.output-trace-request/v1alpha1",
@@ -2095,7 +2096,7 @@ fn component_flows_of_the_oral_kernel_match_the_bateman_fluxes() {
     for (i, row) in report.rows.iter().enumerate() {
         let t = row.time;
         let elim = CL * conc(t, CL, V, KA);
-        let absorb = KA * DOSE * (-KA * t).exp();
+        let absorb = KA * DOSE * math::exp(-KA * t);
         assert!((value(&report, i, "elim") - elim).abs() < 1e-8, "t={t}");
         assert!((value(&report, i, "absorb") - absorb).abs() < 1e-8, "t={t}");
         assert!(
@@ -2240,7 +2241,7 @@ fn named_flows_on_nonlinear_kernels_follow_their_rate_laws_under_occasion_draws(
         // Occasion in force: the dose at 0 opens 0, the dose at 12 opens 1, the dose at 24 opens 2.
         let g = usize::from(*t >= 12.0) + usize::from(*t >= 24.0);
         let a = value(&report, row, "central");
-        let want = vmax * (eta + kappa[g]).exp() * a / (km + a);
+        let want = vmax * math::exp(eta + kappa[g]) * a / (km + a);
         assert!(
             (value(&report, row, "elim") - want).abs() < 1e-9 * want.max(1.0),
             "t={t}: {} vs {want}",
@@ -2478,7 +2479,7 @@ fn cumulative_integral_reproduces_the_bateman_auc() {
     for (i, row) in report.rows.iter().enumerate() {
         let t = row.time;
         let want = DOSE * KA / (V * (KA - k))
-            * ((1.0 - (-k * t).exp()) / k - (1.0 - (-KA * t).exp()) / KA);
+            * ((1.0 - math::exp(-k * t)) / k - (1.0 - math::exp(-KA * t)) / KA);
         assert!(
             (value(&report, i, "auc") - want).abs() < 1e-6 * want,
             "t={t}: {} vs {want}",
@@ -2500,7 +2501,8 @@ fn cumulative_integral_windows_are_explicit_and_only_on_plain_models() {
     assert_eq!(format!("{:?}", first.status), "Unavailable");
     let k = CL / V;
     let part = |t: f64| {
-        DOSE * KA / (V * (KA - k)) * ((1.0 - (-k * t).exp()) / k - (1.0 - (-KA * t).exp()) / KA)
+        DOSE * KA / (V * (KA - k))
+            * ((1.0 - math::exp(-k * t)) / k - (1.0 - math::exp(-KA * t)) / KA)
     };
     assert!((value(&report, 1, "auc") - (part(5.0) - part(2.0))).abs() < 1e-6);
     // An occasion-level model is an explicit rejection, not a silent plain read.
@@ -2556,10 +2558,10 @@ fn derived_sources_compose_in_expressions_and_are_absent_unless_requested() {
 fn dconc_dlog(t: f64, cl: f64, v: f64, ka: f64) -> [f64; 3] {
     let k = cl / v;
     let (f, g) = (DOSE * ka / v, 1.0 / (ka - k));
-    let h = (-k * t).exp() - (-ka * t).exp();
+    let h = math::exp(-k * t) - math::exp(-ka * t);
     let c = f * g * h;
-    let dk = f * (g * g * h - g * t * (-k * t).exp());
-    let dka = DOSE / v * g * h + f * (-g * g * h + g * t * (-ka * t).exp());
+    let dk = f * (g * g * h - g * t * math::exp(-k * t));
+    let dka = DOSE / v * g * h + f * (-g * g * h + g * t * math::exp(-ka * t));
     [cl * dk / v, -c - k * dk, ka * dka]
 }
 
@@ -2663,7 +2665,11 @@ fn explicit_eta_sensitivities_are_taken_at_the_individual_realisation() {
         json!({"kind": "times", "values": times, "event_side": "after"}),
     ))
     .unwrap();
-    let (cl, v, ka) = (CL * eta[0].exp(), V * eta[1].exp(), KA * eta[2].exp());
+    let (cl, v, ka) = (
+        CL * math::exp(eta[0]),
+        V * math::exp(eta[1]),
+        KA * math::exp(eta[2]),
+    );
     for (i, row) in report.rows.iter().enumerate() {
         let t = times[i % times.len()];
         // Individual values: d/d log theta of C(theta * exp(eta)) is the partial at the individual
@@ -2831,7 +2837,7 @@ fn probe_gradients_match_central_differences_of_probe_values_between_events() {
                 .iter_mut()
                 .find(|p| p.id.0 == *id)
                 .unwrap();
-            parameter.value *= (sign * h).exp();
+            parameter.value *= math::exp(sign * h);
             let plan = package.compile().unwrap();
             compute_output_traces(&plan, &population, &value_request, &inputs).unwrap()
         };
@@ -2979,7 +2985,7 @@ fn assert_structured_gradient_matches_finite_differences_within(
                         .iter_mut()
                         .find(|p| p.id.0 == id)
                         .unwrap();
-                    parameter.value *= (sign * h).exp();
+                    parameter.value *= math::exp(sign * h);
                 },
                 None,
             )

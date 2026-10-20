@@ -19,6 +19,7 @@ use mantra_fit::occasion_fit::{
 use mantra_fit::{fit_with_optimizer, FitConfig, OptimizerKind};
 use mantra_information::LogdetGradientCandidate;
 use mantra_model::{ExecutableModelPlan, RuntimePolicy, ScientificModel};
+use mantra_types::math;
 use mantra_types::SubjectId;
 use serde_json::{json, Value};
 
@@ -43,7 +44,7 @@ impl Rng {
 
     pub fn normal(&mut self) -> f64 {
         let (u1, u2) = (self.uniform().max(1e-12), self.uniform());
-        (-2.0 * u1.ln()).sqrt() * (2.0 * std::f64::consts::PI * u2).cos()
+        (-2.0 * math::ln(u1)).sqrt() * math::cos(2.0 * std::f64::consts::PI * u2)
     }
 }
 
@@ -387,7 +388,7 @@ pub fn population(kernel: Kernel, seed: u64, subjects: usize) -> SegmentedPopula
         let dose_times = kernel.dose_times();
         for (occasion, &dose_time) in dose_times.iter().enumerate() {
             let kappa = PI_VAR.sqrt() * rng.normal();
-            let multiplier = (eta + kappa).exp();
+            let multiplier = math::exp(eta + kappa);
             events.push(EventRecord {
                 endpoint: None,
                 subject: SubjectId(id.clone()),

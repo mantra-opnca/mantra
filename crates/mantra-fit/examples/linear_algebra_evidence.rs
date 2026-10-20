@@ -8,6 +8,7 @@
 //!
 //! Run: `cargo run -p mantra-fit --release --example linear_algebra_evidence -- --mode smoke`
 
+use mantra_types::math;
 #[path = "../tests/support/linear_algebra.rs"]
 mod scenario;
 #[path = "../tests/support/omega_sigma.rs"]
@@ -114,14 +115,14 @@ fn main() {
         "mode": if full { "full" } else { "smoke" },
         "seeds": seeds,
         "truth": {"CLC": TRUE_CLC, "V": TRUE_V, "omega": TRUE_OMEGA, "conditional_variance": s2,
-                  "marginal_bias_factor": (0.5 * (TRUE_OMEGA[0][0] - s2)).exp()},
+                  "marginal_bias_factor": math::exp(0.5 * (TRUE_OMEGA[0][0] - s2))},
         "recovery": [summarize("solve", estimates(true)), summarize("marginal", estimates(false))],
         "five_by_five": {
             "seeds": five_seeds,
             "covariance": five_covariance(),
             "path_coefficients": path_coefficients,
             "explained_variance": five_explained_variance(),
-            "marginal_bias_factor": (0.5 * five_explained_variance()).exp(),
+            "marginal_bias_factor": math::exp(0.5 * five_explained_variance()),
             "recovery": [summarize("solve", five_estimates(true)),
                          summarize("marginal", five_estimates(false))],
         },

@@ -8,6 +8,7 @@
 use mantra_data::compile_event_document;
 use mantra_explore::*;
 use mantra_model::{load_model_package, RuntimePolicy};
+use mantra_types::math;
 use serde_json::json;
 
 const TRUE_CL: f64 = 5.6;
@@ -36,7 +37,7 @@ impl Lcg {
     }
     fn normal(&mut self) -> f64 {
         let (a, b) = (self.uniform(), self.uniform());
-        (-2.0 * a.ln()).sqrt() * (2.0 * std::f64::consts::PI * b).cos()
+        (-2.0 * math::ln(a)).sqrt() * math::cos(2.0 * std::f64::consts::PI * b)
     }
 }
 
@@ -49,11 +50,11 @@ fn events() -> serde_json::Value {
     for s in 0..SUBJECTS {
         let id = format!("s{s:02}");
         let eta_v = 0.03_f64.sqrt() * rng.normal();
-        let v = TRUE_V * eta_v.exp();
+        let v = TRUE_V * math::exp(eta_v);
         let mut amount = 0.0;
         for occasion in 0..3 {
             let kappa = 0.035_f64.sqrt() * rng.normal();
-            let k = TRUE_CL * kappa.exp() / v;
+            let k = TRUE_CL * math::exp(kappa) / v;
             let t0 = 12.0 * occasion as f64;
             amount += 100.0;
             records.push(
@@ -63,8 +64,8 @@ fn events() -> serde_json::Value {
             row += 1;
             let mut previous = 0.0;
             for dt in [2.0, 8.0] {
-                let concentration = amount * (-k * (dt - previous)).exp() / v;
-                amount *= (-k * (dt - previous)).exp();
+                let concentration = amount * math::exp(-k * (dt - previous)) / v;
+                amount *= math::exp(-k * (dt - previous));
                 previous = dt;
                 records.push(
                     json!({"subject": id, "time": t0 + dt, "order": 0, "source_row": row,
@@ -72,7 +73,7 @@ fn events() -> serde_json::Value {
                 );
                 row += 1;
             }
-            amount *= (-k * (12.0 - previous)).exp();
+            amount *= math::exp(-k * (12.0 - previous));
         }
     }
     json!({
@@ -141,7 +142,7 @@ fn occasion_model_reports_its_own_coordinates_and_charts() {
         .contains(&"pi_variance[KAPPA_CL]".to_string()));
     let axis = &report.axes[0];
     assert_eq!(axis.chart, "log_positive");
-    assert!((axis.anchor_value - 4.3_f64.ln()).abs() < 1e-12);
+    assert!((axis.anchor_value - math::ln(4.3_f64)).abs() < 1e-12);
     let pi = report
         .coordinate_labels
         .iter()
@@ -149,7 +150,7 @@ fn occasion_model_reports_its_own_coordinates_and_charts() {
         .unwrap();
     assert_eq!(report.axes.len(), 1);
     // A variance on its log-Cholesky chart: the anchor coordinate is ln(sd), not the variance.
-    assert!((report.anchor.coordinates[pi] - 0.035_f64.sqrt().ln()).abs() < 1e-12);
+    assert!((report.anchor.coordinates[pi] - math::ln(0.035_f64.sqrt())).abs() < 1e-12);
     assert!((report.anchor.natural_values[pi] - 0.035).abs() < 1e-12);
     assert!(report.random_effect_treatment.contains("occasion kappa"));
     assert_eq!(report.denominators.failed, 0);
@@ -168,9 +169,9 @@ fn held_slice_has_its_minimum_near_the_generating_clearance() {
         .min_by(|a, b| a.1.partial_cmp(&b.1).unwrap())
         .unwrap();
     assert!(
-        (best - TRUE_CL.ln()).abs() < 0.12,
+        (best - math::ln(TRUE_CL)).abs() < 0.12,
         "slice minimum at log CL {best}, generating {}",
-        TRUE_CL.ln()
+        math::ln(TRUE_CL)
     );
     assert!(grid[0].1 > grid.iter().map(|g| g.1).fold(f64::INFINITY, f64::min) + 1.0);
 }

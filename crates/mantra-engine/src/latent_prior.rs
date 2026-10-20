@@ -26,6 +26,7 @@
 //! `eta_prior_nll` and friends are deliberately untouched (that "no speculative call-site edits"
 //! phase-2 discipline is now satisfied): `mantra_engine::occasion_execution::
 //! conditional_nll_occasion_aware_gradient_hessian` is this type's first caller.
+use mantra_types::math;
 
 #[cfg(test)]
 use mantra_model::cholesky;
@@ -159,7 +160,7 @@ impl LatentPrior {
             quad += quadratic_form(&self.rho_lower, &latent[start..start + self.s])?;
         }
         let dim = self.latent_dimension() as f64;
-        Ok(0.5 * quad + 0.5 * self.logdet() + 0.5 * dim * (2.0 * std::f64::consts::PI).ln())
+        Ok(0.5 * quad + 0.5 * self.logdet() + 0.5 * dim * math::ln(2.0 * std::f64::consts::PI))
     }
 
     /// The gradient of [`Self::nll`] with respect to `latent`: `Σ⁻¹·latent`, block by block.
@@ -356,7 +357,7 @@ mod tests {
         let dim = occasion_only_dim as f64;
         let expected_nll = 0.5 * expected_quad
             + 0.5 * expected_logdet
-            + 0.5 * dim * (2.0 * std::f64::consts::PI).ln();
+            + 0.5 * dim * math::ln(2.0 * std::f64::consts::PI);
         assert!((period_prior.nll(&latent).unwrap() - expected_nll).abs() < 1e-10);
     }
 
@@ -413,7 +414,7 @@ mod tests {
                 }
             }
         }
-        2.0 * (0..dim).map(|i| lower[i][i].ln()).sum::<f64>()
+        2.0 * (0..dim).map(|i| math::ln(lower[i][i])).sum::<f64>()
     }
 
     #[test]

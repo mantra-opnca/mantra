@@ -37,6 +37,7 @@
 //!
 //! `validation/scripts/verify_iov_shrinkage.py` checks this report; `plot_iov_shrinkage.py`
 //! renders it.
+use mantra_types::math;
 
 use mantra_data::{
     compile_event_document, load_event_document, DoseAdministration, EventKind, EventRecord,
@@ -193,7 +194,7 @@ fn subject_from(records: &[(f64, Option<f64>)], value_scale: f64) -> SubjectEven
             None => observation(
                 time,
                 row,
-                value_scale * 5.0 * (-0.2 * (time - last_dose)).exp(),
+                value_scale * 5.0 * math::exp(-0.2 * (time - last_dose)),
             ),
         })
         .collect();
@@ -584,7 +585,7 @@ fn coupled_vs_decoupled_case() -> Value {
 fn true_kappa(pi: f64, groups: usize, subject_index: usize) -> Vec<f64> {
     let phase = 0.37 * subject_index as f64;
     (0..groups)
-        .map(|g| pi * (1.7 * g as f64 + phase).sin())
+        .map(|g| pi * math::sin(1.7 * g as f64 + phase))
         .collect()
 }
 
@@ -624,7 +625,7 @@ fn resimulate_known_kappa(
     for event in &mut subject.events {
         if let EventKind::Observation { value } = &mut event.event {
             let prediction = by_row[&event.source_row];
-            *value = prediction * (1.0 + sigma_prop * (2.3 * index + phase).sin());
+            *value = prediction * (1.0 + sigma_prop * math::sin(2.3 * index + phase));
             index += 1.0;
         }
     }

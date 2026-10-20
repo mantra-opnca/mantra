@@ -5,6 +5,7 @@
 //! the closed-form/spectral kernels or the event scheduler under test. Each kernel is exercised
 //! through a state-dependent bioavailability and a state-dependent lag, so a kernel that applies
 //! the dose before reading the state, reads a stale state, or drops the timing sensitivity fails.
+use mantra_types::math;
 
 use mantra_data::{compile_events, DoseAdministration, EventKind, EventRecord, SubjectEvents};
 use mantra_engine::{
@@ -1051,7 +1052,7 @@ fn generic_ode_bolus_magnitude_reads_the_pre_dose_state_at_every_order() {
     let mut now = 0.0;
     let mut expected = Vec::new();
     for (time, dose_amount) in schedule {
-        amount *= (-k * (time - now)).exp();
+        amount *= math::exp(-k * (time - now));
         now = time;
         amount += dose_amount / (1.0 + amount / V / C50);
         // observations before the next dose
@@ -1061,7 +1062,7 @@ fn generic_ode_bolus_magnitude_reads_the_pre_dose_state_at_every_order() {
             .find(|t| *t > time)
             .unwrap_or(f64::INFINITY);
         for obs in observe_at.iter().filter(|o| **o > time && **o < next) {
-            expected.push(amount * (-k * (obs - time)).exp());
+            expected.push(amount * math::exp(-k * (obs - time)));
         }
     }
     let eta = [0.0, 0.0];
@@ -1314,12 +1315,15 @@ fn depot_dose_fractions_can_read_the_amounts_still_in_other_compartments() {
             .unwrap()
         {
             if parameter["id"] == "D50" {
-                parameter["value"] = json!(log_d50.exp());
+                parameter["value"] = json!(math::exp(log_d50));
             }
         }
         predictions(&compile(&moved).unwrap(), &records, &[eta[0]])
     };
-    let (up, down) = (with_d50(30.0_f64.ln() + h), with_d50(30.0_f64.ln() - h));
+    let (up, down) = (
+        with_d50(math::ln(30.0_f64) + h),
+        with_d50(math::ln(30.0_f64) - h),
+    );
     let mut d50_dev = (0.0_f64, 0.0_f64);
     for (row, (u, d)) in sens.iter().zip(up.iter().zip(&down)) {
         let fd = (u - d) / (2.0 * h);

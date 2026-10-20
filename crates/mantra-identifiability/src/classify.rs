@@ -6,6 +6,7 @@
 //! diagnosed, not hidden).
 
 use mantra_geometry::{symmetric_eigen, EigenSystem};
+use mantra_types::math;
 use mantra_types::{Diagnostic, MantraError, Result, Status};
 
 use crate::linalg::reduced_row_echelon;
@@ -228,16 +229,17 @@ pub fn analyze_matrix(
     };
     let positive_sum: f64 = eigensystem.values.iter().filter(|l| **l > 0.0).sum();
     let entropy_effective_rank = if positive_sum > 0.0 {
-        (-eigensystem
-            .values
-            .iter()
-            .filter(|l| **l > 0.0)
-            .map(|l| {
-                let p = l / positive_sum;
-                p * p.ln()
-            })
-            .sum::<f64>())
-        .exp()
+        math::exp(
+            -eigensystem
+                .values
+                .iter()
+                .filter(|l| **l > 0.0)
+                .map(|l| {
+                    let p = l / positive_sum;
+                    p * math::ln(p)
+                })
+                .sum::<f64>(),
+        )
     } else {
         0.0
     };

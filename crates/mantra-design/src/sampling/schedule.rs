@@ -10,6 +10,7 @@ use mantra_data::{
 };
 use mantra_information::{information_decomposition, InformationKind};
 use mantra_model::{cholesky, ExecutableModelPlan, RuntimePolicy};
+use mantra_types::math;
 use mantra_types::{MantraError, Result};
 use nalgebra::DMatrix;
 
@@ -296,7 +297,7 @@ impl Evaluator<'_> {
                     * factor
                         .iter()
                         .enumerate()
-                        .map(|(i, r)| r[i].ln())
+                        .map(|(i, r)| math::ln(r[i]))
                         .sum::<f64>();
                 let predicted_se =
                     inverse_diagonal(&matrix).map(|d| d.iter().map(|v| v.sqrt()).collect());

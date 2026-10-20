@@ -1,5 +1,6 @@
 //! Stochastic population and residual simulation with keyed RNG streams and explicit provenance.
 
+use mantra_types::math;
 use std::collections::BTreeMap;
 
 use crate::group_membership::{self, GroupMembership};
@@ -208,12 +209,14 @@ pub fn sample_observation_noise_pathwise(
         }
         ResidualError::Power { sigma_prop, power } => {
             let z = rng.sample_standard_normal();
-            let sigma = sigma_prop * prediction.abs().powf(*power);
+            let sigma = sigma_prop * math::powf(prediction.abs(), *power);
             // d sigma / d prediction = sigma_prop * power * |p|^(power - 1) * sign(p); the noise
             // scale has a kink (or a singularity) at zero, where no derivative is claimed.
             let slope = (prediction != 0.0).then(|| {
-                let d_sigma =
-                    sigma_prop * power * prediction.abs().powf(power - 1.0) * prediction.signum();
+                let d_sigma = sigma_prop
+                    * power
+                    * math::powf(prediction.abs(), power - 1.0)
+                    * prediction.signum();
                 1.0 + d_sigma * z
             });
             (prediction + sigma * z, slope)
@@ -234,7 +237,7 @@ pub fn sample_observation_noise_pathwise(
                 ));
             }
             let z = rng.sample_standard_normal();
-            let value = (prediction.ln() + sigma_log * z).exp();
+            let value = math::exp(math::ln(prediction) + sigma_log * z);
             (value, Some(value / prediction))
         }
         other => (sample_observation_noise(other, prediction, rng)?, None),
@@ -310,7 +313,7 @@ pub fn sample_observation_noise_with_lag(
         }
         ResidualError::Power { sigma_prop, power } => {
             let z = rng.sample_standard_normal();
-            let sigma = sigma_prop * prediction.abs().powf(*power);
+            let sigma = sigma_prop * math::powf(prediction.abs(), *power);
             Ok(prediction + sigma * z)
         }
         ResidualError::CombinedSd {
@@ -331,12 +334,12 @@ pub fn sample_observation_noise_with_lag(
                 ));
             }
             let z = rng.sample_standard_normal();
-            Ok((prediction.ln() + sigma_log * z).exp())
+            Ok(math::exp(math::ln(prediction) + sigma_log * z))
         }
         ResidualError::Custom(custom) => match custom.family {
             LikelihoodFamily::Poisson => Ok(rng.sample_poisson(prediction.max(0.0)) as f64),
             LikelihoodFamily::BernoulliLogit => {
-                let p = 1.0 / (1.0 + (-prediction).exp());
+                let p = 1.0 / (1.0 + math::exp(-prediction));
                 let u = rng.sample_uniform();
                 Ok(if u < p { 1.0 } else { 0.0 })
             }
@@ -347,7 +350,7 @@ pub fn sample_observation_noise_with_lag(
                     ));
                 }
                 let u = rng.sample_uniform().max(1e-12);
-                Ok(-u.ln() / prediction)
+                Ok(-math::ln(u) / prediction)
             }
             LikelihoodFamily::NegativeBinomial => {
                 let alpha = custom.parameter_values.first().copied().unwrap_or(0.1);
@@ -2097,7 +2100,7 @@ mod tests {
             .position(|(name, _)| name == "CL")
             .expect("CL is a fixed parameter of test_model");
         let mut doubled_cl_coordinates = plan.fixed_log_coordinates();
-        doubled_cl_coordinates[cl_index] += (2.0_f64).ln();
+        doubled_cl_coordinates[cl_index] += math::ln(2.0_f64);
         let plan_high_cl = plan
             .with_fixed_log_coordinates(&doubled_cl_coordinates)
             .unwrap();

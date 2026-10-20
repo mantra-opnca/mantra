@@ -19,6 +19,7 @@ use mantra_model::{
     ExecutableModelPlan, Expression, GenericOdeSolverPolicy,
 };
 use mantra_reference::likelihood::{reference_normal_cdf, reference_record_nll_with_lag};
+use mantra_types::math;
 use mantra_types::{ObservedLag, SemanticId, SubjectId};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -649,11 +650,11 @@ fn oracle_nll(prediction: &Prediction, phi: f64) -> f64 {
     match prediction.record_state {
         PredictionRecordState::Observed => {
             let residual = prediction.observation.unwrap() - mean;
-            HALF_LN_2PI + SIG.ln() + residual * residual / (2.0 * SIG * SIG)
+            HALF_LN_2PI + math::ln(SIG) + residual * residual / (2.0 * SIG * SIG)
         }
-        PredictionRecordState::Censored => {
-            -reference_normal_cdf((prediction.lloq.unwrap() - mean) / SIG).ln()
-        }
+        PredictionRecordState::Censored => -math::ln(reference_normal_cdf(
+            (prediction.lloq.unwrap() - mean) / SIG,
+        )),
         _ => 0.0,
     }
 }

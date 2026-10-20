@@ -23,6 +23,7 @@
 //! and commit the regenerated
 //! `validation/directional_sensitivity_spike/reports/directional_sensitivity_residual_coordinate_oracle.json`
 //! whenever the underlying algorithms change enough to move the numbers.
+use mantra_types::math;
 
 use std::fs;
 
@@ -74,7 +75,7 @@ fn check_fixture(case: &FixtureCase) -> (f64, serde_json::Value) {
     directions.push(vec![1.0; n]);
     directions.push(
         (0..n)
-            .map(|i| 0.3 + 0.4 * ((i as f64) * 1.7).sin())
+            .map(|i| 0.3 + 0.4 * math::sin((i as f64) * 1.7))
             .collect(),
     );
 

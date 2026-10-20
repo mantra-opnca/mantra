@@ -13,6 +13,7 @@
 //! checkpointed_adjoint_multisegment_oracle_validation` and commit the regenerated
 //! `validation/checkpointed_adjoint_spike/reports/*.json` whenever the underlying algorithms change
 //! enough to move the numbers.
+use mantra_types::math;
 
 use std::fs;
 
@@ -86,7 +87,7 @@ fn check_case(
     directions.push(vec![1.0; n]);
     directions.push(
         (0..n)
-            .map(|i| 0.3 + 0.4 * ((i as f64) * 1.7).sin())
+            .map(|i| 0.3 + 0.4 * math::sin((i as f64) * 1.7))
             .collect(),
     );
 

@@ -6,6 +6,7 @@ use mantra_data::{CanonicalEventDocument, EventKind};
 use mantra_design::sampling::*;
 use mantra_information::InformationKind;
 use mantra_model::{ModelPackage, RuntimePolicy};
+use mantra_types::math;
 use mantra_types::SemanticId;
 use nalgebra::DMatrix;
 use std::path::PathBuf;
@@ -281,7 +282,7 @@ fn an_explicit_ridge_is_added_to_the_information_before_the_log_determinant_and_
     let regularized = DMatrix::from_fn(n, n, |i, j| {
         information.values[i][j] + if i == j { ridge } else { 0.0 }
     });
-    let log_det = regularized.determinant().ln();
+    let log_det = math::ln(regularized.determinant());
     assert!((selected.log_det.unwrap() - log_det).abs() < 1e-9 * log_det.abs().max(1.0));
     let inverse = regularized.clone().try_inverse().unwrap();
     for (i, se) in selected.predicted_se.as_ref().unwrap().iter().enumerate() {
@@ -290,7 +291,7 @@ fn an_explicit_ridge_is_added_to_the_information_before_the_log_determinant_and_
     // The unregularized information is reported as it is: the ridge is not folded into it.
     let plain = DMatrix::from_fn(n, n, |i, j| information.values[i][j]);
     assert!(
-        plain.determinant().ln() < log_det,
+        math::ln(plain.determinant()) < log_det,
         "adding a ridge raises log det"
     );
 }

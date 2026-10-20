@@ -21,6 +21,7 @@
 //! production implementation that agrees with `Variant::Correct` and disagrees with each of them
 //! by more than the agreement tolerance is evidence the tests can tell them apart.
 
+use mantra_types::math;
 use std::f64::consts::PI;
 
 /// The correct rule or one plausible wrong implementation of it.
@@ -79,8 +80,8 @@ pub fn hermite_rule(n: usize) -> Vec<(f64, f64)> {
     let mut z = 0.0_f64;
     for i in 0..count {
         z = match i {
-            0 => (2.0 * nf + 1.0).sqrt() - 1.85575 * (2.0 * nf + 1.0).powf(-1.0 / 6.0),
-            1 => z - 1.14 * nf.powf(0.426) / z,
+            0 => (2.0 * nf + 1.0).sqrt() - 1.85575 * math::powf(2.0 * nf + 1.0, -1.0 / 6.0),
+            1 => z - 1.14 * math::powf(nf, 0.426) / z,
             2 => 1.86 * z - 0.86 * positive[0],
             3 => 1.91 * z - 0.91 * positive[1],
             _ => 2.0 * z - positive[i - 2],
@@ -113,12 +114,12 @@ pub fn hermite_rule(n: usize) -> Vec<(f64, f64)> {
     );
     // w_i = 2^(n-1) n! sqrt(pi) / (n H_(n-1)(x_i))^2 ; divide by sqrt(pi) for the probability weight.
     let log_factor =
-        ((n - 1) as f64) * 2.0_f64.ln() + (1..=n).map(|k| (k as f64).ln()).sum::<f64>();
+        ((n - 1) as f64) * math::ln(2.0_f64) + (1..=n).map(|k| math::ln(k as f64)).sum::<f64>();
     roots
         .iter()
         .map(|&x| {
             let (_, h_previous) = eval(x);
-            let weight = (log_factor - 2.0 * (nf * h_previous.abs()).ln()).exp();
+            let weight = math::exp(log_factor - 2.0 * math::ln(nf * h_previous.abs()));
             (x, weight)
         })
         .collect()
@@ -181,7 +182,7 @@ fn log_det_from_cholesky(l: &[Vec<f64>]) -> f64 {
     2.0 * l
         .iter()
         .enumerate()
-        .map(|(i, row)| row[i].ln())
+        .map(|(i, row)| math::ln(row[i]))
         .sum::<f64>()
 }
 
@@ -302,9 +303,9 @@ pub fn reference_agq_nll<F: Fn(&[f64]) -> f64>(
     let q_mode = q(&mode);
     let normalization = match variant {
         Variant::DropNormalization => 0.0,
-        _ => 0.5 * dimension as f64 * (2.0 * PI).ln(),
+        _ => 0.5 * dimension as f64 * math::ln(2.0 * PI),
     };
-    let laplace_nll = q_mode + half_log_det - 0.5 * dimension as f64 * (2.0 * PI).ln();
+    let laplace_nll = q_mode + half_log_det - 0.5 * dimension as f64 * math::ln(2.0 * PI);
     // The scale factor: `L L^T = H^-1` (correct) or `L L^T = H` (the wrong variant).
     let scale = match variant {
         Variant::ScaleByHessian => l_h.clone(),
@@ -335,13 +336,13 @@ pub fn reference_agq_nll<F: Fn(&[f64]) -> f64>(
                 Variant::OmitGaussianCorrection => 0.0,
                 _ => x.iter().map(|v| v * v).sum::<f64>(),
             };
-            terms.push(weight.ln() + correction - q(&eta));
+            terms.push(math::ln(weight) + correction - q(&eta));
         }
         let mut axis = dimension;
         loop {
             if axis == 0 {
                 let max = terms.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
-                let log_sum = max + terms.iter().map(|t| (t - max).exp()).sum::<f64>().ln();
+                let log_sum = max + math::ln(terms.iter().map(|t| math::exp(t - max)).sum::<f64>());
                 return Some(ReferenceAgq {
                     nll: half_log_det - normalization - log_sum,
                     mode,
@@ -419,7 +420,7 @@ pub fn reference_agq_grid_with<F: Fn(&[f64]) -> f64>(
                 })
                 .collect(),
         );
-        log_weights.push(weight.ln() + x.iter().map(|v| v * v).sum::<f64>());
+        log_weights.push(math::ln(weight) + x.iter().map(|v| v * v).sum::<f64>());
         let mut axis = dimension;
         loop {
             if axis == 0 {
@@ -449,8 +450,8 @@ pub fn frozen_grid_nll<F: Fn(&[f64]) -> f64>(grid: &ReferenceGrid, q: &F) -> f64
         .map(|(eta, log_weight)| log_weight - q(eta))
         .collect();
     let max = terms.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
-    let log_sum = max + terms.iter().map(|t| (t - max).exp()).sum::<f64>().ln();
-    grid.half_log_det - 0.5 * grid.dimension as f64 * (2.0 * PI).ln() - log_sum
+    let log_sum = max + math::ln(terms.iter().map(|t| math::exp(t - max)).sum::<f64>());
+    grid.half_log_det - 0.5 * grid.dimension as f64 * math::ln(2.0 * PI) - log_sum
 }
 
 #[cfg(test)]
@@ -484,7 +485,7 @@ mod tests {
     fn variants_are_distinguishable_on_a_non_gaussian_objective() {
         // A skewed 2-D objective: exponential-linked data term plus a Gaussian prior.
         let q = |e: &[f64]| -> f64 {
-            let r = 2.0 - (-0.5 + e[0]).exp() * (0.8 + 0.3 * e[1]).exp();
+            let r = 2.0 - math::exp(-0.5 + e[0]) * math::exp(0.8 + 0.3 * e[1]);
             0.5 * r * r / 0.5 + 0.5 * (e[0] * e[0] / 0.6 + e[1] * e[1] / 0.9)
         };
         let correct = reference_agq_nll(&q, &[0.0, 0.0], 7, Variant::Correct).unwrap();

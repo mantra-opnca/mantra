@@ -1188,6 +1188,7 @@ mod tests {
         ParameterDomain, ParameterRole, PopulationParameter, PredictionSource, RandomEffectBlock,
         ScientificModel, StructuralComponent,
     };
+    use mantra_types::math;
     use mantra_types::{SemanticId, Unit};
 
     fn generic_ode_fixture() -> (ExecutableModelPlan, SubjectEvents, RuntimePolicy) {
@@ -1350,7 +1351,7 @@ mod tests {
                     let eta: Vec<f64> = (0..q)
                         .map(|k| {
                             let omega_kk: f64 = model.omega[k][k];
-                            0.6 * omega_kk.sqrt() * ((id * (k + 3)) as f64).sin()
+                            0.6 * omega_kk.sqrt() * math::sin((id * (k + 3)) as f64)
                         })
                         .collect();
                     let placeholder_records: Vec<mantra_data::EventRecord> =
@@ -1399,7 +1400,7 @@ mod tests {
                         })
                         .chain(obs_times.iter().zip(&predictions).enumerate().map(
                             |(k, (&t, prediction))| {
-                                let perturbation = 1.0 + 0.03 * ((id * 7 + k * 13) as f64).sin();
+                                let perturbation = 1.0 + 0.03 * math::sin((id * 7 + k * 13) as f64);
                                 mantra_data::EventRecord {
                                     endpoint: None,
                                     subject: subject_id.clone(),
@@ -2098,7 +2099,7 @@ mod tests {
 
     fn mixed_direction(d: usize, offset: f64, slope: f64) -> Vec<f64> {
         (0..d)
-            .map(|i| offset + slope * i as f64 + 0.1 * ((i * 7) as f64).sin())
+            .map(|i| offset + slope * i as f64 + 0.1 * math::sin((i * 7) as f64))
             .collect()
     }
 

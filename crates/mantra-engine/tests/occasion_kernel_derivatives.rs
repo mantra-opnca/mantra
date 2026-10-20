@@ -22,6 +22,7 @@ use mantra_engine::occasion_execution::{
 };
 use mantra_engine::occasions::{build_subject_schedule, SubjectOccasionSchedule};
 use mantra_model::{load_model_package, ExecutableModelPlan, GenericOdeSolverPolicy};
+use mantra_types::math;
 use mantra_types::SubjectId;
 use serde_json::{json, Value};
 
@@ -530,7 +531,7 @@ fn fixed_effect_sensitivities_match_finite_differences_of_the_value_pass() {
                 let shifted = plan(&edited);
                 values(&shifted, &subject, &LATENT)
             };
-            let (up, down) = (scaled(h.exp()), scaled((-h).exp()));
+            let (up, down) = (scaled(math::exp(h)), scaled(math::exp(-h)));
             for (r, (u, d)) in up.iter().zip(&down).enumerate() {
                 assert_close(
                     joint[r].fixed_log_gradient[slot],
@@ -560,7 +561,7 @@ fn fixed_effect_sensitivities_match_finite_differences_of_the_value_pass() {
 /// Independent closed form for zero-order elimination: a constant elimination rate per occasion,
 /// floored at zero, with each dose adding to what the previous occasion left.
 fn zero_order_amount(k0: f64, latent: &[f64], t: f64) -> f64 {
-    let rate = |g: usize| k0 * (latent[0] + latent[1 + g]).exp();
+    let rate = |g: usize| k0 * math::exp(latent[0] + latent[1 + g]);
     let (mut a, mut clock, mut g) = (0.0_f64, 0.0_f64, 0usize);
     for (i, td) in [0.0_f64, 12.0, 24.0].iter().enumerate() {
         if *td > t {
@@ -610,7 +611,7 @@ fn zero_order_derivatives_match_the_differenced_closed_form() {
         let (start, end) = ([0.0_f64, 12.0, 24.0][g], [12.0_f64, 24.0, f64::INFINITY][g]);
         (t.min(end) - start).max(0.0)
     };
-    let rate = |g: usize| k0 * (LATENT[0] + LATENT[1 + g]).exp();
+    let rate = |g: usize| k0 * math::exp(LATENT[0] + LATENT[1 + g]);
     for (r, t) in times.iter().enumerate() {
         assert!(
             zero_order_amount(k0, &LATENT, *t) > 0.0,
@@ -1283,21 +1284,21 @@ fn k0ka_reference(latent: &[f64], t_end: f64) -> f64 {
     let input = |t: f64| -> f64 {
         let mut total = 0.0;
         for (d, td) in K_DOSES.iter().enumerate() {
-            let ka = K_KA * kka(d).exp();
+            let ka = K_KA * math::exp(kka(d));
             let start = td + K_TLAG;
             let delivered = K_F * K_DOSE;
             if t > start && t < start + K_TK0 {
                 total += delivered * K_FK0 / K_TK0;
             }
             if t > start + K_TK0 {
-                total += delivered * (1.0 - K_FK0) * ka * (-ka * (t - start - K_TK0)).exp();
+                total += delivered * (1.0 - K_FK0) * ka * math::exp(-ka * (t - start - K_TK0));
             }
         }
         total
     };
     let rhs = |t: f64, a: f64| -> f64 {
         let g = occasion(t);
-        -K_CL * (eta + kcl(g)).exp() / K_V * a + input(t)
+        -K_CL * math::exp(eta + kcl(g)) / K_V * a + input(t)
     };
     let (mut a, mut t) = (0.0, 0.0);
     let h: f64 = 1e-4;

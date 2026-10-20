@@ -8,6 +8,7 @@
 //! optimizers. `validation/scripts/plot_likelihood_library.py` renders the figures and README tables
 //! from this file; nothing in the README is typed by hand.
 
+use mantra_types::math;
 #[path = "../../mantra-engine/tests/support/library_grid.rs"]
 mod grid;
 #[path = "../tests/support/library_recovery.rs"]
@@ -92,7 +93,7 @@ fn density_curve(case: &Case, points: usize) -> Value {
     let built = build(case.family, &bindings(case, None)).unwrap();
     let density = |y: f64| {
         eval(&built.observed_nll, case, 0.0, Some(y), None)
-            .map(|nll| (-nll).exp())
+            .map(|nll| math::exp(-nll))
             .unwrap_or(f64::NAN)
     };
     let (lo, hi) = (
@@ -122,7 +123,7 @@ fn density_curve(case: &Case, points: usize) -> Value {
         "y": xs,
         "production": ys,
         "scipy_y": case.y,
-        "scipy": case.logpdf.iter().map(|l| l.exp()).collect::<Vec<_>>(),
+        "scipy": case.logpdf.iter().map(|l| math::exp(*l)).collect::<Vec<_>>(),
     })
 }
 
@@ -135,7 +136,7 @@ fn histogram(case: &Case, bins: usize, draws_count: usize) -> Value {
     let built = build(case.family, &bindings(case, None)).unwrap();
     let density = |y: f64| {
         eval(&built.observed_nll, case, 0.0, Some(y), None)
-            .map(|nll| (-nll).exp())
+            .map(|nll| math::exp(-nll))
             .unwrap_or(0.0)
     };
     if case.family.is_discrete() {

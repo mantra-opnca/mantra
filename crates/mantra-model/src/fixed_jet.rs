@@ -22,6 +22,7 @@
 //! scalar operation in each lane. The lane form implements [`JetAlgebra`](crate::lanes::JetAlgebra), the operations a
 //! closed-form kernel computes with; the scalar form is a [`DualNumber`] as before.
 
+use mantra_types::math;
 // `JetAlgebra` is named by path below and not imported: it shares method names with `DualNumber`.
 use crate::lanes::{F64x, LaneMask, LaneScalar, MaskX};
 use crate::{
@@ -470,7 +471,7 @@ impl<const N: usize> DualNumber for SecondOrderFixed<N> {
 /// reproduce [`ForwardValue`]'s bits takes the stand-alone calls (`black_box` hides that the arguments are equal).
 #[inline]
 fn sin_cos_apart(x: f64) -> (f64, f64) {
-    (x.sin(), std::hint::black_box(x).cos())
+    (math::sin(x), math::cos(std::hint::black_box(x)))
 }
 
 /// Value and gradient over exactly `N` coordinates, the first-order sibling of [`SecondOrderFixed`] (issue #256, jet right-hand-side

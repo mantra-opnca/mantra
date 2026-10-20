@@ -7,6 +7,7 @@
 //! (`mantra_engine::prior_whitened_curvature`). The layouts live in the engine, beside the
 //! carriers; nothing here restates one.
 
+use mantra_types::math;
 use std::collections::BTreeMap;
 
 use mantra_data::{SegmentedPopulation, SubjectEvents};
@@ -24,7 +25,7 @@ use crate::{GroupChainLaplaceClosure, GroupLaplaceClosure, GroupOccasionLaplaceC
 /// `ln|H|` as it stands inside a block's reported Laplace value,
 /// `laplace_nll = conditional_nll + 0.5 ln|H| - 0.5 n ln(2 pi)`.
 fn reported_log_determinant(laplace_nll: f64, conditional_nll: f64, dimension: usize) -> f64 {
-    2.0 * (laplace_nll - conditional_nll) + dimension as f64 * (2.0 * std::f64::consts::PI).ln()
+    2.0 * (laplace_nll - conditional_nll) + dimension as f64 * math::ln(2.0 * std::f64::consts::PI)
 }
 
 fn members<'a>(

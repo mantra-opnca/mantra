@@ -18,6 +18,7 @@
 //! own derivation, generalized from 4 natural parameters + 1 eta to 9 natural parameters + 1 eta.
 //!
 //! Run with `cargo run --release -p mantra-engine --example mammillary_higher_order_independent_oracle_validation`.
+use mantra_types::math;
 
 use std::fs;
 
@@ -174,7 +175,7 @@ fn main() {
 
     let (cl, v, q1, v2, q2, v3, q3, v4, ka) = (1.5, 12.0, 4.0, 6.0, 2.0, 20.0, 0.8, 30.0, 0.9);
     let eta: Vec<f64> = vec![0.1];
-    let cl_i = cl * eta[0].exp();
+    let cl_i = cl * math::exp(eta[0]);
     let values = [cl_i, v, q1, v2, q2, v3, q3, v4, ka];
 
     let production = simulate_subject_with_joint_higher_order_sensitivities(

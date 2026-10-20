@@ -1,5 +1,6 @@
 //! Counter/key-derived reproducible random streams and Gaussian samplers.
 
+use mantra_types::math;
 use rand::Rng;
 use rand_chacha::rand_core::SeedableRng;
 use rand_chacha::ChaCha8Rng;
@@ -59,10 +60,10 @@ impl KeyedRng {
         }
         let u1: f64 = self.rng.random_range(f64::MIN_POSITIVE..1.0);
         let u2: f64 = self.rng.random_range(0.0..1.0);
-        let r = (-2.0 * u1.ln()).sqrt();
+        let r = (-2.0 * math::ln(u1)).sqrt();
         let theta = 2.0 * PI * u2;
-        self.spare = Some(r * theta.sin());
-        r * theta.cos()
+        self.spare = Some(r * math::sin(theta));
+        r * math::cos(theta)
     }
 
     /// Generates a uniform draw $U \sim \text{Uniform}(0, 1)$.
@@ -72,7 +73,7 @@ impl KeyedRng {
 
     /// Draws `Exponential(1)`.
     pub fn sample_standard_exponential(&mut self) -> f64 {
-        -self.sample_uniform().ln()
+        -math::ln(self.sample_uniform())
     }
 
     /// Draws `Gamma(shape, 1)` exactly (Marsaglia & Tsang, 2000), for any `shape > 0`; a shape
@@ -83,7 +84,7 @@ impl KeyedRng {
             let boosted = self.sample_gamma(shape + 1.0);
             // `ln U / shape` keeps a tiny shape from underflowing `U^(1/shape)` to a spurious 0
             // before the multiply; the product is still the exact transform.
-            return boosted * (self.sample_uniform().ln() / shape).exp();
+            return boosted * math::exp(math::ln(self.sample_uniform()) / shape);
         }
         let d = shape - 1.0 / 3.0;
         let c = 1.0 / (9.0 * d).sqrt();
@@ -95,7 +96,7 @@ impl KeyedRng {
             }
             let v = v * v * v;
             let u = self.sample_uniform();
-            if u.ln() < 0.5 * x * x + d - d * v + d * v.ln() {
+            if math::ln(u) < 0.5 * x * x + d - d * v + d * math::ln(v) {
                 return d * v;
             }
         }
@@ -152,7 +153,7 @@ impl KeyedRng {
                 return count + self.sample_binomial(m as u64 - 1, lambda / g);
             }
         }
-        let limit = (-lambda).exp();
+        let limit = math::exp(-lambda);
         let mut product = self.sample_uniform();
         let mut draws = 0u64;
         while product > limit {
@@ -213,7 +214,7 @@ mod tests {
 
     /// `ln k!` by direct summation (exact enough for the counts used here).
     fn ln_factorial(k: u64) -> f64 {
-        (2..=k).map(|i| (i as f64).ln()).sum()
+        (2..=k).map(|i| math::ln(i as f64)).sum()
     }
 
     /// Pearson chi-square of `draws` (integers) against `pmf` over `0..=upper`, merging cells
@@ -250,7 +251,7 @@ mod tests {
     }
 
     fn poisson_pmf(lambda: f64) -> impl Fn(u64) -> f64 {
-        move |k| (k as f64 * lambda.ln() - lambda - ln_factorial(k)).exp()
+        move |k| math::exp(k as f64 * math::ln(lambda) - lambda - ln_factorial(k))
     }
 
     #[test]
@@ -293,7 +294,9 @@ mod tests {
                 if k > n {
                     0.0
                 } else {
-                    (ln_choose(k) + k as f64 * p.ln() + (n - k) as f64 * (1.0 - p).ln()).exp()
+                    math::exp(
+                        ln_choose(k) + k as f64 * math::ln(p) + (n - k) as f64 * math::ln(1.0 - p),
+                    )
                 }
             };
             let mut r = rng("binomial");
@@ -315,8 +318,11 @@ mod tests {
             let pmf = move |k: u64| {
                 let ln_coefficient =
                     ln_factorial(k + size - 1) - ln_factorial(k) - ln_factorial(size - 1);
-                (ln_coefficient + r_f * (r_f / (r_f + mu)).ln() + k as f64 * (mu / (r_f + mu)).ln())
-                    .exp()
+                math::exp(
+                    ln_coefficient
+                        + r_f * math::ln(r_f / (r_f + mu))
+                        + k as f64 * math::ln(mu / (r_f + mu)),
+                )
             };
             let mut r = rng("negative-binomial");
             let draws: Vec<u64> = (0..200_000)
@@ -338,7 +344,8 @@ mod tests {
         let moments = |draws: &[f64]| {
             let m = draws.iter().sum::<f64>() / n as f64;
             let v = draws.iter().map(|x| (x - m).powi(2)).sum::<f64>() / n as f64;
-            let s = draws.iter().map(|x| (x - m).powi(3)).sum::<f64>() / n as f64 / v.powf(1.5);
+            let s =
+                draws.iter().map(|x| (x - m).powi(3)).sum::<f64>() / n as f64 / math::powf(v, 1.5);
             (m, v, s)
         };
         for shape in [0.3, 0.9, 2.5, 30.0] {

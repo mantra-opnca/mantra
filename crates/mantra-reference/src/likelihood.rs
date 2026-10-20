@@ -5,6 +5,7 @@
 //! (e.g. adaptive numerical quadrature for normal CDF, matrix inversion via Gauss-Jordan
 //! elimination, and central differences for derivatives).
 
+use mantra_types::math;
 use std::collections::BTreeMap;
 use std::f64::consts::PI;
 
@@ -15,7 +16,7 @@ use mantra_model::{
 /// Evaluates the standard normal probability density function:
 /// phi(t) = (1 / sqrt(2 * pi)) * exp(-0.5 * t^2)
 pub fn reference_standard_normal_pdf(t: f64) -> f64 {
-    (-0.5 * t * t).exp() / (2.0 * PI).sqrt()
+    math::exp(-0.5 * t * t) / (2.0 * PI).sqrt()
 }
 
 /// Upper tail of standard normal distribution via Laplace continued fraction:
@@ -85,7 +86,7 @@ pub fn reference_ln_gamma(z: f64) -> f64 {
         x += p[i] / (z + i as f64);
     }
     let t = z + 7.5;
-    0.5 * (2.0 * PI).ln() + (z + 0.5) * t.ln() - t + x.ln()
+    0.5 * math::ln(2.0 * PI) + (z + 0.5) * math::ln(t) - t + math::ln(x)
 }
 
 /// Clean-room value of an `omega` leaf (issue #97) from a covariance matrix and the two cells'
@@ -223,32 +224,32 @@ pub fn reference_evaluate_expression_with_lag(
             if a <= 0.0 {
                 return Err("log of non-positive value".into());
             }
-            Ok(a.ln())
+            Ok(math::ln(a))
         }
         Expression::Exp { arg } => {
             let a = reference_evaluate_expression_with_lag(arg, pred, obs, limits, lag, params)?;
-            Ok(a.exp())
+            Ok(math::exp(a))
         }
         Expression::Softplus { arg } => {
             let a = reference_evaluate_expression_with_lag(arg, pred, obs, limits, lag, params)?;
             if a > 30.0 {
                 Ok(a)
             } else if a < -30.0 {
-                Ok(a.exp())
+                Ok(math::exp(a))
             } else {
-                Ok((1.0 + a.exp()).ln())
+                Ok(math::ln(1.0 + math::exp(a)))
             }
         }
         Expression::Expit { arg } => {
             let a = reference_evaluate_expression_with_lag(arg, pred, obs, limits, lag, params)?;
-            Ok(1.0 / (1.0 + (-a).exp()))
+            Ok(1.0 / (1.0 + math::exp(-a)))
         }
         Expression::Logit { arg } => {
             let a = reference_evaluate_expression_with_lag(arg, pred, obs, limits, lag, params)?;
             if a <= 0.0 || a >= 1.0 {
                 return Err("logit input out of bounds (0, 1)".into());
             }
-            Ok((a / (1.0 - a)).ln())
+            Ok(math::ln(a / (1.0 - a)))
         }
         Expression::Lgamma { arg } => {
             let a = reference_evaluate_expression_with_lag(arg, pred, obs, limits, lag, params)?;
@@ -258,7 +259,7 @@ pub fn reference_evaluate_expression_with_lag(
             let b = reference_evaluate_expression_with_lag(base, pred, obs, limits, lag, params)?;
             let e =
                 reference_evaluate_expression_with_lag(exponent, pred, obs, limits, lag, params)?;
-            Ok(b.powf(e))
+            Ok(math::powf(b, e))
         }
         Expression::Negate { arg } => {
             let a = reference_evaluate_expression_with_lag(arg, pred, obs, limits, lag, params)?;
@@ -284,7 +285,7 @@ pub fn reference_evaluate_expression_with_lag(
             if a.abs() < 1e-4 {
                 Ok(a - a * a / 2.0 + a * a * a / 3.0 - a.powi(4) / 4.0)
             } else {
-                Ok((1.0 + a).ln())
+                Ok(math::ln(1.0 + a))
             }
         }
         Expression::Expm1 { arg } => {
@@ -292,7 +293,7 @@ pub fn reference_evaluate_expression_with_lag(
             if a.abs() < 1e-4 {
                 Ok(a + a * a / 2.0 + a * a * a / 6.0 + a.powi(4) / 24.0)
             } else {
-                Ok(a.exp() - 1.0)
+                Ok(math::exp(a) - 1.0)
             }
         }
         Expression::Erf { arg } => {
@@ -306,9 +307,9 @@ pub fn reference_evaluate_expression_with_lag(
                 return Err("log_ndtr below the reference normal-CDF tail range".into());
             }
             if a > 5.0 {
-                Ok((-normal_tail_continued_fraction(a)).ln_1p())
+                Ok(math::ln_1p(-normal_tail_continued_fraction(a)))
             } else {
-                Ok(reference_normal_cdf(a).ln())
+                Ok(math::ln(reference_normal_cdf(a)))
             }
         }
         Expression::Lbeta { left, right } => {
@@ -330,9 +331,9 @@ pub fn reference_evaluate_expression_with_lag(
                 if a.abs() > 600.0 {
                     return Err("logsumexp argument outside the reference's naive range".into());
                 }
-                sum += a.exp();
+                sum += math::exp(a);
             }
-            Ok(sum.ln())
+            Ok(math::ln(sum))
         }
         Expression::Select {
             cmp,
@@ -420,13 +421,13 @@ pub fn reference_record_nll_with_lag(
                     return Err("lognormal observation and prediction must be positive".into());
                 }
                 let variance = sigma_log.powi(2);
-                let diff = y.ln() - prediction.ln();
-                Ok(0.5 * ((2.0 * PI * variance).ln() + diff.powi(2) / variance) + y.ln())
+                let diff = math::ln(y) - math::ln(prediction);
+                Ok(0.5 * (math::ln(2.0 * PI * variance) + diff.powi(2) / variance) + math::ln(y))
             }
             _ => {
                 let variance = residual.variance(prediction, lag).max(1e-24);
                 let diff = y - prediction;
-                Ok(0.5 * ((2.0 * PI * variance).ln() + diff.powi(2) / variance))
+                Ok(0.5 * (math::ln(2.0 * PI * variance) + diff.powi(2) / variance))
             }
         }
     } else if let Some(direction) = limits.direction() {
@@ -455,9 +456,9 @@ pub fn reference_record_nll_with_lag(
                 if prediction <= 0.0 || l <= 0.0 {
                     return Err("lognormal prediction and LLOQ must be positive".into());
                 }
-                let z = (l.ln() - prediction.ln()) / sigma_log;
+                let z = (math::ln(l) - math::ln(prediction)) / sigma_log;
                 let cdf = reference_normal_cdf(z).max(1e-300);
-                Ok(-cdf.ln())
+                Ok(-math::ln(cdf))
             }
             _ => {
                 let l = limits.lloq.expect("left censoring carries lloq");
@@ -467,7 +468,7 @@ pub fn reference_record_nll_with_lag(
                 }
                 let z = (l - prediction) / sd;
                 let cdf = reference_normal_cdf(z).max(1e-300);
-                Ok(-cdf.ln())
+                Ok(-math::ln(cdf))
             }
         }
     } else {
@@ -500,7 +501,7 @@ pub fn reference_record_nll_derivatives(
 /// d3 = -2y / lambda^3
 /// d4 = 6y / lambda^4
 pub fn reference_poisson_analytical_derivatives(lambda: f64, y: f64) -> (f64, f64, f64, f64, f64) {
-    let nll = lambda - y * lambda.ln() + reference_ln_gamma(y + 1.0);
+    let nll = lambda - y * math::ln(lambda) + reference_ln_gamma(y + 1.0);
     let d1 = 1.0 - y / lambda;
     let d2 = y / lambda.powi(2);
     let d3 = -2.0 * y / lambda.powi(3);
@@ -521,8 +522,8 @@ pub fn reference_negative_binomial_analytical_derivatives(
     let nll = -reference_ln_gamma(y + r)
         + reference_ln_gamma(y + 1.0)
         + reference_ln_gamma(r)
-        + (y + r) * (1.0 + alpha * mu).ln()
-        - y * (alpha * mu).ln();
+        + (y + r) * math::ln(1.0 + alpha * mu)
+        - y * math::ln(alpha * mu);
     let d1 = (mu - y) / (mu * (1.0 + alpha * mu));
     let d2 = (y * (1.0 + 2.0 * alpha * mu) - alpha * mu.powi(2))
         / (mu.powi(2) * (1.0 + alpha * mu).powi(2));
@@ -539,13 +540,13 @@ pub fn reference_bernoulli_logit_analytical_derivatives(
     eta: f64,
     y: f64,
 ) -> (f64, f64, f64, f64, f64) {
-    let p = 1.0 / (1.0 + (-eta).exp());
+    let p = 1.0 / (1.0 + math::exp(-eta));
     let softplus = if eta > 30.0 {
         eta
     } else if eta < -30.0 {
-        eta.exp()
+        math::exp(eta)
     } else {
-        (1.0 + eta.exp()).ln()
+        math::ln(1.0 + math::exp(eta))
     };
     let nll = softplus - y * eta;
     let d1 = p - y;
@@ -565,7 +566,7 @@ pub fn reference_exponential_tte_analytical_derivatives(
         (h * t, t, 0.0, 0.0, 0.0)
     } else {
         (
-            h * t - h.ln(),
+            h * t - math::ln(h),
             t - 1.0 / h,
             1.0 / h.powi(2),
             -2.0 / h.powi(3),
@@ -798,7 +799,7 @@ pub fn reference_eta_prior_nll(
             quad += eta[i] * inv[i][j] * eta[j];
         }
     }
-    let log_det_2pi = det.ln() + (q as f64) * (2.0 * PI).ln();
+    let log_det_2pi = math::ln(det) + (q as f64) * math::ln(2.0 * PI);
     Ok(0.5 * (quad + log_det_2pi))
 }
 
@@ -1033,7 +1034,7 @@ mod tests {
         let nll = reference_eta_prior_nll(&eta, &omega).unwrap();
         // quad = (0.2^2 / 0.04 + 0.1^2 / 0.09) = 1.0 + 1/9 = 10/9
         // det = 0.0036, ln(det * (2*pi)^2) = ln(0.0036 * 39.4784176) = ln(0.1421223)
-        let expected = 0.5 * (10.0 / 9.0 + (0.0036_f64 * 4.0 * PI * PI).ln());
+        let expected = 0.5 * (10.0 / 9.0 + math::ln(0.0036_f64 * 4.0 * PI * PI));
         assert!((nll - expected).abs() < 1e-10);
     }
 
@@ -1053,7 +1054,7 @@ mod tests {
         };
         for pred in [0.5, 1.2, 5.0, 15.0, -2.0, -7.5_f64] {
             // sigma = sigma_prop * |pred|^power, variance = sigma^2.
-            let power_expected = (0.2_f64 * pred.abs().powf(1.3)).powi(2).max(1e-24);
+            let power_expected = (0.2_f64 * math::powf(pred.abs(), 1.3)).powi(2).max(1e-24);
             let power_actual = power.variance(pred, None);
             assert!(
                 (power_actual - power_expected).abs() < 1e-12 * power_expected.max(1.0),
@@ -1088,9 +1089,9 @@ mod tests {
     fn reference_ln_gamma_matches_known_factorials() {
         assert!((reference_ln_gamma(1.0) - 0.0).abs() < 1e-12);
         assert!((reference_ln_gamma(2.0) - 0.0).abs() < 1e-12); // ln(1!) = 0
-        assert!((reference_ln_gamma(3.0) - 2.0_f64.ln()).abs() < 1e-12); // ln(2!) = ln(2)
-        assert!((reference_ln_gamma(4.0) - 6.0_f64.ln()).abs() < 1e-12); // ln(3!) = ln(6)
-        assert!((reference_ln_gamma(5.0) - 24.0_f64.ln()).abs() < 1e-12); // ln(4!) = ln(24)
+        assert!((reference_ln_gamma(3.0) - math::ln(2.0_f64)).abs() < 1e-12); // ln(2!) = ln(2)
+        assert!((reference_ln_gamma(4.0) - math::ln(6.0_f64)).abs() < 1e-12); // ln(3!) = ln(6)
+        assert!((reference_ln_gamma(5.0) - math::ln(24.0_f64)).abs() < 1e-12); // ln(4!) = ln(24)
     }
 
     #[test]
@@ -1258,10 +1259,10 @@ mod tests {
     fn standard_normal_pdf_and_ln_gamma_match_closed_forms() {
         let c = 1.0 / (2.0 * PI).sqrt();
         assert!((reference_standard_normal_pdf(0.0) - c).abs() < 1e-16);
-        assert!((reference_standard_normal_pdf(2.0) - c * (-2.0f64).exp()).abs() < 1e-16);
+        assert!((reference_standard_normal_pdf(2.0) - c * math::exp(-2.0f64)).abs() < 1e-16);
         // Gamma(1/2) = sqrt(pi); Gamma(10) = 9! = 362880; non-positive arguments are NaN.
-        assert!((reference_ln_gamma(0.5) - 0.5 * PI.ln()).abs() < 1e-12);
-        assert!((reference_ln_gamma(10.0) - 362_880.0f64.ln()).abs() < 1e-11);
+        assert!((reference_ln_gamma(0.5) - 0.5 * math::ln(PI)).abs() < 1e-12);
+        assert!((reference_ln_gamma(10.0) - math::ln(362_880.0f64)).abs() < 1e-11);
         assert!(reference_ln_gamma(0.0).is_nan());
         assert!(reference_ln_gamma(-1.5).is_nan());
     }
@@ -1467,13 +1468,13 @@ mod tests {
         // softplus: the linear branch above 30, exp below -30, ln(1 + e^a) between.
         let softplus = Expression::Softplus { arg: p() };
         assert_eq!(eval_at(&softplus, 40.0), Ok(40.0));
-        assert_eq!(eval_at(&softplus, -40.0), Ok((-40.0f64).exp()));
-        assert!((eval_at(&softplus, 0.0).unwrap() - 2.0f64.ln()).abs() < 1e-16);
+        assert_eq!(eval_at(&softplus, -40.0), Ok(math::exp(-40.0f64)));
+        assert!((eval_at(&softplus, 0.0).unwrap() - math::ln(2.0f64)).abs() < 1e-16);
         // expit(ln 3) = 3/4; logit inverts it and refuses the open interval's ends.
         let expit = Expression::Expit { arg: p() };
-        assert!((eval_at(&expit, 3.0f64.ln()).unwrap() - 0.75).abs() < 1e-16);
+        assert!((eval_at(&expit, math::ln(3.0f64)).unwrap() - 0.75).abs() < 1e-16);
         let logit = Expression::Logit { arg: p() };
-        assert!((eval_at(&logit, 0.75).unwrap() - 3.0f64.ln()).abs() < 1e-15);
+        assert!((eval_at(&logit, 0.75).unwrap() - math::ln(3.0f64)).abs() < 1e-15);
         for edge in [0.0, 1.0, -0.2, 1.5] {
             assert_eq!(
                 eval_at(&logit, edge),
@@ -1482,18 +1483,18 @@ mod tests {
         }
         // lgamma(5) = ln 4! = ln 24.
         let lgamma = Expression::Lgamma { arg: p() };
-        assert!((eval_at(&lgamma, 5.0).unwrap() - 24.0f64.ln()).abs() < 1e-12);
+        assert!((eval_at(&lgamma, 5.0).unwrap() - math::ln(24.0f64)).abs() < 1e-12);
         // log1p: the series branch under 1e-4 agrees with ln(1 + a) to its truncation (a^5 / 5),
         // the direct branch is ln(1 + a); a value at or below -1 is refused.
         let log1p = Expression::Log1p { arg: p() };
-        assert!((eval_at(&log1p, 1e-5).unwrap() - 1e-5f64.ln_1p()).abs() < 1e-20);
-        assert!((eval_at(&log1p, 1.0).unwrap() - 2.0f64.ln()).abs() < 1e-16);
+        assert!((eval_at(&log1p, 1e-5).unwrap() - math::ln_1p(1e-5f64)).abs() < 1e-20);
+        assert!((eval_at(&log1p, 1.0).unwrap() - math::ln(2.0f64)).abs() < 1e-16);
         assert_eq!(
             eval_at(&log1p, -1.0),
             Err("log1p of a value at or below -1".to_string())
         );
         let expm1 = Expression::Expm1 { arg: p() };
-        assert!((eval_at(&expm1, 1e-5).unwrap() - 1e-5f64.exp_m1()).abs() < 1e-20);
+        assert!((eval_at(&expm1, 1e-5).unwrap() - math::exp_m1(1e-5f64)).abs() < 1e-20);
         assert!((eval_at(&expm1, 1.0).unwrap() - (std::f64::consts::E - 1.0)).abs() < 1e-15);
         // erf(1/2) = 0.5204998778130465.
         let erf = Expression::Erf { arg: p() };
@@ -1502,7 +1503,7 @@ mod tests {
         // log Phi(0) = ln 1/2; log Phi(6) = ln(1 - Q(6)) with Q(6) = 9.865876450376946e-10;
         // below -37 the reference refuses.
         let log_ndtr = Expression::LogNdtr { arg: p() };
-        assert!((eval_at(&log_ndtr, 0.0).unwrap() + 2.0f64.ln()).abs() < 1e-14);
+        assert!((eval_at(&log_ndtr, 0.0).unwrap() + math::ln(2.0f64)).abs() < 1e-14);
         let upper = eval_at(&log_ndtr, 6.0).unwrap();
         assert!(
             (upper / -9.865_876_455_244e-10 - 1.0).abs() < 1e-9,
@@ -1517,7 +1518,7 @@ mod tests {
             left: boxed(num(left)),
             right: boxed(num(right)),
         };
-        assert!((eval_at(&lbeta(2.0, 3.0), 0.0).unwrap() + 12.0f64.ln()).abs() < 1e-12);
+        assert!((eval_at(&lbeta(2.0, 3.0), 0.0).unwrap() + math::ln(12.0f64)).abs() < 1e-12);
         for (left, right) in [(0.0, 1.0), (1.0, -2.0)] {
             assert_eq!(
                 eval_at(&lbeta(left, right), 0.0),
@@ -1531,10 +1532,10 @@ mod tests {
         let lse = |args: Vec<Expression>| Expression::Logsumexp { args };
         // ln(1 + 2 + 3) = ln 6, from the arguments ln 1, ln 2, ln 3.
         let value = eval_at(
-            &lse(vec![num(0.0), num(2.0f64.ln()), num(3.0f64.ln())]),
+            &lse(vec![num(0.0), num(math::ln(2.0f64)), num(math::ln(3.0f64))]),
             0.0,
         );
-        assert!((value.unwrap() - 6.0f64.ln()).abs() < 1e-14);
+        assert!((value.unwrap() - math::ln(6.0f64)).abs() < 1e-14);
         assert_eq!(
             eval_at(&lse(vec![]), 0.0),
             Err("logsumexp with no arguments".to_string())
@@ -1585,7 +1586,7 @@ mod tests {
 
     fn additive_nll(sigma: f64, prediction: f64, observation: f64) -> f64 {
         let variance = sigma * sigma;
-        0.5 * ((2.0 * PI * variance).ln() + (observation - prediction).powi(2) / variance)
+        0.5 * (math::ln(2.0 * PI * variance) + (observation - prediction).powi(2) / variance)
     }
 
     #[test]
@@ -1602,7 +1603,7 @@ mod tests {
         let left = CensoringLimits::new(Some(1.0), None);
         let censored = reference_record_nll(&additive, 2.0, None, left).unwrap();
         assert!(
-            (censored + 0.022_750_131_948_179_21f64.ln()).abs() < 1e-12,
+            (censored + math::ln(0.022_750_131_948_179_21f64)).abs() < 1e-12,
             "{censored}"
         );
         // Right and interval censoring have no built-in Gaussian branch: named, not scored as left.
@@ -1632,9 +1633,9 @@ mod tests {
     #[test]
     fn lognormal_record_nll_is_the_normal_density_of_the_logs_with_the_jacobian() {
         let residual = ResidualError::LogNormal { sigma_log: 0.4 };
-        let (y, prediction) = (std::f64::consts::E, 0.5f64.exp());
+        let (y, prediction) = (std::f64::consts::E, math::exp(0.5f64));
         // 0.5 (ln(2 pi s^2) + (ln y - ln pred)^2 / s^2) + ln y, with ln y = 1 and ln pred = 1/2.
-        let expected = 0.5 * ((2.0 * PI * 0.16).ln() + 0.25 / 0.16) + 1.0;
+        let expected = 0.5 * (math::ln(2.0 * PI * 0.16) + 0.25 / 0.16) + 1.0;
         let nll = reference_record_nll(&residual, prediction, Some(y), CensoringLimits::NONE);
         assert!((nll.unwrap() - expected).abs() < 1e-14);
         for (prediction, y) in [(1.0, 0.0), (0.0, 1.0), (-1.0, 1.0)] {
@@ -1645,9 +1646,9 @@ mod tests {
         }
         // Left censoring: -ln Phi((ln lloq - ln pred) / s) with lloq = 1, pred = e^0.4 -> z = -1.
         let left = CensoringLimits::new(Some(1.0), None);
-        let censored = reference_record_nll(&residual, 0.4f64.exp(), None, left).unwrap();
+        let censored = reference_record_nll(&residual, math::exp(0.4f64), None, left).unwrap();
         assert!(
-            (censored + 0.158_655_253_931_457_05f64.ln()).abs() < 1e-12,
+            (censored + math::ln(0.158_655_253_931_457_05f64)).abs() < 1e-12,
             "{censored}"
         );
         for (prediction, limits) in [(0.0, left), (1.0, CensoringLimits::new(Some(0.0), None))] {
@@ -1701,7 +1702,7 @@ mod tests {
         let custom = custom_gaussian(0.5);
         // y = 3, pred = 2, s = 1/2: ln(1/2) + 1/(2/4) = 2 - ln 2.
         let observed = reference_record_nll(&custom, 2.0, Some(3.0), CensoringLimits::NONE);
-        assert!((observed.unwrap() - (2.0 - 2.0f64.ln())).abs() < 1e-14);
+        assert!((observed.unwrap() - (2.0 - math::ln(2.0f64))).abs() < 1e-14);
         // The left slot is declared (a constant 7); the right and interval slots are not.
         let left = CensoringLimits::new(Some(1.0), None);
         assert_eq!(reference_record_nll(&custom, 2.0, None, left), Ok(7.0));
@@ -1774,7 +1775,7 @@ mod tests {
             1e-3,
         )
         .unwrap();
-        assert!((value - (2.0 - 2.0f64.ln())).abs() < 1e-14);
+        assert!((value - (2.0 - math::ln(2.0f64))).abs() < 1e-14);
         assert!((gradient[0] + 4.0).abs() < 1e-5 && (gradient[1] + 6.0).abs() < 1e-3);
         assert!((hessian[0][0] - 4.0).abs() < 1e-3, "{hessian:?}");
         assert!((hessian[0][1] - 16.0).abs() < 1e-2, "{hessian:?}");
@@ -1795,27 +1796,27 @@ mod tests {
     fn analytical_derivative_oracles_equal_hand_computed_values() {
         // Poisson, lambda = 4, y = 2: nll = 4 - 2 ln 4 + ln 2, d1 = 1/2, d2 = 1/8, d3 = -1/16, d4 = 3/64.
         let (nll, d1, d2, d3, d4) = reference_poisson_analytical_derivatives(4.0, 2.0);
-        assert!((nll - (4.0 - 2.0 * 4.0f64.ln() + 2.0f64.ln())).abs() < 1e-12);
+        assert!((nll - (4.0 - 2.0 * math::ln(4.0f64) + math::ln(2.0f64))).abs() < 1e-12);
         assert_eq!((d1, d2, d3, d4), (0.5, 0.125, -0.0625, 0.046875));
         // Negative binomial, mu = 2, alpha = 1/2 (r = 2), y = 3:
         //   nll = -ln 4! + ln 3! + ln 1! + 5 ln 2 - 3 ln 1 = 3 ln 2; d1 = -1/4;
         //   d2 = (y (1 + 2 alpha mu) - alpha mu^2) / (mu^2 (1 + alpha mu)^2) = (9 - 2) / 16 = 7/16.
         let (nll, d1, d2) = reference_negative_binomial_analytical_derivatives(2.0, 0.5, 3.0);
-        assert!((nll - 3.0 * 2.0f64.ln()).abs() < 1e-12, "{nll}");
+        assert!((nll - 3.0 * math::ln(2.0f64)).abs() < 1e-12, "{nll}");
         assert_eq!((d1, d2), (-0.25, 0.4375));
         // Bernoulli-logit at eta = 0, y = 1: p = 1/2, nll = ln 2, d1 = -1/2, d2 = 1/4, d3 = 0, d4 = -1/8.
         let (nll, d1, d2, d3, d4) = reference_bernoulli_logit_analytical_derivatives(0.0, 1.0);
-        assert!((nll - 2.0f64.ln()).abs() < 1e-15);
+        assert!((nll - math::ln(2.0f64)).abs() < 1e-15);
         assert_eq!((d1, d2, d3, d4), (-0.5, 0.25, 0.0, -0.125));
         // The softplus saturates linearly above 30 and as e^eta below -30.
         let (high, ..) = reference_bernoulli_logit_analytical_derivatives(40.0, 1.0);
         assert_eq!(high, 0.0);
         let (low, ..) = reference_bernoulli_logit_analytical_derivatives(-40.0, 0.0);
-        assert_eq!(low, (-40.0f64).exp());
+        assert_eq!(low, math::exp(-40.0f64));
         // Exponential time-to-event: observed event h t - ln h with derivatives in h; censored h t.
         let (nll, d1, d2, d3, d4) =
             reference_exponential_tte_analytical_derivatives(2.0, 3.0, false);
-        assert!((nll - (6.0 - 2.0f64.ln())).abs() < 1e-15);
+        assert!((nll - (6.0 - math::ln(2.0f64))).abs() < 1e-15);
         assert_eq!((d1, d2, d3, d4), (2.5, 0.25, -0.25, 0.375));
         assert_eq!(
             reference_exponential_tte_analytical_derivatives(2.0, 3.0, true),
@@ -1876,7 +1877,7 @@ mod tests {
         // A correlated case: eta' Omega^-1 eta with Omega = [[2, 1], [1, 2]] (inverse 1/3 [[2,-1],[-1,2]]).
         let nll = reference_eta_prior_nll(&[1.0, 2.0], &[vec![2.0, 1.0], vec![1.0, 2.0]]).unwrap();
         let quad = (2.0 * 1.0 - 2.0 * 1.0 * 2.0 + 2.0 * 4.0) / 3.0;
-        assert!((nll - 0.5 * (quad + 3.0f64.ln() + 2.0 * (2.0 * PI).ln())).abs() < 1e-12);
+        assert!((nll - 0.5 * (quad + math::ln(3.0f64) + 2.0 * math::ln(2.0 * PI))).abs() < 1e-12);
     }
 
     #[test]

@@ -25,6 +25,7 @@ use mantra_model::{
     load_model_package, GenericOdeSolverPolicy, RuntimePolicy, UnidentifiableEtaPolicy,
 };
 use mantra_reference::one_compartment_oral;
+use mantra_types::math;
 
 fn main() {
     println!("=== MANTRA Issue #77: Identifiability & Prior Projection Oracle Validation ===");
@@ -79,20 +80,20 @@ fn main() {
                 // Central finite differences for d y / d eta_k
                 // eta_0 = log CL, eta_1 = log V, eta_2 = ka
                 let h: f64 = 1e-6;
-                let cl_p = cl_fixed * (h).exp();
-                let cl_m = cl_fixed * (-h).exp();
+                let cl_p = cl_fixed * math::exp(h);
+                let cl_m = cl_fixed * math::exp(-h);
                 let dy_deta0 = (one_compartment_oral(dose, cl_p, v_fixed, ka_fixed, t)
                     - one_compartment_oral(dose, cl_m, v_fixed, ka_fixed, t))
                     / (2.0 * h);
 
-                let v_p = v_fixed * (h).exp();
-                let v_m = v_fixed * (-h).exp();
+                let v_p = v_fixed * math::exp(h);
+                let v_m = v_fixed * math::exp(-h);
                 let dy_deta1 = (one_compartment_oral(dose, cl_fixed, v_p, ka_fixed, t)
                     - one_compartment_oral(dose, cl_fixed, v_m, ka_fixed, t))
                     / (2.0 * h);
 
-                let ka_p = ka_fixed * (h).exp();
-                let ka_m = ka_fixed * (-h).exp();
+                let ka_p = ka_fixed * math::exp(h);
+                let ka_m = ka_fixed * math::exp(-h);
                 let dy_deta2 = (one_compartment_oral(dose, cl_fixed, v_fixed, ka_p, t)
                     - one_compartment_oral(dose, cl_fixed, v_fixed, ka_m, t))
                     / (2.0 * h);
@@ -207,7 +208,7 @@ fn main() {
     // log det(H_eff) = log det(H_AA) - log det(Omega_U|A)
     let o_uu = o[2][2];
     let o_cond = o_uu - (&o_ua * &o_aa_inv * o_ua.transpose())[(0, 0)];
-    let log_det_o_cond = o_cond.ln();
+    let log_det_o_cond = math::ln(o_cond);
 
     let reported_log_det = s_trough.hessian_log_determinant;
     let implied_log_det_h_aa = reported_log_det - (-log_det_o_cond);

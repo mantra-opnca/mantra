@@ -11,6 +11,7 @@
 //! and output time is stepped onto exactly: there is no interpolant, so an output is a step's end
 //! state and costs whatever landing on it costs.
 
+use mantra_types::math;
 use std::time::Instant;
 
 use mantra_model::{DualNumber, ForwardValue};
@@ -160,7 +161,7 @@ impl Run<'_> {
                 let grow = if err == 0.0 {
                     5.0
                 } else {
-                    (0.9 * err.powf(-exponent)).clamp(0.2, 5.0)
+                    (0.9 * math::powf(err, -exponent)).clamp(0.2, 5.0)
                 };
                 // A step cut short to land on `t_end` leaves the guess where it was.
                 if dt == *dt_guess {
@@ -169,7 +170,7 @@ impl Run<'_> {
             } else {
                 self.rejected += 1;
                 let shrink = if err.is_finite() {
-                    (0.9 * err.powf(-exponent)).clamp(0.1, 0.9)
+                    (0.9 * math::powf(err, -exponent)).clamp(0.1, 0.9)
                 } else {
                     0.1
                 };
@@ -355,7 +356,7 @@ pub fn twin(request: &Value) -> Value {
         // Amounts spread over decades below each scale, so near-empty states are sampled too.
         let state: Vec<f64> = scales
             .iter()
-            .map(|&scale| scale * 10f64.powf(-6.0 * uniform()))
+            .map(|&scale| scale * math::powf(10f64, -6.0 * uniform()))
             .collect();
         let width = fixed.values().next().map_or(0, |f| f.derivatives.len());
         let state_map = compartments

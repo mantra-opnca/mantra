@@ -12,6 +12,7 @@ use mantra_model::{
     DistributionFamily as F, ExpectedInformationSupport, MixedComponent, MixedWeight,
     ParameterLink, ResidualError,
 };
+use mantra_types::math;
 use mantra_types::{CensoringDirection, CensoringLimits};
 use std::collections::BTreeMap;
 
@@ -172,12 +173,12 @@ fn a_hurdle_is_the_zero_inflated_model_with_the_zero_mass_reparametrised() {
     // not renormalise the truncated Poisson by 1 - e^-lambda.
     let zip = scenario("zero_inflated_poisson");
     let hurdle = scenario("hurdle_poisson");
-    let lambda = zip.prediction.exp();
-    let pi = 1.0 / (1.0 + (-zip.params[&pid("logit_zero")]).exp());
-    let zero_mass = pi + (1.0 - pi) * (-lambda).exp();
+    let lambda = math::exp(zip.prediction);
+    let pi = 1.0 / (1.0 + math::exp(-zip.params[&pid("logit_zero")]));
+    let zero_mass = pi + (1.0 - pi) * math::exp(-lambda);
     let mut params = hurdle.params.clone();
     // The hurdle's reference is the truncated Poisson, so the weight logit is ln(P(0) / (1 - P(0))).
-    params.insert(pid("logit_zero"), (zero_mass / (1.0 - zero_mass)).ln());
+    params.insert(pid("logit_zero"), math::ln(zero_mass / (1.0 - zero_mass)));
     let mut hurdle_at_zip_prediction = hurdle;
     hurdle_at_zip_prediction.prediction = zip.prediction;
     for &y in &zip.grid {
@@ -194,8 +195,8 @@ fn mixing_weights_are_a_softmax_with_the_reference_at_zero() {
     let s = scenario("zero_one_inflated_beta");
     let w = weights(&s, &s.params);
     let (e0, e1) = (s.params[&pid("logit_zero")], s.params[&pid("logit_one")]);
-    let total = 1.0 + e0.exp() + e1.exp();
-    let expected = [1.0 / total, e0.exp() / total, e1.exp() / total];
+    let total = 1.0 + math::exp(e0) + math::exp(e1);
+    let expected = [1.0 / total, math::exp(e0) / total, math::exp(e1) / total];
     for (a, b) in w.iter().zip(expected) {
         assert!((a - b).abs() < 1e-14, "{w:?} vs {expected:?}");
     }
@@ -213,7 +214,7 @@ fn a_weight_that_depends_on_the_prediction_moves_with_it() {
     for pred in [-1.0, 0.0, 1.0, 2.5] {
         let w = custom.mixed_weights(pred).unwrap();
         let logit = a + b * pred;
-        assert!((w[1] - logit.exp() / (1.0 + logit.exp())).abs() < 1e-14);
+        assert!((w[1] - math::exp(logit) / (1.0 + math::exp(logit))).abs() < 1e-14);
     }
 }
 
@@ -340,14 +341,16 @@ fn zero_inflated_poisson_censoring_matches_the_weighted_sum_of_component_cdfs() 
     // w_poisson = 0.6681877721681662, w_zero = 0.33181222783183395 (softmax of logits [0, -0.7]).
     // P(Y<3) = w_poisson * scipy.stats.poisson(3.2).cdf(2) + w_zero * 1.0 = 0.5856592622213439.
     assert!(
-        (eval(&left, CensoringLimits::new(Some(3.0), None)) - (-0.585_659_262_221_343_9_f64.ln()))
-            .abs()
+        (eval(&left, CensoringLimits::new(Some(3.0), None))
+            - (-math::ln(0.585_659_262_221_343_9_f64)))
+        .abs()
             < 1e-9
     );
     // P(Y>3) = w_poisson * scipy.stats.poisson(3.2).sf(3) + w_zero * 0.0 = 0.2655914598302395.
     assert!(
-        (eval(&right, CensoringLimits::new(None, Some(3.0))) - (-0.265_591_459_830_239_5_f64.ln()))
-            .abs()
+        (eval(&right, CensoringLimits::new(None, Some(3.0)))
+            - (-math::ln(0.265_591_459_830_239_5_f64)))
+        .abs()
             < 1e-9
     );
 }

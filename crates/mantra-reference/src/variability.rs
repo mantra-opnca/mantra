@@ -7,12 +7,13 @@
 //! - Uses Box-Muller Monte Carlo sampling with standard error tracking.
 //! - Uses alternating 1D golden-section search rather than the production trust-region Newton fit.
 
+use mantra_types::math;
 type Result<T> = std::result::Result<T, String>;
 
 /// Clean-room evaluation of standard normal probability density function: $\phi(z) = \frac{1}{\sqrt{2\pi}} e^{-z^2/2}$.
 pub fn reference_normal_pdf(z: f64) -> f64 {
     const INV_SQRT_2PI: f64 = 0.398942280401432677939946059934;
-    INV_SQRT_2PI * (-0.5 * z * z).exp()
+    INV_SQRT_2PI * math::exp(-0.5 * z * z)
 }
 
 /// Composite Simpson's rule numerical integration of $f(z) \phi(z)$ over $[-A, A]$. A thin
@@ -56,9 +57,9 @@ pub fn reference_simpson_normal_expectation_on_interval<F: Fn(f64) -> f64>(
 pub fn reference_bounded_retraction(theta: f64, lower: f64, upper: f64) -> f64 {
     let range = upper - lower;
     let s = if theta >= 0.0 {
-        1.0 / (1.0 + (-theta).exp())
+        1.0 / (1.0 + math::exp(-theta))
     } else {
-        let e = theta.exp();
+        let e = math::exp(theta);
         e / (1.0 + e)
     };
     lower + range * s
@@ -72,7 +73,7 @@ pub fn reference_bounded_to_coordinate(value: f64, lower: f64, upper: f64) -> Re
     }
     let num = value - lower;
     let den = upper - value;
-    Ok((num / den).ln())
+    Ok(math::ln(num / den))
 }
 
 /// Clean-room reference moments and CV% for a bounded parameter via composite Simpson's rule.
@@ -141,10 +142,10 @@ pub fn reference_bounded_moments_monte_carlo(
     for _ in 0..n_pairs {
         let u1 = lcg_rand();
         let u2 = lcg_rand();
-        let r = (-2.0 * u1.ln()).sqrt();
+        let r = (-2.0 * math::ln(u1)).sqrt();
         let theta = 2.0 * std::f64::consts::PI * u2;
-        let z1 = r * theta.cos();
-        let z2 = r * theta.sin();
+        let z1 = r * math::cos(theta);
+        let z2 = r * math::sin(theta);
 
         for z in [z1, z2] {
             if count >= n_samples {
@@ -186,7 +187,7 @@ pub fn reference_shash_rao_score(
     }
 
     let epsilon_score = |z: f64| z.powi(3) / (1.0 + z * z).sqrt();
-    let tau_score = |z: f64| 1.0 - z.asinh() * epsilon_score(z);
+    let tau_score = |z: f64| 1.0 - math::asinh(z) * epsilon_score(z);
     let raw_epsilon_information = reference_simpson_normal_expectation(
         |z| epsilon_score(z).powi(2),
         10.0,
@@ -232,12 +233,12 @@ pub fn reference_shash_nll(mu: f64, sigma: f64, epsilon: f64, delta: f64, etas: 
     let mut log_sum = 0.0;
     for &e in etas {
         let r = (e - mu) / sigma;
-        let asinh_r = r.asinh();
-        let z = (delta * asinh_r - epsilon).sinh();
-        let log_c = (1.0 + z * z).sqrt().ln();
-        let log_d = (1.0 + r * r).sqrt().ln();
-        let log_jac = delta.ln() + log_c - log_d - sigma.ln();
-        let log_norm = -0.5 * (2.0 * std::f64::consts::PI).ln() - 0.5 * z * z;
+        let asinh_r = math::asinh(r);
+        let z = math::sinh(delta * asinh_r - epsilon);
+        let log_c = math::ln((1.0 + z * z).sqrt());
+        let log_d = math::ln((1.0 + r * r).sqrt());
+        let log_jac = math::ln(delta) + log_c - log_d - math::ln(sigma);
+        let log_norm = -0.5 * math::ln(2.0 * std::f64::consts::PI) - 0.5 * z * z;
         log_sum += log_norm + log_jac;
     }
     -log_sum
@@ -395,7 +396,7 @@ mod tests {
         // phi(0) = 1/sqrt(2 pi); phi(1) = exp(-1/2)/sqrt(2 pi); symmetric in z.
         let c = 1.0 / (2.0 * std::f64::consts::PI).sqrt();
         assert!((reference_normal_pdf(0.0) - c).abs() < 1e-16);
-        assert!((reference_normal_pdf(1.0) - c * (-0.5f64).exp()).abs() < 1e-16);
+        assert!((reference_normal_pdf(1.0) - c * math::exp(-0.5f64)).abs() < 1e-16);
         assert_eq!(reference_normal_pdf(-2.0), reference_normal_pdf(2.0));
     }
 
@@ -417,8 +418,8 @@ mod tests {
         // theta = 0 is the midpoint of any interval.
         assert_eq!(reference_bounded_retraction(0.0, 2.0, 6.0), 4.0);
         // theta = ln 3 gives s = 3/4, theta = -ln 3 gives s = 1/4 (the negative-theta branch).
-        let up = reference_bounded_retraction(3.0f64.ln(), 2.0, 6.0);
-        let down = reference_bounded_retraction(-(3.0f64.ln()), 2.0, 6.0);
+        let up = reference_bounded_retraction(math::ln(3.0f64), 2.0, 6.0);
+        let down = reference_bounded_retraction(-(math::ln(3.0f64)), 2.0, 6.0);
         assert!((up - 5.0).abs() < 1e-14, "{up}");
         assert!((down - 3.0).abs() < 1e-14, "{down}");
         // Very negative theta must not overflow: it saturates at the lower bound.
@@ -430,7 +431,7 @@ mod tests {
     fn bounded_coordinate_is_the_logit_of_the_relative_position_and_refuses_the_bounds() {
         // (p - L)/(U - p) = 3 at p = 5 on [2, 6].
         let theta = reference_bounded_to_coordinate(5.0, 2.0, 6.0).unwrap();
-        assert!((theta - 3.0f64.ln()).abs() < 1e-14);
+        assert!((theta - math::ln(3.0f64)).abs() < 1e-14);
         let back = reference_bounded_retraction(theta, 2.0, 6.0);
         assert!((back - 5.0).abs() < 1e-13);
         for value in [2.0, 6.0, 1.0, 7.0] {
@@ -507,7 +508,7 @@ mod tests {
             .iter()
             .map(|x| {
                 let z = x / mle_sd;
-                1.0 - z.asinh() * z.powi(3) / (1.0 + z * z).sqrt()
+                1.0 - math::asinh(z) * z.powi(3) / (1.0 + z * z).sqrt()
             })
             .sum();
         assert!((score_tau - expected_tau).abs() < 1e-12, "{score_tau}");
@@ -522,8 +523,8 @@ mod tests {
         let gaussian: f64 = etas
             .iter()
             .map(|e| {
-                0.5 * (2.0 * std::f64::consts::PI).ln()
-                    + sigma.ln()
+                0.5 * math::ln(2.0 * std::f64::consts::PI)
+                    + math::ln(sigma)
                     + 0.5 * ((e - mu) / sigma).powi(2)
             })
             .sum();

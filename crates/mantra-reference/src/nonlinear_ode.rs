@@ -29,6 +29,7 @@
 //! [`michaelis_menten_state_jet`], which carries the state through third order as a
 //! [`crate::jet::Jet3`] in arbitrary coordinates — including a parameter-dependent initial
 //! amount — using the Faà-di-Bruno expansion of `W0` about `z`. Fourth order remains a scope limit.
+use mantra_types::math;
 
 use crate::jet::Jet3;
 
@@ -44,12 +45,12 @@ pub fn lambert_w0(z: f64) -> f64 {
     // singularity anywhere on that domain — unlike a log-log asymptotic seed, which blows up as
     // z -> 1). Halley's method below has cubic convergence, so a few-percent seed reaches f64
     // precision in a handful of iterations regardless of z's magnitude.
-    let l1 = (1.0 + z).ln();
-    let l2 = (1.0 + l1).ln();
+    let l1 = math::ln(1.0 + z);
+    let l2 = math::ln(1.0 + l1);
     let mut w = l1 * (1.0 - l2 / (2.0 + l1));
     // Halley's method: cubically convergent, a handful of steps reach f64 precision.
     for _ in 0..8 {
-        let ew = w.exp();
+        let ew = math::exp(w);
         let wew = w * ew;
         let f = wew - z;
         let denom = ew * (w + 1.0) - (w + 2.0) * f / (2.0 * w + 2.0);
@@ -67,8 +68,8 @@ pub fn lambert_w0(z: f64) -> f64 {
 
 /// `z(Vmax, Km, t)` and its natural-log, both needed by every function below.
 fn z_and_log_z(vmax: f64, km: f64, a0: f64, t: f64) -> (f64, f64) {
-    let log_z = a0.ln() - km.ln() + (a0 - vmax * t) / km;
-    (log_z.exp(), log_z)
+    let log_z = math::ln(a0) - math::ln(km) + (a0 - vmax * t) / km;
+    (math::exp(log_z), log_z)
 }
 
 /// Exact closed-form state `A(t) = Km*W0(z)`, `z = (A0/Km)*exp((A0 - Vmax*t)/Km)`.
@@ -147,7 +148,7 @@ pub fn michaelis_menten_state_jet(vmax: &Jet3, km: &Jet3, a0: &Jet3, t: f64) -> 
     let exponent = a0.sub(&vmax.scale(t)).div(km);
     let z = a0.div(km).mul(&exponent.exp());
     let w = lambert_w0(z.v);
-    let (e, d) = ((-w).exp(), 1.0 + w);
+    let (e, d) = (math::exp(-w), 1.0 + w);
     let g = e / d;
     let g1 = -e * (2.0 + w) / (d * d);
     let g2 = e * (w * w + 4.0 * w + 5.0) / (d * d * d);
@@ -224,7 +225,7 @@ mod tests {
             &Jet3::variable(1, 0, 0.0),
             t,
         );
-        let decay = (-vmax * t / km).exp();
+        let decay = math::exp(-vmax * t / km);
         assert_eq!(jet.v, 0.0);
         assert!((jet.g[0] - decay).abs() < 1e-14);
         let d2 = km * (2.0 * decay / (km * km) - 2.0 * decay * decay / (km * km));
@@ -254,7 +255,7 @@ mod tests {
     fn lambert_w0_round_trips_over_a_wide_range() {
         for &z in &[1e-6, 1e-3, 0.1, 0.5, 1.0, 2.0, 10.0, 1e3, 1e6, 1e12] {
             let w = lambert_w0(z);
-            let reconstructed = w * w.exp();
+            let reconstructed = w * math::exp(w);
             let scale = z.abs().max(1.0);
             assert!(
                 (reconstructed - z).abs() / scale < 1e-10,

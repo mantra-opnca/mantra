@@ -6,6 +6,7 @@
 //! established for the group-only case.
 
 #![allow(dead_code)]
+use mantra_types::math;
 
 use mantra_data::{
     CovariateDeclaration, DeclaredValueType, DoseAdministration, EventDeclarations, EventKind,
@@ -50,12 +51,12 @@ impl Rng {
     }
     pub fn normal(&mut self) -> f64 {
         let (u1, u2) = (self.uniform().max(1e-12), self.uniform());
-        (-2.0 * u1.ln()).sqrt() * (2.0 * std::f64::consts::PI * u2).cos()
+        (-2.0 * math::ln(u1)).sqrt() * math::cos(2.0 * std::f64::consts::PI * u2)
     }
 }
 
 fn one_compartment_bolus(cl: f64, v: f64, dose: f64, t: f64) -> f64 {
-    (dose / v) * (-(cl / v) * t).exp()
+    (dose / v) * math::exp(-(cl / v) * t)
 }
 
 /// The true model: subject `ETA_CL`, occasion `KAPPA_CL`, group `KAPPA_SITE`.
@@ -360,7 +361,7 @@ pub fn generate_population(
             let observations_by_occasion: Vec<Vec<f64>> = (0..N_OCCASIONS)
                 .map(|_| {
                     let kappa_occasion = TRUE_PI_VAR.sqrt() * rng.normal();
-                    let cl_i = TRUE_CL * (eta_i + kappa_occasion + kappa_group).exp();
+                    let cl_i = TRUE_CL * math::exp(eta_i + kappa_occasion + kappa_group);
                     SAMPLE_TIMES
                         .iter()
                         .map(|&t| {
@@ -416,7 +417,7 @@ pub fn generate_population_with_period(
                 for _period in 0..PERIODS_PER_OCCASION {
                     let kappa_period = TRUE_RHO_VAR.sqrt() * rng.normal();
                     let cl_i =
-                        TRUE_CL * (eta_i + kappa_occasion + kappa_period + kappa_group).exp();
+                        TRUE_CL * math::exp(eta_i + kappa_occasion + kappa_period + kappa_group);
                     observations_by_dose.push(
                         SAMPLE_TIMES
                             .iter()

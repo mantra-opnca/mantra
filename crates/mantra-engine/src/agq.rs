@@ -28,6 +28,7 @@ use mantra_model::{
     cholesky, AgqRule, ExecutableModelPlan, GridFactor, MarginalApproximation,
     MarginalApproximationDeclaration, OnlineLogSumExp, QuadratureGrid, RuntimePolicy,
 };
+use mantra_types::math;
 use mantra_types::{MantraError, Result, SubjectId};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -340,10 +341,10 @@ pub(crate) fn evaluate_subject_agq(
     }
 
     let log_sum = value.log_sum_exp();
-    let marginal_nll = 0.5 * log_det - 0.5 * q as f64 * (2.0 * PI).ln() - log_sum;
-    let effective_nodes = (2.0 * log_sum - squared.log_sum_exp()).exp();
+    let marginal_nll = 0.5 * log_det - 0.5 * q as f64 * math::ln(2.0 * PI) - log_sum;
+    let effective_nodes = math::exp(2.0 * log_sum - squared.log_sum_exp());
     let outer_shell_mass = if q > 0 && n >= 3 {
-        Some((outer.log_sum_exp() - log_sum).exp())
+        Some(math::exp(outer.log_sum_exp() - log_sum))
     } else {
         None
     };

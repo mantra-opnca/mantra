@@ -10,6 +10,7 @@ use mantra_engine::derived_metrics::{
     Scale, TiePolicy, TrajectorySpec, Window, DERIVED_METRIC_REQUEST_SCHEMA,
 };
 use mantra_model::{load_model_package, ExecutableModelPlan, RuntimePolicy};
+use mantra_types::math;
 use mantra_types::SemanticId;
 
 const DOSE: f64 = 100.0;
@@ -39,12 +40,12 @@ fn fixture() -> (
 
 fn conc(t: f64) -> f64 {
     let k = CL / V;
-    DOSE * KA / (V * (KA - k)) * ((-k * t).exp() - (-KA * t).exp())
+    DOSE * KA / (V * (KA - k)) * (math::exp(-k * t) - math::exp(-KA * t))
 }
 
 fn auc(t: f64) -> f64 {
     let k = CL / V;
-    DOSE * KA / (V * (KA - k)) * ((1.0 - (-k * t).exp()) / k - (1.0 - (-KA * t).exp()) / KA)
+    DOSE * KA / (V * (KA - k)) * ((1.0 - math::exp(-k * t)) / k - (1.0 - math::exp(-KA * t)) / KA)
 }
 
 fn request(metrics: Vec<(&str, MetricKind)>, end: f64) -> DerivedMetricRequest {
@@ -113,7 +114,7 @@ fn finite_window_auc_cmax_tmax_match_the_closed_form_oral_solution() {
         24.0,
     ));
     let k = CL / V;
-    let tmax = (KA / k).ln() / (KA - k);
+    let tmax = math::ln(KA / k) / (KA - k);
     for subject in 0..report.results.len() {
         let auc_result = metric(&report, subject, "auc");
         assert_eq!(auc_result.status, MetricStatus::Ok);
@@ -170,7 +171,7 @@ fn crossings_and_durations_match_an_independent_bisection() {
         24.0,
     ));
     let k = CL / V;
-    let tmax = (KA / k).ln() / (KA - k);
+    let tmax = math::ln(KA / k) / (KA - k);
     let bisect = |mut lo: f64, mut hi: f64| {
         for _ in 0..200 {
             let mid = 0.5 * (lo + hi);
@@ -334,7 +335,7 @@ fn an_explicit_individual_eta_moves_the_trajectory_the_typical_one_does_not() {
     // ETA_CL = ln 2 doubles clearance: k = 2 CL / V.
     individual.population = PopulationSpec::Individual {
         source: IndividualEffectSource::Explicit {
-            eta: vec![2.0_f64.ln(), 0.0, 0.0],
+            eta: vec![math::ln(2.0_f64), 0.0, 0.0],
         },
     };
     let moved = compute_derived_metrics(
@@ -347,7 +348,7 @@ fn an_explicit_individual_eta_moves_the_trajectory_the_typical_one_does_not() {
     .unwrap();
     let k = 2.0 * CL / V;
     let expected = DOSE * KA / (V * (KA - k))
-        * ((1.0 - (-k * 24.0).exp()) / k - (1.0 - (-KA * 24.0).exp()) / KA);
+        * ((1.0 - math::exp(-k * 24.0)) / k - (1.0 - math::exp(-KA * 24.0)) / KA);
     assert!((metric(&moved, 0, "auc").value.unwrap() - expected).abs() < 1e-6);
 }
 
@@ -497,7 +498,7 @@ fn independent_etas(count: usize, seed: u64) -> Vec<[f64; 3]> {
     let mut rng = ChaCha8Rng::seed_from_u64(seed);
     let mut normal = || {
         let (u1, u2): (f64, f64) = (rng.random_range(1e-12..1.0), rng.random());
-        (-2.0 * u1.ln()).sqrt() * (2.0 * std::f64::consts::PI * u2).cos()
+        (-2.0 * math::ln(u1)).sqrt() * math::cos(2.0 * std::f64::consts::PI * u2)
     };
     // Omega = [[0.09, 0.01, 0], [0.01, 0.09, 0], [0, 0, 0.16]] (the fixture's own IIV block).
     let l11 = 0.09_f64.sqrt();
@@ -512,12 +513,12 @@ fn independent_etas(count: usize, seed: u64) -> Vec<[f64; 3]> {
 }
 
 fn cmax_of(eta: &[f64; 3]) -> (f64, f64) {
-    let cl = CL * eta[0].exp();
-    let v = V * eta[1].exp();
-    let ka = KA * eta[2].exp();
+    let cl = CL * math::exp(eta[0]);
+    let v = V * math::exp(eta[1]);
+    let ka = KA * math::exp(eta[2]);
     let k = cl / v;
-    let tmax = (ka / k).ln() / (ka - k);
-    let c = |t: f64| DOSE * ka / (v * (ka - k)) * ((-k * t).exp() - (-ka * t).exp());
+    let tmax = math::ln(ka / k) / (ka - k);
+    let c = |t: f64| DOSE * ka / (v * (ka - k)) * (math::exp(-k * t) - math::exp(-ka * t));
     (c(tmax), tmax)
 }
 
@@ -562,9 +563,13 @@ fn population_summaries_are_per_draw_metric_distributions_not_a_metric_of_the_me
             etas.iter()
                 .take(4000)
                 .map(|e| {
-                    let (cl, v, ka) = (CL * e[0].exp(), V * e[1].exp(), KA * e[2].exp());
+                    let (cl, v, ka) = (
+                        CL * math::exp(e[0]),
+                        V * math::exp(e[1]),
+                        KA * math::exp(e[2]),
+                    );
                     let k = cl / v;
-                    DOSE * ka / (v * (ka - k)) * ((-k * t).exp() - (-ka * t).exp())
+                    DOSE * ka / (v * (ka - k)) * (math::exp(-k * t) - math::exp(-ka * t))
                 })
                 .sum::<f64>()
                 / 4000.0
@@ -931,8 +936,8 @@ fn repeated_iv_bolus_steady_state_matches_dose_over_clearance_and_the_geometric_
     );
 
     let k = CL / V;
-    let cmax = DOSE / V / (1.0 - (-k * tau).exp());
-    let cmin = cmax * (-k * tau).exp();
+    let cmax = DOSE / V / (1.0 - math::exp(-k * tau));
+    let cmin = cmax * math::exp(-k * tau);
     let m = |id: &str| metric(&report, 0, id);
     assert!(
         (m("auc_tau").value.unwrap() - DOSE / CL).abs() < 1e-7,
@@ -998,9 +1003,10 @@ fn fixed_cycles_is_a_finite_simulation_and_never_called_converged() {
     // Superposition of the five doses over the last cycle, plus the fixture's 60 mg initial
     // amount decaying alongside (the declared baseline).
     let k = CL / V;
-    let accumulation: f64 = (0..cycles).map(|j| (-k * j as f64 * tau).exp()).sum();
-    let from_doses = DOSE / V / k * (1.0 - (-k * tau).exp()) * accumulation;
-    let baseline = 60.0 / V / k * (-k * (cycles - 1) as f64 * tau).exp() * (1.0 - (-k * tau).exp());
+    let accumulation: f64 = (0..cycles).map(|j| math::exp(-k * j as f64 * tau)).sum();
+    let from_doses = DOSE / V / k * (1.0 - math::exp(-k * tau)) * accumulation;
+    let baseline =
+        60.0 / V / k * math::exp(-k * (cycles - 1) as f64 * tau) * (1.0 - math::exp(-k * tau));
     assert!((metric(&report, 0, "auc_tau").value.unwrap() - (from_doses + baseline)).abs() < 1e-7);
     assert_eq!(metric(&report, 0, "auc_tau").status, MetricStatus::Ok);
 }
@@ -1417,7 +1423,7 @@ fn linear_up_log_down_sampled_schedule_matches_the_closed_form_and_rejects_cross
             let (y1, y2) = (conc(SCHEDULE[i]), conc(SCHEDULE[i + 1]));
             let dt = SCHEDULE[i + 1] - SCHEDULE[i];
             if y1 > y2 {
-                (y1 - y2) * dt / (y1 / y2).ln()
+                (y1 - y2) * dt / math::ln(y1 / y2)
             } else {
                 0.5 * (y1 + y2) * dt
             }
@@ -1457,7 +1463,7 @@ const MM_KM: f64 = 80.0;
 /// first integral `Km ln(a0/A) + (a0 - A) = Vmax t`, solved by bisection (independent of any ODE
 /// solver and of the Lambert-W form the validation oracle uses).
 fn mm_amount(a0: f64, t: f64) -> f64 {
-    let residual = |a: f64| MM_KM * (a0 / a).ln() + (a0 - a) - MM_VMAX * t;
+    let residual = |a: f64| MM_KM * math::ln(a0 / a) + (a0 - a) - MM_VMAX * t;
     let (mut lo, mut hi) = (1e-300_f64, a0);
     for _ in 0..200 {
         let mid = 0.5 * (lo + hi);

@@ -45,6 +45,7 @@ use mantra_data::{
     EventRecord, MissingnessDeclaration, SegmentedPopulation, SeriesValue, SubjectEvents,
 };
 use mantra_model::{load_model_package, ExecutableModelPlan, ModelPackage, RuntimePolicy};
+use mantra_types::math;
 use mantra_types::SubjectId;
 use serde_json::{json, Value};
 
@@ -116,8 +117,8 @@ impl Layout {
 /// The prediction at `time` at summed effect `e`, and its first two derivatives in `e`.
 pub fn prediction(e: f64, time: f64) -> (f64, f64, f64) {
     let amplitude = DOSE / VOLUME;
-    let u = CLEARANCE / VOLUME * e.exp() * time;
-    let decay = (-u).exp();
+    let u = CLEARANCE / VOLUME * math::exp(e) * time;
+    let decay = math::exp(-u);
     (
         amplitude * decay,
         -amplitude * u * decay,

@@ -8,6 +8,7 @@
 
 #![allow(clippy::needless_range_loop)]
 
+use mantra_types::math;
 #[path = "support/hidden_markov_scenarios.rs"]
 mod support;
 
@@ -32,8 +33,8 @@ fn config() -> SimulationConfig {
 }
 
 fn softmax(logits: &[f64]) -> Vec<f64> {
-    let z: f64 = logits.iter().map(|l| l.exp()).sum();
-    logits.iter().map(|l| l.exp() / z).collect()
+    let z: f64 = logits.iter().map(|l| math::exp(*l)).sum();
+    logits.iter().map(|l| math::exp(*l) / z).collect()
 }
 
 /// `z` of an observed frequency `count / total` against probability `p`.
@@ -100,7 +101,7 @@ fn each_state_emits_from_its_own_distribution() {
             let k = usize::from(state.0 == "active");
             let shift = if k == 1 { DELTA } else { 0.0 };
             sums[k] += record.simulated_observation.unwrap();
-            mean_rate[k] += (record.prediction + shift).exp();
+            mean_rate[k] += math::exp(record.prediction + shift);
             counts[k] += 1;
         }
     }

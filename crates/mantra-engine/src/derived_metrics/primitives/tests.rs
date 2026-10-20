@@ -2,6 +2,7 @@
 //! states the true value it must reproduce, including the adversarial shapes issue #64 names.
 
 use super::*;
+use mantra_types::math;
 use std::f64::consts::PI;
 
 struct Analytic<F: Fn(f64) -> f64> {
@@ -56,7 +57,7 @@ fn numerics() -> NumericsPolicy {
 
 #[test]
 fn integral_of_sine_over_half_period_is_two() {
-    let out = integral(&mut one(0.0, PI, f64::sin), &numerics()).unwrap();
+    let out = integral(&mut one(0.0, PI, math::sin), &numerics()).unwrap();
     assert_eq!(out.status, MetricStatus::Ok);
     assert!((out.value.unwrap() - 2.0).abs() < 1e-7, "{:?}", out.value);
     assert!(out.effort.evaluations > 0);
@@ -68,19 +69,19 @@ fn integral_adds_segments_across_a_jump() {
     // (1 - e^-2) + (1 - e^-2) over the two spans.
     let f = |t: f64| {
         if t < 2.0 {
-            (-t).exp()
+            math::exp(-t)
         } else {
-            (-(t - 2.0)).exp()
+            math::exp(-(t - 2.0))
         }
     };
     let out = integral(&mut many(&[(0.0, 2.0), (2.0, 4.0)], f), &numerics()).unwrap();
-    let exact = 2.0 * (1.0 - (-2.0_f64).exp());
+    let exact = 2.0 * (1.0 - math::exp(-2.0_f64));
     assert!((out.value.unwrap() - exact).abs() < 1e-7);
 }
 
 #[test]
 fn integral_refines_a_narrow_feature_the_grid_undersamples() {
-    let f = |t: f64| (-(t - 5.1).powi(2) / 0.001).exp();
+    let f = |t: f64| math::exp(-(t - 5.1).powi(2) / 0.001);
     let out = integral(&mut one(0.0, 10.0, f), &numerics()).unwrap();
     let exact = (PI * 0.001_f64).sqrt();
     assert!((out.value.unwrap() - exact).abs() < 1e-6, "{:?}", out.value);
@@ -95,7 +96,7 @@ fn integral_reports_not_converged_when_refinement_is_capped() {
         maximum_refinements: 1,
         ..NumericsPolicy::default()
     };
-    let f = |t: f64| (-(t - 5.1).powi(2) / 0.001).exp();
+    let f = |t: f64| math::exp(-(t - 5.1).powi(2) / 0.001);
     let out = integral(&mut one(0.0, 10.0, f), &strict).unwrap();
     assert_eq!(out.status, MetricStatus::NotConverged);
     assert!(out.value.is_some());
@@ -103,7 +104,7 @@ fn integral_reports_not_converged_when_refinement_is_capped() {
 
 #[test]
 fn time_weighted_average_is_integral_over_window_length() {
-    let out = time_weighted_average(&mut one(0.0, PI, f64::sin), &numerics()).unwrap();
+    let out = time_weighted_average(&mut one(0.0, PI, math::sin), &numerics()).unwrap();
     assert!((out.value.unwrap() - 2.0 / PI).abs() < 1e-7);
 }
 
@@ -128,7 +129,7 @@ fn non_finite_trajectory_is_a_typed_status() {
 
 #[test]
 fn maximum_and_its_time_are_refined_between_grid_nodes() {
-    let f = |t: f64| f64::sin(t);
+    let f = |t: f64| math::sin(t);
     let out = extremum(
         &mut one(0.0, PI, f),
         Extremum::Maximum,
@@ -147,7 +148,7 @@ fn maximum_and_its_time_are_refined_between_grid_nodes() {
 #[test]
 fn minimum_uses_the_same_search_with_the_opposite_sign() {
     let out = extremum(
-        &mut one(0.0, 2.0 * PI, f64::cos),
+        &mut one(0.0, 2.0 * PI, math::cos),
         Extremum::Minimum,
         Some(TiePolicy::First),
         &numerics(),
@@ -159,7 +160,7 @@ fn minimum_uses_the_same_search_with_the_opposite_sign() {
 
 #[test]
 fn two_equal_maxima_obey_the_tie_policy() {
-    let f = |t: f64| (4.0 * t).sin();
+    let f = |t: f64| math::sin(4.0 * t);
     let first = extremum(
         &mut one(0.0, PI, f),
         Extremum::Maximum,
@@ -181,7 +182,7 @@ fn two_equal_maxima_obey_the_tie_policy() {
 
 #[test]
 fn equal_maxima_at_the_two_window_ends_are_both_candidates() {
-    let f = |t: f64| (2.0 * t).cos();
+    let f = |t: f64| math::cos(2.0 * t);
     let first = extremum(
         &mut one(0.0, PI, f),
         Extremum::Maximum,
@@ -235,7 +236,7 @@ fn a_peak_at_a_discontinuity_is_read_on_the_requested_side() {
 
 #[test]
 fn first_crossing_finds_rising_and_falling_roots() {
-    let f = f64::sin;
+    let f = math::sin;
     let rising = first_crossing(
         &mut one(0.0, 4.0 * PI, f),
         0.5,
@@ -257,7 +258,7 @@ fn first_crossing_finds_rising_and_falling_roots() {
 #[test]
 fn with_multiple_crossings_first_is_the_earliest_matching_direction() {
     let either = first_crossing(
-        &mut one(0.0, 4.0 * PI, f64::sin),
+        &mut one(0.0, 4.0 * PI, math::sin),
         0.0,
         CrossingDirection::Either,
         &numerics(),
@@ -313,7 +314,7 @@ fn a_jump_across_the_threshold_crosses_at_the_boundary_time() {
 #[test]
 fn duration_above_a_threshold_sums_every_excursion() {
     let out = duration(
-        &mut one(0.0, 2.0 * PI, f64::sin),
+        &mut one(0.0, 2.0 * PI, math::sin),
         0.5,
         true,
         BoundaryConvention::Strict,
@@ -326,7 +327,7 @@ fn duration_above_a_threshold_sums_every_excursion() {
 #[test]
 fn duration_below_is_the_complement() {
     let above = duration(
-        &mut one(0.0, 2.0 * PI, f64::sin),
+        &mut one(0.0, 2.0 * PI, math::sin),
         0.5,
         true,
         BoundaryConvention::Strict,
@@ -334,7 +335,7 @@ fn duration_below_is_the_complement() {
     )
     .unwrap();
     let below = duration(
-        &mut one(0.0, 2.0 * PI, f64::sin),
+        &mut one(0.0, 2.0 * PI, math::sin),
         0.5,
         false,
         BoundaryConvention::Strict,
@@ -346,7 +347,7 @@ fn duration_below_is_the_complement() {
 
 #[test]
 fn a_narrow_double_crossing_inside_one_grid_cell_is_measured() {
-    let f = |t: f64| (-(t - 5.1).powi(2) / 0.001).exp();
+    let f = |t: f64| math::exp(-(t - 5.1).powi(2) / 0.001);
     let out = duration(
         &mut one(0.0, 10.0, f),
         0.5,
@@ -355,7 +356,7 @@ fn a_narrow_double_crossing_inside_one_grid_cell_is_measured() {
         &numerics(),
     )
     .unwrap();
-    let exact = 2.0 * (0.001_f64 * 2.0_f64.ln()).sqrt();
+    let exact = 2.0 * (0.001_f64 * math::ln(2.0_f64)).sqrt();
     assert!((out.value.unwrap() - exact).abs() < 1e-6, "{:?}", out.value);
 }
 

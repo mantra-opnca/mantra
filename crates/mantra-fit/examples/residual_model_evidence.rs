@@ -10,6 +10,7 @@
 //! box_cox-consistent simulator the generic one here does not provide) through the default `Rtr`
 //! optimizer. `validation/scripts/plot_residual_models.py` renders the figures and README tables
 //! from this file; nothing in the README is typed by hand.
+use mantra_types::math;
 
 #[path = "../tests/support/library_recovery.rs"]
 mod recovery;
@@ -50,7 +51,7 @@ fn reference(residual: &ResidualError, pred: f64) -> (f64, f64) {
             (v, 1.0 / v + 0.5 * (dv / v).powi(2))
         }
         ResidualError::Power { sigma_prop, power } => {
-            let v = (sigma_prop * pred.abs().powf(*power)).powi(2);
+            let v = (sigma_prop * math::powf(pred.abs(), *power)).powi(2);
             (v, 1.0 / v + 2.0 * power * power / (pred * pred))
         }
         ResidualError::CombinedSd {

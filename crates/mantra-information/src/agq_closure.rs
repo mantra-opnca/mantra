@@ -32,6 +32,7 @@
 // Dense `q x q` index algebra (Cholesky differentials, trace contractions) reads clearer indexed,
 // matching the rest of this crate's closure code.
 #![allow(clippy::needless_range_loop)]
+use mantra_types::math;
 
 use std::collections::BTreeMap;
 
@@ -617,7 +618,7 @@ fn agq_closure_without_omega_reads(
     // `1/2 ln|W| - LSE_k g_k`: `ln|H| = ln|W| - ln|Omega|`, and the prior's normalizing constant
     // `1/2 ln|Omega| + q/2 ln 2 pi` that every node's conditional objective carries takes the
     // rest. Neither `ln|Omega|` is formed.
-    let half_logdet: f64 = (0..q).map(|i| h_lower[i][i].ln()).sum();
+    let half_logdet: f64 = (0..q).map(|i| math::ln(h_lower[i][i])).sum();
     let trace_of = |x: &[Vec<f64>], y: &[Vec<f64>]| -> f64 {
         let mut trace = 0.0;
         for k in 0..q {
@@ -1124,7 +1125,7 @@ mod tests {
         let base: Vec<Vec<f64>> = (0..q)
             .map(|i| {
                 (0..q)
-                    .map(|j| ((i as f64 + 1.0) * (j as f64 + 2.0) * seed).sin() * 0.4)
+                    .map(|j| math::sin((i as f64 + 1.0) * (j as f64 + 2.0) * seed) * 0.4)
                     .collect()
             })
             .collect();
@@ -1139,7 +1140,7 @@ mod tests {
         let mut m: Vec<Vec<f64>> = (0..q)
             .map(|i| {
                 (0..q)
-                    .map(|j| ((i * 7 + j * 3) as f64 * seed).cos())
+                    .map(|j| math::cos((i * 7 + j * 3) as f64 * seed))
                     .collect()
             })
             .collect();

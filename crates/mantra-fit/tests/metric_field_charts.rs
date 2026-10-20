@@ -8,6 +8,7 @@
 //! coordinates, the log-determinant with an elimination done here, and the descriptors with the
 //! chart table the model grammar documents for each parameter domain.
 
+use mantra_types::math;
 #[path = "support/group_chain.rs"]
 mod chain;
 #[path = "support/group_hub_recovery.rs"]
@@ -93,7 +94,7 @@ fn log_abs_determinant(matrix: &[Vec<f64>]) -> f64 {
         a.swap(column, pivot);
         let diagonal = a[column][column];
         assert!(diagonal != 0.0, "singular Jacobian");
-        log_det += diagonal.abs().ln();
+        log_det += math::ln(diagonal.abs());
         for row in column + 1..n {
             let factor = a[row][column] / diagonal;
             for k in column..n {

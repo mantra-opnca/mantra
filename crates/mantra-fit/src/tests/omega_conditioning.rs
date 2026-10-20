@@ -13,6 +13,7 @@ use crate::*;
 use mantra_engine::evaluate_population;
 use mantra_manifolds::MatrixFreeOperator;
 use mantra_model::{LaplaceGradientBackend, MarginalApproximation, RuntimePolicy};
+use mantra_types::math;
 
 const BACKENDS: [LaplaceGradientBackend; 2] = [
     LaplaceGradientBackend::FullImplicitClosure,
@@ -113,7 +114,10 @@ fn a_chart_move_hands_its_factor_to_the_plan() {
         let applied = apply_coordinates(&model, &moved)
             .unwrap_or_else(|error| panic!("log pivot {log_pivot}: {error}"));
         let omega = moved.omega();
-        let expected = [vec![omega[0].exp(), 0.0], vec![omega[1], omega[2].exp()]];
+        let expected = [
+            vec![math::exp(omega[0]), 0.0],
+            vec![omega[1], math::exp(omega[2])],
+        ];
         assert_eq!(applied.omega_lower().unwrap(), expected.as_slice());
         let read = read_coordinates(&applied).unwrap();
         for (a, b) in read.to_vec().iter().zip(&moved.to_vec()) {

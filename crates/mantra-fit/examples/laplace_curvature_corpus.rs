@@ -23,6 +23,7 @@
 //!
 //! On demand (`just laplace-curvature-study`), not part of `just validation`.
 
+use mantra_types::math;
 #[path = "support/agq_calibration_data.rs"]
 mod agq_calibration_data;
 #[path = "support/agq_models.rs"]
@@ -168,10 +169,10 @@ fn simpson_box_neg_log_integral(
     let mut sum = 0.0;
     for i in 0..=panels {
         for j in 0..=panels {
-            sum += weight(i) * weight(j) * (-(values[i * (panels + 1) + j] - minimum)).exp();
+            sum += weight(i) * weight(j) * math::exp(-(values[i * (panels + 1) + j] - minimum));
         }
     }
-    minimum - (sum * steps[0] * steps[1] / 9.0).ln()
+    minimum - math::ln(sum * steps[0] * steps[1] / 9.0)
 }
 
 /// Eigenvalues (ascending) and unit eigenvectors of a symmetric 2x2 matrix.
@@ -236,7 +237,7 @@ fn two_effect_oracle(
     };
     let value = |panels: usize| {
         simpson_box_neg_log_integral(&h, centre, axes, half_widths, panels)
-            + (2.0 * std::f64::consts::PI).ln()
+            + math::ln(2.0 * std::f64::consts::PI)
     };
     Ok(json!({
         "subject": subject.subject.0,

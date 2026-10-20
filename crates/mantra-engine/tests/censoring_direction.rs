@@ -10,6 +10,7 @@ use mantra_engine::{
 };
 use mantra_model::{load_model_package, ExecutableModelPlan, GenericOdeSolverPolicy};
 use mantra_reference::likelihood::reference_normal_cdf;
+use mantra_types::math;
 use serde_json::{json, Value};
 
 const MODEL: &[u8] = include_bytes!(
@@ -89,8 +90,8 @@ fn a_right_censored_record_scores_the_upper_tail_not_the_lower() {
     let mu = prediction_of(&plan, &subject);
     let z = (uloq - mu) / 0.7;
     // Independent oracle: quadrature normal CDF from `mantra-reference`.
-    let upper_tail = -(1.0 - reference_normal_cdf(z)).ln();
-    let lower_tail = -reference_normal_cdf(z).ln();
+    let upper_tail = -math::ln(1.0 - reference_normal_cdf(z));
+    let lower_tail = -math::ln(reference_normal_cdf(z));
     let nll = nll_of(&plan, &subject).unwrap();
     assert!((nll - upper_tail).abs() < 1e-9, "{nll} vs {upper_tail}");
     assert!(
@@ -108,7 +109,11 @@ fn an_interval_censored_record_scores_the_mass_between_its_limits() {
     let mu = prediction_of(&plan, &subject);
     let mass = reference_normal_cdf((uloq - mu) / 0.7) - reference_normal_cdf((lloq - mu) / 0.7);
     let nll = nll_of(&plan, &subject).unwrap();
-    assert!((nll + mass.ln()).abs() < 1e-9, "{nll} vs {}", -mass.ln());
+    assert!(
+        (nll + math::ln(mass)).abs() < 1e-9,
+        "{nll} vs {}",
+        -math::ln(mass)
+    );
 }
 
 #[test]
@@ -116,7 +121,7 @@ fn a_left_record_without_a_direction_still_scores_the_lower_tail() {
     let plan = normal_plan(0.7);
     let subject = subject_with(json!({"kind": "censored_observation", "lloq": 0.8}));
     let mu = prediction_of(&plan, &subject);
-    let expected = -reference_normal_cdf((0.8 - mu) / 0.7).ln();
+    let expected = -math::ln(reference_normal_cdf((0.8 - mu) / 0.7));
     assert!((nll_of(&plan, &subject).unwrap() - expected).abs() < 1e-9);
 }
 
@@ -225,7 +230,7 @@ fn simulated_right_censoring_follows_the_survival_function() {
                                       "direction": "right", "uloq": c}));
     let n = 4000;
     let (fraction, sample) = censored_fraction(&plan, &subject, n);
-    let expected = (-1.0f64).exp();
+    let expected = math::exp(-1.0f64);
     let sd = (expected * (1.0 - expected) / n as f64).sqrt();
     assert!(
         (fraction - expected).abs() < 4.0 * sd,

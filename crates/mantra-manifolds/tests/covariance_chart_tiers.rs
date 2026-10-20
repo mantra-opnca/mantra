@@ -8,6 +8,7 @@ use mantra_manifolds::{CholeskyPattern, CovarianceChart, SpdPoint};
 use mantra_model::{
     load_model_package, CovarianceStructure, ExecutableModelPlan, ModelPackage, SemanticId,
 };
+use mantra_types::math;
 use std::sync::Arc;
 
 fn plan_of(bytes: &[u8]) -> ExecutableModelPlan {
@@ -51,12 +52,16 @@ fn the_occasion_block_chart_point_holds_pi_and_its_factor_and_moves_by_coordinat
     close(point.matrix()[0][0], 0.03, 1e-18);
     close(point.lower()[0][0], 0.03_f64.sqrt(), 1e-16);
     // The log-Cholesky coordinate of a 1 x 1 block is the log of its standard deviation.
-    close(point.coordinates().unwrap()[0], 0.03_f64.sqrt().ln(), 1e-15);
+    close(
+        point.coordinates().unwrap()[0],
+        math::ln(0.03_f64.sqrt()),
+        1e-15,
+    );
     // The free sub-block is the whole block here.
     assert_eq!(plan.free_pi_chart_point().unwrap().matrix(), point.matrix());
 
     // Standard deviation 0.2 is variance 0.04; the plan then holds that Pi and that factor.
-    let moved = plan.with_free_pi_coordinates(&[0.2_f64.ln()]).unwrap();
+    let moved = plan.with_free_pi_coordinates(&[math::ln(0.2_f64)]).unwrap();
     let after = moved.pi_chart_point().unwrap();
     close(after.matrix()[0][0], 0.04, 1e-15);
     close(after.lower()[0][0], 0.2, 1e-15);
@@ -76,13 +81,15 @@ fn the_period_block_chart_point_holds_rho_and_its_factor_and_moves_by_coordinate
     let point = plan.rho_chart_point().unwrap();
     close(point.matrix()[0][0], 0.01, 1e-18);
     close(point.lower()[0][0], 0.1, 1e-16);
-    close(point.coordinates().unwrap()[0], 0.1_f64.ln(), 1e-15);
+    close(point.coordinates().unwrap()[0], math::ln(0.1_f64), 1e-15);
     assert_eq!(
         plan.free_rho_chart_point().unwrap().matrix(),
         point.matrix()
     );
 
-    let moved = plan.with_free_rho_coordinates(&[0.3_f64.ln()]).unwrap();
+    let moved = plan
+        .with_free_rho_coordinates(&[math::ln(0.3_f64)])
+        .unwrap();
     let after = moved.rho_chart_point().unwrap();
     close(after.matrix()[0][0], 0.09, 1e-15);
     close(after.lower()[0][0], 0.3, 1e-15);
@@ -102,7 +109,7 @@ fn a_group_tiers_sigma_chart_point_moves_by_coordinates_and_an_absent_tier_is_re
     close(point.lower()[0][0], 0.3, 1e-16);
 
     let moved = plan
-        .with_sigma_group_coordinates(0, &[0.5_f64.ln()])
+        .with_sigma_group_coordinates(0, &[math::ln(0.5_f64)])
         .unwrap();
     let after = moved.sigma_group_chart_point(0).unwrap();
     close(after.matrix()[0][0], 0.25, 1e-15);
@@ -230,7 +237,7 @@ fn an_spd_point_checks_its_dimensions_and_reads_back_the_factor_it_was_made_from
     }
     // And moves by addition in coordinates: ln 2 + ln 2 is a factor of 4, a variance of 16.
     let moved = point
-        .retract_coordinates(&[1.0, 0.0, 0.0], 2.0_f64.ln())
+        .retract_coordinates(&[1.0, 0.0, 0.0], math::ln(2.0_f64))
         .unwrap();
     close(moved.matrix()[0][0], 16.0, 1e-12);
     close(moved.matrix()[1][1], 1.0, 1e-15);

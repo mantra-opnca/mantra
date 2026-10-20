@@ -7,6 +7,7 @@
 //! start, and checks the fit converges and recovers every parameter — including the occasion-
 //! level `Pi` variance `group_fit.rs`'s own test has no analogue for — closer to the truth than
 //! the perturbed start.
+use mantra_types::math;
 
 use mantra_data::{
     CovariateDeclaration, DeclaredValueType, DoseAdministration, EventDeclarations, EventKind,
@@ -48,12 +49,12 @@ impl Rng {
     }
     fn normal(&mut self) -> f64 {
         let (u1, u2) = (self.uniform().max(1e-12), self.uniform());
-        (-2.0 * u1.ln()).sqrt() * (2.0 * std::f64::consts::PI * u2).cos()
+        (-2.0 * math::ln(u1)).sqrt() * math::cos(2.0 * std::f64::consts::PI * u2)
     }
 }
 
 fn one_compartment_bolus(cl: f64, v: f64, dose: f64, t: f64) -> f64 {
-    (dose / v) * (-(cl / v) * t).exp()
+    (dose / v) * math::exp(-(cl / v) * t)
 }
 
 /// One subject-level eta, one occasion-level kappa (every dose starts a new
@@ -177,7 +178,7 @@ fn generate_population(seed: u64) -> SegmentedPopulation {
             let observations_by_occasion: Vec<Vec<f64>> = (0..N_OCCASIONS)
                 .map(|_| {
                     let kappa_occasion = TRUE_PI_VAR.sqrt() * rng.normal();
-                    let cl_i = TRUE_CL * (eta_i + kappa_occasion + kappa_group).exp();
+                    let cl_i = TRUE_CL * math::exp(eta_i + kappa_occasion + kappa_group);
                     SAMPLE_TIMES
                         .iter()
                         .map(|&t| {

@@ -7,6 +7,7 @@ use crate::uncertainty::{
 };
 use crate::*;
 use mantra_model::{ModelPackage, RuntimePolicy, ScientificModel};
+use mantra_types::math;
 use mantra_types::SemanticId;
 
 /// The chi-square CDF against closed forms: `1 - exp(-x/2)` for two degrees of freedom,
@@ -15,9 +16,9 @@ use mantra_types::SemanticId;
 #[test]
 fn the_chi_square_cdf_matches_its_closed_forms_on_both_sides_of_the_series_switch() {
     for x in [0.1_f64, 1.0, 3.0, 5.0, 12.0, 40.0] {
-        let two = 1.0 - (-x / 2.0).exp();
+        let two = 1.0 - math::exp(-x / 2.0);
         assert!((chi_square_cdf(x, 2) - two).abs() < 1e-13, "df 2 at {x}");
-        let four = 1.0 - (-x / 2.0).exp() * (1.0 + x / 2.0);
+        let four = 1.0 - math::exp(-x / 2.0) * (1.0 + x / 2.0);
         assert!((chi_square_cdf(x, 4) - four).abs() < 1e-13, "df 4 at {x}");
     }
     // The 95th and 99th percentiles of the chi-square with one degree of freedom.
@@ -38,8 +39,8 @@ fn the_dofv_qualification_compares_the_chi_square_cdf_with_the_empirical_one() {
     // Two draws, 6.0 and 0.2 (ordered 0.2, 6.0), two degrees of freedom:
     // F(0.2) - 0/2 = 0.0952 and F(6.0) - 1/2 = 0.4502.
     let qualification = d_ofv_qualification(&[6.0, 0.2], 2, &policy, 1, 3);
-    let expected_excess = (1.0 - (-3.0_f64).exp() - 0.5).max(1.0 - (-0.1_f64).exp());
-    let allowance = (100.0_f64.ln() / 4.0).sqrt();
+    let expected_excess = (1.0 - math::exp(-3.0_f64) - 0.5).max(1.0 - math::exp(-0.1_f64));
+    let allowance = (math::ln(100.0_f64) / 4.0).sqrt();
     assert_eq!(qualification.degrees_of_freedom, 2);
     assert_eq!(qualification.evaluated_draws, 2);
     let excess = qualification
@@ -60,7 +61,7 @@ fn the_dofv_qualification_compares_the_chi_square_cdf_with_the_empirical_one() {
         .maximum_chi_square_cdf_excess_over_empirical
         .unwrap();
     assert!(
-        (excess - (1.0 - (-25.0_f64).exp())).abs() < 1e-13,
+        (excess - (1.0 - math::exp(-25.0_f64))).abs() < 1e-13,
         "{excess}"
     );
     assert!(excess > too_large.one_sided_dkw_allowance.unwrap());

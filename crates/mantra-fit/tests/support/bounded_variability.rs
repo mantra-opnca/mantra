@@ -9,6 +9,7 @@
 use super::omega_sigma::{fit, subject_records, Rng, DOSE, TIMES};
 use mantra_data::{compile_events, SegmentedPopulation};
 use mantra_model::{load_model_package, ExecutableModelPlan};
+use mantra_types::math;
 use serde_json::{json, Value};
 
 pub const LOWER: f64 = 10.0;
@@ -23,20 +24,20 @@ pub const SUBJECTS: usize = 100;
 pub const SEEDS: [u64; 4] = [1, 2, 3, 4];
 
 fn expit(x: f64) -> f64 {
-    1.0 / (1.0 + (-x).exp())
+    1.0 / (1.0 + math::exp(-x))
 }
 
 pub fn cohort(seed: u64) -> SegmentedPopulation {
     let mut rng = Rng::seeded(seed);
-    let center = ((TRUE_V - LOWER) / (UPPER - TRUE_V)).ln();
+    let center = math::ln((TRUE_V - LOWER) / (UPPER - TRUE_V));
     let mut records = Vec::new();
     for index in 0..SUBJECTS {
         let v = LOWER + (UPPER - LOWER) * expit(center + TRUE_OMEGA_V.sqrt() * rng.normal());
-        let cl = TRUE_CL * (TRUE_OMEGA_CL.sqrt() * rng.normal()).exp();
+        let cl = TRUE_CL * math::exp(TRUE_OMEGA_CL.sqrt() * rng.normal());
         let observations: Vec<(f64, f64)> = TIMES
             .iter()
             .map(|&t| {
-                let f = DOSE / v * (-cl / v * t).exp();
+                let f = DOSE / v * math::exp(-cl / v * t);
                 (
                     t,
                     (f * (1.0 + 0.1 * rng.normal()) + 0.05 * rng.normal()).max(1e-6),

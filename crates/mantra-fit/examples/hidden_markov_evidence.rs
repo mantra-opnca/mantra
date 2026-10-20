@@ -11,6 +11,7 @@
 
 #![allow(clippy::needless_range_loop)]
 
+use mantra_types::math;
 #[path = "../tests/support/library_recovery.rs"]
 mod library_recovery;
 #[path = "../../mantra-engine/tests/support/hidden_markov_scenarios.rs"]
@@ -68,8 +69,8 @@ fn quantile(values: &[f64], q: f64) -> f64 {
 }
 
 fn softmax(logits: &[f64]) -> Vec<f64> {
-    let z: f64 = logits.iter().map(|l| l.exp()).sum();
-    logits.iter().map(|l| l.exp() / z).collect()
+    let z: f64 = logits.iter().map(|l| math::exp(*l)).sum();
+    logits.iter().map(|l| math::exp(*l) / z).collect()
 }
 
 fn z_score(count: usize, total: usize, p: f64) -> f64 {
@@ -480,7 +481,7 @@ fn derivatives() -> Vec<Value> {
     let dirs: Vec<Vec<f64>> = (0..3)
         .map(|k| {
             (0..g.len())
-                .map(|i| ((i + 2 * k) as f64 * 0.37).sin() + 0.1)
+                .map(|i| math::sin((i + 2 * k) as f64 * 0.37) + 0.1)
                 .collect()
         })
         .collect();
@@ -800,9 +801,7 @@ fn posterior_cluster(
     let t = mu.len();
     let emit = |i: usize, s: usize| {
         let lambda = mu[i] + if s == 1 { burst } else { 0.0 };
-        reference_log_density(F::Poisson, y[i], &[lambda])
-            .unwrap()
-            .exp()
+        math::exp(reference_log_density(F::Poisson, y[i], &[lambda]).unwrap())
     };
     let mut alpha = vec![[0.0_f64; 2]; t];
     let mut beta = vec![[1.0_f64; 2]; t];
@@ -839,7 +838,7 @@ fn posterior_cluster(
 }
 
 fn logistic(x: f64) -> f64 {
-    1.0 / (1.0 + (-x).exp())
+    1.0 / (1.0 + math::exp(-x))
 }
 
 fn chain_probabilities(pi: f64, t_cb: f64, t_bc: f64) -> (Vec<f64>, Vec<Vec<f64>>) {
@@ -945,7 +944,11 @@ fn worked_example_details(
                 posterior_true_calm.push(p_cluster[i]);
             }
             let p = p_cluster[i].clamp(1e-12, 1.0 - 1e-12);
-            log_loss += -(if state == 1 { p.ln() } else { (1.0 - p).ln() });
+            log_loss += -(if state == 1 {
+                math::ln(p)
+            } else {
+                math::ln(1.0 - p)
+            });
             correct += usize::from((p_cluster[i] > 0.5) == (state == 1));
             scored += 1;
             records.push(json!({"subject": name, "week": prediction.time, "count": prediction.observation, "true_state": mine[i]["state"],
@@ -1274,13 +1277,13 @@ fn gap_evidence() -> Value {
             counts[i][states[i - 1]][states[i]] += 1;
         }
     }
-    let logistic = |x: f64| 1.0 / (1.0 + (-x).exp());
+    let logistic = |x: f64| 1.0 / (1.0 + math::exp(-x));
     let mut rows = Vec::new();
     let mut worst = 0.0_f64;
     for i in 1..8 {
         let dt = TIMES[i] - TIMES[i - 1];
-        let p_qa = logistic(T_QA + G_QA * dt.ln_1p());
-        let p_aq = logistic(T_AQ + G_AQ * dt.ln_1p());
+        let p_qa = logistic(T_QA + G_QA * math::ln_1p(dt));
+        let p_aq = logistic(T_AQ + G_AQ * math::ln_1p(dt));
         let (from_q, from_a) = (
             counts[i][0][0] + counts[i][0][1],
             counts[i][1][0] + counts[i][1][1],

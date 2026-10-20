@@ -22,6 +22,7 @@ use crate::{
     CompiledComponent, ExecutableModelPlan, ParameterRole, RandomEffectBlock, RandomEffectLevel,
     ScientificModel,
 };
+use mantra_types::math;
 use mantra_types::{MantraError, Result, SemanticId};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -575,7 +576,7 @@ impl ExecutableModelPlan {
                 })?;
             parameter.value = match parameter.domain {
                 crate::ParameterDomain::Positive | crate::ParameterDomain::Nonnegative => {
-                    coordinate.exp()
+                    math::exp(*coordinate)
                 }
                 _ => parameter.domain.from_coordinate(*coordinate)?,
             };

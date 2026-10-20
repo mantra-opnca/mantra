@@ -332,6 +332,7 @@ pub(crate) fn unpack<T>(mut values: Vec<T>) -> (T, T, T) {
 mod tests {
     use super::*;
     use mantra_model::{ForwardValue, HigherOrderDual, SecondOrderDual};
+    use mantra_types::math;
 
     fn value(x: f64) -> ForwardValue {
         ForwardValue::constant(x, 0)
@@ -349,7 +350,7 @@ mod tests {
     fn lambert_w0_round_trips_over_a_wide_range() {
         for &z in &[1e-6, 1e-3, 0.1, 0.5, 1.0, 2.0, 10.0, 1e3, 1e6, 1e12] {
             let w = lambert_w0(&value(z)).unwrap().value();
-            let reconstructed = w * w.exp();
+            let reconstructed = w * math::exp(w);
             let scale = z.abs().max(1.0);
             assert!(
                 (reconstructed - z).abs() / scale < 1e-10,
@@ -394,7 +395,7 @@ mod tests {
         };
         let constant = |x: f64| SecondOrderDual::constant(x, 1);
         let result = propagate(&a0, &constant(vmax), &constant(km), t, true).unwrap();
-        let c = (-vmax * t / km).exp();
+        let c = math::exp(-vmax * t / km);
         assert_eq!(result.value(), 0.0);
         assert!(
             (result.gradient[0] - c).abs() < 1e-12,

@@ -10,10 +10,11 @@
 
 use crate::likelihood::{reference_ln_gamma, reference_normal_cdf};
 use mantra_model::DistributionFamily as F;
+use mantra_types::math;
 use std::f64::consts::PI;
 
 fn gamma_fn(x: f64) -> f64 {
-    reference_ln_gamma(x).exp()
+    math::exp(reference_ln_gamma(x))
 }
 
 fn beta_fn(a: f64, b: f64) -> f64 {
@@ -48,7 +49,7 @@ fn cutpoints(p: &[f64]) -> Vec<f64> {
 }
 
 fn expit(x: f64) -> f64 {
-    1.0 / (1.0 + (-x).exp())
+    1.0 / (1.0 + math::exp(-x))
 }
 
 /// `ln f(y)` for `family(params)`, `params` in canonical order.
@@ -56,13 +57,13 @@ pub fn reference_log_density(family: F, y: f64, p: &[f64]) -> Result<f64, String
     let density: f64 = match family {
         F::Normal => {
             let (mu, s) = (p[0], p[1]);
-            (-0.5 * ((y - mu) / s).powi(2)).exp() / (s * (2.0 * PI).sqrt())
+            math::exp(-0.5 * ((y - mu) / s).powi(2)) / (s * (2.0 * PI).sqrt())
         }
         F::StudentT => {
             let (nu, mu, s) = (p[0], p[1], p[2]);
             let z = (y - mu) / s;
             gamma_fn((nu + 1.0) / 2.0) / (gamma_fn(nu / 2.0) * (nu * PI).sqrt() * s)
-                * (1.0 + z * z / nu).powf(-(nu + 1.0) / 2.0)
+                * math::powf(1.0 + z * z / nu, -(nu + 1.0) / 2.0)
         }
         F::Cauchy => {
             let (mu, s) = (p[0], p[1]);
@@ -70,110 +71,113 @@ pub fn reference_log_density(family: F, y: f64, p: &[f64]) -> Result<f64, String
         }
         F::DoubleExponential => {
             let (mu, s) = (p[0], p[1]);
-            (-(y - mu).abs() / s).exp() / (2.0 * s)
+            math::exp(-(y - mu).abs() / s) / (2.0 * s)
         }
         F::Logistic => {
             let (mu, s) = (p[0], p[1]);
-            let e = (-(y - mu) / s).exp();
+            let e = math::exp(-(y - mu) / s);
             e / (s * (1.0 + e).powi(2))
         }
         F::Gumbel => {
             let (mu, b) = (p[0], p[1]);
             let z = (y - mu) / b;
-            (-(z + (-z).exp())).exp() / b
+            math::exp(-(z + math::exp(-z))) / b
         }
         F::SkewNormal => {
             let (xi, w, a) = (p[0], p[1], p[2]);
             let z = (y - xi) / w;
-            2.0 / w * (-0.5 * z * z).exp() / (2.0 * PI).sqrt() * reference_normal_cdf(a * z)
+            2.0 / w * math::exp(-0.5 * z * z) / (2.0 * PI).sqrt() * reference_normal_cdf(a * z)
         }
         F::Lognormal => {
             support(y > 0.0, "y > 0")?;
             let (mu, s) = (p[0], p[1]);
-            (-0.5 * ((y.ln() - mu) / s).powi(2)).exp() / (y * s * (2.0 * PI).sqrt())
+            math::exp(-0.5 * ((math::ln(y) - mu) / s).powi(2)) / (y * s * (2.0 * PI).sqrt())
         }
         F::Gamma => {
             support(y > 0.0, "y > 0")?;
             let (a, b) = (p[0], p[1]);
-            b.powf(a) * y.powf(a - 1.0) * (-b * y).exp() / gamma_fn(a)
+            math::powf(b, a) * math::powf(y, a - 1.0) * math::exp(-b * y) / gamma_fn(a)
         }
         F::GammaMean => {
             support(y > 0.0, "y > 0")?;
             let (mu, a) = (p[0], p[1]);
             let b = a / mu;
-            b.powf(a) * y.powf(a - 1.0) * (-b * y).exp() / gamma_fn(a)
+            math::powf(b, a) * math::powf(y, a - 1.0) * math::exp(-b * y) / gamma_fn(a)
         }
         F::InvGamma => {
             support(y > 0.0, "y > 0")?;
             let (a, b) = (p[0], p[1]);
-            b.powf(a) * y.powf(-a - 1.0) * (-b / y).exp() / gamma_fn(a)
+            math::powf(b, a) * math::powf(y, -a - 1.0) * math::exp(-b / y) / gamma_fn(a)
         }
         F::ChiSquare => {
             support(y > 0.0, "y > 0")?;
             let nu = p[0];
-            y.powf(nu / 2.0 - 1.0) * (-y / 2.0).exp() / (2f64.powf(nu / 2.0) * gamma_fn(nu / 2.0))
+            math::powf(y, nu / 2.0 - 1.0) * math::exp(-y / 2.0)
+                / (math::powf(2f64, nu / 2.0) * gamma_fn(nu / 2.0))
         }
         F::Exponential => {
             support(y >= 0.0, "y >= 0")?;
-            p[0] * (-p[0] * y).exp()
+            p[0] * math::exp(-p[0] * y)
         }
         F::Weibull => {
             support(y > 0.0, "y > 0")?;
             let (a, s) = (p[0], p[1]);
-            a / s * (y / s).powf(a - 1.0) * (-(y / s).powf(a)).exp()
+            a / s * math::powf(y / s, a - 1.0) * math::exp(-math::powf(y / s, a))
         }
         F::WeibullPh => {
             support(y > 0.0, "y > 0")?;
             let (lambda, k) = (p[0], p[1]);
             // The hazard times the survival function, both on the natural scale.
-            lambda * k * y.powf(k - 1.0) * (-lambda * y.powf(k)).exp()
+            lambda * k * math::powf(y, k - 1.0) * math::exp(-lambda * math::powf(y, k))
         }
         F::Gompertz => {
             support(y > 0.0, "y > 0")?;
             let (lambda, gamma) = (p[0], p[1]);
-            lambda * (gamma * y).exp() * (-lambda / gamma * ((gamma * y).exp() - 1.0)).exp()
+            lambda
+                * math::exp(gamma * y)
+                * math::exp(-lambda / gamma * (math::exp(gamma * y) - 1.0))
         }
         F::LogLogistic => {
             support(y > 0.0, "y > 0")?;
             let (a, b) = (p[0], p[1]);
-            b / a * (y / a).powf(b - 1.0) / (1.0 + (y / a).powf(b)).powi(2)
+            b / a * math::powf(y / a, b - 1.0) / (1.0 + math::powf(y / a, b)).powi(2)
         }
         F::Frechet => {
             support(y > 0.0, "y > 0")?;
             let (a, s) = (p[0], p[1]);
-            a / s * (y / s).powf(-1.0 - a) * (-(y / s).powf(-a)).exp()
+            a / s * math::powf(y / s, -1.0 - a) * math::exp(-math::powf(y / s, -a))
         }
         F::Rayleigh => {
             support(y > 0.0, "y > 0")?;
             let s = p[0];
-            y / (s * s) * (-y * y / (2.0 * s * s)).exp()
+            y / (s * s) * math::exp(-y * y / (2.0 * s * s))
         }
         F::Pareto => {
             let (ym, a) = (p[0], p[1]);
             support(y >= ym, "y >= y_min")?;
-            a * ym.powf(a) / y.powf(a + 1.0)
+            a * math::powf(ym, a) / math::powf(y, a + 1.0)
         }
         F::Beta => {
             support(y > 0.0 && y < 1.0, "0 < y < 1")?;
             let (a, b) = (p[0], p[1]);
-            y.powf(a - 1.0) * (1.0 - y).powf(b - 1.0) / beta_fn(a, b)
+            math::powf(y, a - 1.0) * math::powf(1.0 - y, b - 1.0) / beta_fn(a, b)
         }
         F::BetaProportion => {
             support(y > 0.0 && y < 1.0, "0 < y < 1")?;
             let (a, b) = (p[0] * p[1], (1.0 - p[0]) * p[1]);
-            y.powf(a - 1.0) * (1.0 - y).powf(b - 1.0) / beta_fn(a, b)
+            math::powf(y, a - 1.0) * math::powf(1.0 - y, b - 1.0) / beta_fn(a, b)
         }
         F::Poisson => {
             support(y >= 0.0 && is_integer(y), "a nonnegative integer")?;
             let l = p[0];
-            l.powf(y) * (-l).exp() / gamma_fn(y + 1.0)
+            math::powf(l, y) * math::exp(-l) / gamma_fn(y + 1.0)
         }
         F::NegBinomial2 => {
             support(y >= 0.0 && is_integer(y), "a nonnegative integer")?;
             let (mu, phi) = (p[0], p[1]);
             gamma_fn(y + phi) / (gamma_fn(y + 1.0) * gamma_fn(phi))
-                * (phi / (phi + mu)).powf(phi)
-                * (mu / (phi + mu)).powf(y)
+                * math::powf(phi / (phi + mu), phi)
+                * math::powf(mu / (phi + mu), y)
         }
         F::Binomial => {
             let (n, theta) = (p[0] as u64, p[1]);
@@ -203,7 +207,7 @@ pub fn reference_log_density(family: F, y: f64, p: &[f64]) -> Result<f64, String
         }
         F::Geometric => {
             support(y >= 0.0 && is_integer(y), "a nonnegative integer")?;
-            p[0] * (1.0 - p[0]).powf(y)
+            p[0] * math::powf(1.0 - p[0], y)
         }
         F::ShiftedBinomial => {
             let (n, theta) = (p[0] as u64, p[1]);
@@ -241,7 +245,7 @@ pub fn reference_log_density(family: F, y: f64, p: &[f64]) -> Result<f64, String
         }
     };
     if density > 0.0 && density.is_finite() {
-        Ok(density.ln())
+        Ok(math::ln(density))
     } else {
         Err(format!(
             "natural-scale density {density} is not representable"
@@ -261,30 +265,30 @@ pub fn reference_log_cdf(family: F, y: f64, p: &[f64]) -> Option<Result<f64, Str
     }
     let cdf = match family {
         F::Normal => reference_normal_cdf((y - p[0]) / p[1]),
-        F::Cauchy => 0.5 + ((y - p[0]) / p[1]).atan() / PI,
+        F::Cauchy => 0.5 + math::atan((y - p[0]) / p[1]) / PI,
         F::DoubleExponential => {
             let z = (y - p[0]) / p[1];
             if z < 0.0 {
-                0.5 * z.exp()
+                0.5 * math::exp(z)
             } else {
-                1.0 - 0.5 * (-z).exp()
+                1.0 - 0.5 * math::exp(-z)
             }
         }
-        F::Logistic => 1.0 / (1.0 + (-(y - p[0]) / p[1]).exp()),
-        F::Gumbel => (-(-(y - p[0]) / p[1]).exp()).exp(),
-        F::Lognormal => reference_normal_cdf((y.ln() - p[0]) / p[1]),
-        F::Exponential => 1.0 - (-p[0] * y).exp(),
-        F::Weibull => 1.0 - (-(y / p[1]).powf(p[0])).exp(),
-        F::WeibullPh => 1.0 - (-p[0] * y.powf(p[1])).exp(),
-        F::Gompertz => 1.0 - (-p[0] / p[1] * ((p[1] * y).exp() - 1.0)).exp(),
-        F::LogLogistic => 1.0 / (1.0 + (y / p[0]).powf(-p[1])),
-        F::Frechet => (-(y / p[1]).powf(-p[0])).exp(),
-        F::Rayleigh => 1.0 - (-y * y / (2.0 * p[0] * p[0])).exp(),
-        F::Pareto => 1.0 - (p[0] / y).powf(p[1]),
+        F::Logistic => 1.0 / (1.0 + math::exp(-(y - p[0]) / p[1])),
+        F::Gumbel => math::exp(-math::exp(-(y - p[0]) / p[1])),
+        F::Lognormal => reference_normal_cdf((math::ln(y) - p[0]) / p[1]),
+        F::Exponential => 1.0 - math::exp(-p[0] * y),
+        F::Weibull => 1.0 - math::exp(-math::powf(y / p[1], p[0])),
+        F::WeibullPh => 1.0 - math::exp(-p[0] * math::powf(y, p[1])),
+        F::Gompertz => 1.0 - math::exp(-p[0] / p[1] * (math::exp(p[1] * y) - 1.0)),
+        F::LogLogistic => 1.0 / (1.0 + math::powf(y / p[0], -p[1])),
+        F::Frechet => math::exp(-math::powf(y / p[1], -p[0])),
+        F::Rayleigh => 1.0 - math::exp(-y * y / (2.0 * p[0] * p[0])),
+        F::Pareto => 1.0 - math::powf(p[0] / y, p[1]),
         _ => return None,
     };
     Some(if cdf > 0.0 && cdf.is_finite() {
-        Ok(cdf.ln())
+        Ok(math::ln(cdf))
     } else {
         Err(format!(
             "CDF {cdf} is not representable on the natural scale"
@@ -296,7 +300,7 @@ pub fn reference_log_cdf(family: F, y: f64, p: &[f64]) -> Option<Result<f64, Str
 fn natural_cdf(family: F, y: f64, p: &[f64]) -> Option<f64> {
     reference_log_cdf(family, y, p)
         .and_then(|r| r.ok())
-        .map(f64::exp)
+        .map(math::exp)
 }
 
 /// `ln P(Y > y)` for the families whose survival function is closed-form; `None` for the four
@@ -309,30 +313,30 @@ pub fn reference_log_sf(family: F, y: f64, p: &[f64]) -> Option<Result<f64, Stri
     }
     let survival = match family {
         F::Normal => reference_normal_cdf(-(y - p[0]) / p[1]),
-        F::Cauchy => 0.5 - ((y - p[0]) / p[1]).atan() / PI,
+        F::Cauchy => 0.5 - math::atan((y - p[0]) / p[1]) / PI,
         F::DoubleExponential => {
             let z = (y - p[0]) / p[1];
             if z < 0.0 {
-                1.0 - 0.5 * z.exp()
+                1.0 - 0.5 * math::exp(z)
             } else {
-                0.5 * (-z).exp()
+                0.5 * math::exp(-z)
             }
         }
-        F::Logistic => 1.0 / (1.0 + ((y - p[0]) / p[1]).exp()),
-        F::Gumbel => -(-(-(y - p[0]) / p[1]).exp()).exp_m1(),
-        F::Lognormal => reference_normal_cdf(-(y.ln() - p[0]) / p[1]),
-        F::Exponential => (-p[0] * y).exp(),
-        F::Weibull => (-(y / p[1]).powf(p[0])).exp(),
-        F::WeibullPh => (-p[0] * y.powf(p[1])).exp(),
-        F::Gompertz => (-p[0] / p[1] * (p[1] * y).exp_m1()).exp(),
-        F::LogLogistic => 1.0 / (1.0 + (y / p[0]).powf(p[1])),
-        F::Frechet => -(-(y / p[1]).powf(-p[0])).exp_m1(),
-        F::Rayleigh => (-y * y / (2.0 * p[0] * p[0])).exp(),
-        F::Pareto => (p[0] / y).powf(p[1]),
+        F::Logistic => 1.0 / (1.0 + math::exp((y - p[0]) / p[1])),
+        F::Gumbel => -math::exp_m1(-math::exp(-(y - p[0]) / p[1])),
+        F::Lognormal => reference_normal_cdf(-(math::ln(y) - p[0]) / p[1]),
+        F::Exponential => math::exp(-p[0] * y),
+        F::Weibull => math::exp(-math::powf(y / p[1], p[0])),
+        F::WeibullPh => math::exp(-p[0] * math::powf(y, p[1])),
+        F::Gompertz => math::exp(-p[0] / p[1] * math::exp_m1(p[1] * y)),
+        F::LogLogistic => 1.0 / (1.0 + math::powf(y / p[0], p[1])),
+        F::Frechet => -math::exp_m1(-math::powf(y / p[1], -p[0])),
+        F::Rayleigh => math::exp(-y * y / (2.0 * p[0] * p[0])),
+        F::Pareto => math::powf(p[0] / y, p[1]),
         _ => return None,
     };
     Some(if survival > 0.0 && survival.is_finite() {
-        Ok(survival.ln())
+        Ok(math::ln(survival))
     } else {
         Err(format!(
             "survival {survival} is not representable on the natural scale"
@@ -354,7 +358,7 @@ pub fn reference_interval_log_mass(
     );
     let mass = hi - lo;
     Some(if mass > 0.0 {
-        Ok(mass.ln())
+        Ok(math::ln(mass))
     } else {
         Err(format!("interval mass {mass} is not representable"))
     })
@@ -464,12 +468,12 @@ fn discrete_log_cdf(family: F, y: f64, p: &[f64]) -> Result<f64, String> {
     let mut k = discrete_lower_bound(family, p);
     while k < y - 0.5 {
         total += reference_log_density(family, k, p)
-            .map(f64::exp)
+            .map(math::exp)
             .unwrap_or(0.0);
         k += 1.0;
     }
     if total > 0.0 && total.is_finite() {
-        Ok(total.ln())
+        Ok(math::ln(total))
     } else {
         Err(format!(
             "CDF {total} is not representable on the natural scale"
@@ -493,7 +497,7 @@ fn discrete_log_sf(family: F, y: f64, p: &[f64]) -> Result<f64, String> {
             }
         }
         let term = reference_log_density(family, k, p)
-            .map(f64::exp)
+            .map(math::exp)
             .unwrap_or(0.0);
         total += term;
         steps += 1;
@@ -506,7 +510,7 @@ fn discrete_log_sf(family: F, y: f64, p: &[f64]) -> Result<f64, String> {
         k += 1.0;
     }
     if total > 0.0 && total.is_finite() {
-        Ok(total.ln())
+        Ok(math::ln(total))
     } else {
         Err(format!(
             "survival {total} is not representable on the natural scale"
@@ -555,12 +559,12 @@ impl Substitution {
     /// `(y(u), dy/du)`.
     fn eval(&self, u: f64) -> (f64, f64) {
         match self {
-            Substitution::Exponential => (u.exp(), u.exp()),
+            Substitution::Exponential => (math::exp(u), math::exp(u)),
             Substitution::Tan { centre, scale } => {
-                (centre + scale * u.tan(), scale / u.cos().powi(2))
+                (centre + scale * math::tan(u), scale / math::cos(u).powi(2))
             }
             Substitution::Expit => {
-                let y = 1.0 / (1.0 + (-u).exp());
+                let y = 1.0 / (1.0 + math::exp(-u));
                 (y, y * (1.0 - y))
             }
         }
@@ -569,9 +573,9 @@ impl Substitution {
     /// `u(y)`, the inverse of `eval`'s first component.
     fn inverse(&self, y: f64) -> f64 {
         match self {
-            Substitution::Exponential => y.ln(),
-            Substitution::Tan { centre, scale } => ((y - centre) / scale).atan(),
-            Substitution::Expit => (y / (1.0 - y)).ln(),
+            Substitution::Exponential => math::ln(y),
+            Substitution::Tan { centre, scale } => math::atan((y - centre) / scale),
+            Substitution::Expit => math::ln(y / (1.0 - y)),
         }
     }
 }
@@ -640,7 +644,7 @@ fn substituted_density<'a>(
     move |u: f64| {
         let (y, jacobian) = sub.eval(u);
         reference_log_density(family, y, p)
-            .map(|ld| ld.exp() * jacobian)
+            .map(|ld| math::exp(ld) * jacobian)
             .unwrap_or(0.0)
     }
 }
@@ -660,15 +664,15 @@ fn skew_normal_log_mass(y: f64, p: &[f64], left: bool) -> Result<f64, String> {
         y.max(p[0]) - y + window
     };
     let integrand = |u: f64| {
-        let distance = u.exp();
+        let distance = math::exp(u);
         reference_log_density(F::SkewNormal, y + sign * distance, p)
-            .map(f64::exp)
+            .map(math::exp)
             .unwrap_or(0.0)
             * distance
     };
-    let mass = composite_simpson(&integrand, (1e-14 * omega).ln(), reach.ln(), 6000);
+    let mass = composite_simpson(&integrand, math::ln(1e-14 * omega), math::ln(reach), 6000);
     if mass > 0.0 && mass.is_finite() {
-        Ok(mass.ln())
+        Ok(math::ln(mass))
     } else {
         Err(format!(
             "mass {mass} is not representable on the natural scale"
@@ -688,7 +692,7 @@ fn continuous_log_cdf(family: F, y: f64, p: &[f64]) -> Result<f64, String> {
     let integrand = substituted_density(family, &sub, p);
     let mass = adaptive_simpson(&integrand, lower, target, QUADRATURE_TOL);
     if mass > 0.0 && mass.is_finite() {
-        Ok(mass.ln())
+        Ok(math::ln(mass))
     } else {
         Err(format!(
             "CDF {mass} is not representable on the natural scale"
@@ -708,7 +712,7 @@ fn continuous_log_sf(family: F, y: f64, p: &[f64]) -> Result<f64, String> {
     let integrand = substituted_density(family, &sub, p);
     let mass = adaptive_simpson(&integrand, target, upper, QUADRATURE_TOL);
     if mass > 0.0 && mass.is_finite() {
-        Ok(mass.ln())
+        Ok(math::ln(mass))
     } else {
         Err(format!(
             "survival {mass} is not representable on the natural scale"
@@ -727,13 +731,13 @@ pub fn reference_mean(family: F, p: &[f64]) -> Option<f64> {
             let delta = p[2] / (1.0 + p[2] * p[2]).sqrt();
             p[0] + p[1] * delta * (2.0 / PI).sqrt()
         }
-        F::Lognormal => (p[0] + 0.5 * p[1] * p[1]).exp(),
+        F::Lognormal => math::exp(p[0] + 0.5 * p[1] * p[1]),
         F::Gamma => p[0] / p[1],
         F::GammaMean => p[0],
         F::ChiSquare => p[0],
         F::Exponential => 1.0 / p[0],
         F::Weibull => p[1] * gamma_fn(1.0 + 1.0 / p[0]),
-        F::WeibullPh => p[0].powf(-1.0 / p[1]) * gamma_fn(1.0 + 1.0 / p[1]),
+        F::WeibullPh => math::powf(p[0], -1.0 / p[1]) * gamma_fn(1.0 + 1.0 / p[1]),
         F::Rayleigh => p[0] * (PI / 2.0).sqrt(),
         F::Beta => p[0] / (p[0] + p[1]),
         F::BetaProportion => p[0],
@@ -772,8 +776,8 @@ pub enum ReferenceComponent {
 /// The natural-scale weights `exp(eta_k) / sum_j exp(eta_j)` (no log-sum-exp shift: the oracle's
 /// moderate arguments do not overflow).
 fn softmax_weights(etas: &[f64]) -> Vec<f64> {
-    let total: f64 = etas.iter().map(|e| e.exp()).sum();
-    etas.iter().map(|e| e.exp() / total).collect()
+    let total: f64 = etas.iter().map(|e| math::exp(*e)).sum();
+    etas.iter().map(|e| math::exp(*e) / total).collect()
 }
 
 /// The mass (discrete component, point mass) or density (continuous component) one component gives
@@ -790,10 +794,10 @@ fn component_mass(component: &ReferenceComponent, y: f64, atoms: &[f64]) -> Opti
             if exclude.contains(&y) || (!family.is_discrete() && atoms.contains(&y)) {
                 return None;
             }
-            let density = reference_log_density(*family, y, params).ok()?.exp();
+            let density = math::exp(reference_log_density(*family, y, params).ok()?);
             let removed: f64 = exclude
                 .iter()
-                .map(|v| reference_log_density(*family, *v, params).unwrap().exp())
+                .map(|v| math::exp(reference_log_density(*family, *v, params).unwrap()))
                 .sum();
             Some(density / (1.0 - removed))
         }
@@ -845,7 +849,7 @@ pub fn reference_mixed_mean(components: &[(ReferenceComponent, f64)]) -> Option<
                 let mean = reference_mean(*family, params)?;
                 let mass: Vec<f64> = exclude
                     .iter()
-                    .map(|v| reference_log_density(*family, *v, params).unwrap().exp())
+                    .map(|v| math::exp(reference_log_density(*family, *v, params).unwrap()))
                     .collect();
                 let removed: f64 = mass.iter().sum();
                 let first_moment: f64 = mass.iter().zip(exclude).map(|(m, v)| m * v).sum();

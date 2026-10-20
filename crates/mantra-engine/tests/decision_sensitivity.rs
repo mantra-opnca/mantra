@@ -9,6 +9,7 @@ use mantra_engine::derived_metrics::{
     DERIVED_METRIC_REQUEST_SCHEMA,
 };
 use mantra_model::{load_model_package, DecisionSeedLayout, DoseSeedField, RuntimePolicy};
+use mantra_types::math;
 use mantra_types::SemanticId;
 use std::collections::BTreeMap;
 
@@ -27,16 +28,16 @@ fn unit_conc(t: f64, lag: f64) -> f64 {
     if s <= 0.0 {
         return 0.0;
     }
-    KA / (V * (KA - k())) * ((-k() * s).exp() - (-KA * s).exp())
+    KA / (V * (KA - k())) * (math::exp(-k() * s) - math::exp(-KA * s))
 }
 
 fn unit_conc_rate(t: f64, lag: f64) -> f64 {
     let s = t - lag;
-    KA / (V * (KA - k())) * (-k() * (-k() * s).exp() + KA * (-KA * s).exp())
+    KA / (V * (KA - k())) * (-k() * math::exp(-k() * s) + KA * math::exp(-KA * s))
 }
 
 fn unit_auc(t: f64) -> f64 {
-    KA / (V * (KA - k())) * ((1.0 - (-k() * t).exp()) / k() - (1.0 - (-KA * t).exp()) / KA)
+    KA / (V * (KA - k())) * ((1.0 - math::exp(-k() * t)) / k() - (1.0 - math::exp(-KA * t)) / KA)
 }
 
 fn run(
@@ -138,7 +139,7 @@ fn amount_gradients_match_the_closed_form_dose_proportionality() {
     assert!((metric.value.unwrap() - DOSE * unit_auc(24.0)).abs() < 1e-6);
     let g = sens(&report, 0, "auc");
     assert!((g[0] - unit_auc(24.0)).abs() < 1e-7, "{g:?}");
-    let tmax = (KA / k()).ln() / (KA - k());
+    let tmax = math::ln(KA / k()) / (KA - k());
     let g = sens(&report, 0, "cmax");
     assert!((g[0] - unit_conc(tmax, 0.0)).abs() < 1e-8, "{g:?}");
     let g = sens(&report, 0, "c6");

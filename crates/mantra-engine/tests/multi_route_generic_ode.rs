@@ -15,6 +15,7 @@ use mantra_engine::{
 use mantra_model::{
     load_model_package, ExecutableModelPlan, GenericOdeSolverPolicy, GradingPolicy,
 };
+use mantra_types::math;
 use mantra_types::SubjectId;
 use serde_json::{json, Value};
 
@@ -103,7 +104,7 @@ fn design_observing(
 
 fn eta(plan: &ExecutableModelPlan) -> Vec<f64> {
     (0..plan.eta_dimension())
-        .map(|i| 0.07 * (i as f64 + 1.3).sin())
+        .map(|i| 0.07 * math::sin(i as f64 + 1.3))
         .collect()
 }
 

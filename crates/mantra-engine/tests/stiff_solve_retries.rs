@@ -23,6 +23,7 @@ use mantra_model::{
     load_model_package, ExecutableModelPlan, GenericOdeSolverMethod, GenericOdeSolverPolicy,
     GradingPolicy,
 };
+use mantra_types::math;
 use mantra_types::{SemanticId, SubjectId};
 use serde_json::{json, Value};
 
@@ -128,7 +129,7 @@ fn late_sampled() -> SubjectEvents {
 fn high_dose(speed: f64) -> SubjectEvents {
     let first = 0.002 / speed;
     let times: Vec<f64> = (0..12)
-        .map(|k| first * (56.0 / first).powf((k as f64 + 0.5) / 12.0))
+        .map(|k| first * math::powf(56.0 / first, (k as f64 + 0.5) / 12.0))
         .collect();
     subject(3000.0, &times)
 }

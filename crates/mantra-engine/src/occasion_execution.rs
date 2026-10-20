@@ -11,6 +11,7 @@
 //! latent vector that is exactly `eta`, and every kernel here degenerates to its ordinary
 //! non-occasion-aware evaluation in that case (checked by
 //! `k_zero_reproduces_the_plain_one_compartment_simulation_bit_for_bit` below).
+use mantra_types::math;
 
 use mantra_data::{EventKind, SubjectEvents};
 use mantra_model::{
@@ -2222,7 +2223,7 @@ not support a Group-level residual-effect binding yet (issue #81 axis 3 phase 9)
         let mut mult = vec![1.0; r_local];
         for binding in &bindings {
             mult[binding.scale_index] =
-                effect_value(binding.level.clone(), binding.effect_index)?.exp();
+                math::exp(effect_value(binding.level.clone(), binding.effect_index)?);
         }
         for la in 0..r_local {
             let a = residual_start + la;
@@ -2513,7 +2514,7 @@ yet"
         let mut mult = vec![1.0; r_local];
         for binding in &bindings {
             mult[binding.scale_index] =
-                effect_value(binding.level.clone(), binding.effect_index)?.exp();
+                math::exp(effect_value(binding.level.clone(), binding.effect_index)?);
         }
         for la in 0..r_local {
             let a = residual_start + la;
@@ -3689,7 +3690,7 @@ pub fn in_block(kind: &str, label: &str, error: MantraError) -> MantraError {
 /// `conditional_nll + 0.5*logdet(H) - 0.5*n*ln(2*pi)`: the Laplace approximation of the marginal
 /// NLL over an `n`-dimensional latent vector, shared by every Stage 2 latent-treatment strategy.
 pub(crate) fn laplace_nll_from(conditional_nll: f64, logdet: f64, n: usize) -> f64 {
-    conditional_nll + 0.5 * logdet - 0.5 * n as f64 * (2.0 * std::f64::consts::PI).ln()
+    conditional_nll + 0.5 * logdet - 0.5 * n as f64 * math::ln(2.0 * std::f64::consts::PI)
 }
 
 /// What a Laplace term reads from one factorization of its curvature matrix.
@@ -4440,12 +4441,12 @@ mod tests {
         // folded into a plain (no-occasion) plan via with_pi/individual expression substitution
         // is not available directly, so instead recompute analytically: C(t) =
         // amount*F*ka/(V*(ka-k)) * (exp(-k*t) - exp(-ka*t)), one-compartment first-order oral.
-        let cl0 = 4.0 * 0.3_f64.exp();
+        let cl0 = 4.0 * math::exp(0.3_f64);
         let v = 20.0;
         let ka = 1.2;
         let k0 = cl0 / v;
         let oral = |amount: f64, k: f64, ka: f64, v: f64, t: f64| -> f64 {
-            amount * ka / (v * (ka - k)) * ((-k * t).exp() - (-ka * t).exp())
+            amount * ka / (v * (ka - k)) * (math::exp(-k * t) - math::exp(-ka * t))
         };
         let expected0 = oral(100.0, k0, ka, v, 1.0);
         assert!(
@@ -4453,7 +4454,7 @@ mod tests {
             "{} vs {expected0}",
             predictions[0].prediction
         );
-        let cl1 = 4.0 * (-0.3_f64).exp();
+        let cl1 = 4.0 * math::exp(-0.3_f64);
         let k1 = cl1 / v;
         let expected1 = oral(100.0, k1, ka, v, 1.0);
         assert!(
@@ -4920,7 +4921,7 @@ mod tests {
                     // likelihood, only that the design spans a fixed 9h window regardless of how
                     // many samples fall in it (density varies, span does not).
                     event: EventKind::Observation {
-                        value: 5.0 * (-0.2 * time).exp(),
+                        value: 5.0 * math::exp(-0.2 * time),
                     },
                 }
             }))
@@ -5085,7 +5086,7 @@ mod tests {
                 },
             });
             row += 1;
-            let cl = 4.0 * (true_eta + kappa).exp();
+            let cl = 4.0 * math::exp(true_eta + kappa);
             let (v, dose) = (20.0, 100.0);
             let k = cl / v;
             for i in 1..8 {
@@ -5097,7 +5098,7 @@ mod tests {
                     order: None,
                     source_row: row,
                     event: EventKind::Observation {
-                        value: dose / v * (-k * t).exp(),
+                        value: dose / v * math::exp(-k * t),
                     },
                 });
                 row += 1;
@@ -5335,11 +5336,11 @@ mod tests {
 
         let v = 20.0;
         let closed_form = |occasion_kappa: f64, t: f64| -> f64 {
-            let cl = 4.0 * (0.05_f64 + occasion_kappa).exp();
+            let cl = 4.0 * math::exp(0.05_f64 + occasion_kappa);
             let k = cl / v;
             // Central holds raw amount for the generic_ode model, concentration for the
             // analytical kernel — multiply the analytical closed form by V to compare amounts.
-            100.0 * (-k * t).exp()
+            100.0 * math::exp(-k * t)
         };
         let expected = [closed_form(0.3, 1.0), closed_form(-0.2, 1.0)];
         // BDF integration tolerance, not exact arithmetic like the analytical kernel's own
@@ -5406,10 +5407,10 @@ mod tests {
         let (eta, kappa_0, kappa_1) = (0.05, 0.4, -0.25);
         let latent = [eta, kappa_0, kappa_1];
         let v = 20.0;
-        let k = |kappa: f64| 4.0 * (eta + kappa).exp() / v;
+        let k = |kappa: f64| 4.0 * math::exp(eta + kappa) / v;
         let expected_amount = |t: f64| {
-            (100.0 * (-k(kappa_0) * switch_time).exp() + 100.0)
-                * (-k(kappa_1) * (t - switch_time)).exp()
+            (100.0 * math::exp(-k(kappa_0) * switch_time) + 100.0)
+                * math::exp(-k(kappa_1) * (t - switch_time))
         };
         let analytic = simulate_subject_occasion_aware(
             &analytic_plan,
@@ -5446,8 +5447,8 @@ mod tests {
             -k(kappa_0)
                 * switch_time
                 * 100.0
-                * (-k(kappa_0) * switch_time).exp()
-                * (-k(kappa_1) * (t - switch_time)).exp()
+                * math::exp(-k(kappa_0) * switch_time)
+                * math::exp(-k(kappa_1) * (t - switch_time))
         };
         for plan in [&analytic_plan, &ode_plan] {
             let scale = if std::ptr::eq(plan, &analytic_plan) {
@@ -6463,7 +6464,7 @@ mod tests {
                 };
             }
         }
-        let by_hand: f64 = 2.0 * (0..n).map(|i| lower[i][i].ln()).sum::<f64>();
+        let by_hand: f64 = 2.0 * (0..n).map(|i| math::ln(lower[i][i])).sum::<f64>();
         assert!((detailed.result.hessian_log_determinant - by_hand).abs() < 1e-10);
         let variance =
             crate::posterior_variance::dense_posterior_variance_diagonal(&at_mode.hessian).unwrap();
@@ -7211,8 +7212,8 @@ mod tests {
                 .unwrap()
                 .prediction
             };
-            let plus = predict_last(cl * step.exp());
-            let minus = predict_last(cl * (-step).exp());
+            let plus = predict_last(cl * math::exp(step));
+            let minus = predict_last(cl * math::exp(-step));
             let fd = (plus - minus) / (2.0 * step);
             let analytic = joint.last().unwrap().fixed_log_gradient[cl_index];
             assert!(
@@ -7426,8 +7427,8 @@ outside the active segment and lookahead 0 keeps no carry-over, so it must be ex
                 .unwrap()
                 .prediction
             };
-            let plus = predict_last(cl * step.exp());
-            let minus = predict_last(cl * (-step).exp());
+            let plus = predict_last(cl * math::exp(step));
+            let minus = predict_last(cl * math::exp(-step));
             let fd = (plus - minus) / (2.0 * step);
             let analytic = joint.last().unwrap().fixed_log_gradient[cl_index];
             assert!(

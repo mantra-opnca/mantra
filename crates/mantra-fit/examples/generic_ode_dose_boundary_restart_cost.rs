@@ -37,6 +37,7 @@
 //!
 //! Generates `validation/dose_boundary_restart/reports/generic_ode_dose_boundary_restart_cost.json`.
 //! Wired into `just validation`.
+use mantra_types::math;
 
 use std::fs;
 use std::path::Path;
@@ -178,7 +179,7 @@ fn closed_form_concentration(t: f64, cl_i: f64, dose_times: &[f64]) -> f64 {
     dose_times
         .iter()
         .filter(|&&dose_time| dose_time <= t)
-        .map(|&dose_time| DOSE_AMOUNT * (-cl_i * (t - dose_time)).exp())
+        .map(|&dose_time| DOSE_AMOUNT * math::exp(-cl_i * (t - dose_time)))
         .sum()
 }
 
@@ -200,7 +201,7 @@ fn population(interval_hours: f64) -> SegmentedPopulation {
     let mut source_row = 0usize;
     for (subject_index, eta_cl) in ETAS.iter().enumerate() {
         let subject = SubjectId(format!("subject-{subject_index:02}"));
-        let cl_i = TRUTH_CL * eta_cl.exp();
+        let cl_i = TRUTH_CL * math::exp(*eta_cl);
         for &t in &dose_times {
             records.push(EventRecord {
                 endpoint: None,
@@ -250,7 +251,7 @@ fn interleaved_population(interval_hours: f64) -> SegmentedPopulation {
     let mut source_row = 0usize;
     for (subject_index, eta_cl) in ETAS.iter().enumerate() {
         let subject = SubjectId(format!("subject-{subject_index:02}"));
-        let cl_i = TRUTH_CL * eta_cl.exp();
+        let cl_i = TRUTH_CL * math::exp(*eta_cl);
         for (dose_index, &t) in dose_times.iter().enumerate() {
             if dose_index > 0 {
                 let trough_t = t - 0.5;

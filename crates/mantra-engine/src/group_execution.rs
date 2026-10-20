@@ -17,6 +17,7 @@
 //! documents from the leaf side.
 //!
 //! Scope: a single, unparented group tier only (`group_membership::require_single_group_tier`).
+use mantra_types::math;
 
 use std::collections::BTreeMap;
 
@@ -234,7 +235,7 @@ fn group_full_joint_terms(
         .sum::<f64>();
     let logdet = logdet_from_cholesky(sigma_group_lower);
     let group_prior_nll =
-        0.5 * quad + 0.5 * logdet + 0.5 * group_r as f64 * (2.0 * std::f64::consts::PI).ln();
+        0.5 * quad + 0.5 * logdet + 0.5 * group_r as f64 * math::ln(2.0 * std::f64::consts::PI);
     conditional_nll += group_prior_nll;
     for (k, o) in sigma_group_inv_kappa.into_iter().enumerate() {
         gradient[theta_prefix + k] += o;

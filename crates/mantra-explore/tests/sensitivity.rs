@@ -3,6 +3,7 @@
 //! sharing a scramble), a wrong normalization, or silently dropped failures would miss them.
 
 use mantra_explore::*;
+use mantra_types::math;
 use std::f64::consts::PI;
 
 type Obj = dyn Fn(&[f64]) -> Result<f64, String> + Sync;
@@ -99,7 +100,7 @@ const A: f64 = 7.0;
 const B: f64 = 0.1;
 
 fn ishigami(x: &[f64]) -> Result<f64, String> {
-    Ok(x[0].sin() + A * x[1].sin().powi(2) + B * x[2].powi(4) * x[0].sin())
+    Ok(math::sin(x[0]) + A * math::sin(x[1]).powi(2) + B * x[2].powi(4) * math::sin(x[0]))
 }
 
 /// Closed-form Ishigami first-order and total indices.
@@ -231,7 +232,7 @@ fn failures_stay_counted_and_get_their_own_indices() {
 fn clipped_copies_are_flagged_and_raw_values_are_kept() {
     // x1 and x2 are inert, so their first-order estimates are noise around zero and some lie
     // below zero in at least one coordinate/replicate combination; the raw value must survive.
-    let f = |x: &[f64]| Ok(x[0] + 1e-3 * (7.0 * x[1]).sin());
+    let f = |x: &[f64]| Ok(x[0] + 1e-3 * math::sin(7.0 * x[1]));
     let req = request(
         3,
         -1.0,
@@ -360,9 +361,9 @@ fn linear_function_has_a_rank_one_activity_matrix_along_its_gradient() {
 fn ishigami_dgsm_matches_closed_form_and_bounds_total_indices() {
     let grad = |x: &[f64]| -> Result<Vec<f64>, String> {
         Ok(vec![
-            x[0].cos() * (1.0 + B * x[2].powi(4)),
-            A * (2.0 * x[1]).sin(),
-            4.0 * B * x[2].powi(3) * x[0].sin(),
+            math::cos(x[0]) * (1.0 + B * x[2].powi(4)),
+            A * math::sin(2.0 * x[1]),
+            4.0 * B * x[2].powi(3) * math::sin(x[0]),
         ])
     };
     let req = request(

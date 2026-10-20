@@ -3,6 +3,7 @@
 //! designs with controllable carry-over, and independent quadrature-oracle wrappers. Test-only;
 //! not every strategy module uses every fixture.
 #![allow(dead_code)]
+use mantra_types::math;
 
 use mantra_data::{DoseAdministration, EventKind, EventRecord, SubjectEvents};
 use mantra_model::{
@@ -390,7 +391,7 @@ pub(crate) fn subject_from(records: &[(f64, Option<f64>)], value_scale: f64) -> 
             None => observation(
                 time,
                 row,
-                value_scale * 5.0 * (-0.2 * (time - last_dose)).exp(),
+                value_scale * 5.0 * math::exp(-0.2 * (time - last_dose)),
             ),
         })
         .collect();
@@ -461,7 +462,7 @@ pub(crate) fn off_profile_iv_subject(
                 .find(|prediction| prediction.source_row == event.source_row)
                 .unwrap()
                 .prediction;
-            *value = value_scale * prediction * (1.0 + 0.05 * (2.3 * index + 1.0).sin());
+            *value = value_scale * prediction * (1.0 + 0.05 * math::sin(2.3 * index + 1.0));
             index += 1.0;
         }
     }
@@ -581,7 +582,7 @@ pub(crate) fn oral_qd_subject(
         (0..doses)
             .map(|d| t - 24.0 * d as f64)
             .filter(|&dt| dt > 0.0)
-            .map(|dt| 100.0 * ka / (v * (ka - k)) * ((-k * dt).exp() - (-ka * dt).exp()))
+            .map(|dt| 100.0 * ka / (v * (ka - k)) * (math::exp(-k * dt) - math::exp(-ka * dt)))
             .sum()
     };
     let mut events = Vec::new();

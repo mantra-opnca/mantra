@@ -11,6 +11,7 @@
 //! `n` reaches the likelihood's expressions and changes the contribution by exactly the documented
 //! `V(pred)/n`; and simulation draws the summary on the summary's own scale, so its spread falls
 //! as `1/sqrt(n)`.
+use mantra_types::math;
 
 use mantra_data::{
     compile_event_document, load_event_document, SegmentedPopulation, SubjectEvents,
@@ -269,7 +270,7 @@ fn an_event_declared_sample_size_scales_the_reported_mean_variance() {
     // V_eff = (sigma_prop * pred)^2 / n, nll = 0.5*(ln(2*pi*V_eff) + (y - pred)^2 / V_eff).
     let hand = |n: f64| {
         let v = (SIGMA_PROP * pred).powi(2) / n;
-        0.5 * ((2.0 * std::f64::consts::PI * v).ln() + (4.0 - pred).powi(2) / v)
+        0.5 * (math::ln(2.0 * std::f64::consts::PI * v) + (4.0 - pred).powi(2) / v)
     };
     assert!(
         (nll_12 - hand(12.0)).abs() < 1e-9,

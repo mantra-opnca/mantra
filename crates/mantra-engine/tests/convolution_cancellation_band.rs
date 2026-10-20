@@ -14,6 +14,7 @@ use mantra_engine::simulate_subject_with_joint_higher_order_sensitivities;
 use mantra_model::{
     load_model_package, ExecutableModelPlan, GenericOdeSolverPolicy, GradingPolicy,
 };
+use mantra_types::math;
 use mantra_types::SubjectId;
 use serde_json::{json, Value};
 
@@ -59,7 +60,7 @@ fn with_ka(plan: &ExecutableModelPlan, ka: f64) -> ExecutableModelPlan {
         .fixed_log_coordinates()
         .iter()
         .enumerate()
-        .map(|(i, x)| if i == 2 { ka.ln() } else { *x })
+        .map(|(i, x)| if i == 2 { math::ln(ka) } else { *x })
         .collect();
     plan.with_fixed_log_coordinates(&coordinates).unwrap()
 }

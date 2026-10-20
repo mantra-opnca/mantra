@@ -25,6 +25,7 @@
 //!   the *same* model at two very different `sigma_group` values and confirms the population's
 //!   pooled empirical residual variance responds — which it would not under the old silent-drop
 //!   behavior.
+use mantra_types::math;
 
 use std::collections::BTreeMap;
 
@@ -238,7 +239,7 @@ fn subject_level_residual_effect_binding_scales_noise_with_the_resolved_eta() {
         let Some(observed) = record.simulated_observation else {
             continue;
         };
-        let resolved_sigma_prop = sigma_prop_base * record.eta[0].exp();
+        let resolved_sigma_prop = sigma_prop_base * math::exp(record.eta[0]);
         let expected_sd = (resolved_sigma_prop * record.prediction).abs();
         assert!(
             expected_sd > 0.0,

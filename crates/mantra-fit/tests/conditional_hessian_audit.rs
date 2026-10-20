@@ -15,6 +15,7 @@ use mantra_fit::{
     OptimizerKind,
 };
 use mantra_model::{load_model_package, ExecutableModelPlan, MarginalApproximation, RuntimePolicy};
+use mantra_types::math;
 use mantra_types::SubjectId;
 use serde_json::{json, Value};
 use std::path::PathBuf;
@@ -31,7 +32,7 @@ fn slope_at_the_mode() -> f64 {
 }
 
 fn rate() -> f64 {
-    slope_at_the_mode() / ETA_STAR.exp()
+    slope_at_the_mode() / math::exp(ETA_STAR)
 }
 
 /// `Central' = R exp(ETA)`, additive-normal residual; `R` is three times larger in class `FAST`

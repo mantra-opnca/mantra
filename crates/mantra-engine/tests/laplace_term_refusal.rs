@@ -8,6 +8,7 @@
 //! at the mode. Each layout's evaluation must refuse that block and say which it was, leave
 //! every other block alone, and evaluate all of them once the search is let run.
 
+use mantra_types::math;
 #[path = "../../support/indefinite_start.rs"]
 mod indefinite_start;
 
@@ -247,7 +248,7 @@ fn the_off_mode_log_determinant_is_the_matrixs_own_or_none() {
             Default::default(),
         )
     };
-    assert!((at(0.0).unwrap() - eigenvalue(0.0).ln()).abs() < 1e-9);
+    assert!((at(0.0).unwrap() - math::ln(eigenvalue(0.0))).abs() < 1e-9);
     let error = at(first_step()).unwrap_err().to_string();
     assert!(
         error.contains("not positive definite") && error.contains("no log-determinant there"),

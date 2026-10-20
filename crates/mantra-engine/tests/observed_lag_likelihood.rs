@@ -8,6 +8,7 @@
 //! arithmetic that shares no expression code with the kind) scores every record; a lag-blind or
 //! branch-swapping implementation fails each check, and the sampler tests carry negative controls.
 
+use mantra_types::math;
 #[path = "support/observed_lag_scenarios.rs"]
 mod support;
 
@@ -115,8 +116,9 @@ fn every_lag_state_is_a_proper_distribution() {
                             let y = lo + h * f64::from(i);
                             let w = if i == 0 || i == n { 0.5 } else { 1.0 };
                             w * h
-                                * (-evaluate_custom_nll(&row(pred, Some(y), lag), custom).unwrap())
-                                    .exp()
+                                * math::exp(
+                                    -evaluate_custom_nll(&row(pred, Some(y), lag), custom).unwrap(),
+                                )
                         })
                         .sum()
                 } else {
@@ -125,7 +127,7 @@ fn every_lag_state_is_a_proper_distribution() {
                         .filter_map(|y| {
                             evaluate_custom_nll(&row(pred, Some(f64::from(y)), lag), custom).ok()
                         })
-                        .map(|nll| (-nll).exp())
+                        .map(|nll| math::exp(-nll))
                         .sum()
                 };
                 assert!(

@@ -11560,6 +11560,7 @@ mod tests {
         ParameterRole, PopulationParameter, PredictionSource, RandomEffectBlock, RuntimePolicy,
         ScientificModel, StructuralComponent, TransitShape,
     };
+    use mantra_types::math;
     use mantra_types::{SubjectId, Unit};
 
     /// A one-compartment IV-bolus model expressed via `StructuralComponent::GenericOde`
@@ -12030,17 +12031,21 @@ mod tests {
         // W(exp(x)) by Newton on w + ln w = x; W(exp(x)) = exp(x) to rounding far below zero.
         let w_of_exp = |x: f64| {
             if x < -40.0 {
-                return x.exp();
+                return math::exp(x);
             }
-            let mut w = if x > 1.0 { x - x.ln() } else { x.exp() };
+            let mut w = if x > 1.0 {
+                x - math::ln(x)
+            } else {
+                math::exp(x)
+            };
             for _ in 0..100 {
-                w -= (w + w.ln() - x) / (1.0 + 1.0 / w);
+                w -= (w + math::ln(w) - x) / (1.0 + 1.0 / w);
             }
             w
         };
         let exact: Vec<f64> = times
             .iter()
-            .map(|t| km * w_of_exp((dose / km).ln() + (dose - vmax * t) / km))
+            .map(|t| km * w_of_exp(math::ln(dose / km) + (dose - vmax * t) / km))
             .collect();
         let tolerances = GenericOdeTolerances {
             rtol: 1e-4,
@@ -12092,7 +12097,7 @@ mod tests {
         let plan = sqrt_guarded_elimination_model(cl, v, 2);
         let times = [0.5, 2.0];
         let subject = bolus_then_observations(dose, &times);
-        let exact = |t: f64| dose * (-cl / v * t).exp();
+        let exact = |t: f64| dose * math::exp(-cl / v * t);
         let check = |method: GenericOdeSolverMethod, predictions: Vec<f64>| {
             assert!(
                 (predictions[0] - exact(0.5)).abs() / exact(0.5) < 1e-4,
@@ -12183,10 +12188,11 @@ mod tests {
         let policy = GenericOdeSolverPolicy::default();
 
         let plan = power_elimination_model(cl, v, 1.0);
-        let exact = |t: f64| rate / k * (1.0 - (-k * t).exp());
+        let exact = |t: f64| rate / k * (1.0 - math::exp(-k * t));
         // d/d eta = k d/dk, with k = CL exp(eta) / V.
-        let exact_eta =
-            |t: f64| k * (-rate / (k * k) * (1.0 - (-k * t).exp()) + rate / k * t * (-k * t).exp());
+        let exact_eta = |t: f64| {
+            k * (-rate / (k * k) * (1.0 - math::exp(-k * t)) + rate / k * t * math::exp(-k * t))
+        };
         let value = crate::simulate_subject(&plan, &subject, &[0.0], policy).unwrap();
         let first =
             crate::simulate_subject_with_sensitivities(&plan, &subject, &[0.0], policy).unwrap();
@@ -12275,7 +12281,7 @@ mod tests {
         let plan = sqrt_guarded_elimination_model(cl, v, 2);
         let times = [0.5, 0.98, 2.0];
         let subject = bolus_then_observations(dose, &times);
-        let exact = |t: f64| dose * (-cl / v * t).exp();
+        let exact = |t: f64| dose * math::exp(-cl / v * t);
         let check = |order: &str, predictions: Vec<f64>| {
             assert_eq!(predictions.len(), times.len(), "{order}");
             assert!(
@@ -12368,7 +12374,7 @@ mod tests {
         let times = [0.05, 8.0];
         let subject = bolus_then_observations(dose, &times);
         let k = cl / v;
-        let exact = |t: f64| dose * (-k * t).exp();
+        let exact = |t: f64| dose * math::exp(-k * t);
         let ((first, second), recorder) = telemetry::record(|| {
             (
                 crate::simulate_subject_with_sensitivities(
@@ -12420,7 +12426,7 @@ mod tests {
         let times = [0.5, 3.0];
         let subject = bolus_then_observations(dose, &times);
         let k = cl / v;
-        let exact = |t: f64| dose * (-k * t).exp();
+        let exact = |t: f64| dose * math::exp(-k * t);
         let mut policy = GenericOdeSolverPolicy::default();
         policy.tolerances.atol = 1e-6;
         let (higher, recorder) = telemetry::record(|| {
@@ -13443,11 +13449,11 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
     ) -> f64 {
         let k1 = cl * (wt1 / 70.0) / v;
         if t <= t_break {
-            return dose * (-k1 * t).exp();
+            return dose * math::exp(-k1 * t);
         }
         let k2 = cl * (wt2 / 70.0) / v;
-        let y_break = dose * (-k1 * t_break).exp();
-        y_break * (-k2 * (t - t_break)).exp()
+        let y_break = dose * math::exp(-k1 * t_break);
+        y_break * math::exp(-k2 * (t - t_break))
     }
 
     /// Fails under: the plausible wrong implementation that silently drops the `WT_SERIES` change
@@ -13505,8 +13511,8 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
         }
 
         let h: f64 = 1e-4;
-        let plan_plus = one_compartment_generic_ode_model_series_covariate(cl * h.exp(), v);
-        let plan_minus = one_compartment_generic_ode_model_series_covariate(cl * (-h).exp(), v);
+        let plan_plus = one_compartment_generic_ode_model_series_covariate(cl * math::exp(h), v);
+        let plan_minus = one_compartment_generic_ode_model_series_covariate(cl * math::exp(-h), v);
         let predictions_plus = simulate_subject(
             &plan_plus,
             &subject,
@@ -13724,7 +13730,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             simulate_subject(&plan, &subject, &eta, GenericOdeSolverPolicy::default()).unwrap();
         assert_eq!(predictions.len(), times.len());
         for (prediction, &t) in predictions.iter().zip(times.iter()) {
-            let expected = dose * (-k * t).exp();
+            let expected = dose * math::exp(-k * t);
             let rel = (prediction.prediction - expected).abs() / expected.abs().max(1e-9);
             assert!(
                 rel < 1e-6,
@@ -13933,7 +13939,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                     order: None,
                     source_row: index + 2,
                     event: EventKind::Observation {
-                        value: dose * (-k * t).exp(),
+                        value: dose * math::exp(-k * t),
                     },
                 });
             }
@@ -13951,7 +13957,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                 evaluation.eta
             );
             for (prediction, &t) in evaluation.predictions.iter().zip(times.iter()) {
-                let expected = dose * (-k * t).exp();
+                let expected = dose * math::exp(-k * t);
                 let rel = (prediction.prediction - expected).abs() / expected.abs().max(1e-9);
                 assert!(
                     rel < 1e-4,
@@ -14143,8 +14149,8 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             .position(|id| id.0 == "CL")
             .unwrap();
         let h: f64 = 1e-4;
-        let plan_plus = smooth_linear_series_covariate_plan(cl * h.exp(), v);
-        let plan_minus = smooth_linear_series_covariate_plan(cl * (-h).exp(), v);
+        let plan_plus = smooth_linear_series_covariate_plan(cl * math::exp(h), v);
+        let plan_minus = smooth_linear_series_covariate_plan(cl * math::exp(-h), v);
         let predictions_plus = simulate_subject(
             &plan_plus,
             &subject,
@@ -14261,8 +14267,8 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             .position(|id| id.0 == "CL")
             .unwrap();
         let h: f64 = 1e-4;
-        let plan_plus = smooth_linear_series_covariate_plan(cl * h.exp(), v);
-        let plan_minus = smooth_linear_series_covariate_plan(cl * (-h).exp(), v);
+        let plan_plus = smooth_linear_series_covariate_plan(cl * math::exp(h), v);
+        let plan_minus = smooth_linear_series_covariate_plan(cl * math::exp(-h), v);
         let predictions_plus = simulate_subject(
             &plan_plus,
             &subject,
@@ -14383,8 +14389,8 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             .position(|id| id.0 == "CL")
             .unwrap();
         let h: f64 = 1e-4;
-        let plan_plus = smooth_linear_series_covariate_plan(cl * h.exp(), v);
-        let plan_minus = smooth_linear_series_covariate_plan(cl * (-h).exp(), v);
+        let plan_plus = smooth_linear_series_covariate_plan(cl * math::exp(h), v);
+        let plan_minus = smooth_linear_series_covariate_plan(cl * math::exp(-h), v);
         let predictions_plus = simulate_subject(
             &plan_plus,
             &subject,
@@ -14488,7 +14494,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
         let eta = vec![0.0];
         let predictions =
             simulate_subject(&plan, &subject, &eta, GenericOdeSolverPolicy::default()).unwrap();
-        let expected = dose * (-(cl * (wt / 70.0) / v) * 1.0f64).exp();
+        let expected = dose * math::exp(-(cl * (wt / 70.0) / v) * 1.0f64);
         let got = predictions[0].prediction;
         let rel = (got - expected).abs() / expected.abs();
         assert!(rel < 1e-5, "got={got} expected={expected}");
@@ -14903,7 +14909,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
                 order: None,
                 source_row: index + 1,
                 event: EventKind::Observation {
-                    value: dose * (-k * t).exp(),
+                    value: dose * math::exp(-k * t),
                 },
             });
         }
@@ -14931,7 +14937,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
 
         let k = cl / v;
         for (sensitivity, &t) in sensitivities.iter().zip(times.iter()) {
-            let expected = dose * (-k * t).exp();
+            let expected = dose * math::exp(-k * t);
             let got = sensitivity.prediction.prediction;
             let rel = (got - expected).abs() / expected.abs().max(1e-9);
             assert!(rel < 1e-6, "t={t}: got={got} expected={expected}");
@@ -14941,8 +14947,8 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
         // perturbed re-simulation of the whole diffsol path — independent of the AD wiring under
         // test (this exercises `jac`/`sens`; the closed-form check above exercises `rhs`/`init`).
         let h: f64 = 1e-4;
-        let plan_plus = one_compartment_generic_ode_model(cl * h.exp(), v);
-        let plan_minus = one_compartment_generic_ode_model(cl * (-h).exp(), v);
+        let plan_plus = one_compartment_generic_ode_model(cl * math::exp(h), v);
+        let plan_minus = one_compartment_generic_ode_model(cl * math::exp(-h), v);
         let predictions_plus = simulate_subject(
             &plan_plus,
             &subject,
@@ -15092,7 +15098,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
 
         let k = cl / v;
         for (sensitivity, &t) in sensitivities.iter().zip(times.iter()) {
-            let expected = dose * (-k * t).exp();
+            let expected = dose * math::exp(-k * t);
             let got = sensitivity.prediction.prediction;
             let rel = (got - expected).abs() / expected.abs().max(1e-9);
             assert!(rel < 1e-6, "t={t}: got={got} expected={expected}");
@@ -15184,9 +15190,9 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
             simulate_subject(&plan, &subject, &[0.0], GenericOdeSolverPolicy::default()).unwrap();
         assert_eq!(predictions.len(), 2);
 
-        let during_infusion = (rate / k) * (1.0 - (-k * 1.0f64).exp());
-        let at_stop = (rate / k) * (1.0 - (-k * stop).exp());
-        let after_stop = at_stop * (-k * (5.0 - stop)).exp();
+        let during_infusion = (rate / k) * (1.0 - math::exp(-k * 1.0f64));
+        let at_stop = (rate / k) * (1.0 - math::exp(-k * stop));
+        let after_stop = at_stop * math::exp(-k * (5.0 - stop));
 
         let rel = |got: f64, expected: f64| (got - expected).abs() / expected.abs().max(1e-9);
         assert!(
@@ -15723,8 +15729,12 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
         // pre-existing property of that optimizer outside this issue's scope) should converge and
         // agree with `FisherScoring` for the `GenericOde` kernel — the actual end-to-end capability
         // this issue unlocks.
-        let small_mismatch_subject =
-            bolus_then_realistic_observations(cl * 0.05f64.exp(), v, 100.0, &[0.5, 1.0, 2.0, 4.0]);
+        let small_mismatch_subject = bolus_then_realistic_observations(
+            cl * math::exp(0.05f64),
+            v,
+            100.0,
+            &[0.5, 1.0, 2.0, 4.0],
+        );
         let mut policy = RuntimePolicy {
             eta_optimizer: EtaOptimizerMode::DampedNewton,
             ..RuntimePolicy::default()
@@ -16235,7 +16245,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
         let k_b_elim = 0.5;
         let eta: Vec<f64> = vec![0.15];
         let dose = 100.0;
-        let k_ab_individual = k_ab * eta[0].exp();
+        let k_ab_individual = k_ab * math::exp(eta[0]);
 
         let plan = stiff_linear_generic_ode_model(k_ab, k_b_elim);
         let ode = generic_ode_kernel(&plan).unwrap();
@@ -16420,7 +16430,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
         // Closed form: pred(eta) = Dose * exp(-k(eta)), k(eta) = (CL/V) * exp(eta) * t, so
         // k'(eta) = k(eta) and d(pred)/deta = -pred*k, d2(pred)/deta2 = pred*k*(k-1).
         for (sensitivity, &t) in sensitivities.iter().zip(times.iter()) {
-            let k = (cl / v) * eta[0].exp() * t;
+            let k = (cl / v) * math::exp(eta[0]) * t;
             let pred = sensitivity.prediction.prediction;
 
             let expected_gradient = -pred * k;
@@ -17598,7 +17608,7 @@ transit_absorption_linear (scaled) {expected} (rel {rel})"
         let filled = |seed: f64| {
             let mut vector = HigherOrderV::zeros(len, context);
             for k in 0..len {
-                vector[k] = 0.2 + ((k as f64 + 1.0) * seed).sin().abs();
+                vector[k] = 0.2 + math::sin((k as f64 + 1.0) * seed).abs();
             }
             vector
         };

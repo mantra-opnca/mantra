@@ -19,6 +19,7 @@ use mantra_engine::{
 };
 use mantra_model::GradingPolicy;
 use mantra_model::{load_model_package, ExecutableModelPlan, GenericOdeSolverPolicy};
+use mantra_types::math;
 use mantra_types::{SemanticId, SubjectId};
 use serde_json::{json, Value};
 
@@ -187,21 +188,21 @@ fn subject(records: &[EventRecord]) -> mantra_data::SubjectEvents {
 }
 
 fn parent_amount(t: f64, eta: f64) -> f64 {
-    let a = K12 + KE * eta.exp();
-    DOSE * (-a * t).exp()
+    let a = K12 + KE * math::exp(eta);
+    DOSE * math::exp(-a * t)
 }
 
 fn metabolite_amount(t: f64, eta: f64) -> f64 {
-    let a = K12 + KE * eta.exp();
-    DOSE * K12 / (a - KM) * ((-KM * t).exp() - (-a * t).exp())
+    let a = K12 + KE * math::exp(eta);
+    DOSE * K12 / (a - KM) * (math::exp(-KM * t) - math::exp(-a * t))
 }
 
 fn normal_nll(residual: f64, variance: f64) -> f64 {
-    0.5 * ((2.0 * std::f64::consts::PI * variance).ln() + residual * residual / variance)
+    0.5 * (math::ln(2.0 * std::f64::consts::PI * variance) + residual * residual / variance)
 }
 
 fn prior_nll(eta: f64) -> f64 {
-    0.5 * eta * eta / OMEGA + 0.5 * (2.0 * std::f64::consts::PI * OMEGA).ln()
+    0.5 * eta * eta / OMEGA + 0.5 * math::ln(2.0 * std::f64::consts::PI * OMEGA)
 }
 
 #[test]
@@ -265,7 +266,7 @@ fn conditional_nll_matches_the_hand_derived_per_endpoint_sum() {
     // The censored parent row: -ln Phi((lloq - pred) / sd), evaluated by the same erfc series the
     // oracle below uses so the comparison never leans on the engine's normal CDF.
     let pred = parent_amount(4.0, eta);
-    expected += -normal_cdf((30.0 - pred) / SIGMA_ADD).ln();
+    expected += -math::ln(normal_cdf((30.0 - pred) / SIGMA_ADD));
 
     let actual = conditional_nll(&plan, &subject(&records()), &[eta], solver()).unwrap();
     assert!(
@@ -301,7 +302,7 @@ fn erfc(x: f64) -> f64 {
         for k in (1..=60).rev() {
             fraction = (k as f64 / 2.0) / (x + fraction);
         }
-        (-x * x).exp() / std::f64::consts::PI.sqrt() / (x + fraction)
+        math::exp(-x * x) / std::f64::consts::PI.sqrt() / (x + fraction)
     }
 }
 
@@ -510,7 +511,7 @@ fn several_endpoints_may_read_one_analytical_central_concentration() {
     assert_eq!(predictions[0].endpoint, 0);
     assert_eq!(predictions[1].endpoint, 1);
     assert_eq!(predictions[0].prediction, predictions[1].prediction);
-    let expected = DOSE / 20.0 * (-4.0 / 20.0_f64).exp();
+    let expected = DOSE / 20.0 * math::exp(-4.0 / 20.0_f64);
     assert!((predictions[0].prediction - expected).abs() < 1e-12);
     // Each row is scored with its own sigma.
     let nll = conditional_nll(&plan, &events, &[0.0], solver()).unwrap();
@@ -536,7 +537,7 @@ fn several_endpoints_may_read_one_analytical_central_concentration() {
 }
 
 fn prior_nll_with(omega: f64, eta: f64) -> f64 {
-    0.5 * eta * eta / omega + 0.5 * (2.0 * std::f64::consts::PI * omega).ln()
+    0.5 * eta * eta / omega + 0.5 * math::ln(2.0 * std::f64::consts::PI * omega)
 }
 
 #[test]

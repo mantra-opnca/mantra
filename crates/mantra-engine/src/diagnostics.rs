@@ -10,6 +10,7 @@
 //! - Geometry-informed diagnostics: individual information-weighted distance $d_{\text{info}}^2 = \hat{\eta}^T I(\hat{\eta}) \hat{\eta}$,
 //!   Riemannian leverage / projection $h_{jj}$, and scale-invariant geodesic residuals.
 //! - Full schema serialization (`mantra.diagnostics-report/v1alpha2`) and declared scientific provenance.
+use mantra_types::math;
 
 use super::{
     cholesky, normal_cdf, simulate_subject_predictions, simulate_subject_stochastic,
@@ -373,7 +374,7 @@ pub fn standard_normal_quantile(p: f64) -> f64 {
     const P_HIGH: f64 = 1.0 - P_LOW;
 
     if p_clamped < P_LOW {
-        let q = (-2.0 * p_clamped.ln()).sqrt();
+        let q = (-2.0 * math::ln(p_clamped)).sqrt();
         let num = ((((C[0] * q + C[1]) * q + C[2]) * q + C[3]) * q + C[4]) * q + C[5];
         let den = (((D[0] * q + D[1]) * q + D[2]) * q + D[3]) * q + 1.0;
         num / den
@@ -386,7 +387,7 @@ pub fn standard_normal_quantile(p: f64) -> f64 {
         let den_full = den * r + 1.0;
         num_full / den_full
     } else {
-        let q = (-2.0 * (1.0 - p_clamped).ln()).sqrt();
+        let q = (-2.0 * math::ln(1.0 - p_clamped)).sqrt();
         let num = ((((C[0] * q + C[1]) * q + C[2]) * q + C[3]) * q + C[4]) * q + C[5];
         let den = (((D[0] * q + D[1]) * q + D[2]) * q + D[3]) * q + 1.0;
         -num / den
@@ -655,7 +656,7 @@ fn generalized_residuals(
         }
         ResidualError::LogNormal { sigma_log } => {
             if y > 0.0 && ipred > 0.0 && *sigma_log > 0.0 {
-                let z = (y.ln() - ipred.ln()) / sigma_log;
+                let z = (math::ln(y) - math::ln(ipred)) / sigma_log;
                 out.dev_res = Some(z);
                 out.geodesic = Some(z);
             } else {
@@ -2432,21 +2433,22 @@ mod tests {
         let n = 100;
         let time = |i: usize| 0.25 * (i + 1) as f64;
         let ipred: Vec<f64> = (0..n)
-            .map(|i| 8.0 * ((-0.11 * time(i)).exp() - (-1.3 * time(i)).exp()))
+            .map(|i| 8.0 * (math::exp(-0.11 * time(i)) - math::exp(-1.3 * time(i))))
             .collect();
         let sensitivities: Vec<Vec<f64>> = (0..n)
             .map(|i| {
                 let t = time(i);
                 vec![
-                    -0.9 * t * (-0.11 * t).exp(),
+                    -0.9 * t * math::exp(-0.11 * t),
                     -ipred[i],
-                    6.0 * t * (-1.3 * t).exp(),
+                    6.0 * t * math::exp(-1.3 * t),
                 ]
             })
             .collect();
         let y: Vec<f64> = (0..n)
             .map(|i| {
-                ipred[i] * (1.0 + 0.07 * (1.7 * i as f64).sin()) + 0.03 * (0.9 * i as f64).cos()
+                ipred[i] * (1.0 + 0.07 * math::sin(1.7 * i as f64))
+                    + 0.03 * math::cos(0.9 * i as f64)
             })
             .collect();
         let eta_hat = vec![0.12, -0.2, 0.31];
@@ -3077,7 +3079,7 @@ one no subject ever realizes (OCC3): OCC1={}, OCC3={}",
         let bernoulli_spec = ObservationLikelihood::BernoulliLogit;
         let bernoulli_res = resolve_likelihood(&bernoulli_spec, &BTreeMap::new()).unwrap();
         let logit_val = 1.25_f64;
-        let expected_p = 1.0 / (1.0 + (-logit_val).exp());
+        let expected_p = 1.0 / (1.0 + math::exp(-logit_val));
         assert!((bernoulli_res.expected_observation(logit_val, None) - expected_p).abs() < 1e-12);
         assert!((0.0..=1.0).contains(&bernoulli_res.expected_observation(logit_val, None)));
 

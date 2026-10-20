@@ -10,6 +10,7 @@ use mantra_model::{
     CompiledCustomLikelihood, DistributionFamily as F, LikelihoodFamily, ResidualError,
 };
 use mantra_reference::distributions::{reference_log_cdf, reference_log_sf};
+use mantra_types::math;
 
 #[path = "support/library_grid.rs"]
 mod support;
@@ -111,17 +112,17 @@ fn discrete_pit_intervals_match_the_independent_cdf_oracle() {
             };
             if let Some(Ok(ln_left)) = reference_log_cdf(case.family, y, &canonical) {
                 assert!(
-                    (lower - ln_left.exp()).abs() < 1e-9,
+                    (lower - math::exp(ln_left)).abs() < 1e-9,
                     "{name} F({y}-): {lower} vs {}",
-                    ln_left.exp()
+                    math::exp(ln_left)
                 );
                 checked += 1;
             }
             if let Some(Ok(ln_sf)) = reference_log_sf(case.family, y, &canonical) {
                 assert!(
-                    (upper - (1.0 - ln_sf.exp())).abs() < 1e-9,
+                    (upper - (1.0 - math::exp(ln_sf))).abs() < 1e-9,
                     "{name} F({y}): {upper} vs {}",
-                    1.0 - ln_sf.exp()
+                    1.0 - math::exp(ln_sf)
                 );
                 checked += 1;
             }
@@ -236,7 +237,7 @@ fn poisson_deviance_and_kl_match_the_closed_form_including_the_zero_edge() {
     // mean-matched, or a missing point-mass edge at y = 0.
     for lambda in [0.7_f64, 3.3, 9.0] {
         let residual = law_for(F::Poisson, "lambda", ParameterLink::Log, &[], &[]);
-        let law = ObservationLaw::new(&residual, lambda.ln(), None);
+        let law = ObservationLaw::new(&residual, math::ln(lambda), None);
         for y in [0.0_f64, 1.0, 2.0, 5.0, 12.0] {
             let expected = reference_poisson_unit_deviance(y, lambda);
             assert_close(law.unit_deviance(y).unwrap(), expected, 1e-9, "deviance");
@@ -253,7 +254,7 @@ fn bernoulli_deviance_is_minus_two_log_likelihood() {
     for x in [-1.3_f64, 0.2, 2.0] {
         let residual = law_for(F::Bernoulli, "theta", ParameterLink::Logit, &[], &[]);
         let law = ObservationLaw::new(&residual, x, None);
-        let p = 1.0 / (1.0 + (-x).exp());
+        let p = 1.0 / (1.0 + math::exp(-x));
         for y in [0.0, 1.0] {
             assert_close(
                 law.unit_deviance(y).unwrap(),
@@ -276,7 +277,7 @@ fn negative_binomial_and_binomial_deviance_match_the_closed_form() {
         &[],
         &[("phi", phi)],
     );
-    let law = ObservationLaw::new(&residual, mu.ln(), None);
+    let law = ObservationLaw::new(&residual, math::ln(mu), None);
     assert_close(
         law.variance().unwrap(),
         mu + mu * mu / phi,
@@ -291,7 +292,7 @@ fn negative_binomial_and_binomial_deviance_match_the_closed_form() {
 
     let (n, theta) = (8.0_f64, 0.35_f64);
     let residual = law_for(F::Binomial, "theta", ParameterLink::Logit, &[("n", n)], &[]);
-    let law = ObservationLaw::new(&residual, (theta / (1.0 - theta)).ln(), None);
+    let law = ObservationLaw::new(&residual, math::ln(theta / (1.0 - theta)), None);
     for y in [0.0_f64, 1.0, 3.0, 7.0, 8.0] {
         let expected = reference_binomial_unit_deviance(y, n, theta);
         assert_close(
@@ -315,7 +316,7 @@ fn gamma_deviance_and_variance_are_exact_where_inverse_fisher_weight_is_not() {
         &[],
         &[("alpha", alpha)],
     );
-    let law = ObservationLaw::new(&residual, beta.ln(), None);
+    let law = ObservationLaw::new(&residual, math::ln(beta), None);
     assert_close(
         law.variance().unwrap(),
         alpha / (beta * beta),
@@ -354,7 +355,7 @@ fn student_t_deviance_and_kl_differ_outside_an_exponential_family() {
         let z = (y - mu) / sigma;
         assert_close(
             law.unit_deviance(y).unwrap(),
-            (nu + 1.0) * (1.0 + z * z / nu).ln(),
+            (nu + 1.0) * math::ln(1.0 + z * z / nu),
             1e-4,
             "t deviance",
         );
@@ -366,7 +367,7 @@ fn student_t_deviance_and_kl_differ_outside_an_exponential_family() {
         let mut x = lo + 0.5 * h;
         while x < hi {
             let lp = ld(x, mu_y);
-            kl += lp.exp() * (lp - ld(x, mu_m)) * h;
+            kl += math::exp(lp) * (lp - ld(x, mu_m)) * h;
             x += h;
         }
         assert_close(law.twice_kl(y).unwrap(), 2.0 * kl, 2e-3, "t 2KL");
@@ -397,7 +398,7 @@ fn randomized_pit_is_uniform_and_the_midrank_control_is_not() {
     // mid-p PIT of the same data is visibly not uniform.
     let lambda = 3.3_f64;
     let residual = law_for(F::Poisson, "lambda", ParameterLink::Log, &[], &[]);
-    let law = ObservationLaw::new(&residual, lambda.ln(), None);
+    let law = ObservationLaw::new(&residual, math::ln(lambda), None);
     let mut draw = KeyedRng::new(11, None, 0, "pit-data", "y");
     let mut jitter = KeyedRng::new(12, None, 0, "pit-jitter", "u");
     let n = 40_000;
@@ -431,7 +432,7 @@ fn a_supremum_at_infinity_is_an_error_for_a_continuous_law() {
     // without bound as the scale shrinks, so no saturated member exists. It must be reported,
     // never turned into a number from the search's edge.
     let residual = law_for(F::Normal, "sigma", ParameterLink::Log, &[("mu", 0.0)], &[]);
-    let law = ObservationLaw::new(&residual, 0.5_f64.ln(), None);
+    let law = ObservationLaw::new(&residual, math::ln(0.5_f64), None);
     let error = law.unit_deviance(0.0).unwrap_err();
     assert!(
         error.contains("infinity") || error.contains("boundary"),
@@ -516,7 +517,7 @@ fn user_defined_discrete_likelihood_is_sampled_from_its_own_pmf_not_a_gaussian()
         .map(|_| {
             mantra_engine::simulate::sample_observation_noise_with_lag(
                 &residual,
-                lambda.ln(),
+                math::ln(lambda),
                 None,
                 &mut rng,
             )
@@ -528,7 +529,7 @@ fn user_defined_discrete_likelihood_is_sampled_from_its_own_pmf_not_a_gaussian()
     for y in &draws {
         counts[(*y as usize).min(11)] += 1;
     }
-    let mut pmf = lambda.exp().recip();
+    let mut pmf = math::exp(lambda).recip();
     let mut chi2 = 0.0;
     let mut tail = 1.0;
     for (k, &observed) in counts.iter().enumerate().take(11) {
@@ -559,7 +560,7 @@ fn user_defined_continuous_likelihood_is_sampled_with_the_exact_gamma_moments() 
         .map(|_| {
             mantra_engine::simulate::sample_observation_noise_with_lag(
                 &residual,
-                beta.ln(),
+                math::ln(beta),
                 None,
                 &mut rng,
             )

@@ -6,6 +6,7 @@
 //! a stated stop test ([`StopTest`]) and return an explicit error if the rotation cap is reached;
 //! neither ever returns the diagonal of an unconverged matrix.
 
+use mantra_types::math;
 use mantra_types::{MantraError, Result};
 
 /// Eigendecomposition of a symmetrized information matrix (issue #61 reuses it from
@@ -125,8 +126,8 @@ fn jacobi(
             converged = true;
             break;
         }
-        let angle = 0.5 * (2.0 * a[p][q]).atan2(a[q][q] - a[p][p]);
-        let (s, c) = angle.sin_cos();
+        let angle = 0.5 * math::atan2(2.0 * a[p][q], a[q][q] - a[p][p]);
+        let (s, c) = math::sin_cos(angle);
         let app = a[p][p];
         let aqq = a[q][q];
         let apq = a[p][q];
@@ -254,7 +255,7 @@ mod tests {
         let mut values: Vec<f64> = (1..=n)
             .map(|k| {
                 let angle = (2 * k - 1) as f64 * std::f64::consts::PI / (4 * n + 2) as f64;
-                1.0 / (4.0 * angle.sin().powi(2))
+                1.0 / (4.0 * math::sin(angle).powi(2))
             })
             .collect();
         values.sort_by(|a, b| b.total_cmp(a));
@@ -388,7 +389,7 @@ mod tests {
         for n in [12, 20, 32] {
             let values = symmetric_eigenvalues(&second_difference_matrix(n)).unwrap();
             let mut expected: Vec<f64> = (1..=n)
-                .map(|k| 2.0 - 2.0 * (k as f64 * std::f64::consts::PI / (n + 1) as f64).cos())
+                .map(|k| 2.0 - 2.0 * math::cos(k as f64 * std::f64::consts::PI / (n + 1) as f64))
                 .collect();
             expected.sort_by(|a, b| b.total_cmp(a));
             assert_spectrum(
@@ -405,7 +406,7 @@ mod tests {
         // Condition number 1e8: the range a "near-singular" covariance diagnostic has to resolve.
         let n = 14;
         let d: Vec<f64> = (0..n)
-            .map(|k| 10f64.powf(-8.0 * k as f64 / (n - 1) as f64))
+            .map(|k| math::powf(10f64, -8.0 * k as f64 / (n - 1) as f64))
             .collect();
         let values = symmetric_eigenvalues(&householder_similarity(&d)).unwrap();
         assert_spectrum(&values, &d, 1e-13, "householder");
@@ -486,7 +487,7 @@ mod tests {
         let budget = 5 * n * n;
         let second_difference = second_difference_matrix(n);
         let mut cosine: Vec<f64> = (1..=n)
-            .map(|k| 2.0 - 2.0 * (k as f64 * std::f64::consts::PI / (n + 1) as f64).cos())
+            .map(|k| 2.0 - 2.0 * math::cos(k as f64 * std::f64::consts::PI / (n + 1) as f64))
             .collect();
         cosine.sort_by(|a, b| b.total_cmp(a));
         assert_spectrum(
@@ -505,7 +506,7 @@ mod tests {
 
         // Condition number 1e12, geometric spectrum.
         let ill_conditioned: Vec<f64> = (0..n)
-            .map(|k| 10f64.powf(-12.0 * k as f64 / (n - 1) as f64))
+            .map(|k| math::powf(10f64, -12.0 * k as f64 / (n - 1) as f64))
             .collect();
         assert_spectrum(
             &jacobi(

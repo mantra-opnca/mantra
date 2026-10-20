@@ -7,6 +7,7 @@ use mantra_model::{
     load_model_package, CompiledBinding, CompiledHmmLogit, ExecutableModelPlan,
     ExpectedInformationSupport, LikelihoodFamily, ResidualError,
 };
+use mantra_types::math;
 use serde_json::{json, Value};
 
 fn real(id: &str, value: f64) -> Value {
@@ -385,7 +386,7 @@ fn a_shifted_binding_is_the_link_of_prediction_plus_shift() {
         summary: None,
     };
     for (prediction, y) in [(0.3, 2.0), (1.1, 0.0), (-0.4, 5.0)] {
-        let lambda = (prediction + 0.7_f64).exp();
+        let lambda = math::exp(prediction + 0.7_f64);
         let oracle = -reference_log_density(F::Poisson, y, &[lambda]).unwrap();
         let (nll, d1, d2) = evaluate_custom_nll_derivatives(&row(prediction, y), custom).unwrap();
         assert!((nll - oracle).abs() < 1e-12, "nll {nll} vs {oracle}");
@@ -398,7 +399,7 @@ fn a_shifted_binding_is_the_link_of_prediction_plus_shift() {
     let sampled = custom
         .distribution_parameters(0.3)
         .expect("compiled bindings")[0];
-    assert!((sampled - (0.3_f64 + 0.7).exp()).abs() < 1e-14);
+    assert!((sampled - math::exp(0.3_f64 + 0.7)).abs() < 1e-14);
 }
 
 #[test]

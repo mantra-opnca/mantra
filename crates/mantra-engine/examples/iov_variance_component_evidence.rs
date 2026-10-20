@@ -29,6 +29,7 @@
 //! `--mode smoke` is inline in `just validation`; `--mode full` and `--mode cohort` run on demand.
 //! `validation/scripts/verify_iov_variance_components.py` and `plot_iov_variance_components.py`
 //! check and render the report.
+use mantra_types::math;
 
 use mantra_data::{
     compile_event_document, load_event_document, DoseAdministration, EventKind, EventRecord,
@@ -857,20 +858,27 @@ fn estimate_variance_components(
 ) -> Estimate {
     let mut tally = Tally::default();
     let mut objective = |x: &[f64]| {
-        occasion_objective(plan, data, treatment, x[0].exp(), x[1].exp(), &mut tally)
-            .objective
-            .unwrap_or(f64::INFINITY)
+        occasion_objective(
+            plan,
+            data,
+            treatment,
+            math::exp(x[0]),
+            math::exp(x[1]),
+            &mut tally,
+        )
+        .objective
+        .unwrap_or(f64::INFINITY)
     };
     // A fixed start that is neither truth nor a bound.
-    let start = [0.5_f64.ln(), 0.15_f64.ln()];
-    let lower = [OMEGA_BOUNDS.0.ln(), PI_MIN.ln()];
-    let upper = [OMEGA_BOUNDS.1.ln(), PI_MAX.ln()];
+    let start = [math::ln(0.5_f64), math::ln(0.15_f64)];
+    let lower = [math::ln(OMEGA_BOUNDS.0), math::ln(PI_MIN)];
+    let upper = [math::ln(OMEGA_BOUNDS.1), math::ln(PI_MAX)];
     let (x, value, evaluations) = nelder_mead(&mut objective, &start, 0.4, &lower, &upper, 140);
     Estimate {
-        omega: x[0].exp(),
-        pi: x[1].exp(),
+        omega: math::exp(x[0]),
+        pi: math::exp(x[1]),
         objective: value,
-        at_pi_bound: x[1] <= PI_MIN.ln() + 1e-2,
+        at_pi_bound: x[1] <= math::ln(PI_MIN) + 1e-2,
         evaluations,
         tally,
     }
@@ -1007,16 +1015,16 @@ fn linear_control() -> Value {
     // Both searches run on the same exact objective, so their estimates must agree with the
     // reference's own minimizer.
     let reference_estimate = {
-        let mut f = |x: &[f64]| reference(x[0].exp(), x[1].exp());
+        let mut f = |x: &[f64]| reference(math::exp(x[0]), math::exp(x[1]));
         let (x, value, evaluations) = nelder_mead(
             &mut f,
-            &[0.5_f64.ln(), 0.15_f64.ln()],
+            &[math::ln(0.5_f64), math::ln(0.15_f64)],
             0.4,
-            &[OMEGA_BOUNDS.0.ln(), PI_MIN.ln()],
-            &[OMEGA_BOUNDS.1.ln(), PI_MAX.ln()],
+            &[math::ln(OMEGA_BOUNDS.0), math::ln(PI_MIN)],
+            &[math::ln(OMEGA_BOUNDS.1), math::ln(PI_MAX)],
             140,
         );
-        json!({"omega": x[0].exp(), "pi": x[1].exp(), "objective": value, "evaluations": evaluations})
+        json!({"omega": math::exp(x[0]), "pi": math::exp(x[1]), "objective": value, "evaluations": evaluations})
     };
     let joint_estimate =
         estimate_variance_components(&truth, &data, OccasionPopulationTreatment::JointLaplace);
@@ -1201,14 +1209,14 @@ fn observed_information(
     tally: &mut Tally,
 ) -> ([[f64; 2]; 2], Vec<[[f64; 2]; 2]>) {
     // Coordinates u = (log ω², log π²): ω = exp(u₀/2).
-    let (u0, u1) = ((omega * omega).ln(), (pi * pi).ln());
+    let (u0, u1) = (math::ln(omega * omega), math::ln(pi * pi));
     let mut at = |d0: f64, d1: f64| {
         subject_laplace(&occasion_objective(
             plan,
             data,
             treatment,
-            ((u0 + d0) / 2.0).exp(),
-            ((u1 + d1) / 2.0).exp(),
+            math::exp((u0 + d0) / 2.0),
+            math::exp((u1 + d1) / 2.0),
             tally,
         ))
     };
@@ -1310,7 +1318,10 @@ fn profile_smoothness(design: &Design, points: usize) -> Value {
     let data = simulate_population(&truth, &design_population(design), 0, "profile_smoothness");
     let grid: Vec<f64> = (0..points)
         .map(|i| {
-            (0.05_f64.ln() + (0.8_f64.ln() - 0.05_f64.ln()) * i as f64 / (points - 1) as f64).exp()
+            math::exp(
+                math::ln(0.05_f64)
+                    + (math::ln(0.8_f64) - math::ln(0.05_f64)) * i as f64 / (points - 1) as f64,
+            )
         })
         .collect();
     let mut profiles = serde_json::Map::new();
@@ -1375,9 +1386,11 @@ fn replicate(design: &Design, pi_true: f64, index: usize, run_treatments: &[Trea
     };
     let model = oral_plan(design.placement, OMEGA_TRUE, Some(0.3));
     let (log_omega_iiv, iiv_objective) = golden(
-        &mut |log_omega| eta_only_objective(&iiv, &data, log_omega.exp()).unwrap_or(f64::INFINITY),
-        OMEGA_BOUNDS.0.ln(),
-        OMEGA_BOUNDS.1.ln(),
+        &mut |log_omega| {
+            eta_only_objective(&iiv, &data, math::exp(log_omega)).unwrap_or(f64::INFINITY)
+        },
+        math::ln(OMEGA_BOUNDS.0),
+        math::ln(OMEGA_BOUNDS.1),
         1e-4,
     );
     let mut estimates = serde_json::Map::new();
@@ -1399,7 +1412,7 @@ fn replicate(design: &Design, pi_true: f64, index: usize, run_treatments: &[Trea
     }
     json!({
         "replicate": index,
-        "iiv_only": {"omega": log_omega_iiv.exp(), "objective": iiv_objective},
+        "iiv_only": {"omega": math::exp(log_omega_iiv), "objective": iiv_objective},
         "estimates": estimates,
     })
 }

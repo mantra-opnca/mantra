@@ -11,6 +11,7 @@ use mantra_model::{
 use mantra_reference::distributions::{
     reference_interval_log_mass, reference_log_cdf, reference_log_density, reference_log_sf,
 };
+use mantra_types::math;
 use mantra_types::{CensoringLimits, SemanticId};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -182,16 +183,16 @@ pub fn close(actual: f64, expected: f64, tolerance: f64) -> bool {
 pub fn link_value(link: ParameterLink, x: f64) -> f64 {
     match link {
         ParameterLink::Identity => x,
-        ParameterLink::Log => x.exp(),
-        ParameterLink::Logit => 1.0 / (1.0 + (-x).exp()),
+        ParameterLink::Log => math::exp(x),
+        ParameterLink::Logit => 1.0 / (1.0 + math::exp(-x)),
     }
 }
 
 pub fn link_inverse(link: ParameterLink, value: f64) -> f64 {
     match link {
         ParameterLink::Identity => value,
-        ParameterLink::Log => value.ln(),
-        ParameterLink::Logit => (value / (1.0 - value)).ln(),
+        ParameterLink::Log => math::ln(value),
+        ParameterLink::Logit => math::ln(value / (1.0 - value)),
     }
 }
 
@@ -246,15 +247,15 @@ pub fn integrate(family: F, case: &Case, density: &dyn Fn(f64) -> f64) -> f64 {
             };
             let centre = canonical(case)[centre_at];
             let scale = canonical(case)[scale_at].abs().max(0.1);
-            (centre + scale * u.tan(), scale / u.cos().powi(2))
+            (centre + scale * math::tan(u), scale / math::cos(u).powi(2))
         } else if unit {
-            let x = 1.0 / (1.0 + (-u).exp());
+            let x = 1.0 / (1.0 + math::exp(-u));
             (x, x * (1.0 - x))
         } else if family == F::Pareto {
             let y_min = case.parameters["y_min"];
-            (y_min * u.exp(), y_min * u.exp())
+            (y_min * math::exp(u), y_min * math::exp(u))
         } else {
-            (u.exp(), u.exp())
+            (math::exp(u), math::exp(u))
         };
         let value = density(x) * jacobian;
         if value.is_finite() {
@@ -283,7 +284,7 @@ pub fn expected_score_squared(case: &Case, primary_index: usize, link: Parameter
             return 0.0;
         };
         let score = (fp - fm) / (2.0 * h);
-        (-f0).exp() * score * score
+        math::exp(-f0) * score * score
     };
     if family.is_discrete() {
         let upper = canonical.iter().cloned().fold(0.0, f64::max) * 12.0 + 400.0;
@@ -311,10 +312,7 @@ pub fn ks_distance(family: F, canonical: &[f64], draws: &mut [f64]) -> f64 {
         .into_iter()
         .map(|i| {
             let x = draws[i];
-            let cdf = reference_log_cdf(family, x, canonical)
-                .unwrap()
-                .unwrap()
-                .exp();
+            let cdf = math::exp(reference_log_cdf(family, x, canonical).unwrap().unwrap());
             (x, cdf)
         })
         .collect();
@@ -359,7 +357,7 @@ pub fn chi_square_against_oracle(family: F, canonical: &[f64], draws: &[f64]) ->
     let (mut cells, mut o_acc, mut e_acc) = (Vec::new(), 0.0, 0.0);
     for (k, &o) in observed.iter().enumerate() {
         let e = reference_log_density(family, k as f64, canonical)
-            .map(|v| n * v.exp())
+            .map(|v| n * math::exp(v))
             .unwrap_or(0.0);
         o_acc += o;
         e_acc += e;
@@ -627,7 +625,7 @@ pub fn normalisation_residual(case: &Case) -> f64 {
     let built = build(case.family, &bindings(case, None)).unwrap();
     let density = |y: f64| -> f64 {
         eval(&built.observed_nll, case, 0.0, Some(y), None)
-            .map(|nll| (-nll).exp())
+            .map(|nll| math::exp(-nll))
             .unwrap_or(0.0)
     };
     let total = if case.family.is_discrete() {

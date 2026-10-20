@@ -15,6 +15,7 @@ use mantra_engine::{
 use mantra_model::{
     load_model_package, ExecutableModelPlan, GenericOdeSolverPolicy, GradingPolicy,
 };
+use mantra_types::math;
 use mantra_types::SubjectId;
 use serde_json::{json, Value};
 
@@ -83,7 +84,7 @@ fn document() -> Value {
                     "observed_nll": {"op": "add", "args": [
                         {"op": "multiply", "args": [{"op": "constant", "value": 0.5}, z.clone(), z]},
                         {"op": "log", "arg": {"op": "fixed", "id": "SIGMA"}},
-                        {"op": "constant", "value": 0.5 * (2.0 * std::f64::consts::PI).ln()}]}
+                        {"op": "constant", "value": 0.5 * math::ln(2.0 * std::f64::consts::PI)}]}
                 }
             }]
         },
@@ -141,15 +142,15 @@ const ETA: [f64; 1] = [0.12];
 
 /// The conditional objective `sum_t 0.5 z_t^2 + ln(sigma) + 0.5 ln(2 pi) + prior(eta)` by hand.
 fn hand_nll(sigma: f64, bias: f64, k: f64, eta: f64) -> f64 {
-    let rate = k * eta.exp();
+    let rate = k * math::exp(eta);
     let data: f64 = OBSERVATIONS
         .iter()
         .map(|&(t, y)| {
-            let z = (y - DOSE * (-rate * t).exp() - bias) / sigma;
-            0.5 * z * z + sigma.ln() + 0.5 * (2.0 * std::f64::consts::PI).ln()
+            let z = (y - DOSE * math::exp(-rate * t) - bias) / sigma;
+            0.5 * z * z + math::ln(sigma) + 0.5 * math::ln(2.0 * std::f64::consts::PI)
         })
         .sum();
-    data + 0.5 * eta * eta / OMEGA + 0.5 * (2.0 * std::f64::consts::PI * OMEGA).ln()
+    data + 0.5 * eta * eta / OMEGA + 0.5 * math::ln(2.0 * std::f64::consts::PI * OMEGA)
 }
 
 fn joint_coordinates(plan: &ExecutableModelPlan) -> Vec<f64> {
@@ -231,8 +232,8 @@ fn dense_joint_gradient_and_hessian_match_finite_differences_in_the_residual_coo
     let natural_bias_gradient: f64 = OBSERVATIONS
         .iter()
         .map(|&(t, y)| {
-            let rate = K * ETA[0].exp();
-            -(y - DOSE * (-rate * t).exp() - BIAS) / (SIGMA * SIGMA)
+            let rate = K * math::exp(ETA[0]);
+            -(y - DOSE * math::exp(-rate * t) - BIAS) / (SIGMA * SIGMA)
         })
         .sum();
     assert!(
@@ -323,7 +324,7 @@ fn higher_order_seeding_carries_the_residual_chart_at_every_order() {
     // each residual coordinate — the logit chart's d3/d4 differ from `sigma` at every order.
     let x0 = joint_coordinates(&plan);
     let prior =
-        |eta: f64| 0.5 * eta * eta / OMEGA + 0.5 * (2.0 * std::f64::consts::PI * OMEGA).ln();
+        |eta: f64| 0.5 * eta * eta / OMEGA + 0.5 * math::ln(2.0 * std::f64::consts::PI * OMEGA);
     let data_value = |x: &[f64]| objective_at(&plan, &subject, x) - prior(x[3]);
     let h = 4e-2;
     for a in 1..3 {
@@ -357,13 +358,13 @@ fn natural_scale_standard_errors_follow_the_residual_chart_jacobian() {
     // coordinate)`, so the delta-method standard error `J H_coord^-1 J` must equal the inverse of
     // the natural-scale Hessian, which is differenced directly. A log-chart `J = sigma` fails this
     // for the bounded scale and the real bias alike.
-    let rate = K * ETA[0].exp();
+    let rate = K * math::exp(ETA[0]);
     let times = [0.5, 1.0, 2.0, 3.0, 4.0, 6.0, 8.0, 10.0];
     let noise = [0.9, -0.6, 0.3, -0.2, 0.7, -0.8, 0.1, 0.4];
     let observations: Vec<(f64, f64)> = times
         .iter()
         .zip(noise)
-        .map(|(&t, e)| (t, DOSE * (-rate * t).exp() + e))
+        .map(|(&t, e)| (t, DOSE * math::exp(-rate * t) + e))
         .collect();
     let m = noise.len() as f64;
     let bias = noise.iter().sum::<f64>() / m;

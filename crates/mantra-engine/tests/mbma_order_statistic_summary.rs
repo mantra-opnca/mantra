@@ -17,6 +17,7 @@
 //! 3. it matches a **Monte Carlo** histogram of the actual order statistic of normal draws;
 //! 4. it is not the Wan/Luo mean-and-SD conversion — the negative control that shows the kind is
 //!    doing something the standard practice does not.
+use mantra_types::math;
 
 use mantra_data::{
     compile_event_document, load_event_document, SegmentedPopulation, SubjectEvents,
@@ -146,7 +147,7 @@ fn prediction() -> f64 {
 // ---- independent oracles -------------------------------------------------------------------
 
 fn phi(x: f64) -> f64 {
-    (-0.5 * x * x).exp() / (2.0 * std::f64::consts::PI).sqrt()
+    math::exp(-0.5 * x * x) / (2.0 * std::f64::consts::PI).sqrt()
 }
 
 /// `Phi(x)` by composite-Simpson integration of `phi`, for the same reason the truncated-summary
@@ -177,7 +178,7 @@ fn big_phi(x: f64) -> f64 {
 }
 
 fn ln_factorial(k: u64) -> f64 {
-    (1..=k).map(|i| (i as f64).ln()).sum()
+    (1..=k).map(|i| math::ln(i as f64)).sum()
 }
 
 /// The **discrete** density of the `r`-th order statistic of `n` i.i.d. `N(mu, sigma^2)` draws,
@@ -188,7 +189,11 @@ fn discrete_single_order_statistic_density(x: f64, mu: f64, sigma: f64, n: u64, 
     let f = big_phi(z);
     let density = phi(z) / sigma;
     let ln_c = ln_factorial(n) - ln_factorial(r - 1) - ln_factorial(n - r);
-    (ln_c + (r - 1) as f64 * f.ln() + (n - r) as f64 * (1.0 - f).ln() + density.ln()).exp()
+    math::exp(
+        ln_c + (r - 1) as f64 * math::ln(f)
+            + (n - r) as f64 * math::ln(1.0 - f)
+            + math::ln(density),
+    )
 }
 
 /// The **discrete** joint density of the `(r, s, t)`-th order statistics, likewise from factorials.
@@ -209,14 +214,14 @@ fn discrete_joint_order_statistic_density(
         - ln_factorial(t - s - 1)
         - ln_factorial(n - t);
     let ln_density = ln_c
-        + (r - 1) as f64 * f1.ln()
-        + (s - r - 1) as f64 * (f2 - f1).ln()
-        + (t - s - 1) as f64 * (f3 - f2).ln()
-        + (n - t) as f64 * (1.0 - f3).ln()
-        + (phi(z(x.0)) / sigma).ln()
-        + (phi(z(x.1)) / sigma).ln()
-        + (phi(z(x.2)) / sigma).ln();
-    ln_density.exp()
+        + (r - 1) as f64 * math::ln(f1)
+        + (s - r - 1) as f64 * math::ln(f2 - f1)
+        + (t - s - 1) as f64 * math::ln(f3 - f2)
+        + (n - t) as f64 * math::ln(1.0 - f3)
+        + math::ln(phi(z(x.0)) / sigma)
+        + math::ln(phi(z(x.1)) / sigma)
+        + math::ln(phi(z(x.2)) / sigma);
+    math::exp(ln_density)
 }
 
 // ---- the tests ------------------------------------------------------------------------------
@@ -246,7 +251,7 @@ fn the_continuous_rank_density_integrates_to_one() {
                 2.0
             };
             let (_, nll) = score(&plan, &median_subject(n, x));
-            mass += w * (-nll).exp();
+            mass += w * math::exp(-nll);
         }
         mass *= h / 3.0;
         assert!(
@@ -268,9 +273,9 @@ fn at_an_integer_rank_it_is_the_discrete_order_statistic_density() {
         let (_, nll) = score(&plan, &median_subject(9.0, x));
         let expected = discrete_single_order_statistic_density(x, pred, SIGMA, 9, 5);
         assert!(
-            ((-nll).exp() - expected).abs() < 1e-8 * expected.max(1e-12),
+            (math::exp(-nll) - expected).abs() < 1e-8 * expected.max(1e-12),
             "at x = {x}: density {} != discrete {expected}",
-            (-nll).exp()
+            math::exp(-nll)
         );
     }
 }
@@ -291,9 +296,9 @@ fn the_joint_quartile_density_matches_the_discrete_joint_density() {
         let expected =
             discrete_joint_order_statistic_density((q1, median, q3), pred, SIGMA, 7, (2, 4, 6));
         assert!(
-            ((-nll).exp() - expected).abs() < 1e-7 * expected.max(1e-12),
+            (math::exp(-nll) - expected).abs() < 1e-7 * expected.max(1e-12),
             "at ({q1}, {median}, {q3}): density {} != discrete {expected}",
-            (-nll).exp()
+            math::exp(-nll)
         );
     }
 }
@@ -315,7 +320,7 @@ fn the_density_matches_a_monte_carlo_histogram_of_the_order_statistic() {
     };
     let mut normal = move || {
         let (u1, u2) = (uniform().max(1e-12), uniform());
-        (-2.0 * u1.ln()).sqrt() * (2.0 * std::f64::consts::PI * u2).cos()
+        (-2.0 * math::ln(u1)).sqrt() * math::cos(2.0 * std::f64::consts::PI * u2)
     };
     let draws = 200_000;
     let (bin_lo, bin_hi, bins) = (pred - 2.0 * SIGMA, pred + 2.0 * SIGMA, 16_usize);
@@ -348,7 +353,7 @@ fn the_density_matches_a_monte_carlo_histogram_of_the_order_statistic() {
                 2.0
             };
             let (_, nll) = score(&plan, &median_subject(9.0, x));
-            predicted += w * (-nll).exp();
+            predicted += w * math::exp(-nll);
         }
         predicted *= step / 3.0;
         let empirical = *count as f64 / draws as f64;
@@ -398,7 +403,7 @@ fn it_differs_from_the_wan_luo_mean_and_sd_conversion() {
     let sd = (q3 - q1) / eta;
     let variance = sd * sd / n;
     let wan_luo =
-        0.5 * ((2.0 * std::f64::consts::PI * variance).ln() + (mean - pred).powi(2) / variance);
+        0.5 * (math::ln(2.0 * std::f64::consts::PI * variance) + (mean - pred).powi(2) / variance);
     assert!(
         (nll - wan_luo).abs() > 1.0,
         "the order-statistic density must differ from the Wan/Luo conversion: {nll} vs {wan_luo}"

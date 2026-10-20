@@ -14,6 +14,7 @@
 //! An implementation that seeds one dose context for the whole subject, caches a group's
 //! non-event-scoped amount, lowers the dose statically with its data value, unmasks another
 //! `iov_lumped` group's eta, or drops the state-through-`F` derivative fails one of these tests.
+use mantra_types::math;
 
 use mantra_data::{compile_events, DoseAdministration, EventKind, EventRecord, SubjectEvents};
 use mantra_engine::iov_lumped::{
@@ -375,8 +376,8 @@ fn oracle_trace(
     let mut doses = Vec::new();
     let (mut amount, mut now, mut active) = (0.0_f64, 0.0_f64, 0_usize);
     for (time, event) in timeline {
-        let k = CL * (eta + kappa(active)[0]).exp() / V;
-        amount *= (-k * (time - now)).exp();
+        let k = CL * math::exp(eta + kappa(active)[0]) / V;
+        amount *= math::exp(-k * (time - now));
         now = time;
         match event {
             Event::Dose(group) => {
@@ -396,9 +397,9 @@ fn oracle_trace(
                 let f = if fixed_f_of_one {
                     1.0
                 } else {
-                    F0 * kf.exp() / (1.0 + amount / D50)
+                    F0 * math::exp(kf) / (1.0 + amount / D50)
                 };
-                let dose_amount = recorded_amount.unwrap_or(AMT * ka.exp());
+                let dose_amount = recorded_amount.unwrap_or(AMT * math::exp(ka));
                 doses.push(DoseTrace {
                     time,
                     occasion: group,
@@ -690,7 +691,7 @@ fn fixed_effect_sensitivities_flow_through_the_state_dependent_dose() {
             values(&shifted, &subject, &latent)
         };
         let h: f64 = 1e-6;
-        let (up, down) = (run(h.exp()), run((-h).exp()));
+        let (up, down) = (run(math::exp(h)), run(math::exp(-h)));
         for (record, row) in joint.iter().enumerate() {
             let fd = (up[record] - down[record]) / (2.0 * h);
             let got = row.fixed_log_gradient[index];
@@ -1013,7 +1014,7 @@ fn iov_lumped_derivatives_agree_across_entry_points_and_with_finite_differences(
                 .collect()
         };
         let h: f64 = 1e-6;
-        let (up, down) = (run(h.exp()), run((-h).exp()));
+        let (up, down) = (run(math::exp(h)), run(math::exp(-h)));
         for record in 0..up.len() {
             let fd = (up[record] - down[record]) / (2.0 * h);
             assert!(

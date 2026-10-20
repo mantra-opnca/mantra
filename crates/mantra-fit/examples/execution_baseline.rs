@@ -24,6 +24,7 @@
 
 // The memory build runs only `memory_run`; the timing and sampling helpers are unused there.
 #![cfg_attr(feature = "memory-benchmark", allow(dead_code, unused_imports))]
+use mantra_types::math;
 
 #[cfg(not(feature = "memory-benchmark"))]
 #[path = "../tests/support/population_mixture.rs"]
@@ -105,8 +106,8 @@ impl Rng {
     }
 
     fn normal(&mut self) -> f64 {
-        let radius = (-2.0 * self.uniform().ln()).sqrt();
-        radius * (2.0 * std::f64::consts::PI * self.uniform()).cos()
+        let radius = (-2.0 * math::ln(self.uniform())).sqrt();
+        radius * math::cos(2.0 * std::f64::consts::PI * self.uniform())
     }
 }
 
@@ -120,7 +121,7 @@ fn concentration(time: f64, dose: f64, cl: f64, v: f64, ka: f64) -> f64 {
             break;
         }
         let dt = time - dose_time;
-        total += dose * ka / (v * (ka - k)) * ((-k * dt).exp() - (-ka * dt).exp());
+        total += dose * ka / (v * (ka - k)) * (math::exp(-k * dt) - math::exp(-ka * dt));
     }
     total.max(0.0)
 }
@@ -150,9 +151,9 @@ fn cohort_records(subjects: usize) -> Vec<EventRecord> {
         let eta: Vec<f64> = (0..3)
             .map(|row| (0..3).map(|col| OMEGA_CHOLESKY[row][col] * z[col]).sum())
             .collect();
-        let cl = TRUTH_CL * eta[0].exp();
-        let v = TRUTH_V * eta[1].exp();
-        let ka = TRUTH_KA * eta[2].exp();
+        let cl = TRUTH_CL * math::exp(eta[0]);
+        let v = TRUTH_V * math::exp(eta[1]);
+        let ka = TRUTH_KA * math::exp(eta[2]);
 
         let mut observation_times: Vec<f64> = Vec::new();
         match study {
@@ -266,7 +267,7 @@ fn calibrated_ceiling(threads: usize) -> Value {
     fn task(work: u64) -> f64 {
         let mut total = 0.0f64;
         for index in 0..work {
-            total += (index as f64 * 1e-7).exp().ln_1p().sqrt();
+            total += math::ln_1p(math::exp(index as f64 * 1e-7)).sqrt();
         }
         total
     }

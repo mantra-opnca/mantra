@@ -15,6 +15,7 @@
 //! derivative or skips the `central / V` read-out disagrees with the analytical one by far more
 //! than the tolerance; the tolerance is the agreement two exact algorithms reach in floating
 //! point on well-separated spectra.
+use mantra_types::math;
 
 use mantra_data::{compile_events, DoseAdministration, EventKind, EventRecord, SubjectEvents};
 use mantra_engine::{
@@ -221,7 +222,7 @@ const OBSERVED: [f64; 14] = [
 
 fn eta(plan: &ExecutableModelPlan) -> Vec<f64> {
     (0..plan.eta_dimension())
-        .map(|i| 0.12 * (i as f64 * 1.7 + 0.4).sin() - 0.03)
+        .map(|i| 0.12 * math::sin(i as f64 * 1.7 + 0.4) - 0.03)
         .collect()
 }
 
@@ -1165,7 +1166,7 @@ use mantra_reference::jet::{expm_jet, jet_mat_vec, jet_mat_zeros, Jet3, JetMat};
 /// A parameter's jet in the log coordinate `coordinate` of `m`, or a constant one.
 fn log_jet(m: usize, coordinate: Option<usize>, value: f64) -> Jet3 {
     match coordinate {
-        Some(index) => Jet3::variable(m, index, value.ln()).exp(),
+        Some(index) => Jet3::variable(m, index, math::ln(value)).exp(),
         None => Jet3::constant(m, value),
     }
 }

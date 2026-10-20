@@ -14,6 +14,7 @@
 //!    both a linear receiving disposition (reproducing `transit_absorption_linear`) and a
 //!    genuinely nonlinear one (e.g. Michaelis-Menten elimination), which no existing oracle in
 //!    this crate exercises together with transit dosing.
+use mantra_types::math;
 
 use crate::independent_lgamma;
 
@@ -33,8 +34,8 @@ pub fn transit_input_rate_reference(
         return 0.0;
     }
     let log_density =
-        n * ktr.ln() - independent_lgamma(n) + (n - 1.0) * elapsed.ln() - ktr * elapsed;
-    log_density.exp() * bioavailability * dose_amount
+        n * math::ln(ktr) - independent_lgamma(n) + (n - 1.0) * math::ln(elapsed) - ktr * elapsed;
+    math::exp(log_density) * bioavailability * dose_amount
 }
 
 /// Sums [`transit_input_rate_reference`] over every dose in `doses` (`(nominal_time, amount)`
@@ -121,7 +122,7 @@ mod tests {
     #[test]
     fn rk4_matches_exponential_decay() {
         let y = integrate_transit_forced_ode(|_t, y| vec![-y[0]], 0.0, &[1.0], 3.0, 300);
-        let expected = (-3.0_f64).exp();
+        let expected = math::exp(-3.0_f64);
         assert!((y[0] - expected).abs() < 1e-8);
     }
 }

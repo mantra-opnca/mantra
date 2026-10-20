@@ -1127,6 +1127,7 @@ mod tests {
     };
     use mantra_data::SubjectEvents;
     use mantra_model::{load_model_package, GenericOdeSolverPolicy};
+    use mantra_types::math;
     use serde_json::json;
 
     /// One-compartment IV model, `CL_i = CL * exp(ETA_CL [+ KAPPA])` when `coupled` (kappa shares
@@ -2691,17 +2692,18 @@ alongside others"
             assert_eq!(pair.effect, "KAPPA");
             assert_eq!(pair.raw_z, group.kappa[0]);
             // Independent closed form (Jones & Pewsey 2009, mu = 0, sigma = 1).
-            let expected = ((group.kappa[0].asinh() + epsilon) / delta).sinh();
+            let expected = math::sinh((math::asinh(group.kappa[0]) + epsilon) / delta);
             assert!((pair.transformed_value - expected).abs() < 1e-12);
             // ... and it is what the plan actually feeds the prediction: V_i = V * exp(T(z)).
             let values = model
                 .individual_values_with_kappa(&[0.0], &[group.kappa[0]])
                 .unwrap();
             assert!(
-                (values.volume.value - 20.0 * expected.exp()).abs() < 1e-9 * values.volume.value
+                (values.volume.value - 20.0 * math::exp(expected)).abs()
+                    < 1e-9 * values.volume.value
             );
             // A plan that ignored the transform would give V * exp(z) instead.
-            assert!((values.volume.value - 20.0 * group.kappa[0].exp()).abs() > 1e-6);
+            assert!((values.volume.value - 20.0 * math::exp(group.kappa[0])).abs() > 1e-6);
         }
         // An untransformed model reports no transformed kappa at all.
         let plain = iv_plan(false, 0.3, 0.5);

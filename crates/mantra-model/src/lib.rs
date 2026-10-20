@@ -1,5 +1,6 @@
 //! Typed scientific-model grammar, migration, and executable-plan contracts.
 
+use mantra_types::math;
 mod affine_state;
 pub use affine_state::{
     AffineStateAnalysis, AffineStateForm, AffineStateSummary, NotAffine, NotAffineReason,
@@ -203,14 +204,14 @@ impl ParameterDomain {
         self.validate_value(value)?;
         match *self {
             Self::Real => Ok(value),
-            Self::Positive => Ok(value.ln()),
+            Self::Positive => Ok(math::ln(value)),
             Self::Bounded { lower, upper } => {
                 let num = value - lower;
                 let den = upper - value;
-                Ok((num / den).ln())
+                Ok(math::ln(num / den))
             }
-            Self::GreaterThan { lower } => Ok((value - lower).ln()),
-            Self::LessThan { upper } => Ok((upper - value).ln()),
+            Self::GreaterThan { lower } => Ok(math::ln(value - lower)),
+            Self::LessThan { upper } => Ok(math::ln(upper - value)),
             // Square chart `p = theta^2` (issue #190): `p = 0` is the finite coordinate `0`, so a
             // parameter whose boundary value is legitimate (e.g. `tukey_gh`'s `h = 0`) is not
             // pushed to a coordinate at infinity. The chart is two-to-one; `theta >= 0` is the
@@ -256,7 +257,7 @@ impl ParameterDomain {
         }
         match *self {
             Self::Real => Ok(coordinate),
-            Self::Positive => Ok(coordinate.exp()),
+            Self::Positive => Ok(math::exp(coordinate)),
             Self::Bounded { lower, upper } => {
                 if !lower.is_finite() || !upper.is_finite() || lower >= upper {
                     return Err(MantraError::Validation(format!(
@@ -264,9 +265,9 @@ impl ParameterDomain {
                     )));
                 }
                 let s = if coordinate >= 0.0 {
-                    1.0 / (1.0 + (-coordinate).exp())
+                    1.0 / (1.0 + math::exp(-coordinate))
                 } else {
-                    let e = coordinate.exp();
+                    let e = math::exp(coordinate);
                     e / (1.0 + e)
                 };
                 let value = lower + (upper - lower) * s;
@@ -282,7 +283,7 @@ impl ParameterDomain {
                 }
                 // `lower + exp(c)` rounds to `lower` itself once `exp(c)` falls below half an ULP
                 // of `lower`; keep the value strictly inside the open domain, as `Bounded` does.
-                let value = lower + coordinate.exp();
+                let value = lower + math::exp(coordinate);
                 Ok(if value > lower {
                     value
                 } else {
@@ -298,7 +299,7 @@ impl ParameterDomain {
                     )));
                 }
                 // Mirror of `GreaterThan`: keep the value strictly inside the open domain.
-                let value = upper - coordinate.exp();
+                let value = upper - math::exp(coordinate);
                 Ok(if value < upper {
                     value
                 } else {
@@ -3480,8 +3481,8 @@ impl CompiledCustomLikelihood {
     ) -> Result<f64> {
         let link = |link: ParameterLink, x: f64| match link {
             ParameterLink::Identity => x,
-            ParameterLink::Log => x.exp(),
-            ParameterLink::Logit => 1.0 / (1.0 + (-x).exp()),
+            ParameterLink::Log => math::exp(x),
+            ParameterLink::Logit => 1.0 / (1.0 + math::exp(-x)),
         };
         Ok(match binding {
             CompiledBinding::Prediction(l) => link(*l, prediction),
@@ -3506,8 +3507,8 @@ impl CompiledCustomLikelihood {
                     };
                     let x = match term.transform {
                         LagTransform::Identity => source,
-                        LagTransform::Log => source.ln(),
-                        LagTransform::Log1p => source.ln_1p(),
+                        LagTransform::Log => math::ln(source),
+                        LagTransform::Log1p => math::ln_1p(source),
                     };
                     let coefficient = match term.coefficient {
                         CompiledLagCoefficient::Residual(index) => self.parameter_values[index],
@@ -3540,18 +3541,18 @@ impl CompiledCustomLikelihood {
                 } => {
                     let x = match transform {
                         PredictionTransform::Identity => prediction,
-                        PredictionTransform::Log => prediction.ln(),
+                        PredictionTransform::Log => math::ln(prediction),
                     };
                     self.parameter_values[intercept] + self.parameter_values[slope] * x
                 }
             })
             .collect();
         let max = logits.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-        let total: f64 = logits.iter().map(|logit| (logit - max).exp()).sum();
+        let total: f64 = logits.iter().map(|logit| math::exp(logit - max)).sum();
         Some(
             logits
                 .iter()
-                .map(|logit| (logit - max).exp() / total)
+                .map(|logit| math::exp(logit - max) / total)
                 .collect(),
         )
     }
@@ -3736,9 +3737,10 @@ impl ResidualError {
                 sigma_add,
                 sigma_prop,
             } => sigma_add.powi(2) + (sigma_prop * prediction).powi(2),
-            Self::Power { sigma_prop, power } => (sigma_prop * prediction.abs().powf(*power))
-                .powi(2)
-                .max(1e-24),
+            Self::Power { sigma_prop, power } => (sigma_prop
+                * math::powf(prediction.abs(), *power))
+            .powi(2)
+            .max(1e-24),
             Self::CombinedSd {
                 sigma_add,
                 sigma_prop,
@@ -3774,7 +3776,7 @@ impl ResidualError {
     /// validation restricts a binding's `scale` to one of the five closed-form kinds below, never
     /// `custom`, which already has its own expression generality).
     pub fn scaled_by_effect(&self, scale_index: usize, effect_value: f64) -> Self {
-        let multiplier = effect_value.exp();
+        let multiplier = math::exp(effect_value);
         match (self, scale_index) {
             (Self::Additive { sigma_add }, 0) => Self::Additive {
                 sigma_add: sigma_add * multiplier,
@@ -3903,7 +3905,7 @@ phase 1 compile-time validation should have already rejected as out of range or 
                 let derivative = 2.0
                     * power
                     * sigma_prop.powi(2)
-                    * prediction.abs().powf(2.0 * power - 1.0)
+                    * math::powf(prediction.abs(), 2.0 * power - 1.0)
                     * prediction.signum();
                 1.0 / variance + 0.5 * (derivative / variance).powi(2)
             }
@@ -5776,7 +5778,7 @@ was supplied to resolve it against",
                     .find(|parameter| parameter.id == *id)
                     .expect("compiled residual parameter");
                 match p.domain {
-                    ParameterDomain::Positive | ParameterDomain::Nonnegative => p.value.ln(),
+                    ParameterDomain::Positive | ParameterDomain::Nonnegative => math::ln(p.value),
                     _ => p.domain.to_coordinate(p.value).expect("valid coordinate"),
                 }
             })
@@ -5893,7 +5895,7 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
                     MantraError::Numerical("compiled residual parameter disappeared".into())
                 })?;
             parameter.value = match parameter.domain {
-                ParameterDomain::Positive | ParameterDomain::Nonnegative => coordinate.exp(),
+                ParameterDomain::Positive | ParameterDomain::Nonnegative => math::exp(*coordinate),
                 _ => parameter.domain.from_coordinate(*coordinate)?,
             };
         }
@@ -10176,12 +10178,12 @@ pub(crate) fn is_positive_zero(value: f64) -> bool {
 /// `compose1`, `HigherOrderDual`'s `compose_scalar` — rather than re-derived per type, so an
 /// algebra slip can only happen once, not up to three times.
 pub(crate) fn sin_outer(x0: f64) -> [f64; 5] {
-    let (s, c) = (x0.sin(), x0.cos());
+    let (s, c) = (math::sin(x0), math::cos(x0));
     [s, c, -s, -c, s]
 }
 
 pub(crate) fn cos_outer(x0: f64) -> [f64; 5] {
-    let (s, c) = (x0.sin(), x0.cos());
+    let (s, c) = (math::sin(x0), math::cos(x0));
     [c, -s, -c, s, c]
 }
 
@@ -10197,11 +10199,11 @@ pub(crate) fn asin_outer(x0: f64) -> Result<[f64; 5]> {
     }
     let base = 1.0 - x0 * x0;
     Ok([
-        x0.asin(),
-        base.powf(-0.5),
-        x0 * base.powf(-1.5),
-        (2.0 * x0 * x0 + 1.0) * base.powf(-2.5),
-        3.0 * x0 * (2.0 * x0 * x0 + 3.0) * base.powf(-3.5),
+        math::asin(x0),
+        math::powf(base, -0.5),
+        x0 * math::powf(base, -1.5),
+        (2.0 * x0 * x0 + 1.0) * math::powf(base, -2.5),
+        3.0 * x0 * (2.0 * x0 * x0 + 3.0) * math::powf(base, -3.5),
     ])
 }
 
@@ -10209,7 +10211,7 @@ pub(crate) fn atan_outer(x0: f64) -> [f64; 5] {
     let x2 = x0 * x0;
     let base = 1.0 + x2;
     [
-        x0.atan(),
+        math::atan(x0),
         base.powi(-1),
         -2.0 * x0 * base.powi(-2),
         2.0 * (3.0 * x2 - 1.0) * base.powi(-3),
@@ -10227,10 +10229,10 @@ pub(crate) fn sqrt_outer(x0: f64) -> Result<[f64; 5]> {
     }
     Ok([
         x0.sqrt(),
-        0.5 * x0.powf(-0.5),
-        -0.25 * x0.powf(-1.5),
-        0.375 * x0.powf(-2.5),
-        -0.9375 * x0.powf(-3.5),
+        0.5 * math::powf(x0, -0.5),
+        -0.25 * math::powf(x0, -1.5),
+        0.375 * math::powf(x0, -2.5),
+        -0.9375 * math::powf(x0, -3.5),
     ])
 }
 
@@ -10307,9 +10309,9 @@ pub(crate) fn special_unary_value(op: SpecialUnary, x0: f64) -> Result<f64> {
                     "log1p expression received a value at or below -1".into(),
                 ));
             }
-            Ok(x0.ln_1p())
+            Ok(math::ln_1p(x0))
         }
-        SpecialUnary::Expm1 => Ok(x0.exp_m1()),
+        SpecialUnary::Expm1 => Ok(math::exp_m1(x0)),
         SpecialUnary::Erf => Ok(special_functions::erf(x0)),
         SpecialUnary::LogNdtr => Ok(special_functions::ln_ndtr(x0)),
         SpecialUnary::Trigamma => {
@@ -10339,13 +10341,13 @@ pub(crate) fn special_unary_outer(op: SpecialUnary, x0: f64) -> Result<[f64; 5]>
             ]
         }
         SpecialUnary::Expm1 => {
-            let e = x0.exp();
+            let e = math::exp(x0);
             [value, e, e, e, e]
         }
         SpecialUnary::Erf => {
             // erf' = (2/sqrt(pi)) exp(-x^2) =: g, and g' = -2x g, so the higher derivatives are
             // the Hermite-polynomial multiples of g below.
-            let g = 2.0 / std::f64::consts::PI.sqrt() * (-x0 * x0).exp();
+            let g = 2.0 / std::f64::consts::PI.sqrt() * math::exp(-x0 * x0);
             [
                 value,
                 g,
@@ -10526,7 +10528,7 @@ impl DualNumber for ForwardValue {
     }
 
     fn exp(&self) -> Self {
-        let value = self.value.exp();
+        let value = math::exp(self.value);
         Self {
             value,
             derivatives: self.derivatives.iter().map(|d| value * d).collect(),
@@ -10538,7 +10540,7 @@ impl DualNumber for ForwardValue {
             return Err(crate::log_of_a_non_positive_value());
         }
         Ok(Self {
-            value: self.value.ln(),
+            value: math::ln(self.value),
             derivatives: self.derivatives.iter().map(|d| d / self.value).collect(),
         })
     }
@@ -10675,7 +10677,7 @@ impl DualNumber for ForwardValue {
     }
 
     fn exp_owned(mut self) -> Self {
-        let value = self.value.exp();
+        let value = math::exp(self.value);
         for d in &mut self.derivatives {
             *d *= value;
         }
@@ -10691,7 +10693,7 @@ impl DualNumber for ForwardValue {
         for d in &mut self.derivatives {
             *d /= value;
         }
-        self.value = value.ln();
+        self.value = math::ln(value);
         Ok(self)
     }
 
@@ -10985,7 +10987,7 @@ impl DualNumber for SecondOrderDual {
     }
 
     fn exp(&self) -> Self {
-        let value = self.value.exp();
+        let value = math::exp(self.value);
         let dimension = self.dimension();
         let gradient: Vec<f64> = self.gradient.iter().map(|g| value * g).collect();
         let mut hessian = FlatSquare::zeros(dimension);
@@ -11015,7 +11017,7 @@ impl DualNumber for SecondOrderDual {
             }
         }
         Ok(Self {
-            value: self.value.ln(),
+            value: math::ln(self.value),
             gradient,
             hessian,
         })
@@ -11205,7 +11207,7 @@ impl DualNumber for SecondOrderDual {
 
     fn exp_owned(mut self) -> Self {
         let dimension = self.gradient.len();
-        let value = self.value.exp();
+        let value = math::exp(self.value);
         let sg = &mut self.gradient;
         let sh = self.hessian.as_flat_mut();
         for i in 0..dimension {
@@ -11238,7 +11240,7 @@ impl DualNumber for SecondOrderDual {
         for g in sg.iter_mut() {
             *g /= sv;
         }
-        self.value = sv.ln();
+        self.value = math::ln(sv);
         Ok(self)
     }
 
@@ -11445,7 +11447,7 @@ fn eval_box_cox<T: DualNumber>(lambda: &T, z: &T) -> T {
 fn box_cox_value_f64(lambda: f64, z: f64) -> f64 {
     let x = lambda * z;
     let expm1_over_x = if x.abs() >= BOX_COX_SWITCH {
-        (x.exp() - 1.0) / x
+        (math::exp(x) - 1.0) / x
     } else {
         let coefficients = [
             1.0 / 5040.0,
@@ -11851,7 +11853,7 @@ pub fn evaluate_random_effect_transform_value(
             let delta = value(delta)?;
             let mu = mu.as_ref().map(&value).transpose()?.unwrap_or(0.0);
             let sigma = sigma.as_ref().map(&value).transpose()?.unwrap_or(1.0);
-            Ok(mu + sigma * ((z.asinh() + epsilon) / delta).sinh())
+            Ok(mu + sigma * math::sinh((math::asinh(z) + epsilon) / delta))
         }
         RandomEffectTransform::BoxCox { lambda } => Ok(box_cox_value_f64(value(lambda)?, z)),
         RandomEffectTransform::HeavyTail { .. } => {
@@ -11869,7 +11871,7 @@ pub fn evaluate_random_effect_transform_value(
             let g = value(g)?;
             let h = value(h)?;
             let s = s.as_ref().map(&value).transpose()?.unwrap_or(1.0);
-            Ok(s * box_cox_value_f64(g, z) * (h * z * z / 2.0).exp())
+            Ok(s * box_cox_value_f64(g, z) * math::exp(h * z * z / 2.0))
         }
     }
 }
@@ -13418,17 +13420,17 @@ fn evaluate_expression(
             numerator,
             denominator,
         } => eval(numerator, cache, visiting)? / eval(denominator, cache, visiting)?,
-        Expression::Exp { arg } => eval(arg, cache, visiting)?.exp(),
+        Expression::Exp { arg } => math::exp(eval(arg, cache, visiting)?),
         Expression::Log { arg } => {
             let argument = eval(arg, cache, visiting)?;
             if argument <= 0.0 {
                 return Err(crate::log_of_a_non_positive_value());
             }
-            argument.ln()
+            math::ln(argument)
         }
-        Expression::Sin { arg } => eval(arg, cache, visiting)?.sin(),
-        Expression::Cos { arg } => eval(arg, cache, visiting)?.cos(),
-        Expression::Tan { arg } => eval(arg, cache, visiting)?.tan(),
+        Expression::Sin { arg } => math::sin(eval(arg, cache, visiting)?),
+        Expression::Cos { arg } => math::cos(eval(arg, cache, visiting)?),
+        Expression::Tan { arg } => math::tan(eval(arg, cache, visiting)?),
         Expression::Asin { arg } => {
             let v = eval(arg, cache, visiting)?;
             if v.abs() > 1.0 {
@@ -13436,7 +13438,7 @@ fn evaluate_expression(
                     "asin expression received a value outside [-1, 1]".into(),
                 ));
             }
-            v.asin()
+            math::asin(v)
         }
         Expression::Acos { arg } => {
             let v = eval(arg, cache, visiting)?;
@@ -13445,13 +13447,13 @@ fn evaluate_expression(
                     "acos expression received a value outside [-1, 1]".into(),
                 ));
             }
-            v.acos()
+            math::acos(v)
         }
-        Expression::Atan { arg } => eval(arg, cache, visiting)?.atan(),
-        Expression::Sinh { arg } => eval(arg, cache, visiting)?.sinh(),
-        Expression::Cosh { arg } => eval(arg, cache, visiting)?.cosh(),
-        Expression::Tanh { arg } => eval(arg, cache, visiting)?.tanh(),
-        Expression::Asinh { arg } => eval(arg, cache, visiting)?.asinh(),
+        Expression::Atan { arg } => math::atan(eval(arg, cache, visiting)?),
+        Expression::Sinh { arg } => math::sinh(eval(arg, cache, visiting)?),
+        Expression::Cosh { arg } => math::cosh(eval(arg, cache, visiting)?),
+        Expression::Tanh { arg } => math::tanh(eval(arg, cache, visiting)?),
+        Expression::Asinh { arg } => math::asinh(eval(arg, cache, visiting)?),
         Expression::Acosh { arg } => {
             let v = eval(arg, cache, visiting)?;
             if v < 1.0 {
@@ -13459,7 +13461,7 @@ fn evaluate_expression(
                     "acosh expression received a value below 1".into(),
                 ));
             }
-            v.acosh()
+            math::acosh(v)
         }
         Expression::Atanh { arg } => {
             let v = eval(arg, cache, visiting)?;
@@ -13468,7 +13470,7 @@ fn evaluate_expression(
                     "atanh expression received a value outside (-1, 1)".into(),
                 ));
             }
-            v.atanh()
+            math::atanh(v)
         }
         Expression::Logit { arg } => {
             let v = eval(arg, cache, visiting)?;
@@ -13477,11 +13479,11 @@ fn evaluate_expression(
                     "logit expression received a value outside (0, 1)".into(),
                 ));
             }
-            (v / (1.0 - v)).ln()
+            math::ln(v / (1.0 - v))
         }
         Expression::Expit { arg } => {
             let v = eval(arg, cache, visiting)?;
-            1.0 / (1.0 + (-v).exp())
+            1.0 / (1.0 + math::exp(-v))
         }
         Expression::Lgamma { arg } => {
             let v = eval(arg, cache, visiting)?;
@@ -13644,7 +13646,7 @@ fn evaluate_expression(
                     "logsumexp received a non-finite maximum".into(),
                 ));
             }
-            shift + values.iter().map(|v| (v - shift).exp()).sum::<f64>().ln()
+            shift + math::ln(values.iter().map(|v| math::exp(v - shift)).sum::<f64>())
         }
         Expression::Select {
             cmp,
@@ -13701,12 +13703,12 @@ reaching this arm means one survived desugaring, which is an internal error"
             if b == 0.0 {
                 0.0
             } else {
-                b.powf(e)
+                math::powf(b, e)
             }
         }
         Expression::Softplus { arg } => {
             let v = eval(arg, cache, visiting)?;
-            (1.0 + v.exp()).ln()
+            math::ln(1.0 + math::exp(v))
         }
         Expression::Relu { arg } => eval(arg, cache, visiting)?.max(0.0),
         Expression::Min { left, right } => {
@@ -25441,7 +25443,7 @@ mod tests {
         for dimension in [0usize, 1, 3, 5] {
             for _ in 0..40 {
                 let mut draw = |positive: bool| {
-                    let scale = 10f64.powf(next() * 2.0);
+                    let scale = math::powf(10f64, next() * 2.0);
                     let value = if positive {
                         0.1 + next().abs() * scale
                     } else {
@@ -25540,7 +25542,7 @@ mod tests {
         for dimension in [0usize, 1, 2, 7] {
             for _ in 0..60 {
                 let mut draw = |positive: bool| {
-                    let scale = 10f64.powf(next() * 2.0);
+                    let scale = math::powf(10f64, next() * 2.0);
                     ForwardValue {
                         value: if positive {
                             0.1 + next().abs() * scale
@@ -26183,7 +26185,7 @@ mod tests {
             (with(0, 2, 1e-3), "an entry above the diagonal"),
             (with(1, 0, f64::NAN), "an entry that is not a number"),
             (
-                with(2, 2, (-800.0_f64).exp()),
+                with(2, 2, math::exp(-800.0_f64)),
                 "a pivot that underflowed to zero",
             ),
             (with(2, 2, -1e-3), "a negative pivot"),
@@ -27061,7 +27063,7 @@ mod tests {
                     "the unbound scale field must stay untouched"
                 );
                 assert!(
-                    (sigma_prop - 0.1 * 0.3f64.exp()).abs() < 1e-12,
+                    (sigma_prop - 0.1 * math::exp(0.3f64)).abs() < 1e-12,
                     "sigma_prop must scale by exp(ETA_CL) = exp(0.3), got {sigma_prop}"
                 );
             }
@@ -27103,7 +27105,7 @@ mod tests {
                 sigma_prop,
             } => {
                 assert!(
-                    (sigma_add - 0.05 * 0.4f64.exp()).abs() < 1e-12,
+                    (sigma_add - 0.05 * math::exp(0.4f64)).abs() < 1e-12,
                     "must read group[1] (tier 1's own offset, KAPPA_REGION), not group[0] \
 (KAPPA_SITE) or an unoffset index 0: got {sigma_add}"
                 );
@@ -27170,11 +27172,11 @@ mod tests {
                 ResidualError::Combined { sigma_add: a1, .. },
             ) => {
                 assert!(
-                    (a0 - 0.05 * 0.3f64.exp()).abs() < 1e-12,
+                    (a0 - 0.05 * math::exp(0.3f64)).abs() < 1e-12,
                     "group 0 must scale by exp(kappa[0]) = exp(0.3), got {a0}"
                 );
                 assert!(
-                    (a1 - 0.05 * (-0.6f64).exp()).abs() < 1e-12,
+                    (a1 - 0.05 * math::exp(-0.6f64)).abs() < 1e-12,
                     "group 1 must scale by exp(kappa[1]) = exp(-0.6), not reuse group 0's value: \
 got {a1}"
                 );
@@ -27215,7 +27217,7 @@ got {a1}"
         match resolved {
             ResidualError::Combined { sigma_add, .. } => {
                 assert!(
-                    (sigma_add - 0.05 * 0.7f64.exp()).abs() < 1e-12,
+                    (sigma_add - 0.05 * math::exp(0.7f64)).abs() < 1e-12,
                     "must read rho[1] (period_group=1), not rho[0]: got {sigma_add}"
                 );
             }
@@ -27671,10 +27673,10 @@ got {a1}"
         let eta = [0.1, -0.2, 0.05];
         let kappa = [0.2];
         let values = plan.individual_values_with_kappa(&eta, &kappa).unwrap();
-        assert!((values.clearance.value - 4.0 * (0.1_f64 + 0.2).exp()).abs() < 1e-12);
+        assert!((values.clearance.value - 4.0 * math::exp(0.1_f64 + 0.2)).abs() < 1e-12);
         // Zero kappa reproduces the plain exp(eta) value CL_i would have with no occasion effect.
         let zero_kappa = plan.individual_values_with_kappa(&eta, &[0.0]).unwrap();
-        assert!((zero_kappa.clearance.value - 4.0 * 0.1_f64.exp()).abs() < 1e-12);
+        assert!((zero_kappa.clearance.value - 4.0 * math::exp(0.1_f64)).abs() < 1e-12);
         // individual_values itself cannot evaluate CL_i at all here, since CL_i references
         // KAPPA_CL and individual_values never puts kappa in scope — the occasion-aware sibling
         // exists precisely because eta-only evaluation is not merely incomplete but outright
@@ -28233,9 +28235,9 @@ got {a1}"
             .compile()
             .unwrap();
         let values = plan.individual_values(&[0.1, -0.2, 0.3]).unwrap();
-        assert!((values.clearance.value - 4.0 * 0.1_f64.exp()).abs() < 1e-12);
-        assert!((values.volume.value - 20.0 * (-0.2_f64).exp()).abs() < 1e-12);
-        assert!((values.absorption_rate.unwrap().value - 1.2 * 0.3_f64.exp()).abs() < 1e-12);
+        assert!((values.clearance.value - 4.0 * math::exp(0.1_f64)).abs() < 1e-12);
+        assert!((values.volume.value - 20.0 * math::exp(-0.2_f64)).abs() < 1e-12);
+        assert!((values.absorption_rate.unwrap().value - 1.2 * math::exp(0.3_f64)).abs() < 1e-12);
     }
 
     #[test]
@@ -28271,7 +28273,7 @@ got {a1}"
             .differentiated_individual_values(&[0.1, -0.2, 0.3])
             .unwrap();
         let p = plan.fixed_parameter_ids.len();
-        let clearance = 4.0 * 0.1_f64.exp();
+        let clearance = 4.0 * math::exp(0.1_f64);
         assert!((values.clearance.value - clearance).abs() < 1e-12);
         assert_eq!(values.clearance.derivatives.len(), p + 3);
         assert!((values.clearance.derivatives[0] - clearance).abs() < 1e-12);
@@ -28321,7 +28323,7 @@ got {a1}"
         let eta = [0.1, -0.2, 0.3];
         let values = plan.second_order_individual_values(&eta).unwrap();
 
-        let clearance = 4.0 * eta[0].exp();
+        let clearance = 4.0 * math::exp(eta[0]);
         assert!((values.clearance.value - clearance).abs() < 1e-12);
         assert_eq!(values.clearance.gradient.len(), 3);
         assert!((values.clearance.gradient[0] - clearance).abs() < 1e-12);
@@ -30690,7 +30692,7 @@ got {a1}"
                 CensoringLimits::NONE,
             )
             .unwrap();
-            let expected = fd_derivative.abs().ln();
+            let expected = math::ln(fd_derivative.abs());
             assert!(
                 (ln_abs_derivative - expected).abs() < 1e-4,
                 "{name} at z={z0}: analytic ln|g'|={ln_abs_derivative}, fd-based={expected}"
@@ -30795,12 +30797,12 @@ got {a1}"
         .unwrap();
         // g(y) = (y^lambda - 1)/lambda (the classical Box-Cox power transform); g'(y) =
         // y^(lambda-1) > 0 for y > 0, so the Jacobian term is exactly (lambda-1)*ln(y).
-        let g = |z: f64| (z.powf(lambda) - 1.0) / lambda;
+        let g = |z: f64| (math::powf(z, lambda) - 1.0) / lambda;
         let diff = g(obs) - g(pred);
         let variance = sigma * sigma;
         let expected = 0.5
-            * ((2.0 * std::f64::consts::PI * variance).ln() + diff * diff / variance)
-            - (lambda - 1.0) * obs.ln();
+            * (math::ln(2.0 * std::f64::consts::PI * variance) + diff * diff / variance)
+            - (lambda - 1.0) * math::ln(obs);
         assert!(
             (nll - expected).abs() < 1e-9,
             "nll={nll}, expected={expected}"
@@ -30858,7 +30860,7 @@ got {a1}"
         .unwrap();
         // g'(pred) = pred^(lambda-1) (box_cox); additive_normal's variance doesn't depend on the
         // (transformed) prediction at all, so I(g(pred)) = 1/sigma^2 exactly.
-        let g_prime_pred = pred.powf(lambda - 1.0);
+        let g_prime_pred = math::powf(pred, lambda - 1.0);
         let expected = g_prime_pred * g_prime_pred / (sigma * sigma);
         assert!(
             (production - expected).abs() < 1e-9 * expected.abs(),
@@ -30909,13 +30911,13 @@ got {a1}"
             CensoringLimits::NONE,
         )
         .unwrap();
-        let g = |z: f64| (z.powf(lambda) - 1.0) / lambda;
+        let g = |z: f64| (math::powf(z, lambda) - 1.0) / lambda;
         let diff = g(obs) - g(pred);
         // Variance scales with g(pred), NOT pred — the point of the test.
         let variance = (sigma_prop * g(pred)).powi(2);
         let expected = 0.5
-            * ((2.0 * std::f64::consts::PI * variance).ln() + diff * diff / variance)
-            - (lambda - 1.0) * obs.ln();
+            * (math::ln(2.0 * std::f64::consts::PI * variance) + diff * diff / variance)
+            - (lambda - 1.0) * math::ln(obs);
         assert!(
             (nll - expected).abs() < 1e-9,
             "nll={nll}, expected={expected}"
@@ -30978,7 +30980,7 @@ got {a1}"
         .unwrap();
         let variance = (sigma_prop * pred).powi(2) / n;
         let r = obs - pred;
-        let expected = 0.5 * ((2.0 * std::f64::consts::PI * variance).ln() + r * r / variance);
+        let expected = 0.5 * (math::ln(2.0 * std::f64::consts::PI * variance) + r * r / variance);
         assert!(
             (nll - expected).abs() < 1e-9,
             "nll={nll}, expected={expected}"
@@ -31312,7 +31314,7 @@ got {a1}"
         );
         // Round trip: rewriting the residual block moves only the intended endpoint.
         let mut coordinates = plan.residual_log_coordinates();
-        *coordinates.last_mut().unwrap() = 0.5_f64.ln();
+        *coordinates.last_mut().unwrap() = math::ln(0.5_f64);
         let moved = plan.with_residual_log_coordinates(&coordinates).unwrap();
         // Log/exp round trips to within rounding, so compare values rather than bit patterns.
         let values = |p: &ExecutableModelPlan| {
@@ -31794,7 +31796,7 @@ got {a1}"
         let coordinates = plan.residual_log_coordinates();
         assert_eq!(coordinates.len(), 2);
         let updated = plan
-            .with_residual_log_coordinates(&[0.2_f64.ln(), 0.3_f64.ln()])
+            .with_residual_log_coordinates(&[math::ln(0.2_f64), math::ln(0.3_f64)])
             .unwrap();
         assert_eq!(
             updated.residual_parameter_values(),
@@ -32333,9 +32335,9 @@ got {a1}"
         let plan = model_with_shash_on_eta_v(epsilon, delta).compile().unwrap();
         let eta = vec![0.0; plan.eta_ids.len()]; // z=0 for every random effect.
         let values = plan.individual_values(&eta).unwrap();
-        let expected_transformed_eta = (epsilon / delta).sinh();
+        let expected_transformed_eta = math::sinh(epsilon / delta);
         assert!(
-            (values.volume.value / v_pop - expected_transformed_eta.exp()).abs() < 1e-10,
+            (values.volume.value / v_pop - math::exp(expected_transformed_eta)).abs() < 1e-10,
             "V_i/V = {}, expected exp({expected_transformed_eta})",
             values.volume.value / v_pop
         );
@@ -32541,7 +32543,7 @@ got {a1}"
                 let transformed =
                     evaluate_random_effect_transform_value(&transform, &fixed, kappa).unwrap();
                 let values = plan.individual_values_with_kappa(&eta, &[kappa]).unwrap();
-                let expected = 4.0 * (eta[0] + transformed).exp();
+                let expected = 4.0 * math::exp(eta[0] + transformed);
                 assert!(
                     (values.clearance.value - expected).abs() <= 1e-12 * expected,
                     "{transform:?} kappa={kappa}: {} vs {expected}",
@@ -32636,7 +32638,7 @@ got {a1}"
         let epsilon = 0.3_f64;
         let delta = 1.2_f64;
         assert!(
-            (epsilon / delta).sinh().abs() > 1e-6,
+            math::sinh(epsilon / delta).abs() > 1e-6,
             "test is only meaningful if sinh(epsilon/delta) is nonzero"
         );
         let plan = model_with_shash_on_an_iov_lumped_group_eta(epsilon, delta)
@@ -32666,7 +32668,7 @@ got {a1}"
         // CL_i = CL * exp(OCC1_masked_to_zero + OCC2 + OCC3_zero) = CL * exp(0.1) exactly — no
         // leaked sinh(epsilon/delta) contribution from the masked OCC1.
         assert!(
-            (values.clearance.value / cl_pop - 0.1_f64.exp()).abs() < 1e-10,
+            (values.clearance.value / cl_pop - math::exp(0.1_f64)).abs() < 1e-10,
             "CL_i/CL = {}, expected exp(0.1) with the masked SHASH-transformed OCC1 contributing \
 exactly zero",
             values.clearance.value / cl_pop
@@ -32772,9 +32774,9 @@ exactly zero",
             },
             vec![real_param("LAMBDA", lambda)],
         );
-        let expected = ((lambda * z).exp() - 1.0) / lambda;
+        let expected = (math::exp(lambda * z) - 1.0) / lambda;
         assert!(
-            (transformed_v_ratio(&model, z).ln() - expected).abs() < 1e-10,
+            (math::ln(transformed_v_ratio(&model, z)) - expected).abs() < 1e-10,
             "away from lambda=0, the direct formula and the stable composition must agree tightly"
         );
     }
@@ -32793,7 +32795,7 @@ exactly zero",
         // catastrophic cancellation in a naive (exp(lambda*z)-1)/lambda would instead lose most
         // or all precision here, not merely drift by ~1e-3.
         assert!(
-            (transformed_v_ratio(&model, z).ln() - z).abs() < 5e-3,
+            (math::ln(transformed_v_ratio(&model, z)) - z).abs() < 5e-3,
             "small-lambda Box-Cox should be close to the identity, not corrupted by cancellation"
         );
     }
@@ -32824,12 +32826,12 @@ exactly zero",
                 },
                 vec![real_param("LAMBDA", lambda - h)],
             );
-            let central = (transformed_v_ratio(&plus, z).ln()
-                - transformed_v_ratio(&minus, z).ln())
+            let central = (math::ln(transformed_v_ratio(&plus, z))
+                - math::ln(transformed_v_ratio(&minus, z)))
                 / (2.0 * h);
             // Exact d/dlambda[(exp(lambda*z)-1)/lambda] at fixed z, closed form via quotient rule.
-            let exact =
-                (z * (lambda * z).exp() * lambda - ((lambda * z).exp() - 1.0)) / lambda.powi(2);
+            let exact = (z * math::exp(lambda * z) * lambda - (math::exp(lambda * z) - 1.0))
+                / lambda.powi(2);
             assert!(
                 (central - exact).abs() < 1e-4,
                 "lambda={lambda}: finite-difference {central} vs exact {exact}"
@@ -32984,7 +32986,7 @@ exactly zero",
                 + (3.0 * z.powi(6) + 19.0 * z.powi(4) + 17.0 * z.powi(2) - 15.0)
                     / (384.0 * df.powi(3)));
         assert!(
-            (transformed_v_ratio(&model, z).ln() - expected).abs() < 1e-10,
+            (math::ln(transformed_v_ratio(&model, z)) - expected).abs() < 1e-10,
             "heavy_tail_t_dist must match Pharmpy's Cornish-Fisher polynomial exactly"
         );
     }
@@ -33004,9 +33006,9 @@ exactly zero",
                 positive_param("S", s),
             ],
         );
-        let expected = s * ((g * z).exp() - 1.0) / g * (h * z * z / 2.0).exp();
+        let expected = s * (math::exp(g * z) - 1.0) / g * math::exp(h * z * z / 2.0);
         assert!(
-            (transformed_v_ratio(&model, z).ln() - expected).abs() < 1e-10,
+            (math::ln(transformed_v_ratio(&model, z)) - expected).abs() < 1e-10,
             "tukey_gh must match s*((exp(g*z)-1)/g)*exp(h*z^2/2) exactly"
         );
     }
@@ -33022,9 +33024,9 @@ exactly zero",
             },
             vec![real_param("G", g), positive_param("H", h)],
         );
-        let expected = ((g * z).exp() - 1.0) / g * (h * z * z / 2.0).exp();
+        let expected = (math::exp(g * z) - 1.0) / g * math::exp(h * z * z / 2.0);
         assert!(
-            (transformed_v_ratio(&model, z).ln() - expected).abs() < 1e-10,
+            (math::ln(transformed_v_ratio(&model, z)) - expected).abs() < 1e-10,
             "omitted s must behave exactly as s=1, not appear as a literal multiply-by-1 node"
         );
     }
@@ -33075,7 +33077,7 @@ exactly zero",
             let fixed: BTreeMap<SemanticId, f64> =
                 params.iter().map(|p| (p.id.clone(), p.value)).collect();
             let model = model_with_transform_on_eta_v(transform.clone(), params);
-            let from_graph = transformed_v_ratio(&model, z).ln();
+            let from_graph = math::ln(transformed_v_ratio(&model, z));
             let from_direct =
                 evaluate_random_effect_transform_value(&transform, &fixed, z).unwrap();
             assert!(
@@ -33137,7 +33139,7 @@ exactly zero",
             .is_err());
         for &val in &[-0.99, -0.5, 0.0, 0.36, 3.0, 1e3] {
             let c = greater_than.to_coordinate(val).unwrap();
-            assert!(((c.exp() - 1.0) - val).abs() < 1e-12 * val.abs().max(1.0));
+            assert!(((math::exp(c) - 1.0) - val).abs() < 1e-12 * val.abs().max(1.0));
             let recovered = greater_than.from_coordinate(c).unwrap();
             assert!(
                 (recovered - val).abs() < 1e-12 * val.abs().max(1.0),
@@ -33289,7 +33291,7 @@ exactly zero",
             .expect("model with greater_than parameter should compile");
         let coords = plan.fixed_coordinates();
         assert_eq!(coords.len(), 4);
-        assert!((coords[3] - 0.6_f64.ln()).abs() < 1e-12);
+        assert!((coords[3] - math::ln(0.6_f64)).abs() < 1e-12);
         let labels = plan.fixed_coordinate_labels();
         assert_eq!(labels[3], "log_shifted_SHIFT");
         let perturbed = plan.with_fixed_coordinates(&coords).unwrap();
@@ -34149,9 +34151,9 @@ but the order-{} entry is {}",
         };
         let (p, a) = (0.4, -0.7);
         let dual = eval_likelihood_dual(&expression, p, a, None);
-        let total = p.exp() + a.exp() + 0.3_f64.exp();
-        assert!((dual.value - total.ln()).abs() < 1e-14);
-        let (wp, wa) = (p.exp() / total, a.exp() / total);
+        let total = math::exp(p) + math::exp(a) + math::exp(0.3_f64);
+        assert!((dual.value - math::ln(total)).abs() < 1e-14);
+        let (wp, wa) = (math::exp(p) / total, math::exp(a) / total);
         assert!((dual.d1[0] - wp).abs() < 1e-14);
         assert!((dual.d1[1] - wa).abs() < 1e-14);
         // The Hessian of logsumexp is diag(w) - w w^T.
@@ -34159,7 +34161,7 @@ but the order-{} entry is {}",
         assert!((dual.d2[0][1] + wp * wa).abs() < 1e-14);
         // A naive `ln(sum(exp(x)))` overflows here; the shifted form does not.
         let large = eval_likelihood_dual(&expression, 1000.0, 1001.0, None);
-        assert!((large.value - (1001.0 + (-1.0_f64).exp().ln_1p())).abs() < 1e-12);
+        assert!((large.value - (1001.0 + math::ln_1p(math::exp(-1.0_f64)))).abs() < 1e-12);
         assert!((large.d1[0] + large.d1[1] - 1.0).abs() < 1e-12);
         // The plain-f64 evaluator agrees with the dual evaluator.
         let plain = evaluate_likelihood_expression(
@@ -36288,8 +36290,8 @@ but the order-{} entry is {}",
             BoundedVariabilityForm::InverseLogit,
         );
         for eta in [-8.0, -1.0, 0.0, 0.7, 8.0] {
-            let z = ((v - l) / (u - v)).ln() + eta;
-            let expected = l + (u - l) / (1.0 + (-z).exp());
+            let z = math::ln((v - l) / (u - v)) + eta;
+            let expected = l + (u - l) / (1.0 + math::exp(-z));
             let got = bv_volume(&model, eta);
             assert!(
                 (got - expected).abs() < 1e-10,
@@ -36298,7 +36300,7 @@ but the order-{} entry is {}",
             assert!(got > l && got < u, "eta {eta}: {got} left ({l}, {u})");
         }
         // The multiplicative-on-bounded form this replaces breaches the bound.
-        assert!(v * 2.0_f64.exp() > u);
+        assert!(v * math::exp(2.0_f64) > u);
     }
 
     #[test]
@@ -36352,12 +36354,12 @@ but the order-{} entry is {}",
         );
         for eta in [-1.5, -0.4, 0.6] {
             let g = bv_volume(&greater, eta);
-            assert!((g - (5.0 + 15.0 * eta.exp())).abs() < 1e-10);
+            assert!((g - (5.0 + 15.0 * math::exp(eta))).abs() < 1e-10);
             assert!(g > 5.0);
         }
         for eta in [-3.0, -1.0] {
             let l = bv_volume(&less, eta);
-            assert!((l - (100.0 - 80.0 * eta.exp())).abs() < 1e-10);
+            assert!((l - (100.0 - 80.0 * math::exp(eta))).abs() < 1e-10);
             assert!(l < 100.0);
         }
     }
@@ -36390,8 +36392,8 @@ but the order-{} entry is {}",
             .expect("evaluates")
             .volume
             .value;
-        let z = (10.0_f64 / 20.0).ln() + 0.3 - 0.8;
-        assert!((got - (10.0 + 30.0 / (1.0 + (-z).exp()))).abs() < 1e-10);
+        let z = math::ln(10.0_f64 / 20.0) + 0.3 - 0.8;
+        assert!((got - (10.0 + 30.0 / (1.0 + math::exp(-z)))).abs() < 1e-10);
     }
 
     #[test]
@@ -36487,7 +36489,7 @@ but the order-{} entry is {}",
             .expect("compiles");
         assert_eq!(plan.model.bounded_variability.len(), 3);
         let (l, u, ka) = (0.01_f64, 10.0_f64, 1.2_f64);
-        let center = ((ka - l) / (u - ka)).ln();
+        let center = math::ln((ka - l) / (u - ka));
         for (eta, kappa) in [
             (0.0, 0.0),
             (0.4, -0.9),
@@ -36501,7 +36503,7 @@ but the order-{} entry is {}",
                 .absorption_rate
                 .expect("oral model has an absorption rate")
                 .value;
-            let expected = l + (u - l) / (1.0 + (-(center + eta + kappa)).exp());
+            let expected = l + (u - l) / (1.0 + math::exp(-(center + eta + kappa)));
             assert!(
                 (got - expected).abs() < 1e-9,
                 "({eta}, {kappa}): {got} vs {expected}"
@@ -36611,52 +36613,57 @@ but the order-{} entry is {}",
         let pi2 = std::f64::consts::PI.powi(2);
         let y = 0.3_f64;
         let sqrt_pi = std::f64::consts::PI.sqrt();
-        let phi = (-0.5 * y * y).exp() / (2.0 * std::f64::consts::PI).sqrt();
+        let phi = math::exp(-0.5 * y * y) / (2.0 * std::f64::consts::PI).sqrt();
         let big_phi: f64 = 0.617_911_422_188_952_6;
-        let sigmoid = 1.0 / (1.0 + (-y).exp());
+        let sigmoid = 1.0 / (1.0 + math::exp(-y));
         // (operator, evaluation point, value, derivative in the state)
         let table: Vec<(&str, f64, f64, f64)> = vec![
-            ("exp", y, y.exp(), y.exp()),
-            ("log", y, y.ln(), 1.0 / y),
-            ("sin", y, y.sin(), y.cos()),
-            ("cos", y, y.cos(), -y.sin()),
-            ("tan", y, y.tan(), 1.0 / y.cos().powi(2)),
-            ("asin", y, y.asin(), 1.0 / (1.0 - y * y).sqrt()),
-            ("acos", y, y.acos(), -1.0 / (1.0 - y * y).sqrt()),
-            ("atan", y, y.atan(), 1.0 / (1.0 + y * y)),
-            ("sinh", y, y.sinh(), y.cosh()),
-            ("cosh", y, y.cosh(), y.sinh()),
-            ("tanh", y, y.tanh(), 1.0 - y.tanh().powi(2)),
-            ("asinh", y, y.asinh(), 1.0 / (y * y + 1.0).sqrt()),
+            ("exp", y, math::exp(y), math::exp(y)),
+            ("log", y, math::ln(y), 1.0 / y),
+            ("sin", y, math::sin(y), math::cos(y)),
+            ("cos", y, math::cos(y), -math::sin(y)),
+            ("tan", y, math::tan(y), 1.0 / math::cos(y).powi(2)),
+            ("asin", y, math::asin(y), 1.0 / (1.0 - y * y).sqrt()),
+            ("acos", y, math::acos(y), -1.0 / (1.0 - y * y).sqrt()),
+            ("atan", y, math::atan(y), 1.0 / (1.0 + y * y)),
+            ("sinh", y, math::sinh(y), math::cosh(y)),
+            ("cosh", y, math::cosh(y), math::sinh(y)),
+            ("tanh", y, math::tanh(y), 1.0 - math::tanh(y).powi(2)),
+            ("asinh", y, math::asinh(y), 1.0 / (y * y + 1.0).sqrt()),
             (
                 "acosh",
                 1.5,
-                1.5_f64.acosh(),
+                math::acosh(1.5_f64),
                 1.0 / (1.5_f64 * 1.5 - 1.0).sqrt(),
             ),
-            ("atanh", y, y.atanh(), 1.0 / (1.0 - y * y)),
-            ("logit", y, (y / (1.0 - y)).ln(), 1.0 / (y * (1.0 - y))),
+            ("atanh", y, math::atanh(y), 1.0 / (1.0 - y * y)),
+            ("logit", y, math::ln(y / (1.0 - y)), 1.0 / (y * (1.0 - y))),
             ("expit", y, sigmoid, sigmoid * (1.0 - sigmoid)),
             // ln Gamma(1/2) = ln(pi)/2, psi(1/2) = -gamma - 2 ln 2, psi'(1/2) = pi^2 / 2.
             (
                 "lgamma",
                 0.5,
-                0.5 * std::f64::consts::PI.ln(),
-                -EULER_GAMMA - 2.0 * 2.0_f64.ln(),
+                0.5 * math::ln(std::f64::consts::PI),
+                -EULER_GAMMA - 2.0 * math::ln(2.0_f64),
             ),
-            ("digamma", 0.5, -EULER_GAMMA - 2.0 * 2.0_f64.ln(), pi2 / 2.0),
+            (
+                "digamma",
+                0.5,
+                -EULER_GAMMA - 2.0 * math::ln(2.0_f64),
+                pi2 / 2.0,
+            ),
             // psi'(1) = pi^2 / 6, psi''(1) = -2 zeta(3).
             ("trigamma", 1.0, pi2 / 6.0, -2.0 * 1.202_056_903_159_594_3),
-            ("log1p", y, y.ln_1p(), 1.0 / (1.0 + y)),
-            ("expm1", y, y.exp_m1(), y.exp()),
+            ("log1p", y, math::ln_1p(y), 1.0 / (1.0 + y)),
+            ("expm1", y, math::exp_m1(y), math::exp(y)),
             (
                 "erf",
                 y,
                 0.328_626_759_459_127_4,
-                2.0 / sqrt_pi * (-y * y).exp(),
+                2.0 / sqrt_pi * math::exp(-y * y),
             ),
-            ("log_ndtr", y, big_phi.ln(), phi / big_phi),
-            ("softplus", y, (1.0 + y.exp()).ln(), sigmoid),
+            ("log_ndtr", y, math::ln(big_phi), phi / big_phi),
+            ("softplus", y, math::ln(1.0 + math::exp(y)), sigmoid),
             ("sqrt", y, y.sqrt(), 0.5 / y.sqrt()),
             ("abs", -y, y, -1.0),
             ("negate", y, -y, -1.0),
@@ -36694,14 +36701,14 @@ but the order-{} entry is {}",
             (
                 "pow(y, 2.5)",
                 binary("pow", "base", "exponent", state(), constant(2.5)),
-                y.powf(2.5),
-                2.5 * y.powf(1.5),
+                math::powf(y, 2.5),
+                2.5 * math::powf(y, 1.5),
             ),
             (
                 "pow(2, y)",
                 binary("pow", "base", "exponent", constant(2.0), state()),
-                2.0_f64.powf(y),
-                2.0_f64.powf(y) * 2.0_f64.ln(),
+                math::powf(2.0_f64, y),
+                math::powf(2.0_f64, y) * math::ln(2.0_f64),
             ),
             (
                 "min(y, 0.5)",
@@ -36750,14 +36757,14 @@ but the order-{} entry is {}",
                     constant(box_cox_lambda),
                     state(),
                 ),
-                (box_cox_lambda * y).exp_m1() / box_cox_lambda,
-                (box_cox_lambda * y).exp(),
+                math::exp_m1(box_cox_lambda * y) / box_cox_lambda,
+                math::exp(box_cox_lambda * y),
             ),
             (
                 "box_cox(1e-9, y)",
                 binary("box_cox", "lambda", "arg", constant(1e-9), state()),
-                (1e-9_f64 * y).exp_m1() / 1e-9,
-                (1e-9_f64 * y).exp(),
+                math::exp_m1(1e-9_f64 * y) / 1e-9,
+                math::exp(1e-9_f64 * y),
             ),
         ];
         for (name, expression, value, slope) in table {
@@ -37350,15 +37357,15 @@ but the order-{} entry is {}",
     fn the_incomplete_gamma_and_beta_functions_and_their_logs_have_closed_form_values_and_slopes() {
         // Shape 2: P(2, x) = 1 - e^-x (1 + x), Q = e^-x (1 + x), dP/dx = x e^-x = -dQ/dx.
         let x = 1.7_f64;
-        let q = (-x).exp() * (1.0 + x);
+        let q = math::exp(-x) * (1.0 + x);
         let p = 1.0 - q;
-        let density = x * (-x).exp();
+        let density = x * math::exp(-x);
         // I_x(2, 1) = x^2, so d/dx = 2x and ln I = 2 ln x with slope 2 / x.
         let u = 0.6_f64;
         // Phi(0.3) and phi(0.3).
         let z = 0.3_f64;
         let big_phi = 0.617_911_422_188_952_6_f64;
-        let little_phi = (-0.5 * z * z).exp() / (2.0 * std::f64::consts::PI).sqrt();
+        let little_phi = math::exp(-0.5 * z * z) / (2.0 * std::f64::consts::PI).sqrt();
         // B(a, 2) = 1 / (a (a + 1)).
         let a = 1.5_f64;
         let table: Vec<(&str, serde_json::Value, f64, f64, f64)> = vec![
@@ -37380,14 +37387,14 @@ but the order-{} entry is {}",
                 "ln_lgamma_p",
                 serde_json::json!({"op": "ln_lgamma_p", "a": num(2.0), "x": pred()}),
                 x,
-                p.ln(),
+                math::ln(p),
                 density / p,
             ),
             (
                 "ln_lgamma_q",
                 serde_json::json!({"op": "ln_lgamma_q", "a": num(2.0), "x": pred()}),
                 x,
-                q.ln(),
+                math::ln(q),
                 -x / (1.0 + x),
             ),
             (
@@ -37401,29 +37408,29 @@ but the order-{} entry is {}",
                 "ln_lgamma_ix",
                 serde_json::json!({"op": "ln_lgamma_ix", "x": pred(), "a": num(2.0), "b": num(1.0)}),
                 u,
-                2.0 * u.ln(),
+                2.0 * math::ln(u),
                 2.0 / u,
             ),
             (
                 "ln_skew_normal_cdf",
                 serde_json::json!({"op": "ln_skew_normal_cdf", "z": pred(), "alpha": num(0.0)}),
                 z,
-                big_phi.ln(),
+                math::ln(big_phi),
                 little_phi / big_phi,
             ),
             (
                 "lbeta",
                 serde_json::json!({"op": "lbeta", "left": pred(), "right": num(2.0)}),
                 a,
-                -(a * (a + 1.0)).ln(),
+                -math::ln(a * (a + 1.0)),
                 -(1.0 / a + 1.0 / (a + 1.0)),
             ),
             (
                 "logsumexp",
                 serde_json::json!({"op": "logsumexp", "args": [pred(), num(0.2), num(0.5)]}),
                 z,
-                (z.exp() + 0.2_f64.exp() + 0.5_f64.exp()).ln(),
-                z.exp() / (z.exp() + 0.2_f64.exp() + 0.5_f64.exp()),
+                math::ln(math::exp(z) + math::exp(0.2_f64) + math::exp(0.5_f64)),
+                math::exp(z) / (math::exp(z) + math::exp(0.2_f64) + math::exp(0.5_f64)),
             ),
         ];
         for (name, document, at, value, slope) in table {

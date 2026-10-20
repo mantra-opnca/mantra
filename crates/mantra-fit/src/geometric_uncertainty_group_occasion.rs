@@ -29,6 +29,7 @@
 //! (`mantra_information::group_occasion_fixed_information_at_conditional_modes`).
 
 #![allow(clippy::needless_range_loop)]
+use mantra_types::math;
 
 use mantra_data::SegmentedPopulation;
 use mantra_information::{
@@ -813,7 +814,7 @@ impl<'a> GroupOccasionMetricField<'a> {
             coordinates: coordinates.to_vec(),
             natural_values,
             natural_jacobian: jacobian,
-            log_abs_natural_jacobian_determinant: determinant.abs().ln(),
+            log_abs_natural_jacobian_determinant: math::ln(determinant.abs()),
         })
     }
 }

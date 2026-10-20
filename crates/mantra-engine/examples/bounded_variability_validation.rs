@@ -3,6 +3,7 @@
 //!
 //! Generates `validation/bounded_variability/reports/bounded_variability_report.json`.
 
+use mantra_types::math;
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
@@ -22,9 +23,9 @@ fn maximum_local_convergence_order(norms: &[f64]) -> Option<f64> {
         .filter_map(|window| {
             let (a, b, c) = (window[0], window[1], window[2]);
             if c > 0.0 && c < b && b < a {
-                let denominator = (b / a).ln();
+                let denominator = math::ln(b / a);
                 if denominator.abs() > 1e-12 {
-                    Some((c / b).ln() / denominator)
+                    Some(math::ln(c / b) / denominator)
                 } else {
                     None
                 }
@@ -189,7 +190,7 @@ fn main() {
                     .wrapping_mul(6364136223846793005)
                     .wrapping_add(1442695040888963407);
                 let u2 = ((state >> 11) as f64 / (1u64 << 53) as f64).clamp(1e-12, 1.0 - 1e-12);
-                (-2.0 * u1.ln()).sqrt() * (2.0 * std::f64::consts::PI * u2).cos()
+                (-2.0 * math::ln(u1)).sqrt() * math::cos(2.0 * std::f64::consts::PI * u2)
             };
 
             for _ in 0..n_draws {
@@ -236,7 +237,7 @@ fn main() {
             .wrapping_mul(6364136223846793005)
             .wrapping_add(1442695040888963407);
         let u2 = ((lcg >> 11) as f64 / (1u64 << 53) as f64).clamp(1e-12, 1.0 - 1e-12);
-        (-2.0 * u1.ln()).sqrt() * (2.0 * std::f64::consts::PI * u2).cos()
+        (-2.0 * math::ln(u1)).sqrt() * math::cos(2.0 * std::f64::consts::PI * u2)
     };
 
     // Cohort A: Gaussian
@@ -250,7 +251,7 @@ fn main() {
     let mut cohort_b_etas = Vec::with_capacity(n_cohort);
     for _ in 0..n_cohort {
         let z = next_norm();
-        let s = ((z.asinh() + 0.50) / 1.0).sinh();
+        let s = math::sinh((math::asinh(z) + 0.50) / 1.0);
         cohort_b_etas.push(0.35 * s);
     }
 
@@ -258,7 +259,7 @@ fn main() {
     let mut cohort_c_etas = Vec::with_capacity(n_cohort);
     for _ in 0..n_cohort {
         let z = next_norm();
-        let s = (z.asinh() / 0.65).sinh();
+        let s = math::sinh(math::asinh(z) / 0.65);
         cohort_c_etas.push(0.35 * s);
     }
 
@@ -434,8 +435,8 @@ fn main() {
                 .wrapping_add(1442695040888963407);
             let u2 =
                 ((coverage_state >> 11) as f64 / (1u64 << 53) as f64).clamp(1e-12, 1.0 - 1e-12);
-            let z = (-2.0 * u1.ln()).sqrt() * (2.0 * std::f64::consts::PI * u2).cos();
-            sample.push(0.35 * ((z.asinh() + true_epsilon) / true_delta).sinh());
+            let z = (-2.0 * math::ln(u1)).sqrt() * math::cos(2.0 * std::f64::consts::PI * u2);
+            sample.push(0.35 * math::sinh((math::asinh(z) + true_epsilon) / true_delta));
         }
         match evaluate_shash_diagnostics(&format!("COVERAGE_{replicate}"), &sample) {
             Ok(diagnostic) if !diagnostic.score_rejects_gaussian => score_screened += 1,

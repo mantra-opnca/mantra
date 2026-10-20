@@ -15,6 +15,7 @@
 //! The scored records are exactly the records the likelihood scores: missing and excluded records take
 //! no step. A censored record contributes its censored mass to the filter and has no pseudo-residual.
 
+use mantra_types::math;
 use std::collections::BTreeMap;
 
 use mantra_data::{SegmentedPopulation, SubjectEvents};
@@ -106,7 +107,7 @@ fn log_sum_exp(values: &[f64]) -> f64 {
     if max == f64::NEG_INFINITY {
         return f64::NEG_INFINITY;
     }
-    max + values.iter().map(|v| (v - max).exp()).sum::<f64>().ln()
+    max + math::ln(values.iter().map(|v| math::exp(v - max)).sum::<f64>())
 }
 
 fn transition_log_probabilities(
@@ -116,7 +117,7 @@ fn transition_log_probabilities(
     Ok(
         crate::hidden_markov::transition_probabilities_at(chain, dt)?
             .into_iter()
-            .map(|row| row.into_iter().map(f64::ln).collect())
+            .map(|row| row.into_iter().map(math::ln).collect())
             .collect(),
     )
 }
@@ -167,7 +168,7 @@ fn probit(p: f64) -> f64 {
     ];
     let p = p.clamp(1e-14, 1.0 - 1e-14);
     if p < 0.02425 {
-        let q = (-2.0 * p.ln()).sqrt();
+        let q = (-2.0 * math::ln(p)).sqrt();
         (((((C[0] * q + C[1]) * q + C[2]) * q + C[3]) * q + C[4]) * q + C[5])
             / ((((D[0] * q + D[1]) * q + D[2]) * q + D[3]) * q + 1.0)
     } else if p <= 1.0 - 0.02425 {
@@ -259,7 +260,7 @@ impl Emissions<'_> {
                 None,
                 CensoringLimits::new(Some(lloq), None),
             )?;
-            return Ok((-nll).exp());
+            return Ok(math::exp(-nll));
         }
         if y.fract() != 0.0 || y < 0.0 {
             return Err(MantraError::Unsupported(
@@ -269,7 +270,7 @@ impl Emissions<'_> {
         let mut total = 0.0;
         for k in 0..=(y as i64) {
             if let Ok(nll) = self.nll(state, prediction, Some(k as f64), CensoringLimits::NONE) {
-                total += (-nll).exp();
+                total += math::exp(-nll);
             }
         }
         Ok(total.min(1.0))
@@ -359,11 +360,11 @@ fn decode_endpoint(
                 .collect()
         };
         let norm_prior = log_sum_exp(&prior);
-        predicted[i] = prior.iter().map(|v| (v - norm_prior).exp()).collect();
+        predicted[i] = prior.iter().map(|v| math::exp(v - norm_prior)).collect();
         let joint: Vec<f64> = (0..k).map(|s| prior[s] + log_emission[i][s]).collect();
         let step = log_sum_exp(&joint);
         log_likelihood += step;
-        filtered[i] = joint.iter().map(|v| (v - step).exp()).collect();
+        filtered[i] = joint.iter().map(|v| math::exp(v - step)).collect();
         log_alpha[i] = joint.clone();
         previous = joint.iter().map(|v| v - step).collect();
     }
@@ -383,7 +384,7 @@ fn decode_endpoint(
     for i in 0..t {
         let joint: Vec<f64> = (0..k).map(|s| log_alpha[i][s] + log_beta[i][s]).collect();
         let norm = log_sum_exp(&joint);
-        smoothed[i] = joint.iter().map(|v| (v - norm).exp()).collect();
+        smoothed[i] = joint.iter().map(|v| math::exp(v - norm)).collect();
     }
     // Viterbi.
     let mut delta = vec![vec![f64::NEG_INFINITY; k]; t];
@@ -586,7 +587,7 @@ fn erf(x: f64) -> f64 {
         for k in (1..60).rev() {
             f = k as f64 / 2.0 / (ax + f);
         }
-        1.0 - (-ax * ax).exp() / (std::f64::consts::PI.sqrt() * (ax + f))
+        1.0 - math::exp(-ax * ax) / (std::f64::consts::PI.sqrt() * (ax + f))
     };
     if x < 0.0 {
         -value

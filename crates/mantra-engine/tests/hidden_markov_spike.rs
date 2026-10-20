@@ -9,6 +9,7 @@
 
 #![allow(clippy::needless_range_loop)]
 
+use mantra_types::math;
 use std::collections::BTreeMap;
 
 use mantra_data::{compile_event_document, load_event_document, SubjectEvents};
@@ -82,13 +83,13 @@ impl Chain {
     }
 
     fn log_initial(&self) -> Vec<f64> {
-        self.initial.iter().map(|p| p.ln()).collect()
+        self.initial.iter().map(|p| math::ln(*p)).collect()
     }
 
     fn log_transition(&self) -> Vec<Vec<f64>> {
         self.transition
             .iter()
-            .map(|row| row.iter().map(|p| p.ln()).collect())
+            .map(|row| row.iter().map(|p| math::ln(*p)).collect())
             .collect()
     }
 }
@@ -125,16 +126,14 @@ fn oracle_nll(chain: &Chain, predictions: &[f64], counts: &[f64]) -> f64 {
             p *= chain.transition[path[i - 1]][path[i]];
         }
         for i in 0..t {
-            let lambda = predictions[i] * chain.delta[path[i]].exp();
-            p *= reference_log_density(F::Poisson, counts[i], &[lambda])
-                .unwrap()
-                .exp();
+            let lambda = predictions[i] * math::exp(chain.delta[path[i]]);
+            p *= math::exp(reference_log_density(F::Poisson, counts[i], &[lambda]).unwrap());
         }
         total += p;
         let mut digit = t;
         loop {
             if digit == 0 {
-                return -total.ln();
+                return -math::ln(total);
             }
             digit -= 1;
             path[digit] += 1;
@@ -240,7 +239,7 @@ fn forward_second_order(
                         &custom.observed_nll,
                         &no_definitions,
                         &no_parameters,
-                        &dual.scale(delta.exp()),
+                        &dual.scale(math::exp(*delta)),
                         prediction.observation,
                         prediction.censoring(),
                         None,
@@ -395,7 +394,7 @@ fn generic_nll<D: DualNumber>(x: &[D], counts: &[f64]) -> Result<D> {
         vec![ln(&one.subtract(&p01))?, ln(&p01)?],
         vec![ln(&p10)?, ln(&one.subtract(&p10))?],
     ];
-    let log_initial = vec![D::constant(0.5f64.ln(), dimension); 2];
+    let log_initial = vec![D::constant(math::ln(0.5f64), dimension); 2];
     let emission: Vec<Vec<D>> = counts
         .iter()
         .map(|&y| {
@@ -409,7 +408,7 @@ fn generic_nll<D: DualNumber>(x: &[D], counts: &[f64]) -> Result<D> {
 }
 
 fn ln_factorial(y: f64) -> f64 {
-    (1..=y as u64).map(|i| (i as f64).ln()).sum()
+    (1..=y as u64).map(|i| math::ln(i as f64)).sum()
 }
 
 fn seeded(point: &[f64]) -> Vec<HigherOrderDual> {
@@ -534,7 +533,7 @@ fn prediction_gradient(chain: &Chain, predictions: &[f64], counts: &[f64]) -> Ve
                         &custom.observed_nll,
                         &no_definitions,
                         &no_parameters,
-                        &pred.scale(delta.exp()),
+                        &pred.scale(math::exp(*delta)),
                         Some(counts[i]),
                         Default::default(),
                         None,
@@ -560,13 +559,14 @@ fn prediction_gradient(chain: &Chain, predictions: &[f64], counts: &[f64]) -> Ve
 fn posteriors(chain: &Chain, predictions: &[f64], counts: &[f64]) -> Vec<Vec<f64>> {
     let (t, k) = (predictions.len(), chain.states());
     let emit = |i: usize, s: usize| {
-        reference_log_density(
-            F::Poisson,
-            counts[i],
-            &[predictions[i] * chain.delta[s].exp()],
+        math::exp(
+            reference_log_density(
+                F::Poisson,
+                counts[i],
+                &[predictions[i] * math::exp(chain.delta[s])],
+            )
+            .unwrap(),
         )
-        .unwrap()
-        .exp()
     };
     let mut alpha = vec![vec![0.0; k]; t];
     let mut beta = vec![vec![1.0; k]; t];
@@ -624,7 +624,7 @@ fn the_subject_level_prediction_gradient_seeds_the_adjoint_and_equals_the_poster
         let gamma = posteriors(&chain, &predictions, &counts);
         for i in 0..predictions.len() {
             let expected: f64 = (0..chain.states())
-                .map(|k| gamma[i][k] * (chain.delta[k].exp() - counts[i] / predictions[i]))
+                .map(|k| gamma[i][k] * (math::exp(chain.delta[k]) - counts[i] / predictions[i]))
                 .sum();
             assert!(
                 (expected - g[i]).abs() < 1e-11 * (1.0 + g[i].abs()),
@@ -653,7 +653,7 @@ impl SplitMix {
     fn poisson(&mut self, lambda: f64) -> f64 {
         let u = self.uniform();
         let mut k = 0.0;
-        let mut pmf = (-lambda).exp();
+        let mut pmf = math::exp(-lambda);
         let mut cdf = pmf;
         while u > cdf && k < 200.0 {
             k += 1.0;
@@ -679,10 +679,10 @@ impl SplitMix {
 /// Draws a latent path then emissions; `transition_rows_are_columns` deliberately walks the chain by
 /// the wrong axis, as the negative control.
 fn simulate(point: &[f64], t: usize, rng: &mut SplitMix, wrong_axis: bool) -> Vec<f64> {
-    let expit = |v: f64| 1.0 / (1.0 + (-v).exp());
+    let expit = |v: f64| 1.0 / (1.0 + math::exp(-v));
     let (p01, p10) = (expit(point[2]), expit(point[3]));
     let transition = [[1.0 - p01, p01], [p10, 1.0 - p10]];
-    let rates = [point[0].exp(), point[1].exp()];
+    let rates = [math::exp(point[0]), math::exp(point[1])];
     let mut state = rng.pick(&[0.5, 0.5]);
     let mut counts = Vec::with_capacity(t);
     for i in 0..t {
@@ -850,7 +850,7 @@ fn skipping_a_record_and_scoring_it_with_unit_emission_are_different_models() {
             vec![one.subtract(&p01).log().unwrap(), p01.log().unwrap()],
             vec![p10.log().unwrap(), one.subtract(&p10).log().unwrap()],
         ];
-        let log_initial = vec![HigherOrderDual::constant(0.5f64.ln(), dimension); 2];
+        let log_initial = vec![HigherOrderDual::constant(math::ln(0.5f64), dimension); 2];
         forward_nll(&emission, &log_initial, &log_transition)
             .unwrap()
             .value
@@ -882,7 +882,7 @@ fn cost_case<D: DualNumber>(x: &[D], states: usize, records: usize) -> f64 {
                 .collect()
         })
         .collect();
-    let constant = D::constant((1.0 / states as f64).ln(), dimension);
+    let constant = D::constant(math::ln(1.0 / states as f64), dimension);
     let log_initial = vec![constant.clone(); states];
     let log_transition = vec![vec![constant; states]; states];
     let start = std::time::Instant::now();

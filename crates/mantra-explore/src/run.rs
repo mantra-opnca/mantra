@@ -9,6 +9,7 @@ use mantra_information::{
     population_agq_nll_gradient_cached, population_laplace_nll_implicit_adjoint_gradient_cached,
 };
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
+use mantra_types::math;
 use sha2::{Digest, Sha256};
 
 /// `(x, value, gradient_max_norm, iterations, evaluations, converged, at_bound)`.
@@ -232,7 +233,7 @@ pub(crate) fn with_surface_context<R>(
                         "metric is not positive definite (smallest eigenvalue {min:e}); log-determinant undefined"
                     ));
                 }
-                Ok(eigenvalues.iter().map(|v| v.ln()).sum())
+                Ok(eigenvalues.iter().map(|v| math::ln(*v)).sum())
             }
             EvaluandKind::DerivedMetric => {
                 let spec = evaluand.derived_metric.as_ref().expect("validated");
@@ -1693,7 +1694,7 @@ pub fn chi_square_quantile(level: f64, df: usize) -> Result<f64, String> {
             let z = normal_quantile(0.5 + 0.5 * level);
             Ok(z * z)
         }
-        2 => Ok(-2.0 * (1.0 - level).ln()),
+        2 => Ok(-2.0 * math::ln(1.0 - level)),
         _ => {
             let a = df as f64 / 2.0;
             let (mut lo, mut hi) = (0.0_f64, 2.0 * df as f64 + 40.0);
@@ -1729,7 +1730,7 @@ fn regularized_gamma_p(a: f64, x: f64) -> f64 {
                 break;
             }
         }
-        sum * (-x + a * x.ln() - ln_gamma_a).exp()
+        sum * math::exp(-x + a * math::ln(x) - ln_gamma_a)
     } else {
         let tiny = 1e-300;
         let mut b = x + 1.0 - a;
@@ -1754,7 +1755,7 @@ fn regularized_gamma_p(a: f64, x: f64) -> f64 {
                 break;
             }
         }
-        1.0 - (-x + a * x.ln() - ln_gamma_a).exp() * h
+        1.0 - math::exp(-x + a * math::ln(x) - ln_gamma_a) * h
     }
 }
 
@@ -1770,13 +1771,13 @@ fn ln_gamma(x: f64) -> f64 {
     ];
     let mut y = x;
     let tmp = x + 5.5;
-    let tmp = tmp - (x + 0.5) * tmp.ln();
+    let tmp = tmp - (x + 0.5) * math::ln(tmp);
     let mut ser = 1.000000000190015;
     for g in G {
         y += 1.0;
         ser += g / y;
     }
-    -tmp + (2.5066282746310005 * ser / x).ln()
+    -tmp + math::ln(2.5066282746310005 * ser / x)
 }
 
 /// Acklam's rational approximation to the standard-normal quantile (relative error ~1e-9),
@@ -1813,7 +1814,7 @@ fn normal_quantile(p: f64) -> f64 {
     ];
     let q = p.min(1.0 - p);
     let x = if q < 0.02425 {
-        let r = (-2.0 * q.ln()).sqrt();
+        let r = (-2.0 * math::ln(q)).sqrt();
         let v = (((((C[0] * r + C[1]) * r + C[2]) * r + C[3]) * r + C[4]) * r + C[5])
             / ((((D[0] * r + D[1]) * r + D[2]) * r + D[3]) * r + 1.0);
         if p < 0.5 {
@@ -1828,7 +1829,7 @@ fn normal_quantile(p: f64) -> f64 {
     };
     // Halley refinement with erfc-based CDF.
     let e = 0.5 * erfc(-x / std::f64::consts::SQRT_2) - p;
-    let u = e * (2.0 * std::f64::consts::PI).sqrt() * (x * x / 2.0).exp();
+    let u = e * (2.0 * std::f64::consts::PI).sqrt() * math::exp(x * x / 2.0);
     x - u / (1.0 + x * u / 2.0)
 }
 
@@ -1837,16 +1838,16 @@ fn normal_quantile(p: f64) -> f64 {
 fn erfc(x: f64) -> f64 {
     let z = x.abs();
     let t = 1.0 / (1.0 + 0.5 * z);
-    let r = t
-        * (-z * z - 1.26551223
+    let r = t * math::exp(
+        -z * z - 1.26551223
             + t * (1.00002368
                 + t * (0.37409196
                     + t * (0.09678418
                         + t * (-0.18628806
                             + t * (0.27886807
                                 + t * (-1.13520398
-                                    + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))))
-            .exp();
+                                    + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))),
+    );
     if x >= 0.0 {
         r
     } else {

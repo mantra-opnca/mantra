@@ -25,6 +25,7 @@
 //!
 //! Writes `validation/iov/reports/structural_marginalization_evidence.json`;
 //! `validation/scripts/plot_iov_structural_marginalization.py` renders it.
+use mantra_types::math;
 
 use mantra_data::{DoseAdministration, EventKind, EventRecord, SubjectEvents};
 use mantra_engine::occasion_execution::{
@@ -49,7 +50,7 @@ use std::path::PathBuf;
 fn proportional_normal_nll(observed: f64, predicted: f64, sigma_prop: f64) -> f64 {
     let variance = (sigma_prop * predicted).powi(2).max(1e-24);
     let residual = observed - predicted;
-    0.5 * ((2.0 * std::f64::consts::PI * variance).ln() + residual * residual / variance)
+    0.5 * (math::ln(2.0 * std::f64::consts::PI * variance) + residual * residual / variance)
 }
 
 fn one_compartment_plan(omega: f64, pi: f64) -> ExecutableModelPlan {
@@ -157,7 +158,7 @@ fn subject_with_trailing_unobserved_occasions(
     let mut row = 1;
     for i in 1..=observations {
         let time = i as f64 * 9.0 / observations as f64;
-        events.push(observation(time, row, 5.0 * (-0.2 * time).exp()));
+        events.push(observation(time, row, 5.0 * math::exp(-0.2 * time)));
         row += 1;
     }
     for occasion in 0..trailing {
@@ -317,11 +318,15 @@ joint_laplace_iterations={}",
         let base_time = occasion as f64 * 24.0;
         events.push(dose(base_time, row, 100.0));
         row += 1;
-        let cl = cl0 * (true_eta + kappa).exp();
+        let cl = cl0 * math::exp(true_eta + kappa);
         let k = cl / v;
         for i in 1..8 {
             let t = i as f64 * 0.5;
-            events.push(observation(base_time + t, row, 100.0 / v * (-k * t).exp()));
+            events.push(observation(
+                base_time + t,
+                row,
+                100.0 / v * math::exp(-k * t),
+            ));
             row += 1;
         }
     }

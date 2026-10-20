@@ -16,6 +16,7 @@
 //! On demand (`just mammillary-matrix-exponential-benchmark`); the report is stamped with the
 //! revision it ran at.
 
+use mantra_types::math;
 #[path = "../../support/evidence_provenance.rs"]
 mod evidence_provenance;
 
@@ -177,7 +178,10 @@ fn time(evaluate: &dyn Fn()) -> f64 {
 /// Least-squares slope of `ln y` against `ln x`.
 fn log_log_slope(points: &[(f64, f64)]) -> f64 {
     let n = points.len() as f64;
-    let (lx, ly): (Vec<f64>, Vec<f64>) = points.iter().map(|(x, y)| (x.ln(), y.ln())).unzip();
+    let (lx, ly): (Vec<f64>, Vec<f64>) = points
+        .iter()
+        .map(|(x, y)| (math::ln(*x), math::ln(*y)))
+        .unzip();
     let (mx, my) = (lx.iter().sum::<f64>() / n, ly.iter().sum::<f64>() / n);
     let covariance: f64 = lx.iter().zip(&ly).map(|(x, y)| (x - mx) * (y - my)).sum();
     let variance: f64 = lx.iter().map(|x| (x - mx).powi(2)).sum();

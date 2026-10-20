@@ -5,6 +5,7 @@
 //! scaling-and-squaring algorithm (a 2-state generator's `exp(Q t)` has an exact eigenvalue-based
 //! closed form, not a numerical approximation of one), so no bug shared between the production
 //! matrix exponential and this oracle can pass silently.
+use mantra_types::math;
 
 #[path = "support/hidden_markov_scenarios.rs"]
 mod support;
@@ -65,7 +66,7 @@ fn continuous_time_plan(
 /// `-(a+b)`), independent of `hidden_markov_generator.rs`'s Padé algorithm.
 fn closed_form_transition(a: f64, b: f64, t: f64) -> [[f64; 2]; 2] {
     let total = a + b;
-    let decay = (-total * t).exp();
+    let decay = math::exp(-total * t);
     [
         [b / total + a / total * decay, a / total - a / total * decay],
         [b / total - b / total * decay, a / total + b / total * decay],
@@ -76,11 +77,11 @@ fn closed_form_transition(a: f64, b: f64, t: f64) -> [[f64; 2]; 2] {
 /// (`f64::ln_gamma` is not stable Rust) -- exact for the small counts this test uses.
 fn ln_factorial(y: f64) -> f64 {
     let n = y.round() as u64;
-    (1..=n).map(|k| (k as f64).ln()).sum()
+    (1..=n).map(|k| math::ln(k as f64)).sum()
 }
 
 fn poisson_pmf(lambda: f64, y: f64) -> f64 {
-    (-lambda + y * lambda.ln() - ln_factorial(y)).exp()
+    math::exp(-lambda + y * math::ln(lambda) - ln_factorial(y))
 }
 
 /// The NLL of `predictions`/`counts`/`times` (all length `t`) under the closed-form transition
@@ -98,14 +99,14 @@ fn oracle_nll(
 ) -> f64 {
     let t = predictions.len();
     let pi = [
-        1.0 / (1.0 + pi_high.exp()),
-        pi_high.exp() / (1.0 + pi_high.exp()),
+        1.0 / (1.0 + math::exp(pi_high)),
+        math::exp(pi_high) / (1.0 + math::exp(pi_high)),
     ];
     let emission = |state: usize, pred: f64, y: f64| -> f64 {
         let lambda = if state == 0 {
-            pred.exp()
+            math::exp(pred)
         } else {
-            (pred + shift).exp()
+            math::exp(pred + shift)
         };
         poisson_pmf(lambda, y)
     };
@@ -122,7 +123,7 @@ fn oracle_nll(
         let mut digit = t;
         loop {
             if digit == 0 {
-                return -total.ln();
+                return -math::ln(total);
             }
             digit -= 1;
             path[digit] += 1;

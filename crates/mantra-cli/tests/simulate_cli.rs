@@ -2,6 +2,7 @@
 //! template of an occasion and of a group model, the occasion model driven by a parameter
 //! uncertainty report (and its run bundle), and the refusals that keep the paths apart.
 
+use mantra_types::math;
 #[path = "../../support/evidence_platform.rs"]
 mod evidence_platform;
 
@@ -136,7 +137,7 @@ fn a_group_model_template_is_the_closed_form_at_a_zero_group_effect() {
         [0.0, 12.0]
             .iter()
             .filter(|&&dose_time| dose_time <= t)
-            .map(|dose_time| 100.0 / 20.0 * (-0.2 * (t - dose_time)).exp())
+            .map(|dose_time| 100.0 / 20.0 * math::exp(-0.2 * (t - dose_time)))
             .sum()
     };
     for row in rows {

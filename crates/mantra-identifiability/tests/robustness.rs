@@ -2,6 +2,7 @@
 //! when it is the same subspace everywhere, point-specific when it appears only at a special
 //! point, and subspaces are compared with principal angles, not eigenvector signs or order.
 
+use mantra_types::math;
 mod support;
 
 use mantra_identifiability::*;
@@ -135,7 +136,7 @@ fn explicit_points_replace_only_the_named_coordinates() {
             label: "slow-absorption".into(),
             coordinates: vec![CoordinateValue {
                 coordinate: "log_Ka".into(),
-                value: (0.3_f64).ln(),
+                value: math::ln(0.3_f64),
             }],
         }],
         ..request(OperatorSpec::EtaZeroExpectedFim)
@@ -143,7 +144,7 @@ fn explicit_points_replace_only_the_named_coordinates() {
     let report = run(&package, &population, &explicit);
     let labels = &report.points[0].coordinate_labels;
     let ka = labels.iter().position(|l| l == "log_Ka").unwrap();
-    assert!((report.points[0].coordinates[ka] - 0.3_f64.ln()).abs() < 1e-12);
+    assert!((report.points[0].coordinates[ka] - math::ln(0.3_f64)).abs() < 1e-12);
     assert_eq!(report.points[0].source, "explicit:slow-absorption");
     let unknown = IdentifiabilityRequest {
         marginal_approximation: Default::default(),

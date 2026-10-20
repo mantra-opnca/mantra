@@ -3,6 +3,7 @@
 //! probability simplex's second derivatives against central differences of its Jacobian.
 
 use mantra_manifolds::{OrderedSimplexPoint, ProbabilitySimplexPoint};
+use mantra_types::math;
 
 fn message<T: std::fmt::Debug>(result: mantra_types::Result<T>) -> String {
     result.expect_err("expected a refusal").to_string()
@@ -77,8 +78,8 @@ fn ordered_increments_proportions_and_alr_coordinates_follow_the_closed_forms() 
     }
     // xi_k = ln(delta_k / delta_{K+1}).
     let coordinates = point.coordinates().unwrap();
-    close(coordinates[0], (1.0_f64 / 3.0).ln(), 1e-15);
-    close(coordinates[1], (2.0_f64 / 3.0).ln(), 1e-15);
+    close(coordinates[0], math::ln(1.0_f64 / 3.0), 1e-15);
+    close(coordinates[1], math::ln(2.0_f64 / 3.0), 1e-15);
     // The chart's inverse reproduces the times.
     let back = OrderedSimplexPoint::from_coordinates(2, 6.0, &coordinates).unwrap();
     close(back.times[0], 1.0, 1e-12);
@@ -221,8 +222,8 @@ fn a_rounding_sized_discrepancy_in_the_sum_is_normalised_away() {
 fn probability_coordinates_are_log_ratios_to_the_last_component_and_invert() {
     let point = ProbabilitySimplexPoint::new(vec![0.2, 0.3, 0.5]).unwrap();
     let coordinates = point.coordinates().unwrap();
-    close(coordinates[0], (0.2_f64 / 0.5).ln(), 1e-15);
-    close(coordinates[1], (0.3_f64 / 0.5).ln(), 1e-15);
+    close(coordinates[0], math::ln(0.2_f64 / 0.5), 1e-15);
+    close(coordinates[1], math::ln(0.3_f64 / 0.5), 1e-15);
     let back = ProbabilitySimplexPoint::from_coordinates(3, &coordinates).unwrap();
     for (got, want) in back.probabilities.iter().zip([0.2, 0.3, 0.5]) {
         close(*got, want, 1e-14);

@@ -7,6 +7,7 @@
 
 use crate::report::*;
 use crate::request::*;
+use mantra_types::math;
 use nalgebra::{DMatrix, DVector, SymmetricEigen};
 
 pub(crate) type MetricFn<'a> = dyn Fn(&[f64]) -> Result<Vec<Vec<f64>>, String> + Sync + 'a;
@@ -238,7 +239,7 @@ pub(crate) fn plan(
                             if is_log[k] {
                                 let factor = 1.0 + s * r * c;
                                 if factor > 0.0 {
-                                    out.push(x + factor.ln());
+                                    out.push(x + math::ln(factor));
                                 } else {
                                     out.push(*x);
                                     failure = Some(format!(

@@ -6,6 +6,7 @@
 //! square roots of the eigenvalues of `(A^T B)^T (A^T B)` by the shared Jacobi solver.
 
 use mantra_geometry::symmetric_eigen;
+use mantra_types::math;
 use mantra_types::Result;
 
 /// Principal angles (radians, ascending) between the spans of two orthonormal families of vectors.
@@ -48,7 +49,7 @@ pub fn principal_angles(a: &[Vec<f64>], b: &[Vec<f64>]) -> Result<Vec<f64>> {
     Ok(eigen
         .values
         .iter()
-        .map(|c2| c2.clamp(0.0, 1.0).sqrt().acos())
+        .map(|c2| math::acos(c2.clamp(0.0, 1.0).sqrt()))
         .collect())
 }
 
@@ -60,7 +61,7 @@ mod tests {
     fn angle_between_two_lines_is_the_known_rotation() {
         let phi = 0.3_f64;
         let a = vec![vec![1.0, 0.0, 0.0]];
-        let b = vec![vec![phi.cos(), phi.sin(), 0.0]];
+        let b = vec![vec![math::cos(phi), math::sin(phi), 0.0]];
         let angles = principal_angles(&a, &b).unwrap();
         assert_eq!(angles.len(), 1);
         assert!((angles[0] - phi).abs() < 1e-7, "{angles:?}");
@@ -70,7 +71,10 @@ mod tests {
     fn identical_subspaces_have_zero_angles_under_any_basis_rotation() {
         let a = vec![vec![1.0, 0.0, 0.0], vec![0.0, 1.0, 0.0]];
         let t = 0.7_f64;
-        let b = vec![vec![t.cos(), t.sin(), 0.0], vec![-t.sin(), t.cos(), 0.0]];
+        let b = vec![
+            vec![math::cos(t), math::sin(t), 0.0],
+            vec![-math::sin(t), math::cos(t), 0.0],
+        ];
         let angles = principal_angles(&a, &b).unwrap();
         assert_eq!(angles.len(), 2);
         assert!(angles.iter().all(|x| x.abs() < 1e-6), "{angles:?}");

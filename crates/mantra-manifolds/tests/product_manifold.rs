@@ -8,6 +8,7 @@ use mantra_manifolds::{
     OrderedSimplexPoint, ProbabilitySimplexPoint, ProductManifold, ProductPoint,
     ProductPointFactor, SpdPoint,
 };
+use mantra_types::math;
 
 fn message<T: std::fmt::Debug>(result: mantra_types::Result<T>) -> String {
     result.expect_err("expected a refusal").to_string()
@@ -93,11 +94,11 @@ fn manifold_free_coordinates_concatenate_each_factors_own_chart() {
     let expected = [
         1.5,
         -2.0,
-        4.0_f64.ln(),
+        math::ln(4.0_f64),
         -ln2,
         -ln2,
-        (0.2_f64 / 0.5).ln(),
-        (0.3_f64 / 0.5).ln(),
+        math::ln(0.2_f64 / 0.5),
+        math::ln(0.3_f64 / 0.5),
         ln2,
         0.0,
         0.0,
@@ -148,7 +149,7 @@ fn bounded_coordinates_need_the_manifold_that_carries_the_bounds() {
     // logit of (5 - 0) / (20 - 5)
     close(
         point.to_coordinates(&manifold).unwrap()[0],
-        (5.0_f64 / 15.0).ln(),
+        math::ln(5.0_f64 / 15.0),
         1e-15,
     );
 }
@@ -238,7 +239,7 @@ fn a_bounded_factor_is_the_scaled_logistic_of_its_coordinate_on_both_sides_of_ze
     let manifold = ProductManifold::new(vec![ManifoldFactor::Bounded {
         bounds: vec![(0.0, 10.0), (-1.0, 1.0)],
     }]);
-    let logistic = |c: f64| 1.0 / (1.0 + (-c).exp());
+    let logistic = |c: f64| 1.0 / (1.0 + math::exp(-c));
     // The positive coordinate takes the 1 / (1 + e^-c) branch, the negative one e^c / (1 + e^c).
     let point = ProductPoint::from_coordinates(&manifold, &[2.0, -3.0]).unwrap();
     let ProductPointFactor::Bounded(values) = &point.factors[0] else {
@@ -324,7 +325,7 @@ fn retraction_adds_the_scaled_tangent_in_coordinates_and_refuses_a_bad_request()
         panic!("LogPositive expected");
     };
     // ln 2 + 2 * 1 on the log chart.
-    close(values[0], 2.0 * 2.0_f64.exp(), 1e-12);
+    close(values[0], 2.0 * math::exp(2.0_f64), 1e-12);
     assert_eq!(
         message(point.retract(&manifold, &[0.5], 1.0)),
         "validation error: tangent length 1 != coordinate dimension 2"
@@ -502,8 +503,8 @@ fn log_retraction_multiplies_by_the_exponential_of_the_scaled_tangent_and_refuse
 ) {
     use mantra_manifolds::log_retract;
     let moved = log_retract(&[2.0, 5.0], &[1.0, -1.0], 0.5).unwrap();
-    close(moved[0], 2.0 * 0.5_f64.exp(), 1e-14);
-    close(moved[1], 5.0 * (-0.5_f64).exp(), 1e-14);
+    close(moved[0], 2.0 * math::exp(0.5_f64), 1e-14);
+    close(moved[1], 5.0 * math::exp(-0.5_f64), 1e-14);
     // A zero step is the identity.
     let same = log_retract(&[2.0, 5.0], &[1.0, -1.0], 0.0).unwrap();
     close(same[0], 2.0, 1e-15);
@@ -573,7 +574,7 @@ fn the_bounded_helpers_refuse_degenerate_bounds_and_points_on_or_outside_them() 
         1e-15,
     );
     let up = bounded_retract(&[5.0], &[(0.0, 10.0)], &[1.0], 1.0).unwrap();
-    close(up[0], 10.0 / (1.0 + (-1.0_f64).exp()), 1e-13);
+    close(up[0], 10.0 / (1.0 + math::exp(-1.0_f64)), 1e-13);
     let down = bounded_retract(&[5.0], &[(0.0, 10.0)], &[-1.0], 1.0).unwrap();
     close(down[0], 10.0 - up[0], 1e-13);
 }

@@ -25,6 +25,7 @@
 //! and commit the regenerated
 //! `validation/zero_order_elimination/reports/one_compartment_zero_order_elimination_multi_dose_second_order.json`
 //! whenever the underlying algorithms change enough to move the numbers.
+use mantra_types::math;
 
 use std::fs;
 
@@ -77,7 +78,7 @@ fn main() {
     )
     .expect("production prediction + Hessian");
 
-    let k0_i = k0 * eta[0].exp();
+    let k0_i = k0 * math::exp(eta[0]);
 
     let mut rows = Vec::new();
     let mut gradient_max_abs_error: f64 = 0.0;

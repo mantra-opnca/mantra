@@ -31,6 +31,7 @@
 //! **Scope.** Additive, proportional, and combined normal residuals only. Log-normal and custom
 //! likelihoods, and censored records, are explicit `Unsupported` errors: their marginal over a
 //! linearized kappa is not Gaussian in the observation, so this closed form does not apply.
+use mantra_types::math;
 
 use mantra_data::SubjectEvents;
 use mantra_model::{cholesky, ExecutableModelPlan, ResidualError};
@@ -318,7 +319,7 @@ observation",
     let alpha = solve_cholesky(&v_lower, &residuals)?; // V⁻¹ e
     let quadratic: f64 = residuals.iter().zip(&alpha).map(|(e, a)| e * a).sum();
     let data_nll = 0.5
-        * (n_obs as f64 * (2.0 * std::f64::consts::PI).ln()
+        * (n_obs as f64 * math::ln(2.0 * std::f64::consts::PI)
             + logdet_from_cholesky(&v_lower)
             + quadratic);
 
@@ -738,7 +739,7 @@ mod tests {
         let solved = solve_cholesky(&lower, &deviation).unwrap();
         let quadratic: f64 = deviation.iter().zip(&solved).map(|(d, x)| d * x).sum();
         let closed_form = 0.5
-            * (times.len() as f64 * (2.0 * std::f64::consts::PI).ln()
+            * (times.len() as f64 * math::ln(2.0 * std::f64::consts::PI)
                 + logdet_from_cholesky(&lower)
                 + quadratic);
         let fo = linearized(&plan, &subject, &schedule, LinearizationPoint::Zero);
@@ -1018,7 +1019,7 @@ mod tests {
                 a.eta_mode,
                 o.eta_mode
             );
-            let shifted = o.laplace_nll - 8.0 * 20.0_f64.ln();
+            let shifted = o.laplace_nll - 8.0 * math::ln(20.0_f64);
             assert!(
                 (a.laplace_nll - shifted).abs() < 1e-3,
                 "{point:?}: analytical={} ode(shifted)={shifted}",

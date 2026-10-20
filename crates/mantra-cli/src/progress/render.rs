@@ -3,6 +3,7 @@
 
 use super::controller::format_seconds;
 use super::event::{EventKind, ProgressEvent, Status};
+use mantra_types::math;
 use std::time::Duration;
 
 /// Longest physical line written, in bytes, before its newline.
@@ -83,7 +84,7 @@ pub fn number(value: f64) -> String {
     if value == 0.0 {
         "0".to_string()
     } else if (1e-3..1e6).contains(&magnitude) {
-        let digits = (5 - magnitude.log10().floor() as i32).clamp(0, 9) as usize;
+        let digits = (5 - math::log10(magnitude).floor() as i32).clamp(0, 9) as usize;
         let text = format!("{value:.digits$}");
         if text.contains('.') {
             text.trim_end_matches('0').trim_end_matches('.').to_string()

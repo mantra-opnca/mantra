@@ -3,6 +3,7 @@
 
 use mantra_design::{run_decision, DecisionReport, DecisionRequest};
 use mantra_model::{load_model_package, RuntimePolicy};
+use mantra_types::math;
 use serde_json::{json, Value};
 
 const WTS: [f64; 12] = [
@@ -11,7 +12,7 @@ const WTS: [f64; 12] = [
 const TARGET: f64 = 12.0;
 
 fn params(wt: f64) -> (f64, f64, f64) {
-    (4.0 * (wt / 70.0).powf(0.75), 20.0 * wt / 70.0, 1.2)
+    (4.0 * math::powf(wt / 70.0, 0.75), 20.0 * wt / 70.0, 1.2)
 }
 
 fn cum_auc(t: f64, wt: f64) -> f64 {
@@ -20,7 +21,7 @@ fn cum_auc(t: f64, wt: f64) -> f64 {
     }
     let (cl, v, ka) = params(wt);
     let k = cl / v;
-    ka / (v * (ka - k)) * ((1.0 - (-k * t).exp()) / k - (1.0 - (-ka * t).exp()) / ka)
+    ka / (v * (ka - k)) * ((1.0 - math::exp(-k * t)) / k - (1.0 - math::exp(-ka * t)) / ka)
 }
 
 /// AUC(0-24) of a unit dose at 0 and one at `tau` (the fixture's second dose moved by an interval
@@ -91,7 +92,7 @@ fn group_rmse(level: &str, dose: f64) -> f64 {
         .iter()
         .enumerate()
         .filter(|(i, _)| group_of(*i) == level)
-        .map(|(_, w)| (dose * a12(*w) / TARGET).ln())
+        .map(|(_, w)| math::ln(dose * a12(*w) / TARGET))
         .collect();
     (logs.iter().map(|x| x * x).sum::<f64>() / logs.len() as f64).sqrt()
 }
@@ -218,9 +219,10 @@ fn continuous_lexicographic_search_matches_the_closed_form_interval_solution() {
     // children's loss inside that band. L(D) and H(D) are convex in ln D, so the answer is the
     // point of the band nearest the HEAVY optimum.
     let tolerance = 0.05;
-    let light_logs: Vec<f64> = (0..6).map(|i| a12(WTS[i]).ln()).collect();
-    let heavy_logs: Vec<f64> = (6..12).map(|i| a12(WTS[i]).ln()).collect();
-    let optimum = |logs: &[f64]| (TARGET.ln() - logs.iter().sum::<f64>() / logs.len() as f64).exp();
+    let light_logs: Vec<f64> = (0..6).map(|i| math::ln(a12(WTS[i]))).collect();
+    let heavy_logs: Vec<f64> = (6..12).map(|i| math::ln(a12(WTS[i]))).collect();
+    let optimum =
+        |logs: &[f64]| math::exp(math::ln(TARGET) - logs.iter().sum::<f64>() / logs.len() as f64);
     let (d_light, d_heavy) = (optimum(&light_logs), optimum(&heavy_logs));
     let s_light = group_rmse("LIGHT", d_light);
     let bisect = |mut a: f64, mut b: f64, f: &dyn Fn(f64) -> f64| {
@@ -316,10 +318,10 @@ fn a_discrete_interval_outer_branch_and_a_continuous_dose_inner_solve_match_the_
     // of ln A_i, attained at ln D = ln T - mean(ln A_i).
     let mut best = (f64::INFINITY, 0.0, 0.0);
     for tau in taus {
-        let logs: Vec<f64> = WTS.iter().map(|w| unit_auc(*w, tau).ln()).collect();
+        let logs: Vec<f64> = WTS.iter().map(|w| math::ln(unit_auc(*w, tau))).collect();
         let mean = logs.iter().sum::<f64>() / logs.len() as f64;
         let sd = (logs.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / logs.len() as f64).sqrt();
-        let dose = (target.ln() - mean).exp();
+        let dose = math::exp(math::ln(target) - mean);
         let branch = opt
             .starts
             .iter()
@@ -357,7 +359,7 @@ fn cutpoints_and_continuous_band_doses_are_fitted_by_outer_subsets_and_inner_sol
     });
     let report = run(request).unwrap();
     let opt = report.optimization.as_ref().unwrap();
-    let logs: Vec<f64> = WTS.iter().map(|w| unit_auc(*w, 12.0).ln()).collect();
+    let logs: Vec<f64> = WTS.iter().map(|w| math::ln(unit_auc(*w, 12.0))).collect();
     // Independent brute force over every cutpoint (each distinct weight but the smallest).
     let mut best: (f64, f64) = (f64::INFINITY, 0.0);
     for edge in &WTS[1..] {
@@ -406,7 +408,7 @@ fn cutpoints_and_continuous_band_doses_are_fitted_by_outer_subsets_and_inner_sol
             .filter(|(w, _)| pred(**w))
             .map(|(_, l)| *l)
             .collect();
-        (target.ln() - v.iter().sum::<f64>() / v.len() as f64).exp()
+        math::exp(math::ln(target) - v.iter().sum::<f64>() / v.len() as f64)
     };
     assert!((doses[0] - mean(&|w| w < best.1)).abs() < 1e-4 * doses[0]);
     assert!((doses[1] - mean(&|w| w >= best.1)).abs() < 1e-4 * doses[1]);

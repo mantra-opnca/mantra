@@ -13,6 +13,7 @@ use mantra_engine::{
 use mantra_model::{
     load_model_package, ExecutableModelPlan, GenericOdeSolverPolicy, GradingPolicy,
 };
+use mantra_types::math;
 use mantra_types::SubjectId;
 use serde_json::{json, Value};
 
@@ -147,7 +148,7 @@ fn iv_baseline_decays_from_the_declared_amount_with_no_dose() {
         (actual[0] - 80.0 / V).abs() < 1e-12,
         "t=0 must read the baseline"
     );
-    assert!((actual[1] - 80.0 / V * (-k * 3.0).exp()).abs() < 1e-12);
+    assert!((actual[1] - 80.0 / V * math::exp(-k * 3.0)).abs() < 1e-12);
 }
 
 #[test]
@@ -163,7 +164,7 @@ fn baseline_superposes_with_a_later_dose_instead_of_being_overwritten() {
         &[iv_dose(0, 1.0, None, 100.0), observe(1, 2.0)],
         &[0.0, 0.0],
     );
-    let expected = (80.0 * (-k * 2.0).exp() + 100.0 * (-k * 1.0).exp()) / V;
+    let expected = (80.0 * math::exp(-k * 2.0) + 100.0 * math::exp(-k * 1.0)) / V;
     assert!((actual[0] - expected).abs() < 1e-12);
 }
 
@@ -177,8 +178,8 @@ fn oral_depot_and_central_baselines_follow_the_bateman_solution() {
     .unwrap();
     let k = CL / V;
     let t = 2.0;
-    let central =
-        30.0 * (-k * t).exp() + KA * DEPOT0 / (KA - k) * ((-k * t).exp() - (-KA * t).exp());
+    let central = 30.0 * math::exp(-k * t)
+        + KA * DEPOT0 / (KA - k) * (math::exp(-k * t) - math::exp(-KA * t));
     let actual = predictions(&plan, &[observe(0, t)], &[0.0, 0.0, 0.0]);
     assert!((actual[0] - central / V).abs() < 1e-12);
 }
@@ -201,7 +202,7 @@ fn reset_returns_a_literal_baseline_and_discards_the_dosed_state() {
         ],
         &[0.0, 0.0],
     );
-    assert!((actual[0] - 80.0 / V * (-k * 0.5).exp()).abs() < 1e-12);
+    assert!((actual[0] - 80.0 / V * math::exp(-k * 0.5)).abs() < 1e-12);
 }
 
 #[test]
@@ -242,7 +243,7 @@ fn reset_and_dose_at_one_time_require_explicit_order_and_honor_it() {
         ],
         &[0.0, 0.0],
     );
-    assert!((reset_first[0] - 40.0 / V * (-k).exp()).abs() < 1e-12);
+    assert!((reset_first[0] - 40.0 / V * math::exp(-k)).abs() < 1e-12);
     let dose_first = predictions(
         &plan,
         &[
@@ -266,11 +267,11 @@ fn partial_reset_only_touches_the_named_compartment() {
     let k = CL / V;
     let t = 1.0;
     // Resetting `depot` at t restores DEPOT0 while central keeps its evolved amount.
-    let central_at_t =
-        30.0 * (-k * t).exp() + KA * DEPOT0 / (KA - k) * ((-k * t).exp() - (-KA * t).exp());
+    let central_at_t = 30.0 * math::exp(-k * t)
+        + KA * DEPOT0 / (KA - k) * (math::exp(-k * t) - math::exp(-KA * t));
     let dt = 0.5;
-    let expected = central_at_t * (-k * dt).exp()
-        + KA * DEPOT0 / (KA - k) * ((-k * dt).exp() - (-KA * dt).exp());
+    let expected = central_at_t * math::exp(-k * dt)
+        + KA * DEPOT0 / (KA - k) * (math::exp(-k * dt) - math::exp(-KA * dt));
     let actual = predictions(
         &plan,
         &[reset(0, t, None, &["depot"]), observe(1, t + dt)],
@@ -291,8 +292,8 @@ fn parameter_valued_baseline_carries_exact_first_order_sensitivities() {
         ["CL", "V", "A0"]
     );
     let (eta_cl, eta_v, t) = (0.15_f64, -0.2_f64, 1.5_f64);
-    let cl = CL * eta_cl.exp();
-    let v = V * eta_v.exp();
+    let cl = CL * math::exp(eta_cl);
+    let v = V * math::exp(eta_v);
     let k = cl / v;
     let population = compile_events(&[observe(0, t)]).unwrap();
     let sensitivity = simulate_subject_with_sensitivities(
@@ -304,7 +305,7 @@ fn parameter_valued_baseline_carries_exact_first_order_sensitivities() {
     .unwrap()
     .remove(0);
     // prediction = A0 exp(eta_V) / (V exp(eta_V)) * exp(-k t) = (A0 / V) exp(-k t)
-    let prediction = A0 / V * (-k * t).exp();
+    let prediction = A0 / V * math::exp(-k * t);
     assert!((sensitivity.prediction.prediction - prediction).abs() < 1e-12);
     let kt = k * t;
     // d/dlogCL, d/dlogV, d/dlogA0 (fixed effects are on the log chart, so d/dlog x = x d/dx).
@@ -472,8 +473,8 @@ fn ode_baseline() -> Value {
 }
 
 fn amount_prediction(a0: f64, eta_cl: f64, eta_v: f64, t: f64) -> f64 {
-    let (cl, v) = (CL * eta_cl.exp(), V * eta_v.exp());
-    a0 * eta_v.exp() * (-cl / v * t).exp()
+    let (cl, v) = (CL * math::exp(eta_cl), V * math::exp(eta_v));
+    a0 * math::exp(eta_v) * math::exp(-cl / v * t)
 }
 
 #[test]
@@ -490,7 +491,7 @@ fn generic_ode_baseline_decays_and_carries_exact_sensitivities_at_every_order() 
     let eta = [eta_cl, eta_v];
     let population = compile_events(&[observe(0, t)]).unwrap();
     let solver = GenericOdeSolverPolicy::default();
-    let k = CL / V * (eta_cl - eta_v).exp();
+    let k = CL / V * math::exp(eta_cl - eta_v);
     let prediction = amount_prediction(A0, eta_cl, eta_v, t);
     let kt = k * t;
     // Order: [dlogCL, dlogV, dlogA0] then [dETA_CL, dETA_V].
@@ -563,8 +564,8 @@ fn generic_ode_baseline_decays_and_carries_exact_sensitivities_at_every_order() 
 fn generic_ode_reset_restores_the_baseline_and_drops_the_dose() {
     let plan = ode_model(ode_baseline()).unwrap();
     let eta = [0.0, 0.1];
-    let k = CL / V * (0.0_f64 - 0.1).exp();
-    let a0_i = A0 * 0.1_f64.exp();
+    let k = CL / V * math::exp(0.0_f64 - 0.1);
+    let a0_i = A0 * math::exp(0.1_f64);
     let actual = predictions(
         &plan,
         &[
@@ -574,7 +575,7 @@ fn generic_ode_reset_restores_the_baseline_and_drops_the_dose() {
         ],
         &eta,
     );
-    assert!((actual[0] - a0_i * (-k * 1.0).exp()).abs() < 1e-7);
+    assert!((actual[0] - a0_i * math::exp(-k * 1.0)).abs() < 1e-7);
 }
 
 /// The checkpointed adjoint's own accuracy is ~2e-5 relative on a plain dose trajectory (its
@@ -1014,9 +1015,9 @@ fn generic_ode_sensitivities_after_a_reset_match_the_closed_form() {
     .unwrap()
     .remove(0);
     // After the reset the state is A0 exp(eta_V) again, so p = A0_i exp(-k (t - reset_at)).
-    let k = CL / V * (eta_cl - eta_v).exp();
+    let k = CL / V * math::exp(eta_cl - eta_v);
     let kt = k * (t - reset_at);
-    let prediction = A0 * eta_v.exp() * (-kt).exp();
+    let prediction = A0 * math::exp(eta_v) * math::exp(-kt);
     assert!((sensitivity.prediction.prediction - prediction).abs() < 1e-6 * prediction);
     let expected = [
         -kt * prediction,
@@ -1502,8 +1503,8 @@ fn zero_order_baseline_follows_the_clamped_linear_decay_with_exact_derivatives()
         .collect();
     let ia = ids.iter().position(|id| *id == "A0").unwrap();
     let ik = ids.iter().position(|id| *id == "K0").unwrap();
-    let k0_i = k0 * eta_k0.exp();
-    let a0_i = A0 * eta_k0.exp();
+    let k0_i = k0 * math::exp(eta_k0);
+    let a0_i = A0 * math::exp(eta_k0);
     // Pick t before depletion (A0_i - K0_i t > 0) and t after it (clamped at exactly zero).
     let t_alive = 0.5 * a0_i / k0_i;
     let t_dead = 2.0 * a0_i / k0_i;

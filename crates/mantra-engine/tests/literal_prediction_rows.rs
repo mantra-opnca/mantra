@@ -21,6 +21,7 @@ use mantra_model::{
     load_model_package, retained_indices_order3, retained_indices_order4, ExecutableModelPlan,
     GenericOdeSolverPolicy, GradingPolicy, HigherOrderDual,
 };
+use mantra_types::math;
 use mantra_types::SubjectId;
 
 fn plan() -> ExecutableModelPlan {
@@ -67,7 +68,7 @@ fn literal_term(y: f64, sigma: f64, chart: (f64, f64, f64, f64)) -> [f64; 5] {
     let (c1, c2, c3, c4) = chart;
     let y2 = y * y;
     let g = [
-        sigma.ln() + y2 / (2.0 * sigma * sigma),
+        math::ln(sigma) + y2 / (2.0 * sigma * sigma),
         1.0 / sigma - y2 / sigma.powi(3),
         -1.0 / sigma.powi(2) + 3.0 * y2 / sigma.powi(4),
         2.0 / sigma.powi(3) - 12.0 * y2 / sigma.powi(5),
@@ -108,7 +109,7 @@ fn holds_the_literal_record(
     let sigma = plan.residual_parameter_values()[0].1;
     let expected = literal_term(y, sigma, plan.residual_chart_derivatives()[0]);
     // The constant of the normal density is in the value and in no derivative.
-    let constant = 0.5 * (2.0 * std::f64::consts::PI).ln();
+    let constant = 0.5 * math::ln(2.0 * std::f64::consts::PI);
     close(
         with.value - without.value,
         expected[0] + constant,
@@ -220,7 +221,7 @@ fn a_record_no_parameter_reaches_adds_its_closed_form_term_to_the_objective() {
         );
         close(
             value - value_0,
-            expected[0] + 0.5 * (2.0 * std::f64::consts::PI).ln(),
+            expected[0] + 0.5 * math::ln(2.0 * std::f64::consts::PI),
             name,
         );
         close(gradient[at] - gradient_0[at], expected[1], name);

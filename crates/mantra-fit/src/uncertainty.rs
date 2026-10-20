@@ -5,6 +5,7 @@
 //! and numerical regularization. Optional draws additionally name their construction. Covariance
 //! and draws are local frequentist approximations, not posterior samples or exact confidence
 //! regions.
+use mantra_types::math;
 
 use crate::geometric_uncertainty::{
     ExperimentalMetricKind, ExperimentalMetricProvenance, NaturalParameterDescriptor,
@@ -835,7 +836,7 @@ fn ln_gamma(value: f64) -> f64 {
         x += coefficient / (z + index as f64);
     }
     let t = z + 7.5;
-    0.5 * (2.0 * std::f64::consts::PI).ln() + (z + 0.5) * t.ln() - t + x.ln()
+    0.5 * math::ln(2.0 * std::f64::consts::PI) + (z + 0.5) * math::ln(t) - t + math::ln(x)
 }
 
 fn regularized_gamma_p(shape: f64, x: f64) -> f64 {
@@ -855,7 +856,7 @@ fn regularized_gamma_p(shape: f64, x: f64) -> f64 {
                 break;
             }
         }
-        (sum * (-x + shape * x.ln() - log_gamma).exp()).clamp(0.0, 1.0)
+        (sum * math::exp(-x + shape * math::ln(x) - log_gamma)).clamp(0.0, 1.0)
     } else {
         let mut b = x + 1.0 - shape;
         let mut c = 1.0 / f64::MIN_POSITIVE.sqrt();
@@ -880,7 +881,7 @@ fn regularized_gamma_p(shape: f64, x: f64) -> f64 {
                 break;
             }
         }
-        (1.0 - (-x + shape * x.ln() - log_gamma).exp() * h).clamp(0.0, 1.0)
+        (1.0 - math::exp(-x + shape * math::ln(x) - log_gamma) * h).clamp(0.0, 1.0)
     }
 }
 
@@ -913,7 +914,7 @@ pub(crate) fn d_ofv_qualification(
                 chi_square_cdf(*value, dimension) - index as f64 / ordered.len() as f64
             })
             .fold(0.0, f64::max);
-        let allowance = (policy.alpha.recip().ln() / (2.0 * ordered.len() as f64)).sqrt();
+        let allowance = (math::ln(policy.alpha.recip()) / (2.0 * ordered.len() as f64)).sqrt();
         (Some(maximum), Some(allowance), maximum <= allowance)
     };
     DofvQualification {
@@ -1276,7 +1277,7 @@ mod tests {
     #[test]
     fn chi_square_cdf_matches_closed_form_and_reference_quantile() {
         let value = 2.75;
-        assert!((chi_square_cdf(value, 2) - (1.0 - (-value / 2.0).exp())).abs() < 1e-13);
+        assert!((chi_square_cdf(value, 2) - (1.0 - math::exp(-value / 2.0))).abs() < 1e-13);
         assert!((chi_square_cdf(3.841_458_820_694_124, 1) - 0.95).abs() < 2e-12);
     }
 

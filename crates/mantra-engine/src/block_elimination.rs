@@ -1136,6 +1136,7 @@ mod tests {
     use crate::occasions::{build_subject_period_schedule, build_subject_schedule};
     use crate::ode::shift_kappa_blocks;
     use mantra_model::SecondOrderDual;
+    use mantra_types::math;
 
     /// The diagonal of `H⁻¹` from the arrow factors: `ArrowSchur::inverse_quadratic_forms` on the
     /// unit vectors.
@@ -1357,7 +1358,7 @@ naive {naive_kappa_variance:?} vs reference {coupled_kappa_reference:?} (gap {ma
                 }
             }
         }
-        let gradient: Vec<f64> = (0..n).map(|i| (i as f64 * 0.37).sin()).collect();
+        let gradient: Vec<f64> = (0..n).map(|i| math::sin(i as f64 * 0.37)).collect();
         let arrow = ArrowSchur::uniform(q, r, k);
         let arrow_step = arrow.newton_step(&matrix, &gradient).unwrap();
         let dense_step = DenseDampedCholesky.newton_step(&matrix, &gradient).unwrap();
@@ -1933,10 +1934,10 @@ nonzero under real carry-over"
     fn shifting_kappa_blocks_is_the_explicit_block_permutation_and_reduces_to_zeroing_one_block() {
         let (q, r, blocks) = (2, 2, 3);
         let width = q + r * blocks;
-        let entry = |i: usize, j: usize| ((i * 7 + j * 3) as f64 * 0.31).sin() + (i + j) as f64;
+        let entry = |i: usize, j: usize| math::sin((i * 7 + j * 3) as f64 * 0.31) + (i + j) as f64;
         let dual = SecondOrderDual {
             value: 1.5,
-            gradient: (0..width).map(|i| (i as f64 * 0.7).cos()).collect(),
+            gradient: (0..width).map(|i| math::cos(i as f64 * 0.7)).collect(),
             hessian: (0..width)
                 .map(|i| (0..width).map(|j| entry(i.min(j), i.max(j))).collect())
                 .collect(),
@@ -2002,7 +2003,7 @@ nonzero under real carry-over"
                 let subject = repeated_occasions_subject(occasions, 12.0, 3);
                 let schedule = build_subject_schedule(&every_dose_rule(), &subject).unwrap();
                 let latent: Vec<f64> = (0..1 + 2 * occasions)
-                    .map(|i| 0.1 * ((i as f64) * 1.3).sin())
+                    .map(|i| 0.1 * math::sin((i as f64) * 1.3))
                     .collect();
                 let (truncated, diagnostics) = truncated_carrier(
                     &plan,
@@ -2070,7 +2071,7 @@ nonzero under real carry-over"
                 events.push(observation(
                     time,
                     events.len(),
-                    5.0 * (-0.2 * 3.0 * i as f64).exp(),
+                    5.0 * math::exp(-0.2 * 3.0 * i as f64),
                 ));
             }
         }
@@ -2498,7 +2499,7 @@ nonzero under real carry-over"
         let mut matrix = vec![vec![0.0; n]; n];
         for i in 0..n {
             for j in 0..n {
-                let entry = ((i * 5 + j * 3) as f64 * 0.37).sin();
+                let entry = math::sin((i * 5 + j * 3) as f64 * 0.37);
                 let keep = match (block_of(i), block_of(j)) {
                     (Some(row), Some(column)) => column <= row,
                     _ => true,
@@ -2509,7 +2510,7 @@ nonzero under real carry-over"
             }
             matrix[i][i] += if i < q { 6.0 } else { 4.0 };
         }
-        let rhs: Vec<f64> = (0..n).map(|i| (i as f64 * 0.9).cos()).collect();
+        let rhs: Vec<f64> = (0..n).map(|i| math::cos(i as f64 * 0.9)).collect();
         let dense_reference = lu_solve(&matrix, &rhs).unwrap();
         // The undamped step must already descend, or `newton_step` would damp it.
         assert!(
@@ -2574,7 +2575,7 @@ nonzero under real carry-over"
                 events.push(observation(
                     start + 3.0 * i as f64,
                     events.len(),
-                    5.0 * (-0.2 * 3.0 * i as f64).exp(),
+                    5.0 * math::exp(-0.2 * 3.0 * i as f64),
                 ));
             }
         }
@@ -2772,7 +2773,7 @@ nonzero under real carry-over"
             );
         }
         let observations = 12.0;
-        let shifted = o.laplace_nll - observations * 20.0_f64.ln();
+        let shifted = o.laplace_nll - observations * math::ln(20.0_f64);
         assert!(
             (a.laplace_nll - shifted).abs() < 1e-3,
             "analytical={}, ode(shifted)={shifted}",

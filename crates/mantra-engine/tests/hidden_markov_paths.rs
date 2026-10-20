@@ -6,6 +6,7 @@
 
 #![allow(clippy::needless_range_loop)]
 
+use mantra_types::math;
 #[path = "support/hidden_markov_scenarios.rs"]
 mod support;
 
@@ -40,7 +41,7 @@ fn joint_point(plan: &ExecutableModelPlan) -> (Vec<f64>, usize, usize) {
     let mut x: Vec<f64> = plan
         .fixed_parameter_values()
         .iter()
-        .map(|(_, v)| v.ln())
+        .map(|(_, v)| math::ln(*v))
         .collect();
     x.extend(plan.residual_log_coordinates());
     x.extend(ETA);
@@ -144,7 +145,7 @@ fn the_directional_derivative_and_the_two_phase_adjoint_equal_the_joint_gradient
     let directions: Vec<Vec<f64>> = (0..3)
         .map(|k| {
             (0..n)
-                .map(|i| ((i + 2 * k) as f64 * 0.37).sin() + 0.1)
+                .map(|i| math::sin((i + 2 * k) as f64 * 0.37) + 0.1)
                 .collect()
         })
         .collect();

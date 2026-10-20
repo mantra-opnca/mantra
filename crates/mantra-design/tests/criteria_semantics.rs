@@ -7,6 +7,7 @@ use mantra_design::{
     run_decision, CandidateStatus, DecisionReport, DecisionRequest, SelectionStatus,
 };
 use mantra_model::{load_model_package, RuntimePolicy};
+use mantra_types::math;
 use serde_json::{json, Value};
 
 const WTS: [f64; 12] = [
@@ -14,10 +15,10 @@ const WTS: [f64; 12] = [
 ];
 
 fn unit_auc(wt: f64) -> f64 {
-    let (cl, v, ka) = (4.0 * (wt / 70.0).powf(0.75), 20.0 * wt / 70.0, 1.2);
+    let (cl, v, ka) = (4.0 * math::powf(wt / 70.0, 0.75), 20.0 * wt / 70.0, 1.2);
     let k = cl / v;
     let t = 12.0;
-    ka / (v * (ka - k)) * ((1.0 - (-k * t).exp()) / k - (1.0 - (-ka * t).exp()) / ka)
+    ka / (v * (ka - k)) * ((1.0 - math::exp(-k * t)) / k - (1.0 - math::exp(-ka * t)) / ka)
 }
 
 fn aucs(dose: f64) -> Vec<f64> {
@@ -162,7 +163,7 @@ fn summaries_and_error_reductions_over_the_population_match_the_hand_computation
     );
     close(
         value_of(&report, 0, "logratio"),
-        a.iter().map(|x| (x / target).ln().abs()).sum::<f64>() / n,
+        a.iter().map(|x| math::ln(x / target).abs()).sum::<f64>() / n,
     );
     close(
         value_of(&report, 0, "min"),
@@ -436,7 +437,7 @@ fn a_soft_constraint_adds_its_scaled_weighted_violation_to_the_objective_cost() 
         json!({"kind": "constrained_objective"}),
     ))
     .unwrap();
-    let objective = (a.iter().map(|x| (x / 12.0).ln().powi(2)).sum::<f64>() / 12.0).sqrt();
+    let objective = (a.iter().map(|x| math::ln(x / 12.0).powi(2)).sum::<f64>() / 12.0).sqrt();
     let penalty = weight * (worst - bound) / scale;
     let candidate = &report.candidates[0];
     close(candidate.criteria[1].penalty.unwrap(), penalty);
@@ -487,7 +488,7 @@ fn a_weighted_combination_sums_weight_times_cost_over_scale_and_negates_a_maximi
     let mut costs = Vec::new();
     for (index, dose) in doses.iter().enumerate() {
         let a = aucs(*dose);
-        let rmse = (a.iter().map(|x| (x / 12.0).ln().powi(2)).sum::<f64>() / 12.0).sqrt();
+        let rmse = (a.iter().map(|x| math::ln(x / 12.0).powi(2)).sum::<f64>() / 12.0).sqrt();
         let floor = a.iter().cloned().fold(f64::INFINITY, f64::min);
         let expected = 2.0 * rmse / 0.5 + 0.5 * (-floor) / 4.0;
         close(report.candidates[index].cost.unwrap(), expected);
@@ -541,7 +542,7 @@ fn a_lexicographic_tolerance_decides_whether_the_second_level_is_reached() {
     let doses: Vec<f64> = (1..=40).map(|k| f64::from(k) * 2.0).collect();
     let rmse = |dose: f64| {
         let a = aucs(dose);
-        (a.iter().map(|x| (x / 12.0).ln().powi(2)).sum::<f64>() / 12.0).sqrt()
+        (a.iter().map(|x| math::ln(x / 12.0).powi(2)).sum::<f64>() / 12.0).sqrt()
     };
     let best_first = doses
         .iter()

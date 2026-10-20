@@ -15,6 +15,7 @@
 //!   positive-support law and in `y` otherwise. The bracket is found from the density itself.
 //!
 //! The Gaussian error kinds are closed form and never reach the numeric path.
+use mantra_types::math;
 
 use std::collections::BTreeMap;
 
@@ -179,7 +180,7 @@ impl<'a> ObservationLaw<'a> {
     }
 
     fn table_at(&self, prediction: f64) -> Result<PmfTable, Unavailable> {
-        let pmf = |k: i64| self.log_pdf_at(prediction, k as f64).map_or(0.0, f64::exp);
+        let pmf = |k: i64| self.log_pdf_at(prediction, k as f64).map_or(0.0, math::exp);
         // The built-in Bernoulli-logit density is written for `y in {0, 1}` without a support
         // guard, so enumerating the integers would sum a non-density: its support is declared here.
         if matches!(
@@ -455,7 +456,7 @@ impl<'a> ObservationLaw<'a> {
                                 "the fitted law has no mass where the saturated one does",
                             )
                         })?;
-                        kl += q * (q.ln() - lp);
+                        kl += q * (math::ln(q) - lp);
                     }
                 }
                 kl
@@ -465,7 +466,7 @@ impl<'a> ObservationLaw<'a> {
                 let mass = integrator.integrate(|_, _| 1.0);
                 let mut missing = false;
                 let kl = integrator.integrate(|x, q| match self.log_pdf_at(self.prediction, x) {
-                    Some(lp) => q.ln() - lp,
+                    Some(lp) => math::ln(q) - lp,
                     None => {
                         missing = true;
                         0.0
@@ -513,7 +514,7 @@ struct Integrator<'a> {
 impl<'a> Integrator<'a> {
     fn to_y(&self, u: f64) -> f64 {
         if self.positive {
-            u.exp()
+            math::exp(u)
         } else {
             u
         }
@@ -521,14 +522,14 @@ impl<'a> Integrator<'a> {
 
     /// `(y, p(y), dy/dt)` at grid coordinate `t`.
     fn density(&self, t: f64) -> (f64, f64, f64) {
-        let u = self.u0 + self.scale * t.sinh();
+        let u = self.u0 + self.scale * math::sinh(t);
         let y = self.to_y(u);
         let dy_du = if self.positive { y } else { 1.0 };
         let p = self
             .law
             .log_pdf_at(self.prediction, y)
-            .map_or(0.0, f64::exp);
-        (y, p, dy_du * self.scale * t.cosh())
+            .map_or(0.0, math::exp);
+        (y, p, dy_du * self.scale * math::cosh(t))
     }
 
     fn locate(
@@ -538,15 +539,15 @@ impl<'a> Integrator<'a> {
         positive: bool,
     ) -> Result<Self, Unavailable> {
         let center = match (positive, guess.is_finite()) {
-            (true, true) if guess > 0.0 => guess.ln(),
+            (true, true) if guess > 0.0 => math::ln(guess),
             (false, true) => guess,
             _ => 0.0,
         };
         // Density in the `u` variable (the jacobian of `exp` included).
         let du = |u: f64| -> f64 {
-            let y = if positive { u.exp() } else { u };
+            let y = if positive { math::exp(u) } else { u };
             law.log_pdf_at(prediction, y)
-                .map_or(0.0, |lp| (lp + if positive { u } else { 0.0 }).exp())
+                .map_or(0.0, |lp| math::exp(lp + if positive { u } else { 0.0 }))
         };
         let base_step = if positive {
             0.5
@@ -609,7 +610,7 @@ impl<'a> Integrator<'a> {
             }
             let scale = hi;
             // Extent in `t`: until the (t-weighted) density is negligible for a run of steps.
-            let weighted = |t: f64| du(peak_u + scale * t.sinh()) * scale * t.cosh();
+            let weighted = |t: f64| du(peak_u + scale * math::sinh(t)) * scale * math::cosh(t);
             let reach = |sign: f64, cut: f64| {
                 let mut t = 0.0;
                 let mut quiet = 0;

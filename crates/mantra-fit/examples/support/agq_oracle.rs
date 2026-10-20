@@ -7,6 +7,7 @@
 use mantra_data::SegmentedPopulation;
 use mantra_engine::{observation_nll, simulate_subject};
 use mantra_model::{ExecutableModelPlan, GenericOdeSolverPolicy};
+use mantra_types::math;
 
 /// `-ln E_z[exp(-g(z))]` for `z ~ N(0, I)` by *unwindowed* composite Simpson over `[-9, 9]^q`,
 /// shifted by the smallest value on a coarse scan for stability. The windowed oracles in
@@ -37,7 +38,7 @@ pub fn full_domain_neg_log_marginal(
             if axis == 0 {
                 let integral = match dimension {
                     1 => reference_simpson_normal_expectation_on_interval(
-                        |z| (-(g(&[z]) - minimum)).exp(),
+                        |z| math::exp(-(g(&[z]) - minimum)),
                         lo,
                         hi,
                         intervals,
@@ -45,7 +46,7 @@ pub fn full_domain_neg_log_marginal(
                     2 => reference_simpson_normal_expectation_on_interval(
                         |a| {
                             reference_simpson_normal_expectation_on_interval(
-                                |b| (-(g(&[a, b]) - minimum)).exp(),
+                                |b| math::exp(-(g(&[a, b]) - minimum)),
                                 lo,
                                 hi,
                                 intervals,
@@ -57,7 +58,7 @@ pub fn full_domain_neg_log_marginal(
                     ),
                     other => panic!("no Simpson oracle for q = {other}"),
                 };
-                return minimum - integral.ln();
+                return minimum - math::ln(integral);
             }
             axis -= 1;
             index[axis] += 1;

@@ -10,6 +10,7 @@
 //! should be checked against the other's inline tests in `rtr.rs`.
 
 #![allow(dead_code)]
+use mantra_types::math;
 
 use mantra_data::{
     compile_events, DoseAdministration, EventKind, EventRecord, SegmentedPopulation,
@@ -136,15 +137,15 @@ pub fn truth_population(slow_count: usize) -> SegmentedPopulation {
         } else {
             CL_FAST
         };
-        let cl_i = cl_typical * eta_cl.exp();
-        let v_i = TRUE_V * eta_v.exp();
-        let ka_i = TRUE_KA * eta_ka.exp();
+        let cl_i = cl_typical * math::exp(*eta_cl);
+        let v_i = TRUE_V * math::exp(*eta_v);
+        let ka_i = TRUE_KA * math::exp(*eta_ka);
         let k = cl_i / v_i;
         records.push(dose(&subject, source_row, dose_amount));
         source_row += 1;
         for (time_index, time) in times.iter().enumerate() {
             let prediction = (dose_amount * ka_i) / (v_i * (ka_i - k))
-                * ((-k * time).exp() - (-ka_i * time).exp());
+                * (math::exp(-k * time) - math::exp(-ka_i * time));
             let noise = noise_units[(subject_index * times.len() + time_index) % noise_units.len()];
             records.push(observation(
                 &subject,
@@ -290,7 +291,7 @@ impl Rng {
 
     pub fn normal(&mut self) -> f64 {
         let (u1, u2) = (self.uniform(), self.uniform());
-        (-2.0 * u1.ln()).sqrt() * (2.0 * std::f64::consts::PI * u2).cos()
+        (-2.0 * math::ln(u1)).sqrt() * math::cos(2.0 * std::f64::consts::PI * u2)
     }
 }
 
@@ -348,8 +349,8 @@ pub fn generate_study1_replicate(seed: u64) -> Study1Replicate {
     let mixed_dense_cutoff = STUDY1_SUBJECTS / 2;
     for subject_index in 0..STUDY1_SUBJECTS {
         let subject = format!("study1-{subject_index:02}");
-        let cl_i = STUDY1_TRUE_CL * (STUDY1_TRUE_OMEGA_CL * rng.normal()).exp();
-        let v_i = STUDY1_TRUE_V * (STUDY1_TRUE_OMEGA_V * rng.normal()).exp();
+        let cl_i = STUDY1_TRUE_CL * math::exp(STUDY1_TRUE_OMEGA_CL * rng.normal());
+        let v_i = STUDY1_TRUE_V * math::exp(STUDY1_TRUE_OMEGA_V * rng.normal());
         dense_records.push(iv_dose(&subject, row, STUDY1_DOSE));
         sparse_records.push(iv_dose(&subject, row, STUDY1_DOSE));
         mixed_records.push(iv_dose(&subject, row, STUDY1_DOSE));
@@ -362,7 +363,7 @@ pub fn generate_study1_replicate(seed: u64) -> Study1Replicate {
             .checked_sub(mixed_dense_cutoff)
             .map(|offset| offset / 2);
         for (time_index, &time) in STUDY1_TIMES.iter().enumerate() {
-            let prediction = (STUDY1_DOSE / v_i) * (-cl_i / v_i * time).exp();
+            let prediction = (STUDY1_DOSE / v_i) * math::exp(-cl_i / v_i * time);
             let observed = (prediction * (1.0 + STUDY1_TRUE_CV * rng.normal())).max(1e-4);
             dense_records.push(observation(&subject, row, time, observed));
             if time_index == sparse_time_index {
@@ -460,8 +461,8 @@ pub fn study1_cohort_estimate(result: &FitResult) -> Study1Estimate {
     let log_cl = fixed_value(result, "LOG_CL");
     let log_v = fixed_value(result, "LOG_V");
     Study1Estimate {
-        cl: log_cl.exp(),
-        v: log_v.exp(),
+        cl: math::exp(log_cl),
+        v: math::exp(log_v),
         omega_cl: fixed_value(result, "OMEGA_CL"),
         omega_v: fixed_value(result, "OMEGA_V"),
         cv: result

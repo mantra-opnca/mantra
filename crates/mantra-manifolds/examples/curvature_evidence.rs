@@ -10,6 +10,7 @@
 use mantra_manifolds::{
     curvature_at, integrate_geodesic, sectional_curvature, GeodesicTermination, MetricTensor,
 };
+use mantra_types::math;
 use mantra_types::Result;
 use serde_json::json;
 
@@ -28,7 +29,7 @@ fn polar(x: &[f64]) -> Result<MetricTensor> {
 }
 // Unit sphere (theta, phi): K = +1.
 fn sphere(x: &[f64]) -> Result<MetricTensor> {
-    m2(1.0, x[0].sin().powi(2))
+    m2(1.0, math::sin(x[0]).powi(2))
 }
 // Same sphere in the chart (u = cos theta, phi).
 fn sphere_u(x: &[f64]) -> Result<MetricTensor> {
@@ -82,19 +83,22 @@ fn main() {
     ]);
 
     // 1-D: intrinsic curvature is exactly zero for any metric (no planes), connection is not.
-    let one_d = |x: &[f64]| MetricTensor::new(vec![vec![(2.0 * x[0]).exp()]]);
+    let one_d = |x: &[f64]| MetricTensor::new(vec![vec![math::exp(2.0 * x[0])]]);
     let c1 = curvature_at(&[0.3], 1e-3, &one_d).unwrap();
 
     // Geodesics. Sphere: oblique great circle from the equator, exact endpoint in 3-D.
     let alpha: f64 = 0.6;
     let t_end: f64 = 0.9;
-    let (st, ct) = t_end.sin_cos();
-    let exact = [(-st * alpha.cos()).acos(), (st * alpha.sin()).atan2(ct)];
+    let (st, ct) = math::sin_cos(t_end);
+    let exact = [
+        math::acos(-st * math::cos(alpha)),
+        math::atan2(st * math::sin(alpha), ct),
+    ];
     let mut geodesics = Vec::new();
     for n in [4_usize, 8, 16, 32, 64] {
         let p = integrate_geodesic(
             &[std::f64::consts::FRAC_PI_2, 0.0],
-            &[alpha.cos(), alpha.sin()],
+            &[math::cos(alpha), math::sin(alpha)],
             t_end,
             n,
             1e-4,
@@ -108,7 +112,7 @@ fn main() {
             "samples": p.samples.iter().map(|s| s.coordinates.clone()).collect::<Vec<_>>()}));
         // hyperbolic vertical geodesic: x const, y = y0 exp(t).
         let q = integrate_geodesic(&[0.0, 1.0], &[0.0, 1.0], 1.0, n, 1e-4, 5, &hyperbolic).unwrap();
-        let herr = (q.endpoint[1] - 1.0_f64.exp())
+        let herr = (q.endpoint[1] - math::exp(1.0_f64))
             .abs()
             .max(q.endpoint[0].abs());
         geodesics.push(

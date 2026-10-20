@@ -12,6 +12,7 @@ use mantra_fit::{
     DrawCounts, ParameterUncertaintyReport, UncertaintySimulationConfig,
 };
 use mantra_model::{load_model_package, GenericOdeSolverPolicy, ModelPackage, RuntimePolicy};
+use mantra_types::math;
 use mantra_types::{MantraError, Status};
 
 fn package() -> ModelPackage {
@@ -96,7 +97,7 @@ fn a_report_draw_becomes_a_plan_at_that_draws_point_and_a_failed_draw_stays_fail
     let fixed = plan.fixed_parameter_values();
     assert_eq!(fixed.len(), 3);
     for (index, (_, value)) in fixed.iter().enumerate() {
-        let expected = coordinates[index].exp();
+        let expected = math::exp(coordinates[index]);
         assert!(
             (value - expected).abs() <= 1e-12 * expected,
             "{index}: {value} vs {expected}"

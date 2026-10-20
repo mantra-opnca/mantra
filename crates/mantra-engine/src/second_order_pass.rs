@@ -637,6 +637,7 @@ mod tests {
     use crate::{covariates, kernel_dispatch};
     use mantra_data::{compile_event_document, load_event_document};
     use mantra_model::{load_model_package, GenericOdeSolverPolicy};
+    use mantra_types::math;
 
     macro_rules! case {
         ($model:literal, $events:literal) => {
@@ -876,13 +877,13 @@ mod tests {
             let mut hessian = FlatSquare::zeros(width);
             for i in 0..width {
                 for j in 0..width {
-                    hessian[i][j] = 0.01 * ((i * 7 + j * 3) as f64 * salt).sin();
+                    hessian[i][j] = 0.01 * math::sin((i * 7 + j * 3) as f64 * salt);
                 }
             }
             SecondOrderDual {
                 value,
                 gradient: (0..width)
-                    .map(|i| 0.1 * ((i as f64 + 1.0) * salt).cos())
+                    .map(|i| 0.1 * math::cos((i as f64 + 1.0) * salt))
                     .collect(),
                 hessian,
             }

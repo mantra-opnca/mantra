@@ -16,6 +16,7 @@
 //! the oracle keeps its own modes so that it never leans on the search it checks.
 
 use mantra_manifolds::CovarianceChart;
+use mantra_types::math;
 use std::fs;
 
 use mantra_data::{compile_events, load_event_document, SegmentedPopulation, SubjectEvents};
@@ -150,7 +151,7 @@ fn oracle_subject_term(
                         + lower
                             .iter()
                             .enumerate()
-                            .map(|(i, row)| row[i].ln())
+                            .map(|(i, row)| math::ln(row[i]))
                             .sum::<f64>()
                 }
             };

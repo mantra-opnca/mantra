@@ -280,6 +280,7 @@ mod tests {
     use super::*;
     use mantra_data::{compile_events, load_event_document};
     use mantra_model::load_model_package;
+    use mantra_types::math;
 
     fn report(stem: &str, kind: FixedPointMetric) -> FixedPointReport {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -351,13 +352,13 @@ mod tests {
             // log-Cholesky coordinates of the reordered 2x2 Omega, independent of mantra-manifolds.
             let (a, b, c) = (o[0], o[1], o[2]);
             let s_b = [
-                [(2.0 * a).exp(), a.exp() * b],
-                [a.exp() * b, b * b + (2.0 * c).exp()],
+                [math::exp(2.0 * a), math::exp(a) * b],
+                [math::exp(a) * b, b * b + math::exp(2.0 * c)],
             ];
             let l00 = s_b[1][1].sqrt();
             let l10 = s_b[1][0] / l00;
             let l11 = (s_b[0][0] - l10 * l10).sqrt();
-            vec![l00.ln(), l10, l11.ln()]
+            vec![math::ln(l00), l10, math::ln(l11)]
         };
         let a = report("omega_swap_q2_A", FixedPointMetric::Fisher);
         let b = report("omega_swap_q2_B", FixedPointMetric::Fisher);

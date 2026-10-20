@@ -1,5 +1,6 @@
 //! Derived geometry diagnostics for explicitly declared information operators.
 
+use mantra_types::math;
 pub mod curvature;
 pub mod laplace_adequacy;
 pub mod profile_probes;
@@ -539,14 +540,15 @@ fn spectrum(
     let numerical_rank = positive.len();
     let positive_sum: f64 = positive.iter().sum();
     let entropy_effective_rank = if positive_sum > 0.0 {
-        (-positive
-            .iter()
-            .map(|value| {
-                let probability = value / positive_sum;
-                probability * probability.ln()
-            })
-            .sum::<f64>())
-        .exp()
+        math::exp(
+            -positive
+                .iter()
+                .map(|value| {
+                    let probability = value / positive_sum;
+                    probability * math::ln(probability)
+                })
+                .sum::<f64>(),
+        )
     } else {
         0.0
     };
@@ -3364,7 +3366,7 @@ mod tests {
             fitted.information.parameters.last().unwrap(),
             "mixture_weight_log_ratio_SLOW_vs_FAST"
         );
-        let expected = (0.35_f64 / 0.65).ln();
+        let expected = math::ln(0.35_f64 / 0.65);
         let last = fitted.evaluation_coordinates.last().unwrap();
         assert!((last.value - expected).abs() < 1e-12);
         assert!(fitted

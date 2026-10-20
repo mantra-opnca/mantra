@@ -15,6 +15,7 @@
 
 use super::support::{subject_records, Rng, DOSE, TIMES};
 use mantra_data::{compile_events, SegmentedPopulation};
+use mantra_types::math;
 use serde_json::{json, Value};
 
 pub const TRUE_V: f64 = 20.0;
@@ -45,12 +46,12 @@ pub fn records(seed: u64) -> Vec<mantra_data::EventRecord> {
     for index in 0..SUBJECTS {
         let (z0, z1) = (rng.normal(), rng.normal());
         let (eta_cl, eta_v) = (l00 * z0, l10 * z0 + l11 * z1);
-        let v = TRUE_V * eta_v.exp();
-        let cl = TRUE_CLC * (eta_cl - 0.5 * s2).exp();
+        let v = TRUE_V * math::exp(eta_v);
+        let cl = TRUE_CLC * math::exp(eta_cl - 0.5 * s2);
         let observations: Vec<(f64, f64)> = TIMES
             .iter()
             .map(|&t| {
-                let f = DOSE / v * (-cl / v * t).exp();
+                let f = DOSE / v * math::exp(-cl / v * t);
                 let y = f * (1.0 + SIGMA_PROP * rng.normal()) + SIGMA_ADD * rng.normal();
                 (t, y.max(1e-6))
             })
@@ -248,12 +249,12 @@ pub fn five_records(seed: u64) -> Vec<mantra_data::EventRecord> {
         let progression: f64 = (0..3).map(|j| PATH_A[j] * bm[j]).sum::<f64>() + eps_p;
         let _severity: f64 =
             PATH_C * progression + (0..3).map(|j| PATH_D[j] * bm[j]).sum::<f64>() + eps_s;
-        let v = TRUE_V * (bm[0] + TRUE_OMEGA_EXTRA.sqrt() * rng.normal()).exp();
-        let cl = TRUE_CLC * (eps_p + eps_s - 0.5 * (RESIDUAL_P + RESIDUAL_S)).exp();
+        let v = TRUE_V * math::exp(bm[0] + TRUE_OMEGA_EXTRA.sqrt() * rng.normal());
+        let cl = TRUE_CLC * math::exp(eps_p + eps_s - 0.5 * (RESIDUAL_P + RESIDUAL_S));
         let observations: Vec<(f64, f64)> = TIMES
             .iter()
             .map(|&t| {
-                let f = DOSE / v * (-cl / v * t).exp();
+                let f = DOSE / v * math::exp(-cl / v * t);
                 let y = f * (1.0 + SIGMA_PROP * rng.normal()) + SIGMA_ADD * rng.normal();
                 (t, y.max(1e-6))
             })

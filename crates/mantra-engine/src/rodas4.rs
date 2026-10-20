@@ -54,6 +54,7 @@
 //! design, not FeRx's driver; FeRx is a numerical-coefficient source, never a production
 //! dependency and never this method's own reference oracle (see `validation/`'s independent
 //! cross-checks for that).
+use mantra_types::math;
 
 use diffsol::{IndexType, Matrix, NonLinearOpJacobian, Scale, Vector};
 use diffsol_la::{
@@ -557,7 +558,7 @@ where
         } else if err_norm == 0.0 {
             6.0
         } else {
-            (safety * err_norm.powf(-RODAS4.err_exp)).clamp(0.1, 6.0)
+            (safety * math::powf(err_norm, -RODAS4.err_exp)).clamp(0.1, 6.0)
         };
 
         if err_norm <= 1.0 {
@@ -627,7 +628,7 @@ pub(crate) fn starting_step(
     let h1 = if largest <= 1e-15 {
         (h0 * 1e-3).max(1e-6)
     } else if largest.is_finite() {
-        (0.01 / largest).powf(RODAS4.err_exp)
+        math::powf(0.01 / largest, RODAS4.err_exp)
     } else {
         h0
     };

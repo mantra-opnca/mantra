@@ -1,4 +1,5 @@
 //! Models and populations the unit tests share.
+use mantra_types::math;
 
 use crate::*;
 use mantra_data::{compile_events, EventKind, EventRecord};
@@ -118,11 +119,11 @@ pub(super) fn synthetic_population(
             event: EventKind::BolusDose { amount: dose },
         });
         source_row += 1;
-        let cl_i = cl * eta_cl.exp();
-        let v_i = v * eta_v.exp();
+        let cl_i = cl * math::exp(*eta_cl);
+        let v_i = v * math::exp(*eta_v);
         let k = cl_i / v_i;
         for (time_index, time) in times.iter().enumerate() {
-            let prediction = dose / v_i * (-k * time).exp();
+            let prediction = dose / v_i * math::exp(-k * time);
             let noise = noise_units[(subject_index * times.len() + time_index) % noise_units.len()];
             records.push(EventRecord {
                 endpoint: None,
@@ -531,10 +532,10 @@ pub(super) fn generic_ode_synthetic_population(
             event: EventKind::BolusDose { amount: dose },
         });
         source_row += 1;
-        let cl_i = cl * eta_cl.exp();
+        let cl_i = cl * math::exp(*eta_cl);
         let k = cl_i / v;
         for (time_index, time) in times.iter().enumerate() {
-            let prediction = dose * (-k * time).exp();
+            let prediction = dose * math::exp(-k * time);
             let noise = noise_units[(subject_index * times.len() + time_index) % noise_units.len()];
             records.push(EventRecord {
                 endpoint: None,
@@ -578,11 +579,11 @@ pub(super) fn low_fisher_info_population() -> mantra_data::SegmentedPopulation {
             event: EventKind::BolusDose { amount: 100.0 },
         });
         source_row += 1;
-        let cl_i = TRUTH_CL * eta_cl.exp();
-        let v_i = TRUTH_V * eta_v.exp();
+        let cl_i = TRUTH_CL * math::exp(*eta_cl);
+        let v_i = TRUTH_V * math::exp(*eta_v);
         let k = cl_i / v_i;
         for (time_index, time) in times.iter().enumerate() {
-            let prediction = 100.0 / v_i * (-k * time).exp();
+            let prediction = 100.0 / v_i * math::exp(-k * time);
             let noise = noise_units[(subject_index * times.len() + time_index) % noise_units.len()];
             records.push(EventRecord {
                 endpoint: None,
@@ -612,7 +613,7 @@ pub(super) fn low_fisher_info_population() -> mantra_data::SegmentedPopulation {
     let v_6 = TRUTH_V;
     let k_6 = cl_6 / v_6;
     for (time_index, time) in times.iter().enumerate() {
-        let prediction = 60.0 / v_6 * (-k_6 * time).exp();
+        let prediction = 60.0 / v_6 * math::exp(-k_6 * time);
         let noise = noise_units[time_index % noise_units.len()];
         records.push(EventRecord {
             endpoint: None,
