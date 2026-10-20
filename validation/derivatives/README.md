@@ -452,17 +452,17 @@ and plotted by `python3 validation/scripts/plot_ift_contraction_optimization.py 
 <!-- contraction-benchmark:start -->
 | $q$ | $\dim(\Omega)$ | $\theta_D$ | Coordinate Contraction (ms) | Algebraic Matrix Calculus (ms) | Contraction Speedup | Full Subject Eval (ms) | Max Abs Diff ($\varepsilon$) |
 |---:|---:|---:|---:|---:|---:|---:|---:|
-| 1 | 1 | 6 | 0.016 | 0.006 | **2.4x** | 0.11 | 4.44e-16 |
-| 2 | 3 | 8 | 0.080 | 0.036 | **2.2x** | 0.20 | 3.33e-16 |
-| 3 | 6 | 11 | 0.413 | 0.179 | **2.3x** | 0.38 | 3.11e-15 |
-| 4 | 10 | 15 | 2.066 | 0.904 | **2.3x** | 0.86 | 4.44e-15 |
-| 5 | 15 | 20 | 9.402 | 3.085 | **3.0x** | 1.90 | 7.11e-15 |
-| 6 | 21 | 26 | 36.932 | 9.984 | **3.7x** | 3.66 | 1.78e-14 |
-| 8 | 36 | 41 | 416.911 | 73.279 | **5.7x** | 13.20 | 2.13e-14 |
+| 1 | 1 | 6 | 0.062 | 0.021 | **2.9x** | 0.34 | 4.44e-16 |
+| 2 | 3 | 8 | 0.153 | 0.058 | **2.6x** | 0.34 | 8.88e-16 |
+| 3 | 6 | 11 | 0.605 | 0.212 | **2.9x** | 0.48 | 3.33e-15 |
+| 4 | 10 | 15 | 2.014 | 0.772 | **2.6x** | 0.77 | 7.11e-15 |
+| 5 | 15 | 20 | 8.985 | 2.992 | **3.0x** | 1.75 | 1.60e-14 |
+| 6 | 21 | 26 | 35.804 | 9.916 | **3.6x** | 3.56 | 8.88e-15 |
+| 8 | 36 | 41 | 395.063 | 70.566 | **5.6x** | 12.81 | 1.84e-14 |
 
 Across all dimensions $q \in \{1, \dots, 8\}$, coordinate-free algebraic matrix calculus matches coordinate-level tensor contraction to
-floating-point machine precision ($\max |\Delta| \le 2.13 \times 10^{-14}$), while accelerating the contraction kernel by **5.7x** at $q=8$.
-For a population of $N=100$ subjects at $q=8$, the isolated contraction timings correspond to **41.7 seconds** for coordinate contraction versus **7.33 seconds** for matrix calculus. Packed third-/fourth-order storage greatly reduces the full closure's memory and total evaluation cost, but tuple canonicalization changes the constant factors of this older microbenchmark; both results are retained rather than presenting the storage optimization as a universal speedup for every isolated kernel.
+floating-point machine precision ($\max |\Delta| \le 1.84 \times 10^{-14}$), while accelerating the contraction kernel by **5.6x** at $q=8$.
+For a population of $N=100$ subjects at $q=8$, the isolated contraction timings correspond to **39.5 seconds** for coordinate contraction versus **7.06 seconds** for matrix calculus. Packed third-/fourth-order storage greatly reduces the full closure's memory and total evaluation cost, but tuple canonicalization changes the constant factors of this older microbenchmark; both results are retained rather than presenting the storage optimization as a universal speedup for every isolated kernel.
 <!-- contraction-benchmark:end -->
 
 

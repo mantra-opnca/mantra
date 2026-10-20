@@ -130,7 +130,7 @@ solver + Ka-factored gut root)** — state across both doses; sensitivity on the
 |---:|---:|---:|
 | 1 | 1.7e-14 | 2.6e-14 |
 | 2 | 2.0e-14 | 4.4e-14 |
-| 4 | 9.8e-15 | 3.8e-14 |
+| 4 | 9.3e-15 | 3.8e-14 |
 | 9 | 1.2e-14 | — (2nd segment) |
 | 16 | 2.3e-14 | — |
 | 36 | 2.7e-14 | — |
@@ -226,7 +226,7 @@ Sensitivities are not compared for this fixture; see "Capability boundary" below
 <!-- multi-depot:start -->
 |  | max abs error |
 |---|---:|
-| state (full trajectory) | 1.2e-14 |
+| state (full trajectory) | 1.1e-14 |
 <!-- multi-depot:end -->
 
 Both land at machine precision, consistent with the three peripheral-only fixtures above.

@@ -164,7 +164,7 @@ Standard errors are the default delta-method natural-scale SE from `mantra uncer
 simulates a subject with three dose-triggered occasions and a reset in each of the later two on a
 dense grid, on both kernels, and `validation/scripts/verify_initial_state_occasion_baseline.py`,
 which recomputes the trajectory from a closed form that shares no code with MANTRA and fails on
-disagreement (analytical kernel to 1e-12 relative, `generic_ode` to solver tolerance, 1e-5; measured 4.7e-16 and 1.0e-06).
+disagreement (analytical kernel to 1e-12 relative, `generic_ode` to solver tolerance, 1e-5; measured 1.7e-16 and 1.0e-06).
 The same script confirms the plausible wrong alternative (re-using the first occasion's baseline at
 each reset) differs from the oracle by up to 48% after the first reset, so agreement is
 discriminating. Output: `reports/iov_baseline_trajectory.json`,

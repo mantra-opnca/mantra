@@ -609,7 +609,7 @@ study of `validation/positive_definiteness`, which fits two occasion cohorts wit
 effect written in five units.
 
 <!-- generated:block-evaluation-units:begin -->
-Of that study's 10 occasion fits (8 subjects, the occasion effect written in units from `2^-20` to `2^6` of its own), the 2 at `2^-20` report a search that stopped short in 74 of 176 and 44 of 176 block evaluations. Both converge, to the objective the same cohort reaches in every other unit.
+Of that study's 10 occasion fits (8 subjects, the occasion effect written in units from `2^-20` to `2^6` of its own), the 2 at `2^-20` report a search that stopped short in 74 of 176 and 42 of 176 block evaluations. Both converge, to the objective the same cohort reaches in every other unit.
 <!-- generated:block-evaluation-units:end -->
 
 That is the engine's convention showing where it was already documented to (issue #280):

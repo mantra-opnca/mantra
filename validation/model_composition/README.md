@@ -159,9 +159,9 @@ objective.
 <!-- generated:lowering-summary:begin -->
 | kind | fixtures | lowered and compared | lowered, not compared | refused | largest prediction gap | largest conditional NLL gap | largest joint gradient gap | largest joint Hessian gap | largest Laplace objective gap |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `one_compartment_linear` | 141 | 96 | 32 | 13 | 2.20e-14 | 1.12e-13 | 3.66e-13 | 1.62e-13 | 9.62e-14 |
-| `mammillary_linear` | 18 | 11 | 2 | 5 | 1.19e-14 | 1.52e-13 | 3.68e-13 | 2.95e-12 | 1.25e-13 |
-| `one_compartment_michaelis_menten` | 2 | 1 | 1 | 0 | 9.88e-10 | 9.16e-12 | 4.52e-12 | 5.81e-12 | 1.07e-12 |
+| `one_compartment_linear` | 141 | 96 | 32 | 13 | 2.21e-14 | 1.13e-13 | 3.54e-13 | 1.62e-13 | 9.56e-14 |
+| `mammillary_linear` | 18 | 11 | 2 | 5 | 1.18e-14 | 1.50e-13 | 3.65e-13 | 2.91e-12 | 1.36e-13 |
+| `one_compartment_michaelis_menten` | 2 | 1 | 1 | 0 | 9.88e-10 | 9.13e-12 | 4.50e-12 | 5.81e-12 | 1.08e-12 |
 | `transit_absorption_linear` | 5 | 4 | 1 | 0 | 2.99e-09 | 2.61e-11 | 4.14e-11 | 1.23e-10 | 7.12e-11 |
 | `matrix_exponential` | 8 | 7 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `one_compartment_zero_order_elimination` | 2 | 0 | 0 | 2 | n/a | n/a | n/a | n/a | n/a |
@@ -223,7 +223,7 @@ objective to `1e-8` only where the smallest prediction at the modes is above a t
 <!-- generated:lowering-atol:begin -->
 | fixture | smallest prediction at the closed form's modes | Laplace objective gap | largest gap at the fixed comparison point |
 |---|---:|---:|---:|
-| `validation/tte/fixtures/weibull_ph_right_censored.model.json` | 2.23e-15 | 2.07e-16 | 1.37e-15 |
+| `validation/tte/fixtures/weibull_ph_right_censored.model.json` | 2.23e-15 | 0 | 1.06e-15 |
 <!-- generated:lowering-atol:end -->
 
 **Every commit.** `crates/mantra-model/tests/lowering.rs` holds state names and route tables equal
