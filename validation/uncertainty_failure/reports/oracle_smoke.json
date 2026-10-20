@@ -1,7 +1,7 @@
 {
   "schema": "mantra.validation.uncertainty-failure-oracle/v1",
   "mode": "smoke",
-  "study_head": "541528570bce3210b5863becfbfa88f3d7998284",
+  "study_head": "cd1861ad232ea22f6d538b0a93746696ef6effe9",
   "checks": [
     {
       "check": "S0: objective along the weakest direction has the reported curvature (2 dObj / s^2 at s = +-0.01 vs lambda)",
@@ -314,14 +314,14 @@
       "pass": true
     },
     {
-      "check": "S1 geometry_full_observed_laplace_hessian: the reference annihilates the analytic direction at the rank tolerance (|R u| / |R|)",
-      "value": 8.166424115037945e-12,
+      "check": "S1 geometry_full_observed_laplace_hessian: the reference's value along the analytic direction is within the rank tolerance (|u' R u| / max |lambda|, chart units)",
+      "value": 6.497871203007146e-17,
       "bound": 1e-10,
       "pass": true
     },
     {
       "check": "S1 geometry_full_observed_laplace_hessian: variance along the null direction scales as 1/ridge (log-log slope)",
-      "value": -1.000881204564866,
+      "value": -0.999896469746817,
       "bound": -1.0,
       "pass": true
     },
@@ -424,8 +424,8 @@
       "pass": true
     },
     {
-      "check": "S1 sir_fitted_block_covariance: the reference annihilates the analytic direction at the rank tolerance (|R u| / |R|)",
-      "value": 8.167838105971244e-12,
+      "check": "S1 sir_fitted_block_covariance: the reference's value along the analytic direction is within the rank tolerance (|u' R u| / max |lambda|, chart units)",
+      "value": 6.498726299948163e-17,
       "bound": 1e-10,
       "pass": true
     },
@@ -476,8 +476,8 @@
       "pass": true
     },
     {
-      "check": "S1 sir_full_observed_geometry: the reference annihilates the analytic direction at the rank tolerance (|R u| / |R|)",
-      "value": 8.166424115037945e-12,
+      "check": "S1 sir_full_observed_geometry: the reference's value along the analytic direction is within the rank tolerance (|u' R u| / max |lambda|, chart units)",
+      "value": 6.497871203007146e-17,
       "bound": 1e-10,
       "pass": true
     },
@@ -876,6 +876,8 @@
         }
       ],
       "unregularized_weakest_variance": 0.021821196086673596,
+      "weakest_eigenvalue": 45.82700215093656,
+      "weakest_lift": 47.79632705185264,
       "identified_sensitivity": [
         1.042973024821259,
         0.999977367161542,
@@ -996,6 +998,8 @@
         }
       ],
       "unregularized_weakest_variance": 0.02186514759334941,
+      "weakest_eigenvalue": 45.73488451110037,
+      "weakest_lift": 47.702220070389316,
       "identified_sensitivity": [
         1.0430160823694974,
         1.0006112990660334,
@@ -1116,6 +1120,8 @@
         }
       ],
       "unregularized_weakest_variance": null,
+      "weakest_eigenvalue": -2.753335856290346e-12,
+      "weakest_lift": 17047.60513807394,
       "identified_sensitivity": [
         1.042973015594922,
         0.9999773671492881,
@@ -1236,6 +1242,8 @@
         }
       ],
       "unregularized_weakest_variance": null,
+      "weakest_eigenvalue": -5.190243995969187e-08,
+      "weakest_lift": 352.3345461055192,
       "identified_sensitivity": [
         1.0430034128522236,
         1.0006042062940808,
@@ -1335,6 +1343,8 @@
         }
       ],
       "unregularized_weakest_variance": null,
+      "weakest_eigenvalue": 1.1492499416700959e-12,
+      "weakest_lift": 4642.604367431706,
       "identified_sensitivity": [
         1.8690204396225167,
         1.0,
@@ -1375,6 +1385,8 @@
         }
       ],
       "unregularized_weakest_variance": null,
+      "weakest_eigenvalue": -270.2098358542166,
+      "weakest_lift": 1679.1309931969076,
       "identified_sensitivity": [
         2.3753497861475354,
         1.0086091391007233,

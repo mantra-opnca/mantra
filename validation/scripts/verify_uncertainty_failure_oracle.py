@@ -169,6 +169,7 @@ def ridge_sweep(spectrum):
         rows.append({"ridge": ridge, "factors": True, "weakest_variance": float(weakest @ c @ weakest),
                      "identified_variances": [float(w @ c @ w) for w, _, _ in identified]})
     return {"rows": rows, "unregularized_weakest_variance": unregularized,
+            "weakest_eigenvalue": float(directions[0][1]), "weakest_lift": directions[0][2],
             "identified_sensitivity": [d / lam for _, lam, d in identified]}
 
 
@@ -177,7 +178,15 @@ def check_sweep(sweep, kind, checks, label):
     if len(usable) < 2:
         return
     if kind == "null":
-        first, last = usable[0], usable[-1]
+        # The variance along the null is 1 / (lambda + ridge d): it scales as 1/ridge where the
+        # ridge's lift is at least a hundred times the metric's own value along the direction (the
+        # ridge sets it to 1%). That value is the evaluation's error at an exact null, of a size and
+        # sign that differ by platform (issue #297), so the decades it leaves vary too.
+        floor = 100.0 * abs(sweep["weakest_eigenvalue"])
+        dominated = [row for row in usable if row["ridge"] * sweep["weakest_lift"] >= floor]
+        if len(dominated) < 2:
+            return
+        first, last = dominated[0], dominated[-1]
         slope = math.log(last["weakest_variance"] / first["weakest_variance"]) / math.log(last["ridge"] / first["ridge"])
         checks.append({"check": f"{label}: variance along the null direction scales as 1/ridge (log-log slope)",
                        "value": slope, "bound": -1.0, "pass": abs(slope + 1.0) < 0.05})
@@ -231,10 +240,14 @@ def check_analytic(scenario, method, checks, label):
                        "value": annihilation, "bound": 1e-6, "pass": annihilation <= 1e-6})
         reference = reference_of(spectrum)
         if reference is not None:
-            # Issue #297: what decides the null is the reference, which resolves it below the rank
-            # tolerance whatever sign the metric's own evaluation errors give it.
-            resolved = float(np.linalg.norm(reference @ unit) / np.linalg.norm(reference, 2))
-            checks.append({"check": f"{label}: the reference annihilates the analytic direction at the rank tolerance (|R u| / |R|)",
+            # Issue #297: what decides the null is the reference's value along the direction (its
+            # Rayleigh quotient in chart units, what the classification reads), which is below the
+            # rank tolerance whatever sign the metric's own evaluation errors give it.
+            r = reference * np.outer(s, s)
+            along = vector / s
+            along = along / np.linalg.norm(along)
+            resolved = float(abs(along @ r @ along) / np.max(np.abs(np.linalg.eigvalsh(0.5 * (r + r.T)))))
+            checks.append({"check": f"{label}: the reference's value along the analytic direction is within the rank tolerance (|u' R u| / max |lambda|, chart units)",
                            "value": resolved, "bound": NULL_RELATIVE_TOLERANCE,
                            "pass": resolved <= NULL_RELATIVE_TOLERANCE})
 
