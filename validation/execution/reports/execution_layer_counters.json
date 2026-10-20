@@ -36,15 +36,15 @@
     },
     {
       "counters": {
-        "leaf_axes": 26,
+        "leaf_axes": 33,
         "leaf_axes_outside_regions": 0,
         "outer_axes": 1,
         "outer_axis_workers": 3,
         "pool_builds": 4,
-        "regions_entered": 2,
+        "regions_entered": 9,
         "regions_inherited": 24,
         "regions_inside_leaf_tasks": 0,
-        "subject_tasks": 1248,
+        "subject_tasks": 1584,
         "thread_requests_not_honoured": 0
       },
       "threads_requested": 3,
