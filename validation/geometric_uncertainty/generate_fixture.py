@@ -5,6 +5,7 @@ import json
 import pathlib
 import subprocess
 import sys
+import tempfile
 
 
 ROOT = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
@@ -85,22 +86,23 @@ def main():
             records.append({"subject": subject, "time": time, "order": None, "source_row": source_row, "kind": "observation", "value": 1.0})
             source_row += 1
     template = {"schema_version": "mantra.events/v1alpha5", "units": {"time": "h", "amount": "mg", "concentration": "mg/L"}, "records": records}
-    template_path = FIXTURES / "template.events.json"
-    simulation_path = FIXTURES / "simulation.json"
-    template_path.write_bytes((json.dumps(template, indent=2) + "\n").encode())
-    subprocess.run([
-        "cargo", "run", "-q", "--release", "-p", "mantra-cli", "--", "simulate",
-        str(FIXTURES / "truth.model.json"), str(template_path), "--replicates", "1",
-        "--seed", str(SEED), "--with-variability", "--output", str(simulation_path),
-    ], cwd=ROOT, check=True)
-    simulation = json.loads(simulation_path.read_text())
+    # The template and the simulation are scratch: they are written outside `fixtures/`, where a
+    # study that reads the fixture directory while this one runs would find them.
+    with tempfile.TemporaryDirectory() as scratch:
+        template_path = pathlib.Path(scratch) / "template.events.json"
+        simulation_path = pathlib.Path(scratch) / "simulation.json"
+        template_path.write_bytes((json.dumps(template, indent=2) + "\n").encode())
+        subprocess.run([
+            "cargo", "run", "-q", "--release", "-p", "mantra-cli", "--", "simulate",
+            str(FIXTURES / "truth.model.json"), str(template_path), "--replicates", "1",
+            "--seed", str(SEED), "--with-variability", "--output", str(simulation_path),
+        ], cwd=ROOT, check=True)
+        simulation = json.loads(simulation_path.read_text())
     observed = {(record["subject"], record["time"]): record["simulated_observation"] for record in simulation["records"]}
     for record in records:
         if record["kind"] == "observation":
             record["value"] = max(1e-6, observed[(record["subject"], record["time"])])
     (FIXTURES / "population.events.json").write_bytes((json.dumps({**template, "records": records}, indent=2) + "\n").encode())
-    template_path.unlink()
-    simulation_path.unlink()
     print(f"wrote {SUBJECTS}-subject geometric-uncertainty fixture")
 
 

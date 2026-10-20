@@ -134,13 +134,13 @@ fixture at three levels. Dose amounts and observed values are lane data at every
 part of a signature.
 
 <!-- generated:census-summary:begin -->
-164 event fixtures found, 0 of them unreadable by design or by a load error (listed in the report), 94 with at least 8 subjects. Over those 94, the share of subjects that fill whole lane groups inside their bucket, pooled over fixtures:
+163 event fixtures found, 0 of them unreadable by design or by a load error (listed in the report), 93 with at least 8 subjects. Over those 93, the share of subjects that fill whole lane groups inside their bucket, pooled over fixtures:
 
 | Level | Subjects agree on | 2 lanes | 4 lanes | 8 lanes | Fixtures at least 99% laned at 2 lanes |
 |---|---|---:|---:|---:|---:|
-| exact | same times, kinds and endpoints | 99% | 99% | 98% | 82 of 94 |
-| topology | same kinds and endpoints | 100% | 99% | 99% | 89 of 94 |
-| length | same lowered record count | 100% | 100% | 99% | 94 of 94 |
+| exact | same times, kinds and endpoints | 89% | 88% | 85% | 81 of 93 |
+| topology | same kinds and endpoints | 96% | 95% | 92% | 88 of 93 |
+| length | same lowered record count | 100% | 99% | 96% | 93 of 93 |
 <!-- generated:census-summary:end -->
 
 ![Share of subjects in whole 4-lane groups, by bucket level](assets/shape_census_coverage.svg)
@@ -152,11 +152,11 @@ subjects by record count, group four at a time and pad every lane to the longest
 | Fixture | Subjects | Lowered records | Records per subject | Exact buckets (largest) | Topology buckets (largest) | Length buckets (largest) | Laned at 4, exact | Laned at 4, length | Sorted-pack padding at 4 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | `validation/large_scale/fixtures/sparse_multidose_study.events.json` | 300 | 56401 | 183 to 200 | 251 (50) | 152 (100) | 5 (100) | 16% | 99% | 0.1% |
-| `validation/pediatric_ads/fixtures/full/virtual_population.events.json` | 30000 | 30000 | 1 to 1 | 1 (30000) | 1 (30000) | 1 (30000) | 100% | 100% | 0.0% |
 | `validation/categorical_covariates/fixtures/population_form.events.json` | 60 | 1800 | 30 to 30 | 1 (60) | 1 (60) | 1 (60) | 100% | 100% | 0.0% |
 | `validation/model_composition/fixtures/chain_four.events.json` | 30 | 1710 | 57 to 57 | 1 (30) | 1 (30) | 1 (30) | 93% | 93% | 0.0% |
 | `validation/observed_lag_likelihoods/fixtures/seizure_clustering.events.json` | 60 | 1560 | 26 to 26 | 2 (30) | 2 (30) | 1 (60) | 93% | 100% | 0.0% |
 | `validation/damped_newton_high_omega_spike/fixtures/sweep_data_omega_0p09.events.json` | 150 | 1350 | 9 to 9 | 1 (150) | 1 (150) | 1 (150) | 99% | 99% | 0.0% |
+| `validation/damped_newton_high_omega_spike/fixtures/sweep_data_omega_3p26.events.json` | 150 | 1350 | 9 to 9 | 1 (150) | 1 (150) | 1 (150) | 99% | 99% | 0.0% |
 <!-- generated:census-large:end -->
 
 ## 3. Baseline: scaling, counters and ceilings
@@ -1740,12 +1740,12 @@ already the stream, read them where they are.
   reads the subject the same way, where it used to copy the records for the pass.
 
 <!-- generated:streams-in-place:begin -->
-The subjects of the 164 checked-in event fixtures that load, as compiled from their documents: how many are a stream as they stand, and so are read where they are with no copy kept.
+The subjects of the 163 checked-in event fixtures that load, as compiled from their documents: how many are a stream as they stand, and so are read where they are with no copy kept.
 
 | Stream | Asked for by | Subjects that are it as they stand | Their records | Fixtures where every subject is |
 |---|---|---:|---:|---:|
-| every dose lowered | every kernel but those below | 125 of 34,527 | 2,341 of 158,952 | 4 of 164 |
-| doses kept whole | a model that resolves doses at execution; an absorption history | 3,259 of 34,527 | 89,527 of 158,952 | 140 of 164 |
+| every dose lowered | every kernel but those below | 125 of 4,527 | 2,341 of 98,952 | 4 of 163 |
+| doses kept whole | a model that resolves doses at execution; an absorption history | 3,259 of 4,527 | 89,527 of 98,952 | 140 of 163 |
 <!-- generated:streams-in-place:end -->
 
 How to read it:
@@ -1764,8 +1764,9 @@ How to read it:
   kernel that reads an absorption history step through the document's own records, and a subject
   with no declared-value record is that stream as it stands. The row counts every subject that would
   be, whichever model it is fitted with, and most are fitted with a model that asks for the lowered
-  stream. It is most fixtures and few of the subjects: 30,600 of the subjects counted are the two
-  virtual populations of `validation/pediatric_ads`, each subject of which carries covariate values.
+  stream. It is 140 of 163 fixtures and 3,259 of 4,527 subjects; of the 1,268 subjects that are not,
+  600 are the virtual population of `validation/pediatric_ads`, each subject of which carries
+  covariate values.
 <!-- r-pediatric:end -->
 - **How this was described at the gate.** The option read "removes most of the cost for
   datasets with no unified dose records". That holds for such a dataset, and no dataset read
@@ -3853,6 +3854,13 @@ just validation                                      # the shape census, checks,
 - 2026-10-16 (#174): the baseline chronology moved from section 1 into this list, and the notes on
   the withdrawn stage-0 attribution and the entry-point attribution rule restated as the rules they
   established; the earlier wording is in git history at `9d6f61b3`.
+- 2026-10-19: the census reads the files git tracks, where it walked the tree. The walk counted
+  whatever `*.events.json` was on disk: a scratch template another study of `just validation` held
+  for a moment (it failed the gate once), and the gitignored 30,000-subject population of the
+  on-demand `pediatric-ads-full`, present only where that study had run. That population lines up
+  perfectly and carried the pooled shares of section 2: exact at 2, 4 and 8 lanes read 99%, 99% and
+  98% with it and are 89%, 88% and 85% without it, and the subjects behind the streams that keep a
+  dose whole went from 3,259 of 34,527 to 3,259 of 4,527.
 - 2026-10-07 (`291a9ccb`): the artifacts that carried the old execution fields were rewritten in
   place (91 committed artifacts), and `just validation` then regenerated 13 of them with other
   content, none with a different `execution` or policy shape.

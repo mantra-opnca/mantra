@@ -397,16 +397,23 @@ def memory_bullets_block():
 
 def pediatric_block():
     census = reports("shape_census.json")
-    fixtures = [f for f in census["fixtures"] if "pediatric_ads" in f["fixture"]]
-    subjects = sum(f["subjects"] for f in fixtures)
+    readable = [f for f in census["fixtures"] if "error" not in f]
+    total = sum(f["subjects"] for f in readable)
+    whole = sum(f["in_place"]["doses_whole"]["subjects"] for f in readable)
+    fixtures = sum(1 for f in readable if f["in_place"]["doses_whole"]["subjects"] == f["subjects"])
+    pediatric = [f for f in readable if "pediatric_ads" in f["fixture"]]
+    held = sum(f["subjects"] - f["in_place"]["doses_whole"]["subjects"] for f in pediatric)
+    populations = ("the virtual population" if len(pediatric) == 1
+                   else f"the {len(pediatric)} virtual populations")
     return bullets([
         "**It reaches the streams that keep a dose whole.** A model that resolves doses at "
         "execution and a kernel that reads an absorption history step through the document's own "
         "records, and a subject with no declared-value record is that stream as it stands. The "
         "row counts every subject that would be, whichever model it is fitted with, and most are "
-        "fitted with a model that asks for the lowered stream. It is most fixtures and few of the "
-        f"subjects: {subjects:,} of the subjects counted are the two virtual populations of "
-        "`validation/pediatric_ads`, each subject of which carries covariate values."])
+        f"fitted with a model that asks for the lowered stream. It is {fixtures} of "
+        f"{len(readable)} fixtures and {whole:,} of {total:,} subjects; of the {total - whole:,} "
+        f"subjects that are not, {held:,} are {populations} of `validation/pediatric_ads`, each "
+        "subject of which carries covariate values."])
 
 
 def shared_step_block():

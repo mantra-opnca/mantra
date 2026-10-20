@@ -173,26 +173,31 @@ fn in_place(population: &SegmentedPopulation) -> Value {
     })
 }
 
-fn collect_event_files(directory: &Path, found: &mut Vec<PathBuf>) {
-    collect_files(directory, ".events.json", found);
-}
-
-fn collect_files(directory: &Path, suffix: &str, found: &mut Vec<PathBuf>) {
-    let Ok(entries) = fs::read_dir(directory) else {
-        return;
-    };
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if path.is_dir() {
-            collect_files(&path, suffix, found);
-        } else if path
-            .file_name()
-            .and_then(|name| name.to_str())
-            .is_some_and(|name| name.ends_with(suffix))
-        {
-            found.push(path);
+/// The files under `fixtures/` and `validation/` that git tracks and whose name ends in `suffix`.
+/// The census is of the checked-in fixtures, so it never walks the tree: a scratch file another
+/// study has open while the validation graph runs, or an ignored on-demand output, is not one.
+fn checked_in_files(root: &Path, suffix: &str) -> Result<Vec<PathBuf>, Box<dyn std::error::Error>> {
+    let output = std::process::Command::new("git")
+        .arg("-C")
+        .arg(root)
+        .args(["ls-files", "-z", "--", "fixtures", "validation"])
+        .output()?;
+    if !output.status.success() {
+        return Err(format!(
+            "git ls-files failed: {}",
+            String::from_utf8_lossy(&output.stderr).trim()
+        )
+        .into());
+    }
+    let mut found = Vec::new();
+    for name in output.stdout.split(|byte| *byte == 0) {
+        let name = std::str::from_utf8(name)?;
+        if !name.is_empty() && name.ends_with(suffix) {
+            found.push(root.join(name));
         }
     }
+    found.sort();
+    Ok(found)
 }
 
 /// The lane capability table (`mantra_engine::lane_passes`) with, for each row, how many of the
@@ -202,10 +207,7 @@ fn lane_capabilities(root: &Path) -> Result<(), Box<dyn std::error::Error>> {
     use mantra_engine::lane_passes::{
         lane_capability, LANE_CAPABILITIES, LANE_FALLBACKS, LANE_PASSES,
     };
-    let mut files = Vec::new();
-    collect_files(&root.join("fixtures"), ".model.json", &mut files);
-    collect_files(&root.join("validation"), ".model.json", &mut files);
-    files.sort();
+    let files = checked_in_files(root, ".model.json")?;
     let mut models = vec![0usize; LANE_CAPABILITIES.len()];
     let mut not_compiled = 0usize;
     for path in &files {
@@ -263,10 +265,7 @@ fn lane_capabilities(root: &Path) -> Result<(), Box<dyn std::error::Error>> {
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let root = root.canonicalize()?;
-    let mut files = Vec::new();
-    collect_event_files(&root.join("fixtures"), &mut files);
-    collect_event_files(&root.join("validation"), &mut files);
-    files.sort();
+    let files = checked_in_files(&root, ".events.json")?;
 
     let mut fixtures = Vec::new();
     let mut unreadable = 0usize;
