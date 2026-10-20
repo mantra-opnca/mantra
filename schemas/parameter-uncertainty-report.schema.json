@@ -715,18 +715,13 @@
           "type": "string"
         },
         {
-          "const": "numerically_rank_deficient",
-          "description": "The metric factors as it is but an eigenvalue is numerically zero (or negative) at the\nrank tolerance: the covariance is its inverse, with no ridge, and along that direction it\nis set by rounding, not by the data.",
-          "type": "string"
-        },
-        {
           "const": "regularized_rank_deficient",
-          "description": "It does not factor and has a numerically zero eigenvalue and no negative one: a direction\nthe metric carries no information on. The covariance along it is set by the ridge.",
+          "description": "It has a numerically zero eigenvalue and no negative one: a direction the metric carries\nno information on. The covariance along it is set by the ridge, whether or not the metric\nfactors as it is: a null's own eigenvalue is rounding, and whether rounding left it just\nabove zero (the metric factors, and the covariance along it would be rounding's) or just\nbelow (it does not) is no property of the data (issue #297).",
           "type": "string"
         },
         {
           "const": "regularized_indefinite",
-          "description": "It does not factor and has an eigenvalue below minus the rank tolerance: along that\ndirection the metric is negative. The covariance along it is set by the ridge.",
+          "description": "It has an eigenvalue below minus the rank tolerance: along that direction the metric is\nnegative. The covariance along it is set by the ridge.",
           "type": "string"
         },
         {
@@ -735,13 +730,8 @@
           "type": "string"
         },
         {
-          "const": "indeterminate",
-          "description": "It factors as it is, but along a direction its reference resolves the metric is no closer\nto the reference than the reference is to zero (issue #297): its covariance along that\ndirection is not the data's.",
-          "type": "string"
-        },
-        {
           "const": "regularized_indeterminate",
-          "description": "It does not factor, has no negative eigenvalue its reference confirms, and along a\ndirection its reference resolves it is no closer to the reference than the reference is to\nzero. The covariance along it is set by the ridge.",
+          "description": "It has no negative eigenvalue its reference confirms, and along a direction its reference\nresolves it is no closer to the reference than the reference is to zero (issue #297). The\ncovariance along it is set by the ridge, whether or not the metric factors as it is.",
           "type": "string"
         }
       ]
@@ -844,7 +834,7 @@
           "type": "number"
         },
         "factors_unregularized": {
-          "description": "The metric factored with no ridge.",
+          "description": "The metric factored with no ridge. One with a direction it does not resolve (numerically\nzero or indeterminate) still takes the ridge (issue #297).",
           "type": "boolean"
         },
         "indeterminate": {
