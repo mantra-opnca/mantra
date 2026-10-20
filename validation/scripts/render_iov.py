@@ -579,10 +579,14 @@ def cost_prose():
     fall = [c for c in cases if c["occasions"] >= 2]
     need(all(strategy(c, "composed")["fell_back"] for c in fall), "composed no longer falls back at every K >= 2")
     normalized = [strategy(c, "composed")["max_normalized_dropped_carry_over_sensitivity"] for c in fall]
+    # Wall times are machine fields: under load (validation runs six studies at once) the crossover
+    # can move or vanish, so the sentence states what this run measured rather than failing.
+    crossover = (f"it is no faster than `joint_laplace` below K = {min(faster)}, and at "
+                 f"K={last['occasions']} it is {j / b:.1f}× faster" if faster else
+                 "in this run it was not faster than `joint_laplace` at any K measured (a timing under load)")
     return (
         "`block_elimination` is the only strategy whose sensitivity width stays flat (`q + r = 2`) as `K` "
-        f"grows; it is no faster than `joint_laplace` below K = {min(faster)}, and at "
-        f"K={last['occasions']} it is {j / b:.1f}× faster. Both `linearized_kappa` variants "
+        f"grows; {crossover}. Both `linearized_kappa` variants "
         "are *slower* than `joint_laplace` in this implementation: they still run the full-width second-order "
         "pass (for `∂J/∂η`) and add dense `N×N` marginal-covariance algebra, and FOCE adds an inner kappa "
         "solve per outer evaluation. That is a property of this research implementation, not of linearization "
