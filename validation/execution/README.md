@@ -426,12 +426,12 @@ if they drift from this table):
 | Quantity | one fit, 8 rtr iterations (2 threads requested) | six such fits as an outer axis (3 threads requested) | importance sampling, 24 candidate draws (3 threads requested) |
 |---|---:|---:|---:|
 | Pools built | 1 | 3 | 4 |
-| Regions entered from the caller's thread | 1 | 0 | 9 |
+| Regions entered from the caller's thread | 1 | 0 | 7 |
 | Regions that inherited the enclosing one | 36 | 222 | 24 |
 | Outer axes | 0 | 1 | 1 |
 | Outer-axis workers | 0 | 3 | 3 |
-| Leaf axes mapped | 37 | 222 | 33 |
-| Subject tasks | 1,776 | 10,656 | 1,584 |
+| Leaf axes mapped | 37 | 222 | 31 |
+| Subject tasks | 1,776 | 10,656 | 1,488 |
 | Regions opened inside a leaf task | 0 | 0 | 0 |
 | Leaf axes mapped outside every region | 0 | 0 | 0 |
 | Thread requests not honoured | 0 | 0 | 0 |

@@ -468,6 +468,12 @@
    "recipe": "execution-carrier-width",
    "working_tree_dirty": false
   },
+  "validation/execution/reports/execution_layer_counters.json": {
+   "finished": "2026-10-20T19:21:08Z",
+   "head": "cc69fcca899ab68794110a995de887b1d88c9ee6",
+   "recipe": "execution-layer-counters",
+   "working_tree_dirty": false
+  },
   "validation/explore/reports/agq_surface_evidence.json": {
    "finished": "2026-10-17T11:36:29Z",
    "head": "15f349af55f9f8e7624ef962a6d1aead7bf3c2fb",

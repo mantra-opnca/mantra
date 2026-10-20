@@ -468,6 +468,13 @@
    ],
    "seconds": 419.1
   },
+  "execution-layer-counters": {
+   "head": "cc69fcca899ab68794110a995de887b1d88c9ee6",
+   "reports": [
+    "validation/execution/reports/execution_layer_counters.json"
+   ],
+   "seconds": 43.9
+  },
   "explore": {
    "head": "15f349af55f9f8e7624ef962a6d1aead7bf3c2fb",
    "reports": [
