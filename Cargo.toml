@@ -38,6 +38,7 @@ clap = { version = "4", features = ["derive"] }
 crossterm = "0.29"
 csv = "1"
 diffsol = "0.16"
+libm = "=0.2.16"
 diffsol-la = { version = "0.1", default-features = false, features = ["nalgebra", "faer"] }
 nalgebra = "0.33"
 nucleo-matcher = "0.3"
