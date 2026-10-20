@@ -56,33 +56,118 @@ fn variance_derivatives(residual: &ResidualError, prediction: f64) -> (f64, f64,
     }
 }
 
-/// `(d(nll)/d(pred), d²(nll)/d(pred)²)` for `nll = 0.5*(ln(2*pi*V) + r²/V)`, `r = obs - pred`,
-/// where `V`, `V' = dV/dpred`, `V'' = d²V/dpred²` may themselves depend on `pred` (the
-/// heteroscedastic `Proportional`/`Combined` kernels) — both derivatives account for `V`'s own
-/// dependence on `pred`, not just the leading `r²/V` term.
-fn gaussian_nll_derivatives(r: f64, v: f64, v_prime: f64, v_double_prime: f64) -> (f64, f64) {
-    let d1 = -r / v + 0.5 * v_prime * (v - r * r) / (v * v);
-    let d2 = (v * v
-        + 2.0 * r * v * v_prime
-        + 0.5 * v * v_double_prime * (v - r * r)
-        + 0.5 * v_prime * v_prime * (2.0 * r * r - v))
-        / (v * v * v);
-    (d1, d2)
+/// The partials of `nll = 0.5*(ln(2*pi*v) + r*r/v)` in `(r, v)`: the one closed form every
+/// Gaussian-style derivative here is built from. The scalar `pred` derivatives are its
+/// [`first`](Self::first)/[`second`](Self::second) at the single `pred` direction and the joint
+/// ones the same two functions at each pair of directions, so index 0 of a joint result is the
+/// scalar result bit for bit: the latent-only and joint conditional-objective carriers read the
+/// same `pred` curvature (they disagreed by an ulp or two while each had its own formula).
+struct GaussianPartials {
+    nll: f64,
+    n_r: f64,
+    n_v: f64,
+    n_rr: f64,
+    n_rv: f64,
+    n_vv: f64,
 }
 
-/// `(nll, d(nll)/d(pred), d²(nll)/d(pred)²)` for the censored/BLQ branch `nll = -ln(Phi(z))`,
-/// given `z(pred)` and its first/second derivatives. The value is the tail-stable `ln Phi(z)` and
-/// the inverse Mills ratio `lambda = phi(z)/Phi(z)` comes from the same routine, so the value and
-/// both derivatives stay mutually consistent and finite in the far lower tail (issue #249; the
-/// earlier Abramowitz-Stegun CDF had a 1.6e-3 relative error at z = -5, 3% at -12, and saturated
-/// below z of about -38 with a zero derivative).
-fn censored_from_z(z: f64, z_prime: f64, z_double_prime: f64) -> (f64, f64, f64) {
-    let (nll, link1, link2) = censored_link_derivatives(z);
-    (
-        nll,
-        link1 * z_prime,
-        link2 * z_prime * z_prime + link1 * z_double_prime,
-    )
+impl GaussianPartials {
+    fn at(r: f64, v: f64) -> Self {
+        Self {
+            nll: 0.5 * (math::ln(2.0 * PI * v) + r * r / v),
+            n_r: r / v,
+            n_v: 0.5 / v - 0.5 * r * r / (v * v),
+            n_rr: 1.0 / v,
+            n_rv: -r / (v * v),
+            n_vv: -0.5 / (v * v) + r * r / (v * v * v),
+        }
+    }
+
+    /// `d(nll)` along a direction moving `r` by `dr` and `v` by `dv`.
+    fn first(&self, dr: f64, dv: f64) -> f64 {
+        self.n_r * dr + self.n_v * dv
+    }
+
+    /// `d²(nll)` along directions `i` and `j`, given each one's first partials and the pair's
+    /// second partials of `r` and `v`.
+    #[allow(clippy::too_many_arguments)]
+    fn second(&self, dr_i: f64, dr_j: f64, dv_i: f64, dv_j: f64, d2r_ij: f64, d2v_ij: f64) -> f64 {
+        self.n_rr * dr_i * dr_j
+            + self.n_rv * (dr_i * dv_j + dr_j * dv_i)
+            + self.n_vv * dv_i * dv_j
+            + self.n_r * d2r_ij
+            + self.n_v * d2v_ij
+    }
+
+    /// `(nll, d(nll)/d(pred), d²(nll)/d(pred)²)` along the single `pred` direction.
+    fn along_prediction(r: f64, v: f64, dr: f64, dv: f64, d2r: f64, d2v: f64) -> (f64, f64, f64) {
+        let partials = Self::at(r, v);
+        (
+            partials.nll,
+            partials.first(dr, dv),
+            partials.second(dr, dr, dv, dv, d2r, d2v),
+        )
+    }
+}
+
+/// The censored branch `nll = -ln(Phi(z))`, `z = w/sqrt(v)`, from `w` and `v` alone: the one
+/// closed form the scalar and joint censored derivatives share, as [`GaussianPartials`] is for the
+/// observed branch. The value is the tail-stable `ln Phi(z)` and the inverse Mills ratio
+/// `lambda = phi(z)/Phi(z)` comes from the same routine, so the value and both derivatives stay
+/// mutually consistent and finite in the far lower tail (issue #249; the earlier
+/// Abramowitz-Stegun CDF had a 1.6e-3 relative error at z = -5, 3% at -12, and saturated below z
+/// of about -38 with a zero derivative).
+struct CensoredPartials {
+    s: f64,
+    z: f64,
+    nll: f64,
+    link1: f64,
+    link2: f64,
+}
+
+impl CensoredPartials {
+    fn at(w: f64, v: f64) -> Self {
+        let s = v.sqrt();
+        let z = w / s;
+        let (nll, link1, link2) = censored_link_derivatives(z);
+        Self {
+            s,
+            z,
+            nll,
+            link1,
+            link2,
+        }
+    }
+
+    /// `d(sqrt(v))` along a direction moving `v` by `dv`.
+    fn ds(&self, dv: f64) -> f64 {
+        dv / (2.0 * self.s)
+    }
+
+    /// `dz` along a direction moving `w` by `dw` and `v` by `dv`.
+    fn dz(&self, dw: f64, dv: f64) -> f64 {
+        (dw - self.z * self.ds(dv)) / self.s
+    }
+
+    /// `d²z` along directions `i` and `j`.
+    #[allow(clippy::too_many_arguments)]
+    fn d2z(&self, dw_i: f64, dw_j: f64, dv_i: f64, dv_j: f64, d2w_ij: f64, d2v_ij: f64) -> f64 {
+        let (ds_i, ds_j) = (self.ds(dv_i), self.ds(dv_j));
+        let (dz_i, dz_j) = (self.dz(dw_i, dv_i), self.dz(dw_j, dv_j));
+        let d2s = (d2v_ij * self.s - dv_i * ds_j) / (2.0 * self.s * self.s);
+        (d2w_ij - dz_i * ds_j - dz_j * ds_i - self.z * d2s) / self.s
+    }
+
+    /// `(nll, d(nll)/d(pred), d²(nll)/d(pred)²)` along the single `pred` direction.
+    fn along_prediction(w: f64, v: f64, dw: f64, dv: f64, d2w: f64, d2v: f64) -> (f64, f64, f64) {
+        let partials = Self::at(w, v);
+        let dz = partials.dz(dw, dv);
+        (
+            partials.nll,
+            partials.link1 * dz,
+            partials.link2 * dz * dz + partials.link1 * partials.d2z(dw, dw, dv, dv, d2w, d2v),
+        )
+    }
 }
 
 /// `(nll_contribution, d(nll)/d(pred), d²(nll)/d(pred)²)` for an observed (continuous) record.
@@ -100,19 +185,28 @@ pub(crate) fn observed_nll_derivatives(
             }
             let variance = sigma_log.powi(2);
             let u = math::ln(observation) - math::ln(prediction);
-            let nll = 0.5 * (math::ln(2.0 * PI * variance) + u.powi(2) / variance)
-                + math::ln(observation);
-            let d1 = -u / (variance * prediction);
-            let d2 = (1.0 + u) / (variance * prediction * prediction);
-            Ok((nll, d1, d2))
+            let (nll, d1, d2) = GaussianPartials::along_prediction(
+                u,
+                variance,
+                -1.0 / prediction,
+                0.0,
+                1.0 / prediction.powi(2),
+                0.0,
+            );
+            Ok((nll + math::ln(observation), d1, d2))
         }
         _ => {
             let (v, v_prime, v_double_prime) = variance_derivatives(residual, prediction);
             let variance = v.max(1e-24);
             let r = observation - prediction;
-            let nll = 0.5 * (math::ln(2.0 * PI * variance) + r.powi(2) / variance);
-            let (d1, d2) = gaussian_nll_derivatives(r, variance, v_prime, v_double_prime);
-            Ok((nll, d1, d2))
+            Ok(GaussianPartials::along_prediction(
+                r,
+                variance,
+                -1.0,
+                v_prime,
+                0.0,
+                v_double_prime,
+            ))
         }
     }
 }
@@ -130,21 +224,25 @@ pub(crate) fn censored_nll_derivatives(
                     "lognormal prediction must be positive".into(),
                 ));
             }
-            let z = (math::ln(lloq) - math::ln(prediction)) / sigma_log;
-            let z_prime = -1.0 / (sigma_log * prediction);
-            let z_double_prime = 1.0 / (sigma_log * prediction * prediction);
-            Ok(censored_from_z(z, z_prime, z_double_prime))
+            Ok(CensoredPartials::along_prediction(
+                math::ln(lloq) - math::ln(prediction),
+                sigma_log.powi(2),
+                -1.0 / prediction,
+                0.0,
+                1.0 / prediction.powi(2),
+                0.0,
+            ))
         }
         _ => {
             let (v, v_prime, v_double_prime) = variance_derivatives(residual, prediction);
-            let s = v.sqrt();
-            let w = lloq - prediction;
-            let s_prime = v_prime / (2.0 * s);
-            let s_double_prime = (v_double_prime * s - v_prime * s_prime) / (2.0 * s * s);
-            let z = w / s;
-            let z_prime = (-1.0 - z * s_prime) / s;
-            let z_double_prime = (-2.0 * z_prime * s_prime - z * s_double_prime) / s;
-            Ok(censored_from_z(z, z_prime, z_double_prime))
+            Ok(CensoredPartials::along_prediction(
+                lloq - prediction,
+                v,
+                -1.0,
+                v_prime,
+                0.0,
+                v_double_prime,
+            ))
         }
     }
 }
@@ -280,8 +378,9 @@ pub(crate) fn variance_and_gradient_at_scale(
 /// Reused for both the additive-family observed branch (`r = obs - pred` is exactly linear, so
 /// `d2r` is the zero matrix) and the log-normal observed branch (`r = ln(obs) - ln(pred)`,
 /// `v = sigma_log^2`, where `d2r/dpred^2` is nonzero) — same closed form, different `(r, v)`
-/// sensitivities. Matches `gaussian_nll_derivatives`'s formulas exactly at the single `pred`
-/// direction (cross-checked by `joint_gaussian_reduces_to_scalar_gaussian_derivatives`).
+/// sensitivities. Each entry is [`GaussianPartials`]' `first`/`second`, which is what the scalar
+/// `observed_nll_derivatives` evaluates at the `pred` direction alone
+/// (`joint_observed_derivatives_reduce_to_scalar_prediction_derivatives` holds the bits).
 fn gaussian_style_nll_sensitivities(
     r: f64,
     v: f64,
@@ -291,30 +390,20 @@ fn gaussian_style_nll_sensitivities(
     d2v: &[Vec<f64>],
 ) -> (f64, Vec<f64>, Vec<Vec<f64>>) {
     let n = dr.len();
-    let nll = 0.5 * (math::ln(2.0 * PI * v) + r * r / v);
-    let n_r = r / v;
-    let n_v = 0.5 / v - 0.5 * r * r / (v * v);
-    let n_rr = 1.0 / v;
-    let n_rv = -r / (v * v);
-    let n_vv = -0.5 / (v * v) + r * r / (v * v * v);
-    let mut gradient = vec![0.0; n];
-    let mut hessian = vec![vec![0.0; n]; n];
-    for i in 0..n {
-        gradient[i] = n_r * dr[i] + n_v * dv[i];
-        for j in 0..n {
-            hessian[i][j] = n_rr * dr[i] * dr[j]
-                + n_rv * (dr[i] * dv[j] + dr[j] * dv[i])
-                + n_vv * dv[i] * dv[j]
-                + n_r * d2r[i][j]
-                + n_v * d2v[i][j];
-        }
-    }
-    (nll, gradient, hessian)
+    let partials = GaussianPartials::at(r, v);
+    let gradient = (0..n).map(|i| partials.first(dr[i], dv[i])).collect();
+    let hessian = (0..n)
+        .map(|i| {
+            (0..n)
+                .map(|j| partials.second(dr[i], dr[j], dv[i], dv[j], d2r[i][j], d2v[i][j]))
+                .collect()
+        })
+        .collect();
+    (partials.nll, gradient, hessian)
 }
 
-/// `(nll, nll'(z), nll''(z))` for the censored link `nll = -ln(Phi(z))`, factored out of
-/// `censored_from_z` so both the scalar (`pred`-only) and joint chain-rule paths share the exact
-/// same closed form: `nll' = -lambda`, `nll'' = lambda (z + lambda)` with `lambda = phi(z)/Phi(z)`
+/// `(nll, nll'(z), nll''(z))` for the censored link `nll = -ln(Phi(z))`, the link of
+/// [`CensoredPartials`], shared by the scalar (`pred`-only) and joint chain-rule paths: `nll' = -lambda`, `nll'' = lambda (z + lambda)` with `lambda = phi(z)/Phi(z)`
 /// the inverse Mills ratio from `log_standard_normal_cdf_with_mills` (issue #249).
 fn censored_link_derivatives(z: f64) -> (f64, f64, f64) {
     let (ln_capital_phi, lambda) = mantra_model::log_standard_normal_cdf_with_mills(z);
@@ -324,8 +413,9 @@ fn censored_link_derivatives(z: f64) -> (f64, f64, f64) {
 /// Generic closed-form `(nll, gradient, hessian)` for the censored branch `nll = -ln(Phi(w/sqrt(v)))`
 /// given `w`'s and `v`'s first/second partials over an arbitrary joint set of directions. Reused by
 /// both the additive-family (`w = lloq - pred`) and log-normal (`w = ln(lloq) - ln(pred)`,
-/// `v = sigma_log^2`) censored branches. Reduces to `censored_from_z`'s scalar formulas at the
-/// single `pred` direction (cross-checked by `joint_censored_reduces_to_scalar_censored_derivatives`).
+/// `v = sigma_log^2`) censored branches. Each entry is [`CensoredPartials`]' `dz`/`d2z`, which is
+/// what the scalar `censored_nll_derivatives` evaluates at the `pred` direction alone
+/// (`joint_censored_derivatives_reduce_to_scalar_prediction_derivatives` holds the bits).
 fn censored_style_nll_sensitivities(
     w: f64,
     v: f64,
@@ -335,34 +425,28 @@ fn censored_style_nll_sensitivities(
     d2v: &[Vec<f64>],
 ) -> (f64, Vec<f64>, Vec<Vec<f64>>) {
     let n = dw.len();
-    let s = v.sqrt();
-    let ds: Vec<f64> = dv.iter().map(|vi| vi / (2.0 * s)).collect();
-    let z = w / s;
-    let dz: Vec<f64> = (0..n).map(|i| (dw[i] - z * ds[i]) / s).collect();
-    let mut d2s = vec![vec![0.0; n]; n];
-    let mut d2z = vec![vec![0.0; n]; n];
-    for i in 0..n {
-        for j in 0..n {
-            d2s[i][j] = (d2v[i][j] * s - dv[i] * ds[j]) / (2.0 * s * s);
-            d2z[i][j] = (d2w[i][j] - dz[i] * ds[j] - dz[j] * ds[i] - z * d2s[i][j]) / s;
-        }
-    }
-    let (nll, link1, link2) = censored_link_derivatives(z);
-    let mut gradient = vec![0.0; n];
-    let mut hessian = vec![vec![0.0; n]; n];
-    for i in 0..n {
-        gradient[i] = link1 * dz[i];
-        for j in 0..n {
-            hessian[i][j] = link2 * dz[i] * dz[j] + link1 * d2z[i][j];
-        }
-    }
-    (nll, gradient, hessian)
+    let partials = CensoredPartials::at(w, v);
+    let dz: Vec<f64> = (0..n).map(|i| partials.dz(dw[i], dv[i])).collect();
+    let gradient = dz.iter().map(|dz_i| partials.link1 * dz_i).collect();
+    let hessian = (0..n)
+        .map(|i| {
+            (0..n)
+                .map(|j| {
+                    partials.link2 * dz[i] * dz[j]
+                        + partials.link1
+                            * partials.d2z(dw[i], dw[j], dv[i], dv[j], d2w[i][j], d2v[i][j])
+                })
+                .collect()
+        })
+        .collect();
+    (partials.nll, gradient, hessian)
 }
 
 /// `(nll_contribution, gradient, hessian)` for an observed (continuous) record, over the joint
 /// `[pred, sigma_1, .., sigma_r]` local coordinate (see `variance_joint_derivatives`'s doc for the
 /// ordering convention). This is the residual-parameter extension of `observed_nll_derivatives`:
-/// index 0 of the returned gradient/hessian is exactly `observed_nll_derivatives`'s `(d1, d2)`.
+/// the value and index 0 of the returned gradient/hessian are `observed_nll_derivatives`' bit for
+/// bit, both being [`GaussianPartials`] at the `pred` direction.
 pub(crate) fn observed_nll_joint_derivatives(
     observation: f64,
     prediction: f64,
@@ -402,7 +486,8 @@ pub(crate) fn observed_nll_joint_derivatives(
 
 /// `(nll_contribution, gradient, hessian)` for a censored (BLQ) record, over the same joint
 /// `[pred, sigma_1, .., sigma_r]` local coordinate as `observed_nll_joint_derivatives`. Index 0 of
-/// the returned gradient/hessian is exactly `censored_nll_derivatives`'s `(d1, d2)`.
+/// the returned gradient/hessian are `censored_nll_derivatives`' bit for bit, both being
+/// [`CensoredPartials`] at the `pred` direction.
 pub(crate) fn censored_nll_joint_derivatives(
     lloq: f64,
     prediction: f64,
@@ -682,54 +767,73 @@ mod tests {
         }
     }
 
+    /// [`residual_variants`] plus a log-normal scale that is not a power of two: at `0.25` a
+    /// division by the scale is exact and two orders of it agree whatever they are.
+    fn bit_exact_variants() -> Vec<ResidualError> {
+        let mut variants = residual_variants();
+        variants.push(ResidualError::LogNormal { sigma_log: 0.3 });
+        variants
+    }
+
+    /// Bit for bit, not to a tolerance: the latent-only and joint conditional-objective carriers
+    /// read the `pred` curvature from these two functions, and a population closure differentiates
+    /// the joint one at modes the latent-only one found. Each had its own closed form until the
+    /// carriers' first-kappa Hessian row came out 1-2 ulp apart (issue #296); a grid of
+    /// observations and predictions, and a log-normal scale that is not a power of two, since one point
+    /// can round alike by chance.
     #[test]
     fn joint_observed_derivatives_reduce_to_scalar_prediction_derivatives() {
-        for residual in residual_variants() {
-            let observation = 5.0;
-            let prediction = 6.0;
-            let (nll, d1, d2) =
-                observed_nll_derivatives(observation, prediction, &residual).unwrap();
-            let (joint_nll, gradient, hessian) =
-                observed_nll_joint_derivatives(observation, prediction, &residual).unwrap();
-            assert!(
-                (nll - joint_nll).abs() < 1e-10,
-                "{residual:?}: value mismatch"
-            );
-            assert!(
-                (d1 - gradient[0]).abs() < 1e-9 * d1.abs().max(1.0),
-                "{residual:?}: d1={d1}, joint={}",
-                gradient[0]
-            );
-            assert!(
-                (d2 - hessian[0][0]).abs() < 1e-9 * d2.abs().max(1.0),
-                "{residual:?}: d2={d2}, joint={}",
-                hessian[0][0]
-            );
+        for residual in bit_exact_variants() {
+            for observation in [0.4, 1.7, 5.0, 12.5] {
+                for prediction in [0.3, 2.2140223282651177, 3.48434878380924, 6.0, 40.0] {
+                    let (nll, d1, d2) =
+                        observed_nll_derivatives(observation, prediction, &residual).unwrap();
+                    let (joint_nll, gradient, hessian) =
+                        observed_nll_joint_derivatives(observation, prediction, &residual).unwrap();
+                    let at = format!("{residual:?} at ({observation}, {prediction})");
+                    assert_eq!(nll.to_bits(), joint_nll.to_bits(), "{at}: value");
+                    assert_eq!(
+                        d1.to_bits(),
+                        gradient[0].to_bits(),
+                        "{at}: d1 {d1} vs {}",
+                        gradient[0]
+                    );
+                    assert_eq!(
+                        d2.to_bits(),
+                        hessian[0][0].to_bits(),
+                        "{at}: d2 {d2} vs {}",
+                        hessian[0][0]
+                    );
+                }
+            }
         }
     }
 
     #[test]
     fn joint_censored_derivatives_reduce_to_scalar_prediction_derivatives() {
-        for residual in residual_variants() {
-            let lloq = 2.5;
-            let prediction = 3.0;
-            let (nll, d1, d2) = censored_nll_derivatives(lloq, prediction, &residual).unwrap();
-            let (joint_nll, gradient, hessian) =
-                censored_nll_joint_derivatives(lloq, prediction, &residual).unwrap();
-            assert!(
-                (nll - joint_nll).abs() < 1e-10,
-                "{residual:?}: value mismatch"
-            );
-            assert!(
-                (d1 - gradient[0]).abs() < 1e-8 * d1.abs().max(1.0),
-                "{residual:?}: d1={d1}, joint={}",
-                gradient[0]
-            );
-            assert!(
-                (d2 - hessian[0][0]).abs() < 1e-8 * d2.abs().max(1.0),
-                "{residual:?}: d2={d2}, joint={}",
-                hessian[0][0]
-            );
+        for residual in bit_exact_variants() {
+            for lloq in [0.5, 2.5, 9.0] {
+                for prediction in [0.3, 2.2140223282651177, 3.0, 6.0, 40.0] {
+                    let (nll, d1, d2) =
+                        censored_nll_derivatives(lloq, prediction, &residual).unwrap();
+                    let (joint_nll, gradient, hessian) =
+                        censored_nll_joint_derivatives(lloq, prediction, &residual).unwrap();
+                    let at = format!("{residual:?} at ({lloq}, {prediction})");
+                    assert_eq!(nll.to_bits(), joint_nll.to_bits(), "{at}: value");
+                    assert_eq!(
+                        d1.to_bits(),
+                        gradient[0].to_bits(),
+                        "{at}: d1 {d1} vs {}",
+                        gradient[0]
+                    );
+                    assert_eq!(
+                        d2.to_bits(),
+                        hessian[0][0].to_bits(),
+                        "{at}: d2 {d2} vs {}",
+                        hessian[0][0]
+                    );
+                }
+            }
         }
     }
 

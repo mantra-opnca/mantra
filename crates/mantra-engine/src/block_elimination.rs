@@ -280,7 +280,7 @@ pub(crate) fn truncated_observation_carrier(
         for &(i, si) in &slots {
             gradient[si] += d1 * record.dual.gradient[i];
             for &(j, sj) in &slots {
-                hessian[si][sj] += d2 * record.dual.gradient[i] * record.dual.gradient[j]
+                hessian[si][sj] += d2 * (record.dual.gradient[i] * record.dual.gradient[j])
                     + d1 * record.dual.hessian[i][j];
             }
         }
@@ -900,7 +900,7 @@ pub(crate) fn truncated_gradient_jacobian_observation_carrier(
         for &(i, si) in slots.iter().filter(|(i, _)| *i < q || *i >= own_start) {
             gradient[si] += d1 * record.dual.gradient[i];
             for &(j, sj) in &slots {
-                jacobian[si][sj] += d2 * record.dual.gradient[i] * record.dual.gradient[j]
+                jacobian[si][sj] += d2 * (record.dual.gradient[i] * record.dual.gradient[j])
                     + d1 * record.dual.hessian[i][j];
             }
         }

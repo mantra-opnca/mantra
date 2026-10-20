@@ -18,7 +18,12 @@
 //! that scenario is a deliberate misfit (an amount near 100 against observations near 1), its
 //! truncated Hessian has no Cholesky factor where either block search ends, and the recorded
 //! results carried a Laplace term read from a matrix shifted by over a hundred; they now record
-//! the refusal (`the_misfit_block_searches_have_no_laplace_term`). The other six are unchanged.
+//! the refusal (`the_misfit_block_searches_have_no_laplace_term`). At issue #296 the six analytical
+//! ones and the four `joint_gradient_hessian` entries, which record a carrier's curvature rather
+//! than a loop's output, were regenerated for two rounding-level changes: the scalar record
+//! derivatives became the same closed form as the joint ones, and each record's curvature is
+//! assembled as `d2 * (g_i * g_j)`, symmetric by construction. The two refusals and every loop
+//! entry are unchanged.
 use mantra_types::math;
 
 use std::collections::BTreeMap;

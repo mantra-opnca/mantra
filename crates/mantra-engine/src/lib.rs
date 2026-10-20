@@ -4814,7 +4814,8 @@ pub(crate) fn observation_nll_gradient_hessian_internal(
             for i in 0..q {
                 gradient[i] += d1 * sensitivity.eta_gradient[i];
                 for j in 0..q {
-                    hessian[i][j] += d2 * sensitivity.eta_gradient[i] * sensitivity.eta_gradient[j]
+                    hessian[i][j] += d2
+                        * (sensitivity.eta_gradient[i] * sensitivity.eta_gradient[j])
                         + d1 * sensitivity.eta_hessian[i][j];
                 }
             }
@@ -4842,9 +4843,9 @@ pub(crate) fn observation_nll_gradient_hessian_internal(
         for i in 0..q {
             gradient[i] += g[0] * sensitivity.eta_gradient[i];
             for j in 0..q {
-                hessian[i][j] +=
-                    h[0][0] * sensitivity.eta_gradient[i] * sensitivity.eta_gradient[j]
-                        + g[0] * sensitivity.eta_hessian[i][j];
+                hessian[i][j] += h[0][0]
+                    * (sensitivity.eta_gradient[i] * sensitivity.eta_gradient[j])
+                    + g[0] * sensitivity.eta_hessian[i][j];
             }
         }
         for (t, binding) in bindings.iter().enumerate() {
@@ -5437,9 +5438,9 @@ impl<'a> SecondOrderJoint<'a> {
             observation_nll_val += record_nll;
             for i in 0..coords.len() {
                 for j in 0..coords.len() {
-                    hessian[coords[i]][coords[j]] +=
-                        local_hessian[0][0] * sensitivity.gradient[i] * sensitivity.gradient[j]
-                            + local_gradient[0] * sensitivity.hessian[i][j];
+                    hessian[coords[i]][coords[j]] += local_hessian[0][0]
+                        * (sensitivity.gradient[i] * sensitivity.gradient[j])
+                        + local_gradient[0] * sensitivity.hessian[i][j];
                 }
             }
             // `local_*` index this endpoint's own residual parameters; `a`/`b` are the plan-wide
@@ -5957,9 +5958,9 @@ group-aware yet"
         for i in 0..pq {
             gradient[struct_index(i)] += local_gradient[0] * sensitivity.gradient[i];
             for j in 0..pq {
-                hessian[struct_index(i)][struct_index(j)] +=
-                    local_hessian[0][0] * sensitivity.gradient[i] * sensitivity.gradient[j]
-                        + local_gradient[0] * sensitivity.hessian[i][j];
+                hessian[struct_index(i)][struct_index(j)] += local_hessian[0][0]
+                    * (sensitivity.gradient[i] * sensitivity.gradient[j])
+                    + local_gradient[0] * sensitivity.hessian[i][j];
             }
         }
         let residual_start = endpoint.residual_range.start;

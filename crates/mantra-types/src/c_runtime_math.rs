@@ -10,7 +10,8 @@
 //! definition in the program is preferred over the C runtime's on macOS and Windows and in a
 //! Linux executable (on MSVC `std` calls `hypot` as `_hypot`, defined here too). A Linux shared
 //! library (the R package) binds its own references to its own
-//! definitions only when linked with `-Bsymbolic`, which the R package's `Makevars` passes.
+//! definitions only when linked with `-Bsymbolic`, which the R package's `configure` writes into
+//! its `Makevars` on every platform but macOS.
 //! `mantra-engine`'s `c_runtime_math` test holds the binding.
 //!
 //! With the `c-math-audit` feature each symbol also records, to stderr, the first three distinct

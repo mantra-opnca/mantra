@@ -1872,7 +1872,8 @@ pub(crate) fn occasion_aware_observation_gradient_hessian_and_period(
             for i in 0..n {
                 gradient[i] += d1 * sensitivity.eta_gradient[i];
                 for j in 0..n {
-                    hessian[i][j] += d2 * sensitivity.eta_gradient[i] * sensitivity.eta_gradient[j]
+                    hessian[i][j] += d2
+                        * (sensitivity.eta_gradient[i] * sensitivity.eta_gradient[j])
                         + d1 * sensitivity.eta_hessian[i][j];
                 }
             }
@@ -1922,9 +1923,9 @@ a Group-level residual-effect binding yet (issue #81 axis 3 phase 9)"
         for i in 0..n {
             gradient[i] += g[0] * sensitivity.eta_gradient[i];
             for j in 0..n {
-                hessian[i][j] +=
-                    h[0][0] * sensitivity.eta_gradient[i] * sensitivity.eta_gradient[j]
-                        + g[0] * sensitivity.eta_hessian[i][j];
+                hessian[i][j] += h[0][0]
+                    * (sensitivity.eta_gradient[i] * sensitivity.eta_gradient[j])
+                    + g[0] * sensitivity.eta_hessian[i][j];
             }
         }
         let latent_index_for = |level: ResidualEffectLevel, effect_index: usize| -> usize {
@@ -2210,7 +2211,7 @@ not support a Group-level residual-effect binding yet (issue #81 axis 3 phase 9)
             gradient[struct_index(i)] += local_gradient[0] * g[i];
             for j in 0..(p + n_latent) {
                 hessian[struct_index(i)][struct_index(j)] +=
-                    local_hessian[0][0] * g[i] * g[j] + local_gradient[0] * h[i][j];
+                    local_hessian[0][0] * (g[i] * g[j]) + local_gradient[0] * h[i][j];
             }
         }
         // `local_*` index this endpoint's own residual parameters; `a`/`b` are the plan-wide
@@ -2502,7 +2503,7 @@ yet"
             gradient[struct_index(i)] += local_gradient[0] * g[i];
             for j in 0..pq {
                 hessian[struct_index(i)][struct_index(j)] +=
-                    local_hessian[0][0] * g[i] * g[j] + local_gradient[0] * h[i][j];
+                    local_hessian[0][0] * (g[i] * g[j]) + local_gradient[0] * h[i][j];
             }
         }
         // `local_*` index this endpoint's own residual parameters; `a`/`b` are the plan-wide
@@ -5877,12 +5878,12 @@ mod tests {
     }
 
     /// The latent block of the joint carrier must be the latent-only carrier — same formula, same
-    /// inputs — so any divergence is a bug in the joint assembly, not truncation error. On the
-    /// analytical kernel the value and gradient are bit for bit and the Hessian is within four
-    /// units in the last place: the two carriers round the first kappa's second derivatives in a
-    /// different order (two units apart under `libm`, issue #296; the platforms' nearly correctly
-    /// rounded functions had hidden it). To solver tolerance on `generic_ode`, whose adaptive steps
-    /// see the wider augmented state.
+    /// inputs — so any divergence is a bug in the joint assembly, not truncation error. Bit for bit
+    /// on the analytical kernel: the record derivatives both read are one closed form at either
+    /// width (`likelihood_derivatives`' `GaussianPartials`; while each carrier's routine had its own,
+    /// the first kappa's Hessian row came out 1-2 ulp apart at the predictions `libm` gives, issue
+    /// #296). To solver tolerance on `generic_ode`, whose adaptive steps see the wider augmented
+    /// state.
     #[test]
     fn joint_carrier_latent_block_matches_the_latent_only_carrier() {
         let subject = stage4_iv_subject();
@@ -5916,13 +5917,6 @@ mod tests {
                     (a - b).abs() <= 1e-6 * a.abs().max(b.abs()).max(1.0)
                 }
             };
-            let close_second = |a: f64, b: f64| {
-                if exact {
-                    (a - b).abs() <= 4.0 * f64::EPSILON * a.abs().max(b.abs())
-                } else {
-                    close(a, b)
-                }
-            };
             assert!(
                 close(nll, expected.conditional_nll),
                 "{kernel:?}: {nll} vs {}",
@@ -5936,8 +5930,20 @@ mod tests {
                     expected.gradient[k]
                 );
                 for l in 0..n_latent {
+                    // Each record's curvature is `d2 * (g_i * g_j) + d1 * h_ij`: symmetric by
+                    // construction, where `(d2 * g_i) * g_j` rounds apart from its mirror.
+                    assert_eq!(
+                        expected.hessian[k][l].to_bits(),
+                        expected.hessian[l][k].to_bits(),
+                        "{kernel:?}: latent-only hessian[{k}][{l}] is not its mirror"
+                    );
+                    assert_eq!(
+                        hessian[p + s + k][p + s + l].to_bits(),
+                        hessian[p + s + l][p + s + k].to_bits(),
+                        "{kernel:?}: joint hessian[{k}][{l}] is not its mirror"
+                    );
                     assert!(
-                        close_second(hessian[p + s + k][p + s + l], expected.hessian[k][l]),
+                        close(hessian[p + s + k][p + s + l], expected.hessian[k][l]),
                         "{kernel:?}: latent hessian[{k}][{l}] {} vs {}",
                         hessian[p + s + k][p + s + l],
                         expected.hessian[k][l]
