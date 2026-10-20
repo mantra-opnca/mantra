@@ -28,13 +28,20 @@ differs from it (a change of the user's, which the gate must neither judge nor d
 * a new or a deleted file is always substantive.
 
 What is noise is put back as it was (from `HEAD`, or from the copy `--begin` took), so a run that
-moved nothing leaves the tree where it found it. Anything substantive is listed with its leaves and
+moved nothing leaves the tree where it found it.
+
+Off the platform the evidence is recorded on (`validation/evidence_platform.json`, issue #294), the
+platform's math library moves the last bits of what the engine computes. There a report whose every
+moved leaf is a number, and a derived file of a study whose reports moved only so, is platform
+drift: it is put back like noise and summarized with its largest relative change, and does not fail
+the gate. A changed string, a changed shape and a new or deleted file still do. Anything substantive is listed with its leaves and
 fails the gate (exit 1): the run says the committed evidence is not what the engine computes now,
 and the change is committed or the cause fixed. `--dry-run` classifies without restoring. The gate
 refuses to judge a run during which `HEAD` moved.
 """
 import argparse
 import hashlib
+import os
 import json
 import math
 import re
@@ -49,15 +56,22 @@ NOISE = re.compile(
     r"generated_at|date$|hostname|hardware|cpu|cores|threads_available|rustc|git_|commit|"
     r"speedup|throughput|per_second|per_sec$|per_eval$|ns_per|evaluations_per|^head$|_head$|"
     r"working_tree_dirty|bundle_id|created_at|"
+    # the platform a run was on (issue #294): a machine field like `hardware`
+    r"^os$|^arch$|"
     # a sentence built from wall times (matrix_exponential_benchmark.rs)
     r"^key_takeaway$)",
     re.IGNORECASE,
 )
 
+# The executable a bundle's command ran as (`environment/cli_args[0]`) is how the system named it
+# (`./target/release/mantra`, or `C:\...\mantra.exe` on Windows), never a result (issue #294).
 # The threads a run was given: a thread count never changes a result, and a parallel `just validation`
 # gives each study a share of the cores. Only where a report records its own run: a `threads` that is a
 # study's design (a scaling sweep's rows) is a leaf like any other.
-RUN_THREADS = re.compile(r"(^|/)(provenance|settings)/threads$")
+RUN_THREADS = re.compile(r"(^|/)(provenance|settings)/threads$|(^|/)environment/cli_args\[0\]$")
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import evidence_platform  # noqa: E402
 
 WATCHED = ("validation", "fixtures")
 GATE_DIRECTORY = Path("target") / "validation-gate"
@@ -75,6 +89,8 @@ def leaves(value, path=""):
             yield from leaves(child, f"{path}/{key}")
     elif isinstance(value, list):
         for index, child in enumerate(value):
+            if RUN_THREADS.search(f"{path}[{index}]"):
+                continue
             yield from leaves(child, f"{path}[{index}]")
     else:
         yield path, value
@@ -192,6 +208,10 @@ def classify(path, base, now, rtol):
         return "substantive", [("(file)", "(absent)", "added")]
     if now is None:
         return "substantive", [("(file)", "present", "(deleted)")]
+    # Issue #294: git stores text LF (`.gitattributes`), so a file a library wrote with CRLF (matplotlib's
+    # SVGs on Windows) is the committed file; a CSV keeps its own row endings and is compared as bytes.
+    if not path.endswith(".csv") and base.replace(b"\r\n", b"\n") == now.replace(b"\r\n", b"\n"):
+        return "noise", []
     if path.endswith((".json", ".jsonl", ".ndjson")):
         try:
             moved = moved_leaves(parse_report(path, base), parse_report(path, now), rtol)
@@ -216,7 +236,7 @@ def begin(root):
             (before / path).parent.mkdir(parents=True, exist_ok=True)
             (before / path).write_bytes(data)
     (gate / "begin.json").parent.mkdir(parents=True, exist_ok=True)
-    (gate / "begin.json").write_text(json.dumps({"head": head(root), "dirty": dirty}, indent=2) + "\n")
+    (gate / "begin.json").write_bytes((json.dumps({"head": head(root), "dirty": dirty}, indent=2) + "\n").encode())
     print(f"validation gate: begins at {head(root)[:12]}; {len(dirty)} file(s) already differ and are left alone")
 
 
@@ -228,6 +248,7 @@ def gate(root, rtol, show, dry_run):
     if head(root) != started["head"]:
         sys.exit(f"validation gate: HEAD moved during the run ({started['head'][:12]} -> {head(root)[:12]}); rerun")
     before = root / GATE_DIRECTORY / "before"
+    off_platform = off_evidence_platform(root)
     results = {}
     for path in differing_paths(root):
         now = read(root / path)
@@ -240,24 +261,32 @@ def gate(root, rtol, show, dry_run):
             base = at_head(root, path)
             source = "head"
         verdict, moved = classify(path, base, now, rtol)
+        if verdict == "substantive" and off_platform and moved and all(platform_move(m) for m in moved):
+            verdict = "platform"
         if verdict != "equal":
             results[path] = [verdict, moved, source]
     # A derived file follows its study's reports.
     reports_by_study = {}
     for path, (verdict, _, _) in results.items():
-        if verdict in ("noise", "substantive") and path.endswith((".json", ".jsonl", ".ndjson")):
+        if verdict in ("noise", "platform", "substantive") and path.endswith((".json", ".jsonl", ".ndjson")):
             reports_by_study.setdefault(study_of(path), []).append(verdict)
     for path, result in results.items():
         if result[0] == "derived":
             verdicts = reports_by_study.get(study_of(path), [])
-            result[0] = "noise" if verdicts and all(v == "noise" for v in verdicts) else "substantive"
+            if verdicts and all(v == "noise" for v in verdicts):
+                result[0] = "noise"
+            elif verdicts and all(v in ("noise", "platform") for v in verdicts):
+                result[0] = "platform"
+            else:
+                result[0] = "substantive"
             if result[0] == "substantive":
                 why = "its study's reports moved" if verdicts else "no report of its study moved"
                 result[1] = [("(file)", "derived", f"differs; {why}")]
     noise = sorted(path for path, (verdict, _, _) in results.items() if verdict == "noise")
+    platform = sorted(path for path, (verdict, _, _) in results.items() if verdict == "platform")
     substantive = sorted(path for path, (verdict, _, _) in results.items() if verdict == "substantive")
     if not dry_run:
-        from_head = [path for path in noise if results[path][2] == "head"]
+        from_head = [path for path in noise + platform if results[path][2] == "head"]
         if from_head:
             subprocess.run(
                 ["git", "restore", "--source=HEAD", "--worktree", "--pathspec-from-file=-", "--pathspec-file-nul"],
@@ -265,7 +294,7 @@ def gate(root, rtol, show, dry_run):
                 input="\0".join(from_head).encode(),
                 check=True,
             )
-        for path in noise:
+        for path in noise + platform:
             if results[path][2] == "begin":
                 shutil.copyfile(before / path, root / path)
     print(
@@ -273,6 +302,21 @@ def gate(root, rtol, show, dry_run):
         + (" and were put back" if not dry_run else " (dry run: left as they are)")
         + f"; {len(substantive)} moved in substance"
     )
+    if platform:
+        largest = max((relative_move(m) for path in platform for m in results[path][1] if numeric_move(m)), default=0.0)
+        print(
+            f"validation gate: {len(platform)} file(s) moved only in numbers on {evidence_platform.current()}, off the"
+            f" evidence platform {evidence_platform.recorded(root)}; largest relative change {largest:.2e}"
+            + (" (put back)" if not dry_run else " (dry run: left as they are)")
+        )
+        for path in platform:
+            moved = results[path][1]
+            numbers = [m for m in moved if numeric_move(m)]
+            if moved:
+                largest = f", largest {max(relative_move(m) for m in numbers):.2e}" if numbers else ""
+                print(f"  {path}: {len(moved)} leaves ({len(moved) - len(numbers)} digests or sentences){largest}")
+            else:
+                print(f"  {path}: follows its study")
     for path in substantive:
         print_moved(path, results[path][1], show)
     if substantive:
@@ -280,6 +324,47 @@ def gate(root, rtol, show, dry_run):
             f"\nvalidation gate: {len(substantive)} file(s) moved in substance. The committed evidence is"
             " not what the engine computes now: commit the change it shows, or fix its cause."
         )
+
+
+def off_evidence_platform(root):
+    """Whether this run is off the platform the evidence is recorded on; a tree that declares none
+    holds every platform to the bits."""
+    if not (root / evidence_platform.DECLARATION).exists():
+        return False
+    return not evidence_platform.on_evidence_platform(root)
+
+
+# A string that hashes numbers, and a number written into a sentence: off the evidence platform these
+# move with the numbers they are made of.
+HASH_KEY = re.compile(r"(hash|sha256|fingerprint)[^/]*$")
+HEX_DIGEST = re.compile(r"^[0-9a-f]{64}$")
+NUMBER = re.compile(r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?")
+
+
+def platform_move(move):
+    """A moved leaf that is the platform's math library at work: a number, a digest of numbers, or a
+    sentence whose words are unchanged and only its numbers moved."""
+    key, old, new = move
+    if numeric_move(move):
+        return True
+    if isinstance(old, str) and isinstance(new, str):
+        if HASH_KEY.search(key) and HEX_DIGEST.match(old) and HEX_DIGEST.match(new):
+            return True
+        return NUMBER.sub("#", old) == NUMBER.sub("#", new)
+    return False
+
+
+def numeric_move(move):
+    _, old, new = move
+    numeric = (int, float)
+    return (isinstance(old, numeric) and isinstance(new, numeric)
+            and not isinstance(old, bool) and not isinstance(new, bool))
+
+
+def relative_move(move):
+    _, old, new = move
+    scale = max(abs(old), abs(new))
+    return 0.0 if scale == 0 or math.isnan(scale) else abs(new - old) / scale
 
 
 def read_against(root, rev, path_filter, rtol, show):

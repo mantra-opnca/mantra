@@ -55,7 +55,7 @@ model = {
     "capability_requirements": ["pk.generic_ode", "route.iv_bolus"],
     "extensions": {},
 }
-(case / "mantra/model.template.json").write_text(json.dumps(model, indent=2) + "\n")
+(case / "mantra/model.template.json").write_bytes((json.dumps(model, indent=2) + "\n").encode())
 
 records, row = [], 0
 for sid, ys in data:
@@ -66,17 +66,17 @@ for sid, ys in data:
         records.append({"subject": sid, "time": t, "order": None, "source_row": row,
                         "kind": "observation", "value": y})
         row += 1
-(case / "mantra/events.json").write_text(
-    json.dumps({"schema_version": "mantra.events/v1alpha5", "records": records}, indent=2) + "\n")
+(case / "mantra/events.json").write_bytes(
+    (json.dumps({"schema_version": "mantra.events/v1alpha5", "records": records}, indent=2) + "\n").encode())
 
-with open(case / "ferx/data.csv", "w") as f:
+with open(case / "ferx/data.csv", "w", newline="\n") as f:
     f.write("ID,TIME,DV,EVID,AMT,CMT,RATE,MDV\n")
     for sid, ys in data:
         f.write(f"{sid},0,.,1,1,1,0,1\n")
         for t, y in zip(TIMES, ys):
             f.write(f"{sid},{t},{y},0,.,1,0,0\n")
 
-(case / "ferx/model.ferx").write_text(f"""# Tier 0 analytic control (issue #23): x(t) = 1 + (MU + ETA_B) t.
+(case / "ferx/model.ferx").write_bytes(f"""# Tier 0 analytic control (issue #23): x(t) = 1 + (MU + ETA_B) t.
 [parameters]
   theta MU({TRUTH['MU']}, -10.0, 10.0)
   omega ETA_B ~ {TRUTH['OMEGA']}
@@ -99,7 +99,7 @@ with open(case / "ferx/data.csv", "w") as f:
   n_agq      = 1
   maxiter    = 1
   covariance = false
-""")
+""".encode())
 
 points = []
 for pid, mu, om, sg, eta in [
@@ -114,8 +114,8 @@ for pid, mu, om, sg, eta in [
         "ferx": {"theta": [mu], "omega": [[om]], "sigma": [sg], "eta": eta, "agq_nodes": [3, 5, 9]},
         "analytic": {"mu": mu, "omega": om, "sigma": sg},
     })
-(case / "points.json").write_text(json.dumps(points, indent=2) + "\n")
-(case / "data.json").write_text(json.dumps({"times": TIMES, "subjects": data, "truth": TRUTH}, indent=2) + "\n")
+(case / "points.json").write_bytes((json.dumps(points, indent=2) + "\n").encode())
+(case / "data.json").write_bytes((json.dumps({"times": TIMES, "subjects": data, "truth": TRUTH}, indent=2) + "\n").encode())
 print(f"wrote {case}")
 
 mapping = {
@@ -148,4 +148,4 @@ mapping = {
     "constructs": {"exact": ["structure", "omega", "sigma", "events", "objective"], "transformed": [],
                    "unsupported": [], "rejected": []},
 }
-(case / "mapping.json").write_text(json.dumps(mapping, indent=2) + "\n")
+(case / "mapping.json").write_bytes((json.dumps(mapping, indent=2) + "\n").encode())

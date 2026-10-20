@@ -113,7 +113,7 @@ for index in range(1, SUBJECT_COUNT + 1):
 truth = package("initial-state-truth", TRUTH, OMEGA, RESIDUAL, True)
 initial = package("initial-state-initial", INITIAL, INITIAL_OMEGA, INITIAL_RESIDUAL, True)
 for name, document in [("truth", truth), ("initial", initial)]:
-    (FIXTURES / f"initial_state_{name}.model.json").write_text(json.dumps(document, indent=2) + "\n")
+    (FIXTURES / f"initial_state_{name}.model.json").write_bytes((json.dumps(document, indent=2) + "\n").encode())
 def events_document(kept):
     return json.dumps({
         "schema_version": "mantra.events/v1alpha5",
@@ -122,7 +122,7 @@ def events_document(kept):
     }, indent=2) + "\n"
 
 
-(FIXTURES / "initial_state_population.events.json").write_text(events_document(records))
-(FIXTURES / "initial_state_population_no_reset.events.json").write_text(
-    events_document([r for r in records if r["kind"] != "reset"]))
+(FIXTURES / "initial_state_population.events.json").write_bytes(events_document(records).encode())
+(FIXTURES / "initial_state_population_no_reset.events.json").write_bytes(
+    events_document([r for r in records if r["kind"] != "reset"]).encode())
 print(f"wrote {SUBJECT_COUNT} subjects, {len(records)} records")

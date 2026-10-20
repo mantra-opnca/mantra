@@ -82,8 +82,8 @@ def decision(kind, lower, upper, unit, policy=None):
 
 def run(root, name, req, point, events="decision_oral.events.json"):
     fx = root / "validation/decision_sensitivity/fixtures"
-    (fx / f"{name}.decision-request.json").write_text(json.dumps(req, indent=2) + "\n")
-    (fx / f"{name}.point.json").write_text(json.dumps({"d": point}) + "\n")
+    (fx / f"{name}.decision-request.json").write_bytes((json.dumps(req, indent=2) + "\n").encode())
+    (fx / f"{name}.point.json").write_bytes((json.dumps({"d": point}) + "\n").encode())
     binary = os.environ.get("MANTRA_BIN", str(root / "target" / "release" / "mantra"))
     out = root / f"validation/decision_sensitivity/reports/{name}.json"
     src = "validation/decision/fixtures"
@@ -259,7 +259,7 @@ def write_regimen_events(root):
     """The decision_oral scenario with its dose records removed: a regimen replaces the dosing."""
     src = json.loads((root / "validation/decision/fixtures/decision_oral.events.json").read_text())
     src["records"] = [r for r in src["records"] if r["kind"] != "dose"]
-    (root / "validation/decision_sensitivity/fixtures" / REGIMEN_EVENTS).write_text(json.dumps(src, indent=2) + "\n")
+    (root / "validation/decision_sensitivity/fixtures" / REGIMEN_EVENTS).write_bytes((json.dumps(src, indent=2) + "\n").encode())
 
 
 def regimen(amount, period):
@@ -485,7 +485,7 @@ pathwise at fixed noise draws (Gaussian-family and lognormal errors; checked aga
 differences of the document on the same stream in `decision_sensitivity_fd.rs`); censoring and
 discrete residual families are refused.
 """
-    (root / "validation/decision_sensitivity/README.md").write_text(readme)
+    (root / "validation/decision_sensitivity/README.md").write_bytes(readme.encode())
     if failures:
         print("\n".join(failures), file=sys.stderr)
         sys.exit(1)

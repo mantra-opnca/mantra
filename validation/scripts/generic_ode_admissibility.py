@@ -507,9 +507,9 @@ def call(root, request):
 def write_inputs(directory, fixture, doses, times, values=None):
     model = directory / f"{fixture.name}.model.json"
     if not model.exists():
-        model.write_text(json.dumps(fixture.model()))
+        model.write_bytes(json.dumps(fixture.model()).encode())
     events = directory / f"{fixture.name}_{abs(hash((tuple(doses), tuple(times), tuple(values or ())))) % 10**12}.events.json"
-    events.write_text(json.dumps(events_document(doses, times, values)))
+    events.write_bytes(json.dumps(events_document(doses, times, values)).encode())
     return str(model), str(events)
 
 
@@ -649,9 +649,9 @@ def phase0_objective(root, workdir, fixture_list, workers):
         doses, times, values = simulated_population(fixture, 12, seed=14)
         model = workdir / f"{fixture.name}.model.json"
         if not model.exists():
-            model.write_text(json.dumps(fixture.model()))
+            model.write_bytes(json.dumps(fixture.model()).encode())
         events = workdir / f"{fixture.name}_population.events.json"
-        events.write_text(json.dumps(population_events(doses, times, values)))
+        events.write_bytes(json.dumps(population_events(doses, times, values)).encode())
         runs = [{"method": "bdf", "rtol": 1e-12, "atol": atol_for(fixture, 1e-12), "reference": True}]
         for method in METHODS:
             for rtol in (1e-4, 1e-5, 1e-6, 1e-8):
@@ -805,7 +805,7 @@ def twin_checks(root, workdir, fixture_list):
     for fixture in fixture_list:
         model = workdir / f"{fixture.name}.model.json"
         if not model.exists():
-            model.write_text(json.dumps(fixture.model()))
+            model.write_bytes(json.dumps(fixture.model()).encode())
         p = fixture.individual([0.0])
         scales = [fixture.scale] * len(fixture.states)
         if isinstance(fixture, Tmdd):
@@ -912,7 +912,7 @@ def main():
     evidence_provenance.stamp(report, root)
     output = Path(args.output) if args.output else root / LAYER / "reports" / "generic_ode_admissibility.json"
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(json.dumps(report, indent=1) + "\n")
+    output.write_bytes((json.dumps(report, indent=1) + "\n").encode())
     print(json.dumps(report["gate"]["tripped"]))
 
 

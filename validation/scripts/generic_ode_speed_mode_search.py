@@ -69,7 +69,7 @@ for name in names:
     binary, optimizer, extra = resolve(name)
     with tempfile.TemporaryDirectory() as d:
         d = Path(d)
-        (d / "m.json").write_text(json.dumps(template))
+        (d / "m.json").write_bytes(json.dumps(template).encode())
         cmd = [str(binary), "fit", "--generic-ode-backend", "integrator", str(d / "m.json"), str(case / "mantra/events.json"), "--optimizer", optimizer,
                "--threads", "1", "--max-iterations", "300", "--no-uncertainty", "--solver-telemetry", str(d / "t.json"),
                "--output", str(d / "f.json")] + extra
@@ -108,4 +108,4 @@ for name in names:
 
 tag = f"_{args.tag}" if args.tag else ""
 out = root / f"validation/generic_ode_speed/reports/noise_floor{tag}_{args.case}.json"
-out.write_text(json.dumps({"case": args.case, "threads": 1, "rows": rows}, indent=1) + "\n")
+out.write_bytes((json.dumps({"case": args.case, "threads": 1, "rows": rows}, indent=1) + "\n").encode())

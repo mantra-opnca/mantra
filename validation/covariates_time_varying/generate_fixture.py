@@ -298,12 +298,12 @@ def build_oracle_evidence():
         "generic_ode": generic_ode_package("oracle-ode", TRUTH),
     }
     for name, package in kernels.items():
-        (FIXTURES / f"oracle_{name}.model.json").write_text(json.dumps(package, indent=2) + "\n")
+        (FIXTURES / f"oracle_{name}.model.json").write_bytes((json.dumps(package, indent=2) + "\n").encode())
 
     series_events = oracle_subject_records(wt1, wt2, dense_times, naive=False)
     naive_events = oracle_subject_records(wt1, wt2, dense_times, naive=True)
-    (FIXTURES / "oracle_series.events.json").write_text(json.dumps(series_events, indent=2) + "\n")
-    (FIXTURES / "oracle_naive.events.json").write_text(json.dumps(naive_events, indent=2) + "\n")
+    (FIXTURES / "oracle_series.events.json").write_bytes((json.dumps(series_events, indent=2) + "\n").encode())
+    (FIXTURES / "oracle_naive.events.json").write_bytes((json.dumps(naive_events, indent=2) + "\n").encode())
 
     predictions = {}
     for name in kernels:
@@ -350,7 +350,7 @@ def build_oracle_evidence():
             for n, o in zip(naive_curve, oracle_curve)
         ),
     }
-    (REPORTS / "oracle_check.json").write_text(json.dumps(report, indent=2) + "\n")
+    (REPORTS / "oracle_check.json").write_bytes((json.dumps(report, indent=2) + "\n").encode())
     print("oracle/cross-kernel max relative error vs. closed form:", max_rel_error)
     return wt1, wt2
 
@@ -392,13 +392,13 @@ def build_recovery_evidence():
 
     truth = one_compartment_package("tv-truth", TRUTH, OMEGA_TRUTH)
     initial_covariate = one_compartment_package("tv-initial-covariate", INITIAL, OMEGA_INITIAL)
-    (FIXTURES / "truth.model.json").write_text(json.dumps(truth, indent=2) + "\n")
-    (FIXTURES / "initial_covariate.model.json").write_text(json.dumps(initial_covariate, indent=2) + "\n")
+    (FIXTURES / "truth.model.json").write_bytes((json.dumps(truth, indent=2) + "\n").encode())
+    (FIXTURES / "initial_covariate.model.json").write_bytes((json.dumps(initial_covariate, indent=2) + "\n").encode())
 
     series_template = population_events_template(weights, naive=False)
     template_path = FIXTURES / "_template.events.json"
     simulation_path = REPORTS / "_simulation.json"
-    template_path.write_text(json.dumps(series_template, indent=2) + "\n")
+    template_path.write_bytes((json.dumps(series_template, indent=2) + "\n").encode())
     run_cli(
         "simulate", str(FIXTURES / "truth.model.json"), str(template_path),
         "--replicates", "1", "--seed", str(SEED), "--with-variability", "--output", str(simulation_path),
@@ -416,8 +416,8 @@ def build_recovery_evidence():
     series_events = fill_observations(series_template)
     naive_template = population_events_template(weights, naive=True)
     naive_events = fill_observations(naive_template)
-    (FIXTURES / "population_series.events.json").write_text(json.dumps(series_events, indent=2) + "\n")
-    (FIXTURES / "population_naive.events.json").write_text(json.dumps(naive_events, indent=2) + "\n")
+    (FIXTURES / "population_series.events.json").write_bytes((json.dumps(series_events, indent=2) + "\n").encode())
+    (FIXTURES / "population_naive.events.json").write_bytes((json.dumps(naive_events, indent=2) + "\n").encode())
     template_path.unlink()
     simulation_path.unlink()
 
@@ -563,10 +563,10 @@ def build_stage3_oracle_evidence():
     step_backward_model = one_compartment_package(
         "oracle-step-backward", TRUTH, OMEGA_TRUTH, imputation="step_backward"
     )
-    (FIXTURES / "oracle_step_backward.model.json").write_text(json.dumps(step_backward_model, indent=2) + "\n")
+    (FIXTURES / "oracle_step_backward.model.json").write_bytes((json.dumps(step_backward_model, indent=2) + "\n").encode())
 
     sb_events = plain_series_events(step_backward_oracle_records(wt1, wt2, wt3, dense_times))
-    (FIXTURES / "oracle_step_backward.events.json").write_text(json.dumps(sb_events, indent=2) + "\n")
+    (FIXTURES / "oracle_step_backward.events.json").write_bytes((json.dumps(sb_events, indent=2) + "\n").encode())
     out = REPORTS / "_oracle_step_backward.json"
     run_cli(
         "simulate", str(FIXTURES / "oracle_step_backward.model.json"),
@@ -587,7 +587,7 @@ def build_stage3_oracle_evidence():
     # is entirely a property of which model it's bound to.
     leading_wt = 62.0
     leading_events = plain_series_events(leading_gap_records(leading_wt, T1, 1.0))
-    (FIXTURES / "oracle_leading_gap.events.json").write_text(json.dumps(leading_events, indent=2) + "\n")
+    (FIXTURES / "oracle_leading_gap.events.json").write_bytes((json.dumps(leading_events, indent=2) + "\n").encode())
     fwd_result = run_cli_allow_failure(
         "simulate", str(FIXTURES / "oracle_one_compartment_linear.model.json"),
         str(FIXTURES / "oracle_leading_gap.events.json"),
@@ -616,8 +616,8 @@ def build_stage3_oracle_evidence():
     # and imputation is no longer an events-side property to vary.
     smooth_ocl_model = one_compartment_package("oracle-smooth-ocl", TRUTH, OMEGA_TRUTH, imputation="smooth")
     smooth_ode_model = generic_ode_package("oracle-smooth-ode", TRUTH, imputation="smooth")
-    (FIXTURES / "oracle_smooth_one_compartment_linear.model.json").write_text(json.dumps(smooth_ocl_model, indent=2) + "\n")
-    (FIXTURES / "oracle_smooth_generic_ode.model.json").write_text(json.dumps(smooth_ode_model, indent=2) + "\n")
+    (FIXTURES / "oracle_smooth_one_compartment_linear.model.json").write_bytes((json.dumps(smooth_ocl_model, indent=2) + "\n").encode())
+    (FIXTURES / "oracle_smooth_generic_ode.model.json").write_bytes((json.dumps(smooth_ode_model, indent=2) + "\n").encode())
     smooth_wt1, smooth_wt2 = REFERENCE_WEIGHT, REFERENCE_WEIGHT * math.exp(0.12)
     smooth_oracle = [
         {"time": t, "value": value_at_smooth(t, TRUTH["CL"], TRUTH["V"], theta, smooth_wt1, smooth_wt2, T_BREAK)}
@@ -658,11 +658,11 @@ def build_stage3_oracle_evidence():
         "oracle-smooth-log-ocl", TRUTH, OMEGA_TRUTH, imputation=("smooth", "log")
     )
     smooth_log_ode_model = generic_ode_package("oracle-smooth-log-ode", TRUTH, imputation=("smooth", "log"))
-    (FIXTURES / "oracle_smooth_log_one_compartment_linear.model.json").write_text(
-        json.dumps(smooth_log_ocl_model, indent=2) + "\n"
+    (FIXTURES / "oracle_smooth_log_one_compartment_linear.model.json").write_bytes(
+        (json.dumps(smooth_log_ocl_model, indent=2) + "\n").encode()
     )
-    (FIXTURES / "oracle_smooth_log_generic_ode.model.json").write_text(
-        json.dumps(smooth_log_ode_model, indent=2) + "\n"
+    (FIXTURES / "oracle_smooth_log_generic_ode.model.json").write_bytes(
+        (json.dumps(smooth_log_ode_model, indent=2) + "\n").encode()
     )
     smooth_log_oracle = [
         {"time": t, "value": value_at_smooth_log(t, TRUTH["CL"], TRUTH["V"], theta, smooth_wt1, smooth_wt2, T_BREAK)}
@@ -714,8 +714,8 @@ def build_stage3_oracle_evidence():
             {"subject": "oracle-1", "time": 1.0, "order": None, "source_row": 2, "kind": "observation", "value": 1.0},
         ],
     }
-    (FIXTURES / "oracle_smooth_log_rejects_non_positive.events.json").write_text(
-        json.dumps(negative_wt_events, indent=2) + "\n"
+    (FIXTURES / "oracle_smooth_log_rejects_non_positive.events.json").write_bytes(
+        (json.dumps(negative_wt_events, indent=2) + "\n").encode()
     )
     negative_result = run_cli_allow_failure(
         "simulate", str(FIXTURES / "oracle_smooth_log_one_compartment_linear.model.json"),
@@ -748,7 +748,7 @@ def build_stage3_oracle_evidence():
             "negative_control_rejects_non_positive_declared_value": negative_control,
         },
     }
-    (REPORTS / "stage3_oracle_check.json").write_text(json.dumps(report, indent=2) + "\n")
+    (REPORTS / "stage3_oracle_check.json").write_bytes((json.dumps(report, indent=2) + "\n").encode())
     print(
         "Stage 3 oracle: step_backward max rel error", sb_max_rel_error,
         "| leading-gap step_forward failed:", leading_gap["step_forward_failed"],
@@ -791,11 +791,11 @@ def build_stage3_recovery_evidence():
     template = plain_series_events(records)
 
     truth_smooth = one_compartment_package("tv-truth-smooth", TRUTH, OMEGA_TRUTH, imputation="smooth")
-    (FIXTURES / "truth_smooth.model.json").write_text(json.dumps(truth_smooth, indent=2) + "\n")
+    (FIXTURES / "truth_smooth.model.json").write_bytes((json.dumps(truth_smooth, indent=2) + "\n").encode())
 
     template_path = FIXTURES / "_stage3_template.events.json"
     simulation_path = REPORTS / "_stage3_simulation.json"
-    template_path.write_text(json.dumps(template, indent=2) + "\n")
+    template_path.write_bytes((json.dumps(template, indent=2) + "\n").encode())
     run_cli(
         "simulate", str(FIXTURES / "truth_smooth.model.json"), str(template_path),
         "--replicates", "1", "--seed", str(SEED + 1), "--with-variability", "--output", str(simulation_path),
@@ -811,7 +811,7 @@ def build_stage3_recovery_evidence():
             record["value"] = max(1e-6, observed[(record["subject"], record["time"])])
     events = plain_series_events(events_records)
     events_path = FIXTURES / "population_stage3.events.json"
-    events_path.write_text(json.dumps(events, indent=2) + "\n")
+    events_path.write_bytes((json.dumps(events, indent=2) + "\n").encode())
 
     reports = {}
     for imputation in ("step_forward", "step_backward", "smooth"):
@@ -822,7 +822,7 @@ def build_stage3_recovery_evidence():
             f"tv-initial-{imputation}", INITIAL, OMEGA_INITIAL, imputation=fit_imputation
         )
         model_path = FIXTURES / f"initial_covariate_{imputation}.model.json"
-        model_path.write_text(json.dumps(fit_model, indent=2) + "\n")
+        model_path.write_bytes((json.dumps(fit_model, indent=2) + "\n").encode())
         report_path = REPORTS / f"fit_{imputation}.json"
         run_cli(
             "fit", str(model_path), str(events_path),
@@ -870,10 +870,10 @@ def build_stage3_recovery_evidence():
     generic_ode_truth = generic_ode_package(
         "tv-truth-generic-ode-smooth", TRUTH, imputation="smooth", omega=OMEGA_TRUTH
     )
-    (FIXTURES / "truth_generic_ode_smooth.model.json").write_text(json.dumps(generic_ode_truth, indent=2) + "\n")
+    (FIXTURES / "truth_generic_ode_smooth.model.json").write_bytes((json.dumps(generic_ode_truth, indent=2) + "\n").encode())
     generic_ode_template_path = FIXTURES / "_stage3_generic_ode_template.events.json"
     generic_ode_simulation_path = REPORTS / "_stage3_generic_ode_simulation.json"
-    generic_ode_template_path.write_text(json.dumps(template, indent=2) + "\n")
+    generic_ode_template_path.write_bytes((json.dumps(template, indent=2) + "\n").encode())
     run_cli(
         "simulate", str(FIXTURES / "truth_generic_ode_smooth.model.json"), str(generic_ode_template_path),
         "--replicates", "1", "--seed", str(SEED + 1), "--with-variability", "--output", str(generic_ode_simulation_path),
@@ -892,7 +892,7 @@ def build_stage3_recovery_evidence():
             record["value"] = max(1e-6, generic_ode_observed[(record["subject"], record["time"])])
     generic_ode_events = plain_series_events(generic_ode_events_records)
     generic_ode_events_path = FIXTURES / "population_stage3_generic_ode.events.json"
-    generic_ode_events_path.write_text(json.dumps(generic_ode_events, indent=2) + "\n")
+    generic_ode_events_path.write_bytes((json.dumps(generic_ode_events, indent=2) + "\n").encode())
 
     generic_ode_evalpop_path = REPORTS / "evaluate_population_generic_ode_damped_newton.json"
     run_cli(
@@ -918,7 +918,7 @@ def build_stage3_recovery_evidence():
         "tv-initial-generic-ode-smooth", INITIAL, imputation="smooth", omega=OMEGA_INITIAL
     )
     generic_ode_initial_path = FIXTURES / "initial_covariate_generic_ode_smooth.model.json"
-    generic_ode_initial_path.write_text(json.dumps(generic_ode_initial, indent=2) + "\n")
+    generic_ode_initial_path.write_bytes((json.dumps(generic_ode_initial, indent=2) + "\n").encode())
 
     generic_ode_fit_reports = {}
     for eta_optimizer in ("damped-newton", "fisher-scoring"):

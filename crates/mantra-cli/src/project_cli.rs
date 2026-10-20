@@ -1475,6 +1475,15 @@ fn locate_mantra_with(
         if path.is_file() {
             return Ok(path);
         }
+        // On Windows `target/release/mantra` names `mantra.exe`, as it does to CreateProcess.
+        if cfg!(windows) && path.extension().is_none() {
+            let mut exe = path.clone().into_os_string();
+            exe.push(".exe");
+            let exe = PathBuf::from(exe);
+            if exe.is_file() {
+                return Ok(exe);
+            }
+        }
         looked.push(format!("MANTRA_CLI={}", path.display()));
     }
     if let Some(exe) = current_exe {
@@ -1716,6 +1725,16 @@ mod tests {
             .unwrap_err()
             .to_string()
             .contains("not found ()"));
+        // On Windows a MANTRA_CLI without an extension names the `.exe` beside it.
+        if cfg!(windows) {
+            let built = dir.join("built");
+            fs::create_dir_all(&built).unwrap();
+            fs::write(built.join("mantra.exe"), b"").unwrap();
+            assert_eq!(
+                locate_mantra_with(Some(built.join("mantra").into()), None, None).unwrap(),
+                built.join("mantra.exe")
+            );
+        }
         let _ = fs::remove_dir_all(&dir);
     }
 }

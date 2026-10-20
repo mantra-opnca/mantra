@@ -51,7 +51,7 @@ def prepare(case_dir, point, tmp):
             p["value"] = pt["mantra"]["parameters"][p["id"]]
     sm["random_effects"][0]["covariance"] = pt["mantra"]["covariance"]
     path = tmp / f"{case_dir.name}_{point}.model.json"
-    path.write_text(json.dumps(template))
+    path.write_bytes(json.dumps(template).encode())
     return path
 
 
@@ -104,7 +104,7 @@ else:
                                     "before_solves": b["solves"], "after_solves": a["solves"]})
                     rows.append(row)
                     print(json.dumps({k: v for k, v in row.items() if "solves" not in k}), flush=True)
-    (rep / f"{args.name}.json").write_text(json.dumps({"issue": 256, "repeats": args.repeats, "points_run": POINTS, "rows": rows}, indent=1) + "\n")
+    (rep / f"{args.name}.json").write_bytes((json.dumps({"issue": 256, "repeats": args.repeats, "points_run": POINTS, "rows": rows}, indent=1) + "\n").encode())
 
 fitted = [r for r in rows if "error" not in r]
 lines = ["| case | point | arm | before s | after s | change | trace bit-equal | model bit-equal | solves before (first / second / higher) | solves after |",
@@ -124,5 +124,5 @@ for arm in ARMS:
     if sub:
         b, a = sum(r["before_wall_s"] for r in sub), sum(r["after_wall_s"] for r in sub)
         lines.append(f"`generic_ode` cases, `{arm}` arm: {b:.1f} s to {a:.1f} s ({100 * (a / b - 1):+.0f}%) over {len(sub)} fits.")
-(rep / f"{args.name}_tables.md").write_text("\n".join(lines) + "\n")
+(rep / f"{args.name}_tables.md").write_bytes(("\n".join(lines) + "\n").encode())
 print("\n".join(lines))

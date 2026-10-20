@@ -44,7 +44,7 @@ def prepare(case, tmp):
             p["value"] = pt["mantra"]["parameters"][p["id"]]
     sm["random_effects"][0]["covariance"] = pt["mantra"]["covariance"]
     path = tmp / f"{case}.model.json"
-    path.write_text(json.dumps(template))
+    path.write_bytes(json.dumps(template).encode())
     return path, case_dir / "mantra/events.json"
 
 
@@ -93,7 +93,7 @@ for c in CASES:
         lines.append(f"| {c} | {s['step']:g} | {ce['worst_subject_max_abs_error']:.2e} | {ce['population_error_over_population_closure_gradient_norm']:.2e} | "
                      f"{fw['worst_subject_max_abs_error']:.2e} | {fw['population_error_over_population_closure_gradient_norm']:.2e} |")
 lines += ["", f"Narrow directional slots against the full jet's contracted slots: worst relative difference {max(d['worst_slot_error_relative'] for d in di.values()):.1e}.", ""]
-(rep / "fd_third_order_256_tables.md").write_text("\n".join(lines) + "\n")
+(rep / "fd_third_order_256_tables.md").write_bytes(("\n".join(lines) + "\n").encode())
 print("\n".join(lines))
 
 ds.use()

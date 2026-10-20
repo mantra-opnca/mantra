@@ -157,12 +157,12 @@ truth = package("transit-population-truth", TRUTH, OMEGA, RESIDUAL)
 initial = package("transit-population-initial", INITIAL, INITIAL_OMEGA, INITIAL_RESIDUAL)
 control = package("transit-population-control", INITIAL, INITIAL_OMEGA, INITIAL_RESIDUAL, fix_n_at_one=True)
 for name, document in [("truth", truth), ("initial", initial), ("control", control)]:
-    (FIXTURES / f"transit_population_{name}.model.json").write_text(json.dumps(document, indent=2) + "\n")
+    (FIXTURES / f"transit_population_{name}.model.json").write_bytes((json.dumps(document, indent=2) + "\n").encode())
 
 events = {
     "schema_version": "mantra.events/v1alpha3",
     "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
     "records": records,
 }
-(FIXTURES / "transit_population.events.json").write_text(json.dumps(events, indent=2) + "\n")
+(FIXTURES / "transit_population.events.json").write_bytes((json.dumps(events, indent=2) + "\n").encode())
 print(f"wrote {SUBJECT_COUNT} subjects, {len(records)} records")

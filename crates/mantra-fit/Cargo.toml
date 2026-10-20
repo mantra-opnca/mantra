@@ -28,6 +28,9 @@ serde_json.workspace = true
 rayon.workspace = true
 mantra-geometry = { path = "../mantra-geometry" }
 mantra-reference = { path = "../mantra-reference" }
+
+# The profiling examples' sampler works through unix signals; elsewhere they refuse (issue #294).
+[target.'cfg(unix)'.dev-dependencies]
 pprof = { version = "0.15.0", features = ["flamegraph"] }
 
 # Issue #14: the prototypes' algebraic claims (positivity, conservation, quadrature weights) are

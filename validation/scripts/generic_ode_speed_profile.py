@@ -46,7 +46,7 @@ sm["random_effects"][0]["covariance"] = point["mantra"]["covariance"]
 
 with tempfile.TemporaryDirectory() as tmp:
     tmp = Path(tmp)
-    (tmp / "model.json").write_text(json.dumps(template))
+    (tmp / "model.json").write_bytes(json.dumps(template).encode())
     cmd = [str(bin_), "fit", "--generic-ode-backend", "integrator", str(tmp / "model.json"), str(case / "mantra/events.json"), "--optimizer", args.optimizer,
            "--threads", "1", "--max-iterations", "300", "--no-uncertainty",
            "--solver-telemetry", str(tmp / "tel.json"), "--output", str(tmp / "fit.json")] + args.extra.split()
@@ -63,7 +63,7 @@ with tempfile.TemporaryDirectory() as tmp:
     fit = json.loads((tmp / "fit.json").read_text())
     sample = (tmp / "sample.txt").read_text()
     if args.keep_sample:
-        Path(args.keep_sample).write_text(sample)
+        Path(args.keep_sample).write_bytes(sample.encode())
 
 # inclusive samples per solve-order entry point (the entry points never nest inside one another)
 order_of = {"solve_ode_run_value_only": "value", "solve_ode_run": "first", "solve_ode_run_second_order": "second",
@@ -231,7 +231,7 @@ report = {
     "subject_evaluations": tel["subject_evaluations"],
     "mean_conditional_mode_iterations": tel["mean_conditional_mode_iterations"],
 }
-(out_dir / "reports" / f"profile_{args.case}{args.tag}.json").write_text(json.dumps(report, indent=2) + "\n")
+(out_dir / "reports" / f"profile_{args.case}{args.tag}.json").write_bytes((json.dumps(report, indent=2) + "\n").encode())
 
 import matplotlib.pyplot as plt  # noqa: E402
 

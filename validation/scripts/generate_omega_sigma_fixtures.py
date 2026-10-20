@@ -103,7 +103,7 @@ models = {
     "sigma_median_scale_naive": sigma_model("sigma-median-scale-naive", None),
 }
 for name, document in models.items():
-    (OUT / f"{name}.model.json").write_text(json.dumps(document, indent=2) + "\n")
+    (OUT / f"{name}.model.json").write_bytes((json.dumps(document, indent=2) + "\n").encode())
 
 
 def events(subjects, draw):
@@ -143,8 +143,8 @@ def sigma_subject():
     return [(t, DOSE / v * math.exp(-cl / v * t) * math.exp(0.5 * rng.gauss(0, 1))) for t in TIMES]
 
 
-(OUT / "omega_mean_scale.events.json").write_text(json.dumps(events(40, omega_subject), indent=1) + "\n")
-(OUT / "sigma_mean_scale.events.json").write_text(json.dumps(events(40, sigma_subject), indent=1) + "\n")
+(OUT / "omega_mean_scale.events.json").write_bytes((json.dumps(events(40, omega_subject), indent=1) + "\n").encode())
+(OUT / "sigma_mean_scale.events.json").write_bytes((json.dumps(events(40, sigma_subject), indent=1) + "\n").encode())
 print(f"wrote {len(models)} models and 2 event cohorts to {OUT}")
 
 
@@ -176,17 +176,17 @@ leaf = covariate_model("omega-standardized-effect-leaf", lambda z: {"op": "multi
     {"op": "fixed", "id": "B"}, cell("ETA_CL", "ETA_CL", "sd"), z]})
 naive = covariate_model("omega-standardized-effect-naive", lambda z: {"op": "multiply", "args": [
     {"op": "fixed", "id": "b"}, z]})
-(OUT / "omega_standardized_covariate_effect.model.json").write_text(json.dumps(leaf, indent=2) + "\n")
-(OUT / "omega_covariate_effect_naive.model.json").write_text(json.dumps(naive, indent=2) + "\n")
+(OUT / "omega_standardized_covariate_effect.model.json").write_bytes((json.dumps(leaf, indent=2) + "\n").encode())
+(OUT / "omega_covariate_effect_naive.model.json").write_bytes((json.dumps(naive, indent=2) + "\n").encode())
 import copy
 at_half = copy.deepcopy(leaf)
 for q in at_half["scientific_model"]["parameters"]:
     if q["id"] == "B":
         q["value"] = 0.6
-(OUT / "omega_standardized_covariate_effect.B_at_0.6.model.json").write_text(json.dumps(at_half, indent=2) + "\n")
-(OUT / "omega_standardized_covariate_effect.held-request.json").write_text(json.dumps(
+(OUT / "omega_standardized_covariate_effect.B_at_0.6.model.json").write_bytes((json.dumps(at_half, indent=2) + "\n").encode())
+(OUT / "omega_standardized_covariate_effect.held-request.json").write_bytes((json.dumps(
     {"schema_version": "mantra.held-parameter-request/v1alpha1", "held": [{"kind": "parameter", "id": "B"}]},
-    indent=2) + "\n")
+    indent=2) + "\n").encode())
 
 TRUE_B, SD_CL = 0.6, 0.5
 recs = []
@@ -204,8 +204,8 @@ for index in range(80):
         f = DOSE / v * math.exp(-cl / v * t)
         recs.append({"subject": subject, "time": t, "order": None, "source_row": row, "kind": "observation",
                      "value": round(max(f * (1 + 0.1 * rng.gauss(0, 1)) + 0.05 * rng.gauss(0, 1), 1e-6), 6)})
-(OUT / "omega_covariate_effect.events.json").write_text(json.dumps({
+(OUT / "omega_covariate_effect.events.json").write_bytes((json.dumps({
     "schema_version": "mantra.events/v1alpha5", "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
     "covariates": [{"id": "WT", "value": {"type": "numeric", "unit": "kg", "lower": 1.0, "upper": 400.0},
-                    "missingness": {"policy": "forbidden"}}], "records": recs}, indent=1) + "\n")
+                    "missingness": {"policy": "forbidden"}}], "records": recs}, indent=1) + "\n").encode())
 print("wrote the standardized covariate-effect fixtures")

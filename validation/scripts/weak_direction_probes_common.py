@@ -83,15 +83,15 @@ def anchor_events(root, tmp, tag, model):
     """The scenario's anchor dataset (seed `SEED`, one realisation); returns (model path, events path)."""
     tmp = Path(tmp)
     mpath = tmp / f"{tag}.model.json"
-    mpath.write_text(json.dumps(model))
+    mpath.write_bytes(json.dumps(model).encode())
     tpath = tmp / "template.json"
-    tpath.write_text(json.dumps(template()))
+    tpath.write_bytes(json.dumps(template()).encode())
     sim = tmp / f"{tag}.sim.json"
     mantra(root, "simulate", mpath, tpath, "--seed", SEED, "--with-variability", "--output", sim)
     obs = {(r["subject"], r["time"], r["endpoint"]): r["simulated_observation"]
            for r in json.loads(sim.read_text())["records"]}
     epath = tmp / f"{tag}.events.json"
-    epath.write_text(json.dumps(bind(template(), obs)))
+    epath.write_bytes(json.dumps(bind(template(), obs)).encode())
     return mpath, epath
 
 

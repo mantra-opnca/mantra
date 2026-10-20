@@ -242,7 +242,7 @@ else:
     marker = "## Phase 4b-i evidence: stochastic simulation with a genuine per-group draw"
     assert marker in text, f"expected to find {marker!r} to insert the new section before it"
     text = text.replace(marker, block + "\n\n" + marker, 1)
-readme.write_text(text)
+readme.write_bytes(text.encode())
 
 print(
     f"wrote figure and README evidence ({len(points)} N_GROUPS points, "

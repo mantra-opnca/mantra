@@ -902,10 +902,10 @@ def main() -> None:
         "auc_driven.events.json": s5_data("auc"),
     }
     for name, document in documents.items():
-        (fixtures / name).write_text(json.dumps(document, indent=2) + "\n")
+        (fixtures / name).write_bytes((json.dumps(document, indent=2) + "\n").encode())
         print(f"wrote {fixtures / name}")
     for name, document in compositions(root, fixtures).items():
-        (fixtures / name).write_text(json.dumps(document, indent=2) + "\n")
+        (fixtures / name).write_bytes((json.dumps(document, indent=2) + "\n").encode())
         print(f"wrote {fixtures / name}")
 
 

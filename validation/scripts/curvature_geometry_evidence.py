@@ -283,5 +283,5 @@ if BEGIN in text:
     text = head + block + tail
 else:
     text = text.rstrip() + "\n\n" + block + "\n"
-readme.write_text(text)
+readme.write_bytes(text.encode())
 print("wrote", readme)

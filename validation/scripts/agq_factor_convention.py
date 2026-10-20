@@ -107,8 +107,8 @@ for case_name, (qdim, node_list) in CASES.items():
             print(case_name, label, nodes, f"MANTRA {mantra_error:+.3e} vs numpy[chol(H^-1)] {numpy_mantra:+.3e} | FeRx {ferx_error:+.3e} vs numpy[L_H^-T] {numpy_ferx:+.3e}", flush=True)
 out = root / "validation/agq/reports/factor_convention.json"
 out.parent.mkdir(parents=True, exist_ok=True)
-out.write_text(json.dumps({
+out.write_bytes((json.dumps({
     "claim": "the whole MANTRA-vs-FeRx difference at n > 1 is the grid orientation: A = chol(H^-1) (MANTRA) vs A = L_H^-T (FeRx), both with A A' = H^-1",
     "rows": rows,
-}, indent=1) + "\n")
+}, indent=1) + "\n").encode())
 print("wrote", out.relative_to(root))

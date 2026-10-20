@@ -78,8 +78,9 @@ class Example:
         if self.elsewhere is not None:
             text = text.replace(str(self.elsewhere), "$ELSEWHERE")
         text = text.replace(str(self.project), "$PROJECT").replace(str(self.scratch), "$SCRATCH")
-        text = text.replace(str(self.root) + "/", "")
-        return text
+        text = text.replace(str(self.root) + os.sep, "")
+        # The page shows paths as the repository writes them, `/`-separated (issue #294).
+        return text.replace(os.sep, "/") if os.sep != "/" else text
 
     def alias(self, identifier, name):
         if identifier and identifier not in self.aliases:
@@ -503,7 +504,7 @@ def main():
         shutil.rmtree(scratch, ignore_errors=True)
     out = root / REPORT
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(example.report(), indent=2, sort_keys=True) + "\n")
+    out.write_bytes((json.dumps(example.report(), indent=2, sort_keys=True) + "\n").encode())
     print(f"wrote {REPORT}: {sum(len(w['claims']) for w in example.workflows)} claims, all hold")
 
 

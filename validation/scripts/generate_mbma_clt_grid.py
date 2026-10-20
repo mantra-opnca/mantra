@@ -235,8 +235,8 @@ for fraction in FRACTIONS:
         )
 
 OUT.parent.mkdir(parents=True, exist_ok=True)
-OUT.write_text(
-    json.dumps(
+OUT.write_bytes(
+    (json.dumps(
         {
             "generator": "validation/scripts/generate_mbma_clt_grid.py",
             "scipy": scipy.__version__,
@@ -249,7 +249,7 @@ OUT.write_text(
         },
         indent=1,
     )
-    + "\n"
+    + "\n").encode()
 )
 worst = max(points, key=lambda row: row["ks_distance"])
 print(

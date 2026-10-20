@@ -637,6 +637,6 @@ Error against the true integral of the explored slice, gradient and curvature (`
 - Gradient seconds are the ones after first-order node blocks (`agq_benchmark.json`); the previous measurement is `agq_benchmark_before_first_order_nodes.json`
   (gradient at n = 15 was {next(r for r in before_fo['derivative_cost'] if r['label'] == 'nodes' and r['nodes_per_dimension'] == 15)['gradient_seconds']:.3f} s before against {bench_by_n[15]['gradient_seconds']:.3f} s now).
 """
-(agq / "efficiency.md").write_text(text)
-(reports / "agq_efficiency.json").write_text(json.dumps(out, indent=2, sort_keys=True) + "\n")
+(agq / "efficiency.md").write_bytes(text.encode())
+(reports / "agq_efficiency.json").write_bytes((json.dumps(out, indent=2, sort_keys=True) + "\n").encode())
 print("wrote validation/agq/efficiency.md, assets/agq_efficiency.png, reports/agq_efficiency.json")

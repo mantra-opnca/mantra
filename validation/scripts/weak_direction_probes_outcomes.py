@@ -73,7 +73,7 @@ def timed(kind, fn, *a, **kw):
 
 
 def jline(path, rows):
-    with path.open("a") as f:
+    with path.open("a", newline="\n") as f:
         for r in rows:
             f.write(json.dumps(r) + "\n")
 
@@ -81,7 +81,7 @@ def jline(path, rows):
 def fit(model, events, out):
     """One `mantra fit`; a process failure is a row, never an exception."""
     mp = out.with_suffix(".model.json")
-    mp.write_text(json.dumps(model))
+    mp.write_bytes(json.dumps(model).encode())
     proc = common.mantra(ROOT, "fit", mp, events, "--output", out, check=False, capture=True)
     if proc.returncode != 0:
         return {"failed": True, "error": (proc.stderr or "").strip()[-200:]}
@@ -199,7 +199,7 @@ def replicate(tag, truth_model, truth_log, comp_model, events, rep, tmp):
     w = tmp / f"r{rep}"
     w.mkdir()
     ep = w / "events.json"
-    ep.write_text(json.dumps(events))
+    ep.write_bytes(json.dumps(events).encode())
     row = {"tag": tag, "kind": "replicate", "replicate": rep}
     full = timed("replicate_fit", fit, truth_model, ep, w / "full.fit.json")
     row.update({"fit_failed": full["failed"], "converged": full.get("converged"),
@@ -213,9 +213,9 @@ def replicate(tag, truth_model, truth_log, comp_model, events, rep, tmp):
         fitted = copy.deepcopy(truth_model)
         fitted["scientific_model"] = full["fitted_model"]
         fm = w / "fitted.model.json"
-        fm.write_text(json.dumps(fitted))
+        fm.write_bytes(json.dumps(fitted).encode())
         req = w / "profile.request.json"
-        req.write_text(json.dumps(profile_request(est, PROFILE_HALF_SE * se)))
+        req.write_bytes(json.dumps(profile_request(est, PROFILE_HALF_SE * se)).encode())
         bundle = w / "profile.bundle"
         proc = timed("profile", common.mantra, ROOT, "explore", fm, ep, req, "--bundle", bundle,
                      "--output", w / "profile.json", check=False, capture=True)
@@ -252,9 +252,9 @@ def replicate(tag, truth_model, truth_log, comp_model, events, rep, tmp):
 def uncertainty_and_discrimination(tag, truth_model, truth_log, tmp):
     tpl = common.template()
     tp = tmp / "template.json"
-    tp.write_text(json.dumps(tpl))
+    tp.write_bytes(json.dumps(tpl).encode())
     mp = tmp / "truth.model.json"
-    mp.write_text(json.dumps(truth_model))
+    mp.write_bytes(json.dumps(truth_model).encode())
     sim = tmp / "sim.json"
     common.mantra(ROOT, "simulate", mp, tp, "--replicates", K, "--with-variability", "--seed", REPLICATE_SEED,
                   "--threads", 4, "--output", sim)
@@ -321,7 +321,7 @@ def median(x):
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     runs = OUT / "outcome_runs.jsonl"
-    runs.write_text("")
+    runs.write_bytes("".encode())
     starts = draw_starts()
     results = []
     todo = [(s, i) for s, i in common.scenarios() if ONLY is None or common.scenario_tag(s, i) == ONLY]
@@ -350,7 +350,7 @@ def main():
               "discrimination_nll_gap": DISCRIMINATION_NLL_GAP, "scenarios_run": [r["tag"] for r in results]}
     timing = {k: {"n": len(v), "mean_s": mean(v), "total_s": sum(v)} for k, v in TIMES.items()}
     timing["wall_s"] = time.perf_counter() - t0
-    (OUT / "outcomes.json").write_text(json.dumps({"design": design, "timing": timing, "scenarios": results}, indent=1))
+    (OUT / "outcomes.json").write_bytes(json.dumps({"design": design, "timing": timing, "scenarios": results}, indent=1).encode())
     print(json.dumps(timing))
 
 

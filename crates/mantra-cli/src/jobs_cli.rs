@@ -449,9 +449,121 @@ pub(crate) fn spawn_supervisor(dir: &Path) -> Result<()> {
     Ok(())
 }
 
-#[cfg(not(unix))]
+/// Starts `mantra supervise-job --job-dir DIR` detached from this process on Windows: no
+/// console, its own process group, and out of the submitter's job object where that job allows
+/// it, so closing the console or the terminal that submitted it does not end it. Stdin closed,
+/// stdout and stderr appended to `supervisor.log`; this process never waits for it.
+#[cfg(windows)]
+pub(crate) fn spawn_supervisor(dir: &Path) -> Result<()> {
+    use std::io::Write;
+    use std::os::windows::process::CommandExt;
+    use windows_sys::Win32::System::Threading::{
+        CREATE_BREAKAWAY_FROM_JOB, CREATE_NEW_PROCESS_GROUP, DETACHED_PROCESS,
+    };
+    let executable = super::project_cli::locate_mantra()?;
+    let log_path = dir.join(SUPERVISOR_LOG);
+    let open_log = || {
+        fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&log_path)
+    };
+    let spawn = |flags: u32| -> std::io::Result<std::process::Child> {
+        let log = open_log()?;
+        std::process::Command::new(&executable)
+            .arg("supervise-job")
+            .arg("--job-dir")
+            .arg(dir)
+            .stdin(std::process::Stdio::null())
+            .stdout(log.try_clone()?)
+            .stderr(log)
+            .creation_flags(flags)
+            .spawn()
+    };
+    let detached = DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP;
+    // A child inherits every inheritable handle of its parent, and this process's own standard
+    // handles are inheritable when they were inherited (a pipe a caller reads to its end): the
+    // supervisor would hold that pipe open for its whole life, and the caller would wait on it.
+    let _withheld = StandardHandlesWithheld::new();
+    let child = match spawn(detached | CREATE_BREAKAWAY_FROM_JOB) {
+        Ok(child) => child,
+        // The submitter's job object forbids breakaway (ERROR_ACCESS_DENIED): the supervisor
+        // stays in that job and ends with it if the job is closed with kill-on-close.
+        Err(error) if error.raw_os_error() == Some(5) => {
+            if let Ok(mut log) = open_log() {
+                let _ = writeln!(
+                    log,
+                    "note: the submitter's job object does not allow breakaway; the supervisor shares its lifetime with that job"
+                );
+            }
+            spawn(detached)
+                .with_context(|| format!("start the supervisor {}", executable.display()))?
+        }
+        Err(error) => {
+            return Err(anyhow::Error::new(error)
+                .context(format!("start the supervisor {}", executable.display())))
+        }
+    };
+    // The child's handle is closed here; nothing waits on it.
+    drop(child);
+    Ok(())
+}
+
+/// This process's standard handles made non-inheritable for as long as it lives, then restored.
+/// A spawn on another thread meanwhile does not inherit them either; std gives every child it
+/// starts explicit standard handles, so only a caller relying on inheritance would notice.
+#[cfg(windows)]
+struct StandardHandlesWithheld(Vec<(windows_sys::Win32::Foundation::HANDLE, u32)>);
+
+#[cfg(windows)]
+impl StandardHandlesWithheld {
+    fn new() -> Self {
+        use windows_sys::Win32::Foundation::{
+            GetHandleInformation, SetHandleInformation, HANDLE_FLAG_INHERIT, INVALID_HANDLE_VALUE,
+        };
+        use windows_sys::Win32::System::Console::{
+            GetStdHandle, STD_ERROR_HANDLE, STD_INPUT_HANDLE, STD_OUTPUT_HANDLE,
+        };
+        let mut withheld = Vec::new();
+        for which in [STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE] {
+            // SAFETY: GetStdHandle returns this process's handle or null/invalid; the flags of a
+            // valid handle are read and written, never the handle closed.
+            unsafe {
+                let handle = GetStdHandle(which);
+                if handle.is_null() || handle == INVALID_HANDLE_VALUE {
+                    continue;
+                }
+                let mut flags = 0u32;
+                if GetHandleInformation(handle, &mut flags) == 0 {
+                    continue;
+                }
+                if flags & HANDLE_FLAG_INHERIT != 0
+                    && SetHandleInformation(handle, HANDLE_FLAG_INHERIT, 0) != 0
+                {
+                    withheld.push((handle, flags & HANDLE_FLAG_INHERIT));
+                }
+            }
+        }
+        Self(withheld)
+    }
+}
+
+#[cfg(windows)]
+impl Drop for StandardHandlesWithheld {
+    fn drop(&mut self) {
+        use windows_sys::Win32::Foundation::{SetHandleInformation, HANDLE_FLAG_INHERIT};
+        for (handle, flag) in &self.0 {
+            // SAFETY: the handle is this process's standard handle, still open.
+            unsafe {
+                SetHandleInformation(*handle, HANDLE_FLAG_INHERIT, *flag);
+            }
+        }
+    }
+}
+
+#[cfg(not(any(unix, windows)))]
 pub(crate) fn spawn_supervisor(_dir: &Path) -> Result<()> {
-    anyhow::bail!("detached jobs are unsupported on this platform until their detachment is measured (docs/job-contract.md section 3)")
+    anyhow::bail!("detached jobs are unsupported on this platform (docs/job-contract.md section 3)")
 }
 
 /// Polls the directory until its state is terminal or unknown, or `timeout` passes, echoing
@@ -569,6 +681,21 @@ pub(crate) fn supervise(ctx: &Ctx<'_>, dir: &Path) -> Result<Exit> {
         // Its own process group, so a cancellation reaches whatever it spawned.
         command.process_group(0);
     }
+    #[cfg(windows)]
+    let tree = match process_tree::ProcessTree::new() {
+        Ok(tree) => tree,
+        Err(error) => return refuse(format!("no job object for the command: {error}")),
+    };
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        use windows_sys::Win32::System::Threading::{
+            CREATE_NEW_PROCESS_GROUP, CREATE_NO_WINDOW, CREATE_SUSPENDED,
+        };
+        // No console window (the supervisor has none to share), and suspended until it is in
+        // the job object, so a cancellation reaches whatever it spawns from its first instruction.
+        command.creation_flags(CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP | CREATE_SUSPENDED);
+    }
     let mut child = match command.spawn() {
         Ok(child) => child,
         Err(error) => {
@@ -578,6 +705,14 @@ pub(crate) fn supervise(ctx: &Ctx<'_>, dir: &Path) -> Result<Exit> {
             ))
         }
     };
+    #[cfg(windows)]
+    if let Err(error) = tree.adopt_and_resume(&child) {
+        let _ = child.kill();
+        let _ = child.wait();
+        return refuse(format!(
+            "the command could not be placed in its job object: {error}"
+        ));
+    }
     let child_pid = child.id();
     let supervisor = JobSupervisorRecord {
         schema_version: JOB_SUPERVISOR_SCHEMA.into(),
@@ -606,11 +741,17 @@ pub(crate) fn supervise(ctx: &Ctx<'_>, dir: &Path) -> Result<Exit> {
         if cancel_file.exists() {
             match terminated_at {
                 None => {
+                    #[cfg(not(windows))]
                     signal_group(child_pid, Signal::Term);
+                    #[cfg(windows)]
+                    tree.terminate();
                     terminated_at = Some(Instant::now());
                 }
                 Some(at) if !killed && at.elapsed() >= TERM_GRACE => {
+                    #[cfg(not(windows))]
                     signal_group(child_pid, Signal::Kill);
+                    #[cfg(windows)]
+                    tree.terminate();
                     killed = true;
                 }
                 _ => {}
@@ -671,6 +812,7 @@ pub(crate) fn supervise(ctx: &Ctx<'_>, dir: &Path) -> Result<Exit> {
     Ok(exit_of(job_state(&JobFiles::read(dir))))
 }
 
+#[cfg(not(windows))]
 #[derive(Clone, Copy)]
 enum Signal {
     Term,
@@ -689,8 +831,104 @@ fn signal_group(pid: u32, signal: Signal) {
     }
 }
 
-#[cfg(not(unix))]
+#[cfg(not(any(unix, windows)))]
 fn signal_group(_pid: u32, _signal: Signal) {}
+
+/// The command's process tree on Windows: a job object the command is placed in before its
+/// first instruction, which everything it spawns inherits. Windows has no signal a console-less
+/// process can catch, so both steps of a cancellation terminate the job: forced termination,
+/// as `docs/job-contract.md` section 3 states for every platform. The job is not
+/// kill-on-close: as on unix, a command outlives a supervisor that died, and the job reads as
+/// `unknown` until reconciled.
+#[cfg(windows)]
+mod process_tree {
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::Foundation::{CloseHandle, HANDLE, INVALID_HANDLE_VALUE};
+    use windows_sys::Win32::System::Diagnostics::ToolHelp::{
+        CreateToolhelp32Snapshot, Thread32First, Thread32Next, TH32CS_SNAPTHREAD, THREADENTRY32,
+    };
+    use windows_sys::Win32::System::JobObjects::{
+        AssignProcessToJobObject, CreateJobObjectW, TerminateJobObject,
+    };
+    use windows_sys::Win32::System::Threading::{OpenThread, ResumeThread, THREAD_SUSPEND_RESUME};
+
+    /// The exit code a cancelled command ends with: `STATUS_CONTROL_C_EXIT`, Windows' own code
+    /// for a process ended at a user's request; `exit.json` also carries `cancelled: true`.
+    pub(crate) const CANCELLED_EXIT_CODE: u32 = 0xC000_013A;
+
+    pub(super) struct ProcessTree(HANDLE);
+
+    impl ProcessTree {
+        pub(super) fn new() -> std::io::Result<Self> {
+            // SAFETY: an unnamed job object with default security; the handle is owned here.
+            let job = unsafe { CreateJobObjectW(std::ptr::null(), std::ptr::null()) };
+            if job.is_null() {
+                return Err(std::io::Error::last_os_error());
+            }
+            Ok(Self(job))
+        }
+
+        /// Places a child started with `CREATE_SUSPENDED` in the job, then resumes its threads.
+        pub(super) fn adopt_and_resume(&self, child: &std::process::Child) -> std::io::Result<()> {
+            // SAFETY: both handles are valid for the duration of the call.
+            if unsafe { AssignProcessToJobObject(self.0, child.as_raw_handle() as HANDLE) } == 0 {
+                return Err(std::io::Error::last_os_error());
+            }
+            resume_threads(child.id())
+        }
+
+        pub(super) fn terminate(&self) {
+            // SAFETY: the job handle is owned by self; terminating an empty job is harmless.
+            unsafe {
+                TerminateJobObject(self.0, CANCELLED_EXIT_CODE);
+            }
+        }
+    }
+
+    impl Drop for ProcessTree {
+        fn drop(&mut self) {
+            // SAFETY: the handle is owned by self and closed once.
+            unsafe {
+                CloseHandle(self.0);
+            }
+        }
+    }
+
+    /// Resumes every thread of a suspended process (a freshly created one has one).
+    fn resume_threads(pid: u32) -> std::io::Result<()> {
+        // SAFETY: the snapshot handle is closed before return; THREADENTRY32 is plain data
+        // whose size field is set as the API requires.
+        unsafe {
+            let snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+            if snapshot == INVALID_HANDLE_VALUE {
+                return Err(std::io::Error::last_os_error());
+            }
+            let mut entry: THREADENTRY32 = std::mem::zeroed();
+            entry.dwSize = std::mem::size_of::<THREADENTRY32>() as u32;
+            let mut resumed = 0;
+            let mut more = Thread32First(snapshot, &mut entry) != 0;
+            while more {
+                if entry.th32OwnerProcessID == pid {
+                    let thread = OpenThread(THREAD_SUSPEND_RESUME, 0, entry.th32ThreadID);
+                    if !thread.is_null() {
+                        if ResumeThread(thread) != u32::MAX {
+                            resumed += 1;
+                        }
+                        CloseHandle(thread);
+                    }
+                }
+                more = Thread32Next(snapshot, &mut entry) != 0;
+            }
+            CloseHandle(snapshot);
+            if resumed == 0 {
+                return Err(std::io::Error::other(format!(
+                    "no thread of process {pid} could be resumed"
+                )));
+            }
+        }
+        Ok(())
+    }
+}
 
 #[cfg(test)]
 mod tests {

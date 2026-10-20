@@ -224,7 +224,7 @@ def verify_external_oracle():
     }
 
     out_file = REPORTS_DIR / "external_oracle_validation.json"
-    with open(out_file, "w") as f:
+    with open(out_file, "w", newline="\n") as f:
         json.dump(results, f, indent=2)
 
     print("SciPy external oracle verification complete!")

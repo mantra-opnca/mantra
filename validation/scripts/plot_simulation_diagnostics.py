@@ -150,7 +150,7 @@ if PARAMETER_UNCERTAINTY_REPORT_PATH.exists():
         "provenance": pu_report["source"],
     }
 
-(REPORTS_DIR / "simulation_summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+(REPORTS_DIR / "simulation_summary.json").write_bytes((json.dumps(summary, indent=2) + "\n").encode())
 
 # Matplotlib Styling for Dark MANTRA Theme
 plt.style.use("dark_background")

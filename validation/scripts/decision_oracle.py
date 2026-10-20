@@ -149,7 +149,7 @@ def main(root):
     q, r = load(root, "band_dp")
     summary["band_dp"] = band_dp(r, q)
     bad = [k for k, v in summary.items() if not v["ok"]]
-    (Path(root) / "validation/decision/reports/oracle_summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+    (Path(root) / "validation/decision/reports/oracle_summary.json").write_bytes((json.dumps(summary, indent=2) + "\n").encode())
     if bad:
         print("DISAGREEMENT:", bad)
         sys.exit(1)

@@ -83,12 +83,37 @@ fn wait_until(jobs: &Path, id: &str, wanted: &[&str], limit: Duration) -> Value 
     }
 }
 
+/// Whether `pid` names a live process, asked of the operating system's own tools rather than
+/// of the code under test.
 fn pid_alive(pid: u32) -> bool {
-    Command::new("kill")
-        .args(["-0", &pid.to_string()])
-        .output()
-        .map(|o| o.status.success())
-        .unwrap_or(false)
+    if cfg!(windows) {
+        Command::new("tasklist")
+            .args(["/NH", "/FO", "CSV", "/FI", &format!("PID eq {pid}")])
+            .output()
+            .map(|o| String::from_utf8_lossy(&o.stdout).contains(&format!("\"{pid}\"")))
+            .unwrap_or(false)
+    } else {
+        Command::new("kill")
+            .args(["-0", &pid.to_string()])
+            .output()
+            .map(|o| o.status.success())
+            .unwrap_or(false)
+    }
+}
+
+/// The pid of a short-lived process that has ended and been reaped.
+fn dead_pid() -> u32 {
+    let mut command = if cfg!(windows) {
+        let mut c = Command::new("cmd");
+        c.args(["/C", "exit"]);
+        c
+    } else {
+        Command::new("true")
+    };
+    let child = command.spawn().unwrap();
+    let pid = child.id();
+    let _ = child.wait_with_output();
+    pid
 }
 
 const MODEL: &str = "fixtures/one_compartment_oral.model.json";
@@ -130,7 +155,12 @@ fn a_submitted_job_runs_detached_and_its_records_say_how_it_ended() {
         .map(|a| a.as_str().unwrap())
         .collect();
     assert_eq!(argv[0], "mantra");
-    assert_eq!(argv[2], s(&root().canonicalize().unwrap().join(MODEL)));
+    // Absolute, and the same file (Windows spells a canonical path `\\?\C:\...`).
+    assert!(Path::new(argv[2]).is_absolute(), "{}", argv[2]);
+    assert_eq!(
+        Path::new(argv[2]).canonicalize().unwrap(),
+        root().join(MODEL).canonicalize().unwrap()
+    );
     assert!(!argv.iter().any(|a| a.starts_with("--progress")));
     assert_eq!(submitted["request"]["result"]["kind"], "output");
 
@@ -252,7 +282,13 @@ fn a_cancelled_job_is_ended_by_its_supervisor_and_leaves_no_result() {
     let cancelled = json(&["job", "cancel", &id, "--jobs-root", &s(&jobs), "--wait"]);
     assert_eq!(cancelled["state"], "cancelled");
     assert_eq!(cancelled["exit"]["cancelled"], true);
-    assert_eq!(cancelled["exit"]["outcome"]["kind"], "signaled");
+    if cfg!(windows) {
+        // No signals: the job object is terminated with STATUS_CONTROL_C_EXIT.
+        assert_eq!(cancelled["exit"]["outcome"]["kind"], "exited");
+        assert_eq!(cancelled["exit"]["outcome"]["code"], 0xC000_013A_u32 as i32);
+    } else {
+        assert_eq!(cancelled["exit"]["outcome"]["kind"], "signaled");
+    }
     assert_eq!(cancelled["exit"]["result_present"], false);
     assert!(!output.exists());
     assert!(jobs.join(&id).join("cancel").exists());
@@ -279,17 +315,10 @@ fn a_dead_supervisor_is_unknown_until_reconciled_and_a_half_written_exit_record_
     let jobs = dir.join("jobs");
     let job = jobs.join("fit-20261018-120000-0001");
     fs::create_dir_all(&job).unwrap();
-    let hostname = {
-        let out = Command::new("hostname").output().unwrap();
-        String::from_utf8_lossy(&out.stdout).trim().to_string()
-    };
+    // The host as the records name it (`hostname` and COMPUTERNAME differ in case on Windows).
+    let hostname = mantra_api::jobs::state::local_hostname();
     // A pid that is certainly dead: a short-lived process that has been reaped.
-    let dead = {
-        let child = Command::new("true").spawn().unwrap();
-        let pid = child.id();
-        let _ = child.wait_with_output();
-        pid
-    };
+    let dead = dead_pid();
     fs::write(
         job.join("request.json"),
         serde_json::to_vec_pretty(&serde_json::json!({

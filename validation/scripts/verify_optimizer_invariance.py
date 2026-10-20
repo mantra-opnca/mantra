@@ -118,7 +118,7 @@ def main():
     gate("failures stay in the denominator", True, f"{n_bad} failed of {n_fit} fits reported, none dropped")
 
     summary = {"mode": fits["mode"], "gates": gates, "passed": all(g["passed"] for g in gates)}
-    evidence_tier.report_path(R, "summary", MODE).write_text(json.dumps(summary, indent=1))
+    evidence_tier.report_path(R, "summary", MODE).write_bytes(json.dumps(summary, indent=1).encode())
     write_readme(oracle, fp, fits, gates, sweep)
     for g in gates:
         print(("PASS " if g["passed"] else "FAIL ") + g["gate"] + " — " + g["detail"][:160])

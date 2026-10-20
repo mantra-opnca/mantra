@@ -794,6 +794,13 @@
    ],
    "seconds": 334.1
   },
+  "jobs-windows-evidence": {
+   "head": "b3f47d5f8d346c5606aff48a84db8c77e5c38b05",
+   "reports": [
+    "validation/jobs/reports/windows_detachment.json"
+   ],
+   "seconds": 78.3
+  },
   "joint-step-diagnostics": {
    "head": "78c7a047a7a33307dcbc7c410a445c4e4948ea33",
    "reports": [

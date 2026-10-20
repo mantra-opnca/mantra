@@ -642,7 +642,7 @@ def main(root):
                   .replace("{stage4}", stage4_section(root))
                   .replace("{layers}", f"**{sum(r['passed'] for r in dstats)}/{len(dstats)} "
                                        f"distribution statistics agree.**\n\n" + "\n\n".join(layered)))
-    (root / "validation/derived_metrics/README.md").write_text(body)
+    (root / "validation/derived_metrics/README.md").write_bytes(body.encode())
     print(f"wrote figures and README ({ok}/{total} agree, "
           f"{sum(r['passed'] for r in dstats)}/{len(dstats)} distribution statistics)")
 

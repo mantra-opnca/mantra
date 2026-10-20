@@ -57,5 +57,5 @@ rows["covariate"] = {
 }
 out = ROOT / "validation" / "omega_sigma_leaves" / "reports" / "fixture_fits.json"
 out.parent.mkdir(parents=True, exist_ok=True)
-out.write_text(json.dumps(rows, indent=2) + "\n")
+out.write_bytes((json.dumps(rows, indent=2) + "\n").encode())
 print(f"wrote {out}")

@@ -216,7 +216,7 @@ class Benchmark:
         held = json.loads((self.root / HELD_REQUEST).read_text())
         held["design"]["points_per_axis"] = 3
         held.pop("summaries", None)
-        request.write_text(json.dumps(held, indent=2) + "\n")
+        request.write_bytes((json.dumps(held, indent=2) + "\n").encode())
         self.mantra_json("project", "new-step", "--project", p, "surface", "--revision", "base", "--view", "trial",
                          "--command", "explore", "--request", f"request={request}", "--dir", self.steps,
                          phase="new-step")
@@ -280,7 +280,7 @@ class Benchmark:
         edited = self.steps / "copy-001/source/model.json"
         model = json.loads(edited.read_text())
         model["scientific_model"]["parameters"][0]["value"] *= 1.1
-        edited.write_text(json.dumps(model, indent=2) + "\n")
+        edited.write_bytes((json.dumps(model, indent=2) + "\n").encode())
         cli = [first_cli,
                self.submit(self.steps / "copy-001", "edited copy", ("--manager", "generic", "--manager-step", "copy-001")),
                self.submit(self.steps / "copy-002", "unchanged copy", ("--manager", "generic", "--manager-step", "copy-002"))]
@@ -358,7 +358,7 @@ def main():
             shutil.rmtree(scratch, ignore_errors=True)
     out = root / args.report
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(report, indent=1) + "\n")
+    out.write_bytes((json.dumps(report, indent=1) + "\n").encode())
     print(f"wrote {out}")
 
 

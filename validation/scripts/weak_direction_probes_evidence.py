@@ -578,7 +578,7 @@ def main():
     text = readme.read_text()
     head, rest = text.split(BEGIN)
     _, tail = rest.split(END)
-    readme.write_text(head + BEGIN + "\n" + body + "\n" + END + tail)
+    readme.write_bytes((head + BEGIN + "\n" + body + "\n" + END + tail).encode())
     for key, v in verdict.items():
         print(key, fmt(v["rho"], 3), "met" if v["met"] else "not met")
 

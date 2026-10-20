@@ -77,6 +77,13 @@ cargo run -p mantra-cli -- bind-data fixtures/one_compartment_oral.csv --binding
 just check
 ```
 
+On Windows (issue #294), clone with Git for Windows: the repository's `.gitattributes` keeps text LF
+whatever `core.autocrlf` says, which the hashed fixtures need. Run `just` from Git Bash, so that
+`bash` is Git's and not WSL's `System32\bash.exe`. `python3` is the repository's uv environment,
+as on every platform: the justfile syncs `.venv` from `uv.lock`, puts `.venv\Scripts` first on
+`PATH` and gives it a `python3.exe` copied from its `python.exe`, so neither a machine interpreter
+nor pyenv-win's batch shim is read. The profiling examples need pprof, which samples only on unix.
+
 The scientific model hash is invariant to rebinding. Dataset bindings, analysis
 requests, and runtime policy remain detachable and independently versioned.
 

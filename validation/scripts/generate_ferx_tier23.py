@@ -413,17 +413,17 @@ for c in build_cases():
     if c.get("additive"):
         assert "sigma PROP_ERR ~ 0.10 (sd)" in text and "DV ~ proportional(PROP_ERR)" in text
         text = text.replace("sigma PROP_ERR ~ 0.10 (sd)", "sigma ADD_ERR ~ 0.2 (sd)").replace("DV ~ proportional(PROP_ERR)", "DV ~ additive(ADD_ERR)")
-    (case / "ferx/model.ferx").write_text(text)
+    (case / "ferx/model.ferx").write_bytes(text.encode())
     if data_src != case / "ferx/data.csv":
         shutil.copy(data_src, case / "ferx/data.csv")
     if c.get("recensor_fraction") or c.get("drop_second_occasion_odd_ids"):
         data_src.unlink()
         data_src = case / "ferx/data.csv"
-    (case / "mantra/model.template.json").write_text(json.dumps(
-        c["package_fn"](c) if c.get("package_fn") else package(c["name"], c["thetas"], c["etas"], diag(c["omega"]), c["sigma"], c["indiv"], c["comp"], c["pred"], c["caps"], c.get("additive", False), extra_random_effects=iov_blocks(c)), indent=2) + "\n")
-    (case / "mantra/events.json").write_text(json.dumps(
-        events(data_src, c["admin"], c.get("covariates", ()), infusion=c["infusion"], ss_pre_doses=c.get("ss_pre_doses", 0), endpoints_by_cmt=c.get("endpoints_by_cmt")), indent=2) + "\n")
-    (case / "points.json").write_text(json.dumps(points(c), indent=2) + "\n")
+    (case / "mantra/model.template.json").write_bytes((json.dumps(
+        c["package_fn"](c) if c.get("package_fn") else package(c["name"], c["thetas"], c["etas"], diag(c["omega"]), c["sigma"], c["indiv"], c["comp"], c["pred"], c["caps"], c.get("additive", False), extra_random_effects=iov_blocks(c)), indent=2) + "\n").encode())
+    (case / "mantra/events.json").write_bytes((json.dumps(
+        events(data_src, c["admin"], c.get("covariates", ()), infusion=c["infusion"], ss_pre_doses=c.get("ss_pre_doses", 0), endpoints_by_cmt=c.get("endpoints_by_cmt")), indent=2) + "\n").encode())
+    (case / "points.json").write_bytes((json.dumps(points(c), indent=2) + "\n").encode())
     params = [{"name": n, "natural_scale": "log" if "THETA_" not in n else "identity", "unit": u, "mantra": n, "ferx": {"theta": i}}
               for i, (n, _, u) in enumerate(c["thetas"])]
     if c.get("sigmas"):
@@ -461,7 +461,7 @@ for c in build_cases():
                       if c.get("package_fn") else
                       {"exact": ["structure", "omega", "sigma", "events", "objective"], "transformed": [], "unsupported": [], "rejected": []}),
     }
-    (case / "mapping.json").write_text(json.dumps(mapping, indent=2) + "\n")
+    (case / "mapping.json").write_bytes((json.dumps(mapping, indent=2) + "\n").encode())
     print("wrote", case)
-(root / "validation/ferx/rejected_ports.json").write_text(json.dumps(
-    {"commit": PIN, "rejected": REJECTED}, indent=2) + "\n")
+(root / "validation/ferx/rejected_ports.json").write_bytes((json.dumps(
+    {"commit": PIN, "rejected": REJECTED}, indent=2) + "\n").encode())

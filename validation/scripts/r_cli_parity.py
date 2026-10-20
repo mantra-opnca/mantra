@@ -51,7 +51,7 @@ def main():
     report["bindings_r"] = binding_provenance(root)
     path = root / "validation" / "r_cli_parity" / "reports" / "r_cli_parity.json"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(report, indent=2) + "\n")
+    path.write_bytes((json.dumps(report, indent=2) + "\n").encode())
     print(f"wrote {path.relative_to(root)}")
 
 

@@ -122,7 +122,7 @@ lines = [
     "[`radial.md`](radial.md) for the Laplace metric. Resuming from a point table does not check the objective: a checkpoint "
     "must come from the same request file (the objective is part of the request and of its hash).",
 ]
-(DIR / "agq.md").write_text("\n".join(lines) + "\n")
+(DIR / "agq.md").write_bytes(("\n".join(lines) + "\n").encode())
 for name, ok in checks.items():
     print(("ok   " if ok else "FAIL ") + name)
 sys.exit(0 if all(checks.values()) else 1)

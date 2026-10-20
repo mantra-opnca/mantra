@@ -30,7 +30,7 @@ SEEDS = [1, 2, 3]
 
 def geometry(tmp, tag, request):
     rpath = tmp / f"{tag}.request.json"
-    rpath.write_text(json.dumps(request))
+    rpath.write_bytes(json.dumps(request).encode())
     out = tmp / f"{tag}.json"
     t0 = time.time()
     subprocess.run([str(BIN), "geometry", MODEL, EVENTS, "--request", rpath, "--output", out],
@@ -60,8 +60,8 @@ def main():
                 row.update(samples=n, seed=seed)
                 print(row["tag"], row["status"], row["scalar_curvature"], row["seconds"], flush=True)
                 rows.append(row)
-    (DIR / "reports/mc_sweep.json").write_text(json.dumps({"deterministic": det, "monte_carlo": rows,
-        "samples": SAMPLES, "seeds": SEEDS}, indent=1))
+    (DIR / "reports/mc_sweep.json").write_bytes(json.dumps({"deterministic": det, "monte_carlo": rows,
+        "samples": SAMPLES, "seeds": SEEDS}, indent=1).encode())
 
 
 if __name__ == "__main__":

@@ -73,5 +73,5 @@ out = {
     "max_abs_gap_other_factor_vs_ferx": max(abs(r["gap_other_factor_vs_ferx"]) for r in rows),
     "rows": rows,
 }
-(root / "validation/agq/reports/factor_audit.json").write_text(json.dumps(out, indent=1) + "\n")
+(root / "validation/agq/reports/factor_audit.json").write_bytes((json.dumps(out, indent=1) + "\n").encode())
 print("max |gap| default", out["max_abs_gap_default_vs_ferx"], "other factor", out["max_abs_gap_other_factor_vs_ferx"])

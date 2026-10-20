@@ -75,7 +75,7 @@ def dose_decision(domain, bands=None):
 
 def run(root, name, req):
     fx = root / "validation/decision_multiobjective/fixtures"
-    (fx / f"{name}.decision-request.json").write_text(json.dumps(req, indent=2) + "\n")
+    (fx / f"{name}.decision-request.json").write_bytes((json.dumps(req, indent=2) + "\n").encode())
     binary = os.environ.get("MANTRA_BIN", str(root / "target" / "release" / "mantra"))
     out = root / f"validation/decision_multiobjective/reports/{name}.json"
     src = "validation/decision/fixtures"
@@ -256,7 +256,7 @@ cutpoints with the closed-form inner optimum selects cutpoint {best_edge:g} kg (
 MANTRA selects {st['cutpoints']} (loss {st['cost']:.8g}), band doses {[round(x, 5) for x in got_doses]}
 against {[round(x, 5) for x in want_doses]}: **{'agrees' if ok_d else 'DISAGREES'}**.
 """
-    (root / "validation/decision_multiobjective/README.md").write_text(readme)
+    (root / "validation/decision_multiobjective/README.md").write_bytes(readme.encode())
     if failures:
         print("\n".join(failures), file=sys.stderr)
         sys.exit(1)

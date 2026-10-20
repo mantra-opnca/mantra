@@ -370,7 +370,7 @@ def cost_range_block(report):
 
 def provenance_block(report):
     return (f"Report computed at `{report['head']}` (working tree dirty: {str(report['working_tree_dirty']).lower()}), "
-            f"{report['workers']} concurrent requests; `{REPORT}`.")
+            f"{report['workers']} concurrent requests; `{REPORT.as_posix()}`.")
 
 
 BLOCKS = {
@@ -413,7 +413,7 @@ def main():
         if rendered != text:
             raise SystemExit(f"{readme} is not what {REPORT} renders to; run render_generic_ode_admissibility.py")
         return
-    readme.write_text(rendered)
+    readme.write_bytes(rendered.encode())
 
 
 if __name__ == "__main__":

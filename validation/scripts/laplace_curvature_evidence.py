@@ -1004,7 +1004,7 @@ def main():
             raise SystemExit(f"{README.relative_to(ROOT)} is not what its reports render to; "
                              "run validation/scripts/laplace_curvature_evidence.py and commit it")
         return
-    README.write_text(text)
+    README.write_bytes(text.encode())
     figures(report)
 
 

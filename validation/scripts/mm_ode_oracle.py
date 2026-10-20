@@ -111,7 +111,7 @@ for method in ("bdf", "tsit45", "esdirk34", "rodas4"):
         model["scientific_model"]["random_effects"][0]["covariance"] = pt["mantra"]["covariance"]
         with tempfile.TemporaryDirectory() as tmp:
             mp = Path(tmp) / "m.json"
-            mp.write_text(json.dumps(model))
+            mp.write_bytes(json.dumps(model).encode())
             import time
             t0 = time.time()
             res = json.loads(subprocess.run([str(bin_path), str(mp), str(case / "mantra/events.json"), "zero"], capture_output=True,
@@ -124,8 +124,8 @@ summary = {c: {pid: {t: max(o[f"rel_{t}"] for o in out if o["point"] == pid and 
                for pid in ("init_eta0", "init_mode", "perturbed_eta0", "perturbed_mode")} for c in ROWS}
 deriv_summary = {c: {t: {k: max(o["derivatives"][t][k] for o in out if o["case"] == c and o["derivatives"]) for k in ("score", "hessian")} for t in ("mantra", "ferx")}
                  for c in ROWS}
-(ferx / "reports/mm_ode_oracle.json").write_text(json.dumps({"oracle": "scipy DOP853 rtol=1e-12 atol=1e-14",
-                                                              "max_relative_error_of_q": summary, "max_relative_error_of_derivatives_at_mode_points": deriv_summary, "mantra_solver_arms": arms, "subjects": out}, indent=1) + "\n")
+(ferx / "reports/mm_ode_oracle.json").write_bytes((json.dumps({"oracle": "scipy DOP853 rtol=1e-12 atol=1e-14",
+                                                              "max_relative_error_of_q": summary, "max_relative_error_of_derivatives_at_mode_points": deriv_summary, "mantra_solver_arms": arms, "subjects": out}, indent=1) + "\n").encode())
 print(json.dumps(summary, indent=1))
 print(json.dumps(deriv_summary, indent=1))
 for a in arms:

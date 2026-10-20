@@ -495,6 +495,14 @@ parity_cases <- function() {
 
 read_bytes <- function(path) readBin(path, "raw", file.size(path))
 
+# Issue #294: on Windows the R package (built with Rtools' GNU toolchain) and the `mantra` binary
+# (MSVC) take their math functions from different C runtimes, which differ in the last bits, and a
+# last bit can tip a near-tie (a selected design, the sign of a degenerate eigenvector). There each
+# case's CLI side is the same argv run through the package's own copy of the CLI (`rust_run`, the
+# `mantra-cli` library the binary is built from), so the bytes are compared, as elsewhere, against
+# the one command under one math library; a case says so in `cli`.
+in_process_cli <- .Platform$OS.type == "windows"
+
 # A JSON value with every value under a key matching `volatile` removed, and the keys removed.
 without_volatile <- function(value, volatile, removed) {
   if (!is.list(value)) {
@@ -552,11 +560,24 @@ run_case <- function(case, cli, scratch) {
   argv <- case$cli(cli_out)
   if (identical(case$report, "output")) argv <- c(argv, "--output", file.path(cli_out, "report.json"))
   stderr_path <- file.path(scratch, "cli.stderr")
-  stdout <- suppressWarnings(system2(cli, shQuote(argv), stdout = TRUE, stderr = stderr_path))
-  status <- attr(stdout, "status")
-  if (!is.null(status) && status != 0L) {
-    result$error <- paste("CLI exited", status, paste(readLines(stderr_path), collapse = " "))
-    return(result)
+  if (in_process_cli) {
+    run <- jsonlite::fromJSON(
+      mantra:::rust_run(c("mantra", argv), mantra:::package_version(), "parity", NULL),
+      simplifyVector = FALSE
+    )
+    if (!identical(run$status, "success")) {
+      result$error <- paste("CLI", run$status, run$error)
+      return(result)
+    }
+    stdout <- if (length(run$stdout)) run$stdout[[length(run$stdout)]] else character()
+    result$cli <- "in process"
+  } else {
+    stdout <- suppressWarnings(system2(cli, shQuote(argv), stdout = TRUE, stderr = stderr_path))
+    status <- attr(stdout, "status")
+    if (!is.null(status) && status != 0L) {
+      result$error <- paste("CLI exited", status, paste(readLines(stderr_path), collapse = " "))
+      return(result)
+    }
   }
   removed <- new.env(parent = emptyenv())
   removed$keys <- character()

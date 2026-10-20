@@ -869,7 +869,7 @@ def main():
             raise SystemExit(f"{README.relative_to(ROOT)} is not what its reports render to; "
                              "run validation/scripts/model_composition_evidence.py and commit it")
         return
-    README.write_text(text)
+    README.write_bytes(text.encode())
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt

@@ -47,9 +47,9 @@ fn inspector_text(app: &App) -> String {
         .join("\n")
 }
 
+/// The host as the records name it (`hostname` and COMPUTERNAME differ in case on Windows).
 fn hostname() -> String {
-    let out = Command::new("hostname").output().unwrap();
-    String::from_utf8_lossy(&out.stdout).trim().to_string()
+    mantra_api::jobs::state::local_hostname()
 }
 
 fn progress_line(sequence: u64, event: &str, extra: &str) -> String {
@@ -105,15 +105,49 @@ fn running_job(root: &Path, id: &str, supervisor_pid: u32) -> PathBuf {
 
 /// A process that stands in for a supervisor: alive until the test kills it.
 fn stand_in() -> Child {
-    Command::new("sleep").arg("300").spawn().unwrap()
+    if cfg!(windows) {
+        // One process, no console input needed (unlike `timeout`).
+        Command::new("ping")
+            .args(["-n", "300", "127.0.0.1"])
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .unwrap()
+    } else {
+        Command::new("sleep").arg("300").spawn().unwrap()
+    }
 }
 
+/// Whether `pid` names a live process, asked of the operating system's own tools rather than
+/// of the code under test.
 fn alive(pid: u32) -> bool {
-    Command::new("kill")
-        .args(["-0", &pid.to_string()])
-        .output()
-        .map(|o| o.status.success())
-        .unwrap_or(false)
+    if cfg!(windows) {
+        Command::new("tasklist")
+            .args(["/NH", "/FO", "CSV", "/FI", &format!("PID eq {pid}")])
+            .output()
+            .map(|o| String::from_utf8_lossy(&o.stdout).contains(&format!("\"{pid}\"")))
+            .unwrap_or(false)
+    } else {
+        Command::new("kill")
+            .args(["-0", &pid.to_string()])
+            .output()
+            .map(|o| o.status.success())
+            .unwrap_or(false)
+    }
+}
+
+/// The pid of a short-lived process that has ended and been reaped.
+fn dead_pid() -> u32 {
+    let mut command = if cfg!(windows) {
+        let mut c = Command::new("cmd");
+        c.args(["/C", "exit"]);
+        c
+    } else {
+        Command::new("true")
+    };
+    let child = command.spawn().unwrap();
+    let pid = child.id();
+    let _ = child.wait_with_output();
+    pid
 }
 
 #[test]
@@ -239,12 +273,7 @@ fn a_jobs_root_and_a_projects_jobs_open_as_one_with_each_jobs_own_state() {
     let mut supervisor = stand_in();
     running_job(&user_jobs, "fit-20261018-120000-0003", supervisor.id());
     // A dead supervisor: a reaped process's pid.
-    let dead = {
-        let child = Command::new("true").spawn().unwrap();
-        let pid = child.id();
-        let _ = child.wait_with_output();
-        pid
-    };
+    let dead = dead_pid();
     running_job(&project.join("jobs"), "fit-20261018-120000-0004", dead);
     // A submitted job with nothing else yet.
     let submitted = project.join("jobs/simulate-20261018-120000-0005");

@@ -81,7 +81,7 @@ def write_iov_events():
     doc = {"schema_version": "mantra.events/v1alpha5", "units": {"time": "h", "amount": "mg", "concentration": "mg/L"}, "records": records}
     path = OUT / "fixtures/iov.events.json"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(doc, indent=2) + "\n")
+    path.write_bytes((json.dumps(doc, indent=2) + "\n").encode())
     return path.relative_to(ROOT).as_posix()
 
 
@@ -180,7 +180,7 @@ def write_kernel_model(name, fixture, individual, base, eta, kappa):
                 ],
             }
     path = OUT / "fixtures" / f"{name}.model.json"
-    path.write_text(json.dumps(package, indent=2) + "\n")
+    path.write_bytes((json.dumps(package, indent=2) + "\n").encode())
     return path.relative_to(ROOT).as_posix()
 
 
@@ -197,7 +197,7 @@ def write_kernel_events():
         records.append(record)
     doc = {"schema_version": "mantra.events/v1alpha5", "units": {"time": "h", "amount": "mg", "concentration": "mg/L"}, "records": records}
     path = OUT / "fixtures/kernels.events.json"
-    path.write_text(json.dumps(doc, indent=2) + "\n")
+    path.write_bytes((json.dumps(doc, indent=2) + "\n").encode())
     return path.relative_to(ROOT).as_posix()
 
 
@@ -327,7 +327,7 @@ def fit_time_trace():
         "run_quantities": [{"id": "objective", "source": {"kind": "population_objective"}}],
     }
     path = OUT / "fixtures/fit_time.output-trace-request.json"
-    path.write_text(json.dumps(request, indent=2) + "\n")
+    path.write_bytes((json.dumps(request, indent=2) + "\n").encode())
     bundle = ROOT / "target/output-trace-fit-bundle"
     subprocess.run(
         [str(MANTRA), "fit", str(ROOT / model), str(ROOT / events), "--max-iterations", "30",
@@ -417,7 +417,7 @@ def transit_carry_over():
         elif p["id"] in ("CL_i", "V_i"):
             p["expression"] = {"op": "fixed", "id": p["id"][:-2]}
     model = OUT / "fixtures/transit_occasion.model.json"
-    model.write_text(json.dumps(package, indent=2) + "\n")
+    model.write_bytes((json.dumps(package, indent=2) + "\n").encode())
     records = []
     for row, (time, kind) in enumerate([(0.0, "dose"), (0.7, "observation"), (1.5, "dose"), (2.2, "observation"), (3.0, "dose"), (5.0, "observation")]):
         record = {"subject": "t-1", "time": time, "order": 0, "source_row": row, "kind": kind}
@@ -427,7 +427,7 @@ def transit_carry_over():
             record["value"] = 1.0
         records.append(record)
     events = OUT / "fixtures/transit.events.json"
-    events.write_text(json.dumps({"schema_version": "mantra.events/v1alpha5", "units": {"time": "h", "amount": "mg", "concentration": "mg/L"}, "records": records}, indent=2) + "\n")
+    events.write_bytes((json.dumps({"schema_version": "mantra.events/v1alpha5", "units": {"time": "h", "amount": "mg", "concentration": "mg/L"}, "records": records}, indent=2) + "\n").encode())
     times = [round(x, 3) for x in np.linspace(0.2, 9.0, 40) if min(abs(x - td) for td in T_DOSES) > 1e-6]
     latents = [{"level": "subject", "effect": "ETA_KTR", "value": T_ETA}] + [
         {"level": "occasion", "effect": "KAPPA_KTR", "value": k, "index": g} for g, k in enumerate(T_KAPPA)
@@ -455,7 +455,7 @@ def transit_carry_over():
 def run(model, events, request, name):
     path = OUT / "fixtures" / f"{name}.output-trace-request.json"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(request, indent=2) + "\n")
+    path.write_bytes((json.dumps(request, indent=2) + "\n").encode())
     report = OUT / "reports" / f"{name}.json"
     report.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(
@@ -796,7 +796,7 @@ def main():
         "(`cargo test -p mantra-cli --test outputs_cli`).",
         "",
     ]
-    (OUT / "README.md").write_text("\n".join(lines))
+    (OUT / "README.md").write_bytes("\n".join(lines).encode())
     print("output traces: oral", oral_err, "transit", worst)
 
 

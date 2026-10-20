@@ -1,0 +1,12 @@
+# Text is LF in the repository and in every working tree, whatever core.autocrlf says (issue #294):
+# fixtures, golden bundles, schemas and reports are hashed and compared byte for byte.
+* text=auto eol=lf
+
+# Python's csv writer ends rows with CRLF on every platform; a CSV is kept exactly as committed.
+*.csv -text
+
+*.png binary
+*.pdf binary
+*.rds binary
+*.gz binary
+*.zip binary

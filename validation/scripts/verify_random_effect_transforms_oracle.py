@@ -211,6 +211,6 @@ summary = {
     "shape_admissibility": admissibility_results,
     "status": "PASSED_ALL_ORACLES",
 }
-OUTPUT_PATH.write_text(json.dumps(summary, indent=2))
+OUTPUT_PATH.write_bytes(json.dumps(summary, indent=2).encode())
 print(f"\nVerification summary written to {OUTPUT_PATH}")
 print("=== ALL INDEPENDENT PYTHON ORACLE CHECKS PASSED ===")

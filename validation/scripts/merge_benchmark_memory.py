@@ -12,7 +12,7 @@ def load(path):
 
 
 def write(path, value):
-    with path.open("w") as stream:
+    with path.open("w", newline="\n") as stream:
         json.dump(value, stream, indent=2)
         stream.write("\n")
 

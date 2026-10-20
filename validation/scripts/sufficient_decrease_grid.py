@@ -50,10 +50,10 @@ with tempfile.TemporaryDirectory() as scratch:
                 rows.append(row)
                 print(row, flush=True)
 
-OUT.write_text(json.dumps({
+OUT.write_bytes((json.dumps({
     "issue": 278,
     "max_iterations": MAX_ITERATIONS,
     "fixed_effect_metric": "auto",
     "rows": rows,
-}, indent=1) + "\n")
+}, indent=1) + "\n").encode())
 print(f"wrote {OUT}")

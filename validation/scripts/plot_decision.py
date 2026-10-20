@@ -227,7 +227,7 @@ def main(root):
         multi_table=multi_table, den=att["candidates"][0]["criteria"][0]["denominators"]["requested"],
         attainment_table=attainment_table, band_table=band_table, dp_line=dp_line)
     body += f"\nModel hash of every report: `{first['model_hash']}`.\n"
-    (root / "validation/decision/README.md").write_text(body)
+    (root / "validation/decision/README.md").write_bytes(body.encode())
     print("wrote decision figures and README; oracle agreement:", ok)
 
 

@@ -32,6 +32,7 @@ import concurrent.futures
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -151,22 +152,24 @@ class Failure(Exception):
     pass
 
 
-def run_one(root, shell, env, line, log_path, stop):
+def run_one(root, shell, env, line, log_path, stop, keep_going=False):
     if stop.is_set():
         return 0.0
     started = time.monotonic()
-    with open(log_path, "w") as log:
+    with open(log_path, "w", newline="\n") as log:
         log.write(f"### {line}\n")
         log.flush()
         code = subprocess.run([*shell, line], cwd=root, env=env, stdout=log, stderr=log).returncode
     if code != 0:
-        stop.set()
+        if not keep_going:
+            stop.set()
         raise Failure(f"exit {code}: {line}  (log: {log_path})")
     return time.monotonic() - started
 
 
-def run_graph(root, shell, env, nodes, jobs, logs, stop):
-    """Run `nodes` with at most `jobs` at once; returns the seconds each took."""
+def run_graph(root, shell, env, nodes, jobs, logs, stop, failures=None):
+    """Run `nodes` with at most `jobs` at once; returns the seconds each took. With `failures` (a
+    list), a failed command is recorded there and only the commands that depend on it are skipped."""
     priority = critical_path(nodes)
     waiting = {index: set(node["after"]) for index, node in enumerate(nodes)}
     dependents = {index: [] for index in range(len(nodes))}
@@ -181,7 +184,8 @@ def run_graph(root, shell, env, nodes, jobs, logs, stop):
         while ready or running:
             while ready and len(running) < jobs and not stop.is_set():
                 index = ready.pop(0)
-                future = pool.submit(run_one, root, shell, env, nodes[index]["command"], logs / f"{index:03d}.log", stop)
+                future = pool.submit(run_one, root, shell, env, nodes[index]["command"], logs / f"{index:03d}.log", stop,
+                                     failures is not None)
                 running[future] = index
             if not running:
                 break
@@ -191,7 +195,10 @@ def run_graph(root, shell, env, nodes, jobs, logs, stop):
                 try:
                     took[index] = future.result()
                 except Failure as error:
-                    failure = failure or error
+                    if failures is not None:
+                        failures.append(str(error))
+                    else:
+                        failure = failure or error
                     continue
                 for follower in dependents[index]:
                     waiting[follower].discard(index)
@@ -200,6 +207,10 @@ def run_graph(root, shell, env, nodes, jobs, logs, stop):
             ready.sort(key=lambda i: -priority[i])
     if failure:
         raise failure
+    if failures is not None:
+        skipped = len(nodes) - len(took) - len(failures)
+        if skipped:
+            failures.append(f"{skipped} command(s) skipped: they depend on a failed one")
     return took
 
 
@@ -219,6 +230,8 @@ def main():
     parser.add_argument("--serial", action="store_true")
     parser.add_argument("--plan", metavar="FOOTPRINT", help="rewrite the plan from a time_recipe.py --footprint report")
     parser.add_argument("--check-plan", action="store_true")
+    parser.add_argument("--keep-going", action="store_true",
+                        help="run every study a failure does not block, then the epilogue and the gate; fail at the end")
     arguments = parser.parse_args()
     root = Path(arguments.root).resolve()
     dumped = dump(root)
@@ -226,7 +239,7 @@ def main():
     if arguments.plan:
         footprint = json.loads(Path(arguments.plan).read_text())
         plan = build_plan(lines, footprint)
-        (root / PLAN).write_text(json.dumps(plan, indent=1) + "\n")
+        (root / PLAN).write_bytes((json.dumps(plan, indent=1) + "\n").encode())
         nodes = plan["nodes"]
         path = max(critical_path(nodes), default=0.0)
         total = sum(node["seconds"] for node in nodes)
@@ -240,8 +253,11 @@ def main():
     if arguments.check_plan:
         print(f"run_validation: {PLAN} matches the {len(lines)} lines of `{arguments.recipe}`")
         return
-    shell = dumped["settings"]["shell"]
+    # just runs recipes in `windows-shell` on Windows (issue #294).
+    shell = (dumped["settings"].get("windows_shell") if os.name == "nt" else None) or dumped["settings"]["shell"]
     shell = [shell["command"], *shell["arguments"]] if shell else ["sh", "-cu"]
+    # Found on PATH, as just finds it: Windows' own search tries System32 first, where `bash` is WSL's.
+    shell[0] = shutil.which(shell[0]) or shell[0]
     jobs = 1 if arguments.serial else (arguments.jobs or min(6, max(2, (os.cpu_count() or 2) // 2)))
     env = environment(dumped, jobs)
     logs = root / "target" / "validation-logs"
@@ -255,16 +271,26 @@ def main():
         print(f"prologue: {took / 60:.1f} min", flush=True)
         studies = time.monotonic()
         nodes = plan["nodes"]
+        failures = [] if arguments.keep_going else None
         if arguments.serial:
             for index, node in enumerate(nodes):
                 run_one(root, shell, env, node["command"], logs / f"{index:03d}.log", stop)
         else:
-            run_graph(root, shell, env, nodes, jobs, logs, stop)
+            run_graph(root, shell, env, nodes, jobs, logs, stop, failures)
         print(f"studies ({len(nodes)} commands, {1 if arguments.serial else jobs} at a time): "
               f"{(time.monotonic() - studies) / 60:.1f} min", flush=True)
-        run_sequence(root, shell, env, plan["epilogue"], logs, stop, "epilogue")
+        if failures is None:
+            run_sequence(root, shell, env, plan["epilogue"], logs, stop, "epilogue")
+        else:
+            for number, line in enumerate(plan["epilogue"]):
+                try:
+                    run_one(root, shell, env, line, logs / f"epilogue-{number}.log", stop, True)
+                except Failure as failure:
+                    failures.append(str(failure))
     except Failure as failure:
         sys.exit(f"run_validation: {failure}")
+    if failures:
+        sys.exit("run_validation: kept going past failures:" + "".join(f"\n  {failure}" for failure in failures))
     print(f"run_validation: {(time.monotonic() - started) / 60:.1f} min")
 
 

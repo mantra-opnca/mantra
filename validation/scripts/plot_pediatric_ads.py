@@ -438,7 +438,7 @@ def main():
         fixed_line=f"overall RMSE {fixed_rmse:.3f} with doses {', '.join(f'{d:g}' for d in ref)} mg",
         fitted_line=f"{fb['bands']} bands, cutpoints {', '.join(f'{c:g}' for c in fb['cutpoints'])} kg, doses "
                     f"{', '.join(f'{d:g}' for d in fb['values'])} mg, overall RMSE {fb['reduced_loss']:.3f}")
-    (out / "README.md").write_text(body)
+    (out / "README.md").write_bytes(body.encode())
     print(f"wrote pediatric ADS README ({tier}): power {power:.2f}")
 
 

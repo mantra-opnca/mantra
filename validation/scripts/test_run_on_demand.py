@@ -39,18 +39,18 @@ class RunOnDemand(unittest.TestCase):
         scripts.mkdir(parents=True)
         for name in ("evidence_age.py", "evidence_provenance.py", "render_all.py", "run_on_demand.py"):
             shutil.copy(SCRIPTS / name, scripts / name)
-        (self.root / "validation" / "renderers.json").write_text("[]\n")
-        (self.root / "validation" / "on_demand.json").write_text(json.dumps({
+        (self.root / "validation" / "renderers.json").write_bytes("[]\n".encode())
+        (self.root / "validation" / "on_demand.json").write_bytes(json.dumps({
             "classes": {"core": "", "record": "", "heavy": ""}, "not_studies": [],
             "recipes": {
                 "study": {"class": "core"},
                 "broken": {"class": "record"},
                 "slow": {"class": "heavy"},
                 "gate": {"class": "core", "known_gate_failure": "fails by design"},
-            }}))
-        (self.root / "justfile").write_text(JUSTFILE)
+            }}).encode())
+        (self.root / "justfile").write_bytes(JUSTFILE.encode())
         # As in the repository: the bytecode the runner's imports leave is not a change to the tree.
-        (self.root / ".gitignore").write_text("**/__pycache__/\n")
+        (self.root / ".gitignore").write_bytes("**/__pycache__/\n".encode())
         git(self.root, "init", "-q")
         git(self.root, "config", "user.email", "t@test")
         git(self.root, "config", "user.name", "t")
@@ -79,8 +79,8 @@ class RunOnDemand(unittest.TestCase):
         self.assertEqual(recipes["study"]["reports"], ["validation/x/reports/a.json"])
 
     def test_a_page_that_will_not_render_is_reported_and_the_reports_are_still_recorded(self):
-        (self.root / "validation" / "scripts" / "render_stub.py").write_text("import sys\nsys.exit('contradicts the page')\n")
-        (self.root / "validation" / "renderers.json").write_text('[{"script": "render_stub.py", "args": [], "write": true}]\n')
+        (self.root / "validation" / "scripts" / "render_stub.py").write_bytes("import sys\nsys.exit('contradicts the page')\n".encode())
+        (self.root / "validation" / "renderers.json").write_bytes('[{"script": "render_stub.py", "args": [], "write": true}]\n'.encode())
         git(self.root, "add", "-A")
         git(self.root, "commit", "-q", "-m", "renderer")
         done = self.run_on_demand("study")
@@ -115,7 +115,7 @@ class RunOnDemand(unittest.TestCase):
 
     def test_a_tree_with_uncommitted_code_is_refused(self):
         script = self.root / "validation" / "scripts" / "render_all.py"
-        script.write_text(script.read_text() + "\n# edited\n")
+        script.write_bytes((script.read_text() + "\n# edited\n").encode())
         done = self.run_on_demand("study")
         self.assertNotEqual(done.returncode, 0)
         self.assertIn("uncommitted changes", done.stderr)

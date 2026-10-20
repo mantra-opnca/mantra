@@ -119,7 +119,7 @@ lines = [
     "about this model. `mantra uncertainty` and `mantra sir` consume the fit's declared objective directly "
     "([`README.md`](README.md)).",
 ]
-(DIR / "consumers.md").write_text("\n".join(lines) + "\n")
+(DIR / "consumers.md").write_bytes(("\n".join(lines) + "\n").encode())
 for name, ok in checks.items():
     print(("ok   " if ok else "FAIL ") + name)
 sys.exit(0 if all(checks.values()) else 1)

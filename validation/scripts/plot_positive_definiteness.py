@@ -843,7 +843,7 @@ a("- `adapters/pharmpy/tests/test_roundtrip.py`: a factor-declared block round-t
   "adapter as declared, is exported to PharmPy as the cells of its product with the rewrite named, and "
   "stops export where the cells cannot hold a pivot.")
 a("")
-(OUT / "README.md").write_text("\n".join(lines))
+(OUT / "README.md").write_bytes("\n".join(lines).encode())
 print(f"wrote {OUT / 'README.md'}, assets/positive-definiteness.png and assets/unit-scaling.png")
 if problems:
     sys.exit("positive definiteness gate FAILED: " + "; ".join(problems))

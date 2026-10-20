@@ -29,4 +29,4 @@ def render(path, blocks, check, command):
         if text != before:
             raise SystemExit(f"{path} is out of date with its reports; run {command}")
         return
-    path.write_text(text)
+    path.write_bytes(text.encode())

@@ -532,7 +532,7 @@ def main() -> None:
         "checks": checks,
     }
 
-    with open(output_file, "w") as f:
+    with open(output_file, "w", newline="\n") as f:
         json.dump(summary, f, indent=2)
 
     if failed:

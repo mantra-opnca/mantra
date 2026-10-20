@@ -376,13 +376,48 @@ fn committed_golden_bundle_matches_a_fresh_fit_under_the_current_policy() {
             panic!("{exact} differs: {d}\n{GOLDEN_DRIFT_HINT}");
         }
     }
-    for numeric in ["estimates.json", "parameter-uncertainty.json"] {
-        if let Some(d) = json_diff(
-            &read_json(&golden.join(numeric)),
-            &read_json(&fresh.join(numeric)),
-            1e-6,
-            numeric,
-        ) {
+    // `fitted_model_hash` hashes the fitted model, whose numbers are compared at the tolerance:
+    // another platform's math library moves their last bits (issue #294), and with them the hash.
+    // The fresh hash must be the fitted package's own, and the committed one wherever the two
+    // fitted models are the same numbers.
+    let fitted_model =
+        |bundle: &std::path::Path| read_json(&bundle.join("estimates.json"))["model"].clone();
+    let mut fresh_package =
+        mantra_api::model::load_model_package(&fs::read(fresh.join("model/package.json")).unwrap())
+            .unwrap()
+            .package;
+    fresh_package.scientific_model = serde_json::from_value(fitted_model(&fresh)).unwrap();
+    let uncertainty = [&golden, &fresh].map(|bundle| {
+        let mut report = read_json(&bundle.join("parameter-uncertainty.json"));
+        let hash = report["fitted_model_hash"].take();
+        (report, hash)
+    });
+    assert_eq!(
+        uncertainty[1].1,
+        fresh_package.semantic_hash().unwrap(),
+        "the fresh bundle's fitted_model_hash is not its fitted package's semantic hash"
+    );
+    if fitted_model(&golden) == fitted_model(&fresh) {
+        assert_eq!(uncertainty[0].1, uncertainty[1].1, "{GOLDEN_DRIFT_HINT}");
+    }
+    // `estimates.json` repeats the report's hash under `uncertainty`.
+    let [golden_estimates, fresh_estimates] = [&golden, &fresh].map(|bundle| {
+        let mut estimates = read_json(&bundle.join("estimates.json"));
+        let hash = estimates["uncertainty"]["fitted_model_hash"].take();
+        (estimates, hash)
+    });
+    assert_eq!(golden_estimates.1, uncertainty[0].1);
+    assert_eq!(fresh_estimates.1, uncertainty[1].1);
+    let [(golden_uncertainty, _), (fresh_uncertainty, _)] = uncertainty;
+    for (numeric, golden_value, fresh_value) in [
+        ("estimates.json", golden_estimates.0, fresh_estimates.0),
+        (
+            "parameter-uncertainty.json",
+            golden_uncertainty,
+            fresh_uncertainty,
+        ),
+    ] {
+        if let Some(d) = json_diff(&golden_value, &fresh_value, 1e-6, numeric) {
             panic!("{numeric} differs: {d}\n{GOLDEN_DRIFT_HINT}");
         }
     }

@@ -26,7 +26,7 @@ def git(root, *args):
 def commit(root, message, files):
     for path, text in files.items():
         (root / path).parent.mkdir(parents=True, exist_ok=True)
-        (root / path).write_text(text)
+        (root / path).write_bytes(text.encode())
     git(root, "add", "-A")
     git(root, "commit", "-q", "-m", message)
     return git(root, "rev-parse", "HEAD")
@@ -97,7 +97,7 @@ class AgeTests(unittest.TestCase):
         time.sleep(0.02)
         # What the recipe does: rewrites a report (identically), a fixture and a page, and adds a new report.
         for path in ("validation/a/reports/rerun.json", "validation/a/fixtures/input.json", "validation/a/README.md", "validation/a/reports/new_smoke.json"):
-            (self.root / path).write_text("{}")
+            (self.root / path).write_bytes("{}".encode())
         evidence_age.record_validation(self.root)
         listed = (self.root / evidence_age.EVERY_COMMIT).read_text().split()
         self.assertEqual(listed, ["validation/a/reports/new_smoke.json", "validation/a/reports/rerun.json"])

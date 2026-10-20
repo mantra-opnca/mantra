@@ -96,7 +96,7 @@ def mantra_run(case_dir, template, mapping, events_path, base_opt, flags, thread
             p["value"] = point["mantra"]["parameters"][p["id"]]
     sm["random_effects"][0]["covariance"] = point["mantra"]["covariance"]
     mpath, opath = Path(tmp) / f"{tag}.model.json", Path(tmp) / f"{tag}.fit.json"
-    mpath.write_text(json.dumps(model))
+    mpath.write_bytes(json.dumps(model).encode())
     cmd = [str(MANTRA), "fit", "--generic-ode-backend", "integrator", str(mpath), str(events_path), "--optimizer", base_opt, "--threads", str(threads),
            "--max-iterations", str(max_iter), "--output", str(opath), "--no-uncertainty", *flags]
     if mapping.get("mantra_ode_solver"):
@@ -117,7 +117,7 @@ def mantra_run(case_dir, template, mapping, events_path, base_opt, flags, thread
 
 def ferx_run(case_dir, mapping, data_path, base_opt, threads, tmp, max_iter=300):
     model_path = Path(tmp) / f"{case_dir.name}.dense.ferx"
-    model_path.write_text(dense_omega((case_dir / "ferx/model.ferx").read_text()))
+    model_path.write_bytes(dense_omega((case_dir / "ferx/model.ferx").read_text()).encode())
     ode = ["1e-8", "1e-10"] if mapping["tolerance_class"].startswith("ode") else []
     t0 = time.perf_counter()
     try:
@@ -161,8 +161,8 @@ def split_subjects(case_dir, tmp, copies=COPIES):
             recs += [{**r, "subject": new} for r in events["records"] if str(r["subject"]) == sid]
             rows += [",".join([new] + l.split(",")[1:]) for l in lines[1:] if l.split(",")[0] == sid]
         ep, dp = Path(tmp) / f"{case_dir.name}.s{sid}.events.json", Path(tmp) / f"{case_dir.name}.s{sid}.data.csv"
-        ep.write_text(json.dumps({**events, "records": recs}))
-        dp.write_text("\n".join([lines[0]] + rows) + "\n")
+        ep.write_bytes(json.dumps({**events, "records": recs}).encode())
+        dp.write_bytes(("\n".join([lines[0]] + rows) + "\n").encode())
         out[sid] = (ep, dp)
     return out
 
@@ -244,7 +244,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 invariance.append({"case": name, "tool": tool, "optimizer": label, "threads": threads_list, "comparable": True,
                                    "bitwise_identical": same, "max_abs_difference": worst,
                                    "iterations_by_threads": {t: sorted({r["iterations"] for r in rs}) for t, rs in cell.items()}})
-        (ferx / "reports/parallel_efficiency.json").write_text(json.dumps({
+        (ferx / "reports/parallel_efficiency.json").write_bytes((json.dumps({
             "schema": "mantra.ferx-parallel-efficiency/v1",
             "protocol": {"threads": threads_list, "repeats": repeats, "timeout_seconds": TIMEOUT, "cases": only,
                          "wall_time": "process wall clock (MANTRA includes startup, evaluation and report writing; FeRx raw), median of interleaved repeats",
@@ -252,5 +252,5 @@ with tempfile.TemporaryDirectory() as tmp:
                          "karp_flatt": "serial fraction implied by the observed speedup: (1/S - 1/T) / (1 - 1/T)",
                          "host": os.uname().machine + " " + os.uname().sysname + f", {os.cpu_count()} logical cores",
                          "subjects": {n: len(split_subjects(ferx / 'cases' / n, tmp)) for n in only}},
-            "rows": rows, "invariance": invariance, "per_subject": subject_rows}, indent=1) + "\n")
+            "rows": rows, "invariance": invariance, "per_subject": subject_rows}, indent=1) + "\n").encode())
 print("wrote reports/parallel_efficiency.json", len(rows), "rows")

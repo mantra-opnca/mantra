@@ -81,7 +81,7 @@ def moved_point(point, name, delta, mapping):
 
 def run_example(case, template, point, env_extra, tmp, tag):
     m = Path(tmp) / f"{tag}.json"
-    m.write_text(json.dumps(rf.mantra_model(template, point)))
+    m.write_bytes(json.dumps(rf.mantra_model(template, point)).encode())
     env = {**os.environ, **env_extra}
     res = subprocess.run([str(rf.MANTRA_BIN), str(m), str(case / "mantra/events.json"), "zero"], capture_output=True, text=True, env=env)
     return json.loads(res.stdout[res.stdout.find("{"):])
@@ -120,5 +120,5 @@ with tempfile.TemporaryDirectory(prefix="iov_grad_") as tmp:
         ferx_vs_ref = {c: abs(ferx_fd[c] - ref[c]) for c in names if c in ferx_fd}
         entry["ferx_chart_fd_vs_objective_fd_max_abs"] = max(ferx_vs_ref.values())
         out["cases"].append(entry)
-(ferx / "reports/iov_gradient_diagnostic.json").write_text(json.dumps(out, indent=1) + "\n")
+(ferx / "reports/iov_gradient_diagnostic.json").write_bytes((json.dumps(out, indent=1) + "\n").encode())
 print("wrote reports/iov_gradient_diagnostic.json")

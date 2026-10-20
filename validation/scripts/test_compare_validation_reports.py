@@ -29,6 +29,8 @@ class Gate(unittest.TestCase):
         git(self.root, "init", "-q")
         git(self.root, "config", "user.email", "gate@test")
         git(self.root, "config", "user.name", "gate")
+        # The repository's own rule (issue #294): text is LF in every working tree.
+        self.write(".gitattributes", "* text=auto eol=lf\n*.csv -text\n")
         self.write("validation/study/reports/fit.json", {"estimate": 1.5, "wall_seconds": 3.0})
         self.write("validation/study/README.md", "estimate 1.5\n")
         self.write("validation/other/reports/table.json", {"rows": [1, 2]})
@@ -45,7 +47,7 @@ class Gate(unittest.TestCase):
     def write(self, path, content):
         target = self.root / path
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(content if isinstance(content, str) else json.dumps(content))
+        target.write_bytes((content if isinstance(content, str) else json.dumps(content)).encode())
 
     def text(self, path):
         return (self.root / path).read_text()
@@ -98,6 +100,67 @@ class Gate(unittest.TestCase):
         self.assertEqual(gate.returncode, 0, gate.stdout)
         self.assertIn("2026-01-01", self.text("validation/other/figure.svg"))
         self.write("validation/other/figure.svg", '<svg><path id="m1a2b3c4d5e" d="M 1 2"/></svg>')
+        self.assertEqual(run(self.root, "--gate").returncode, 1)
+
+    def test_a_text_file_written_with_crlf_is_the_committed_file_but_a_csv_is_its_bytes(self):
+        self.write("validation/other/rows.csv", "a,b\r\n1,2\r\n")
+        git(self.root, "add", "-A")
+        git(self.root, "commit", "-q", "-m", "a csv")
+        self.begin()
+        self.write("validation/study/README.md", "estimate 1.5\r\n")
+        gate = run(self.root, "--gate")
+        self.assertEqual(gate.returncode, 0, gate.stdout)
+        self.assertEqual((self.root / "validation/study/README.md").read_bytes(), b"estimate 1.5\n")
+        self.begin()
+        self.write("validation/other/rows.csv", "a,b\n1,2\n")
+        self.assertEqual(run(self.root, "--gate").returncode, 1)
+
+    def declare_platform(self, os_name):
+        self.write("validation/evidence_platform.json", {"os": os_name, "arch": "nowhere"})
+        git(self.root, "add", "-A")
+        git(self.root, "commit", "-q", "-m", "platform")
+
+    def test_off_the_evidence_platform_moved_numbers_are_put_back_but_a_changed_string_fails(self):
+        self.declare_platform("elsewhere")
+        self.begin()
+        self.write("validation/study/reports/fit.json", {"estimate": 1.5000001, "wall_seconds": 3.0})
+        self.write("validation/study/README.md", "estimate 1.5000001\n")
+        gate = run(self.root, "--gate")
+        self.assertEqual(gate.returncode, 0, gate.stdout + gate.stderr)
+        self.assertIn("moved only in numbers", gate.stdout)
+        self.assertIn('"estimate": 1.5,', self.text("validation/study/reports/fit.json"))
+        self.assertEqual(self.text("validation/study/README.md"), "estimate 1.5\n")
+        self.begin()
+        self.write("validation/other/reports/table.json", {"rows": [1, 2], "label": "moved"})
+        self.assertEqual(run(self.root, "--gate").returncode, 1)
+
+    def test_off_the_evidence_platform_a_digest_of_numbers_and_a_sentence_of_numbers_move_with_them(self):
+        self.declare_platform("elsewhere")
+        self.write("validation/study/reports/fit.json", {
+            "estimate": 1.5, "fitted_model_hash": "a" * 64, "note": "8 of 8 subjects did not converge"})
+        git(self.root, "add", "-A")
+        git(self.root, "commit", "-q", "-m", "digest")
+        self.begin()
+        self.write("validation/study/reports/fit.json", {
+            "estimate": 1.5000001, "fitted_model_hash": "b" * 64, "note": "5 of 8 subjects did not converge"})
+        gate = run(self.root, "--gate")
+        self.assertEqual(gate.returncode, 0, gate.stdout + gate.stderr)
+        self.begin()
+        self.write("validation/study/reports/fit.json", {
+            "estimate": 1.5, "fitted_model_hash": "a" * 64, "note": "8 of 8 subjects converged"})
+        self.assertEqual(run(self.root, "--gate").returncode, 1)
+
+    def test_on_the_evidence_platform_a_moved_number_still_fails(self):
+        self.declare_platform("never-this-one")
+        # Declare this very platform: the gate holds it to the bits.
+        sys.path.insert(0, str(SCRIPT.parent))
+        import evidence_platform
+        os_name, arch = evidence_platform.current().split("-", 1)
+        self.write("validation/evidence_platform.json", {"os": os_name, "arch": arch})
+        git(self.root, "add", "-A")
+        git(self.root, "commit", "-q", "-m", "this platform")
+        self.begin()
+        self.write("validation/study/reports/fit.json", {"estimate": 1.5000001, "wall_seconds": 3.0})
         self.assertEqual(run(self.root, "--gate").returncode, 1)
 
     def test_prefixed_svg_ids_and_rounding_floor_numbers_are_noise(self):

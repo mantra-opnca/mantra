@@ -129,5 +129,5 @@ if args.stage == 4:
     ax2.legend(fontsize=8, loc="upper left", bbox_to_anchor=(1.01, 1.0))
     fig2.tight_layout()
     fig2.savefig(out / f"{NAME}_closures.png", dpi=130)
-(rep / f"{NAME}_tables.md").write_text("\n".join(lines) + "\n")
+(rep / f"{NAME}_tables.md").write_bytes(("\n".join(lines) + "\n").encode())
 print("\n".join(lines))

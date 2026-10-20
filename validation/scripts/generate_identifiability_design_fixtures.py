@@ -91,8 +91,8 @@ events = {
     "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
     "records": records,
 }
-(out / "amount_one_compartment.model.json").write_text(json.dumps(model, indent=2) + "\n")
-(out / "amount_one_compartment.events.json").write_text(json.dumps(events, indent=2) + "\n")
+(out / "amount_one_compartment.model.json").write_bytes((json.dumps(model, indent=2) + "\n").encode())
+(out / "amount_one_compartment.events.json").write_bytes((json.dumps(events, indent=2) + "\n").encode())
 print("wrote", out)
 
 REQUEST = "mantra.identifiability-request/v1alpha1"
@@ -119,7 +119,7 @@ def oral_events(times, name):
                             "kind": "observation", "value": 1.0})
             row += 1
     doc["records"] = records
-    (out / name).write_text(json.dumps(doc, indent=2) + "\n")
+    (out / name).write_bytes((json.dumps(doc, indent=2) + "\n").encode())
 
 
 oral_events([1.0, 2.0, 6.0, 12.0, 24.0], "oral_rich.events.json")
@@ -133,7 +133,7 @@ base = json.loads((ORAL / "oral.model.json").read_text())
 def variant(name, edit):
     model = json.loads(json.dumps(base))
     edit(model["scientific_model"])
-    (out / name).write_text(json.dumps(model, indent=2) + "\n")
+    (out / name).write_bytes((json.dumps(model, indent=2) + "\n").encode())
 
 
 def special(sm):
@@ -195,7 +195,7 @@ def two_compartment_oral():
     }
 
 
-(out / "two_compartment_oral.model.json").write_text(json.dumps(two_compartment_oral(), indent=2) + "\n")
+(out / "two_compartment_oral.model.json").write_bytes((json.dumps(two_compartment_oral(), indent=2) + "\n").encode())
 doc = json.loads((ORAL / "oral.events.json").read_text())
 doses = [r for r in doc["records"] if r["kind"] == "dose"][:12]
 records, row = [], 0
@@ -207,7 +207,7 @@ for dose in doses:
                         "kind": "observation", "value": 1.0})
         row += 1
 doc["records"] = records
-(out / "two_compartment_oral.events.json").write_text(json.dumps(doc, indent=2) + "\n")
+(out / "two_compartment_oral.events.json").write_bytes((json.dumps(doc, indent=2) + "\n").encode())
 
 PROBE = {"starts": 48, "seed": 20261004, "chart_radius": 3.0, "discrepancy_tolerance": 0.01,
          "min_separation": 0.5, "cluster_radius": 0.1, "barrier_ratio": 5.0, "max_iterations": 300,
@@ -240,5 +240,5 @@ requests = {
         post_fit={"directional_probe": {"directions": 3, "steps": [-2.0, -1.0, 1.0, 2.0]}}),
 }
 for name, body in requests.items():
-    (out / name).write_text(json.dumps(body, indent=2) + "\n")
+    (out / name).write_bytes((json.dumps(body, indent=2) + "\n").encode())
 print("wrote fixtures and requests:", len(requests))

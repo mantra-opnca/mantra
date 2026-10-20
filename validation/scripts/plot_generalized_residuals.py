@@ -95,5 +95,5 @@ for s in scenarios:
         f"{s['rpit_inside_interval_fraction']:.3f} | {s['npde_mean']:+.3f} | {s['npde_variance']:.3f} | "
         f"{s['rpit_normal_mean']:+.3f} | {s['rpit_normal_variance']:.3f} | {s['ks_rpit']:.3f} | {s['ks_midp_control']:.3f} |"
     )
-(DIAG / "reports" / "generalized_residuals_table.md").write_text("\n".join(lines) + "\n")
+(DIAG / "reports" / "generalized_residuals_table.md").write_bytes(("\n".join(lines) + "\n").encode())
 print("\n".join(lines))

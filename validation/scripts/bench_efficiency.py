@@ -82,9 +82,9 @@ with tempfile.TemporaryDirectory(prefix="ferx_eff_") as tmp:
                      "null_reasons": {"mode_solve_*": "the conditional-mode solves are inside one public population call; no separate entry point"}})
         # FeRx
         text = rc.dense_omega((sc.case / "ferx/model.ferx").read_text())
-        (tmp / f"{name}.ferx").write_text(text)
+        (tmp / f"{name}.ferx").write_bytes(text.encode())
         init = tmp / f"{name}.init.json"
-        init.write_text(json.dumps(sc.ferx_point(sc.truth)))
+        init.write_bytes(json.dumps(sc.ferx_point(sc.truth)).encode())
         runs = []
         for _ in range(REPEATS):
             res, proc = timed([rc.ferx / "harness/target/release/ferx_timing", tmp / f"{name}.ferx", sc.case / "ferx/data.csv", init, *tol])
@@ -108,7 +108,7 @@ with tempfile.TemporaryDirectory(prefix="ferx_eff_") as tmp:
         rows.append({"case": name, "tool": "mantra", "measure": "simulate_250_replicates", "repeats": REPEATS, "process_wall_seconds": med(r["wall_seconds"] for r in sim_runs),
                      "process_cpu_seconds": med(r["cpu_seconds"] for r in sim_runs), "peak_rss_bytes": max(r["peak_rss_bytes"] for r in sim_runs)})
         truth = tmp / f"{name}.truth.json"
-        truth.write_text(json.dumps(sc.ferx_point(sc.truth)))
+        truth.write_bytes(json.dumps(sc.ferx_point(sc.truth)).encode())
         sim_runs = []
         for _ in range(REPEATS):
             res, proc = timed([rc.FERX_SIM, tmp / f"{name}.ferx", sc.case / "ferx/data.csv", truth, "250", "1"])
@@ -124,5 +124,5 @@ report = {"schema": "mantra.ferx-efficiency/v1",
                        "mantra_objective": "evaluate_population: conditional modes + Laplace log-determinants of every subject in one call",
                        "ferx_objective": "find_ebe (cold start) for every subject, then agq_population_nll n = 1 with the exact anchor, summed"},
           "rows": rows}
-(rc.ferx / "reports/efficiency.json").write_text(json.dumps(report, indent=1) + "\n")
+(rc.ferx / "reports/efficiency.json").write_bytes((json.dumps(report, indent=1) + "\n").encode())
 print("wrote reports/efficiency.json")

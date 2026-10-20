@@ -259,8 +259,8 @@ def main():
             kind, model, events = case_inputs(root, name, tmp)
             events = split_events(events, 1 if kind == "tmdd" else args.subjects)
             model_path, events_path = Path(tmp) / f"{name}.model.json", Path(tmp) / f"{name}.events.json"
-            model_path.write_text(json.dumps(model))
-            events_path.write_text(json.dumps(events))
+            model_path.write_bytes(json.dumps(model).encode())
+            events_path.write_bytes(json.dumps(events).encode())
             scored = not (kind == "tmdd" and float(name.split("_")[-1]) in TMDD_KON_COST_ONLY)
             oracle = {}
             for arm in arms:
@@ -271,7 +271,7 @@ def main():
                     payload, failure = (None, payload["_failure"]) if "_failure" in payload else (payload, None)
                 else:
                     payload, failure = run_arm(binary, model_path, events_path, arm)
-                    cache.write_text(json.dumps(payload if payload is not None else {"_failure": failure}))
+                    cache.write_bytes(json.dumps(payload if payload is not None else {"_failure": failure}).encode())
                 method, rtol = arm.split(":")
                 if payload is None:
                     rows += [{"case": name, "method": method, "rtol": float(rtol), "order": o, "subject": None, "ok": False,
@@ -311,8 +311,8 @@ def main():
             del r["prediction"]
     out = Path(args.out) if args.out else root / OUT / "reports/stepper_grid.json"
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps({"oracle": "scipy DOP853 rtol=1e-12 atol=1e-14; gradient by complex step, Hessian by 4th-order FD of it",
-                               "arms": arms, "rows": rows}, indent=1) + "\n")
+    out.write_bytes((json.dumps({"oracle": "scipy DOP853 rtol=1e-12 atol=1e-14; gradient by complex step, Hessian by 4th-order FD of it",
+                               "arms": arms, "rows": rows}, indent=1) + "\n").encode())
     print(f"wrote {out}")
 
 

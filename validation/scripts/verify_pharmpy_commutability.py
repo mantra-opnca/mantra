@@ -131,7 +131,7 @@ def main() -> None:
     out_dir = repo_root / "validation" / "commutability" / "reports"
     out_dir.mkdir(parents=True, exist_ok=True)
     out_file = out_dir / "commutability_report.json"
-    out_file.write_text(json.dumps(report, indent=2) + "\n")
+    out_file.write_bytes((json.dumps(report, indent=2) + "\n").encode())
     print(f"\nCommutability report written to {out_file}")
 
     if not all_passed:

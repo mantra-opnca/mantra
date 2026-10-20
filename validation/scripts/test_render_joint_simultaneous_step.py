@@ -70,20 +70,20 @@ def cells(table_text, row_starts_with):
 def layer(root, current, readme=None):
     directory = Path(root) / render.LAYER
     (directory / "reports").mkdir(parents=True)
-    write = lambda name, value: (directory / "reports" / name).write_text(json.dumps(value))  # noqa: E731
+    write = lambda name, value: (directory / "reports" / name).write_bytes(json.dumps(value).encode())  # noqa: E731
     write("joint_simultaneous_step_spike.json", current)
     write("joint_simultaneous_step_spike_b264b1da.json", report())
     write(render.BEFORE_282, report())
     write("stationarity_reaudit.json", reaudit())
     write("stationarity_reaudit_68ed316c.json", reaudit())
-    (directory / "reports" / "stationarity_reaudit_68ed316c.md").write_text("| arm |\n|---|\n| `rtr` |\n")
+    (directory / "reports" / "stationarity_reaudit_68ed316c.md").write_bytes("| arm |\n|---|\n| `rtr` |\n".encode())
     # The Tier 2 diagnostics sections render from the committed heavy-run reports: copy them, they are only read.
     committed = Path(__file__).resolve().parents[2] / render.LAYER / "reports"
     for name in ("schur_metric_tier2", "eta_runaway_traces", "per_subject_safeguard_replicate_0", "per_subject_safeguard_tier2"):
         shutil.copy(committed / f"{name}.json", directory / "reports" / f"{name}.json")
     names = render.blocks(Path(root))
     text = readme or "# Study\n\nProse.\n\n" + "".join(f"<!-- generated:{name}:begin -->\nstale\n<!-- generated:{name}:end -->\n\nProse between.\n\n" for name in names)
-    (directory / "README.md").write_text(text)
+    (directory / "README.md").write_bytes(text.encode())
     return directory / "README.md"
 
 
@@ -163,12 +163,12 @@ class RenderTests(unittest.TestCase):
             readme = layer(root, report(issue_282=True))
             _, text = render.render(Path(root))
             self.assertNotEqual(readme.read_text(), text)  # the stale page does not pass
-            readme.write_text(text)
+            readme.write_bytes(text.encode())
             self.assertEqual(render.render(Path(root))[1], text)  # rendering is idempotent
             self.assertIn("Prose between.", text)  # and leaves the hand-written parts alone
             edited = text.replace("| 7 | -1.25000 |", "| 6 | -1.25000 |", 1)
             self.assertNotEqual(edited, text)
-            readme.write_text(edited)
+            readme.write_bytes(edited.encode())
             self.assertNotEqual(render.render(Path(root))[1], edited)
 
     def test_a_replicate_with_no_estimate_is_a_miss_on_every_parameter(self):

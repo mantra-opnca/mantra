@@ -135,7 +135,7 @@ def main():
         ("symmetric_flip_flop.model.json", symmetric_flip_flop()),
         ("symmetric_flip_flop_tied.model.json", symmetric_flip_flop_tied()),
     ):
-        (FIXTURES / name).write_text(json.dumps(model, indent=2) + "\n")
+        (FIXTURES / name).write_bytes((json.dumps(model, indent=2) + "\n").encode())
     print("wrote uncertainty-failure model fixtures")
 
 

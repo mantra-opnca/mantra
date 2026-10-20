@@ -76,7 +76,7 @@ for z in (-0.5, -1, -2, -3, -5, -8, -12, -20, -37, -40):
     out["normal_cdf_replica"].append({"z": z, "phi_exact": float(exact), "phi_as7126": approx,
                                       "relative_error_phi": float(abs(mp.mpf(approx) - exact) / exact),
                                       "nll_error_nats": float(abs(-mp.log(max(mp.mpf(approx), mp.mpf("1e-300"))) + mp.log(exact)))})
-(ferx / "reports/bloq_oracle.json").write_text(json.dumps(out, indent=1) + "\n")
+(ferx / "reports/bloq_oracle.json").write_bytes((json.dumps(out, indent=1) + "\n").encode())
 for r in out["q_error_vs_oracle"]:
     print(r)
 for r in out["normal_cdf_replica"]:

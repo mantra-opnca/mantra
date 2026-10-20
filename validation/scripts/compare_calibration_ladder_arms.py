@@ -244,7 +244,7 @@ def main() -> None:
         "tiers": tiers_out,
     }
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    output_path.write_text(json.dumps(summary, indent=2))
+    output_path.write_bytes(json.dumps(summary, indent=2).encode())
     print(f"wrote {output_path}")
 
     for tier in tiers_out:

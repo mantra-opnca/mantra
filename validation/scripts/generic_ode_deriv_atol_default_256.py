@@ -67,7 +67,7 @@ def prepare(case_name, point_index, tmp):
             p["value"] = point["mantra"]["parameters"][p["id"]]
     sm["random_effects"][0]["covariance"] = point["mantra"]["covariance"]
     path = tmp / f"{case_name}_{point_index}.model.json"
-    path.write_text(json.dumps(template))
+    path.write_bytes(json.dumps(template).encode())
     return path, case / "mantra/events.json"
 
 
@@ -174,7 +174,7 @@ else:
                               f"dev {c['max_param_dev']:.1e} {wall:.1f}s", flush=True)
     report = {"issue": 256, "stage": "gate C (derivative-slot atol factor)", "repeats": args.repeats,
               "objective_gate_nats": OBJECTIVE_GATE, "rows": rows, "identity": identity, "convergence": convergence}
-    report_path.write_text(json.dumps(report, indent=1) + "\n")
+    report_path.write_bytes((json.dumps(report, indent=1) + "\n").encode())
 
 rows, identity, convergence = report["rows"], report["identity"], report["convergence"]
 lines = ["| case | start | optimizer | factor (deriv. atol) | wall s | vs factor 1 | iterations (ref / now) | objective shift (nats) | "
@@ -201,7 +201,7 @@ if convergence:
     for c in convergence:
         lines.append(f"| {c['case']} | {c['rtol']:g} | {c['atol']:g} | {c['factor']:g} | {c['objective_shift']:+.2e} | "
                      f"{c['max_param_dev']:.1e} | {c['wall_s']:.1f} |")
-(rep / f"{args.tag}_tables.md").write_text("\n".join(lines) + "\n")
+(rep / f"{args.tag}_tables.md").write_bytes(("\n".join(lines) + "\n").encode())
 print("\n".join(lines))
 
 fig, axes = plt.subplots(1, 2, figsize=(13, 4.6))

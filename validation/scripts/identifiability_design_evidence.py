@@ -576,7 +576,7 @@ operator are rejected (both checked above).
 * The directional objective probe is a slice, not a profile; use `mantra explore` for profiles.
 * R bindings (a separate submodule) are not yet extended; they should consume these schemas.
 """
-(DIR / "README.md").write_text(readme)
+(DIR / "README.md").write_bytes(readme.encode())
 
 index = {
     "issue": 61,
@@ -621,7 +621,7 @@ index = {
          "evidence": ["reports/pm_post_fit.report.json", "crates/mantra-identifiability/tests/post_fit.rs"]},
     ],
 }
-(DIR / "evidence_index.json").write_text(json.dumps(index, indent=2) + "\n")
+(DIR / "evidence_index.json").write_bytes((json.dumps(index, indent=2) + "\n").encode())
 
 if failures:
     sys.exit(1)

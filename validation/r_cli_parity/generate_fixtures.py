@@ -179,7 +179,7 @@ def main():
                 stale.append(name)
         else:
             fixtures.mkdir(parents=True, exist_ok=True)
-            path.write_text(text)
+            path.write_bytes(text.encode())
     if stale:
         raise SystemExit(f"stale r_cli_parity fixtures: {', '.join(stale)}; rerun generate_fixtures.py")
 

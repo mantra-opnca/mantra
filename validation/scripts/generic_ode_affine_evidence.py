@@ -89,7 +89,7 @@ def survey(root, mantra):
         run = subprocess.run([mantra, "inspect-model", str(root / relative)],
                              capture_output=True, text=True)
         entry = {
-            "path": str(relative),
+            "path": relative.as_posix(),
             "model": model.get("id"),
             "compartments": len(component.get("compartments", [])),
         }
@@ -425,8 +425,8 @@ def main():
                              "generic_ode_affine_evidence.py")
         return
     (root / REPORT).parent.mkdir(parents=True, exist_ok=True)
-    (root / REPORT).write_text(json.dumps(report, indent=2) + "\n")
-    readme.write_text(rendered)
+    (root / REPORT).write_bytes((json.dumps(report, indent=2) + "\n").encode())
+    readme.write_bytes(rendered.encode())
     plot(root, report)
     plot_benchmark(root, evidence)
 

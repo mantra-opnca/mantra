@@ -73,7 +73,7 @@ for spec in files:
     cases[case] = attribute(path)
 report = {"issue": 256, "label": label, "optimizer": "rtr", "method": __doc__.strip().splitlines()[0], "cases": cases}
 out = Path(root) / "validation/generic_ode_speed/reports" / f"first_order_closures_{tag}.json"
-out.write_text(json.dumps(report, indent=2) + "\n")
+out.write_bytes((json.dumps(report, indent=2) + "\n").encode())
 for case, r in cases.items():
     print(case, f"first-order solve {r['first_order_solve_samples']} samples, tape {100 * (r['tape_share_of_first_order_solve'] or 0):.0f}%:",
           ", ".join(f"{k} {100 * v:.0f}%" for k, v in r["tape_share_by_closure"].items()))

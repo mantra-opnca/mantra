@@ -72,7 +72,7 @@ def main():
     positive = package("geometric-uncertainty-positive-initial", INITIAL, OMEGA_INITIAL)
     mixed = package("geometric-uncertainty-mixed-initial", INITIAL, OMEGA_INITIAL, mixed=True)
     for name, value in (("truth.model.json", truth), ("positive_initial.model.json", positive), ("mixed_domain_initial.model.json", mixed)):
-        (FIXTURES / name).write_text(json.dumps(value, indent=2) + "\n")
+        (FIXTURES / name).write_bytes((json.dumps(value, indent=2) + "\n").encode())
 
     records = []
     source_row = 0
@@ -87,7 +87,7 @@ def main():
     template = {"schema_version": "mantra.events/v1alpha5", "units": {"time": "h", "amount": "mg", "concentration": "mg/L"}, "records": records}
     template_path = FIXTURES / "template.events.json"
     simulation_path = FIXTURES / "simulation.json"
-    template_path.write_text(json.dumps(template, indent=2) + "\n")
+    template_path.write_bytes((json.dumps(template, indent=2) + "\n").encode())
     subprocess.run([
         "cargo", "run", "-q", "--release", "-p", "mantra-cli", "--", "simulate",
         str(FIXTURES / "truth.model.json"), str(template_path), "--replicates", "1",
@@ -98,7 +98,7 @@ def main():
     for record in records:
         if record["kind"] == "observation":
             record["value"] = max(1e-6, observed[(record["subject"], record["time"])])
-    (FIXTURES / "population.events.json").write_text(json.dumps({**template, "records": records}, indent=2) + "\n")
+    (FIXTURES / "population.events.json").write_bytes((json.dumps({**template, "records": records}, indent=2) + "\n").encode())
     template_path.unlink()
     simulation_path.unlink()
     print(f"wrote {SUBJECTS}-subject geometric-uncertainty fixture")

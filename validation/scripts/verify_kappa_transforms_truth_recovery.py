@@ -94,13 +94,13 @@ def kappa_shape(report):
 
 def cli_diagnostics_score_p(fitted, name):
     model_path = REPORTS / f"fitted_{name}.model.json"
-    model_path.write_text(json.dumps({
+    model_path.write_bytes(json.dumps({
         "schema_version": "mantra.model-package/v1alpha5",
         "scientific_model": fitted["model"],
         "data_bindings": [],
         "capability_requirements": ["pk.one_compartment", "route.iv_bolus", "iiv.lognormal"],
         "extensions": {},
-    }, indent=2))
+    }, indent=2).encode())
     output = REPORTS / f"diagnostics_{name}.json"
     run_cli(["diagnostics", str(model_path), str(FIXTURES / "events.json"), "--enable-shash", "--output", str(output)])
     report = json.loads(output.read_text())
@@ -214,7 +214,7 @@ def main():
         "shash_generator_median_shift": shash_median(generator["epsilon"], generator["delta"]),
         "occasion_shash_converged": shash["converged"],
     }
-    (REPORTS / "truth_recovery_summary.json").write_text(json.dumps(findings, indent=2) + "\n")
+    (REPORTS / "truth_recovery_summary.json").write_bytes((json.dumps(findings, indent=2) + "\n").encode())
     for name, row in rows.items():
         print(name, {k: (round(v, 5) if isinstance(v, float) else v) for k, v in row.items() if k in ("objective", "converged", "iterations", "kappa_shash_score_p_value", "median_cl_relative_error")})
     print("kappa transform truth-recovery study: all checks passed")

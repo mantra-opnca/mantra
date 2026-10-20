@@ -704,7 +704,7 @@ a("- `crates/mantra-fit/src/joint_simultaneous.rs`: the merit's gradient and the
   "a length in eta.")
 a("- `crates/mantra-fit/tests/population_mixture_recovery.rs` (heavy): the fits that could not converge.")
 a("")
-(OUT / "README.md").write_text("\n".join(lines))
+(OUT / "README.md").write_bytes("\n".join(lines).encode())
 print(f"wrote {OUT / 'README.md'} and assets/omega-conditioning.png ({len(rows)} rows)")
 if problems:
     sys.exit("omega conditioning gate FAILED: " + "; ".join(problems))

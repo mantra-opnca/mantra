@@ -88,7 +88,7 @@ def scenario(tmp, s, ic50):
     run("fit", mpath, epath, "--output", fit)
     fr = json.loads(fit.read_text())
     model["scientific_model"] = fr["model"]
-    mpath.write_text(json.dumps(model))
+    mpath.write_bytes(json.dumps(model).encode())
     summaries = fr["uncertainty"]["parameter_summaries"]
     ic50_summary = next(x for x in summaries if x["descriptor"]["parameter"] == "IC50")
     fit_info = {"converged": fr["converged"], "objective": fr["objective"],
@@ -98,7 +98,7 @@ def scenario(tmp, s, ic50):
 
     # Observed-Hessian run: straight + profile probes (the curvature the Wald interval inverts).
     opath = tmp / f"{tag}.observed.request.json"
-    opath.write_text(json.dumps(observed_request()))
+    opath.write_bytes(json.dumps(observed_request()).encode())
     og = tmp / f"{tag}.observed.json"
     run("geometry", mpath, epath, "--request", opath, "--output", og)
     obs_report = json.loads(og.read_text())
@@ -121,7 +121,7 @@ def scenario(tmp, s, ic50):
            "design": {"kind": "tensor_grid", "points_per_axis": 7},
            "summaries": []}
     rpath = tmp / f"{tag}.profile.request.json"
-    rpath.write_text(json.dumps(req))
+    rpath.write_bytes(json.dumps(req).encode())
     out = tmp / f"{tag}.profile.json"
     bundle = tmp / f"{tag}.bundle"
     run("explore", mpath, epath, rpath, "--bundle", bundle, "--overwrite", "--output", out)
@@ -196,7 +196,7 @@ def main():
                       "profile_points_per_side": PROFILE_POINTS_PER_SIDE,
                       "gradient_tolerance": PROFILE_GRADIENT_TOLERANCE},
            "scenarios": rows}
-    (DIR / "reports/gate.json").write_text(json.dumps(out, indent=1))
+    (DIR / "reports/gate.json").write_bytes(json.dumps(out, indent=1).encode())
 
 
 if __name__ == "__main__":

@@ -70,7 +70,7 @@ def write_readme(layer_dir, mode, text, full_recipe):
         heading, _, body = text.partition("\n")
         text = f"{heading}\n\n{smoke_notice(full_recipe)}{body}"
     path = readme_path(layer_dir, mode)
-    path.write_text(_stamped(text, mode))
+    path.write_bytes(_stamped(text, mode).encode())
     return path
 
 
@@ -97,5 +97,5 @@ def splice_readme_blocks(layer_dir, mode, blocks, title, full_recipe):
             if not pattern.search(text):
                 raise SystemExit(f"{path}: missing the {name}:start/end markers")
             text = pattern.sub(lambda _m, block=block: block, text)
-    path.write_text(_stamped(text, mode))
+    path.write_bytes(_stamped(text, mode).encode())
     return path

@@ -226,7 +226,7 @@ def main():
         "workloads": workloads,
     }
     out = root / "validation/execution/reports" / report_name
-    out.write_text(json.dumps(report, indent=1) + "\n")
+    out.write_bytes((json.dumps(report, indent=1) + "\n").encode())
     print(f"wrote {out.relative_to(root)}")
 
 

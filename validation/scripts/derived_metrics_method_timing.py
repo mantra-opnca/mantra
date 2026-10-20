@@ -79,8 +79,8 @@ def main(root):
             "passed": bool(shared) and worst <= TOLERANCE,
         })
     scratch.unlink(missing_ok=True)
-    (root / "validation/derived_metrics/reports/method_comparison.json").write_text(
-        json.dumps(rows, indent=1) + "\n")
+    (root / "validation/derived_metrics/reports/method_comparison.json").write_bytes(
+        (json.dumps(rows, indent=1) + "\n").encode())
     for row in rows:
         print("%-38s vs %-38s max rel diff %.2e  %.3fs -> %.3fs%s" % (
             row["probe_case"], row["output_case"], row["max_relative_difference"],

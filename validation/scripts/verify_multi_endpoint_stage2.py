@@ -330,7 +330,7 @@ report = {
         "subjects_with_negative_parent_curvature": negative_parent_subjects,
     },
 }
-(BASE / "reports" / "stage2_evidence.json").write_text(json.dumps(report, indent=2) + "\n")
+(BASE / "reports" / "stage2_evidence.json").write_bytes((json.dumps(report, indent=2) + "\n").encode())
 
 # ---------------------------------------------------------------------------------------------
 # README region.
@@ -483,7 +483,7 @@ if start_marker in text:
     head, rest = text.split(start_marker, 1)
     _, tail = rest.split(end_marker, 1)
     text = head + start_marker + "\n" + "\n".join(lines) + "\n" + end_marker + tail
-    readme.write_text(text)
+    readme.write_bytes(text.encode())
 else:
     failures.append("README.md has no stage2 evidence markers")
 

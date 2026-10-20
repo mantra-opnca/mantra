@@ -85,7 +85,7 @@ impl StepAnalysis {
             }
         }
         for (role, file) in &self.requests {
-            if file.contains('/') || file.contains("..") || file.is_empty() {
+            if !is_plain_file_name(file) {
                 return Err(format!(
                     "request {role} `{file}` must be a file name beside analysis.json"
                 ));

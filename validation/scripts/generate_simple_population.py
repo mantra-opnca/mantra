@@ -134,18 +134,18 @@ for subject_index in range(1, SUBJECT_COUNT + 1):
         )
         source_row += 1
 
-(FIXTURES / "simple_truth.model.json").write_text(
-    json.dumps(package("simple-population-truth", TRUTH, OMEGA, RESIDUAL), indent=2) + "\n"
+(FIXTURES / "simple_truth.model.json").write_bytes(
+    (json.dumps(package("simple-population-truth", TRUTH, OMEGA, RESIDUAL), indent=2) + "\n").encode()
 )
-(FIXTURES / "simple_initial.model.json").write_text(
-    json.dumps(
+(FIXTURES / "simple_initial.model.json").write_bytes(
+    (json.dumps(
         package("simple-population-initial", INITIAL, INITIAL_OMEGA, INITIAL_RESIDUAL),
         indent=2,
     )
-    + "\n"
+    + "\n").encode()
 )
-(FIXTURES / "simple_population.events.json").write_text(
-    json.dumps(
+(FIXTURES / "simple_population.events.json").write_bytes(
+    (json.dumps(
         {
             "schema_version": "mantra.events/v1alpha5",
             "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
@@ -153,5 +153,5 @@ for subject_index in range(1, SUBJECT_COUNT + 1):
         },
         indent=2,
     )
-    + "\n"
+    + "\n").encode()
 )

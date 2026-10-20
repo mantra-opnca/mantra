@@ -231,8 +231,8 @@ def rejection_cases():
     rows = []
     for ident, category, description, model, events, expected in CASES:
         model_path, events_path = directory / f"{ident}.model.json", directory / f"{ident}.events.json"
-        model_path.write_text(json.dumps(model, indent=1))
-        events_path.write_text(json.dumps(events, indent=1))
+        model_path.write_bytes(json.dumps(model, indent=1).encode())
+        events_path.write_bytes(json.dumps(events, indent=1).encode())
         result = run(["simulate", str(model_path), str(events_path)])
         message = (result.stderr.strip().splitlines() or [""])[-1] if result.returncode else ""
         accepted = result.returncode == 0
@@ -292,8 +292,8 @@ def events_to_minutes(events):
 def simulate(model, events, name):
     directory = OUT / "fixtures" / "equivalence"
     directory.mkdir(parents=True, exist_ok=True)
-    (directory / f"{name}.model.json").write_text(json.dumps(model, indent=1))
-    (directory / f"{name}.events.json").write_text(json.dumps(events, indent=1))
+    (directory / f"{name}.model.json").write_bytes(json.dumps(model, indent=1).encode())
+    (directory / f"{name}.events.json").write_bytes(json.dumps(events, indent=1).encode())
     result = run(["simulate", str(directory / f"{name}.model.json"), str(directory / f"{name}.events.json"),
                   "--no-random-effects", "--no-residual-noise"])
     return result
@@ -353,8 +353,8 @@ def fit_invariance():
                "min_ng_per_mL": (to_minutes_system(base), events_to_minutes(events))}
     fits = {}
     for name, (model, ev) in systems.items():
-        (directory / f"{name}.model.json").write_text(json.dumps(model, indent=1))
-        (directory / f"{name}.events.json").write_text(json.dumps(ev, indent=1))
+        (directory / f"{name}.model.json").write_bytes(json.dumps(model, indent=1).encode())
+        (directory / f"{name}.events.json").write_bytes(json.dumps(ev, indent=1).encode())
         result = run(["fit", str(directory / f"{name}.model.json"), str(directory / f"{name}.events.json"),
                       "--no-uncertainty", "--max-iterations", "60"], check=True)
         fits[name] = json.loads(result.stdout)
@@ -389,7 +389,7 @@ def main():
         "fit_invariance": fit_invariance(),
     }
     for name, value in reports.items():
-        (OUT / "reports" / f"{name}.json").write_text(json.dumps(value, indent=1) + "\n")
+        (OUT / "reports" / f"{name}.json").write_bytes((json.dumps(value, indent=1) + "\n").encode())
     bad = [c["id"] for c in reports["rejection_cases"] if not c["passed"]]
     disagree = [r for r in reports["conversion_table"] if not r["agree"]]
     print(f"conversion pairs: {len(reports['conversion_table']) - len(disagree)}/{len(reports['conversion_table'])} agree; "

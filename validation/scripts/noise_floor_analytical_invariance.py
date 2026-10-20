@@ -97,7 +97,7 @@ with tempfile.TemporaryDirectory() as d:
             print(("same" if same else "DIFF"), "control" if control else "invariant", model, cmd, extra, flush=True)
 
 out = root / "validation/generic_ode_speed/reports/noise_floor_analytical_invariance.json"
-out.write_text(json.dumps({"non_generic_ode_all_identical": ok, "a_generic_ode_control_differs": control_differs,
-                           "rows": rows}, indent=1) + "\n")
+out.write_bytes((json.dumps({"non_generic_ode_all_identical": ok, "a_generic_ode_control_differs": control_differs,
+                           "rows": rows}, indent=1) + "\n").encode())
 print("non-generic_ode all bitwise identical:", ok, "| a generic_ode control differs:", control_differs)
 sys.exit(0 if ok and control_differs else 1)

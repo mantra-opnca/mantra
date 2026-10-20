@@ -240,5 +240,5 @@ out["two_compartment_flip_flop"] = {
     "note": "assignment 'ka' is the reference itself; the other feasible assignment is the separated "
             "alternative, and an assignment with a non-positive rate is outside the model's domain"}
 
-(OUT / "oracle.json").write_text(json.dumps(out, indent=1) + "\n")
+(OUT / "oracle.json").write_bytes((json.dumps(out, indent=1) + "\n").encode())
 print("wrote", OUT / "oracle.json")

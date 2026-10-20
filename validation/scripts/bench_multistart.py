@@ -93,9 +93,9 @@ def cross_evaluate_ferx(sc, fragment, tmp, tag):
     if fragment.get("_omega_iov") is not None:
         point["omega_iov"] = fragment["_omega_iov"]
     path = Path(tmp) / f"{tag}.fpoint.json"
-    path.write_text(json.dumps(point))
+    path.write_bytes(json.dumps(point).encode())
     model = Path(tmp) / f"{tag}.fmodel.ferx"
-    model.write_text(rc.dense_omega((sc.case / "ferx/model.ferx").read_text()))
+    model.write_bytes(rc.dense_omega((sc.case / "ferx/model.ferx").read_text()).encode())
     res, _, why = rc.run([str(FERX_POINT), str(model), str(sc.case / "ferx/data.csv"), str(path)], rc.ONE_THREAD, timeout=300)
     if why or res.returncode != 0:
         return None
@@ -173,7 +173,7 @@ def main():
                         print(f"[{case}] {n}/{len(futures)}", flush=True)
     rows = classify(rows)
     out = rc.ferx / "reports/multistart_runs.jsonl"
-    out.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    out.write_bytes("".join(json.dumps(r) + "\n" for r in rows).encode())
     summary = {"schema": "mantra.ferx-multistart/v1", "starts": K, "seed": SEED,
                "grid": "fixed effects and residual SDs x log-uniform [1/3, 3]; Omega and Omega_iov diagonals x log-uniform [1/5, 5]; off-diagonals 0",
                "thresholds_nats": {"best": BEST_NATS, "worse_mode": WORSE_NATS}, "cells": []}
@@ -187,7 +187,7 @@ def main():
         summary["cells"].append({"case": case, "tool": tool, "optimizer": optimizer, "n": len(sub), "outcomes": counts,
                                  "best_fraction": counts.get("best", 0) / len(sub), "median_wall_seconds": walls[len(walls) // 2]})
         print(f"{case:18s} {tool:6s} {optimizer:34s} n={len(sub):3d} {counts}")
-    (rc.ferx / "reports/multistart_summary.json").write_text(json.dumps(summary, indent=1) + "\n")
+    (rc.ferx / "reports/multistart_summary.json").write_bytes((json.dumps(summary, indent=1) + "\n").encode())
 
 
 if __name__ == "__main__":

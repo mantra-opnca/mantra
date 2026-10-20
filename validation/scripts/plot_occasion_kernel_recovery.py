@@ -109,5 +109,5 @@ lines += [
     "occasion_kernel_recovery -- --ignored` (the recovery above, asserted).",
     "",
 ]
-(OUT / "README.md").write_text("\n".join(lines))
+(OUT / "README.md").write_bytes("\n".join(lines).encode())
 print("occasion kernels README written")

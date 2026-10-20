@@ -194,7 +194,8 @@ steps/step-001/source/      the copy boundary, small by construction
   model.json                the complete editable package
   analysis.json             the analysis request before resolution
   runtime-policy.json
-  run                       an optional launcher: `mantra project submit --step .`
+  run                       an optional launcher: `mantra project submit --step .` (a sh script;
+                            on Windows run that command in the directory instead)
 steps/step-001/output/      receipts and logs, never inside the copy boundary
 ```
 

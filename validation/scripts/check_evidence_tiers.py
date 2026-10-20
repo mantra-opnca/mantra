@@ -53,19 +53,19 @@ def problems(root):
     for path in sorted(validation.rglob("*.json")):
         tier = stated_tier(path)
         if tier == "smoke" and not is_smoke_marked(path):
-            found.append(f"{path.relative_to(root)}: a smoke report at a path the full tier owns")
+            found.append(f"{path.relative_to(root).as_posix()}: a smoke report at a path the full tier owns")
         elif tier == "full" and is_smoke_marked(path):
-            found.append(f"{path.relative_to(root)}: a full report at a smoke-marked path")
+            found.append(f"{path.relative_to(root).as_posix()}: a full report at a smoke-marked path")
     for name, expected in (("README.md", "full"), ("README.smoke.md", "smoke")):
         for path in sorted(validation.rglob(name)):
             stamps = set(STAMP_PATTERN.findall(path.read_text()))
             if stamps - {expected}:
                 found.append(
-                    f"{path.relative_to(root)}: stamped evidence-tier {sorted(stamps - {expected})[0]}, "
+                    f"{path.relative_to(root).as_posix()}: stamped evidence-tier {sorted(stamps - {expected})[0]}, "
                     f"but this file belongs to the {expected} tier"
                 )
             if name == "README.smoke.md" and not stamps:
-                found.append(f"{path.relative_to(root)}: a smoke README without its evidence-tier stamp")
+                found.append(f"{path.relative_to(root).as_posix()}: a smoke README without its evidence-tier stamp")
     return found
 
 

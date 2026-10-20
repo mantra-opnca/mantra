@@ -215,7 +215,7 @@ a("* cdcf41b2 (2026-10-11, issue #280): before the search ran in the basis where
   "modes at the smallest gaps of section 2 whose search did not converge by luck stopped at the resolution "
   "with gradient norms far above the default tolerance, and `TrustRegion` took many more iterations there; "
   "see the repository history at cdcf41b2.\n")
-(OUT / "README.md").write_text("\n".join(L) + "\n")
+(OUT / "README.md").write_bytes(("\n".join(L) + "\n").encode())
 print(f"wrote {OUT / 'README.md'} and the figure ({len(sweep)} sweep rows, {len(singular)} singular-Omega rows)")
 if problems:
     sys.exit("conditional-mode resolution gate FAILED:\n  " + "\n  ".join(problems))

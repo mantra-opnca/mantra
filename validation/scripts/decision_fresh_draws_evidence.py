@@ -125,7 +125,7 @@ def cli(root, *args):
 def optimize(root, seed):
     fx = root / "validation/decision_fresh_draws/fixtures"
     name = f"optimize_seed_{seed}"
-    (fx / f"{name}.decision-request.json").write_text(json.dumps(request(seed), indent=2) + "\n")
+    (fx / f"{name}.decision-request.json").write_bytes((json.dumps(request(seed), indent=2) + "\n").encode())
     out = root / f"validation/decision_fresh_draws/reports/{name}.json"
     cli(root, str(fx / f"{name}.decision-request.json"), "--output", str(out))
     report = json.loads(out.read_text())
@@ -137,8 +137,8 @@ def optimize(root, seed):
 def evaluate_at(root, seed, dose):
     fx = root / "validation/decision_fresh_draws/fixtures"
     name = f"evaluate_seed_{seed}"
-    (fx / f"{name}.decision-request.json").write_text(json.dumps(request(seed), indent=2) + "\n")
-    (fx / f"{name}.point.json").write_text(json.dumps({"dose": [dose]}) + "\n")
+    (fx / f"{name}.decision-request.json").write_bytes((json.dumps(request(seed), indent=2) + "\n").encode())
+    (fx / f"{name}.point.json").write_bytes((json.dumps({"dose": [dose]}) + "\n").encode())
     out = root / f"validation/decision_fresh_draws/reports/{name}.json"
     cli(root, str(fx / f"{name}.decision-request.json"), "--sensitivities", "--point",
         str(fx / f"{name}.point.json"), "--output", str(out))
@@ -287,7 +287,7 @@ seed within binomial error of the independent estimate.
 
 ![fresh draws](assets/fresh-draws.png)
 """
-    (root / "validation/decision_fresh_draws/README.md").write_text(readme)
+    (root / "validation/decision_fresh_draws/README.md").write_bytes(readme.encode())
     if failures:
         print("\n".join(failures), file=sys.stderr)
         sys.exit(1)

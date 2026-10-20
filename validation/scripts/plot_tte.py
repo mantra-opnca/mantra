@@ -240,6 +240,6 @@ if "<!-- evidence:start -->" in text:
     text = re.sub(r"<!-- evidence:start -->.*<!-- evidence:end -->", lambda _m: block, text, flags=re.S)
 else:
     text = text.rstrip() + "\n\n" + block + "\n"
-readme.write_text(text)
+readme.write_bytes(text.encode())
 worst = max(f["km"]["gap"] / f["km"]["dkw_bound"] for f in families)
 print(f"wrote figures and README evidence ({len(families)} families, worst KM gap / DKW bound {worst:.2f})")

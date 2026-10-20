@@ -269,7 +269,7 @@ def main():
         conv="both" if all(fit["converged"].values()) else "**NOT both**", fit_table=fit_table,
         omega=fit["max_omega_absolute_difference"], delta=fit["objective"]["difference"],
         n_obs=fit["objective"]["n_observations"], ratio=fit["objective"]["difference_over_n_ln_scale"])
-    (OUT / "README.md").write_text(body)
+    (OUT / "README.md").write_bytes(body.encode())
     print(f"wrote figures and README ({passed}/{len(cases)} cases, {agree}/{len(conversions)} conversions)")
 
 

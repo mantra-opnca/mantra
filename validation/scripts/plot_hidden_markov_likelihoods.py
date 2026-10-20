@@ -728,5 +728,5 @@ if "<!-- evidence:start -->" in text:
     text = re.sub(r"<!-- evidence:start -->.*<!-- evidence:end -->", lambda _m: block, text, flags=re.S)
 else:
     text = text.rstrip() + "\n\n" + block + "\n"
-readme.write_text(text)
+readme.write_bytes(text.encode())
 print(f"wrote figures and README evidence ({len(accuracy)} scenarios, {len(params)} recovery rows)")

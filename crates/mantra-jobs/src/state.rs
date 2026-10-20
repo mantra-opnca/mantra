@@ -159,7 +159,40 @@ fn alive(pid: u32) -> Option<bool> {
     }
 }
 
-#[cfg(not(unix))]
+#[cfg(windows)]
+fn alive(pid: u32) -> Option<bool> {
+    use windows_sys::Win32::Foundation::{
+        CloseHandle, GetLastError, ERROR_ACCESS_DENIED, ERROR_INVALID_PARAMETER, STILL_ACTIVE,
+    };
+    use windows_sys::Win32::System::Threading::{
+        GetExitCodeProcess, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
+    };
+    // SAFETY: OpenProcess and GetExitCodeProcess only read; the handle is closed before return.
+    unsafe {
+        let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if handle.is_null() {
+            return match GetLastError() {
+                // No process has this id.
+                ERROR_INVALID_PARAMETER => Some(false),
+                // The process exists but is another user's.
+                ERROR_ACCESS_DENIED => Some(true),
+                _ => None,
+            };
+        }
+        let mut code = 0u32;
+        let read = GetExitCodeProcess(handle, &mut code);
+        CloseHandle(handle);
+        if read == 0 {
+            return None;
+        }
+        // A process that has exited but whose handle another process still holds can be
+        // opened; its exit code says it has ended. A process that exits with 259 itself reads
+        // as alive, the documented ambiguity of STILL_ACTIVE.
+        Some(code == STILL_ACTIVE as u32)
+    }
+}
+
+#[cfg(not(any(unix, windows)))]
 fn alive(_pid: u32) -> Option<bool> {
     None
 }
@@ -177,5 +210,14 @@ pub fn local_hostname() -> String {
             return String::from_utf8_lossy(&buffer[..end]).into_owned();
         }
     }
-    std::env::var("HOSTNAME").unwrap_or_else(|_| "localhost".to_string())
+    // Windows names the host in COMPUTERNAME; HOSTNAME is the shells' convention elsewhere.
+    let name = if cfg!(windows) {
+        "COMPUTERNAME"
+    } else {
+        "HOSTNAME"
+    };
+    std::env::var(name)
+        .ok()
+        .filter(|h| !h.is_empty())
+        .unwrap_or_else(|| "localhost".to_string())
 }

@@ -162,7 +162,7 @@ def mantra(*arguments, check=True):
 def observed(model, document, seed, tag):
     """`document` with one simulated data set of `model` in place of its placeholder values."""
     planned, simulated = SCRATCH / f"{tag}.planned.events.json", SCRATCH / f"{tag}.simulated.json"
-    planned.write_text(json.dumps(document))
+    planned.write_bytes(json.dumps(document).encode())
     mantra("simulate", model, planned, "--with-variability", "--seed", seed, "--output", simulated)
     drawn = {(row["subject"], row["source_row"]): row["simulated_observation"]
              for row in json.loads(simulated.read_text())["records"]}
@@ -175,7 +175,7 @@ def observed(model, document, seed, tag):
 
 
 def write_fixtures():
-    write = lambda path, document: path.write_text(json.dumps(document, indent=2) + "\n")
+    write = lambda path, document: path.write_bytes((json.dumps(document, indent=2) + "\n").encode())
     for speed in SPEEDS:
         write(fixture(speed, "model.json"), package(speed))
         write(fixture(speed, "start.model.json"), package(speed, START))
@@ -200,9 +200,9 @@ def described(events):
 
 def screened(model, events, tag):
     request = SCRATCH / "eta_zero.request.json"
-    request.write_text(json.dumps({"schema_version": "mantra.identifiability-request/v1alpha1",
+    request.write_bytes(json.dumps({"schema_version": "mantra.identifiability-request/v1alpha1",
                                    "mode": "pre_fit_design",
-                                   "operator": {"kind": "eta_zero_expected_fim"}}))
+                                   "operator": {"kind": "eta_zero_expected_fim"}}).encode())
     out = SCRATCH / f"{tag}.identifiability.json"
     mantra("identifiability", model, events, "--request", request, "--output", out)
     report = json.loads(out.read_text())
@@ -299,7 +299,7 @@ def data_set_screen():
             for seed in SCREEN_SEEDS:
                 tag = f"screen_{len(doses)}_{speed}_{seed}"
                 events = SCRATCH / f"{tag}.events.json"
-                events.write_text(json.dumps(observed(model, design(speed, doses), seed, tag)))
+                events.write_bytes(json.dumps(observed(model, design(speed, doses), seed, tag)).encode())
                 fit = fitted(f"seed {seed}", model, events, tag, "--no-uncertainty")
                 fit.pop("estimates", None)
                 # A data set of the current design whose Laplace fit does not converge is fitted
@@ -364,8 +364,8 @@ def main():
     if "--write-fixtures" in sys.argv:
         write_fixtures()
     hold = SCRATCH / "hold_koff.json"
-    hold.write_text(json.dumps({"schema_version": "mantra.held-parameter-request/v1alpha1",
-                                "held": [{"kind": "parameter", "id": "KOFF"}]}))
+    hold.write_bytes(json.dumps({"schema_version": "mantra.held-parameter-request/v1alpha1",
+                                "held": [{"kind": "parameter", "id": "KOFF"}]}).encode())
     model = fixture(1, "model.json")
     rungs = []
     for speed in SPEEDS:
@@ -403,7 +403,7 @@ def main():
         "data_set_screen": data_set_screen(),
     }
     out = REP / "stiff_fixture.json"
-    out.write_text(json.dumps(report, indent=2) + "\n")
+    out.write_bytes((json.dumps(report, indent=2) + "\n").encode())
     for entry in report["designs"]:
         screen = entry["identifiability"]
         print(f"{entry['design']} ({entry['speed']}x): {screen['state']}, "

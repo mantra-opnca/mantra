@@ -54,7 +54,7 @@ with tempfile.TemporaryDirectory() as tmp:
         for parameter in document["scientific_model"]["parameters"]:
             parameter["value"] *= factors[parameter["id"]] ** exponent
         model = tmp / f"start_{exponent}.json"
-        model.write_text(json.dumps(document))
+        model.write_bytes(json.dumps(document).encode())
         for optimizer, max_iterations in ARMS:
             out = tmp / f"fit_{exponent}_{optimizer}.json"
             run = subprocess.run(
@@ -86,5 +86,5 @@ report = {
     "description": "default rtr and joint-simultaneous refits of the parent/metabolite cohort from START_FACTORS ** exponent",
     "rows": rows,
 }
-(BASE / "reports" / "start_sweep.json").write_text(json.dumps(report, indent=2) + "\n")
+(BASE / "reports" / "start_sweep.json").write_bytes((json.dumps(report, indent=2) + "\n").encode())
 print("wrote validation/multi_endpoint/reports/start_sweep.json")

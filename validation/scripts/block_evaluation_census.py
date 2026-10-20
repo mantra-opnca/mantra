@@ -228,7 +228,7 @@ def main():
         "fits": rows,
         "uncertainty_reports": uncertainty,
     }, ROOT)
-    REPORT.write_text(json.dumps(report, indent=1) + "\n")
+    REPORT.write_bytes((json.dumps(report, indent=1) + "\n").encode())
     reported = [entry for entry in rows if entry["reported"]]
     refusing = [entry for entry in rows if entry["refused_trials"]]
     print(f"{len(rows)} structured fits in {len(outputs)} cases; {len(refusing)} refused a trial "

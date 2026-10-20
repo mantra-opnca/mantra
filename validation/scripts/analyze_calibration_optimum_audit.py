@@ -169,7 +169,7 @@ def main():
                        "tiers": tiers}, indent=2)
     print(text)
     if args.output:
-        (args.root / args.output).write_text(text + "\n")
+        (args.root / args.output).write_bytes((text + "\n").encode())
 
 
 if __name__ == "__main__":

@@ -27,6 +27,8 @@
 //! validation`, matching every other research-spike precedent in this repo
 //! (`generic_ode_solver_comparison`, `logdet_chart_curvature_spike`, `validation/profiling`).
 
+#![cfg_attr(not(unix), allow(dead_code, unused_imports))]
+
 use std::collections::HashMap;
 use std::fs::{self, File};
 use std::path::Path;
@@ -36,6 +38,7 @@ use mantra_data::{compile_events, load_event_document};
 use mantra_engine::{simulate_population_stochastic, telemetry, SimulationConfig};
 use mantra_fit::{fit_with_optimizer, FitConfig, OptimizerKind};
 use mantra_model::{load_model_package, RuntimePolicy};
+#[cfg(unix)]
 use pprof::{ProfilerGuardBuilder, Report};
 
 #[path = "support/calibration_ladder.rs"]
@@ -51,6 +54,14 @@ const FIT_ITERATIONS: usize = 10;
 /// the same keyed-ChaCha8 stream point as that harness's replicate 0.
 const SEED: u64 = 20260910;
 
+/// pprof samples with unix signals; there is no sampler to wrap elsewhere.
+#[cfg(not(unix))]
+fn main() {
+    eprintln!("this profiling example needs pprof, which samples only on unix");
+    std::process::exit(2);
+}
+
+#[cfg(unix)]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let fixtures_dir = root.join("validation/calibration_ladder/fixtures");
@@ -272,6 +283,7 @@ fn order_telemetry(snapshot: &telemetry::TelemetrySnapshot, label: &str) -> serd
 /// count, as a coarse "self time" ranking. Copied from `profile_large_scale.rs` (examples are not
 /// a shared library, so this repo's convention is to duplicate small helpers like this one rather
 /// than introduce cross-example coupling).
+#[cfg(unix)]
 fn top_self_time(report: &Report, n: usize) -> Vec<serde_json::Value> {
     let mut counts: HashMap<String, isize> = HashMap::new();
     for (frames, count) in report.data.iter() {
@@ -290,6 +302,7 @@ fn top_self_time(report: &Report, n: usize) -> Vec<serde_json::Value> {
 
 /// Samples belonging to leaf frames outside the top `n` already ranked by [`top_self_time`], so
 /// `total_samples` in the summary reflects the whole run, not just the truncated top list.
+#[cfg(unix)]
 fn other_samples(report: &Report, top: &[serde_json::Value]) -> isize {
     let mut counts: HashMap<String, isize> = HashMap::new();
     for (frames, count) in report.data.iter() {

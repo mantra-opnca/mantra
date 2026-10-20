@@ -65,7 +65,7 @@ def snapshot(root):
         for directory, _, files in os.walk(root / name):
             for file in files:
                 path = os.path.join(directory, file)
-                found[os.path.relpath(path, root)] = os.stat(path).st_mtime_ns
+                found[Path(os.path.relpath(path, root)).as_posix()] = os.stat(path).st_mtime_ns
     return found
 
 
@@ -79,11 +79,18 @@ def own_stamp(path):
 
 def run_recipe(root, recipe, timeout):
     """The exit code of `just RECIPE`, or None when it ran past `timeout` seconds (its processes are killed)."""
-    process = subprocess.Popen(["just", recipe], cwd=root, start_new_session=True)
+    if os.name == "nt":
+        # Issue #294: no sessions or process groups to signal; taskkill ends the whole tree.
+        process = subprocess.Popen(["just", recipe], cwd=root, creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
+    else:
+        process = subprocess.Popen(["just", recipe], cwd=root, start_new_session=True)
     try:
         return process.wait(timeout=timeout)
     except subprocess.TimeoutExpired:
-        os.killpg(process.pid, signal.SIGKILL)
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)], capture_output=True)
+        else:
+            os.killpg(process.pid, signal.SIGKILL)
         process.wait()
         return None
 
@@ -116,10 +123,10 @@ def run(root, recipe, timeout=None):
     for path in written:
         if not own_stamp(root / path):
             provenance["reports"][path] = stamp
-    (root / PROVENANCE).write_text(json.dumps(provenance, indent=1, sort_keys=True) + "\n")
+    (root / PROVENANCE).write_bytes((json.dumps(provenance, indent=1, sort_keys=True) + "\n").encode())
     recipes = load(root / RECIPES, {"recipes": {}})
     recipes["recipes"][recipe] = {"reports": written, "seconds": seconds, "head": head}
-    (root / RECIPES).write_text(json.dumps(recipes, indent=1, sort_keys=True) + "\n")
+    (root / RECIPES).write_bytes((json.dumps(recipes, indent=1, sort_keys=True) + "\n").encode())
     return {"recipe": recipe, "ok": True, "reports": len(written), "seconds": seconds, "rendered": rendered,
             "documented_gate_failure": code != 0}
 

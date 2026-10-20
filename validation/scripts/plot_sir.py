@@ -115,4 +115,4 @@ for fixture in STUDY["fixtures"]:
             continue
         lines.append(f"| {LABELS[row['arm']]} | {row['final_resample_adequate_fraction']:.0%} | {row['final_mean_df_ratio']:.2f} [{row['final_df_ratio_min']:.2f}, {row['final_df_ratio_max']:.2f}] | {row['final_proposal_under_dispersed_fraction']:.0%} | {row['final_mean_ess']:.0f} | {row['final_mean_max_weight']:.3f} |")
     lines.append("")
-(ROOT / f"validation/sir/reports/sir_tables{SUFFIX}.md").write_text("\n".join(lines))
+(ROOT / f"validation/sir/reports/sir_tables{SUFFIX}.md").write_bytes("\n".join(lines).encode())

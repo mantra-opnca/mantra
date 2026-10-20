@@ -96,5 +96,5 @@ if start in text:
     text = head + block + tail
 else:
     raise SystemExit("README.md has no declared-evidence block")
-readme.write_text(text)
+readme.write_bytes(text.encode())
 print("wrote", OUT / "assets" / "declared-bounded-variability-recovery.png")

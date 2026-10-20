@@ -90,7 +90,7 @@ def build(sc, n_subjects, n_obs, n_doses, tmp, tag):
     """Write the matched events/data for one configuration, with values simulated once at the truth."""
     records, rows, obs_rows = design(n_subjects, n_obs, n_doses)
     events = Path(tmp) / f"{tag}.events.json"
-    events.write_text(json.dumps({"schema_version": sc.events["schema_version"], "records": records}))
+    events.write_bytes(json.dumps({"schema_version": sc.events["schema_version"], "records": records}).encode())
     model = sc.mantra_model(sc.truth, tmp, f"{tag}.truth")
     sim = Path(tmp) / f"{tag}.sim.json"
     res, _, why = rc.run([str(rc.MANTRA), "simulate", str(model), str(events), "--seed", str(SEED), "--with-variability", "--threads", "1", "--output", str(sim)],
@@ -101,11 +101,11 @@ def build(sc, n_subjects, n_obs, n_doses, tmp, tag):
     for r in records:
         if r["kind"] == "observation":
             r["value"] = values[r["source_row"]]
-    events.write_text(json.dumps({"schema_version": sc.events["schema_version"], "records": records}))
+    events.write_bytes(json.dumps({"schema_version": sc.events["schema_version"], "records": records}).encode())
     for k in obs_rows:
         rows[k][2] = repr(values[k])
     data = Path(tmp) / f"{tag}.data.csv"
-    data.write_text("\n".join([",".join(sc.csv[0])] + [",".join(r) for r in rows]) + "\n")
+    data.write_bytes(("\n".join([",".join(sc.csv[0])] + [",".join(r) for r in rows]) + "\n").encode())
     return events, data
 
 
@@ -140,9 +140,9 @@ def run_mantra(sc, events, threads, tmp, tag):
 
 def run_ferx(sc, data, threads, tmp, tag):
     model = Path(tmp) / f"{tag}.ferx"
-    model.write_text(rc.dense_omega((sc.case / "ferx/model.ferx").read_text()))
+    model.write_bytes(rc.dense_omega((sc.case / "ferx/model.ferx").read_text()).encode())
     init = Path(tmp) / f"{tag}.init.json"
-    init.write_text(json.dumps(sc.ferx_point(sc.start)))
+    init.write_bytes(json.dumps(sc.ferx_point(sc.start)).encode())
     env = {**os.environ, "RAYON_NUM_THREADS": str(threads), "OMP_NUM_THREADS": "1", "FERX_THREADS": str(threads), "FERX_INIT": str(init), "FERX_KEEP_FIT_OPTIONS": "1"}
     res, wall, rss, why = timed([str(rc.FERX_FIT), str(model), str(data), rc.FERX_OPTIMIZER], env)
     base = {"tool": "ferx", "optimizer": rc.FERX_OPTIMIZER, "threads": threads, "wall_seconds": wall, "peak_rss_bytes": rss}
@@ -230,7 +230,7 @@ def main():
                            "not_run_against_ferx": ["states", "etas", "endpoints"], "host": os.uname().machine + " " + os.uname().sysname,
                            "cpu_count": os.cpu_count()},
               "rows": rows}
-    (rc.ferx / "reports/scaling.json").write_text(json.dumps(report, indent=1) + "\n")
+    (rc.ferx / "reports/scaling.json").write_bytes((json.dumps(report, indent=1) + "\n").encode())
     print("wrote validation/ferx/reports/scaling.json")
 
 

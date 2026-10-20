@@ -387,7 +387,7 @@ def main():
                 failures.append(f"{key} riemannian norm not invariant")
     report["failures"] = failures
     report["passed"] = not failures
-    (OUT_DIR / "analytical_oracle.json").write_text(json.dumps(report, indent=2))
+    (OUT_DIR / "analytical_oracle.json").write_bytes(json.dumps(report, indent=2).encode())
     print(f"analytical oracle: {'PASS' if not failures else 'FAIL'}"
           f" ({len(report['fixed_point'])} pairs)")
     for f in failures:

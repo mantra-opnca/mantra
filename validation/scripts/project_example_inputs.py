@@ -131,7 +131,7 @@ def design():
 
 
 def write(path, value):
-    path.write_text(json.dumps(value, indent=2) + "\n")
+    path.write_bytes((json.dumps(value, indent=2) + "\n").encode())
 
 
 def main():
@@ -179,7 +179,7 @@ def main():
         "legacy-run5", 3.8, 21.0, 1.1, [[0.1, 0.0, 0.0], [0.0, 0.1, 0.0], [0.0, 0.0, 0.1]], 0.05, 0.12
     )
     write(inputs / "legacy" / "run5.model.json", legacy)
-    (inputs / "legacy" / "run5.ctl").write_text(
+    (inputs / "legacy" / "run5.ctl").write_bytes(
         "$PROBLEM run5: one-compartment oral, first-order absorption\n"
         "$INPUT ID TIME AMT DV MDV\n"
         "$SUBROUTINES ADVAN2 TRANS2\n"
@@ -194,7 +194,7 @@ def main():
         "$THETA (0, 3.8) (0, 21) (0, 1.1) (0, 0.05) (0, 0.12)\n"
         "$OMEGA 0.1 0.1 0.1\n"
         "$SIGMA 1 FIX\n"
-        "$ESTIMATION METHOD=COND INTER\n"
+        "$ESTIMATION METHOD=COND INTER\n".encode()
     )
 
 

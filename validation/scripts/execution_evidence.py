@@ -2234,7 +2234,7 @@ def main():
     text = readme.read_text()
     for name, body in blocks.items():
         text = replace_block(text, name, body, "validation/execution/README.md")
-    readme.write_text(text)
+    readme.write_bytes(text.encode())
     # The contract states the tolerance the measurement above was held to.
     contract = root / "docs/execution-contract.md"
     text = contract.read_text()
@@ -2242,8 +2242,8 @@ def main():
     if text.count(begin) != 1 or text.count(end) != 1:
         fail("docs/execution-contract.md has lost its tolerance markers")
     head, rest = text.split(begin)
-    contract.write_text(head + begin + "\n" + blocks["relaxed-tolerance"] + "\n" + end
-                        + rest.split(end)[1])
+    contract.write_bytes((head + begin + "\n" + blocks["relaxed-tolerance"] + "\n" + end
+                        + rest.split(end)[1]).encode())
     print("execution evidence: checks passed, README and plots rendered")
 
 

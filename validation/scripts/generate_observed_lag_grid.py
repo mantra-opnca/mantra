@@ -84,8 +84,8 @@ for scenario in ["binary", "ordinal", "count", "gauss"]:
                 )
 
 OUT.parent.mkdir(parents=True, exist_ok=True)
-OUT.write_text(
-    json.dumps(
+OUT.write_bytes(
+    (json.dumps(
         {
             "generator": "validation/scripts/generate_observed_lag_grid.py",
             "scipy": scipy.__version__,
@@ -94,6 +94,6 @@ OUT.write_text(
         },
         indent=1,
     )
-    + "\n"
+    + "\n").encode()
 )
 print(f"wrote {OUT}: {len(cases)} cases")

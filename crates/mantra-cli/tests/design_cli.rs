@@ -33,7 +33,7 @@ fn read_request(name: &str) -> Value {
 fn design_at(request_file: &str, extra: &[&str]) -> (Output, PathBuf) {
     let output = std::env::temp_dir().join(format!(
         "mantra-design-{}-{}-{}.json",
-        request_file.replace(['/', '.'], "_"),
+        request_file.replace(['/', '\\', ':', '.'], "_"),
         std::process::id(),
         COUNTER.fetch_add(1, Ordering::SeqCst)
     ));

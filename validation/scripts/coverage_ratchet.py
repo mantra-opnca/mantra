@@ -59,7 +59,7 @@ def main():
         under = [crate for crate, block in report["crates"].items() if block["lines"]["percent"] < MINIMUM]
         if under:
             sys.exit(f"coverage: below the {MINIMUM:g}% minimum, so no floor is raised to it: {', '.join(under)}")
-        path.write_text(json.dumps(new, indent=1) + "\n")
+        path.write_bytes((json.dumps(new, indent=1) + "\n").encode())
         print(f"coverage: floors written for {len(new['crates'])} crates")
         return
     below, missing = check(report, floors)

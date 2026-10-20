@@ -42,7 +42,7 @@ exec(ast.get_source_segment(bench, fn), ns)
 env = {**os.environ, "RAYON_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"}
 with tempfile.TemporaryDirectory() as tmp:
     tmp = Path(tmp)
-    (tmp / "m.ferx").write_text(ns["dense_omega"]((case / "ferx/model.ferx").read_text()))
+    (tmp / "m.ferx").write_bytes(ns["dense_omega"]((case / "ferx/model.ferx").read_text()).encode())
     proc = subprocess.Popen([args.binary, str(tmp / "m.ferx"), str(case / "ferx/data.csv"), "nlopt_lbfgs", "1e-8", "1e-10"],
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
     import time
@@ -52,7 +52,7 @@ with tempfile.TemporaryDirectory() as tmp:
     proc.wait()
     lines = (tmp / "s.txt").read_text().splitlines()
     if args.keep_sample:
-        Path(args.keep_sample).write_text("\n".join(lines))
+        Path(args.keep_sample).write_bytes("\n".join(lines).encode())
 
 node = re.compile(r"^([ +!:|]*?)(\d+) (\S+)")
 root_i = next(i for i, l in enumerate(lines) if "optimize_nlopt_onces3_0B7_" in l and "(in ferx_fit)" in l)
@@ -100,6 +100,6 @@ agg2["other"] = total - sum(v for k, v in agg2.items() if k != "other")
 report = {"case": args.case, "tool": "ferx-core 4a9510f (nlopt_lbfgs, 1 thread, ode tol 1e-8/1e-10)", "callback_samples": total,
           "samples_ms": total, "shares": {k: v / total for k, v in agg2.items()}, "samples": agg2}
 dest = root / "validation/generic_ode_speed/reports" / f"ferx_profile_{args.case}.json"
-dest.write_text(json.dumps(report, indent=1) + "\n")
+dest.write_bytes((json.dumps(report, indent=1) + "\n").encode())
 for k, v in sorted(agg2.items(), key=lambda kv: -kv[1]):
     print(f"{v / total:6.1%}  {k}")

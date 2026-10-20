@@ -283,13 +283,13 @@ def main():
         final_events_path = FIXTURES_DIR / f"{tier_name}.events.json"
         sim_output_path = FIXTURES_DIR / f"{tier_name}_sim_report.json"
 
-        with open(truth_path, "w") as f:
+        with open(truth_path, "w", newline="\n") as f:
             json.dump(truth_pkg, f, indent=2)
             f.write("\n")
-        with open(init_path, "w") as f:
+        with open(init_path, "w", newline="\n") as f:
             json.dump(init_pkg, f, indent=2)
             f.write("\n")
-        with open(template_events_path, "w") as f:
+        with open(template_events_path, "w", newline="\n") as f:
             json.dump(template_events, f, indent=2)
 
         print(f"  Simulating true observations via `mantra simulate` (seed={SEED + tier_idx})...")
@@ -339,7 +339,7 @@ def main():
             "records": final_records
         }
 
-        with open(final_events_path, "w") as f:
+        with open(final_events_path, "w", newline="\n") as f:
             json.dump(final_events_doc, f, indent=2)
 
         # Cleanup temporary files

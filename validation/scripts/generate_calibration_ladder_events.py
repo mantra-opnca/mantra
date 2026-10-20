@@ -33,7 +33,7 @@ def write_events(name: str, subjects: list[dict]) -> None:
         "records": records,
     }
     path = FIXTURES_DIR / f"{name}.events.json"
-    path.write_text(json.dumps(document, indent=2) + "\n")
+    path.write_bytes((json.dumps(document, indent=2) + "\n").encode())
     print(f"wrote {path} ({len(records)} records, {len(subjects)} subjects)")
 
 

@@ -62,7 +62,7 @@ def hashes_of(result_kind, path):
     out = {}
     for file in sorted(path.rglob("*")):
         if file.is_file() and file.name != "manifest.json":
-            out[str(file.relative_to(path))] = sha256(file)
+            out[file.relative_to(path).as_posix()] = sha256(file)
     return out
 
 
@@ -184,8 +184,9 @@ def main():
     args = parser.parse_args()
     root = Path(args.root).resolve()
     subprocess.run(["cargo", "build", "--release", "-q", "-p", "mantra-cli", "-p", "mantra-tui"], cwd=root, check=True)
-    binary = root / "target" / "release" / "mantra"
-    ui = root / "target" / "release" / "mantra-ui"
+    suffix = ".exe" if os.name == "nt" else ""
+    binary = root / "target" / "release" / f"mantra{suffix}"
+    ui = root / "target" / "release" / f"mantra-ui{suffix}"
     available = r_available(root, binary)
     workloads = []
     with tempfile.TemporaryDirectory(prefix="mantra-jobs-evidence-") as temp:
@@ -222,7 +223,7 @@ def main():
     stamp(report, root)
     out = root / "validation" / "jobs" / "reports" / "byte_identity.json"
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(report, indent=2) + "\n")
+    out.write_bytes((json.dumps(report, indent=2) + "\n").encode())
     for workload in workloads:
         print(f"{workload['workload']}: {'identical' if workload['identical'] else 'DIFFERS'} across {workload['modes_identical']}")
 

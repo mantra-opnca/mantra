@@ -249,12 +249,12 @@ def generate_scenario(scenario):
             )
             source_row += 1
 
-    (FIXTURES / f"{name}.identity.model.json").write_text(
-        json.dumps(package(f"{name}-identity", INITIAL, INITIAL_OMEGA, INITIAL_RESIDUAL, None), indent=2) + "\n"
+    (FIXTURES / f"{name}.identity.model.json").write_bytes(
+        (json.dumps(package(f"{name}-identity", INITIAL, INITIAL_OMEGA, INITIAL_RESIDUAL, None), indent=2) + "\n").encode()
     )
     for declared_fit in scenario["declared_fits"]:
-        (FIXTURES / f"{name}.declared_{declared_fit['kind']}.model.json").write_text(
-            json.dumps(
+        (FIXTURES / f"{name}.declared_{declared_fit['kind']}.model.json").write_bytes(
+            (json.dumps(
                 package(
                     f"{name}-declared-{declared_fit['kind']}",
                     INITIAL,
@@ -264,10 +264,10 @@ def generate_scenario(scenario):
                 ),
                 indent=2,
             )
-            + "\n"
+            + "\n").encode()
         )
-    (FIXTURES / f"{name}.events.json").write_text(
-        json.dumps(
+    (FIXTURES / f"{name}.events.json").write_bytes(
+        (json.dumps(
             {
                 "schema_version": "mantra.events/v1alpha5",
                 "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
@@ -275,10 +275,10 @@ def generate_scenario(scenario):
             },
             indent=2,
         )
-        + "\n"
+        + "\n").encode()
     )
-    (FIXTURES / f"{name}.truth.json").write_text(
-        json.dumps(
+    (FIXTURES / f"{name}.truth.json").write_bytes(
+        (json.dumps(
             {
                 "subject_count": SUBJECT_COUNT,
                 "truth": TRUTH,
@@ -290,7 +290,7 @@ def generate_scenario(scenario):
             },
             indent=2,
         )
-        + "\n"
+        + "\n").encode()
     )
     print(f"Wrote {name} fixtures ({len(scenario['declared_fits'])} declared-fit variant(s))")
 

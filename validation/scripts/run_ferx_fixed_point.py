@@ -44,7 +44,7 @@ def mantra_model(template, point):
 
 def run_mantra(case, template, point, tmp):
     path = Path(tmp) / f"{point['id']}.model.json"
-    path.write_text(json.dumps(mantra_model(template, point)))
+    path.write_bytes(json.dumps(mantra_model(template, point)).encode())
     solver = json.loads((case / "mapping.json").read_text()).get("mantra_ode_solver")
     env = {**os.environ, "FERX_POPULATION_DERIVATIVES": "1", **({"MANTRA_ODE_SOLVER": solver} if solver else {})}
     return sh([MANTRA_BIN, path, case / "mantra/events.json", point["eta"]], env=env)
@@ -52,7 +52,7 @@ def run_mantra(case, template, point, tmp):
 
 def run_ferx(case, ferx_point, tmp, tag):
     path = Path(tmp) / f"{tag}.ferx.point.json"
-    path.write_text(json.dumps(ferx_point))
+    path.write_bytes(json.dumps(ferx_point).encode())
     scale = json.loads((case / "mapping.json").read_text()).get("ferx_fd_scale")
     env = {**os.environ, "FERX_FD_SCALE": str(scale)} if scale else None
     return sh([FERX_BIN, case / "ferx/model.ferx", case / "ferx/data.csv", path], env=env)
@@ -273,5 +273,5 @@ if __name__ == "__main__":
                 rows += rows_for_point(case, template, MAPPING, point, tmp)
         out = root / "validation/ferx/reports" / f"{name}.rows.jsonl"
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text("".join(json.dumps(r, sort_keys=True) + "\n" for r in rows))
+        out.write_bytes("".join(json.dumps(r, sort_keys=True) + "\n" for r in rows).encode())
         print(f"{name}: {len(rows)} rows -> {out}")

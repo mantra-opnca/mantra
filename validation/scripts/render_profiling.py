@@ -77,7 +77,7 @@ def main():
         if text != before:
             raise SystemExit(f"{path} is out of date with its reports; run {COMMAND}")
         return
-    path.write_text(text)
+    path.write_bytes(text.encode())
 
 
 if __name__ == "__main__":

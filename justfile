@@ -1,4 +1,7 @@
 set shell := ["zsh", "-cu"]
+# Issue #294: on Windows, run just from Git Bash (whose `bash` precedes WSL's System32 bash.exe on its
+# PATH); `python3` is the uv environment below (README.md).
+set windows-shell := ["bash", "-cu"]
 
 # Issue #174: a validation output depends on its inputs alone. Figures get no date and SVG ids from a
 # fixed salt (`validation/matplotlibrc`); NumPy and SciPy reduce on one thread. The validation gate
@@ -8,24 +11,50 @@ export MATPLOTLIBRC := "validation/matplotlibrc"
 export OMP_NUM_THREADS := "1"
 export OPENBLAS_NUM_THREADS := "1"
 export VECLIB_MAXIMUM_THREADS := "1"
+# Issue #294: scripts read and write UTF-8 whatever the platform's locale encoding (cp1252 on Windows).
+export PYTHONUTF8 := "1"
+# The suffix of a built executable, for a path handed to a program that checks it exists (issue #294).
+exe := if os_family() == "windows" { ".exe" } else { "" }
 
 # Every recipe's `python3` (and every Python a script spawns) is the repository's environment:
 # `.venv`, built by uv from `pyproject.toml` and `uv.lock` with the versions the committed evidence
 # was produced under, never whatever interpreter the machine's PATH holds. `uv sync --frozen` is a
 # tenth of a second when the environment is current and refuses a lock that disagrees with pyproject.
-export PATH := `uv sync --frozen --quiet >&2 && printf '%s/.venv/bin' "$PWD"` + ":" + env("PATH")
+# On Windows (issue #294) the environment's executables are in `Scripts`, PATH is `;`-separated and
+# native, so the directory is `justfile_directory()`, not Git Bash's `/c/...` `$PWD`; and a uv
+# environment there has no `python3.exe`, so one is copied from its `python.exe`, without which
+# `python3` would fall through to the machine's interpreter.
+venv_bin := if os_family() == "windows" { ".venv/Scripts" } else { ".venv/bin" }
+path_separator := if os_family() == "windows" { ";" } else { ":" }
+export PATH := `uv sync --frozen --quiet >&2 && if [ -e .venv/Scripts/python.exe ] && [ ! -e .venv/Scripts/python3.exe ]; then cp .venv/Scripts/python.exe .venv/Scripts/python3.exe; fi` + justfile_directory() / venv_bin + path_separator + env("PATH")
 
+# Issue #294: `cargo fmt --all` hands every target's root file to one rustfmt call, which on Windows is
+# longer than a command line may be (os error 206); there the packages are formatted one at a time.
+[unix]
 fmt:
     cargo fmt --all
+
+[windows]
+fmt:
+    for package in $(cargo metadata --no-deps --format-version 1 | python3 -c 'import json, sys; print(" ".join(p["name"] for p in json.load(sys.stdin)["packages"]))'); do cargo fmt -p "$package"; done
+
+[unix]
+fmt-check:
+    cargo fmt --all -- --check
+
+[windows]
+fmt-check:
+    status=0; for package in $(cargo metadata --no-deps --format-version 1 | python3 -c 'import json, sys; print(" ".join(p["name"] for p in json.load(sys.stdin)["packages"]))'); do cargo fmt -p "$package" -- --check || status=1; done; exit $status
 
 # Per-change gate: fmt, clippy `-D warnings` over every target, and the whole test suite.
 # Measured at issue #174: 6.5 min after a change to the engine (it rebuilds the debug tests). It must stay cheaper than `just validation` (~16 min); keep heavy runs in their own recipes
 # (`just check-heavy` runs the `#[ignore]`d recovery/uncertainty tests the gate leaves out).
 check:
-    cargo fmt --all -- --check
+    just fmt-check
     python3 validation/scripts/check_execution_layer.py .
     python3 validation/scripts/check_evidence_tiers.py .
     python3 validation/scripts/check_test_rules.py .
+    python3 validation/scripts/check_script_portability.py .
     python3 validation/scripts/check_readme_markers.py .
     python3 validation/scripts/check_on_demand_classes.py .
     python3 validation/scripts/test_on_demand_classes.py
@@ -150,6 +179,14 @@ jobs-evidence:
     python3 validation/scripts/render_jobs.py .
     python3 validation/scripts/verify_jobs.py .
 
+# Issue #292, on Windows: the supervisor's detachment, cancellation of a whole process tree and a dead
+# supervisor read as unknown, measured against the system's process table, and the byte-identity modes
+# above; renders the Windows section of validation/jobs/README.md and verifies it. A few minutes.
+jobs-windows-evidence:
+    python3 validation/scripts/jobs_windows_detachment.py .
+    python3 validation/scripts/render_jobs_windows.py .
+    python3 validation/scripts/verify_jobs_windows.py .
+
 # The R gate (issue #43): there is no CI (#13), so this is where `bindings/r` is checked. It
 # builds the `mantra` binary in release, installs the R package (which links the same
 # `mantra-cli` library), checks that `R/commands.R` was generated from the current CLI parser,
@@ -160,7 +197,7 @@ check-r:
     cargo build --release -p mantra-cli
     R CMD INSTALL --no-test-load bindings/r
     cd bindings/r && Rscript tools/generate-commands.R --check
-    cd bindings/r && MANTRA_ROOT="$PWD/../.." MANTRA_CLI="$PWD/../../target/release/mantra" Rscript -e 'testthat::test_local(".", load_package = "installed", stop_on_failure = TRUE)'
+    cd bindings/r && MANTRA_ROOT="$PWD/../.." MANTRA_CLI="$PWD/../../target/release/mantra{{exe}}" Rscript -e 'testthat::test_local(".", load_package = "installed", stop_on_failure = TRUE)'
 
 # Issue #231: every fit path (all eight optimizers, the occasion/group fitters, the uncertainty reports and
 # the fit commands' CLI surface) at `baseline` against the working tree, byte for byte. Builds the baseline
