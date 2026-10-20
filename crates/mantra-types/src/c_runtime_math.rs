@@ -8,7 +8,8 @@
 //! them, followed the platform. Defining the symbols here binds every such call in a binary that
 //! links this crate (all of them do) to the same `libm` implementations `crate::math` uses: a
 //! definition in the program is preferred over the C runtime's on macOS and Windows and in a
-//! Linux executable. A Linux shared library (the R package) binds its own references to its own
+//! Linux executable (on MSVC `std` calls `hypot` as `_hypot`, defined here too). A Linux shared
+//! library (the R package) binds its own references to its own
 //! definitions only when linked with `-Bsymbolic`, which the R package's `Makevars` passes.
 //! `mantra-engine`'s `c_runtime_math` test holds the binding.
 //!
@@ -76,6 +77,14 @@ unary!(
     acosh => acosh, atanh => atanh,
 );
 binary!(pow => pow, atan2 => atan2, hypot => hypot);
+
+/// The MSVC C runtime's name for `hypot`, which `std`'s `f64::hypot` calls there.
+#[cfg(target_env = "msvc")]
+#[no_mangle]
+pub extern "C" fn _hypot(x: f64, y: f64) -> f64 {
+    record("_hypot");
+    libm::hypot(x, y)
+}
 
 /// `x * y + z` rounded once, which `f64::mul_add` calls without a fused multiply-add instruction.
 #[no_mangle]
