@@ -978,12 +978,12 @@
    "seconds": 23.7
   },
   "uncertainty-failure-full": {
-   "head": "ed00845c2d40dd2e5532b318baa642b003385464",
+   "head": "7be8243319b009c3a815cae18150fbffad62deb8",
    "reports": [
     "validation/uncertainty_failure/reports/oracle.json",
     "validation/uncertainty_failure/reports/study.json"
    ],
-   "seconds": 834.4
+   "seconds": 881.8
   },
   "validation-large-scale": {
    "head": "0a3196326ac9095dac10d80c8b08b9f6c8557221",
