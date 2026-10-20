@@ -643,17 +643,32 @@ impl<'a> PopulationMetricField<'a> {
             eta_tolerance: reference_eta_tolerance,
             ..self.policy.clone()
         };
-        crate::metric_spectrum::stationary_reference(
-            |point| {
-                let candidate = self.apply_coordinates(point)?;
-                self.observed_gradient_and_hessian(&candidate, &polished)
-            },
-            coordinates,
-            &crate::metric_spectrum::unit_scale(values, units),
-            reference_eta_tolerance,
-        )
-        .map(Some)
-        .map_err(|error| {
+        let objective = |policy: &RuntimePolicy| -> Result<f64> {
+            mantra_engine::evaluate_population_with_approximation(
+                &self.apply_coordinates(coordinates)?,
+                self.population,
+                policy,
+                self.approximation,
+                None,
+                None,
+            )?
+            .objective_value()
+        };
+        let measured = (|| {
+            let objective_evaluation_error =
+                (objective(self.policy)? - objective(&polished)?).abs();
+            crate::metric_spectrum::stationary_reference(
+                |point| {
+                    let candidate = self.apply_coordinates(point)?;
+                    self.observed_gradient_and_hessian(&candidate, &polished)
+                },
+                coordinates,
+                &crate::metric_spectrum::unit_scale(values, units),
+                reference_eta_tolerance,
+                objective_evaluation_error,
+            )
+        })();
+        measured.map(Some).map_err(|error| {
             MantraError::Numerical(format!(
                 "the {} could not be measured against its reference (modes solved to \
                  {reference_eta_tolerance:e}, at the stationary point): {error}",

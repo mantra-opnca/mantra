@@ -1,6 +1,6 @@
 {
   "draws_per_geometry_method": 64,
-  "head": "7dc987277a8b73ff3cbc7e8a5960cd9803d0d462",
+  "head": "541528570bce3210b5863becfbfa88f3d7998284",
   "issue": 106,
   "max_iterations": 200,
   "mode": "smoke",
@@ -653,6 +653,7 @@
           "metric_spectrum": {
             "accuracy": {
               "fitted_gradient_norm": 9.83706395065557e-6,
+              "objective_evaluation_error": 3.5092082129040136e-8,
               "reference_eta_tolerance": 1.0000000000000002e-10,
               "reference_gradient_norm": 9.931255653341521e-13,
               "reference_values": [
@@ -1725,6 +1726,7 @@
           "metric_spectrum": {
             "accuracy": {
               "fitted_gradient_norm": 9.83706395065557e-6,
+              "objective_evaluation_error": 3.5092082129040136e-8,
               "reference_eta_tolerance": 1.0000000000000002e-10,
               "reference_gradient_norm": 9.931255653341521e-13,
               "reference_values": [
@@ -2316,6 +2318,7 @@
           "metric_spectrum": {
             "accuracy": {
               "fitted_gradient_norm": 9.83706395065557e-6,
+              "objective_evaluation_error": 3.5092082129040136e-8,
               "reference_eta_tolerance": 1.0000000000000002e-10,
               "reference_gradient_norm": 9.931255653341521e-13,
               "reference_values": [
@@ -3642,6 +3645,7 @@
           "metric_spectrum": {
             "accuracy": {
               "fitted_gradient_norm": 0.00004949768369709112,
+              "objective_evaluation_error": 3.509213541974532e-8,
               "reference_eta_tolerance": 1.0000000000000002e-10,
               "reference_gradient_norm": 2.2307880967157058e-12,
               "reference_values": [
@@ -4925,6 +4929,7 @@
           "metric_spectrum": {
             "accuracy": {
               "fitted_gradient_norm": 0.00004949768369709112,
+              "objective_evaluation_error": 3.509213541974532e-8,
               "reference_eta_tolerance": 1.0000000000000002e-10,
               "reference_gradient_norm": 2.2307880967157058e-12,
               "reference_values": [
@@ -5634,6 +5639,7 @@
           "metric_spectrum": {
             "accuracy": {
               "fitted_gradient_norm": 0.00004949768369709112,
+              "objective_evaluation_error": 3.509213541974532e-8,
               "reference_eta_tolerance": 1.0000000000000002e-10,
               "reference_gradient_norm": 2.2307880967157058e-12,
               "reference_values": [
@@ -6728,6 +6734,7 @@
           "metric_spectrum": {
             "accuracy": {
               "fitted_gradient_norm": 0.0002757854596826179,
+              "objective_evaluation_error": 2.0776042219949886e-8,
               "reference_eta_tolerance": 1.0000000000000002e-10,
               "reference_gradient_norm": 8.056797844694084e-13,
               "reference_values": [
@@ -7471,6 +7478,7 @@
           "metric_spectrum": {
             "accuracy": {
               "fitted_gradient_norm": 0.0002757854596826179,
+              "objective_evaluation_error": 2.0776042219949886e-8,
               "reference_eta_tolerance": 1.0000000000000002e-10,
               "reference_gradient_norm": 8.056797844694084e-13,
               "reference_values": [
@@ -7884,6 +7892,7 @@
           "metric_spectrum": {
             "accuracy": {
               "fitted_gradient_norm": 0.0002757854596826179,
+              "objective_evaluation_error": 2.0776042219949886e-8,
               "reference_eta_tolerance": 1.0000000000000002e-10,
               "reference_gradient_norm": 8.056797844694084e-13,
               "reference_values": [

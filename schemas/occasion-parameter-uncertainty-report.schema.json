@@ -529,6 +529,11 @@
           "format": "double",
           "type": "number"
         },
+        "objective_evaluation_error": {
+          "description": "How far the objective at the fitted point moves when its modes are solved to the\nreference's tolerance: a Newton step predicted to lower the objective by more is one the fit\ncould have resolved, a descent it stopped short of rather than an error of its evaluation,\nand is not taken.",
+          "format": "double",
+          "type": "number"
+        },
         "reference_eta_tolerance": {
           "description": "The `eta_tolerance` the reference's conditional modes were solved to.",
           "format": "double",
@@ -561,6 +566,7 @@
         "stationary_steps",
         "fitted_gradient_norm",
         "reference_gradient_norm",
+        "objective_evaluation_error",
         "reference_values"
       ],
       "type": "object"

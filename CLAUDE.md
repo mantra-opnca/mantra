@@ -156,8 +156,9 @@ that factors with full numerical rank gives a qualified report; a regularized or
 rank-deficient one still gives its covariance, named by a `metric_*` diagnostic, unqualified. An
 observed Hessian's directions are classified by a reference, never by its own eigenvalues (issue #297):
 the same operator with modes solved `1e-5` of `eta_tolerance` tighter, at the stationary point Newton
-steps over its informed directions reach (`metric_spectrum::stationary_reference`, recorded as
-`accuracy`). The mode tolerance and the fit's leftover gradient (through a null curved in the chart)
+steps over its informed directions reach, each only where its predicted decrease is within the
+objective's own evaluation error, never a descent the fit stopped short of
+(`metric_spectrum::stationary_reference`, recorded as `accuracy`). The mode tolerance and the fit's leftover gradient (through a null curved in the chart)
 each put S1's exact null near `6e-10` of the largest eigenvalue, of a sign that differed between macOS
 and Windows; a direction the reference resolves while the metric is no closer to it than it is to zero
 is `indeterminate` and unqualifies the report.

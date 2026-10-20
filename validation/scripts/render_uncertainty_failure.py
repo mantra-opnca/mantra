@@ -202,7 +202,10 @@ def null_cutoff_block(study):
   Each put S1's exact null at about `6e-10` of the largest eigenvalue, six times the cutoff, with a
   sign that differed between macOS and Windows. The reference is the same operator with its modes
   solved to `{short_e(accuracy["reference_eta_tolerance"])}`, read where `{accuracy["stationary_steps"]}` Newton steps over its informed directions
-  took the gradient from `{short_e(accuracy["fitted_gradient_norm"])}` to `{short_e(accuracy["reference_gradient_norm"])}` (chart units). A direction is classified by
+  took the gradient from `{short_e(accuracy["fitted_gradient_norm"])}` to `{short_e(accuracy["reference_gradient_norm"])}` (chart units). A step is taken only where its predicted decrease is
+  within the objective's own evaluation error at the fitted point (`{short_e(accuracy["objective_evaluation_error"])}` here, what polishing the modes
+  moves it by): a correction the fit could not have resolved, never a descent it stopped short of
+  (S2's variance drifting to its boundary, S4's unconverged fit). A direction is classified by
   the reference's value along it, and one the reference resolves while the metric is no closer to
   it than it is to zero is `indeterminate` and unqualifies the report. Here the metric puts the null
   at `{short_e(min(eigenvalues))}` and the reference at `{short_e(spectrum["directions"][0]["reference_eigenvalue"])}`, against a largest eigenvalue of

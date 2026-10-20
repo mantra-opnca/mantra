@@ -39,7 +39,9 @@
 //! `6e-10` of the largest eigenvalue, of either sign by platform. So an observed Hessian is
 //! measured against a reference: the same operator with its modes solved
 //! [`REFERENCE_ETA_TOLERANCE_FACTOR`] tighter, at the stationary point Newton steps over its
-//! informed directions reach from the fitted point ([`stationary_reference`]). A direction is
+//! informed directions reach from the fitted point ([`stationary_reference`]), stepping only where
+//! the step's predicted decrease is within the objective's own evaluation error: a correction the
+//! fit could not have resolved, never a descent it stopped short of. A direction is
 //! classified by the reference's value along it; one the reference resolves as informed or as
 //! negative but whose evaluated eigenvalue is no further from the reference's than the
 //! reference's own magnitude is `indeterminate`: the metric the covariance is read from does not
@@ -176,6 +178,11 @@ pub struct MetricAccuracy {
     /// both with the reference's modes.
     pub fitted_gradient_norm: f64,
     pub reference_gradient_norm: f64,
+    /// How far the objective at the fitted point moves when its modes are solved to the
+    /// reference's tolerance: a Newton step predicted to lower the objective by more is one the fit
+    /// could have resolved, a descent it stopped short of rather than an error of its evaluation,
+    /// and is not taken.
+    pub objective_evaluation_error: f64,
     /// The reference, in the chart's own coordinates, as `unregularized_values` is the metric.
     pub reference_values: Vec<Vec<f64>>,
 }
@@ -550,15 +557,21 @@ pub(crate) fn unit_scale(values: &[Vec<f64>], units: &[ChartUnit]) -> Vec<f64> {
 }
 
 /// The observed Hessian an evaluated one is measured against (issue #297): `evaluate` gives the
-/// gradient and Hessian at chart coordinates with the reference's modes, and Newton steps over the
-/// directions above the rank tolerance (in the units `scale`) go from `coordinates` toward the
-/// stationary point while each reduces the gradient, [`MAXIMUM_STATIONARY_STEPS`] at most. The
-/// null directions take no step: the gradient has no component along a null of the objective.
+/// gradient and Hessian at chart coordinates with the reference's modes, and Newton steps (in the
+/// units `scale`) go from `coordinates` toward the stationary point while each reduces the
+/// gradient, [`MAXIMUM_STATIONARY_STEPS`] at most. A direction is stepped along only where its step
+/// is a correction the fit could not have resolved: above the rank tolerance (the gradient has no
+/// component along a null of the objective) and with a predicted decrease `g_k^2 / 2|lambda_k|`
+/// within `objective_evaluation_error`. A larger one is a descent the fit stopped short of, such
+/// as a variance drifting to its boundary along a weak direction (S2, half a chart unit), or the
+/// whole way of a fit that did not converge (S4); stepping it would read the Hessian at another
+/// point, not the error of this one.
 pub(crate) fn stationary_reference(
     mut evaluate: impl FnMut(&[f64]) -> Result<(Vec<f64>, Matrix)>,
     coordinates: &[f64],
     scale: &[f64],
     reference_eta_tolerance: f64,
+    objective_evaluation_error: f64,
 ) -> Result<StationaryReference> {
     let n = coordinates.len();
     let norm = |gradient: &[f64]| -> f64 {
@@ -598,6 +611,9 @@ pub(crate) fn stationary_reference(
                 .zip(&scaled_gradient)
                 .map(|(v, g)| v * g)
                 .sum();
+            if along * along / (2.0 * value.abs()) > objective_evaluation_error {
+                continue;
+            }
             for i in 0..n {
                 next[i] -= along / value * vector[i] * scale[i];
             }
@@ -617,6 +633,7 @@ pub(crate) fn stationary_reference(
             stationary_steps: steps,
             fitted_gradient_norm,
             reference_gradient_norm: gradient_norm,
+            objective_evaluation_error,
             reference_values: Vec::new(),
         },
     })
@@ -850,6 +867,7 @@ mod tests {
                 stationary_steps: 2,
                 fitted_gradient_norm: 1e-5,
                 reference_gradient_norm: 1e-12,
+                objective_evaluation_error: 1e-8,
                 reference_values: Vec::new(),
             },
         }
@@ -969,6 +987,7 @@ mod tests {
             &[1.5, 7.0],
             &[1.0, 1.0],
             1e-10,
+            0.5,
         )
         .unwrap();
         assert_eq!(evaluations[1], vec![1.0, 7.0]);
@@ -979,6 +998,29 @@ mod tests {
             evaluations.len(),
             2,
             "a step from a zero gradient is not taken"
+        );
+
+        // The same step predicts a decrease of 0.5: above an objective error of 0.4 it is a
+        // descent the fit stopped short of, and the reference is read where the fit stopped.
+        let mut points = Vec::new();
+        let unmoved = stationary_reference(
+            |x| {
+                points.push(x.to_vec());
+                Ok((
+                    vec![4.0 * (x[0] - 1.0), 0.0],
+                    vec![vec![4.0, 0.0], vec![0.0, 0.0]],
+                ))
+            },
+            &[1.5, 7.0],
+            &[1.0, 1.0],
+            1e-10,
+            0.4,
+        )
+        .unwrap();
+        assert_eq!(unmoved.accuracy.stationary_steps, 0);
+        assert!(
+            points.iter().all(|point| point == &vec![1.5, 7.0]),
+            "{points:?}"
         );
     }
 
