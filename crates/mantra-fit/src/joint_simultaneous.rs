@@ -5951,7 +5951,9 @@ mod tests {
     /// Omega. Under Levenberg-Marquardt with a model of the log-determinant's curvature, the
     /// step meets its gradient tolerance in either state, at one point: the Laplace-at-eta
     /// merit's own, between 1e-4 and 2e-4 nats above the default optimizer's objective. The
-    /// gradient with respect to `eta` is still between 1e-2 and order one there. On that
+    /// gradient with respect to `eta` is still well above the tolerance there (at least ten
+    /// times it; between about 7e-3 and order one, the size of a gradient along a collapsing
+    /// pivot, which moves with the last bits of the fit's arithmetic, issue #296). On that
     /// gradient the centered step never met a tolerance on this fixture: each step that moves
     /// the collapsing pivot leaves the carried `eta` off a valley of curvature `1/pivot^2`
     /// (200 iterations, 119 trials rejected, damping at its ceiling).
@@ -5986,7 +5988,7 @@ mod tests {
                     "{named}: {gap} nats from the default optimizer"
                 );
                 assert!(
-                    *fitted.eta_gradient_norms.last().unwrap() > 100.0 * tolerance,
+                    *fitted.eta_gradient_norms.last().unwrap() > 10.0 * tolerance,
                     "{named}: the gradient with respect to eta is {}",
                     fitted.eta_gradient_norms.last().unwrap()
                 );
