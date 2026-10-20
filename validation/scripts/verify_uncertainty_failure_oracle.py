@@ -132,6 +132,13 @@ def check_ridge(method, checks, label):
         checks.append({"check": f"{label}: coordinate covariance is the inverse of the metric at its ridge",
                        "value": error, "bound": 1e-8, "pass": error <= 1e-8})
     previous = 0.0 if spectrum["attempts"] == 2 else ridge / 10.0
+    if previous == 0.0 and spectrum["factors_unregularized"]:
+        # Issue #297: a metric that factors as it is takes the ridge for a direction it does not
+        # resolve, never for its factorization.
+        unresolved = spectrum["numerically_zero"] + spectrum.get("indeterminate", 0) + spectrum["negative"]
+        checks.append({"check": f"{label}: a metric that factors as it is took the ridge for a direction it does not resolve",
+                       "value": unresolved, "bound": "> 0", "pass": unresolved > 0})
+        return
     previous_matrix = ridged(a, previous, floor)
     smallest = float(np.min(np.linalg.eigvalsh(previous_matrix)))
     relative = smallest / float(np.max(np.abs(np.linalg.eigvalsh(previous_matrix))))

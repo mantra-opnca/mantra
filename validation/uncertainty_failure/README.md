@@ -39,15 +39,18 @@ The pipeline shared by every geometry and SIR provider (`uncertainty_pipeline::e
 - **Spectrum.** Every report carries `metric_spectrum`: the metric before any ridge, the eigenpairs of
   `D A D` in chart units (`D` the chart unit of each coordinate, issue #278), the inertia at the null
   cutoff, the condition number, the attempts, the effective ridge and an **outcome**. The outcomes are:
-  - `positive_definite`: it factors with full numerical rank;
-  - `numerically_rank_deficient`: it factors, but an eigenvalue is within the null cutoff, so the
-    covariance along that direction is rounding;
-  - `regularized_rank_deficient`: it does not factor and has a numerically zero eigenvalue;
-  - `regularized_indefinite`: it does not factor and has a negative eigenvalue;
-  - `regularized_ill_conditioned`: it does not factor although every eigenvalue is above the cutoff;
-  - `indeterminate` and `regularized_indeterminate` (issue #297): along a direction an observed
-    Hessian's reference resolves, the metric is no closer to the reference than the reference is to
-    zero.
+  - `positive_definite`: it factors with full numerical rank, the one outcome that takes no ridge;
+  - `regularized_rank_deficient`: it has a numerically zero eigenvalue;
+  - `regularized_indefinite`: it has a negative eigenvalue;
+  - `regularized_indeterminate` (issue #297): along a direction an observed Hessian's reference
+    resolves, the metric is no closer to the reference than the reference is to zero;
+  - `regularized_ill_conditioned`: it does not factor although every eigenvalue is above the cutoff.
+
+  The first three take the ridge whether or not the metric factors as it is (issue #297): a
+  null's eigenvalue is rounding, so whether it factored was a platform's last bit, and the
+  covariance along it would have been rounding's. `factors_unregularized` still records whether it
+  did. Before #297 a metric that factored with a null was `numerically_rank_deficient` and read
+  with no ridge.
 - **Qualification.** A report is qualified only where the outcome is `positive_definite`. Any other
   outcome emits a named diagnostic (`metric_*`) that states the operator, the direction in chart
   units and what now sets the variance along it. The covariance is still reported, so a reader can
@@ -165,8 +168,9 @@ How to read it:
 
 - **S1 (exact null).** Every method's metric is rank-deficient along the analytic null direction,
   and every covariance is regularized. The observed Hessian's own value along the null is its
-  evaluation errors, of a sign that differs by platform (issue #297); its reference puts the null
-  at rounding, so it is named rank-deficient, not indefinite and not positive definite.
+  evaluation errors, of a sign that differed by platform (issue #297); its reference puts the null
+  at rounding, so it is named rank-deficient, not indefinite and not positive definite, and it takes
+  the ridge whether that rounding let it factor or not.
   - SIR's resample passes its dOFV test from the two Hessian proposals. Along an exact null every
     candidate has the fitted objective, so the weights cannot correct a proposal whose width there
     is the ridge's. The dOFV criterion alone would have qualified a covariance that is not one;
@@ -180,8 +184,9 @@ How to read it:
   - The observed Hessian factors with full numerical rank. Its weakest eigenvalue, on
     `log omega_Ka`, is small but above the cutoff, so that report is unqualified by the fit and
     its draws, not by its metric.
-  - The expected information factors too, but its eigenvalue on that coordinate is rounding:
-    `numerically_rank_deficient`, a covariance with no ridge that is still not one.
+  - The expected information factors too, but its eigenvalue on that coordinate is rounding: it
+    takes the ridge (`regularized_rank_deficient`, `factors_unregularized` true), so its covariance
+    there is the ridge's rather than rounding's.
   - This is where draws are **invalid**. A draw of a variance the data put at zero lands where the
     covariance's last Cholesky pivot is below the fit's floor, where its log overflows, or where
     the chart's Jacobian is singular. Each is refused by name and kept in the denominator; that is

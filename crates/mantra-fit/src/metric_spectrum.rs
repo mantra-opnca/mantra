@@ -15,15 +15,17 @@
 //! identity chart of a `real` fixed effect) is taken in the unit its own entry gives it,
 //! `s_i^2 = 1 / |a_ii|`, as every other rule about it is relative to its own entry.
 //!
-//! Whether the metric needs a ridge is decided by [`MetricTensor::new`], the factorization the
+//! Whether the metric factors is decided by [`MetricTensor::new`], the factorization the
 //! covariance is read from (`mantra_model::cholesky`, relative pivot). That is a test of numerical
 //! positive definiteness, never a rank decision (a matrix whose smallest eigenvalue is rounding
 //! still factors). The rank decision is the spectrum's: an eigenvalue within
 //! [`NULL_EIGENVALUE_RELATIVE_TOLERANCE`] of the largest is numerically zero, one below minus that
-//! is negative. A metric that factors with a numerically zero eigenvalue is numerically
-//! rank-deficient (its covariance along that direction is rounding); one that does not factor is
-//! named by its inertia, indefinite before rank-deficient. Only a metric that factors with full
-//! numerical rank gives a qualified covariance.
+//! is negative. A metric takes no ridge only where it factors with full numerical rank, the one
+//! qualified outcome. Any other takes the declared schedule and is named by its inertia,
+//! indefinite before indeterminate before rank-deficient, whether or not it factors as it is: a
+//! null's eigenvalue is rounding, and whether rounding left it just above zero (the metric factors,
+//! and its covariance there would be rounding's) or just below is no property of the data. Under
+//! one rounding a platform read S1's null as factoring, under another as not (issue #297).
 //!
 //! The tolerance is the one the repository already states for a null direction of an information
 //! operator (`mantra-geometry`'s default `rank_relative_tolerance`, `mantra-identifiability`'s
@@ -76,26 +78,21 @@ pub enum MetricOutcome {
     /// The metric factors as it is and has full numerical rank: the covariance is its inverse,
     /// with no ridge.
     PositiveDefinite,
-    /// The metric factors as it is but an eigenvalue is numerically zero (or negative) at the
-    /// rank tolerance: the covariance is its inverse, with no ridge, and along that direction it
-    /// is set by rounding, not by the data.
-    NumericallyRankDeficient,
-    /// It does not factor and has a numerically zero eigenvalue and no negative one: a direction
-    /// the metric carries no information on. The covariance along it is set by the ridge.
+    /// It has a numerically zero eigenvalue and no negative one: a direction the metric carries
+    /// no information on. The covariance along it is set by the ridge, whether or not the metric
+    /// factors as it is: a null's own eigenvalue is rounding, and whether rounding left it just
+    /// above zero (the metric factors, and the covariance along it would be rounding's) or just
+    /// below (it does not) is no property of the data (issue #297).
     RegularizedRankDeficient,
-    /// It does not factor and has an eigenvalue below minus the rank tolerance: along that
-    /// direction the metric is negative. The covariance along it is set by the ridge.
+    /// It has an eigenvalue below minus the rank tolerance: along that direction the metric is
+    /// negative. The covariance along it is set by the ridge.
     RegularizedIndefinite,
     /// It does not factor although every eigenvalue is above the rank tolerance: the
     /// factorization's own pivot test failed on a positive but ill-conditioned matrix.
     RegularizedIllConditioned,
-    /// It factors as it is, but along a direction its reference resolves the metric is no closer
-    /// to the reference than the reference is to zero (issue #297): its covariance along that
-    /// direction is not the data's.
-    Indeterminate,
-    /// It does not factor, has no negative eigenvalue its reference confirms, and along a
-    /// direction its reference resolves it is no closer to the reference than the reference is to
-    /// zero. The covariance along it is set by the ridge.
+    /// It has no negative eigenvalue its reference confirms, and along a direction its reference
+    /// resolves it is no closer to the reference than the reference is to zero (issue #297). The
+    /// covariance along it is set by the ridge, whether or not the metric factors as it is.
     RegularizedIndeterminate,
 }
 
@@ -108,20 +105,15 @@ impl MetricOutcome {
 
     /// The covariance was read from the metric with no ridge.
     pub fn unregularized(self) -> bool {
-        matches!(
-            self,
-            Self::PositiveDefinite | Self::NumericallyRankDeficient | Self::Indeterminate
-        )
+        self == Self::PositiveDefinite
     }
 
     fn code(self) -> &'static str {
         match self {
             Self::PositiveDefinite => "metric_positive_definite",
-            Self::NumericallyRankDeficient => "metric_numerically_rank_deficient",
             Self::RegularizedRankDeficient => "metric_regularized_rank_deficient",
             Self::RegularizedIndefinite => "metric_regularized_indefinite",
             Self::RegularizedIllConditioned => "metric_regularized_ill_conditioned",
-            Self::Indeterminate => "metric_indeterminate",
             Self::RegularizedIndeterminate => "metric_regularized_indeterminate",
         }
     }
@@ -233,7 +225,8 @@ pub struct MetricSpectrum {
     /// `lambda_max / lambda_min` of `D A D`; absent where `lambda_min` is not above the rank
     /// tolerance.
     pub condition_number: Option<f64>,
-    /// The metric factored with no ridge.
+    /// The metric factored with no ridge. One with a direction it does not resolve (numerically
+    /// zero or indeterminate) still takes the ridge (issue #297).
     pub factors_unregularized: bool,
     /// Factorizations attempted, the unregularized one included.
     pub attempts: usize,
@@ -292,48 +285,6 @@ impl MetricSpectrum {
             format!("{:e}", self.effective_relative_ridge),
         );
         context.insert("weakest_direction".into(), self.loadings(weakest));
-        if self.outcome == MetricOutcome::NumericallyRankDeficient {
-            return Some(Diagnostic {
-                code: self.outcome.code().into(),
-                status: Status::Warning,
-                message: format!(
-                    "the {} at the fitted point factors with no ridge but is numerically \
-                     rank-deficient: {} eigenvalue(s) within the rank tolerance {:.3e} of zero or \
-                     below it (numerical rank {} of {}), the smallest {:.6e} along {} (chart \
-                     units). Its covariance along that direction is set by rounding, not by the \
-                     data, and the report is not qualified",
-                    self.operator,
-                    self.numerically_zero + self.negative,
-                    self.rank_tolerance,
-                    self.numerical_rank,
-                    self.directions.len(),
-                    weakest.eigenvalue,
-                    self.loadings(weakest)
-                ),
-                context,
-            });
-        }
-        if self.outcome == MetricOutcome::Indeterminate {
-            let direction = self.indeterminate_direction();
-            return Some(Diagnostic {
-                code: self.outcome.code().into(),
-                status: Status::Warning,
-                message: format!(
-                    "the {} at the fitted point factors with no ridge, but along {} (chart units) \
-                     it is {:.6e} where its reference (modes solved to {:e}, at the stationary \
-                     point) is {:.6e}: no closer to it than it is to zero. Its covariance along \
-                     that direction is not resolved by the metric, and the report is not qualified",
-                    self.operator,
-                    self.loadings(direction),
-                    direction.eigenvalue,
-                    self.accuracy
-                        .as_ref()
-                        .map_or(0.0, |accuracy| accuracy.reference_eta_tolerance),
-                    direction.reference_eigenvalue.unwrap_or(0.0)
-                ),
-                context,
-            });
-        }
         let reason = match self.outcome {
             MetricOutcome::RegularizedIndeterminate => {
                 let direction = self.indeterminate_direction();
@@ -364,17 +315,13 @@ impl MetricSpectrum {
                  {:.3e}; the smallest is {:.6e}",
                 self.rank_tolerance, weakest.eigenvalue
             ),
-            MetricOutcome::PositiveDefinite
-            | MetricOutcome::NumericallyRankDeficient
-            | MetricOutcome::Indeterminate => {
-                unreachable!()
-            }
+            MetricOutcome::PositiveDefinite => unreachable!(),
         };
         Some(Diagnostic {
             code: self.outcome.code().into(),
             status: Status::Warning,
             message: format!(
-                "the {} at the fitted point does not factor: {reason}, along {} (chart units). \
+                "the {} at the fitted point takes a ridge: {reason}, along {} (chart units). \
                  Its covariance is that of the metric with a relative ridge of {:e}, which sets \
                  the variance along that direction, and the report is not qualified",
                 self.operator,
@@ -672,17 +619,19 @@ pub(crate) fn regularize(
         add_relative_ridge(&mut candidate, ridge, &floors);
         match MetricTensor::new(candidate) {
             Ok(metric) => {
-                spectrum.factors_unregularized = attempt == 0;
+                if attempt == 0 {
+                    spectrum.factors_unregularized = true;
+                    // A direction the metric does not resolve takes the ridge even where the
+                    // metric factors: its covariance there would be rounding's (issue #297).
+                    if spectrum.numerical_rank < spectrum.directions.len() {
+                        ridge = initial;
+                        continue;
+                    }
+                }
                 spectrum.attempts = attempt + 1;
                 spectrum.effective_relative_ridge = ridge;
                 spectrum.outcome = if attempt == 0 {
-                    if spectrum.numerical_rank == spectrum.directions.len() {
-                        MetricOutcome::PositiveDefinite
-                    } else if spectrum.indeterminate > 0 {
-                        MetricOutcome::Indeterminate
-                    } else {
-                        MetricOutcome::NumericallyRankDeficient
-                    }
+                    MetricOutcome::PositiveDefinite
                 } else if spectrum.negative > 0 {
                     MetricOutcome::RegularizedIndefinite
                 } else if spectrum.indeterminate > 0 {
@@ -785,22 +734,25 @@ mod tests {
         );
     }
 
-    /// A metric whose smallest eigenvalue is rounding still factors, and is named numerically
-    /// rank-deficient rather than positive definite: the factorization is not a rank decision.
+    /// A metric whose smallest eigenvalue is rounding still factors, but is rank-deficient, not
+    /// positive definite: the factorization is not a rank decision. Its null takes the ridge as one
+    /// that does not factor does (issue #297), so its covariance there is the ridge's, never
+    /// rounding's.
     #[test]
-    fn a_metric_that_factors_with_a_rounding_eigenvalue_is_numerically_rank_deficient() {
+    fn a_metric_that_factors_with_a_rounding_eigenvalue_takes_the_ridge() {
         let result = run(vec![vec![1.0, 1.0], vec![1.0, 1.0 + 1e-13]]);
-        assert_eq!(result.ridge, 0.0);
         assert!(result.spectrum.factors_unregularized);
+        assert_eq!(result.ridge, 1e-6);
+        assert_eq!(result.spectrum.attempts, 2);
         assert_eq!(
             result.spectrum.outcome,
-            MetricOutcome::NumericallyRankDeficient
+            MetricOutcome::RegularizedRankDeficient
         );
-        assert!(result.spectrum.outcome.unregularized());
+        assert!(!result.spectrum.outcome.unregularized());
         assert!(!result.spectrum.outcome.qualifies());
         assert_eq!(
             result.spectrum.diagnostic().unwrap().code,
-            "metric_numerically_rank_deficient"
+            "metric_regularized_rank_deficient"
         );
     }
 
@@ -898,9 +850,10 @@ mod tests {
         assert_eq!(alone.spectrum.outcome, MetricOutcome::PositiveDefinite);
 
         let above = run_against(vec![vec![1.0, 0.0], vec![0.0, 6e-10]], null.clone());
+        assert!(above.spectrum.factors_unregularized);
         assert_eq!(
             above.spectrum.outcome,
-            MetricOutcome::NumericallyRankDeficient
+            MetricOutcome::RegularizedRankDeficient
         );
         assert!(!above.spectrum.outcome.qualifies());
         assert_eq!(
@@ -936,13 +889,16 @@ mod tests {
             vec![vec![1.0, 0.0], vec![0.0, 2.5e-3]],
             vec![vec![1.0, 0.0], vec![0.0, 1e-3]],
         );
-        assert_eq!(factors.spectrum.outcome, MetricOutcome::Indeterminate);
-        assert!(factors.spectrum.outcome.unregularized());
+        assert!(factors.spectrum.factors_unregularized);
+        assert_eq!(
+            factors.spectrum.outcome,
+            MetricOutcome::RegularizedIndeterminate
+        );
         assert!(!factors.spectrum.outcome.qualifies());
         assert_eq!(factors.spectrum.indeterminate, 1);
         assert_eq!(
             factors.spectrum.diagnostic().unwrap().code,
-            "metric_indeterminate"
+            "metric_regularized_indeterminate"
         );
 
         let wrong_sign = run_against(

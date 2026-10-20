@@ -760,7 +760,7 @@ mod tests {
     #[test]
     fn a_covariance_read_from_a_regularized_metric_unqualifies_the_report() {
         for outcome in [
-            MetricOutcome::NumericallyRankDeficient,
+            MetricOutcome::RegularizedIndeterminate,
             MetricOutcome::RegularizedRankDeficient,
             MetricOutcome::RegularizedIndefinite,
             MetricOutcome::RegularizedIllConditioned,

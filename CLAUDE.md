@@ -152,8 +152,10 @@ A covariance is never quietly the ridge's (issue #106): every uncertainty provid
 first with no ridge and reports it before any ridge (`metric_spectrum`, `mantra-fit`'s
 `metric_spectrum.rs`: eigenvalues in chart units, inertia at the null cutoff `1e-10` of the largest
 eigenvalue, the repository's existing null convention, the ridge taken and an outcome). Only a metric
-that factors with full numerical rank gives a qualified report; a regularized or numerically
-rank-deficient one still gives its covariance, named by a `metric_*` diagnostic, unqualified. An
+that factors with full numerical rank gives a qualified report and takes no ridge; any other takes the
+ridge schedule, whether or not it factors as it is (issue #297: a null's eigenvalue is rounding, so its
+covariance is the ridge's, never rounding's), and still gives its covariance, named by a `metric_*`
+diagnostic, unqualified. An
 observed Hessian's directions are classified by a reference, never by its own eigenvalues (issue #297):
 the same operator with modes solved `1e-5` of `eta_tolerance` tighter, at the stationary point Newton
 steps over its informed directions reach, each only where its predicted decrease is within the

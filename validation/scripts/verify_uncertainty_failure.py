@@ -60,9 +60,8 @@ def main():
     if "S1" in scenarios:
         s1 = scenarios["S1"]
         claim("S1: the fit converged", s1["fit"]["converged"])
-        claim("S1: every method's metric is rank-deficient (regularized where it does not factor)",
-              all(outcome("S1", m) in ("regularized_rank_deficient", "numerically_rank_deficient")
-                  for m in GEOMETRY + SIR))
+        claim("S1: every method's metric is rank-deficient and regularized, whether or not it factors as it is (issue #297)",
+              all(outcome("S1", m) == "regularized_rank_deficient" for m in GEOMETRY + SIR))
         observed_null = s1["methods"]["geometry_full_observed_laplace_hessian"]["metric_spectrum"]
         claim("S1: the observed Hessian's null is decided by its reference, which resolves it below the rank tolerance (issue #297)",
               observed_null["directions"][0]["sign"] == "numerically_zero"
@@ -93,8 +92,9 @@ def main():
         claim("S2: SIR candidates are refused for a natural-space covariance that is not positive definite",
               all(any("not numerically positive definite" in reason for reason in s2["methods"][m]["sir"]["candidate_failure_reasons"])
                   for m in SIR))
-        claim("S2: the expected information factors but is numerically rank-deficient",
-              outcome("S2", "geometry_expected_block_product_information") == "numerically_rank_deficient")
+        claim("S2: the expected information factors but is rank-deficient, and takes the ridge",
+              outcome("S2", "geometry_expected_block_product_information") == "regularized_rank_deficient"
+              and s2["methods"]["geometry_expected_block_product_information"]["metric_spectrum"]["factors_unregularized"])
         weakest = s2["methods"]["geometry_expected_block_product_information"]["metric_spectrum"]
         claim("S2: the expected information's null direction is the Ka variance",
               max(zip((abs(v) for v in weakest["directions"][0]["vector"]), weakest["parameters"]))[1]
