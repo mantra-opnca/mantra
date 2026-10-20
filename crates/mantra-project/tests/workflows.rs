@@ -870,16 +870,16 @@ fn the_lineage_gives_each_attempt_its_standing_in_every_decision() {
     )
     .unwrap();
     store.record_decision(&indeterminate).unwrap();
-    assert_eq!(
-        standings(STORE_IMPORT_ATTEMPT),
-        vec![
-            (decision.clone(), "selected".to_string()),
-            (
-                indeterminate.decision_id.clone(),
-                "indeterminate".to_string()
-            ),
-        ]
-    );
+    // Listed in the store's order, by decision id.
+    let mut expected = vec![
+        (decision.clone(), "selected".to_string()),
+        (
+            indeterminate.decision_id.clone(),
+            "indeterminate".to_string(),
+        ),
+    ];
+    expected.sort();
+    assert_eq!(standings(STORE_IMPORT_ATTEMPT), expected);
     // The warm start was initialized from the golden attempt; with that attempt's revision
     // gone from the store, the edge is still listed and the walk goes on without the node.
     let warm = store.resolve("two-compartment-warm").unwrap();
