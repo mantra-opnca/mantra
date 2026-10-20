@@ -911,6 +911,11 @@ Five of the six meet it, in 30 to 65 iterations, and they are at one point: betw
 1.41e-4 nats above RTR's objective, on an Omega as far collapsed as RTR's (smallest correlation
 eigenvalues from 7e-6 to 7e-8; RTR's is 3e-6). The gradient with respect
 to `eta` is between 1e-2 and 1.3 at that point, a hundred to ten thousand times the tolerance.
+(That is this run's measurement, on a gradient along a collapsing pivot, which moves with the
+last bits of the arithmetic: at issue #296's record-derivative change the centered secant arm's
+fell to 7e-3 at the same point, so the heavy test
+`the_step_meets_its_gradient_tolerance_at_an_optimum_on_the_boundary_of_the_cone` states the
+property it is for, at least ten times the tolerance.)
 The marginal gradient norm is 0.17 there as it is where every other converged simultaneous arm
 stops on this fixture: that is the Laplace-at-current-η merit's own stationary point, which is a
 different estimator from the marginal optimum (§1), and on this fixture it lies 1.4e-4 nats
