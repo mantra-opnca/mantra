@@ -15,16 +15,16 @@
       ],
       "parameters": {
         "CL": 4.026706850352114,
-        "Ka": 1.0511880763726817,
-        "SIGMA_ADD": 0.025758716157939145,
+        "Ka": 1.0511880763726824,
+        "SIGMA_ADD": 0.02575871615793912,
         "SIGMA_PROP": 0.05158008078160559,
         "V": 17.930955357967118,
-        "omega(ETA_CL,ETA_CL)": 0.013255841488792712,
-        "omega(ETA_CL,ETA_KA)": 0.002234220128481309,
-        "omega(ETA_CL,ETA_V)": 0.007737829714892004,
-        "omega(ETA_KA,ETA_KA)": 0.07751544060533144,
-        "omega(ETA_V,ETA_KA)": -0.010378252532958104,
-        "omega(ETA_V,ETA_V)": 0.02053303676471211
+        "omega(ETA_CL,ETA_CL)": 0.013255841488792545,
+        "omega(ETA_CL,ETA_KA)": 0.0022342201284811045,
+        "omega(ETA_CL,ETA_V)": 0.007737829714892003,
+        "omega(ETA_KA,ETA_KA)": 0.07751544060533061,
+        "omega(ETA_V,ETA_KA)": -0.010378252532958453,
+        "omega(ETA_V,ETA_V)": 0.020533036764712298
       },
       "source_status": {
         "accepted_unconverged": false,
@@ -40,16 +40,16 @@
   "model": {
     "digest": {
       "algorithm": "sha256",
-      "hex": "706b91363329a6de4f0b9ccb079df9c13c94f1b6039e2d77e123e48051711f07",
-      "size_bytes": 4652
+      "hex": "c12742547302f8c99d8a7397fce9b3b09577e91a7e3a72615c25d41ad39f3235",
+      "size_bytes": 4654
     },
     "model_id": "oral-one-compartment",
-    "package_hash": "26391e3f3e090b79bcf6d521050804447f6701ea47f182838a176817ca188aaf",
+    "package_hash": "dce2b36e7168a5177a8d5c7bde54278c54f4de1465235d99e312b4b119d26330",
     "schema_version": "mantra.model-package/v1alpha5",
-    "semantic_hash": "08dfd90d53c00bbbb6bd7ad3c5da0c035a9a20ebe08f3ac5fa70be4ec8e9e3f4"
+    "semantic_hash": "e0f92845740e025aafce3a1ff7fc76aac0a3c5eefd9c1e61d9042cda50198a0e"
   },
   "note": "the selected one-compartment fit's estimates as the two-compartment start",
   "recorded_at": "2026-10-17T12:00:00Z",
-  "revision_id": "rev:62eca0467aa2302d54f084356c7b4a3f1790bc9d1403c6fb4e44bf6416a19895",
+  "revision_id": "rev:5cf2e24f0c220094130c371ef2445377c4012c71ffb27d2b4f1ad97073124ec2",
   "schema_version": "mantra.model-revision/v1alpha1"
 }

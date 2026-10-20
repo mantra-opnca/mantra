@@ -58,8 +58,8 @@
       "kind": "fit_estimates",
       "digest": {
         "algorithm": "sha256",
-        "hex": "d80faa0453b0edc837631330122cd847a9fcf91603e45354cb03a39583b2741e",
-        "size_bytes": 138671
+        "hex": "0072754ed4afac1294023f88d7abed9e2ae298f4c63932c371090fada7a87456",
+        "size_bytes": 143708
       }
     },
     {
@@ -78,8 +78,8 @@
       "kind": "population_evaluation",
       "digest": {
         "algorithm": "sha256",
-        "hex": "846c098169df44642e38ec166ce83388f7c6b7aa4c4c29a8124d4770be2fd5da",
-        "size_bytes": 21716
+        "hex": "65d73aa7de52c7ff0412635489ad84bc5d7acdc6af5ec0cbfdc11459a3bcaf56",
+        "size_bytes": 21709
       }
     },
     {
@@ -88,8 +88,8 @@
       "kind": "population_diagnostics",
       "digest": {
         "algorithm": "sha256",
-        "hex": "afa1ad84a1981265bcd582e9c41e423c3f72a3b513129db80481302cc9822b33",
-        "size_bytes": 48292
+        "hex": "4b36dfd046fe9f506a0493747fee50102fcc4fe396fa6c1fb10819756bf7d444",
+        "size_bytes": 48264
       }
     },
     {
@@ -108,8 +108,8 @@
       "kind": "parameter_uncertainty_report",
       "digest": {
         "algorithm": "sha256",
-        "hex": "baa198ecd14e34438cef522b028e503f6ef1b869e1ce6a2038d9f779ae939bed",
-        "size_bytes": 53288
+        "hex": "8ba7af0babb0ade0e45fbca5ae5bb3946fdc8b63b9dee3f1eb95c18558f7d941",
+        "size_bytes": 58041
       }
     }
   ],
