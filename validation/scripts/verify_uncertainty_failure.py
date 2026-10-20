@@ -123,9 +123,11 @@ def main():
                   all(run["KA"] != run["KE"] or run["KA"] < 1e-3 for run in runs))
             claim("S3: the saddle is more than 200 objective units above the best fit from the symmetric start",
                   s3["fit"]["objective"] - best > 200)
-            mirrored = [run for run in runs if run["KA"] < run["KE"]]
-            claim("S3: some optimizer reaches the exact flip-flop twin (KA < KE) at the same objective",
-                  any(abs(run["objective"] - best) < 1e-6 for run in mirrored))
+            # Which twin a start on the symmetry plane breaks toward is decided by rounding (issue
+            # #296): the claim is that every optimizer at the minimum is on a twin, not which one.
+            at_minimum = [run for run in runs if abs(run["objective"] - best) < 1e-6]
+            claim("S3: every optimizer that reaches the minimum from the symmetric start is on a flip-flop twin (KA != KE), more than one does",
+                  len(at_minimum) > 1 and all(run["KA"] != run["KE"] for run in at_minimum))
 
     if "S4" in scenarios:
         s4 = scenarios["S4"]
