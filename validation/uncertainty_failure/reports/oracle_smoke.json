@@ -1,7 +1,7 @@
 {
   "schema": "mantra.validation.uncertainty-failure-oracle/v1",
   "mode": "smoke",
-  "study_head": "4f3bc5ca9cfa2cbef9626d520d5903ecdf37c56e",
+  "study_head": "7dc987277a8b73ff3cbc7e8a5960cd9803d0d462",
   "checks": [
     {
       "check": "S0: objective along the weakest direction has the reported curvature (2 dObj / s^2 at s = +-0.01 vs lambda)",
@@ -23,19 +23,21 @@
     },
     {
       "check": "S0 geometry_expected_block_product_information: eigenvalues agree with numpy.linalg.eigh",
-      "value": 2.5910832178113895e-16,
+      "value": 2.591083217811389e-16,
       "bound": 1e-09,
       "pass": true
     },
     {
-      "check": "S0 geometry_expected_block_product_information: inertia at the declared tolerance (positive, negative, zero)",
+      "check": "S0 geometry_expected_block_product_information: inertia by the declared tolerance (positive, negative, zero, indeterminate)",
       "value": [
         8,
+        0,
         0,
         0
       ],
       "bound": [
         8,
+        0,
         0,
         0
       ],
@@ -66,14 +68,16 @@
       "pass": true
     },
     {
-      "check": "S0 geometry_full_observed_laplace_hessian: inertia at the declared tolerance (positive, negative, zero)",
+      "check": "S0 geometry_full_observed_laplace_hessian: inertia by its reference (positive, negative, zero, indeterminate)",
       "value": [
         8,
+        0,
         0,
         0
       ],
       "bound": [
         8,
+        0,
         0,
         0
       ],
@@ -93,19 +97,21 @@
     },
     {
       "check": "S0 sir_expected_product_geometry: eigenvalues agree with numpy.linalg.eigh",
-      "value": 2.5910832178113895e-16,
+      "value": 2.591083217811389e-16,
       "bound": 1e-09,
       "pass": true
     },
     {
-      "check": "S0 sir_expected_product_geometry: inertia at the declared tolerance (positive, negative, zero)",
+      "check": "S0 sir_expected_product_geometry: inertia by the declared tolerance (positive, negative, zero, indeterminate)",
       "value": [
         8,
+        0,
         0,
         0
       ],
       "bound": [
         8,
+        0,
         0,
         0
       ],
@@ -125,19 +131,21 @@
     },
     {
       "check": "S0 sir_fitted_block_covariance: eigenvalues agree with numpy.linalg.eigh",
-      "value": 4.2099716027622944e-17,
+      "value": 1.6839886411049175e-16,
       "bound": 1e-09,
       "pass": true
     },
     {
-      "check": "S0 sir_fitted_block_covariance: inertia at the declared tolerance (positive, negative, zero)",
+      "check": "S0 sir_fitted_block_covariance: inertia by its reference (positive, negative, zero, indeterminate)",
       "value": [
         8,
+        0,
         0,
         0
       ],
       "bound": [
         8,
+        0,
         0,
         0
       ],
@@ -162,14 +170,16 @@
       "pass": true
     },
     {
-      "check": "S0 sir_full_observed_geometry: inertia at the declared tolerance (positive, negative, zero)",
+      "check": "S0 sir_full_observed_geometry: inertia by its reference (positive, negative, zero, indeterminate)",
       "value": [
         8,
+        0,
         0,
         0
       ],
       "bound": [
         8,
+        0,
         0,
         0
       ],
@@ -195,21 +205,23 @@
     },
     {
       "check": "S1 geometry_expected_block_product_information: eigenvalues agree with numpy.linalg.eigh",
-      "value": 7.547252930426296e-16,
+      "value": 2.830219848909863e-16,
       "bound": 1e-09,
       "pass": true
     },
     {
-      "check": "S1 geometry_expected_block_product_information: inertia at the declared tolerance (positive, negative, zero)",
+      "check": "S1 geometry_expected_block_product_information: inertia by the declared tolerance (positive, negative, zero, indeterminate)",
       "value": [
         8,
         0,
-        1
+        1,
+        0
       ],
       "bound": [
         8,
         0,
-        1
+        1,
+        0
       ],
       "pass": true
     },
@@ -262,16 +274,18 @@
       "pass": true
     },
     {
-      "check": "S1 geometry_full_observed_laplace_hessian: inertia at the declared tolerance (positive, negative, zero)",
+      "check": "S1 geometry_full_observed_laplace_hessian: inertia by its reference (positive, negative, zero, indeterminate)",
       "value": [
         8,
         0,
-        1
+        1,
+        0
       ],
       "bound": [
         8,
         0,
-        1
+        1,
+        0
       ],
       "pass": true
     },
@@ -300,6 +314,12 @@
       "pass": true
     },
     {
+      "check": "S1 geometry_full_observed_laplace_hessian: the reference annihilates the analytic direction at the rank tolerance (|R u| / |R|)",
+      "value": 8.166424115037945e-12,
+      "bound": 1e-10,
+      "pass": true
+    },
+    {
       "check": "S1 geometry_full_observed_laplace_hessian: variance along the null direction scales as 1/ridge (log-log slope)",
       "value": -1.000881204564866,
       "bound": -1.0,
@@ -319,21 +339,23 @@
     },
     {
       "check": "S1 sir_expected_product_geometry: eigenvalues agree with numpy.linalg.eigh",
-      "value": 7.547252930426296e-16,
+      "value": 2.830219848909863e-16,
       "bound": 1e-09,
       "pass": true
     },
     {
-      "check": "S1 sir_expected_product_geometry: inertia at the declared tolerance (positive, negative, zero)",
+      "check": "S1 sir_expected_product_geometry: inertia by the declared tolerance (positive, negative, zero, indeterminate)",
       "value": [
         8,
         0,
-        1
+        1,
+        0
       ],
       "bound": [
         8,
         0,
-        1
+        1,
+        0
       ],
       "pass": true
     },
@@ -363,21 +385,23 @@
     },
     {
       "check": "S1 sir_fitted_block_covariance: eigenvalues agree with numpy.linalg.eigh",
-      "value": 5.036908131338284e-16,
+      "value": 8.394846885563809e-16,
       "bound": 1e-09,
       "pass": true
     },
     {
-      "check": "S1 sir_fitted_block_covariance: inertia at the declared tolerance (positive, negative, zero)",
+      "check": "S1 sir_fitted_block_covariance: inertia by its reference (positive, negative, zero, indeterminate)",
       "value": [
         8,
         0,
-        1
+        1,
+        0
       ],
       "bound": [
         8,
         0,
-        1
+        1,
+        0
       ],
       "pass": true
     },
@@ -400,6 +424,12 @@
       "pass": true
     },
     {
+      "check": "S1 sir_fitted_block_covariance: the reference annihilates the analytic direction at the rank tolerance (|R u| / |R|)",
+      "value": 8.167838105971244e-12,
+      "bound": 1e-10,
+      "pass": true
+    },
+    {
       "check": "S1 sir_full_observed_geometry: category follows from spectrum and qualification",
       "value": "regularized",
       "bound": "regularized",
@@ -412,16 +442,18 @@
       "pass": true
     },
     {
-      "check": "S1 sir_full_observed_geometry: inertia at the declared tolerance (positive, negative, zero)",
+      "check": "S1 sir_full_observed_geometry: inertia by its reference (positive, negative, zero, indeterminate)",
       "value": [
         8,
         0,
-        1
+        1,
+        0
       ],
       "bound": [
         8,
         0,
-        1
+        1,
+        0
       ],
       "pass": true
     },
@@ -444,6 +476,12 @@
       "pass": true
     },
     {
+      "check": "S1 sir_full_observed_geometry: the reference annihilates the analytic direction at the rank tolerance (|R u| / |R|)",
+      "value": 8.166424115037945e-12,
+      "bound": 1e-10,
+      "pass": true
+    },
+    {
       "check": "S3: objective along the weakest direction has the reported curvature (2 dObj / s^2 at s = +-0.01 vs lambda)",
       "value": 3.368775556755743e-05,
       "bound": 0.02,
@@ -463,21 +501,23 @@
     },
     {
       "check": "S3 geometry_expected_block_product_information: eigenvalues agree with numpy.linalg.eigh",
-      "value": 3.578664537071867e-17,
+      "value": 4.447419883306221e-17,
       "bound": 1e-09,
       "pass": true
     },
     {
-      "check": "S3 geometry_expected_block_product_information: inertia at the declared tolerance (positive, negative, zero)",
+      "check": "S3 geometry_expected_block_product_information: inertia by the declared tolerance (positive, negative, zero, indeterminate)",
       "value": [
         5,
         0,
-        1
+        1,
+        0
       ],
       "bound": [
         5,
         0,
-        1
+        1,
+        0
       ],
       "pass": true
     },
@@ -525,20 +565,22 @@
     },
     {
       "check": "S3 geometry_full_observed_laplace_hessian: eigenvalues agree with numpy.linalg.eigh",
-      "value": 3.371879308397045e-16,
+      "value": 2.5289094812977846e-16,
       "bound": 1e-09,
       "pass": true
     },
     {
-      "check": "S3 geometry_full_observed_laplace_hessian: inertia at the declared tolerance (positive, negative, zero)",
+      "check": "S3 geometry_full_observed_laplace_hessian: inertia by its reference (positive, negative, zero, indeterminate)",
       "value": [
         5,
         1,
+        0,
         0
       ],
       "bound": [
         5,
         1,
+        0,
         0
       ],
       "pass": true
@@ -581,21 +623,23 @@
     },
     {
       "check": "S3 sir_expected_product_geometry: eigenvalues agree with numpy.linalg.eigh",
-      "value": 3.578664537071867e-17,
+      "value": 4.447419883306221e-17,
       "bound": 1e-09,
       "pass": true
     },
     {
-      "check": "S3 sir_expected_product_geometry: inertia at the declared tolerance (positive, negative, zero)",
+      "check": "S3 sir_expected_product_geometry: inertia by the declared tolerance (positive, negative, zero, indeterminate)",
       "value": [
         5,
         0,
-        1
+        1,
+        0
       ],
       "bound": [
         5,
         0,
-        1
+        1,
+        0
       ],
       "pass": true
     },
@@ -625,20 +669,22 @@
     },
     {
       "check": "S3 sir_fitted_block_covariance: eigenvalues agree with numpy.linalg.eigh",
-      "value": 3.250491958114035e-16,
+      "value": 2.967840483495424e-16,
       "bound": 1e-09,
       "pass": true
     },
     {
-      "check": "S3 sir_fitted_block_covariance: inertia at the declared tolerance (positive, negative, zero)",
+      "check": "S3 sir_fitted_block_covariance: inertia by its reference (positive, negative, zero, indeterminate)",
       "value": [
         5,
         1,
+        0,
         0
       ],
       "bound": [
         5,
         1,
+        0,
         0
       ],
       "pass": true
@@ -675,20 +721,22 @@
     },
     {
       "check": "S3 sir_full_observed_geometry: eigenvalues agree with numpy.linalg.eigh",
-      "value": 3.371879308397045e-16,
+      "value": 2.5289094812977846e-16,
       "bound": 1e-09,
       "pass": true
     },
     {
-      "check": "S3 sir_full_observed_geometry: inertia at the declared tolerance (positive, negative, zero)",
+      "check": "S3 sir_full_observed_geometry: inertia by its reference (positive, negative, zero, indeterminate)",
       "value": [
         5,
         1,
+        0,
         0
       ],
       "bound": [
         5,
         1,
+        0,
         0
       ],
       "pass": true
@@ -1336,6 +1384,6 @@
       ]
     }
   },
-  "passed": 99,
+  "passed": 102,
   "failed": 0
 }

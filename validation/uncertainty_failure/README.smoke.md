@@ -31,17 +31,17 @@
 <!-- outcomes:end -->
 
 <!-- spectra:start -->
-| Scenario | Metric | Smallest eigenvalue | Largest | Rank tolerance | + / − / 0 | Condition | Factors unregularized | Weakest direction (chart units) |
-|---|---|---:|---:|---:|---:|---:|---|---|
-| S0 | full observed Laplace Hessian | 45.73 | 5402 | 5.40e-07 | 8 / 0 / 0 | 118 | yes | +0.990 `omega_log_cholesky_1_0`, +0.139 `omega_log_cholesky_0_0` |
-| S0 | expected block-product information | 45.83 | 8.424e+04 | 8.42e-06 | 8 / 0 / 0 | 1.84e+03 | yes | +0.990 `omega_log_cholesky_1_0`, +0.141 `omega_log_cholesky_0_0` |
-| S0 | block-decoupled full observed Laplace Hessian (dense fixed-effect block, diagonal elsewhere) | 46.74 | 5401 | 5.40e-07 | 8 / 0 / 0 | 116 | yes | +1.000 `omega_log_cholesky_1_0` |
-| S1 | full observed Laplace Hessian | -5.190e-08 | 5418 | 5.42e-07 | 8 / 0 / 1 | — | no | +0.896 `logit_F`, +0.313 `log_V`, +0.313 `log_CL` |
-| S1 | expected block-product information | -8.791e-13 | 7.712e+04 | 7.71e-06 | 8 / 0 / 1 | — | no | +0.896 `logit_F`, +0.313 `log_CL`, +0.313 `log_V` |
-| S1 | block-decoupled full observed Laplace Hessian (dense fixed-effect block, diagonal elsewhere) | -5.190e-08 | 5417 | 5.42e-07 | 8 / 0 / 1 | — | no | +0.896 `logit_F`, +0.313 `log_V`, +0.313 `log_CL` |
-| S3 | full observed Laplace Hessian | -270.2 | 4046 | 4.05e-07 | 5 / 1 / 0 | — | no | +0.707 `log_KA`, -0.707 `log_KE` |
-| S3 | expected block-product information | 4.185e-13 | 1.643e+04 | 1.64e-06 | 5 / 0 / 1 | — | no | +0.707 `log_KA`, -0.707 `log_KE` |
-| S3 | block-decoupled full observed Laplace Hessian (dense fixed-effect block, diagonal elsewhere) | -270.2 | 4022 | 4.02e-07 | 5 / 1 / 0 | — | no | +0.707 `log_KA`, -0.707 `log_KE` |
+| Scenario | Metric | Smallest eigenvalue | Its reference | Largest | Rank tolerance | + / − / 0 | Condition | Factors unregularized | Weakest direction (chart units) |
+|---|---|---:|---:|---:|---:|---:|---:|---|---|
+| S0 | full observed Laplace Hessian | 45.73 | 45.73 | 5402 | 5.40e-07 | 8 / 0 / 0 | 118 | yes | +0.990 `omega_log_cholesky_1_0`, +0.139 `omega_log_cholesky_0_0` |
+| S0 | expected block-product information | 45.83 | — | 8.424e+04 | 8.42e-06 | 8 / 0 / 0 | 1.84e+03 | yes | +0.990 `omega_log_cholesky_1_0`, +0.141 `omega_log_cholesky_0_0` |
+| S0 | block-decoupled full observed Laplace Hessian (dense fixed-effect block, diagonal elsewhere) | 46.74 | 46.74 | 5401 | 5.40e-07 | 8 / 0 / 0 | 116 | yes | +1.000 `omega_log_cholesky_1_0` |
+| S1 | full observed Laplace Hessian | -5.190e-08 | 3.475e-13 | 5418 | 5.42e-07 | 8 / 0 / 1 | — | no | +0.896 `logit_F`, +0.313 `log_V`, +0.313 `log_CL` |
+| S1 | expected block-product information | -8.791e-13 | — | 7.712e+04 | 7.71e-06 | 8 / 0 / 1 | — | no | +0.896 `logit_F`, +0.313 `log_CL`, +0.313 `log_V` |
+| S1 | block-decoupled full observed Laplace Hessian (dense fixed-effect block, diagonal elsewhere) | -5.190e-08 | 3.590e-13 | 5417 | 5.42e-07 | 8 / 0 / 1 | — | no | +0.896 `logit_F`, +0.313 `log_V`, +0.313 `log_CL` |
+| S3 | full observed Laplace Hessian | -270.2 | -270.2 | 4046 | 4.05e-07 | 5 / 1 / 0 | — | no | +0.707 `log_KA`, -0.707 `log_KE` |
+| S3 | expected block-product information | 4.185e-13 | — | 1.643e+04 | 1.64e-06 | 5 / 0 / 1 | — | no | +0.707 `log_KA`, -0.707 `log_KE` |
+| S3 | block-decoupled full observed Laplace Hessian (dense fixed-effect block, diagonal elsewhere) | -270.2 | -270.2 | 4022 | 4.02e-07 | 5 / 1 / 0 | — | no | +0.707 `log_KA`, -0.707 `log_KE` |
 <!-- spectra:end -->
 
 <!-- profiles:start -->
@@ -61,8 +61,9 @@
 | category follows from spectrum and qualification | 15 / 15 |
 | a qualified report has a positive definite metric of full rank | 4 / 4 |
 | eigenvalues agree with numpy.linalg.eigh | 15 / 15 |
-| inertia at the declared tolerance | 15 / 15 |
+| inertia by the declared tolerance | 6 / 6 |
 | the smallest ridge leaves the weakest direction's variance where the unregularized metric puts it | 2 / 2 |
+| inertia by its reference | 9 / 9 |
 | along the straight weakest line the objective grows as step^4 | 1 / 1 |
 | objective is constant along the exact null curve | 1 / 1 |
 | coordinate covariance is the inverse of the metric at its ridge | 4 / 4 |
@@ -71,6 +72,7 @@
 | the unregularized metric annihilates the analytic direction | 7 / 7 |
 | variance along the null direction scales as 1/ridge | 3 / 3 |
 | variances along the identified directions the ridge barely touches do not move with it | 3 / 3 |
+| the reference annihilates the analytic direction at the rank tolerance | 3 / 3 |
 | objective falls on both sides of the fitted point along the negative direction | 1 / 1 |
 | the analytic direction is an eigenvector of the unregularized metric | 3 / 3 |
 | the metric is negative along the analytic direction | 3 / 3 |

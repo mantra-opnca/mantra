@@ -643,7 +643,7 @@ pub(crate) fn regularized_field_and_metric_shaped_for<'a>(
     finite_difference_step: f64,
     regularization: &MetricRegularizationPolicy,
     operator: impl FnOnce(&PopulationMetricField<'a>) -> String,
-    shape: impl FnOnce(&mut Vec<Vec<f64>>),
+    shape: impl Fn(&mut Vec<Vec<f64>>),
 ) -> Result<RegularizedField<PopulationMetricField<'a>>> {
     crate::uncertainty_pipeline::escalate_ridge_shaped(
         regularization,

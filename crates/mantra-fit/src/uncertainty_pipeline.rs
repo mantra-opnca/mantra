@@ -11,7 +11,9 @@ use crate::chart_units::ChartUnit;
 use crate::geometric_uncertainty::{
     affine_draw, connection_corrected_draw, standard_normal_draws, ParameterPoint,
 };
-use crate::metric_spectrum::{regularize, MetricOutcome, MetricSpectrum, RegularizedMatrix};
+use crate::metric_spectrum::{
+    regularize, MetricOutcome, MetricSpectrum, RegularizedMatrix, StationaryReference,
+};
 use crate::uncertainty::{
     covariance_summary, d_ofv_qualification, delta_covariance, empirical_matrix_summary,
     inverse_metric, scale_summary, validate_fit_structure, DofvQualification,
@@ -77,10 +79,37 @@ pub(crate) trait MetricFieldAdapter {
     fn block_kind(&self) -> BlockKind;
     fn parameter_point_at(&self, coordinates: &[f64]) -> Result<ParameterPoint>;
     fn natural_parameter_descriptors(&self) -> Result<Vec<Self::Descriptor>>;
+    /// What the field's metric at `coordinates` (`values`, read in `units`) is measured against
+    /// (issue #297): an observed Hessian's reference; `None` for a metric with no mode search or
+    /// gradient in it.
+    fn stationary_reference(
+        &self,
+        _coordinates: &[f64],
+        _values: &[Vec<f64>],
+        _units: &[ChartUnit],
+    ) -> Result<Option<StationaryReference>> {
+        Ok(None)
+    }
 }
 
 macro_rules! impl_metric_field_adapter {
     ($field:ty, $descriptor:ty) => {
+        $crate::uncertainty_pipeline::impl_metric_field_adapter!(@impl $field, $descriptor, {});
+    };
+    // A field whose metric may be an observed Hessian, measured against its reference (issue #297).
+    ($field:ty, $descriptor:ty, stationary_reference) => {
+        $crate::uncertainty_pipeline::impl_metric_field_adapter!(@impl $field, $descriptor, {
+            fn stationary_reference(
+                &self,
+                coordinates: &[f64],
+                values: &[Vec<f64>],
+                units: &[$crate::chart_units::ChartUnit],
+            ) -> mantra_types::Result<Option<$crate::metric_spectrum::StationaryReference>> {
+                <$field>::stationary_reference(self, coordinates, values, units)
+            }
+        });
+    };
+    (@impl $field:ty, $descriptor:ty, { $($extra:tt)* }) => {
         impl $crate::uncertainty_pipeline::MetricFieldAdapter for $field {
             type Descriptor = $descriptor;
 
@@ -120,6 +149,7 @@ macro_rules! impl_metric_field_adapter {
             fn natural_parameter_descriptors(&self) -> mantra_types::Result<Vec<$descriptor>> {
                 <$field>::natural_parameter_descriptors(self)
             }
+            $($extra)*
         }
     };
 }
@@ -172,14 +202,18 @@ pub(crate) fn escalate_ridge_shaped<F: MetricFieldAdapter>(
     regularization: &MetricRegularizationPolicy,
     operator: impl FnOnce(&F) -> String,
     mut build: impl FnMut(f64) -> Result<F>,
-    shape: impl FnOnce(&mut Matrix),
+    shape: impl Fn(&mut Matrix),
 ) -> Result<RegularizedField<F>> {
     // The Monte Carlo metric's record starts with this report (issue #283).
     crate::metric_blocks::take_monte_carlo_block_record();
     let unregularized = build(0.0)?;
     let coordinates = unregularized.coordinates()?;
     let (mut values, units) = unregularized.unregularized_metric_at(&coordinates)?;
+    let mut reference = unregularized.stationary_reference(&coordinates, &values, &units)?;
     shape(&mut values);
+    if let Some(reference) = &mut reference {
+        shape(&mut reference.values);
+    }
     let RegularizedMatrix {
         metric,
         ridge,
@@ -189,6 +223,7 @@ pub(crate) fn escalate_ridge_shaped<F: MetricFieldAdapter>(
         unregularized.coordinate_names()?,
         values,
         &units,
+        reference.as_ref(),
         regularization.initial_relative_ridge,
         regularization.multiplier,
         regularization.maximum_attempts,

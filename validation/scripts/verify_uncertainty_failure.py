@@ -60,11 +60,14 @@ def main():
     if "S1" in scenarios:
         s1 = scenarios["S1"]
         claim("S1: the fit converged", s1["fit"]["converged"])
-        claim("S1: every method's metric is rank-deficient and regularized",
-              all(outcome("S1", m) == "regularized_rank_deficient" for m in GEOMETRY + SIR))
-        claim("S1: the observed Hessian's null eigenvalue is negative but within the null cutoff",
-              s1["methods"]["geometry_full_observed_laplace_hessian"]["metric_spectrum"]["directions"][0]["eigenvalue"] < 0
-              and s1["methods"]["geometry_full_observed_laplace_hessian"]["metric_spectrum"]["negative"] == 0)
+        claim("S1: every method's metric is rank-deficient (regularized where it does not factor)",
+              all(outcome("S1", m) in ("regularized_rank_deficient", "numerically_rank_deficient")
+                  for m in GEOMETRY + SIR))
+        observed_null = s1["methods"]["geometry_full_observed_laplace_hessian"]["metric_spectrum"]
+        claim("S1: the observed Hessian's null is decided by its reference, which resolves it below the rank tolerance (issue #297)",
+              observed_null["directions"][0]["sign"] == "numerically_zero"
+              and abs(observed_null["directions"][0]["reference_eigenvalue"]) <= observed_null["rank_tolerance"]
+              and observed_null["negative"] == 0)
         claim("S1: SIR's resample passes its dOFV test along the null (only the metric and the fit unqualify it)",
               all("d_ofv_cdf_above_chi_square" not in s1["methods"][m]["unqualified_because"]
                   and "sir_final_resample_not_adequate" not in s1["methods"][m]["unqualified_because"]

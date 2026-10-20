@@ -153,7 +153,14 @@ first with no ridge and reports it before any ridge (`metric_spectrum`, `mantra-
 `metric_spectrum.rs`: eigenvalues in chart units, inertia at the null cutoff `1e-10` of the largest
 eigenvalue, the repository's existing null convention, the ridge taken and an outcome). Only a metric
 that factors with full numerical rank gives a qualified report; a regularized or numerically
-rank-deficient one still gives its covariance, named by a `metric_*` diagnostic, unqualified.
+rank-deficient one still gives its covariance, named by a `metric_*` diagnostic, unqualified. An
+observed Hessian's directions are classified by a reference, never by its own eigenvalues (issue #297):
+the same operator with modes solved `1e-5` of `eta_tolerance` tighter, at the stationary point Newton
+steps over its informed directions reach (`metric_spectrum::stationary_reference`, recorded as
+`accuracy`). The mode tolerance and the fit's leftover gradient (through a null curved in the chart)
+each put S1's exact null near `6e-10` of the largest eigenvalue, of a sign that differed between macOS
+and Windows; a direction the reference resolves while the metric is no closer to it than it is to zero
+is `indeterminate` and unqualifies the report.
 `validation/uncertainty_failure/README.md` is the evidence: F from oral data only (an exact null; SIR's
 dOFV test passes along it, the metric outcome is what unqualifies it), a converged fit at a symmetry
 saddle (observed Hessian indefinite), an absent variance, a nearly singular conditional Hessian.

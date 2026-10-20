@@ -44,7 +44,10 @@ The pipeline shared by every geometry and SIR provider (`uncertainty_pipeline::e
     covariance along that direction is rounding;
   - `regularized_rank_deficient`: it does not factor and has a numerically zero eigenvalue;
   - `regularized_indefinite`: it does not factor and has a negative eigenvalue;
-  - `regularized_ill_conditioned`: it does not factor although every eigenvalue is above the cutoff.
+  - `regularized_ill_conditioned`: it does not factor although every eigenvalue is above the cutoff;
+  - `indeterminate` and `regularized_indeterminate` (issue #297): along a direction an observed
+    Hessian's reference resolves, the metric is no closer to the reference than the reference is to
+    zero.
 - **Qualification.** A report is qualified only where the outcome is `positive_definite`. Any other
   outcome emits a named diagnostic (`metric_*`) that states the operator, the direction in chart
   units and what now sets the variance along it. The covariance is still reported, so a reader can
@@ -150,9 +153,9 @@ positive control (its events, unchanged). The models are written by `generate_fi
 How to read it:
 
 - **S1 (exact null).** Every method's metric is rank-deficient along the analytic null direction,
-  and every covariance is regularized. The observed Hessian's null eigenvalue is slightly
-  negative (the implicit-function-theorem assembly) but within the null cutoff, so it is named
-  rank-deficient, not indefinite.
+  and every covariance is regularized. The observed Hessian's own value along the null is its
+  evaluation errors, of a sign that differs by platform (issue #297); its reference puts the null
+  at rounding, so it is named rank-deficient, not indefinite and not positive definite.
   - SIR's resample passes its dOFV test from the two Hessian proposals. Along an exact null every
     candidate has the fitted objective, so the weights cannot correct a proposal whose width there
     is the ridge's. The dOFV criterion alone would have qualified a covariance that is not one;
@@ -358,6 +361,9 @@ Machine-readable evidence:
   metric is fine and the approximation behind it is not.
 - The null cutoff is a numerical-rank convention. A weakly informed direction just above it (S2's
   observed Hessian) gives a covariance the metric supports and the fit does not.
+- An observed Hessian's reference measures the evaluated metric's error at one point, from modes
+  solved tighter and Newton steps to stationarity. It is not a bound: a direction whose error the
+  reference itself does not resolve (an error below the reference's own) is not caught.
 - S3's saddle is reached by construction (the tied model's optimum). That it is reachable at all
   says a gradient-based convergence test cannot tell a saddle from a minimum. It does not say how
   often a fit lands on one.

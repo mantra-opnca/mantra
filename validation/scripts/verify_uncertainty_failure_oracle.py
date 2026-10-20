@@ -73,19 +73,45 @@ def factors(matrix):
         return False
 
 
+def classify(values, vectors, s, reference, tolerance):
+    """Sign classes (positive, negative, zero, indeterminate) of the eigenpairs of `D A D`. With a
+    reference `R` (issue #297) a direction is classed by `v' D R D v`, and one the reference
+    resolves is indeterminate where the metric is no closer to it than it is to zero."""
+    def sign(x):
+        return "negative" if x < -tolerance else "zero" if x <= tolerance else "positive"
+    if reference is None:
+        return [sign(x) for x in values]
+    r = reference * np.outer(s, s)
+    classes = []
+    for k, value in enumerate(values):
+        resolved = float(vectors[:, k] @ r @ vectors[:, k])
+        cls = sign(resolved)
+        if cls != "zero" and abs(value - resolved) >= abs(resolved):
+            cls = "indeterminate"
+        classes.append(cls)
+    return classes
+
+
+def reference_of(spectrum):
+    accuracy = spectrum.get("accuracy")
+    return None if accuracy is None else np.array(accuracy["reference_values"], dtype=float)
+
+
 def check_spectrum(spectrum, checks, label):
     a, s, b = scaled(spectrum)
-    values = np.linalg.eigvalsh(0.5 * (b + b.T))
+    values, vectors = np.linalg.eigh(0.5 * (b + b.T))
     reported = np.array([d["eigenvalue"] for d in spectrum["directions"]])
     scale = np.max(np.abs(values))
     error = float(np.max(np.abs(values - reported)) / scale)
     checks.append({"check": f"{label}: eigenvalues agree with numpy.linalg.eigh", "value": error,
                    "bound": EIGENVALUE_AGREEMENT, "pass": error <= EIGENVALUE_AGREEMENT})
     tolerance = NULL_RELATIVE_TOLERANCE * scale
-    inertia = (int(np.sum(values > tolerance)), int(np.sum(values < -tolerance)),
-               int(np.sum(np.abs(values) <= tolerance)))
-    expected = (spectrum["positive"], spectrum["negative"], spectrum["numerically_zero"])
-    checks.append({"check": f"{label}: inertia at the declared tolerance (positive, negative, zero)",
+    classes = classify(values, vectors, s, reference_of(spectrum), tolerance)
+    inertia = tuple(classes.count(c) for c in ("positive", "negative", "zero", "indeterminate"))
+    expected = (spectrum["positive"], spectrum["negative"], spectrum["numerically_zero"],
+                spectrum.get("indeterminate", 0))
+    against = "its reference" if spectrum.get("accuracy") else "the declared tolerance"
+    checks.append({"check": f"{label}: inertia by {against} (positive, negative, zero, indeterminate)",
                    "value": list(inertia), "bound": list(expected), "pass": inertia == expected})
     return a, s
 
@@ -203,6 +229,14 @@ def check_analytic(scenario, method, checks, label):
         annihilation = float(np.linalg.norm(image) / np.linalg.norm(a, 2))
         checks.append({"check": f"{label}: the unregularized metric annihilates the analytic direction (|A u| / |A|)",
                        "value": annihilation, "bound": 1e-6, "pass": annihilation <= 1e-6})
+        reference = reference_of(spectrum)
+        if reference is not None:
+            # Issue #297: what decides the null is the reference, which resolves it below the rank
+            # tolerance whatever sign the metric's own evaluation errors give it.
+            resolved = float(np.linalg.norm(reference @ unit) / np.linalg.norm(reference, 2))
+            checks.append({"check": f"{label}: the reference annihilates the analytic direction at the rank tolerance (|R u| / |R|)",
+                           "value": resolved, "bound": NULL_RELATIVE_TOLERANCE,
+                           "pass": resolved <= NULL_RELATIVE_TOLERANCE})
 
 
 def profile_curvatures(profile):
@@ -285,6 +319,7 @@ def main():
                 sweep = ridge_sweep(spectrum)
                 sweeps[label] = sweep
                 kind = ("null" if spectrum["numerically_zero"] > 0 and spectrum["negative"] == 0
+                        and spectrum.get("indeterminate", 0) == 0
                         else "identified" if spectrum["outcome"] == "positive_definite" else None)
                 if kind:
                     check_sweep(sweep, kind, checks, label)

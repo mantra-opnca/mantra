@@ -527,21 +527,14 @@ impl<'a> PopulationMetricField<'a> {
         Ok((values, units))
     }
 
-    /// The metric matrix at `coordinates` exactly as the declared kind produces it: no ridge and
-    /// no positive-definiteness check, so an indefinite observed Hessian is returned as it is
-    /// (`metric_at` rejects it). Used by surface exploration to report spectral functionals of
-    /// a metric that may legitimately be indefinite away from the optimum.
-    pub fn metric_values_at(&self, coordinates: &[f64]) -> Result<Vec<Vec<f64>>> {
-        let candidate = self.apply_coordinates(coordinates)?;
-        let values = match self.kind {
-            // Issue #175: for a `population_mixture` plan, dispatch to the class-marginalized
-            // closure instead — the exact same already-FD-validated observed Hessian `Rtr`/`Bfgs`/
-            // `Lbfgs`/`Rbfgs`/`NaturalGradient`/`Fisher` fitting already uses, including its weight
-            // block (`.weight.hessian`/`.theta_cross`) when `MixtureWeights::Fit`. Assembled as a
-            // *dense* `(theta_dim + w) x (theta_dim + w)` matrix, not block-diagonal: the closure
-            // already gives the exact theta-weight cross curvature for free, unlike `Rbfgs`'s own
-            // `assemble_metric`, which only has a block-diagonal weight metric (`mixture_weight_bhhh_metric`,
-            // no cross terms) available to it.
+    /// The gradient and Hessian of the objective an observed-Hessian field declares at
+    /// `candidate`, its conditional modes solved under `policy`, in `coordinates()`'s order.
+    fn observed_gradient_and_hessian(
+        &self,
+        candidate: &ExecutableModelPlan,
+        policy: &RuntimePolicy,
+    ) -> Result<(Vec<f64>, Vec<Vec<f64>>)> {
+        Ok(match self.kind {
             ExperimentalMetricKind::ObservedLaplaceHessian
             | ExperimentalMetricKind::ObservedAgqHessian
                 if candidate.population_mixture.is_some() =>
@@ -550,16 +543,16 @@ impl<'a> PopulationMetricField<'a> {
                 // the Laplace mixture's, or (issue #252) the class-marginalized adaptive one.
                 let closure = match self.approximation.agq_spec() {
                     Some(nodes) => mantra_information::population_mixture_agq_nll_closure_cached(
-                        &candidate,
+                        candidate,
                         self.population,
-                        self.policy,
+                        policy,
                         nodes,
                         None,
                     )?,
                     None => mantra_information::population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
-                        &candidate,
+                        candidate,
                         self.population,
-                        self.policy,
+                        policy,
                         None,
                     )?,
                 };
@@ -585,7 +578,11 @@ impl<'a> PopulationMetricField<'a> {
                         }
                     }
                 }
-                dense
+                let mut gradient = closure.gradient.gradient.values.clone();
+                if let Some(weight) = &closure.weight {
+                    gradient.extend_from_slice(&weight.gradient);
+                }
+                (gradient, dense)
             }
             ExperimentalMetricKind::ObservedAgqHessian => {
                 let nodes = self.approximation.agq_spec().ok_or_else(|| {
@@ -593,31 +590,97 @@ impl<'a> PopulationMetricField<'a> {
                         "ObservedAgqHessian needs a multi-node approximation".into(),
                     )
                 })?;
-                mantra_information::population_agq_nll_observed_hessian_cached(
-                    &candidate,
+                let closure = mantra_information::population_agq_nll_observed_hessian_cached(
+                    candidate,
                     self.population,
-                    self.policy,
+                    policy,
                     nodes,
                     None,
-                )?
-                .hessian
-                .ok_or_else(|| {
-                    MantraError::Numerical(
-                        "the adaptive Gauss-Hermite closure returned no Hessian".into(),
-                    )
-                })?
-                .information
-                .values
+                )?;
+                let hessian = closure
+                    .hessian
+                    .ok_or_else(|| {
+                        MantraError::Numerical(
+                            "the adaptive Gauss-Hermite closure returned no Hessian".into(),
+                        )
+                    })?
+                    .information
+                    .values;
+                (closure.gradient.gradient.values, hessian)
             }
             ExperimentalMetricKind::ObservedLaplaceHessian => {
-                population_laplace_nll_implicit_function_theorem_closure(
-                    &candidate,
+                let (gradient, hessian) = population_laplace_nll_implicit_function_theorem_closure(
+                    candidate,
                     self.population,
-                    self.policy,
-                )?
-                .1
-                .information
-                .values
+                    policy,
+                )?;
+                (gradient.gradient.values, hessian.information.values)
+            }
+            ExperimentalMetricKind::ExpectedBlockProduct => {
+                return Err(MantraError::Validation(
+                    "an expected information has no observed gradient and Hessian".into(),
+                ))
+            }
+        })
+    }
+
+    /// What this field's metric at `coordinates` is measured against (issue #297): for an
+    /// observed Hessian, the same operator with its modes solved
+    /// [`crate::metric_spectrum::REFERENCE_ETA_TOLERANCE_FACTOR`] tighter, at the stationary point
+    /// Newton steps reach from `coordinates`. An expected information has none.
+    pub(crate) fn stationary_reference(
+        &self,
+        coordinates: &[f64],
+        values: &[Vec<f64>],
+        units: &[crate::chart_units::ChartUnit],
+    ) -> Result<Option<crate::metric_spectrum::StationaryReference>> {
+        if self.kind == ExperimentalMetricKind::ExpectedBlockProduct {
+            return Ok(None);
+        }
+        let reference_eta_tolerance =
+            self.policy.eta_tolerance * crate::metric_spectrum::REFERENCE_ETA_TOLERANCE_FACTOR;
+        let polished = RuntimePolicy {
+            eta_tolerance: reference_eta_tolerance,
+            ..self.policy.clone()
+        };
+        crate::metric_spectrum::stationary_reference(
+            |point| {
+                let candidate = self.apply_coordinates(point)?;
+                self.observed_gradient_and_hessian(&candidate, &polished)
+            },
+            coordinates,
+            &crate::metric_spectrum::unit_scale(values, units),
+            reference_eta_tolerance,
+        )
+        .map(Some)
+        .map_err(|error| {
+            MantraError::Numerical(format!(
+                "the {} could not be measured against its reference (modes solved to \
+                 {reference_eta_tolerance:e}, at the stationary point): {error}",
+                self.operator_label()
+            ))
+        })
+    }
+
+    /// The metric matrix at `coordinates` exactly as the declared kind produces it: no ridge and
+    /// no positive-definiteness check, so an indefinite observed Hessian is returned as it is
+    /// (`metric_at` rejects it). Used by surface exploration to report spectral functionals of
+    /// a metric that may legitimately be indefinite away from the optimum.
+    pub fn metric_values_at(&self, coordinates: &[f64]) -> Result<Vec<Vec<f64>>> {
+        let candidate = self.apply_coordinates(coordinates)?;
+        let values = match self.kind {
+            // Issue #175: for a `population_mixture` plan, dispatch to the class-marginalized
+            // closure instead — the exact same already-FD-validated observed Hessian `Rtr`/`Bfgs`/
+            // `Lbfgs`/`Rbfgs`/`NaturalGradient`/`Fisher` fitting already uses, including its weight
+            // block (`.weight.hessian`/`.theta_cross`) when `MixtureWeights::Fit`. Assembled as a
+            // *dense* `(theta_dim + w) x (theta_dim + w)` matrix, not block-diagonal: the closure
+            // already gives the exact theta-weight cross curvature for free, unlike `Rbfgs`'s own
+            // `assemble_metric`, which only has a block-diagonal weight metric (`mixture_weight_bhhh_metric`,
+            // no cross terms) available to it.
+            ExperimentalMetricKind::ObservedLaplaceHessian
+            | ExperimentalMetricKind::ObservedAgqHessian => {
+                self.observed_gradient_and_hessian(&candidate, self.policy)?
+                    .1
             }
             // Issue #175: for a `population_mixture` plan, the fixed/Omega/residual blocks route
             // through `crate::monte_carlo_metric` — the exact same Monte Carlo score-outer-product
@@ -1825,7 +1888,8 @@ pub fn deterministic_resample_without_replacement(
 crate::uncertainty_pipeline::impl_descriptor_view!(NaturalParameterDescriptor);
 crate::uncertainty_pipeline::impl_metric_field_adapter!(
     PopulationMetricField<'_>,
-    NaturalParameterDescriptor
+    NaturalParameterDescriptor,
+    stationary_reference
 );
 
 #[cfg(test)]

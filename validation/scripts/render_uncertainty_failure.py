@@ -121,21 +121,24 @@ def spectra_block(study):
                 continue
             spectrum = method["metric_spectrum"]
             directions = spectrum["directions"]
+            reference = directions[0].get("reference_eigenvalue")
             rows.append([
                 scenario["id"],
                 spectrum["operator"],
                 number(directions[0]["eigenvalue"], 4),
+                "—" if reference is None else number(reference, 4),
                 number(directions[-1]["eigenvalue"], 4),
                 number(spectrum["rank_tolerance"]),
-                f"{spectrum['positive']} / {spectrum['negative']} / {spectrum['numerically_zero']}",
+                f"{spectrum['positive']} / {spectrum['negative']} / {spectrum['numerically_zero']}"
+                + (f" / {spectrum['indeterminate']}" if spectrum.get("indeterminate") else ""),
                 number(spectrum["condition_number"]),
                 "yes" if spectrum["factors_unregularized"] else "no",
                 loadings(spectrum, directions[0]),
             ])
     return table(
-        ["Scenario", "Metric", "Smallest eigenvalue", "Largest", "Rank tolerance", "+ / − / 0",
-         "Condition", "Factors unregularized", "Weakest direction (chart units)"],
-        ["---", "---", "---:", "---:", "---:", "---:", "---:", "---", "---"],
+        ["Scenario", "Metric", "Smallest eigenvalue", "Its reference", "Largest", "Rank tolerance",
+         "+ / − / 0", "Condition", "Factors unregularized", "Weakest direction (chart units)"],
+        ["---", "---", "---:", "---:", "---:", "---:", "---:", "---:", "---", "---"],
         rows,
     )
 
@@ -186,16 +189,25 @@ def short_e(value):
 
 def null_cutoff_block(study):
     s1 = next(s for s in study["scenarios"] if s["id"] == "S1")
-    eigenvalues = [d["eigenvalue"] for d in
-                   s1["methods"]["geometry_full_observed_laplace_hessian"]["metric_spectrum"]["directions"]]
+    spectrum = s1["methods"]["geometry_full_observed_laplace_hessian"]["metric_spectrum"]
+    eigenvalues = [d["eigenvalue"] for d in spectrum["directions"]]
+    accuracy = spectrum["accuracy"]
     return f"""- **The null cutoff** is `1e-10` of the largest eigenvalue's magnitude. That is the convention the
   repository already states for a null direction of an information operator (`mantra-geometry`'s
   default `rank_relative_tolerance`, `mantra-identifiability`'s default null cutoff). The
-  matrix-rank convention `n eps max |lambda|` was tried first and is wrong here. An observed Laplace
-  Hessian is assembled through the implicit function theorem at conditional modes solved to
-  `eta_tolerance`, and S1's exact structural null came out of it at `{short_e(min(eigenvalues))}` against a
-  largest eigenvalue of `{short_e(max(eigenvalues))}`. That is negative beyond `n eps max |lambda|`, and it
-  would have been named indefinite."""
+  matrix-rank convention `n eps max |lambda|` was tried first and is wrong here.
+- **An observed Hessian is measured against a reference** (issue #297). Read at the fitted point it
+  carries two errors of its own: its conditional modes are solved to `eta_tolerance`, and the fit
+  stops with a gradient left, which a null that is curved in the chart turns into curvature along it.
+  Each put S1's exact null at about `6e-10` of the largest eigenvalue, six times the cutoff, with a
+  sign that differed between macOS and Windows. The reference is the same operator with its modes
+  solved to `{short_e(accuracy["reference_eta_tolerance"])}`, read where `{accuracy["stationary_steps"]}` Newton steps over its informed directions
+  took the gradient from `{short_e(accuracy["fitted_gradient_norm"])}` to `{short_e(accuracy["reference_gradient_norm"])}` (chart units). A direction is classified by
+  the reference's value along it, and one the reference resolves while the metric is no closer to
+  it than it is to zero is `indeterminate` and unqualifies the report. Here the metric puts the null
+  at `{short_e(min(eigenvalues))}` and the reference at `{short_e(spectrum["directions"][0]["reference_eigenvalue"])}`, against a largest eigenvalue of
+  `{short_e(max(eigenvalues))}`: rank-deficient, whatever sign the evaluation gave it. An expected
+  information has no mode search at the fitted point and no gradient term, and is classified as it is."""
 
 
 def blocks(study, oracle, mode="full"):

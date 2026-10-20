@@ -264,12 +264,21 @@
     },
     "EigenvalueSign": {
       "description": "The sign class of an eigenvalue at the rank tolerance.",
-      "enum": [
-        "negative",
-        "numerically_zero",
-        "positive"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "negative",
+            "numerically_zero",
+            "positive"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "indeterminate",
+          "description": "The reference resolves the direction, the evaluated metric does not (issue #297).",
+          "type": "string"
+        }
+      ]
     },
     "EtaOptimizerMode": {
       "description": "Which curvature (and step mechanism) the per-subject conditional-mode (EBE) search uses.\n`DampedNewton` (the original, still-default behavior) uses the full exact observed Hessian of\nthe subject's own conditional objective (second-order forward-mode AD, no finite\ndifferencing) and a Cholesky-damped Newton direction with backtracking line search.\n`FisherScoring` uses the expected (Fisher) information instead — a Gauss-Newton\nJacobian-outer-product term for the observation model plus the exact `Omega^-1` prior\ncurvature — matching the rigor already applied to the fixed-effect natural-gradient block,\npaired with the same damped-Newton/backtracking step mechanism as `DampedNewton`.\n`TrustRegion` keeps `DampedNewton`'s exact observed Hessian but replaces the step mechanism\nwith plain (non-Riemannian) Steihaug-Toint truncated CG on a trust-region subproblem — the\nsame algorithm family as the population-level `OptimizerKind::Rtr`, specialized to the flat,\nsingle-chart per-subject eta coordinate (no metric/retraction machinery needed there, since\nthere is no heterogeneous-chart problem to correct for at this scale); it handles indefinite\ncurvature natively via the negative-curvature boundary rule instead of Cholesky damping. Every\nmode searches for the same conditional mode of the same objective; only the path taken\ndiffers, and the post-convergence Laplace log-determinant is always computed from the true\nexact observed Hessian regardless of mode.",
@@ -639,6 +648,51 @@
       ],
       "type": "object"
     },
+    "MetricAccuracy": {
+      "additionalProperties": false,
+      "description": "How an observed Hessian's reference was reached (issue #297).",
+      "properties": {
+        "fitted_gradient_norm": {
+          "description": "The gradient's norm in chart units at the fitted point and where the reference was read,\nboth with the reference's modes.",
+          "format": "double",
+          "type": "number"
+        },
+        "reference_eta_tolerance": {
+          "description": "The `eta_tolerance` the reference's conditional modes were solved to.",
+          "format": "double",
+          "type": "number"
+        },
+        "reference_gradient_norm": {
+          "format": "double",
+          "type": "number"
+        },
+        "reference_values": {
+          "description": "The reference, in the chart's own coordinates, as `unregularized_values` is the metric.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "stationary_steps": {
+          "description": "Newton steps from the fitted point to where the reference was read.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "reference_eta_tolerance",
+        "stationary_steps",
+        "fitted_gradient_norm",
+        "reference_gradient_norm",
+        "reference_values"
+      ],
+      "type": "object"
+    },
     "MetricOperator": {
       "enum": [
         "full_observed_laplace_hessian",
@@ -672,6 +726,16 @@
         {
           "const": "regularized_ill_conditioned",
           "description": "It does not factor although every eigenvalue is above the rank tolerance: the\nfactorization's own pivot test failed on a positive but ill-conditioned matrix.",
+          "type": "string"
+        },
+        {
+          "const": "indeterminate",
+          "description": "It factors as it is, but along a direction its reference resolves the metric is no closer\nto the reference than the reference is to zero (issue #297): its covariance along that\ndirection is not the data's.",
+          "type": "string"
+        },
+        {
+          "const": "regularized_indeterminate",
+          "description": "It does not factor, has no negative eigenvalue its reference confirms, and along a\ndirection its reference resolves it is no closer to the reference than the reference is to\nzero. The covariance along it is set by the ridge.",
           "type": "string"
         }
       ]
@@ -736,6 +800,17 @@
       "additionalProperties": false,
       "description": "The selected metric at the fitted point before any ridge, and what the ridge escalation did\nwith it.",
       "properties": {
+        "accuracy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MetricAccuracy"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The reference the directions were classified by; absent for a metric with none."
+        },
         "attempts": {
           "description": "Factorizations attempted, the unregularized one included.",
           "format": "uint",
@@ -765,6 +840,12 @@
         "factors_unregularized": {
           "description": "The metric factored with no ridge.",
           "type": "boolean"
+        },
+        "indeterminate": {
+          "description": "Directions the reference resolves and the metric does not (issue #297).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
         },
         "negative": {
           "format": "uint",
@@ -1395,6 +1476,14 @@
           "description": "The information of a step of one chart unit along `vector`.",
           "format": "double",
           "type": "number"
+        },
+        "reference_eigenvalue": {
+          "description": "The reference's value along `vector`, `v^T D R D v`, which `sign` is decided by; absent\nfor a metric with no reference.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "sign": {
           "$ref": "#/$defs/EigenvalueSign"
