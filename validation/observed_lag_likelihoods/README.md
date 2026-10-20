@@ -112,9 +112,9 @@ Every scenario is an `observed_lag_likelihood` on the one-compartment oral fixtu
 | scenario | nll vs scipy | nll vs oracle | \|total - 1\| | d/d pred order 1 | d/d pred order 2 | d/d residual |
 |---|--:|--:|--:|--:|--:|--:|
 | `binary` | 0 | 0 | 0 | 1.3e-10 | 7.2e-08 | 1.3e-10 |
-| `ordinal` | 0 | 1.5e-16 | 1.1e-16 | 1.7e-10 | 1.4e-07 | 2.8e-09 |
-| `count` | 1.8e-15 | 4.4e-16 | 4.4e-16 | 1.2e-08 | 2.4e-07 | 1.4e-07 |
-| `gauss` | 1.9e-16 | 1.6e-16 | 6.2e-15 | 2.6e-12 | 1.5e-07 | 4.7e-08 |
+| `ordinal` | 1.1e-16 | 1.5e-16 | 1.1e-16 | 1.7e-10 | 1.4e-07 | 2.8e-09 |
+| `count` | 1.8e-15 | 4.4e-16 | 4.4e-16 | 1.2e-08 | 3.9e-07 | 1.4e-07 |
+| `gauss` | 1.9e-16 | 1.6e-16 | 6.1e-15 | 4.0e-12 | 1.5e-07 | 4.7e-08 |
 
 ### Expected information, conditional on the realised lag
 
@@ -125,17 +125,17 @@ The Fisher weight of the prediction is `E[(d nll / d pred)^2 | pred, lag]`: the 
 | `binary` | none (initial) | 0.237759 | 0.237759 | 3.8e-13 |
 | `binary` | previous 0 (dt 1) | 0.237759 | 0.237759 | 3.8e-13 |
 | `binary` | previous 1 (dt 2.5) | 0.163488 | 0.163488 | 1.3e-11 |
-| `ordinal` | none (initial) | 0.290549 | 0.290549 | 3.1e-13 |
-| `ordinal` | previous 1 (dt 1) | 0.290549 | 0.290549 | 3.1e-13 |
-| `ordinal` | previous 2 (dt 1) | 0.206187 | 0.206187 | 2.4e-12 |
+| `ordinal` | none (initial) | 0.290549 | 0.290549 | 2.6e-12 |
+| `ordinal` | previous 1 (dt 1) | 0.290549 | 0.290549 | 2.6e-12 |
+| `ordinal` | previous 2 (dt 1) | 0.206187 | 0.206187 | 3.9e-13 |
 | `ordinal` | previous 3 (dt 3) | 0.26675 | 0.26675 | 7.4e-12 |
-| `count` | none (initial) | 1.56831 | 1.56831 | 5.2e-12 |
-| `count` | previous 0 (dt 1) | 1.56831 | 1.56831 | 5.2e-12 |
-| `count` | previous 3 (dt 1) | 2.54773 | 2.54773 | 3.7e-12 |
-| `count` | previous 11 (dt 4) | 3.74236 | 3.74236 | 1.0e-11 |
+| `count` | none (initial) | 1.56831 | 1.56831 | 5.9e-12 |
+| `count` | previous 0 (dt 1) | 1.56831 | 1.56831 | 5.9e-12 |
+| `count` | previous 3 (dt 1) | 2.54773 | 2.54773 | 5.1e-12 |
+| `count` | previous 11 (dt 4) | 3.74236 | 3.74236 | 7.9e-13 |
 | `gauss` | none (initial) | 2.04082 | 2.04082 | 3.4e-12 |
 | `gauss` | previous -1.3 (dt 0.5) | 2.04082 | 2.04082 | 2.1e-12 |
-| `gauss` | previous 0 (dt 2) | 2.04082 | 2.04082 | 5.6e-12 |
+| `gauss` | previous 0 (dt 2) | 2.04082 | 2.04082 | 8.2e-12 |
 | `gauss` | previous 2.2 (dt 7.5) | 2.04082 | 2.04082 | 1.4e-11 |
 
 *A Gaussian location model is the exception that proves the rule: its information about the mean is `1 / sigma^2` whatever the lag, so its weights are equal across states.*

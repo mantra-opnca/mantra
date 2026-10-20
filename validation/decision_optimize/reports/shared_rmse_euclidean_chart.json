@@ -144,7 +144,7 @@
         {
           "id": "auc",
           "role": "objective",
-          "value": 0.6029018219499157,
+          "value": 0.6029018219499158,
           "denominators": {
             "requested": 12,
             "evaluated": 12,
@@ -155,7 +155,7 @@
         }
       ],
       "feasible": true,
-      "cost": 0.6029018219499157,
+      "cost": 0.6029018219499158,
       "relative_violation": 0.0
     }
   ],
@@ -189,8 +189,8 @@
           ]
         },
         "candidate": 0,
-        "cost": 0.6029018219499157,
-        "recheck_cost": 0.6029018219499157,
+        "cost": 0.6029018219499158,
+        "recheck_cost": 0.6029018219499158,
         "converged": true,
         "reason": "gradient_tolerance",
         "gradient_norm": 2.068666013716233e-9,
@@ -212,16 +212,16 @@
             "subproblem": "tcg",
             "note": null,
             "trial_natural": [
-              43.75622393224662
+              43.75622393224661
             ]
           },
           {
             "iteration": 1,
             "value": 0.609376408409697,
-            "gradient_norm": 0.11869021269146648,
+            "gradient_norm": 0.11869021269146633,
             "radius": 1.0,
-            "step_norm": 0.10138448501208638,
-            "rho": 1.0712063767615292,
+            "step_norm": 0.10138448501208626,
+            "rho": 1.071206376761532,
             "accepted": true,
             "hit_boundary": false,
             "subproblem": "tcg",
@@ -251,7 +251,7 @@
             "gradient_norm": 0.000050752152741076844,
             "radius": 1.0,
             "step_norm": 0.00004627052896295905,
-            "rho": 1.0000398641694677,
+            "rho": 1.0000397696151657,
             "accepted": true,
             "hit_boundary": false,
             "subproblem": "tcg",

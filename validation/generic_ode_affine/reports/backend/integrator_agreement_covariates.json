@@ -2,10 +2,10 @@
   {
     "errors": {
       "first": 1.8511344725857878e-10,
-      "fourth": 1.6824771550912277e-8,
-      "second": 8.658191417334381e-12,
-      "third": 6.7084501274163645e-9,
-      "value": 6.950313889717018e-10
+      "fourth": 1.6817560560178924e-8,
+      "second": 8.662127365493895e-12,
+      "third": 6.706834444807488e-9,
+      "value": 6.945829100868015e-10
     },
     "scenario": "step-series covariate (oracle_generic_ode)"
   },
@@ -13,9 +13,9 @@
     "errors": {
       "first": 3.1475509019054974e-10,
       "fourth": 7.047608749758369e-10,
-      "second": 3.455426833796793e-12,
+      "second": 3.4583498110873427e-12,
       "third": 1.4279415617605932e-9,
-      "value": 1.1183039166039679e-9
+      "value": 1.118336104864192e-9
     },
     "scenario": "categorical covariate (initial_sex_categorical_generic_ode)"
   }

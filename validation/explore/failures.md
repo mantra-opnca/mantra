@@ -22,7 +22,7 @@ an empty first bin: the 4 of 13 requested evaluations that failed would be invis
 | point | omega_log_cholesky_0_0 | status | NLL | reason |
 |---|---|---|---|---|
 | 0 | -541.45 | evaluation_failed | n/a | numerical failure: covariance factor is not positive definite: pivot 0 is 7.098410599203362e-236 and the variance it gives is 0e0 |
-| 1 | -492.36 | evaluation_failed | n/a | numerical failure: covariance factor is not positive definite: pivot 0 is 1.4827640461918718e-214 and the variance it gives is 0e0 |
+| 1 | -492.36 | evaluation_failed | n/a | numerical failure: covariance factor is not positive definite: pivot 0 is 1.482764046191872e-214 and the variance it gives is 0e0 |
 | 2 | -443.27 | evaluation_failed | n/a | numerical failure: covariance factor is not positive definite: pivot 0 is 3.0972978893696423e-193 and the variance it gives is 0e0 |
 | 3 | -394.18 | evaluation_failed | n/a | numerical failure: covariance factor is not positive definite: pivot 0 is 6.469845448526783e-172 and the variance it gives is 0e0 |
 | 4 | -345.09 | evaluated | 63.1031 |  |

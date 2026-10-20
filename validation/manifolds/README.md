@@ -51,10 +51,10 @@ Every number in the four tables below is the output of the `manifold_validation`
 | Step Size $h$ | Max Jacobian Error vs. Oracle | Max Hessian Error vs. Oracle |
 |:---:|:---:|:---:|
 | $1.0 \times 10^{-2}$ | $1.57 \times 10^{-5}$ | $1.19 \times 10^{-5}$ |
-| $1.0 \times 10^{-3}$ | $1.57 \times 10^{-7}$ | $1.16 \times 10^{-7}$ |
+| $1.0 \times 10^{-3}$ | $1.57 \times 10^{-7}$ | $1.19 \times 10^{-7}$ |
 | $1.0 \times 10^{-4}$ | $1.57 \times 10^{-9}$ | $1.62 \times 10^{-7}$ |
-| $1.0 \times 10^{-5}$ | $1.72 \times 10^{-10}$ | $1.55 \times 10^{-5}$ |
-| $1.0 \times 10^{-6}$ | $1.38 \times 10^{-9}$ | $1.74 \times 10^{-3}$ |
+| $1.0 \times 10^{-5}$ | $1.30 \times 10^{-10}$ | $2.01 \times 10^{-5}$ |
+| $1.0 \times 10^{-6}$ | $1.38 \times 10^{-9}$ | $1.83 \times 10^{-3}$ |
 <!-- ordered-simplex:end -->
 
 ### 2. Probability Simplex Step-Size Convergence ($K = 3$)

@@ -69,7 +69,7 @@ Activity eigenvalues: 1629.4, 461.9, 213.7. Eigenvectors are in `report.json`; t
 ![sensitivity](assets/nll_sensitivity.png)
 
 Independent checks run by the script: the indices re-estimated in numpy from the point table agree with the
-report to 2.2e-16; the DGSM bound is at least the total index for every axis; the bundle verifies.
+report to 4.2e-17; the DGSM bound is at least the total index for every axis; the bundle verifies.
 
 ### Adjoint gradient vs finite differences
 

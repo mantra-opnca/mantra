@@ -57,14 +57,14 @@ Scaled error is `|engine - oracle| / (1 + |oracle|)`, maximised over every obser
 
 | Kernel | Scenario | Oracle | value | 1st | 2nd | 3rd | Entries (3rd) |
 |---|---|---|---|---|---|---|---|
-| `one_compartment_linear` | baseline + dose + full reset | Jet3 closed form A0 exp(-k t) | 2.2e-16 (8.9e-16) | 5.4e-16 (1.3e-15) | 5.4e-16 (1.0e-15) | 1.9e-15 (4.4e-15) | 1125 |
-| `mammillary_linear` | baseline + dose + full and partial reset | Jet3 matrix exponential (expm_jet) | 3.0e-16 (1.3e-15) | 1.5e-15 (2.4e-15) | 1.7e-15 (1.9e-15) | 4.4e-15 (5.0e-15) | 3087 |
+| `one_compartment_linear` | baseline + dose + full reset | Jet3 closed form A0 exp(-k t) | 1.1e-16 (4.4e-16) | 6.2e-16 (8.9e-16) | 1.0e-15 (1.9e-15) | 2.3e-15 (5.3e-15) | 1125 |
+| `mammillary_linear` | baseline + dose + full and partial reset | Jet3 matrix exponential (expm_jet) | 3.0e-16 (1.3e-15) | 1.5e-15 (2.4e-15) | 1.9e-15 (2.0e-15) | 3.8e-15 (4.4e-15) | 3087 |
 | `matrix_exponential` | baseline + dose + full and partial reset | Jet3 matrix exponential (expm_jet) | 1.2e-15 (5.7e-14) | 1.3e-15 (5.0e-14) | 1.1e-14 (3.6e-14) | 4.5e-15 (5.3e-14) | 3087 |
 | `generic_ode` | baseline + dose + full and partial reset | Jet3 matrix exponential (expm_jet) | 3.2e-9 (5.6e-8) | 4.1e-8 (1.8e-7) | 2.8e-7 (5.2e-7) | 3.8e-7 (1.8e-6) | 3087 |
-| `one_compartment_michaelis_menten` | baseline + dose + full reset | Jet3 Lambert-W closed form (michaelis_menten_state_jet) | 6.4e-16 (2.2e-15) | 8.9e-16 (2.2e-15) | 3.3e-15 (3.6e-15) | 1.8e-14 (2.3e-14) | 1944 |
-| `one_compartment_michaelis_menten` | exactly-zero parameter baseline + dose + full reset | Jet3 Lambert-W closed form (michaelis_menten_state_jet) | 2.2e-16 (4.4e-16) | 3.5e-16 (4.4e-16) | 6.7e-16 (7.1e-16) | 1.7e-15 (2.7e-15) | 1944 |
+| `one_compartment_michaelis_menten` | baseline + dose + full reset | Jet3 Lambert-W closed form (michaelis_menten_state_jet) | 5.7e-16 (1.3e-15) | 9.3e-16 (2.0e-15) | 2.8e-15 (3.1e-15) | 1.6e-14 (2.0e-14) | 1944 |
+| `one_compartment_michaelis_menten` | exactly-zero parameter baseline + dose + full reset | Jet3 Lambert-W closed form (michaelis_menten_state_jet) | 2.1e-16 (4.4e-16) | 3.0e-16 (4.4e-16) | 6.7e-16 (7.1e-16) | 2.0e-15 (2.7e-15) | 1944 |
 | `one_compartment_zero_order_elimination` | baseline + dose + full reset, clamp active | Jet3 clamped linear decay (zero_order_elimination_jet) | 1.1e-16 (4.4e-16) | 1.1e-16 (4.4e-16) | 1.1e-16 (4.4e-16) | 9.6e-16 (4.0e-15) | 1125 |
-| `transit_absorption_linear` | baseline alone + full reset (no dose history) | Jet3 matrix exponential of the disposition (baseline only) | 5.2e-16 (8.9e-16) | 5.5e-16 (8.9e-16) | 5.9e-16 (1.3e-15) | 4.4e-15 (5.0e-15) | 6561 |
+| `transit_absorption_linear` | baseline alone + full reset (no dose history) | Jet3 matrix exponential of the disposition (baseline only) | 5.2e-16 (8.9e-16) | 5.5e-16 (8.9e-16) | 5.9e-16 (1.3e-15) | 3.8e-15 (4.3e-15) | 6561 |
 
 Tolerances are about two orders of magnitude above the errors measured when the table was built: `1e-12/1e-11/1e-10/1e-9` (value/1st/2nd/3rd) for the closed-form and Lambert-W kernels, `1e-8/1e-7/1e-6/1e-6` for the diffsol-backed `generic_ode`, whose default solver tolerance is amplified by each differentiation. `transit_absorption_linear` is measured on baseline and reset only: dose-history sensitivities (through the transit count `n`) have no independent higher-order oracle and are not part of the baseline claim.
 
@@ -76,9 +76,9 @@ Checkpointed adjoint gradient of the conditional NLL against the forward-mode di
 |---|---|---|---|
 | `baseline_only` | parameter-valued baselines, observations only | 4.6e-6 | `Q` |
 | `dose_without_reset` | a plain dose after t = 0 (a state jump; the adjoint splits the subject there, #261) | 2.3e-6 | `Q` |
-| `full_reset_and_dose` | a dose, then a reset of every compartment | 4.8e-6 | `Q` |
+| `full_reset_and_dose` | a dose, then a reset of every compartment | 5.6e-6 | `Q` |
 | `partial_reset_and_dose` | a dose, then a reset of Peripheral only; Central survives | 4.3e-7 | `Q` |
-| `consecutive_partial_resets` | Peripheral, then Central, then every compartment | 3.8e-6 | `Q` |
+| `consecutive_partial_resets` | Peripheral, then Central, then every compartment | 3.3e-8 | `Q` |
 
 The plain-dose row is the accuracy floor of the adjoint itself (its forward pass and quadrature run at diffsol's tolerance); resets, full or partial, are no worse than it. For contrast, the earlier design that handed a reset-to-baseline to diffsol's own adjoint reset step measured ~1e-3 relative error against a finite-difference truth on the same trajectory that a plain dose reproduced to ~2e-5 (a recorded measurement from the original investigation of #105, commit 2653190; that code path no longer exists and is not regenerated here). The checkpointed adjoint therefore never passes a reset to diffsol.
 <!-- error-tables:end -->
@@ -117,15 +117,15 @@ are in [`fixtures/`](fixtures/), reports in [`reports/`](reports/).
 
 | Parameter | Truth | Estimate | SE | z = (est − truth)/SE | Reset-blind control estimate |
 |---|---:|---:|---:|---:|---:|
-| CL | 4 | 4.051 | 0.1979 | +0.26 | 2.647 (-7 SE) |
-| V | 20 | 21.22 | 1.082 | +1.13 | 26.56 (+6 SE) |
-| A0 | 60 | 58.25 | 3.497 | -0.50 | 60.99 (+0 SE) |
-| SIGMA_ADD | 0.05 | 0.05121 | 0.01516 | +0.08 | 0.134 (+6 SE) |
-| SIGMA_PROP | 0.06 | 0.0569 | 0.00596 | -0.52 | 0.2347 (+29 SE) |
+| CL | 4 | 4.051 | 0.1979 | +0.26 | 2.652 (-7 SE) |
+| V | 20 | 21.22 | 1.082 | +1.13 | 26.62 (+6 SE) |
+| A0 | 60 | 58.25 | 3.497 | -0.50 | 61.04 (+0 SE) |
+| SIGMA_ADD | 0.05 | 0.05121 | 0.01516 | +0.08 | 0.106 (+4 SE) |
+| SIGMA_PROP | 0.06 | 0.0569 | 0.00596 | -0.52 | 0.2392 (+30 SE) |
 
 Omega diagonal (truth → estimate): ETA_CL 0.04 → 0.0536, ETA_V 0.04 → 0.0566, ETA_A0 0.06 → 0.0812. Twenty-four subjects identify a covariance only loosely, so the check is a factor of 2, not a calibration claim.
 
-Control: the same model and cohort with the `reset` records removed (the model ignores a reset the data contain) reaches objective 190.7 against -41.6 (232 worse), converges within its iteration budget, and inflates `SIGMA_PROP` to 0.235 (truth 0.06) to absorb the misfit, so recovery is a property of honoring the baseline and reset, not of a forgiving model.
+Control: the same model and cohort with the `reset` records removed (the model ignores a reset the data contain) reaches objective 190.9 against -41.6 (232 worse), does not converge within its iteration budget, and inflates `SIGMA_PROP` to 0.239 (truth 0.06) to absorb the misfit, so recovery is a property of honoring the baseline and reset, not of a forgiving model.
 
 Standard errors are the default delta-method natural-scale SE from `mantra uncertainty` (dense observed Hessian, no draws). This is a single-cohort regression fixture, not an estimator-calibration study.
 <!-- fit-recovery:end -->
@@ -164,7 +164,7 @@ Standard errors are the default delta-method natural-scale SE from `mantra uncer
 simulates a subject with three dose-triggered occasions and a reset in each of the later two on a
 dense grid, on both kernels, and `validation/scripts/verify_initial_state_occasion_baseline.py`,
 which recomputes the trajectory from a closed form that shares no code with MANTRA and fails on
-disagreement (analytical kernel to 1e-12 relative, `generic_ode` to solver tolerance, 1e-5; measured 1.7e-16 and 1.0e-06).
+disagreement (analytical kernel to 1e-12 relative, `generic_ode` to solver tolerance, 1e-5; measured 4.7e-16 and 1.0e-06).
 The same script confirms the plausible wrong alternative (re-using the first occasion's baseline at
 each reset) differs from the oracle by up to 48% after the first reset, so agreement is
 discriminating. Output: `reports/iov_baseline_trajectory.json`,

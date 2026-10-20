@@ -7,18 +7,18 @@ points by a profile optimizer that shares only the objective with `mantra-explor
 algorithm, line search and stopping rule; a cold start from the anchor at each point instead of the Rust warm start
 along the grid; its own chart-to-model map (log parameters, `omega = L L^T` from the log-diagonal Cholesky factor,
 written as natural-scale model JSON); objective values from `mantra evaluate-population`. The chart-to-model map
-reproduces the engine's anchor objective to 0.0e+00.
+reproduces the engine's anchor objective to 1.8e-14.
 
-Max |difference| = 1.98e-12; smallest (Python - Rust) = +2.66e-13 (a negative value beyond 1e-5 would mean
+Max |difference| = 1.98e-12; smallest (Python - Rust) = +2.34e-13 (a negative value beyond 1e-5 would mean
 the Rust profile stopped above the true profile).
 
 | grid k | log CL | Rust profile NLL | SciPy profile NLL | difference | SciPy iterations | objective calls | SciPy success |
 |---|---|---|---|---|---|---|---|
-| 0 | 1.1351 | -25.95807445 | -25.95807445 | +2.66e-13 | 42 | 539 | True |
-| 3 | 1.2851 | -30.54854386 | -30.54854386 | +6.47e-13 | 36 | 473 | True |
-| 6 | 1.4351 | -32.50418317 | -32.50418317 | +5.04e-13 | 37 | 484 | True |
-| 9 | 1.5851 | -27.80178034 | -27.80178034 | +1.98e-12 | 35 | 440 | True |
-| 12 | 1.7351 | -24.01327645 | -24.01327645 | +7.74e-13 | 54 | 660 | True |
+| 0 | 1.1351 | -25.95807445 | -25.95807445 | +2.34e-13 | 41 | 506 | True |
+| 3 | 1.2851 | -30.54854386 | -30.54854386 | +1.13e-12 | 36 | 462 | True |
+| 6 | 1.4351 | -32.50418317 | -32.50418317 | +8.17e-13 | 36 | 484 | True |
+| 9 | 1.5851 | -27.80178034 | -27.80178034 | +1.98e-12 | 34 | 451 | True |
+| 12 | 1.7351 | -24.01327645 | -24.01327645 | +1.58e-12 | 51 | 627 | True |
 
 ![profile oracle](assets/profile_oracle.png)
 

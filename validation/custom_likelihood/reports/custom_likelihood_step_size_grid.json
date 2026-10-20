@@ -25,17 +25,17 @@
         "step": 0.001
       },
       {
-        "d1_abs_error": 6.187550471992154e-13,
-        "d2_abs_error": 5.568057293015016e-9,
-        "d3_abs_error": 4.127667894371356e-6,
-        "d4_abs_error": 0.04722195544859234,
+        "d1_abs_error": 8.302247778146921e-13,
+        "d2_abs_error": 6.172260313963562e-9,
+        "d3_abs_error": 0.000014485433721761476,
+        "d4_abs_error": 0.01196527785087459,
         "step": 0.0001
       },
       {
-        "d1_abs_error": 8.58024762351306e-12,
-        "d2_abs_error": 5.7227414307359226e-8,
-        "d3_abs_error": 0.010208629437928579,
-        "d4_abs_error": 887.6485661309038,
+        "d1_abs_error": 8.337441848027538e-12,
+        "d2_abs_error": 1.0239522248434163e-6,
+        "d3_abs_error": 0.010506902216884856,
+        "d4_abs_error": 1479.8407658477718,
         "step": 0.00001
       },
       {
@@ -64,45 +64,45 @@
   },
   "subject_conditional_mode": {
     "eta": [
-      0.07129167001836784,
-      0.03218647226088081,
-      -0.0013525406879495775
+      0.07129167001836785,
+      0.03218647226088079,
+      -0.001352540687949565
     ],
     "fixture": "one_compartment_poisson",
     "rows": [
       {
-        "gradient_max_abs_error": 0.00006892834254912383,
-        "hessian_max_abs_error": 0.00013018934374631197,
+        "gradient_max_abs_error": 0.0000689283425041598,
+        "hessian_max_abs_error": 0.00013018934596609189,
         "step": 0.01
       },
       {
-        "gradient_max_abs_error": 6.892788161350083e-7,
-        "hessian_max_abs_error": 1.3020939845231894e-6,
+        "gradient_max_abs_error": 6.892774833122672e-7,
+        "hessian_max_abs_error": 1.3018719392521305e-6,
         "step": 0.001
       },
       {
-        "gradient_max_abs_error": 6.886895387303582e-9,
-        "hessian_max_abs_error": 1.7582846467689706e-7,
+        "gradient_max_abs_error": 6.89133572429057e-9,
+        "hessian_max_abs_error": 4.693337611882953e-7,
         "step": 0.0001
       },
       {
-        "gradient_max_abs_error": 7.900780030212218e-11,
-        "hessian_max_abs_error": 0.000028775173580797286,
+        "gradient_max_abs_error": 1.4926038183205037e-10,
+        "hessian_max_abs_error": 0.00004760952997528989,
         "step": 0.00001
       },
       {
-        "gradient_max_abs_error": 7.265766877040392e-10,
-        "hessian_max_abs_error": 0.002497911180345369,
+        "gradient_max_abs_error": 7.265763546371318e-10,
+        "hessian_max_abs_error": 0.001942980918155257,
         "step": 1e-6
       },
       {
-        "gradient_max_abs_error": 4.672746745093548e-9,
-        "hessian_max_abs_error": 0.4092694151888203,
+        "gradient_max_abs_error": 4.67274730020506e-9,
+        "hessian_max_abs_error": 0.30127332057127987,
         "step": 1e-7
       },
       {
-        "gradient_max_abs_error": 8.865624023801644e-8,
-        "hessian_max_abs_error": 25.850266281293386,
+        "gradient_max_abs_error": 7.970420257130684e-8,
+        "hessian_max_abs_error": 26.857808069605014,
         "step": 1e-8
       }
     ]

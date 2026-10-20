@@ -39,19 +39,19 @@ are defined for the negative log likelihood and are explicit errors here (checke
 
 | omega_0_0 | status | log det | reason |
 |---|---|---|---|
-| -32.16 | evaluation_failed | n/a | metric is not positive definite (smallest eigenvalue -5.3877434866285924e1); log-determinant undefined |
-| -27.16 | evaluation_failed | n/a | metric is not positive definite (smallest eigenvalue -5.3877434874394496e1); log-determinant undefined |
-| -22.16 | evaluation_failed | n/a | metric is not positive definite (smallest eigenvalue -5.3877435483746886e1); log-determinant undefined |
-| -17.16 | evaluation_failed | n/a | metric is not positive definite (smallest eigenvalue -5.387761359939263e1); log-determinant undefined |
-| -12.16 | evaluation_failed | n/a | metric is not positive definite (smallest eigenvalue -5.3904099966118764e1); log-determinant undefined |
-| -7.16 | evaluation_failed | n/a | metric is not positive definite (smallest eigenvalue -5.923916755601201e1); log-determinant undefined |
+| -32.16 | evaluation_failed | n/a | metric is not positive definite (smallest eigenvalue -5.387743486628756e1); log-determinant undefined |
+| -27.16 | evaluation_failed | n/a | metric is not positive definite (smallest eigenvalue -5.387743487437883e1); log-determinant undefined |
+| -22.16 | evaluation_failed | n/a | metric is not positive definite (smallest eigenvalue -5.387743548374758e1); log-determinant undefined |
+| -17.16 | evaluation_failed | n/a | metric is not positive definite (smallest eigenvalue -5.387761359939374e1); log-determinant undefined |
+| -12.16 | evaluation_failed | n/a | metric is not positive definite (smallest eigenvalue -5.3904099966119325e1); log-determinant undefined |
+| -7.16 | evaluation_failed | n/a | metric is not positive definite (smallest eigenvalue -5.923916755599825e1); log-determinant undefined |
 | -2.16 | evaluated | 46.255 |  |
-| 2.84 | evaluation_failed | n/a | metric is not positive definite (smallest eigenvalue -2.1059324926857695e-1); log-determinant undefined |
-| 7.84 | evaluation_failed | n/a | metric is not positive definite (smallest eigenvalue -1.4675814512556497e-3); log-determinant undefined |
-| 12.84 | evaluation_failed | n/a | metric is not positive definite (smallest eigenvalue -9.892517832582798e-6); log-determinant undefined |
-| 17.84 | evaluation_failed | n/a | metric is not positive definite (smallest eigenvalue -8.397014297263246e-8); log-determinant undefined |
-| 22.84 | evaluation_failed | n/a | metric is not positive definite (smallest eigenvalue -4.894844933626753e-8); log-determinant undefined |
-| 27.84 | evaluation_failed | n/a | metric is not positive definite (smallest eigenvalue -4.8932862684599604e-8); log-determinant undefined |
+| 2.84 | evaluation_failed | n/a | metric is not positive definite (smallest eigenvalue -2.1059324926855133e-1); log-determinant undefined |
+| 7.84 | evaluation_failed | n/a | metric is not positive definite (smallest eigenvalue -1.4675814513515028e-3); log-determinant undefined |
+| 12.84 | evaluation_failed | n/a | metric is not positive definite (smallest eigenvalue -9.892517940064763e-6); log-determinant undefined |
+| 17.84 | evaluation_failed | n/a | metric is not positive definite (smallest eigenvalue -8.397017835173497e-8); log-determinant undefined |
+| 22.84 | evaluation_failed | n/a | metric is not positive definite (smallest eigenvalue -4.8949527498232757e-8); log-determinant undefined |
+| 27.84 | evaluation_failed | n/a | metric is not positive definite (smallest eigenvalue -4.893159286275016e-8); log-determinant undefined |
 
 The log-determinant is not invariant to reparameterization: it is only comparable between points of the chart the
 report states. `metric_min_eigenvalue` can be negative, which is a value, not a failure. #66 decision criteria are

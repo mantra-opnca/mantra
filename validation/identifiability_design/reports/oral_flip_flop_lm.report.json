@@ -457,17 +457,17 @@
         "sobol_index": 0,
         "outcome": "stationary_non_equivalent",
         "stall_reason": "damping_exhausted",
-        "final_rms": 0.21542556671216825,
-        "final_gradient_max_norm": 5.271536440698554e-8,
-        "iterations": 66,
-        "evaluations": 341
+        "final_rms": 0.21542556671216795,
+        "final_gradient_max_norm": 4.330918090822422e-8,
+        "iterations": 70,
+        "evaluations": 360
       },
       {
         "sobol_index": 1,
         "outcome": "not_converged",
         "stall_reason": "max_iterations",
-        "final_rms": 8.293436101583078,
-        "final_gradient_max_norm": 6.797189987173734,
+        "final_rms": 8.293677701090816,
+        "final_gradient_max_norm": 6.79549023696426,
         "iterations": 300,
         "evaluations": 1455
       },
@@ -475,16 +475,16 @@
         "sobol_index": 2,
         "outcome": "not_converged",
         "stall_reason": "max_iterations",
-        "final_rms": 1.9981827180984266,
-        "final_gradient_max_norm": 8.51654593205087,
+        "final_rms": 4.53301767585166,
+        "final_gradient_max_norm": 12.131592230040008,
         "iterations": 300,
-        "evaluations": 1447
+        "evaluations": 1450
       },
       {
         "sobol_index": 3,
         "outcome": "equivalent_alternative",
-        "final_rms": 3.95389061422005e-14,
-        "final_gradient_max_norm": 3.162594875197437e-14,
+        "final_rms": 3.9898888540108504e-14,
+        "final_gradient_max_norm": 4.594887900158845e-14,
         "iterations": 14,
         "evaluations": 68
       },
@@ -492,32 +492,32 @@
         "sobol_index": 4,
         "outcome": "not_converged",
         "stall_reason": "max_iterations",
-        "final_rms": 6.442416616771615,
-        "final_gradient_max_norm": 14.951683472503982,
+        "final_rms": 6.441182569641126,
+        "final_gradient_max_norm": 14.953378821543563,
         "iterations": 300,
         "evaluations": 1453
       },
       {
         "sobol_index": 5,
         "outcome": "equivalent_alternative",
-        "final_rms": 5.489238134346048e-12,
-        "final_gradient_max_norm": 4.4143347220616724e-12,
+        "final_rms": 5.489360604226453e-12,
+        "final_gradient_max_norm": 4.383586117279006e-12,
         "iterations": 14,
         "evaluations": 68
       },
       {
         "sobol_index": 6,
         "outcome": "equivalent_alternative",
-        "final_rms": 1.757007591265585e-14,
-        "final_gradient_max_norm": 1.9394980543574887e-14,
+        "final_rms": 1.7794996910296663e-14,
+        "final_gradient_max_norm": 1.8989126384596376e-14,
         "iterations": 16,
         "evaluations": 77
       },
       {
         "sobol_index": 7,
         "outcome": "converged_to_reference",
-        "final_rms": 2.9000396856087603e-13,
-        "final_gradient_max_norm": 2.8142307789777124e-13,
+        "final_rms": 2.900601800175383e-13,
+        "final_gradient_max_norm": 2.7534943731864167e-13,
         "iterations": 15,
         "evaluations": 73
       },
@@ -525,15 +525,15 @@
         "sobol_index": 8,
         "outcome": "converged_to_reference",
         "final_rms": 4.379013294173612e-12,
-        "final_gradient_max_norm": 4.230266667007136e-12,
+        "final_gradient_max_norm": 4.230266669154359e-12,
         "iterations": 14,
         "evaluations": 68
       },
       {
         "sobol_index": 9,
         "outcome": "converged_to_reference",
-        "final_rms": 6.554044992631617e-12,
-        "final_gradient_max_norm": 6.357096467320324e-12,
+        "final_rms": 6.5541719186200105e-12,
+        "final_gradient_max_norm": 6.3582694602832386e-12,
         "iterations": 10,
         "evaluations": 49
       },
@@ -541,65 +541,65 @@
         "sobol_index": 10,
         "outcome": "stationary_non_equivalent",
         "stall_reason": "damping_exhausted",
-        "final_rms": 0.21542556671216836,
-        "final_gradient_max_norm": 5.3560857693479846e-8,
-        "iterations": 62,
-        "evaluations": 322
+        "final_rms": 0.21542556671216814,
+        "final_gradient_max_norm": 3.986187202542624e-8,
+        "iterations": 69,
+        "evaluations": 355
       },
       {
         "sobol_index": 11,
         "outcome": "not_converged",
         "stall_reason": "max_iterations",
-        "final_rms": 8.293436101583078,
-        "final_gradient_max_norm": 6.797189987173734,
+        "final_rms": 8.293677701090816,
+        "final_gradient_max_norm": 6.79549023696426,
         "iterations": 300,
         "evaluations": 1455
       },
       {
         "sobol_index": 12,
         "outcome": "converged_to_reference",
-        "final_rms": 5.091519749813055e-13,
-        "final_gradient_max_norm": 4.894646754319027e-13,
+        "final_rms": 5.088058330604763e-13,
+        "final_gradient_max_norm": 4.879049199267104e-13,
         "iterations": 10,
         "evaluations": 49
       },
       {
         "sobol_index": 13,
         "outcome": "converged_to_reference",
-        "final_rms": 5.648126555297185e-12,
-        "final_gradient_max_norm": 5.5077858387299924e-12,
+        "final_rms": 5.648649313165771e-12,
+        "final_gradient_max_norm": 5.513453630632032e-12,
         "iterations": 12,
         "evaluations": 59
       },
       {
         "sobol_index": 14,
         "outcome": "converged_to_reference",
-        "final_rms": 4.2792629209398224e-14,
-        "final_gradient_max_norm": 4.327826740201934e-14,
+        "final_rms": 4.30507021825196e-14,
+        "final_gradient_max_norm": 5.502606165031806e-14,
         "iterations": 15,
         "evaluations": 73
       },
       {
         "sobol_index": 15,
         "outcome": "converged_to_reference",
-        "final_rms": 3.181365338024789e-14,
-        "final_gradient_max_norm": 2.8645185001191987e-14,
+        "final_rms": 3.1747461051828685e-14,
+        "final_gradient_max_norm": 4.079246630910986e-14,
         "iterations": 192,
         "evaluations": 921
       },
       {
         "sobol_index": 16,
         "outcome": "converged_to_reference",
-        "final_rms": 1.416936896391426e-13,
-        "final_gradient_max_norm": 1.3344267924846596e-13,
+        "final_rms": 1.418576002142745e-13,
+        "final_gradient_max_norm": 1.3990307603968452e-13,
         "iterations": 48,
         "evaluations": 231
       },
       {
         "sobol_index": 17,
         "outcome": "equivalent_alternative",
-        "final_rms": 3.95389061422005e-14,
-        "final_gradient_max_norm": 3.162594875197437e-14,
+        "final_rms": 3.9898888540108504e-14,
+        "final_gradient_max_norm": 4.594887900158845e-14,
         "iterations": 14,
         "evaluations": 68
       },
@@ -607,49 +607,49 @@
         "sobol_index": 18,
         "outcome": "stationary_non_equivalent",
         "stall_reason": "damping_exhausted",
-        "final_rms": 0.21542556671216787,
-        "final_gradient_max_norm": 2.7919021483580053e-8,
-        "iterations": 69,
-        "evaluations": 355
+        "final_rms": 0.2154255667121681,
+        "final_gradient_max_norm": 3.626310884907724e-8,
+        "iterations": 75,
+        "evaluations": 384
       },
       {
         "sobol_index": 19,
         "outcome": "not_converged",
         "stall_reason": "max_iterations",
-        "final_rms": 4.337923923391717,
-        "final_gradient_max_norm": 0.1946115708664693,
+        "final_rms": 4.3379239232795594,
+        "final_gradient_max_norm": 0.19461154794218027,
         "iterations": 300,
         "evaluations": 1447
       },
       {
         "sobol_index": 20,
         "outcome": "equivalent_alternative",
-        "final_rms": 4.4711440362133636e-13,
-        "final_gradient_max_norm": 3.4623774005332374e-13,
+        "final_rms": 4.4693153670674916e-13,
+        "final_gradient_max_norm": 3.519182581867657e-13,
         "iterations": 21,
         "evaluations": 101
       },
       {
         "sobol_index": 21,
         "outcome": "converged_to_reference",
-        "final_rms": 5.311834186746847e-14,
-        "final_gradient_max_norm": 5.675108104193683e-14,
+        "final_rms": 5.299691985984321e-14,
+        "final_gradient_max_norm": 6.733224109338264e-14,
         "iterations": 19,
         "evaluations": 92
       },
       {
         "sobol_index": 22,
         "outcome": "converged_to_reference",
-        "final_rms": 1.874098558858501e-13,
-        "final_gradient_max_norm": 1.9232357191978264e-13,
+        "final_rms": 1.8755028805250768e-13,
+        "final_gradient_max_norm": 1.911442070816733e-13,
         "iterations": 53,
         "evaluations": 255
       },
       {
         "sobol_index": 23,
         "outcome": "converged_to_reference",
-        "final_rms": 5.088327062349794e-14,
-        "final_gradient_max_norm": 4.75961213893596e-14,
+        "final_rms": 5.062162494627852e-14,
+        "final_gradient_max_norm": 5.896352484308067e-14,
         "iterations": 14,
         "evaluations": 68
       },
@@ -657,121 +657,121 @@
         "sobol_index": 24,
         "outcome": "stationary_non_equivalent",
         "stall_reason": "damping_exhausted",
-        "final_rms": 0.21542556671216878,
-        "final_gradient_max_norm": 6.818800357688559e-8,
-        "iterations": 60,
-        "evaluations": 312
+        "final_rms": 0.21542556671216823,
+        "final_gradient_max_norm": 4.6637475048516563e-8,
+        "iterations": 64,
+        "evaluations": 331
       },
       {
         "sobol_index": 25,
         "outcome": "stationary_non_equivalent",
         "stall_reason": "damping_exhausted",
-        "final_rms": 0.21542556671216817,
-        "final_gradient_max_norm": 4.722651392174981e-8,
-        "iterations": 58,
-        "evaluations": 303
+        "final_rms": 0.21542556671216845,
+        "final_gradient_max_norm": 5.936704572384599e-8,
+        "iterations": 56,
+        "evaluations": 293
       },
       {
         "sobol_index": 26,
         "outcome": "converged_to_reference",
-        "final_rms": 3.734725128227735e-13,
-        "final_gradient_max_norm": 3.690063262778244e-13,
+        "final_rms": 3.7369132884877567e-13,
+        "final_gradient_max_norm": 3.693930818524396e-13,
         "iterations": 121,
         "evaluations": 581
       },
       {
         "sobol_index": 27,
         "outcome": "equivalent_alternative",
-        "final_rms": 3.95389061422005e-14,
-        "final_gradient_max_norm": 3.162594875197437e-14,
+        "final_rms": 3.9898888540108504e-14,
+        "final_gradient_max_norm": 4.594887900158845e-14,
         "iterations": 14,
         "evaluations": 68
       },
       {
         "sobol_index": 28,
         "outcome": "converged_to_reference",
-        "final_rms": 9.89956516095514e-12,
-        "final_gradient_max_norm": 9.635232284443062e-12,
+        "final_rms": 9.899646560298309e-12,
+        "final_gradient_max_norm": 9.636798414553065e-12,
         "iterations": 12,
         "evaluations": 59
       },
       {
         "sobol_index": 29,
         "outcome": "equivalent_alternative",
-        "final_rms": 1.0370536955487467e-14,
-        "final_gradient_max_norm": 1.6626811231462976e-14,
+        "final_rms": 1.042112524084736e-14,
+        "final_gradient_max_norm": 1.3133894807677402e-14,
         "iterations": 15,
         "evaluations": 72
       },
       {
         "sobol_index": 30,
         "outcome": "equivalent_alternative",
-        "final_rms": 1.1655262107713264e-13,
-        "final_gradient_max_norm": 9.09975512458377e-14,
+        "final_rms": 1.159472619201354e-13,
+        "final_gradient_max_norm": 8.376364156889606e-14,
         "iterations": 7,
         "evaluations": 33
       },
       {
         "sobol_index": 31,
         "outcome": "equivalent_alternative",
-        "final_rms": 1.9892024282582692e-13,
-        "final_gradient_max_norm": 1.5927091485909465e-13,
+        "final_rms": 1.983145492136004e-13,
+        "final_gradient_max_norm": 1.6536365342454758e-13,
         "iterations": 14,
         "evaluations": 68
       },
       {
         "sobol_index": 32,
         "outcome": "converged_to_reference",
-        "final_rms": 5.465992706723086e-12,
-        "final_gradient_max_norm": 5.322392054094646e-12,
+        "final_rms": 5.466091211352405e-12,
+        "final_gradient_max_norm": 5.346287135877894e-12,
         "iterations": 26,
         "evaluations": 126
       },
       {
         "sobol_index": 33,
         "outcome": "equivalent_alternative",
-        "final_rms": 8.528851686575931e-13,
-        "final_gradient_max_norm": 6.832166819271302e-13,
+        "final_rms": 8.533812889944342e-13,
+        "final_gradient_max_norm": 6.78316038651913e-13,
         "iterations": 13,
         "evaluations": 63
       },
       {
         "sobol_index": 34,
         "outcome": "equivalent_alternative",
-        "final_rms": 4.817225165512967e-15,
-        "final_gradient_max_norm": 6.5493931942042554e-15,
+        "final_rms": 4.837651653597713e-15,
+        "final_gradient_max_norm": 6.430310874701586e-15,
         "iterations": 8,
         "evaluations": 38
       },
       {
         "sobol_index": 35,
         "outcome": "converged_to_reference",
-        "final_rms": 5.880340382340777e-14,
-        "final_gradient_max_norm": 4.5846700142445544e-14,
+        "final_rms": 5.873852778033879e-14,
+        "final_gradient_max_norm": 5.720773810909268e-14,
         "iterations": 14,
         "evaluations": 68
       },
       {
         "sobol_index": 36,
         "outcome": "converged_to_reference",
-        "final_rms": 2.272485284087169e-12,
-        "final_gradient_max_norm": 2.215853032928665e-12,
+        "final_rms": 2.2725988380354294e-12,
+        "final_gradient_max_norm": 2.2283870693181112e-12,
         "iterations": 12,
         "evaluations": 59
       },
       {
         "sobol_index": 37,
         "outcome": "converged_to_reference",
-        "final_rms": 7.049930776210654e-14,
-        "final_gradient_max_norm": 8.964952461073079e-14,
+        "final_rms": 6.998222240860256e-14,
+        "final_gradient_max_norm": 7.183445516767778e-14,
         "iterations": 14,
         "evaluations": 68
       },
       {
         "sobol_index": 38,
         "outcome": "converged_to_reference",
-        "final_rms": 3.0507043272419804e-13,
-        "final_gradient_max_norm": 3.051665619381868e-13,
+        "final_rms": 3.050222677999263e-13,
+        "final_gradient_max_norm": 3.0555968364064096e-13,
         "iterations": 15,
         "evaluations": 73
       },
@@ -779,16 +779,16 @@
         "sobol_index": 39,
         "outcome": "not_converged",
         "stall_reason": "max_iterations",
-        "final_rms": 8.293721321161392,
-        "final_gradient_max_norm": 6.795197087589886,
+        "final_rms": 8.292946397738385,
+        "final_gradient_max_norm": 6.800637367661443,
         "iterations": 300,
         "evaluations": 1455
       },
       {
         "sobol_index": 40,
         "outcome": "converged_to_reference",
-        "final_rms": 8.523004110827894e-14,
-        "final_gradient_max_norm": 1.469125510430078e-13,
+        "final_rms": 8.554991832261135e-14,
+        "final_gradient_max_norm": 1.3965317962301047e-13,
         "iterations": 7,
         "evaluations": 32
       },
@@ -796,8 +796,8 @@
         "sobol_index": 41,
         "outcome": "not_converged",
         "stall_reason": "max_iterations",
-        "final_rms": 4.335309728209016,
-        "final_gradient_max_norm": 0.242469886745455,
+        "final_rms": 4.335309728305239,
+        "final_gradient_max_norm": 0.2424699239728797,
         "iterations": 300,
         "evaluations": 1447
       },
@@ -813,8 +813,8 @@
         "sobol_index": 43,
         "outcome": "not_converged",
         "stall_reason": "max_iterations",
-        "final_rms": 8.29259988929052,
-        "final_gradient_max_norm": 6.80308933840327,
+        "final_rms": 8.293485169134305,
+        "final_gradient_max_norm": 6.796859422076691,
         "iterations": 300,
         "evaluations": 1455
       },
@@ -822,16 +822,16 @@
         "sobol_index": 44,
         "outcome": "not_converged",
         "stall_reason": "max_iterations",
-        "final_rms": 8.293436101583078,
-        "final_gradient_max_norm": 6.797189987173734,
+        "final_rms": 8.293677701090816,
+        "final_gradient_max_norm": 6.79549023696426,
         "iterations": 300,
         "evaluations": 1455
       },
       {
         "sobol_index": 45,
         "outcome": "equivalent_alternative",
-        "final_rms": 3.95389061422005e-14,
-        "final_gradient_max_norm": 3.162594875197437e-14,
+        "final_rms": 3.9898888540108504e-14,
+        "final_gradient_max_norm": 4.594887900158845e-14,
         "iterations": 14,
         "evaluations": 68
       },
@@ -839,16 +839,16 @@
         "sobol_index": 46,
         "outcome": "stationary_non_equivalent",
         "stall_reason": "damping_exhausted",
-        "final_rms": 0.21542556671216848,
-        "final_gradient_max_norm": 5.855592616343941e-8,
+        "final_rms": 0.2154255667121681,
+        "final_gradient_max_norm": 4.131527631123788e-8,
         "iterations": 64,
         "evaluations": 331
       },
       {
         "sobol_index": 47,
         "outcome": "converged_to_reference",
-        "final_rms": 2.0762995124930313e-13,
-        "final_gradient_max_norm": 2.0478228437125595e-13,
+        "final_rms": 2.0812012330135232e-13,
+        "final_gradient_max_norm": 1.9948215626721376e-13,
         "iterations": 14,
         "evaluations": 68
       }
@@ -862,28 +862,28 @@
           "log_Ka"
         ],
         "coordinates": [
-          1.3862943611198917,
-          1.2039728043259457,
-          -1.6094379124340967
+          1.3862943611198915,
+          1.2039728043259448,
+          -1.609437912434097
         ],
         "natural_values": [
           {
             "name": "CL",
-            "value": 4.000000000000004
+            "value": 4.0000000000000036
           },
           {
             "name": "V",
-            "value": 3.3333333333333655
+            "value": 3.3333333333333623
           },
           {
             "name": "Ka",
-            "value": 0.20000000000000073
+            "value": 0.20000000000000068
           }
         ],
-        "separation": 1.7917594692280514,
-        "design_discrepancy": 4.817225165512967e-15,
-        "dense_max_discrepancy": 1.2878587085651816e-14,
-        "segment_barrier": 2.508794155387906,
+        "separation": 1.7917594692280516,
+        "design_discrepancy": 4.837651653597713e-15,
+        "dense_max_discrepancy": 1.4210854715202004e-14,
+        "segment_barrier": 2.50879415538791,
         "starts_converging_here": 12,
         "at_search_box_boundary": false
       }

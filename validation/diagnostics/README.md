@@ -136,7 +136,7 @@ Evidence (`cargo run --release -p mantra-engine --example generalized_residuals_
 <!-- generalized-residuals:end -->
 
 <!-- generalized-reading:start -->
-Reading the table: deviance/geodesic/PIT-bound errors are at rounding level (the geodesic column for Poisson, $9.05 \times 10^{-8}$, is the quadrature/summation tolerance of the KL, not a defect). The randomized PIT is uniform (KS 0.022-0.027) where the tie-blind mid-p control is visibly not (0.09 Poisson, 0.28 Bernoulli). The simulation NPDE is N(0,1) (mean within 0.009 of 0, variance 1.011-1.023); the rightmost panels overlay its histogram on the N(0,1) density. The *conditional* randomized PIT given the EBEs has variance below one for Poisson (0.89): conditioning on EBEs fitted to the same data under-disperses it, which is why the NPDE, not `rpit_normal`, is the marginal-calibration diagnostic.
+Reading the table: deviance/geodesic/PIT-bound errors are at rounding level (the geodesic column for Poisson, $9.04 \times 10^{-8}$, is the quadrature/summation tolerance of the KL, not a defect). The randomized PIT is uniform (KS 0.022-0.027) where the tie-blind mid-p control is visibly not (0.09 Poisson, 0.28 Bernoulli). The simulation NPDE is N(0,1) (mean within 0.009 of 0, variance 1.011-1.023); the rightmost panels overlay its histogram on the N(0,1) density. The *conditional* randomized PIT given the EBEs has variance below one for Poisson (0.89): conditioning on EBEs fitted to the same data under-disperses it, which is why the NPDE, not `rpit_normal`, is the marginal-calibration diagnostic.
 <!-- generalized-reading:end -->
 
 ---
@@ -183,8 +183,8 @@ All calculations are continuously verified against independent Rust and Python/N
 <!-- oracle-agreement:start -->
 | Diagnostic Quantity | Production Implementation | Independent Oracle Method | Max Absolute Difference | Verification Tolerance | Status |
 |:---|:---|:---|:---|:---|:---|
-| **CWRES Mahalanobis Norm** | Cholesky forward substitution $\lVert L^{-1} r \rVert_2^2$ | NumPy solve ($r^T V^{-1} r$) & Jacobi $Q \Lambda Q^T$ | **$1.53 \times 10^{-16}$** | $< 1.00 \times 10^{-8}$ | **PASS** |
-| **Riemannian Tangent Leverage** | $H = J (J^T \Sigma^{-1} J + \Omega^{-1})^{-1} J^T \Sigma^{-1}$ | Pure NumPy matrix inversion `np.linalg.inv` | **$3.89 \times 10^{-16}$** | $< 1.00 \times 10^{-8}$ | **PASS** |
+| **CWRES Mahalanobis Norm** | Cholesky forward substitution $\lVert L^{-1} r \rVert_2^2$ | NumPy solve ($r^T V^{-1} r$) & Jacobi $Q \Lambda Q^T$ | **$9.71 \times 10^{-17}$** | $< 1.00 \times 10^{-8}$ | **PASS** |
+| **Riemannian Tangent Leverage** | $H = J (J^T \Sigma^{-1} J + \Omega^{-1})^{-1} J^T \Sigma^{-1}$ | Pure NumPy matrix inversion `np.linalg.inv` | **$7.77 \times 10^{-16}$** | $< 1.00 \times 10^{-8}$ | **PASS** |
 | **Fisher-Rao Information Distance** | $d_{\text{info}}^2 = \hat{\eta}^T (J^T \Sigma^{-1} J) \hat{\eta}$ | Pure NumPy quadratic form | **$4.44 \times 10^{-16}$** | $< 1.00 \times 10^{-8}$ | **PASS** |
 | **$\eta$-Shrinkage Percentages** | Sample variance & prior ratio | NumPy unbiased sample variance (`ddof=1`) | **$0.00\%$** | $< 1.00 \times 10^{-8}$ | **EXACT** |
 | **$\epsilon$-Shrinkage Percentage** | Residual sample variance | NumPy sample standard deviation | **$0.00\%$** | $< 1.00 \times 10^{-8}$ | **EXACT** |
@@ -210,8 +210,8 @@ The fixture above has five observations per subject and concentrations of order 
 | case | subjects | observed records | CWRES reported | NPDE reported | max CWRES change vs. unit scale | max NPDE change vs. unit scale | max Mahalanobis difference vs. oracle | max CWRES error of the old 1e-12 ridge (control) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | 12 observations per subject, as committed (mg, mg/L) | 48 | 576 | 576 | 576 | n/a | n/a | 7.2e-12 | 7.4e-10 |
-| the same data, ng and ng/L scale (x 1e-9) | 48 | 576 | 576 | 576 | 2.7e-14 | 0.0e0 | 7.1e-12 | 3.5e0 |
-| the same data, x 1e6 | 48 | 576 | 576 | 576 | 2.1e-14 | 0.0e0 | 7.0e-12 | 4.6e-14 |
+| the same data, ng and ng/L scale (x 1e-9) | 48 | 576 | 576 | 576 | 3.5e-14 | 0.0e0 | 7.1e-12 | 3.5e0 |
+| the same data, x 1e6 | 48 | 576 | 576 | 576 | 4.4e-14 | 0.0e0 | 7.0e-12 | 4.7e-14 |
 | residual error collapsed (V of rank 2 in 12) | 48 | 576 | 0 | 0 | n/a | n/a | oracle refuses V too | n/a |
 | 12 NPDE replicates for 12 observations | 48 | 576 | 576 | 0 | 0.0e0 | n/a | n/a | n/a |
 <!-- covariance-conditioning:end -->
@@ -220,7 +220,7 @@ Reading the table:
 
 <!-- conditioning-reading:start -->
 - **12 observations.** Production and oracle agree to $7 \times 10^{-12}$ in the Mahalanobis norm on a 12x12 $V_c$.
-- **Units.** CWRES and NPDE are dimensionless. Rescaling the data by $10^{-9}$ or $10^{6}$ moves no CWRES by more than $3 \times 10^{-14}$ and no NPDE at all.
+- **Units.** CWRES and NPDE are dimensionless. Rescaling the data by $10^{-9}$ or $10^{6}$ moves no CWRES by more than $4 \times 10^{-14}$ and no NPDE at all.
 - **The control column** is CWRES computed the old way (a plain Cholesky of $V_c + 10^{-12} I$, kept in the example for this comparison). In the committed units it differs from the present value by $7 \times 10^{-10}$, which is how far every committed CWRES moved when the ridge was removed. At the nanogram scale it is wrong by 3.5, the size of a CWRES itself: there the ridge is larger than $V_c$ and the old CWRES were all near zero.
 - **Singular $V_c$.** With both residual scales set to $10^{-9}$, 12 observations driven by two random effects have a $V_c$ of rank two to working precision. 0 CWRES and 0 NPDE are reported; 576 records are counted under `unavailable_residuals`, and the oracle returns an error for the same $V_c$ instead of a clamped answer.
 - **Too few replicates.** 12 NPDE replicates cannot span 12 observations. 0 NPDE are reported; CWRES is unaffected (576 reported).

@@ -112,19 +112,19 @@
       "step": 0.001
     },
     {
-      "max_scaled_error": 1.2242211180186402e-6,
+      "max_scaled_error": 1.2242223085011236e-6,
       "step": 0.0001
     },
     {
-      "max_scaled_error": 8.805796665393126e-8,
+      "max_scaled_error": 8.673414605869802e-8,
       "step": 0.00001
     },
     {
-      "max_scaled_error": 5.52598431878634e-7,
+      "max_scaled_error": 5.538019040258625e-7,
       "step": 1e-6
     },
     {
-      "max_scaled_error": 9.581683814955623e-7,
+      "max_scaled_error": 3.6298672464273927e-6,
       "step": 1e-7
     }
   ],

@@ -125,11 +125,11 @@ Three things this table shows directly:
 | 0.01 | 1.21e-02 |
 | 0.001 | 1.22e-04 |
 | 0.0001 | 1.22e-06 |
-| 1e-05 | 8.81e-08 |
-| 1e-06 | 5.53e-07 |
-| 1e-07 | 9.58e-07 |
+| 1e-05 | 8.67e-08 |
+| 1e-06 | 5.54e-07 |
+| 1e-07 | 3.63e-06 |
 
-Best agreement 8.8e-08: truncation error falls with the step until round-off takes over, the usual U-shape.
+Best agreement 8.7e-08: truncation error falls with the step until round-off takes over, the usual U-shape.
 <!-- evidence:end -->
 
 ## Cohort fixture and CLI reports
@@ -181,7 +181,7 @@ The metabolite endpoint's largest information eigenvalue is 2.09x the parent's. 
 
 | Direction | Eigenvalue | Dominant loadings | Information from parent | from metabolite | Parent share |
 |---|---|---|---|---|---|
-| null | 9.51e-12 | `Q_TISSUE` +0.45, `CL_RENAL` +0.45, `V_PARENT` +0.45 | 1.56e-11 | 3.31e-12 |  |
+| null | 9.93e-12 | `Q_TISSUE` +0.45, `CL_RENAL` +0.45, `V_PARENT` +0.45 | 1.82e-11 | 3.35e-12 |  |
 | null | 0 | `CL_MET` +0.71, `V_MET` +0.71, `KA` +0.00 | 0 | 1.62e-27 |  |
 | weak #9 | 0.0707 | `CL_RENAL` +0.72, `V_TISSUE` -0.68, `Q_TISSUE` -0.14 | 0.0431 | 0.0276 | 61% |
 | weak #8 | 0.499 | `Q_TISSUE` +0.67, `K_EHC` -0.48, `K_GALLBLADDER` +0.41 | 0.353 | 0.146 | 71% |
@@ -220,15 +220,15 @@ Individual parameters (the null directions let a volume and its clearances drift
 | Start exponent | Optimizer | Converged | Iterations | Rejected steps | Objective | `k_dist_p` / truth | Omega |
 |---|---|---|---|---|---|---|---|
 | +0.25 | `rtr` | True | 16 | 1 | 104.6662 | 0.939 | 0.00181 |
-| +0.25 | `joint-simultaneous` | True | 119 | 6 | 104.6666 | 0.0873 | 2.37e-06 |
+| +0.25 | `joint-simultaneous` | True | 141 | 14 | 104.6664 | 0.0717 | 1.53e-06 |
 | +0.50 | `rtr` | True | 26 | 5 | 104.6662 | 0.939 | 7.6e-15 |
-| +0.50 | `joint-simultaneous` | True | 133 | 9 | 104.6664 | 0.0805 | 1.65e-06 |
+| +0.50 | `joint-simultaneous` | True | 124 | 9 | 104.6665 | 0.0914 | 2.14e-06 |
 | +0.75 (shipped) | `rtr` | True | 37 | 9 | 104.6662 | 0.0056 | 4.02e-13 |
-| +0.75 (shipped) | `joint-simultaneous` | True | 168 | 18 | 104.6664 | 0.0938 | 1.3e-06 |
-| +1.00 | `rtr` | False | 100 | 15 | 116.6221 | 9.92e-10 | 4.34e+22 |
-| +1.00 | `joint-simultaneous` | True | 184 | 21 | 104.6664 | 0.117 | 1.55e-06 |
+| +0.75 (shipped) | `joint-simultaneous` | True | 130 | 8 | 104.6667 | 0.115 | 3e-06 |
+| +1.00 | `rtr` | False | 100 | 15 | 116.6179 | 1.1e-09 | 4.34e+22 |
+| +1.00 | `joint-simultaneous` | True | 160 | 15 | 104.6665 | 0.113 | 2.06e-06 |
 | -1.00 | `rtr` | True | 45 | 17 | 104.6662 | 0.936 | 1.18e-11 |
-| -1.00 | `joint-simultaneous` | True | 147 | 16 | 104.6663 | 0.0268 | 6.73e-07 |
+| -1.00 | `joint-simultaneous` | True | 150 | 15 | 104.6663 | 0.0324 | 1.03e-06 |
 
 All eight optimizers are exercised on a smaller identifiable two-endpoint model by `cargo test -p mantra-fit --test multi_endpoint` (each improves the objective and moves both endpoints' error scales toward their truth; RTR recovers every parameter within 25%).
 <!-- stage2:end -->

@@ -26,15 +26,15 @@ Sample covariances of `n` observations from `n` replicates: rank at most `n - 1`
 
 | Matrix | Scale | Pivot not positive | Accepted before (pivot > 1e-14) | Accepted now | Positive pivot fraction: median | 99th percentile | largest |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| 4x4 | 2^-66 | 57.0% | 0.0% | 3.8% | 4.3e-16 | 2.7e-13 | 3.2e-10 |
-| 4x4 | 1 | 57.0% | 3.5% | 3.8% | 4.3e-16 | 2.7e-13 | 3.2e-10 |
-| 4x4 | 2^20 | 57.0% | 43.0% | 3.8% | 4.3e-16 | 2.7e-13 | 3.2e-10 |
-| 12x12 | 2^-66 | 52.2% | 0.0% | 9.7% | 1.4e-15 | 1.7e-12 | 7.3e-11 |
-| 12x12 | 1 | 52.2% | 9.2% | 9.7% | 1.4e-15 | 1.7e-12 | 7.3e-11 |
-| 12x12 | 2^20 | 52.2% | 47.8% | 9.7% | 1.4e-15 | 1.7e-12 | 7.3e-11 |
-| 30x30 | 2^-66 | 51.0% | 0.0% | 15.6% | 3.2e-15 | 1.2e-11 | 1.2e-10 |
-| 30x30 | 1 | 51.0% | 15.8% | 15.6% | 3.2e-15 | 1.2e-11 | 1.2e-10 |
-| 30x30 | 2^20 | 51.0% | 49.0% | 15.6% | 3.2e-15 | 1.2e-11 | 1.2e-10 |
+| 4x4 | 2^-66 | 57.6% | 0.0% | 3.8% | 4.4e-16 | 3.2e-13 | 3.2e-10 |
+| 4x4 | 1 | 57.6% | 3.4% | 3.8% | 4.4e-16 | 3.2e-13 | 3.2e-10 |
+| 4x4 | 2^20 | 57.6% | 42.4% | 3.8% | 4.4e-16 | 3.2e-13 | 3.2e-10 |
+| 12x12 | 2^-66 | 54.7% | 0.0% | 8.8% | 1.5e-15 | 1.0e-12 | 6.1e-11 |
+| 12x12 | 1 | 54.7% | 8.5% | 8.8% | 1.5e-15 | 1.0e-12 | 6.1e-11 |
+| 12x12 | 2^20 | 54.7% | 45.3% | 8.8% | 1.5e-15 | 1.0e-12 | 6.1e-11 |
+| 30x30 | 2^-66 | 52.3% | 0.0% | 14.6% | 2.9e-15 | 5.6e-12 | 6.0e-11 |
+| 30x30 | 1 | 52.3% | 14.3% | 14.6% | 2.9e-15 | 5.6e-12 | 6.0e-11 |
+| 30x30 | 2^20 | 52.3% | 47.7% | 14.6% | 2.9e-15 | 5.6e-12 | 6.0e-11 |
 
 Before, the verdict was the units: nothing accepted at a scale of `2^-66` (`1.4e-20`), about half at `2^20` (`1.0e6`). Now it is the same in every unit, matrix for matrix, and it is still not zero. No threshold near rounding makes it zero:
 
@@ -42,9 +42,9 @@ Rank-deficient matrices accepted at unit scale, by the threshold on the pivot fr
 
 | Matrix | 1e-16 | 1e-15 | 1e-14 | 1e-13 | 1e-12 | 1e-11 | 1e-10 | 1e-09 | 1e-08 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 4x4 | 43.0% | 13.7% | 3.8% | 1.0% | 0.2% | 0.1% | 0.1% | 0.0% | 0.0% |
-| 12x12 | 47.8% | 28.2% | 9.7% | 3.0% | 0.7% | 0.1% | 0.0% | 0.0% | 0.0% |
-| 30x30 | 49.0% | 36.1% | 15.6% | 5.2% | 1.4% | 0.6% | 0.1% | 0.0% | 0.0% |
+| 4x4 | 42.4% | 13.5% | 3.8% | 0.9% | 0.2% | 0.1% | 0.1% | 0.0% | 0.0% |
+| 12x12 | 45.3% | 26.8% | 8.8% | 2.4% | 0.5% | 0.1% | 0.0% | 0.0% | 0.0% |
+| 30x30 | 47.7% | 35.0% | 14.6% | 4.7% | 1.6% | 0.3% | 0.0% | 0.0% | 0.0% |
 
 So an `Ok` from `cholesky` says the stored matrix is numerically positive definite. It does not say the matrix it was computed from has full rank. A caller that needs that decides it from the construction (NPDE refuses on the replicate count, `mantra-design` on an eigenvalue floor) or holds the pivot fraction to a floor of its own: `CovarianceWhitening` (CWRES, NPDE) and the fixed-effect metric's rank test both require `1e-10`, and both are compile-time asserted to be stricter than the factorization's.
 
@@ -243,7 +243,7 @@ The random effects' own units are not free in the same way, by decision (issue #
 |---|---:|---:|---:|
 | 2^-30 | -2.0e-09 | 8 | 0 |
 | 2^-28 | -2.0e-09 | 8 | 0 |
-| 2^-26 | -2.0e-09 | 5 | 0 |
+| 2^-26 | -2.0e-09 | 7 | 0 |
 | 2^-24 | -2.0e-09 | 0 | 0 |
 | 2^-22 | -2.0e-09 | 0 | 0 |
 | 2^-20 | -2.0e-09 | 0 | 0 |

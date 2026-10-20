@@ -73,7 +73,7 @@ The 10 rows shown are a selection of the 77-point grid in `reports/bounded_varia
 | $0.01$ | $1.50$ | $1.500$ | $186.95\%$ | $148.50\%$ | $20.57\%$ | $4.81 \times 10^{-6}\%$ | $1.12$ |
 | $0.10$ | $0.50$ | $0.500$ | $44.96\%$ | $45.00\%$ | $0.08\%$ | $3.06 \times 10^{-12}\%$ | $0.61$ |
 | $0.10$ | $1.50$ | $1.500$ | $106.96\%$ | $135.00\%$ | $26.21\%$ | $8.86 \times 10^{-7}\%$ | $0.23$ |
-| $0.50$ | $0.50$ | $0.500$ | $23.63\%$ | $25.00\%$ | $5.81\%$ | $3.20 \times 10^{-14}\%$ | $0.56$ |
+| $0.50$ | $0.50$ | $0.500$ | $23.63\%$ | $25.00\%$ | $5.81\%$ | $8.17 \times 10^{-14}\%$ | $0.56$ |
 | $0.50$ | $1.50$ | $1.500$ | $54.14\%$ | $75.00\%$ | $38.54\%$ | $2.61 \times 10^{-6}\%$ | $0.34$ |
 | $0.90$ | $0.50$ | $0.500$ | $5.50\%$ | $5.00\%$ | $9.03\%$ | $2.17 \times 10^{-12}\%$ | $0.77$ |
 | $0.90$ | $1.50$ | $1.500$ | $21.59\%$ | $15.00\%$ | $30.52\%$ | $2.48 \times 10^{-7}\%$ | $0.85$ |
@@ -166,7 +166,7 @@ Three synthetic cohorts of $N = 250$ EBEs were evaluated:
 <!-- shash-cohorts:end -->
 
 <!-- shash-evidence:start -->
-**Independent evidence**: Composite-Simpson score oracles agree with production to at most $1.21 \times 10^{-11}$. Independent golden-section fits make the same Gaussian/non-Gaussian decisions as the score gate. Both fitted alternatives exhibit local convergence orders of 2.31 and 2.48. In a deterministic 200-replicate, 250-subject simulation, unconditional 95% interval coverage was $95.5\%$ for $\epsilon$ and $95.0\%$ for $\delta$; 1 score-screened replicate(s) remained in the denominator and 0 fits failed. Exact chart gradients and Hessians are also checked against central finite differences.
+**Independent evidence**: Composite-Simpson score oracles agree with production to at most $1.23 \times 10^{-11}$. Independent golden-section fits make the same Gaussian/non-Gaussian decisions as the score gate. Both fitted alternatives exhibit local convergence orders of 2.31 and 2.47. In a deterministic 200-replicate, 250-subject simulation, unconditional 95% interval coverage was $95.5\%$ for $\epsilon$ and $95.0\%$ for $\delta$; 1 score-screened replicate(s) remained in the denominator and 0 fits failed. Exact chart gradients and Hessians are also checked against central finite differences.
 <!-- shash-evidence:end -->
 
 The CLI report keeps the score statistic/p-value distinct from the likelihood-ratio deviance/p-value and names the test used for classification. Score-screened results have the exact null fit (`shash_epsilon = 0`, `shash_delta = 1`, deviance $0$, LRT p-value $1$); their classification is based on the separately reported Rao result. Optimization failures are retained explicitly as `shash_failure` rather than being silently dropped.

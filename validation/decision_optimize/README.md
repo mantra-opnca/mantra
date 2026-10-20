@@ -59,7 +59,7 @@ optimum 40.0464 mg, so the constrained answer sits on the cap.
 ## D. A domain bound
 
 Domain capped at 20 mg while the target needs 40.0 mg: the optimum is the upper bound and the
-report carries the natural-gradient KKT sign - `[{"decision": "dose", "component": "value", "bound": "upper", "value": 20.0, "gradient": -0.03775297492709889}]`.
+report carries the natural-gradient KKT sign - `[{"decision": "dose", "component": "value", "bound": "upper", "value": 20.0, "gradient": -0.037752974927098885}]`.
 
 ## E. Scan comparator
 

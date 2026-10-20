@@ -189,7 +189,7 @@ order:
 | overlapping infusions and a zero-order oral dose | 7.7e-11 | 7.7e-11 | 9.1e-12 | 2.1e-09 | 3.9e-09 |
 | partial and full resets to the baseline | 9.0e-11 | 9.5e-11 | 8.1e-12 | 1.9e-09 | 1.8e-09 |
 | bioavailability resolved from the pre-dose response | 7.7e-11 | 5.1e-11 | 1.7e-12 | 1.6e-09 | 2.8e-09 |
-| step-series covariate (oracle_generic_ode) | 7.0e-10 | 1.9e-10 | 8.7e-12 | 6.7e-09 | 1.7e-08 |
+| step-series covariate (oracle_generic_ode) | 6.9e-10 | 1.9e-10 | 8.7e-12 | 6.7e-09 | 1.7e-08 |
 | categorical covariate (initial_sex_categorical_generic_ode) | 1.1e-09 | 3.1e-10 | 3.5e-12 | 1.4e-09 | 7.0e-10 |
 <!-- generated:backend-integrator-agreement:end -->
 

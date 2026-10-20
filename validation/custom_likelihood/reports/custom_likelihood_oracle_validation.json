@@ -41,7 +41,7 @@
   "negative_binomial": {
     "alpha": 0.65,
     "joint_grad_max_abs_error_cd": 9.849188131738629e-11,
-    "joint_hess_max_abs_error_cd": 0.000018519990227727767,
+    "joint_hess_max_abs_error_cd": 2.2132460259505216e-6,
     "max_abs_error_analytical": 6.938893903907228e-17,
     "mu": 4.2,
     "y": 6.0
@@ -74,15 +74,15 @@
   },
   "status": "passed",
   "subject_evaluation": {
-    "conditional_nll": 6.180830426993149,
+    "conditional_nll": 6.180830426993147,
     "eta": [
-      0.07129167001836784,
-      0.03218647226088081,
-      -0.0013525406879495775
+      0.07129167001836785,
+      0.03218647226088079,
+      -0.001352540687949565
     ],
-    "grad_max_abs_diff_cd": 7.900780030212218e-11,
-    "hess_max_abs_diff_cd": 0.000028775173580797286,
-    "laplace_nll": 7.225115530052689,
+    "grad_max_abs_diff_cd": 1.4926038183205037e-10,
+    "hess_max_abs_diff_cd": 0.00004760952997528989,
+    "laplace_nll": 7.225115530052687,
     "subject": "subject-1"
   }
 }

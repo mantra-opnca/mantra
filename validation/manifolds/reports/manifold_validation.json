@@ -5,12 +5,12 @@
     "rows": [
       {
         "h": 0.01,
-        "max_hessian_error": 0.000011899552892380427,
-        "max_jacobian_error": 0.00001566329525060084
+        "max_hessian_error": 0.000011899535128812033,
+        "max_jacobian_error": 0.00001566329529500976
       },
       {
         "h": 0.001,
-        "max_hessian_error": 1.1559241830383371e-7,
+        "max_hessian_error": 1.1914513198263421e-7,
         "max_jacobian_error": 1.566336513825206e-7
       },
       {
@@ -20,12 +20,12 @@
       },
       {
         "h": 0.00001,
-        "max_hessian_error": 0.00001550519967480346,
-        "max_jacobian_error": 1.7180923350679222e-10
+        "max_hessian_error": 0.000020104677484367173,
+        "max_jacobian_error": 1.3031353773840237e-10
       },
       {
         "h": 1e-6,
-        "max_hessian_error": 0.0017430880713315,
+        "max_hessian_error": 0.0018319886536728447,
         "max_jacobian_error": 1.3795897757518105e-9
       }
     ],

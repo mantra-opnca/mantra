@@ -19,10 +19,10 @@
   "criteria": [
     {
       "id": "tmax",
-      "value": 13.588696912519415,
+      "value": 13.588696933281128,
       "status": "differentiable",
       "gradient": [
-        1.012088211603772
+        1.012088211597381
       ],
       "denominators": {
         "requested": 12,

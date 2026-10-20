@@ -2,13 +2,13 @@
   "closure": {
     "default_eta_tolerance": 0.00001,
     "eta_tolerance": 1e-10,
-    "worst_mode_gradient_norm": 1.303849592005015e-12
+    "worst_mode_gradient_norm": 1.2725608042082323e-12
   },
   "description": "Step-size error grid: exact population-level full laplace_nll gradient/Hessian (population_laplace_nll_implicit_function_theorem_closure, step-independent) vs. an independent finite-difference oracle that re-optimizes every subject's conditional mode at each perturbed theta = [fixed_log; residual_log; omega_log_cholesky] and sums laplace_nll (conditional_nll plus the log-determinant term).",
   "fixture": "fixtures/one_compartment_oral.model.json + fixtures/one_compartment_oral.events.json",
   "gate": {
-    "best_step_gradient_max_abs_error": 3.0150165697406806e-10,
-    "best_step_hessian_max_abs_error": 8.746009196869409e-7,
+    "best_step_gradient_max_abs_error": 3.4589286990183155e-10,
+    "best_step_hessian_max_abs_error": 4.5771560730489824e-7,
     "gradient_bound": 1e-8,
     "hessian_bound": 0.00001,
     "passed": true
@@ -18,28 +18,28 @@
     "mode": "production conditional-mode search as the starting point, then full Newton steps on the exact conditional gradient and Hessian",
     "mode_gradient_bound": 1e-12,
     "subject_evaluations": 1458,
-    "worst_mode_gradient_norm": 9.863879477120031e-13
+    "worst_mode_gradient_norm": 9.582471981984282e-13
   },
   "rows": [
     {
-      "default_eta_tolerance_gradient_max_abs_error": 5.9281786845555295e-6,
-      "default_eta_tolerance_hessian_max_abs_error": 0.00003267281638574815,
-      "gradient_max_abs_error": 2.8698481429056955e-6,
-      "hessian_max_abs_error": 0.000015879611024338658,
+      "default_eta_tolerance_gradient_max_abs_error": 5.928184028169969e-6,
+      "default_eta_tolerance_hessian_max_abs_error": 0.000032673038783403996,
+      "gradient_max_abs_error": 2.8698486069789197e-6,
+      "hessian_max_abs_error": 0.000015879833336729376,
       "step": 0.001
     },
     {
-      "default_eta_tolerance_gradient_max_abs_error": 7.935359107147377e-6,
-      "default_eta_tolerance_hessian_max_abs_error": 0.00002525175477696706,
-      "gradient_max_abs_error": 2.8695546383517012e-8,
-      "hessian_max_abs_error": 8.746009196869409e-7,
+      "default_eta_tolerance_gradient_max_abs_error": 7.935368018685551e-6,
+      "default_eta_tolerance_hessian_max_abs_error": 0.000025155652041863874,
+      "gradient_max_abs_error": 2.868667126065816e-8,
+      "hessian_max_abs_error": 4.5771560730489824e-7,
       "step": 0.0001
     },
     {
-      "default_eta_tolerance_gradient_max_abs_error": 7.9638213059674e-6,
-      "default_eta_tolerance_hessian_max_abs_error": 0.000029870263997144875,
-      "gradient_max_abs_error": 3.0150165697406806e-10,
-      "hessian_max_abs_error": 0.000030326584784967636,
+      "default_eta_tolerance_gradient_max_abs_error": 7.963821323064835e-6,
+      "default_eta_tolerance_hessian_max_abs_error": 0.00002944940031057719,
+      "gradient_max_abs_error": 3.4589286990183155e-10,
+      "hessian_max_abs_error": 0.000028725838447707375,
       "step": 0.00001
     }
   ],
@@ -51,7 +51,7 @@
     -2.3025850929940455,
     -1.2039728043259361,
     0.03333333333333333,
-    -1.2101840643252146,
+    -1.2101840643252144,
     0.0,
     0.0,
     -0.916290731874155

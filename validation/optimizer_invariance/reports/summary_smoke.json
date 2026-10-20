@@ -34,12 +34,12 @@
   {
    "gate": "default RTR endpoints agree on the natural scale",
    "passed": true,
-   "detail": "units 5.4e-13; log_authored 3.7e-13; raw_vs_log 9.8e-07; logit_bounded 1.9e-13; omega_swap_q2 2.4e-07"
+   "detail": "units 1.4e-13; log_authored 6.5e-14; raw_vs_log 9.8e-07; logit_bounded 4.4e-13; omega_swap_q2 2.4e-07"
   },
   {
    "gate": "unit-paired RTR objective agrees after the density constant",
    "passed": true,
-   "detail": "n\u00b7ln(1000) removed = 442.096338; residual 1.1e-13"
+   "detail": "n\u00b7ln(1000) removed = 442.096338; residual 2.1e-14"
   },
   {
    "gate": "bitwise invariance across thread counts (1 vs 4)",

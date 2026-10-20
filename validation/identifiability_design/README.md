@@ -51,14 +51,14 @@ complex step in the log chart and builds `N sum_t w J J^T` with numpy; it shares
 
 | Design | Times (h) | State | Rank | Null dim | Weak dim | Max relative error vs oracle |
 |---|---|---|---|---|---|---|
-| `oral_rich` | [1.0, 2.0, 6.0, 12.0, 24.0] | `locally_identified_at_tested_points` | 3 | 0 | 0 | 6.3e-15 |
+| `oral_rich` | [1.0, 2.0, 6.0, 12.0, 24.0] | `locally_identified_at_tested_points` | 3 | 0 | 0 | 1.0e-15 |
 | `oral_sampling_2_6_12` | [2.0, 6.0, 12.0] | `locally_identified_at_tested_points` | 3 | 0 | 0 | 1.1e-14 |
-| `oral_late_only` | [18.0, 24.0, 36.0, 48.0] | `locally_unidentifiable_under_design` | 2 | 1 | 0 | 7.4e-09 |
+| `oral_late_only` | [18.0, 24.0, 36.0, 48.0] | `locally_unidentifiable_under_design` | 2 | 1 | 0 | 1.2e-08 |
 | `oral_early_two` | [0.25, 0.5] | `locally_unidentifiable_under_design` | 2 | 1 | 0 | 1.1e-07 |
 | `oral_single_time` | [2.0] | `locally_unidentifiable_under_design` | 1 | 2 | 0 | 7.0e-08 |
 
 Removing the late samples leaves `log Ka` as the resolved null direction (angle to the oracle's
-weakest eigenvector 2.4e-14 rad): past about five absorption half-lives `dC/d log Ka` is
+weakest eigenvector 5.7e-14 rad): past about five absorption half-lives `dC/d log Ka` is
 exponentially small. Two early times cannot support three coordinates, and one time gives rank one.
 
 ## Exact continuous null (acceptance: CL/V)
@@ -109,9 +109,9 @@ reference, one a feasible partner, and one has a negative rate and is outside th
 | Model | Inner solver | Starts run | To reference | To the partner | Stationary, non-equivalent | Converged, non-equivalent | Stalled (by reason) | Failed | Partner error |
 |---|---|---|---|---|---|---|---|---|---|
 | oral 1-cmt (3 coordinates, 48 starts) | `bfgs` | 48 | 21 | 9 | 17 | 1 | 0 | 0 | 2.2e-11 |
-| oral 1-cmt (3 coordinates, 48 starts) | `levenberg_marquardt` | 48 | 21 | 12 | 6 | 0 | max_iterations 9 | 0 | 9.5e-15 |
+| oral 1-cmt (3 coordinates, 48 starts) | `levenberg_marquardt` | 48 | 21 | 12 | 6 | 0 | max_iterations 9 | 0 | 8.7e-15 |
 | oral 2-cmt (5 coordinates, 96 starts) | `bfgs` | 96 | 52 | 18 | 0 | 0 | line_search_failed 26 | 0 | 2.2e-11 |
-| oral 2-cmt (5 coordinates, 96 starts) | `levenberg_marquardt` | 96 | 50 | 27 | 0 | 0 | max_iterations 19 | 0 | 5.3e-14 |
+| oral 2-cmt (5 coordinates, 96 starts) | `levenberg_marquardt` | 96 | 50 | 27 | 0 | 0 | max_iterations 19 | 0 | 5.4e-14 |
 
 *Recall* here is the number of starts that reached the closed-form partner out of the starts run; it
 is measured on these two models, not a guarantee for another. The earlier "17 of 48 stalled" in the

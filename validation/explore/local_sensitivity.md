@@ -29,7 +29,7 @@ missing scale) are `null` and counted in `denominators.undefined_entries`; a fai
 
 Checks (all asserted by the script):
 
-* maximum deviation from the hand-differentiated closed form over every defined row: 2.7e-15;
+* maximum deviation from the hand-differentiated closed form over every defined row: 2.4e-15;
 * maximum deviation from independent central differences of `mantra outputs` values on models with shifted
   parameters (h = 1e-05): 1.2e-09;
 * an explicit individual realisation (eta = (0.3, -0.2, 0.1)) matches the closed form at the individual

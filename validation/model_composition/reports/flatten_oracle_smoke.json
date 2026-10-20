@@ -31,61 +31,61 @@
           "converged": true,
           "iterations": 7,
           "objective": 1065.051575859673,
-          "seconds": 0.565371541
+          "seconds": 2.7964228330000003
         },
         "max_parameter_relative_gap": 0.0,
         "monolith": {
           "converged": true,
           "iterations": 7,
           "objective": 1065.051575859673,
-          "seconds": 0.542721541
+          "seconds": 3.328860375
         },
         "objective_relative_gap": 0.0,
         "parameters": [
           {
-            "flattened": 1.1338273804605352,
+            "flattened": 1.13382738046054,
             "id": "KA",
-            "monolith": 1.1338273804605352
+            "monolith": 1.13382738046054
           },
           {
-            "flattened": 0.1493710546861957,
+            "flattened": 0.14937105468619732,
             "id": "KE",
-            "monolith": 0.1493710546861957
+            "monolith": 0.14937105468619732
           },
           {
-            "flattened": 2.0088946537368026,
+            "flattened": 2.008894653737603,
             "id": "KIN",
-            "monolith": 2.0088946537368026
+            "monolith": 2.008894653737603
           },
           {
-            "flattened": 0.2588459247467978,
+            "flattened": 0.2588459247466924,
             "id": "KOUT",
-            "monolith": 0.2588459247467978
+            "monolith": 0.2588459247466924
           },
           {
-            "flattened": 0.192549341189873,
+            "flattened": 0.19254934118986622,
             "id": "SIGMA_BIO_ADD",
-            "monolith": 0.192549341189873
+            "monolith": 0.19254934118986622
           },
           {
-            "flattened": 0.10314458510632737,
+            "flattened": 0.10314458510632729,
             "id": "SIGMA_PK_PROP",
-            "monolith": 0.10314458510632737
+            "monolith": 0.10314458510632729
           },
           {
-            "flattened": 0.062368971596174085,
+            "flattened": 0.06236897159617443,
             "id": "omega[ETA_KA,ETA_KA]",
-            "monolith": 0.062368971596174085
+            "monolith": 0.06236897159617443
           },
           {
-            "flattened": 0.00940142324239487,
+            "flattened": 0.00940142324239735,
             "id": "omega[ETA_KE,ETA_KA]",
-            "monolith": 0.00940142324239487
+            "monolith": 0.00940142324239735
           },
           {
-            "flattened": 0.029355618428666432,
+            "flattened": 0.029355618428667178,
             "id": "omega[ETA_KE,ETA_KE]",
-            "monolith": 0.029355618428666432
+            "monolith": 0.029355618428667178
           },
           {
             "flattened": 0.0,
@@ -98,9 +98,9 @@
             "monolith": 0.0
           },
           {
-            "flattened": 0.041793881986992396,
+            "flattened": 0.0417938819869747,
             "id": "omega[ETA_KIN,ETA_KIN]",
-            "monolith": 0.041793881986992396
+            "monolith": 0.0417938819869747
           },
           {
             "flattened": 0.0,
@@ -113,18 +113,18 @@
             "monolith": 0.0
           },
           {
-            "flattened": -0.012675769391927038,
+            "flattened": -0.012675769391899575,
             "id": "omega[ETA_KOUT,ETA_KIN]",
-            "monolith": -0.012675769391927038
+            "monolith": -0.012675769391899575
           },
           {
-            "flattened": 0.05623509274066374,
+            "flattened": 0.05623509274079887,
             "id": "omega[ETA_KOUT,ETA_KOUT]",
-            "monolith": 0.05623509274066374
+            "monolith": 0.05623509274079887
           }
         ]
       },
-      "flatten_seconds": 0.004960542,
+      "flatten_seconds": 0.002665625,
       "links": [],
       "max_relative_gap": {
         "conditional_nll": 0.0,
@@ -133,8 +133,8 @@
       },
       "monolith": "disconnected-pk-biomarker",
       "objective": {
-        "flattened": 1068.5231215278752,
-        "monolith": 1068.5231215278752,
+        "flattened": 1068.5231215278754,
+        "monolith": 1068.5231215278754,
         "relative_gap": 0.0
       },
       "omega_groups": 2,
@@ -168,22 +168,22 @@
         "flattened": {
           "converged": true,
           "iterations": 6,
-          "objective": 506.618974878327,
-          "seconds": 0.570120333
+          "objective": 506.61897487832675,
+          "seconds": 2.713460333
         },
         "max_parameter_relative_gap": 0.0,
         "monolith": {
           "converged": true,
           "iterations": 6,
-          "objective": 506.618974878327,
-          "seconds": 0.55204325
+          "objective": 506.61897487832675,
+          "seconds": 2.639022208
         },
         "objective_relative_gap": 0.0,
         "parameters": [
           {
-            "flattened": 0.0423182990451082,
+            "flattened": 0.04231829904511053,
             "id": "omega[pd.ETA_EC50,pd.ETA_EC50]",
-            "monolith": 0.0423182990451082
+            "monolith": 0.04231829904511053
           },
           {
             "flattened": 0.0,
@@ -196,68 +196,68 @@
             "monolith": 0.0
           },
           {
-            "flattened": 0.08872070429308312,
+            "flattened": 0.0887207042930188,
             "id": "omega[pk.ETA_CL,pk.ETA_CL]",
-            "monolith": 0.08872070429308312
+            "monolith": 0.0887207042930188
           },
           {
-            "flattened": 0.029116764815625962,
+            "flattened": 0.02911676481561979,
             "id": "omega[pk.ETA_V,pk.ETA_CL]",
-            "monolith": 0.029116764815625962
+            "monolith": 0.02911676481561979
           },
           {
-            "flattened": 0.04740052496024422,
+            "flattened": 0.04740052496025132,
             "id": "omega[pk.ETA_V,pk.ETA_V]",
-            "monolith": 0.04740052496024422
+            "monolith": 0.04740052496025132
           },
           {
-            "flattened": 4.834201328836133,
+            "flattened": 4.8342013288361425,
             "id": "pd.E0",
-            "monolith": 4.834201328836133
+            "monolith": 4.8342013288361425
           },
           {
-            "flattened": 1.171959714625884,
+            "flattened": 1.171959714625911,
             "id": "pd.EC50",
-            "monolith": 1.171959714625884
+            "monolith": 1.171959714625911
           },
           {
-            "flattened": 40.63950907836591,
+            "flattened": 40.63950907836586,
             "id": "pd.EMAX",
-            "monolith": 40.63950907836591
+            "monolith": 40.63950907836586
           },
           {
-            "flattened": 0.35813957037473815,
+            "flattened": 0.35813957037473826,
             "id": "pd.KE0",
-            "monolith": 0.35813957037473815
+            "monolith": 0.35813957037473826
           },
           {
-            "flattened": 1.429396813252479,
+            "flattened": 1.4293968132524801,
             "id": "pd.SIGMA_EFFECT",
-            "monolith": 1.429396813252479
+            "monolith": 1.4293968132524801
           },
           {
-            "flattened": 4.01421004135733,
+            "flattened": 4.014210041358456,
             "id": "pk.CL",
-            "monolith": 4.01421004135733
+            "monolith": 4.014210041358456
           },
           {
-            "flattened": 1.1215748607680622,
+            "flattened": 1.1215748607680602,
             "id": "pk.KA",
-            "monolith": 1.1215748607680622
+            "monolith": 1.1215748607680602
           },
           {
-            "flattened": 0.10183866477395008,
+            "flattened": 0.10183866477394982,
             "id": "pk.SIGMA_CONC",
-            "monolith": 0.10183866477395008
+            "monolith": 0.10183866477394982
           },
           {
-            "flattened": 30.132364760534553,
+            "flattened": 30.13236476053538,
             "id": "pk.V",
-            "monolith": 30.132364760534553
+            "monolith": 30.13236476053538
           }
         ]
       },
-      "flatten_seconds": 0.001457042,
+      "flatten_seconds": 0.002197541,
       "links": [
         {
           "from": "pk.CP",
@@ -271,8 +271,8 @@
       },
       "monolith": "pkpd-effect-emax",
       "objective": {
-        "flattened": 511.3427639311907,
-        "monolith": 511.3427639311907,
+        "flattened": 511.3427639311906,
+        "monolith": 511.3427639311906,
         "relative_gap": 0.0
       },
       "omega_groups": 2,
@@ -306,22 +306,22 @@
         "flattened": {
           "converged": true,
           "iterations": 6,
-          "objective": 404.3362997868184,
-          "seconds": 1.9010779580000001
+          "objective": 404.336299786818,
+          "seconds": 8.429814208
         },
         "max_parameter_relative_gap": 0.0,
         "monolith": {
           "converged": true,
           "iterations": 6,
-          "objective": 404.3362997868184,
-          "seconds": 1.677159
+          "objective": 404.336299786818,
+          "seconds": 7.476789209
         },
         "objective_relative_gap": 0.0,
         "parameters": [
           {
-            "flattened": 0.06345629004257348,
+            "flattened": 0.06345629004257376,
             "id": "omega[pd.ETA_IC50,pd.ETA_IC50]",
-            "monolith": 0.06345629004257348
+            "monolith": 0.06345629004257376
           },
           {
             "flattened": 0.0,
@@ -334,24 +334,24 @@
             "monolith": 0.0
           },
           {
-            "flattened": 0.11432317969890786,
+            "flattened": 0.1143231796989088,
             "id": "omega[pk.ETA_CL,pk.ETA_CL]",
-            "monolith": 0.11432317969890786
+            "monolith": 0.1143231796989088
           },
           {
-            "flattened": 0.030742999469281482,
+            "flattened": 0.030742999469283175,
             "id": "omega[pk.ETA_V,pk.ETA_CL]",
-            "monolith": 0.030742999469281482
+            "monolith": 0.030742999469283175
           },
           {
-            "flattened": 0.07267728769214588,
+            "flattened": 0.07267728769213903,
             "id": "omega[pk.ETA_V,pk.ETA_V]",
-            "monolith": 0.07267728769214588
+            "monolith": 0.07267728769213903
           },
           {
-            "flattened": 0.9066563542984287,
+            "flattened": 0.9066563542984292,
             "id": "pd.IC50",
-            "monolith": 0.9066563542984287
+            "monolith": 0.9066563542984292
           },
           {
             "flattened": 0.8142990606096561,
@@ -364,38 +364,38 @@
             "monolith": 11.173405608717687
           },
           {
-            "flattened": 0.37625301500202263,
+            "flattened": 0.37625301500202274,
             "id": "pd.KOUT",
-            "monolith": 0.37625301500202263
+            "monolith": 0.37625301500202274
           },
           {
-            "flattened": 0.9256837789343729,
+            "flattened": 0.9256837789343726,
             "id": "pd.SIGMA_RESP",
-            "monolith": 0.9256837789343729
+            "monolith": 0.9256837789343726
           },
           {
-            "flattened": 3.9959713198701214,
+            "flattened": 3.9959713198700673,
             "id": "pk.CL",
-            "monolith": 3.9959713198701214
+            "monolith": 3.9959713198700673
           },
           {
-            "flattened": 1.130944820819971,
+            "flattened": 1.1309448208199715,
             "id": "pk.KA",
-            "monolith": 1.130944820819971
+            "monolith": 1.1309448208199715
           },
           {
-            "flattened": 0.09394827635272396,
+            "flattened": 0.09394827635272412,
             "id": "pk.SIGMA_CONC",
-            "monolith": 0.09394827635272396
+            "monolith": 0.09394827635272412
           },
           {
-            "flattened": 30.84447601116396,
+            "flattened": 30.84447601116392,
             "id": "pk.V",
-            "monolith": 30.84447601116396
+            "monolith": 30.84447601116392
           }
         ]
       },
-      "flatten_seconds": 0.001666167,
+      "flatten_seconds": 0.001953959,
       "links": [
         {
           "from": "pk.CP",
@@ -451,42 +451,42 @@
         "flattened": {
           "converged": true,
           "iterations": 9,
-          "objective": -1292.5818918264638,
-          "seconds": 2.302450209
+          "objective": -1292.5818918264624,
+          "seconds": 10.286137208
         },
         "max_parameter_relative_gap": 0.0,
         "monolith": {
           "converged": true,
           "iterations": 9,
-          "objective": -1292.5818918264638,
-          "seconds": 2.086829
+          "objective": -1292.5818918264624,
+          "seconds": 9.297872541
         },
         "objective_relative_gap": 0.0,
         "parameters": [
           {
-            "flattened": 1.7274724583915806,
+            "flattened": 1.7274724583914116,
             "id": "enz.EC50_E",
-            "monolith": 1.7274724583915806
+            "monolith": 1.7274724583914116
           },
           {
-            "flattened": 1.7998398902007022,
+            "flattened": 1.7998398902006627,
             "id": "enz.EMAX_E",
-            "monolith": 1.7998398902007022
+            "monolith": 1.7998398902006627
           },
           {
-            "flattened": 0.052819476702615255,
+            "flattened": 0.05281947670261575,
             "id": "enz.KENZ",
-            "monolith": 0.052819476702615255
+            "monolith": 0.05281947670261575
           },
           {
-            "flattened": 0.05227302167608056,
+            "flattened": 0.05227302167608063,
             "id": "enz.SIGMA_ENZ",
-            "monolith": 0.05227302167608056
+            "monolith": 0.05227302167608063
           },
           {
-            "flattened": 0.06606863752473133,
+            "flattened": 0.06606863752475894,
             "id": "omega[enz.ETA_EC50_E,enz.ETA_EC50_E]",
-            "monolith": 0.06606863752473133
+            "monolith": 0.06606863752475894
           },
           {
             "flattened": 0.0,
@@ -499,43 +499,43 @@
             "monolith": 0.0
           },
           {
-            "flattened": 0.08586610776718769,
+            "flattened": 0.08586610776748868,
             "id": "omega[pk.ETA_CL,pk.ETA_CL]",
-            "monolith": 0.08586610776718769
+            "monolith": 0.08586610776748868
           },
           {
-            "flattened": 0.01861664628699054,
+            "flattened": 0.018616646286924613,
             "id": "omega[pk.ETA_V,pk.ETA_CL]",
-            "monolith": 0.01861664628699054
+            "monolith": 0.018616646286924613
           },
           {
-            "flattened": 0.03213184166657301,
+            "flattened": 0.03213184166655225,
             "id": "omega[pk.ETA_V,pk.ETA_V]",
-            "monolith": 0.03213184166657301
+            "monolith": 0.03213184166655225
           },
           {
-            "flattened": 3.819270882348516,
+            "flattened": 3.819270882351534,
             "id": "pk.CL",
-            "monolith": 3.819270882348516
+            "monolith": 3.819270882351534
           },
           {
-            "flattened": 1.084368289892836,
+            "flattened": 1.0843682898928337,
             "id": "pk.KA",
-            "monolith": 1.084368289892836
+            "monolith": 1.0843682898928337
           },
           {
-            "flattened": 0.09758616116615956,
+            "flattened": 0.09758616116615995,
             "id": "pk.SIGMA_CONC",
-            "monolith": 0.09758616116615956
+            "monolith": 0.09758616116615995
           },
           {
-            "flattened": 28.826620133794748,
+            "flattened": 28.826620133790293,
             "id": "pk.V",
-            "monolith": 28.826620133794748
+            "monolith": 28.826620133790293
           }
         ]
       },
-      "flatten_seconds": 0.001610917,
+      "flatten_seconds": 0.001746583,
       "links": [
         {
           "from": "pk.CP",
@@ -553,8 +553,8 @@
       },
       "monolith": "autoinduction",
       "objective": {
-        "flattened": -1287.072062108424,
-        "monolith": -1287.072062108424,
+        "flattened": -1287.072062108423,
+        "monolith": -1287.072062108423,
         "relative_gap": 0.0
       },
       "omega_groups": 2,
@@ -591,7 +591,7 @@
       "endpoints": 3,
       "feedback": [],
       "fit": null,
-      "flatten_seconds": 0.002240833,
+      "flatten_seconds": 0.002365166,
       "links": [
         {
           "from": "pk.CP",
@@ -609,8 +609,8 @@
       },
       "monolith": "chain-three",
       "objective": {
-        "flattened": 1054.909932030757,
-        "monolith": 1054.909932030757,
+        "flattened": 1054.9099320307569,
+        "monolith": 1054.9099320307569,
         "relative_gap": 0.0
       },
       "omega_groups": 3,
@@ -653,7 +653,7 @@
       "endpoints": 4,
       "feedback": [],
       "fit": null,
-      "flatten_seconds": 0.002710291,
+      "flatten_seconds": 0.002811042,
       "links": [
         {
           "from": "pk.CP",
@@ -712,32 +712,32 @@
         "flattened": {
           "converged": true,
           "iterations": 9,
-          "objective": -78.7570640934251,
-          "seconds": 2.041681292
+          "objective": -78.75706409346934,
+          "seconds": 9.175676375
         },
         "max_parameter_relative_gap": 0.0,
         "monolith": {
           "converged": true,
           "iterations": 9,
-          "objective": -78.7570640934251,
-          "seconds": 2.025141375
+          "objective": -78.75706409346934,
+          "seconds": 9.175737666
         },
         "objective_relative_gap": 0.0,
         "parameters": [
           {
-            "flattened": 0.08186291736745892,
+            "flattened": 0.08186291780485352,
             "id": "omega[pk.ETA_CL,pk.ETA_CL]",
-            "monolith": 0.08186291736745892
+            "monolith": 0.08186291780485352
           },
           {
-            "flattened": 0.019489648994030585,
+            "flattened": 0.019489648781336605,
             "id": "omega[pk.ETA_V,pk.ETA_CL]",
-            "monolith": 0.019489648994030585
+            "monolith": 0.019489648781336605
           },
           {
-            "flattened": 0.05088296233340127,
+            "flattened": 0.050882962303558064,
             "id": "omega[pk.ETA_V,pk.ETA_V]",
-            "monolith": 0.05088296233340127
+            "monolith": 0.050882962303558064
           },
           {
             "flattened": 0.0,
@@ -750,53 +750,53 @@
             "monolith": 0.0
           },
           {
-            "flattened": 0.08684275706763554,
+            "flattened": 0.08684275727670768,
             "id": "omega[tox.ETA_AUC50,tox.ETA_AUC50]",
-            "monolith": 0.08684275706763554
+            "monolith": 0.08684275727670768
           },
           {
-            "flattened": 3.980793791101589,
+            "flattened": 3.980793780056635,
             "id": "pk.CL",
-            "monolith": 3.980793791101589
+            "monolith": 3.980793780056635
           },
           {
-            "flattened": 1.1161971697673496,
+            "flattened": 1.116197169821487,
             "id": "pk.KA",
-            "monolith": 1.1161971697673496
+            "monolith": 1.116197169821487
           },
           {
-            "flattened": 0.10262143415243499,
+            "flattened": 0.10262143413327995,
             "id": "pk.SIGMA_CONC",
-            "monolith": 0.10262143415243499
+            "monolith": 0.10262143413327995
           },
           {
-            "flattened": 28.933527804131483,
+            "flattened": 28.933527824921786,
             "id": "pk.V",
-            "monolith": 28.933527804131483
+            "monolith": 28.933527824921786
           },
           {
-            "flattened": 37.83367847818865,
+            "flattened": 37.83367848080727,
             "id": "tox.AUC50",
-            "monolith": 37.83367847818865
+            "monolith": 37.83367848080727
           },
           {
-            "flattened": 9.775063528620603,
+            "flattened": 9.77506352829723,
             "id": "tox.EMAX_T",
-            "monolith": 9.775063528620603
+            "monolith": 9.77506352829723
           },
           {
-            "flattened": 0.30771131857690887,
+            "flattened": 0.3077113188221784,
             "id": "tox.KM",
-            "monolith": 0.30771131857690887
+            "monolith": 0.3077113188221784
           },
           {
-            "flattened": 0.49840252964098347,
+            "flattened": 0.49840252975028176,
             "id": "tox.SIGMA_TOX",
-            "monolith": 0.49840252964098347
+            "monolith": 0.49840252975028176
           }
         ]
       },
-      "flatten_seconds": 0.001410417,
+      "flatten_seconds": 0.001528333,
       "links": [
         {
           "from": "processing.AUC",
@@ -810,8 +810,8 @@
       },
       "monolith": "auc-driven",
       "objective": {
-        "flattened": -76.7030627679913,
-        "monolith": -76.7030627679913,
+        "flattened": -76.70306276799124,
+        "monolith": -76.70306276799124,
         "relative_gap": 0.0
       },
       "omega_groups": 2,

@@ -149,15 +149,15 @@
         "eigenvalues": [
           341309.5684410869,
           168300.93450047454,
-          53566.312527060516,
+          53566.31252706052,
           19851.614153270144,
-          2699.1668566923518,
-          2316.7317377537534,
-          20.07377280169206,
-          17.61795176129898,
-          0.4989195769160713,
-          0.07066775412911327,
-          9.509777375075347e-12,
+          2699.1668566923527,
+          2316.7317377537543,
+          20.073772801691625,
+          17.617951761298322,
+          0.4989195769156166,
+          0.07066775412912593,
+          9.93270615393331e-12,
           0.0
         ],
         "thresholds": {
@@ -176,7 +176,7 @@
           }
         },
         "numerical_rank": 10,
-        "entropy_effective_rank": 2.86808777636559,
+        "entropy_effective_rank": 2.8680877763655896,
         "null_dimension": 2,
         "weak_dimension": 4,
         "informed_dimension": 6,
@@ -185,7 +185,7 @@
         "symmetry_error": 2.315584249322801e-16,
         "psd_tolerance": 0.00003413095684410869,
         "regularization": 0.0,
-        "resolved_condition_number": 4829778.05998332,
+        "resolved_condition_number": 4829778.059982454,
         "directions": [
           {
             "index": 0,
@@ -217,22 +217,22 @@
             "loadings": [
               {
                 "parameter": "log_V_PARENT",
-                "loading": 0.7134131893408477
+                "loading": 0.7134131893408479
               },
               {
                 "parameter": "log_CL_HEPATIC",
-                "loading": -0.6357681498551778
+                "loading": -0.6357681498551777
               }
             ]
           },
           {
             "index": 2,
-            "eigenvalue": 53566.312527060516,
+            "eigenvalue": 53566.31252706052,
             "class": "informed",
             "loadings": [
               {
                 "parameter": "log_KA",
-                "loading": 0.26486002408173553
+                "loading": 0.2648600240817355
               },
               {
                 "parameter": "log_K_BILIARY",
@@ -248,7 +248,7 @@
               },
               {
                 "parameter": "log_V_MET",
-                "loading": -0.3353478190344422
+                "loading": -0.3353478190344423
               }
             ]
           },
@@ -265,142 +265,142 @@
           },
           {
             "index": 4,
-            "eigenvalue": 2699.1668566923518,
+            "eigenvalue": 2699.1668566923527,
             "class": "informed",
             "loadings": [
               {
                 "parameter": "log_K_BILIARY",
-                "loading": 0.8352369462371607
+                "loading": 0.8352369462371608
               },
               {
                 "parameter": "log_K_MET",
-                "loading": 0.48201297225863615
+                "loading": 0.48201297225863626
               }
             ]
           },
           {
             "index": 5,
-            "eigenvalue": 2316.7317377537534,
+            "eigenvalue": 2316.7317377537543,
             "class": "informed",
             "loadings": [
               {
                 "parameter": "log_K_GALLBLADDER",
-                "loading": 0.7654874443492884
+                "loading": 0.7654874443492886
               },
               {
                 "parameter": "log_K_EHC",
-                "loading": 0.5933091773741537
+                "loading": 0.5933091773741536
               }
             ]
           },
           {
             "index": 6,
-            "eigenvalue": 20.07377280169206,
+            "eigenvalue": 20.073772801691625,
             "class": "weak",
             "loadings": [
               {
                 "parameter": "log_CL_RENAL",
-                "loading": 0.52282127328898
+                "loading": 0.5228212732889711
               },
               {
                 "parameter": "log_V_PARENT",
-                "loading": -0.4083999822869612
+                "loading": -0.4083999822869089
               },
               {
                 "parameter": "log_V_TISSUE",
-                "loading": 0.5301502032820087
+                "loading": 0.5301502032820341
               },
               {
                 "parameter": "log_CL_HEPATIC",
-                "loading": -0.452904803507115
+                "loading": -0.4529048035070502
               }
             ]
           },
           {
             "index": 7,
-            "eigenvalue": 17.61795176129898,
+            "eigenvalue": 17.617951761298322,
             "class": "weak",
             "loadings": [
               {
                 "parameter": "log_Q_TISSUE",
-                "loading": 0.532346462252837
+                "loading": 0.5323464622527906
               },
               {
                 "parameter": "log_CL_HEPATIC",
-                "loading": -0.2709470568673455
+                "loading": -0.27094705686742887
               },
               {
                 "parameter": "log_K_GALLBLADDER",
-                "loading": -0.44196837501677955
+                "loading": -0.44196837501677483
               },
               {
                 "parameter": "log_K_EHC",
-                "loading": 0.6210669015999152
+                "loading": 0.6210669015999011
               }
             ]
           },
           {
             "index": 8,
-            "eigenvalue": 0.4989195769160713,
+            "eigenvalue": 0.4989195769156166,
             "class": "weak",
             "loadings": [
               {
                 "parameter": "log_Q_TISSUE",
-                "loading": 0.6731045754632293
+                "loading": 0.6731045754634541
               },
               {
                 "parameter": "log_CL_HEPATIC",
-                "loading": -0.2385204299473417
+                "loading": -0.23852042994715952
               },
               {
                 "parameter": "log_K_GALLBLADDER",
-                "loading": 0.4139885736420759
+                "loading": 0.41398857364207015
               },
               {
                 "parameter": "log_K_EHC",
-                "loading": -0.4820828880470218
+                "loading": -0.48208288804701366
               }
             ]
           },
           {
             "index": 9,
-            "eigenvalue": 0.07066775412911327,
+            "eigenvalue": 0.07066775412912593,
             "class": "weak",
             "loadings": [
               {
                 "parameter": "log_CL_RENAL",
-                "loading": 0.719037461685486
+                "loading": 0.7190374616861753
               },
               {
                 "parameter": "log_V_TISSUE",
-                "loading": -0.6772358210831926
+                "loading": -0.6772358210825208
               }
             ]
           },
           {
             "index": 10,
-            "eigenvalue": 9.509777375075347e-12,
+            "eigenvalue": 9.93270615393331e-12,
             "class": "null",
             "loadings": [
               {
                 "parameter": "log_CL_RENAL",
-                "loading": 0.4472135954479781
+                "loading": 0.4472135954468802
               },
               {
                 "parameter": "log_V_PARENT",
-                "loading": 0.44721359508455494
+                "loading": 0.4472135950845643
               },
               {
                 "parameter": "log_Q_TISSUE",
-                "loading": 0.4472135970391435
+                "loading": 0.4472135970390382
               },
               {
                 "parameter": "log_V_TISSUE",
-                "loading": 0.44721359497392627
+                "loading": 0.44721359497507696
               },
               {
                 "parameter": "log_CL_HEPATIC",
-                "loading": 0.4472135949541877
+                "loading": 0.4472135949542308
               }
             ]
           },
@@ -427,18 +427,18 @@
           "dimension": 2,
           "basis": [
             [
-              8.188826237003489e-12,
-              0.4472135954479781,
-              0.44721359508455494,
-              0.4472135970391435,
-              0.44721359497392627,
-              0.4472135949541877,
-              -7.16963099331738e-11,
-              9.490841397812676e-10,
-              -1.1054945793661402e-9,
-              1.3049004038062877e-10,
-              -2.481213895506962e-12,
-              2.481215902075068e-12
+              8.185719973710146e-12,
+              0.4472135954468802,
+              0.4472135950845643,
+              0.4472135970390382,
+              0.44721359497507696,
+              0.4472135949542308,
+              -7.167880547644342e-11,
+              9.489245059413706e-10,
+              -1.1052968371309258e-9,
+              1.304562570146342e-10,
+              -2.480356812516522e-12,
+              2.480350742602315e-12
             ],
             [
               0.0,
@@ -461,60 +461,60 @@
           "dimension": 4,
           "basis": [
             [
-              -0.00513529728820089,
-              0.52282127328898,
-              -0.4083999822869612,
-              -0.1916666907778669,
-              0.5301502032820087,
-              -0.452904803507115,
-              0.10191490975247701,
-              0.062485753192731724,
-              -0.11130288151017886,
-              0.07209361148585748,
-              -0.05022918236089103,
-              0.05022918236089104
+              -0.005135297288202263,
+              0.5228212732889711,
+              -0.4083999822869089,
+              -0.19166669077800114,
+              0.5301502032820341,
+              -0.4529048035070502,
+              0.10191490975247222,
+              0.06248575319281342,
+              -0.11130288151029694,
+              0.0720936114858424,
+              -0.0502291823608867,
+              0.05022918236088671
             ],
             [
-              0.005741469721283861,
-              0.040975271640003766,
-              -0.2191547865172572,
-              0.532346462252837,
-              -0.0832198905088932,
-              -0.2709470568673455,
-              0.026804933781704843,
-              -0.44196837501677955,
-              0.6210669015999152,
-              0.06268204764830722,
-              -0.020260110577505434,
-              0.020260110577505444
+              0.005741469721282674,
+              0.040975271640125925,
+              -0.21915478651733206,
+              0.5323464622527906,
+              -0.08321989050876835,
+              -0.27094705686742887,
+              0.026804933781727238,
+              -0.44196837501677483,
+              0.6210669015999011,
+              0.06268204764832148,
+              -0.020260110577516147,
+              0.020260110577516158
             ],
             [
-              0.0035554377372456923,
-              -0.034120119867508784,
-              -0.18177375707992344,
-              0.6731045754632293,
-              -0.21869027369814434,
-              -0.2385204299473417,
-              -0.031238647272145748,
-              0.4139885736420759,
-              -0.4820828880470218,
-              0.05679511038779601,
-              -0.0010698122476354528,
-              0.001069812247635447
+              0.003555437737245544,
+              -0.034120119867356004,
+              -0.18177375707973922,
+              0.6731045754634541,
+              -0.21869027369785754,
+              -0.23852042994715952,
+              -0.03123864727214187,
+              0.41398857364207015,
+              -0.48208288804701366,
+              0.05679511038779909,
+              -0.001069812247637417,
+              0.0010698122476374065
             ],
             [
-              0.0009101710828117653,
-              0.719037461685486,
-              0.05067424625581658,
-              -0.1389378402100538,
-              -0.6772358210831926,
-              0.04646195327090708,
-              -0.002303682684078716,
-              -0.014632026679761663,
-              0.00831852127012254,
-              0.004126265860938575,
-              7.776470343057157e-6,
-              -7.776470343054746e-6
+              0.0009101710828121054,
+              0.7190374616861753,
+              0.050674246256490585,
+              -0.1389378402092973,
+              -0.6772358210825208,
+              0.04646195327157563,
+              -0.002303682684081677,
+              -0.014632026679720293,
+              0.008318521270074167,
+              0.004126265860944099,
+              7.776470342920017e-6,
+              -7.776470342913647e-6
             ]
           ]
         },
@@ -523,14 +523,14 @@
           "dimension": 6,
           "basis": [
             [
-              0.024095156860225297,
-              -0.026070294177604387,
+              0.0240951568602253,
+              -0.02607029417760439,
               -0.13330893886207268,
-              -0.029399546667434023,
+              -0.029399546667434027,
               -0.01517404227410494,
-              0.203952821981216,
+              0.20395282198121595,
               -0.3106669170662684,
-              0.0878449397959885,
+              0.08784493979598848,
               0.0636196505145309,
               0.40985112245734406,
               -0.5753351554447187,
@@ -538,73 +538,73 @@
             ],
             [
               0.036004192363276635,
-              -0.026338682712225583,
-              0.7134131893408477,
+              -0.02633868271222558,
+              0.7134131893408479,
               -0.04065542940638445,
-              -0.010650927367059448,
-              -0.6357681498551778,
-              -0.01026205425589007,
-              0.05079808439038406,
-              0.03661977337018971,
-              -0.03649812957999199,
+              -0.01065092736705945,
+              -0.6357681498551777,
+              -0.010262054255890043,
+              0.050798084390384066,
+              0.0366197733701897,
+              -0.036498129579992,
               -0.1971360827394304,
-              0.19713608273943042
+              0.19713608273943045
             ],
             [
-              0.26486002408173553,
+              0.2648600240817355,
               0.004813099314231674,
-              0.12027948163039219,
-              -0.05774183540961959,
+              0.12027948163039222,
+              -0.05774183540961958,
               0.02615893449300132,
-              -0.0935096800280056,
+              -0.09350968002800558,
               -0.3673424007295837,
-              -0.025731885985268373,
-              -0.003004853374458602,
+              -0.02573188598526837,
+              -0.003004853374458608,
               0.7362529866911701,
               0.33534781903444216,
-              -0.3353478190344422
+              -0.3353478190344423
             ],
             [
               0.9569494913542047,
-              -0.00605262383943637,
-              -0.04807574909927822,
-              0.012560998902424882,
+              -0.006052623839436371,
+              -0.04807574909927826,
+              0.012560998902424875,
               -0.0092700194670493,
-              0.0508373935033393,
+              0.05083739350333924,
               0.19904347786847712,
-              -0.02789519229886052,
-              -0.03291514828915122,
-              -0.15803816641919877,
-              -0.07942194183650308,
+              -0.027895192298860522,
+              -0.03291514828915123,
+              -0.15803816641919868,
+              -0.07942194183650307,
               0.07942194183650308
             ],
             [
-              -0.09137908671645201,
-              -0.06539932856982114,
-              0.0672469537628188,
-              -0.014638026799500773,
-              -0.05904862083187823,
-              0.07183902243838297,
-              0.8352369462371607,
-              0.17734252967170178,
-              0.10448817990742054,
-              0.48201297225863615,
-              -0.0288389198095778,
-              0.028838919809577812
+              -0.09137908671645202,
+              -0.06539932856982111,
+              0.06724695376281876,
+              -0.014638026799500757,
+              -0.05904862083187824,
+              0.07183902243838293,
+              0.8352369462371608,
+              0.17734252967170164,
+              0.10448817990742036,
+              0.48201297225863626,
+              -0.02883891980957782,
+              0.028838919809577816
             ],
             [
-              0.06161994318128812,
-              0.03300955417563116,
-              -0.03925328445447072,
-              -0.03569680772481223,
-              0.030671852507536217,
-              0.011268685496115715,
-              -0.13825679630838963,
-              0.7654874443492884,
-              0.5933091773741537,
-              -0.13762150096124556,
-              0.08714670687729711,
-              -0.08714670687729713
+              0.061619943181288106,
+              0.03300955417563105,
+              -0.03925328445447095,
+              -0.035696807724812235,
+              0.030671852507536186,
+              0.011268685496115467,
+              -0.1382567963083894,
+              0.7654874443492886,
+              0.5933091773741536,
+              -0.13762150096124542,
+              0.08714670687729707,
+              -0.08714670687729709
             ]
           ]
         }
@@ -612,80 +612,80 @@
       "membership": [
         {
           "parameter": "log_KA",
-          "null": 6.705687513983672e-23,
-          "weak": 0.0000728053017020403,
+          "null": 6.700601148799723e-23,
+          "weak": 0.00007280530170204034,
           "informed": 0.9999271946982973,
           "indeterminate": -0.0,
           "isolated_null_coordinate": false
         },
         {
           "parameter": "log_CL_RENAL",
-          "null": 0.19999999995350784,
-          "weak": 0.7932001105763623,
-          "informed": 0.006799889470129847,
+          "null": 0.19999999995252585,
+          "weak": 0.793200110577344,
+          "informed": 0.006799889470129836,
           "indeterminate": -0.0,
           "isolated_null_coordinate": false
         },
         {
           "parameter": "log_V_PARENT",
-          "null": 0.19999999962845227,
-          "weak": 0.25042894398196097,
-          "informed": 0.5495710563895869,
+          "null": 0.19999999962846066,
+          "weak": 0.25042894398195237,
+          "informed": 0.5495710563895873,
           "indeterminate": -0.0,
           "isolated_null_coordinate": false
         },
         {
           "parameter": "log_Q_TISSUE",
-          "null": 0.2000000013766894,
-          "weak": 0.7925023691786183,
+          "null": 0.2000000013765952,
+          "weak": 0.7925023691787129,
           "informed": 0.007497629444691574,
           "indeterminate": -0.0,
           "isolated_null_coordinate": false
         },
         {
           "parameter": "log_V_TISSUE",
-          "null": 0.19999999952950298,
-          "weak": 0.7944585813846626,
+          "null": 0.19999999953053219,
+          "weak": 0.7944585813836333,
           "informed": 0.0055414190858342855,
           "indeterminate": -0.0,
           "isolated_null_coordinate": false
         },
         {
           "parameter": "log_CL_HEPATIC",
-          "null": 0.19999999951184827,
-          "weak": 0.3375857772689077,
-          "informed": 0.46241422321924364,
+          "null": 0.1999999995118868,
+          "weak": 0.3375857772688694,
+          "informed": 0.46241422321924347,
           "indeterminate": -0.0,
           "isolated_null_coordinate": false
         },
         {
           "parameter": "log_K_BILIARY",
-          "null": 5.1403608580337154e-21,
-          "weak": 0.012086313342199577,
-          "informed": 0.9879136866578008,
+          "null": 5.137851154529816e-21,
+          "weak": 0.012086313342199574,
+          "informed": 0.9879136866578009,
           "indeterminate": -0.0,
           "isolated_null_coordinate": false
         },
         {
           "parameter": "log_K_GALLBLADDER",
-          "null": 9.007607043843488e-19,
+          "null": 9.004577179760742e-19,
           "weak": 0.37084114917799343,
-          "informed": 0.6291588508220061,
+          "informed": 0.6291588508220063,
           "indeterminate": -0.0,
           "isolated_null_coordinate": false
         },
         {
           "parameter": "log_K_EHC",
-          "null": 1.2221182650079192e-18,
-          "weak": 0.6305855364392664,
-          "informed": 0.3694144635607343,
+          "null": 1.2216810981716283e-18,
+          "weak": 0.6305855364392666,
+          "informed": 0.3694144635607342,
           "indeterminate": -0.0,
           "isolated_null_coordinate": false
         },
         {
           "parameter": "log_K_MET",
-          "null": 1.7027650638538126e-20,
-          "weak": 0.0123692385483755,
+          "null": 1.7018834994268298e-20,
+          "weak": 0.01236923854837551,
           "informed": 0.9876307614516243,
           "indeterminate": -0.0,
           "isolated_null_coordinate": false
@@ -693,7 +693,7 @@
         {
           "parameter": "log_CL_MET",
           "null": 0.5000000000000001,
-          "weak": 0.002934587399975076,
+          "weak": 0.002934587399975079,
           "informed": 0.49706541260002485,
           "indeterminate": -0.0,
           "isolated_null_coordinate": false
@@ -701,7 +701,7 @@
         {
           "parameter": "log_V_MET",
           "null": 0.4999999999999999,
-          "weak": 0.002934587399975078,
+          "weak": 0.00293458739997508,
           "informed": 0.497065412600025,
           "indeterminate": -0.0,
           "isolated_null_coordinate": false
@@ -716,19 +716,19 @@
             },
             {
               "parameter": "log_V_PARENT",
-              "loading": 0.999999999187361
+              "loading": 0.9999999991898371
             },
             {
               "parameter": "log_Q_TISSUE",
-              "loading": 1.000000003557954
+              "loading": 1.0000000035601735
             },
             {
               "parameter": "log_V_TISSUE",
-              "loading": 0.9999999989399878
+              "loading": 0.9999999989450158
             },
             {
               "parameter": "log_CL_HEPATIC",
-              "loading": 0.9999999988958511
+              "loading": 0.9999999988984024
             }
           ]
         },
@@ -762,7 +762,7 @@
             },
             {
               "parameter": "log_CL_HEPATIC",
-              "loading": -1.0000000011041488
+              "loading": -1.0000000011015981
             }
           ]
         },
@@ -774,7 +774,7 @@
             },
             {
               "parameter": "log_CL_HEPATIC",
-              "loading": -1.00000000029151
+              "loading": -1.0000000002914342
             }
           ]
         },
@@ -786,7 +786,7 @@
             },
             {
               "parameter": "log_CL_HEPATIC",
-              "loading": -1.0000000046621038
+              "loading": -1.0000000046617716
             }
           ]
         },
@@ -798,7 +798,7 @@
             },
             {
               "parameter": "log_CL_HEPATIC",
-              "loading": -1.0000000000441378
+              "loading": -1.0000000000466138
             }
           ]
         },
@@ -858,7 +858,7 @@
         {
           "class": "null",
           "dimension": 2,
-          "total_projected_information": 9.536111408757428e-12,
+          "total_projected_information": 1.2192621551101388e-11,
           "by_endpoint": [
             {
               "key": "(non-observation record)",
@@ -867,19 +867,19 @@
             },
             {
               "key": "DV_Metabolite",
-              "projected_information": 1.0216324936956762e-13,
+              "projected_information": -4.373528280686206e-14,
               "records": 96
             },
             {
               "key": "DV_Parent",
-              "projected_information": 1.0102365538082668e-12,
+              "projected_information": -7.246141681185513e-13,
               "records": 120
             }
           ],
           "by_record_state": [
             {
               "key": "censored",
-              "projected_information": -4.964942530872097e-16,
+              "projected_information": 4.2204338770733437e-16,
               "records": 1
             },
             {
@@ -899,69 +899,69 @@
             },
             {
               "key": "observed",
-              "projected_information": 1.1128962974309215e-12,
+              "projected_information": -7.687714943131208e-13,
               "records": 213
             }
           ],
           "by_subject": [
             {
               "key": "subject-01",
-              "projected_information": 9.26732218914577e-14,
+              "projected_information": -6.408639710039098e-14,
               "records": 19
             },
             {
               "key": "subject-02",
-              "projected_information": 9.26732218914577e-14,
+              "projected_information": -6.408639710039098e-14,
               "records": 19
             },
             {
               "key": "subject-03",
-              "projected_information": 9.26732218914577e-14,
+              "projected_information": -6.408639710039098e-14,
               "records": 19
             },
             {
               "key": "subject-04",
-              "projected_information": 9.26732218914577e-14,
+              "projected_information": -6.408639710039098e-14,
               "records": 19
             },
             {
               "key": "subject-05",
-              "projected_information": 9.207738812104719e-14,
+              "projected_information": -6.408642266263294e-14,
               "records": 19
             },
             {
               "key": "subject-06",
-              "projected_information": 9.26732218914577e-14,
+              "projected_information": -6.408639710039098e-14,
               "records": 19
             },
             {
               "key": "subject-07",
-              "projected_information": 9.359019614221043e-14,
+              "projected_information": -6.339905725887026e-14,
               "records": 19
             },
             {
               "key": "subject-08",
-              "projected_information": 9.26732218914577e-14,
+              "projected_information": -6.408639710039098e-14,
               "records": 19
             },
             {
               "key": "subject-09",
-              "projected_information": 9.26732218914577e-14,
+              "projected_information": -6.408639710039098e-14,
               "records": 19
             },
             {
               "key": "subject-10",
-              "projected_information": 9.26732218914577e-14,
+              "projected_information": -6.408639710039098e-14,
               "records": 19
             },
             {
               "key": "subject-11",
-              "projected_information": 9.26732218914577e-14,
+              "projected_information": -6.408639710039098e-14,
               "records": 19
             },
             {
               "key": "subject-12",
-              "projected_information": 9.26732218914577e-14,
+              "projected_information": -6.408639710039098e-14,
               "records": 19
             }
           ],
@@ -970,7 +970,7 @@
         {
           "class": "weak",
           "dimension": 4,
-          "total_projected_information": 38.26131189403066,
+          "total_projected_information": 38.26131189403367,
           "by_endpoint": [
             {
               "key": "(non-observation record)",
@@ -980,22 +980,22 @@
             },
             {
               "key": "DV_Metabolite",
-              "projected_information": 16.669702140192715,
-              "fraction": 0.43568036000337557,
+              "projected_information": 16.669702140193035,
+              "fraction": 0.4356803600033497,
               "records": 96
             },
             {
               "key": "DV_Parent",
-              "projected_information": 21.59160975382932,
-              "fraction": 0.564319639996399,
+              "projected_information": 21.591609753829243,
+              "fraction": 0.5643196399963526,
               "records": 120
             }
           ],
           "by_record_state": [
             {
               "key": "censored",
-              "projected_information": 0.1572171981164767,
-              "fraction": 0.004109038355817719,
+              "projected_information": 0.1572171981164765,
+              "fraction": 0.004109038355817391,
               "records": 1
             },
             {
@@ -1018,82 +1018,82 @@
             },
             {
               "key": "observed",
-              "projected_information": 38.10409469590555,
-              "fraction": 0.9958909616439566,
+              "projected_information": 38.10409469590582,
+              "fraction": 0.9958909616438855,
               "records": 213
             }
           ],
           "by_subject": [
             {
               "key": "subject-01",
-              "projected_information": 3.245804816106421,
-              "fraction": 0.08483255422856567,
+              "projected_information": 3.245804816106439,
+              "fraction": 0.08483255422855948,
               "records": 19
             },
             {
               "key": "subject-02",
-              "projected_information": 3.245804816106421,
-              "fraction": 0.08483255422856567,
+              "projected_information": 3.245804816106439,
+              "fraction": 0.08483255422855948,
               "records": 19
             },
             {
               "key": "subject-03",
-              "projected_information": 3.245804816106421,
-              "fraction": 0.08483255422856567,
+              "projected_information": 3.245804816106439,
+              "fraction": 0.08483255422855948,
               "records": 19
             },
             {
               "key": "subject-04",
-              "projected_information": 3.245804816106421,
-              "fraction": 0.08483255422856567,
+              "projected_information": 3.245804816106439,
+              "fraction": 0.08483255422855948,
               "records": 19
             },
             {
               "key": "subject-05",
-              "projected_information": 2.8185004266529305,
-              "fraction": 0.07366450043477622,
+              "projected_information": 2.8185004266529523,
+              "fraction": 0.073664500434771,
               "records": 19
             },
             {
               "key": "subject-06",
-              "projected_information": 3.245804816106421,
-              "fraction": 0.08483255422856567,
+              "projected_information": 3.245804816106439,
+              "fraction": 0.08483255422855948,
               "records": 19
             },
             {
               "key": "subject-07",
-              "projected_information": 2.9847633063049095,
-              "fraction": 0.07800995727934194,
+              "projected_information": 2.984763306304931,
+              "fraction": 0.07800995727933636,
               "records": 19
             },
             {
               "key": "subject-08",
-              "projected_information": 3.245804816106421,
-              "fraction": 0.08483255422856567,
+              "projected_information": 3.245804816106439,
+              "fraction": 0.08483255422855948,
               "records": 19
             },
             {
               "key": "subject-09",
-              "projected_information": 3.245804816106421,
-              "fraction": 0.08483255422856567,
+              "projected_information": 3.245804816106439,
+              "fraction": 0.08483255422855948,
               "records": 19
             },
             {
               "key": "subject-10",
-              "projected_information": 3.245804816106421,
-              "fraction": 0.08483255422856567,
+              "projected_information": 3.245804816106439,
+              "fraction": 0.08483255422855948,
               "records": 19
             },
             {
               "key": "subject-11",
-              "projected_information": 3.245804816106421,
-              "fraction": 0.08483255422856567,
+              "projected_information": 3.245804816106439,
+              "fraction": 0.08483255422855948,
               "records": 19
             },
             {
               "key": "subject-12",
-              "projected_information": 3.245804816106421,
-              "fraction": 0.08483255422856567,
+              "projected_information": 3.245804816106439,
+              "fraction": 0.08483255422855948,
               "records": 19
             }
           ],
@@ -1102,7 +1102,7 @@
         {
           "class": "informed",
           "dimension": 6,
-          "total_projected_information": 588044.3282163382,
+          "total_projected_information": 588044.3282163383,
           "by_endpoint": [
             {
               "key": "(non-observation record)",
@@ -1113,21 +1113,21 @@
             {
               "key": "DV_Metabolite",
               "projected_information": 404970.0567813597,
-              "fraction": 0.6886726686229911,
+              "fraction": 0.688672668622991,
               "records": 96
             },
             {
               "key": "DV_Parent",
               "projected_information": 183074.2714349788,
-              "fraction": 0.3113273313770094,
+              "fraction": 0.3113273313770093,
               "records": 120
             }
           ],
           "by_record_state": [
             {
               "key": "censored",
-              "projected_information": 52.00271188060407,
-              "fraction": 0.00008843331936954345,
+              "projected_information": 52.00271188060408,
+              "fraction": 0.00008843331936954346,
               "records": 1
             },
             {
@@ -1151,80 +1151,80 @@
             {
               "key": "observed",
               "projected_information": 587992.3255044575,
-              "fraction": 0.9999115666806303,
+              "fraction": 0.9999115666806301,
               "records": 213
             }
           ],
           "by_subject": [
             {
               "key": "subject-01",
-              "projected_information": 49532.447704463724,
+              "projected_information": 49532.44770446373,
               "fraction": 0.08423250650968105,
               "records": 19
             },
             {
               "key": "subject-02",
-              "projected_information": 49532.447704463724,
+              "projected_information": 49532.44770446373,
               "fraction": 0.08423250650968105,
               "records": 19
             },
             {
               "key": "subject-03",
-              "projected_information": 49532.447704463724,
+              "projected_information": 49532.44770446373,
               "fraction": 0.08423250650968105,
               "records": 19
             },
             {
               "key": "subject-04",
-              "projected_information": 49532.447704463724,
+              "projected_information": 49532.44770446373,
               "fraction": 0.08423250650968105,
               "records": 19
             },
             {
               "key": "subject-05",
               "projected_information": 43307.25075394483,
-              "fraction": 0.0736462349450845,
+              "fraction": 0.07364623494508449,
               "records": 19
             },
             {
               "key": "subject-06",
-              "projected_information": 49532.447704463724,
+              "projected_information": 49532.44770446373,
               "fraction": 0.08423250650968105,
               "records": 19
             },
             {
               "key": "subject-07",
-              "projected_information": 49412.600417756075,
+              "projected_information": 49412.60041775608,
               "fraction": 0.08402869995810495,
               "records": 19
             },
             {
               "key": "subject-08",
-              "projected_information": 49532.447704463724,
+              "projected_information": 49532.44770446373,
               "fraction": 0.08423250650968105,
               "records": 19
             },
             {
               "key": "subject-09",
-              "projected_information": 49532.447704463724,
+              "projected_information": 49532.44770446373,
               "fraction": 0.08423250650968105,
               "records": 19
             },
             {
               "key": "subject-10",
-              "projected_information": 49532.447704463724,
+              "projected_information": 49532.44770446373,
               "fraction": 0.08423250650968105,
               "records": 19
             },
             {
               "key": "subject-11",
-              "projected_information": 49532.447704463724,
+              "projected_information": 49532.44770446373,
               "fraction": 0.08423250650968105,
               "records": 19
             },
             {
               "key": "subject-12",
-              "projected_information": 49532.447704463724,
+              "projected_information": 49532.44770446373,
               "fraction": 0.08423250650968105,
               "records": 19
             }
@@ -1249,11 +1249,11 @@
       "fixed_effects": [
         {
           "parameter": "log_CL_RENAL",
-          "deficient_membership": 0.9932001105298701
+          "deficient_membership": 0.9932001105298698
         },
         {
           "parameter": "log_V_PARENT",
-          "deficient_membership": 0.45042894361041325
+          "deficient_membership": 0.450428943610413
         }
       ],
       "message": "random effect ETA_CL_RENAL acts on a fixed effect that is null or weakly informed under this operator, so its variance is not identified separately from that location: a fitted variance can drift (to zero or very large) without the data objecting. This is a structural flag from the individual-parameter expressions, not a proof."

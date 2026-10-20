@@ -348,8 +348,8 @@
     {
       "finite_difference_step": 1e-6,
       "label": "d prediction / d eta_2",
-      "max_abs_derivative": 5.9355216075474,
-      "max_abs_deviation": 7.424070247452619e-10,
+      "max_abs_derivative": 5.935521608435579,
+      "max_abs_deviation": 1.0001519612501397e-9,
       "points": 96
     }
   ],

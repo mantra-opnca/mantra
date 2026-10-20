@@ -380,15 +380,15 @@ every other number in the report is deterministic).
 <!-- lt-cost-table:start -->
 | K | joint (ms) | structural | shrink | block | FO | FOCE | composed |
 |---:|---:|---:|---:|---:|---:|---:|---:|
-| 1 | 0.01 | 0.01 | 0.01 | 0.01 | 0.05 | 0.05 | 0.02 |
-| 2 | 0.03 | 0.03 | 0.03 | 0.04 | 0.17 | 0.13 | 0.07 ‡ |
-| 4 | 0.08 | 0.07 | 0.09 | 0.10 | 0.29 | 0.28 | 0.19 ‡ |
-| 8 | 0.21 | 0.22 | 0.25 | 0.19 | 9.34 | 0.82 | 0.46 ‡ |
-| 16 | 0.78 | 0.76 | 0.84 | 0.36 | 3.08 | 2.76 | 1.24 ‡ |
+| 1 | 0.01 | 0.01 | 0.01 | 0.02 | 0.05 | 0.06 | 0.02 |
+| 2 | 0.03 | 0.03 | 0.03 | 0.04 | 0.18 | 0.13 | 0.08 ‡ |
+| 4 | 0.08 | 0.08 | 0.09 | 0.10 | 0.29 | 0.29 | 0.20 ‡ |
+| 8 | 0.23 | 0.23 | 0.27 | 0.20 | 1.00 | 0.88 | 0.48 ‡ |
+| 16 | 0.83 | 0.82 | 0.92 | 0.43 | 3.49 | 2.99 | 1.35 ‡ |
 <!-- lt-cost-table:end -->
 
 <!-- lt-cost-reading:start -->
-`block_elimination` is the only strategy whose sensitivity width stays flat (`q + r = 2`) as `K` grows; it is no faster than `joint_laplace` below K = 8, and at K=16 it is 2.2× faster. Both `linearized_kappa` variants are *slower* than `joint_laplace` in this implementation: they still run the full-width second-order pass (for `∂J/∂η`) and add dense `N×N` marginal-covariance algebra, and FOCE adds an inner kappa solve per outer evaluation. That is a property of this research implementation, not of linearization in general — a first-order-only pass would change it — but as implemented, linearization buys no speed. At 24h spacing every `composed` evaluation with K ≥ 2 falls back (normalized dropped sensitivity 0.25–0.32), so it pays for the block attempt *and* `joint_laplace` — the cost side of the calibration problem §5 documents.
+`block_elimination` is the only strategy whose sensitivity width stays flat (`q + r = 2`) as `K` grows; it is no faster than `joint_laplace` below K = 8, and at K=16 it is 1.9× faster. Both `linearized_kappa` variants are *slower* than `joint_laplace` in this implementation: they still run the full-width second-order pass (for `∂J/∂η`) and add dense `N×N` marginal-covariance algebra, and FOCE adds an inner kappa solve per outer evaluation. That is a property of this research implementation, not of linearization in general — a first-order-only pass would change it — but as implemented, linearization buys no speed. At 24h spacing every `composed` evaluation with K ≥ 2 falls back (normalized dropped sensitivity 0.25–0.32), so it pays for the block attempt *and* `joint_laplace` — the cost side of the calibration problem §5 documents.
 <!-- lt-cost-reading:end -->
 
 ## 5. Composed latent treatment
@@ -442,24 +442,24 @@ latents.
 <!-- ka-table:start -->
 | design | K | joint (ms) | block | normalized check 0.01 | full-width check 0.01 nats | lookahead check 0.01 nats | no fallback |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| rich | 15 | 4.27 | 0.59 | 1.91 ‡ (+0.0003) | 0.89 (+0.0046) | 0.69 (+0.0046) | 0.57 (+0.0046) |
-| sparse | 15 | 0.81 | 0.32 | 0.71 ‡ (+0.0001) | 0.39 (+0.0011) | 0.33 (+0.0011) | 0.26 (+0.0011) |
-| rich | 30 | 3.54 | 0.90 | 5.46 ‡ (+0.0003) | 2.14 (−0.0004) | 1.09 (−0.0004) | 0.91 (−0.0004) |
-| sparse | 30 | 2.87 | 0.78 | 1.86 ‡ (+0.0002) | 0.93 (+0.0014) | 0.66 (+0.0014) | 0.54 (+0.0014) |
-| rich | 60 | 21.4 | 1.86 | 23.9 ‡ (+0.0007) | 8.63 (+0.0031) | 2.39 (+0.0031) | 2.00 (+0.0031) |
-| sparse | 60 | 14.3 | 1.61 | 6.81 ‡ (+0.0001) | 3.08 (+0.0013) | 1.33 (+0.0013) | 1.06 (+0.0013) |
+| rich | 15 | 1.58 | 0.60 | 1.94 ‡ (+0.0003) | 0.91 (+0.0046) | 0.71 (+0.0046) | 0.58 (+0.0046) |
+| sparse | 15 | 0.83 | 0.32 | 0.74 ‡ (+0.0001) | 0.40 (+0.0011) | 0.35 (+0.0011) | 0.27 (+0.0011) |
+| rich | 30 | 3.60 | 0.83 | 5.41 ‡ (+0.0003) | 2.10 (−0.0004) | 1.14 (−0.0004) | 0.91 (−0.0004) |
+| sparse | 30 | 2.87 | 0.74 | 1.94 ‡ (+0.0002) | 0.96 (+0.0014) | 0.66 (+0.0014) | 0.54 (+0.0014) |
+| rich | 60 | 21.3 | 1.76 | 22.7 ‡ (+0.0007) | 8.88 (+0.0031) | 2.26 (+0.0031) | 1.99 (+0.0031) |
+| sparse | 60 | 13.7 | 1.60 | 6.45 ‡ (+0.0001) | 3.01 (+0.0013) | 1.25 (+0.0013) | 1.04 (+0.0013) |
 <!-- ka-table:end -->
 
 <!-- ka-caption:start -->
-Wall time per subject (minimum of 3 run(s) at K = 15, 30; minimum of 1 run(s) at K = 60; machine-dependent) and, in parentheses, `laplace_nll − joint_laplace` in nats. ‡ fell back. Every composed column uses structural trimming and relative-information screening at 0.01; `structural_marginalization` alone matches `joint_laplace` on rich subjects and costs 0.54 / 1.32 / 5.60 ms on sparse ones.
+Wall time per subject (minimum of 3 run(s) at K = 15, 30; minimum of 1 run(s) at K = 60; machine-dependent) and, in parentheses, `laplace_nll − joint_laplace` in nats. ‡ fell back. Every composed column uses structural trimming and relative-information screening at 0.01; `structural_marginalization` alone matches `joint_laplace` on rich subjects and costs 0.54 / 1.35 / 5.54 ms on sparse ones.
 <!-- ka-caption:end -->
 
 <!-- ka-reading:start -->
-- **`block_elimination` is the speed-up the target scenario needs,** and it is accurate here. At K = 60 it is 9–11× faster than `joint_laplace`, and within 0.005 nats on every subject. From K = 15 to 60 its cost grows 3.1–5.1×, while `joint_laplace`'s grows 5–18× (rich, sparse).
-- **`structural_marginalization` pays off on sparse subjects** (2.6× at K = 60), where most doses follow the last sample.
+- **`block_elimination` is the speed-up the target scenario needs,** and it is accurate here. At K = 60 it is 9–12× faster than `joint_laplace`, and within 0.005 nats on every subject. From K = 15 to 60 its cost grows 2.9–5.1×, while `joint_laplace`'s grows 13–17× (rich, sparse).
+- **`structural_marginalization` pays off on sparse subjects** (2.5× at K = 60), where most doses follow the last sample.
 - **Screening removes what the block carrier already ignores.** At thresholds ≤ 0.1 only groups with exactly zero own-occasion information are shrunk (unsampled doses). They shrink the searched width from 63 to 14 (rich) or 6 (sparse) without moving the value.
 - **The normalized check defeats the purpose on this scenario.** Ka's effect persists through the central compartment across a 24 h interval. The carried curvature is 5.4–6.1% of the peak, so every subject exceeds the 0.01 tolerance and pays for block *and* joint, to buy ≤ 0.005 nats.
-- **Both nats checks keep every Ka block result at 0.01 nats.** The lookahead check costs 2.39 ms against the block's 1.86 at rich K = 60, so composed is 9–11× faster than `joint_laplace` (21.4 ms). The full-width check costs about one `joint_laplace` iteration and grows like it (8.6 ms at rich K = 60), which leaves 2.5×.
+- **Both nats checks keep every Ka block result at 0.01 nats.** The lookahead check costs 2.26 ms against the block's 1.76 at rich K = 60, so composed is 9–11× faster than `joint_laplace` (21.3 ms). The full-width check costs about one `joint_laplace` iteration and grows like it (8.9 ms at rich K = 60), which leaves 2.4×.
 <!-- ka-reading:end -->
 
 ### Relative-information threshold (K = 30)
@@ -531,15 +531,15 @@ same zero of the truncated gradient `F`.
 <!-- off-profile-table:start -->
 | observations | `joint_laplace` | block, arrow direction | block, Jacobian direction | composed (lookahead check), arrow / Jacobian |
 |---|---|---|---|---|
-| × 0.2 | 8 it, 0.09 ms | **failed by name** (no Laplace term; LineSearchExhausted after 1 it) | converged, 15 it, +0.112 | fell back (block stopped), 0.27 ms / estimate 0.114, fell back, 0.39 ms |
-| × 0.3 | 8 it, 0.11 ms | **failed by name** (no Laplace term; LineSearchExhausted after 1 it) | converged, 15 it, +0.192 | fell back (block stopped), 0.31 ms / estimate 0.194, fell back, 0.43 ms |
-| × 0.5 | 7 it, 0.11 ms | converged, 14 it, +0.304 | converged, 8 it, +0.304 | estimate 0.304, fell back, 0.29 ms / estimate 0.304, fell back, 0.25 ms |
-| × 0.7 | 6 it, 0.08 ms | converged, 13 it, +0.256 | converged, 8 it, +0.256 | estimate 0.255, fell back, 0.24 ms / estimate 0.255, fell back, 0.22 ms |
-| × 1 | 6 it, 0.07 ms | converged, 11 it, +0.077 | converged, 7 it, +0.077 | estimate 0.0755, fell back, 0.20 ms / estimate 0.0755, fell back, 0.19 ms |
-| × 1.5 | 8 it, 0.08 ms | **stopped** (2 it, +24.5) | converged, 9 it, +1.681 | fell back (block stopped), 0.28 ms / estimate 1.46, fell back, 0.20 ms |
-| × 2 | 9 it, 0.09 ms | **stopped** (3 it, +41.3) | converged, 12 it, +7.082 | fell back (block stopped), 0.29 ms / estimate 5.68, fell back, 0.24 ms |
-| × 3 | 10 it, 0.10 ms | **stopped** (3 it, +304.2) | converged, 18 it, +14.0 | fell back (block stopped), 0.30 ms / estimate 9.21, fell back, 0.33 ms |
-| × 5 | 12 it, 0.11 ms | **stopped** (8 it, +40.5) | converged, 17 it, +7.609 | fell back (block stopped), 0.37 ms / estimate 5.69, fell back, 0.34 ms |
+| × 0.2 | 8 it, 0.10 ms | **failed by name** (no Laplace term; LineSearchExhausted after 1 it) | converged, 15 it, +0.112 | fell back (block stopped), 0.31 ms / estimate 0.114, fell back, 0.47 ms |
+| × 0.3 | 8 it, 0.12 ms | **failed by name** (no Laplace term; LineSearchExhausted after 1 it) | converged, 16 it, +0.192 | fell back (block stopped), 0.32 ms / estimate 0.194, fell back, 0.47 ms |
+| × 0.5 | 7 it, 0.12 ms | converged, 14 it, +0.304 | converged, 8 it, +0.304 | estimate 0.304, fell back, 0.30 ms / estimate 0.304, fell back, 0.28 ms |
+| × 0.7 | 6 it, 0.09 ms | converged, 13 it, +0.256 | converged, 8 it, +0.256 | estimate 0.255, fell back, 0.24 ms / estimate 0.255, fell back, 0.23 ms |
+| × 1 | 6 it, 0.07 ms | converged, 11 it, +0.077 | converged, 7 it, +0.077 | estimate 0.0755, fell back, 0.21 ms / estimate 0.0755, fell back, 0.20 ms |
+| × 1.5 | 8 it, 0.08 ms | **stopped** (2 it, +24.5) | converged, 9 it, +1.681 | fell back (block stopped), 0.29 ms / estimate 1.46, fell back, 0.21 ms |
+| × 2 | 9 it, 0.09 ms | **stopped** (3 it, +41.3) | converged, 12 it, +7.082 | fell back (block stopped), 0.30 ms / estimate 5.68, fell back, 0.25 ms |
+| × 3 | 10 it, 0.10 ms | **stopped** (3 it, +304.2) | converged, 18 it, +14.0 | fell back (block stopped), 0.32 ms / estimate 9.21, fell back, 0.35 ms |
+| × 5 | 12 it, 0.12 ms | **stopped** (8 it, +40.5) | converged, 17 it, +7.609 | fell back (block stopped), 0.38 ms / estimate 5.69, fell back, 0.36 ms |
 <!-- off-profile-table:end -->
 
 <!-- off-profile-reading:start -->
@@ -556,7 +556,7 @@ handle this.
 **Fail fast.**
 
 <!-- failfast:start -->
-A gradient-norm search stops with `LineSearchExhausted` once backtracking passes `2⁻²⁰`; it never force-accepts a step. The composed fallback then costs 0.27–0.37 ms, 3–4× `joint_laplace`.
+A gradient-norm search stops with `LineSearchExhausted` once backtracking passes `2⁻²⁰`; it never force-accepts a step. The composed fallback then costs 0.29–0.38 ms, 3–4× `joint_laplace`.
 <!-- failfast:end -->
 
 **`BlockSearchDirection::LookaheadJacobian`.** The step is `J⁻¹F`, where `J` is `F`'s Jacobian from a
@@ -592,16 +592,16 @@ report holds it).
 <!-- ka-cost-table:start -->
 | design | K | `joint_laplace` (ms) | block, arrow / Jacobian | composed (lookahead check), arrow / Jacobian |
 |---|---:|---:|---:|---:|
-| rich | 15 | 4.27 | 0.59 / 0.47 | 0.69 / 0.59 |
-| sparse | 15 | 0.81 | 0.32 / 0.41 | 0.33 / 0.36 |
-| rich | 30 | 3.54 | 0.90 / 0.97 | 1.09 / 1.20 |
-| sparse | 30 | 2.87 | 0.78 / 0.88 | 0.66 / 0.66 |
-| rich | 60 | 21.4 | 1.86 / 2.21 | 2.39 / 2.53 |
-| sparse | 60 | 14.3 | 1.61 / 1.84 | 1.33 / 1.26 |
+| rich | 15 | 1.58 | 0.60 / 0.48 | 0.71 / 0.60 |
+| sparse | 15 | 0.83 | 0.32 / 0.40 | 0.35 / 0.38 |
+| rich | 30 | 3.60 | 0.83 / 1.00 | 1.14 / 1.24 |
+| sparse | 30 | 2.87 | 0.74 / 1.29 | 0.66 / 0.68 |
+| rich | 60 | 21.3 | 1.76 / 2.17 | 2.26 / 2.59 |
+| sparse | 60 | 13.7 | 1.60 / 1.79 | 1.25 / 1.23 |
 <!-- ka-cost-table:end -->
 
 <!-- ka-cost-reading:start -->
-Where both directions converge they reach the same Laplace value to within 6e-10 nats. The Jacobian direction's wider pass costs up to 1.3× per iteration, and it saves iterations on 3 of 6 cases. K = 60 timings: minimum of 1 run(s), machine-dependent. The Jacobian direction leaves composed 8–11× faster than `joint_laplace` at K = 60.
+Where both directions converge they reach the same Laplace value to within 6e-10 nats. The Jacobian direction's wider pass costs up to 2.0× per iteration, and it saves iterations on 3 of 6 cases. K = 60 timings: minimum of 1 run(s), machine-dependent. The Jacobian direction leaves composed 8–11× faster than `joint_laplace` at K = 60.
 <!-- ka-cost-reading:end -->
 
 ### Every-dose Ka on the large-scale cohort (K = 181)
@@ -626,10 +626,10 @@ Generated by `cargo run -p mantra-engine --example iov_large_scale_ka_evidence`.
 <!-- ls-smoke-table:start -->
 | subject | data | `joint_laplace` (ms) | block, arrow / Jacobian (ms) | composed (lookahead check), Jacobian (ms) | `structural_marginalization` (ms) |
 |---|---|---:|---:|---:|---:|
-| SUBJ-001 (Study 1, 19 samples) | as is | 259 | 8 / 7 (−0.014) | 314 ‡ (+0.003) | — |
-| SUBJ-151 (Study 3, 2 samples) | as is | 171 | 6 / 7 (−0.004) | 6 (−0.004) | 94 (exact) |
-| SUBJ-001 | resimulated | 243 | 6 / 7 (−0.001) | 8 (−0.001) | — |
-| SUBJ-151 | resimulated | 255 | 6 / 7 (−0.006) | 6 (−0.006) | 140 (exact) |
+| SUBJ-001 (Study 1, 19 samples) | as is | 296 | 11 / 9 (−0.014) | 341 ‡ (+0.003) | — |
+| SUBJ-151 (Study 3, 2 samples) | as is | 187 | 7 / 8 (−0.004) | 6 (−0.004) | 104 (exact) |
+| SUBJ-001 | resimulated | 270 | 7 / 7 (−0.001) | 9 (−0.001) | — |
+| SUBJ-151 | resimulated | 279 | 7 / 7 (−0.006) | 6 (−0.006) | 154 (exact) |
 <!-- ls-smoke-table:end -->
 
 <!-- ls-smoke-reading:start -->
@@ -654,8 +654,8 @@ Single-threaded wall time per subject, `laplace_nll − joint_laplace` in nats i
 Against the expectations stated before the measurement:
 
 <!-- ls-cohort-reading:start -->
-- **`joint_laplace` costs about a second per subject evaluation.** Not at this revision: the single-threaded smoke slice takes 171–259 ms per subject (the expectation was set when it took about a second). With every strategy in the same parallel run, the population takes 145 s (as is) or 140 s (resimulated) of summed per-subject time.
-- **`block_elimination` would be 50–100× faster.** Not at this revision: 27–41× single-threaded (6–8 ms), because `joint_laplace` got faster while the block search did not. Its search width stays at `q + r = 4` (`q + 2r = 5` for the Jacobian). Summed over the population, composed with the Jacobian direction takes 20 s against 145 s (7×, as is) and 12 s against 140 s (11×, resimulated). The remaining time is almost all the fallbacks.
+- **`joint_laplace` costs about a second per subject evaluation.** Not at this revision: the single-threaded smoke slice takes 187–296 ms per subject (the expectation was set when it took about a second). With every strategy in the same parallel run, the population takes 145 s (as is) or 140 s (resimulated) of summed per-subject time.
+- **`block_elimination` would be 50–100× faster.** Not at this revision: 27–40× single-threaded (7–11 ms), because `joint_laplace` got faster while the block search did not. Its search width stays at `q + r = 4` (`q + 2r = 5` for the Jacobian). Summed over the population, composed with the Jacobian direction takes 20 s against 145 s (7×, as is) and 12 s against 140 s (11×, resimulated). The remaining time is almost all the fallbacks.
 - **Nearly every occasion's Ka information sits far below `1/π²`.** Confirmed: 44,988 of 46,492 occasions on the trimmed subjects fall below relative information 0.01, and 99.7% below 1. Only Study 1's rich days and a few near-dose samples reach it (maximum 11.7). Screening at 0.01 changes the value by less than 0.02 nats on any subject, but those changes add up to +0.61 (as is) and +0.38 nats (resimulated) over the population.
 - **`structural_marginalization` mainly helps Study 3.** Confirmed: 1.7–1.8× median on Study 3, 1.2× on Study 2, and exact everywhere.
 - **The truncation suits Ka because absorption completes before the next dose.** Only partly. The kept block errors are small (median |error| 0.002–0.003 nats on Studies 2–3), but they accumulate over switches. On rich Study 1 subjects the median |error| is 0.0088 (as is) and 0.0064 (resimulated), with p90 0.023 and 0.015. It is usually negative.
@@ -713,7 +713,7 @@ relative-information screening at 0.01, `block_elimination` along the lookahead 
 lookahead-1 nats check) at nats tolerances 0.01 and 0.1. Evidence settings, not Gate 1 defaults.
 
 <!-- vc-intro:start -->
-Generated by `cargo run -p mantra-engine --example iov_variance_component_evidence`; `just validation` runs the smoke slice inline (4 s, [`reports/variance_components_smoke.json`](reports/variance_components_smoke.json)), `just iov-variance-components-full` the full design grid (5 min; its recovery cells are the sparse designs at `π_true ∈ {0, 0.3}`, 20 replicates each), and `just iov-variance-components-cohort` the same profile on the #16 cohort at K = 181 (4 min). Checked by `validation/scripts/verify_iov_variance_components.py`.
+Generated by `cargo run -p mantra-engine --example iov_variance_component_evidence`; `just validation` runs the smoke slice inline (8 s, [`reports/variance_components_smoke.json`](reports/variance_components_smoke.json)), `just iov-variance-components-full` the full design grid (5 min; its recovery cells are the sparse designs at `π_true ∈ {0, 0.3}`, 20 replicates each), and `just iov-variance-components-cohort` the same profile on the #16 cohort at K = 181 (4 min). Checked by `validation/scripts/verify_iov_variance_components.py`.
 <!-- vc-intro:end -->
 
 ### The exact control: a model linear in eta and kappa
@@ -835,7 +835,7 @@ The smoke slice runs 2 replicates of one design (K = 4, rich, κ on Ka, 24 subje
 <!-- vc-recovery-smoke:start -->
 - **π_true = 0.3:** `π̂ = 0.274 and 0.290`; `ω̂ = 0.235 and 0.309` against ω_true = 0.3. The IIV-only fit absorbs almost nothing into ω (`ω̂_IIV = 0.238, 0.302`), and the LRT is 144 and 207 — IOV of this size is not subtle.
 - **π_true = 0:** `π̂` lands on the boundary in one replicate and at 0.057 in the other (the bound is 0.001), with LRT 0.00 and 0.81 — consistent with the 50:50 χ²₀:χ²₁ mixture the boundary implies, which the full grid tests properly.
-- **Treatments agree with each other far better than either agrees with truth**: composed at 0.01 nats and `joint_laplace` return `π̂` within 0.0001 of each other at π_true = 0.3, at about the same cost here (0.06–0.11 s per estimate; the speed-up is a K = 181 property, §5). The exception is again small π: at π_true = 0 the screening cost keeps composed's `π̂` off the boundary (0.017 against 0.001 in the replicate where `joint_laplace` is on the boundary).
+- **Treatments agree with each other far better than either agrees with truth**: composed at 0.01 nats and `joint_laplace` return `π̂` within 0.0001 of each other at π_true = 0.3, at about the same cost here (0.25–0.48 s per estimate; the speed-up is a K = 181 property, §5). The exception is again small π: at π_true = 0 the screening cost keeps composed's `π̂` off the boundary (0.017 against 0.001 in the replicate where `joint_laplace` is on the boundary).
 <!-- vc-recovery-smoke:end -->
 
 ### The full grid (`just iov-variance-components-full`)
@@ -924,7 +924,7 @@ choices and the reasoning are in
 Generated by the same two examples as §5 and §6 — `iov_variance_component_evidence`'s `guards` and
 `continuity` sections, and `iov_large_scale_ka_evidence`'s `composed_per_switch_tolerance` and
 `composed_gate1_default` strategies — so every number here sits beside the evidence it replaces. <!-- g1-smoke-note:start -->
-The smoke slices run inline in `just validation` (`guards` 0.09 s, `continuity` 0.09 s); the tables below are the on-demand `--mode full` runs.
+The smoke slices run inline in `just validation` (`guards` 0.29 s, `continuity` 0.24 s); the tables below are the on-demand `--mode full` runs.
 <!-- g1-smoke-note:end -->
 
 The π → 0 and guard claims below are checked, not just recorded:
@@ -1408,7 +1408,7 @@ examples, the large-scale Ka smoke slice, the variance-component smoke slice (`g
 `verify_iov_kappa_shrinkage_cli.py`, and every figure.
 
 <!-- regen-timing:start -->
-Recorded run times (each report's `wall_time_s`): the variance-component smoke slice 4 s and the large-scale Ka smoke slice 4 s inline; on demand, the K = 181 Ka cohort run 1 minutes on 14 threads, the full variance-component grid 5 minutes and the K = 181 profiles 4 minutes.
+Recorded run times (each report's `wall_time_s`): the variance-component smoke slice 8 s and the large-scale Ka smoke slice 4 s inline; on demand, the K = 181 Ka cohort run 1 minutes on 14 threads, the full variance-component grid 5 minutes and the K = 181 profiles 4 minutes.
 <!-- regen-timing:end -->
 
 On demand:

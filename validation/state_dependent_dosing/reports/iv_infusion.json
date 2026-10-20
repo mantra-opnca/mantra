@@ -211,14 +211,14 @@
       "finite_difference_step": 1e-6,
       "label": "d prediction / d eta_1",
       "max_abs_derivative": 6.534452736017826,
-      "max_abs_deviation": 3.534906589663933e-9,
+      "max_abs_deviation": 3.492099054369646e-9,
       "points": 96
     },
     {
       "finite_difference_step": 1e-6,
       "label": "d prediction / d eta_2",
-      "max_abs_derivative": 5.064851506864088,
-      "max_abs_deviation": 4.100811246132707e-9,
+      "max_abs_derivative": 5.064851506419998,
+      "max_abs_deviation": 4.54490045598277e-9,
       "points": 96
     }
   ],

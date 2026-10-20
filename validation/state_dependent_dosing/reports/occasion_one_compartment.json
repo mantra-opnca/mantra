@@ -346,7 +346,7 @@
       "finite_difference_step": 1e-6,
       "label": "d prediction / d kappa_CL (occasion 1)",
       "max_abs_derivative": 1.4245921861055777,
-      "max_abs_deviation": 5.42308198347996e-10,
+      "max_abs_deviation": 5.42308420392601e-10,
       "points": 96
     },
     {
@@ -367,7 +367,7 @@
       "finite_difference_step": 1e-6,
       "label": "d prediction / d kappa_F (occasion 3)",
       "max_abs_derivative": 2.9665988057203663,
-      "max_abs_deviation": 6.062537138973312e-10,
+      "max_abs_deviation": 2.8268387630703273e-10,
       "points": 96
     }
   ],

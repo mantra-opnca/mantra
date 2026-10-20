@@ -50,7 +50,7 @@ times (40 starts; all reach `Φ` within 8.2e-14 of each other).
 | | t₁ | t₂ | t₃ | Φ_D | check |
 |---|---|---|---|---|---|
 | analytical optimum (scipy) | 0.69098 | 2.75855 | 8.48588 | 21.30309393 | |
-| mantra selected | 0.69098 | 2.75855 | 8.48588 | 21.30309393 | max Δt 6.5e-08 pass; ΔΦ 0.0e+00 pass |
+| mantra selected | 0.69098 | 2.75855 | 8.48588 | 21.30309393 | max Δt 6.8e-08 pass; ΔΦ 3.6e-15 pass |
 | best of the 4060-schedule grid comparator (30 points) | 0.774 | 3.097 | 8.516 | 21.263412 | selected − best = 0.0397 pass |
 | baseline | 2.0 | 6.0 | 12.0 | 18.548012 | D-efficiency 0.399 |
 
@@ -68,7 +68,7 @@ pass: max relative difference 2.8e-15.
 
 ### Every start is kept
 
-pass. Selected start 7; 8 of 8 starts agree with it.
+pass. Selected start 3; 8 of 8 starts agree with it.
 Optimization used 2170 criterion evaluations
 (0 not evaluable).
 
@@ -98,7 +98,7 @@ chart gradient in `rtr_core`). Only the criterion's own time derivatives are app
 The criterion gradient and Hessian model are central differences in time over materialized event documents
 (step shrunk to a quarter of the smallest neighbour gap). pass: over steps ≤ 1e-3·T_max the baseline gradient changes by
 at most 4.2e-05 (gradient scale 1.5). At the selected schedule the gradient is
-1.5e-08, 3.8e-10, 4.4e-10.
+3.6e-08, -2.7e-09, 2.4e-10.
 
 **Independent analytic gradient.** The oracle differentiates the sensitivities symbolically
 (`∂Φ/∂t_j = tr(G⁻¹ ∂G/∂t_j)`, sympy, no differencing). At the non-stationary baseline it is
@@ -117,12 +117,12 @@ at most 4.2e-05 (gradient scale 1.5). At the selected schedule the gradient is
 | baseline | 1e-05 | 2.40e-04 | -1.49582, -0.612845, -0.055529 |
 | baseline | 1e-06 | 2.40e-05 | -1.49582, -0.612845, -0.055529 |
 | baseline | 1e-07 | 2.40e-06 | -1.49582, -0.612845, -0.055529 |
-| selected | 1e-02 | 1.73e-01 | 0.0604183, 0.003089, 0.000145 |
-| selected | 1e-03 | 2.40e-02 | 0.00112144, 5.93984e-05, 2.79753e-06 |
-| selected | 1e-04 | 2.40e-03 | 1.11102e-05, 5.88449e-07, 2.81449e-08 |
-| selected | 1e-05 | 2.40e-04 | 1.52471e-08, 3.77476e-10, 4.44089e-10 |
-| selected | 1e-06 | 2.40e-05 | -9.56272e-08, -5.62513e-09, 1.4803e-10 |
-| selected | 1e-07 | 2.40e-06 | -9.69595e-08, -6.66134e-09, 0 |
+| selected | 1e-02 | 1.73e-01 | 0.0604183, 0.00308899, 0.000145 |
+| selected | 1e-03 | 2.40e-02 | 0.00112146, 5.93953e-05, 2.79732e-06 |
+| selected | 1e-04 | 2.40e-03 | 1.11309e-05, 5.8533e-07, 2.79295e-08 |
+| selected | 1e-05 | 2.40e-04 | 3.5912e-08, -2.70894e-09, 2.44249e-10 |
+| selected | 1e-06 | 2.40e-05 | -7.50511e-08, -8.80777e-09, 7.40149e-11 |
+| selected | 1e-07 | 2.40e-06 | -7.69755e-08, -7.40149e-09, 0 |
 
 ## IV bolus: a boundary supremum
 
@@ -141,21 +141,21 @@ supremum rather than an interior optimum (pass; pass).
 
 | case | constraint | gap | gap / T_max | status | closing derivative |
 |---|---|---|---|---|---|
-| oral (K=3) | `lower_bound` | 0.691 | 2.88e-02 | interior | -1.525e-08 |
-| oral (K=3) | `spacing:slot_1..slot_2` | 2.068 | 8.61e-02 | interior | +7.435e-09 |
-| oral (K=3) | `spacing:slot_2..slot_3` | 5.727 | 2.39e-01 | interior | -3.331e-11 |
-| oral (K=3) | `upper_bound` | 15.51 | 6.46e-01 | interior | +4.441e-10 |
+| oral (K=3) | `lower_bound` | 0.691 | 2.88e-02 | interior | -3.591e-08 |
+| oral (K=3) | `spacing:slot_1..slot_2` | 2.068 | 8.61e-02 | interior | +1.931e-08 |
+| oral (K=3) | `spacing:slot_2..slot_3` | 5.727 | 2.39e-01 | interior | -1.477e-09 |
+| oral (K=3) | `upper_bound` | 15.51 | 6.46e-01 | interior | +2.442e-10 |
 | IV bolus (K=2) | `lower_bound` | 4.878e-07 | 2.03e-08 | active | +0.8 |
 | IV bolus (K=2) | `spacing:slot_1..slot_2` | 5 | 2.08e-01 | interior | -0.4 |
-| IV bolus (K=2) | `upper_bound` | 19 | 7.92e-01 | interior | +0 |
+| IV bolus (K=2) | `upper_bound` | 19 | 7.92e-01 | interior | +2.913e-08 |
 
 ## Provenance and runtime
 
 Every report records `engine_version` 0.1.0, `os` macos, `arch` aarch64, `rustc`
 rustc 1.98.0 (and `git_commit` when the build sets `GIT_HASH`); these are thread-count independent, so the report
 stays bitwise identical for 1 vs 4 threads. Stage wall-clock (`runtime`, masked in that comparison), oral run:
-search 0.67 s, comparator 1.41 s, simulation-estimation
-2.94 s.
+search 0.80 s, comparator 1.47 s, simulation-estimation
+22.34 s.
 
 ## Simulation-estimation
 
@@ -197,7 +197,7 @@ miss. Relative bias is `estimate/truth − 1` on the natural scale, mean / media
 |---|---|---|---|---|---|---|---|
 | baseline | CL | 0.0525 | 1.07 | 0.206 | 0.935 | 0.935 | -0.0053 / -0.0060 |
 | baseline | V | 0.0545 | 1.02 | 0.214 | 0.925 | 0.925 | -0.0047 / -0.0016 |
-| baseline | Ka | 58538.2989 | 0.00 | 229465.915 | 0.953 | 0.953 | 2132537749278.9590 / 0.0008 |
+| baseline | Ka | 25.2221 | 0.13 | 98.869 | 0.953 | 0.953 | 2132538118392.6218 / 0.0008 |
 | selected | CL | 0.0487 | 1.03 | 0.191 | 0.938 | 0.938 | -0.0010 / -0.0045 |
 | selected | V | 0.0310 | 1.00 | 0.122 | 0.950 | 0.950 | -0.0001 / 0.0003 |
 | selected | Ka | 0.0557 | 1.00 | 0.218 | 0.950 | 0.950 | -0.0001 / -0.0015 |
@@ -207,9 +207,9 @@ miss. Relative bias is `estimate/truth − 1` on the natural scale, mean / media
 
 | schedule | covariance succeeded | covariance failed | wall time (s) | fit iterations |
 |---|---|---|---|---|
-| baseline | 400 | 0 | 1.1 | 5116 |
-| selected | 400 | 0 | 0.9 | 3677 |
-| reference | 400 | 0 | 0.9 | 3677 |
+| baseline | 400 | 0 | 8.3 | 5116 |
+| selected | 400 | 0 | 7.1 | 3677 |
+| reference | 400 | 0 | 6.9 | 3677 |
 
 Wall time is measured, not computed, and is the only report field that varies between runs and thread counts.
 

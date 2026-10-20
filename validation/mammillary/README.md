@@ -130,7 +130,7 @@ solver + Ka-factored gut root)** — state across both doses; sensitivity on the
 |---:|---:|---:|
 | 1 | 1.7e-14 | 2.6e-14 |
 | 2 | 2.0e-14 | 4.4e-14 |
-| 4 | 9.3e-15 | 3.8e-14 |
+| 4 | 9.8e-15 | 3.8e-14 |
 | 9 | 1.2e-14 | — (2nd segment) |
 | 16 | 2.3e-14 | — |
 | 36 | 2.7e-14 | — |
@@ -226,7 +226,7 @@ Sensitivities are not compared for this fixture; see "Capability boundary" below
 <!-- multi-depot:start -->
 |  | max abs error |
 |---|---:|
-| state (full trajectory) | 1.1e-14 |
+| state (full trajectory) | 1.2e-14 |
 <!-- multi-depot:end -->
 
 Both land at machine precision, consistent with the three peripheral-only fixtures above.
@@ -302,16 +302,16 @@ bioavailability):
 <!-- generated:backend_agreement:begin -->
 | Case (forced backend vs analytical) | value | first | second | third | fourth |
 |---|---:|---:|---:|---:|---:|
-| central, 1 peripherals | 9.0e-15 | 1.1e-14 | 9.3e-15 | 1.3e-14 | 1.8e-14 |
-| central, 2 peripherals | 4.7e-15 | 6.9e-15 | 3.9e-14 | 6.8e-14 | 1.2e-13 |
+| central, 1 peripherals | 8.4e-15 | 1.1e-14 | 9.3e-15 | 1.3e-14 | 1.8e-14 |
+| central, 2 peripherals | 4.8e-15 | 5.7e-15 | 3.8e-14 | 6.8e-14 | 1.2e-13 |
 | central, 3 peripherals | 1.2e-14 | 4.5e-14 | 2.5e-13 | 2.5e-12 | 3.5e-12 |
-| depots, 1 peripherals | 3.3e-14 | 3.7e-14 | 4.2e-14 | 5.5e-14 | 5.4e-14 |
+| depots, 1 peripherals | 3.3e-14 | 3.7e-14 | 4.2e-14 | 5.4e-14 | 5.4e-14 |
 | depots, 3 peripherals | 3.2e-14 | 2.9e-14 | 1.2e-13 | 9.0e-13 | 2.1e-12 |
-| route set | 2.7e-14 | 4.1e-14 | 6.4e-14 | 1.2e-13 | 2.1e-13 |
-| initial state and resets | 7.0e-15 | 1.0e-14 | 2.2e-14 | 2.4e-14 | 5.2e-14 |
-| fitted lag | 2.5e-15 | 2.9e-15 | 5.9e-15 | 1.3e-14 | 1.7e-14 |
+| route set | 2.7e-14 | 4.1e-14 | 6.5e-14 | 1.2e-13 | 2.0e-13 |
+| initial state and resets | 6.8e-15 | 9.9e-15 | 2.3e-14 | 2.3e-14 | 1.2e-13 |
+| fitted lag | 2.5e-15 | 2.9e-15 | 5.9e-15 | 1.3e-14 | 1.8e-14 |
 | first_order, 1 peripherals | 8.3e-15 | 8.2e-15 | 8.2e-15 | 7.8e-15 | 2.8e-14 |
-| zero_order, 1 peripherals | 6.2e-14 | 3.7e-14 | 3.3e-14 | 5.1e-14 | 3.5e-14 |
+| zero_order, 1 peripherals | 6.2e-14 | 3.8e-14 | 3.3e-14 | 5.5e-14 | 3.6e-14 |
 | parallel, 1 peripherals | 3.4e-14 | 1.9e-14 | 1.7e-14 | 2.4e-14 | 3.0e-14 |
 | k0ka, 1 peripherals | 3.1e-14 | 1.8e-14 | 2.0e-14 | 2.4e-14 | 2.7e-14 |
 | k0ka_star, 1 peripherals | 3.5e-14 | 2.2e-14 | 2.3e-14 | 5.3e-13 | 5.3e-12 |
@@ -337,9 +337,9 @@ matrix-exponential backend executes; eleven peripherals (twelve compartments) is
 |---:|---|---:|---:|---:|---:|---:|
 | 1 | analytical | 2.3e-14 | 2.1e-14 | 1.8e-14 | 2.4e-14 | 5.4e-14 |
 | 1 | matrix exponential | 2.8e-14 | 2.6e-14 | 2.3e-14 | 2.2e-14 | 2.3e-14 |
-| 2 | analytical | 1.3e-14 | 1.5e-14 | 3.0e-14 | 7.4e-14 | 4.2e-13 |
+| 2 | analytical | 1.4e-14 | 1.5e-14 | 2.4e-14 | 1.0e-13 | 5.9e-13 |
 | 2 | matrix exponential | 1.9e-14 | 1.6e-14 | 1.1e-14 | 3.0e-14 | 1.4e-14 |
-| 3 | analytical | 2.0e-14 | 6.9e-14 | 2.6e-13 | 2.3e-12 | 3.3e-12 |
+| 3 | analytical | 2.1e-14 | 6.9e-14 | 2.6e-13 | 2.4e-12 | 2.6e-12 |
 | 3 | matrix exponential | 1.7e-14 | 1.9e-14 | 2.2e-14 | 2.1e-13 | 2.1e-14 |
 | 4 | matrix exponential | 1.7e-14 | 1.0e-14 | 1.4e-14 | 8.1e-14 | 2.2e-14 |
 | 7 | matrix exponential | 9.4e-14 | 5.8e-14 | 1.9e-13 | 8.1e-14 | 2.8e-13 |
@@ -354,10 +354,10 @@ two depots splitting each dose in `(log CL, log KA_1, log FR_1)`.
 <!-- generated:backend_post_dose:begin -->
 | Trajectory | Peripherals | Backend | value | first | second | third |
 |---|---:|---|---:|---:|---:|---:|
-| bolus, infusion, bolus | 2 | matrix exponential | 1.4e-14 | 1.5e-14 | 2.2e-14 | 3.2e-14 |
-| bolus, infusion, bolus | 2 | analytical | 9.7e-15 | 1.0e-14 | 2.0e-14 | 8.1e-14 |
-| bolus, infusion, bolus | 4 | matrix exponential | 2.5e-14 | 2.3e-14 | 7.0e-14 | 7.4e-14 |
-| bolus, infusion, bolus | 7 | matrix exponential | 2.9e-14 | 2.9e-14 | 3.4e-14 | 5.0e-14 |
+| bolus, infusion, bolus | 2 | matrix exponential | 1.5e-14 | 1.6e-14 | 2.5e-14 | 3.7e-14 |
+| bolus, infusion, bolus | 2 | analytical | 9.6e-15 | 1.2e-14 | 1.3e-14 | 6.5e-14 |
+| bolus, infusion, bolus | 4 | matrix exponential | 2.5e-14 | 2.4e-14 | 6.9e-14 | 7.6e-14 |
+| bolus, infusion, bolus | 7 | matrix exponential | 2.8e-14 | 2.9e-14 | 3.4e-14 | 4.9e-14 |
 | two depots, fitted fractions | 4 | matrix exponential | 1.5e-14 | 2.2e-14 | 2.7e-14 | 2.1e-14 |
 <!-- generated:backend_post_dose:end -->
 
@@ -377,13 +377,13 @@ which does not compound.
 | ka | Placement | Backend | value | first | second | third | fourth |
 |---:|---|---|---:|---:|---:|---:|---:|
 | 2.5000 | separated | matrix exponential | 2.4e-13 | 2.0e-13 | 1.4e-13 | 2.2e-12 | 1.4e-13 |
-| 2.5000 | separated | analytical | 4.8e-13 | 2.8e-13 | 5.5e-13 | 1.1e-10 | 4.7e-11 |
+| 2.5000 | separated | analytical | 4.8e-13 | 2.8e-13 | 5.5e-13 | 9.8e-11 | 4.6e-11 |
 | 0.8000 | near | matrix exponential | 4.4e-14 | 3.1e-14 | 1.6e-14 | 1.5e-12 | 1.9e-14 |
-| 0.8000 | near | analytical | 2.9e-13 | 2.7e-13 | 5.4e-13 | 1.6e-10 | 4.5e-11 |
+| 0.8000 | near | analytical | 2.9e-13 | 2.7e-13 | 5.4e-13 | 1.5e-10 | 4.5e-11 |
 | 0.7845 | on | matrix exponential | 4.5e-14 | 3.1e-14 | 3.0e-14 | 1.5e-12 | 2.5e-14 |
-| 0.7845 | on | analytical | 2.9e-13 | 2.7e-13 | 5.4e-13 | 1.5e-10 | 4.5e-11 |
+| 0.7845 | on | analytical | 2.9e-13 | 2.7e-13 | 5.4e-13 | 1.4e-10 | 4.5e-11 |
 | 0.7429 | k0ka_star near | analytical vs matrix exponential | 2.0e-13 | 3.7e-13 | 1.1e-12 | 4.5e-12 | 9.7e-12 |
-| - | zero-order, slow mode | analytical | 1.7e-14 | 1.4e-13 | 3.1e-13 | 1.0e-12 | 5.8e-12 |
+| - | zero-order, slow mode | analytical | 1.7e-14 | 1.4e-13 | 3.1e-13 | 2.6e-12 | 4.3e-12 |
 | - | zero-order, slow mode | matrix exponential | 1.8e-14 | 2.8e-14 | 1.6e-14 | 5.6e-14 | 6.6e-14 |
 <!-- generated:backend_near_resonance:end -->
 

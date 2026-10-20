@@ -14,8 +14,8 @@
     "B": false
    },
    "wall_ms": {
-    "A": 27.038542,
-    "B": 25.975666
+    "A": 41.399125000000005,
+    "B": 39.787124999999996
    },
    "converged": {
     "A": true,
@@ -25,26 +25,26 @@
     "A": 7,
     "B": 7
    },
-   "final_natural_rel_diff": 5.372920197402085e-13,
-   "final_objective_diff_after_constant": 1.1368683772161603e-13,
+   "final_natural_rel_diff": 1.3839928109638862e-13,
+   "final_objective_diff_after_constant": 2.1316282072803006e-14,
    "objective_constant_removed": {
     "A": 0.0,
     "B": 442.09633785485676
    },
-   "max_objective_trajectory_diff": 4.831690603168681e-13,
-   "max_relative_step_diff": 7.574911335182992e-10,
+   "max_objective_trajectory_diff": 5.115907697472721e-13,
+   "max_relative_step_diff": 3.559916413687886e-10,
    "max_relative_radius_diff": 0.0,
    "rejected_iterations": {
     "A": 0,
     "B": 0
    },
    "coordinate_gradient_norm_at_stop": {
-    "A": 4.5188431776645425e-08,
-    "B": 4.518853475853119e-08
+    "A": 4.518850074931172e-08,
+    "B": 4.5188513044076903e-08
    },
    "final_objective": {
-    "A": -32.984324518410745,
-    "B": 409.1120133364461
+    "A": -32.98432451841071,
+    "B": 409.11201333644607
    },
    "trace_summary": {
     "A": {
@@ -78,12 +78,12 @@
    },
    "final_point_norms": {
     "A": {
-     "coordinate_gradient_norm": 1.7382521499477563e-06,
-     "riemannian_gradient_norm": 1.1638802567901516e-07
+     "coordinate_gradient_norm": 1.7382514150489077e-06,
+     "riemannian_gradient_norm": 1.1638803790379135e-07
     },
     "B": {
-     "coordinate_gradient_norm": 1.7382482679749063e-06,
-     "riemannian_gradient_norm": 1.163880062225058e-07
+     "coordinate_gradient_norm": 1.7382500658350292e-06,
+     "riemannian_gradient_norm": 1.1638796199722616e-07
     }
    }
   },
@@ -100,8 +100,8 @@
     "B": false
    },
    "wall_ms": {
-    "A": 67.982791,
-    "B": 67.764916
+    "A": 122.199875,
+    "B": 140.95675
    },
    "converged": {
     "A": false,
@@ -111,13 +111,13 @@
     "A": 30,
     "B": 30
    },
-   "final_natural_rel_diff": 4.307709155271804e-13,
+   "final_natural_rel_diff": 4.1229170561420263e-13,
    "final_objective_diff_after_constant": 7.105427357601002e-14,
    "objective_constant_removed": {
     "A": 0.0,
     "B": 442.09633785485676
    },
-   "max_objective_trajectory_diff": 1.7763568394002505e-13,
+   "max_objective_trajectory_diff": 1.2789769243681803e-13,
    "max_relative_step_diff": 0.0,
    "max_relative_radius_diff": null,
    "rejected_iterations": {
@@ -125,8 +125,8 @@
     "B": 0
    },
    "coordinate_gradient_norm_at_stop": {
-    "A": 6.743748873558652,
-    "B": 6.743748873559672
+    "A": 6.7437488735576165,
+    "B": 6.743748873559011
    },
    "final_objective": {
     "A": -32.937899794445755,
@@ -164,12 +164,12 @@
    },
    "final_point_norms": {
     "A": {
-     "coordinate_gradient_norm": 6.461666586328496,
-     "riemannian_gradient_norm": 0.0569452755274407
+     "coordinate_gradient_norm": 6.461666586329663,
+     "riemannian_gradient_norm": 0.05694527552744972
     },
     "B": {
-     "coordinate_gradient_norm": 6.461666586329139,
-     "riemannian_gradient_norm": 0.05694527552744809
+     "coordinate_gradient_norm": 6.461666586331752,
+     "riemannian_gradient_norm": 0.05694527552746542
     }
    }
   },
@@ -186,8 +186,8 @@
     "B": false
    },
    "wall_ms": {
-    "A": 80.128959,
-    "B": 79.150625
+    "A": 146.140333,
+    "B": 145.487667
    },
    "converged": {
     "A": false,
@@ -197,13 +197,13 @@
     "A": 30,
     "B": 30
    },
-   "final_natural_rel_diff": 1.842519423236925e-13,
-   "final_objective_diff_after_constant": 1.2789769243681803e-13,
+   "final_natural_rel_diff": 6.558467357462549e-14,
+   "final_objective_diff_after_constant": 7.815970093361102e-14,
    "objective_constant_removed": {
     "A": 0.0,
     "B": 442.09633785485676
    },
-   "max_objective_trajectory_diff": 1.0196288258157438e-12,
+   "max_objective_trajectory_diff": 9.663381206337363e-13,
    "max_relative_step_diff": 0.0,
    "max_relative_radius_diff": null,
    "rejected_iterations": {
@@ -211,12 +211,12 @@
     "B": 0
    },
    "coordinate_gradient_norm_at_stop": {
-    "A": 6.68032675188506,
-    "B": 6.68032675188721
+    "A": 6.680326751885199,
+    "B": 6.680326751887555
    },
    "final_objective": {
-    "A": -32.93904030897882,
-    "B": 409.15729754587807
+    "A": -32.939040308978825,
+    "B": 409.157297545878
    },
    "trace_summary": {
     "A": {
@@ -250,12 +250,12 @@
    },
    "final_point_norms": {
     "A": {
-     "coordinate_gradient_norm": 6.400021663494797,
-     "riemannian_gradient_norm": 0.05631860336819492
+     "coordinate_gradient_norm": 6.400021663495774,
+     "riemannian_gradient_norm": 0.056318603368196656
     },
     "B": {
-     "coordinate_gradient_norm": 6.40002166349766,
-     "riemannian_gradient_norm": 0.05631860336821708
+     "coordinate_gradient_norm": 6.400021663497336,
+     "riemannian_gradient_norm": 0.05631860336820949
     }
    }
   },
@@ -272,8 +272,8 @@
     "B": false
    },
    "wall_ms": {
-    "A": 103.526375,
-    "B": 103.543875
+    "A": 214.945958,
+    "B": 197.913541
    },
    "converged": {
     "A": false,
@@ -283,13 +283,13 @@
     "A": 30,
     "B": 30
    },
-   "final_natural_rel_diff": 5.6162958923792996e-14,
-   "final_objective_diff_after_constant": 4.973799150320701e-14,
+   "final_natural_rel_diff": 1.2658863025587576e-13,
+   "final_objective_diff_after_constant": 8.526512829121202e-14,
    "objective_constant_removed": {
     "A": 0.0,
     "B": 442.09633785485676
    },
-   "max_objective_trajectory_diff": 1.1581846592889633e-12,
+   "max_objective_trajectory_diff": 1.0160761121369433e-12,
    "max_relative_step_diff": 0.0,
    "max_relative_radius_diff": null,
    "rejected_iterations": {
@@ -297,11 +297,11 @@
     "B": 0
    },
    "coordinate_gradient_norm_at_stop": {
-    "A": 11.171432767386618,
-    "B": 11.171432767387643
+    "A": 11.171432767385287,
+    "B": 11.171432767389094
    },
    "final_objective": {
-    "A": -32.605903389536415,
+    "A": -32.60590338953645,
     "B": 409.4904344653204
    },
    "trace_summary": {
@@ -348,8 +348,8 @@
     "B": false
    },
    "wall_ms": {
-    "A": 76.22054200000001,
-    "B": 70.431625
+    "A": 176.16858299999998,
+    "B": 155.959834
    },
    "converged": {
     "A": true,
@@ -359,13 +359,13 @@
     "A": 25,
     "B": 25
    },
-   "final_natural_rel_diff": 9.435351579721276e-14,
-   "final_objective_diff_after_constant": 1.4210854715202004e-14,
+   "final_natural_rel_diff": 1.327172073022996e-13,
+   "final_objective_diff_after_constant": 6.394884621840902e-14,
    "objective_constant_removed": {
     "A": 0.0,
     "B": 442.09633785485676
    },
-   "max_objective_trajectory_diff": 1.6498802324349526e-11,
+   "max_objective_trajectory_diff": 5.009326287108706e-12,
    "max_relative_step_diff": 0.0,
    "max_relative_radius_diff": null,
    "rejected_iterations": {
@@ -373,12 +373,12 @@
     "B": 0
    },
    "coordinate_gradient_norm_at_stop": {
-    "A": 0.0005176811774961425,
-    "B": 0.0005176811771475575
+    "A": 0.0005176811783488781,
+    "B": 0.000517681179790192
    },
    "final_objective": {
-    "A": -32.98432452013692,
-    "B": 409.11201333471985
+    "A": -32.984324520136916,
+    "B": 409.1120133347199
    },
    "trace_summary": {
     "A": {
@@ -424,8 +424,8 @@
     "B": false
    },
    "wall_ms": {
-    "A": 25.986875,
-    "B": 36.354083
+    "A": 43.127875,
+    "B": 63.278749999999995
    },
    "converged": {
     "A": true,
@@ -435,25 +435,25 @@
     "A": 7,
     "B": 7
    },
-   "final_natural_rel_diff": 3.676412880736831e-13,
-   "final_objective_diff_after_constant": 1.4210854715202004e-14,
+   "final_natural_rel_diff": 6.463809341528388e-14,
+   "final_objective_diff_after_constant": 2.1316282072803006e-14,
    "objective_constant_removed": {
     "A": 0.0,
     "B": 0.0
    },
-   "max_objective_trajectory_diff": 2.1316282072803006e-13,
-   "max_relative_step_diff": 6.167222904891066e-10,
+   "max_objective_trajectory_diff": 3.552713678800501e-14,
+   "max_relative_step_diff": 2.0757219610573333e-09,
    "max_relative_radius_diff": 0.0,
    "rejected_iterations": {
     "A": 0,
     "B": 0
    },
    "coordinate_gradient_norm_at_stop": {
-    "A": 4.5188431776645425e-08,
-    "B": 4.51885240640544e-08
+    "A": 4.518850074931172e-08,
+    "B": 4.518841785072738e-08
    },
    "final_objective": {
-    "A": -32.984324518410745,
+    "A": -32.98432451841071,
     "B": -32.98432451841073
    },
    "trace_summary": {
@@ -488,12 +488,12 @@
    },
    "final_point_norms": {
     "A": {
-     "coordinate_gradient_norm": 1.7382521499477563e-06,
-     "riemannian_gradient_norm": 1.1638802567901516e-07
+     "coordinate_gradient_norm": 1.7382514150489077e-06,
+     "riemannian_gradient_norm": 1.1638803790379135e-07
     },
     "B": {
-     "coordinate_gradient_norm": 1.7382484840169325e-06,
-     "riemannian_gradient_norm": 1.1638809153754006e-07
+     "coordinate_gradient_norm": 1.7382504957360888e-06,
+     "riemannian_gradient_norm": 1.1638801113234589e-07
     }
    }
   },
@@ -510,8 +510,8 @@
     "B": false
    },
    "wall_ms": {
-    "A": 67.65379200000001,
-    "B": 90.769584
+    "A": 124.188792,
+    "B": 212.10125
    },
    "converged": {
     "A": false,
@@ -521,13 +521,13 @@
     "A": 30,
     "B": 30
    },
-   "final_natural_rel_diff": 5.315852718302526e-13,
-   "final_objective_diff_after_constant": 7.105427357601002e-15,
+   "final_natural_rel_diff": 1.2945854678215698e-13,
+   "final_objective_diff_after_constant": 0.0,
    "objective_constant_removed": {
     "A": 0.0,
     "B": 0.0
    },
-   "max_objective_trajectory_diff": 2.1316282072803006e-14,
+   "max_objective_trajectory_diff": 3.552713678800501e-14,
    "max_relative_step_diff": 0.0,
    "max_relative_radius_diff": null,
    "rejected_iterations": {
@@ -535,12 +535,12 @@
     "B": 0
    },
    "coordinate_gradient_norm_at_stop": {
-    "A": 6.743748873558652,
-    "B": 6.743748873559144
+    "A": 6.7437488735576165,
+    "B": 6.743748873558771
    },
    "final_objective": {
     "A": -32.937899794445755,
-    "B": -32.93789979444575
+    "B": -32.937899794445755
    },
    "trace_summary": {
     "A": {
@@ -574,12 +574,12 @@
    },
    "final_point_norms": {
     "A": {
-     "coordinate_gradient_norm": 6.461666586328496,
-     "riemannian_gradient_norm": 0.0569452755274407
+     "coordinate_gradient_norm": 6.461666586329663,
+     "riemannian_gradient_norm": 0.05694527552744972
     },
     "B": {
-     "coordinate_gradient_norm": 6.4616665863294,
-     "riemannian_gradient_norm": 0.05694527552744818
+     "coordinate_gradient_norm": 6.46166658633027,
+     "riemannian_gradient_norm": 0.05694527552745809
     }
    }
   },
@@ -596,8 +596,8 @@
     "B": false
    },
    "wall_ms": {
-    "A": 78.440458,
-    "B": 100.970542
+    "A": 137.7835,
+    "B": 219.173041
    },
    "converged": {
     "A": false,
@@ -607,13 +607,13 @@
     "A": 30,
     "B": 30
    },
-   "final_natural_rel_diff": 4.4823025346153003e-13,
-   "final_objective_diff_after_constant": 7.105427357601002e-15,
+   "final_natural_rel_diff": 4.2097162350712736e-13,
+   "final_objective_diff_after_constant": 1.4210854715202004e-14,
    "objective_constant_removed": {
     "A": 0.0,
     "B": 0.0
    },
-   "max_objective_trajectory_diff": 4.973799150320701e-14,
+   "max_objective_trajectory_diff": 3.552713678800501e-14,
    "max_relative_step_diff": 0.0,
    "max_relative_radius_diff": null,
    "rejected_iterations": {
@@ -621,11 +621,11 @@
     "B": 0
    },
    "coordinate_gradient_norm_at_stop": {
-    "A": 6.68032675188506,
-    "B": 6.680326751886209
+    "A": 6.680326751885199,
+    "B": 6.68032675188748
    },
    "final_objective": {
-    "A": -32.93904030897882,
+    "A": -32.939040308978825,
     "B": -32.93904030897881
    },
    "trace_summary": {
@@ -660,12 +660,12 @@
    },
    "final_point_norms": {
     "A": {
-     "coordinate_gradient_norm": 6.400021663494797,
-     "riemannian_gradient_norm": 0.05631860336819492
+     "coordinate_gradient_norm": 6.400021663495774,
+     "riemannian_gradient_norm": 0.056318603368196656
     },
     "B": {
-     "coordinate_gradient_norm": 6.400021663495432,
-     "riemannian_gradient_norm": 0.056318603368195
+     "coordinate_gradient_norm": 6.400021663494786,
+     "riemannian_gradient_norm": 0.05631860336818824
     }
    }
   },
@@ -682,8 +682,8 @@
     "B": false
    },
    "wall_ms": {
-    "A": 102.534542,
-    "B": 133.436792
+    "A": 179.615292,
+    "B": 284.690291
    },
    "converged": {
     "A": false,
@@ -693,13 +693,13 @@
     "A": 30,
     "B": 30
    },
-   "final_natural_rel_diff": 9.255813098785215e-14,
-   "final_objective_diff_after_constant": 7.105427357601002e-15,
+   "final_natural_rel_diff": 9.026529593078653e-14,
+   "final_objective_diff_after_constant": 6.394884621840902e-14,
    "objective_constant_removed": {
     "A": 0.0,
     "B": 0.0
    },
-   "max_objective_trajectory_diff": 9.947598300641403e-14,
+   "max_objective_trajectory_diff": 3.979039320256561e-13,
    "max_relative_step_diff": 0.0,
    "max_relative_radius_diff": null,
    "rejected_iterations": {
@@ -707,12 +707,12 @@
     "B": 0
    },
    "coordinate_gradient_norm_at_stop": {
-    "A": 11.171432767386618,
-    "B": 11.171432767385086
+    "A": 11.171432767385287,
+    "B": 11.171432767388792
    },
    "final_objective": {
-    "A": -32.605903389536415,
-    "B": -32.60590338953642
+    "A": -32.60590338953645,
+    "B": -32.60590338953639
    },
    "trace_summary": {
     "A": {
@@ -758,8 +758,8 @@
     "B": false
    },
    "wall_ms": {
-    "A": 72.535208,
-    "B": 95.668042
+    "A": 161.728042,
+    "B": 222.079
    },
    "converged": {
     "A": true,
@@ -769,13 +769,13 @@
     "A": 25,
     "B": 25
    },
-   "final_natural_rel_diff": 1.4713382204457105e-13,
-   "final_objective_diff_after_constant": 2.1316282072803006e-14,
+   "final_natural_rel_diff": 3.429887381962872e-13,
+   "final_objective_diff_after_constant": 2.842170943040401e-14,
    "objective_constant_removed": {
     "A": 0.0,
     "B": 0.0
    },
-   "max_objective_trajectory_diff": 1.2462919585232157e-11,
+   "max_objective_trajectory_diff": 1.539035565656377e-11,
    "max_relative_step_diff": 0.0,
    "max_relative_radius_diff": null,
    "rejected_iterations": {
@@ -783,11 +783,11 @@
     "B": 0
    },
    "coordinate_gradient_norm_at_stop": {
-    "A": 0.0005176811774961425,
-    "B": 0.0005176811772228381
+    "A": 0.0005176811783488781,
+    "B": 0.0005176811766414854
    },
    "final_objective": {
-    "A": -32.98432452013692,
+    "A": -32.984324520136916,
     "B": -32.984324520136944
    },
    "trace_summary": {
@@ -834,8 +834,8 @@
     "B": false
    },
    "wall_ms": {
-    "A": 26.807541,
-    "B": 26.857042
+    "A": 50.679083,
+    "B": 72.386417
    },
    "converged": {
     "A": true,
@@ -845,25 +845,25 @@
     "A": 7,
     "B": 7
    },
-   "final_natural_rel_diff": 9.80922234571211e-07,
-   "final_objective_diff_after_constant": 1.7407799646207422e-09,
+   "final_natural_rel_diff": 9.809223788215087e-07,
+   "final_objective_diff_after_constant": 1.7408154917575303e-09,
    "objective_constant_removed": {
     "A": 0.0,
     "B": 0.0
    },
-   "max_objective_trajectory_diff": 0.09159891661717978,
-   "max_relative_step_diff": 12.933271333860587,
+   "max_objective_trajectory_diff": 0.09159891661735031,
+   "max_relative_step_diff": 12.933271355710257,
    "max_relative_radius_diff": 0.0,
    "rejected_iterations": {
     "A": 0,
     "B": 0
    },
    "coordinate_gradient_norm_at_stop": {
-    "A": 4.5188431776645425e-08,
-    "B": 9.76454427257368e-07
+    "A": 4.518850074931172e-08,
+    "B": 9.764543988207748e-07
    },
    "final_objective": {
-    "A": -32.984324518410745,
+    "A": -32.98432451841071,
     "B": -32.984324520151524
    },
    "trace_summary": {
@@ -898,12 +898,12 @@
    },
    "final_point_norms": {
     "A": {
-     "coordinate_gradient_norm": 1.7382521499477563e-06,
-     "riemannian_gradient_norm": 1.1638802567901516e-07
+     "coordinate_gradient_norm": 1.7382514150489077e-06,
+     "riemannian_gradient_norm": 1.1638803790379135e-07
     },
     "B": {
-     "coordinate_gradient_norm": 8.217142432554296e-06,
-     "riemannian_gradient_norm": 9.316438081174928e-07
+     "coordinate_gradient_norm": 8.217142510412895e-06,
+     "riemannian_gradient_norm": 9.316437806895112e-07
     }
    }
   },
@@ -920,8 +920,8 @@
     "B": false
    },
    "wall_ms": {
-    "A": 62.769042,
-    "B": 64.83741599999999
+    "A": 131.032208,
+    "B": 119.092125
    },
    "converged": {
     "A": false,
@@ -931,13 +931,13 @@
     "A": 30,
     "B": 30
    },
-   "final_natural_rel_diff": 5.41293146938763e-05,
-   "final_objective_diff_after_constant": 1.3438180928915244e-05,
+   "final_natural_rel_diff": 5.412931409576705e-05,
+   "final_objective_diff_after_constant": 1.3438180936020672e-05,
    "objective_constant_removed": {
     "A": 0.0,
     "B": 0.0
    },
-   "max_objective_trajectory_diff": 0.00044717647860892384,
+   "max_objective_trajectory_diff": 0.00044717647861602927,
    "max_relative_step_diff": 0.0,
    "max_relative_radius_diff": null,
    "rejected_iterations": {
@@ -945,12 +945,12 @@
     "B": 0
    },
    "coordinate_gradient_norm_at_stop": {
-    "A": 6.743748873558652,
-    "B": 1.9291454665359224
+    "A": 6.7437488735576165,
+    "B": 1.9291454665364625
    },
    "final_objective": {
     "A": -32.937899794445755,
-    "B": -32.937913232626684
+    "B": -32.93791323262669
    },
    "trace_summary": {
     "A": {
@@ -984,12 +984,12 @@
    },
    "final_point_norms": {
     "A": {
-     "coordinate_gradient_norm": 6.461666586328496,
-     "riemannian_gradient_norm": 0.0569452755274407
+     "coordinate_gradient_norm": 6.461666586329663,
+     "riemannian_gradient_norm": 0.05694527552744972
     },
     "B": {
-     "coordinate_gradient_norm": 1.865132120948598,
-     "riemannian_gradient_norm": 0.056924278454025694
+     "coordinate_gradient_norm": 1.86513212094838,
+     "riemannian_gradient_norm": 0.056924278454022204
     }
    }
   },
@@ -1006,8 +1006,8 @@
     "B": false
    },
    "wall_ms": {
-    "A": 78.3995,
-    "B": 77.946
+    "A": 134.437625,
+    "B": 133.38787499999998
    },
    "converged": {
     "A": false,
@@ -1017,13 +1017,13 @@
     "A": 30,
     "B": 30
    },
-   "final_natural_rel_diff": 8.043571049906801e-05,
-   "final_objective_diff_after_constant": 6.99742571441675e-07,
+   "final_natural_rel_diff": 8.04357107646951e-05,
+   "final_objective_diff_after_constant": 6.997425643362476e-07,
    "objective_constant_removed": {
     "A": 0.0,
     "B": 0.0
    },
-   "max_objective_trajectory_diff": 0.0006708852619325967,
+   "max_objective_trajectory_diff": 0.0006708852619397021,
    "max_relative_step_diff": 0.0,
    "max_relative_radius_diff": null,
    "rejected_iterations": {
@@ -1031,11 +1031,11 @@
     "B": 0
    },
    "coordinate_gradient_norm_at_stop": {
-    "A": 6.68032675188506,
-    "B": 1.9078540113120337
+    "A": 6.680326751885199,
+    "B": 1.9078540113124176
    },
    "final_objective": {
-    "A": -32.93904030897882,
+    "A": -32.939040308978825,
     "B": -32.93904100872139
    },
    "trace_summary": {
@@ -1070,12 +1070,12 @@
    },
    "final_point_norms": {
     "A": {
-     "coordinate_gradient_norm": 6.400021663494797,
-     "riemannian_gradient_norm": 0.05631860336819492
+     "coordinate_gradient_norm": 6.400021663495774,
+     "riemannian_gradient_norm": 0.056318603368196656
     },
     "B": {
-     "coordinate_gradient_norm": 1.8440438033318216,
-     "riemannian_gradient_norm": 0.056303077352953444
+     "coordinate_gradient_norm": 1.8440438033316018,
+     "riemannian_gradient_norm": 0.056303077352958544
     }
    }
   },
@@ -1092,8 +1092,8 @@
     "B": false
    },
    "wall_ms": {
-    "A": 104.657917,
-    "B": 99.583334
+    "A": 167.899375,
+    "B": 180.5565
    },
    "converged": {
     "A": false,
@@ -1103,13 +1103,13 @@
     "A": 30,
     "B": 30
    },
-   "final_natural_rel_diff": 0.46789748825607275,
-   "final_objective_diff_after_constant": 0.016603285067432694,
+   "final_natural_rel_diff": 0.4678974882562832,
+   "final_objective_diff_after_constant": 0.01660328506773112,
    "objective_constant_removed": {
     "A": 0.0,
     "B": 0.0
    },
-   "max_objective_trajectory_diff": 2.0954048821104934,
+   "max_objective_trajectory_diff": 2.095404882108877,
    "max_relative_step_diff": 3.0,
    "max_relative_radius_diff": null,
    "rejected_iterations": {
@@ -1117,12 +1117,12 @@
     "B": 0
    },
    "coordinate_gradient_norm_at_stop": {
-    "A": 11.171432767386618,
-    "B": 5.850173355219996
+    "A": 11.171432767385287,
+    "B": 5.8501733551961115
    },
    "final_objective": {
-    "A": -32.605903389536415,
-    "B": -32.58930010446898
+    "A": -32.60590338953645,
+    "B": -32.58930010446872
    },
    "trace_summary": {
     "A": {
@@ -1168,8 +1168,8 @@
     "B": false
    },
    "wall_ms": {
-    "A": 76.05687499999999,
-    "B": 59.142875
+    "A": 136.032208,
+    "B": 111.18124999999999
    },
    "converged": {
     "A": true,
@@ -1179,13 +1179,13 @@
     "A": 25,
     "B": 20
    },
-   "final_natural_rel_diff": 2.3856144726606777e-06,
-   "final_objective_diff_after_constant": 8.856204658513889e-11,
+   "final_natural_rel_diff": 2.3856145865476744e-06,
+   "final_objective_diff_after_constant": 8.856915201249649e-11,
    "objective_constant_removed": {
     "A": 0.0,
     "B": 0.0
    },
-   "max_objective_trajectory_diff": 1.8634403210921349,
+   "max_objective_trajectory_diff": 1.8634403210907458,
    "max_relative_step_diff": 15.0,
    "max_relative_radius_diff": null,
    "rejected_iterations": {
@@ -1193,12 +1193,12 @@
     "B": 0
    },
    "coordinate_gradient_norm_at_stop": {
-    "A": 0.0005176811774961425,
-    "B": 0.0005750356062744551
+    "A": 0.0005176811783488781,
+    "B": 0.0005750356069105541
    },
    "final_objective": {
-    "A": -32.98432452013692,
-    "B": -32.98432452004836
+    "A": -32.984324520136916,
+    "B": -32.98432452004835
    },
    "trace_summary": {
     "A": {
@@ -1244,8 +1244,8 @@
     "B": false
    },
    "wall_ms": {
-    "A": 26.908125000000002,
-    "B": 33.90425
+    "A": 40.662499999999994,
+    "B": 65.779708
    },
    "converged": {
     "A": true,
@@ -1255,26 +1255,26 @@
     "A": 7,
     "B": 7
    },
-   "final_natural_rel_diff": 1.9274965927961813e-13,
-   "final_objective_diff_after_constant": 2.842170943040401e-14,
+   "final_natural_rel_diff": 4.44702386112531e-13,
+   "final_objective_diff_after_constant": 0.0,
    "objective_constant_removed": {
     "A": 0.0,
     "B": 0.0
    },
-   "max_objective_trajectory_diff": 2.0605739337042905e-13,
-   "max_relative_step_diff": 1.8969808924449502e-10,
+   "max_objective_trajectory_diff": 3.552713678800501e-14,
+   "max_relative_step_diff": 2.0043073274660855e-10,
    "max_relative_radius_diff": 0.0,
    "rejected_iterations": {
     "A": 0,
     "B": 0
    },
    "coordinate_gradient_norm_at_stop": {
-    "A": 2.119507342437501e-07,
-    "B": 2.1195073402236694e-07
+    "A": 2.1195076700543291e-07,
+    "B": 2.119507308733909e-07
    },
    "final_objective": {
     "A": -32.9843245098616,
-    "B": -32.98432450986163
+    "B": -32.9843245098616
    },
    "trace_summary": {
     "A": {
@@ -1308,12 +1308,12 @@
    },
    "final_point_norms": {
     "A": {
-     "coordinate_gradient_norm": 2.0886327142473998e-06,
-     "riemannian_gradient_norm": 1.5014848947945744e-07
+     "coordinate_gradient_norm": 2.0886313490676e-06,
+     "riemannian_gradient_norm": 1.5014845950890076e-07
     },
     "B": {
-     "coordinate_gradient_norm": 2.0886336495136986e-06,
-     "riemannian_gradient_norm": 1.5014851466523693e-07
+     "coordinate_gradient_norm": 2.088631303547021e-06,
+     "riemannian_gradient_norm": 1.5014839100974532e-07
     }
    }
   },
@@ -1330,8 +1330,8 @@
     "B": false
    },
    "wall_ms": {
-    "A": 70.725125,
-    "B": 99.527375
+    "A": 131.259375,
+    "B": 221.853708
    },
    "converged": {
     "A": false,
@@ -1341,13 +1341,13 @@
     "A": 30,
     "B": 30
    },
-   "final_natural_rel_diff": 4.64097321399961e-14,
-   "final_objective_diff_after_constant": 7.105427357601002e-15,
+   "final_natural_rel_diff": 5.224175157704168e-13,
+   "final_objective_diff_after_constant": 2.1316282072803006e-14,
    "objective_constant_removed": {
     "A": 0.0,
     "B": 0.0
    },
-   "max_objective_trajectory_diff": 4.263256414560601e-14,
+   "max_objective_trajectory_diff": 3.552713678800501e-14,
    "max_relative_step_diff": 0.0,
    "max_relative_radius_diff": null,
    "rejected_iterations": {
@@ -1355,12 +1355,12 @@
     "B": 0
    },
    "coordinate_gradient_norm_at_stop": {
-    "A": 6.683505098932469,
-    "B": 6.683505098932514
+    "A": 6.683505098932251,
+    "B": 6.683505098934176
    },
    "final_objective": {
-    "A": -32.93786061031763,
-    "B": -32.937860610317635
+    "A": -32.93786061031762,
+    "B": -32.93786061031764
    },
    "trace_summary": {
     "A": {
@@ -1394,12 +1394,12 @@
    },
    "final_point_norms": {
     "A": {
-     "coordinate_gradient_norm": 6.4000107520433875,
-     "riemannian_gradient_norm": 0.05695260483330137
+     "coordinate_gradient_norm": 6.400010752043755,
+     "riemannian_gradient_norm": 0.05695260483329634
     },
     "B": {
-     "coordinate_gradient_norm": 6.40001075204361,
-     "riemannian_gradient_norm": 0.05695260483329948
+     "coordinate_gradient_norm": 6.4000107520453,
+     "riemannian_gradient_norm": 0.056952604833311125
     }
    }
   },
@@ -1416,8 +1416,8 @@
     "B": false
    },
    "wall_ms": {
-    "A": 78.56608299999999,
-    "B": 95.67504100000001
+    "A": 146.46525,
+    "B": 234.856542
    },
    "converged": {
     "A": false,
@@ -1427,13 +1427,13 @@
     "A": 30,
     "B": 30
    },
-   "final_natural_rel_diff": 1.5086995873246229e-13,
-   "final_objective_diff_after_constant": 1.4210854715202004e-14,
+   "final_natural_rel_diff": 2.3142959702312745e-13,
+   "final_objective_diff_after_constant": 7.105427357601002e-15,
    "objective_constant_removed": {
     "A": 0.0,
     "B": 0.0
    },
-   "max_objective_trajectory_diff": 3.552713678800501e-14,
+   "max_objective_trajectory_diff": 4.973799150320701e-14,
    "max_relative_step_diff": 0.0,
    "max_relative_radius_diff": null,
    "rejected_iterations": {
@@ -1441,11 +1441,11 @@
     "B": 0
    },
    "coordinate_gradient_norm_at_stop": {
-    "A": 6.62143565614364,
-    "B": 6.62143565614172
+    "A": 6.6214356561418635,
+    "B": 6.62143565613949
    },
    "final_objective": {
-    "A": -32.938992370765156,
+    "A": -32.93899237076515,
     "B": -32.93899237076514
    },
    "trace_summary": {
@@ -1480,12 +1480,12 @@
    },
    "final_point_norms": {
     "A": {
-     "coordinate_gradient_norm": 6.339788184307791,
-     "riemannian_gradient_norm": 0.05632774882135971
+     "coordinate_gradient_norm": 6.339788184310414,
+     "riemannian_gradient_norm": 0.056327748821379066
     },
     "B": {
-     "coordinate_gradient_norm": 6.339788184309768,
-     "riemannian_gradient_norm": 0.05632774882136821
+     "coordinate_gradient_norm": 6.339788184310891,
+     "riemannian_gradient_norm": 0.056327748821380114
     }
    }
   },
@@ -1502,8 +1502,8 @@
     "B": false
    },
    "wall_ms": {
-    "A": 102.3935,
-    "B": 126.83187500000001
+    "A": 225.279583,
+    "B": 294.061125
    },
    "converged": {
     "A": false,
@@ -1513,13 +1513,13 @@
     "A": 30,
     "B": 30
    },
-   "final_natural_rel_diff": 1.188839302381107e-13,
-   "final_objective_diff_after_constant": 2.1316282072803006e-14,
+   "final_natural_rel_diff": 6.398950254628562e-14,
+   "final_objective_diff_after_constant": 2.842170943040401e-14,
    "objective_constant_removed": {
     "A": 0.0,
     "B": 0.0
    },
-   "max_objective_trajectory_diff": 1.4921397450962104e-13,
+   "max_objective_trajectory_diff": 3.836930773104541e-13,
    "max_relative_step_diff": 0.0,
    "max_relative_radius_diff": null,
    "rejected_iterations": {
@@ -1527,12 +1527,12 @@
     "B": 0
    },
    "coordinate_gradient_norm_at_stop": {
-    "A": 11.118313242146234,
-    "B": 11.118313242146545
+    "A": 11.118313242148771,
+    "B": 11.11831324214919
    },
    "final_objective": {
-    "A": -32.607774337655215,
-    "B": -32.607774337655236
+    "A": -32.60777433765514,
+    "B": -32.607774337655165
    },
    "trace_summary": {
     "A": {
@@ -1578,8 +1578,8 @@
     "B": false
    },
    "wall_ms": {
-    "A": 73.4075,
-    "B": 90.494417
+    "A": 155.25074999999998,
+    "B": 236.065625
    },
    "converged": {
     "A": true,
@@ -1589,13 +1589,13 @@
     "A": 24,
     "B": 24
    },
-   "final_natural_rel_diff": 9.103673757238929e-14,
-   "final_objective_diff_after_constant": 1.4210854715202004e-14,
+   "final_natural_rel_diff": 2.0653110613446506e-13,
+   "final_objective_diff_after_constant": 2.1316282072803006e-14,
    "objective_constant_removed": {
     "A": 0.0,
     "B": 0.0
    },
-   "max_objective_trajectory_diff": 1.1887379969266476e-11,
+   "max_objective_trajectory_diff": 3.531397396727698e-12,
    "max_relative_step_diff": 0.0,
    "max_relative_radius_diff": null,
    "rejected_iterations": {
@@ -1603,11 +1603,11 @@
     "B": 0
    },
    "coordinate_gradient_norm_at_stop": {
-    "A": 0.00031660026560470267,
-    "B": 0.000316600265909374
+    "A": 0.000316600266633388,
+    "B": 0.0003166002661289963
    },
    "final_objective": {
-    "A": -32.984324520146416,
+    "A": -32.98432452014642,
     "B": -32.9843245201464
    },
    "trace_summary": {
@@ -1654,8 +1654,8 @@
     "B": false
    },
    "wall_ms": {
-    "A": 21.421499999999998,
-    "B": 22.493333
+    "A": 31.870167,
+    "B": 32.293209000000004
    },
    "converged": {
     "A": true,
@@ -1665,26 +1665,26 @@
     "A": 7,
     "B": 7
    },
-   "final_natural_rel_diff": 2.3596380759945024e-07,
-   "final_objective_diff_after_constant": 6.025750565186172e-09,
+   "final_natural_rel_diff": 2.3596378401342785e-07,
+   "final_objective_diff_after_constant": 6.0257612233272084e-09,
    "objective_constant_removed": {
     "A": 0.0,
     "B": 0.0
    },
-   "max_objective_trajectory_diff": 0.032749194678508786,
-   "max_relative_step_diff": 5.373130305107455,
+   "max_objective_trajectory_diff": 0.03274919467500048,
+   "max_relative_step_diff": 5.3731303034866125,
    "max_relative_radius_diff": 0.0,
    "rejected_iterations": {
     "A": 0,
     "B": 0
    },
    "coordinate_gradient_norm_at_stop": {
-    "A": 2.1180066253421478e-07,
-    "B": 5.670124001435635e-07
+    "A": 2.1180063096023116e-07,
+    "B": 5.670123811592368e-07
    },
    "final_objective": {
-    "A": -14.37439240598005,
-    "B": -14.3743923999543
+    "A": -14.374392405980053,
+    "B": -14.374392399954292
    },
    "trace_summary": {
     "A": {
@@ -1718,12 +1718,12 @@
    },
    "final_point_norms": {
     "A": {
-     "coordinate_gradient_norm": 2.80842213794276e-06,
-     "riemannian_gradient_norm": 2.0665831122040066e-07
+     "coordinate_gradient_norm": 2.808421273406972e-06,
+     "riemannian_gradient_norm": 2.0665829622377317e-07
     },
     "B": {
-     "coordinate_gradient_norm": 1.1639251740093243e-05,
-     "riemannian_gradient_norm": 5.927232492191318e-07
+     "coordinate_gradient_norm": 1.1639251924509194e-05,
+     "riemannian_gradient_norm": 5.927232596270775e-07
     }
    }
   },
@@ -1740,8 +1740,8 @@
     "B": false
    },
    "wall_ms": {
-    "A": 53.903625,
-    "B": 57.768125
+    "A": 113.589917,
+    "B": 101.29766699999999
    },
    "converged": {
     "A": false,
@@ -1751,13 +1751,13 @@
     "A": 30,
     "B": 30
    },
-   "final_natural_rel_diff": 0.0007650077270384249,
-   "final_objective_diff_after_constant": 0.00035045270572098275,
+   "final_natural_rel_diff": 0.000765007727037834,
+   "final_objective_diff_after_constant": 0.0003504527057316409,
    "objective_constant_removed": {
     "A": 0.0,
     "B": 0.0
    },
-   "max_objective_trajectory_diff": 0.9273885017884655,
+   "max_objective_trajectory_diff": 0.9273885017874939,
    "max_relative_step_diff": 0.0,
    "max_relative_radius_diff": null,
    "rejected_iterations": {
@@ -1765,12 +1765,12 @@
     "B": 0
    },
    "coordinate_gradient_norm_at_stop": {
-    "A": 1.1769266097656241,
-    "B": 1.2369723789409846
+    "A": 1.17692660976561,
+    "B": 1.2369723789410298
    },
    "final_objective": {
     "A": -14.37149743107101,
-    "B": -14.37184788377673
+    "B": -14.371847883776741
    },
    "trace_summary": {
     "A": {
@@ -1804,12 +1804,12 @@
    },
    "final_point_norms": {
     "A": {
-     "coordinate_gradient_norm": 1.0872073164488976,
-     "riemannian_gradient_norm": 0.01804532496538973
+     "coordinate_gradient_norm": 1.087207316449055,
+     "riemannian_gradient_norm": 0.018045324965392486
     },
     "B": {
-     "coordinate_gradient_norm": 1.1234990025471796,
-     "riemannian_gradient_norm": 0.01832113976915858
+     "coordinate_gradient_norm": 1.1234990025483187,
+     "riemannian_gradient_norm": 0.018321139769177403
     }
    }
   },
@@ -1826,8 +1826,8 @@
     "B": false
    },
    "wall_ms": {
-    "A": 64.544792,
-    "B": 64.82237500000001
+    "A": 96.742666,
+    "B": 94.266375
    },
    "converged": {
     "A": false,
@@ -1837,13 +1837,13 @@
     "A": 30,
     "B": 30
    },
-   "final_natural_rel_diff": 0.0001986576447771794,
-   "final_objective_diff_after_constant": 1.0309281389453417e-05,
+   "final_natural_rel_diff": 0.00019865764478073155,
+   "final_objective_diff_after_constant": 1.0309281378795276e-05,
    "objective_constant_removed": {
     "A": 0.0,
     "B": 0.0
    },
-   "max_objective_trajectory_diff": 0.38065223695497874,
+   "max_objective_trajectory_diff": 0.38065223696392714,
    "max_relative_step_diff": 0.0,
    "max_relative_radius_diff": null,
    "rejected_iterations": {
@@ -1851,12 +1851,12 @@
     "B": 0
    },
    "coordinate_gradient_norm_at_stop": {
-    "A": 1.051286344978741,
-    "B": 1.1057137560958434
+    "A": 1.051286344979079,
+    "B": 1.1057137560952255
    },
    "final_objective": {
-    "A": -14.372642928270682,
-    "B": -14.372653237552072
+    "A": -14.372642928270686,
+    "B": -14.372653237552065
    },
    "trace_summary": {
     "A": {
@@ -1890,12 +1890,12 @@
    },
    "final_point_norms": {
     "A": {
-     "coordinate_gradient_norm": 0.9523018612724643,
-     "riemannian_gradient_norm": 0.015427860286439101
+     "coordinate_gradient_norm": 0.9523018612730071,
+     "riemannian_gradient_norm": 0.015427860286443693
     },
     "B": {
-     "coordinate_gradient_norm": 0.9967858632531627,
-     "riemannian_gradient_norm": 0.01588888274282519
+     "coordinate_gradient_norm": 0.9967858632534806,
+     "riemannian_gradient_norm": 0.015888882742822876
     }
    }
   },
@@ -1912,8 +1912,8 @@
     "B": false
    },
    "wall_ms": {
-    "A": 88.474042,
-    "B": 93.816334
+    "A": 156.538084,
+    "B": 144.251708
    },
    "converged": {
     "A": false,
@@ -1923,13 +1923,13 @@
     "A": 30,
     "B": 30
    },
-   "final_natural_rel_diff": 0.15325818228658264,
-   "final_objective_diff_after_constant": 0.20139593776037223,
+   "final_natural_rel_diff": 0.1532581822856916,
+   "final_objective_diff_after_constant": 0.20139593775983045,
    "objective_constant_removed": {
     "A": 0.0,
     "B": 0.0
    },
-   "max_objective_trajectory_diff": 1.367964402316769,
+   "max_objective_trajectory_diff": 1.3679644023166935,
    "max_relative_step_diff": 7.0,
    "max_relative_radius_diff": null,
    "rejected_iterations": {
@@ -1937,12 +1937,12 @@
     "B": 0
    },
    "coordinate_gradient_norm_at_stop": {
-    "A": 4.803174491842705,
-    "B": 6.985435178246629
+    "A": 4.803174491826021,
+    "B": 6.985435178247229
    },
    "final_objective": {
-    "A": -14.268101566073753,
-    "B": -14.06670562831338
+    "A": -14.268101566073167,
+    "B": -14.066705628313336
    },
    "trace_summary": {
     "A": {
@@ -1988,8 +1988,8 @@
     "B": false
    },
    "wall_ms": {
-    "A": 46.832541,
-    "B": 49.518874999999994
+    "A": 75.750792,
+    "B": 106.07841699999999
    },
    "converged": {
     "A": true,
@@ -1999,13 +1999,13 @@
     "A": 20,
     "B": 20
    },
-   "final_natural_rel_diff": 9.59156913693026e-07,
-   "final_objective_diff_after_constant": 5.0963677722393186e-12,
+   "final_natural_rel_diff": 9.591569144293411e-07,
+   "final_objective_diff_after_constant": 5.10880227011512e-12,
    "objective_constant_removed": {
     "A": 0.0,
     "B": 0.0
    },
-   "max_objective_trajectory_diff": 6.485056314117723,
+   "max_objective_trajectory_diff": 6.485056314118122,
    "max_relative_step_diff": 3.0,
    "max_relative_radius_diff": null,
    "rejected_iterations": {
@@ -2013,12 +2013,12 @@
     "B": 0
    },
    "coordinate_gradient_norm_at_stop": {
-    "A": 0.00016178906349888095,
-    "B": 0.0003078631560511112
+    "A": 0.00016178906342801573,
+    "B": 0.00030786315575128445
    },
    "final_objective": {
-    "A": -14.374392406065569,
-    "B": -14.374392406060473
+    "A": -14.37439240606555,
+    "B": -14.37439240606044
    },
    "trace_summary": {
     "A": {

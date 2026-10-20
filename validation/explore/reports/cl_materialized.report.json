@@ -3,7 +3,7 @@
   "lineage": {
     "model_sha256": "dd5d0a17e6d7bae24d15f5eda4243a2a5673b9691777b4dff9b0a9641437aae3",
     "events_sha256": "4205ec0acebe71c745c9585b44ebac0124232468fcd00965319b692e5fb16fcf",
-    "request_sha256": "53e899ba255b771d1a3f9e6e2abf211a336e21d45c33cf04aaab7b1127a54bb0",
+    "request_sha256": "dc47275cf356c3903b12da08575a8d6c36772936df0cd37961763c46fe04dd4a",
     "runtime_policy_sha256": "50271b81bc4ab969ebeb79ed0715bf3da3667b138a4ba9d8d40157942da7ba4a",
     "engine_version": "0.1.0"
   },
@@ -30,12 +30,12 @@
       0.045000000000000005,
       0.05500000000000001,
       0.0,
-      0.028,
+      0.028000000000000008,
       0.0,
       0.0,
       0.07499999999999998
     ],
-    "value": -26.765215378752096,
+    "value": -26.765215378752128,
     "failure": null
   },
   "coordinate_labels": [
@@ -113,6 +113,6 @@
     "filename": "points.ndjson",
     "point_schema": "mantra.surface-exploration-point/v1alpha1",
     "rows": 13,
-    "sha256": "79f961db692448f8ebee57356dd5330cac36a17898e8a6a2d3afcef8f46b3c2d"
+    "sha256": "f5c49ccf6890f2dd8930bfc5e8a3a72e68a628a55d1ac887fbdda3abee794ca6"
   }
 }

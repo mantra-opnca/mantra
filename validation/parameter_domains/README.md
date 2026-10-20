@@ -30,13 +30,13 @@ $$\frac{d^4p}{d\theta^4} = (U - L) s (1 - s)(1 - 2s)(1 - 12s + 12s^2)$$
 | Step $h$ | $d1$ Abs Error | $d2$ Abs Error | $d3$ Abs Error | $d4$ Abs Error |
 |:---|:---|:---|:---|:---|
 | $10^{-1}$ | $6.464 \times 10^{-4}$ | $1.727 \times 10^{-4}$ | $2.165 \times 10^{-3}$ | $1.766 \times 10^{-3}$ |
-| $10^{-2}$ | $6.471 \times 10^{-6}$ | $1.725 \times 10^{-6}$ | $2.166 \times 10^{-5}$ | $1.794 \times 10^{-5}$ |
-| $10^{-3}$ | $6.472 \times 10^{-8}$ | $1.678 \times 10^{-8}$ | $7.082 \times 10^{-8}$ | $1.781 \times 10^{-3}$ |
-| $10^{-4}$ | $6.489 \times 10^{-10}$ | $2.141 \times 10^{-8}$ | $2.707 \times 10^{-4}$ | $10.9$ |
-| $10^{-5}$ | $2.163 \times 10^{-11}$ | $1.376 \times 10^{-6}$ | $0.1662$ | $1.110 \times 10^{5}$ |
-| $10^{-6}$ | $1.771 \times 10^{-10}$ | $4.011 \times 10^{-4}$ | $444.5$ | $1.776 \times 10^{9}$ |
-| $10^{-7}$ | $1.155 \times 10^{-9}$ | $0.02305$ | $4.441 \times 10^{5}$ | $1.110 \times 10^{13}$ |
-| $10^{-8}$ | $4.486 \times 10^{-9}$ | $3.642$ | $1.110 \times 10^{8}$ | $1.554 \times 10^{17}$ |
+| $10^{-2}$ | $6.471 \times 10^{-6}$ | $1.725 \times 10^{-6}$ | $2.166 \times 10^{-5}$ | $1.776 \times 10^{-5}$ |
+| $10^{-3}$ | $6.472 \times 10^{-8}$ | $1.723 \times 10^{-8}$ | $7.082 \times 10^{-8}$ | $4.664 \times 10^{-6}$ |
+| $10^{-4}$ | $6.489 \times 10^{-10}$ | $2.300 \times 10^{-8}$ | $2.707 \times 10^{-4}$ | $6.868$ |
+| $10^{-5}$ | $2.163 \times 10^{-11}$ | $3.065 \times 10^{-6}$ | $0.1662$ | $6.661 \times 10^{4}$ |
+| $10^{-6}$ | $1.771 \times 10^{-10}$ | $4.303 \times 10^{-5}$ | $444.5$ | $0.2069$ |
+| $10^{-7}$ | $1.155 \times 10^{-9}$ | $0.02136$ | $4.441 \times 10^{5}$ | $6.661 \times 10^{12}$ |
+| $10^{-8}$ | $4.486 \times 10^{-9}$ | $0.7985$ | $1.110 \times 10^{8}$ | $2.220 \times 10^{16}$ |
 <!-- pd-grid:end -->
 
 At large $h$ the central-difference truncation error ($O(h^2)$) dominates every column. As $h$ shrinks the
@@ -48,7 +48,7 @@ As the table shows, finite-differencing higher-order derivatives ($d3$, $d4$) di
 cancellation destroys the numerical signal well before $h$ reaches the scale where $d1$ is still accurate.
 
 <!-- pd-noise:start -->
-At $h = 10^{-5}$ the fourth-derivative stencil is off by $1.11 \times 10^{5}$ in absolute terms, against an exact value of $-0.2069$.
+At $h = 10^{-5}$ the fourth-derivative stencil is off by $6.66 \times 10^{4}$ in absolute terms, against an exact value of $-0.2069$.
 <!-- pd-noise:end -->
 
 MANTRA's exact closed-form recurrence has zero step dependence and maintains full machine precision everywhere across parameter space. This exactness directly underpins the population Laplace log-determinant closure and joint implicit-function-theorem sensitivities.

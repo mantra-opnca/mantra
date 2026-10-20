@@ -26,16 +26,16 @@ at its converged conditional mode:
 |---:|---:|---:|
 | 1e-2 | 1.675e-2 | 8.226e-2 |
 | 1e-3 | 1.675e-4 | 8.226e-4 |
-| 1e-4 | 1.675e-6 | 8.213e-6 |
-| 1e-5 | 1.676e-8 | 1.581e-5 |
-| 1e-6 | 2.922e-10 | 8.510e-4 |
-| 1e-7 | 5.945e-9 | 1.210e-1 |
-| 1e-8 | 4.059e-8 | 8.026e0 |
+| 1e-4 | 1.675e-6 | 8.236e-6 |
+| 1e-5 | 1.678e-8 | 7.185e-6 |
+| 1e-6 | 2.622e-10 | 3.176e-4 |
+| 1e-7 | 3.815e-9 | 1.654e-1 |
+| 1e-8 | 3.402e-8 | 7.040e0 |
 
 The error curve is the classic finite-difference U-shape: truncation error falls as the step
-shrinks (roughly `O(step^2)`) until floating-point rounding takes over, below `1e-4` for the
-Hessian (best error `8.213e-6`) and below `1e-6` for the gradient (best error `2.922e-10`), then the FD error
-grows again: at `1e-8` the Hessian estimate's largest absolute error is `8.026e0`. The exact result
+shrinks (roughly `O(step^2)`) until floating-point rounding takes over, below `1e-5` for the
+Hessian (best error `7.185e-6`) and below `1e-6` for the gradient (best error `2.622e-10`), then the FD error
+grows again: at `1e-8` the Hessian estimate's largest absolute error is `7.040e0`. The exact result
 has no step parameter at all and sits at the U-curve's floor, which is the strongest evidence an FD
 comparison alone can give.
 <!-- conditional-mode-grid:end -->
@@ -116,17 +116,17 @@ gradient and Hessian (the Laplace grid below records why). The table is rendered
 report by `validation/scripts/plot_derivative_diagnostics.py`:
 
 <!-- conditional-closure-grid:start -->
-Closure evaluated at `eta_tolerance = 1e-10` (worst mode gradient norm `1.3e-12`); oracle modes polished to a gradient norm of at most `1e-12` (worst accepted `1.0e-12` over 2430 subject evaluations). The last two columns are the same closure at the production default `eta_tolerance = 1e-05` against the same oracle.
+Closure evaluated at `eta_tolerance = 1e-10` (worst mode gradient norm `1.3e-12`); oracle modes polished to a gradient norm of at most `1e-12` (worst accepted `9.9e-13` over 2430 subject evaluations). The last two columns are the same closure at the production default `eta_tolerance = 1e-05` against the same oracle.
 
 | step | gradient max abs error | Hessian max abs error | gradient, default tolerance | Hessian, default tolerance |
 |---:|---:|---:|---:|---:|
 | 1e-02 | 2.299e-04 | 1.563e-03 | 2.220e-04 | 1.562e-03 |
 | 1e-03 | 2.299e-06 | 1.563e-05 | 5.961e-06 | 1.400e-05 |
-| 1e-04 | 2.299e-08 | 3.390e-07 | 7.925e-06 | 1.909e-06 |
-| 1e-05 | 2.459e-10 | 2.452e-05 | 7.948e-06 | 2.432e-05 |
-| 1e-06 | 1.025e-09 | 3.386e-03 | 7.948e-06 | 3.386e-03 |
+| 1e-04 | 2.299e-08 | 2.501e-07 | 7.925e-06 | 1.893e-06 |
+| 1e-05 | 2.458e-10 | 1.528e-05 | 7.948e-06 | 1.540e-05 |
+| 1e-06 | 8.325e-10 | 1.609e-03 | 7.948e-06 | 1.610e-03 |
 
-Gate (declared in the example, enforced by its exit status): best-step gradient error `2.5e-10` against a bound of `1e-08`, best-step Hessian error `3.4e-07` against `1e-05`: **passed**.
+Gate (declared in the example, enforced by its exit status): best-step gradient error `2.5e-10` against a bound of `1e-08`, best-step Hessian error `2.5e-07` against `1e-05`: **passed**.
 <!-- conditional-closure-grid:end -->
 
 The same U-shape as the conditional-mode grid above: truncation error falls as `h^2` until
@@ -220,17 +220,17 @@ against an independent oracle that re-optimizes every subject's conditional mode
 `fixtures/one_compartment_oral.model.json`:
 
 <!-- laplace-closure-grid:start -->
-Closure evaluated at `eta_tolerance = 1e-10` (worst mode gradient norm `1.3e-12`); oracle modes polished to a gradient norm of at most `1e-12` (worst accepted `1.0e-12` over 2430 subject evaluations). The last two columns are the same closure at the production default `eta_tolerance = 1e-05` against the same oracle.
+Closure evaluated at `eta_tolerance = 1e-10` (worst mode gradient norm `1.3e-12`); oracle modes polished to a gradient norm of at most `1e-12` (worst accepted `9.9e-13` over 2430 subject evaluations). The last two columns are the same closure at the production default `eta_tolerance = 1e-05` against the same oracle.
 
 | step | gradient max abs error | Hessian max abs error | gradient, default tolerance | Hessian, default tolerance |
 |---:|---:|---:|---:|---:|
-| 1e-02 | 2.870e-04 | 1.589e-03 | 2.791e-04 | 1.587e-03 |
-| 1e-03 | 2.870e-06 | 1.588e-05 | 5.928e-06 | 1.418e-05 |
-| 1e-04 | 2.869e-08 | 8.130e-07 | 7.935e-06 | 2.038e-06 |
-| 1e-05 | 3.520e-10 | 7.593e-05 | 7.964e-06 | 7.574e-05 |
-| 1e-06 | 2.495e-09 | 8.093e-03 | 7.964e-06 | 8.093e-03 |
+| 1e-02 | 2.870e-04 | 1.589e-03 | 2.791e-04 | 1.606e-03 |
+| 1e-03 | 2.870e-06 | 1.588e-05 | 5.928e-06 | 3.267e-05 |
+| 1e-04 | 2.870e-08 | 8.746e-07 | 7.935e-06 | 2.525e-05 |
+| 1e-05 | 3.015e-10 | 3.033e-05 | 7.964e-06 | 2.987e-05 |
+| 1e-06 | 3.188e-09 | 8.093e-03 | 7.964e-06 | 8.092e-03 |
 
-Gate (declared in the example, enforced by its exit status): best-step gradient error `3.5e-10` against a bound of `1e-08`, best-step Hessian error `8.1e-07` against `1e-05`: **passed**.
+Gate (declared in the example, enforced by its exit status): best-step gradient error `3.0e-10` against a bound of `1e-08`, best-step Hessian error `8.7e-07` against `1e-05`: **passed**.
 <!-- laplace-closure-grid:end -->
 
 With the closure's own modes converged, the gradient error falls as `h^2` for four decades and the
@@ -452,17 +452,17 @@ and plotted by `python3 validation/scripts/plot_ift_contraction_optimization.py 
 <!-- contraction-benchmark:start -->
 | $q$ | $\dim(\Omega)$ | $\theta_D$ | Coordinate Contraction (ms) | Algebraic Matrix Calculus (ms) | Contraction Speedup | Full Subject Eval (ms) | Max Abs Diff ($\varepsilon$) |
 |---:|---:|---:|---:|---:|---:|---:|---:|
-| 1 | 1 | 6 | 0.062 | 0.021 | **2.9x** | 0.34 | 4.44e-16 |
-| 2 | 3 | 8 | 0.153 | 0.058 | **2.6x** | 0.34 | 8.88e-16 |
-| 3 | 6 | 11 | 0.605 | 0.212 | **2.9x** | 0.48 | 3.33e-15 |
-| 4 | 10 | 15 | 2.014 | 0.772 | **2.6x** | 0.77 | 7.11e-15 |
-| 5 | 15 | 20 | 8.985 | 2.992 | **3.0x** | 1.75 | 1.60e-14 |
-| 6 | 21 | 26 | 35.804 | 9.916 | **3.6x** | 3.56 | 8.88e-15 |
-| 8 | 36 | 41 | 395.063 | 70.566 | **5.6x** | 12.81 | 1.84e-14 |
+| 1 | 1 | 6 | 0.016 | 0.006 | **2.4x** | 0.11 | 4.44e-16 |
+| 2 | 3 | 8 | 0.080 | 0.036 | **2.2x** | 0.20 | 3.33e-16 |
+| 3 | 6 | 11 | 0.413 | 0.179 | **2.3x** | 0.38 | 3.11e-15 |
+| 4 | 10 | 15 | 2.066 | 0.904 | **2.3x** | 0.86 | 4.44e-15 |
+| 5 | 15 | 20 | 9.402 | 3.085 | **3.0x** | 1.90 | 7.11e-15 |
+| 6 | 21 | 26 | 36.932 | 9.984 | **3.7x** | 3.66 | 1.78e-14 |
+| 8 | 36 | 41 | 416.911 | 73.279 | **5.7x** | 13.20 | 2.13e-14 |
 
 Across all dimensions $q \in \{1, \dots, 8\}$, coordinate-free algebraic matrix calculus matches coordinate-level tensor contraction to
-floating-point machine precision ($\max |\Delta| \le 1.84 \times 10^{-14}$), while accelerating the contraction kernel by **5.6x** at $q=8$.
-For a population of $N=100$ subjects at $q=8$, the isolated contraction timings correspond to **39.5 seconds** for coordinate contraction versus **7.06 seconds** for matrix calculus. Packed third-/fourth-order storage greatly reduces the full closure's memory and total evaluation cost, but tuple canonicalization changes the constant factors of this older microbenchmark; both results are retained rather than presenting the storage optimization as a universal speedup for every isolated kernel.
+floating-point machine precision ($\max |\Delta| \le 2.13 \times 10^{-14}$), while accelerating the contraction kernel by **5.7x** at $q=8$.
+For a population of $N=100$ subjects at $q=8$, the isolated contraction timings correspond to **41.7 seconds** for coordinate contraction versus **7.33 seconds** for matrix calculus. Packed third-/fourth-order storage greatly reduces the full closure's memory and total evaluation cost, but tuple canonicalization changes the constant factors of this older microbenchmark; both results are retained rather than presenting the storage optimization as a universal speedup for every isolated kernel.
 <!-- contraction-benchmark:end -->
 
 
