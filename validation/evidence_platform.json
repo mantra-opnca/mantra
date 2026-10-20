@@ -1,5 +1,5 @@
 {
   "os": "macos",
   "arch": "aarch64",
-  "why": "Issue #294: the engine's transcendental functions come from the platform's C runtime, so another platform computes the same model to the last bit or so differently. The committed every-commit evidence and the bit-for-bit goldens are recorded here; elsewhere a test that compares bits skips by name, and the validation gate reports numeric drift with its size instead of failing on it."
+  "why": "Issue #294: the committed every-commit evidence is recorded here. Since issue #296 every transcendental is libm's on every platform, and the Rust bit-for-bit goldens pass on Windows (x86_64) as recorded here, so no test skips by platform. Off this platform the validation gate still reports numeric drift with its size instead of failing on it, until the full evidence has been regenerated elsewhere: the SIMD kernels the linear algebra picks by CPU are the dependence that has not been checked."
 }

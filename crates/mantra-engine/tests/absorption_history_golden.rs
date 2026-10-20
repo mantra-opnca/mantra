@@ -15,8 +15,6 @@
 //! absorption_history_golden`.
 
 use mantra_types::math;
-#[path = "../../support/evidence_platform.rs"]
-mod evidence_platform;
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -377,9 +375,6 @@ fn absorption_history_kernels_reproduce_the_recorded_results_bit_for_bit() {
     if std::env::var_os("MANTRA_UPDATE_GOLDEN").is_some() {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(&path, serde_json::to_string_pretty(&actual).unwrap() + "\n").unwrap();
-        return;
-    }
-    if evidence_platform::off_evidence_platform("the absorption-history golden") {
         return;
     }
     let expected: BTreeMap<String, String> =

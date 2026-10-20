@@ -1,8 +1,10 @@
 """The platform the committed evidence is recorded on (issue #294): `validation/evidence_platform.json`.
 
-The engine's transcendental functions come from the platform's C runtime, so another platform
-computes the same model differently in the last bits. A comparison of bits holds only on the
-platform that recorded them; `crates/support/evidence_platform.rs` is the Rust half.
+Issue #296 computes every transcendental through the pure-Rust libm, so the Rust goldens compare
+bit for bit on every platform and no test skips by platform any more. The validation gate still
+treats numeric drift off this platform as drift (`compare_validation_reports.py`) until the full
+evidence has been regenerated on another platform: the SIMD kernels the linear algebra picks by CPU
+are the remaining platform dependence it has not been checked against.
 """
 
 import json

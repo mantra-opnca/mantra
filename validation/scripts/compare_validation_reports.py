@@ -30,8 +30,10 @@ differs from it (a change of the user's, which the gate must neither judge nor d
 What is noise is put back as it was (from `HEAD`, or from the copy `--begin` took), so a run that
 moved nothing leaves the tree where it found it.
 
-Off the platform the evidence is recorded on (`validation/evidence_platform.json`, issue #294), the
-platform's math library moves the last bits of what the engine computes. There a report whose every
+Off the platform the evidence is recorded on (`validation/evidence_platform.json`, issue #294), a
+report may still move in its last bits: the engine's transcendentals are libm's on every platform
+(issue #296), and the Rust goldens compare bit for bit on Windows, but the full evidence has not
+been regenerated off this platform, and the SIMD kernels its linear algebra picks by CPU differ. There a report whose every
 moved leaf is a number, and a derived file of a study whose reports moved only so, is platform
 drift: it is put back like noise and summarized with its largest relative change, and does not fail
 the gate. A changed string, a changed shape and a new or deleted file still do. Anything substantive is listed with its leaves and

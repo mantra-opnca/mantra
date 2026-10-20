@@ -3,8 +3,6 @@
 //! uncertainty report (and its run bundle), and the refusals that keep the paths apart.
 
 use mantra_types::math;
-#[path = "../../support/evidence_platform.rs"]
-mod evidence_platform;
 
 use serde_json::Value;
 use std::fs;
@@ -551,12 +549,10 @@ fn a_single_level_uncertainty_simulation_reproduces_the_committed_report_and_bun
             .expect("the provenance names the threads");
         report
     };
-    if !evidence_platform::off_evidence_platform("the committed simulation report") {
-        assert_eq!(
-            without_threads(read_json(&report_path)),
-            without_threads(read_json(committed))
-        );
-    }
+    assert_eq!(
+        without_threads(read_json(&report_path)),
+        without_threads(read_json(committed))
+    );
 
     let manifest = read_json(bundle.join("manifest.json"));
     assert_eq!(manifest["command"], "simulate-with-parameter-uncertainty");
