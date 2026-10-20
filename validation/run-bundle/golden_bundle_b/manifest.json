@@ -1,7 +1,7 @@
 {
   "schema_version": "mantra.run-bundle/v1alpha1",
-  "bundle_id": "run-20261020200738",
-  "created_at": "2026-10-20T20:07:38Z",
+  "bundle_id": "run-20261018190212",
+  "created_at": "2026-10-18T19:02:12Z",
   "engine_version": "0.1.0",
   "command": "fit",
   "status": "partial",

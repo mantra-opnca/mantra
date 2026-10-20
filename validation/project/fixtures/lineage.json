@@ -21,7 +21,7 @@
       "capture": "recorded",
       "depth": 2,
       "relation": "initialized_from_base",
-      "revision": "rev:5cf2e24f0c220094130c371ef2445377c4012c71ffb27d2b4f1ad97073124ec2",
+      "revision": "rev:e6e0e71862f03c849897f2f9f22cad79cf8b7b1961a506981b31aab2a37409e5",
       "source": "rev:1fd4229d113ad22c5955d2f0d3f4187c48c2774f93e0684d21087a498e27a936"
     }
   ],
@@ -47,16 +47,6 @@
       "note": "a peripheral compartment added to the root",
       "revision_id": "rev:1fd4229d113ad22c5955d2f0d3f4187c48c2774f93e0684d21087a498e27a936"
     },
-    "rev:5cf2e24f0c220094130c371ef2445377c4012c71ffb27d2b4f1ad97073124ec2": {
-      "capture": "recorded",
-      "derivation": "initialized_from",
-      "model_id": "oral-one-compartment",
-      "names": [
-        "two-compartment-warm"
-      ],
-      "note": "the selected one-compartment fit's estimates as the two-compartment start",
-      "revision_id": "rev:5cf2e24f0c220094130c371ef2445377c4012c71ffb27d2b4f1ad97073124ec2"
-    },
     "rev:7f64507299a324c502397aa57f6331c72c17f0629b20df0505107c3e8cc56762": {
       "capture": "recorded",
       "derivation": "created",
@@ -66,6 +56,16 @@
       ],
       "note": "a one-compartment oral root",
       "revision_id": "rev:7f64507299a324c502397aa57f6331c72c17f0629b20df0505107c3e8cc56762"
+    },
+    "rev:e6e0e71862f03c849897f2f9f22cad79cf8b7b1961a506981b31aab2a37409e5": {
+      "capture": "recorded",
+      "derivation": "initialized_from",
+      "model_id": "oral-one-compartment",
+      "names": [
+        "two-compartment-warm"
+      ],
+      "note": "the selected one-compartment fit's estimates as the two-compartment start",
+      "revision_id": "rev:e6e0e71862f03c849897f2f9f22cad79cf8b7b1961a506981b31aab2a37409e5"
     }
   },
   "schema_version": "mantra.lineage/v1alpha1"

@@ -2,7 +2,7 @@
   "project_id": "proj-20261017-120000-1a2b",
   "rows": [
     {
-      "analysis_id": "an:f3448b434da264db97545a95ef2fbd737f470ec95dc2d924cab99f0cebc2e22e",
+      "analysis_id": "an:c77b5558f4bd5345b9e7f8167260e8eee46d4a12e061a55e2006e3796aac40eb",
       "attempt_id": "import-20261017-120000-0001",
       "attempt_names": [
         "golden"
@@ -13,18 +13,18 @@
       "fingerprint": "afp1:4ebf2c6243bc90841a21ffc6f61d91c75003ab181e7534d090db44df59a4d6de",
       "result": {
         "converged": true,
-        "objective": -32.98432451841071,
+        "objective": -32.98432451841072,
         "objective_name": "LaplaceContinuous",
         "stopped_at_noise_floor": false
       },
-      "revision_id": "rev:e31b6653b4f218d7c12d4c3fe94856d4d6709b9e1348dece6db5699644cfb582",
+      "revision_id": "rev:26a817333bd7bf39fe14665bc120394d4b144c15d70d90844c5aa8972ff051e6",
       "run_id": "run-run-20261016045547",
       "scientific_status": "success",
       "view_id": "view:e87deaefd125dfde533774c0fc3fd518f0fd2318bcfaf7c7fc283212166d5389",
       "warnings_count": 0
     },
     {
-      "analysis_id": "an:b502d2d5106852258d137974a936cebf60c9a272533f32c6abacdbdd1a151168",
+      "analysis_id": "an:a1ff6f3101e79496de473aec276a21915c29823b4feca7ac3368d7754bb89767",
       "attempt_id": "import-20261017-120000-0002",
       "command": "fit",
       "execution_state": "partial",
@@ -32,11 +32,11 @@
       "fingerprint": "afp1:ed7f33413345e912870add03f6978831b5c52b6ce267a727832638cebd75ca2f",
       "result": {
         "converged": false,
-        "objective": -32.98410344860631,
+        "objective": -32.9841034486063,
         "objective_name": "LaplaceContinuous",
         "stopped_at_noise_floor": false
       },
-      "revision_id": "rev:2897ee0859b23db56430e9ee0ebeccb05f289baed804175b078442f849d56c3a",
+      "revision_id": "rev:19161b43099793d6c0640daf0219e695e7f9d9f49e6d92c541abf52f700adcf8",
       "run_id": "run-run-20261018190212",
       "scientific_status": "partial",
       "view_id": "view:e87deaefd125dfde533774c0fc3fd518f0fd2318bcfaf7c7fc283212166d5389",
@@ -56,7 +56,7 @@
       "warnings_count": 0
     },
     {
-      "analysis_id": "an:eab5249ce77357aef07ee7ec0ec3b07a73a51aca5c87bc3358e290bf1d71166f",
+      "analysis_id": "an:78ef29aa09e36bb11a737e27a115dc08c67bdd9cacb64100230bec17f285defe",
       "attempt_id": "import-20261017-120000-0004",
       "command": "fit",
       "execution_state": "completed",
@@ -64,11 +64,11 @@
       "fingerprint": "afp1:ee4ae65a5dab41586b59f009077544cb3ceb544be2299b6fa2d786260529e617",
       "result": {
         "converged": true,
-        "objective": -32.98432451914054,
+        "objective": -32.984324519140536,
         "objective_name": "LaplaceContinuous",
         "stopped_at_noise_floor": false
       },
-      "revision_id": "rev:3501237135a2fcafab071d286eff402ac5be289ce88a17ba7acb7d408c89a26a",
+      "revision_id": "rev:282275a8b8188ca7e98e9ead93f14cf9e3315c15ad5c75488c9a35e54a1b231f",
       "run_id": "run-run-20261018231957",
       "scientific_status": "success",
       "view_id": "view:e87deaefd125dfde533774c0fc3fd518f0fd2318bcfaf7c7fc283212166d5389",
