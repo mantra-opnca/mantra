@@ -16,3 +16,7 @@ validation/large_scale/.DS_Store
 validation/pediatric_ads/fixtures/full/virtual_population.events.json
 validation/pediatric_ads/reports/trials.jsonl
 docs/assets/
+**/.DS_Store
+# Notes and reports another assistant writes at the repository root
+/reports/
+/research_notes/
