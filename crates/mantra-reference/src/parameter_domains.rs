@@ -169,9 +169,14 @@ mod tests {
                 let back = domain.from_coordinate(theta).unwrap();
                 assert!((back - reference_greater_than_retract(lower, theta)).abs() < 1e-12);
                 let exact = domain.coordinate_derivatives(p);
+                // The fourth-order stencil's rounding is about `16 eps |p| / h^4`: `1e-2` at
+                // `h = 1e-3` and `p = 3.1`, ten times its bound, so it takes `h = 0.05` (rounding
+                // `2e-9`, truncation `h^2 f^(6) / 6`, `4e-5`), as the square chart's test does.
                 let h = 1e-3;
-                let reference =
+                let mut reference =
                     reference_greater_than_finite_difference_derivatives(lower, theta, h);
+                reference.3 =
+                    reference_greater_than_finite_difference_derivatives(lower, theta, 0.05).3;
                 let scale = offset.max(1.0);
                 for (order, (e, r), tolerance) in [
                     (1, (exact.0, reference.0), 1e-6),

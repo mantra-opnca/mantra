@@ -5877,9 +5877,12 @@ mod tests {
     }
 
     /// The latent block of the joint carrier must be the latent-only carrier — same formula, same
-    /// inputs — so any divergence is a bug in the joint assembly, not truncation error. Bit for bit
-    /// on the analytical kernel; to solver tolerance on `generic_ode`, whose adaptive steps see the
-    /// wider augmented state.
+    /// inputs — so any divergence is a bug in the joint assembly, not truncation error. On the
+    /// analytical kernel the value and gradient are bit for bit and the Hessian is within four
+    /// units in the last place: the two carriers round the first kappa's second derivatives in a
+    /// different order (two units apart under `libm`, issue #296; the platforms' nearly correctly
+    /// rounded functions had hidden it). To solver tolerance on `generic_ode`, whose adaptive steps
+    /// see the wider augmented state.
     #[test]
     fn joint_carrier_latent_block_matches_the_latent_only_carrier() {
         let subject = stage4_iv_subject();
@@ -5913,6 +5916,13 @@ mod tests {
                     (a - b).abs() <= 1e-6 * a.abs().max(b.abs()).max(1.0)
                 }
             };
+            let close_second = |a: f64, b: f64| {
+                if exact {
+                    (a - b).abs() <= 4.0 * f64::EPSILON * a.abs().max(b.abs())
+                } else {
+                    close(a, b)
+                }
+            };
             assert!(
                 close(nll, expected.conditional_nll),
                 "{kernel:?}: {nll} vs {}",
@@ -5927,7 +5937,7 @@ mod tests {
                 );
                 for l in 0..n_latent {
                     assert!(
-                        close(hessian[p + s + k][p + s + l], expected.hessian[k][l]),
+                        close_second(hessian[p + s + k][p + s + l], expected.hessian[k][l]),
                         "{kernel:?}: latent hessian[{k}][{l}] {} vs {}",
                         hessian[p + s + k][p + s + l],
                         expected.hessian[k][l]

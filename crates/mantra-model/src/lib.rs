@@ -31798,10 +31798,18 @@ got {a1}"
         let updated = plan
             .with_residual_log_coordinates(&[math::ln(0.2_f64), math::ln(0.3_f64)])
             .unwrap();
+        // `exp(ln x)` is `x` to the unit in the last place each function's rounding leaves.
+        let values = updated.residual_parameter_values();
         assert_eq!(
-            updated.residual_parameter_values(),
-            vec![("SIGMA_ADD".into(), 0.2), ("SIGMA_PROP".into(), 0.3)]
+            values.iter().map(|(id, _)| id.as_str()).collect::<Vec<_>>(),
+            ["SIGMA_ADD", "SIGMA_PROP"]
         );
+        for ((_, value), expected) in values.iter().zip([0.2, 0.3]) {
+            assert!(
+                (value - expected).abs() <= 2.0 * f64::EPSILON * expected,
+                "{value} vs {expected}"
+            );
+        }
         assert!(plan.with_residual_log_coordinates(&[0.0]).is_err());
     }
 

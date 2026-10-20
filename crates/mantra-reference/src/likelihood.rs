@@ -1470,9 +1470,10 @@ mod tests {
         assert_eq!(eval_at(&softplus, 40.0), Ok(40.0));
         assert_eq!(eval_at(&softplus, -40.0), Ok(math::exp(-40.0f64)));
         assert!((eval_at(&softplus, 0.0).unwrap() - math::ln(2.0f64)).abs() < 1e-16);
-        // expit(ln 3) = 3/4; logit inverts it and refuses the open interval's ends.
+        // expit(ln 3) = 3/4, to the one unit in the last place `ln 3`'s own rounding leaves (2^-53
+        // at 3/4); logit inverts it and refuses the open interval's ends.
         let expit = Expression::Expit { arg: p() };
-        assert!((eval_at(&expit, math::ln(3.0f64)).unwrap() - 0.75).abs() < 1e-16);
+        assert!((eval_at(&expit, math::ln(3.0f64)).unwrap() - 0.75).abs() <= 2f64.powi(-53));
         let logit = Expression::Logit { arg: p() };
         assert!((eval_at(&logit, 0.75).unwrap() - math::ln(3.0f64)).abs() < 1e-15);
         for edge in [0.0, 1.0, -0.2, 1.5] {

@@ -13,3 +13,6 @@ schemars.workspace = true
 serde.workspace = true
 thiserror.workspace = true
 ucum-units.workspace = true
+
+[features]
+c-math-audit = []
