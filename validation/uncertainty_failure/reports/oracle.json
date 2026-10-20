@@ -1,7 +1,7 @@
 {
   "schema": "mantra.validation.uncertainty-failure-oracle/v1",
   "mode": "full",
-  "study_head": "ff1a0d54540eae4fd5fa06d5930c8ab61defef4e",
+  "study_head": "682dc44186b49ed86edd04a203b7951836d3c2e1",
   "checks": [
     {
       "check": "S0: objective along the weakest direction has the reported curvature (2 dObj / s^2 at s = +-0.01 vs lambda)",
@@ -23,19 +23,21 @@
     },
     {
       "check": "S0 geometry_expected_block_product_information: eigenvalues agree with numpy.linalg.eigh",
-      "value": 2.5910832178113895e-16,
+      "value": 2.591083217811389e-16,
       "bound": 1e-09,
       "pass": true
     },
     {
-      "check": "S0 geometry_expected_block_product_information: inertia at the declared tolerance (positive, negative, zero)",
+      "check": "S0 geometry_expected_block_product_information: inertia by the declared tolerance (positive, negative, zero, indeterminate)",
       "value": [
         8,
+        0,
         0,
         0
       ],
       "bound": [
         8,
+        0,
         0,
         0
       ],
@@ -66,14 +68,16 @@
       "pass": true
     },
     {
-      "check": "S0 geometry_full_observed_laplace_hessian: inertia at the declared tolerance (positive, negative, zero)",
+      "check": "S0 geometry_full_observed_laplace_hessian: inertia by its reference (positive, negative, zero, indeterminate)",
       "value": [
         8,
+        0,
         0,
         0
       ],
       "bound": [
         8,
+        0,
         0,
         0
       ],
@@ -93,19 +97,21 @@
     },
     {
       "check": "S0 sir_expected_product_geometry: eigenvalues agree with numpy.linalg.eigh",
-      "value": 2.5910832178113895e-16,
+      "value": 2.591083217811389e-16,
       "bound": 1e-09,
       "pass": true
     },
     {
-      "check": "S0 sir_expected_product_geometry: inertia at the declared tolerance (positive, negative, zero)",
+      "check": "S0 sir_expected_product_geometry: inertia by the declared tolerance (positive, negative, zero, indeterminate)",
       "value": [
         8,
+        0,
         0,
         0
       ],
       "bound": [
         8,
+        0,
         0,
         0
       ],
@@ -125,19 +131,21 @@
     },
     {
       "check": "S0 sir_fitted_block_covariance: eigenvalues agree with numpy.linalg.eigh",
-      "value": 4.2099716027622944e-17,
+      "value": 1.6839886411049175e-16,
       "bound": 1e-09,
       "pass": true
     },
     {
-      "check": "S0 sir_fitted_block_covariance: inertia at the declared tolerance (positive, negative, zero)",
+      "check": "S0 sir_fitted_block_covariance: inertia by its reference (positive, negative, zero, indeterminate)",
       "value": [
         8,
+        0,
         0,
         0
       ],
       "bound": [
         8,
+        0,
         0,
         0
       ],
@@ -162,14 +170,16 @@
       "pass": true
     },
     {
-      "check": "S0 sir_full_observed_geometry: inertia at the declared tolerance (positive, negative, zero)",
+      "check": "S0 sir_full_observed_geometry: inertia by its reference (positive, negative, zero, indeterminate)",
       "value": [
         8,
+        0,
         0,
         0
       ],
       "bound": [
         8,
+        0,
         0,
         0
       ],
@@ -195,21 +205,23 @@
     },
     {
       "check": "S1 geometry_expected_block_product_information: eigenvalues agree with numpy.linalg.eigh",
-      "value": 7.547252930426296e-16,
+      "value": 2.830219848909863e-16,
       "bound": 1e-09,
       "pass": true
     },
     {
-      "check": "S1 geometry_expected_block_product_information: inertia at the declared tolerance (positive, negative, zero)",
+      "check": "S1 geometry_expected_block_product_information: inertia by the declared tolerance (positive, negative, zero, indeterminate)",
       "value": [
         8,
         0,
-        1
+        1,
+        0
       ],
       "bound": [
         8,
         0,
-        1
+        1,
+        0
       ],
       "pass": true
     },
@@ -262,16 +274,18 @@
       "pass": true
     },
     {
-      "check": "S1 geometry_full_observed_laplace_hessian: inertia at the declared tolerance (positive, negative, zero)",
+      "check": "S1 geometry_full_observed_laplace_hessian: inertia by its reference (positive, negative, zero, indeterminate)",
       "value": [
         8,
         0,
-        1
+        1,
+        0
       ],
       "bound": [
         8,
         0,
-        1
+        1,
+        0
       ],
       "pass": true
     },
@@ -300,6 +314,12 @@
       "pass": true
     },
     {
+      "check": "S1 geometry_full_observed_laplace_hessian: the reference annihilates the analytic direction at the rank tolerance (|R u| / |R|)",
+      "value": 8.166424115037945e-12,
+      "bound": 1e-10,
+      "pass": true
+    },
+    {
       "check": "S1 geometry_full_observed_laplace_hessian: variance along the null direction scales as 1/ridge (log-log slope)",
       "value": -1.000881204564866,
       "bound": -1.0,
@@ -319,21 +339,23 @@
     },
     {
       "check": "S1 sir_expected_product_geometry: eigenvalues agree with numpy.linalg.eigh",
-      "value": 7.547252930426296e-16,
+      "value": 2.830219848909863e-16,
       "bound": 1e-09,
       "pass": true
     },
     {
-      "check": "S1 sir_expected_product_geometry: inertia at the declared tolerance (positive, negative, zero)",
+      "check": "S1 sir_expected_product_geometry: inertia by the declared tolerance (positive, negative, zero, indeterminate)",
       "value": [
         8,
         0,
-        1
+        1,
+        0
       ],
       "bound": [
         8,
         0,
-        1
+        1,
+        0
       ],
       "pass": true
     },
@@ -363,21 +385,23 @@
     },
     {
       "check": "S1 sir_fitted_block_covariance: eigenvalues agree with numpy.linalg.eigh",
-      "value": 5.036908131338284e-16,
+      "value": 8.394846885563809e-16,
       "bound": 1e-09,
       "pass": true
     },
     {
-      "check": "S1 sir_fitted_block_covariance: inertia at the declared tolerance (positive, negative, zero)",
+      "check": "S1 sir_fitted_block_covariance: inertia by its reference (positive, negative, zero, indeterminate)",
       "value": [
         8,
         0,
-        1
+        1,
+        0
       ],
       "bound": [
         8,
         0,
-        1
+        1,
+        0
       ],
       "pass": true
     },
@@ -400,6 +424,12 @@
       "pass": true
     },
     {
+      "check": "S1 sir_fitted_block_covariance: the reference annihilates the analytic direction at the rank tolerance (|R u| / |R|)",
+      "value": 8.167838105971244e-12,
+      "bound": 1e-10,
+      "pass": true
+    },
+    {
       "check": "S1 sir_full_observed_geometry: category follows from spectrum and qualification",
       "value": "regularized",
       "bound": "regularized",
@@ -412,16 +442,18 @@
       "pass": true
     },
     {
-      "check": "S1 sir_full_observed_geometry: inertia at the declared tolerance (positive, negative, zero)",
+      "check": "S1 sir_full_observed_geometry: inertia by its reference (positive, negative, zero, indeterminate)",
       "value": [
         8,
         0,
-        1
+        1,
+        0
       ],
       "bound": [
         8,
         0,
-        1
+        1,
+        0
       ],
       "pass": true
     },
@@ -444,6 +476,12 @@
       "pass": true
     },
     {
+      "check": "S1 sir_full_observed_geometry: the reference annihilates the analytic direction at the rank tolerance (|R u| / |R|)",
+      "value": 8.166424115037945e-12,
+      "bound": 1e-10,
+      "pass": true
+    },
+    {
       "check": "S2 geometry_expected_block_product_information: category follows from spectrum and qualification",
       "value": "unqualified",
       "bound": "unqualified",
@@ -451,21 +489,23 @@
     },
     {
       "check": "S2 geometry_expected_block_product_information: eigenvalues agree with numpy.linalg.eigh",
-      "value": 1.7251720503029694e-16,
+      "value": 8.625860251514846e-17,
       "bound": 1e-09,
       "pass": true
     },
     {
-      "check": "S2 geometry_expected_block_product_information: inertia at the declared tolerance (positive, negative, zero)",
+      "check": "S2 geometry_expected_block_product_information: inertia by the declared tolerance (positive, negative, zero, indeterminate)",
       "value": [
         10,
         0,
-        1
+        1,
+        0
       ],
       "bound": [
         10,
         0,
-        1
+        1,
+        0
       ],
       "pass": true
     },
@@ -489,19 +529,21 @@
     },
     {
       "check": "S2 geometry_full_observed_laplace_hessian: eigenvalues agree with numpy.linalg.eigh",
-      "value": 1.6159359072297307e-16,
+      "value": 2.0199198840371636e-16,
       "bound": 1e-09,
       "pass": true
     },
     {
-      "check": "S2 geometry_full_observed_laplace_hessian: inertia at the declared tolerance (positive, negative, zero)",
+      "check": "S2 geometry_full_observed_laplace_hessian: inertia by its reference (positive, negative, zero, indeterminate)",
       "value": [
         11,
+        0,
         0,
         0
       ],
       "bound": [
         11,
+        0,
         0,
         0
       ],
@@ -509,7 +551,7 @@
     },
     {
       "check": "S2 geometry_full_observed_laplace_hessian: the smallest ridge leaves the weakest direction's variance where the unregularized metric puts it (relative change at ridge 1e-8)",
-      "value": 0.0005662112897836247,
+      "value": 0.0005662112897838467,
       "bound": 0.001,
       "pass": true
     },
@@ -521,21 +563,23 @@
     },
     {
       "check": "S2 sir_expected_product_geometry: eigenvalues agree with numpy.linalg.eigh",
-      "value": 1.7251720503029694e-16,
+      "value": 8.625860251514846e-17,
       "bound": 1e-09,
       "pass": true
     },
     {
-      "check": "S2 sir_expected_product_geometry: inertia at the declared tolerance (positive, negative, zero)",
+      "check": "S2 sir_expected_product_geometry: inertia by the declared tolerance (positive, negative, zero, indeterminate)",
       "value": [
         10,
         0,
-        1
+        1,
+        0
       ],
       "bound": [
         10,
         0,
-        1
+        1,
+        0
       ],
       "pass": true
     },
@@ -547,19 +591,21 @@
     },
     {
       "check": "S2 sir_fitted_block_covariance: eigenvalues agree with numpy.linalg.eigh",
-      "value": 1.0100540741574945e-17,
+      "value": 1.6160865186519914e-16,
       "bound": 1e-09,
       "pass": true
     },
     {
-      "check": "S2 sir_fitted_block_covariance: inertia at the declared tolerance (positive, negative, zero)",
+      "check": "S2 sir_fitted_block_covariance: inertia by its reference (positive, negative, zero, indeterminate)",
       "value": [
         11,
+        0,
         0,
         0
       ],
       "bound": [
         11,
+        0,
         0,
         0
       ],
@@ -573,19 +619,21 @@
     },
     {
       "check": "S2 sir_full_observed_geometry: eigenvalues agree with numpy.linalg.eigh",
-      "value": 1.6159359072297307e-16,
+      "value": 2.0199198840371636e-16,
       "bound": 1e-09,
       "pass": true
     },
     {
-      "check": "S2 sir_full_observed_geometry: inertia at the declared tolerance (positive, negative, zero)",
+      "check": "S2 sir_full_observed_geometry: inertia by its reference (positive, negative, zero, indeterminate)",
       "value": [
         11,
+        0,
         0,
         0
       ],
       "bound": [
         11,
+        0,
         0,
         0
       ],
@@ -611,21 +659,23 @@
     },
     {
       "check": "S3 geometry_expected_block_product_information: eigenvalues agree with numpy.linalg.eigh",
-      "value": 3.578664537071867e-17,
+      "value": 4.447419883306221e-17,
       "bound": 1e-09,
       "pass": true
     },
     {
-      "check": "S3 geometry_expected_block_product_information: inertia at the declared tolerance (positive, negative, zero)",
+      "check": "S3 geometry_expected_block_product_information: inertia by the declared tolerance (positive, negative, zero, indeterminate)",
       "value": [
         5,
         0,
-        1
+        1,
+        0
       ],
       "bound": [
         5,
         0,
-        1
+        1,
+        0
       ],
       "pass": true
     },
@@ -673,20 +723,22 @@
     },
     {
       "check": "S3 geometry_full_observed_laplace_hessian: eigenvalues agree with numpy.linalg.eigh",
-      "value": 3.371879308397045e-16,
+      "value": 2.5289094812977846e-16,
       "bound": 1e-09,
       "pass": true
     },
     {
-      "check": "S3 geometry_full_observed_laplace_hessian: inertia at the declared tolerance (positive, negative, zero)",
+      "check": "S3 geometry_full_observed_laplace_hessian: inertia by its reference (positive, negative, zero, indeterminate)",
       "value": [
         5,
         1,
+        0,
         0
       ],
       "bound": [
         5,
         1,
+        0,
         0
       ],
       "pass": true
@@ -729,21 +781,23 @@
     },
     {
       "check": "S3 sir_expected_product_geometry: eigenvalues agree with numpy.linalg.eigh",
-      "value": 3.578664537071867e-17,
+      "value": 4.447419883306221e-17,
       "bound": 1e-09,
       "pass": true
     },
     {
-      "check": "S3 sir_expected_product_geometry: inertia at the declared tolerance (positive, negative, zero)",
+      "check": "S3 sir_expected_product_geometry: inertia by the declared tolerance (positive, negative, zero, indeterminate)",
       "value": [
         5,
         0,
-        1
+        1,
+        0
       ],
       "bound": [
         5,
         0,
-        1
+        1,
+        0
       ],
       "pass": true
     },
@@ -773,20 +827,22 @@
     },
     {
       "check": "S3 sir_fitted_block_covariance: eigenvalues agree with numpy.linalg.eigh",
-      "value": 3.250491958114035e-16,
+      "value": 2.967840483495424e-16,
       "bound": 1e-09,
       "pass": true
     },
     {
-      "check": "S3 sir_fitted_block_covariance: inertia at the declared tolerance (positive, negative, zero)",
+      "check": "S3 sir_fitted_block_covariance: inertia by its reference (positive, negative, zero, indeterminate)",
       "value": [
         5,
         1,
+        0,
         0
       ],
       "bound": [
         5,
         1,
+        0,
         0
       ],
       "pass": true
@@ -823,20 +879,22 @@
     },
     {
       "check": "S3 sir_full_observed_geometry: eigenvalues agree with numpy.linalg.eigh",
-      "value": 3.371879308397045e-16,
+      "value": 2.5289094812977846e-16,
       "bound": 1e-09,
       "pass": true
     },
     {
-      "check": "S3 sir_full_observed_geometry: inertia at the declared tolerance (positive, negative, zero)",
+      "check": "S3 sir_full_observed_geometry: inertia by its reference (positive, negative, zero, indeterminate)",
       "value": [
         5,
         1,
+        0,
         0
       ],
       "bound": [
         5,
         1,
+        0,
         0
       ],
       "pass": true
@@ -879,19 +937,21 @@
     },
     {
       "check": "S4 geometry_expected_block_product_information: eigenvalues agree with numpy.linalg.eigh",
-      "value": 2.1956034576848778e-16,
+      "value": 1.0978261932600928e-15,
       "bound": 1e-09,
       "pass": true
     },
     {
-      "check": "S4 geometry_expected_block_product_information: inertia at the declared tolerance (positive, negative, zero)",
+      "check": "S4 geometry_expected_block_product_information: inertia by the declared tolerance (positive, negative, zero, indeterminate)",
       "value": [
         10,
+        0,
         0,
         0
       ],
       "bound": [
         10,
+        0,
         0,
         0
       ],
@@ -899,7 +959,7 @@
     },
     {
       "check": "S4 geometry_expected_block_product_information: the smallest ridge leaves the weakest direction's variance where the unregularized metric puts it (relative change at ridge 1e-8)",
-      "value": 1.8525686873438474e-08,
+      "value": 1.852924613743312e-08,
       "bound": 0.001,
       "pass": true
     },
@@ -911,33 +971,35 @@
     },
     {
       "check": "S4 geometry_full_observed_laplace_hessian: eigenvalues agree with numpy.linalg.eigh",
-      "value": 5.62211973992991e-16,
+      "value": 3.6747440384770745e-16,
       "bound": 1e-09,
       "pass": true
     },
     {
-      "check": "S4 geometry_full_observed_laplace_hessian: inertia at the declared tolerance (positive, negative, zero)",
+      "check": "S4 geometry_full_observed_laplace_hessian: inertia by its reference (positive, negative, zero, indeterminate)",
       "value": [
         7,
         3,
+        0,
         0
       ],
       "bound": [
         7,
         3,
+        0,
         0
       ],
       "pass": true
     },
     {
       "check": "S4 geometry_full_observed_laplace_hessian: coordinate covariance is the inverse of the metric at its ridge",
-      "value": 3.0501449442497417e-16,
+      "value": 3.0637164733296283e-16,
       "bound": 1e-08,
       "pass": true
     },
     {
       "check": "S4 geometry_full_observed_laplace_hessian: the previous ridge of the schedule leaves the metric not positive definite (ridge 1)",
-      "value": -1.0,
+      "value": -0.5489664047656276,
       "bound": 1e-12,
       "pass": true
     },
@@ -949,19 +1011,21 @@
     },
     {
       "check": "S4 sir_expected_product_geometry: eigenvalues agree with numpy.linalg.eigh",
-      "value": 2.1956034576848778e-16,
+      "value": 1.0978261932600928e-15,
       "bound": 1e-09,
       "pass": true
     },
     {
-      "check": "S4 sir_expected_product_geometry: inertia at the declared tolerance (positive, negative, zero)",
+      "check": "S4 sir_expected_product_geometry: inertia by the declared tolerance (positive, negative, zero, indeterminate)",
       "value": [
         10,
+        0,
         0,
         0
       ],
       "bound": [
         10,
+        0,
         0,
         0
       ],
@@ -975,27 +1039,29 @@
     },
     {
       "check": "S4 sir_fitted_block_covariance: eigenvalues agree with numpy.linalg.eigh",
-      "value": 6.896885479245225e-16,
+      "value": 4.103748292544688e-16,
       "bound": 1e-09,
       "pass": true
     },
     {
-      "check": "S4 sir_fitted_block_covariance: inertia at the declared tolerance (positive, negative, zero)",
+      "check": "S4 sir_fitted_block_covariance: inertia by its reference (positive, negative, zero, indeterminate)",
       "value": [
-        7,
-        3,
+        8,
+        2,
+        0,
         0
       ],
       "bound": [
-        7,
-        3,
+        8,
+        2,
+        0,
         0
       ],
       "pass": true
     },
     {
       "check": "S4 sir_fitted_block_covariance: the previous ridge of the schedule leaves the metric not positive definite (ridge 1)",
-      "value": -0.1386179566196758,
+      "value": -0.06875953781644539,
       "bound": 1e-12,
       "pass": true
     },
@@ -1007,27 +1073,29 @@
     },
     {
       "check": "S4 sir_full_observed_geometry: eigenvalues agree with numpy.linalg.eigh",
-      "value": 5.62211973992991e-16,
+      "value": 3.6747440384770745e-16,
       "bound": 1e-09,
       "pass": true
     },
     {
-      "check": "S4 sir_full_observed_geometry: inertia at the declared tolerance (positive, negative, zero)",
+      "check": "S4 sir_full_observed_geometry: inertia by its reference (positive, negative, zero, indeterminate)",
       "value": [
         7,
         3,
+        0,
         0
       ],
       "bound": [
         7,
         3,
+        0,
         0
       ],
       "pass": true
     },
     {
       "check": "S4 sir_full_observed_geometry: the previous ridge of the schedule leaves the metric not positive definite (ridge 1)",
-      "value": -1.0,
+      "value": -0.5489664047656276,
       "bound": 1e-12,
       "pass": true
     }
@@ -1535,12 +1603,12 @@
         {
           "ridge": 1e-07,
           "factors": true,
-          "weakest_variance": 9995880.464028178,
+          "weakest_variance": 9995880.46402818,
           "identified_variances": [
             0.5248947689739747,
             0.5158024225791504,
             0.020939822014369086,
-            0.010927286440039909,
+            0.010927286440039907,
             0.010077148743354442,
             0.00798809535604977,
             0.0014480863939280466,
@@ -1571,8 +1639,8 @@
           "factors": true,
           "weakest_variance": 99999.58787805687,
           "identified_variances": [
-            0.5248882313474075,
-            0.5157960837049832,
+            0.5248882313474074,
+            0.5157960837049831,
             0.020939608325766433,
             0.010927178850905953,
             0.010077050922931943,
@@ -1589,9 +1657,9 @@
           "weakest_variance": 9999.995878740858,
           "identified_variances": [
             0.5248288065071856,
-            0.5157384652718117,
+            0.5157384652718118,
             0.02093766592423747,
-            0.010926200877250485,
+            0.010926200877250481,
             0.010076161736549457,
             0.007987211113401858,
             0.0014479445817504094,
@@ -1624,7 +1692,7 @@
           "identified_variances": [
             0.518380212770644,
             0.5094839192414753,
-            0.020726414740696954,
+            0.02072641474069695,
             0.010819812164847594,
             0.009979332834313749,
             0.007900576182096697,
@@ -1654,13 +1722,13 @@
         {
           "ridge": 1e-08,
           "factors": true,
-          "weakest_variance": 56621.12897821734,
+          "weakest_variance": 56621.12897821732,
           "identified_variances": [
-            56621.12897821734,
-            0.5673629420534029,
+            56621.12897821732,
+            0.567362942053403,
             0.5023351773874536,
             0.02094453637302831,
-            0.010927738563711946,
+            0.010927738563711948,
             0.010127185925903765,
             0.007584243197733024,
             0.0021075723517865377,
@@ -1675,7 +1743,7 @@
           "weakest_variance": 56334.05617078843,
           "identified_variances": [
             56334.05617078843,
-            0.5673628756509965,
+            0.5673628756509967,
             0.5023351215632019,
             0.020944534433371593,
             0.010927737584595618,
@@ -1684,15 +1752,15 @@
             0.0021075721139361325,
             0.0014094941390195,
             0.0007565388748328593,
-            0.0001776740150721913
+            0.00017767401507219128
           ]
         },
         {
           "ridge": 1e-06,
           "factors": true,
-          "weakest_variance": 53615.70504509856,
+          "weakest_variance": 53615.70504509855,
           "identified_variances": [
-            53615.70504509856,
+            53615.70504509855,
             0.5673622116278692,
             0.5023345633214208,
             0.020944515036826615,
@@ -1712,9 +1780,9 @@
           "identified_variances": [
             36164.72836403171,
             0.5673555714900433,
-            0.502328980977385,
-            0.02094432107359634,
-            0.010927629882995763,
+            0.5023289809773852,
+            0.020944321073596346,
+            0.010927629882995765,
             0.010127086460014886,
             0.007584160915767213,
             0.002107545950750328,
@@ -1744,14 +1812,14 @@
         {
           "ridge": 0.001,
           "factors": true,
-          "weakest_variance": 982.6549110096763,
+          "weakest_variance": 982.6549110096765,
           "identified_variances": [
-            982.6549110096763,
-            0.566626192083597,
+            982.6549110096765,
+            0.5666261920835972,
             0.5017157408880583,
-            0.02092300972279207,
+            0.020923009722792072,
             0.010916871679081692,
-            0.010117239461540289,
+            0.01011723946154029,
             0.00757601598156863,
             0.00210493321556296,
             0.0014081042161173877,
@@ -1762,14 +1830,14 @@
         {
           "ridge": 0.01,
           "factors": true,
-          "weakest_variance": 99.8237985022607,
+          "weakest_variance": 99.82379850226073,
           "identified_variances": [
-            99.8237985022607,
-            0.5600882324029572,
-            0.49621414436930883,
+            99.82379850226073,
+            0.5600882324029574,
+            0.49621414436930905,
             0.020731478505415585,
-            0.010820142587167576,
-            0.01002861832466111,
+            0.010820142587167575,
+            0.010028618324661108,
             0.007502791246324177,
             0.002081501822264216,
             0.0013957202645692422,
@@ -1778,7 +1846,7 @@
           ]
         }
       ],
-      "unregularized_weakest_variance": 56653.20666343262,
+      "unregularized_weakest_variance": 56653.20666343261,
       "identified_sensitivity": [
         56653.206663590274,
         1.3004103100836535,
@@ -1934,135 +2002,135 @@
         {
           "ridge": 1e-08,
           "factors": true,
-          "weakest_variance": 0.0926673731709833,
+          "weakest_variance": 0.0926383647774902,
           "identified_variances": [
-            0.0926673731709833,
-            0.04078717126497955,
-            0.021170549278405282,
-            0.01456719830361067,
-            0.002667164540214367,
-            0.0013832919790917556,
-            0.000856152876278296,
-            0.00014687817227533674,
-            0.00011238986098582972,
-            3.017614391098301e-05
+            0.0926383647774902,
+            0.040786123790498834,
+            0.02117087046275714,
+            0.014572317495263448,
+            0.002667237822628097,
+            0.0013832968254962742,
+            0.0008561774247961965,
+            0.00014688863287357987,
+            0.0001123911270262907,
+            3.01768163837697e-05
           ]
         },
         {
           "ridge": 1e-07,
           "factors": true,
-          "weakest_variance": 0.09266735772044561,
+          "weakest_variance": 0.09263834932882156,
           "identified_variances": [
-            0.09266735772044561,
-            0.040787166069622266,
-            0.021170485143186833,
-            0.014567197362735698,
-            0.0026671627993307945,
-            0.00138329185459549,
-            0.0008561526306012776,
-            0.00014687815869674268,
-            0.00011238985011958588,
-            3.0176141792487643e-05
+            0.09263834932882156,
+            0.0407861185978299,
+            0.021170806326942224,
+            0.01457231655399531,
+            0.0026672360816971364,
+            0.0013832967009995724,
+            0.0008561771791132613,
+            0.00014688861929404667,
+            0.00011239111615985111,
+            3.0176814265227382e-05
           ]
         },
         {
           "ridge": 1e-06,
           "factors": true,
-          "weakest_variance": 0.09266720321539082,
+          "weakest_variance": 0.09263819484245708,
           "identified_variances": [
-            0.09266720321539082,
-            0.040787114116140534,
-            0.021169843812387464,
-            0.014567187953993463,
-            0.0026671453906244825,
-            0.0013832906096340656,
-            0.0008561501738394728,
-            0.00014687802291100922,
-            0.0001123897414573784,
-            3.0176120607577755e-05
+            0.09263819484245708,
+            0.04078606667123135,
+            0.021170164990176155,
+            0.014572307141321447,
+            0.0026672186725169907,
+            0.0013832954560337866,
+            0.0008561747222922921,
+            0.0001468884834989221,
+            0.00011239100749568918,
+            3.0176793079848356e-05
           ]
         },
         {
           "ridge": 1e-05,
           "factors": true,
-          "weakest_variance": 0.09266565819704087,
+          "weakest_variance": 0.09263665001100707,
           "identified_variances": [
-            0.09266565819704087,
-            0.04078659459042082,
-            0.02116343264207593,
-            0.014567093867318198,
-            0.00266697131650464,
-            0.0013832781601430739,
-            0.0008561256070594898,
-            0.00014687666507446628,
-            0.00011238865485856028,
-            3.0175908762868676e-05
+            0.09263665001100707,
+            0.04078554741433436,
+            0.021163753760205472,
+            0.014572213015330144,
+            0.0026670445936591296,
+            0.0013832830064991774,
+            0.0008561501549206779,
+            0.0001468871255684678,
+            0.00011238992087732497,
+            3.017658123044664e-05
           ]
         },
         {
           "ridge": 0.0001,
           "factors": true,
-          "weakest_variance": 0.09265021123260608,
+          "weakest_variance": 0.09262120491526148,
           "identified_variances": [
-            0.09265021123260608,
-            0.04078140024280291,
-            0.02109953399031763,
-            0.014566153075262043,
-            0.002665231868631523,
-            0.0013831536775569197,
-            0.000855880023034038,
-            0.00014686308878728585,
-            0.00011237779119413493,
-            3.0173790754559103e-05
+            0.09262120491526148,
+            0.04078035575402805,
+            0.02109985451258877,
+            0.014571271830148091,
+            0.0026653050984410684,
+            0.0013831585234768946,
+            0.0008559045649807594,
+            0.000146873548342288,
+            0.00011237905701748323,
+            3.0174463175224966e-05
           ]
         },
         {
           "ridge": 0.001,
           "factors": true,
-          "weakest_variance": 0.09249606277260256,
+          "weakest_variance": 0.09246707511122756,
           "identified_variances": [
-            0.09249606277260256,
-            0.040729547537678455,
-            0.02048115906710172,
-            0.014556752616812567,
-            0.0026479657309124213,
-            0.0013819100828418335,
-            0.0008534325287074412,
-            0.0001467275329337275,
-            0.00011226938523627154,
-            3.0152654389120472e-05
+            0.09246707511122756,
+            0.04072852983072123,
+            0.020481473705661005,
+            0.014561867443876171,
+            0.0026480384907670677,
+            0.0013819149244048375,
+            0.0008534570116932297,
+            0.00014673798311010144,
+            0.00011227064910994225,
+            3.015332634204142e-05
           ]
         },
         {
           "ridge": 0.01,
           "factors": true,
-          "weakest_variance": 0.0909859908322365,
+          "weakest_variance": 0.09095718675777445,
           "identified_variances": [
-            0.0909859908322365,
-            0.040219914807470135,
-            0.01583975826686907,
-            0.014463486805437102,
-            0.0024872236621404156,
-            0.0013695960325986883,
-            0.0008297622851464325,
-            0.00014539193591726006,
-            0.00011120696759555357,
-            2.9945510281235627e-05
+            0.09095718675777445,
+            0.040219156040217675,
+            0.015840021955730296,
+            0.014468562695039421,
+            0.002487292047636384,
+            0.0013696008310190519,
+            0.0008297861962932938,
+            0.0001454022934185148,
+            0.00011120821239538997,
+            2.9946177687475276e-05
           ]
         }
       ],
-      "unregularized_weakest_variance": 0.09266737488771007,
+      "unregularized_weakest_variance": 0.09263836649400929,
       "identified_sensitivity": [
-        1.852568725688704,
-        1.4153029134119444,
-        33.66072027646453,
-        0.7176511889586142,
-        7.25233300091278,
+        1.8529246580971335,
+        1.414606896623025,
+        33.66052275975608,
+        0.7176988612786206,
+        7.252331134234127,
         1.0,
-        3.188385711988265,
-        1.0272002290477078,
-        1.0742612424192106,
-        0.780048067088471
+        3.1883710758991404,
+        1.0271981159058436,
+        1.0742684653108914,
+        0.7800479628536261
       ]
     },
     "S4 geometry_full_observed_laplace_hessian": {
@@ -2098,16 +2166,16 @@
       ],
       "unregularized_weakest_variance": null,
       "identified_sensitivity": [
-        5388.128390539696,
-        357.2123231613067,
-        305.16340426424625,
-        685.0583780160271,
-        343.52677424932773,
-        0.7445200153004982,
-        0.29270045854855287
+        6604.791487501398,
+        594.7471640729702,
+        307.05001258714805,
+        419.28346145041263,
+        335.61758393403016,
+        0.7439098110557119,
+        0.1902967699513058
       ]
     }
   },
-  "passed": 138,
+  "passed": 141,
   "failed": 0
 }
