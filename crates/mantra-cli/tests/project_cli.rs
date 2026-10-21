@@ -918,6 +918,23 @@ fn the_runtime_policy_resolves_for_every_bundle_writing_command_from_its_flags_a
     .unwrap();
     assert_eq!(fit.lanes, Some(2));
     assert!(!fit.retry_captured_subjects);
+    let screening = resolve(&[
+        "screen-models",
+        MODEL,
+        EVENTS,
+        "--request",
+        "r.json",
+        "--threads",
+        "2",
+        "--numerical-mode",
+        "relaxed",
+    ])
+    .unwrap();
+    assert_eq!(screening.num_threads, Some(2));
+    assert_eq!(
+        screening.execution.numerical_mode,
+        mantra_api::types::NumericalMode::Relaxed
+    );
     assert!(resolve(&["units", "mg"]).is_none());
     assert!(resolve(&["verify-bundle", "x"]).is_none());
 }

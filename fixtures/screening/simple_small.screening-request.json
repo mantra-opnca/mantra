@@ -218,7 +218,7 @@
   },
   "predictive": {
     "held_out": {
-      "folds": 2,
+      "folds": 4,
       "seed": 11
     },
     "in_sample_npde": {

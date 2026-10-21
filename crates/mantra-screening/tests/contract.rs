@@ -232,7 +232,7 @@ fn the_dry_run_enumerates_the_small_space() {
     assert!(two.derivations[0].diff.is_some());
     assert_eq!(two.derivations[0].operations.len(), 1);
     assert_eq!(graph.resource_estimate.fits_main, 8);
-    assert_eq!(graph.resource_estimate.fits_held_out, 16);
+    assert_eq!(graph.resource_estimate.fits_held_out, 32);
     assert_eq!(graph.resource_estimate.fits_multistart, 16);
     assert_eq!(graph.resource_estimate.information_evaluations, 16);
     // The graph document carries no package bytes and round-trips.

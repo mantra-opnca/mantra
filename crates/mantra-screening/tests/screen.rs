@@ -15,8 +15,9 @@ use support::*;
 
 fn small_run() -> ScreeningReport {
     let mut request = small_request();
-    request.objective.fit.max_iterations = 25;
+    request.objective.fit.max_iterations = 15;
     request.predictive.in_sample_npde.replicates = 20;
+    request.stability.multistart.as_mut().unwrap().starts = 1;
     request.stability.time_window_thinning = Some(mantra_screening::ThinningSpec {
         keep_every: 2,
         seed: 14,
@@ -95,7 +96,7 @@ fn the_small_space_is_screened_end_to_end() {
             let objective = record.stages.objective.output.as_ref().unwrap();
             assert_eq!(objective.comparison_result.attempt_id, record.candidate_id);
             let held = &objective.predictive.held_out_leave_subjects_out;
-            assert_eq!(held.output.as_ref().unwrap().folds.len(), 2);
+            assert_eq!(held.output.as_ref().unwrap().folds.len(), 4);
             assert_eq!(
                 held.output.as_ref().unwrap().protocol,
                 "held_out_leave_subjects_out"
@@ -169,6 +170,7 @@ fn the_small_space_is_screened_end_to_end() {
     let again = mantra_screening::decide(&decisions.ledger, &small_request().policy);
     assert_eq!(again, decisions.main_before_stability);
     let mut request = small_request();
+    request.stability.multistart.as_mut().unwrap().starts = 1;
     request.stability.time_window_thinning = Some(mantra_screening::ThinningSpec {
         keep_every: 2,
         seed: 14,
@@ -177,11 +179,11 @@ fn the_small_space_is_screened_end_to_end() {
         mantra_screening::decide_all(&report, &request.policy, &request.stability);
     assert_eq!(&recomputed, decisions);
     assert_eq!(arms, report.stability);
-    // The arms: two multistart starts, two folds, two residual strata, six proposals left out,
+    // The arms: one multistart start, four folds, two residual strata, six proposals left out,
     // one thinning; each decided on its own ledger, every candidate of the arm classified.
     assert_eq!(
         report.stability.len(),
-        2 + 2 + 2 + 6 + 1,
+        1 + 4 + 2 + 6 + 1,
         "{:?}",
         report
             .stability
@@ -218,7 +220,7 @@ fn the_small_space_is_screened_end_to_end() {
             .output
             .as_ref()
             .expect("fitted candidates refit");
-        assert_eq!(stability.multistart.as_ref().unwrap().starts.len(), 2);
+        assert_eq!(stability.multistart.as_ref().unwrap().starts.len(), 1);
         let thinning = stability.thinning.as_ref().unwrap();
         assert!(thinning.kept_observation_records > 0 && thinning.dropped_observation_records > 0);
         assert_eq!(

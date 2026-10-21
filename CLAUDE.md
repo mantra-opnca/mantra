@@ -424,6 +424,15 @@ crates/
                        and garbage collection by reachability (`gc.rs`, `mantra project gc`): run outputs only,
                        refs/comparisons/decisions/leases as roots, a `collected` payload state, `gc.lock`
   mantra-plot          `mantra.plot-spec/v1alpha1` and its builders (#189; the plotters engine is #87)
+  mantra-screening     population-aware model screening (#50, docs/model-screening.md, maturity
+                       `research_fixture`): a typed request over a shipped mechanism catalog (`catalog/v1.json`),
+                       canonical candidate enumeration through the authoring operations and composition
+                       (`candidates.rs`, deduplicated by semantic hash, every derivation kept, `dry_run`), the
+                       evidence stages (`stages/`: feasibility, local and population geometry, fit, uncertainty,
+                       held-out and in-sample predictive checks, stability arms), the local Fisher-Rao quadratic
+                       separation of predicted laws (`separation.rs`), the pure versioned policy and its two
+                       baselines (`policy.rs`), checkpoints (`resume.rs`) and project recording (`project.rs`);
+                       `mantra screen-models`, the one command whose fit settings live in the request
   mantra-api           assembles the supported library surface
   mantra-cli           the `mantra` binary and generated schema surface; a lib+bin whose library holds the
                        clap parser and every command arm, writing through a `Frontend` (issue #43), so

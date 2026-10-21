@@ -1,6 +1,6 @@
 {
   "schema_version": "mantra.screening-candidate-graph/v1alpha1",
-  "request_hash": "1b03883e5cba115e3e1216282bde91205dbd93cebf09698a17e2e5523a4db38b",
+  "request_hash": "99faa0f702e75b2f1bf8a74e180f631d3ac2df6b0184a0adf36ff97e00c7670c",
   "catalog_id": "mantra.screening-catalog/v1",
   "catalog_version": 1,
   "catalog_sha256": "3e2dc50760bddf0e99433adcd168c2fa05e5959bb82c5cc4768145c0e7c83377",
@@ -1280,7 +1280,7 @@
   },
   "resource_estimate": {
     "fits_main": 8,
-    "fits_held_out": 16,
+    "fits_held_out": 32,
     "fits_multistart": 16,
     "fits_thinning": 0,
     "information_evaluations": 16

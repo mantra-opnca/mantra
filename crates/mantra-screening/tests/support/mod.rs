@@ -214,7 +214,8 @@ pub fn small_request() -> ScreeningRequest {
             uncertainty: ParameterUncertaintyRequest::default(),
         },
         predictive: PredictiveProtocol {
-            held_out: HeldOutSpec { folds: 2, seed: 11 },
+            // Four folds: six training subjects, at least the six free Omega coordinates.
+            held_out: HeldOutSpec { folds: 4, seed: 11 },
             in_sample_npde: NpdeSpec {
                 replicates: 50,
                 seed: 12,

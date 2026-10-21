@@ -488,6 +488,14 @@ seeded point audit (principal angles between subspaces), a bounded alternative-s
 `mantra_fit::compile_fitted_plan`. It is a separate artifact: it never enters the model package or its hash and
 never states an unqualified "identifiable"; see [`identifiability.md`](identifiability.md).
 
+`mantra-screening` (issue #50) holds `mantra.screening-request/v1alpha1`, the shipped mechanism
+catalog, the candidate graph and `mantra.screening-report/v1alpha1` (`mantra screen-models`). It is
+an orchestrator over ordinary compiled packages: candidates are built through `mantra-authoring`'s
+operations and `mantra-model`'s composition, every evidence stage reuses a named artifact of the
+crates below it (information, identifiability, geometry with its probes, fit, uncertainty, the
+project comparison's body), and a versioned pure policy decides from the frozen ledger. Maturity is
+`research_fixture`; see [`model-screening.md`](model-screening.md).
+
 ## Sampling design (issue #45)
 
 The same crate holds a separate artifact for experimental design: `mantra.experimental-design-request/v1alpha1`

@@ -13,6 +13,7 @@ pub mod candidates;
 pub mod catalog;
 pub mod failure;
 pub mod policy;
+pub mod project;
 pub mod report;
 pub mod request;
 pub mod resume;

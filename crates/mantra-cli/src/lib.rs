@@ -130,6 +130,7 @@ impl Command {
             Command::Metrics { output, .. } => ("metrics", output.is_none()),
             Command::Outputs { output, .. } => ("outputs", output.is_none()),
             Command::Design { output, .. } => ("design", output.is_none()),
+            Command::ScreenModels { output, .. } => ("screen-models", output.is_none()),
             Command::DesignSampling { output, .. } => ("design-sampling", output.is_none()),
             Command::Explore { output, .. } => ("explore", output.is_none()),
             Command::ExploreSensitivity { output, .. } => ("explore-sensitivity", output.is_none()),
@@ -343,6 +344,99 @@ impl MarginalApproximationArgs {
     fn max_points(&self) -> usize {
         self.max_quadrature_points
             .unwrap_or(model::DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT)
+    }
+}
+
+/// The runtime-policy flags a population fit and a model screening share (issue #50): how a
+/// result is computed, never what is estimated. One struct, one `policy`, so `fit`,
+/// `screen-models` and `runtime_policy_of` resolve the same policy from the same flags.
+#[derive(Debug, Clone, clap::Args)]
+struct RuntimePolicyArgs {
+    #[arg(long, default_value = "damped-newton", value_parser = clap::builder::PossibleValuesParser::new(model::EtaOptimizerMode::NAMES))]
+    eta_optimizer: String,
+    /// `auto` (issue #253) picks `implicit-adjoint` for a `generic_ode` model under `bfgs`,
+    /// `lbfgs` or `rbfgs` (2.5-6x faster there) and `full-implicit-closure` for every other
+    /// model and optimizer, `rtr` included; the choice made is written to the fit result's
+    /// `laplace_gradient_backend`. An explicit value is never overridden.
+    #[arg(long, default_value = "auto", value_parser = clap::builder::PossibleValuesParser::new(model::LaplaceGradientBackend::NAMES))]
+    laplace_gradient_backend: String,
+    /// Issue #138 IFT predictor-corrector eta warm start (research spike, default off).
+    /// Requires `laplace_gradient_backend = full-implicit-closure`. Wired for every
+    /// `optimizer` except `joint-simultaneous`, which rejects it outright (not silently
+    /// ignored): it has no per-subject warm-start for a predictor to accelerate (issue #21).
+    #[arg(long, default_value = "off", value_parser = clap::builder::PossibleValuesParser::new(model::EtaPredictorMode::NAMES))]
+    eta_predictor: String,
+    /// Issue #256: the curvature `rtr` builds its trust-region model from. `exact` (the default) is
+    /// the historical exact Hessian. `adaptive` starts without the Hessian of `0.5 log det H_i` (the
+    /// costliest term: a fourth-order jet per subject) and switches to the exact one once three
+    /// consecutive accepted steps mispredict the gradient change by more than 10%; measured at about
+    /// -39% wall time on the `generic_ode` benchmark cases, and one start of one analytic case that
+    /// converges under `exact` errors under it (`validation/generic_ode_speed/README.md`, 5.13).
+    /// Rejected, not ignored, for any other optimizer, for `implicit-adjoint` and with
+    /// `population_mixture`; it composes with `eta_predictor`. Reported uncertainty always uses the
+    /// exact Hessian.
+    #[arg(long, default_value = "exact", value_parser = clap::builder::PossibleValuesParser::new(model::RtrCurvature::NAMES))]
+    rtr_curvature: String,
+    #[arg(long, default_value = "ignore", value_parser = ["ignore", "shrink-to-prior-mean", "strict-error"])]
+    unidentifiable_eta_policy: String,
+    #[arg(long, default_value_t = 0.01)]
+    identifiability_threshold: f64,
+    #[arg(long)]
+    threads: Option<usize>,
+    /// Carry this many subjects through one kernel pass, one per lane: 2, 4 or 8 (issue #17).
+    /// Like `--threads` it changes how a result is computed and never the result. A pass
+    /// with no lane form is taken per subject, and the result's `lanes` entry says how many
+    /// passes were offered and how many were taken in lanes.
+    #[arg(long)]
+    lanes: Option<usize>,
+    /// `relaxed` sums the population objective and its derivatives over subjects as a fixed
+    /// pairwise tree instead of a left fold (issue #17). Unlike `--threads` and `--lanes` it
+    /// changes the last bits of a result: a relaxed fit agrees with the strict one to a
+    /// tolerance (`docs/execution-contract.md`), is still the same at every thread count, and
+    /// says so in its result's `execution` entry.
+    #[arg(long, default_value = "strict", value_parser = ["strict", "relaxed"])]
+    numerical_mode: String,
+    #[arg(long)]
+    capture_failures: bool,
+    #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
+    retry_captured_subjects: bool,
+    #[arg(long)]
+    no_retry_captured_subjects: bool,
+}
+
+impl RuntimePolicyArgs {
+    fn policy(
+        &self,
+        generic_ode_solver: model::GenericOdeSolverPolicy,
+        max_quadrature_points_per_subject: usize,
+    ) -> Result<model::RuntimePolicy> {
+        Ok(model::RuntimePolicy {
+            num_threads: self.threads,
+            lanes: self.lanes,
+            execution: types::ExecutionPolicy {
+                numerical_mode: match self.numerical_mode.as_str() {
+                    "relaxed" => types::NumericalMode::Relaxed,
+                    _ => types::NumericalMode::Strict,
+                },
+            },
+            capture_subject_failures: self.capture_failures,
+            retry_captured_subjects: self.retry_captured_subjects
+                && !self.no_retry_captured_subjects,
+            eta_optimizer: self.eta_optimizer.parse().map_err(anyhow::Error::msg)?,
+            laplace_gradient_backend: self
+                .laplace_gradient_backend
+                .parse()
+                .map_err(anyhow::Error::msg)?,
+            eta_predictor: self.eta_predictor.parse().map_err(anyhow::Error::msg)?,
+            rtr_curvature: self.rtr_curvature.parse().map_err(anyhow::Error::msg)?,
+            unidentifiable_eta_policy: parse_unidentifiable_eta_policy(
+                &self.unidentifiable_eta_policy,
+            )?,
+            identifiability_threshold: self.identifiability_threshold,
+            generic_ode_solver,
+            max_quadrature_points_per_subject,
+            ..model::RuntimePolicy::default()
+        })
     }
 }
 
@@ -931,14 +1025,8 @@ enum Command {
         /// `rtr` there. See `validation/joint_simultaneous_step/README.md` §§8-12.
         #[arg(long, default_value = fit::OptimizerKind::default_kind().name(), value_parser = optimizer_value_parser())]
         optimizer: String,
-        #[arg(long, default_value = "damped-newton", value_parser = clap::builder::PossibleValuesParser::new(model::EtaOptimizerMode::NAMES))]
-        eta_optimizer: String,
-        /// `auto` (issue #253) picks `implicit-adjoint` for a `generic_ode` model under `bfgs`,
-        /// `lbfgs` or `rbfgs` (2.5-6x faster there) and `full-implicit-closure` for every other
-        /// model and optimizer, `rtr` included; the choice made is written to the fit result's
-        /// `laplace_gradient_backend`. An explicit value is never overridden.
-        #[arg(long, default_value = "auto", value_parser = clap::builder::PossibleValuesParser::new(model::LaplaceGradientBackend::NAMES))]
-        laplace_gradient_backend: String,
+        #[command(flatten)]
+        runtime: RuntimePolicyArgs,
         /// Issue #190: which operator supplies the fixed-effect block of the Fisher-type metric.
         /// Only meaningful for `optimizer` in {natural-gradient, fisher, rbfgs, rtr}; a
         /// non-default value is rejected, not silently ignored, for the others. The default
@@ -960,48 +1048,6 @@ enum Command {
         /// silently ignored. See `validation/joint_simultaneous_step/README.md` section 3c.
         #[arg(long, default_value = "centered", value_parser = ["centered", "non-centered"])]
         latent_coordinates: String,
-        /// Issue #138 IFT predictor-corrector eta warm start (research spike, default off).
-        /// Requires `laplace_gradient_backend = full-implicit-closure`. Wired for every
-        /// `optimizer` except `joint-simultaneous`, which rejects it outright (not silently
-        /// ignored): it has no per-subject warm-start for a predictor to accelerate (issue #21).
-        #[arg(long, default_value = "off", value_parser = clap::builder::PossibleValuesParser::new(model::EtaPredictorMode::NAMES))]
-        eta_predictor: String,
-        /// Issue #256: the curvature `rtr` builds its trust-region model from. `exact` (the default) is
-        /// the historical exact Hessian. `adaptive` starts without the Hessian of `0.5 log det H_i` (the
-        /// costliest term: a fourth-order jet per subject) and switches to the exact one once three
-        /// consecutive accepted steps mispredict the gradient change by more than 10%; measured at about
-        /// -39% wall time on the `generic_ode` benchmark cases, and one start of one analytic case that
-        /// converges under `exact` errors under it (`validation/generic_ode_speed/README.md`, 5.13).
-        /// Rejected, not ignored, for any other optimizer, for `implicit-adjoint` and with
-        /// `population_mixture`; it composes with `eta_predictor`. Reported uncertainty always uses the
-        /// exact Hessian.
-        #[arg(long, default_value = "exact", value_parser = clap::builder::PossibleValuesParser::new(model::RtrCurvature::NAMES))]
-        rtr_curvature: String,
-        #[arg(long, default_value = "ignore", value_parser = ["ignore", "shrink-to-prior-mean", "strict-error"])]
-        unidentifiable_eta_policy: String,
-        #[arg(long, default_value_t = 0.01)]
-        identifiability_threshold: f64,
-        #[arg(long)]
-        threads: Option<usize>,
-        /// Carry this many subjects through one kernel pass, one per lane: 2, 4 or 8 (issue #17).
-        /// Like `--threads` it changes how a result is computed and never the result. A pass
-        /// with no lane form is taken per subject, and the result's `lanes` entry says how many
-        /// passes were offered and how many were taken in lanes.
-        #[arg(long)]
-        lanes: Option<usize>,
-        /// `relaxed` sums the population objective and its derivatives over subjects as a fixed
-        /// pairwise tree instead of a left fold (issue #17). Unlike `--threads` and `--lanes` it
-        /// changes the last bits of a result: a relaxed fit agrees with the strict one to a
-        /// tolerance (`docs/execution-contract.md`), is still the same at every thread count, and
-        /// says so in its result's `execution` entry.
-        #[arg(long, default_value = "strict", value_parser = ["strict", "relaxed"])]
-        numerical_mode: String,
-        #[arg(long)]
-        capture_failures: bool,
-        #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
-        retry_captured_subjects: bool,
-        #[arg(long)]
-        no_retry_captured_subjects: bool,
         #[arg(long)]
         uncertainty_request: Option<PathBuf>,
         /// Draw this many parameter samples; the flag alone draws 1000.
@@ -1027,6 +1073,37 @@ enum Command {
         /// `--bundle`, and is computed only when asked for.
         #[arg(long, requires = "bundle")]
         output_trace_request: Option<PathBuf>,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        bundle: Option<PathBuf>,
+        #[arg(long)]
+        overwrite: bool,
+    },
+    /// Population-aware model screening (issue #50): enumerate the bounded candidate space a
+    /// `mantra.screening-request/v1alpha1` document declares over the base package, evaluate
+    /// every candidate through the named evidence stages and decide by the versioned policy.
+    /// `--dry-run` writes the canonical candidate graph and fits nothing. The fit's own
+    /// settings (objective, optimizer, iterations, uncertainty) are in the request; only the
+    /// runtime policy is a flag. Maturity: `research_fixture`.
+    ScreenModels {
+        model: PathBuf,
+        events: PathBuf,
+        #[arg(long)]
+        request: PathBuf,
+        /// Enumerate, compile and estimate the resources of every candidate; fit nothing.
+        #[arg(long)]
+        dry_run: bool,
+        #[command(flatten)]
+        runtime: RuntimePolicyArgs,
+        /// A checkpoint directory: a completed candidate is written there and a later run with
+        /// the same request resumes from it, evaluating no completed candidate twice.
+        #[arg(long)]
+        resume: Option<PathBuf>,
+        /// Evaluate this many candidates (canonical order), checkpoint them under `--resume`
+        /// and stop with an error naming the count; no report is written.
+        #[arg(long, requires = "resume")]
+        stop_after_candidates: Option<usize>,
         #[arg(long)]
         output: Option<PathBuf>,
         #[arg(long)]
@@ -1880,6 +1957,13 @@ simulation-estimation replicates",
             contract_schema::<screening::Catalog>(
                 screening::SCREENING_CATALOG_SCHEMA,
                 "MANTRA model screening mechanism catalog",
+            )?,
+        ),
+        (
+            "screening-report.schema.json",
+            contract_schema::<screening::ScreeningReport>(
+                screening::SCREENING_REPORT_SCHEMA,
+                "MANTRA model screening report",
             )?,
         ),
         (
@@ -4739,19 +4823,8 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             audit,
             marginal,
             optimizer,
-            eta_optimizer,
-            laplace_gradient_backend,
+            runtime,
             fixed_effect_metric,
-            eta_predictor,
-            rtr_curvature,
-            unidentifiable_eta_policy,
-            identifiability_threshold,
-            threads,
-            lanes,
-            numerical_mode,
-            capture_failures,
-            retry_captured_subjects,
-            no_retry_captured_subjects,
             uncertainty_request,
             uncertainty_draws,
             uncertainty_d_ofv,
@@ -4781,37 +4854,8 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                 ..fit::FitConfig::default()
             };
             let opt_kind: fit::OptimizerKind = optimizer.parse().map_err(anyhow::Error::msg)?;
-            let eta_mode: model::EtaOptimizerMode =
-                eta_optimizer.parse().map_err(anyhow::Error::msg)?;
-            let gradient_backend: model::LaplaceGradientBackend = laplace_gradient_backend
-                .parse()
-                .map_err(anyhow::Error::msg)?;
-            let predictor_mode: model::EtaPredictorMode =
-                eta_predictor.parse().map_err(anyhow::Error::msg)?;
-            let retry_captured = retry_captured_subjects && !no_retry_captured_subjects;
-            let policy = model::RuntimePolicy {
-                num_threads: threads,
-                lanes,
-                execution: types::ExecutionPolicy {
-                    numerical_mode: match numerical_mode.as_str() {
-                        "relaxed" => types::NumericalMode::Relaxed,
-                        _ => types::NumericalMode::Strict,
-                    },
-                },
-                capture_subject_failures: capture_failures,
-                retry_captured_subjects: retry_captured,
-                eta_optimizer: eta_mode,
-                laplace_gradient_backend: gradient_backend,
-                eta_predictor: predictor_mode,
-                rtr_curvature: rtr_curvature.parse().map_err(anyhow::Error::msg)?,
-                unidentifiable_eta_policy: parse_unidentifiable_eta_policy(
-                    &unidentifiable_eta_policy,
-                )?,
-                identifiability_threshold,
-                generic_ode_solver,
-                max_quadrature_points_per_subject: marginal.max_points(),
-                ..model::RuntimePolicy::default()
-            };
+            let policy = runtime.policy(generic_ode_solver, marginal.max_points())?;
+            let threads = runtime.threads;
             let _phase = ctx.progress.phase_with(
                 "fit",
                 None,
@@ -5028,6 +5072,200 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
 
             if output.is_some() || bundle.is_none() {
                 ctx.write_json(&result, output.as_deref())?;
+            }
+        }
+        Command::ScreenModels {
+            model: source,
+            events,
+            request,
+            dry_run,
+            runtime,
+            resume,
+            stop_after_candidates,
+            output,
+            bundle,
+            overwrite,
+        } => {
+            let (package, population) = ctx.load(&source, &events)?;
+            let _plan = ctx.compile_checked(&package, &population)?;
+            let request_document: screening::ScreeningRequest = read_json(&request)?;
+            let catalog = screening::Catalog::v1();
+            request_document
+                .validate(&catalog)
+                .map_err(anyhow::Error::msg)?;
+            let model_bytes = fs::read(&source)
+                .with_context(|| format!("read model package from {}", source.display()))?;
+            if dry_run {
+                let _phase = ctx.progress.phase("enumerate");
+                let graph = screening::dry_run(&model_bytes, &request_document)
+                    .map_err(anyhow::Error::msg)?;
+                ctx.write_json(&graph, output.as_deref())?;
+            } else {
+                let policy = runtime.policy(
+                    generic_ode_solver,
+                    model::DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT,
+                )?;
+                let events_bytes = fs::read(&events)
+                    .with_context(|| format!("read events from {}", events.display()))?;
+                let events_document = load_events(&events)?.document;
+                let request_hash = request_document.hash().map_err(anyhow::Error::msg)?;
+                let controls = screening::Runtime {
+                    checkpoint: resume
+                        .as_deref()
+                        .map(|dir| screening::Checkpoint::new(dir, &request_hash))
+                        .transpose()
+                        .map_err(anyhow::Error::msg)?,
+                    stop_after_candidates,
+                };
+                let screened = {
+                    let _phase = ctx.progress.phase_with(
+                        "screen",
+                        None,
+                        progress_settings([
+                            (
+                                "optimizer",
+                                request_document.objective.optimizer.name().to_string(),
+                            ),
+                            (
+                                "threads",
+                                runtime
+                                    .threads
+                                    .map_or_else(|| "default".to_string(), |n| n.to_string()),
+                            ),
+                        ]),
+                    );
+                    screening::screen(
+                        &model_bytes,
+                        &events_document,
+                        &population,
+                        &request_document,
+                        &policy,
+                        &controls,
+                    )
+                    .map_err(anyhow::Error::msg)?
+                };
+                let report = &screened.report;
+                ctx.progress
+                    .failures("candidate_failures", report.failures.len());
+                if let Some(ref bundle_dir) = bundle {
+                    let policy_bytes =
+                        serde_json::to_vec_pretty(&policy).context("serialize runtime policy")?;
+                    let request_bytes = fs::read(&request)
+                        .with_context(|| format!("read {}", request.display()))?;
+                    let status = if report.failures.is_empty() {
+                        bundle::RunBundleStatus::Success
+                    } else {
+                        bundle::RunBundleStatus::Partial
+                    };
+                    let env = ctx.frontend.environment();
+                    let bundle_id = format!(
+                        "run-{}",
+                        bundle::format_utc_rfc3339(std::time::SystemTime::now())
+                            .replace(['-', ':', 'T', 'Z'], "")
+                    );
+                    let mut builder = bundle::RunBundleBuilder::new(
+                        bundle_id,
+                        "screen-models",
+                        status,
+                        env.clone(),
+                        model_bytes.clone(),
+                        events_bytes.clone(),
+                        policy_bytes.clone(),
+                    )
+                    .with_artifact(
+                        "screening",
+                        "screening.json",
+                        "screening_report",
+                        serde_json::to_vec_pretty(report).context("serialize screening")?,
+                    )
+                    .with_artifact(
+                        "screening-request",
+                        "screening-request.json",
+                        "screening_request",
+                        request_bytes.clone(),
+                    )
+                    .with_artifact(
+                        "candidate-graph",
+                        "candidate-graph.json",
+                        "screening_candidate_graph",
+                        serde_json::to_vec_pretty(&report.universe)
+                            .context("serialize candidate graph")?,
+                    )
+                    .with_artifact(
+                        "catalog",
+                        "catalog.json",
+                        "screening_catalog",
+                        screening::Catalog::v1_bytes().to_vec(),
+                    )
+                    .with_counts(report.failures.len(), report.failures.len());
+                    for (path, bytes) in &screened.artifacts {
+                        let kind = if path.ends_with(".fitted.model.json") {
+                            "screening_candidate_fitted_model"
+                        } else if path.ends_with(".model.json") {
+                            "screening_candidate_model"
+                        } else if path.ends_with(".fit.json") {
+                            "screening_candidate_fit"
+                        } else {
+                            "screening_candidate_diagnostics"
+                        };
+                        let name = path
+                            .trim_start_matches("candidates/")
+                            .trim_end_matches(".json")
+                            .to_string();
+                        builder = builder.with_artifact(&name, path, kind, bytes.clone());
+                    }
+                    let manifest = ctx.write_bundle(builder, bundle_dir, overwrite)?;
+                    if let Some((project, attempt)) = &ctx.record_run {
+                        let store = mantra_api::project::Store::open(project)
+                            .map_err(anyhow::Error::msg)?;
+                        let (base_revision, view) = screening::project::locate(
+                            &store,
+                            &report.provenance.base_model_hash,
+                            &events_bytes,
+                        )
+                        .map_err(anyhow::Error::msg)?;
+                        let config = request_document
+                            .objective
+                            .fit
+                            .config(request_document.objective.marginal_approximation);
+                        let recorded = screening::project::record_screening(
+                            &store,
+                            &screening::project::RecordingInputs {
+                                report,
+                                artifacts: &screened.artifacts,
+                                base_revision: &base_revision,
+                                view: &view,
+                                events_bytes: &events_bytes,
+                                events_schema_version: &events_document.schema_version,
+                                request_bytes: &request_bytes,
+                                policy_bytes: &policy_bytes,
+                                config_bytes: &serde_json::to_vec_pretty(&config)
+                                    .context("serialize fit configuration")?,
+                                environment: &env,
+                                attempt,
+                                created_at: &manifest.created_at,
+                                recorder: &project_cli::recorder(ctx.frontend),
+                            },
+                        )
+                        .map_err(anyhow::Error::msg)?;
+                        for id in recorded.comparison.iter().chain(recorded.decision.iter()) {
+                            let dir = if id.starts_with("cmp:") {
+                                mantra_api::project::layout::COMPARISONS_DIR
+                            } else {
+                                mantra_api::project::layout::DECISIONS_DIR
+                            };
+                            ctx.progress.artifact(
+                                &project.join(mantra_api::project::layout::manifest_path(dir, id)),
+                            );
+                        }
+                    }
+                    if output.is_none() {
+                        ctx.write_json(&manifest, None)?;
+                    }
+                }
+                if output.is_some() || bundle.is_none() {
+                    ctx.write_json(report, output.as_deref())?;
+                }
             }
         }
         Command::FitOccasion {
@@ -5751,43 +5989,12 @@ pub fn runtime_policy_of(cli: &Cli) -> Result<Option<model::RuntimePolicy>> {
         | Command::FitGroup { threads, .. }
         | Command::FitGroupOccasion { threads, .. } => Some(threads_only(*threads)),
         Command::Fit {
-            marginal,
-            eta_optimizer,
-            laplace_gradient_backend,
-            eta_predictor,
-            rtr_curvature,
-            unidentifiable_eta_policy,
-            identifiability_threshold,
-            threads,
-            lanes,
-            numerical_mode,
-            capture_failures,
-            retry_captured_subjects,
-            no_retry_captured_subjects,
-            ..
-        } => Some(model::RuntimePolicy {
-            num_threads: *threads,
-            lanes: *lanes,
-            execution: types::ExecutionPolicy {
-                numerical_mode: match numerical_mode.as_str() {
-                    "relaxed" => types::NumericalMode::Relaxed,
-                    _ => types::NumericalMode::Strict,
-                },
-            },
-            capture_subject_failures: *capture_failures,
-            retry_captured_subjects: *retry_captured_subjects && !*no_retry_captured_subjects,
-            eta_optimizer: eta_optimizer.parse().map_err(anyhow::Error::msg)?,
-            laplace_gradient_backend: laplace_gradient_backend
-                .parse()
-                .map_err(anyhow::Error::msg)?,
-            eta_predictor: eta_predictor.parse().map_err(anyhow::Error::msg)?,
-            rtr_curvature: rtr_curvature.parse().map_err(anyhow::Error::msg)?,
-            unidentifiable_eta_policy: parse_unidentifiable_eta_policy(unidentifiable_eta_policy)?,
-            identifiability_threshold: *identifiability_threshold,
+            marginal, runtime, ..
+        } => Some(runtime.policy(generic_ode_solver, marginal.max_points())?),
+        Command::ScreenModels { runtime, .. } => Some(runtime.policy(
             generic_ode_solver,
-            max_quadrature_points_per_subject: marginal.max_points(),
-            ..model::RuntimePolicy::default()
-        }),
+            model::DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT,
+        )?),
         _ => None,
     })
 }

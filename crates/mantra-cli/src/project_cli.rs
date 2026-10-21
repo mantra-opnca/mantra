@@ -474,6 +474,7 @@ impl ProjectCommand {
 /// The subcommands a step may run: those that write a run bundle.
 pub const BUNDLE_WRITING_COMMANDS: &[&str] = &[
     "fit",
+    "screen-models",
     "fit-occasion",
     "fit-group",
     "fit-group-occasion",
@@ -489,7 +490,7 @@ fn now() -> String {
     bundle::format_utc_rfc3339(std::time::SystemTime::now())
 }
 
-fn recorder(frontend: &dyn Frontend) -> Recorder {
+pub(crate) fn recorder(frontend: &dyn Frontend) -> Recorder {
     Recorder {
         agent: Agent {
             frontend: frontend
