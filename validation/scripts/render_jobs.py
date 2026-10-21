@@ -12,7 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from evidence_provenance import describe  # noqa: E402
-from evidence_tier import readme_path, splice_readme_blocks  # noqa: E402
+from evidence_tier import check_readme_blocks, splice_readme_blocks  # noqa: E402
 from render_parallel_readmes import table  # noqa: E402
 
 TITLE = "Detached jobs change no byte of a result (issue #189, Stage 2)"
@@ -80,14 +80,10 @@ def main():
         "monitor": monitor_block(report),
         "provenance": describe(report),
     }
-    path = readme_path(layer, "full")
-    before = path.read_text()
-    splice_readme_blocks(layer, "full", blocks, TITLE, "jobs-evidence")
     if args.check:
-        after = path.read_text()
-        path.write_bytes(before.encode())
-        if after != before:
-            raise SystemExit(f"{path} is out of date; run python3 validation/scripts/render_jobs.py")
+        check_readme_blocks(layer, "full", blocks, TITLE, "jobs-evidence", "render_jobs.py")
+    else:
+        splice_readme_blocks(layer, "full", blocks, TITLE, "jobs-evidence")
 
 
 if __name__ == "__main__":

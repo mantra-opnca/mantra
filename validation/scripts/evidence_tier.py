@@ -74,12 +74,10 @@ def write_readme(layer_dir, mode, text, full_recipe):
     return path
 
 
-def splice_readme_blocks(layer_dir, mode, blocks, title, full_recipe):
-    """Write generated blocks for `mode`. `blocks` maps a marker name to its text, and each lives
-    between `<!-- NAME:start -->` and `<!-- NAME:end -->`.
-
-    Full: replace each block inside the hand-written `README.md`. Smoke: write the same blocks,
-    in order, as `README.smoke.md` under `title` and the smoke notice.
+def rendered_readme(layer_dir, mode, blocks, title, full_recipe):
+    """The page `splice_readme_blocks` would write for `mode`, and its path, without writing it:
+    what a renderer's `--check` compares with the file. A check never touches the page, so two
+    renderers that share one page (the jobs README) can be checked at the same time.
     """
     wrapped = {
         name: f"<!-- {name}:start -->\n{body.strip(chr(10))}\n<!-- {name}:end -->"
@@ -97,5 +95,23 @@ def splice_readme_blocks(layer_dir, mode, blocks, title, full_recipe):
             if not pattern.search(text):
                 raise SystemExit(f"{path}: missing the {name}:start/end markers")
             text = pattern.sub(lambda _m, block=block: block, text)
-    path.write_bytes(_stamped(text, mode).encode())
+    return path, _stamped(text, mode)
+
+
+def check_readme_blocks(layer_dir, mode, blocks, title, full_recipe, renderer):
+    """Fail when the page differs from what `blocks` render, writing nothing."""
+    path, text = rendered_readme(layer_dir, mode, blocks, title, full_recipe)
+    if not path.exists() or path.read_text() != text:
+        raise SystemExit(f"{path} is out of date; run python3 validation/scripts/{renderer}")
+
+
+def splice_readme_blocks(layer_dir, mode, blocks, title, full_recipe):
+    """Write generated blocks for `mode`. `blocks` maps a marker name to its text, and each lives
+    between `<!-- NAME:start -->` and `<!-- NAME:end -->`.
+
+    Full: replace each block inside the hand-written `README.md`. Smoke: write the same blocks,
+    in order, as `README.smoke.md` under `title` and the smoke notice.
+    """
+    path, text = rendered_readme(layer_dir, mode, blocks, title, full_recipe)
+    path.write_bytes(text.encode())
     return path

@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from evidence_tier import readme_path, splice_readme_blocks  # noqa: E402
+from evidence_tier import check_readme_blocks, splice_readme_blocks  # noqa: E402
 from render_parallel_readmes import table  # noqa: E402
 
 TITLE = "What live status costs, and that it changes no result (issue #76)"
@@ -124,14 +124,10 @@ def main():
     report = json.loads((layer / "reports" / "cli_progress.json").read_text())
     blocks = {"summary": summary_block(report), "workloads": workloads_block(report),
               "reproduce": reproduce_block(report)}
-    path = readme_path(layer, "full")
-    before = path.read_text()
-    splice_readme_blocks(layer, "full", blocks, TITLE, "cli-progress")
     if args.check:
-        after = path.read_text()
-        path.write_bytes(before.encode())
-        if after != before:
-            raise SystemExit(f"{path} is out of date; run python3 validation/scripts/render_cli_progress.py")
+        check_readme_blocks(layer, "full", blocks, TITLE, "cli-progress", "render_cli_progress.py")
+    else:
+        splice_readme_blocks(layer, "full", blocks, TITLE, "cli-progress")
         return
     figure(report, layer / "assets")
 

@@ -10,12 +10,11 @@ and fails when the page differs from what the report renders.
 
 import argparse
 import json
-import re
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from evidence_tier import _stamped, add_mode_argument, readme_path, report_path, smoke_notice  # noqa: E402
+from evidence_tier import add_mode_argument, check_readme_blocks, report_path, splice_readme_blocks  # noqa: E402
 from render_parallel_readmes import table  # noqa: E402
 
 TITLE = "Population screening campaign (issue #50)"
@@ -136,25 +135,6 @@ def limits_block(study):
     )
 
 
-def rendered_text(layer, mode, blocks):
-    """What `splice_readme_blocks` would write, without writing it."""
-    wrapped = {
-        name: f"<!-- {name}:start -->\n{body.strip(chr(10))}\n<!-- {name}:end -->"
-        for name, body in blocks.items()
-    }
-    path = readme_path(layer, mode)
-    if mode == "smoke":
-        text = f"# {TITLE}\n\n{smoke_notice(FULL_RECIPE)}\n" + "\n\n".join(wrapped.values()) + "\n"
-    else:
-        text = path.read_text()
-        for name, block in wrapped.items():
-            pattern = re.compile(rf"<!-- {re.escape(name)}:start -->.*<!-- {re.escape(name)}:end -->", re.S)
-            if not pattern.search(text):
-                raise SystemExit(f"{path}: missing the {name}:start/end markers")
-            text = pattern.sub(lambda _m, block=block: block, text)
-    return path, _stamped(text, mode)
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("root", nargs="?", default=".")
@@ -170,12 +150,10 @@ def main():
         "recovery": recovery_block(study),
         "held_out": held_out_block(study),
     }
-    path, text = rendered_text(layer, args.mode, blocks)
     if args.check:
-        if not path.exists() or path.read_text() != text:
-            raise SystemExit(f"{path} differs from what the report renders; run the renderer")
+        check_readme_blocks(layer, args.mode, blocks, TITLE, FULL_RECIPE, "render_population_screening.py")
         return
-    path.write_bytes(text.encode())
+    path = splice_readme_blocks(layer, args.mode, blocks, TITLE, FULL_RECIPE)
     print(f"wrote {path}")
 
 

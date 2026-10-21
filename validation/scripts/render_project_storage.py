@@ -15,7 +15,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from evidence_provenance import describe  # noqa: E402
-from evidence_tier import readme_path, splice_readme_blocks  # noqa: E402
+from evidence_tier import check_readme_blocks, splice_readme_blocks  # noqa: E402
 from render_parallel_readmes import table  # noqa: E402
 
 TITLE = "Large-trial project storage (issue #291)"
@@ -272,15 +272,10 @@ def main():
         "provenance": f"The tables were rendered from `reports/{REPORT}`, computed at {describe(report)}"
         + (f", and `reports/{BASELINE}`, computed at {describe(baseline)}." if baseline else "."),
     }
-    path = readme_path(layer, "full")
-    before = path.read_text()
-    splice_readme_blocks(layer, "full", blocks, TITLE, "project-storage-benchmark")
     if args.check:
-        after = path.read_text()
-        path.write_bytes(before.encode())
-        if after != before:
-            raise SystemExit(f"{path} is out of date; run python3 validation/scripts/render_project_storage.py")
+        check_readme_blocks(layer, "full", blocks, TITLE, "project-storage-benchmark", "render_project_storage.py")
     else:
+        splice_readme_blocks(layer, "full", blocks, TITLE, "project-storage-benchmark")
         figure(report, baseline, s, layer / "assets" / FIGURE)
 
 

@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from evidence_tier import readme_path, splice_readme_blocks  # noqa: E402
+from evidence_tier import check_readme_blocks, splice_readme_blocks  # noqa: E402
 from render_parallel_readmes import table  # noqa: E402
 
 TITLE = "R and CLI produce the same reports and run bundles (issue #43)"
@@ -77,14 +77,10 @@ def main():
     layer = Path(args.root) / "validation" / "r_cli_parity"
     report = json.loads((layer / "reports" / "r_cli_parity.json").read_text())
     blocks = {"summary": summary_block(report), "cases": cases_block(report)}
-    path = readme_path(layer, "full")
-    before = path.read_text()
-    splice_readme_blocks(layer, "full", blocks, TITLE, "r-cli-parity")
     if args.check:
-        after = path.read_text()
-        path.write_bytes(before.encode())
-        if after != before:
-            raise SystemExit(f"{path} is out of date; run python3 validation/scripts/render_r_cli_parity.py")
+        check_readme_blocks(layer, "full", blocks, TITLE, "r-cli-parity", "render_r_cli_parity.py")
+    else:
+        splice_readme_blocks(layer, "full", blocks, TITLE, "r-cli-parity")
 
 
 if __name__ == "__main__":
