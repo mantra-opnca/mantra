@@ -95,7 +95,9 @@ no operating-characteristic meaning and are not held to the limits.
 
 An amendment adds to the protocol without changing a limit; it is dated, recorded in
 `protocol.json` (`amendments`) and echoed into every later report, and the verifier holds a
-report made before it to the protocol minus the amendment.
+report made before it to the protocol minus the amendment (a request setting an amendment
+changes is recorded as `request: {field: {from, to}}`, and a report made before it is held to
+the earlier value).
 
 - **2026-10-21.** `population_screening_policy/2` is added to the policies evaluated, after the
   third full run (947c9691) and before its own first full run. Its rules are
@@ -110,3 +112,22 @@ report made before it to the protocol minus the amendment.
   stability arms and the baselines are version 1's. The campaign's screening request names
   version 2 as its main policy and re-decides version 1, with its own stability arms, on the same
   report. No limit, tier, seed or request setting changed.
+- **2026-10-21, second.** The request's fit budget (`max_iterations`) is raised from 40 to 200
+  after the fourth full run (cf975acf), which found the nested superset of a simpler truth
+  unconverged at 40 in up to half the replicates of a cell: a fit the budget cuts short blocks the
+  decision under both geometric versions by design, so the one-compartment and IIV scenarios were
+  decided by the budget, not by the policy. The fit-budget ladder (`reports/budget_ladder.json`,
+  `validation/scripts/screening_budget_ladder.py`, `just population-screening-budget-ladder`) at
+  48 x 6 decided the value, after two defects it exposed were corrected: the spectral kernel's
+  elimination eigenvalue is Vieta's product with the determinant formed from the parameters
+  (`crates/mantra-engine/src/mammillary.rs`), where the quadratic formula had lost every digit by
+  the time a two-compartment fit on one-compartment data walked `Q` to `1e13`, so every
+  conditional-mode search failed and the fit descended noise to a trust-region collapse; and the
+  fold, thinning and multistart draws are keyed by the events' fingerprint, never the request
+  hash, so an amendment no longer redraws them. With both, every nested extension of every
+  recoverable scenario converges in every replicate at 100 iterations and the negative
+  challenge's two-compartment candidate at 200; its three-compartment candidate still stops short
+  at the trust region's collapse in three replicates at 200 and at 400. 200 is the smallest rung at
+  which no extension the ladder could converge is cut short. The policies, their thresholds, the
+  limits, the tiers and the seeds are unchanged. The stability arms are redrawn once more against
+  the fourth run by the re-keying, and never again by a request-only change.
