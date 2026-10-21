@@ -706,6 +706,12 @@ struct ReplicateRow {
     truth_converged: bool,
     truth_uncertainty_qualified: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
+    truth_metric_outcome: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    truth_identifiability_state: Option<String>,
+    /// The main policy's gates the truth candidate failed, by word; empty where it passed all.
+    truth_failed_gates: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     truth_cl: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     truth_cl_sd: Option<f64>,
@@ -878,6 +884,9 @@ fn run_replicate(
         truth_fitted: false,
         truth_converged: false,
         truth_uncertainty_qualified: false,
+        truth_metric_outcome: None,
+        truth_identifiability_state: None,
+        truth_failed_gates: Vec::new(),
         truth_cl: None,
         truth_cl_sd: None,
         truth_v: None,
@@ -926,6 +935,17 @@ fn run_replicate(
         }
     };
     let report = screened.report;
+    // `MANTRA_SCREENING_STUDY_DUMP=DIR` writes every replicate's full screening report there,
+    // for reading a decision's gates by hand; never part of the study's own output.
+    if let Some(dir) = std::env::var_os("MANTRA_SCREENING_STUDY_DUMP") {
+        let dir = PathBuf::from(dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let name = format!(
+            "{}_{}x{}_{replicate}.json",
+            scenario.id, information.subjects, information.samples
+        );
+        std::fs::write(dir.join(name), serde_json::to_vec(&report).unwrap()).unwrap();
+    }
     row.evaluable = true;
     row.candidates_fitted = report.denominators.fitted;
     row.failures_by_class = report
@@ -954,6 +974,30 @@ fn run_replicate(
                     .output
                     .as_ref()
                     .is_some_and(|u| u.qualification.qualified);
+                row.truth_metric_outcome = output
+                    .uncertainty
+                    .output
+                    .as_ref()
+                    .map(|u| format!("{:?}", u.qualification.metric));
+                row.truth_identifiability_state = record
+                    .stages
+                    .population_geometry
+                    .iter()
+                    .find_map(|g| g.output.as_ref().and_then(|o| o.identifiability_state))
+                    .map(|state| format!("{state:?}"));
+                row.truth_failed_gates = report
+                    .decisions
+                    .main
+                    .gates
+                    .get(&node.candidate_id)
+                    .map(|gates| {
+                        gates
+                            .iter()
+                            .filter(|g| !g.holds)
+                            .map(|g| g.gate.word().to_string())
+                            .collect()
+                    })
+                    .unwrap_or_default();
                 for p in &output.comparison_result.parameters {
                     if p.id == "CL" {
                         row.truth_cl = Some(p.estimate);
@@ -1106,6 +1150,13 @@ struct Cell {
     truth_fitted: Rate,
     truth_converged: Rate,
     truth_uncertainty_qualified: Rate,
+    /// The truth candidate passed every gate of the main policy.
+    truth_passes_all_gates: Rate,
+    /// The truth candidate's expected information at its fitted point had full numerical rank.
+    truth_locally_identified: Rate,
+    /// The main policy's gates the truth candidate failed, counted over replicates.
+    truth_failed_gate_counts: BTreeMap<String, u64>,
+    truth_metric_outcomes: BTreeMap<String, u64>,
     cl: ParameterRecovery,
     v: ParameterRecovery,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1278,6 +1329,34 @@ fn summarize(
         truth_fitted: rate(count(&|r| r.truth_fitted), planned),
         truth_converged: rate(count(&|r| r.truth_converged), planned),
         truth_uncertainty_qualified: rate(count(&|r| r.truth_uncertainty_qualified), planned),
+        truth_passes_all_gates: rate(
+            count(&|r| r.truth_fitted && r.truth_failed_gates.is_empty()),
+            planned,
+        ),
+        truth_locally_identified: rate(
+            count(&|r| {
+                r.truth_identifiability_state.as_deref() == Some("LocallyIdentifiedAtTestedPoints")
+            }),
+            planned,
+        ),
+        truth_failed_gate_counts: {
+            let mut counts = BTreeMap::new();
+            for r in &rows {
+                for g in &r.truth_failed_gates {
+                    *counts.entry(g.clone()).or_insert(0) += 1;
+                }
+            }
+            counts
+        },
+        truth_metric_outcomes: {
+            let mut counts = BTreeMap::new();
+            for r in &rows {
+                if let Some(m) = &r.truth_metric_outcome {
+                    *counts.entry(m.clone()).or_insert(0) += 1;
+                }
+            }
+            counts
+        },
         cl: recovery(built.truth_cl, &cl, planned),
         v: recovery(built.truth_v, &v, planned),
         mean_held_out_truth: mean(&held_truth),

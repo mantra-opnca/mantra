@@ -80,6 +80,24 @@ def counts_block(study):
     )
 
 
+def truth_gates_block(study):
+    rows = []
+    for scenario in study["scenarios"]:
+        for cell in scenario["cells"]:
+            failed = ", ".join(f"{k} {v}" for k, v in cell["truth_failed_gate_counts"].items()) or "—"
+            metrics = ", ".join(f"{k} {v}" for k, v in cell["truth_metric_outcomes"].items()) or "—"
+            rows.append([
+                scenario["id"], info(cell), pct(cell["truth_passes_all_gates"]), pct(cell["truth_locally_identified"]),
+                pct(cell["truth_uncertainty_qualified"]), failed, metrics,
+            ])
+    return table(
+        ["Scenario", "Subjects x samples", "Truth passes every gate", "Truth locally identified",
+         "Truth uncertainty qualified", "Gates the truth failed (replicates)", "Truth metric outcomes"],
+        ["---", "---", "---:", "---:", "---:", "---", "---"],
+        rows,
+    )
+
+
 def recovery_block(study):
     rows = []
     for scenario in study["scenarios"]:
@@ -147,6 +165,7 @@ def main():
         "rates": rates_block(study),
         "limits": limits_block(study),
         "counts": counts_block(study),
+        "truth_gates": truth_gates_block(study),
         "recovery": recovery_block(study),
         "held_out": held_out_block(study),
     }

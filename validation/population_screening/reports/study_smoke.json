@@ -12,7 +12,7 @@
       "truth": 50001
     }
   },
-  "head": "1a316130dff764e423ff863be7b8c6bec27b0fd5",
+  "head": "03cd6e65c06ffb1a33006b9da61e9f2755a0ae73",
   "limits": [
     {
       "half_width": 0.0,
@@ -1079,8 +1079,13 @@
               "truth_cl": 4.081321672231993,
               "truth_cl_sd": 0.2727399310385671,
               "truth_converged": true,
+              "truth_failed_gates": [
+                "uncertainty_qualified"
+              ],
               "truth_fitted": true,
               "truth_held_out_objective": 32.38643957185249,
+              "truth_identifiability_state": "LocallyIdentifiedAtTestedPoints",
+              "truth_metric_outcome": "PositiveDefinite",
               "truth_uncertainty_qualified": false,
               "truth_v": 18.098150335161186,
               "truth_v_sd": 1.717924790769401
@@ -1152,8 +1157,11 @@
               "truth_cl": 4.4286287877693296,
               "truth_cl_sd": 0.38590361452311794,
               "truth_converged": true,
+              "truth_failed_gates": [],
               "truth_fitted": true,
               "truth_held_out_objective": 5.16195465091329,
+              "truth_identifiability_state": "LocallyIdentifiedAtTestedPoints",
+              "truth_metric_outcome": "PositiveDefinite",
               "truth_uncertainty_qualified": true,
               "truth_v": 19.600624964015687,
               "truth_v_sd": 2.2675829470576803
@@ -1167,6 +1175,9 @@
             "wilson_high": 1.0,
             "wilson_low": 0.34238022750665303
           },
+          "truth_failed_gate_counts": {
+            "uncertainty_qualified": 1
+          },
           "truth_fitted": {
             "count": 2,
             "denominator": 2,
@@ -1174,6 +1185,25 @@
             "rate": 1.0,
             "wilson_high": 1.0,
             "wilson_low": 0.34238022750665303
+          },
+          "truth_locally_identified": {
+            "count": 2,
+            "denominator": 2,
+            "half_width": 0.32880988624667346,
+            "rate": 1.0,
+            "wilson_high": 1.0,
+            "wilson_low": 0.34238022750665303
+          },
+          "truth_metric_outcomes": {
+            "PositiveDefinite": 2
+          },
+          "truth_passes_all_gates": {
+            "count": 1,
+            "denominator": 2,
+            "half_width": 0.40546879426576926,
+            "rate": 0.5,
+            "wilson_high": 0.9054687942657693,
+            "wilson_low": 0.09453120573423074
           },
           "truth_uncertainty_qualified": {
             "count": 1,
@@ -1673,8 +1703,14 @@
               "truth_cl": 0.8461371299050942,
               "truth_cl_sd": 0.04977251145018417,
               "truth_converged": true,
+              "truth_failed_gates": [
+                "uncertainty_qualified",
+                "metric_qualifies"
+              ],
               "truth_fitted": true,
               "truth_held_out_objective": 72.84564305338272,
+              "truth_identifiability_state": "LocallyIdentifiedAtTestedPoints",
+              "truth_metric_outcome": "RegularizedRankDeficient",
               "truth_uncertainty_qualified": false,
               "truth_v": 10.646600336678272,
               "truth_v_sd": 0.9837845742871453
@@ -1749,8 +1785,15 @@
               "truth_cl": 1.1060553068142565,
               "truth_cl_sd": 0.10400021772227487,
               "truth_converged": true,
+              "truth_failed_gates": [
+                "uncertainty_qualified",
+                "metric_qualifies",
+                "expected_information_full_rank"
+              ],
               "truth_fitted": true,
               "truth_held_out_objective": 102.78344416951919,
+              "truth_identifiability_state": "WeaklyInformedUnderDesign",
+              "truth_metric_outcome": "RegularizedRankDeficient",
               "truth_uncertainty_qualified": false,
               "truth_v": 10.289076923251633,
               "truth_v_sd": 1.222581948142147
@@ -1764,6 +1807,11 @@
             "wilson_high": 1.0,
             "wilson_low": 0.34238022750665303
           },
+          "truth_failed_gate_counts": {
+            "expected_information_full_rank": 1,
+            "metric_qualifies": 2,
+            "uncertainty_qualified": 2
+          },
           "truth_fitted": {
             "count": 2,
             "denominator": 2,
@@ -1771,6 +1819,25 @@
             "rate": 1.0,
             "wilson_high": 1.0,
             "wilson_low": 0.34238022750665303
+          },
+          "truth_locally_identified": {
+            "count": 1,
+            "denominator": 2,
+            "half_width": 0.40546879426576926,
+            "rate": 0.5,
+            "wilson_high": 0.9054687942657693,
+            "wilson_low": 0.09453120573423074
+          },
+          "truth_metric_outcomes": {
+            "RegularizedRankDeficient": 2
+          },
+          "truth_passes_all_gates": {
+            "count": 0,
+            "denominator": 2,
+            "half_width": 0.32880988624667346,
+            "rate": 0.0,
+            "wilson_high": 0.6576197724933469,
+            "wilson_low": 0.0
           },
           "truth_uncertainty_qualified": {
             "count": 0,
@@ -2275,8 +2342,11 @@
               "truth_cl": 4.0877314157699525,
               "truth_cl_sd": 0.4472526020843547,
               "truth_converged": true,
+              "truth_failed_gates": [],
               "truth_fitted": true,
               "truth_held_out_objective": -40.291239393121806,
+              "truth_identifiability_state": "LocallyIdentifiedAtTestedPoints",
+              "truth_metric_outcome": "PositiveDefinite",
               "truth_uncertainty_qualified": true,
               "truth_v": 19.413437034282115,
               "truth_v_sd": 1.6370808854225045
@@ -2353,8 +2423,11 @@
               "truth_cl": 3.4377718031449827,
               "truth_cl_sd": 0.3945299782326689,
               "truth_converged": true,
+              "truth_failed_gates": [],
               "truth_fitted": true,
               "truth_held_out_objective": -19.638593294094758,
+              "truth_identifiability_state": "LocallyIdentifiedAtTestedPoints",
+              "truth_metric_outcome": "PositiveDefinite",
               "truth_uncertainty_qualified": true,
               "truth_v": 18.10110392750361,
               "truth_v_sd": 1.976965392217483
@@ -2368,7 +2441,27 @@
             "wilson_high": 1.0,
             "wilson_low": 0.34238022750665303
           },
+          "truth_failed_gate_counts": {},
           "truth_fitted": {
+            "count": 2,
+            "denominator": 2,
+            "half_width": 0.32880988624667346,
+            "rate": 1.0,
+            "wilson_high": 1.0,
+            "wilson_low": 0.34238022750665303
+          },
+          "truth_locally_identified": {
+            "count": 2,
+            "denominator": 2,
+            "half_width": 0.32880988624667346,
+            "rate": 1.0,
+            "wilson_high": 1.0,
+            "wilson_low": 0.34238022750665303
+          },
+          "truth_metric_outcomes": {
+            "PositiveDefinite": 2
+          },
+          "truth_passes_all_gates": {
             "count": 2,
             "denominator": 2,
             "half_width": 0.32880988624667346,
@@ -2870,8 +2963,11 @@
               "truth_cl": 3.6345685453674914,
               "truth_cl_sd": 0.26527604482690537,
               "truth_converged": true,
+              "truth_failed_gates": [],
               "truth_fitted": true,
               "truth_held_out_objective": 80.77388635066274,
+              "truth_identifiability_state": "LocallyIdentifiedAtTestedPoints",
+              "truth_metric_outcome": "PositiveDefinite",
               "truth_uncertainty_qualified": true,
               "truth_v": 16.220984273717992,
               "truth_v_sd": 2.0535990768956416
@@ -2943,8 +3039,11 @@
               "truth_cl": 4.474992943284515,
               "truth_cl_sd": 0.5428075579282056,
               "truth_converged": true,
+              "truth_failed_gates": [],
               "truth_fitted": true,
               "truth_held_out_objective": -9.827836190578992,
+              "truth_identifiability_state": "LocallyIdentifiedAtTestedPoints",
+              "truth_metric_outcome": "PositiveDefinite",
               "truth_uncertainty_qualified": true,
               "truth_v": 23.291495719446374,
               "truth_v_sd": 2.1766618937880646
@@ -2958,7 +3057,27 @@
             "wilson_high": 1.0,
             "wilson_low": 0.34238022750665303
           },
+          "truth_failed_gate_counts": {},
           "truth_fitted": {
+            "count": 2,
+            "denominator": 2,
+            "half_width": 0.32880988624667346,
+            "rate": 1.0,
+            "wilson_high": 1.0,
+            "wilson_low": 0.34238022750665303
+          },
+          "truth_locally_identified": {
+            "count": 2,
+            "denominator": 2,
+            "half_width": 0.32880988624667346,
+            "rate": 1.0,
+            "wilson_high": 1.0,
+            "wilson_low": 0.34238022750665303
+          },
+          "truth_metric_outcomes": {
+            "PositiveDefinite": 2
+          },
+          "truth_passes_all_gates": {
             "count": 2,
             "denominator": 2,
             "half_width": 0.32880988624667346,
@@ -3464,7 +3583,15 @@
               "truth_cl": 1.966204496746016,
               "truth_cl_sd": 1.1478683040915314,
               "truth_converged": false,
+              "truth_failed_gates": [
+                "converged",
+                "uncertainty_qualified",
+                "metric_qualifies",
+                "expected_information_full_rank"
+              ],
               "truth_fitted": true,
+              "truth_identifiability_state": "LocallyUnidentifiableUnderDesign",
+              "truth_metric_outcome": "RegularizedIndefinite",
               "truth_uncertainty_qualified": false,
               "truth_v": 25.006726199310297,
               "truth_v_sd": 1.60511973669191
@@ -3539,8 +3666,15 @@
               "truth_cl": 4.293898232040361,
               "truth_cl_sd": 0.4355884137582501,
               "truth_converged": true,
+              "truth_failed_gates": [
+                "uncertainty_qualified",
+                "metric_qualifies",
+                "expected_information_full_rank"
+              ],
               "truth_fitted": true,
               "truth_held_out_objective": 75.90374580001449,
+              "truth_identifiability_state": "LocallyUnidentifiableUnderDesign",
+              "truth_metric_outcome": "RegularizedRankDeficient",
               "truth_uncertainty_qualified": false,
               "truth_v": 23.383779913874875,
               "truth_v_sd": 1.674734096671845
@@ -3554,6 +3688,12 @@
             "wilson_high": 0.9054687942657693,
             "wilson_low": 0.09453120573423074
           },
+          "truth_failed_gate_counts": {
+            "converged": 1,
+            "expected_information_full_rank": 2,
+            "metric_qualifies": 2,
+            "uncertainty_qualified": 2
+          },
           "truth_fitted": {
             "count": 2,
             "denominator": 2,
@@ -3561,6 +3701,26 @@
             "rate": 1.0,
             "wilson_high": 1.0,
             "wilson_low": 0.34238022750665303
+          },
+          "truth_locally_identified": {
+            "count": 0,
+            "denominator": 2,
+            "half_width": 0.32880988624667346,
+            "rate": 0.0,
+            "wilson_high": 0.6576197724933469,
+            "wilson_low": 0.0
+          },
+          "truth_metric_outcomes": {
+            "RegularizedIndefinite": 1,
+            "RegularizedRankDeficient": 1
+          },
+          "truth_passes_all_gates": {
+            "count": 0,
+            "denominator": 2,
+            "half_width": 0.32880988624667346,
+            "rate": 0.0,
+            "wilson_high": 0.6576197724933469,
+            "wilson_low": 0.0
           },
           "truth_uncertainty_qualified": {
             "count": 0,

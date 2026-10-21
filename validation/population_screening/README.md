@@ -291,6 +291,17 @@ Full tier: at least one preregistered limit is not met: the negative result stay
 | negative_3cmt_on_1cmt | 48 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | 0.95 | predictive_simulation 18, uncertainty_estimation 1 |
 <!-- counts:end -->
 
+## Was the truth candidate itself admissible?
+
+The policy can only prefer a candidate that passes every gate. This table says, per cell, how
+often the truth candidate did: whether its expected information at its fitted point had full
+numerical rank (`locally_identified_at_tested_points`), whether its uncertainty report was
+qualified (the observed Laplace Hessian factored with no ridge), which gates it failed and how
+its metric came out.
+
+<!-- truth_gates:start -->
+<!-- truth_gates:end -->
+
 ## The truth candidate's own fit and the predictive evidence
 
 Bias, RMSE and nominal 95% coverage (estimate +/- 1.96 reported SD) of CL and V from the truth
