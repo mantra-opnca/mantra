@@ -10,15 +10,16 @@ two baselines. The protocol and every limit were committed before the first resu
 amendment before its own first full run; the maturity of every screening report stays
 `research_fixture`.
 
-`just population-screening` runs the smoke tier (five scenarios, 12 subjects x 4 samples, two
+`just population-screening` runs the smoke tier (nine scenarios, 12 subjects x 4 samples, two
 replicates) on every commit and writes `README.smoke.md`; `just population-screening-full` runs
-the full tier on demand (six scenarios, five information levels, twenty replicates) and rewrites
+the full tier on demand (ten scenarios, five information levels, twenty replicates) and rewrites
 this page. The study is `crates/mantra-screening/examples/population_screening_study.rs`; the
 tables are rendered from `reports/study.json` by `validation/scripts/render_population_screening.py`
 and the page is held to the report by `verify_population_screening.py`.
 
 Every proportion below is over the planned replicates (a replicate whose screening failed is in
-the denominator), with its count and the half-width of its Wilson 95% interval.
+the denominator), with its count and the half-width of its Wilson 95% interval; every mean
+carries its Monte Carlo standard error.
 
 `reports/study_b2161dbd.json` is the second full run, kept under its revision as the record of
 the v1 stability treatment before two of its arm rules were corrected (an arm the leading unit
@@ -26,98 +27,98 @@ is absent from is reported, not counted; a multistart arm replaces a fit only by
 converged). `reports/study_947c9691.json` is the third, the run after that correction and the
 last with version 1 alone. `reports/study_cf975acf.json` is the fourth, the first with
 `population_screening_policy/2` beside version 1, at the request's original budget of 40
-iterations. `reports/study.json` is the fifth, under the protocol's second amendment (the
-budget raised to 200 after the fit-budget ladder below, with the spectral kernel's elimination
-eigenvalue and the keying of the stability draws corrected first); the policies, their
-thresholds and the protocol's limits never changed.
+iterations. `reports/study_3ebe250f.json` is the fifth, under the second amendment (the budget
+raised to 200 after the fit-budget ladder below), on which version 2 met every one of its 30
+limits. `reports/study.json` is the sixth, under the third to sixth amendments (`PROTOCOL.md`,
+"Amendments"): a stability arm in which a refit did not converge is reported and never counted;
+the reporting below was added; four scenarios were added with their limits behind recorded design
+checks; and the external comparison at the end of the page was added. The policies, their
+thresholds and every earlier limit never changed.
 
 ## Findings of the full campaign
 
-`population_screening_policy/2` meets every one of its 30 preregistered limits on the fifth
-full run, with zero false certainty on every scenario at every information level and a false
-certainty no higher than `objective_only/1`'s everywhere, which is the protocol's graduation
-criterion (`PROTOCOL.md`): version 2 leaves experimental status as that protocol defines it.
-Version 1 meets 21 of the same limits, `objective_only/1` 26 and `condition_eigenvalue_only/1`
-24, 101 of the 120, so the report's `all_limits_met` stays false. The maturity of every
-screening report stays `research_fixture`: the campaign measures a research policy's operating
-characteristics on simulated truths, and the `calibrated_population_screening` gates of issue
-#50 are not these.
+On the sixth full run `population_screening_policy/2` meets 44 of its 47 preregistered limits:
+every one of the 30 limits of the six scenarios the fifth run had, and 14 of the 17 limits of the
+four scenarios the fifth amendment added. Version 1 meets 30 of 47, `objective_only/1` 41 and
+`condition_eigenvalue_only/1` 35, 150 of the 188, so the report's `all_limits_met` stays false.
+The three limits version 2 misses are on the new scenarios, and on one of them its false certainty
+exceeds `objective_only/1`'s (0.15 against 0.05), so under the protocol as amended version 2 does
+**not** meet the graduation criterion it met on the fifth run: it stays experimental, with the
+misses recorded below as they fell. The maturity of every screening report stays
+`research_fixture`: the campaign measures a research policy's operating characteristics on
+simulated truths, and the `calibrated_population_screening` gates of issue #50 are not these.
 
-No limit, threshold, tier or seed changed between the fourth run and this one. What changed is
-the protocol's second amendment and two corrections it records (`PROTOCOL.md`, "Amendments"):
+**The fold arm.** The third amendment's rule (a subject-fold or thinning arm in which any fitted
+candidate's refit did not converge is reported, never counted) reads the same screenings as the
+fifth run: the truth candidate's main fit is byte-identical in every replicate of the six earlier
+scenarios. It releases what the fifth run had left to the arm: version 2 recovers the
+one-compartment truth in 6, 19, 10, 20 and 20 of 20 (5, 17, 8, 19, 20 before), the two-compartment
+truth in 0, 10, 0, 10 and 13 (7 at 12 x 6 before), the proportional residual in 4, 11, 8, 9 and 12
+(11 at 48 x 6 before), the no-IIV-on-Ka truth in 5, 17, 14, 15 and 18 (3, 17, 11, 15, 18 before),
+and the negative challenge's one-compartment truth in 3, 12, 5, 8 and 17 (0, 4, 0, 3, 10 before).
+342 of the campaign's 2000 subject-fold arms are reported and not counted for an unconverged
+refit; the arms that still move a preferred decision of version 2 are 32 subject-fold arms and 3
+multistart arms, of no other kind (the arms table below).
 
-- **The fit budget.** The fourth run's three misses had one cause: on simpler-truth data the
-  nested superset's optimum is the subset's boundary (a peripheral volume walking to infinity, a
-  random-effect variance collapsing), its fit was cut short by the 40-iteration budget, and a
-  fit the budget cuts short blocks the decision under both versions by design. The fit-budget
-  ladder below (`reports/budget_ladder.json`) measured the superset's fit at 40, 100, 200 and
-  400 iterations on the highest information level, and the budget is 200: the smallest rung at
-  which no extension the ladder could converge is cut short.
-- **The kernel's elimination eigenvalue.** The ladder's first rung exposed a defect of the
-  spectral kernel, not of the budget: the two-compartment superset of a one-compartment truth
-  walked `Q` to `1e13`, where the quadratic formula's smaller root had lost every digit of the
-  elimination eigenvalue, every conditional-mode search failed, and the fit descended noise to a
-  trust-region collapse that no budget ends. The eigenvalue of smallest magnitude is now Vieta's
-  product with the determinant formed from the parameters (`crates/mantra-engine/src/mammillary.rs`;
-  `validation/mammillary/README.md`): the objective of that fit is constant from `Q = 1e6` to
-  `1e16` with every subject converged. Every two-compartment fit moves in its last bits, so the
-  truth candidate's fit differs from the fourth run's in 198 of the 200 replicates whose truth is
-  two-compartment, and in 6 of the 400 whose truth is one-compartment (the budget).
-- **The keying of the stability draws.** The fold, thinning and multistart draws are keyed by the
-  events' fingerprint, never the request hash, so an amendment no longer redraws them (between
-  the third and fourth runs the redrawn folds had moved version 1 in 14 replicates;
-  `reports/study_947c9691.json` and `reports/study_cf975acf.json` are that record). The arms are
-  redrawn once more against the fourth run by the change, and never again by a request-only
-  change.
+**The four scenarios the fifth amendment added**, each decided against the limits and the class
+declaration committed before it ran:
 
-Per scenario, under version 2 (the request's main policy; version 1 is re-decided with its own
-stability arms on the same reports):
+- **Transit absorption is recovered at six samples and nothing is decided at three.** Version 2
+  prefers the transit truth in 0, 18, 0, 20 and 20 of 20 (floor 0.50 at 48 x 6 met at 1.00; false
+  indeterminacy 0 against 0.70) with zero false certainty. At three samples per subject no
+  candidate passes the gates in any replicate: the truth's own fit converges in 4 and 1 of 20,
+  and its expected information is not of full rank. `objective_only/1` prefers the truth in 4,
+  20, 1, 20 and 20; `condition_eigenvalue_only/1` prefers the first-order depot, falsely, in 10
+  and 13 of the three-sample replicates.
+- **A Ka variance at the boundary is never called.** The class is declared at every level.
+  Version 2 is class-or-indeterminate in every replicate (the class as a whole in 0, 7, 0, 12 and
+  11; otherwise the uncertainty gate holds the full-IIV member), with zero false certainty;
+  version 1 prefers one member alone in 12, 13, 14, 8 and 9 of 20, `objective_only/1` in 4, 0, 2,
+  0 and 0 (its ceiling of 0.10 missed at 12 x 3), `condition_eigenvalue_only/1` once. The Ka
+  variance of 0.01 is estimated with a bias of -0.0003 and an RMSE of 0.0105 at 48 x 6, collapsed
+  in 6 of 20.
+- **The V variance against proportional error: the class holds where declared, and the recovery
+  floor is missed where it is not.** At 12 x 3, 12 x 6 and 24 x 3, where the class is declared,
+  version 2 prefers the class in 11, 14 and 14 of 20 and is otherwise indeterminate, with zero
+  false certainty. At 24 x 6 and 48 x 6 the scenario is scored by its truth tuple, and the two
+  candidates sit within the margin of each other in 8 and 10 of 20 (plausible alternatives):
+  version 2 recovers the truth in 2 and 5, prefers the no-IIV-on-V candidate alone in 3 and 1
+  (the false-certainty ceiling of 0.10 missed at 0.15, where the fitted V variance is 0.004 to
+  0.006 against 0.0225), and is indeterminate in 7 and 4, mostly by a stability arm. The
+  recovery floor of 0.50 at 48 x 6 is missed at 0.25; `objective_only/1` recovers 15 and 18 of
+  20 there. The design check's rule (a joint standard error of the V standard deviation's
+  logarithm at the truth of at least 0.3) placed the class at the three sparser levels; the
+  campaign finds the decomposition barely separated at the two richer ones as well, which is
+  recorded here and changes no limit.
+- **The deep peripheral is indeterminate at every level, and no policy's retained set holds the
+  72 h truth.** Version 2 is class-or-indeterminate in every replicate at every level with zero
+  false certainty (its two limits met): the two-compartment truth candidate fails the rank gate in
+  every replicate at every level, as the design check declared, so the class cannot be preferred
+  as a whole and the decision is indeterminate with the retained set the one-compartment
+  candidate, sometimes both. The intended-use limit (the truth's typical concentration at 72 h,
+  0.0061 mg/L, within the retained envelope in at least 80% at 48 x 6) is missed by every policy:
+  version 2 in 0 of 20, `objective_only/1`, which prefers the two-compartment candidate in 19,
+  in 6 of 20, version 1 and the rank baseline, which prefer the one-compartment candidate alone
+  in all 20, in 0. The sampled day does not carry the extrapolation: the two-compartment fit
+  walks `Q` and `VP` along its uninformed direction (RMSE `1e97` and `1e24` at 48 x 6), and its
+  own 72 h prediction is below 1e-4 mg/L in 10 of 20 replicates and between 0.0027 and 0.012 in the rest
+  (bias -0.0028, RMSE 0.0048). The limit is kept as missed: a screening that retains the right
+  structure cannot make a design inform what it does not, and the envelope reports that honestly
+  where a nominal winner would not.
 
-- **The one-compartment truth is recovered.** 5, 17, 8, 19 and 20 of 20 at 12 x 3, 12 x 6,
-  24 x 3, 24 x 6 and 48 x 6 (floor 0.60 at 48 x 6; false indeterminacy 0 against 0.50). At 48 x 6
-  every replicate is preferred with no reason left; at three samples the truth itself is
-  admissible in 8 and 15 of 20, and the superset within the margin fails the rank, metric or
-  uncertainty gate and supports it. Version 1 prefers nothing here in any replicate: the
-  rank-deficient superset blocks it.
-- **The two-compartment truth is recovered where it is admissible.** 0, 7, 0, 10 and 13 of 20
-  (floor 0.60 at 48 x 6 met at 0.65), identically under both versions in every replicate (the
-  truth is the superset there, and no rule of version 2 bites). The truth is admissible in 10, 10
-  and 13 of the six-sample replicates and never at three samples, where its expected
-  information is not of full numerical rank.
-- **The residual truth is recovered, with the additive candidate a plausible alternative.** 4,
-  11, 8, 9 and 11 of 20 (floor 0.50 at 48 x 6 met at 0.55; false indeterminacy 0.15 against
-  0.60); the combined candidate is an unsupported or uninformed extension, and the additive
-  candidate, not nested in the proportional one, sits within the margin in 12, 7, 6, 9 and 6.
-- **The collapsed Ka variance supports the simpler model.** 3, 17, 11, 15 and 18 of 20 (floor
-  0.50 met at 0.90; false indeterminacy 0.10 against 0.70). What is left indeterminate is mostly
-  a stability arm.
-- **The ambiguous scenario is decided as declared.** Never a single candidate, class or
-  indeterminate in every replicate (the class as a whole once, at 12 x 6, where both members
-  passed). Version 1 prefers the class on one passing member in 7, 19, 13, 20 and 20, all but one
-  of them false certainty.
-- **The negative challenge holds.** No version prefers the three-compartment candidate;
-  `objective_only/1` does once, at 24 x 3, within its ceiling of 0.05. Version 2 prefers the
-  one-compartment truth in 0, 4, 0, 3 and 10 of 20 and is otherwise indeterminate, mostly by a
-  stability arm: the three-compartment candidate's training refit on half the subjects does not
-  converge within the budget in 20 to 30 of each cell's 40 subject-fold arms.
-- The baselines decide as before: `objective_only/1` recovers the two-compartment truth and never
-  the simpler of two nested candidates; `condition_eigenvalue_only/1` recovers every
-  one-compartment truth in every replicate and is falsely certain on the ambiguous scenario and on
-  the two-compartment truth.
+**The six earlier scenarios decide as on the fifth run**, apart from the fold arm's release:
+the one-compartment truth preferred in every replicate at 48 x 6 with no reason left; the
+two-compartment truth preferred only where admissible (10, 10 and 13 of the six-sample replicates,
+never at three), identically under both versions; the additive candidate a plausible alternative
+to the proportional truth in 12, 7, 6, 9 and 6; the ambiguous scenario never a single candidate
+under version 2 (version 1 prefers the class on one member in 8, 18, 14, 20 and 20, false
+certainty); the three-compartment candidate never preferred by either version
+(`objective_only/1` once, at 24 x 3, within its ceiling). No replicate failed.
 
-What remains after this run is the fold arm, recorded per cell in the arms table below. Of the
-arms that moved a preferred decision of version 2 to `stability_transition` across the 30 cells,
-77 are subject-fold arms and 3 multistart arms, of no other kind; 52 of the 77 are arms in which
-some candidate's training refit on half the subjects did not converge within the budget (every
-one of the one-compartment scenario's 7, 35 of the negative challenge's 45), so the arm read the
-extending candidate as unconverged where the main decision read it as uninformed. Whether such an
-arm is one the preference can be tested on, as the multistart arm already is not counted by a
-start that did not converge, is the next decision, not taken here; the limits are met with the
-arm counted.
-
-The counts table below reports the stability arms and the arms that moved the decision under
-the request's main policy, version 2; the truth candidate's gates are the same ten under either
-version.
+The reporting the fourth amendment added (every truth parameter's recovery and collapse, the
+proposal-level confusion, the held-out and NPDE agreement, the intended-use spread over the
+retained set) is in the tables after the limits; the design checks behind the declared classes
+and the external comparison with FeRx and nlmixr2 have their own sections.
 
 ## Outcomes and recovery
 
@@ -130,86 +131,86 @@ the smallest quadratic separation of predicted laws between the leader and anoth
 | Scenario | Subjects x samples | Policy | Preferred | Plausible alternatives | Indeterminate | Recovery | False certainty | Mean leader margin | Mean leader separation |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|
 | iv_truth_1cmt | 12 x 3 | geometric v1 | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
-| iv_truth_1cmt | 12 x 3 | geometric v2 (main) | 25% (5/20, ±18) | 0% (0/20, ±8) | 75% (15/20, ±18) | 25% (5/20, ±18) | 0% (0/20, ±8) | — | — |
-| iv_truth_1cmt | 12 x 3 | objective only | 5% (1/20, ±11) | 80% (16/20, ±17) | 15% (3/20, ±15) | 0% (0/20, ±8) | 5% (1/20, ±11) | 0.974 | — |
+| iv_truth_1cmt | 12 x 3 | geometric v2 (main) | 30% (6/20, ±19) | 0% (0/20, ±8) | 70% (14/20, ±19) | 30% (6/20, ±19) | 0% (0/20, ±8) | — | — |
+| iv_truth_1cmt | 12 x 3 | objective only | 5% (1/20, ±11) | 80% (16/20, ±17) | 15% (3/20, ±15) | 0% (0/20, ±8) | 5% (1/20, ±11) | 0.974 ± 0.33 | — |
 | iv_truth_1cmt | 12 x 3 | rank only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | — | — |
 | iv_truth_1cmt | 12 x 6 | geometric v1 | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
-| iv_truth_1cmt | 12 x 6 | geometric v2 (main) | 85% (17/20, ±15) | 0% (0/20, ±8) | 15% (3/20, ±15) | 85% (17/20, ±15) | 0% (0/20, ±8) | — | — |
-| iv_truth_1cmt | 12 x 6 | objective only | 0% (0/20, ±8) | 95% (19/20, ±11) | 5% (1/20, ±11) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0.333 | — |
+| iv_truth_1cmt | 12 x 6 | geometric v2 (main) | 95% (19/20, ±11) | 0% (0/20, ±8) | 5% (1/20, ±11) | 95% (19/20, ±11) | 0% (0/20, ±8) | — | — |
+| iv_truth_1cmt | 12 x 6 | objective only | 0% (0/20, ±8) | 95% (19/20, ±11) | 5% (1/20, ±11) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0.333 ± 0.12 | — |
 | iv_truth_1cmt | 12 x 6 | rank only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | — | — |
 | iv_truth_1cmt | 24 x 3 | geometric v1 | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
-| iv_truth_1cmt | 24 x 3 | geometric v2 (main) | 40% (8/20, ±20) | 0% (0/20, ±8) | 60% (12/20, ±20) | 40% (8/20, ±20) | 0% (0/20, ±8) | — | — |
-| iv_truth_1cmt | 24 x 3 | objective only | 5% (1/20, ±11) | 65% (13/20, ±19) | 30% (6/20, ±19) | 0% (0/20, ±8) | 5% (1/20, ±11) | 0.632 | — |
+| iv_truth_1cmt | 24 x 3 | geometric v2 (main) | 50% (10/20, ±20) | 0% (0/20, ±8) | 50% (10/20, ±20) | 50% (10/20, ±20) | 0% (0/20, ±8) | — | — |
+| iv_truth_1cmt | 24 x 3 | objective only | 5% (1/20, ±11) | 65% (13/20, ±19) | 30% (6/20, ±19) | 0% (0/20, ±8) | 5% (1/20, ±11) | 0.632 ± 0.31 | — |
 | iv_truth_1cmt | 24 x 3 | rank only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | — | — |
 | iv_truth_1cmt | 24 x 6 | geometric v1 | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
-| iv_truth_1cmt | 24 x 6 | geometric v2 (main) | 95% (19/20, ±11) | 0% (0/20, ±8) | 5% (1/20, ±11) | 95% (19/20, ±11) | 0% (0/20, ±8) | — | — |
-| iv_truth_1cmt | 24 x 6 | objective only | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0.288 | — |
+| iv_truth_1cmt | 24 x 6 | geometric v2 (main) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | — | — |
+| iv_truth_1cmt | 24 x 6 | objective only | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0.288 ± 0.12 | — |
 | iv_truth_1cmt | 24 x 6 | rank only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | — | — |
 | iv_truth_1cmt | 48 x 6 | geometric v1 | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
 | iv_truth_1cmt | 48 x 6 | geometric v2 (main) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | — | — |
-| iv_truth_1cmt | 48 x 6 | objective only | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0.396 | — |
+| iv_truth_1cmt | 48 x 6 | objective only | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0.396 ± 0.16 | — |
 | iv_truth_1cmt | 48 x 6 | rank only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | — | — |
 | iv_truth_2cmt | 12 x 3 | geometric v1 | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
 | iv_truth_2cmt | 12 x 3 | geometric v2 (main) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
-| iv_truth_2cmt | 12 x 3 | objective only | 80% (16/20, ±17) | 0% (0/20, ±8) | 20% (4/20, ±17) | 80% (16/20, ±17) | 0% (0/20, ±8) | 10 | — |
+| iv_truth_2cmt | 12 x 3 | objective only | 80% (16/20, ±17) | 0% (0/20, ±8) | 20% (4/20, ±17) | 80% (16/20, ±17) | 0% (0/20, ±8) | 10 ± 0.72 | — |
 | iv_truth_2cmt | 12 x 3 | rank only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | — | — |
-| iv_truth_2cmt | 12 x 6 | geometric v1 | 35% (7/20, ±19) | 0% (0/20, ±8) | 65% (13/20, ±19) | 35% (7/20, ±19) | 0% (0/20, ±8) | 34.2 | 29.7 |
-| iv_truth_2cmt | 12 x 6 | geometric v2 (main) | 35% (7/20, ±19) | 0% (0/20, ±8) | 65% (13/20, ±19) | 35% (7/20, ±19) | 0% (0/20, ±8) | 34.2 | 29.7 |
-| iv_truth_2cmt | 12 x 6 | objective only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 29.4 | — |
+| iv_truth_2cmt | 12 x 6 | geometric v1 | 50% (10/20, ±20) | 0% (0/20, ±8) | 50% (10/20, ±20) | 50% (10/20, ±20) | 0% (0/20, ±8) | 34.2 ± 0.63 | 29.7 ± 1 |
+| iv_truth_2cmt | 12 x 6 | geometric v2 (main) | 50% (10/20, ±20) | 0% (0/20, ±8) | 50% (10/20, ±20) | 50% (10/20, ±20) | 0% (0/20, ±8) | 34.2 ± 0.63 | 29.7 ± 1 |
+| iv_truth_2cmt | 12 x 6 | objective only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 29.4 ± 1.5 | — |
 | iv_truth_2cmt | 12 x 6 | rank only | 25% (5/20, ±18) | 75% (15/20, ±18) | 0% (0/20, ±8) | 0% (0/20, ±8) | 25% (5/20, ±18) | — | — |
 | iv_truth_2cmt | 24 x 3 | geometric v1 | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
 | iv_truth_2cmt | 24 x 3 | geometric v2 (main) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
-| iv_truth_2cmt | 24 x 3 | objective only | 95% (19/20, ±11) | 0% (0/20, ±8) | 5% (1/20, ±11) | 95% (19/20, ±11) | 0% (0/20, ±8) | 19.2 | — |
+| iv_truth_2cmt | 24 x 3 | objective only | 95% (19/20, ±11) | 0% (0/20, ±8) | 5% (1/20, ±11) | 95% (19/20, ±11) | 0% (0/20, ±8) | 19.2 ± 0.94 | — |
 | iv_truth_2cmt | 24 x 3 | rank only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | — | — |
-| iv_truth_2cmt | 24 x 6 | geometric v1 | 50% (10/20, ±20) | 0% (0/20, ±8) | 50% (10/20, ±20) | 50% (10/20, ±20) | 0% (0/20, ±8) | 60.4 | 58.5 |
-| iv_truth_2cmt | 24 x 6 | geometric v2 (main) | 50% (10/20, ±20) | 0% (0/20, ±8) | 50% (10/20, ±20) | 50% (10/20, ±20) | 0% (0/20, ±8) | 60.4 | 58.5 |
-| iv_truth_2cmt | 24 x 6 | objective only | 90% (18/20, ±14) | 0% (0/20, ±8) | 10% (2/20, ±14) | 90% (18/20, ±14) | 0% (0/20, ±8) | 59.3 | — |
+| iv_truth_2cmt | 24 x 6 | geometric v1 | 50% (10/20, ±20) | 0% (0/20, ±8) | 50% (10/20, ±20) | 50% (10/20, ±20) | 0% (0/20, ±8) | 60.4 ± 4.7 | 58.5 ± 2.5 |
+| iv_truth_2cmt | 24 x 6 | geometric v2 (main) | 50% (10/20, ±20) | 0% (0/20, ±8) | 50% (10/20, ±20) | 50% (10/20, ±20) | 0% (0/20, ±8) | 60.4 ± 4.7 | 58.5 ± 2.5 |
+| iv_truth_2cmt | 24 x 6 | objective only | 90% (18/20, ±14) | 0% (0/20, ±8) | 10% (2/20, ±14) | 90% (18/20, ±14) | 0% (0/20, ±8) | 59.3 ± 2.6 | — |
 | iv_truth_2cmt | 24 x 6 | rank only | 20% (4/20, ±17) | 80% (16/20, ±17) | 0% (0/20, ±8) | 0% (0/20, ±8) | 20% (4/20, ±17) | — | — |
-| iv_truth_2cmt | 48 x 6 | geometric v1 | 65% (13/20, ±19) | 0% (0/20, ±8) | 35% (7/20, ±19) | 65% (13/20, ±19) | 0% (0/20, ±8) | 116 | 115 |
-| iv_truth_2cmt | 48 x 6 | geometric v2 (main) | 65% (13/20, ±19) | 0% (0/20, ±8) | 35% (7/20, ±19) | 65% (13/20, ±19) | 0% (0/20, ±8) | 116 | 115 |
-| iv_truth_2cmt | 48 x 6 | objective only | 95% (19/20, ±11) | 0% (0/20, ±8) | 5% (1/20, ±11) | 95% (19/20, ±11) | 0% (0/20, ±8) | 117 | — |
+| iv_truth_2cmt | 48 x 6 | geometric v1 | 65% (13/20, ±19) | 0% (0/20, ±8) | 35% (7/20, ±19) | 65% (13/20, ±19) | 0% (0/20, ±8) | 116 ± 5.6 | 115 ± 2.8 |
+| iv_truth_2cmt | 48 x 6 | geometric v2 (main) | 65% (13/20, ±19) | 0% (0/20, ±8) | 35% (7/20, ±19) | 65% (13/20, ±19) | 0% (0/20, ±8) | 116 ± 5.6 | 115 ± 2.8 |
+| iv_truth_2cmt | 48 x 6 | objective only | 95% (19/20, ±11) | 0% (0/20, ±8) | 5% (1/20, ±11) | 95% (19/20, ±11) | 0% (0/20, ±8) | 117 ± 3.2 | — |
 | iv_truth_2cmt | 48 x 6 | rank only | 5% (1/20, ±11) | 95% (19/20, ±11) | 0% (0/20, ±8) | 0% (0/20, ±8) | 5% (1/20, ±11) | — | — |
-| residual_truth_proportional | 12 x 3 | geometric v1 | 0% (0/20, ±8) | 45% (9/20, ±20) | 55% (11/20, ±20) | 0% (0/20, ±8) | 0% (0/20, ±8) | 9.54 | 6.53 |
-| residual_truth_proportional | 12 x 3 | geometric v2 (main) | 20% (4/20, ±17) | 60% (12/20, ±20) | 20% (4/20, ±17) | 20% (4/20, ±17) | 0% (0/20, ±8) | 16.7 | 9.26 |
-| residual_truth_proportional | 12 x 3 | objective only | 10% (2/20, ±14) | 85% (17/20, ±15) | 5% (1/20, ±11) | 5% (1/20, ±11) | 5% (1/20, ±11) | 0.941 | — |
+| residual_truth_proportional | 12 x 3 | geometric v1 | 0% (0/20, ±8) | 45% (9/20, ±20) | 55% (11/20, ±20) | 0% (0/20, ±8) | 0% (0/20, ±8) | 9.54 ± 2.3 | 6.53 ± 4.6 |
+| residual_truth_proportional | 12 x 3 | geometric v2 (main) | 20% (4/20, ±17) | 60% (12/20, ±20) | 20% (4/20, ±17) | 20% (4/20, ±17) | 0% (0/20, ±8) | 16.7 ± 2 | 9.26 ± 4.7 |
+| residual_truth_proportional | 12 x 3 | objective only | 10% (2/20, ±14) | 85% (17/20, ±15) | 5% (1/20, ±11) | 5% (1/20, ±11) | 5% (1/20, ±11) | 0.941 ± 0.46 | — |
 | residual_truth_proportional | 12 x 3 | rank only | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
-| residual_truth_proportional | 12 x 6 | geometric v1 | 0% (0/20, ±8) | 40% (8/20, ±20) | 60% (12/20, ±20) | 0% (0/20, ±8) | 0% (0/20, ±8) | 41.6 | 5 |
-| residual_truth_proportional | 12 x 6 | geometric v2 (main) | 55% (11/20, ±20) | 35% (7/20, ±19) | 10% (2/20, ±14) | 55% (11/20, ±20) | 0% (0/20, ±8) | 66.4 | 7.49 |
-| residual_truth_proportional | 12 x 6 | objective only | 0% (0/20, ±8) | 90% (18/20, ±14) | 10% (2/20, ±14) | 0% (0/20, ±8) | 0% (0/20, ±8) | 7.81 | — |
+| residual_truth_proportional | 12 x 6 | geometric v1 | 0% (0/20, ±8) | 40% (8/20, ±20) | 60% (12/20, ±20) | 0% (0/20, ±8) | 0% (0/20, ±8) | 41.6 ± 8.8 | 5 ± 2.6 |
+| residual_truth_proportional | 12 x 6 | geometric v2 (main) | 55% (11/20, ±20) | 35% (7/20, ±19) | 10% (2/20, ±14) | 55% (11/20, ±20) | 0% (0/20, ±8) | 66.4 ± 5 | 7.49 ± 2.5 |
+| residual_truth_proportional | 12 x 6 | objective only | 0% (0/20, ±8) | 90% (18/20, ±14) | 10% (2/20, ±14) | 0% (0/20, ±8) | 0% (0/20, ±8) | 7.81 ± 5.3 | — |
 | residual_truth_proportional | 12 x 6 | rank only | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
-| residual_truth_proportional | 24 x 3 | geometric v1 | 0% (0/20, ±8) | 40% (8/20, ±20) | 60% (12/20, ±20) | 0% (0/20, ±8) | 0% (0/20, ±8) | 22.2 | 5.36 |
-| residual_truth_proportional | 24 x 3 | geometric v2 (main) | 40% (8/20, ±20) | 30% (6/20, ±19) | 30% (6/20, ±19) | 40% (8/20, ±20) | 0% (0/20, ±8) | 33.4 | 9.08 |
-| residual_truth_proportional | 24 x 3 | objective only | 10% (2/20, ±14) | 60% (12/20, ±20) | 30% (6/20, ±19) | 5% (1/20, ±11) | 5% (1/20, ±11) | 11.5 | — |
+| residual_truth_proportional | 24 x 3 | geometric v1 | 0% (0/20, ±8) | 40% (8/20, ±20) | 60% (12/20, ±20) | 0% (0/20, ±8) | 0% (0/20, ±8) | 22.2 ± 4.4 | 5.36 ± 1.8 |
+| residual_truth_proportional | 24 x 3 | geometric v2 (main) | 40% (8/20, ±20) | 30% (6/20, ±19) | 30% (6/20, ±19) | 40% (8/20, ±20) | 0% (0/20, ±8) | 33.4 ± 2.8 | 9.08 ± 3.2 |
+| residual_truth_proportional | 24 x 3 | objective only | 10% (2/20, ±14) | 60% (12/20, ±20) | 30% (6/20, ±19) | 5% (1/20, ±11) | 5% (1/20, ±11) | 11.5 ± 4 | — |
 | residual_truth_proportional | 24 x 3 | rank only | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
-| residual_truth_proportional | 24 x 6 | geometric v1 | 0% (0/20, ±8) | 35% (7/20, ±19) | 65% (13/20, ±19) | 0% (0/20, ±8) | 0% (0/20, ±8) | 88.4 | 6.96 |
-| residual_truth_proportional | 24 x 6 | geometric v2 (main) | 45% (9/20, ±20) | 45% (9/20, ±20) | 10% (2/20, ±14) | 45% (9/20, ±20) | 0% (0/20, ±8) | 132 | 9.28 |
-| residual_truth_proportional | 24 x 6 | objective only | 0% (0/20, ±8) | 90% (18/20, ±14) | 10% (2/20, ±14) | 0% (0/20, ±8) | 0% (0/20, ±8) | 15.3 | — |
+| residual_truth_proportional | 24 x 6 | geometric v1 | 0% (0/20, ±8) | 35% (7/20, ±19) | 65% (13/20, ±19) | 0% (0/20, ±8) | 0% (0/20, ±8) | 88.4 ± 16 | 6.96 ± 2.8 |
+| residual_truth_proportional | 24 x 6 | geometric v2 (main) | 45% (9/20, ±20) | 45% (9/20, ±20) | 10% (2/20, ±14) | 45% (9/20, ±20) | 0% (0/20, ±8) | 132 ± 6.1 | 9.28 ± 2.7 |
+| residual_truth_proportional | 24 x 6 | objective only | 0% (0/20, ±8) | 90% (18/20, ±14) | 10% (2/20, ±14) | 0% (0/20, ±8) | 0% (0/20, ±8) | 15.3 ± 10 | — |
 | residual_truth_proportional | 24 x 6 | rank only | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
-| residual_truth_proportional | 48 x 6 | geometric v1 | 0% (0/20, ±8) | 20% (4/20, ±17) | 80% (16/20, ±17) | 0% (0/20, ±8) | 0% (0/20, ±8) | 213 | 9.35 |
-| residual_truth_proportional | 48 x 6 | geometric v2 (main) | 55% (11/20, ±20) | 30% (6/20, ±19) | 15% (3/20, ±15) | 55% (11/20, ±20) | 0% (0/20, ±8) | 267 | 11 |
-| residual_truth_proportional | 48 x 6 | objective only | 0% (0/20, ±8) | 90% (18/20, ±14) | 10% (2/20, ±14) | 0% (0/20, ±8) | 0% (0/20, ±8) | 25.1 | — |
+| residual_truth_proportional | 48 x 6 | geometric v1 | 0% (0/20, ±8) | 20% (4/20, ±17) | 80% (16/20, ±17) | 0% (0/20, ±8) | 0% (0/20, ±8) | 213 ± 25 | 9.35 ± 3.6 |
+| residual_truth_proportional | 48 x 6 | geometric v2 (main) | 60% (12/20, ±20) | 30% (6/20, ±19) | 10% (2/20, ±14) | 60% (12/20, ±20) | 0% (0/20, ±8) | 267 ± 7 | 11 ± 3.6 |
+| residual_truth_proportional | 48 x 6 | objective only | 0% (0/20, ±8) | 90% (18/20, ±14) | 10% (2/20, ±14) | 0% (0/20, ±8) | 0% (0/20, ±8) | 25.1 ± 17 | — |
 | residual_truth_proportional | 48 x 6 | rank only | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
 | iiv_truth_no_ka | 12 x 3 | geometric v1 | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0.358 | 0.798 |
-| iiv_truth_no_ka | 12 x 3 | geometric v2 (main) | 15% (3/20, ±15) | 0% (0/20, ±8) | 85% (17/20, ±15) | 15% (3/20, ±15) | 0% (0/20, ±8) | — | — |
-| iiv_truth_no_ka | 12 x 3 | objective only | 0% (0/20, ±8) | 90% (18/20, ±14) | 10% (2/20, ±14) | 0% (0/20, ±8) | 0% (0/20, ±8) | 1.54 | — |
+| iiv_truth_no_ka | 12 x 3 | geometric v2 (main) | 25% (5/20, ±18) | 0% (0/20, ±8) | 75% (15/20, ±18) | 25% (5/20, ±18) | 0% (0/20, ±8) | — | — |
+| iiv_truth_no_ka | 12 x 3 | objective only | 0% (0/20, ±8) | 90% (18/20, ±14) | 10% (2/20, ±14) | 0% (0/20, ±8) | 0% (0/20, ±8) | 1.54 ± 0.25 | — |
 | iiv_truth_no_ka | 12 x 3 | rank only | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
-| iiv_truth_no_ka | 12 x 6 | geometric v1 | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 1.51 | 0.212 |
+| iiv_truth_no_ka | 12 x 6 | geometric v1 | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 1.51 ± 0.47 | 0.212 ± 0.071 |
 | iiv_truth_no_ka | 12 x 6 | geometric v2 (main) | 85% (17/20, ±15) | 0% (0/20, ±8) | 15% (3/20, ±15) | 85% (17/20, ±15) | 0% (0/20, ±8) | — | — |
-| iiv_truth_no_ka | 12 x 6 | objective only | 5% (1/20, ±11) | 95% (19/20, ±11) | 0% (0/20, ±8) | 0% (0/20, ±8) | 5% (1/20, ±11) | 1.22 | — |
+| iiv_truth_no_ka | 12 x 6 | objective only | 5% (1/20, ±11) | 95% (19/20, ±11) | 0% (0/20, ±8) | 0% (0/20, ±8) | 5% (1/20, ±11) | 1.22 ± 0.31 | — |
 | iiv_truth_no_ka | 12 x 6 | rank only | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
 | iiv_truth_no_ka | 24 x 3 | geometric v1 | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0.37 | 0.194 |
-| iiv_truth_no_ka | 24 x 3 | geometric v2 (main) | 55% (11/20, ±20) | 0% (0/20, ±8) | 45% (9/20, ±20) | 55% (11/20, ±20) | 0% (0/20, ±8) | — | — |
-| iiv_truth_no_ka | 24 x 3 | objective only | 5% (1/20, ±11) | 95% (19/20, ±11) | 0% (0/20, ±8) | 5% (1/20, ±11) | 0% (0/20, ±8) | 1.42 | — |
+| iiv_truth_no_ka | 24 x 3 | geometric v2 (main) | 70% (14/20, ±19) | 0% (0/20, ±8) | 30% (6/20, ±19) | 70% (14/20, ±19) | 0% (0/20, ±8) | — | — |
+| iiv_truth_no_ka | 24 x 3 | objective only | 5% (1/20, ±11) | 95% (19/20, ±11) | 0% (0/20, ±8) | 5% (1/20, ±11) | 0% (0/20, ±8) | 1.42 ± 0.21 | — |
 | iiv_truth_no_ka | 24 x 3 | rank only | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
-| iiv_truth_no_ka | 24 x 6 | geometric v1 | 0% (0/20, ±8) | 5% (1/20, ±11) | 95% (19/20, ±11) | 0% (0/20, ±8) | 0% (0/20, ±8) | 2.12 | 0.205 |
+| iiv_truth_no_ka | 24 x 6 | geometric v1 | 0% (0/20, ±8) | 5% (1/20, ±11) | 95% (19/20, ±11) | 0% (0/20, ±8) | 0% (0/20, ±8) | 2.12 ± 0.51 | 0.205 ± 0.1 |
 | iiv_truth_no_ka | 24 x 6 | geometric v2 (main) | 75% (15/20, ±18) | 5% (1/20, ±11) | 20% (4/20, ±17) | 75% (15/20, ±18) | 0% (0/20, ±8) | 3.93 | 0.165 |
-| iiv_truth_no_ka | 24 x 6 | objective only | 10% (2/20, ±14) | 90% (18/20, ±14) | 0% (0/20, ±8) | 5% (1/20, ±11) | 5% (1/20, ±11) | 1.08 | — |
+| iiv_truth_no_ka | 24 x 6 | objective only | 10% (2/20, ±14) | 90% (18/20, ±14) | 0% (0/20, ±8) | 5% (1/20, ±11) | 5% (1/20, ±11) | 1.08 ± 0.22 | — |
 | iiv_truth_no_ka | 24 x 6 | rank only | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
-| iiv_truth_no_ka | 48 x 6 | geometric v1 | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 1.35 | 0.148 |
+| iiv_truth_no_ka | 48 x 6 | geometric v1 | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 1.35 ± 0.51 | 0.148 ± 0.078 |
 | iiv_truth_no_ka | 48 x 6 | geometric v2 (main) | 90% (18/20, ±14) | 0% (0/20, ±8) | 10% (2/20, ±14) | 90% (18/20, ±14) | 0% (0/20, ±8) | — | — |
-| iiv_truth_no_ka | 48 x 6 | objective only | 5% (1/20, ±11) | 95% (19/20, ±11) | 0% (0/20, ±8) | 0% (0/20, ±8) | 5% (1/20, ±11) | 1.27 | — |
+| iiv_truth_no_ka | 48 x 6 | objective only | 5% (1/20, ±11) | 95% (19/20, ±11) | 0% (0/20, ±8) | 0% (0/20, ±8) | 5% (1/20, ±11) | 1.27 ± 0.25 | — |
 | iiv_truth_no_ka | 48 x 6 | rank only | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
-| tiny_peripheral_sparse | 12 x 3 | geometric v1 | 35% (7/20, ±19) | 0% (0/20, ±8) | 65% (13/20, ±19) | 0% (0/20, ±8) | 35% (7/20, ±19) | — | — |
+| tiny_peripheral_sparse | 12 x 3 | geometric v1 | 40% (8/20, ±20) | 0% (0/20, ±8) | 60% (12/20, ±20) | 0% (0/20, ±8) | 40% (8/20, ±20) | — | — |
 | tiny_peripheral_sparse | 12 x 3 | geometric v2 (main) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
 | tiny_peripheral_sparse | 12 x 3 | objective only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 90% (18/20, ±14) | 10% (2/20, ±14) | — | — |
 | tiny_peripheral_sparse | 12 x 3 | rank only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | — | — |
@@ -217,7 +218,7 @@ the smallest quadratic separation of predicted laws between the leader and anoth
 | tiny_peripheral_sparse | 12 x 6 | geometric v2 (main) | 5% (1/20, ±11) | 0% (0/20, ±8) | 95% (19/20, ±11) | 5% (1/20, ±11) | 0% (0/20, ±8) | — | — |
 | tiny_peripheral_sparse | 12 x 6 | objective only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | — | — |
 | tiny_peripheral_sparse | 12 x 6 | rank only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 5% (1/20, ±11) | 95% (19/20, ±11) | — | — |
-| tiny_peripheral_sparse | 24 x 3 | geometric v1 | 65% (13/20, ±19) | 0% (0/20, ±8) | 35% (7/20, ±19) | 0% (0/20, ±8) | 65% (13/20, ±19) | — | — |
+| tiny_peripheral_sparse | 24 x 3 | geometric v1 | 70% (14/20, ±19) | 0% (0/20, ±8) | 30% (6/20, ±19) | 0% (0/20, ±8) | 70% (14/20, ±19) | — | — |
 | tiny_peripheral_sparse | 24 x 3 | geometric v2 (main) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
 | tiny_peripheral_sparse | 24 x 3 | objective only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 85% (17/20, ±15) | 15% (3/20, ±15) | — | — |
 | tiny_peripheral_sparse | 24 x 3 | rank only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | — | — |
@@ -230,25 +231,105 @@ the smallest quadratic separation of predicted laws between the leader and anoth
 | tiny_peripheral_sparse | 48 x 6 | objective only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | — | — |
 | tiny_peripheral_sparse | 48 x 6 | rank only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | — | — |
 | negative_3cmt_on_1cmt | 12 x 3 | geometric v1 | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
-| negative_3cmt_on_1cmt | 12 x 3 | geometric v2 (main) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
-| negative_3cmt_on_1cmt | 12 x 3 | objective only | 0% (0/20, ±8) | 30% (6/20, ±19) | 70% (14/20, ±19) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0.193 | — |
+| negative_3cmt_on_1cmt | 12 x 3 | geometric v2 (main) | 15% (3/20, ±15) | 0% (0/20, ±8) | 85% (17/20, ±15) | 15% (3/20, ±15) | 0% (0/20, ±8) | — | — |
+| negative_3cmt_on_1cmt | 12 x 3 | objective only | 0% (0/20, ±8) | 30% (6/20, ±19) | 70% (14/20, ±19) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0.193 ± 0.092 | — |
 | negative_3cmt_on_1cmt | 12 x 3 | rank only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | — | — |
 | negative_3cmt_on_1cmt | 12 x 6 | geometric v1 | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
-| negative_3cmt_on_1cmt | 12 x 6 | geometric v2 (main) | 20% (4/20, ±17) | 0% (0/20, ±8) | 80% (16/20, ±17) | 20% (4/20, ±17) | 0% (0/20, ±8) | — | — |
-| negative_3cmt_on_1cmt | 12 x 6 | objective only | 0% (0/20, ±8) | 70% (14/20, ±19) | 30% (6/20, ±19) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0.597 | — |
+| negative_3cmt_on_1cmt | 12 x 6 | geometric v2 (main) | 60% (12/20, ±20) | 0% (0/20, ±8) | 40% (8/20, ±20) | 60% (12/20, ±20) | 0% (0/20, ±8) | — | — |
+| negative_3cmt_on_1cmt | 12 x 6 | objective only | 0% (0/20, ±8) | 70% (14/20, ±19) | 30% (6/20, ±19) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0.597 ± 0.15 | — |
 | negative_3cmt_on_1cmt | 12 x 6 | rank only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | — | — |
 | negative_3cmt_on_1cmt | 24 x 3 | geometric v1 | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
-| negative_3cmt_on_1cmt | 24 x 3 | geometric v2 (main) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
-| negative_3cmt_on_1cmt | 24 x 3 | objective only | 5% (1/20, ±11) | 25% (5/20, ±18) | 70% (14/20, ±19) | 0% (0/20, ±8) | 5% (1/20, ±11) | 0.82 | — |
+| negative_3cmt_on_1cmt | 24 x 3 | geometric v2 (main) | 25% (5/20, ±18) | 0% (0/20, ±8) | 75% (15/20, ±18) | 25% (5/20, ±18) | 0% (0/20, ±8) | — | — |
+| negative_3cmt_on_1cmt | 24 x 3 | objective only | 5% (1/20, ±11) | 25% (5/20, ±18) | 70% (14/20, ±19) | 0% (0/20, ±8) | 5% (1/20, ±11) | 0.82 ± 0.34 | — |
 | negative_3cmt_on_1cmt | 24 x 3 | rank only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | — | — |
 | negative_3cmt_on_1cmt | 24 x 6 | geometric v1 | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
-| negative_3cmt_on_1cmt | 24 x 6 | geometric v2 (main) | 15% (3/20, ±15) | 0% (0/20, ±8) | 85% (17/20, ±15) | 15% (3/20, ±15) | 0% (0/20, ±8) | — | — |
-| negative_3cmt_on_1cmt | 24 x 6 | objective only | 0% (0/20, ±8) | 65% (13/20, ±19) | 35% (7/20, ±19) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0.487 | — |
+| negative_3cmt_on_1cmt | 24 x 6 | geometric v2 (main) | 40% (8/20, ±20) | 0% (0/20, ±8) | 60% (12/20, ±20) | 40% (8/20, ±20) | 0% (0/20, ±8) | — | — |
+| negative_3cmt_on_1cmt | 24 x 6 | objective only | 0% (0/20, ±8) | 65% (13/20, ±19) | 35% (7/20, ±19) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0.487 ± 0.24 | — |
 | negative_3cmt_on_1cmt | 24 x 6 | rank only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | — | — |
 | negative_3cmt_on_1cmt | 48 x 6 | geometric v1 | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
-| negative_3cmt_on_1cmt | 48 x 6 | geometric v2 (main) | 50% (10/20, ±20) | 0% (0/20, ±8) | 50% (10/20, ±20) | 50% (10/20, ±20) | 0% (0/20, ±8) | — | — |
-| negative_3cmt_on_1cmt | 48 x 6 | objective only | 0% (0/20, ±8) | 85% (17/20, ±15) | 15% (3/20, ±15) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0.366 | — |
+| negative_3cmt_on_1cmt | 48 x 6 | geometric v2 (main) | 85% (17/20, ±15) | 0% (0/20, ±8) | 15% (3/20, ±15) | 85% (17/20, ±15) | 0% (0/20, ±8) | — | — |
+| negative_3cmt_on_1cmt | 48 x 6 | objective only | 0% (0/20, ±8) | 85% (17/20, ±15) | 15% (3/20, ±15) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0.366 ± 0.14 | — |
 | negative_3cmt_on_1cmt | 48 x 6 | rank only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | — | — |
+| absorption_truth_transit | 12 x 3 | geometric v1 | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
+| absorption_truth_transit | 12 x 3 | geometric v2 (main) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
+| absorption_truth_transit | 12 x 3 | objective only | 20% (4/20, ±17) | 0% (0/20, ±8) | 80% (16/20, ±17) | 20% (4/20, ±17) | 0% (0/20, ±8) | 28 ± 2.4 | — |
+| absorption_truth_transit | 12 x 3 | rank only | 55% (11/20, ±20) | 15% (3/20, ±15) | 30% (6/20, ±19) | 5% (1/20, ±11) | 50% (10/20, ±20) | — | — |
+| absorption_truth_transit | 12 x 6 | geometric v1 | 90% (18/20, ±14) | 0% (0/20, ±8) | 10% (2/20, ±14) | 90% (18/20, ±14) | 0% (0/20, ±8) | — | — |
+| absorption_truth_transit | 12 x 6 | geometric v2 (main) | 90% (18/20, ±14) | 0% (0/20, ±8) | 10% (2/20, ±14) | 90% (18/20, ±14) | 0% (0/20, ±8) | — | — |
+| absorption_truth_transit | 12 x 6 | objective only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 59.3 ± 2.2 | — |
+| absorption_truth_transit | 12 x 6 | rank only | 40% (8/20, ±20) | 60% (12/20, ±20) | 0% (0/20, ±8) | 40% (8/20, ±20) | 0% (0/20, ±8) | — | — |
+| absorption_truth_transit | 24 x 3 | geometric v1 | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
+| absorption_truth_transit | 24 x 3 | geometric v2 (main) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
+| absorption_truth_transit | 24 x 3 | objective only | 5% (1/20, ±11) | 0% (0/20, ±8) | 95% (19/20, ±11) | 5% (1/20, ±11) | 0% (0/20, ±8) | — | — |
+| absorption_truth_transit | 24 x 3 | rank only | 65% (13/20, ±19) | 5% (1/20, ±11) | 30% (6/20, ±19) | 0% (0/20, ±8) | 65% (13/20, ±19) | — | — |
+| absorption_truth_transit | 24 x 6 | geometric v1 | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | — | — |
+| absorption_truth_transit | 24 x 6 | geometric v2 (main) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | — | — |
+| absorption_truth_transit | 24 x 6 | objective only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 110 ± 2.3 | — |
+| absorption_truth_transit | 24 x 6 | rank only | 35% (7/20, ±19) | 65% (13/20, ±19) | 0% (0/20, ±8) | 35% (7/20, ±19) | 0% (0/20, ±8) | — | — |
+| absorption_truth_transit | 48 x 6 | geometric v1 | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | — | — |
+| absorption_truth_transit | 48 x 6 | geometric v2 (main) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | — | — |
+| absorption_truth_transit | 48 x 6 | objective only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 227 ± 2.9 | — |
+| absorption_truth_transit | 48 x 6 | rank only | 45% (9/20, ±20) | 55% (11/20, ±20) | 0% (0/20, ±8) | 45% (9/20, ±20) | 0% (0/20, ±8) | — | — |
+| weak_iiv_ka_near_boundary | 12 x 3 | geometric v1 | 60% (12/20, ±20) | 0% (0/20, ±8) | 40% (8/20, ±20) | 0% (0/20, ±8) | 60% (12/20, ±20) | — | — |
+| weak_iiv_ka_near_boundary | 12 x 3 | geometric v2 (main) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
+| weak_iiv_ka_near_boundary | 12 x 3 | objective only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 80% (16/20, ±17) | 20% (4/20, ±17) | — | — |
+| weak_iiv_ka_near_boundary | 12 x 3 | rank only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 95% (19/20, ±11) | 5% (1/20, ±11) | — | — |
+| weak_iiv_ka_near_boundary | 12 x 6 | geometric v1 | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 35% (7/20, ±19) | 65% (13/20, ±19) | — | — |
+| weak_iiv_ka_near_boundary | 12 x 6 | geometric v2 (main) | 35% (7/20, ±19) | 0% (0/20, ±8) | 65% (13/20, ±19) | 35% (7/20, ±19) | 0% (0/20, ±8) | — | — |
+| weak_iiv_ka_near_boundary | 12 x 6 | objective only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | — | — |
+| weak_iiv_ka_near_boundary | 12 x 6 | rank only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | — | — |
+| weak_iiv_ka_near_boundary | 24 x 3 | geometric v1 | 70% (14/20, ±19) | 0% (0/20, ±8) | 30% (6/20, ±19) | 0% (0/20, ±8) | 70% (14/20, ±19) | — | — |
+| weak_iiv_ka_near_boundary | 24 x 3 | geometric v2 (main) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
+| weak_iiv_ka_near_boundary | 24 x 3 | objective only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 90% (18/20, ±14) | 10% (2/20, ±14) | — | — |
+| weak_iiv_ka_near_boundary | 24 x 3 | rank only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | — | — |
+| weak_iiv_ka_near_boundary | 24 x 6 | geometric v1 | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 60% (12/20, ±20) | 40% (8/20, ±20) | — | — |
+| weak_iiv_ka_near_boundary | 24 x 6 | geometric v2 (main) | 60% (12/20, ±20) | 0% (0/20, ±8) | 40% (8/20, ±20) | 60% (12/20, ±20) | 0% (0/20, ±8) | — | — |
+| weak_iiv_ka_near_boundary | 24 x 6 | objective only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | — | — |
+| weak_iiv_ka_near_boundary | 24 x 6 | rank only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | — | — |
+| weak_iiv_ka_near_boundary | 48 x 6 | geometric v1 | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 55% (11/20, ±20) | 45% (9/20, ±20) | — | — |
+| weak_iiv_ka_near_boundary | 48 x 6 | geometric v2 (main) | 55% (11/20, ±20) | 0% (0/20, ±8) | 45% (9/20, ±20) | 55% (11/20, ±20) | 0% (0/20, ±8) | — | — |
+| weak_iiv_ka_near_boundary | 48 x 6 | objective only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | — | — |
+| weak_iiv_ka_near_boundary | 48 x 6 | rank only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | — | — |
+| iiv_v_vs_proportional_sparse | 12 x 3 | geometric v1 | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 55% (11/20, ±20) | 45% (9/20, ±20) | — | — |
+| iiv_v_vs_proportional_sparse | 12 x 3 | geometric v2 (main) | 55% (11/20, ±20) | 0% (0/20, ±8) | 45% (9/20, ±20) | 55% (11/20, ±20) | 0% (0/20, ±8) | — | — |
+| iiv_v_vs_proportional_sparse | 12 x 3 | objective only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | — | — |
+| iiv_v_vs_proportional_sparse | 12 x 3 | rank only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | — | — |
+| iiv_v_vs_proportional_sparse | 12 x 6 | geometric v1 | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 70% (14/20, ±19) | 30% (6/20, ±19) | — | — |
+| iiv_v_vs_proportional_sparse | 12 x 6 | geometric v2 (main) | 70% (14/20, ±19) | 0% (0/20, ±8) | 30% (6/20, ±19) | 70% (14/20, ±19) | 0% (0/20, ±8) | — | — |
+| iiv_v_vs_proportional_sparse | 12 x 6 | objective only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 95% (19/20, ±11) | 5% (1/20, ±11) | — | — |
+| iiv_v_vs_proportional_sparse | 12 x 6 | rank only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | — | — |
+| iiv_v_vs_proportional_sparse | 24 x 3 | geometric v1 | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 70% (14/20, ±19) | 30% (6/20, ±19) | — | — |
+| iiv_v_vs_proportional_sparse | 24 x 3 | geometric v2 (main) | 70% (14/20, ±19) | 0% (0/20, ±8) | 30% (6/20, ±19) | 70% (14/20, ±19) | 0% (0/20, ±8) | — | — |
+| iiv_v_vs_proportional_sparse | 24 x 3 | objective only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 95% (19/20, ±11) | 5% (1/20, ±11) | — | — |
+| iiv_v_vs_proportional_sparse | 24 x 3 | rank only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | — | — |
+| iiv_v_vs_proportional_sparse | 24 x 6 | geometric v1 | 10% (2/20, ±14) | 40% (8/20, ±20) | 50% (10/20, ±20) | 10% (2/20, ±14) | 0% (0/20, ±8) | 7.56 ± 1.2 | 2.58 ± 0.61 |
+| iiv_v_vs_proportional_sparse | 24 x 6 | geometric v2 (main) | 25% (5/20, ±18) | 40% (8/20, ±20) | 35% (7/20, ±19) | 10% (2/20, ±14) | 15% (3/20, ±15) | 9.55 ± 1 | 3.31 ± 0.68 |
+| iiv_v_vs_proportional_sparse | 24 x 6 | objective only | 75% (15/20, ±18) | 20% (4/20, ±17) | 5% (1/20, ±11) | 75% (15/20, ±18) | 0% (0/20, ±8) | 7.37 ± 1.1 | — |
+| iiv_v_vs_proportional_sparse | 24 x 6 | rank only | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
+| iiv_v_vs_proportional_sparse | 48 x 6 | geometric v1 | 25% (5/20, ±18) | 50% (10/20, ±20) | 25% (5/20, ±18) | 25% (5/20, ±18) | 0% (0/20, ±8) | 13.3 ± 1.8 | 4.28 ± 1.1 |
+| iiv_v_vs_proportional_sparse | 48 x 6 | geometric v2 (main) | 30% (6/20, ±19) | 50% (10/20, ±20) | 20% (4/20, ±17) | 25% (5/20, ±18) | 5% (1/20, ±11) | 14 ± 1.8 | 4.47 ± 1.2 |
+| iiv_v_vs_proportional_sparse | 48 x 6 | objective only | 90% (18/20, ±14) | 5% (1/20, ±11) | 5% (1/20, ±11) | 90% (18/20, ±14) | 0% (0/20, ±8) | 13.3 ± 1.8 | — |
+| iiv_v_vs_proportional_sparse | 48 x 6 | rank only | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
+| deep_peripheral_extrapolation | 12 x 3 | geometric v1 | 15% (3/20, ±15) | 0% (0/20, ±8) | 85% (17/20, ±15) | 0% (0/20, ±8) | 15% (3/20, ±15) | — | — |
+| deep_peripheral_extrapolation | 12 x 3 | geometric v2 (main) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
+| deep_peripheral_extrapolation | 12 x 3 | objective only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 95% (19/20, ±11) | 5% (1/20, ±11) | — | — |
+| deep_peripheral_extrapolation | 12 x 3 | rank only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | — | — |
+| deep_peripheral_extrapolation | 12 x 6 | geometric v1 | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | — | — |
+| deep_peripheral_extrapolation | 12 x 6 | geometric v2 (main) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
+| deep_peripheral_extrapolation | 12 x 6 | objective only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 95% (19/20, ±11) | 5% (1/20, ±11) | — | — |
+| deep_peripheral_extrapolation | 12 x 6 | rank only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | — | — |
+| deep_peripheral_extrapolation | 24 x 3 | geometric v1 | 55% (11/20, ±20) | 0% (0/20, ±8) | 45% (9/20, ±20) | 0% (0/20, ±8) | 55% (11/20, ±20) | — | — |
+| deep_peripheral_extrapolation | 24 x 3 | geometric v2 (main) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
+| deep_peripheral_extrapolation | 24 x 3 | objective only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 90% (18/20, ±14) | 10% (2/20, ±14) | — | — |
+| deep_peripheral_extrapolation | 24 x 3 | rank only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | — | — |
+| deep_peripheral_extrapolation | 24 x 6 | geometric v1 | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | — | — |
+| deep_peripheral_extrapolation | 24 x 6 | geometric v2 (main) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
+| deep_peripheral_extrapolation | 24 x 6 | objective only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | — | — |
+| deep_peripheral_extrapolation | 24 x 6 | rank only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | — | — |
+| deep_peripheral_extrapolation | 48 x 6 | geometric v1 | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | — | — |
+| deep_peripheral_extrapolation | 48 x 6 | geometric v2 (main) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
+| deep_peripheral_extrapolation | 48 x 6 | objective only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 95% (19/20, ±11) | 5% (1/20, ±11) | — | — |
+| deep_peripheral_extrapolation | 48 x 6 | rank only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | — | — |
 <!-- rates:end -->
 
 ![rates](assets/population-screening.png)
@@ -258,10 +339,10 @@ the smallest quadratic separation of predicted laws between the leader and anoth
 <!-- limits:start -->
 Full tier: not every listed policy meets every preregistered limit (`all_limits_met` is their conjunction).
 
-- geometric v1: 21 of 30 limits met; stays experimental.
-- geometric v2 (main): 30 of 30 limits met; meets the protocol's graduation criterion (every limit, false certainty no higher than objective-only's on every scenario).
-- objective only: 26 of 30 limits met.
-- rank only: 24 of 30 limits met.
+- geometric v1: 30 of 47 limits met; stays experimental.
+- geometric v2 (main): 44 of 47 limits met; stays experimental.
+- objective only: 41 of 47 limits met.
+- rank only: 35 of 47 limits met.
 
 | Scenario | Policy | Limit | Threshold | Value | Half-width | Outcome |
 |---|---|---|---:|---:|---:|---|
@@ -275,8 +356,8 @@ Full tier: not every listed policy meets every preregistered limit (`all_limits_
 | iv_truth_1cmt | geometric v2 (main) | false certainty ceiling | 0.1 | 0 | 0.081 | met |
 | iv_truth_1cmt | geometric v2 (main) | false indeterminacy ceiling at highest information | 0.5 | 0 | 0.081 | met |
 | iv_truth_1cmt | geometric v2 (main) | recovery floor at highest information | 0.6 | 1 | 0.081 | met |
-| iv_truth_1cmt | geometric v2 (main) | paired information recovery does not fall | 0.169 | 1 | 0.081 | met |
-| iv_truth_1cmt | geometric v2 (main) | paired information indeterminacy does not rise | 0.831 | 0 | 0.081 | met |
+| iv_truth_1cmt | geometric v2 (main) | paired information recovery does not fall | 0.219 | 1 | 0.081 | met |
+| iv_truth_1cmt | geometric v2 (main) | paired information indeterminacy does not rise | 0.781 | 0 | 0.081 | met |
 | iv_truth_1cmt | objective only | failure fraction ceiling | 0.2 | 0 | 0 | met |
 | iv_truth_1cmt | objective only | false certainty ceiling | 0.1 | 0.05 | 0.11 | met |
 | iv_truth_1cmt | objective only | false indeterminacy ceiling at highest information | 0.5 | 0 | 0.081 | met |
@@ -321,10 +402,10 @@ Full tier: not every listed policy meets every preregistered limit (`all_limits_
 | residual_truth_proportional | geometric v1 | paired information indeterminacy does not rise | 0.718 | 0.8 | 0.17 | **not met** |
 | residual_truth_proportional | geometric v2 (main) | failure fraction ceiling | 0.2 | 0 | 0 | met |
 | residual_truth_proportional | geometric v2 (main) | false certainty ceiling | 0.1 | 0 | 0.081 | met |
-| residual_truth_proportional | geometric v2 (main) | false indeterminacy ceiling at highest information | 0.6 | 0.15 | 0.15 | met |
-| residual_truth_proportional | geometric v2 (main) | recovery floor at highest information | 0.5 | 0.55 | 0.2 | met |
-| residual_truth_proportional | geometric v2 (main) | paired information recovery does not fall | 0.000142 | 0.55 | 0.2 | met |
-| residual_truth_proportional | geometric v2 (main) | paired information indeterminacy does not rise | 0.354 | 0.15 | 0.15 | met |
+| residual_truth_proportional | geometric v2 (main) | false indeterminacy ceiling at highest information | 0.6 | 0.1 | 0.14 | met |
+| residual_truth_proportional | geometric v2 (main) | recovery floor at highest information | 0.5 | 0.6 | 0.2 | met |
+| residual_truth_proportional | geometric v2 (main) | paired information recovery does not fall | 0.00269 | 0.6 | 0.2 | met |
+| residual_truth_proportional | geometric v2 (main) | paired information indeterminacy does not rise | 0.337 | 0.1 | 0.14 | met |
 | residual_truth_proportional | objective only | failure fraction ceiling | 0.2 | 0 | 0 | met |
 | residual_truth_proportional | objective only | false certainty ceiling | 0.1 | 0.05 | 0.11 | met |
 | residual_truth_proportional | objective only | false indeterminacy ceiling at highest information | 0.6 | 0.1 | 0.14 | met |
@@ -347,8 +428,8 @@ Full tier: not every listed policy meets every preregistered limit (`all_limits_
 | iiv_truth_no_ka | geometric v2 (main) | false certainty ceiling | 0.1 | 0 | 0.081 | met |
 | iiv_truth_no_ka | geometric v2 (main) | false indeterminacy ceiling at highest information | 0.7 | 0.1 | 0.14 | met |
 | iiv_truth_no_ka | geometric v2 (main) | recovery floor at highest information | 0.5 | 0.9 | 0.14 | met |
-| iiv_truth_no_ka | geometric v2 (main) | paired information recovery does not fall | 0.0134 | 0.9 | 0.14 | met |
-| iiv_truth_no_ka | geometric v2 (main) | paired information indeterminacy does not rise | 0.987 | 0.1 | 0.14 | met |
+| iiv_truth_no_ka | geometric v2 (main) | paired information recovery does not fall | 0.113 | 0.9 | 0.14 | met |
+| iiv_truth_no_ka | geometric v2 (main) | paired information indeterminacy does not rise | 0.887 | 0.1 | 0.14 | met |
 | iiv_truth_no_ka | objective only | failure fraction ceiling | 0.3 | 0 | 0 | met |
 | iiv_truth_no_ka | objective only | false certainty ceiling | 0.1 | 0.05 | 0.11 | met |
 | iiv_truth_no_ka | objective only | false indeterminacy ceiling at highest information | 0.7 | 0 | 0.081 | met |
@@ -385,6 +466,74 @@ Full tier: not every listed policy meets every preregistered limit (`all_limits_
 | negative_3cmt_on_1cmt | rank only | failure fraction ceiling | 0.3 | 0 | 0 | met |
 | negative_3cmt_on_1cmt | rank only | false certainty ceiling | 0.1 | 0 | 0.081 | met |
 | negative_3cmt_on_1cmt | rank only | three compartment preferred ceiling | 0.05 | 0 | 0.081 | met |
+| absorption_truth_transit | geometric v1 | failure fraction ceiling | 0.3 | 0 | 0 | met |
+| absorption_truth_transit | geometric v1 | false certainty ceiling | 0.1 | 0 | 0.081 | met |
+| absorption_truth_transit | geometric v1 | false indeterminacy ceiling at highest information | 0.7 | 0 | 0.081 | met |
+| absorption_truth_transit | geometric v1 | recovery floor at highest information | 0.5 | 1 | 0.081 | met |
+| absorption_truth_transit | geometric v1 | paired information recovery does not fall | -0.0806 | 1 | 0.081 | met |
+| absorption_truth_transit | geometric v1 | paired information indeterminacy does not rise | 1.08 | 0 | 0.081 | met |
+| absorption_truth_transit | geometric v2 (main) | failure fraction ceiling | 0.3 | 0 | 0 | met |
+| absorption_truth_transit | geometric v2 (main) | false certainty ceiling | 0.1 | 0 | 0.081 | met |
+| absorption_truth_transit | geometric v2 (main) | false indeterminacy ceiling at highest information | 0.7 | 0 | 0.081 | met |
+| absorption_truth_transit | geometric v2 (main) | recovery floor at highest information | 0.5 | 1 | 0.081 | met |
+| absorption_truth_transit | geometric v2 (main) | paired information recovery does not fall | -0.0806 | 1 | 0.081 | met |
+| absorption_truth_transit | geometric v2 (main) | paired information indeterminacy does not rise | 1.08 | 0 | 0.081 | met |
+| absorption_truth_transit | objective only | failure fraction ceiling | 0.3 | 0 | 0 | met |
+| absorption_truth_transit | objective only | false certainty ceiling | 0.1 | 0 | 0.081 | met |
+| absorption_truth_transit | objective only | false indeterminacy ceiling at highest information | 0.7 | 0 | 0.081 | met |
+| absorption_truth_transit | objective only | recovery floor at highest information | 0.5 | 1 | 0.081 | met |
+| absorption_truth_transit | objective only | paired information recovery does not fall | 0.119 | 1 | 0.081 | met |
+| absorption_truth_transit | objective only | paired information indeterminacy does not rise | 0.881 | 0 | 0.081 | met |
+| absorption_truth_transit | rank only | failure fraction ceiling | 0.3 | 0 | 0 | met |
+| absorption_truth_transit | rank only | false certainty ceiling | 0.1 | 0.65 | 0.19 | **not met** |
+| absorption_truth_transit | rank only | false indeterminacy ceiling at highest information | 0.7 | 0 | 0.081 | met |
+| absorption_truth_transit | rank only | recovery floor at highest information | 0.5 | 0.45 | 0.2 | **not met** |
+| absorption_truth_transit | rank only | paired information recovery does not fall | -0.15 | 0.45 | 0.2 | met |
+| absorption_truth_transit | rank only | paired information indeterminacy does not rise | 0.381 | 0 | 0.081 | met |
+| weak_iiv_ka_near_boundary | geometric v1 | class or indeterminate floor | 0.8 | 0.55 | 0.2 | **not met** |
+| weak_iiv_ka_near_boundary | geometric v1 | failure fraction ceiling | 0.3 | 0 | 0 | met |
+| weak_iiv_ka_near_boundary | geometric v1 | false certainty ceiling | 0.1 | 0.7 | 0.19 | **not met** |
+| weak_iiv_ka_near_boundary | geometric v2 (main) | class or indeterminate floor | 0.8 | 1 | 0.081 | met |
+| weak_iiv_ka_near_boundary | geometric v2 (main) | failure fraction ceiling | 0.3 | 0 | 0 | met |
+| weak_iiv_ka_near_boundary | geometric v2 (main) | false certainty ceiling | 0.1 | 0 | 0.081 | met |
+| weak_iiv_ka_near_boundary | objective only | class or indeterminate floor | 0.8 | 1 | 0.081 | met |
+| weak_iiv_ka_near_boundary | objective only | failure fraction ceiling | 0.3 | 0 | 0 | met |
+| weak_iiv_ka_near_boundary | objective only | false certainty ceiling | 0.1 | 0.2 | 0.17 | **not met** |
+| weak_iiv_ka_near_boundary | rank only | class or indeterminate floor | 0.8 | 1 | 0.081 | met |
+| weak_iiv_ka_near_boundary | rank only | failure fraction ceiling | 0.3 | 0 | 0 | met |
+| weak_iiv_ka_near_boundary | rank only | false certainty ceiling | 0.1 | 0.05 | 0.11 | met |
+| iiv_v_vs_proportional_sparse | geometric v1 | class or indeterminate floor at lowest information | 0.8 | 0.55 | 0.2 | **not met** |
+| iiv_v_vs_proportional_sparse | geometric v1 | failure fraction ceiling | 0.2 | 0 | 0 | met |
+| iiv_v_vs_proportional_sparse | geometric v1 | false certainty ceiling | 0.1 | 0.45 | 0.2 | **not met** |
+| iiv_v_vs_proportional_sparse | geometric v1 | recovery floor at highest information | 0.5 | 0.25 | 0.18 | **not met** |
+| iiv_v_vs_proportional_sparse | geometric v2 (main) | class or indeterminate floor at lowest information | 0.8 | 1 | 0.081 | met |
+| iiv_v_vs_proportional_sparse | geometric v2 (main) | failure fraction ceiling | 0.2 | 0 | 0 | met |
+| iiv_v_vs_proportional_sparse | geometric v2 (main) | false certainty ceiling | 0.1 | 0.15 | 0.15 | **not met** |
+| iiv_v_vs_proportional_sparse | geometric v2 (main) | recovery floor at highest information | 0.5 | 0.25 | 0.18 | **not met** |
+| iiv_v_vs_proportional_sparse | objective only | class or indeterminate floor at lowest information | 0.8 | 1 | 0.081 | met |
+| iiv_v_vs_proportional_sparse | objective only | failure fraction ceiling | 0.2 | 0 | 0 | met |
+| iiv_v_vs_proportional_sparse | objective only | false certainty ceiling | 0.1 | 0.05 | 0.11 | met |
+| iiv_v_vs_proportional_sparse | objective only | recovery floor at highest information | 0.5 | 0.9 | 0.14 | met |
+| iiv_v_vs_proportional_sparse | rank only | class or indeterminate floor at lowest information | 0.8 | 1 | 0.081 | met |
+| iiv_v_vs_proportional_sparse | rank only | failure fraction ceiling | 0.2 | 0 | 0 | met |
+| iiv_v_vs_proportional_sparse | rank only | false certainty ceiling | 0.1 | 0 | 0.081 | met |
+| iiv_v_vs_proportional_sparse | rank only | recovery floor at highest information | 0.5 | 0 | 0.081 | **not met** |
+| deep_peripheral_extrapolation | geometric v1 | class or indeterminate floor | 0.8 | 0 | 0.081 | **not met** |
+| deep_peripheral_extrapolation | geometric v1 | failure fraction ceiling | 0.2 | 0 | 0 | met |
+| deep_peripheral_extrapolation | geometric v1 | false certainty ceiling | 0.1 | 1 | 0.081 | **not met** |
+| deep_peripheral_extrapolation | geometric v1 | intended use truth within retained envelope floor at highest information | 0.8 | 0 | 0.081 | **not met** |
+| deep_peripheral_extrapolation | geometric v2 (main) | class or indeterminate floor | 0.8 | 1 | 0.081 | met |
+| deep_peripheral_extrapolation | geometric v2 (main) | failure fraction ceiling | 0.2 | 0 | 0 | met |
+| deep_peripheral_extrapolation | geometric v2 (main) | false certainty ceiling | 0.1 | 0 | 0.081 | met |
+| deep_peripheral_extrapolation | geometric v2 (main) | intended use truth within retained envelope floor at highest information | 0.8 | 0 | 0.081 | **not met** |
+| deep_peripheral_extrapolation | objective only | class or indeterminate floor | 0.8 | 0.95 | 0.11 | met |
+| deep_peripheral_extrapolation | objective only | failure fraction ceiling | 0.2 | 0 | 0 | met |
+| deep_peripheral_extrapolation | objective only | false certainty ceiling | 0.1 | 0.1 | 0.14 | met |
+| deep_peripheral_extrapolation | objective only | intended use truth within retained envelope floor at highest information | 0.8 | 0.3 | 0.19 | **not met** |
+| deep_peripheral_extrapolation | rank only | class or indeterminate floor | 0.8 | 0 | 0.081 | **not met** |
+| deep_peripheral_extrapolation | rank only | failure fraction ceiling | 0.2 | 0 | 0 | met |
+| deep_peripheral_extrapolation | rank only | false certainty ceiling | 0.1 | 1 | 0.081 | **not met** |
+| deep_peripheral_extrapolation | rank only | intended use truth within retained envelope floor at highest information | 0.8 | 0 | 0.081 | **not met** |
 <!-- limits:end -->
 
 ## The design checks behind the declared classes
@@ -429,13 +578,13 @@ Design-check report at `59b3a048`; a variance class is declared where the joint 
 <!-- counts:start -->
 | Scenario | Subjects x samples | Planned | Generated | Evaluable | Failed | Truth fitted | Truth converged | Truth uncertainty qualified | Mean arms moving | Failures by class |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| iv_truth_1cmt | 12 x 3 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 95% (19/20, ±11) | 40% (8/20, ±20) | 0.3 | — |
-| iv_truth_1cmt | 12 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | 0.15 | — |
-| iv_truth_1cmt | 24 x 3 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 75% (15/20, ±18) | 0.5 | — |
-| iv_truth_1cmt | 24 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | 0.05 | — |
+| iv_truth_1cmt | 12 x 3 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 95% (19/20, ±11) | 40% (8/20, ±20) | 0.2 | — |
+| iv_truth_1cmt | 12 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | 0.05 | — |
+| iv_truth_1cmt | 24 x 3 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 75% (15/20, ±18) | 0.35 | — |
+| iv_truth_1cmt | 24 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | 0 | — |
 | iv_truth_1cmt | 48 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | 0 | — |
 | iv_truth_2cmt | 12 x 3 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0.7 | — |
-| iv_truth_2cmt | 12 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 60% (12/20, ±20) | 0.25 | — |
+| iv_truth_2cmt | 12 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 60% (12/20, ±20) | 0.1 | — |
 | iv_truth_2cmt | 24 x 3 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0.85 | — |
 | iv_truth_2cmt | 24 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 65% (13/20, ±19) | 0.2 | — |
 | iv_truth_2cmt | 48 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 65% (13/20, ±19) | 0.15 | — |
@@ -443,22 +592,42 @@ Design-check report at `59b3a048`; a variance class is declared where the joint 
 | residual_truth_proportional | 12 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | 0.45 | — |
 | residual_truth_proportional | 24 x 3 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 90% (18/20, ±14) | 0.8 | — |
 | residual_truth_proportional | 24 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | 0.6 | — |
-| residual_truth_proportional | 48 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | 0.45 | — |
-| iiv_truth_no_ka | 12 x 3 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 50% (10/20, ±20) | 0.4 | predictive_simulation 2 |
+| residual_truth_proportional | 48 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | 0.4 | — |
+| iiv_truth_no_ka | 12 x 3 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 50% (10/20, ±20) | 0.25 | predictive_simulation 2 |
 | iiv_truth_no_ka | 12 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | 0.25 | — |
-| iiv_truth_no_ka | 24 x 3 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 75% (15/20, ±18) | 0.2 | — |
+| iiv_truth_no_ka | 24 x 3 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 75% (15/20, ±18) | 0.05 | — |
 | iiv_truth_no_ka | 24 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | 0.45 | — |
 | iiv_truth_no_ka | 48 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | 0.2 | — |
-| tiny_peripheral_sparse | 12 x 3 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 90% (18/20, ±14) | 0% (0/20, ±8) | 0.45 | uncertainty_estimation 1 |
+| tiny_peripheral_sparse | 12 x 3 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 90% (18/20, ±14) | 0% (0/20, ±8) | 0.4 | uncertainty_estimation 1 |
 | tiny_peripheral_sparse | 12 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 25% (5/20, ±18) | 0.9 | — |
-| tiny_peripheral_sparse | 24 x 3 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0.75 | — |
+| tiny_peripheral_sparse | 24 x 3 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0.7 | — |
 | tiny_peripheral_sparse | 24 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 95% (19/20, ±11) | 40% (8/20, ±20) | 1 | uncertainty_estimation 1 |
 | tiny_peripheral_sparse | 48 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 35% (7/20, ±19) | 1 | — |
-| negative_3cmt_on_1cmt | 12 x 3 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 55% (11/20, ±20) | 0.45 | boundary_identifiability 2, predictive_simulation 21, uncertainty_estimation 2 |
-| negative_3cmt_on_1cmt | 12 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | 1.1 | boundary_identifiability 1, predictive_simulation 29, uncertainty_estimation 1 |
-| negative_3cmt_on_1cmt | 24 x 3 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 85% (17/20, ±15) | 0.75 | boundary_identifiability 2, predictive_simulation 40, uncertainty_estimation 2 |
-| negative_3cmt_on_1cmt | 24 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | 1.2 | boundary_identifiability 7, predictive_simulation 29, uncertainty_estimation 8 |
-| negative_3cmt_on_1cmt | 48 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | 0.65 | boundary_identifiability 3, predictive_simulation 37, uncertainty_estimation 3 |
+| negative_3cmt_on_1cmt | 12 x 3 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 55% (11/20, ±20) | 0.3 | boundary_identifiability 2, predictive_simulation 21, uncertainty_estimation 2 |
+| negative_3cmt_on_1cmt | 12 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | 0.5 | boundary_identifiability 1, predictive_simulation 29, uncertainty_estimation 1 |
+| negative_3cmt_on_1cmt | 24 x 3 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 85% (17/20, ±15) | 0.45 | boundary_identifiability 2, predictive_simulation 40, uncertainty_estimation 2 |
+| negative_3cmt_on_1cmt | 24 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | 0.8 | boundary_identifiability 7, predictive_simulation 29, uncertainty_estimation 8 |
+| negative_3cmt_on_1cmt | 48 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | 0.1 | boundary_identifiability 3, predictive_simulation 37, uncertainty_estimation 3 |
+| absorption_truth_transit | 12 x 3 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 20% (4/20, ±17) | 0% (0/20, ±8) | 0 | boundary_identifiability 2, predictive_simulation 2, uncertainty_estimation 3 |
+| absorption_truth_transit | 12 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 90% (18/20, ±14) | 0 | — |
+| absorption_truth_transit | 24 x 3 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 5% (1/20, ±11) | 0% (0/20, ±8) | 0 | uncertainty_estimation 2 |
+| absorption_truth_transit | 24 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | 0 | uncertainty_estimation 1 |
+| absorption_truth_transit | 48 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | 0 | — |
+| weak_iiv_ka_near_boundary | 12 x 3 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 80% (16/20, ±17) | 0% (0/20, ±8) | 0.6 | predictive_simulation 2 |
+| weak_iiv_ka_near_boundary | 12 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 35% (7/20, ±19) | 0.65 | — |
+| weak_iiv_ka_near_boundary | 24 x 3 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 90% (18/20, ±14) | 0% (0/20, ±8) | 0.7 | — |
+| weak_iiv_ka_near_boundary | 24 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 60% (12/20, ±20) | 0.4 | — |
+| weak_iiv_ka_near_boundary | 48 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 55% (11/20, ±20) | 0.45 | — |
+| iiv_v_vs_proportional_sparse | 12 x 3 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 55% (11/20, ±20) | 0.45 | — |
+| iiv_v_vs_proportional_sparse | 12 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 70% (14/20, ±19) | 0.3 | — |
+| iiv_v_vs_proportional_sparse | 24 x 3 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 70% (14/20, ±19) | 0.3 | — |
+| iiv_v_vs_proportional_sparse | 24 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 85% (17/20, ±15) | 1.3 | — |
+| iiv_v_vs_proportional_sparse | 48 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 95% (19/20, ±11) | 1.1 | — |
+| deep_peripheral_extrapolation | 12 x 3 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0.15 | uncertainty_estimation 1 |
+| deep_peripheral_extrapolation | 12 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 95% (19/20, ±11) | 15% (3/20, ±15) | 1 | uncertainty_estimation 1 |
+| deep_peripheral_extrapolation | 24 x 3 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 95% (19/20, ±11) | 0% (0/20, ±8) | 0.55 | — |
+| deep_peripheral_extrapolation | 24 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 40% (8/20, ±20) | 1 | — |
+| deep_peripheral_extrapolation | 48 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 95% (19/20, ±11) | 55% (11/20, ±20) | 1 | uncertainty_estimation 1 |
 <!-- counts:end -->
 
 The arms that moved each geometric version's decision, by the arm's declared kind, and the
@@ -468,66 +637,106 @@ budget:
 <!-- arms:start -->
 | Scenario | Subjects x samples | Policy | Fold arms | Fold arms with an unconverged refit | Moved: multistart | Moved: subject fold | Moved: residual stratum | Moved: leave one proposal out | Moved: time window thinning | Reported, not counted: unconverged refit | Reported, not counted: leader absent |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| iv_truth_1cmt | 12 x 3 | geometric v1 | 40 | 7 | 0 | 0 | 0 | 0 | 0 | — | — |
-| iv_truth_1cmt | 12 x 3 | geometric v2 (main) | 40 | 7 | 0 | 2 | 0 | 0 | 0 | — | — |
-| iv_truth_1cmt | 12 x 6 | geometric v1 | 40 | 2 | 0 | 0 | 0 | 0 | 0 | — | — |
-| iv_truth_1cmt | 12 x 6 | geometric v2 (main) | 40 | 2 | 0 | 2 | 0 | 0 | 0 | — | — |
-| iv_truth_1cmt | 24 x 3 | geometric v1 | 40 | 4 | 0 | 0 | 0 | 0 | 0 | — | — |
-| iv_truth_1cmt | 24 x 3 | geometric v2 (main) | 40 | 4 | 0 | 2 | 0 | 0 | 0 | — | — |
-| iv_truth_1cmt | 24 x 6 | geometric v1 | 40 | 1 | 0 | 0 | 0 | 0 | 0 | — | — |
-| iv_truth_1cmt | 24 x 6 | geometric v2 (main) | 40 | 1 | 0 | 1 | 0 | 0 | 0 | — | — |
-| iv_truth_1cmt | 48 x 6 | geometric v1 | 40 | 1 | 0 | 0 | 0 | 0 | 0 | — | — |
-| iv_truth_1cmt | 48 x 6 | geometric v2 (main) | 40 | 1 | 0 | 0 | 0 | 0 | 0 | — | — |
-| iv_truth_2cmt | 12 x 3 | geometric v1 | 40 | 5 | 0 | 0 | 0 | 0 | 0 | — | — |
-| iv_truth_2cmt | 12 x 3 | geometric v2 (main) | 40 | 5 | 0 | 0 | 0 | 0 | 0 | — | — |
-| iv_truth_2cmt | 12 x 6 | geometric v1 | 40 | 5 | 0 | 3 | 0 | 0 | 0 | — | — |
-| iv_truth_2cmt | 12 x 6 | geometric v2 (main) | 40 | 5 | 0 | 3 | 0 | 0 | 0 | — | — |
-| iv_truth_2cmt | 24 x 3 | geometric v1 | 40 | 1 | 0 | 0 | 0 | 0 | 0 | — | — |
-| iv_truth_2cmt | 24 x 3 | geometric v2 (main) | 40 | 1 | 0 | 0 | 0 | 0 | 0 | — | — |
-| iv_truth_2cmt | 24 x 6 | geometric v1 | 40 | 0 | 0 | 0 | 0 | 0 | 0 | — | — |
-| iv_truth_2cmt | 24 x 6 | geometric v2 (main) | 40 | 0 | 0 | 0 | 0 | 0 | 0 | — | — |
-| iv_truth_2cmt | 48 x 6 | geometric v1 | 40 | 1 | 0 | 0 | 0 | 0 | 0 | — | — |
-| iv_truth_2cmt | 48 x 6 | geometric v2 (main) | 40 | 1 | 0 | 0 | 0 | 0 | 0 | — | — |
-| residual_truth_proportional | 12 x 3 | geometric v1 | 40 | 1 | 0 | 0 | 0 | 0 | 0 | — | — |
-| residual_truth_proportional | 12 x 3 | geometric v2 (main) | 40 | 1 | 0 | 2 | 0 | 0 | 0 | — | — |
-| residual_truth_proportional | 12 x 6 | geometric v1 | 40 | 0 | 0 | 0 | 0 | 0 | 0 | — | — |
-| residual_truth_proportional | 12 x 6 | geometric v2 (main) | 40 | 0 | 0 | 0 | 0 | 0 | 0 | — | — |
-| residual_truth_proportional | 24 x 3 | geometric v1 | 40 | 0 | 0 | 0 | 0 | 0 | 0 | — | — |
-| residual_truth_proportional | 24 x 3 | geometric v2 (main) | 40 | 0 | 0 | 0 | 0 | 0 | 0 | — | — |
-| residual_truth_proportional | 24 x 6 | geometric v1 | 40 | 0 | 0 | 0 | 0 | 0 | 0 | — | — |
-| residual_truth_proportional | 24 x 6 | geometric v2 (main) | 40 | 0 | 0 | 0 | 0 | 0 | 0 | — | — |
-| residual_truth_proportional | 48 x 6 | geometric v1 | 40 | 1 | 0 | 0 | 0 | 0 | 0 | — | — |
-| residual_truth_proportional | 48 x 6 | geometric v2 (main) | 40 | 1 | 0 | 1 | 0 | 0 | 0 | — | — |
-| iiv_truth_no_ka | 12 x 3 | geometric v1 | 40 | 11 | 0 | 0 | 0 | 0 | 0 | — | — |
-| iiv_truth_no_ka | 12 x 3 | geometric v2 (main) | 40 | 11 | 0 | 7 | 0 | 0 | 0 | — | — |
-| iiv_truth_no_ka | 12 x 6 | geometric v1 | 40 | 0 | 0 | 0 | 0 | 0 | 0 | — | — |
-| iiv_truth_no_ka | 12 x 6 | geometric v2 (main) | 40 | 0 | 0 | 2 | 0 | 0 | 0 | — | — |
-| iiv_truth_no_ka | 24 x 3 | geometric v1 | 40 | 7 | 0 | 1 | 0 | 0 | 0 | — | — |
-| iiv_truth_no_ka | 24 x 3 | geometric v2 (main) | 40 | 7 | 0 | 4 | 0 | 0 | 0 | — | — |
-| iiv_truth_no_ka | 24 x 6 | geometric v1 | 40 | 0 | 1 | 2 | 0 | 0 | 0 | — | — |
-| iiv_truth_no_ka | 24 x 6 | geometric v2 (main) | 40 | 0 | 1 | 5 | 0 | 0 | 0 | — | — |
-| iiv_truth_no_ka | 48 x 6 | geometric v1 | 40 | 0 | 0 | 0 | 0 | 0 | 0 | — | — |
-| iiv_truth_no_ka | 48 x 6 | geometric v2 (main) | 40 | 0 | 0 | 1 | 0 | 0 | 0 | — | — |
-| tiny_peripheral_sparse | 12 x 3 | geometric v1 | 40 | 3 | 0 | 1 | 0 | 0 | 0 | — | — |
-| tiny_peripheral_sparse | 12 x 3 | geometric v2 (main) | 40 | 3 | 0 | 0 | 0 | 0 | 0 | — | — |
-| tiny_peripheral_sparse | 12 x 6 | geometric v1 | 40 | 3 | 0 | 0 | 0 | 0 | 0 | — | — |
-| tiny_peripheral_sparse | 12 x 6 | geometric v2 (main) | 40 | 3 | 0 | 0 | 0 | 0 | 0 | — | — |
-| tiny_peripheral_sparse | 24 x 3 | geometric v1 | 40 | 4 | 0 | 1 | 0 | 0 | 0 | — | — |
-| tiny_peripheral_sparse | 24 x 3 | geometric v2 (main) | 40 | 4 | 0 | 0 | 0 | 0 | 0 | — | — |
-| tiny_peripheral_sparse | 24 x 6 | geometric v1 | 40 | 0 | 0 | 0 | 0 | 0 | 0 | — | — |
-| tiny_peripheral_sparse | 24 x 6 | geometric v2 (main) | 40 | 0 | 0 | 0 | 0 | 0 | 0 | — | — |
-| tiny_peripheral_sparse | 48 x 6 | geometric v1 | 40 | 2 | 0 | 0 | 0 | 0 | 0 | — | — |
-| tiny_peripheral_sparse | 48 x 6 | geometric v2 (main) | 40 | 2 | 0 | 0 | 0 | 0 | 0 | — | — |
-| negative_3cmt_on_1cmt | 12 x 3 | geometric v1 | 40 | 20 | 0 | 0 | 0 | 0 | 0 | — | — |
-| negative_3cmt_on_1cmt | 12 x 3 | geometric v2 (main) | 40 | 20 | 0 | 3 | 0 | 0 | 0 | — | — |
-| negative_3cmt_on_1cmt | 12 x 6 | geometric v1 | 40 | 23 | 0 | 0 | 0 | 0 | 0 | — | — |
-| negative_3cmt_on_1cmt | 12 x 6 | geometric v2 (main) | 40 | 23 | 1 | 16 | 0 | 0 | 0 | — | — |
-| negative_3cmt_on_1cmt | 24 x 3 | geometric v1 | 40 | 30 | 0 | 0 | 0 | 0 | 0 | — | — |
-| negative_3cmt_on_1cmt | 24 x 3 | geometric v2 (main) | 40 | 30 | 0 | 5 | 0 | 0 | 0 | — | — |
-| negative_3cmt_on_1cmt | 24 x 6 | geometric v1 | 40 | 21 | 0 | 0 | 0 | 0 | 0 | — | — |
-| negative_3cmt_on_1cmt | 24 x 6 | geometric v2 (main) | 40 | 21 | 1 | 12 | 0 | 0 | 0 | — | — |
-| negative_3cmt_on_1cmt | 48 x 6 | geometric v1 | 40 | 24 | 0 | 0 | 0 | 0 | 0 | — | — |
-| negative_3cmt_on_1cmt | 48 x 6 | geometric v2 (main) | 40 | 24 | 0 | 9 | 0 | 0 | 0 | — | — |
+| iv_truth_1cmt | 12 x 3 | geometric v1 | 40 | 7 | 0 | 0 | 0 | 0 | 0 | 7 | 0 |
+| iv_truth_1cmt | 12 x 3 | geometric v2 (main) | 40 | 7 | 0 | 0 | 0 | 0 | 0 | 7 | 6 |
+| iv_truth_1cmt | 12 x 6 | geometric v1 | 40 | 2 | 0 | 0 | 0 | 0 | 0 | 2 | 0 |
+| iv_truth_1cmt | 12 x 6 | geometric v2 (main) | 40 | 2 | 0 | 0 | 0 | 0 | 0 | 2 | 19 |
+| iv_truth_1cmt | 24 x 3 | geometric v1 | 40 | 4 | 0 | 0 | 0 | 0 | 0 | 4 | 0 |
+| iv_truth_1cmt | 24 x 3 | geometric v2 (main) | 40 | 4 | 0 | 0 | 0 | 0 | 0 | 4 | 10 |
+| iv_truth_1cmt | 24 x 6 | geometric v1 | 40 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0 |
+| iv_truth_1cmt | 24 x 6 | geometric v2 (main) | 40 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 20 |
+| iv_truth_1cmt | 48 x 6 | geometric v1 | 40 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0 |
+| iv_truth_1cmt | 48 x 6 | geometric v2 (main) | 40 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 20 |
+| iv_truth_2cmt | 12 x 3 | geometric v1 | 40 | 5 | 0 | 0 | 0 | 0 | 0 | 5 | 0 |
+| iv_truth_2cmt | 12 x 3 | geometric v2 (main) | 40 | 5 | 0 | 0 | 0 | 0 | 0 | 5 | 0 |
+| iv_truth_2cmt | 12 x 6 | geometric v1 | 40 | 5 | 0 | 0 | 0 | 0 | 0 | 5 | 10 |
+| iv_truth_2cmt | 12 x 6 | geometric v2 (main) | 40 | 5 | 0 | 0 | 0 | 0 | 0 | 5 | 10 |
+| iv_truth_2cmt | 24 x 3 | geometric v1 | 40 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0 |
+| iv_truth_2cmt | 24 x 3 | geometric v2 (main) | 40 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0 |
+| iv_truth_2cmt | 24 x 6 | geometric v1 | 40 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 10 |
+| iv_truth_2cmt | 24 x 6 | geometric v2 (main) | 40 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 10 |
+| iv_truth_2cmt | 48 x 6 | geometric v1 | 40 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 13 |
+| iv_truth_2cmt | 48 x 6 | geometric v2 (main) | 40 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 13 |
+| residual_truth_proportional | 12 x 3 | geometric v1 | 40 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 9 |
+| residual_truth_proportional | 12 x 3 | geometric v2 (main) | 40 | 1 | 0 | 2 | 0 | 0 | 0 | 1 | 18 |
+| residual_truth_proportional | 12 x 6 | geometric v1 | 40 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 8 |
+| residual_truth_proportional | 12 x 6 | geometric v2 (main) | 40 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 18 |
+| residual_truth_proportional | 24 x 3 | geometric v1 | 40 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 8 |
+| residual_truth_proportional | 24 x 3 | geometric v2 (main) | 40 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 14 |
+| residual_truth_proportional | 24 x 6 | geometric v1 | 40 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 7 |
+| residual_truth_proportional | 24 x 6 | geometric v2 (main) | 40 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 18 |
+| residual_truth_proportional | 48 x 6 | geometric v1 | 40 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 4 |
+| residual_truth_proportional | 48 x 6 | geometric v2 (main) | 40 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 18 |
+| iiv_truth_no_ka | 12 x 3 | geometric v1 | 40 | 11 | 0 | 0 | 0 | 0 | 0 | 11 | 0 |
+| iiv_truth_no_ka | 12 x 3 | geometric v2 (main) | 40 | 11 | 0 | 4 | 0 | 0 | 0 | 11 | 9 |
+| iiv_truth_no_ka | 12 x 6 | geometric v1 | 40 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| iiv_truth_no_ka | 12 x 6 | geometric v2 (main) | 40 | 0 | 0 | 2 | 0 | 0 | 0 | 0 | 19 |
+| iiv_truth_no_ka | 24 x 3 | geometric v1 | 40 | 7 | 0 | 1 | 0 | 0 | 0 | 7 | 1 |
+| iiv_truth_no_ka | 24 x 3 | geometric v2 (main) | 40 | 7 | 0 | 1 | 0 | 0 | 0 | 7 | 15 |
+| iiv_truth_no_ka | 24 x 6 | geometric v1 | 40 | 0 | 1 | 2 | 0 | 0 | 0 | 0 | 2 |
+| iiv_truth_no_ka | 24 x 6 | geometric v2 (main) | 40 | 0 | 1 | 5 | 0 | 0 | 0 | 0 | 20 |
+| iiv_truth_no_ka | 48 x 6 | geometric v1 | 40 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| iiv_truth_no_ka | 48 x 6 | geometric v2 (main) | 40 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 19 |
+| tiny_peripheral_sparse | 12 x 3 | geometric v1 | 40 | 3 | 0 | 0 | 0 | 0 | 0 | 3 | 16 |
+| tiny_peripheral_sparse | 12 x 3 | geometric v2 (main) | 40 | 3 | 0 | 0 | 0 | 0 | 0 | 3 | 0 |
+| tiny_peripheral_sparse | 12 x 6 | geometric v1 | 40 | 3 | 0 | 0 | 0 | 0 | 0 | 3 | 38 |
+| tiny_peripheral_sparse | 12 x 6 | geometric v2 (main) | 40 | 3 | 0 | 0 | 0 | 0 | 0 | 3 | 2 |
+| tiny_peripheral_sparse | 24 x 3 | geometric v1 | 40 | 4 | 0 | 0 | 0 | 0 | 0 | 4 | 28 |
+| tiny_peripheral_sparse | 24 x 3 | geometric v2 (main) | 40 | 4 | 0 | 0 | 0 | 0 | 0 | 4 | 0 |
+| tiny_peripheral_sparse | 24 x 6 | geometric v1 | 40 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 40 |
+| tiny_peripheral_sparse | 24 x 6 | geometric v2 (main) | 40 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| tiny_peripheral_sparse | 48 x 6 | geometric v1 | 40 | 2 | 0 | 0 | 0 | 0 | 0 | 2 | 40 |
+| tiny_peripheral_sparse | 48 x 6 | geometric v2 (main) | 40 | 2 | 0 | 0 | 0 | 0 | 0 | 2 | 0 |
+| negative_3cmt_on_1cmt | 12 x 3 | geometric v1 | 40 | 20 | 0 | 0 | 0 | 0 | 0 | 20 | 0 |
+| negative_3cmt_on_1cmt | 12 x 3 | geometric v2 (main) | 40 | 20 | 0 | 0 | 0 | 0 | 0 | 20 | 3 |
+| negative_3cmt_on_1cmt | 12 x 6 | geometric v1 | 40 | 23 | 0 | 0 | 0 | 0 | 0 | 23 | 0 |
+| negative_3cmt_on_1cmt | 12 x 6 | geometric v2 (main) | 40 | 23 | 1 | 3 | 0 | 0 | 0 | 23 | 14 |
+| negative_3cmt_on_1cmt | 24 x 3 | geometric v1 | 40 | 30 | 0 | 0 | 0 | 0 | 0 | 30 | 0 |
+| negative_3cmt_on_1cmt | 24 x 3 | geometric v2 (main) | 40 | 30 | 0 | 0 | 0 | 0 | 0 | 30 | 5 |
+| negative_3cmt_on_1cmt | 24 x 6 | geometric v1 | 40 | 21 | 0 | 0 | 0 | 0 | 0 | 21 | 0 |
+| negative_3cmt_on_1cmt | 24 x 6 | geometric v2 (main) | 40 | 21 | 1 | 7 | 0 | 0 | 0 | 21 | 12 |
+| negative_3cmt_on_1cmt | 48 x 6 | geometric v1 | 40 | 24 | 0 | 0 | 0 | 0 | 0 | 24 | 0 |
+| negative_3cmt_on_1cmt | 48 x 6 | geometric v2 (main) | 40 | 24 | 0 | 0 | 0 | 0 | 0 | 24 | 17 |
+| absorption_truth_transit | 12 x 3 | geometric v1 | 40 | 39 | 0 | 0 | 0 | 0 | 0 | 39 | 0 |
+| absorption_truth_transit | 12 x 3 | geometric v2 (main) | 40 | 39 | 0 | 0 | 0 | 0 | 0 | 39 | 0 |
+| absorption_truth_transit | 12 x 6 | geometric v1 | 40 | 19 | 0 | 0 | 0 | 0 | 0 | 19 | 18 |
+| absorption_truth_transit | 12 x 6 | geometric v2 (main) | 40 | 19 | 0 | 0 | 0 | 0 | 0 | 19 | 18 |
+| absorption_truth_transit | 24 x 3 | geometric v1 | 40 | 37 | 0 | 0 | 0 | 0 | 0 | 37 | 0 |
+| absorption_truth_transit | 24 x 3 | geometric v2 (main) | 40 | 37 | 0 | 0 | 0 | 0 | 0 | 37 | 0 |
+| absorption_truth_transit | 24 x 6 | geometric v1 | 40 | 20 | 0 | 0 | 0 | 0 | 0 | 20 | 20 |
+| absorption_truth_transit | 24 x 6 | geometric v2 (main) | 40 | 20 | 0 | 0 | 0 | 0 | 0 | 20 | 20 |
+| absorption_truth_transit | 48 x 6 | geometric v1 | 40 | 18 | 0 | 0 | 0 | 0 | 0 | 18 | 20 |
+| absorption_truth_transit | 48 x 6 | geometric v2 (main) | 40 | 18 | 0 | 0 | 0 | 0 | 0 | 18 | 20 |
+| weak_iiv_ka_near_boundary | 12 x 3 | geometric v1 | 40 | 15 | 0 | 0 | 0 | 0 | 0 | 15 | 24 |
+| weak_iiv_ka_near_boundary | 12 x 3 | geometric v2 (main) | 40 | 15 | 0 | 0 | 0 | 0 | 0 | 15 | 0 |
+| weak_iiv_ka_near_boundary | 12 x 6 | geometric v1 | 40 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 40 |
+| weak_iiv_ka_near_boundary | 12 x 6 | geometric v2 (main) | 40 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 14 |
+| weak_iiv_ka_near_boundary | 24 x 3 | geometric v1 | 40 | 4 | 0 | 0 | 0 | 0 | 0 | 4 | 28 |
+| weak_iiv_ka_near_boundary | 24 x 3 | geometric v2 (main) | 40 | 4 | 0 | 0 | 0 | 0 | 0 | 4 | 0 |
+| weak_iiv_ka_near_boundary | 24 x 6 | geometric v1 | 40 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 40 |
+| weak_iiv_ka_near_boundary | 24 x 6 | geometric v2 (main) | 40 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 24 |
+| weak_iiv_ka_near_boundary | 48 x 6 | geometric v1 | 40 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 40 |
+| weak_iiv_ka_near_boundary | 48 x 6 | geometric v2 (main) | 40 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 22 |
+| iiv_v_vs_proportional_sparse | 12 x 3 | geometric v1 | 40 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 40 |
+| iiv_v_vs_proportional_sparse | 12 x 3 | geometric v2 (main) | 40 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 22 |
+| iiv_v_vs_proportional_sparse | 12 x 6 | geometric v1 | 40 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 40 |
+| iiv_v_vs_proportional_sparse | 12 x 6 | geometric v2 (main) | 40 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 28 |
+| iiv_v_vs_proportional_sparse | 24 x 3 | geometric v1 | 40 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 40 |
+| iiv_v_vs_proportional_sparse | 24 x 3 | geometric v2 (main) | 40 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 28 |
+| iiv_v_vs_proportional_sparse | 24 x 6 | geometric v1 | 40 | 0 | 0 | 3 | 0 | 0 | 0 | 0 | 13 |
+| iiv_v_vs_proportional_sparse | 24 x 6 | geometric v2 (main) | 40 | 0 | 0 | 4 | 0 | 0 | 0 | 0 | 17 |
+| iiv_v_vs_proportional_sparse | 48 x 6 | geometric v1 | 40 | 0 | 0 | 3 | 0 | 0 | 0 | 0 | 18 |
+| iiv_v_vs_proportional_sparse | 48 x 6 | geometric v2 (main) | 40 | 0 | 0 | 3 | 0 | 0 | 0 | 0 | 19 |
+| deep_peripheral_extrapolation | 12 x 3 | geometric v1 | 40 | 2 | 0 | 0 | 0 | 0 | 0 | 2 | 6 |
+| deep_peripheral_extrapolation | 12 x 3 | geometric v2 (main) | 40 | 2 | 0 | 0 | 0 | 0 | 0 | 2 | 0 |
+| deep_peripheral_extrapolation | 12 x 6 | geometric v1 | 40 | 2 | 0 | 0 | 0 | 0 | 0 | 2 | 40 |
+| deep_peripheral_extrapolation | 12 x 6 | geometric v2 (main) | 40 | 2 | 0 | 0 | 0 | 0 | 0 | 2 | 0 |
+| deep_peripheral_extrapolation | 24 x 3 | geometric v1 | 40 | 3 | 0 | 0 | 0 | 0 | 0 | 3 | 22 |
+| deep_peripheral_extrapolation | 24 x 3 | geometric v2 (main) | 40 | 3 | 0 | 0 | 0 | 0 | 0 | 3 | 0 |
+| deep_peripheral_extrapolation | 24 x 6 | geometric v1 | 40 | 2 | 0 | 0 | 0 | 0 | 0 | 2 | 40 |
+| deep_peripheral_extrapolation | 24 x 6 | geometric v2 (main) | 40 | 2 | 0 | 0 | 0 | 0 | 0 | 2 | 0 |
+| deep_peripheral_extrapolation | 48 x 6 | geometric v1 | 40 | 2 | 0 | 0 | 0 | 0 | 0 | 2 | 40 |
+| deep_peripheral_extrapolation | 48 x 6 | geometric v2 (main) | 40 | 2 | 0 | 0 | 0 | 0 | 0 | 2 | 0 |
 <!-- arms:end -->
 
 ## The fit budget
@@ -615,6 +824,26 @@ its metric came out.
 | negative_3cmt_on_1cmt | 24 x 3 | 85% (17/20, ±15) | 100% (20/20, ±8) | 85% (17/20, ±15) | metric_qualifies 3, uncertainty_qualified 3 | PositiveDefinite 17, RegularizedRankDeficient 3 |
 | negative_3cmt_on_1cmt | 24 x 6 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | — | PositiveDefinite 20 |
 | negative_3cmt_on_1cmt | 48 x 6 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | — | PositiveDefinite 20 |
+| absorption_truth_transit | 12 x 3 | 0% (0/20, ±8) | 20% (4/20, ±17) | 0% (0/20, ±8) | converged 16, expected_information_full_rank 16, metric_qualifies 20, no_flagged_laplace_block 16, uncertainty_qualified 20 | RegularizedIndefinite 12, RegularizedRankDeficient 6 |
+| absorption_truth_transit | 12 x 6 | 90% (18/20, ±14) | 100% (20/20, ±8) | 90% (18/20, ±14) | metric_qualifies 1, uncertainty_qualified 2 | PositiveDefinite 19, RegularizedRankDeficient 1 |
+| absorption_truth_transit | 24 x 3 | 0% (0/20, ±8) | 5% (1/20, ±11) | 0% (0/20, ±8) | converged 19, expected_information_full_rank 19, metric_qualifies 19, no_flagged_laplace_block 19, uncertainty_qualified 20 | PositiveDefinite 1, RegularizedIndefinite 14, RegularizedIndeterminate 1, RegularizedRankDeficient 2 |
+| absorption_truth_transit | 24 x 6 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | — | PositiveDefinite 20 |
+| absorption_truth_transit | 48 x 6 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | — | PositiveDefinite 20 |
+| weak_iiv_ka_near_boundary | 12 x 3 | 0% (0/20, ±8) | 95% (19/20, ±11) | 0% (0/20, ±8) | converged 4, expected_information_full_rank 1, metric_qualifies 18, no_flagged_laplace_block 2, uncertainty_qualified 20 | PositiveDefinite 2, RegularizedIndefinite 4, RegularizedRankDeficient 14 |
+| weak_iiv_ka_near_boundary | 12 x 6 | 35% (7/20, ±19) | 100% (20/20, ±8) | 35% (7/20, ±19) | metric_qualifies 7, uncertainty_qualified 13 | PositiveDefinite 13, RegularizedRankDeficient 7 |
+| weak_iiv_ka_near_boundary | 24 x 3 | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | converged 2, metric_qualifies 16, no_flagged_laplace_block 1, uncertainty_qualified 20 | PositiveDefinite 4, RegularizedIndefinite 4, RegularizedRankDeficient 12 |
+| weak_iiv_ka_near_boundary | 24 x 6 | 60% (12/20, ±20) | 100% (20/20, ±8) | 60% (12/20, ±20) | metric_qualifies 4, uncertainty_qualified 8 | PositiveDefinite 16, RegularizedRankDeficient 4 |
+| weak_iiv_ka_near_boundary | 48 x 6 | 55% (11/20, ±20) | 100% (20/20, ±8) | 55% (11/20, ±20) | metric_qualifies 6, uncertainty_qualified 9 | PositiveDefinite 14, RegularizedRankDeficient 6 |
+| iiv_v_vs_proportional_sparse | 12 x 3 | 55% (11/20, ±20) | 100% (20/20, ±8) | 55% (11/20, ±20) | metric_qualifies 5, uncertainty_qualified 9 | PositiveDefinite 15, RegularizedRankDeficient 5 |
+| iiv_v_vs_proportional_sparse | 12 x 6 | 70% (14/20, ±19) | 100% (20/20, ±8) | 70% (14/20, ±19) | converged 1, metric_qualifies 1, uncertainty_qualified 6 | PositiveDefinite 19, RegularizedRankDeficient 1 |
+| iiv_v_vs_proportional_sparse | 24 x 3 | 70% (14/20, ±19) | 100% (20/20, ±8) | 70% (14/20, ±19) | converged 1, metric_qualifies 3, uncertainty_qualified 6 | PositiveDefinite 17, RegularizedRankDeficient 3 |
+| iiv_v_vs_proportional_sparse | 24 x 6 | 85% (17/20, ±15) | 100% (20/20, ±8) | 85% (17/20, ±15) | converged 1, metric_qualifies 1, uncertainty_qualified 3 | PositiveDefinite 19, RegularizedRankDeficient 1 |
+| iiv_v_vs_proportional_sparse | 48 x 6 | 95% (19/20, ±11) | 100% (20/20, ±8) | 95% (19/20, ±11) | converged 1, uncertainty_qualified 1 | PositiveDefinite 20 |
+| deep_peripheral_extrapolation | 12 x 3 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | converged 1, expected_information_full_rank 20, metric_qualifies 19, uncertainty_qualified 20 | PositiveDefinite 1, RegularizedRankDeficient 18 |
+| deep_peripheral_extrapolation | 12 x 6 | 0% (0/20, ±8) | 0% (0/20, ±8) | 15% (3/20, ±15) | converged 1, expected_information_full_rank 20, metric_qualifies 14, uncertainty_qualified 17 | PositiveDefinite 6, RegularizedRankDeficient 13 |
+| deep_peripheral_extrapolation | 24 x 3 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | converged 1, expected_information_full_rank 20, metric_qualifies 10, no_flagged_laplace_block 1, uncertainty_qualified 20 | PositiveDefinite 10, RegularizedIndefinite 1, RegularizedRankDeficient 9 |
+| deep_peripheral_extrapolation | 24 x 6 | 0% (0/20, ±8) | 0% (0/20, ±8) | 40% (8/20, ±20) | expected_information_full_rank 20, metric_qualifies 10, uncertainty_qualified 12 | PositiveDefinite 10, RegularizedRankDeficient 10 |
+| deep_peripheral_extrapolation | 48 x 6 | 0% (0/20, ±8) | 0% (0/20, ±8) | 55% (11/20, ±20) | converged 1, expected_information_full_rank 20, metric_qualifies 8, uncertainty_qualified 9 | PositiveDefinite 12, RegularizedRankDeficient 7 |
 <!-- truth_gates:end -->
 
 ## The truth candidate's own fit and the predictive evidence
@@ -688,6 +917,46 @@ for the truth candidate and for the leader.
 | negative_3cmt_on_1cmt | 24 x 6 | V | 20 | 20 | -0.596 | 1.18 | 1.05 | 1.19 | 90% (18/20, ±14) |
 | negative_3cmt_on_1cmt | 48 x 6 | CL | 4 | 20 | 0.00659 | 0.135 | 0.139 | 0.178 | 100% (20/20, ±8) |
 | negative_3cmt_on_1cmt | 48 x 6 | V | 20 | 20 | -0.301 | 0.514 | 0.428 | 0.895 | 100% (20/20, ±8) |
+| absorption_truth_transit | 12 x 3 | CL | 4 | 20 | -0.854 | 1.14 | 0.775 | 0.0819 | 20% (4/20, ±17) |
+| absorption_truth_transit | 12 x 3 | V | 20 | 20 | 2.33 | 7.05 | 6.82 | 0.598 | 20% (4/20, ±17) |
+| absorption_truth_transit | 12 x 6 | CL | 4 | 20 | -0.147 | 0.33 | 0.303 | 0.303 | 90% (18/20, ±14) |
+| absorption_truth_transit | 12 x 6 | V | 20 | 20 | -0.477 | 1.66 | 1.63 | 1.9 | 95% (19/20, ±11) |
+| absorption_truth_transit | 24 x 3 | CL | 4 | 20 | -1.12 | 1.22 | 0.483 | 0.0252 | 5% (1/20, ±11) |
+| absorption_truth_transit | 24 x 3 | V | 20 | 20 | 1.28 | 5.73 | 5.73 | 0.197 | 10% (2/20, ±14) |
+| absorption_truth_transit | 24 x 6 | CL | 4 | 20 | -0.0272 | 0.223 | 0.227 | 0.236 | 100% (20/20, ±8) |
+| absorption_truth_transit | 24 x 6 | V | 20 | 20 | -0.33 | 1.22 | 1.2 | 1.34 | 95% (19/20, ±11) |
+| absorption_truth_transit | 48 x 6 | CL | 4 | 20 | -0.0166 | 0.164 | 0.168 | 0.174 | 100% (20/20, ±8) |
+| absorption_truth_transit | 48 x 6 | V | 20 | 20 | -0.214 | 1.09 | 1.09 | 0.962 | 90% (18/20, ±14) |
+| weak_iiv_ka_near_boundary | 12 x 3 | CL | 4 | 20 | 0.336 | 1.28 | 1.27 | 0.612 | 70% (14/20, ±19) |
+| weak_iiv_ka_near_boundary | 12 x 3 | V | 20 | 20 | 3.77 | 8.71 | 8.06 | 4.6 | 70% (14/20, ±19) |
+| weak_iiv_ka_near_boundary | 12 x 6 | CL | 4 | 20 | 0.0666 | 0.388 | 0.393 | 0.351 | 95% (19/20, ±11) |
+| weak_iiv_ka_near_boundary | 12 x 6 | V | 20 | 20 | 0.498 | 1.95 | 1.93 | 1.9 | 95% (19/20, ±11) |
+| weak_iiv_ka_near_boundary | 24 x 3 | CL | 4 | 20 | 0.0333 | 0.517 | 0.529 | 0.441 | 95% (19/20, ±11) |
+| weak_iiv_ka_near_boundary | 24 x 3 | V | 20 | 20 | 0.777 | 3.83 | 3.85 | 3.72 | 95% (19/20, ±11) |
+| weak_iiv_ka_near_boundary | 24 x 6 | CL | 4 | 20 | 0.045 | 0.223 | 0.224 | 0.253 | 100% (20/20, ±8) |
+| weak_iiv_ka_near_boundary | 24 x 6 | V | 20 | 20 | -0.134 | 1.12 | 1.14 | 1.36 | 100% (20/20, ±8) |
+| weak_iiv_ka_near_boundary | 48 x 6 | CL | 4 | 20 | -0.0238 | 0.15 | 0.152 | 0.171 | 95% (19/20, ±11) |
+| weak_iiv_ka_near_boundary | 48 x 6 | V | 20 | 20 | -0.0834 | 0.705 | 0.719 | 0.944 | 100% (20/20, ±8) |
+| iiv_v_vs_proportional_sparse | 12 x 3 | CL | 4 | 20 | 0.0213 | 0.442 | 0.453 | 0.327 | 85% (17/20, ±15) |
+| iiv_v_vs_proportional_sparse | 12 x 3 | V | 20 | 20 | 0.144 | 1.12 | 1.14 | 1.07 | 100% (20/20, ±8) |
+| iiv_v_vs_proportional_sparse | 12 x 6 | CL | 4 | 20 | 0.00705 | 0.444 | 0.456 | 0.319 | 85% (17/20, ±15) |
+| iiv_v_vs_proportional_sparse | 12 x 6 | V | 20 | 20 | 0.06 | 1.01 | 1.03 | 0.989 | 95% (19/20, ±11) |
+| iiv_v_vs_proportional_sparse | 24 x 3 | CL | 4 | 20 | 0.0184 | 0.26 | 0.266 | 0.249 | 90% (18/20, ±14) |
+| iiv_v_vs_proportional_sparse | 24 x 3 | V | 20 | 20 | -0.106 | 0.588 | 0.593 | 0.779 | 100% (20/20, ±8) |
+| iiv_v_vs_proportional_sparse | 24 x 6 | CL | 4 | 20 | 0.0154 | 0.26 | 0.266 | 0.243 | 90% (18/20, ±14) |
+| iiv_v_vs_proportional_sparse | 24 x 6 | V | 20 | 20 | -0.163 | 0.497 | 0.482 | 0.719 | 100% (20/20, ±8) |
+| iiv_v_vs_proportional_sparse | 48 x 6 | CL | 4 | 20 | 0.0156 | 0.214 | 0.219 | 0.172 | 90% (18/20, ±14) |
+| iiv_v_vs_proportional_sparse | 48 x 6 | V | 20 | 20 | -0.0378 | 0.482 | 0.493 | 0.519 | 100% (20/20, ±8) |
+| deep_peripheral_extrapolation | 12 x 3 | CL | 4 | 20 | -0.988 | 1.73 | 1.46 | 0.753 | 65% (13/20, ±19) |
+| deep_peripheral_extrapolation | 12 x 3 | V | 20 | 20 | -0.388 | 1.77 | 1.78 | 1.77 | 95% (19/20, ±11) |
+| deep_peripheral_extrapolation | 12 x 6 | CL | 4 | 20 | -0.138 | 1.09 | 1.11 | 0.434 | 80% (16/20, ±17) |
+| deep_peripheral_extrapolation | 12 x 6 | V | 20 | 20 | -1.03 | 3.83 | 3.78 | 2.19 | 90% (18/20, ±14) |
+| deep_peripheral_extrapolation | 24 x 3 | CL | 4 | 20 | -0.607 | 1.29 | 1.16 | 1.09 | 75% (15/20, ±18) |
+| deep_peripheral_extrapolation | 24 x 3 | V | 20 | 20 | -0.712 | 2.6 | 2.57 | 1.37 | 95% (19/20, ±11) |
+| deep_peripheral_extrapolation | 24 x 6 | CL | 4 | 20 | -0.0154 | 0.662 | 0.679 | 0.563 | 90% (18/20, ±14) |
+| deep_peripheral_extrapolation | 24 x 6 | V | 20 | 20 | -0.237 | 1.43 | 1.45 | 1.76 | 90% (18/20, ±14) |
+| deep_peripheral_extrapolation | 48 x 6 | CL | 4 | 20 | -0.263 | 0.872 | 0.853 | 0.507 | 70% (14/20, ±19) |
+| deep_peripheral_extrapolation | 48 x 6 | V | 20 | 20 | -0.0611 | 1.13 | 1.16 | 0.901 | 90% (18/20, ±14) |
 <!-- recovery:end -->
 
 Every parameter of the truth (fixed effects, residual parameters, Omega cells) from the truth
@@ -697,49 +966,881 @@ covariance or residual parameter, the replicates in which the fit's metric carri
 on it or its boundary diagnostics reported it collapsed.
 
 <!-- parameters:start -->
-Not recorded: this report was made before the fourth amendment added it; the next full run carries it.
+| Scenario | Subjects x samples | Parameter | Truth | Estimates | Bias ± SE | RMSE | Empirical SD | Mean reported SD | Mean 95% interval width | 95% coverage | Collapsed or uninformed |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| iv_truth_1cmt | 12 x 3 | `CL` | 4 | 20 | -0.0414 ± 0.074 | 0.325 | 0.33 | 0.317 | 1.24 | 90% (18/20, ±14) | — |
+| iv_truth_1cmt | 12 x 3 | `SIGMA_ADD` | 0.05 | 20 | -0.00282 ± 0.0021 | 0.00971 | 0.00953 | 0.00987 | 0.0387 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| iv_truth_1cmt | 12 x 3 | `SIGMA_PROP` | 0.1 | 20 | -0.00921 ± 0.021 | 0.0916 | 0.0935 | 0.0357 | 0.14 | 40% (8/20, ±20) | 40% (8/20, ±20) |
+| iv_truth_1cmt | 12 x 3 | `V` | 20 | 20 | -0.0557 ± 0.43 | 1.89 | 1.94 | 1.68 | 6.59 | 85% (17/20, ±15) | — |
+| iv_truth_1cmt | 12 x 3 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | -0.00465 ± 0.0061 | 0.027 | 0.0273 | 0.0263 | 0.103 | 80% (16/20, ±17) | 0% (0/20, ±8) |
+| iv_truth_1cmt | 12 x 3 | `omega_variance[ETA_CL]` | 0.09 | 20 | -0.0138 ± 0.01 | 0.0469 | 0.046 | 0.0354 | 0.139 | 60% (12/20, ±20) | 0% (0/20, ±8) |
+| iv_truth_1cmt | 12 x 3 | `omega_variance[ETA_V]` | 0.09 | 20 | -0.00817 ± 0.0084 | 0.0375 | 0.0375 | 0.0384 | 0.151 | 80% (16/20, ±17) | 5% (1/20, ±11) |
+| iv_truth_1cmt | 12 x 6 | `CL` | 4 | 20 | -0.0174 ± 0.074 | 0.321 | 0.329 | 0.328 | 1.29 | 100% (20/20, ±8) | — |
+| iv_truth_1cmt | 12 x 6 | `SIGMA_ADD` | 0.05 | 20 | -0.000712 ± 0.0017 | 0.00731 | 0.00746 | 0.00753 | 0.0295 | 95% (19/20, ±11) | 0% (0/20, ±8) |
+| iv_truth_1cmt | 12 x 6 | `SIGMA_PROP` | 0.1 | 20 | 0.00746 ± 0.0045 | 0.0209 | 0.02 | 0.022 | 0.0863 | 95% (19/20, ±11) | 0% (0/20, ±8) |
+| iv_truth_1cmt | 12 x 6 | `V` | 20 | 20 | -0.195 ± 0.41 | 1.78 | 1.82 | 1.76 | 6.9 | 90% (18/20, ±14) | — |
+| iv_truth_1cmt | 12 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | -0.000623 ± 0.0051 | 0.0224 | 0.0229 | 0.0266 | 0.104 | 100% (20/20, ±8) | 0% (0/20, ±8) |
+| iv_truth_1cmt | 12 x 6 | `omega_variance[ETA_CL]` | 0.09 | 20 | -0.00887 ± 0.0087 | 0.039 | 0.039 | 0.0351 | 0.138 | 80% (16/20, ±17) | 0% (0/20, ±8) |
+| iv_truth_1cmt | 12 x 6 | `omega_variance[ETA_V]` | 0.09 | 20 | -0.00249 ± 0.008 | 0.0348 | 0.0356 | 0.0403 | 0.158 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| iv_truth_1cmt | 24 x 3 | `CL` | 4 | 20 | 0.02 ± 0.064 | 0.278 | 0.285 | 0.242 | 0.947 | 90% (18/20, ±14) | — |
+| iv_truth_1cmt | 24 x 3 | `SIGMA_ADD` | 0.05 | 20 | -0.0018 ± 0.0016 | 0.00714 | 0.00709 | 0.00799 | 0.0313 | 95% (19/20, ±11) | 0% (0/20, ±8) |
+| iv_truth_1cmt | 24 x 3 | `SIGMA_PROP` | 0.1 | 20 | -0.00936 ± 0.016 | 0.0692 | 0.0704 | 0.0604 | 0.237 | 75% (15/20, ±18) | 10% (2/20, ±14) |
+| iv_truth_1cmt | 24 x 3 | `V` | 20 | 20 | 0.566 ± 0.41 | 1.89 | 1.85 | 1.33 | 5.23 | 80% (16/20, ±17) | — |
+| iv_truth_1cmt | 24 x 3 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | -0.00322 ± 0.005 | 0.0222 | 0.0225 | 0.0205 | 0.0805 | 85% (17/20, ±15) | 0% (0/20, ±8) |
+| iv_truth_1cmt | 24 x 3 | `omega_variance[ETA_CL]` | 0.09 | 20 | -0.0134 ± 0.006 | 0.0292 | 0.0266 | 0.0263 | 0.103 | 80% (16/20, ±17) | 0% (0/20, ±8) |
+| iv_truth_1cmt | 24 x 3 | `omega_variance[ETA_V]` | 0.09 | 20 | -0.00236 ± 0.0074 | 0.0323 | 0.0331 | 0.0306 | 0.12 | 90% (18/20, ±14) | 10% (2/20, ±14) |
+| iv_truth_1cmt | 24 x 6 | `CL` | 4 | 20 | 0.0297 ± 0.059 | 0.26 | 0.265 | 0.239 | 0.936 | 90% (18/20, ±14) | — |
+| iv_truth_1cmt | 24 x 6 | `SIGMA_ADD` | 0.05 | 20 | -0.000724 ± 0.0014 | 0.00597 | 0.00607 | 0.00537 | 0.0211 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| iv_truth_1cmt | 24 x 6 | `SIGMA_PROP` | 0.1 | 20 | 0.00159 ± 0.0025 | 0.0108 | 0.011 | 0.0149 | 0.0586 | 100% (20/20, ±8) | 0% (0/20, ±8) |
+| iv_truth_1cmt | 24 x 6 | `V` | 20 | 20 | 0.484 ± 0.39 | 1.75 | 1.72 | 1.33 | 5.22 | 90% (18/20, ±14) | — |
+| iv_truth_1cmt | 24 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | -0.00278 ± 0.0038 | 0.0167 | 0.0169 | 0.0194 | 0.0761 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| iv_truth_1cmt | 24 x 6 | `omega_variance[ETA_CL]` | 0.09 | 20 | -0.00848 ± 0.0044 | 0.0209 | 0.0196 | 0.0248 | 0.097 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| iv_truth_1cmt | 24 x 6 | `omega_variance[ETA_V]` | 0.09 | 20 | 0.00354 ± 0.0053 | 0.0235 | 0.0238 | 0.0297 | 0.117 | 95% (19/20, ±11) | 0% (0/20, ±8) |
+| iv_truth_1cmt | 48 x 6 | `CL` | 4 | 20 | -0.00149 ± 0.043 | 0.188 | 0.193 | 0.174 | 0.684 | 100% (20/20, ±8) | — |
+| iv_truth_1cmt | 48 x 6 | `SIGMA_ADD` | 0.05 | 20 | 5.6e-05 ± 0.00088 | 0.00382 | 0.00392 | 0.00377 | 0.0148 | 100% (20/20, ±8) | 0% (0/20, ±8) |
+| iv_truth_1cmt | 48 x 6 | `SIGMA_PROP` | 0.1 | 20 | -0.000282 ± 0.0021 | 0.009 | 0.00923 | 0.0102 | 0.0399 | 100% (20/20, ±8) | 0% (0/20, ±8) |
+| iv_truth_1cmt | 48 x 6 | `V` | 20 | 20 | 0.357 ± 0.27 | 1.21 | 1.19 | 0.919 | 3.6 | 90% (18/20, ±14) | — |
+| iv_truth_1cmt | 48 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | -0.00325 ± 0.0025 | 0.0112 | 0.011 | 0.0139 | 0.0544 | 100% (20/20, ±8) | 0% (0/20, ±8) |
+| iv_truth_1cmt | 48 x 6 | `omega_variance[ETA_CL]` | 0.09 | 20 | -0.00165 ± 0.0038 | 0.0164 | 0.0168 | 0.0189 | 0.074 | 95% (19/20, ±11) | 0% (0/20, ±8) |
+| iv_truth_1cmt | 48 x 6 | `omega_variance[ETA_V]` | 0.09 | 20 | -0.000192 ± 0.0032 | 0.014 | 0.0144 | 0.0202 | 0.0791 | 100% (20/20, ±8) | 0% (0/20, ±8) |
+| iv_truth_2cmt | 12 x 3 | `CL` | 1 | 20 | -0.0541 ± 0.035 | 0.162 | 0.157 | 0.112 | 0.438 | 90% (18/20, ±14) | — |
+| iv_truth_2cmt | 12 x 3 | `SIGMA_ADD` | 0.05 | 20 | 0.0248 ± 0.02 | 0.0912 | 0.09 | 0.0372 | 0.146 | 35% (7/20, ±19) | 50% (10/20, ±20) |
+| iv_truth_2cmt | 12 x 3 | `SIGMA_PROP` | 0.1 | 20 | -0.0347 ± 0.0092 | 0.053 | 0.041 | 0.0295 | 0.116 | 75% (15/20, ±18) | 15% (3/20, ±15) |
+| iv_truth_2cmt | 12 x 3 | `V` | 10 | 20 | -0.583 ± 0.47 | 2.14 | 2.11 | 1.3 | 5.08 | 75% (15/20, ±18) | — |
+| iv_truth_2cmt | 12 x 3 | `omega_covariance[ETA_V,ETA_CL]` | 0 | 20 | 0.00127 ± 0.0096 | 0.0418 | 0.0429 | 0.0366 | 0.144 | 100% (20/20, ±8) | 0% (0/20, ±8) |
+| iv_truth_2cmt | 12 x 3 | `omega_variance[ETA_CL]` | 0.09 | 20 | 0.0222 ± 0.025 | 0.11 | 0.11 | 0.0698 | 0.274 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| iv_truth_2cmt | 12 x 3 | `omega_variance[ETA_V]` | 0.09 | 20 | 0.0324 ± 0.019 | 0.0905 | 0.0867 | 0.0748 | 0.293 | 85% (17/20, ±15) | 0% (0/20, ±8) |
+| iv_truth_2cmt | 12 x 6 | `CL` | 1 | 20 | -0.0159 ± 0.02 | 0.0883 | 0.0892 | 0.0869 | 0.341 | 90% (18/20, ±14) | — |
+| iv_truth_2cmt | 12 x 6 | `SIGMA_ADD` | 0.05 | 20 | -0.00531 ± 0.011 | 0.0474 | 0.0483 | 0.0448 | 0.176 | 55% (11/20, ±20) | 40% (8/20, ±20) |
+| iv_truth_2cmt | 12 x 6 | `SIGMA_PROP` | 0.1 | 20 | -0.00535 ± 0.0033 | 0.0154 | 0.0148 | 0.0135 | 0.0528 | 95% (19/20, ±11) | 0% (0/20, ±8) |
+| iv_truth_2cmt | 12 x 6 | `V` | 10 | 20 | -0.0608 ± 0.27 | 1.17 | 1.2 | 1.16 | 4.55 | 90% (18/20, ±14) | — |
+| iv_truth_2cmt | 12 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0 | 20 | -0.00744 ± 0.0065 | 0.0294 | 0.0292 | 0.0279 | 0.109 | 100% (20/20, ±8) | 0% (0/20, ±8) |
+| iv_truth_2cmt | 12 x 6 | `omega_variance[ETA_CL]` | 0.09 | 20 | 0.00189 ± 0.011 | 0.046 | 0.0472 | 0.0392 | 0.154 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| iv_truth_2cmt | 12 x 6 | `omega_variance[ETA_V]` | 0.09 | 20 | -0.0012 ± 0.011 | 0.0476 | 0.0489 | 0.0449 | 0.176 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| iv_truth_2cmt | 24 x 3 | `CL` | 1 | 20 | -0.0399 ± 0.038 | 0.169 | 0.169 | 0.0997 | 0.391 | 95% (19/20, ±11) | — |
+| iv_truth_2cmt | 24 x 3 | `SIGMA_ADD` | 0.05 | 20 | 0.0116 ± 0.016 | 0.0718 | 0.0727 | 0.028 | 0.11 | 30% (6/20, ±19) | 50% (10/20, ±20) |
+| iv_truth_2cmt | 24 x 3 | `SIGMA_PROP` | 0.1 | 20 | -0.0213 ± 0.0085 | 0.0426 | 0.0378 | 0.0166 | 0.0651 | 85% (17/20, ±15) | 15% (3/20, ±15) |
+| iv_truth_2cmt | 24 x 3 | `V` | 10 | 20 | -0.583 ± 0.33 | 1.56 | 1.48 | 1.4 | 5.49 | 75% (15/20, ±18) | — |
+| iv_truth_2cmt | 24 x 3 | `omega_covariance[ETA_V,ETA_CL]` | 0 | 20 | -0.00024 ± 0.0051 | 0.0222 | 0.0228 | 0.0233 | 0.0911 | 100% (20/20, ±8) | 0% (0/20, ±8) |
+| iv_truth_2cmt | 24 x 3 | `omega_variance[ETA_CL]` | 0.09 | 20 | 0.0113 ± 0.0099 | 0.0444 | 0.0441 | 0.0466 | 0.183 | 95% (19/20, ±11) | 0% (0/20, ±8) |
+| iv_truth_2cmt | 24 x 3 | `omega_variance[ETA_V]` | 0.09 | 20 | 0.0181 ± 0.012 | 0.0562 | 0.0546 | 0.0559 | 0.219 | 85% (17/20, ±15) | 0% (0/20, ±8) |
+| iv_truth_2cmt | 24 x 6 | `CL` | 1 | 20 | 0.0138 ± 0.015 | 0.0689 | 0.0693 | 0.0635 | 0.249 | 85% (17/20, ±15) | — |
+| iv_truth_2cmt | 24 x 6 | `SIGMA_ADD` | 0.05 | 20 | -0.00399 ± 0.0095 | 0.0417 | 0.0426 | 0.0251 | 0.0985 | 60% (12/20, ±20) | 35% (7/20, ±19) |
+| iv_truth_2cmt | 24 x 6 | `SIGMA_PROP` | 0.1 | 20 | -0.00151 ± 0.0023 | 0.0103 | 0.0104 | 0.0094 | 0.0368 | 85% (17/20, ±15) | 0% (0/20, ±8) |
+| iv_truth_2cmt | 24 x 6 | `V` | 10 | 20 | -0.119 ± 0.19 | 0.847 | 0.861 | 0.863 | 3.38 | 100% (20/20, ±8) | — |
+| iv_truth_2cmt | 24 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0 | 20 | -0.00408 ± 0.004 | 0.0179 | 0.0179 | 0.0193 | 0.0757 | 95% (19/20, ±11) | 0% (0/20, ±8) |
+| iv_truth_2cmt | 24 x 6 | `omega_variance[ETA_CL]` | 0.09 | 20 | 0.000162 ± 0.0072 | 0.0313 | 0.0321 | 0.0272 | 0.107 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| iv_truth_2cmt | 24 x 6 | `omega_variance[ETA_V]` | 0.09 | 20 | -0.00536 ± 0.0081 | 0.0356 | 0.0361 | 0.0308 | 0.121 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| iv_truth_2cmt | 48 x 6 | `CL` | 1 | 20 | 0.00856 ± 0.012 | 0.0527 | 0.0533 | 0.0445 | 0.174 | 80% (16/20, ±17) | — |
+| iv_truth_2cmt | 48 x 6 | `SIGMA_ADD` | 0.05 | 20 | -0.0115 ± 0.0077 | 0.0356 | 0.0346 | 0.0193 | 0.0755 | 65% (13/20, ±19) | 35% (7/20, ±19) |
+| iv_truth_2cmt | 48 x 6 | `SIGMA_PROP` | 0.1 | 20 | -0.000125 ± 0.0016 | 0.0071 | 0.00728 | 0.00636 | 0.0249 | 95% (19/20, ±11) | 0% (0/20, ±8) |
+| iv_truth_2cmt | 48 x 6 | `V` | 10 | 20 | -0.104 ± 0.12 | 0.518 | 0.52 | 0.549 | 2.15 | 100% (20/20, ±8) | — |
+| iv_truth_2cmt | 48 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0 | 20 | -0.00263 ± 0.0033 | 0.0148 | 0.0149 | 0.0136 | 0.0533 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| iv_truth_2cmt | 48 x 6 | `omega_variance[ETA_CL]` | 0.09 | 20 | -0.000982 ± 0.005 | 0.0219 | 0.0224 | 0.019 | 0.0745 | 85% (17/20, ±15) | 0% (0/20, ±8) |
+| iv_truth_2cmt | 48 x 6 | `omega_variance[ETA_V]` | 0.09 | 20 | -0.00623 ± 0.0034 | 0.0161 | 0.0152 | 0.0206 | 0.0809 | 100% (20/20, ±8) | 0% (0/20, ±8) |
+| residual_truth_proportional | 12 x 3 | `CL` | 4 | 20 | -0.0295 ± 0.086 | 0.376 | 0.385 | 0.372 | 1.46 | 95% (19/20, ±11) | — |
+| residual_truth_proportional | 12 x 3 | `SIGMA_PROP` | 0.15 | 20 | -0.00803 ± 0.009 | 0.04 | 0.0402 | 0.0272 | 0.106 | 80% (16/20, ±17) | 0% (0/20, ±8) |
+| residual_truth_proportional | 12 x 3 | `V` | 20 | 20 | 0.891 ± 0.51 | 2.39 | 2.27 | 1.88 | 7.38 | 90% (18/20, ±14) | — |
+| residual_truth_proportional | 12 x 3 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | -0.00948 ± 0.008 | 0.0362 | 0.0358 | 0.0314 | 0.123 | 85% (17/20, ±15) | 0% (0/20, ±8) |
+| residual_truth_proportional | 12 x 3 | `omega_variance[ETA_CL]` | 0.09 | 20 | 0.00723 ± 0.0095 | 0.0422 | 0.0427 | 0.0445 | 0.174 | 85% (17/20, ±15) | 0% (0/20, ±8) |
+| residual_truth_proportional | 12 x 3 | `omega_variance[ETA_V]` | 0.09 | 20 | -0.00837 ± 0.008 | 0.0359 | 0.0358 | 0.0419 | 0.164 | 100% (20/20, ±8) | 0% (0/20, ±8) |
+| residual_truth_proportional | 12 x 6 | `CL` | 4 | 20 | -0.0395 ± 0.083 | 0.364 | 0.371 | 0.372 | 1.46 | 95% (19/20, ±11) | — |
+| residual_truth_proportional | 12 x 6 | `SIGMA_PROP` | 0.15 | 20 | -0.00576 ± 0.004 | 0.0185 | 0.018 | 0.0148 | 0.0579 | 85% (17/20, ±15) | 0% (0/20, ±8) |
+| residual_truth_proportional | 12 x 6 | `V` | 20 | 20 | 0.826 ± 0.49 | 2.3 | 2.2 | 1.79 | 7.02 | 90% (18/20, ±14) | — |
+| residual_truth_proportional | 12 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | -0.00689 ± 0.0071 | 0.0316 | 0.0316 | 0.03 | 0.118 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| residual_truth_proportional | 12 x 6 | `omega_variance[ETA_CL]` | 0.09 | 20 | 0.0132 ± 0.0099 | 0.0452 | 0.0443 | 0.0448 | 0.175 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| residual_truth_proportional | 12 x 6 | `omega_variance[ETA_V]` | 0.09 | 20 | -0.00924 ± 0.0077 | 0.0346 | 0.0342 | 0.0377 | 0.148 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| residual_truth_proportional | 24 x 3 | `CL` | 4 | 20 | -0.00676 ± 0.063 | 0.275 | 0.282 | 0.265 | 1.04 | 95% (19/20, ±11) | — |
+| residual_truth_proportional | 24 x 3 | `SIGMA_PROP` | 0.15 | 20 | -0.00891 ± 0.0054 | 0.0252 | 0.0242 | 0.0197 | 0.0771 | 85% (17/20, ±15) | 0% (0/20, ±8) |
+| residual_truth_proportional | 24 x 3 | `V` | 20 | 20 | 0.572 ± 0.35 | 1.64 | 1.58 | 1.32 | 5.16 | 85% (17/20, ±15) | — |
+| residual_truth_proportional | 24 x 3 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | -0.00754 ± 0.0057 | 0.0258 | 0.0253 | 0.0221 | 0.0865 | 85% (17/20, ±15) | 0% (0/20, ±8) |
+| residual_truth_proportional | 24 x 3 | `omega_variance[ETA_CL]` | 0.09 | 20 | 0.00595 ± 0.0058 | 0.0261 | 0.0261 | 0.0311 | 0.122 | 100% (20/20, ±8) | 0% (0/20, ±8) |
+| residual_truth_proportional | 24 x 3 | `omega_variance[ETA_V]` | 0.09 | 20 | -0.00777 ± 0.0067 | 0.0301 | 0.0298 | 0.0295 | 0.116 | 85% (17/20, ±15) | 0% (0/20, ±8) |
+| residual_truth_proportional | 24 x 6 | `CL` | 4 | 20 | -0.00666 ± 0.061 | 0.267 | 0.274 | 0.261 | 1.02 | 95% (19/20, ±11) | — |
+| residual_truth_proportional | 24 x 6 | `SIGMA_PROP` | 0.15 | 20 | -0.00497 ± 0.003 | 0.0142 | 0.0136 | 0.0105 | 0.0412 | 80% (16/20, ±17) | 0% (0/20, ±8) |
+| residual_truth_proportional | 24 x 6 | `V` | 20 | 20 | 0.615 ± 0.36 | 1.69 | 1.62 | 1.26 | 4.94 | 80% (16/20, ±17) | — |
+| residual_truth_proportional | 24 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | -0.00666 ± 0.0048 | 0.0219 | 0.0214 | 0.0204 | 0.0799 | 85% (17/20, ±15) | 0% (0/20, ±8) |
+| residual_truth_proportional | 24 x 6 | `omega_variance[ETA_CL]` | 0.09 | 20 | 0.00776 ± 0.0063 | 0.0283 | 0.028 | 0.0301 | 0.118 | 100% (20/20, ±8) | 0% (0/20, ±8) |
+| residual_truth_proportional | 24 x 6 | `omega_variance[ETA_V]` | 0.09 | 20 | -0.00937 ± 0.0067 | 0.0307 | 0.03 | 0.0267 | 0.105 | 80% (16/20, ±17) | 0% (0/20, ±8) |
+| residual_truth_proportional | 48 x 6 | `CL` | 4 | 20 | -0.0321 ± 0.037 | 0.164 | 0.165 | 0.177 | 0.694 | 100% (20/20, ±8) | — |
+| residual_truth_proportional | 48 x 6 | `SIGMA_PROP` | 0.15 | 20 | -0.00159 ± 0.0022 | 0.00982 | 0.00994 | 0.0076 | 0.0298 | 95% (19/20, ±11) | 0% (0/20, ±8) |
+| residual_truth_proportional | 48 x 6 | `V` | 20 | 20 | 0.345 ± 0.25 | 1.13 | 1.1 | 0.929 | 3.64 | 85% (17/20, ±15) | — |
+| residual_truth_proportional | 48 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | -0.00547 ± 0.0031 | 0.0146 | 0.0138 | 0.0144 | 0.0565 | 95% (19/20, ±11) | 0% (0/20, ±8) |
+| residual_truth_proportional | 48 x 6 | `omega_variance[ETA_CL]` | 0.09 | 20 | -0.000238 ± 0.0037 | 0.0163 | 0.0167 | 0.0197 | 0.0772 | 100% (20/20, ±8) | 0% (0/20, ±8) |
+| residual_truth_proportional | 48 x 6 | `omega_variance[ETA_V]` | 0.09 | 20 | -0.00127 ± 0.0052 | 0.0228 | 0.0234 | 0.0207 | 0.0811 | 85% (17/20, ±15) | 0% (0/20, ±8) |
+| iiv_truth_no_ka | 12 x 3 | `CL` | 4 | 20 | -0.0657 ± 0.1 | 0.451 | 0.457 | 0.427 | 1.67 | 95% (19/20, ±11) | — |
+| iiv_truth_no_ka | 12 x 3 | `Ka` | 1.2 | 20 | 0.0367 ± 0.043 | 0.19 | 0.192 | 0.208 | 0.814 | 100% (20/20, ±8) | — |
+| iiv_truth_no_ka | 12 x 3 | `SIGMA_ADD` | 0.05 | 20 | 0.000374 ± 0.0028 | 0.0121 | 0.0124 | 0.0118 | 0.0462 | 85% (17/20, ±15) | 0% (0/20, ±8) |
+| iiv_truth_no_ka | 12 x 3 | `SIGMA_PROP` | 0.1 | 20 | -0.0423 ± 0.015 | 0.0794 | 0.069 | 0.0458 | 0.179 | 50% (10/20, ±20) | 50% (10/20, ±20) |
+| iiv_truth_no_ka | 12 x 3 | `V` | 20 | 20 | 0.25 ± 0.77 | 3.35 | 3.43 | 3.34 | 13.1 | 95% (19/20, ±11) | — |
+| iiv_truth_no_ka | 12 x 3 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | 0.000685 ± 0.0068 | 0.0296 | 0.0304 | 0.0272 | 0.107 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| iiv_truth_no_ka | 12 x 3 | `omega_variance[ETA_CL]` | 0.09 | 20 | -0.0112 ± 0.008 | 0.0367 | 0.0359 | 0.0375 | 0.147 | 75% (15/20, ±18) | 0% (0/20, ±8) |
+| iiv_truth_no_ka | 12 x 3 | `omega_variance[ETA_V]` | 0.09 | 20 | -0.0128 ± 0.0073 | 0.0343 | 0.0326 | 0.0378 | 0.148 | 85% (17/20, ±15) | 0% (0/20, ±8) |
+| iiv_truth_no_ka | 12 x 6 | `CL` | 4 | 20 | -0.0837 ± 0.066 | 0.3 | 0.295 | 0.318 | 1.25 | 100% (20/20, ±8) | — |
+| iiv_truth_no_ka | 12 x 6 | `Ka` | 1.2 | 20 | 0.00457 ± 0.011 | 0.0475 | 0.0485 | 0.0627 | 0.246 | 100% (20/20, ±8) | — |
+| iiv_truth_no_ka | 12 x 6 | `SIGMA_ADD` | 0.05 | 20 | -0.00305 ± 0.0016 | 0.00773 | 0.00729 | 0.00759 | 0.0298 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| iiv_truth_no_ka | 12 x 6 | `SIGMA_PROP` | 0.1 | 20 | -0.00444 ± 0.0051 | 0.0228 | 0.0229 | 0.0189 | 0.0742 | 80% (16/20, ±17) | 0% (0/20, ±8) |
+| iiv_truth_no_ka | 12 x 6 | `V` | 20 | 20 | -0.21 ± 0.36 | 1.59 | 1.62 | 1.7 | 6.67 | 90% (18/20, ±14) | — |
+| iiv_truth_no_ka | 12 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | 0.00111 ± 0.0054 | 0.0235 | 0.024 | 0.0241 | 0.0945 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| iiv_truth_no_ka | 12 x 6 | `omega_variance[ETA_CL]` | 0.09 | 20 | -0.0134 ± 0.0067 | 0.0321 | 0.03 | 0.0327 | 0.128 | 85% (17/20, ±15) | 0% (0/20, ±8) |
+| iiv_truth_no_ka | 12 x 6 | `omega_variance[ETA_V]` | 0.09 | 20 | -0.0165 ± 0.0058 | 0.0301 | 0.0258 | 0.0333 | 0.13 | 80% (16/20, ±17) | 0% (0/20, ±8) |
+| iiv_truth_no_ka | 24 x 3 | `CL` | 4 | 20 | 0.00734 ± 0.089 | 0.39 | 0.4 | 0.311 | 1.22 | 90% (18/20, ±14) | — |
+| iiv_truth_no_ka | 24 x 3 | `Ka` | 1.2 | 20 | 0.0377 ± 0.03 | 0.134 | 0.132 | 0.139 | 0.546 | 100% (20/20, ±8) | — |
+| iiv_truth_no_ka | 24 x 3 | `SIGMA_ADD` | 0.05 | 20 | -0.0025 ± 0.0018 | 0.00811 | 0.00792 | 0.00828 | 0.0325 | 95% (19/20, ±11) | 0% (0/20, ±8) |
+| iiv_truth_no_ka | 24 x 3 | `SIGMA_PROP` | 0.1 | 20 | -0.0217 ± 0.015 | 0.068 | 0.0662 | 0.042 | 0.165 | 75% (15/20, ±18) | 25% (5/20, ±18) |
+| iiv_truth_no_ka | 24 x 3 | `V` | 20 | 20 | 0.331 ± 0.53 | 2.35 | 2.39 | 2.31 | 9.04 | 95% (19/20, ±11) | — |
+| iiv_truth_no_ka | 24 x 3 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | -0.00284 ± 0.0049 | 0.0215 | 0.0219 | 0.0221 | 0.0865 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| iiv_truth_no_ka | 24 x 3 | `omega_variance[ETA_CL]` | 0.09 | 20 | -0.00478 ± 0.0056 | 0.0247 | 0.0249 | 0.0295 | 0.116 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| iiv_truth_no_ka | 24 x 3 | `omega_variance[ETA_V]` | 0.09 | 20 | -0.00329 ± 0.007 | 0.0309 | 0.0315 | 0.0314 | 0.123 | 95% (19/20, ±11) | 0% (0/20, ±8) |
+| iiv_truth_no_ka | 24 x 6 | `CL` | 4 | 20 | -0.0322 ± 0.054 | 0.236 | 0.24 | 0.242 | 0.947 | 95% (19/20, ±11) | — |
+| iiv_truth_no_ka | 24 x 6 | `Ka` | 1.2 | 20 | 0.00325 ± 0.0085 | 0.0373 | 0.0381 | 0.0446 | 0.175 | 100% (20/20, ±8) | — |
+| iiv_truth_no_ka | 24 x 6 | `SIGMA_ADD` | 0.05 | 20 | -0.00196 ± 0.0014 | 0.00621 | 0.00605 | 0.00531 | 0.0208 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| iiv_truth_no_ka | 24 x 6 | `SIGMA_PROP` | 0.1 | 20 | -0.00445 ± 0.0033 | 0.0149 | 0.0146 | 0.0133 | 0.0519 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| iiv_truth_no_ka | 24 x 6 | `V` | 20 | 20 | -0.14 ± 0.27 | 1.19 | 1.21 | 1.3 | 5.08 | 95% (19/20, ±11) | — |
+| iiv_truth_no_ka | 24 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | -0.00172 ± 0.0045 | 0.0195 | 0.02 | 0.0191 | 0.0748 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| iiv_truth_no_ka | 24 x 6 | `omega_variance[ETA_CL]` | 0.09 | 20 | -0.00389 ± 0.0047 | 0.0208 | 0.021 | 0.0259 | 0.101 | 95% (19/20, ±11) | 0% (0/20, ±8) |
+| iiv_truth_no_ka | 24 x 6 | `omega_variance[ETA_V]` | 0.09 | 20 | -0.00297 ± 0.006 | 0.0263 | 0.0268 | 0.0274 | 0.108 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| iiv_truth_no_ka | 48 x 6 | `CL` | 4 | 20 | -0.0545 ± 0.043 | 0.195 | 0.192 | 0.175 | 0.686 | 80% (16/20, ±17) | — |
+| iiv_truth_no_ka | 48 x 6 | `Ka` | 1.2 | 20 | -0.00175 ± 0.0063 | 0.0273 | 0.028 | 0.0323 | 0.127 | 95% (19/20, ±11) | — |
+| iiv_truth_no_ka | 48 x 6 | `SIGMA_ADD` | 0.05 | 20 | -0.00126 ± 0.001 | 0.00469 | 0.00464 | 0.00385 | 0.0151 | 95% (19/20, ±11) | 0% (0/20, ±8) |
+| iiv_truth_no_ka | 48 x 6 | `SIGMA_PROP` | 0.1 | 20 | -0.000752 ± 0.002 | 0.00879 | 0.00898 | 0.00954 | 0.0374 | 95% (19/20, ±11) | 0% (0/20, ±8) |
+| iiv_truth_no_ka | 48 x 6 | `V` | 20 | 20 | -0.0381 ± 0.22 | 0.974 | 0.999 | 0.949 | 3.72 | 100% (20/20, ±8) | — |
+| iiv_truth_no_ka | 48 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | 0.00206 ± 0.0032 | 0.0141 | 0.0143 | 0.0142 | 0.0558 | 100% (20/20, ±8) | 0% (0/20, ±8) |
+| iiv_truth_no_ka | 48 x 6 | `omega_variance[ETA_CL]` | 0.09 | 20 | 0.000776 ± 0.0037 | 0.0162 | 0.0167 | 0.0193 | 0.0757 | 95% (19/20, ±11) | 0% (0/20, ±8) |
+| iiv_truth_no_ka | 48 x 6 | `omega_variance[ETA_V]` | 0.09 | 20 | 0.0016 ± 0.0043 | 0.0189 | 0.0193 | 0.0204 | 0.08 | 95% (19/20, ±11) | 0% (0/20, ±8) |
+| tiny_peripheral_sparse | 12 x 3 | `CL` | 4 | 20 | -0.467 ± 0.24 | 1.13 | 1.06 | 0.985 | 3.86 | 90% (18/20, ±14) | — |
+| tiny_peripheral_sparse | 12 x 3 | `Q` | 0.05 | 20 | 1.98 ± 0.89 | 4.34 | 3.97 | 4.16 | 16.3 | 50% (10/20, ±20) | — |
+| tiny_peripheral_sparse | 12 x 3 | `SIGMA_ADD` | 0.05 | 20 | -0.00441 ± 0.0025 | 0.0116 | 0.011 | 0.00992 | 0.0389 | 70% (14/20, ±19) | 0% (0/20, ±8) |
+| tiny_peripheral_sparse | 12 x 3 | `SIGMA_PROP` | 0.1 | 20 | -0.0626 ± 0.013 | 0.0859 | 0.0603 | 0.036 | 0.141 | 40% (8/20, ±20) | 50% (10/20, ±20) |
+| tiny_peripheral_sparse | 12 x 3 | `V` | 20 | 20 | 0.543 ± 0.95 | 4.17 | 4.24 | 1.87 | 7.34 | 60% (12/20, ±20) | — |
+| tiny_peripheral_sparse | 12 x 3 | `VP` | 2 | 20 | 6.28e+11 ± 6.1e+11 | 2.71e+12 | 2.71e+12 | 6.61e+14 | 2.59e+15 | 70% (14/20, ±19) | — |
+| tiny_peripheral_sparse | 12 x 3 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | 0.00311 ± 0.012 | 0.0519 | 0.0531 | 0.0426 | 0.167 | 95% (19/20, ±11) | 0% (0/20, ±8) |
+| tiny_peripheral_sparse | 12 x 3 | `omega_variance[ETA_CL]` | 0.09 | 20 | 0.0601 ± 0.03 | 0.145 | 0.136 | 0.15 | 0.587 | 85% (17/20, ±15) | 0% (0/20, ±8) |
+| tiny_peripheral_sparse | 12 x 3 | `omega_variance[ETA_V]` | 0.09 | 20 | 0.018 ± 0.018 | 0.0799 | 0.0798 | 0.0525 | 0.206 | 75% (15/20, ±18) | 0% (0/20, ±8) |
+| tiny_peripheral_sparse | 12 x 6 | `CL` | 4 | 20 | -0.094 ± 0.15 | 0.663 | 0.673 | 0.634 | 2.48 | 95% (19/20, ±11) | — |
+| tiny_peripheral_sparse | 12 x 6 | `Q` | 0.05 | 20 | 1.55e+08 ± 1.3e+08 | 5.74e+08 | 5.67e+08 | 1.54e+11 | 6.05e+11 | 55% (11/20, ±20) | — |
+| tiny_peripheral_sparse | 12 x 6 | `SIGMA_ADD` | 0.05 | 20 | -0.00115 ± 0.0019 | 0.00821 | 0.00834 | 0.00717 | 0.0281 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| tiny_peripheral_sparse | 12 x 6 | `SIGMA_PROP` | 0.1 | 20 | -0.0132 ± 0.0065 | 0.0313 | 0.0292 | 0.0195 | 0.0763 | 75% (15/20, ±18) | 0% (0/20, ±8) |
+| tiny_peripheral_sparse | 12 x 6 | `V` | 20 | 20 | -1.61 ± 1.3 | 6.08 | 6.02 | 2.8 | 11 | 60% (12/20, ±20) | — |
+| tiny_peripheral_sparse | 12 x 6 | `VP` | 2 | 20 | 3.53e+11 ± 3.4e+11 | 1.53e+12 | 1.52e+12 | 3.53e+14 | 1.38e+15 | 80% (16/20, ±17) | — |
+| tiny_peripheral_sparse | 12 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | 0.00739 ± 0.0091 | 0.0405 | 0.0408 | 0.0384 | 0.151 | 95% (19/20, ±11) | 0% (0/20, ±8) |
+| tiny_peripheral_sparse | 12 x 6 | `omega_variance[ETA_CL]` | 0.09 | 20 | 0.00787 ± 0.016 | 0.0714 | 0.0728 | 0.0697 | 0.273 | 85% (17/20, ±15) | 0% (0/20, ±8) |
+| tiny_peripheral_sparse | 12 x 6 | `omega_variance[ETA_V]` | 0.09 | 20 | 0.0596 ± 0.042 | 0.192 | 0.187 | 0.133 | 0.522 | 75% (15/20, ±18) | 0% (0/20, ±8) |
+| tiny_peripheral_sparse | 24 x 3 | `CL` | 4 | 20 | -0.372 ± 0.2 | 0.946 | 0.892 | 0.6 | 2.35 | 90% (18/20, ±14) | — |
+| tiny_peripheral_sparse | 24 x 3 | `Q` | 0.05 | 20 | 6.75 ± 3.6 | 17 | 16 | 15.4 | 60.5 | 65% (13/20, ±19) | — |
+| tiny_peripheral_sparse | 24 x 3 | `SIGMA_ADD` | 0.05 | 20 | -0.00302 ± 0.0016 | 0.00753 | 0.00707 | 0.00794 | 0.0311 | 95% (19/20, ±11) | 0% (0/20, ±8) |
+| tiny_peripheral_sparse | 24 x 3 | `SIGMA_PROP` | 0.1 | 20 | -0.017 ± 0.016 | 0.0716 | 0.0713 | 0.0379 | 0.148 | 60% (12/20, ±20) | 35% (7/20, ±19) |
+| tiny_peripheral_sparse | 24 x 3 | `V` | 20 | 20 | -1.24 ± 0.83 | 3.82 | 3.71 | 2.19 | 8.59 | 85% (17/20, ±15) | — |
+| tiny_peripheral_sparse | 24 x 3 | `VP` | 2 | 20 | 4.68e+114 ± 4.7e+114 | 2.09e+115 | 2.09e+115 | 4.68e+117 | 1.83e+118 | 85% (17/20, ±15) | — |
+| tiny_peripheral_sparse | 24 x 3 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | -0.00467 ± 0.0082 | 0.0363 | 0.0369 | 0.0373 | 0.146 | 100% (20/20, ±8) | 0% (0/20, ±8) |
+| tiny_peripheral_sparse | 24 x 3 | `omega_variance[ETA_CL]` | 0.09 | 20 | 0.0374 ± 0.018 | 0.0883 | 0.082 | 0.0896 | 0.351 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| tiny_peripheral_sparse | 24 x 3 | `omega_variance[ETA_V]` | 0.09 | 20 | 0.0404 ± 0.022 | 0.105 | 0.0993 | 0.0728 | 0.285 | 95% (19/20, ±11) | 0% (0/20, ±8) |
+| tiny_peripheral_sparse | 24 x 6 | `CL` | 4 | 20 | -0.749 ± 0.22 | 1.2 | 0.962 | 0.636 | 2.49 | 65% (13/20, ±19) | — |
+| tiny_peripheral_sparse | 24 x 6 | `Q` | 0.05 | 20 | 2.9e+12 ± 2.9e+12 | 1.3e+13 | 1.3e+13 | 3.05e+15 | 1.2e+16 | 55% (11/20, ±20) | — |
+| tiny_peripheral_sparse | 24 x 6 | `SIGMA_ADD` | 0.05 | 20 | -0.00174 ± 0.0011 | 0.00512 | 0.00494 | 0.00522 | 0.0205 | 95% (19/20, ±11) | 0% (0/20, ±8) |
+| tiny_peripheral_sparse | 24 x 6 | `SIGMA_PROP` | 0.1 | 20 | -0.0017 ± 0.0035 | 0.0154 | 0.0157 | 0.0146 | 0.0571 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| tiny_peripheral_sparse | 24 x 6 | `V` | 20 | 20 | 0.0725 ± 0.6 | 2.61 | 2.68 | 1.74 | 6.82 | 85% (17/20, ±15) | — |
+| tiny_peripheral_sparse | 24 x 6 | `VP` | 2 | 20 | 4.27e+12 ± 4.2e+12 | 1.86e+13 | 1.86e+13 | 4.49e+15 | 1.76e+16 | 85% (17/20, ±15) | — |
+| tiny_peripheral_sparse | 24 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | 0.00454 ± 0.0078 | 0.0343 | 0.0348 | 0.0297 | 0.116 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| tiny_peripheral_sparse | 24 x 6 | `omega_variance[ETA_CL]` | 0.09 | 20 | 0.0735 ± 0.025 | 0.131 | 0.111 | 0.11 | 0.43 | 85% (17/20, ±15) | 0% (0/20, ±8) |
+| tiny_peripheral_sparse | 24 x 6 | `omega_variance[ETA_V]` | 0.09 | 20 | 0.0161 ± 0.012 | 0.0545 | 0.0534 | 0.0458 | 0.179 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| tiny_peripheral_sparse | 48 x 6 | `CL` | 4 | 20 | -0.366 ± 0.16 | 0.795 | 0.724 | 0.424 | 1.66 | 80% (16/20, ±17) | — |
+| tiny_peripheral_sparse | 48 x 6 | `Q` | 0.05 | 20 | 2.64e+09 ± 2.6e+09 | 1.18e+10 | 1.18e+10 | 2.64e+12 | 1.03e+13 | 50% (10/20, ±20) | — |
+| tiny_peripheral_sparse | 48 x 6 | `SIGMA_ADD` | 0.05 | 20 | 0.000724 ± 0.00089 | 0.00394 | 0.00397 | 0.00378 | 0.0148 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| tiny_peripheral_sparse | 48 x 6 | `SIGMA_PROP` | 0.1 | 20 | -0.00301 ± 0.0028 | 0.0127 | 0.0127 | 0.0103 | 0.0404 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| tiny_peripheral_sparse | 48 x 6 | `V` | 20 | 20 | 0.373 ± 0.26 | 1.21 | 1.18 | 0.966 | 3.79 | 90% (18/20, ±14) | — |
+| tiny_peripheral_sparse | 48 x 6 | `VP` | 2 | 20 | 2.55e+14 ± 2.5e+14 | 1.14e+15 | 1.14e+15 | 2.55e+17 | 9.98e+17 | 65% (13/20, ±19) | — |
+| tiny_peripheral_sparse | 48 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | 0.000157 ± 0.004 | 0.0173 | 0.0178 | 0.0166 | 0.065 | 100% (20/20, ±8) | 0% (0/20, ±8) |
+| tiny_peripheral_sparse | 48 x 6 | `omega_variance[ETA_CL]` | 0.09 | 20 | 0.0304 ± 0.014 | 0.0669 | 0.0611 | 0.049 | 0.192 | 95% (19/20, ±11) | 0% (0/20, ±8) |
+| tiny_peripheral_sparse | 48 x 6 | `omega_variance[ETA_V]` | 0.09 | 20 | 0.002 ± 0.0058 | 0.0255 | 0.0261 | 0.0209 | 0.0819 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| negative_3cmt_on_1cmt | 12 x 3 | `CL` | 4 | 20 | 0.0583 ± 0.055 | 0.246 | 0.245 | 0.378 | 1.48 | 100% (20/20, ±8) | — |
+| negative_3cmt_on_1cmt | 12 x 3 | `SIGMA_ADD` | 0.05 | 20 | -0.00414 ± 0.0025 | 0.0118 | 0.0113 | 0.0103 | 0.0406 | 80% (16/20, ±17) | 0% (0/20, ±8) |
+| negative_3cmt_on_1cmt | 12 x 3 | `SIGMA_PROP` | 0.1 | 20 | -0.000485 ± 0.019 | 0.0821 | 0.0842 | 0.0854 | 0.335 | 55% (11/20, ±20) | 30% (6/20, ±19) |
+| negative_3cmt_on_1cmt | 12 x 3 | `V` | 20 | 20 | -0.793 ± 0.41 | 1.96 | 1.84 | 1.67 | 6.56 | 85% (17/20, ±15) | — |
+| negative_3cmt_on_1cmt | 12 x 3 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | -0.0148 ± 0.008 | 0.038 | 0.0359 | 0.0317 | 0.124 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| negative_3cmt_on_1cmt | 12 x 3 | `omega_variance[ETA_CL]` | 0.09 | 20 | 0.00258 ± 0.011 | 0.0488 | 0.05 | 0.0486 | 0.19 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| negative_3cmt_on_1cmt | 12 x 3 | `omega_variance[ETA_V]` | 0.09 | 20 | -0.0169 ± 0.0075 | 0.0367 | 0.0334 | 0.0386 | 0.151 | 90% (18/20, ±14) | 5% (1/20, ±11) |
+| negative_3cmt_on_1cmt | 12 x 6 | `CL` | 4 | 20 | 0.0371 ± 0.058 | 0.254 | 0.258 | 0.357 | 1.4 | 100% (20/20, ±8) | — |
+| negative_3cmt_on_1cmt | 12 x 6 | `SIGMA_ADD` | 0.05 | 20 | -0.00153 ± 0.0017 | 0.0077 | 0.00774 | 0.007 | 0.0274 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| negative_3cmt_on_1cmt | 12 x 6 | `SIGMA_PROP` | 0.1 | 20 | -0.00352 ± 0.0042 | 0.0187 | 0.0189 | 0.0202 | 0.0792 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| negative_3cmt_on_1cmt | 12 x 6 | `V` | 20 | 20 | -0.6 ± 0.39 | 1.81 | 1.75 | 1.65 | 6.46 | 85% (17/20, ±15) | — |
+| negative_3cmt_on_1cmt | 12 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | -0.00734 ± 0.0068 | 0.0306 | 0.0305 | 0.0271 | 0.106 | 95% (19/20, ±11) | 0% (0/20, ±8) |
+| negative_3cmt_on_1cmt | 12 x 6 | `omega_variance[ETA_CL]` | 0.09 | 20 | 0.00351 ± 0.009 | 0.0394 | 0.0403 | 0.0398 | 0.156 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| negative_3cmt_on_1cmt | 12 x 6 | `omega_variance[ETA_V]` | 0.09 | 20 | -0.0105 ± 0.0066 | 0.0308 | 0.0297 | 0.0361 | 0.142 | 85% (17/20, ±15) | 0% (0/20, ±8) |
+| negative_3cmt_on_1cmt | 24 x 3 | `CL` | 4 | 20 | -0.00565 ± 0.066 | 0.286 | 0.294 | 0.267 | 1.05 | 90% (18/20, ±14) | — |
+| negative_3cmt_on_1cmt | 24 x 3 | `SIGMA_ADD` | 0.05 | 20 | -0.00163 ± 0.002 | 0.00907 | 0.00915 | 0.00827 | 0.0324 | 95% (19/20, ±11) | 0% (0/20, ±8) |
+| negative_3cmt_on_1cmt | 24 x 3 | `SIGMA_PROP` | 0.1 | 20 | -0.0103 ± 0.012 | 0.053 | 0.0533 | 0.0611 | 0.239 | 85% (17/20, ±15) | 15% (3/20, ±15) |
+| negative_3cmt_on_1cmt | 24 x 3 | `V` | 20 | 20 | -0.638 ± 0.24 | 1.22 | 1.07 | 1.22 | 4.77 | 90% (18/20, ±14) | — |
+| negative_3cmt_on_1cmt | 24 x 3 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | -0.000938 ± 0.0056 | 0.0242 | 0.0248 | 0.0245 | 0.0962 | 100% (20/20, ±8) | 0% (0/20, ±8) |
+| negative_3cmt_on_1cmt | 24 x 3 | `omega_variance[ETA_CL]` | 0.09 | 20 | 0.00687 ± 0.0074 | 0.0329 | 0.033 | 0.0332 | 0.13 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| negative_3cmt_on_1cmt | 24 x 3 | `omega_variance[ETA_V]` | 0.09 | 20 | -0.00789 ± 0.0065 | 0.0296 | 0.0293 | 0.033 | 0.129 | 95% (19/20, ±11) | 0% (0/20, ±8) |
+| negative_3cmt_on_1cmt | 24 x 6 | `CL` | 4 | 20 | -0.0188 ± 0.059 | 0.256 | 0.262 | 0.257 | 1.01 | 95% (19/20, ±11) | — |
+| negative_3cmt_on_1cmt | 24 x 6 | `SIGMA_ADD` | 0.05 | 20 | -0.00113 ± 0.001 | 0.00453 | 0.0045 | 0.00509 | 0.02 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| negative_3cmt_on_1cmt | 24 x 6 | `SIGMA_PROP` | 0.1 | 20 | -0.00225 ± 0.0029 | 0.0127 | 0.0128 | 0.0143 | 0.0561 | 95% (19/20, ±11) | 0% (0/20, ±8) |
+| negative_3cmt_on_1cmt | 24 x 6 | `V` | 20 | 20 | -0.596 ± 0.23 | 1.18 | 1.05 | 1.19 | 4.66 | 90% (18/20, ±14) | — |
+| negative_3cmt_on_1cmt | 24 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | -0.00126 ± 0.005 | 0.0219 | 0.0225 | 0.0201 | 0.0789 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| negative_3cmt_on_1cmt | 24 x 6 | `omega_variance[ETA_CL]` | 0.09 | 20 | 0.00786 ± 0.0071 | 0.0318 | 0.0316 | 0.0294 | 0.115 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| negative_3cmt_on_1cmt | 24 x 6 | `omega_variance[ETA_V]` | 0.09 | 20 | -0.00615 ± 0.007 | 0.031 | 0.0312 | 0.0268 | 0.105 | 85% (17/20, ±15) | 0% (0/20, ±8) |
+| negative_3cmt_on_1cmt | 48 x 6 | `CL` | 4 | 20 | 0.00659 ± 0.031 | 0.135 | 0.139 | 0.178 | 0.696 | 100% (20/20, ±8) | — |
+| negative_3cmt_on_1cmt | 48 x 6 | `SIGMA_ADD` | 0.05 | 20 | 0.000702 ± 0.00071 | 0.00319 | 0.00319 | 0.00375 | 0.0147 | 100% (20/20, ±8) | 0% (0/20, ±8) |
+| negative_3cmt_on_1cmt | 48 x 6 | `SIGMA_PROP` | 0.1 | 20 | -0.00103 ± 0.0021 | 0.00913 | 0.00931 | 0.0105 | 0.041 | 100% (20/20, ±8) | 0% (0/20, ±8) |
+| negative_3cmt_on_1cmt | 48 x 6 | `V` | 20 | 20 | -0.301 ± 0.096 | 0.514 | 0.428 | 0.895 | 3.51 | 100% (20/20, ±8) | — |
+| negative_3cmt_on_1cmt | 48 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | -0.0046 ± 0.0041 | 0.0184 | 0.0182 | 0.0143 | 0.056 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| negative_3cmt_on_1cmt | 48 x 6 | `omega_variance[ETA_CL]` | 0.09 | 20 | 0.00153 ± 0.0046 | 0.0203 | 0.0208 | 0.0195 | 0.0765 | 80% (16/20, ±17) | 0% (0/20, ±8) |
+| negative_3cmt_on_1cmt | 48 x 6 | `omega_variance[ETA_V]` | 0.09 | 20 | 0.0013 ± 0.0041 | 0.0178 | 0.0182 | 0.0205 | 0.0803 | 95% (19/20, ±11) | 0% (0/20, ±8) |
+| absorption_truth_transit | 12 x 3 | `CL` | 4 | 20 | -0.854 ± 0.17 | 1.14 | 0.775 | 0.0819 | 0.321 | 20% (4/20, ±17) | — |
+| absorption_truth_transit | 12 x 3 | `KTR` | 1.5 | 20 | -0.399 ± 0.11 | 0.613 | 0.478 | 0.0467 | 0.183 | 10% (2/20, ±14) | — |
+| absorption_truth_transit | 12 x 3 | `SIGMA_ADD` | 0.05 | 20 | -0.0033 ± 0.0027 | 0.0121 | 0.0119 | 0.00233 | 0.00914 | 15% (3/20, ±15) | 15% (3/20, ±15) |
+| absorption_truth_transit | 12 x 3 | `SIGMA_PROP` | 0.1 | 20 | -0.0615 ± 0.016 | 0.0919 | 0.07 | 0.00043 | 0.00169 | 5% (1/20, ±11) | 70% (14/20, ±19) |
+| absorption_truth_transit | 12 x 3 | `V` | 20 | 20 | 2.33 ± 1.5 | 7.05 | 6.82 | 0.598 | 2.34 | 20% (4/20, ±17) | — |
+| absorption_truth_transit | 12 x 3 | `omega_covariance[ETA_KA,ETA_CL]` | 0 | 20 | 0.0797 ± 0.028 | 0.145 | 0.125 | 0.00654 | 0.0256 | 20% (4/20, ±17) | 0% (0/20, ±8) |
+| absorption_truth_transit | 12 x 3 | `omega_covariance[ETA_KA,ETA_V]` | 0 | 20 | -0.0323 ± 0.026 | 0.118 | 0.117 | 0.00707 | 0.0277 | 25% (5/20, ±18) | 10% (2/20, ±14) |
+| absorption_truth_transit | 12 x 3 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | -0.00492 ± 0.019 | 0.0827 | 0.0847 | 0.00763 | 0.0299 | 20% (4/20, ±17) | 10% (2/20, ±14) |
+| absorption_truth_transit | 12 x 3 | `omega_variance[ETA_CL]` | 0.09 | 20 | 0.0422 ± 0.021 | 0.102 | 0.0953 | 0.00682 | 0.0267 | 15% (3/20, ±15) | 10% (2/20, ±14) |
+| absorption_truth_transit | 12 x 3 | `omega_variance[ETA_KA]` | 0.16 | 20 | 0.174 ± 0.065 | 0.331 | 0.29 | 0.0129 | 0.0505 | 10% (2/20, ±14) | 25% (5/20, ±18) |
+| absorption_truth_transit | 12 x 3 | `omega_variance[ETA_V]` | 0.09 | 20 | 0.0538 ± 0.03 | 0.141 | 0.134 | 0.0123 | 0.0482 | 20% (4/20, ±17) | 10% (2/20, ±14) |
+| absorption_truth_transit | 12 x 6 | `CL` | 4 | 20 | -0.147 ± 0.068 | 0.33 | 0.303 | 0.303 | 1.19 | 90% (18/20, ±14) | — |
+| absorption_truth_transit | 12 x 6 | `KTR` | 1.5 | 20 | 0.000195 ± 0.045 | 0.195 | 0.2 | 0.177 | 0.693 | 90% (18/20, ±14) | — |
+| absorption_truth_transit | 12 x 6 | `SIGMA_ADD` | 0.05 | 20 | 0.000623 ± 0.0019 | 0.00833 | 0.00853 | 0.00874 | 0.0343 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| absorption_truth_transit | 12 x 6 | `SIGMA_PROP` | 0.1 | 20 | 0.0109 ± 0.0055 | 0.0262 | 0.0244 | 0.0249 | 0.0978 | 100% (20/20, ±8) | 0% (0/20, ±8) |
+| absorption_truth_transit | 12 x 6 | `V` | 20 | 20 | -0.477 ± 0.36 | 1.66 | 1.63 | 1.9 | 7.44 | 95% (19/20, ±11) | — |
+| absorption_truth_transit | 12 x 6 | `omega_covariance[ETA_KA,ETA_CL]` | 0 | 20 | -0.00186 ± 0.0065 | 0.0284 | 0.0291 | 0.0334 | 0.131 | 100% (20/20, ±8) | 0% (0/20, ±8) |
+| absorption_truth_transit | 12 x 6 | `omega_covariance[ETA_KA,ETA_V]` | 0 | 20 | -0.00603 ± 0.0094 | 0.0415 | 0.0421 | 0.0432 | 0.169 | 100% (20/20, ±8) | 0% (0/20, ±8) |
+| absorption_truth_transit | 12 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | -0.013 ± 0.0055 | 0.0271 | 0.0244 | 0.0267 | 0.105 | 85% (17/20, ±15) | 0% (0/20, ±8) |
+| absorption_truth_transit | 12 x 6 | `omega_variance[ETA_CL]` | 0.09 | 20 | -0.0181 ± 0.0079 | 0.0389 | 0.0353 | 0.0321 | 0.126 | 80% (16/20, ±17) | 0% (0/20, ±8) |
+| absorption_truth_transit | 12 x 6 | `omega_variance[ETA_KA]` | 0.16 | 20 | 0.00319 ± 0.015 | 0.0669 | 0.0686 | 0.072 | 0.282 | 80% (16/20, ±17) | 5% (1/20, ±11) |
+| absorption_truth_transit | 12 x 6 | `omega_variance[ETA_V]` | 0.09 | 20 | -0.00398 ± 0.013 | 0.0548 | 0.0561 | 0.045 | 0.177 | 75% (15/20, ±18) | 0% (0/20, ±8) |
+| absorption_truth_transit | 24 x 3 | `CL` | 4 | 20 | -1.12 ± 0.11 | 1.22 | 0.483 | 0.0252 | 0.0989 | 5% (1/20, ±11) | — |
+| absorption_truth_transit | 24 x 3 | `KTR` | 1.5 | 20 | -0.577 ± 0.046 | 0.61 | 0.204 | 0.0152 | 0.0594 | 5% (1/20, ±11) | — |
+| absorption_truth_transit | 24 x 3 | `SIGMA_ADD` | 0.05 | 20 | -0.000381 ± 0.0011 | 0.00483 | 0.00494 | 0.00142 | 0.00556 | 5% (1/20, ±11) | 15% (3/20, ±15) |
+| absorption_truth_transit | 24 x 3 | `SIGMA_PROP` | 0.1 | 20 | -0.0523 ± 0.0099 | 0.0679 | 0.0444 | 0.0132 | 0.0518 | 10% (2/20, ±14) | 35% (7/20, ±19) |
+| absorption_truth_transit | 24 x 3 | `V` | 20 | 20 | 1.28 ± 1.3 | 5.73 | 5.73 | 0.197 | 0.771 | 10% (2/20, ±14) | — |
+| absorption_truth_transit | 24 x 3 | `omega_covariance[ETA_KA,ETA_CL]` | 0 | 20 | 0.0955 ± 0.023 | 0.139 | 0.104 | 0.00721 | 0.0283 | 5% (1/20, ±11) | 0% (0/20, ±8) |
+| absorption_truth_transit | 24 x 3 | `omega_covariance[ETA_KA,ETA_V]` | 0 | 20 | -0.0273 ± 0.017 | 0.08 | 0.0772 | 0.00491 | 0.0192 | 15% (3/20, ±15) | 15% (3/20, ±15) |
+| absorption_truth_transit | 24 x 3 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | -0.00673 ± 0.013 | 0.056 | 0.057 | 0.00803 | 0.0315 | 15% (3/20, ±15) | 15% (3/20, ±15) |
+| absorption_truth_transit | 24 x 3 | `omega_variance[ETA_CL]` | 0.09 | 20 | 0.0569 ± 0.018 | 0.0965 | 0.0799 | 0.00445 | 0.0174 | 15% (3/20, ±15) | 15% (3/20, ±15) |
+| absorption_truth_transit | 24 x 3 | `omega_variance[ETA_KA]` | 0.16 | 20 | 0.15 ± 0.034 | 0.212 | 0.153 | 0.0107 | 0.042 | 10% (2/20, ±14) | 10% (2/20, ±14) |
+| absorption_truth_transit | 24 x 3 | `omega_variance[ETA_V]` | 0.09 | 20 | 0.0065 ± 0.017 | 0.0743 | 0.076 | 0.00702 | 0.0275 | 20% (4/20, ±17) | 10% (2/20, ±14) |
+| absorption_truth_transit | 24 x 6 | `CL` | 4 | 20 | -0.0272 ± 0.051 | 0.223 | 0.227 | 0.236 | 0.927 | 100% (20/20, ±8) | — |
+| absorption_truth_transit | 24 x 6 | `KTR` | 1.5 | 20 | 0.00688 ± 0.031 | 0.135 | 0.138 | 0.124 | 0.485 | 90% (18/20, ±14) | — |
+| absorption_truth_transit | 24 x 6 | `SIGMA_ADD` | 0.05 | 20 | 0.00172 ± 0.0012 | 0.00561 | 0.00547 | 0.00594 | 0.0233 | 100% (20/20, ±8) | 0% (0/20, ±8) |
+| absorption_truth_transit | 24 x 6 | `SIGMA_PROP` | 0.1 | 20 | 0.00581 ± 0.0037 | 0.017 | 0.0164 | 0.0176 | 0.0691 | 95% (19/20, ±11) | 0% (0/20, ±8) |
+| absorption_truth_transit | 24 x 6 | `V` | 20 | 20 | -0.33 ± 0.27 | 1.22 | 1.2 | 1.34 | 5.26 | 95% (19/20, ±11) | — |
+| absorption_truth_transit | 24 x 6 | `omega_covariance[ETA_KA,ETA_CL]` | 0 | 20 | 0.000433 ± 0.0047 | 0.0203 | 0.0209 | 0.0244 | 0.0955 | 95% (19/20, ±11) | 0% (0/20, ±8) |
+| absorption_truth_transit | 24 x 6 | `omega_covariance[ETA_KA,ETA_V]` | 0 | 20 | -0.00165 ± 0.0066 | 0.029 | 0.0297 | 0.0293 | 0.115 | 100% (20/20, ±8) | 0% (0/20, ±8) |
+| absorption_truth_transit | 24 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | -0.00345 ± 0.0043 | 0.019 | 0.0191 | 0.0205 | 0.0804 | 100% (20/20, ±8) | 0% (0/20, ±8) |
+| absorption_truth_transit | 24 x 6 | `omega_variance[ETA_CL]` | 0.09 | 20 | -0.00919 ± 0.0048 | 0.023 | 0.0217 | 0.025 | 0.0979 | 100% (20/20, ±8) | 0% (0/20, ±8) |
+| absorption_truth_transit | 24 x 6 | `omega_variance[ETA_KA]` | 0.16 | 20 | -0.0057 ± 0.011 | 0.0482 | 0.0491 | 0.0479 | 0.188 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| absorption_truth_transit | 24 x 6 | `omega_variance[ETA_V]` | 0.09 | 20 | -0.0025 ± 0.0084 | 0.0369 | 0.0378 | 0.0327 | 0.128 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| absorption_truth_transit | 48 x 6 | `CL` | 4 | 20 | -0.0166 ± 0.037 | 0.164 | 0.168 | 0.174 | 0.682 | 100% (20/20, ±8) | — |
+| absorption_truth_transit | 48 x 6 | `KTR` | 1.5 | 20 | 0.0398 ± 0.02 | 0.0977 | 0.0915 | 0.0922 | 0.362 | 95% (19/20, ±11) | — |
+| absorption_truth_transit | 48 x 6 | `SIGMA_ADD` | 0.05 | 20 | 0.000196 ± 0.00098 | 0.00427 | 0.00438 | 0.00411 | 0.0161 | 95% (19/20, ±11) | 0% (0/20, ±8) |
+| absorption_truth_transit | 48 x 6 | `SIGMA_PROP` | 0.1 | 20 | 0.00408 ± 0.002 | 0.00966 | 0.00899 | 0.0121 | 0.0475 | 100% (20/20, ±8) | 0% (0/20, ±8) |
+| absorption_truth_transit | 48 x 6 | `V` | 20 | 20 | -0.214 ± 0.24 | 1.09 | 1.09 | 0.962 | 3.77 | 90% (18/20, ±14) | — |
+| absorption_truth_transit | 48 x 6 | `omega_covariance[ETA_KA,ETA_CL]` | 0 | 20 | -0.00154 ± 0.0039 | 0.0169 | 0.0173 | 0.0183 | 0.0718 | 100% (20/20, ±8) | 0% (0/20, ±8) |
+| absorption_truth_transit | 48 x 6 | `omega_covariance[ETA_KA,ETA_V]` | 0 | 20 | 0.00492 ± 0.0055 | 0.0245 | 0.0247 | 0.0212 | 0.083 | 85% (17/20, ±15) | 0% (0/20, ±8) |
+| absorption_truth_transit | 48 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | -0.00117 ± 0.0031 | 0.0137 | 0.014 | 0.015 | 0.0587 | 95% (19/20, ±11) | 0% (0/20, ±8) |
+| absorption_truth_transit | 48 x 6 | `omega_variance[ETA_CL]` | 0.09 | 20 | -0.00228 ± 0.0049 | 0.0214 | 0.0218 | 0.019 | 0.0745 | 85% (17/20, ±15) | 0% (0/20, ±8) |
+| absorption_truth_transit | 48 x 6 | `omega_variance[ETA_KA]` | 0.16 | 20 | 0.00396 ± 0.0087 | 0.0382 | 0.039 | 0.0357 | 0.14 | 95% (19/20, ±11) | 0% (0/20, ±8) |
+| absorption_truth_transit | 48 x 6 | `omega_variance[ETA_V]` | 0.09 | 20 | -0.000334 ± 0.0063 | 0.0274 | 0.0281 | 0.0231 | 0.0904 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| weak_iiv_ka_near_boundary | 12 x 3 | `CL` | 4 | 20 | 0.336 ± 0.28 | 1.28 | 1.27 | 0.612 | 2.4 | 70% (14/20, ±19) | — |
+| weak_iiv_ka_near_boundary | 12 x 3 | `Ka` | 1.2 | 20 | 0.374 ± 0.23 | 1.07 | 1.03 | 0.461 | 1.81 | 85% (17/20, ±15) | — |
+| weak_iiv_ka_near_boundary | 12 x 3 | `SIGMA_ADD` | 0.05 | 20 | -0.00915 ± 0.0022 | 0.0133 | 0.00994 | 0.00834 | 0.0327 | 70% (14/20, ±19) | 0% (0/20, ±8) |
+| weak_iiv_ka_near_boundary | 12 x 3 | `SIGMA_PROP` | 0.1 | 20 | -0.061 ± 0.015 | 0.0899 | 0.0677 | 0.0349 | 0.137 | 25% (5/20, ±18) | 65% (13/20, ±19) |
+| weak_iiv_ka_near_boundary | 12 x 3 | `V` | 20 | 20 | 3.77 ± 1.8 | 8.71 | 8.06 | 4.6 | 18 | 70% (14/20, ±19) | — |
+| weak_iiv_ka_near_boundary | 12 x 3 | `omega_covariance[ETA_KA,ETA_CL]` | 0 | 20 | 0.212 ± 0.085 | 0.428 | 0.381 | 0.1 | 0.393 | 80% (16/20, ±17) | 0% (0/20, ±8) |
+| weak_iiv_ka_near_boundary | 12 x 3 | `omega_covariance[ETA_KA,ETA_V]` | 0 | 20 | 0.2 ± 0.072 | 0.374 | 0.324 | 0.0871 | 0.341 | 80% (16/20, ±17) | 0% (0/20, ±8) |
+| weak_iiv_ka_near_boundary | 12 x 3 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | 0.0838 ± 0.037 | 0.183 | 0.167 | 0.0645 | 0.253 | 75% (15/20, ±18) | 0% (0/20, ±8) |
+| weak_iiv_ka_near_boundary | 12 x 3 | `omega_variance[ETA_CL]` | 0.09 | 20 | 0.101 ± 0.038 | 0.194 | 0.17 | 0.0789 | 0.309 | 80% (16/20, ±17) | 0% (0/20, ±8) |
+| weak_iiv_ka_near_boundary | 12 x 3 | `omega_variance[ETA_KA]` | 0.01 | 20 | 0.428 ± 0.18 | 0.879 | 0.788 | 0.152 | 0.594 | 90% (18/20, ±14) | 40% (8/20, ±20) |
+| weak_iiv_ka_near_boundary | 12 x 3 | `omega_variance[ETA_V]` | 0.09 | 20 | 0.0931 ± 0.033 | 0.171 | 0.147 | 0.0898 | 0.352 | 80% (16/20, ±17) | 10% (2/20, ±14) |
+| weak_iiv_ka_near_boundary | 12 x 6 | `CL` | 4 | 20 | 0.0666 ± 0.088 | 0.388 | 0.393 | 0.351 | 1.37 | 95% (19/20, ±11) | — |
+| weak_iiv_ka_near_boundary | 12 x 6 | `Ka` | 1.2 | 20 | 0.024 ± 0.013 | 0.0634 | 0.0602 | 0.0735 | 0.288 | 95% (19/20, ±11) | — |
+| weak_iiv_ka_near_boundary | 12 x 6 | `SIGMA_ADD` | 0.05 | 20 | -0.00204 ± 0.0022 | 0.00972 | 0.00975 | 0.00766 | 0.03 | 85% (17/20, ±15) | 0% (0/20, ±8) |
+| weak_iiv_ka_near_boundary | 12 x 6 | `SIGMA_PROP` | 0.1 | 20 | -0.0153 ± 0.0042 | 0.0239 | 0.0188 | 0.0222 | 0.087 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| weak_iiv_ka_near_boundary | 12 x 6 | `V` | 20 | 20 | 0.498 ± 0.43 | 1.95 | 1.93 | 1.9 | 7.44 | 95% (19/20, ±11) | — |
+| weak_iiv_ka_near_boundary | 12 x 6 | `omega_covariance[ETA_KA,ETA_CL]` | 0 | 20 | 0.00355 ± 0.0044 | 0.0194 | 0.0196 | 0.0191 | 0.0747 | 100% (20/20, ±8) | 0% (0/20, ±8) |
+| weak_iiv_ka_near_boundary | 12 x 6 | `omega_covariance[ETA_KA,ETA_V]` | 0 | 20 | 0.00356 ± 0.0038 | 0.0171 | 0.0172 | 0.0192 | 0.0754 | 100% (20/20, ±8) | 0% (0/20, ±8) |
+| weak_iiv_ka_near_boundary | 12 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | -0.0119 ± 0.0079 | 0.0364 | 0.0353 | 0.0295 | 0.116 | 100% (20/20, ±8) | 0% (0/20, ±8) |
+| weak_iiv_ka_near_boundary | 12 x 6 | `omega_variance[ETA_CL]` | 0.09 | 20 | -0.00192 ± 0.0072 | 0.0313 | 0.032 | 0.0375 | 0.147 | 80% (16/20, ±17) | 0% (0/20, ±8) |
+| weak_iiv_ka_near_boundary | 12 x 6 | `omega_variance[ETA_KA]` | 0.01 | 20 | 0.00194 ± 0.0026 | 0.0115 | 0.0117 | 0.0144 | 0.0565 | 90% (18/20, ±14) | 35% (7/20, ±19) |
+| weak_iiv_ka_near_boundary | 12 x 6 | `omega_variance[ETA_V]` | 0.09 | 20 | -0.000651 ± 0.01 | 0.0435 | 0.0446 | 0.0427 | 0.167 | 85% (17/20, ±15) | 0% (0/20, ±8) |
+| weak_iiv_ka_near_boundary | 24 x 3 | `CL` | 4 | 20 | 0.0333 ± 0.12 | 0.517 | 0.529 | 0.441 | 1.73 | 95% (19/20, ±11) | — |
+| weak_iiv_ka_near_boundary | 24 x 3 | `Ka` | 1.2 | 20 | 0.0592 ± 0.058 | 0.261 | 0.26 | 0.256 | 1 | 95% (19/20, ±11) | — |
+| weak_iiv_ka_near_boundary | 24 x 3 | `SIGMA_ADD` | 0.05 | 20 | -0.00484 ± 0.0014 | 0.00776 | 0.00622 | 0.00723 | 0.0283 | 85% (17/20, ±15) | 0% (0/20, ±8) |
+| weak_iiv_ka_near_boundary | 24 x 3 | `SIGMA_PROP` | 0.1 | 20 | -0.0633 ± 0.011 | 0.0784 | 0.0475 | 0.0239 | 0.0937 | 35% (7/20, ±19) | 60% (12/20, ±20) |
+| weak_iiv_ka_near_boundary | 24 x 3 | `V` | 20 | 20 | 0.777 ± 0.86 | 3.83 | 3.85 | 3.72 | 14.6 | 95% (19/20, ±11) | — |
+| weak_iiv_ka_near_boundary | 24 x 3 | `omega_covariance[ETA_KA,ETA_CL]` | 0 | 20 | 0.076 ± 0.048 | 0.221 | 0.213 | 0.0591 | 0.232 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| weak_iiv_ka_near_boundary | 24 x 3 | `omega_covariance[ETA_KA,ETA_V]` | 0 | 20 | 0.0658 ± 0.033 | 0.159 | 0.149 | 0.0611 | 0.24 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| weak_iiv_ka_near_boundary | 24 x 3 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | 0.0373 ± 0.027 | 0.124 | 0.121 | 0.0452 | 0.177 | 85% (17/20, ±15) | 0% (0/20, ±8) |
+| weak_iiv_ka_near_boundary | 24 x 3 | `omega_variance[ETA_CL]` | 0.09 | 20 | 0.0527 ± 0.033 | 0.153 | 0.147 | 0.0591 | 0.232 | 80% (16/20, ±17) | 0% (0/20, ±8) |
+| weak_iiv_ka_near_boundary | 24 x 3 | `omega_variance[ETA_KA]` | 0.01 | 20 | 0.112 ± 0.064 | 0.302 | 0.287 | 0.0588 | 0.23 | 85% (17/20, ±15) | 30% (6/20, ±19) |
+| weak_iiv_ka_near_boundary | 24 x 3 | `omega_variance[ETA_V]` | 0.09 | 20 | 0.0451 ± 0.021 | 0.1 | 0.0918 | 0.0836 | 0.328 | 85% (17/20, ±15) | 0% (0/20, ±8) |
+| weak_iiv_ka_near_boundary | 24 x 6 | `CL` | 4 | 20 | 0.045 ± 0.05 | 0.223 | 0.224 | 0.253 | 0.99 | 100% (20/20, ±8) | — |
+| weak_iiv_ka_near_boundary | 24 x 6 | `Ka` | 1.2 | 20 | 0.00448 ± 0.012 | 0.0503 | 0.0515 | 0.0519 | 0.203 | 95% (19/20, ±11) | — |
+| weak_iiv_ka_near_boundary | 24 x 6 | `SIGMA_ADD` | 0.05 | 20 | -0.00123 ± 0.0012 | 0.00527 | 0.00525 | 0.00533 | 0.0209 | 95% (19/20, ±11) | 0% (0/20, ±8) |
+| weak_iiv_ka_near_boundary | 24 x 6 | `SIGMA_PROP` | 0.1 | 20 | -0.0123 ± 0.0038 | 0.0206 | 0.017 | 0.017 | 0.0666 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| weak_iiv_ka_near_boundary | 24 x 6 | `V` | 20 | 20 | -0.134 ± 0.26 | 1.12 | 1.14 | 1.36 | 5.34 | 100% (20/20, ±8) | — |
+| weak_iiv_ka_near_boundary | 24 x 6 | `omega_covariance[ETA_KA,ETA_CL]` | 0 | 20 | 0.00204 ± 0.0034 | 0.0149 | 0.0151 | 0.0139 | 0.0545 | 100% (20/20, ±8) | 0% (0/20, ±8) |
+| weak_iiv_ka_near_boundary | 24 x 6 | `omega_covariance[ETA_KA,ETA_V]` | 0 | 20 | 0.00468 ± 0.0038 | 0.0172 | 0.017 | 0.0151 | 0.0591 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| weak_iiv_ka_near_boundary | 24 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | -0.00571 ± 0.0057 | 0.0255 | 0.0255 | 0.0218 | 0.0856 | 100% (20/20, ±8) | 0% (0/20, ±8) |
+| weak_iiv_ka_near_boundary | 24 x 6 | `omega_variance[ETA_CL]` | 0.09 | 20 | 0.00172 ± 0.0061 | 0.0266 | 0.0273 | 0.0276 | 0.108 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| weak_iiv_ka_near_boundary | 24 x 6 | `omega_variance[ETA_KA]` | 0.01 | 20 | 0.00165 ± 0.0019 | 0.00824 | 0.00828 | 0.0119 | 0.0465 | 85% (17/20, ±15) | 20% (4/20, ±17) |
+| weak_iiv_ka_near_boundary | 24 x 6 | `omega_variance[ETA_V]` | 0.09 | 20 | 0.00771 ± 0.0087 | 0.0387 | 0.0389 | 0.0333 | 0.13 | 95% (19/20, ±11) | 0% (0/20, ±8) |
+| weak_iiv_ka_near_boundary | 48 x 6 | `CL` | 4 | 20 | -0.0238 ± 0.034 | 0.15 | 0.152 | 0.171 | 0.67 | 95% (19/20, ±11) | — |
+| weak_iiv_ka_near_boundary | 48 x 6 | `Ka` | 1.2 | 20 | 0.00957 ± 0.0073 | 0.0331 | 0.0326 | 0.0376 | 0.148 | 95% (19/20, ±11) | — |
+| weak_iiv_ka_near_boundary | 48 x 6 | `SIGMA_ADD` | 0.05 | 20 | -0.000403 ± 0.00098 | 0.00429 | 0.00438 | 0.00392 | 0.0154 | 95% (19/20, ±11) | 0% (0/20, ±8) |
+| weak_iiv_ka_near_boundary | 48 x 6 | `SIGMA_PROP` | 0.1 | 20 | -0.0018 ± 0.0023 | 0.0102 | 0.0103 | 0.0119 | 0.0466 | 95% (19/20, ±11) | 0% (0/20, ±8) |
+| weak_iiv_ka_near_boundary | 48 x 6 | `V` | 20 | 20 | -0.0834 ± 0.16 | 0.705 | 0.719 | 0.944 | 3.7 | 100% (20/20, ±8) | — |
+| weak_iiv_ka_near_boundary | 48 x 6 | `omega_covariance[ETA_KA,ETA_CL]` | 0 | 20 | 0.00201 ± 0.0023 | 0.0101 | 0.0101 | 0.00971 | 0.038 | 95% (19/20, ±11) | 0% (0/20, ±8) |
+| weak_iiv_ka_near_boundary | 48 x 6 | `omega_covariance[ETA_KA,ETA_V]` | 0 | 20 | 0.00166 ± 0.0027 | 0.012 | 0.0122 | 0.0105 | 0.0411 | 100% (20/20, ±8) | 0% (0/20, ±8) |
+| weak_iiv_ka_near_boundary | 48 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | -0.00401 ± 0.0036 | 0.0163 | 0.0162 | 0.0145 | 0.0568 | 95% (19/20, ±11) | 0% (0/20, ±8) |
+| weak_iiv_ka_near_boundary | 48 x 6 | `omega_variance[ETA_CL]` | 0.09 | 20 | -0.00498 ± 0.0041 | 0.0185 | 0.0183 | 0.0183 | 0.0717 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| weak_iiv_ka_near_boundary | 48 x 6 | `omega_variance[ETA_KA]` | 0.01 | 20 | -0.000295 ± 0.0024 | 0.0105 | 0.0108 | 0.00804 | 0.0315 | 60% (12/20, ±20) | 30% (6/20, ±19) |
+| weak_iiv_ka_near_boundary | 48 x 6 | `omega_variance[ETA_V]` | 0.09 | 20 | -0.000861 ± 0.0055 | 0.0239 | 0.0245 | 0.0221 | 0.0866 | 95% (19/20, ±11) | 0% (0/20, ±8) |
+| iiv_v_vs_proportional_sparse | 12 x 3 | `CL` | 4 | 20 | 0.0213 ± 0.1 | 0.442 | 0.453 | 0.327 | 1.28 | 85% (17/20, ±15) | — |
+| iiv_v_vs_proportional_sparse | 12 x 3 | `SIGMA_PROP` | 0.15 | 20 | -0.00531 ± 0.0052 | 0.0232 | 0.0231 | 0.0247 | 0.0968 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| iiv_v_vs_proportional_sparse | 12 x 3 | `V` | 20 | 20 | 0.144 ± 0.26 | 1.12 | 1.14 | 1.07 | 4.19 | 100% (20/20, ±8) | — |
+| iiv_v_vs_proportional_sparse | 12 x 3 | `omega_covariance[ETA_V,ETA_CL]` | 0 | 20 | -0.00429 ± 0.0045 | 0.0201 | 0.0202 | 0.0153 | 0.0601 | 80% (16/20, ±17) | 0% (0/20, ±8) |
+| iiv_v_vs_proportional_sparse | 12 x 3 | `omega_variance[ETA_CL]` | 0.09 | 20 | -0.0183 ± 0.0079 | 0.039 | 0.0354 | 0.0336 | 0.132 | 70% (14/20, ±19) | 0% (0/20, ±8) |
+| iiv_v_vs_proportional_sparse | 12 x 3 | `omega_variance[ETA_V]` | 0.0225 | 20 | -0.00701 ± 0.0024 | 0.0127 | 0.0109 | 0.0132 | 0.0517 | 75% (15/20, ±18) | 25% (5/20, ±18) |
+| iiv_v_vs_proportional_sparse | 12 x 6 | `CL` | 4 | 20 | 0.00705 ± 0.1 | 0.444 | 0.456 | 0.319 | 1.25 | 85% (17/20, ±15) | — |
+| iiv_v_vs_proportional_sparse | 12 x 6 | `SIGMA_PROP` | 0.15 | 20 | -0.000586 ± 0.0035 | 0.0152 | 0.0155 | 0.0149 | 0.0585 | 95% (19/20, ±11) | 0% (0/20, ±8) |
+| iiv_v_vs_proportional_sparse | 12 x 6 | `V` | 20 | 20 | 0.06 ± 0.23 | 1.01 | 1.03 | 0.989 | 3.88 | 95% (19/20, ±11) | — |
+| iiv_v_vs_proportional_sparse | 12 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0 | 20 | -0.00468 ± 0.0035 | 0.016 | 0.0157 | 0.014 | 0.055 | 85% (17/20, ±15) | 0% (0/20, ±8) |
+| iiv_v_vs_proportional_sparse | 12 x 6 | `omega_variance[ETA_CL]` | 0.09 | 20 | -0.0176 ± 0.007 | 0.0352 | 0.0312 | 0.0321 | 0.126 | 80% (16/20, ±17) | 0% (0/20, ±8) |
+| iiv_v_vs_proportional_sparse | 12 x 6 | `omega_variance[ETA_V]` | 0.0225 | 20 | -0.00516 ± 0.0027 | 0.0127 | 0.0119 | 0.0114 | 0.0448 | 80% (16/20, ±17) | 5% (1/20, ±11) |
+| iiv_v_vs_proportional_sparse | 24 x 3 | `CL` | 4 | 20 | 0.0184 ± 0.059 | 0.26 | 0.266 | 0.249 | 0.976 | 90% (18/20, ±14) | — |
+| iiv_v_vs_proportional_sparse | 24 x 3 | `SIGMA_PROP` | 0.15 | 20 | 0.00495 ± 0.0039 | 0.0179 | 0.0176 | 0.0198 | 0.0777 | 100% (20/20, ±8) | 0% (0/20, ±8) |
+| iiv_v_vs_proportional_sparse | 24 x 3 | `V` | 20 | 20 | -0.106 ± 0.13 | 0.588 | 0.593 | 0.779 | 3.05 | 100% (20/20, ±8) | — |
+| iiv_v_vs_proportional_sparse | 24 x 3 | `omega_covariance[ETA_V,ETA_CL]` | 0 | 20 | -0.00501 ± 0.0031 | 0.0146 | 0.014 | 0.0121 | 0.0474 | 85% (17/20, ±15) | 0% (0/20, ±8) |
+| iiv_v_vs_proportional_sparse | 24 x 3 | `omega_variance[ETA_CL]` | 0.09 | 20 | -0.00825 ± 0.0075 | 0.0336 | 0.0334 | 0.0271 | 0.106 | 80% (16/20, ±17) | 0% (0/20, ±8) |
+| iiv_v_vs_proportional_sparse | 24 x 3 | `omega_variance[ETA_V]` | 0.0225 | 20 | -0.00701 ± 0.002 | 0.0111 | 0.00884 | 0.0107 | 0.0419 | 85% (17/20, ±15) | 15% (3/20, ±15) |
+| iiv_v_vs_proportional_sparse | 24 x 6 | `CL` | 4 | 20 | 0.0154 ± 0.06 | 0.26 | 0.266 | 0.243 | 0.951 | 90% (18/20, ±14) | — |
+| iiv_v_vs_proportional_sparse | 24 x 6 | `SIGMA_PROP` | 0.15 | 20 | 0.0028 ± 0.0025 | 0.0111 | 0.0111 | 0.011 | 0.0431 | 95% (19/20, ±11) | 0% (0/20, ±8) |
+| iiv_v_vs_proportional_sparse | 24 x 6 | `V` | 20 | 20 | -0.163 ± 0.11 | 0.497 | 0.482 | 0.719 | 2.82 | 100% (20/20, ±8) | — |
+| iiv_v_vs_proportional_sparse | 24 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0 | 20 | -0.0037 ± 0.003 | 0.0135 | 0.0133 | 0.011 | 0.043 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| iiv_v_vs_proportional_sparse | 24 x 6 | `omega_variance[ETA_CL]` | 0.09 | 20 | -0.00731 ± 0.0071 | 0.0316 | 0.0316 | 0.0258 | 0.101 | 85% (17/20, ±15) | 0% (0/20, ±8) |
+| iiv_v_vs_proportional_sparse | 24 x 6 | `omega_variance[ETA_V]` | 0.0225 | 20 | -0.00344 ± 0.0022 | 0.0102 | 0.0099 | 0.00935 | 0.0366 | 75% (15/20, ±18) | 5% (1/20, ±11) |
+| iiv_v_vs_proportional_sparse | 48 x 6 | `CL` | 4 | 20 | 0.0156 ± 0.049 | 0.214 | 0.219 | 0.172 | 0.674 | 90% (18/20, ±14) | — |
+| iiv_v_vs_proportional_sparse | 48 x 6 | `SIGMA_PROP` | 0.15 | 20 | 0.00256 ± 0.0013 | 0.00613 | 0.00572 | 0.0078 | 0.0306 | 100% (20/20, ±8) | 0% (0/20, ±8) |
+| iiv_v_vs_proportional_sparse | 48 x 6 | `V` | 20 | 20 | -0.0378 ± 0.11 | 0.482 | 0.493 | 0.519 | 2.03 | 100% (20/20, ±8) | — |
+| iiv_v_vs_proportional_sparse | 48 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0 | 20 | -0.00197 ± 0.0021 | 0.00936 | 0.00939 | 0.00785 | 0.0308 | 85% (17/20, ±15) | 0% (0/20, ±8) |
+| iiv_v_vs_proportional_sparse | 48 x 6 | `omega_variance[ETA_CL]` | 0.09 | 20 | -0.00892 ± 0.0033 | 0.0169 | 0.0147 | 0.0179 | 0.0702 | 95% (19/20, ±11) | 0% (0/20, ±8) |
+| iiv_v_vs_proportional_sparse | 48 x 6 | `omega_variance[ETA_V]` | 0.0225 | 20 | -0.00271 ± 0.0016 | 0.00741 | 0.00708 | 0.00682 | 0.0267 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| deep_peripheral_extrapolation | 12 x 3 | `CL` | 4 | 20 | -0.988 ± 0.33 | 1.73 | 1.46 | 0.753 | 2.95 | 65% (13/20, ±19) | — |
+| deep_peripheral_extrapolation | 12 x 3 | `Q` | 0.3 | 20 | 0.957 ± 0.26 | 1.5 | 1.18 | 0.589 | 2.31 | 50% (10/20, ±20) | — |
+| deep_peripheral_extrapolation | 12 x 3 | `SIGMA_ADD` | 0.05 | 20 | -0.00442 ± 0.0023 | 0.0109 | 0.0102 | 0.00915 | 0.0358 | 75% (15/20, ±18) | 0% (0/20, ±8) |
+| deep_peripheral_extrapolation | 12 x 3 | `SIGMA_PROP` | 0.1 | 20 | -0.0762 ± 0.012 | 0.0913 | 0.0516 | 0.0117 | 0.0459 | 15% (3/20, ±15) | 80% (16/20, ±17) |
+| deep_peripheral_extrapolation | 12 x 3 | `V` | 20 | 20 | -0.388 ± 0.4 | 1.77 | 1.78 | 1.77 | 6.93 | 95% (19/20, ±11) | — |
+| deep_peripheral_extrapolation | 12 x 3 | `VP` | 60 | 20 | 1.06e+19 ± 1.1e+19 | 4.75e+19 | 4.75e+19 | 1.12e+22 | 4.39e+22 | 75% (15/20, ±18) | — |
+| deep_peripheral_extrapolation | 12 x 3 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | 0.0176 ± 0.011 | 0.0529 | 0.0511 | 0.0539 | 0.211 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| deep_peripheral_extrapolation | 12 x 3 | `omega_variance[ETA_CL]` | 0.09 | 20 | 0.173 ± 0.06 | 0.313 | 0.267 | 0.278 | 1.09 | 95% (19/20, ±11) | 0% (0/20, ±8) |
+| deep_peripheral_extrapolation | 12 x 3 | `omega_variance[ETA_V]` | 0.09 | 20 | 0.00357 ± 0.01 | 0.044 | 0.045 | 0.0397 | 0.156 | 85% (17/20, ±15) | 5% (1/20, ±11) |
+| deep_peripheral_extrapolation | 12 x 6 | `CL` | 4 | 20 | -0.138 ± 0.25 | 1.09 | 1.11 | 0.434 | 1.7 | 80% (16/20, ±17) | — |
+| deep_peripheral_extrapolation | 12 x 6 | `Q` | 0.3 | 20 | 7.89e+07 ± 7.9e+07 | 3.53e+08 | 3.53e+08 | 8.29e+10 | 3.25e+11 | 40% (8/20, ±20) | — |
+| deep_peripheral_extrapolation | 12 x 6 | `SIGMA_ADD` | 0.05 | 20 | -0.00303 ± 0.0014 | 0.00667 | 0.00609 | 0.00713 | 0.0279 | 85% (17/20, ±15) | 0% (0/20, ±8) |
+| deep_peripheral_extrapolation | 12 x 6 | `SIGMA_PROP` | 0.1 | 20 | -0.00723 ± 0.0053 | 0.0241 | 0.0236 | 0.0224 | 0.0879 | 85% (17/20, ±15) | 0% (0/20, ±8) |
+| deep_peripheral_extrapolation | 12 x 6 | `V` | 20 | 20 | -1.03 ± 0.84 | 3.83 | 3.78 | 2.19 | 8.58 | 90% (18/20, ±14) | — |
+| deep_peripheral_extrapolation | 12 x 6 | `VP` | 60 | 20 | 4.36e+23 ± 4.4e+23 | 1.95e+24 | 1.95e+24 | 4.59e+26 | 1.8e+27 | 50% (10/20, ±20) | — |
+| deep_peripheral_extrapolation | 12 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | 0.0059 ± 0.0058 | 0.026 | 0.026 | 0.0345 | 0.135 | 95% (19/20, ±11) | 0% (0/20, ±8) |
+| deep_peripheral_extrapolation | 12 x 6 | `omega_variance[ETA_CL]` | 0.09 | 20 | 0.0354 ± 0.033 | 0.147 | 0.147 | 0.0992 | 0.389 | 80% (16/20, ±17) | 0% (0/20, ±8) |
+| deep_peripheral_extrapolation | 12 x 6 | `omega_variance[ETA_V]` | 0.09 | 20 | 0.0198 ± 0.022 | 0.0992 | 0.0997 | 0.0722 | 0.283 | 85% (17/20, ±15) | 0% (0/20, ±8) |
+| deep_peripheral_extrapolation | 24 x 3 | `CL` | 4 | 20 | -0.607 ± 0.26 | 1.29 | 1.16 | 1.09 | 4.26 | 75% (15/20, ±18) | — |
+| deep_peripheral_extrapolation | 24 x 3 | `Q` | 0.3 | 20 | 1.46 ± 0.61 | 3.03 | 2.72 | 1.39 | 5.44 | 75% (15/20, ±18) | — |
+| deep_peripheral_extrapolation | 24 x 3 | `SIGMA_ADD` | 0.05 | 20 | -0.00223 ± 0.0016 | 0.00745 | 0.00729 | 0.00739 | 0.029 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| deep_peripheral_extrapolation | 24 x 3 | `SIGMA_PROP` | 0.1 | 20 | -0.0401 ± 0.017 | 0.0847 | 0.0765 | 0.0459 | 0.18 | 50% (10/20, ±20) | 40% (8/20, ±20) |
+| deep_peripheral_extrapolation | 24 x 3 | `V` | 20 | 20 | -0.712 ± 0.57 | 2.6 | 2.57 | 1.37 | 5.37 | 95% (19/20, ±11) | — |
+| deep_peripheral_extrapolation | 24 x 3 | `VP` | 60 | 20 | 1.15e+12 ± 8.1e+11 | 3.72e+12 | 3.63e+12 | 1.15e+15 | 4.51e+15 | 65% (13/20, ±19) | — |
+| deep_peripheral_extrapolation | 24 x 3 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | -0.00273 ± 0.011 | 0.0474 | 0.0486 | 0.0338 | 0.132 | 95% (19/20, ±11) | 0% (0/20, ±8) |
+| deep_peripheral_extrapolation | 24 x 3 | `omega_variance[ETA_CL]` | 0.09 | 20 | 0.0821 ± 0.037 | 0.18 | 0.164 | 0.157 | 0.616 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| deep_peripheral_extrapolation | 24 x 3 | `omega_variance[ETA_V]` | 0.09 | 20 | 0.0137 ± 0.014 | 0.0622 | 0.0623 | 0.0307 | 0.12 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| deep_peripheral_extrapolation | 24 x 6 | `CL` | 4 | 20 | -0.0154 ± 0.15 | 0.662 | 0.679 | 0.563 | 2.21 | 90% (18/20, ±14) | — |
+| deep_peripheral_extrapolation | 24 x 6 | `Q` | 0.3 | 20 | 1.7e+19 ± 1.7e+19 | 7.6e+19 | 7.6e+19 | 1.7e+22 | 6.66e+22 | 65% (13/20, ±19) | — |
+| deep_peripheral_extrapolation | 24 x 6 | `SIGMA_ADD` | 0.05 | 20 | -0.00202 ± 0.00084 | 0.00418 | 0.00375 | 0.00499 | 0.0196 | 100% (20/20, ±8) | 0% (0/20, ±8) |
+| deep_peripheral_extrapolation | 24 x 6 | `SIGMA_PROP` | 0.1 | 20 | -0.00362 ± 0.0033 | 0.015 | 0.0149 | 0.0154 | 0.0602 | 95% (19/20, ±11) | 0% (0/20, ±8) |
+| deep_peripheral_extrapolation | 24 x 6 | `V` | 20 | 20 | -0.237 ± 0.32 | 1.43 | 1.45 | 1.76 | 6.92 | 90% (18/20, ±14) | — |
+| deep_peripheral_extrapolation | 24 x 6 | `VP` | 60 | 20 | 4.03e+10 ± 4e+10 | 1.8e+11 | 1.8e+11 | 4.03e+13 | 1.58e+14 | 40% (8/20, ±20) | — |
+| deep_peripheral_extrapolation | 24 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | -7.94e-05 ± 0.0025 | 0.0108 | 0.011 | 0.0202 | 0.0793 | 100% (20/20, ±8) | 0% (0/20, ±8) |
+| deep_peripheral_extrapolation | 24 x 6 | `omega_variance[ETA_CL]` | 0.09 | 20 | 0.00013 ± 0.013 | 0.056 | 0.0575 | 0.0488 | 0.191 | 85% (17/20, ±15) | 0% (0/20, ±8) |
+| deep_peripheral_extrapolation | 24 x 6 | `omega_variance[ETA_V]` | 0.09 | 20 | 0.00138 ± 0.0079 | 0.0345 | 0.0354 | 0.0352 | 0.138 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| deep_peripheral_extrapolation | 48 x 6 | `CL` | 4 | 20 | -0.263 ± 0.19 | 0.872 | 0.853 | 0.507 | 1.99 | 70% (14/20, ±19) | — |
+| deep_peripheral_extrapolation | 48 x 6 | `Q` | 0.3 | 20 | 1.66e+97 ± 1.7e+97 | 7.44e+97 | 7.44e+97 | 6.12e+10 | 2.4e+11 | 70% (14/20, ±19) | — |
+| deep_peripheral_extrapolation | 48 x 6 | `SIGMA_ADD` | 0.05 | 20 | 0.000344 ± 0.00059 | 0.00261 | 0.00266 | 0.00359 | 0.0141 | 95% (19/20, ±11) | 0% (0/20, ±8) |
+| deep_peripheral_extrapolation | 48 x 6 | `SIGMA_PROP` | 0.1 | 20 | -0.00175 ± 0.003 | 0.0134 | 0.0136 | 0.0111 | 0.0435 | 85% (17/20, ±15) | 0% (0/20, ±8) |
+| deep_peripheral_extrapolation | 48 x 6 | `V` | 20 | 20 | -0.0611 ± 0.26 | 1.13 | 1.16 | 0.901 | 3.53 | 90% (18/20, ±14) | — |
+| deep_peripheral_extrapolation | 48 x 6 | `VP` | 60 | 20 | 1.01e+24 ± 1e+24 | 4.5e+24 | 4.5e+24 | 1.06e+27 | 4.15e+27 | 55% (11/20, ±20) | — |
+| deep_peripheral_extrapolation | 48 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | 0.00128 ± 0.0031 | 0.0136 | 0.0139 | 0.0159 | 0.0624 | 95% (19/20, ±11) | 0% (0/20, ±8) |
+| deep_peripheral_extrapolation | 48 x 6 | `omega_variance[ETA_CL]` | 0.09 | 20 | 0.0284 ± 0.018 | 0.085 | 0.0822 | 0.0557 | 0.218 | 90% (18/20, ±14) | 0% (0/20, ±8) |
+| deep_peripheral_extrapolation | 48 x 6 | `omega_variance[ETA_V]` | 0.09 | 20 | -0.00598 ± 0.0039 | 0.0181 | 0.0175 | 0.0188 | 0.0738 | 85% (17/20, ±15) | 0% (0/20, ±8) |
 <!-- parameters:end -->
 
 The same, conditional on a qualified uncertainty report (the coverage denominator is the
 qualified count).
 
 <!-- parameters_conditional:start -->
-Not recorded: this report was made before the fourth amendment added it; the next full run carries it.
+| Scenario | Subjects x samples | Parameter | Truth | Estimates | Bias ± SE | RMSE | Empirical SD | Mean reported SD | Mean 95% interval width | 95% coverage |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| iv_truth_1cmt | 12 x 3 | `CL` | 4 | 8 | -0.173 ± 0.14 | 0.397 | 0.382 | 0.328 | 1.29 | 88% (7/8, ±22) |
+| iv_truth_1cmt | 12 x 3 | `SIGMA_ADD` | 0.05 | 8 | -0.00781 ± 0.0033 | 0.0117 | 0.00929 | 0.0105 | 0.0412 | 88% (7/8, ±22) |
+| iv_truth_1cmt | 12 x 3 | `SIGMA_PROP` | 0.1 | 8 | 0.0216 ± 0.023 | 0.0641 | 0.0646 | 0.0691 | 0.271 | 88% (7/8, ±22) |
+| iv_truth_1cmt | 12 x 3 | `V` | 20 | 8 | -0.604 ± 0.64 | 1.81 | 1.82 | 1.77 | 6.95 | 88% (7/8, ±22) |
+| iv_truth_1cmt | 12 x 3 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 8 | 0.00123 ± 0.0063 | 0.0166 | 0.0177 | 0.0309 | 0.121 | 100% (8/8, ±16) |
+| iv_truth_1cmt | 12 x 3 | `omega_variance[ETA_CL]` | 0.09 | 8 | -0.0101 ± 0.017 | 0.0452 | 0.0471 | 0.0395 | 0.155 | 62% (5/8, ±28) |
+| iv_truth_1cmt | 12 x 3 | `omega_variance[ETA_V]` | 0.09 | 8 | -0.00801 ± 0.014 | 0.0369 | 0.0385 | 0.0453 | 0.178 | 100% (8/8, ±16) |
+| iv_truth_1cmt | 12 x 6 | `CL` | 4 | 20 | -0.0174 ± 0.074 | 0.321 | 0.329 | 0.328 | 1.29 | 100% (20/20, ±8) |
+| iv_truth_1cmt | 12 x 6 | `SIGMA_ADD` | 0.05 | 20 | -0.000712 ± 0.0017 | 0.00731 | 0.00746 | 0.00753 | 0.0295 | 95% (19/20, ±11) |
+| iv_truth_1cmt | 12 x 6 | `SIGMA_PROP` | 0.1 | 20 | 0.00746 ± 0.0045 | 0.0209 | 0.02 | 0.022 | 0.0863 | 95% (19/20, ±11) |
+| iv_truth_1cmt | 12 x 6 | `V` | 20 | 20 | -0.195 ± 0.41 | 1.78 | 1.82 | 1.76 | 6.9 | 90% (18/20, ±14) |
+| iv_truth_1cmt | 12 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | -0.000623 ± 0.0051 | 0.0224 | 0.0229 | 0.0266 | 0.104 | 100% (20/20, ±8) |
+| iv_truth_1cmt | 12 x 6 | `omega_variance[ETA_CL]` | 0.09 | 20 | -0.00887 ± 0.0087 | 0.039 | 0.039 | 0.0351 | 0.138 | 80% (16/20, ±17) |
+| iv_truth_1cmt | 12 x 6 | `omega_variance[ETA_V]` | 0.09 | 20 | -0.00249 ± 0.008 | 0.0348 | 0.0356 | 0.0403 | 0.158 | 90% (18/20, ±14) |
+| iv_truth_1cmt | 24 x 3 | `CL` | 4 | 15 | 0.0209 ± 0.081 | 0.302 | 0.312 | 0.24 | 0.939 | 87% (13/15, ±17) |
+| iv_truth_1cmt | 24 x 3 | `SIGMA_ADD` | 0.05 | 15 | -0.00141 ± 0.0019 | 0.00729 | 0.0074 | 0.00822 | 0.0322 | 93% (14/15, ±14) |
+| iv_truth_1cmt | 24 x 3 | `SIGMA_PROP` | 0.1 | 15 | -0.00875 ± 0.013 | 0.0489 | 0.0497 | 0.0741 | 0.291 | 100% (15/15, ±10) |
+| iv_truth_1cmt | 24 x 3 | `V` | 20 | 15 | 0.465 ± 0.52 | 2.02 | 2.03 | 1.35 | 5.3 | 73% (11/15, ±21) |
+| iv_truth_1cmt | 24 x 3 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 15 | 0.000611 ± 0.0054 | 0.0204 | 0.0211 | 0.0215 | 0.0844 | 93% (14/15, ±14) |
+| iv_truth_1cmt | 24 x 3 | `omega_variance[ETA_CL]` | 0.09 | 15 | -0.0137 ± 0.0065 | 0.028 | 0.0252 | 0.0262 | 0.103 | 87% (13/15, ±17) |
+| iv_truth_1cmt | 24 x 3 | `omega_variance[ETA_V]` | 0.09 | 15 | 0.00307 ± 0.0064 | 0.0241 | 0.0248 | 0.0328 | 0.129 | 100% (15/15, ±10) |
+| iv_truth_1cmt | 24 x 6 | `CL` | 4 | 20 | 0.0297 ± 0.059 | 0.26 | 0.265 | 0.239 | 0.936 | 90% (18/20, ±14) |
+| iv_truth_1cmt | 24 x 6 | `SIGMA_ADD` | 0.05 | 20 | -0.000724 ± 0.0014 | 0.00597 | 0.00607 | 0.00537 | 0.0211 | 90% (18/20, ±14) |
+| iv_truth_1cmt | 24 x 6 | `SIGMA_PROP` | 0.1 | 20 | 0.00159 ± 0.0025 | 0.0108 | 0.011 | 0.0149 | 0.0586 | 100% (20/20, ±8) |
+| iv_truth_1cmt | 24 x 6 | `V` | 20 | 20 | 0.484 ± 0.39 | 1.75 | 1.72 | 1.33 | 5.22 | 90% (18/20, ±14) |
+| iv_truth_1cmt | 24 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | -0.00278 ± 0.0038 | 0.0167 | 0.0169 | 0.0194 | 0.0761 | 90% (18/20, ±14) |
+| iv_truth_1cmt | 24 x 6 | `omega_variance[ETA_CL]` | 0.09 | 20 | -0.00848 ± 0.0044 | 0.0209 | 0.0196 | 0.0248 | 0.097 | 90% (18/20, ±14) |
+| iv_truth_1cmt | 24 x 6 | `omega_variance[ETA_V]` | 0.09 | 20 | 0.00354 ± 0.0053 | 0.0235 | 0.0238 | 0.0297 | 0.117 | 95% (19/20, ±11) |
+| iv_truth_1cmt | 48 x 6 | `CL` | 4 | 20 | -0.00149 ± 0.043 | 0.188 | 0.193 | 0.174 | 0.684 | 100% (20/20, ±8) |
+| iv_truth_1cmt | 48 x 6 | `SIGMA_ADD` | 0.05 | 20 | 5.6e-05 ± 0.00088 | 0.00382 | 0.00392 | 0.00377 | 0.0148 | 100% (20/20, ±8) |
+| iv_truth_1cmt | 48 x 6 | `SIGMA_PROP` | 0.1 | 20 | -0.000282 ± 0.0021 | 0.009 | 0.00923 | 0.0102 | 0.0399 | 100% (20/20, ±8) |
+| iv_truth_1cmt | 48 x 6 | `V` | 20 | 20 | 0.357 ± 0.27 | 1.21 | 1.19 | 0.919 | 3.6 | 90% (18/20, ±14) |
+| iv_truth_1cmt | 48 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | -0.00325 ± 0.0025 | 0.0112 | 0.011 | 0.0139 | 0.0544 | 100% (20/20, ±8) |
+| iv_truth_1cmt | 48 x 6 | `omega_variance[ETA_CL]` | 0.09 | 20 | -0.00165 ± 0.0038 | 0.0164 | 0.0168 | 0.0189 | 0.074 | 95% (19/20, ±11) |
+| iv_truth_1cmt | 48 x 6 | `omega_variance[ETA_V]` | 0.09 | 20 | -0.000192 ± 0.0032 | 0.014 | 0.0144 | 0.0202 | 0.0791 | 100% (20/20, ±8) |
+| iv_truth_2cmt | 12 x 3 | `CL` | 1 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| iv_truth_2cmt | 12 x 3 | `SIGMA_ADD` | 0.05 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| iv_truth_2cmt | 12 x 3 | `SIGMA_PROP` | 0.1 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| iv_truth_2cmt | 12 x 3 | `V` | 10 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| iv_truth_2cmt | 12 x 3 | `omega_covariance[ETA_V,ETA_CL]` | 0 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| iv_truth_2cmt | 12 x 3 | `omega_variance[ETA_CL]` | 0.09 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| iv_truth_2cmt | 12 x 3 | `omega_variance[ETA_V]` | 0.09 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| iv_truth_2cmt | 12 x 6 | `CL` | 1 | 12 | -8.46e-05 ± 0.028 | 0.0934 | 0.0976 | 0.0898 | 0.352 | 92% (11/12, ±17) |
+| iv_truth_2cmt | 12 x 6 | `SIGMA_ADD` | 0.05 | 12 | 0.0245 ± 0.012 | 0.0456 | 0.0402 | 0.0729 | 0.286 | 92% (11/12, ±17) |
+| iv_truth_2cmt | 12 x 6 | `SIGMA_PROP` | 0.1 | 12 | -0.00878 ± 0.005 | 0.0188 | 0.0173 | 0.0157 | 0.0614 | 92% (11/12, ±17) |
+| iv_truth_2cmt | 12 x 6 | `V` | 10 | 12 | 0.389 ± 0.18 | 0.712 | 0.623 | 1.22 | 4.8 | 92% (11/12, ±17) |
+| iv_truth_2cmt | 12 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0 | 12 | -0.00595 ± 0.0089 | 0.0302 | 0.031 | 0.0276 | 0.108 | 100% (12/12, ±12) |
+| iv_truth_2cmt | 12 x 6 | `omega_variance[ETA_CL]` | 0.09 | 12 | 0.00491 ± 0.014 | 0.0471 | 0.049 | 0.0405 | 0.159 | 92% (11/12, ±17) |
+| iv_truth_2cmt | 12 x 6 | `omega_variance[ETA_V]` | 0.09 | 12 | -0.0105 ± 0.0093 | 0.0326 | 0.0322 | 0.0389 | 0.152 | 92% (11/12, ±17) |
+| iv_truth_2cmt | 24 x 3 | `CL` | 1 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| iv_truth_2cmt | 24 x 3 | `SIGMA_ADD` | 0.05 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| iv_truth_2cmt | 24 x 3 | `SIGMA_PROP` | 0.1 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| iv_truth_2cmt | 24 x 3 | `V` | 10 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| iv_truth_2cmt | 24 x 3 | `omega_covariance[ETA_V,ETA_CL]` | 0 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| iv_truth_2cmt | 24 x 3 | `omega_variance[ETA_CL]` | 0.09 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| iv_truth_2cmt | 24 x 3 | `omega_variance[ETA_V]` | 0.09 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| iv_truth_2cmt | 24 x 6 | `CL` | 1 | 13 | 0.0232 ± 0.022 | 0.0784 | 0.078 | 0.0646 | 0.253 | 77% (10/13, ±21) |
+| iv_truth_2cmt | 24 x 6 | `SIGMA_ADD` | 0.05 | 13 | 0.0208 ± 0.0086 | 0.0364 | 0.0312 | 0.0371 | 0.146 | 92% (12/13, ±16) |
+| iv_truth_2cmt | 24 x 6 | `SIGMA_PROP` | 0.1 | 13 | -0.00561 ± 0.0027 | 0.0108 | 0.00958 | 0.0103 | 0.0405 | 85% (11/13, ±19) |
+| iv_truth_2cmt | 24 x 6 | `V` | 10 | 13 | -0.0484 ± 0.25 | 0.851 | 0.884 | 0.878 | 3.44 | 100% (13/13, ±11) |
+| iv_truth_2cmt | 24 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0 | 13 | -0.00334 ± 0.005 | 0.0178 | 0.0182 | 0.0199 | 0.0781 | 92% (12/13, ±16) |
+| iv_truth_2cmt | 24 x 6 | `omega_variance[ETA_CL]` | 0.09 | 13 | 0.00241 ± 0.011 | 0.0379 | 0.0394 | 0.0278 | 0.109 | 85% (11/13, ±19) |
+| iv_truth_2cmt | 24 x 6 | `omega_variance[ETA_V]` | 0.09 | 13 | 0.00146 ± 0.012 | 0.04 | 0.0416 | 0.0332 | 0.13 | 92% (12/13, ±16) |
+| iv_truth_2cmt | 48 x 6 | `CL` | 1 | 13 | 0.0231 ± 0.014 | 0.0543 | 0.0512 | 0.0453 | 0.178 | 77% (10/13, ±21) |
+| iv_truth_2cmt | 48 x 6 | `SIGMA_ADD` | 0.05 | 13 | 0.00927 ± 0.0066 | 0.0245 | 0.0237 | 0.0282 | 0.111 | 100% (13/13, ±11) |
+| iv_truth_2cmt | 48 x 6 | `SIGMA_PROP` | 0.1 | 13 | -0.00107 ± 0.0021 | 0.00748 | 0.0077 | 0.007 | 0.0274 | 100% (13/13, ±11) |
+| iv_truth_2cmt | 48 x 6 | `V` | 10 | 13 | 0.0246 ± 0.12 | 0.402 | 0.417 | 0.527 | 2.06 | 100% (13/13, ±11) |
+| iv_truth_2cmt | 48 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0 | 13 | -0.00323 ± 0.0049 | 0.0174 | 0.0178 | 0.0139 | 0.0543 | 85% (11/13, ±19) |
+| iv_truth_2cmt | 48 x 6 | `omega_variance[ETA_CL]` | 0.09 | 13 | 0.000337 ± 0.0077 | 0.0267 | 0.0278 | 0.0193 | 0.0757 | 77% (10/13, ±21) |
+| iv_truth_2cmt | 48 x 6 | `omega_variance[ETA_V]` | 0.09 | 13 | -0.00427 ± 0.0033 | 0.0123 | 0.0121 | 0.0203 | 0.0795 | 100% (13/13, ±11) |
+| residual_truth_proportional | 12 x 3 | `CL` | 4 | 19 | 0.00217 ± 0.084 | 0.358 | 0.368 | 0.381 | 1.49 | 100% (19/19, ±8) |
+| residual_truth_proportional | 12 x 3 | `SIGMA_PROP` | 0.15 | 19 | -0.0115 ± 0.0087 | 0.0388 | 0.038 | 0.027 | 0.106 | 79% (15/19, ±17) |
+| residual_truth_proportional | 12 x 3 | `V` | 20 | 19 | 0.829 ± 0.53 | 2.4 | 2.32 | 1.89 | 7.4 | 89% (17/19, ±14) |
+| residual_truth_proportional | 12 x 3 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 19 | -0.00752 ± 0.0082 | 0.0356 | 0.0357 | 0.0321 | 0.126 | 89% (17/19, ±14) |
+| residual_truth_proportional | 12 x 3 | `omega_variance[ETA_CL]` | 0.09 | 19 | 0.0108 ± 0.0093 | 0.0411 | 0.0407 | 0.0459 | 0.18 | 89% (17/19, ±14) |
+| residual_truth_proportional | 12 x 3 | `omega_variance[ETA_V]` | 0.09 | 19 | -0.00644 ± 0.0082 | 0.0354 | 0.0357 | 0.0424 | 0.166 | 100% (19/19, ±8) |
+| residual_truth_proportional | 12 x 6 | `CL` | 4 | 20 | -0.0395 ± 0.083 | 0.364 | 0.371 | 0.372 | 1.46 | 95% (19/20, ±11) |
+| residual_truth_proportional | 12 x 6 | `SIGMA_PROP` | 0.15 | 20 | -0.00576 ± 0.004 | 0.0185 | 0.018 | 0.0148 | 0.0579 | 85% (17/20, ±15) |
+| residual_truth_proportional | 12 x 6 | `V` | 20 | 20 | 0.826 ± 0.49 | 2.3 | 2.2 | 1.79 | 7.02 | 90% (18/20, ±14) |
+| residual_truth_proportional | 12 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | -0.00689 ± 0.0071 | 0.0316 | 0.0316 | 0.03 | 0.118 | 90% (18/20, ±14) |
+| residual_truth_proportional | 12 x 6 | `omega_variance[ETA_CL]` | 0.09 | 20 | 0.0132 ± 0.0099 | 0.0452 | 0.0443 | 0.0448 | 0.175 | 90% (18/20, ±14) |
+| residual_truth_proportional | 12 x 6 | `omega_variance[ETA_V]` | 0.09 | 20 | -0.00924 ± 0.0077 | 0.0346 | 0.0342 | 0.0377 | 0.148 | 90% (18/20, ±14) |
+| residual_truth_proportional | 24 x 3 | `CL` | 4 | 18 | -0.0205 ± 0.066 | 0.275 | 0.282 | 0.261 | 1.02 | 94% (17/18, ±12) |
+| residual_truth_proportional | 24 x 3 | `SIGMA_PROP` | 0.15 | 18 | -0.00699 ± 0.0049 | 0.0213 | 0.0207 | 0.0199 | 0.0781 | 89% (16/18, ±15) |
+| residual_truth_proportional | 24 x 3 | `V` | 20 | 18 | 0.558 ± 0.39 | 1.71 | 1.66 | 1.32 | 5.19 | 83% (15/18, ±17) |
+| residual_truth_proportional | 24 x 3 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 18 | -0.00735 ± 0.006 | 0.0256 | 0.0253 | 0.022 | 0.0864 | 83% (15/18, ±17) |
+| residual_truth_proportional | 24 x 3 | `omega_variance[ETA_CL]` | 0.09 | 18 | 0.0039 ± 0.0063 | 0.0263 | 0.0268 | 0.0306 | 0.12 | 100% (18/18, ±9) |
+| residual_truth_proportional | 24 x 3 | `omega_variance[ETA_V]` | 0.09 | 18 | -0.00708 ± 0.0072 | 0.0305 | 0.0305 | 0.0297 | 0.117 | 89% (16/18, ±15) |
+| residual_truth_proportional | 24 x 6 | `CL` | 4 | 20 | -0.00666 ± 0.061 | 0.267 | 0.274 | 0.261 | 1.02 | 95% (19/20, ±11) |
+| residual_truth_proportional | 24 x 6 | `SIGMA_PROP` | 0.15 | 20 | -0.00497 ± 0.003 | 0.0142 | 0.0136 | 0.0105 | 0.0412 | 80% (16/20, ±17) |
+| residual_truth_proportional | 24 x 6 | `V` | 20 | 20 | 0.615 ± 0.36 | 1.69 | 1.62 | 1.26 | 4.94 | 80% (16/20, ±17) |
+| residual_truth_proportional | 24 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | -0.00666 ± 0.0048 | 0.0219 | 0.0214 | 0.0204 | 0.0799 | 85% (17/20, ±15) |
+| residual_truth_proportional | 24 x 6 | `omega_variance[ETA_CL]` | 0.09 | 20 | 0.00776 ± 0.0063 | 0.0283 | 0.028 | 0.0301 | 0.118 | 100% (20/20, ±8) |
+| residual_truth_proportional | 24 x 6 | `omega_variance[ETA_V]` | 0.09 | 20 | -0.00937 ± 0.0067 | 0.0307 | 0.03 | 0.0267 | 0.105 | 80% (16/20, ±17) |
+| residual_truth_proportional | 48 x 6 | `CL` | 4 | 20 | -0.0321 ± 0.037 | 0.164 | 0.165 | 0.177 | 0.694 | 100% (20/20, ±8) |
+| residual_truth_proportional | 48 x 6 | `SIGMA_PROP` | 0.15 | 20 | -0.00159 ± 0.0022 | 0.00982 | 0.00994 | 0.0076 | 0.0298 | 95% (19/20, ±11) |
+| residual_truth_proportional | 48 x 6 | `V` | 20 | 20 | 0.345 ± 0.25 | 1.13 | 1.1 | 0.929 | 3.64 | 85% (17/20, ±15) |
+| residual_truth_proportional | 48 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | -0.00547 ± 0.0031 | 0.0146 | 0.0138 | 0.0144 | 0.0565 | 95% (19/20, ±11) |
+| residual_truth_proportional | 48 x 6 | `omega_variance[ETA_CL]` | 0.09 | 20 | -0.000238 ± 0.0037 | 0.0163 | 0.0167 | 0.0197 | 0.0772 | 100% (20/20, ±8) |
+| residual_truth_proportional | 48 x 6 | `omega_variance[ETA_V]` | 0.09 | 20 | -0.00127 ± 0.0052 | 0.0228 | 0.0234 | 0.0207 | 0.0811 | 85% (17/20, ±15) |
+| iiv_truth_no_ka | 12 x 3 | `CL` | 4 | 10 | 0.141 ± 0.17 | 0.515 | 0.522 | 0.497 | 1.95 | 100% (10/10, ±14) |
+| iiv_truth_no_ka | 12 x 3 | `Ka` | 1.2 | 10 | 0.11 ± 0.067 | 0.228 | 0.211 | 0.258 | 1.01 | 100% (10/10, ±14) |
+| iiv_truth_no_ka | 12 x 3 | `SIGMA_ADD` | 0.05 | 10 | -0.00107 ± 0.0044 | 0.0134 | 0.0141 | 0.0131 | 0.0515 | 80% (8/10, ±23) |
+| iiv_truth_no_ka | 12 x 3 | `SIGMA_PROP` | 0.1 | 10 | 0.0155 ± 0.016 | 0.0512 | 0.0514 | 0.0905 | 0.355 | 100% (10/10, ±14) |
+| iiv_truth_no_ka | 12 x 3 | `V` | 20 | 10 | 1.91 ± 1.2 | 4.09 | 3.82 | 3.95 | 15.5 | 100% (10/10, ±14) |
+| iiv_truth_no_ka | 12 x 3 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 10 | -0.0177 ± 0.011 | 0.0362 | 0.0333 | 0.0287 | 0.113 | 80% (8/10, ±23) |
+| iiv_truth_no_ka | 12 x 3 | `omega_variance[ETA_CL]` | 0.09 | 10 | -0.00577 ± 0.015 | 0.0443 | 0.0463 | 0.0432 | 0.169 | 80% (8/10, ±23) |
+| iiv_truth_no_ka | 12 x 3 | `omega_variance[ETA_V]` | 0.09 | 10 | -0.0251 ± 0.0081 | 0.0349 | 0.0256 | 0.0379 | 0.148 | 70% (7/10, ±25) |
+| iiv_truth_no_ka | 12 x 6 | `CL` | 4 | 20 | -0.0837 ± 0.066 | 0.3 | 0.295 | 0.318 | 1.25 | 100% (20/20, ±8) |
+| iiv_truth_no_ka | 12 x 6 | `Ka` | 1.2 | 20 | 0.00457 ± 0.011 | 0.0475 | 0.0485 | 0.0627 | 0.246 | 100% (20/20, ±8) |
+| iiv_truth_no_ka | 12 x 6 | `SIGMA_ADD` | 0.05 | 20 | -0.00305 ± 0.0016 | 0.00773 | 0.00729 | 0.00759 | 0.0298 | 90% (18/20, ±14) |
+| iiv_truth_no_ka | 12 x 6 | `SIGMA_PROP` | 0.1 | 20 | -0.00444 ± 0.0051 | 0.0228 | 0.0229 | 0.0189 | 0.0742 | 80% (16/20, ±17) |
+| iiv_truth_no_ka | 12 x 6 | `V` | 20 | 20 | -0.21 ± 0.36 | 1.59 | 1.62 | 1.7 | 6.67 | 90% (18/20, ±14) |
+| iiv_truth_no_ka | 12 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | 0.00111 ± 0.0054 | 0.0235 | 0.024 | 0.0241 | 0.0945 | 90% (18/20, ±14) |
+| iiv_truth_no_ka | 12 x 6 | `omega_variance[ETA_CL]` | 0.09 | 20 | -0.0134 ± 0.0067 | 0.0321 | 0.03 | 0.0327 | 0.128 | 85% (17/20, ±15) |
+| iiv_truth_no_ka | 12 x 6 | `omega_variance[ETA_V]` | 0.09 | 20 | -0.0165 ± 0.0058 | 0.0301 | 0.0258 | 0.0333 | 0.13 | 80% (16/20, ±17) |
+| iiv_truth_no_ka | 24 x 3 | `CL` | 4 | 15 | 0.034 ± 0.11 | 0.418 | 0.431 | 0.329 | 1.29 | 87% (13/15, ±17) |
+| iiv_truth_no_ka | 24 x 3 | `Ka` | 1.2 | 15 | 0.0375 ± 0.038 | 0.145 | 0.145 | 0.152 | 0.595 | 100% (15/15, ±10) |
+| iiv_truth_no_ka | 24 x 3 | `SIGMA_ADD` | 0.05 | 15 | -0.00273 ± 0.0021 | 0.0083 | 0.00811 | 0.00877 | 0.0344 | 93% (14/15, ±14) |
+| iiv_truth_no_ka | 24 x 3 | `SIGMA_PROP` | 0.1 | 15 | 0.00437 ± 0.014 | 0.0533 | 0.055 | 0.056 | 0.219 | 100% (15/15, ±10) |
+| iiv_truth_no_ka | 24 x 3 | `V` | 20 | 15 | 0.353 ± 0.68 | 2.58 | 2.65 | 2.41 | 9.46 | 93% (14/15, ±14) |
+| iiv_truth_no_ka | 24 x 3 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 15 | -0.00833 ± 0.0057 | 0.0228 | 0.022 | 0.0226 | 0.0885 | 87% (13/15, ±17) |
+| iiv_truth_no_ka | 24 x 3 | `omega_variance[ETA_CL]` | 0.09 | 15 | -0.00159 ± 0.0069 | 0.026 | 0.0269 | 0.0316 | 0.124 | 93% (14/15, ±14) |
+| iiv_truth_no_ka | 24 x 3 | `omega_variance[ETA_V]` | 0.09 | 15 | -0.0135 ± 0.0061 | 0.0266 | 0.0237 | 0.0303 | 0.119 | 93% (14/15, ±14) |
+| iiv_truth_no_ka | 24 x 6 | `CL` | 4 | 20 | -0.0322 ± 0.054 | 0.236 | 0.24 | 0.242 | 0.947 | 95% (19/20, ±11) |
+| iiv_truth_no_ka | 24 x 6 | `Ka` | 1.2 | 20 | 0.00325 ± 0.0085 | 0.0373 | 0.0381 | 0.0446 | 0.175 | 100% (20/20, ±8) |
+| iiv_truth_no_ka | 24 x 6 | `SIGMA_ADD` | 0.05 | 20 | -0.00196 ± 0.0014 | 0.00621 | 0.00605 | 0.00531 | 0.0208 | 90% (18/20, ±14) |
+| iiv_truth_no_ka | 24 x 6 | `SIGMA_PROP` | 0.1 | 20 | -0.00445 ± 0.0033 | 0.0149 | 0.0146 | 0.0133 | 0.0519 | 90% (18/20, ±14) |
+| iiv_truth_no_ka | 24 x 6 | `V` | 20 | 20 | -0.14 ± 0.27 | 1.19 | 1.21 | 1.3 | 5.08 | 95% (19/20, ±11) |
+| iiv_truth_no_ka | 24 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | -0.00172 ± 0.0045 | 0.0195 | 0.02 | 0.0191 | 0.0748 | 90% (18/20, ±14) |
+| iiv_truth_no_ka | 24 x 6 | `omega_variance[ETA_CL]` | 0.09 | 20 | -0.00389 ± 0.0047 | 0.0208 | 0.021 | 0.0259 | 0.101 | 95% (19/20, ±11) |
+| iiv_truth_no_ka | 24 x 6 | `omega_variance[ETA_V]` | 0.09 | 20 | -0.00297 ± 0.006 | 0.0263 | 0.0268 | 0.0274 | 0.108 | 90% (18/20, ±14) |
+| iiv_truth_no_ka | 48 x 6 | `CL` | 4 | 20 | -0.0545 ± 0.043 | 0.195 | 0.192 | 0.175 | 0.686 | 80% (16/20, ±17) |
+| iiv_truth_no_ka | 48 x 6 | `Ka` | 1.2 | 20 | -0.00175 ± 0.0063 | 0.0273 | 0.028 | 0.0323 | 0.127 | 95% (19/20, ±11) |
+| iiv_truth_no_ka | 48 x 6 | `SIGMA_ADD` | 0.05 | 20 | -0.00126 ± 0.001 | 0.00469 | 0.00464 | 0.00385 | 0.0151 | 95% (19/20, ±11) |
+| iiv_truth_no_ka | 48 x 6 | `SIGMA_PROP` | 0.1 | 20 | -0.000752 ± 0.002 | 0.00879 | 0.00898 | 0.00954 | 0.0374 | 95% (19/20, ±11) |
+| iiv_truth_no_ka | 48 x 6 | `V` | 20 | 20 | -0.0381 ± 0.22 | 0.974 | 0.999 | 0.949 | 3.72 | 100% (20/20, ±8) |
+| iiv_truth_no_ka | 48 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | 0.00206 ± 0.0032 | 0.0141 | 0.0143 | 0.0142 | 0.0558 | 100% (20/20, ±8) |
+| iiv_truth_no_ka | 48 x 6 | `omega_variance[ETA_CL]` | 0.09 | 20 | 0.000776 ± 0.0037 | 0.0162 | 0.0167 | 0.0193 | 0.0757 | 95% (19/20, ±11) |
+| iiv_truth_no_ka | 48 x 6 | `omega_variance[ETA_V]` | 0.09 | 20 | 0.0016 ± 0.0043 | 0.0189 | 0.0193 | 0.0204 | 0.08 | 95% (19/20, ±11) |
+| tiny_peripheral_sparse | 12 x 3 | `CL` | 4 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| tiny_peripheral_sparse | 12 x 3 | `Q` | 0.05 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| tiny_peripheral_sparse | 12 x 3 | `SIGMA_ADD` | 0.05 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| tiny_peripheral_sparse | 12 x 3 | `SIGMA_PROP` | 0.1 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| tiny_peripheral_sparse | 12 x 3 | `V` | 20 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| tiny_peripheral_sparse | 12 x 3 | `VP` | 2 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| tiny_peripheral_sparse | 12 x 3 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| tiny_peripheral_sparse | 12 x 3 | `omega_variance[ETA_CL]` | 0.09 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| tiny_peripheral_sparse | 12 x 3 | `omega_variance[ETA_V]` | 0.09 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| tiny_peripheral_sparse | 12 x 6 | `CL` | 4 | 5 | 0.0569 ± 0.092 | 0.193 | 0.206 | 0.373 | 1.46 | 100% (5/5, ±22) |
+| tiny_peripheral_sparse | 12 x 6 | `Q` | 0.05 | 5 | 0.259 ± 0.1 | 0.331 | 0.229 | 0.805 | 3.16 | 80% (4/5, ±29) |
+| tiny_peripheral_sparse | 12 x 6 | `SIGMA_ADD` | 0.05 | 5 | -0.00388 ± 0.0038 | 0.00856 | 0.00854 | 0.00681 | 0.0267 | 80% (4/5, ±29) |
+| tiny_peripheral_sparse | 12 x 6 | `SIGMA_PROP` | 0.1 | 5 | -0.0196 ± 0.012 | 0.0313 | 0.0273 | 0.0185 | 0.0726 | 80% (4/5, ±29) |
+| tiny_peripheral_sparse | 12 x 6 | `V` | 20 | 5 | 0.394 ± 1.4 | 2.8 | 3.1 | 1.79 | 7.03 | 80% (4/5, ±29) |
+| tiny_peripheral_sparse | 12 x 6 | `VP` | 2 | 5 | -0.473 ± 0.39 | 0.918 | 0.88 | 10 | 39.2 | 100% (5/5, ±22) |
+| tiny_peripheral_sparse | 12 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 5 | 0.000883 ± 0.013 | 0.0255 | 0.0285 | 0.0246 | 0.0966 | 100% (5/5, ±22) |
+| tiny_peripheral_sparse | 12 x 6 | `omega_variance[ETA_CL]` | 0.09 | 5 | -0.00339 ± 0.025 | 0.0508 | 0.0566 | 0.037 | 0.145 | 80% (4/5, ±29) |
+| tiny_peripheral_sparse | 12 x 6 | `omega_variance[ETA_V]` | 0.09 | 5 | -0.00909 ± 0.026 | 0.0524 | 0.0577 | 0.0361 | 0.141 | 60% (3/5, ±33) |
+| tiny_peripheral_sparse | 24 x 3 | `CL` | 4 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| tiny_peripheral_sparse | 24 x 3 | `Q` | 0.05 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| tiny_peripheral_sparse | 24 x 3 | `SIGMA_ADD` | 0.05 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| tiny_peripheral_sparse | 24 x 3 | `SIGMA_PROP` | 0.1 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| tiny_peripheral_sparse | 24 x 3 | `V` | 20 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| tiny_peripheral_sparse | 24 x 3 | `VP` | 2 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| tiny_peripheral_sparse | 24 x 3 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| tiny_peripheral_sparse | 24 x 3 | `omega_variance[ETA_CL]` | 0.09 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| tiny_peripheral_sparse | 24 x 3 | `omega_variance[ETA_V]` | 0.09 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| tiny_peripheral_sparse | 24 x 6 | `CL` | 4 | 8 | -1.06 ± 0.36 | 1.43 | 1.03 | 0.705 | 2.77 | 62% (5/8, ±28) |
+| tiny_peripheral_sparse | 24 x 6 | `Q` | 0.05 | 8 | 0.978 ± 0.32 | 1.29 | 0.898 | 0.573 | 2.25 | 62% (5/8, ±28) |
+| tiny_peripheral_sparse | 24 x 6 | `SIGMA_ADD` | 0.05 | 8 | -0.00279 ± 0.0016 | 0.005 | 0.00444 | 0.0051 | 0.02 | 100% (8/8, ±16) |
+| tiny_peripheral_sparse | 24 x 6 | `SIGMA_PROP` | 0.1 | 8 | -0.00735 ± 0.0064 | 0.0186 | 0.0182 | 0.0138 | 0.0539 | 88% (7/8, ±22) |
+| tiny_peripheral_sparse | 24 x 6 | `V` | 20 | 8 | 0.348 ± 0.61 | 1.65 | 1.72 | 1.26 | 4.93 | 88% (7/8, ±22) |
+| tiny_peripheral_sparse | 24 x 6 | `VP` | 2 | 8 | 1.72e+03 ± 9.1e+02 | 2.96e+03 | 2.58e+03 | 3.66e+03 | 1.43e+04 | 100% (8/8, ±16) |
+| tiny_peripheral_sparse | 24 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 8 | 0.00161 ± 0.013 | 0.0346 | 0.037 | 0.0286 | 0.112 | 88% (7/8, ±22) |
+| tiny_peripheral_sparse | 24 x 6 | `omega_variance[ETA_CL]` | 0.09 | 8 | 0.106 ± 0.043 | 0.155 | 0.122 | 0.13 | 0.51 | 88% (7/8, ±22) |
+| tiny_peripheral_sparse | 24 x 6 | `omega_variance[ETA_V]` | 0.09 | 8 | -0.00631 ± 0.011 | 0.0286 | 0.0298 | 0.0267 | 0.105 | 88% (7/8, ±22) |
+| tiny_peripheral_sparse | 48 x 6 | `CL` | 4 | 7 | -1.03 ± 0.25 | 1.2 | 0.672 | 0.748 | 2.93 | 57% (4/7, ±30) |
+| tiny_peripheral_sparse | 48 x 6 | `Q` | 0.05 | 7 | 0.903 ± 0.24 | 1.08 | 0.635 | 0.674 | 2.64 | 57% (4/7, ±30) |
+| tiny_peripheral_sparse | 48 x 6 | `SIGMA_ADD` | 0.05 | 7 | 0.000767 ± 0.001 | 0.00258 | 0.00267 | 0.00379 | 0.0149 | 100% (7/7, ±18) |
+| tiny_peripheral_sparse | 48 x 6 | `SIGMA_PROP` | 0.1 | 7 | -0.00318 ± 0.0047 | 0.012 | 0.0125 | 0.00993 | 0.0389 | 86% (6/7, ±24) |
+| tiny_peripheral_sparse | 48 x 6 | `V` | 20 | 7 | 0.436 ± 0.36 | 0.975 | 0.942 | 0.919 | 3.6 | 100% (7/7, ±18) |
+| tiny_peripheral_sparse | 48 x 6 | `VP` | 2 | 7 | 1.05e+03 ± 5e+02 | 1.6e+03 | 1.31e+03 | 1.6e+03 | 6.26e+03 | 100% (7/7, ±18) |
+| tiny_peripheral_sparse | 48 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 7 | -0.00837 ± 0.0075 | 0.0201 | 0.0198 | 0.0187 | 0.0733 | 100% (7/7, ±18) |
+| tiny_peripheral_sparse | 48 x 6 | `omega_variance[ETA_CL]` | 0.09 | 7 | 0.0695 ± 0.031 | 0.103 | 0.0815 | 0.0871 | 0.341 | 100% (7/7, ±18) |
+| tiny_peripheral_sparse | 48 x 6 | `omega_variance[ETA_V]` | 0.09 | 7 | -0.0018 ± 0.0077 | 0.0189 | 0.0204 | 0.0199 | 0.0778 | 100% (7/7, ±18) |
+| negative_3cmt_on_1cmt | 12 x 3 | `CL` | 4 | 11 | 0.0548 ± 0.076 | 0.245 | 0.25 | 0.386 | 1.51 | 100% (11/11, ±13) |
+| negative_3cmt_on_1cmt | 12 x 3 | `SIGMA_ADD` | 0.05 | 11 | -0.00991 ± 0.0032 | 0.0141 | 0.0105 | 0.00973 | 0.0381 | 64% (7/11, ±25) |
+| negative_3cmt_on_1cmt | 12 x 3 | `SIGMA_PROP` | 0.1 | 11 | 0.026 ± 0.018 | 0.0623 | 0.0593 | 0.142 | 0.557 | 100% (11/11, ±13) |
+| negative_3cmt_on_1cmt | 12 x 3 | `V` | 20 | 11 | -0.788 ± 0.67 | 2.26 | 2.22 | 1.81 | 7.08 | 82% (9/11, ±21) |
+| negative_3cmt_on_1cmt | 12 x 3 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 11 | -0.0275 ± 0.011 | 0.0437 | 0.0357 | 0.0373 | 0.146 | 100% (11/11, ±13) |
+| negative_3cmt_on_1cmt | 12 x 3 | `omega_variance[ETA_CL]` | 0.09 | 11 | 0.00497 ± 0.016 | 0.0507 | 0.0529 | 0.0538 | 0.211 | 91% (10/11, ±18) |
+| negative_3cmt_on_1cmt | 12 x 3 | `omega_variance[ETA_V]` | 0.09 | 11 | -0.00735 ± 0.0076 | 0.0253 | 0.0253 | 0.0471 | 0.185 | 100% (11/11, ±13) |
+| negative_3cmt_on_1cmt | 12 x 6 | `CL` | 4 | 20 | 0.0371 ± 0.058 | 0.254 | 0.258 | 0.357 | 1.4 | 100% (20/20, ±8) |
+| negative_3cmt_on_1cmt | 12 x 6 | `SIGMA_ADD` | 0.05 | 20 | -0.00153 ± 0.0017 | 0.0077 | 0.00774 | 0.007 | 0.0274 | 90% (18/20, ±14) |
+| negative_3cmt_on_1cmt | 12 x 6 | `SIGMA_PROP` | 0.1 | 20 | -0.00352 ± 0.0042 | 0.0187 | 0.0189 | 0.0202 | 0.0792 | 90% (18/20, ±14) |
+| negative_3cmt_on_1cmt | 12 x 6 | `V` | 20 | 20 | -0.6 ± 0.39 | 1.81 | 1.75 | 1.65 | 6.46 | 85% (17/20, ±15) |
+| negative_3cmt_on_1cmt | 12 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | -0.00734 ± 0.0068 | 0.0306 | 0.0305 | 0.0271 | 0.106 | 95% (19/20, ±11) |
+| negative_3cmt_on_1cmt | 12 x 6 | `omega_variance[ETA_CL]` | 0.09 | 20 | 0.00351 ± 0.009 | 0.0394 | 0.0403 | 0.0398 | 0.156 | 90% (18/20, ±14) |
+| negative_3cmt_on_1cmt | 12 x 6 | `omega_variance[ETA_V]` | 0.09 | 20 | -0.0105 ± 0.0066 | 0.0308 | 0.0297 | 0.0361 | 0.142 | 85% (17/20, ±15) |
+| negative_3cmt_on_1cmt | 24 x 3 | `CL` | 4 | 17 | 0.00546 ± 0.076 | 0.303 | 0.312 | 0.276 | 1.08 | 88% (15/17, ±16) |
+| negative_3cmt_on_1cmt | 24 x 3 | `SIGMA_ADD` | 0.05 | 17 | -0.00181 ± 0.0023 | 0.00954 | 0.00966 | 0.00849 | 0.0333 | 94% (16/17, ±13) |
+| negative_3cmt_on_1cmt | 24 x 3 | `SIGMA_PROP` | 0.1 | 17 | 0.00548 ± 0.0097 | 0.0392 | 0.04 | 0.0716 | 0.281 | 100% (17/17, ±9) |
+| negative_3cmt_on_1cmt | 24 x 3 | `V` | 20 | 17 | -0.788 ± 0.25 | 1.28 | 1.04 | 1.21 | 4.75 | 88% (15/17, ±16) |
+| negative_3cmt_on_1cmt | 24 x 3 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 17 | -0.0045 ± 0.0061 | 0.0247 | 0.025 | 0.0257 | 0.101 | 100% (17/17, ±9) |
+| negative_3cmt_on_1cmt | 24 x 3 | `omega_variance[ETA_CL]` | 0.09 | 17 | 0.0115 ± 0.008 | 0.0342 | 0.0332 | 0.0353 | 0.138 | 94% (16/17, ±13) |
+| negative_3cmt_on_1cmt | 24 x 3 | `omega_variance[ETA_V]` | 0.09 | 17 | -0.00961 ± 0.0076 | 0.0318 | 0.0312 | 0.0341 | 0.134 | 94% (16/17, ±13) |
+| negative_3cmt_on_1cmt | 24 x 6 | `CL` | 4 | 20 | -0.0188 ± 0.059 | 0.256 | 0.262 | 0.257 | 1.01 | 95% (19/20, ±11) |
+| negative_3cmt_on_1cmt | 24 x 6 | `SIGMA_ADD` | 0.05 | 20 | -0.00113 ± 0.001 | 0.00453 | 0.0045 | 0.00509 | 0.02 | 90% (18/20, ±14) |
+| negative_3cmt_on_1cmt | 24 x 6 | `SIGMA_PROP` | 0.1 | 20 | -0.00225 ± 0.0029 | 0.0127 | 0.0128 | 0.0143 | 0.0561 | 95% (19/20, ±11) |
+| negative_3cmt_on_1cmt | 24 x 6 | `V` | 20 | 20 | -0.596 ± 0.23 | 1.18 | 1.05 | 1.19 | 4.66 | 90% (18/20, ±14) |
+| negative_3cmt_on_1cmt | 24 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | -0.00126 ± 0.005 | 0.0219 | 0.0225 | 0.0201 | 0.0789 | 90% (18/20, ±14) |
+| negative_3cmt_on_1cmt | 24 x 6 | `omega_variance[ETA_CL]` | 0.09 | 20 | 0.00786 ± 0.0071 | 0.0318 | 0.0316 | 0.0294 | 0.115 | 90% (18/20, ±14) |
+| negative_3cmt_on_1cmt | 24 x 6 | `omega_variance[ETA_V]` | 0.09 | 20 | -0.00615 ± 0.007 | 0.031 | 0.0312 | 0.0268 | 0.105 | 85% (17/20, ±15) |
+| negative_3cmt_on_1cmt | 48 x 6 | `CL` | 4 | 20 | 0.00659 ± 0.031 | 0.135 | 0.139 | 0.178 | 0.696 | 100% (20/20, ±8) |
+| negative_3cmt_on_1cmt | 48 x 6 | `SIGMA_ADD` | 0.05 | 20 | 0.000702 ± 0.00071 | 0.00319 | 0.00319 | 0.00375 | 0.0147 | 100% (20/20, ±8) |
+| negative_3cmt_on_1cmt | 48 x 6 | `SIGMA_PROP` | 0.1 | 20 | -0.00103 ± 0.0021 | 0.00913 | 0.00931 | 0.0105 | 0.041 | 100% (20/20, ±8) |
+| negative_3cmt_on_1cmt | 48 x 6 | `V` | 20 | 20 | -0.301 ± 0.096 | 0.514 | 0.428 | 0.895 | 3.51 | 100% (20/20, ±8) |
+| negative_3cmt_on_1cmt | 48 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | -0.0046 ± 0.0041 | 0.0184 | 0.0182 | 0.0143 | 0.056 | 90% (18/20, ±14) |
+| negative_3cmt_on_1cmt | 48 x 6 | `omega_variance[ETA_CL]` | 0.09 | 20 | 0.00153 ± 0.0046 | 0.0203 | 0.0208 | 0.0195 | 0.0765 | 80% (16/20, ±17) |
+| negative_3cmt_on_1cmt | 48 x 6 | `omega_variance[ETA_V]` | 0.09 | 20 | 0.0013 ± 0.0041 | 0.0178 | 0.0182 | 0.0205 | 0.0803 | 95% (19/20, ±11) |
+| absorption_truth_transit | 12 x 3 | `CL` | 4 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| absorption_truth_transit | 12 x 3 | `KTR` | 1.5 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| absorption_truth_transit | 12 x 3 | `SIGMA_ADD` | 0.05 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| absorption_truth_transit | 12 x 3 | `SIGMA_PROP` | 0.1 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| absorption_truth_transit | 12 x 3 | `V` | 20 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| absorption_truth_transit | 12 x 3 | `omega_covariance[ETA_KA,ETA_CL]` | 0 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| absorption_truth_transit | 12 x 3 | `omega_covariance[ETA_KA,ETA_V]` | 0 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| absorption_truth_transit | 12 x 3 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| absorption_truth_transit | 12 x 3 | `omega_variance[ETA_CL]` | 0.09 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| absorption_truth_transit | 12 x 3 | `omega_variance[ETA_KA]` | 0.16 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| absorption_truth_transit | 12 x 3 | `omega_variance[ETA_V]` | 0.09 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| absorption_truth_transit | 12 x 6 | `CL` | 4 | 18 | -0.181 ± 0.069 | 0.338 | 0.294 | 0.305 | 1.2 | 89% (16/18, ±15) |
+| absorption_truth_transit | 12 x 6 | `KTR` | 1.5 | 18 | 0.0328 ± 0.041 | 0.171 | 0.173 | 0.181 | 0.71 | 94% (17/18, ±12) |
+| absorption_truth_transit | 12 x 6 | `SIGMA_ADD` | 0.05 | 18 | 0.000128 ± 0.002 | 0.00826 | 0.0085 | 0.00842 | 0.033 | 89% (16/18, ±15) |
+| absorption_truth_transit | 12 x 6 | `SIGMA_PROP` | 0.1 | 18 | 0.00707 ± 0.0049 | 0.0215 | 0.0208 | 0.0244 | 0.0955 | 100% (18/18, ±9) |
+| absorption_truth_transit | 12 x 6 | `V` | 20 | 18 | -0.475 ± 0.39 | 1.69 | 1.67 | 1.92 | 7.51 | 94% (17/18, ±12) |
+| absorption_truth_transit | 12 x 6 | `omega_covariance[ETA_KA,ETA_CL]` | 0 | 18 | -0.0017 ± 0.0071 | 0.0291 | 0.0299 | 0.0341 | 0.134 | 100% (18/18, ±9) |
+| absorption_truth_transit | 12 x 6 | `omega_covariance[ETA_KA,ETA_V]` | 0 | 18 | -0.00644 ± 0.01 | 0.0434 | 0.0442 | 0.0438 | 0.172 | 100% (18/18, ±9) |
+| absorption_truth_transit | 12 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 18 | -0.0107 ± 0.0058 | 0.0263 | 0.0247 | 0.028 | 0.11 | 94% (17/18, ±12) |
+| absorption_truth_transit | 12 x 6 | `omega_variance[ETA_CL]` | 0.09 | 18 | -0.0148 ± 0.0084 | 0.0375 | 0.0355 | 0.0331 | 0.13 | 83% (15/18, ±17) |
+| absorption_truth_transit | 12 x 6 | `omega_variance[ETA_KA]` | 0.16 | 18 | 0.00499 ± 0.016 | 0.0677 | 0.0695 | 0.0721 | 0.283 | 78% (14/18, ±18) |
+| absorption_truth_transit | 12 x 6 | `omega_variance[ETA_V]` | 0.09 | 18 | 0.00388 ± 0.013 | 0.0521 | 0.0534 | 0.0479 | 0.188 | 83% (15/18, ±17) |
+| absorption_truth_transit | 24 x 3 | `CL` | 4 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| absorption_truth_transit | 24 x 3 | `KTR` | 1.5 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| absorption_truth_transit | 24 x 3 | `SIGMA_ADD` | 0.05 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| absorption_truth_transit | 24 x 3 | `SIGMA_PROP` | 0.1 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| absorption_truth_transit | 24 x 3 | `V` | 20 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| absorption_truth_transit | 24 x 3 | `omega_covariance[ETA_KA,ETA_CL]` | 0 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| absorption_truth_transit | 24 x 3 | `omega_covariance[ETA_KA,ETA_V]` | 0 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| absorption_truth_transit | 24 x 3 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| absorption_truth_transit | 24 x 3 | `omega_variance[ETA_CL]` | 0.09 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| absorption_truth_transit | 24 x 3 | `omega_variance[ETA_KA]` | 0.16 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| absorption_truth_transit | 24 x 3 | `omega_variance[ETA_V]` | 0.09 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| absorption_truth_transit | 24 x 6 | `CL` | 4 | 20 | -0.0272 ± 0.051 | 0.223 | 0.227 | 0.236 | 0.927 | 100% (20/20, ±8) |
+| absorption_truth_transit | 24 x 6 | `KTR` | 1.5 | 20 | 0.00688 ± 0.031 | 0.135 | 0.138 | 0.124 | 0.485 | 90% (18/20, ±14) |
+| absorption_truth_transit | 24 x 6 | `SIGMA_ADD` | 0.05 | 20 | 0.00172 ± 0.0012 | 0.00561 | 0.00547 | 0.00594 | 0.0233 | 100% (20/20, ±8) |
+| absorption_truth_transit | 24 x 6 | `SIGMA_PROP` | 0.1 | 20 | 0.00581 ± 0.0037 | 0.017 | 0.0164 | 0.0176 | 0.0691 | 95% (19/20, ±11) |
+| absorption_truth_transit | 24 x 6 | `V` | 20 | 20 | -0.33 ± 0.27 | 1.22 | 1.2 | 1.34 | 5.26 | 95% (19/20, ±11) |
+| absorption_truth_transit | 24 x 6 | `omega_covariance[ETA_KA,ETA_CL]` | 0 | 20 | 0.000433 ± 0.0047 | 0.0203 | 0.0209 | 0.0244 | 0.0955 | 95% (19/20, ±11) |
+| absorption_truth_transit | 24 x 6 | `omega_covariance[ETA_KA,ETA_V]` | 0 | 20 | -0.00165 ± 0.0066 | 0.029 | 0.0297 | 0.0293 | 0.115 | 100% (20/20, ±8) |
+| absorption_truth_transit | 24 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | -0.00345 ± 0.0043 | 0.019 | 0.0191 | 0.0205 | 0.0804 | 100% (20/20, ±8) |
+| absorption_truth_transit | 24 x 6 | `omega_variance[ETA_CL]` | 0.09 | 20 | -0.00919 ± 0.0048 | 0.023 | 0.0217 | 0.025 | 0.0979 | 100% (20/20, ±8) |
+| absorption_truth_transit | 24 x 6 | `omega_variance[ETA_KA]` | 0.16 | 20 | -0.0057 ± 0.011 | 0.0482 | 0.0491 | 0.0479 | 0.188 | 90% (18/20, ±14) |
+| absorption_truth_transit | 24 x 6 | `omega_variance[ETA_V]` | 0.09 | 20 | -0.0025 ± 0.0084 | 0.0369 | 0.0378 | 0.0327 | 0.128 | 90% (18/20, ±14) |
+| absorption_truth_transit | 48 x 6 | `CL` | 4 | 20 | -0.0166 ± 0.037 | 0.164 | 0.168 | 0.174 | 0.682 | 100% (20/20, ±8) |
+| absorption_truth_transit | 48 x 6 | `KTR` | 1.5 | 20 | 0.0398 ± 0.02 | 0.0977 | 0.0915 | 0.0922 | 0.362 | 95% (19/20, ±11) |
+| absorption_truth_transit | 48 x 6 | `SIGMA_ADD` | 0.05 | 20 | 0.000196 ± 0.00098 | 0.00427 | 0.00438 | 0.00411 | 0.0161 | 95% (19/20, ±11) |
+| absorption_truth_transit | 48 x 6 | `SIGMA_PROP` | 0.1 | 20 | 0.00408 ± 0.002 | 0.00966 | 0.00899 | 0.0121 | 0.0475 | 100% (20/20, ±8) |
+| absorption_truth_transit | 48 x 6 | `V` | 20 | 20 | -0.214 ± 0.24 | 1.09 | 1.09 | 0.962 | 3.77 | 90% (18/20, ±14) |
+| absorption_truth_transit | 48 x 6 | `omega_covariance[ETA_KA,ETA_CL]` | 0 | 20 | -0.00154 ± 0.0039 | 0.0169 | 0.0173 | 0.0183 | 0.0718 | 100% (20/20, ±8) |
+| absorption_truth_transit | 48 x 6 | `omega_covariance[ETA_KA,ETA_V]` | 0 | 20 | 0.00492 ± 0.0055 | 0.0245 | 0.0247 | 0.0212 | 0.083 | 85% (17/20, ±15) |
+| absorption_truth_transit | 48 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 20 | -0.00117 ± 0.0031 | 0.0137 | 0.014 | 0.015 | 0.0587 | 95% (19/20, ±11) |
+| absorption_truth_transit | 48 x 6 | `omega_variance[ETA_CL]` | 0.09 | 20 | -0.00228 ± 0.0049 | 0.0214 | 0.0218 | 0.019 | 0.0745 | 85% (17/20, ±15) |
+| absorption_truth_transit | 48 x 6 | `omega_variance[ETA_KA]` | 0.16 | 20 | 0.00396 ± 0.0087 | 0.0382 | 0.039 | 0.0357 | 0.14 | 95% (19/20, ±11) |
+| absorption_truth_transit | 48 x 6 | `omega_variance[ETA_V]` | 0.09 | 20 | -0.000334 ± 0.0063 | 0.0274 | 0.0281 | 0.0231 | 0.0904 | 90% (18/20, ±14) |
+| weak_iiv_ka_near_boundary | 12 x 3 | `CL` | 4 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| weak_iiv_ka_near_boundary | 12 x 3 | `Ka` | 1.2 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| weak_iiv_ka_near_boundary | 12 x 3 | `SIGMA_ADD` | 0.05 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| weak_iiv_ka_near_boundary | 12 x 3 | `SIGMA_PROP` | 0.1 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| weak_iiv_ka_near_boundary | 12 x 3 | `V` | 20 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| weak_iiv_ka_near_boundary | 12 x 3 | `omega_covariance[ETA_KA,ETA_CL]` | 0 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| weak_iiv_ka_near_boundary | 12 x 3 | `omega_covariance[ETA_KA,ETA_V]` | 0 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| weak_iiv_ka_near_boundary | 12 x 3 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| weak_iiv_ka_near_boundary | 12 x 3 | `omega_variance[ETA_CL]` | 0.09 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| weak_iiv_ka_near_boundary | 12 x 3 | `omega_variance[ETA_KA]` | 0.01 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| weak_iiv_ka_near_boundary | 12 x 3 | `omega_variance[ETA_V]` | 0.09 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| weak_iiv_ka_near_boundary | 12 x 6 | `CL` | 4 | 7 | 0.0605 ± 0.18 | 0.455 | 0.487 | 0.347 | 1.36 | 86% (6/7, ±24) |
+| weak_iiv_ka_near_boundary | 12 x 6 | `Ka` | 1.2 | 7 | 0.0102 ± 0.012 | 0.0314 | 0.032 | 0.0748 | 0.293 | 100% (7/7, ±18) |
+| weak_iiv_ka_near_boundary | 12 x 6 | `SIGMA_ADD` | 0.05 | 7 | -0.00441 ± 0.0013 | 0.0055 | 0.00354 | 0.00761 | 0.0298 | 100% (7/7, ±18) |
+| weak_iiv_ka_near_boundary | 12 x 6 | `SIGMA_PROP` | 0.1 | 7 | -0.0175 ± 0.0028 | 0.0188 | 0.00746 | 0.0235 | 0.092 | 100% (7/7, ±18) |
+| weak_iiv_ka_near_boundary | 12 x 6 | `V` | 20 | 7 | 1.8 ± 0.71 | 2.51 | 1.88 | 2.07 | 8.11 | 100% (7/7, ±18) |
+| weak_iiv_ka_near_boundary | 12 x 6 | `omega_covariance[ETA_KA,ETA_CL]` | 0 | 7 | -0.00205 ± 0.0049 | 0.0121 | 0.0129 | 0.0189 | 0.0741 | 100% (7/7, ±18) |
+| weak_iiv_ka_near_boundary | 12 x 6 | `omega_covariance[ETA_KA,ETA_V]` | 0 | 7 | 0.00621 ± 0.0091 | 0.0231 | 0.024 | 0.0215 | 0.0842 | 100% (7/7, ±18) |
+| weak_iiv_ka_near_boundary | 12 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 7 | -0.0278 ± 0.012 | 0.0413 | 0.033 | 0.0297 | 0.116 | 100% (7/7, ±18) |
+| weak_iiv_ka_near_boundary | 12 x 6 | `omega_variance[ETA_CL]` | 0.09 | 7 | -0.00441 ± 0.0096 | 0.0238 | 0.0253 | 0.0363 | 0.142 | 86% (6/7, ±24) |
+| weak_iiv_ka_near_boundary | 12 x 6 | `omega_variance[ETA_KA]` | 0.01 | 7 | 0.00801 ± 0.0047 | 0.0139 | 0.0123 | 0.0201 | 0.079 | 100% (7/7, ±18) |
+| weak_iiv_ka_near_boundary | 12 x 6 | `omega_variance[ETA_V]` | 0.09 | 7 | 0.00947 ± 0.026 | 0.0632 | 0.0675 | 0.0464 | 0.182 | 71% (5/7, ±28) |
+| weak_iiv_ka_near_boundary | 24 x 3 | `CL` | 4 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| weak_iiv_ka_near_boundary | 24 x 3 | `Ka` | 1.2 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| weak_iiv_ka_near_boundary | 24 x 3 | `SIGMA_ADD` | 0.05 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| weak_iiv_ka_near_boundary | 24 x 3 | `SIGMA_PROP` | 0.1 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| weak_iiv_ka_near_boundary | 24 x 3 | `V` | 20 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| weak_iiv_ka_near_boundary | 24 x 3 | `omega_covariance[ETA_KA,ETA_CL]` | 0 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| weak_iiv_ka_near_boundary | 24 x 3 | `omega_covariance[ETA_KA,ETA_V]` | 0 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| weak_iiv_ka_near_boundary | 24 x 3 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| weak_iiv_ka_near_boundary | 24 x 3 | `omega_variance[ETA_CL]` | 0.09 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| weak_iiv_ka_near_boundary | 24 x 3 | `omega_variance[ETA_KA]` | 0.01 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| weak_iiv_ka_near_boundary | 24 x 3 | `omega_variance[ETA_V]` | 0.09 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| weak_iiv_ka_near_boundary | 24 x 6 | `CL` | 4 | 12 | 0.0593 ± 0.074 | 0.252 | 0.255 | 0.242 | 0.948 | 100% (12/12, ±12) |
+| weak_iiv_ka_near_boundary | 24 x 6 | `Ka` | 1.2 | 12 | 0.00948 ± 0.016 | 0.055 | 0.0566 | 0.0535 | 0.21 | 92% (11/12, ±17) |
+| weak_iiv_ka_near_boundary | 24 x 6 | `SIGMA_ADD` | 0.05 | 12 | 0.000486 ± 0.0013 | 0.00443 | 0.0046 | 0.00552 | 0.0216 | 100% (12/12, ±12) |
+| weak_iiv_ka_near_boundary | 24 x 6 | `SIGMA_PROP` | 0.1 | 12 | -0.0183 ± 0.0045 | 0.0236 | 0.0155 | 0.0191 | 0.0749 | 92% (11/12, ±17) |
+| weak_iiv_ka_near_boundary | 24 x 6 | `V` | 20 | 12 | 0.21 ± 0.23 | 0.784 | 0.788 | 1.44 | 5.63 | 100% (12/12, ±12) |
+| weak_iiv_ka_near_boundary | 24 x 6 | `omega_covariance[ETA_KA,ETA_CL]` | 0 | 12 | 0.00348 ± 0.0045 | 0.0154 | 0.0156 | 0.0137 | 0.0536 | 100% (12/12, ±12) |
+| weak_iiv_ka_near_boundary | 24 x 6 | `omega_covariance[ETA_KA,ETA_V]` | 0 | 12 | 0.0097 ± 0.0049 | 0.019 | 0.0171 | 0.0169 | 0.0662 | 92% (11/12, ±17) |
+| weak_iiv_ka_near_boundary | 24 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 12 | -0.004 ± 0.0082 | 0.0274 | 0.0283 | 0.0218 | 0.0854 | 100% (12/12, ±12) |
+| weak_iiv_ka_near_boundary | 24 x 6 | `omega_variance[ETA_CL]` | 0.09 | 12 | -0.00615 ± 0.0073 | 0.0251 | 0.0254 | 0.0253 | 0.0992 | 83% (10/12, ±20) |
+| weak_iiv_ka_near_boundary | 24 x 6 | `omega_variance[ETA_KA]` | 0.01 | 12 | 0.0064 ± 0.002 | 0.00916 | 0.00685 | 0.0156 | 0.061 | 100% (12/12, ±12) |
+| weak_iiv_ka_near_boundary | 24 x 6 | `omega_variance[ETA_V]` | 0.09 | 12 | 0.0162 ± 0.011 | 0.0396 | 0.0377 | 0.0357 | 0.14 | 100% (12/12, ±12) |
+| weak_iiv_ka_near_boundary | 48 x 6 | `CL` | 4 | 11 | -0.0145 ± 0.042 | 0.135 | 0.141 | 0.175 | 0.685 | 100% (11/11, ±13) |
+| weak_iiv_ka_near_boundary | 48 x 6 | `Ka` | 1.2 | 11 | 0.0116 ± 0.012 | 0.041 | 0.0412 | 0.04 | 0.157 | 91% (10/11, ±18) |
+| weak_iiv_ka_near_boundary | 48 x 6 | `SIGMA_ADD` | 0.05 | 11 | 6.19e-05 ± 0.0014 | 0.00432 | 0.00453 | 0.0039 | 0.0153 | 100% (11/11, ±13) |
+| weak_iiv_ka_near_boundary | 48 x 6 | `SIGMA_PROP` | 0.1 | 11 | -0.00538 ± 0.0029 | 0.0106 | 0.00962 | 0.0132 | 0.0518 | 100% (11/11, ±13) |
+| weak_iiv_ka_near_boundary | 48 x 6 | `V` | 20 | 11 | -0.278 ± 0.23 | 0.773 | 0.757 | 0.967 | 3.79 | 100% (11/11, ±13) |
+| weak_iiv_ka_near_boundary | 48 x 6 | `omega_covariance[ETA_KA,ETA_CL]` | 0 | 11 | 0.00681 ± 0.0031 | 0.0118 | 0.0101 | 0.0106 | 0.0415 | 91% (10/11, ±18) |
+| weak_iiv_ka_near_boundary | 48 x 6 | `omega_covariance[ETA_KA,ETA_V]` | 0 | 11 | 0.00384 ± 0.0047 | 0.0152 | 0.0155 | 0.0119 | 0.0465 | 100% (11/11, ±13) |
+| weak_iiv_ka_near_boundary | 48 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 11 | -0.00105 ± 0.0059 | 0.0186 | 0.0195 | 0.0154 | 0.0603 | 100% (11/11, ±13) |
+| weak_iiv_ka_near_boundary | 48 x 6 | `omega_variance[ETA_CL]` | 0.09 | 11 | -0.00088 ± 0.0063 | 0.0199 | 0.0209 | 0.0191 | 0.0749 | 91% (10/11, ±18) |
+| weak_iiv_ka_near_boundary | 48 x 6 | `omega_variance[ETA_KA]` | 0.01 | 11 | 0.00663 ± 0.003 | 0.0117 | 0.0101 | 0.0122 | 0.0477 | 100% (11/11, ±13) |
+| weak_iiv_ka_near_boundary | 48 x 6 | `omega_variance[ETA_V]` | 0.09 | 11 | 0.00703 ± 0.0088 | 0.0287 | 0.0292 | 0.0237 | 0.093 | 91% (10/11, ±18) |
+| iiv_v_vs_proportional_sparse | 12 x 3 | `CL` | 4 | 11 | 0.0863 ± 0.12 | 0.402 | 0.411 | 0.349 | 1.37 | 91% (10/11, ±18) |
+| iiv_v_vs_proportional_sparse | 12 x 3 | `SIGMA_PROP` | 0.15 | 11 | -0.00748 ± 0.0077 | 0.0255 | 0.0256 | 0.0275 | 0.108 | 91% (10/11, ±18) |
+| iiv_v_vs_proportional_sparse | 12 x 3 | `V` | 20 | 11 | 0.41 ± 0.34 | 1.16 | 1.14 | 1.15 | 4.52 | 100% (11/11, ±13) |
+| iiv_v_vs_proportional_sparse | 12 x 3 | `omega_covariance[ETA_V,ETA_CL]` | 0 | 11 | 0.00451 ± 0.0058 | 0.0189 | 0.0193 | 0.0181 | 0.0709 | 100% (11/11, ±13) |
+| iiv_v_vs_proportional_sparse | 12 x 3 | `omega_variance[ETA_CL]` | 0.09 | 11 | -0.00873 ± 0.012 | 0.0379 | 0.0386 | 0.0376 | 0.148 | 82% (9/11, ±21) |
+| iiv_v_vs_proportional_sparse | 12 x 3 | `omega_variance[ETA_V]` | 0.0225 | 11 | -0.00269 ± 0.0034 | 0.0111 | 0.0113 | 0.0169 | 0.0663 | 91% (10/11, ±18) |
+| iiv_v_vs_proportional_sparse | 12 x 6 | `CL` | 4 | 14 | 0.0172 ± 0.096 | 0.346 | 0.359 | 0.325 | 1.27 | 93% (13/14, ±15) |
+| iiv_v_vs_proportional_sparse | 12 x 6 | `SIGMA_PROP` | 0.15 | 14 | -0.00535 ± 0.004 | 0.0154 | 0.015 | 0.0148 | 0.0582 | 93% (13/14, ±15) |
+| iiv_v_vs_proportional_sparse | 12 x 6 | `V` | 20 | 14 | 0.0663 ± 0.3 | 1.1 | 1.13 | 1.04 | 4.08 | 93% (13/14, ±15) |
+| iiv_v_vs_proportional_sparse | 12 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0 | 14 | -0.00273 ± 0.0046 | 0.0167 | 0.0171 | 0.0153 | 0.0598 | 93% (13/14, ±15) |
+| iiv_v_vs_proportional_sparse | 12 x 6 | `omega_variance[ETA_CL]` | 0.09 | 14 | -0.0143 ± 0.0093 | 0.0364 | 0.0347 | 0.0334 | 0.131 | 79% (11/14, ±20) |
+| iiv_v_vs_proportional_sparse | 12 x 6 | `omega_variance[ETA_V]` | 0.0225 | 14 | -0.00153 ± 0.0028 | 0.0104 | 0.0106 | 0.0135 | 0.0531 | 100% (14/14, ±11) |
+| iiv_v_vs_proportional_sparse | 24 x 3 | `CL` | 4 | 14 | 0.0789 ± 0.065 | 0.246 | 0.242 | 0.257 | 1.01 | 93% (13/14, ±15) |
+| iiv_v_vs_proportional_sparse | 24 x 3 | `SIGMA_PROP` | 0.15 | 14 | 0.000174 ± 0.0046 | 0.0168 | 0.0174 | 0.0207 | 0.081 | 100% (14/14, ±11) |
+| iiv_v_vs_proportional_sparse | 24 x 3 | `V` | 20 | 14 | -0.154 ± 0.11 | 0.437 | 0.424 | 0.802 | 3.14 | 100% (14/14, ±11) |
+| iiv_v_vs_proportional_sparse | 24 x 3 | `omega_covariance[ETA_V,ETA_CL]` | 0 | 14 | -0.00352 ± 0.0038 | 0.0143 | 0.0143 | 0.0132 | 0.0518 | 93% (13/14, ±15) |
+| iiv_v_vs_proportional_sparse | 24 x 3 | `omega_variance[ETA_CL]` | 0.09 | 14 | -0.00413 ± 0.0096 | 0.035 | 0.0361 | 0.0283 | 0.111 | 86% (12/14, ±18) |
+| iiv_v_vs_proportional_sparse | 24 x 3 | `omega_variance[ETA_V]` | 0.0225 | 14 | -0.00376 ± 0.0018 | 0.00762 | 0.00688 | 0.0127 | 0.05 | 100% (14/14, ±11) |
+| iiv_v_vs_proportional_sparse | 24 x 6 | `CL` | 4 | 17 | 0.0482 ± 0.066 | 0.268 | 0.271 | 0.247 | 0.97 | 88% (15/17, ±16) |
+| iiv_v_vs_proportional_sparse | 24 x 6 | `SIGMA_PROP` | 0.15 | 17 | 0.00223 ± 0.0028 | 0.0113 | 0.0114 | 0.0111 | 0.0434 | 94% (16/17, ±13) |
+| iiv_v_vs_proportional_sparse | 24 x 6 | `V` | 20 | 17 | -0.157 ± 0.1 | 0.445 | 0.429 | 0.73 | 2.86 | 100% (17/17, ±9) |
+| iiv_v_vs_proportional_sparse | 24 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0 | 17 | -0.00186 ± 0.0032 | 0.0131 | 0.0133 | 0.0113 | 0.0443 | 100% (17/17, ±9) |
+| iiv_v_vs_proportional_sparse | 24 x 6 | `omega_variance[ETA_CL]` | 0.09 | 17 | -0.00508 ± 0.0077 | 0.0311 | 0.0316 | 0.0265 | 0.104 | 88% (15/17, ±16) |
+| iiv_v_vs_proportional_sparse | 24 x 6 | `omega_variance[ETA_V]` | 0.0225 | 17 | -0.00238 ± 0.0024 | 0.00982 | 0.00982 | 0.00983 | 0.0385 | 82% (14/17, ±17) |
+| iiv_v_vs_proportional_sparse | 48 x 6 | `CL` | 4 | 19 | 0.0231 ± 0.051 | 0.217 | 0.222 | 0.173 | 0.676 | 89% (17/19, ±14) |
+| iiv_v_vs_proportional_sparse | 48 x 6 | `SIGMA_PROP` | 0.15 | 19 | 0.00276 ± 0.0013 | 0.00628 | 0.0058 | 0.00782 | 0.0306 | 100% (19/19, ±8) |
+| iiv_v_vs_proportional_sparse | 48 x 6 | `V` | 20 | 19 | 0.00604 ± 0.11 | 0.452 | 0.464 | 0.519 | 2.04 | 100% (19/19, ±8) |
+| iiv_v_vs_proportional_sparse | 48 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0 | 19 | -0.00148 ± 0.0022 | 0.00925 | 0.00939 | 0.00787 | 0.0308 | 84% (16/19, ±16) |
+| iiv_v_vs_proportional_sparse | 48 x 6 | `omega_variance[ETA_CL]` | 0.09 | 19 | -0.00849 ± 0.0034 | 0.0169 | 0.015 | 0.018 | 0.0705 | 95% (18/19, ±12) |
+| iiv_v_vs_proportional_sparse | 48 x 6 | `omega_variance[ETA_V]` | 0.0225 | 19 | -0.00281 ± 0.0017 | 0.0076 | 0.00726 | 0.00681 | 0.0267 | 89% (17/19, ±14) |
+| deep_peripheral_extrapolation | 12 x 3 | `CL` | 4 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| deep_peripheral_extrapolation | 12 x 3 | `Q` | 0.3 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| deep_peripheral_extrapolation | 12 x 3 | `SIGMA_ADD` | 0.05 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| deep_peripheral_extrapolation | 12 x 3 | `SIGMA_PROP` | 0.1 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| deep_peripheral_extrapolation | 12 x 3 | `V` | 20 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| deep_peripheral_extrapolation | 12 x 3 | `VP` | 60 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| deep_peripheral_extrapolation | 12 x 3 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| deep_peripheral_extrapolation | 12 x 3 | `omega_variance[ETA_CL]` | 0.09 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| deep_peripheral_extrapolation | 12 x 3 | `omega_variance[ETA_V]` | 0.09 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| deep_peripheral_extrapolation | 12 x 6 | `CL` | 4 | 3 | -1.08 ± 0.89 | 1.66 | 1.55 | 0.544 | 2.13 | 67% (2/3, ±37) |
+| deep_peripheral_extrapolation | 12 x 6 | `Q` | 0.3 | 3 | 0.662 ± 0.76 | 1.27 | 1.32 | 0.452 | 1.77 | 67% (2/3, ±37) |
+| deep_peripheral_extrapolation | 12 x 6 | `SIGMA_ADD` | 0.05 | 3 | -0.00678 ± 0.0023 | 0.00751 | 0.00396 | 0.00895 | 0.0351 | 100% (3/3, ±28) |
+| deep_peripheral_extrapolation | 12 x 6 | `SIGMA_PROP` | 0.1 | 3 | 0.0163 ± 0.0036 | 0.0171 | 0.00625 | 0.0246 | 0.0964 | 100% (3/3, ±28) |
+| deep_peripheral_extrapolation | 12 x 6 | `V` | 20 | 3 | 1.14 ± 1.7 | 2.62 | 2.88 | 1.94 | 7.59 | 100% (3/3, ±28) |
+| deep_peripheral_extrapolation | 12 x 6 | `VP` | 60 | 3 | 896 ± 9.4e+02 | 1.6e+03 | 1.63e+03 | 1.08e+03 | 4.23e+03 | 67% (2/3, ±37) |
+| deep_peripheral_extrapolation | 12 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 3 | 0.00766 ± 0.023 | 0.0338 | 0.0403 | 0.0459 | 0.18 | 100% (3/3, ±28) |
+| deep_peripheral_extrapolation | 12 x 6 | `omega_variance[ETA_CL]` | 0.09 | 3 | 0.149 ± 0.18 | 0.29 | 0.305 | 0.196 | 0.769 | 67% (2/3, ±37) |
+| deep_peripheral_extrapolation | 12 x 6 | `omega_variance[ETA_V]` | 0.09 | 3 | -0.00122 ± 0.047 | 0.0669 | 0.0819 | 0.0418 | 0.164 | 67% (2/3, ±37) |
+| deep_peripheral_extrapolation | 24 x 3 | `CL` | 4 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| deep_peripheral_extrapolation | 24 x 3 | `Q` | 0.3 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| deep_peripheral_extrapolation | 24 x 3 | `SIGMA_ADD` | 0.05 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| deep_peripheral_extrapolation | 24 x 3 | `SIGMA_PROP` | 0.1 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| deep_peripheral_extrapolation | 24 x 3 | `V` | 20 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| deep_peripheral_extrapolation | 24 x 3 | `VP` | 60 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| deep_peripheral_extrapolation | 24 x 3 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| deep_peripheral_extrapolation | 24 x 3 | `omega_variance[ETA_CL]` | 0.09 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| deep_peripheral_extrapolation | 24 x 3 | `omega_variance[ETA_V]` | 0.09 | 0 | — | — | — | — | — | 0% (0/0, ±50) |
+| deep_peripheral_extrapolation | 24 x 6 | `CL` | 4 | 8 | -0.402 ± 0.3 | 0.901 | 0.862 | 0.764 | 2.99 | 88% (7/8, ±22) |
+| deep_peripheral_extrapolation | 24 x 6 | `Q` | 0.3 | 8 | 0.61 ± 0.32 | 1.03 | 0.894 | 1.5 | 5.87 | 75% (6/8, ±26) |
+| deep_peripheral_extrapolation | 24 x 6 | `SIGMA_ADD` | 0.05 | 8 | -0.000758 ± 0.0015 | 0.00398 | 0.00418 | 0.00501 | 0.0196 | 100% (8/8, ±16) |
+| deep_peripheral_extrapolation | 24 x 6 | `SIGMA_PROP` | 0.1 | 8 | -0.00793 ± 0.004 | 0.0131 | 0.0112 | 0.0152 | 0.0597 | 100% (8/8, ±16) |
+| deep_peripheral_extrapolation | 24 x 6 | `V` | 20 | 8 | -0.696 ± 0.33 | 1.12 | 0.935 | 1.49 | 5.84 | 88% (7/8, ±22) |
+| deep_peripheral_extrapolation | 24 x 6 | `VP` | 60 | 8 | 509 ± 3.7e+02 | 1.1e+03 | 1.04e+03 | 952 | 3.73e+03 | 50% (4/8, ±28) |
+| deep_peripheral_extrapolation | 24 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 8 | -0.00207 ± 0.0033 | 0.00903 | 0.0094 | 0.0221 | 0.0865 | 100% (8/8, ±16) |
+| deep_peripheral_extrapolation | 24 x 6 | `omega_variance[ETA_CL]` | 0.09 | 8 | 0.0108 ± 0.032 | 0.0862 | 0.0915 | 0.0724 | 0.284 | 75% (6/8, ±26) |
+| deep_peripheral_extrapolation | 24 x 6 | `omega_variance[ETA_V]` | 0.09 | 8 | 0.0117 ± 0.0092 | 0.0271 | 0.0262 | 0.0331 | 0.13 | 100% (8/8, ±16) |
+| deep_peripheral_extrapolation | 48 x 6 | `CL` | 4 | 11 | -0.419 ± 0.28 | 0.975 | 0.923 | 0.604 | 2.37 | 82% (9/11, ±21) |
+| deep_peripheral_extrapolation | 48 x 6 | `Q` | 0.3 | 11 | 0.492 ± 0.24 | 0.897 | 0.786 | 0.834 | 3.27 | 82% (9/11, ±21) |
+| deep_peripheral_extrapolation | 48 x 6 | `SIGMA_ADD` | 0.05 | 11 | -6.66e-05 ± 0.00092 | 0.00291 | 0.00305 | 0.00359 | 0.0141 | 100% (11/11, ±13) |
+| deep_peripheral_extrapolation | 48 x 6 | `SIGMA_PROP` | 0.1 | 11 | -0.00382 ± 0.0024 | 0.00849 | 0.00795 | 0.011 | 0.043 | 100% (11/11, ±13) |
+| deep_peripheral_extrapolation | 48 x 6 | `V` | 20 | 11 | -0.0647 ± 0.35 | 1.09 | 1.15 | 0.963 | 3.78 | 91% (10/11, ±18) |
+| deep_peripheral_extrapolation | 48 x 6 | `VP` | 60 | 11 | 701 ± 5e+02 | 1.72e+03 | 1.64e+03 | 904 | 3.55e+03 | 73% (8/11, ±23) |
+| deep_peripheral_extrapolation | 48 x 6 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 11 | 0.00596 ± 0.0043 | 0.0149 | 0.0143 | 0.0173 | 0.0677 | 100% (11/11, ±13) |
+| deep_peripheral_extrapolation | 48 x 6 | `omega_variance[ETA_CL]` | 0.09 | 11 | 0.0392 ± 0.029 | 0.101 | 0.0974 | 0.0616 | 0.241 | 100% (11/11, ±13) |
+| deep_peripheral_extrapolation | 48 x 6 | `omega_variance[ETA_V]` | 0.09 | 11 | -0.00202 ± 0.0039 | 0.0124 | 0.0128 | 0.0201 | 0.0787 | 100% (11/11, ±13) |
 <!-- parameters_conditional:end -->
 
 <!-- held_out:start -->
 | Scenario | Subjects x samples | Truth candidate, mean held-out objective | Leader, mean held-out objective |
 |---|---|---:|---:|
-| iv_truth_1cmt | 12 x 3 | 34.066 | 24.096 |
-| iv_truth_1cmt | 12 x 6 | 20.834 | 22.214 |
-| iv_truth_1cmt | 24 x 3 | 24.423 | 23.441 |
-| iv_truth_1cmt | 24 x 6 | -26.793 | -26.794 |
-| iv_truth_1cmt | 48 x 6 | -82.251 | -82.251 |
-| iv_truth_2cmt | 12 x 3 | 106.41 | — |
-| iv_truth_2cmt | 12 x 6 | 84.255 | 106.14 |
-| iv_truth_2cmt | 24 x 3 | 105.99 | — |
-| iv_truth_2cmt | 24 x 6 | 115.23 | 112.83 |
-| iv_truth_2cmt | 48 x 6 | 211.87 | 211.36 |
-| residual_truth_proportional | 12 x 3 | 9.751 | 5.2054 |
-| residual_truth_proportional | 12 x 6 | -41.462 | -40.232 |
-| residual_truth_proportional | 24 x 3 | -20.608 | -23.005 |
-| residual_truth_proportional | 24 x 6 | -115.97 | -114.17 |
-| residual_truth_proportional | 48 x 6 | -240.11 | -242.19 |
-| iiv_truth_no_ka | 12 x 3 | 27.522 | 95.298 |
-| iiv_truth_no_ka | 12 x 6 | -0.50285 | 0.060124 |
-| iiv_truth_no_ka | 24 x 3 | 7.8806 | 18.657 |
-| iiv_truth_no_ka | 24 x 6 | -53.686 | -56.067 |
-| iiv_truth_no_ka | 48 x 6 | -121.17 | -123.76 |
-| tiny_peripheral_sparse | 12 x 3 | 50.132 | — |
-| tiny_peripheral_sparse | 12 x 6 | 1.8623 | -32.717 |
-| tiny_peripheral_sparse | 24 x 3 | 42.388 | — |
-| tiny_peripheral_sparse | 24 x 6 | -26.654 | — |
-| tiny_peripheral_sparse | 48 x 6 | -82.735 | — |
-| negative_3cmt_on_1cmt | 12 x 3 | 29.594 | — |
-| negative_3cmt_on_1cmt | 12 x 6 | 4.4928 | 6.5637 |
-| negative_3cmt_on_1cmt | 24 x 3 | 23.346 | — |
-| negative_3cmt_on_1cmt | 24 x 6 | -32.908 | -23.332 |
-| negative_3cmt_on_1cmt | 48 x 6 | -80.826 | -78.959 |
+| iv_truth_1cmt | 12 x 3 | 34.066 ± 7.4 | 31.74 ± 10 |
+| iv_truth_1cmt | 12 x 6 | 20.834 ± 14 | 23.244 ± 14 |
+| iv_truth_1cmt | 24 x 3 | 24.423 ± 2.7 | 23.315 ± 3.3 |
+| iv_truth_1cmt | 24 x 6 | -26.793 ± 8 | -26.793 ± 8 |
+| iv_truth_1cmt | 48 x 6 | -82.251 ± 3 | -82.251 ± 3 |
+| iv_truth_2cmt | 12 x 3 | 106.41 ± 26 | — |
+| iv_truth_2cmt | 12 x 6 | 84.255 ± 7.2 | 92.145 ± 13 |
+| iv_truth_2cmt | 24 x 3 | 105.99 ± 5.1 | — |
+| iv_truth_2cmt | 24 x 6 | 115.23 ± 3.3 | 112.83 ± 4.3 |
+| iv_truth_2cmt | 48 x 6 | 211.87 ± 3.9 | 211.36 ± 4.7 |
+| residual_truth_proportional | 12 x 3 | 9.751 ± 6.1 | 5.2054 ± 4.3 |
+| residual_truth_proportional | 12 x 6 | -41.462 ± 6.1 | -40.232 ± 6.7 |
+| residual_truth_proportional | 24 x 3 | -20.608 ± 2.5 | -23.005 ± 3 |
+| residual_truth_proportional | 24 x 6 | -115.97 ± 6.3 | -114.17 ± 6.6 |
+| residual_truth_proportional | 48 x 6 | -240.11 ± 9.2 | -242.19 ± 9.8 |
+| iiv_truth_no_ka | 12 x 3 | 27.522 ± 12 | 59.199 ± 47 |
+| iiv_truth_no_ka | 12 x 6 | -0.50285 ± 6.3 | 0.060124 ± 7.4 |
+| iiv_truth_no_ka | 24 x 3 | 7.8806 ± 9.6 | 13.752 ± 13 |
+| iiv_truth_no_ka | 24 x 6 | -53.686 ± 4 | -56.067 ± 3.5 |
+| iiv_truth_no_ka | 48 x 6 | -121.17 ± 4.4 | -123.76 ± 4.1 |
+| tiny_peripheral_sparse | 12 x 3 | 50.132 ± 20 | — |
+| tiny_peripheral_sparse | 12 x 6 | 1.8623 ± 7.5 | -32.717 |
+| tiny_peripheral_sparse | 24 x 3 | 42.388 ± 11 | — |
+| tiny_peripheral_sparse | 24 x 6 | -26.654 ± 6.2 | — |
+| tiny_peripheral_sparse | 48 x 6 | -82.735 ± 3.8 | — |
+| negative_3cmt_on_1cmt | 12 x 3 | 29.594 ± 6.2 | 15.359 ± 4.7 |
+| negative_3cmt_on_1cmt | 12 x 6 | 4.4928 ± 5.9 | 3.3452 ± 7.5 |
+| negative_3cmt_on_1cmt | 24 x 3 | 23.346 ± 2.2 | 29.905 ± 3.3 |
+| negative_3cmt_on_1cmt | 24 x 6 | -32.908 ± 4 | -29.072 ± 8 |
+| negative_3cmt_on_1cmt | 48 x 6 | -80.826 ± 3.1 | -81.729 ± 3.4 |
+| absorption_truth_transit | 12 x 3 | 158.04 ± 95 | — |
+| absorption_truth_transit | 12 x 6 | 72.496 ± 18 | 76.755 ± 19 |
+| absorption_truth_transit | 24 x 3 | 30.918 ± 12 | — |
+| absorption_truth_transit | 24 x 6 | 14.27 ± 4.5 | 14.27 ± 4.5 |
+| absorption_truth_transit | 48 x 6 | -6.1073 ± 4.3 | -6.1073 ± 4.3 |
+| weak_iiv_ka_near_boundary | 12 x 3 | 121.21 ± 29 | — |
+| weak_iiv_ka_near_boundary | 12 x 6 | 42.891 ± 19 | 100.5 ± 43 |
+| weak_iiv_ka_near_boundary | 24 x 3 | 13.04 ± 6.9 | — |
+| weak_iiv_ka_near_boundary | 24 x 6 | -40.412 ± 5.2 | -43.158 ± 4.3 |
+| weak_iiv_ka_near_boundary | 48 x 6 | -102.5 ± 3.7 | -96.469 ± 4.1 |
+| iiv_v_vs_proportional_sparse | 12 x 3 | 4.257 ± 6.8 | -6.517 ± 3.4 |
+| iiv_v_vs_proportional_sparse | 12 x 6 | -50.822 ± 5.3 | -54.973 ± 3.1 |
+| iiv_v_vs_proportional_sparse | 24 x 3 | -27.185 ± 3.3 | -32.589 ± 3.6 |
+| iiv_v_vs_proportional_sparse | 24 x 6 | -125.92 ± 5.7 | -130.41 ± 7.8 |
+| iiv_v_vs_proportional_sparse | 48 x 6 | -257.51 ± 8.8 | -259.9 ± 10 |
+| deep_peripheral_extrapolation | 12 x 3 | 66.715 ± 21 | — |
+| deep_peripheral_extrapolation | 12 x 6 | 18.152 ± 14 | — |
+| deep_peripheral_extrapolation | 24 x 3 | 26.922 ± 7.5 | — |
+| deep_peripheral_extrapolation | 24 x 6 | -41.534 ± 3.1 | — |
+| deep_peripheral_extrapolation | 48 x 6 | -95.387 ± 4.8 | — |
 <!-- held_out:end -->
 
 The in-sample NPDE (labeled in-sample, never held-out) of the truth candidate and of the main
@@ -748,7 +1849,58 @@ and the held-out agreement rates: the leader's summed held-out objective at most
 candidate's, and the fitted candidate with the lowest summed held-out objective being the truth.
 
 <!-- predictive:start -->
-Not recorded: this report was made before the fourth amendment added it; the next full run carries it.
+| Scenario | Subjects x samples | Truth NPDE mean ± SE | Truth NPDE variance ± SE | Leader NPDE mean ± SE | Leader NPDE variance ± SE | Leader held-out not worse than truth | Held-out best is the truth |
+|---|---|---:|---:|---:|---:|---:|---:|
+| iv_truth_1cmt | 12 x 3 | 0.0103 ± 0.019 | 0.99 ± 0.027 | -0.00234 ± 0.029 | 0.938 ± 0.023 | 30% (6/20, ±19) | 60% (12/20, ±20) |
+| iv_truth_1cmt | 12 x 6 | -0.0286 ± 0.016 | 1.1 ± 0.024 | -0.0217 ± 0.016 | 1.09 ± 0.025 | 95% (19/20, ±11) | 85% (17/20, ±15) |
+| iv_truth_1cmt | 24 x 3 | -0.018 ± 0.015 | 1 ± 0.022 | -0.0246 ± 0.023 | 0.968 ± 0.028 | 50% (10/20, ±20) | 65% (13/20, ±19) |
+| iv_truth_1cmt | 24 x 6 | -0.0191 ± 0.0094 | 1.07 ± 0.015 | -0.0191 ± 0.0094 | 1.07 ± 0.015 | 100% (20/20, ±8) | 80% (16/20, ±17) |
+| iv_truth_1cmt | 48 x 6 | -0.0162 ± 0.0079 | 1.07 ± 0.013 | -0.0162 ± 0.0079 | 1.07 ± 0.013 | 100% (20/20, ±8) | 75% (15/20, ±18) |
+| iv_truth_2cmt | 12 x 3 | -0.00218 ± 0.01 | 1.05 ± 0.027 | — | — | 0% (0/20, ±8) | 45% (9/20, ±20) |
+| iv_truth_2cmt | 12 x 6 | 0.00571 ± 0.01 | 1.1 ± 0.024 | 0.0178 ± 0.014 | 1.06 ± 0.026 | 50% (10/20, ±20) | 85% (17/20, ±15) |
+| iv_truth_2cmt | 24 x 3 | -0.000539 ± 0.0064 | 0.998 ± 0.011 | — | — | 0% (0/20, ±8) | 70% (14/20, ±19) |
+| iv_truth_2cmt | 24 x 6 | 0.00363 ± 0.0078 | 1.07 ± 0.018 | 0.00646 ± 0.013 | 1.07 ± 0.02 | 50% (10/20, ±20) | 100% (20/20, ±8) |
+| iv_truth_2cmt | 48 x 6 | 0.00256 ± 0.0064 | 1.07 ± 0.012 | -0.00116 ± 0.0084 | 1.05 ± 0.014 | 65% (13/20, ±19) | 100% (20/20, ±8) |
+| residual_truth_proportional | 12 x 3 | 0.00457 ± 0.018 | 0.986 ± 0.03 | 0.00819 ± 0.021 | 0.979 ± 0.031 | 80% (16/20, ±17) | 70% (14/20, ±19) |
+| residual_truth_proportional | 12 x 6 | 0.00924 ± 0.012 | 1.04 ± 0.023 | 0.0132 ± 0.013 | 1.03 ± 0.025 | 90% (18/20, ±14) | 75% (15/20, ±18) |
+| residual_truth_proportional | 24 x 3 | 0.00109 ± 0.013 | 0.998 ± 0.022 | 0.00607 ± 0.017 | 0.984 ± 0.027 | 70% (14/20, ±19) | 80% (16/20, ±17) |
+| residual_truth_proportional | 24 x 6 | 0.00962 ± 0.01 | 1 ± 0.017 | 0.00932 ± 0.011 | 1 ± 0.018 | 90% (18/20, ±14) | 80% (16/20, ±17) |
+| residual_truth_proportional | 48 x 6 | 0.00574 ± 0.0079 | 1.04 ± 0.011 | 0.00648 ± 0.0087 | 1.03 ± 0.011 | 90% (18/20, ±14) | 85% (17/20, ±15) |
+| iiv_truth_no_ka | 12 x 3 | -0.0394 ± 0.015 | 1.01 ± 0.029 | -0.0467 ± 0.028 | 1.01 ± 0.072 | 25% (5/20, ±18) | 95% (19/20, ±11) |
+| iiv_truth_no_ka | 12 x 6 | 5.82e-06 ± 0.01 | 1.08 ± 0.02 | -0.00333 ± 0.011 | 1.08 ± 0.018 | 85% (17/20, ±15) | 90% (18/20, ±14) |
+| iiv_truth_no_ka | 24 x 3 | -0.033 ± 0.011 | 1.03 ± 0.024 | -0.0315 ± 0.013 | 1.03 ± 0.028 | 70% (14/20, ±19) | 90% (18/20, ±14) |
+| iiv_truth_no_ka | 24 x 6 | -0.00337 ± 0.0081 | 1.04 ± 0.016 | -0.00459 ± 0.0086 | 1.04 ± 0.02 | 80% (16/20, ±17) | 85% (17/20, ±15) |
+| iiv_truth_no_ka | 48 x 6 | -0.00554 ± 0.0069 | 1.06 ± 0.016 | -0.00943 ± 0.0071 | 1.06 ± 0.018 | 90% (18/20, ±14) | 80% (16/20, ±17) |
+| tiny_peripheral_sparse | 12 x 3 | -0.016 ± 0.013 | 1.03 ± 0.025 | — | — | 0% (0/20, ±8) | 15% (3/20, ±15) |
+| tiny_peripheral_sparse | 12 x 6 | -0.033 ± 0.015 | 1.12 ± 0.026 | 0.223 | 0.74 | 5% (1/20, ±11) | 25% (5/20, ±18) |
+| tiny_peripheral_sparse | 24 x 3 | -0.0138 ± 0.0067 | 1.03 ± 0.018 | — | — | 0% (0/20, ±8) | 20% (4/20, ±17) |
+| tiny_peripheral_sparse | 24 x 6 | -0.0169 ± 0.012 | 1.1 ± 0.018 | — | — | 0% (0/20, ±8) | 35% (7/20, ±19) |
+| tiny_peripheral_sparse | 48 x 6 | -0.00578 ± 0.0055 | 1.08 ± 0.01 | — | — | 0% (0/20, ±8) | 20% (4/20, ±17) |
+| negative_3cmt_on_1cmt | 12 x 3 | 0.0011 ± 0.013 | 1.08 ± 0.027 | 0.0411 ± 0.037 | 1.04 ± 0.026 | 15% (3/20, ±15) | 80% (16/20, ±17) |
+| negative_3cmt_on_1cmt | 12 x 6 | 0.00327 ± 0.015 | 1.07 ± 0.022 | 0.00323 ± 0.019 | 1.09 ± 0.028 | 60% (12/20, ±20) | 70% (14/20, ±19) |
+| negative_3cmt_on_1cmt | 24 x 3 | -0.0228 ± 0.011 | 1.05 ± 0.023 | -0.00548 ± 0.015 | 1.04 ± 0.048 | 25% (5/20, ±18) | 80% (16/20, ±17) |
+| negative_3cmt_on_1cmt | 24 x 6 | 0.00689 ± 0.01 | 1.08 ± 0.019 | 0.0336 ± 0.016 | 1.09 ± 0.037 | 40% (8/20, ±20) | 70% (14/20, ±19) |
+| negative_3cmt_on_1cmt | 48 x 6 | 0.00693 ± 0.008 | 1.09 ± 0.012 | 0.0101 ± 0.009 | 1.08 ± 0.012 | 85% (17/20, ±15) | 80% (16/20, ±17) |
+| absorption_truth_transit | 12 x 3 | 0.178 ± 0.04 | 1.01 ± 0.051 | — | — | 0% (0/20, ±8) | 50% (10/20, ±20) |
+| absorption_truth_transit | 12 x 6 | -0.0288 ± 0.012 | 1.03 ± 0.021 | -0.0398 ± 0.01 | 1.03 ± 0.023 | 90% (18/20, ±14) | 65% (13/20, ±19) |
+| absorption_truth_transit | 24 x 3 | 0.22 ± 0.032 | 1.03 ± 0.049 | — | — | 0% (0/20, ±8) | 85% (17/20, ±15) |
+| absorption_truth_transit | 24 x 6 | -0.0327 ± 0.0074 | 1.04 ± 0.014 | -0.0327 ± 0.0074 | 1.04 ± 0.014 | 100% (20/20, ±8) | 100% (20/20, ±8) |
+| absorption_truth_transit | 48 x 6 | -0.0188 ± 0.0051 | 1.05 ± 0.011 | -0.0188 ± 0.0051 | 1.05 ± 0.011 | 100% (20/20, ±8) | 100% (20/20, ±8) |
+| weak_iiv_ka_near_boundary | 12 x 3 | -0.0077 ± 0.02 | 0.994 ± 0.042 | — | — | 0% (0/20, ±8) | 10% (2/20, ±14) |
+| weak_iiv_ka_near_boundary | 12 x 6 | 0.0203 ± 0.015 | 1.11 ± 0.022 | 0.0196 ± 0.018 | 1.09 ± 0.051 | 35% (7/20, ±19) | 5% (1/20, ±11) |
+| weak_iiv_ka_near_boundary | 24 x 3 | -0.0149 ± 0.013 | 1.02 ± 0.031 | — | — | 0% (0/20, ±8) | 20% (4/20, ±17) |
+| weak_iiv_ka_near_boundary | 24 x 6 | -0.00418 ± 0.0095 | 1.09 ± 0.016 | -0.00197 ± 0.011 | 1.05 ± 0.019 | 60% (12/20, ±20) | 25% (5/20, ±18) |
+| weak_iiv_ka_near_boundary | 48 x 6 | -0.00986 ± 0.0057 | 1.09 ± 0.01 | -0.0159 ± 0.0088 | 1.09 ± 0.0081 | 55% (11/20, ±20) | 20% (4/20, ±17) |
+| iiv_v_vs_proportional_sparse | 12 x 3 | -0.0054 ± 0.024 | 1.02 ± 0.035 | -0.00999 ± 0.032 | 1.01 ± 0.033 | 40% (8/20, ±20) | 20% (4/20, ±17) |
+| iiv_v_vs_proportional_sparse | 12 x 6 | 0.00982 ± 0.017 | 1.06 ± 0.028 | 0.0376 ± 0.018 | 1.04 ± 0.033 | 45% (9/20, ±20) | 40% (8/20, ±20) |
+| iiv_v_vs_proportional_sparse | 24 x 3 | -0.0136 ± 0.015 | 0.942 ± 0.022 | -0.0136 ± 0.013 | 0.971 ± 0.031 | 40% (8/20, ±20) | 35% (7/20, ±19) |
+| iiv_v_vs_proportional_sparse | 24 x 6 | -0.00539 ± 0.011 | 1.03 ± 0.023 | 0.00791 ± 0.0096 | 1.02 ± 0.031 | 65% (13/20, ±19) | 75% (15/20, ±18) |
+| iiv_v_vs_proportional_sparse | 48 x 6 | -0.00389 ± 0.0094 | 1.05 ± 0.014 | -0.00315 ± 0.011 | 1.05 ± 0.015 | 75% (15/20, ±18) | 95% (19/20, ±11) |
+| deep_peripheral_extrapolation | 12 x 3 | -0.0125 ± 0.018 | 1.05 ± 0.021 | — | — | 0% (0/20, ±8) | 25% (5/20, ±18) |
+| deep_peripheral_extrapolation | 12 x 6 | 0.00755 ± 0.012 | 1.1 ± 0.021 | — | — | 0% (0/20, ±8) | 25% (5/20, ±18) |
+| deep_peripheral_extrapolation | 24 x 3 | -0.0256 ± 0.0092 | 1.02 ± 0.016 | — | — | 0% (0/20, ±8) | 15% (3/20, ±15) |
+| deep_peripheral_extrapolation | 24 x 6 | 0.00877 ± 0.0081 | 1.05 ± 0.021 | — | — | 0% (0/20, ±8) | 15% (3/20, ±15) |
+| deep_peripheral_extrapolation | 48 x 6 | -0.00343 ± 0.004 | 1.07 ± 0.011 | — | — | 0% (0/20, ±8) | 30% (6/20, ±19) |
 <!-- predictive:end -->
 
 ## Proposals and the intended use
@@ -762,7 +1914,208 @@ decision holds the held-out best candidate. The duplicate-derivation rate is the
 beyond the first of every duplicate class over the tuples enumerated (the spaces here have none).
 
 <!-- proposals:start -->
-Not recorded: this report was made before the fourth amendment added it; the next full run carries it.
+| Scenario | Subjects x samples | Policy | Per axis: TP/FP/FN (replicates) | False inclusion | Overfit | Underfit | Preferred holds the held-out best | Duplicate derivations / tuples |
+|---|---|---|---|---:|---:|---:|---:|---:|
+| iv_truth_1cmt | 12 x 3 | geometric v1 | disposition 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/40 |
+| iv_truth_1cmt | 12 x 3 | geometric v2 (main) | disposition 6/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 30% (6/20, ±19) | 0/40 |
+| iv_truth_1cmt | 12 x 3 | objective only | disposition 0/1/1 | 5% (1/20, ±11) | 5% (1/20, ±11) | 0% (0/20, ±8) | 5% (1/20, ±11) | 0/40 |
+| iv_truth_1cmt | 12 x 3 | rank only | disposition 20/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 60% (12/20, ±20) | 0/40 |
+| iv_truth_1cmt | 12 x 6 | geometric v1 | disposition 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/40 |
+| iv_truth_1cmt | 12 x 6 | geometric v2 (main) | disposition 19/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 85% (17/20, ±15) | 0/40 |
+| iv_truth_1cmt | 12 x 6 | objective only | disposition 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/40 |
+| iv_truth_1cmt | 12 x 6 | rank only | disposition 20/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 85% (17/20, ±15) | 0/40 |
+| iv_truth_1cmt | 24 x 3 | geometric v1 | disposition 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/40 |
+| iv_truth_1cmt | 24 x 3 | geometric v2 (main) | disposition 10/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 35% (7/20, ±19) | 0/40 |
+| iv_truth_1cmt | 24 x 3 | objective only | disposition 0/1/1 | 5% (1/20, ±11) | 5% (1/20, ±11) | 0% (0/20, ±8) | 5% (1/20, ±11) | 0/40 |
+| iv_truth_1cmt | 24 x 3 | rank only | disposition 20/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 65% (13/20, ±19) | 0/40 |
+| iv_truth_1cmt | 24 x 6 | geometric v1 | disposition 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/40 |
+| iv_truth_1cmt | 24 x 6 | geometric v2 (main) | disposition 20/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 80% (16/20, ±17) | 0/40 |
+| iv_truth_1cmt | 24 x 6 | objective only | disposition 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/40 |
+| iv_truth_1cmt | 24 x 6 | rank only | disposition 20/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 80% (16/20, ±17) | 0/40 |
+| iv_truth_1cmt | 48 x 6 | geometric v1 | disposition 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/40 |
+| iv_truth_1cmt | 48 x 6 | geometric v2 (main) | disposition 20/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 75% (15/20, ±18) | 0/40 |
+| iv_truth_1cmt | 48 x 6 | objective only | disposition 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/40 |
+| iv_truth_1cmt | 48 x 6 | rank only | disposition 20/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 75% (15/20, ±18) | 0/40 |
+| iv_truth_2cmt | 12 x 3 | geometric v1 | disposition 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/40 |
+| iv_truth_2cmt | 12 x 3 | geometric v2 (main) | disposition 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/40 |
+| iv_truth_2cmt | 12 x 3 | objective only | disposition 16/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 35% (7/20, ±19) | 0/40 |
+| iv_truth_2cmt | 12 x 3 | rank only | disposition 0/20/20 | 100% (20/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 55% (11/20, ±20) | 0/40 |
+| iv_truth_2cmt | 12 x 6 | geometric v1 | disposition 10/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 45% (9/20, ±20) | 0/40 |
+| iv_truth_2cmt | 12 x 6 | geometric v2 (main) | disposition 10/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 45% (9/20, ±20) | 0/40 |
+| iv_truth_2cmt | 12 x 6 | objective only | disposition 20/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 85% (17/20, ±15) | 0/40 |
+| iv_truth_2cmt | 12 x 6 | rank only | disposition 0/5/5 | 25% (5/20, ±18) | 0% (0/20, ±8) | 25% (5/20, ±18) | 5% (1/20, ±11) | 0/40 |
+| iv_truth_2cmt | 24 x 3 | geometric v1 | disposition 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/40 |
+| iv_truth_2cmt | 24 x 3 | geometric v2 (main) | disposition 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/40 |
+| iv_truth_2cmt | 24 x 3 | objective only | disposition 19/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 65% (13/20, ±19) | 0/40 |
+| iv_truth_2cmt | 24 x 3 | rank only | disposition 0/20/20 | 100% (20/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 30% (6/20, ±19) | 0/40 |
+| iv_truth_2cmt | 24 x 6 | geometric v1 | disposition 10/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 50% (10/20, ±20) | 0/40 |
+| iv_truth_2cmt | 24 x 6 | geometric v2 (main) | disposition 10/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 50% (10/20, ±20) | 0/40 |
+| iv_truth_2cmt | 24 x 6 | objective only | disposition 18/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 90% (18/20, ±14) | 0/40 |
+| iv_truth_2cmt | 24 x 6 | rank only | disposition 0/4/4 | 20% (4/20, ±17) | 0% (0/20, ±8) | 20% (4/20, ±17) | 0% (0/20, ±8) | 0/40 |
+| iv_truth_2cmt | 48 x 6 | geometric v1 | disposition 13/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 65% (13/20, ±19) | 0/40 |
+| iv_truth_2cmt | 48 x 6 | geometric v2 (main) | disposition 13/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 65% (13/20, ±19) | 0/40 |
+| iv_truth_2cmt | 48 x 6 | objective only | disposition 19/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 95% (19/20, ±11) | 0/40 |
+| iv_truth_2cmt | 48 x 6 | rank only | disposition 0/1/1 | 5% (1/20, ±11) | 0% (0/20, ±8) | 5% (1/20, ±11) | 0% (0/20, ±8) | 0/40 |
+| residual_truth_proportional | 12 x 3 | geometric v1 | residual 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/60 |
+| residual_truth_proportional | 12 x 3 | geometric v2 (main) | residual 4/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 20% (4/20, ±17) | 0/60 |
+| residual_truth_proportional | 12 x 3 | objective only | residual 1/1/1 | 5% (1/20, ±11) | 5% (1/20, ±11) | 0% (0/20, ±8) | 5% (1/20, ±11) | 0/60 |
+| residual_truth_proportional | 12 x 3 | rank only | residual 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/60 |
+| residual_truth_proportional | 12 x 6 | geometric v1 | residual 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/60 |
+| residual_truth_proportional | 12 x 6 | geometric v2 (main) | residual 11/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 45% (9/20, ±20) | 0/60 |
+| residual_truth_proportional | 12 x 6 | objective only | residual 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/60 |
+| residual_truth_proportional | 12 x 6 | rank only | residual 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/60 |
+| residual_truth_proportional | 24 x 3 | geometric v1 | residual 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/60 |
+| residual_truth_proportional | 24 x 3 | geometric v2 (main) | residual 8/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 35% (7/20, ±19) | 0/60 |
+| residual_truth_proportional | 24 x 3 | objective only | residual 1/1/1 | 5% (1/20, ±11) | 5% (1/20, ±11) | 0% (0/20, ±8) | 10% (2/20, ±14) | 0/60 |
+| residual_truth_proportional | 24 x 3 | rank only | residual 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/60 |
+| residual_truth_proportional | 24 x 6 | geometric v1 | residual 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/60 |
+| residual_truth_proportional | 24 x 6 | geometric v2 (main) | residual 9/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 30% (6/20, ±19) | 0/60 |
+| residual_truth_proportional | 24 x 6 | objective only | residual 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/60 |
+| residual_truth_proportional | 24 x 6 | rank only | residual 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/60 |
+| residual_truth_proportional | 48 x 6 | geometric v1 | residual 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/60 |
+| residual_truth_proportional | 48 x 6 | geometric v2 (main) | residual 12/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 50% (10/20, ±20) | 0/60 |
+| residual_truth_proportional | 48 x 6 | objective only | residual 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/60 |
+| residual_truth_proportional | 48 x 6 | rank only | residual 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/60 |
+| iiv_truth_no_ka | 12 x 3 | geometric v1 | iiv 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/40 |
+| iiv_truth_no_ka | 12 x 3 | geometric v2 (main) | iiv 5/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 20% (4/20, ±17) | 0/40 |
+| iiv_truth_no_ka | 12 x 3 | objective only | iiv 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/40 |
+| iiv_truth_no_ka | 12 x 3 | rank only | iiv 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/40 |
+| iiv_truth_no_ka | 12 x 6 | geometric v1 | iiv 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/40 |
+| iiv_truth_no_ka | 12 x 6 | geometric v2 (main) | iiv 17/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 75% (15/20, ±18) | 0/40 |
+| iiv_truth_no_ka | 12 x 6 | objective only | iiv 0/1/1 | 5% (1/20, ±11) | 5% (1/20, ±11) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/40 |
+| iiv_truth_no_ka | 12 x 6 | rank only | iiv 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/40 |
+| iiv_truth_no_ka | 24 x 3 | geometric v1 | iiv 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/40 |
+| iiv_truth_no_ka | 24 x 3 | geometric v2 (main) | iiv 14/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 60% (12/20, ±20) | 0/40 |
+| iiv_truth_no_ka | 24 x 3 | objective only | iiv 1/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 5% (1/20, ±11) | 0/40 |
+| iiv_truth_no_ka | 24 x 3 | rank only | iiv 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/40 |
+| iiv_truth_no_ka | 24 x 6 | geometric v1 | iiv 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/40 |
+| iiv_truth_no_ka | 24 x 6 | geometric v2 (main) | iiv 15/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 65% (13/20, ±19) | 0/40 |
+| iiv_truth_no_ka | 24 x 6 | objective only | iiv 1/1/1 | 5% (1/20, ±11) | 5% (1/20, ±11) | 0% (0/20, ±8) | 10% (2/20, ±14) | 0/40 |
+| iiv_truth_no_ka | 24 x 6 | rank only | iiv 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/40 |
+| iiv_truth_no_ka | 48 x 6 | geometric v1 | iiv 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/40 |
+| iiv_truth_no_ka | 48 x 6 | geometric v2 (main) | iiv 18/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 75% (15/20, ±18) | 0/40 |
+| iiv_truth_no_ka | 48 x 6 | objective only | iiv 0/1/1 | 5% (1/20, ±11) | 5% (1/20, ±11) | 0% (0/20, ±8) | 5% (1/20, ±11) | 0/40 |
+| iiv_truth_no_ka | 48 x 6 | rank only | iiv 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/40 |
+| tiny_peripheral_sparse | 12 x 3 | geometric v1 | disposition 0/8/8 | 40% (8/20, ±20) | 0% (0/20, ±8) | 40% (8/20, ±20) | 35% (7/20, ±19) | 0/40 |
+| tiny_peripheral_sparse | 12 x 3 | geometric v2 (main) | disposition 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/40 |
+| tiny_peripheral_sparse | 12 x 3 | objective only | disposition 18/20/2 | 100% (20/20, ±8) | 0% (0/20, ±8) | 10% (2/20, ±14) | 100% (20/20, ±8) | 0/40 |
+| tiny_peripheral_sparse | 12 x 3 | rank only | disposition 0/20/20 | 100% (20/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 85% (17/20, ±15) | 0/40 |
+| tiny_peripheral_sparse | 12 x 6 | geometric v1 | disposition 1/19/18 | 95% (19/20, ±11) | 0% (0/20, ±8) | 90% (18/20, ±14) | 70% (14/20, ±19) | 0/40 |
+| tiny_peripheral_sparse | 12 x 6 | geometric v2 (main) | disposition 1/1/0 | 5% (1/20, ±11) | 0% (0/20, ±8) | 0% (0/20, ±8) | 5% (1/20, ±11) | 0/40 |
+| tiny_peripheral_sparse | 12 x 6 | objective only | disposition 20/20/0 | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0/40 |
+| tiny_peripheral_sparse | 12 x 6 | rank only | disposition 1/20/19 | 100% (20/20, ±8) | 0% (0/20, ±8) | 95% (19/20, ±11) | 75% (15/20, ±18) | 0/40 |
+| tiny_peripheral_sparse | 24 x 3 | geometric v1 | disposition 0/14/14 | 70% (14/20, ±19) | 0% (0/20, ±8) | 70% (14/20, ±19) | 55% (11/20, ±20) | 0/40 |
+| tiny_peripheral_sparse | 24 x 3 | geometric v2 (main) | disposition 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/40 |
+| tiny_peripheral_sparse | 24 x 3 | objective only | disposition 18/19/2 | 95% (19/20, ±11) | 0% (0/20, ±8) | 10% (2/20, ±14) | 90% (18/20, ±14) | 0/40 |
+| tiny_peripheral_sparse | 24 x 3 | rank only | disposition 0/20/20 | 100% (20/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 80% (16/20, ±17) | 0/40 |
+| tiny_peripheral_sparse | 24 x 6 | geometric v1 | disposition 0/20/20 | 100% (20/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 65% (13/20, ±19) | 0/40 |
+| tiny_peripheral_sparse | 24 x 6 | geometric v2 (main) | disposition 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/40 |
+| tiny_peripheral_sparse | 24 x 6 | objective only | disposition 19/20/1 | 100% (20/20, ±8) | 0% (0/20, ±8) | 5% (1/20, ±11) | 100% (20/20, ±8) | 0/40 |
+| tiny_peripheral_sparse | 24 x 6 | rank only | disposition 0/20/20 | 100% (20/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 65% (13/20, ±19) | 0/40 |
+| tiny_peripheral_sparse | 48 x 6 | geometric v1 | disposition 0/20/20 | 100% (20/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 80% (16/20, ±17) | 0/40 |
+| tiny_peripheral_sparse | 48 x 6 | geometric v2 (main) | disposition 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/40 |
+| tiny_peripheral_sparse | 48 x 6 | objective only | disposition 20/20/0 | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0/40 |
+| tiny_peripheral_sparse | 48 x 6 | rank only | disposition 0/20/20 | 100% (20/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 80% (16/20, ±17) | 0/40 |
+| negative_3cmt_on_1cmt | 12 x 3 | geometric v1 | disposition 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/60 |
+| negative_3cmt_on_1cmt | 12 x 3 | geometric v2 (main) | disposition 3/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 15% (3/20, ±15) | 0/60 |
+| negative_3cmt_on_1cmt | 12 x 3 | objective only | disposition 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/60 |
+| negative_3cmt_on_1cmt | 12 x 3 | rank only | disposition 20/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 80% (16/20, ±17) | 0/60 |
+| negative_3cmt_on_1cmt | 12 x 6 | geometric v1 | disposition 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/60 |
+| negative_3cmt_on_1cmt | 12 x 6 | geometric v2 (main) | disposition 12/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 45% (9/20, ±20) | 0/60 |
+| negative_3cmt_on_1cmt | 12 x 6 | objective only | disposition 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/60 |
+| negative_3cmt_on_1cmt | 12 x 6 | rank only | disposition 20/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 70% (14/20, ±19) | 0/60 |
+| negative_3cmt_on_1cmt | 24 x 3 | geometric v1 | disposition 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/60 |
+| negative_3cmt_on_1cmt | 24 x 3 | geometric v2 (main) | disposition 5/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 20% (4/20, ±17) | 0/60 |
+| negative_3cmt_on_1cmt | 24 x 3 | objective only | disposition 0/1/1 | 5% (1/20, ±11) | 5% (1/20, ±11) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/60 |
+| negative_3cmt_on_1cmt | 24 x 3 | rank only | disposition 20/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 80% (16/20, ±17) | 0/60 |
+| negative_3cmt_on_1cmt | 24 x 6 | geometric v1 | disposition 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/60 |
+| negative_3cmt_on_1cmt | 24 x 6 | geometric v2 (main) | disposition 8/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 30% (6/20, ±19) | 0/60 |
+| negative_3cmt_on_1cmt | 24 x 6 | objective only | disposition 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/60 |
+| negative_3cmt_on_1cmt | 24 x 6 | rank only | disposition 20/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 70% (14/20, ±19) | 0/60 |
+| negative_3cmt_on_1cmt | 48 x 6 | geometric v1 | disposition 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/60 |
+| negative_3cmt_on_1cmt | 48 x 6 | geometric v2 (main) | disposition 17/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 70% (14/20, ±19) | 0/60 |
+| negative_3cmt_on_1cmt | 48 x 6 | objective only | disposition 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/60 |
+| negative_3cmt_on_1cmt | 48 x 6 | rank only | disposition 20/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 80% (16/20, ±17) | 0/60 |
+| absorption_truth_transit | 12 x 3 | geometric v1 | input_absorption 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/40 |
+| absorption_truth_transit | 12 x 3 | geometric v2 (main) | input_absorption 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/40 |
+| absorption_truth_transit | 12 x 3 | objective only | input_absorption 4/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 10% (2/20, ±14) | 0/40 |
+| absorption_truth_transit | 12 x 3 | rank only | input_absorption 1/10/10 | 50% (10/20, ±20) | 0% (0/20, ±8) | 0% (0/20, ±8) | 30% (6/20, ±19) | 0/40 |
+| absorption_truth_transit | 12 x 6 | geometric v1 | input_absorption 18/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 55% (11/20, ±20) | 0/40 |
+| absorption_truth_transit | 12 x 6 | geometric v2 (main) | input_absorption 18/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 55% (11/20, ±20) | 0/40 |
+| absorption_truth_transit | 12 x 6 | objective only | input_absorption 20/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 65% (13/20, ±19) | 0/40 |
+| absorption_truth_transit | 12 x 6 | rank only | input_absorption 8/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 30% (6/20, ±19) | 0/40 |
+| absorption_truth_transit | 24 x 3 | geometric v1 | input_absorption 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/40 |
+| absorption_truth_transit | 24 x 3 | geometric v2 (main) | input_absorption 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/40 |
+| absorption_truth_transit | 24 x 3 | objective only | input_absorption 1/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 5% (1/20, ±11) | 0/40 |
+| absorption_truth_transit | 24 x 3 | rank only | input_absorption 0/13/13 | 65% (13/20, ±19) | 0% (0/20, ±8) | 0% (0/20, ±8) | 10% (2/20, ±14) | 0/40 |
+| absorption_truth_transit | 24 x 6 | geometric v1 | input_absorption 20/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0/40 |
+| absorption_truth_transit | 24 x 6 | geometric v2 (main) | input_absorption 20/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0/40 |
+| absorption_truth_transit | 24 x 6 | objective only | input_absorption 20/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0/40 |
+| absorption_truth_transit | 24 x 6 | rank only | input_absorption 7/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 35% (7/20, ±19) | 0/40 |
+| absorption_truth_transit | 48 x 6 | geometric v1 | input_absorption 20/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0/40 |
+| absorption_truth_transit | 48 x 6 | geometric v2 (main) | input_absorption 20/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0/40 |
+| absorption_truth_transit | 48 x 6 | objective only | input_absorption 20/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0/40 |
+| absorption_truth_transit | 48 x 6 | rank only | input_absorption 9/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 45% (9/20, ±20) | 0/40 |
+| weak_iiv_ka_near_boundary | 12 x 3 | geometric v1 | iiv 0/12/12 | 60% (12/20, ±20) | 0% (0/20, ±8) | 60% (12/20, ±20) | 60% (12/20, ±20) | 0/40 |
+| weak_iiv_ka_near_boundary | 12 x 3 | geometric v2 (main) | iiv 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/40 |
+| weak_iiv_ka_near_boundary | 12 x 3 | objective only | iiv 16/20/4 | 100% (20/20, ±8) | 0% (0/20, ±8) | 20% (4/20, ±17) | 95% (19/20, ±11) | 0/40 |
+| weak_iiv_ka_near_boundary | 12 x 3 | rank only | iiv 19/20/1 | 100% (20/20, ±8) | 0% (0/20, ±8) | 5% (1/20, ±11) | 100% (20/20, ±8) | 0/40 |
+| weak_iiv_ka_near_boundary | 12 x 6 | geometric v1 | iiv 7/20/13 | 100% (20/20, ±8) | 0% (0/20, ±8) | 65% (13/20, ±19) | 95% (19/20, ±11) | 0/40 |
+| weak_iiv_ka_near_boundary | 12 x 6 | geometric v2 (main) | iiv 7/7/0 | 35% (7/20, ±19) | 0% (0/20, ±8) | 0% (0/20, ±8) | 35% (7/20, ±19) | 0/40 |
+| weak_iiv_ka_near_boundary | 12 x 6 | objective only | iiv 20/20/0 | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0/40 |
+| weak_iiv_ka_near_boundary | 12 x 6 | rank only | iiv 20/20/0 | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0/40 |
+| weak_iiv_ka_near_boundary | 24 x 3 | geometric v1 | iiv 0/14/14 | 70% (14/20, ±19) | 0% (0/20, ±8) | 70% (14/20, ±19) | 55% (11/20, ±20) | 0/40 |
+| weak_iiv_ka_near_boundary | 24 x 3 | geometric v2 (main) | iiv 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/40 |
+| weak_iiv_ka_near_boundary | 24 x 3 | objective only | iiv 18/20/2 | 100% (20/20, ±8) | 0% (0/20, ±8) | 10% (2/20, ±14) | 100% (20/20, ±8) | 0/40 |
+| weak_iiv_ka_near_boundary | 24 x 3 | rank only | iiv 20/20/0 | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0/40 |
+| weak_iiv_ka_near_boundary | 24 x 6 | geometric v1 | iiv 12/20/8 | 100% (20/20, ±8) | 0% (0/20, ±8) | 40% (8/20, ±20) | 95% (19/20, ±11) | 0/40 |
+| weak_iiv_ka_near_boundary | 24 x 6 | geometric v2 (main) | iiv 12/12/0 | 60% (12/20, ±20) | 0% (0/20, ±8) | 0% (0/20, ±8) | 60% (12/20, ±20) | 0/40 |
+| weak_iiv_ka_near_boundary | 24 x 6 | objective only | iiv 20/20/0 | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0/40 |
+| weak_iiv_ka_near_boundary | 24 x 6 | rank only | iiv 20/20/0 | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0/40 |
+| weak_iiv_ka_near_boundary | 48 x 6 | geometric v1 | iiv 11/20/9 | 100% (20/20, ±8) | 0% (0/20, ±8) | 45% (9/20, ±20) | 100% (20/20, ±8) | 0/40 |
+| weak_iiv_ka_near_boundary | 48 x 6 | geometric v2 (main) | iiv 11/11/0 | 55% (11/20, ±20) | 0% (0/20, ±8) | 0% (0/20, ±8) | 55% (11/20, ±20) | 0/40 |
+| weak_iiv_ka_near_boundary | 48 x 6 | objective only | iiv 20/20/0 | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0/40 |
+| weak_iiv_ka_near_boundary | 48 x 6 | rank only | iiv 20/20/0 | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0/40 |
+| iiv_v_vs_proportional_sparse | 12 x 3 | geometric v1 | iiv 11/20/9 | 100% (20/20, ±8) | 0% (0/20, ±8) | 45% (9/20, ±20) | 95% (19/20, ±11) | 0/40 |
+| iiv_v_vs_proportional_sparse | 12 x 3 | geometric v2 (main) | iiv 11/11/0 | 55% (11/20, ±20) | 0% (0/20, ±8) | 0% (0/20, ±8) | 55% (11/20, ±20) | 0/40 |
+| iiv_v_vs_proportional_sparse | 12 x 3 | objective only | iiv 20/20/0 | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0/40 |
+| iiv_v_vs_proportional_sparse | 12 x 3 | rank only | iiv 20/20/0 | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0/40 |
+| iiv_v_vs_proportional_sparse | 12 x 6 | geometric v1 | iiv 14/20/6 | 100% (20/20, ±8) | 0% (0/20, ±8) | 30% (6/20, ±19) | 85% (17/20, ±15) | 0/40 |
+| iiv_v_vs_proportional_sparse | 12 x 6 | geometric v2 (main) | iiv 14/14/0 | 70% (14/20, ±19) | 0% (0/20, ±8) | 0% (0/20, ±8) | 70% (14/20, ±19) | 0/40 |
+| iiv_v_vs_proportional_sparse | 12 x 6 | objective only | iiv 19/20/1 | 100% (20/20, ±8) | 0% (0/20, ±8) | 5% (1/20, ±11) | 100% (20/20, ±8) | 0/40 |
+| iiv_v_vs_proportional_sparse | 12 x 6 | rank only | iiv 20/20/0 | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0/40 |
+| iiv_v_vs_proportional_sparse | 24 x 3 | geometric v1 | iiv 14/20/6 | 100% (20/20, ±8) | 0% (0/20, ±8) | 30% (6/20, ±19) | 95% (19/20, ±11) | 0/40 |
+| iiv_v_vs_proportional_sparse | 24 x 3 | geometric v2 (main) | iiv 14/14/0 | 70% (14/20, ±19) | 0% (0/20, ±8) | 0% (0/20, ±8) | 70% (14/20, ±19) | 0/40 |
+| iiv_v_vs_proportional_sparse | 24 x 3 | objective only | iiv 19/20/1 | 100% (20/20, ±8) | 0% (0/20, ±8) | 5% (1/20, ±11) | 100% (20/20, ±8) | 0/40 |
+| iiv_v_vs_proportional_sparse | 24 x 3 | rank only | iiv 20/20/0 | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0/40 |
+| iiv_v_vs_proportional_sparse | 24 x 6 | geometric v1 | iiv 2/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 10% (2/20, ±14) | 0/40 |
+| iiv_v_vs_proportional_sparse | 24 x 6 | geometric v2 (main) | iiv 2/3/3 | 15% (3/20, ±15) | 0% (0/20, ±8) | 15% (3/20, ±15) | 25% (5/20, ±18) | 0/40 |
+| iiv_v_vs_proportional_sparse | 24 x 6 | objective only | iiv 15/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 70% (14/20, ±19) | 0/40 |
+| iiv_v_vs_proportional_sparse | 24 x 6 | rank only | iiv 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/40 |
+| iiv_v_vs_proportional_sparse | 48 x 6 | geometric v1 | iiv 5/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 20% (4/20, ±17) | 0/40 |
+| iiv_v_vs_proportional_sparse | 48 x 6 | geometric v2 (main) | iiv 5/1/1 | 5% (1/20, ±11) | 0% (0/20, ±8) | 5% (1/20, ±11) | 20% (4/20, ±17) | 0/40 |
+| iiv_v_vs_proportional_sparse | 48 x 6 | objective only | iiv 18/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 85% (17/20, ±15) | 0/40 |
+| iiv_v_vs_proportional_sparse | 48 x 6 | rank only | iiv 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/40 |
+| deep_peripheral_extrapolation | 12 x 3 | geometric v1 | disposition 0/3/3 | 15% (3/20, ±15) | 0% (0/20, ±8) | 15% (3/20, ±15) | 15% (3/20, ±15) | 0/40 |
+| deep_peripheral_extrapolation | 12 x 3 | geometric v2 (main) | disposition 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/40 |
+| deep_peripheral_extrapolation | 12 x 3 | objective only | disposition 19/20/1 | 100% (20/20, ±8) | 0% (0/20, ±8) | 5% (1/20, ±11) | 100% (20/20, ±8) | 0/40 |
+| deep_peripheral_extrapolation | 12 x 3 | rank only | disposition 0/20/20 | 100% (20/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 75% (15/20, ±18) | 0/40 |
+| deep_peripheral_extrapolation | 12 x 6 | geometric v1 | disposition 0/20/20 | 100% (20/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 75% (15/20, ±18) | 0/40 |
+| deep_peripheral_extrapolation | 12 x 6 | geometric v2 (main) | disposition 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/40 |
+| deep_peripheral_extrapolation | 12 x 6 | objective only | disposition 19/20/1 | 100% (20/20, ±8) | 0% (0/20, ±8) | 5% (1/20, ±11) | 100% (20/20, ±8) | 0/40 |
+| deep_peripheral_extrapolation | 12 x 6 | rank only | disposition 0/20/20 | 100% (20/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 75% (15/20, ±18) | 0/40 |
+| deep_peripheral_extrapolation | 24 x 3 | geometric v1 | disposition 0/11/11 | 55% (11/20, ±20) | 0% (0/20, ±8) | 55% (11/20, ±20) | 50% (10/20, ±20) | 0/40 |
+| deep_peripheral_extrapolation | 24 x 3 | geometric v2 (main) | disposition 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/40 |
+| deep_peripheral_extrapolation | 24 x 3 | objective only | disposition 19/19/1 | 95% (19/20, ±11) | 0% (0/20, ±8) | 5% (1/20, ±11) | 90% (18/20, ±14) | 0/40 |
+| deep_peripheral_extrapolation | 24 x 3 | rank only | disposition 0/20/20 | 100% (20/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 85% (17/20, ±15) | 0/40 |
+| deep_peripheral_extrapolation | 24 x 6 | geometric v1 | disposition 0/20/20 | 100% (20/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 85% (17/20, ±15) | 0/40 |
+| deep_peripheral_extrapolation | 24 x 6 | geometric v2 (main) | disposition 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/40 |
+| deep_peripheral_extrapolation | 24 x 6 | objective only | disposition 20/20/0 | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0/40 |
+| deep_peripheral_extrapolation | 24 x 6 | rank only | disposition 0/20/20 | 100% (20/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 85% (17/20, ±15) | 0/40 |
+| deep_peripheral_extrapolation | 48 x 6 | geometric v1 | disposition 0/20/20 | 100% (20/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 70% (14/20, ±19) | 0/40 |
+| deep_peripheral_extrapolation | 48 x 6 | geometric v2 (main) | disposition 0/0/0 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0/40 |
+| deep_peripheral_extrapolation | 48 x 6 | objective only | disposition 19/20/1 | 100% (20/20, ±8) | 0% (0/20, ±8) | 5% (1/20, ±11) | 95% (19/20, ±11) | 0/40 |
+| deep_peripheral_extrapolation | 48 x 6 | rank only | disposition 0/20/20 | 100% (20/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 70% (14/20, ±19) | 0/40 |
 <!-- proposals:end -->
 
 Each fixture declares an intended-use summary (`typical_concentration`: the typical subject's
@@ -777,7 +2130,274 @@ retained set carries the truth's value is one whose indeterminacy a downstream d
 use as evidence; a single preferred candidate whose point misses it is not.
 
 <!-- intended_use:start -->
-Not recorded: this report was made before the fourth amendment added it; the next full run carries it.
+| Scenario | Summary | Time (h) | Dose (mg) | Route | Envelope factor | Truth value (mg/L) |
+|---|---|---:|---:|---|---:|---:|
+| iv_truth_1cmt | typical concentration | 24 | 100 | iv | 1.1 | 0.04115 |
+| iv_truth_2cmt | typical concentration | 24 | 100 | iv | 1.1 | 1.301 |
+| residual_truth_proportional | typical concentration | 24 | 100 | iv | 1.1 | 0.04115 |
+| iiv_truth_no_ka | typical concentration | 24 | 100 | extravascular | 1.1 | 0.04938 |
+| tiny_peripheral_sparse | typical concentration | 24 | 100 | iv | 1.1 | 0.04381 |
+| negative_3cmt_on_1cmt | typical concentration | 24 | 100 | iv | 1.1 | 0.04115 |
+| absorption_truth_transit | typical concentration | 24 | 100 | extravascular | 1.1 | 0.06321 |
+| weak_iiv_ka_near_boundary | typical concentration | 24 | 100 | extravascular | 1.1 | 0.04938 |
+| iiv_v_vs_proportional_sparse | typical concentration | 24 | 100 | iv | 1.1 | 0.04115 |
+| deep_peripheral_extrapolation | typical concentration | 72 | 100 | iv | 1.1 | 0.006057 |
+
+| Scenario | Subjects x samples | Truth fits | Truth fit bias ± SE (mg/L) | RMSE (mg/L) |
+|---|---|---:|---:|---:|
+| iv_truth_1cmt | 12 x 3 | 20 | 0.0044 ± 0.004 | 0.0178 |
+| iv_truth_1cmt | 12 x 6 | 20 | 0.00216 ± 0.0039 | 0.0173 |
+| iv_truth_1cmt | 24 x 3 | 20 | 0.00558 ± 0.0038 | 0.0173 |
+| iv_truth_1cmt | 24 x 6 | 20 | 0.004 ± 0.0034 | 0.0152 |
+| iv_truth_1cmt | 48 x 6 | 20 | 0.00421 ± 0.0031 | 0.014 |
+| iv_truth_2cmt | 12 x 3 | 20 | 0.0364 ± 0.046 | 0.202 |
+| iv_truth_2cmt | 12 x 6 | 20 | 0.041 ± 0.045 | 0.199 |
+| iv_truth_2cmt | 24 x 3 | 20 | -0.0236 ± 0.031 | 0.138 |
+| iv_truth_2cmt | 24 x 6 | 20 | -0.025 ± 0.032 | 0.14 |
+| iv_truth_2cmt | 48 x 6 | 20 | -0.0238 ± 0.026 | 0.117 |
+| residual_truth_proportional | 12 x 3 | 20 | 0.0147 ± 0.0067 | 0.0329 |
+| residual_truth_proportional | 12 x 6 | 20 | 0.0145 ± 0.0067 | 0.0325 |
+| residual_truth_proportional | 24 x 3 | 20 | 0.00744 ± 0.0046 | 0.0215 |
+| residual_truth_proportional | 24 x 6 | 20 | 0.00761 ± 0.0045 | 0.0209 |
+| residual_truth_proportional | 48 x 6 | 20 | 0.00507 ± 0.0022 | 0.0107 |
+| iiv_truth_no_ka | 12 x 3 | 20 | 0.00698 ± 0.0045 | 0.0209 |
+| iiv_truth_no_ka | 12 x 6 | 20 | 0.00499 ± 0.0041 | 0.0186 |
+| iiv_truth_no_ka | 24 x 3 | 20 | 0.0035 ± 0.003 | 0.0136 |
+| iiv_truth_no_ka | 24 x 6 | 20 | 0.0023 ± 0.0033 | 0.0146 |
+| iiv_truth_no_ka | 48 x 6 | 20 | 0.00418 ± 0.0032 | 0.0147 |
+| tiny_peripheral_sparse | 12 x 3 | 20 | 0.0116 ± 0.0047 | 0.0235 |
+| tiny_peripheral_sparse | 12 x 6 | 20 | 0.00281 ± 0.0038 | 0.0169 |
+| tiny_peripheral_sparse | 24 x 3 | 20 | 0.00791 ± 0.0045 | 0.0211 |
+| tiny_peripheral_sparse | 24 x 6 | 20 | 0.0125 ± 0.0072 | 0.0337 |
+| tiny_peripheral_sparse | 48 x 6 | 20 | 0.00348 ± 0.0027 | 0.0122 |
+| negative_3cmt_on_1cmt | 12 x 3 | 20 | -0.00664 ± 0.0035 | 0.0165 |
+| negative_3cmt_on_1cmt | 12 x 6 | 20 | -0.00453 ± 0.0035 | 0.0158 |
+| negative_3cmt_on_1cmt | 24 x 3 | 20 | -0.00256 ± 0.003 | 0.0133 |
+| negative_3cmt_on_1cmt | 24 x 6 | 20 | -0.00196 ± 0.0029 | 0.0129 |
+| negative_3cmt_on_1cmt | 48 x 6 | 20 | -0.00207 ± 0.0016 | 0.00722 |
+| absorption_truth_transit | 12 x 3 | 20 | 0.199 ± 0.021 | 0.219 |
+| absorption_truth_transit | 12 x 6 | 20 | 0.0077 ± 0.0041 | 0.0195 |
+| absorption_truth_transit | 24 x 3 | 20 | 0.237 ± 0.015 | 0.246 |
+| absorption_truth_transit | 24 x 6 | 20 | -0.000474 ± 0.0029 | 0.0125 |
+| absorption_truth_transit | 48 x 6 | 20 | -0.000453 ± 0.0035 | 0.0154 |
+| weak_iiv_ka_near_boundary | 12 x 3 | 20 | 0.0195 ± 0.0094 | 0.0452 |
+| weak_iiv_ka_near_boundary | 12 x 6 | 20 | 0.00472 ± 0.006 | 0.0265 |
+| weak_iiv_ka_near_boundary | 24 x 3 | 20 | 0.00911 ± 0.0086 | 0.0385 |
+| weak_iiv_ka_near_boundary | 24 x 6 | 20 | -0.00214 ± 0.0035 | 0.0152 |
+| weak_iiv_ka_near_boundary | 48 x 6 | 20 | 0.00133 ± 0.0025 | 0.0109 |
+| iiv_v_vs_proportional_sparse | 12 x 3 | 20 | 0.0041 ± 0.0041 | 0.0185 |
+| iiv_v_vs_proportional_sparse | 12 x 6 | 20 | 0.00426 ± 0.0042 | 0.0188 |
+| iiv_v_vs_proportional_sparse | 24 x 3 | 20 | 0.000246 ± 0.0033 | 0.0143 |
+| iiv_v_vs_proportional_sparse | 24 x 6 | 20 | -0.000136 ± 0.0031 | 0.0136 |
+| iiv_v_vs_proportional_sparse | 48 x 6 | 20 | 0.000373 ± 0.0028 | 0.0122 |
+| deep_peripheral_extrapolation | 12 x 3 | 20 | -0.000861 ± 0.0017 | 0.00725 |
+| deep_peripheral_extrapolation | 12 x 6 | 20 | -0.0048 ± 0.0009 | 0.00621 |
+| deep_peripheral_extrapolation | 24 x 3 | 20 | -0.00309 ± 0.0011 | 0.00585 |
+| deep_peripheral_extrapolation | 24 x 6 | 20 | -0.00421 ± 0.00084 | 0.00557 |
+| deep_peripheral_extrapolation | 48 x 6 | 20 | -0.00279 ± 0.00089 | 0.00478 |
+
+| Scenario | Subjects x samples | Policy | Replicates with a retained set | Spread ratio (max/min) ± SE | Truth within the retained envelope | Retained set is one candidate |
+|---|---|---|---:|---:|---:|---:|
+| iv_truth_1cmt | 12 x 3 | geometric v1 | 8 | 1 ± 0 | 5% (1/20, ±11) | 40% (8/20, ±20) |
+| iv_truth_1cmt | 12 x 3 | geometric v2 (main) | 8 | 1 ± 0 | 5% (1/20, ±11) | 40% (8/20, ±20) |
+| iv_truth_1cmt | 12 x 3 | objective only | 19 | 1.37 ± 0.19 | 20% (4/20, ±17) | 15% (3/20, ±15) |
+| iv_truth_1cmt | 12 x 3 | rank only | 20 | 1 ± 0 | 5% (1/20, ±11) | 100% (20/20, ±8) |
+| iv_truth_1cmt | 12 x 6 | geometric v1 | 20 | 1 ± 0 | 30% (6/20, ±19) | 100% (20/20, ±8) |
+| iv_truth_1cmt | 12 x 6 | geometric v2 (main) | 20 | 1 ± 0 | 30% (6/20, ±19) | 100% (20/20, ±8) |
+| iv_truth_1cmt | 12 x 6 | objective only | 20 | 1.11 ± 0.034 | 30% (6/20, ±19) | 5% (1/20, ±11) |
+| iv_truth_1cmt | 12 x 6 | rank only | 20 | 1 ± 0 | 30% (6/20, ±19) | 100% (20/20, ±8) |
+| iv_truth_1cmt | 24 x 3 | geometric v1 | 15 | 1 ± 0 | 35% (7/20, ±19) | 75% (15/20, ±18) |
+| iv_truth_1cmt | 24 x 3 | geometric v2 (main) | 15 | 1 ± 0 | 35% (7/20, ±19) | 75% (15/20, ±18) |
+| iv_truth_1cmt | 24 x 3 | objective only | 19 | 1.07 ± 0.025 | 35% (7/20, ±19) | 30% (6/20, ±19) |
+| iv_truth_1cmt | 24 x 3 | rank only | 20 | 1 ± 0 | 35% (7/20, ±19) | 100% (20/20, ±8) |
+| iv_truth_1cmt | 24 x 6 | geometric v1 | 20 | 1 ± 0 | 20% (4/20, ±17) | 100% (20/20, ±8) |
+| iv_truth_1cmt | 24 x 6 | geometric v2 (main) | 20 | 1 ± 0 | 20% (4/20, ±17) | 100% (20/20, ±8) |
+| iv_truth_1cmt | 24 x 6 | objective only | 20 | 1.08 ± 0.028 | 30% (6/20, ±19) | 0% (0/20, ±8) |
+| iv_truth_1cmt | 24 x 6 | rank only | 20 | 1 ± 0 | 20% (4/20, ±17) | 100% (20/20, ±8) |
+| iv_truth_1cmt | 48 x 6 | geometric v1 | 20 | 1 ± 0 | 30% (6/20, ±19) | 100% (20/20, ±8) |
+| iv_truth_1cmt | 48 x 6 | geometric v2 (main) | 20 | 1 ± 0 | 30% (6/20, ±19) | 100% (20/20, ±8) |
+| iv_truth_1cmt | 48 x 6 | objective only | 20 | 1.06 ± 0.02 | 30% (6/20, ±19) | 0% (0/20, ±8) |
+| iv_truth_1cmt | 48 x 6 | rank only | 20 | 1 ± 0 | 30% (6/20, ±19) | 100% (20/20, ±8) |
+| iv_truth_2cmt | 12 x 3 | geometric v1 | 13 | 1 ± 0 | 25% (5/20, ±18) | 65% (13/20, ±19) |
+| iv_truth_2cmt | 12 x 3 | geometric v2 (main) | 13 | 1 ± 0 | 25% (5/20, ±18) | 65% (13/20, ±19) |
+| iv_truth_2cmt | 12 x 3 | objective only | 20 | 1 ± 0 | 40% (8/20, ±20) | 100% (20/20, ±8) |
+| iv_truth_2cmt | 12 x 3 | rank only | 20 | 1 ± 0 | 35% (7/20, ±19) | 100% (20/20, ±8) |
+| iv_truth_2cmt | 12 x 6 | geometric v1 | 12 | 1 ± 0 | 15% (3/20, ±15) | 60% (12/20, ±20) |
+| iv_truth_2cmt | 12 x 6 | geometric v2 (main) | 12 | 1 ± 0 | 15% (3/20, ±15) | 60% (12/20, ±20) |
+| iv_truth_2cmt | 12 x 6 | objective only | 20 | 1 ± 0 | 45% (9/20, ±20) | 100% (20/20, ±8) |
+| iv_truth_2cmt | 12 x 6 | rank only | 20 | 1.08 ± 0.011 | 45% (9/20, ±20) | 25% (5/20, ±18) |
+| iv_truth_2cmt | 24 x 3 | geometric v1 | 17 | 1 ± 0 | 30% (6/20, ±19) | 85% (17/20, ±15) |
+| iv_truth_2cmt | 24 x 3 | geometric v2 (main) | 17 | 1 ± 0 | 30% (6/20, ±19) | 85% (17/20, ±15) |
+| iv_truth_2cmt | 24 x 3 | objective only | 20 | 1 ± 0 | 60% (12/20, ±20) | 100% (20/20, ±8) |
+| iv_truth_2cmt | 24 x 3 | rank only | 20 | 1 ± 0 | 35% (7/20, ±19) | 100% (20/20, ±8) |
+| iv_truth_2cmt | 24 x 6 | geometric v1 | 14 | 1 ± 0 | 40% (8/20, ±20) | 70% (14/20, ±19) |
+| iv_truth_2cmt | 24 x 6 | geometric v2 (main) | 14 | 1 ± 0 | 40% (8/20, ±20) | 70% (14/20, ±19) |
+| iv_truth_2cmt | 24 x 6 | objective only | 18 | 1 ± 0 | 60% (12/20, ±20) | 90% (18/20, ±14) |
+| iv_truth_2cmt | 24 x 6 | rank only | 20 | 1.09 ± 0.01 | 75% (15/20, ±18) | 20% (4/20, ±17) |
+| iv_truth_2cmt | 48 x 6 | geometric v1 | 16 | 1 ± 0 | 50% (10/20, ±20) | 80% (16/20, ±17) |
+| iv_truth_2cmt | 48 x 6 | geometric v2 (main) | 16 | 1 ± 0 | 50% (10/20, ±20) | 80% (16/20, ±17) |
+| iv_truth_2cmt | 48 x 6 | objective only | 20 | 1 ± 0 | 60% (12/20, ±20) | 100% (20/20, ±8) |
+| iv_truth_2cmt | 48 x 6 | rank only | 20 | 1.1 ± 0.0059 | 80% (16/20, ±17) | 5% (1/20, ±11) |
+| residual_truth_proportional | 12 x 3 | geometric v1 | 20 | 1.03 ± 0.0064 | 10% (2/20, ±14) | 25% (5/20, ±18) |
+| residual_truth_proportional | 12 x 3 | geometric v2 (main) | 20 | 1.03 ± 0.0065 | 10% (2/20, ±14) | 40% (8/20, ±20) |
+| residual_truth_proportional | 12 x 3 | objective only | 20 | 1.01 ± 0.0033 | 10% (2/20, ±14) | 15% (3/20, ±15) |
+| residual_truth_proportional | 12 x 3 | rank only | 20 | 1.09 ± 0.018 | 10% (2/20, ±14) | 0% (0/20, ±8) |
+| residual_truth_proportional | 12 x 6 | geometric v1 | 20 | 1.02 ± 0.0047 | 10% (2/20, ±14) | 35% (7/20, ±19) |
+| residual_truth_proportional | 12 x 6 | geometric v2 (main) | 20 | 1.01 ± 0.0048 | 10% (2/20, ±14) | 55% (11/20, ±20) |
+| residual_truth_proportional | 12 x 6 | objective only | 20 | 1 ± 0.00061 | 10% (2/20, ±14) | 10% (2/20, ±14) |
+| residual_truth_proportional | 12 x 6 | rank only | 20 | 1.1 ± 0.023 | 10% (2/20, ±14) | 0% (0/20, ±8) |
+| residual_truth_proportional | 24 x 3 | geometric v1 | 20 | 1.01 ± 0.0037 | 20% (4/20, ±17) | 35% (7/20, ±19) |
+| residual_truth_proportional | 24 x 3 | geometric v2 (main) | 20 | 1.01 ± 0.0038 | 20% (4/20, ±17) | 50% (10/20, ±20) |
+| residual_truth_proportional | 24 x 3 | objective only | 20 | 1 ± 0.00057 | 15% (3/20, ±15) | 40% (8/20, ±20) |
+| residual_truth_proportional | 24 x 3 | rank only | 20 | 1.06 ± 0.011 | 25% (5/20, ±18) | 0% (0/20, ±8) |
+| residual_truth_proportional | 24 x 6 | geometric v1 | 20 | 1.02 ± 0.007 | 30% (6/20, ±19) | 35% (7/20, ±19) |
+| residual_truth_proportional | 24 x 6 | geometric v2 (main) | 20 | 1.02 ± 0.007 | 30% (6/20, ±19) | 50% (10/20, ±20) |
+| residual_truth_proportional | 24 x 6 | objective only | 20 | 1 ± 0.00011 | 20% (4/20, ±17) | 10% (2/20, ±14) |
+| residual_truth_proportional | 24 x 6 | rank only | 20 | 1.07 ± 0.011 | 40% (8/20, ±20) | 0% (0/20, ±8) |
+| residual_truth_proportional | 48 x 6 | geometric v1 | 20 | 1.01 ± 0.0021 | 40% (8/20, ±20) | 45% (9/20, ±20) |
+| residual_truth_proportional | 48 x 6 | geometric v2 (main) | 20 | 1.01 ± 0.0021 | 40% (8/20, ±20) | 60% (12/20, ±20) |
+| residual_truth_proportional | 48 x 6 | objective only | 20 | 1 ± 3.3e-05 | 40% (8/20, ±20) | 10% (2/20, ±14) |
+| residual_truth_proportional | 48 x 6 | rank only | 20 | 1.06 ± 0.011 | 45% (9/20, ±20) | 0% (0/20, ±8) |
+| iiv_truth_no_ka | 12 x 3 | geometric v1 | 10 | 1 ± 0.0029 | 15% (3/20, ±15) | 45% (9/20, ±20) |
+| iiv_truth_no_ka | 12 x 3 | geometric v2 (main) | 10 | 1 ± 0 | 15% (3/20, ±15) | 50% (10/20, ±20) |
+| iiv_truth_no_ka | 12 x 3 | objective only | 20 | 1.2 ± 0.042 | 45% (9/20, ±20) | 10% (2/20, ±14) |
+| iiv_truth_no_ka | 12 x 3 | rank only | 20 | 1.32 ± 0.097 | 45% (9/20, ±20) | 0% (0/20, ±8) |
+| iiv_truth_no_ka | 12 x 6 | geometric v1 | 20 | 1 ± 0.0023 | 15% (3/20, ±15) | 80% (16/20, ±17) |
+| iiv_truth_no_ka | 12 x 6 | geometric v2 (main) | 20 | 1 ± 0 | 15% (3/20, ±15) | 100% (20/20, ±8) |
+| iiv_truth_no_ka | 12 x 6 | objective only | 20 | 1.02 ± 0.0065 | 15% (3/20, ±15) | 5% (1/20, ±11) |
+| iiv_truth_no_ka | 12 x 6 | rank only | 20 | 1.02 ± 0.0064 | 15% (3/20, ±15) | 0% (0/20, ±8) |
+| iiv_truth_no_ka | 24 x 3 | geometric v1 | 15 | 1 ± 0.0039 | 20% (4/20, ±17) | 70% (14/20, ±19) |
+| iiv_truth_no_ka | 24 x 3 | geometric v2 (main) | 15 | 1 ± 0 | 20% (4/20, ±17) | 75% (15/20, ±18) |
+| iiv_truth_no_ka | 24 x 3 | objective only | 20 | 1.16 ± 0.044 | 35% (7/20, ±19) | 5% (1/20, ±11) |
+| iiv_truth_no_ka | 24 x 3 | rank only | 20 | 1.4 ± 0.23 | 40% (8/20, ±20) | 0% (0/20, ±8) |
+| iiv_truth_no_ka | 24 x 6 | geometric v1 | 20 | 1 ± 0.0028 | 10% (2/20, ±14) | 75% (15/20, ±18) |
+| iiv_truth_no_ka | 24 x 6 | geometric v2 (main) | 20 | 1 ± 0.00062 | 10% (2/20, ±14) | 95% (19/20, ±11) |
+| iiv_truth_no_ka | 24 x 6 | objective only | 20 | 1.01 ± 0.0035 | 10% (2/20, ±14) | 10% (2/20, ±14) |
+| iiv_truth_no_ka | 24 x 6 | rank only | 20 | 1.13 ± 0.12 | 10% (2/20, ±14) | 0% (0/20, ±8) |
+| iiv_truth_no_ka | 48 x 6 | geometric v1 | 20 | 1 ± 0.0014 | 25% (5/20, ±18) | 70% (14/20, ±19) |
+| iiv_truth_no_ka | 48 x 6 | geometric v2 (main) | 20 | 1 ± 0 | 25% (5/20, ±18) | 100% (20/20, ±8) |
+| iiv_truth_no_ka | 48 x 6 | objective only | 20 | 1.01 ± 0.0025 | 25% (5/20, ±18) | 5% (1/20, ±11) |
+| iiv_truth_no_ka | 48 x 6 | rank only | 20 | 1.01 ± 0.0024 | 25% (5/20, ±18) | 0% (0/20, ±8) |
+| tiny_peripheral_sparse | 12 x 3 | geometric v1 | 8 | 1 ± 0 | 15% (3/20, ±15) | 40% (8/20, ±20) |
+| tiny_peripheral_sparse | 12 x 3 | geometric v2 (main) | 8 | 1 ± 0 | 15% (3/20, ±15) | 40% (8/20, ±20) |
+| tiny_peripheral_sparse | 12 x 3 | objective only | 20 | 1.22 ± 0.061 | 20% (4/20, ±17) | 10% (2/20, ±14) |
+| tiny_peripheral_sparse | 12 x 3 | rank only | 20 | 1 ± 0 | 20% (4/20, ±17) | 100% (20/20, ±8) |
+| tiny_peripheral_sparse | 12 x 6 | geometric v1 | 19 | 1.07 ± 0.073 | 25% (5/20, ±18) | 90% (18/20, ±14) |
+| tiny_peripheral_sparse | 12 x 6 | geometric v2 (main) | 19 | 1.07 ± 0.073 | 25% (5/20, ±18) | 90% (18/20, ±14) |
+| tiny_peripheral_sparse | 12 x 6 | objective only | 20 | 1.18 ± 0.074 | 35% (7/20, ±19) | 0% (0/20, ±8) |
+| tiny_peripheral_sparse | 12 x 6 | rank only | 20 | 1.07 ± 0.07 | 25% (5/20, ±18) | 95% (19/20, ±11) |
+| tiny_peripheral_sparse | 24 x 3 | geometric v1 | 14 | 1 ± 0 | 20% (4/20, ±17) | 70% (14/20, ±19) |
+| tiny_peripheral_sparse | 24 x 3 | geometric v2 (main) | 14 | 1 ± 0 | 20% (4/20, ±17) | 70% (14/20, ±19) |
+| tiny_peripheral_sparse | 24 x 3 | objective only | 20 | 1.12 ± 0.034 | 35% (7/20, ±19) | 15% (3/20, ±15) |
+| tiny_peripheral_sparse | 24 x 3 | rank only | 20 | 1 ± 0 | 30% (6/20, ±19) | 100% (20/20, ±8) |
+| tiny_peripheral_sparse | 24 x 6 | geometric v1 | 20 | 1 ± 0 | 25% (5/20, ±18) | 100% (20/20, ±8) |
+| tiny_peripheral_sparse | 24 x 6 | geometric v2 (main) | 20 | 1 ± 0 | 25% (5/20, ±18) | 100% (20/20, ±8) |
+| tiny_peripheral_sparse | 24 x 6 | objective only | 20 | 1.15 ± 0.033 | 45% (9/20, ±20) | 5% (1/20, ±11) |
+| tiny_peripheral_sparse | 24 x 6 | rank only | 20 | 1 ± 0 | 25% (5/20, ±18) | 100% (20/20, ±8) |
+| tiny_peripheral_sparse | 48 x 6 | geometric v1 | 20 | 1 ± 0 | 40% (8/20, ±20) | 100% (20/20, ±8) |
+| tiny_peripheral_sparse | 48 x 6 | geometric v2 (main) | 20 | 1 ± 0 | 40% (8/20, ±20) | 100% (20/20, ±8) |
+| tiny_peripheral_sparse | 48 x 6 | objective only | 20 | 1.1 ± 0.028 | 45% (9/20, ±20) | 0% (0/20, ±8) |
+| tiny_peripheral_sparse | 48 x 6 | rank only | 20 | 1 ± 0 | 40% (8/20, ±20) | 100% (20/20, ±8) |
+| negative_3cmt_on_1cmt | 12 x 3 | geometric v1 | 11 | 1 ± 0 | 10% (2/20, ±14) | 55% (11/20, ±20) |
+| negative_3cmt_on_1cmt | 12 x 3 | geometric v2 (main) | 11 | 1 ± 0 | 10% (2/20, ±14) | 55% (11/20, ±20) |
+| negative_3cmt_on_1cmt | 12 x 3 | objective only | 20 | 1.31 ± 0.087 | 50% (10/20, ±20) | 15% (3/20, ±15) |
+| negative_3cmt_on_1cmt | 12 x 3 | rank only | 20 | 1 ± 0 | 25% (5/20, ±18) | 100% (20/20, ±8) |
+| negative_3cmt_on_1cmt | 12 x 6 | geometric v1 | 20 | 1 ± 0 | 25% (5/20, ±18) | 100% (20/20, ±8) |
+| negative_3cmt_on_1cmt | 12 x 6 | geometric v2 (main) | 20 | 1 ± 0 | 25% (5/20, ±18) | 100% (20/20, ±8) |
+| negative_3cmt_on_1cmt | 12 x 6 | objective only | 20 | 1.26 ± 0.052 | 45% (9/20, ±20) | 0% (0/20, ±8) |
+| negative_3cmt_on_1cmt | 12 x 6 | rank only | 20 | 1 ± 0 | 25% (5/20, ±18) | 100% (20/20, ±8) |
+| negative_3cmt_on_1cmt | 24 x 3 | geometric v1 | 17 | 1 ± 0 | 20% (4/20, ±17) | 85% (17/20, ±15) |
+| negative_3cmt_on_1cmt | 24 x 3 | geometric v2 (main) | 17 | 1 ± 0 | 20% (4/20, ±17) | 85% (17/20, ±15) |
+| negative_3cmt_on_1cmt | 24 x 3 | objective only | 20 | 1.15 ± 0.043 | 35% (7/20, ±19) | 20% (4/20, ±17) |
+| negative_3cmt_on_1cmt | 24 x 3 | rank only | 20 | 1 ± 0 | 25% (5/20, ±18) | 100% (20/20, ±8) |
+| negative_3cmt_on_1cmt | 24 x 6 | geometric v1 | 20 | 1 ± 0 | 25% (5/20, ±18) | 100% (20/20, ±8) |
+| negative_3cmt_on_1cmt | 24 x 6 | geometric v2 (main) | 20 | 1 ± 0 | 25% (5/20, ±18) | 100% (20/20, ±8) |
+| negative_3cmt_on_1cmt | 24 x 6 | objective only | 20 | 1.12 ± 0.031 | 35% (7/20, ±19) | 5% (1/20, ±11) |
+| negative_3cmt_on_1cmt | 24 x 6 | rank only | 20 | 1 ± 0 | 25% (5/20, ±18) | 100% (20/20, ±8) |
+| negative_3cmt_on_1cmt | 48 x 6 | geometric v1 | 20 | 1 ± 0 | 45% (9/20, ±20) | 100% (20/20, ±8) |
+| negative_3cmt_on_1cmt | 48 x 6 | geometric v2 (main) | 20 | 1 ± 0 | 45% (9/20, ±20) | 100% (20/20, ±8) |
+| negative_3cmt_on_1cmt | 48 x 6 | objective only | 20 | 1.06 ± 0.017 | 50% (10/20, ±20) | 0% (0/20, ±8) |
+| negative_3cmt_on_1cmt | 48 x 6 | rank only | 20 | 1 ± 0 | 45% (9/20, ±20) | 100% (20/20, ±8) |
+| absorption_truth_transit | 12 x 3 | geometric v1 | 0 | — | 0% (0/20, ±8) | 0% (0/20, ±8) |
+| absorption_truth_transit | 12 x 3 | geometric v2 (main) | 0 | — | 0% (0/20, ±8) | 0% (0/20, ±8) |
+| absorption_truth_transit | 12 x 3 | objective only | 8 | 1 ± 0 | 0% (0/20, ±8) | 40% (8/20, ±20) |
+| absorption_truth_transit | 12 x 3 | rank only | 14 | 1.09 ± 0.075 | 0% (0/20, ±8) | 55% (11/20, ±20) |
+| absorption_truth_transit | 12 x 6 | geometric v1 | 18 | 1 ± 0 | 35% (7/20, ±19) | 90% (18/20, ±14) |
+| absorption_truth_transit | 12 x 6 | geometric v2 (main) | 18 | 1 ± 0 | 35% (7/20, ±19) | 90% (18/20, ±14) |
+| absorption_truth_transit | 12 x 6 | objective only | 20 | 1 ± 0 | 40% (8/20, ±20) | 100% (20/20, ±8) |
+| absorption_truth_transit | 12 x 6 | rank only | 20 | 1.78 ± 0.26 | 60% (12/20, ±20) | 40% (8/20, ±20) |
+| absorption_truth_transit | 24 x 3 | geometric v1 | 0 | — | 0% (0/20, ±8) | 0% (0/20, ±8) |
+| absorption_truth_transit | 24 x 3 | geometric v2 (main) | 0 | — | 0% (0/20, ±8) | 0% (0/20, ±8) |
+| absorption_truth_transit | 24 x 3 | objective only | 5 | 1 ± 0 | 0% (0/20, ±8) | 25% (5/20, ±18) |
+| absorption_truth_transit | 24 x 3 | rank only | 14 | 1.09 ± 0.094 | 0% (0/20, ±8) | 65% (13/20, ±19) |
+| absorption_truth_transit | 24 x 6 | geometric v1 | 20 | 1 ± 0 | 35% (7/20, ±19) | 100% (20/20, ±8) |
+| absorption_truth_transit | 24 x 6 | geometric v2 (main) | 20 | 1 ± 0 | 35% (7/20, ±19) | 100% (20/20, ±8) |
+| absorption_truth_transit | 24 x 6 | objective only | 20 | 1 ± 0 | 35% (7/20, ±19) | 100% (20/20, ±8) |
+| absorption_truth_transit | 24 x 6 | rank only | 20 | 1.28 ± 0.072 | 50% (10/20, ±20) | 35% (7/20, ±19) |
+| absorption_truth_transit | 48 x 6 | geometric v1 | 20 | 1 ± 0 | 30% (6/20, ±19) | 100% (20/20, ±8) |
+| absorption_truth_transit | 48 x 6 | geometric v2 (main) | 20 | 1 ± 0 | 30% (6/20, ±19) | 100% (20/20, ±8) |
+| absorption_truth_transit | 48 x 6 | objective only | 20 | 1 ± 0 | 30% (6/20, ±19) | 100% (20/20, ±8) |
+| absorption_truth_transit | 48 x 6 | rank only | 20 | 1.26 ± 0.075 | 50% (10/20, ±20) | 45% (9/20, ±20) |
+| weak_iiv_ka_near_boundary | 12 x 3 | geometric v1 | 12 | 1 ± 0 | 25% (5/20, ±18) | 60% (12/20, ±20) |
+| weak_iiv_ka_near_boundary | 12 x 3 | geometric v2 (main) | 12 | 1 ± 0 | 25% (5/20, ±18) | 60% (12/20, ±20) |
+| weak_iiv_ka_near_boundary | 12 x 3 | objective only | 20 | 1.16 ± 0.047 | 40% (8/20, ±20) | 20% (4/20, ±17) |
+| weak_iiv_ka_near_boundary | 12 x 3 | rank only | 20 | 1.52 ± 0.21 | 50% (10/20, ±20) | 5% (1/20, ±11) |
+| weak_iiv_ka_near_boundary | 12 x 6 | geometric v1 | 20 | 1.01 ± 0.0032 | 20% (4/20, ±17) | 65% (13/20, ±19) |
+| weak_iiv_ka_near_boundary | 12 x 6 | geometric v2 (main) | 20 | 1.01 ± 0.0032 | 20% (4/20, ±17) | 65% (13/20, ±19) |
+| weak_iiv_ka_near_boundary | 12 x 6 | objective only | 20 | 1.02 ± 0.0045 | 25% (5/20, ±18) | 0% (0/20, ±8) |
+| weak_iiv_ka_near_boundary | 12 x 6 | rank only | 20 | 1.02 ± 0.0045 | 25% (5/20, ±18) | 0% (0/20, ±8) |
+| weak_iiv_ka_near_boundary | 24 x 3 | geometric v1 | 14 | 1 ± 0 | 25% (5/20, ±18) | 70% (14/20, ±19) |
+| weak_iiv_ka_near_boundary | 24 x 3 | geometric v2 (main) | 14 | 1 ± 0 | 25% (5/20, ±18) | 70% (14/20, ±19) |
+| weak_iiv_ka_near_boundary | 24 x 3 | objective only | 20 | 1.12 ± 0.021 | 45% (9/20, ±20) | 10% (2/20, ±14) |
+| weak_iiv_ka_near_boundary | 24 x 3 | rank only | 20 | 1.38 ± 0.18 | 50% (10/20, ±20) | 0% (0/20, ±8) |
+| weak_iiv_ka_near_boundary | 24 x 6 | geometric v1 | 20 | 1.02 ± 0.0041 | 25% (5/20, ±18) | 40% (8/20, ±20) |
+| weak_iiv_ka_near_boundary | 24 x 6 | geometric v2 (main) | 20 | 1.02 ± 0.0041 | 25% (5/20, ±18) | 40% (8/20, ±20) |
+| weak_iiv_ka_near_boundary | 24 x 6 | objective only | 20 | 1.02 ± 0.0039 | 25% (5/20, ±18) | 0% (0/20, ±8) |
+| weak_iiv_ka_near_boundary | 24 x 6 | rank only | 20 | 1.02 ± 0.0039 | 25% (5/20, ±18) | 0% (0/20, ±8) |
+| weak_iiv_ka_near_boundary | 48 x 6 | geometric v1 | 20 | 1.01 ± 0.0024 | 50% (10/20, ±20) | 45% (9/20, ±20) |
+| weak_iiv_ka_near_boundary | 48 x 6 | geometric v2 (main) | 20 | 1.01 ± 0.0024 | 50% (10/20, ±20) | 45% (9/20, ±20) |
+| weak_iiv_ka_near_boundary | 48 x 6 | objective only | 20 | 1.01 ± 0.0023 | 50% (10/20, ±20) | 0% (0/20, ±8) |
+| weak_iiv_ka_near_boundary | 48 x 6 | rank only | 20 | 1.01 ± 0.0023 | 50% (10/20, ±20) | 0% (0/20, ±8) |
+| iiv_v_vs_proportional_sparse | 12 x 3 | geometric v1 | 20 | 1.01 ± 0.0039 | 5% (1/20, ±11) | 45% (9/20, ±20) |
+| iiv_v_vs_proportional_sparse | 12 x 3 | geometric v2 (main) | 20 | 1.01 ± 0.0039 | 5% (1/20, ±11) | 45% (9/20, ±20) |
+| iiv_v_vs_proportional_sparse | 12 x 3 | objective only | 20 | 1.03 ± 0.0049 | 5% (1/20, ±11) | 0% (0/20, ±8) |
+| iiv_v_vs_proportional_sparse | 12 x 3 | rank only | 20 | 1.03 ± 0.0049 | 5% (1/20, ±11) | 0% (0/20, ±8) |
+| iiv_v_vs_proportional_sparse | 12 x 6 | geometric v1 | 20 | 1.03 ± 0.0067 | 15% (3/20, ±15) | 30% (6/20, ±19) |
+| iiv_v_vs_proportional_sparse | 12 x 6 | geometric v2 (main) | 20 | 1.03 ± 0.0067 | 15% (3/20, ±15) | 30% (6/20, ±19) |
+| iiv_v_vs_proportional_sparse | 12 x 6 | objective only | 20 | 1.03 ± 0.0061 | 15% (3/20, ±15) | 5% (1/20, ±11) |
+| iiv_v_vs_proportional_sparse | 12 x 6 | rank only | 20 | 1.03 ± 0.0059 | 15% (3/20, ±15) | 0% (0/20, ±8) |
+| iiv_v_vs_proportional_sparse | 24 x 3 | geometric v1 | 20 | 1.02 ± 0.0041 | 25% (5/20, ±18) | 30% (6/20, ±19) |
+| iiv_v_vs_proportional_sparse | 24 x 3 | geometric v2 (main) | 20 | 1.02 ± 0.0041 | 25% (5/20, ±18) | 30% (6/20, ±19) |
+| iiv_v_vs_proportional_sparse | 24 x 3 | objective only | 20 | 1.03 ± 0.0037 | 30% (6/20, ±19) | 5% (1/20, ±11) |
+| iiv_v_vs_proportional_sparse | 24 x 3 | rank only | 20 | 1.03 ± 0.0035 | 30% (6/20, ±19) | 0% (0/20, ±8) |
+| iiv_v_vs_proportional_sparse | 24 x 6 | geometric v1 | 20 | 1.01 ± 0.0041 | 25% (5/20, ±18) | 40% (8/20, ±20) |
+| iiv_v_vs_proportional_sparse | 24 x 6 | geometric v2 (main) | 20 | 1.01 ± 0.0043 | 25% (5/20, ±18) | 60% (12/20, ±20) |
+| iiv_v_vs_proportional_sparse | 24 x 6 | objective only | 20 | 1 ± 0.00097 | 25% (5/20, ±18) | 80% (16/20, ±17) |
+| iiv_v_vs_proportional_sparse | 24 x 6 | rank only | 20 | 1.04 ± 0.0048 | 35% (7/20, ±19) | 0% (0/20, ±8) |
+| iiv_v_vs_proportional_sparse | 48 x 6 | geometric v1 | 20 | 1.01 ± 0.0031 | 45% (9/20, ±20) | 45% (9/20, ±20) |
+| iiv_v_vs_proportional_sparse | 48 x 6 | geometric v2 (main) | 20 | 1.01 ± 0.0032 | 45% (9/20, ±20) | 50% (10/20, ±20) |
+| iiv_v_vs_proportional_sparse | 48 x 6 | objective only | 20 | 1 ± 0.00092 | 40% (8/20, ±20) | 95% (19/20, ±11) |
+| iiv_v_vs_proportional_sparse | 48 x 6 | rank only | 20 | 1.03 ± 0.0038 | 45% (9/20, ±20) | 0% (0/20, ±8) |
+| deep_peripheral_extrapolation | 12 x 3 | geometric v1 | 3 | 1 ± 0 | 0% (0/20, ±8) | 15% (3/20, ±15) |
+| deep_peripheral_extrapolation | 12 x 3 | geometric v2 (main) | 3 | 1 ± 0 | 0% (0/20, ±8) | 15% (3/20, ±15) |
+| deep_peripheral_extrapolation | 12 x 3 | objective only | 20 | 1.68e+04 ± 9.2e+03 | 35% (7/20, ±19) | 5% (1/20, ±11) |
+| deep_peripheral_extrapolation | 12 x 3 | rank only | 20 | 1 ± 0 | 0% (0/20, ±8) | 100% (20/20, ±8) |
+| deep_peripheral_extrapolation | 12 x 6 | geometric v1 | 20 | 1 ± 0 | 0% (0/20, ±8) | 100% (20/20, ±8) |
+| deep_peripheral_extrapolation | 12 x 6 | geometric v2 (main) | 20 | 1 ± 0 | 0% (0/20, ±8) | 100% (20/20, ±8) |
+| deep_peripheral_extrapolation | 12 x 6 | objective only | 20 | 565 ± 5.5e+02 | 10% (2/20, ±14) | 5% (1/20, ±11) |
+| deep_peripheral_extrapolation | 12 x 6 | rank only | 20 | 1 ± 0 | 0% (0/20, ±8) | 100% (20/20, ±8) |
+| deep_peripheral_extrapolation | 24 x 3 | geometric v1 | 11 | 1 ± 0 | 0% (0/20, ±8) | 55% (11/20, ±20) |
+| deep_peripheral_extrapolation | 24 x 3 | geometric v2 (main) | 11 | 1 ± 0 | 0% (0/20, ±8) | 55% (11/20, ±20) |
+| deep_peripheral_extrapolation | 24 x 3 | objective only | 20 | 4.39e+03 ± 2.6e+03 | 20% (4/20, ±17) | 10% (2/20, ±14) |
+| deep_peripheral_extrapolation | 24 x 3 | rank only | 20 | 1 ± 0 | 0% (0/20, ±8) | 100% (20/20, ±8) |
+| deep_peripheral_extrapolation | 24 x 6 | geometric v1 | 20 | 1 ± 0 | 0% (0/20, ±8) | 100% (20/20, ±8) |
+| deep_peripheral_extrapolation | 24 x 6 | geometric v2 (main) | 20 | 1 ± 0 | 0% (0/20, ±8) | 100% (20/20, ±8) |
+| deep_peripheral_extrapolation | 24 x 6 | objective only | 20 | 5.18e+03 ± 2.9e+03 | 15% (3/20, ±15) | 0% (0/20, ±8) |
+| deep_peripheral_extrapolation | 24 x 6 | rank only | 20 | 1 ± 0 | 0% (0/20, ±8) | 100% (20/20, ±8) |
+| deep_peripheral_extrapolation | 48 x 6 | geometric v1 | 20 | 1 ± 0 | 0% (0/20, ±8) | 100% (20/20, ±8) |
+| deep_peripheral_extrapolation | 48 x 6 | geometric v2 (main) | 20 | 1 ± 0 | 0% (0/20, ±8) | 100% (20/20, ±8) |
+| deep_peripheral_extrapolation | 48 x 6 | objective only | 20 | 4.34e+03 ± 1.6e+03 | 30% (6/20, ±19) | 5% (1/20, ±11) |
+| deep_peripheral_extrapolation | 48 x 6 | rank only | 20 | 1 ± 0 | 0% (0/20, ±8) | 100% (20/20, ±8) |
 <!-- intended_use:end -->
 
 ## Established tools at commensurate points

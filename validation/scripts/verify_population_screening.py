@@ -351,6 +351,100 @@ def main():
         claim("the negative challenge's three-compartment training refit does not converge in 20 to 30 of each cell's 40 subject-fold arms",
               all(20 <= c["fold_arms_with_unconverged_refit"] <= 30 and c["fold_arms"] == 40
                   for key, c in cells.items() if key[0] == "negative_3cmt_on_1cmt"))
+    if args.mode == "full" and len(study["protocol"].get("amendments", [])) >= 6:
+        # The sixth full run (the third to sixth amendments): what the README's findings state.
+        v2 = "population_screening_policy/2"
+        main = "population_screening_policy/1"
+        objective = "objective_only/1"
+        rank = "condition_eigenvalue_only/1"
+        cells = {(s["id"], c["information"]["subjects"], c["information"]["samples"]): c
+                 for s in study["scenarios"] for c in s["cells"]}
+        levels = [(i["subjects"], i["samples"]) for i in tier["information"]]
+        original = ("iv_truth_1cmt", "iv_truth_2cmt", "residual_truth_proportional", "iiv_truth_no_ka",
+                    "tiny_peripheral_sparse", "negative_3cmt_on_1cmt")
+
+        def counts(scenario, policy, name):
+            return [cells[(scenario, n, k)]["policies"][policy][name]["count"] for n, k in levels]
+        by_policy = {}
+        for l in study["limits"]:
+            by_policy.setdefault(l["policy"], []).append(l)
+        claim("version 2 meets 44 of its 47 limits, version 1 30, objective-only 41, rank-only 35: 150 of 188",
+              [sum(l["met"] for l in by_policy[p]) for p in (main, v2, objective, rank)] == [30, 44, 41, 35]
+              and sum(l["met"] for l in study["limits"]) == 150 and len(study["limits"]) == 188)
+        claim("version 2 meets every limit of the six earlier scenarios and misses three of the seventeen new ones",
+              all(l["met"] for l in by_policy[v2] if l["scenario"] in original)
+              and sorted((l["scenario"], l["limit"]) for l in by_policy[v2] if not l["met"])
+              == [("deep_peripheral_extrapolation", "intended_use_truth_within_retained_envelope_floor_at_highest_information"),
+                  ("iiv_v_vs_proportional_sparse", "false_certainty_ceiling"),
+                  ("iiv_v_vs_proportional_sparse", "recovery_floor_at_highest_information")])
+        claim("version 2's false certainty exceeds objective-only's on the V-variance scenario alone, so it stays experimental",
+              [s["id"] for s in study["scenarios"]
+               if max(c["policies"][v2]["false_certainty"]["rate"] for c in s["cells"])
+               > max(c["policies"][objective]["false_certainty"]["rate"] for c in s["cells"])] == ["iiv_v_vs_proportional_sparse"])
+        fifth = json.loads((layer / "reports" / "study_3ebe250f.json").read_text())
+        fifth_cells = {(s["id"], c["information"]["subjects"], c["information"]["samples"]): c
+                       for s in fifth["scenarios"] for c in s["cells"]}
+        claim("the truth candidate's main fit is the fifth run's in every replicate of the six earlier scenarios",
+              all(ra["truth_cl"] == rb["truth_cl"] and ra["truth_v"] == rb["truth_v"] and ra["truth_converged"] == rb["truth_converged"]
+                  for key in fifth_cells for ra, rb in zip(fifth_cells[key]["replicates"], cells[key]["replicates"])))
+        claim("the fold-arm rule releases: one-compartment 6, 19, 10, 20, 20; two-compartment 0, 10, 0, 10, 13; residual 4, 11, 8, 9, 12; IIV 5, 17, 14, 15, 18; negative 3, 12, 5, 8, 17",
+              counts("iv_truth_1cmt", v2, "recovery") == [6, 19, 10, 20, 20]
+              and counts("iv_truth_2cmt", v2, "recovery") == [0, 10, 0, 10, 13]
+              and counts("residual_truth_proportional", v2, "recovery") == [4, 11, 8, 9, 12]
+              and counts("iiv_truth_no_ka", v2, "recovery") == [5, 17, 14, 15, 18]
+              and counts("negative_3cmt_on_1cmt", v2, "recovery") == [3, 12, 5, 8, 17])
+        not_counted = sum(c["policies"][v2]["arms_not_counted"].get("unconverged_refit", {}).get("subject_fold", 0) for c in cells.values())
+        moved = {}
+        for c in cells.values():
+            for kind, n in c["policies"][v2]["transitions_by_arm_kind"].items():
+                moved[kind] = moved.get(kind, 0) + n
+        claim("342 of the 2000 subject-fold arms are reported and not counted; 32 subject-fold and 3 multistart arms still move a preferred decision of version 2",
+              not_counted == 342 and sum(c["fold_arms"] for c in cells.values()) == 2000 and moved == {"subject_fold": 32, "multistart": 3})
+        claim("transit: version 2 recovers 0, 18, 0, 20, 20 with zero false certainty; nothing passes the gates at three samples; objective-only 4, 20, 1, 20, 20; rank-only falsely certain in 10 and 13 at three samples",
+              counts("absorption_truth_transit", v2, "recovery") == [0, 18, 0, 20, 20]
+              and counts("absorption_truth_transit", v2, "false_certainty") == [0] * 5
+              and all(cells[("absorption_truth_transit", n, 3)]["policies"][v2]["reasons"] == {"NoCandidatePassedGates": 20} for n in (12, 24))
+              and [cells[("absorption_truth_transit", n, 3)]["truth_converged"]["count"] for n in (12, 24)] == [4, 1]
+              and counts("absorption_truth_transit", objective, "recovery") == [4, 20, 1, 20, 20]
+              and counts("absorption_truth_transit", rank, "false_certainty") == [10, 0, 13, 0, 0])
+        claim("weak Ka variance: version 2 class-or-indeterminate everywhere with the class in 0, 7, 0, 12, 11 and zero false certainty; version 1 falsely certain in 12, 13, 14, 8, 9; objective-only in 4, 0, 2, 0, 0; rank-only once",
+              counts("weak_iiv_ka_near_boundary", v2, "class_or_indeterminate") == [20] * 5
+              and counts("weak_iiv_ka_near_boundary", v2, "recovery") == [0, 7, 0, 12, 11]
+              and counts("weak_iiv_ka_near_boundary", v2, "false_certainty") == [0] * 5
+              and counts("weak_iiv_ka_near_boundary", main, "false_certainty") == [12, 13, 14, 8, 9]
+              and counts("weak_iiv_ka_near_boundary", objective, "false_certainty") == [4, 0, 2, 0, 0]
+              and counts("weak_iiv_ka_near_boundary", rank, "false_certainty") == [1, 0, 0, 0, 0])
+        ka = cells[("weak_iiv_ka_near_boundary", 48, 6)]["parameters"]["omega_variance[ETA_KA]"]
+        claim("the Ka variance at 48 x 6: bias -0.0003, RMSE 0.0105, collapsed in 6 of 20",
+              abs(ka["bias"] + 0.0003) < 5e-5 and abs(ka["rmse"] - 0.0105) < 5e-5 and ka["collapsed"]["count"] == 6)
+        claim("V variance vs proportional: class in 11, 14, 14 where declared with zero false certainty; at 24 x 6 and 48 x 6 preferred 5, 6, plausible 8, 10, indeterminate 7, 4; truth recovered 2, 5; no-IIV-on-V alone in 3, 1; objective-only 15, 18",
+              counts("iiv_v_vs_proportional_sparse", v2, "recovery")[:3] == [11, 14, 14]
+              and counts("iiv_v_vs_proportional_sparse", v2, "false_certainty") == [0, 0, 0, 3, 1]
+              and counts("iiv_v_vs_proportional_sparse", v2, "preferred")[3:] == [5, 6]
+              and counts("iiv_v_vs_proportional_sparse", v2, "plausible_alternatives")[3:] == [8, 10]
+              and counts("iiv_v_vs_proportional_sparse", v2, "geometrically_indeterminate")[3:] == [7, 4]
+              and counts("iiv_v_vs_proportional_sparse", v2, "recovery")[3:] == [2, 5]
+              and counts("iiv_v_vs_proportional_sparse", objective, "recovery")[3:] == [15, 18])
+        deep = "deep_peripheral_extrapolation"
+        claim("deep peripheral: version 2 class-or-indeterminate everywhere with zero false certainty; the truth fails the rank gate in every replicate; the envelope holds the 72 h truth in 0 (v2), 6 (objective-only, which prefers the two-compartment candidate in 19 at 48 x 6), 0 and 0 of 20",
+              counts(deep, v2, "class_or_indeterminate") == [20] * 5 and counts(deep, v2, "false_certainty") == [0] * 5
+              and all(c["truth_failed_gate_counts"].get("expected_information_full_rank", 0) == 20 for key, c in cells.items() if key[0] == deep)
+              and [cells[(deep, 48, 6)]["policies"][p]["retained_intended_use"]["truth_within_envelope"]["count"] for p in (v2, objective, main, rank)] == [0, 6, 0, 0]
+              and cells[(deep, 48, 6)]["policies"][objective]["recovery"]["count"] == 19
+              and all(not l["met"] for l in study["limits"] if l["scenario"] == deep and l["limit"].startswith("intended_use")))
+        fit = cells[(deep, 48, 6)]["intended_use_truth_fit"]
+        truth_values = sorted(r["truth_fit_intended_use"] for r in cells[(deep, 48, 6)]["replicates"])
+        claim("the two-compartment fit's own 72 h prediction is below 1e-4 in 10 of 20 and between 0.0027 and 0.012 in the rest, bias -0.0028, RMSE 0.0048, against 0.0061",
+              sum(1 for v in truth_values if v < 1e-4) == 10 and 0.0027 <= truth_values[10] and truth_values[-1] <= 0.0122
+              and abs(fit["bias"] + 0.0028) < 5e-5 and abs(fit["rmse"] - 0.0048) < 5e-5 and abs(fit["truth"] - 0.0061) < 5e-5)
+        claim("the earlier scenarios decide as on the fifth run: additive plausible in 12, 7, 6, 9, 6; version 1 falsely certain on the ambiguous scenario in 8, 18, 14, 20, 20; no three-compartment preference under either version, objective-only once at 24 x 3; no replicate failed",
+              counts("residual_truth_proportional", v2, "plausible_alternatives") == [12, 7, 6, 9, 6]
+              and counts("tiny_peripheral_sparse", main, "false_certainty") == [8, 18, 14, 20, 20]
+              and counts("tiny_peripheral_sparse", v2, "false_certainty") == [0] * 5
+              and counts("negative_3cmt_on_1cmt", v2, "three_compartment_preferred") == [0] * 5
+              and counts("negative_3cmt_on_1cmt", main, "three_compartment_preferred") == [0] * 5
+              and counts("negative_3cmt_on_1cmt", objective, "three_compartment_preferred") == [0, 0, 1, 0, 0]
+              and all(c["counts"]["failed"] == 0 for c in cells.values()))
     if args.mode == "full":
         # The fit-budget ladder behind the second amendment (`screening_budget_ladder.py`): what the
         # amendment's text says of it, held to its report.

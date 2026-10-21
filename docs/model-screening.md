@@ -220,10 +220,16 @@ Version 1 reads none of this; three rules do:
 Neither threshold changes meaning. What version 2 adds is read from the catalog and the request,
 never from a fit: the nesting is a structural fact of the model space, stated as data before any
 candidate is fitted. `validation/population_screening/README.md` reports both versions on the
-same evidence: on the fifth full campaign (fit budget 200, after the spectral kernel's
-elimination eigenvalue and the keying of the stability draws were corrected) version 2 meets
-every preregistered limit with zero false certainty, which is that protocol's graduation
-criterion; version 1 and the two baselines do not. The maturity of a screening report stays
+same evidence. On the fifth full campaign (fit budget 200, after the spectral kernel's
+elimination eigenvalue and the keying of the stability draws were corrected) version 2 met every
+one of the six scenarios' 30 preregistered limits with zero false certainty, that protocol's
+graduation criterion. The sixth campaign added the fold-arm rule above and four scenarios with
+their own limits behind recorded design checks: version 2 meets 44 of 47 (every earlier limit;
+the misses are the V-variance-against-proportional-error scenario at six samples, where the two
+candidates sit within the margin of each other in half the replicates, and the deep peripheral's
+72 h intended-use envelope, which no policy meets because the sampled day does not inform the
+extrapolation), and on one of those scenarios its false certainty exceeds `objective_only/1`'s,
+so under the amended protocol it stays experimental. The maturity of a screening report stays
 `research_fixture`.
 
 ## Failures and denominators
