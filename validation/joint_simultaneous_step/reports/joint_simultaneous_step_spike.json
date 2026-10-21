@@ -165,7 +165,7 @@
               "trust_region_radius": 16.0
             }
           ],
-          "wall_ms": 28.726916000000003
+          "wall_ms": 27.937832999999998
         },
         {
           "arm": "rtr_cross_blocks_masked",
@@ -339,7 +339,7 @@
               "trust_region_radius": 16.0
             }
           ],
-          "wall_ms": 18.298083
+          "wall_ms": 17.698249999999998
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes",
@@ -505,7 +505,7 @@
             }
           ],
           "trial_evaluations": 13,
-          "wall_ms": 5.130417
+          "wall_ms": 5.1061250000000005
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes/exact_curvature",
@@ -671,7 +671,7 @@
             }
           ],
           "trial_evaluations": 13,
-          "wall_ms": 5.235625
+          "wall_ms": 5.585
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes/secant_curvature",
@@ -837,7 +837,7 @@
             }
           ],
           "trial_evaluations": 13,
-          "wall_ms": 4.899375
+          "wall_ms": 4.89275
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes/secant_curvature/trust_region",
@@ -1023,7 +1023,7 @@
             }
           ],
           "trial_evaluations": 15,
-          "wall_ms": 5.592292
+          "wall_ms": 5.523834
         },
         {
           "arm": "simultaneous/laplace_at_eta/zero",
@@ -1199,7 +1199,7 @@
             }
           ],
           "trial_evaluations": 14,
-          "wall_ms": 4.883833
+          "wall_ms": 4.873417
         },
         {
           "arm": "simultaneous/laplace_at_eta/zero/secant_curvature/trust_region",
@@ -1445,7 +1445,7 @@
             }
           ],
           "trial_evaluations": 21,
-          "wall_ms": 6.625833999999999
+          "wall_ms": 7.01975
         },
         {
           "arm": "simultaneous/joint_penalized/modes",
@@ -1611,7 +1611,7 @@
             }
           ],
           "trial_evaluations": 13,
-          "wall_ms": 4.207458
+          "wall_ms": 4.656000000000001
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes/non_centered",
@@ -1807,7 +1807,7 @@
             }
           ],
           "trial_evaluations": 16,
-          "wall_ms": 5.551334
+          "wall_ms": 5.959625
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes/exact_curvature/non_centered",
@@ -1993,7 +1993,7 @@
             }
           ],
           "trial_evaluations": 15,
-          "wall_ms": 6.501834
+          "wall_ms": 6.873791
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes/secant_curvature/non_centered",
@@ -2159,7 +2159,7 @@
             }
           ],
           "trial_evaluations": 13,
-          "wall_ms": 4.388083
+          "wall_ms": 4.794416
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes/secant_curvature/trust_region/non_centered",
@@ -2445,7 +2445,7 @@
             }
           ],
           "trial_evaluations": 25,
-          "wall_ms": 8.241458999999999
+          "wall_ms": 9.045041
         }
       ],
       "coupling": {
@@ -2580,7 +2580,7 @@
               "trust_region_radius": 32.0
             }
           ],
-          "wall_ms": 20.978959
+          "wall_ms": 22.166792
         },
         {
           "arm": "rtr_cross_blocks_masked",
@@ -2705,7 +2705,7 @@
               "trust_region_radius": 32.0
             }
           ],
-          "wall_ms": 18.663875
+          "wall_ms": 18.07
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes",
@@ -2846,7 +2846,7 @@
             }
           ],
           "trial_evaluations": 11,
-          "wall_ms": 6.719625
+          "wall_ms": 6.299125
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes/exact_curvature",
@@ -2987,7 +2987,7 @@
             }
           ],
           "trial_evaluations": 11,
-          "wall_ms": 7.272666
+          "wall_ms": 7.419708
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes/secant_curvature",
@@ -3128,7 +3128,7 @@
             }
           ],
           "trial_evaluations": 11,
-          "wall_ms": 6.492999999999999
+          "wall_ms": 6.195166
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes/secant_curvature/trust_region",
@@ -3309,7 +3309,7 @@
             }
           ],
           "trial_evaluations": 15,
-          "wall_ms": 8.294708
+          "wall_ms": 7.880125
         },
         {
           "arm": "simultaneous/laplace_at_eta/zero",
@@ -3450,7 +3450,7 @@
             }
           ],
           "trial_evaluations": 11,
-          "wall_ms": 5.833042
+          "wall_ms": 5.880375
         },
         {
           "arm": "simultaneous/laplace_at_eta/zero/secant_curvature/trust_region",
@@ -3701,7 +3701,7 @@
             }
           ],
           "trial_evaluations": 22,
-          "wall_ms": 10.798125
+          "wall_ms": 10.202834
         },
         {
           "arm": "simultaneous/joint_penalized/modes",
@@ -3842,7 +3842,7 @@
             }
           ],
           "trial_evaluations": 11,
-          "wall_ms": 4.629916000000001
+          "wall_ms": 4.487875
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes/non_centered",
@@ -4003,7 +4003,7 @@
             }
           ],
           "trial_evaluations": 13,
-          "wall_ms": 6.701667
+          "wall_ms": 6.957459
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes/exact_curvature/non_centered",
@@ -4164,7 +4164,7 @@
             }
           ],
           "trial_evaluations": 13,
-          "wall_ms": 8.295166
+          "wall_ms": 8.35025
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes/secant_curvature/non_centered",
@@ -4345,7 +4345,7 @@
             }
           ],
           "trial_evaluations": 15,
-          "wall_ms": 7.964499999999999
+          "wall_ms": 7.664874999999999
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes/secant_curvature/trust_region/non_centered",
@@ -4546,7 +4546,7 @@
             }
           ],
           "trial_evaluations": 17,
-          "wall_ms": 8.940417
+          "wall_ms": 8.769833
         }
       ],
       "coupling": null,
@@ -4721,7 +4721,7 @@
               "trust_region_radius": 16.0
             }
           ],
-          "wall_ms": 180.6085
+          "wall_ms": 187.81675
         },
         {
           "arm": "rtr_cross_blocks_masked",
@@ -4924,7 +4924,7 @@
               "trust_region_radius": 2.0
             }
           ],
-          "wall_ms": 188.78787499999999
+          "wall_ms": 201.626583
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes",
@@ -6877,7 +6877,7 @@
             }
           ],
           "trial_evaluations": 190,
-          "wall_ms": 408.949417
+          "wall_ms": 422.465666
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes/exact_curvature",
@@ -7220,7 +7220,7 @@
             }
           ],
           "trial_evaluations": 29,
-          "wall_ms": 263.14104199999997
+          "wall_ms": 233.174208
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes/secant_curvature",
@@ -7733,7 +7733,7 @@
             }
           ],
           "trial_evaluations": 46,
-          "wall_ms": 100.867417
+          "wall_ms": 102.97416700000001
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes/secant_curvature/trust_region",
@@ -8268,7 +8268,7 @@
             }
           ],
           "trial_evaluations": 48,
-          "wall_ms": 99.5615
+          "wall_ms": 100.757541
         },
         {
           "arm": "simultaneous/laplace_at_eta/zero",
@@ -10311,7 +10311,7 @@
             }
           ],
           "trial_evaluations": 199,
-          "wall_ms": 419.900958
+          "wall_ms": 436.202
         },
         {
           "arm": "simultaneous/laplace_at_eta/zero/secant_curvature/trust_region",
@@ -11246,7 +11246,7 @@
             }
           ],
           "trial_evaluations": 88,
-          "wall_ms": 190.91475
+          "wall_ms": 191.482958
         },
         {
           "arm": "simultaneous/joint_penalized/modes",
@@ -13313,7 +13313,7 @@
             }
           ],
           "trial_evaluations": 201,
-          "wall_ms": 136.30875
+          "wall_ms": 139.496375
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes/non_centered",
@@ -15378,7 +15378,7 @@
             }
           ],
           "trial_evaluations": 201,
-          "wall_ms": 429.18975
+          "wall_ms": 417.73041700000005
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes/exact_curvature/non_centered",
@@ -15653,7 +15653,7 @@
             }
           ],
           "trial_evaluations": 22,
-          "wall_ms": 180.593667
+          "wall_ms": 181.892875
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes/secant_curvature/non_centered",
@@ -16046,7 +16046,7 @@
             }
           ],
           "trial_evaluations": 34,
-          "wall_ms": 73.411625
+          "wall_ms": 78.66270899999999
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes/secant_curvature/trust_region/non_centered",
@@ -16741,7 +16741,7 @@
             }
           ],
           "trial_evaluations": 64,
-          "wall_ms": 136.107041
+          "wall_ms": 137.774042
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes/exact_curvature/gradient_test_only",
@@ -17267,7 +17267,7 @@
             }
           ],
           "trial_evaluations": 47,
-          "wall_ms": 385.565833
+          "wall_ms": 389.49212500000004
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes/secant_curvature/gradient_test_only",
@@ -17993,7 +17993,7 @@
             }
           ],
           "trial_evaluations": 67,
-          "wall_ms": 139.87787500000002
+          "wall_ms": 143.159125
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes/secant_curvature/trust_region/gradient_test_only",
@@ -19520,7 +19520,7 @@
             }
           ],
           "trial_evaluations": 147,
-          "wall_ms": 296.146834
+          "wall_ms": 308.037625
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes/exact_curvature/non_centered/gradient_test_only",
@@ -19886,7 +19886,7 @@
             }
           ],
           "trial_evaluations": 31,
-          "wall_ms": 253.48533299999997
+          "wall_ms": 255.34849999999997
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes/secant_curvature/non_centered/gradient_test_only",
@@ -20642,7 +20642,7 @@
             }
           ],
           "trial_evaluations": 70,
-          "wall_ms": 148.930833
+          "wall_ms": 149.65816700000002
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes/secant_curvature/trust_region/non_centered/gradient_test_only",
@@ -21488,7 +21488,7 @@
             }
           ],
           "trial_evaluations": 79,
-          "wall_ms": 176.309625
+          "wall_ms": 169.11208299999998
         },
         {
           "arm": "rtr_restarted_from_laplace_at_eta_point",
@@ -21627,7 +21627,7 @@
               "trust_region_radius": 4.0
             }
           ],
-          "wall_ms": 125.43254200000001
+          "wall_ms": 126.947208
         }
       ],
       "coupling": null,
@@ -21721,7 +21721,7 @@
               "trust_region_radius": 8.0
             }
           ],
-          "wall_ms": 29.737458
+          "wall_ms": 30.218
         },
         {
           "arm": "rtr_cross_blocks_masked",
@@ -21816,7 +21816,7 @@
               "trust_region_radius": 8.0
             }
           ],
-          "wall_ms": 30.388792000000002
+          "wall_ms": 31.129417
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes",
@@ -21904,7 +21904,7 @@
             }
           ],
           "trial_evaluations": 5,
-          "wall_ms": 7.9025
+          "wall_ms": 8.3235
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes/exact_curvature",
@@ -21982,7 +21982,7 @@
             }
           ],
           "trial_evaluations": 4,
-          "wall_ms": 10.05675
+          "wall_ms": 10.278334000000001
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes/secant_curvature",
@@ -22070,7 +22070,7 @@
             }
           ],
           "trial_evaluations": 5,
-          "wall_ms": 7.361875
+          "wall_ms": 7.556208
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes/secant_curvature/trust_region",
@@ -22218,7 +22218,7 @@
             }
           ],
           "trial_evaluations": 11,
-          "wall_ms": 13.497416999999999
+          "wall_ms": 13.441709
         },
         {
           "arm": "simultaneous/laplace_at_eta/zero",
@@ -22416,7 +22416,7 @@
             }
           ],
           "trial_evaluations": 16,
-          "wall_ms": 16.583166
+          "wall_ms": 20.6655
         },
         {
           "arm": "simultaneous/laplace_at_eta/zero/secant_curvature/trust_region",
@@ -22674,7 +22674,7 @@
             }
           ],
           "trial_evaluations": 22,
-          "wall_ms": 22.723584000000002
+          "wall_ms": 25.058625
         },
         {
           "arm": "simultaneous/joint_penalized/modes",
@@ -22752,7 +22752,7 @@
             }
           ],
           "trial_evaluations": 4,
-          "wall_ms": 4.573209
+          "wall_ms": 4.809125
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes/non_centered",
@@ -22930,7 +22930,7 @@
             }
           ],
           "trial_evaluations": 14,
-          "wall_ms": 15.640708
+          "wall_ms": 16.525000000000002
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes/exact_curvature/non_centered",
@@ -23018,7 +23018,7 @@
             }
           ],
           "trial_evaluations": 5,
-          "wall_ms": 13.016042
+          "wall_ms": 12.974083
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes/secant_curvature/non_centered",
@@ -23166,7 +23166,7 @@
             }
           ],
           "trial_evaluations": 11,
-          "wall_ms": 13.064791
+          "wall_ms": 13.542625000000001
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes/secant_curvature/trust_region/non_centered",
@@ -23294,7 +23294,7 @@
             }
           ],
           "trial_evaluations": 9,
-          "wall_ms": 11.953
+          "wall_ms": 12.288542
         }
       ],
       "coupling": null,
@@ -23431,7 +23431,7 @@
               "trust_region_radius": 4.0
             }
           ],
-          "wall_ms": 21.542542
+          "wall_ms": 21.247208
         },
         {
           "arm": "rtr_cross_blocks_masked",
@@ -23569,7 +23569,7 @@
               "trust_region_radius": 8.0
             }
           ],
-          "wall_ms": 21.772666
+          "wall_ms": 21.985708
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes",
@@ -24965,7 +24965,7 @@
             }
           ],
           "trial_evaluations": 135,
-          "wall_ms": 69.165584
+          "wall_ms": 68.364041
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes/exact_curvature",
@@ -25271,7 +25271,7 @@
             }
           ],
           "trial_evaluations": 26,
-          "wall_ms": 22.363166
+          "wall_ms": 22.103832999999998
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes/secant_curvature",
@@ -25587,7 +25587,7 @@
             }
           ],
           "trial_evaluations": 27,
-          "wall_ms": 14.805667
+          "wall_ms": 14.659041
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes/secant_curvature/trust_region",
@@ -25973,7 +25973,7 @@
             }
           ],
           "trial_evaluations": 34,
-          "wall_ms": 18.038625
+          "wall_ms": 18.231625
         },
         {
           "arm": "simultaneous/laplace_at_eta/zero",
@@ -26749,7 +26749,7 @@
             }
           ],
           "trial_evaluations": 73,
-          "wall_ms": 35.820541
+          "wall_ms": 37.023958
         },
         {
           "arm": "simultaneous/laplace_at_eta/zero/secant_curvature/trust_region",
@@ -27305,7 +27305,7 @@
             }
           ],
           "trial_evaluations": 51,
-          "wall_ms": 25.995917
+          "wall_ms": 27.395458
         },
         {
           "arm": "simultaneous/joint_penalized/modes",
@@ -29364,7 +29364,7 @@
             }
           ],
           "trial_evaluations": 201,
-          "wall_ms": 77.510791
+          "wall_ms": 77.4665
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes/non_centered",
@@ -29970,7 +29970,7 @@
             }
           ],
           "trial_evaluations": 56,
-          "wall_ms": 28.320125
+          "wall_ms": 29.852833
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes/exact_curvature/non_centered",
@@ -30276,7 +30276,7 @@
             }
           ],
           "trial_evaluations": 26,
-          "wall_ms": 25.416167
+          "wall_ms": 25.769707999999998
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes/secant_curvature/non_centered",
@@ -30902,7 +30902,7 @@
             }
           ],
           "trial_evaluations": 58,
-          "wall_ms": 30.009458
+          "wall_ms": 31.123916
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes/secant_curvature/trust_region/non_centered",
@@ -31458,7 +31458,7 @@
             }
           ],
           "trial_evaluations": 51,
-          "wall_ms": 26.441959
+          "wall_ms": 27.975083
         }
       ],
       "coupling": null,
@@ -31718,7 +31718,7 @@
               "trust_region_radius": 32.0
             }
           ],
-          "wall_ms": 215.486084
+          "wall_ms": 217.578709
         },
         {
           "arm": "rtr_cross_blocks_masked",
@@ -31997,7 +31997,7 @@
               "trust_region_radius": 100.0
             }
           ],
-          "wall_ms": 266.059458
+          "wall_ms": 279.065667
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes",
@@ -32149,7 +32149,7 @@
             }
           ],
           "trial_evaluations": 12,
-          "wall_ms": 45.607917
+          "wall_ms": 46.367667000000004
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes/exact_curvature",
@@ -32301,7 +32301,7 @@
             }
           ],
           "trial_evaluations": 12,
-          "wall_ms": 81.052375
+          "wall_ms": 82.795542
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes/secant_curvature",
@@ -32453,7 +32453,7 @@
             }
           ],
           "trial_evaluations": 12,
-          "wall_ms": 45.59679199999999
+          "wall_ms": 46.515292
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes/secant_curvature/trust_region",
@@ -32725,7 +32725,7 @@
             }
           ],
           "trial_evaluations": 24,
-          "wall_ms": 79.351958
+          "wall_ms": 80.548625
         },
         {
           "arm": "simultaneous/laplace_at_eta/zero",
@@ -34767,7 +34767,7 @@
             }
           ],
           "trial_evaluations": 201,
-          "wall_ms": 597.6295
+          "wall_ms": 592.349542
         },
         {
           "arm": "simultaneous/laplace_at_eta/zero/secant_curvature/trust_region",
@@ -35689,7 +35689,7 @@
             }
           ],
           "trial_evaluations": 89,
-          "wall_ms": 370.29695899999996
+          "wall_ms": 373.356875
         },
         {
           "arm": "simultaneous/joint_penalized/modes",
@@ -35851,7 +35851,7 @@
             }
           ],
           "trial_evaluations": 13,
-          "wall_ms": 23.9195
+          "wall_ms": 24.188125000000003
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes/non_centered",
@@ -36253,7 +36253,7 @@
             }
           ],
           "trial_evaluations": 37,
-          "wall_ms": 119.527
+          "wall_ms": 120.75733299999999
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes/exact_curvature/non_centered",
@@ -36615,7 +36615,7 @@
             }
           ],
           "trial_evaluations": 33,
-          "wall_ms": 195.729959
+          "wall_ms": 197.52154199999998
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes/secant_curvature/non_centered",
@@ -36997,7 +36997,7 @@
             }
           ],
           "trial_evaluations": 35,
-          "wall_ms": 136.8875
+          "wall_ms": 116.084084
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes/secant_curvature/trust_region/non_centered",
@@ -37539,7 +37539,7 @@
             }
           ],
           "trial_evaluations": 51,
-          "wall_ms": 159.1165
+          "wall_ms": 160.16875
         }
       ],
       "coupling": null,
@@ -37548,11 +37548,11 @@
       "subjects": 8
     }
   ],
-  "head": "91eafeda5d9d8e550dfb8dd533d4e3698ef48794",
+  "head": "5977044aea62eacf1d0e7c899b13a84ef2a2ceda",
   "issue": 21,
   "logical_cores": 14,
   "max_iterations": 200,
   "spike": "joint_simultaneous_step_spike",
-  "total_wall_ms": 7726.319,
+  "total_wall_ms": 7791.236125,
   "working_tree_dirty": false
 }

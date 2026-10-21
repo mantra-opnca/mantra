@@ -808,6 +808,13 @@
    ],
    "seconds": 78.3
   },
+  "joint-simultaneous-step-spike": {
+   "head": "5977044aea62eacf1d0e7c899b13a84ef2a2ceda",
+   "reports": [
+    "validation/joint_simultaneous_step/reports/joint_simultaneous_step_spike.json"
+   ],
+   "seconds": 143.1
+  },
   "joint-step-diagnostics": {
    "head": "78c7a047a7a33307dcbc7c410a445c4e4948ea33",
    "reports": [
