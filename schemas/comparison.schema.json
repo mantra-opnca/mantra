@@ -315,7 +315,7 @@
         },
         {
           "const": "likelihood_treatment",
-          "description": "Each endpoint's likelihood declaration, censored slots included.",
+          "description": "Each endpoint's likelihood treatment: its prediction source and the class of its\nobservation law. The five built-in normal kinds (additive, proportional, combined,\npower, SD-additive) are one class, `normal_family`: densities of the same observed value\non the same scale, with the same censored contribution, so their objectives are\ncomparable and the residual structure is part of the model being compared (issue #50).\nEvery other likelihood is its own class, by its declaration's canonical hash, censored\nslots included: a log-normal, transform-both-sides, custom or discrete law scores the\nobservation on another scale or measure. The recorded value names the declaration\n(kind and hash) and its class.",
           "type": "string"
         },
         {

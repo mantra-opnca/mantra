@@ -328,7 +328,14 @@ portability and migration (Stage 2).
   the values they compared, never a bare bool: the data cut (the view's effective digest), the
   effective observations (records by state and subjects, from the events object), the objective
   declaration (its name with the quadrature's nodes and grid factor), the likelihood treatment
-  (each endpoint's source declaration, censored slots included, by its canonical hash), the
+  (each endpoint's prediction source and the *class* of its observation law: the five built-in
+  normal kinds are one class, `normal_family`, densities of the same observed value on the same
+  scale with the same censored contribution, so a proportional and a combined error are two
+  models under one treatment and their objectives rank; every other law is its own class by its
+  declaration's canonical hash, censored slots included, so a log-normal, transform-both-sides,
+  custom or discrete law never ranks against a normal-family one; the recorded value names the
+  declaration's kind and hash and its class; issue #50 refined this from the declaration's hash
+  alone, under which a residual-model alternative could never be ranked), the
   numerical mode, the parameter charts (every parameter shared by id; an unshared one is listed,
   not a failure) and the uncertainty definition (operator, chart, provenance). The first five
   gate the **ranking** verdict, all seven the **uncertainty** verdict (`unavailable` names a
@@ -341,7 +348,13 @@ portability and migration (Stage 2).
   ranking is commensurate: a row per subject of the data cut, failed and observation-less subjects
   included and counted in the totals. The objective is read through `mantra_fit::FitResult`, so a
   result that does not parse is a named standing, never a default. `mantra project compare`
-  records it; `mantra ui` builds, shows and saves the same record (`docs/tui.md`).
+  records it; `mantra ui` builds, shows and saves the same record (`docs/tui.md`). The
+  assessment apart from the record's id, time, agent and note is a `ComparisonBody`, computed by
+  `compare_loaded` over in-memory fits (`LoadedFit`: result, configuration, runtime policy,
+  events, model, data cut) under whatever ids the caller names; `compare` loads the store's
+  attempts and records the body. A model screening (issue #50, `mantra screen-models`) embeds
+  the same body verbatim over its candidate ids, so its commensurability checks and the
+  project's are one algorithm (`rule_holds`, `commensurability`).
 - **Decision** (`mantra.decision/v1alpha1`, `dec:<hex>`, `manifests/decisions/`;
   `decision.rs`): over one recorded comparison, it freezes the comparison's whole candidate
   universe, its exclusions with reasons, its counts (candidates, eligible, failed, indeterminate,

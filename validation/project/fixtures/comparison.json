@@ -95,15 +95,15 @@
     },
     {
       "candidates": {
-        "import-20261017-120000-0002": "DV: combined_normal 87daa9e9728d4d374558b866625d3fa0cf2473968ce5adf5cbe45e1790fec64e",
-        "import-20261017-120000-0004": "DV: combined_normal 87daa9e9728d4d374558b866625d3fa0cf2473968ce5adf5cbe45e1790fec64e"
+        "import-20261017-120000-0002": "DV: combined_normal 87daa9e9728d4d374558b866625d3fa0cf2473968ce5adf5cbe45e1790fec64e; class normal_family",
+        "import-20261017-120000-0004": "DV: combined_normal 87daa9e9728d4d374558b866625d3fa0cf2473968ce5adf5cbe45e1790fec64e; class normal_family"
       },
       "gates": [
         "ranking",
         "uncertainty"
       ],
       "holds": true,
-      "reference": "DV: combined_normal 87daa9e9728d4d374558b866625d3fa0cf2473968ce5adf5cbe45e1790fec64e",
+      "reference": "DV: combined_normal 87daa9e9728d4d374558b866625d3fa0cf2473968ce5adf5cbe45e1790fec64e; class normal_family",
       "rule": "likelihood_treatment"
     },
     {
@@ -144,7 +144,7 @@
       "rule": "uncertainty_definition"
     }
   ],
-  "comparison_id": "cmp:64e904261b66d4c0c1538854c8c55d0b621f86db169855bfa13d57bbc40a8700",
+  "comparison_id": "cmp:d557b1270e307a4e664812ab86a9ca4e5d2f02aea4d721aca1607fdb089ad196",
   "counts": {
     "candidates": 4,
     "compared": 3,

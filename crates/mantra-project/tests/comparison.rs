@@ -294,6 +294,15 @@ fn each_mismatched_input_is_named_and_never_enters_a_common_ranking() {
     let relaxed = |policy: &mut Value| {
         policy["execution"] = json!({"numerical_mode": "relaxed"});
     };
+    // A log-normal law scores the observation on another scale: another treatment class.
+    let log_normal = |model: &mut Value| {
+        model["scientific_model"]["endpoints"][0]["likelihood"] =
+            json!({"kind": "log_normal", "sigma_log": "SIGMA_PROP"});
+        model["scientific_model"]["parameters"]
+            .as_array_mut()
+            .unwrap()
+            .retain(|p| p["id"] != "SIGMA_ADD");
+    };
     let candidates: Vec<(&str, Vec<BundleEdit<'_>>)> = vec![
         (
             "import-20261018-120000-0002",
@@ -318,6 +327,10 @@ fn each_mismatched_input_is_named_and_never_enters_a_common_ranking() {
             "import-20261018-120000-0006",
             vec![("runtime-policy.json", &relaxed)],
         ),
+        (
+            "import-20261018-120000-0008",
+            vec![("model/package.json", &log_normal)],
+        ),
     ];
     for (attempt, edits) in &candidates {
         let bundle = dir.join(attempt);
@@ -326,7 +339,7 @@ fn each_mismatched_input_is_named_and_never_enters_a_common_ranking() {
     }
     let ids: Vec<String> = candidates.iter().map(|(a, _)| a.to_string()).collect();
     let comparison = compare(&store, &reference, &ids, None, &recorder()).unwrap();
-    assert_eq!(comparison.counts.compared, 6);
+    assert_eq!(comparison.counts.compared, 7);
     assert!(comparison.subject_differences.is_none());
 
     let failing = |rule: CheckRule| -> Vec<String> {
@@ -348,9 +361,11 @@ fn each_mismatched_input_is_named_and_never_enters_a_common_ranking() {
         failing(CheckRule::ObjectiveDeclaration),
         vec![ids[1].clone()]
     );
+    // The proportional model is another declaration of the same class, `normal_family`: its
+    // recorded value differs and the rule holds for it; the log-normal model is another class.
     assert_eq!(
         failing(CheckRule::LikelihoodTreatment),
-        vec![ids[2].clone()]
+        vec![ids[2].clone(), ids[5].clone()]
     );
     assert_eq!(
         failing(CheckRule::UncertaintyDefinition),
@@ -373,7 +388,11 @@ fn each_mismatched_input_is_named_and_never_enters_a_common_ranking() {
     );
     let likelihood = check(&comparison, CheckRule::LikelihoodTreatment);
     assert!(likelihood.reference.starts_with("DV: combined_normal "));
+    assert!(likelihood.reference.ends_with("; class normal_family"));
     assert!(likelihood.candidates[&ids[2]].starts_with("DV: proportional_normal "));
+    assert!(likelihood.candidates[&ids[2]].ends_with("; class normal_family"));
+    assert!(likelihood.candidates[&ids[5]].starts_with("DV: log_normal "));
+    assert!(likelihood.candidates[&ids[5]].ends_with("; class declaration"));
     let uncertainty = check(&comparison, CheckRule::UncertaintyDefinition);
     assert_eq!(uncertainty.gates, vec![Gate::Uncertainty]);
     assert!(uncertainty
@@ -386,11 +405,16 @@ fn each_mismatched_input_is_named_and_never_enters_a_common_ranking() {
     // The uncertainty operator does not touch the ranking; the four other inputs do, the data
     // cut twice (the cut and the observations it holds).
     assert_eq!(reasons.len(), 5, "{reasons:?}");
-    assert!(reasons.iter().all(|r| !r.contains(&ids[3])), "{reasons:?}");
+    assert!(
+        reasons
+            .iter()
+            .all(|r| !r.contains(&ids[3]) && !r.contains(&ids[2])),
+        "{reasons:?}"
+    );
     for (attempt, rule) in [
         (&ids[0], "data cut differs"),
         (&ids[1], "objective declaration differs"),
-        (&ids[2], "likelihood treatment differs"),
+        (&ids[5], "likelihood treatment differs"),
         (&ids[4], "numerical mode differs"),
     ] {
         assert!(
@@ -416,6 +440,18 @@ fn each_mismatched_input_is_named_and_never_enters_a_common_ranking() {
         UncertaintyVerdict::Incompatible { .. }
     ));
     assert!(operator_only.subject_differences.is_some());
+
+    // The residual structure alone leaves the ranking commensurate: proportional against
+    // combined error is a comparison of models, not of treatments.
+    let residual_only = compare(&store, &reference, &[ids[2].clone()], None, &recorder()).unwrap();
+    assert_eq!(residual_only.ranking, RankingVerdict::Commensurate);
+    assert!(residual_only.subject_differences.is_some());
+    let log_normal_only =
+        compare(&store, &reference, &[ids[5].clone()], None, &recorder()).unwrap();
+    assert!(matches!(
+        log_normal_only.ranking,
+        RankingVerdict::Incompatible { .. }
+    ));
 
     // A candidate without an uncertainty report leaves the uncertainty unavailable, by name.
     let no_report = |estimates: &mut Value| {
@@ -1203,5 +1239,88 @@ fn a_subject_without_observations_and_an_aggregate_record_are_counted_as_what_th
             .count(),
         7
     );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn compare_loaded_over_in_memory_fits_equals_compare_over_the_store() {
+    let dir = scratch("loaded");
+    let (store, reference) = with_reference(&dir);
+    let candidate = "import-20261018-120000-0002";
+    let bundle = dir.join("candidate");
+    let moved = |estimates: &mut Value| {
+        estimates["objective"] = json!(estimates["objective"].as_f64().unwrap() - 2.0);
+    };
+    rewrite_bundle(&bundle, candidate, &[("estimates.json", &moved)]);
+    ingest(&store, &bundle, candidate);
+    let recorded = compare(&store, &reference, &[candidate.into()], None, &recorder()).unwrap();
+
+    // The same fits, loaded by hand from the two bundles, under ids that are not attempt ids.
+    let load = |dir: &Path, id: &str| -> Loaded {
+        let read = |name: &str| fs::read(dir.join(name)).unwrap();
+        let result: mantra_fit::FitResult =
+            serde_json::from_slice(&read("estimates.json")).unwrap();
+        let config: mantra_fit::FitConfig =
+            serde_json::from_slice(&read("configuration.json")).unwrap();
+        let policy = serde_json::from_slice(&read("runtime-policy.json")).unwrap();
+        let events = mantra_data::load_event_document(&read("events.json"))
+            .unwrap()
+            .document;
+        let model = mantra_model::load_model_package(&read("model/package.json"))
+            .unwrap()
+            .package
+            .scientific_model;
+        Loaded {
+            candidate: Candidate {
+                attempt_id: id.into(),
+                analysis_id: String::new(),
+                revision_id: String::new(),
+                view_id: String::new(),
+                run_id: None,
+                execution_state: JobState::Completed,
+                scientific_status: None,
+                standing: Standing::Compared,
+            },
+            fit: Some(LoadedFit {
+                result,
+                config: Some(config),
+                policy,
+                events,
+                model,
+                effective_digest: "cut".into(),
+            }),
+        }
+    };
+    let loaded = vec![
+        load(&root().join(GOLDEN_BUNDLE), "cand:reference"),
+        load(&bundle, "cand:moved"),
+    ];
+    let body = compare_loaded("cand:reference", &loaded).unwrap();
+    assert_eq!(body.ranking, recorded.ranking);
+    assert_eq!(body.uncertainty, recorded.uncertainty);
+    assert_eq!(body.counts, recorded.counts);
+    assert_eq!(body.results.len(), 2);
+    assert_eq!(body.results[1].objective, recorded.results[1].objective);
+    assert_eq!(body.results[1].parameters, recorded.results[1].parameters);
+    assert_eq!(
+        body.subject_differences.as_ref().map(|d| &d.totals),
+        recorded.subject_differences.as_ref().map(|d| &d.totals)
+    );
+    // The only difference is the data-cut value, which the store takes from its view.
+    for (ours, theirs) in body.checks.iter().zip(&recorded.checks) {
+        assert_eq!(ours.rule, theirs.rule);
+        assert_eq!(ours.holds, theirs.holds);
+        if ours.rule != CheckRule::DataCut {
+            assert_eq!(ours.reference, theirs.reference);
+        }
+    }
+    // The record's own validation parses attempt ids; the body's does not.
+    assert!(body.validate().is_ok());
+    let record = Comparison::from_body(body, &recorder(), None)
+        .with_id()
+        .unwrap();
+    let error = record.validate().unwrap_err();
+    assert!(error.contains("cand:reference"), "{error}");
+    assert_eq!(recorded.body().validate(), Ok(()));
     let _ = fs::remove_dir_all(&dir);
 }

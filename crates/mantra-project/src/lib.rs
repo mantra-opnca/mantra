@@ -38,7 +38,7 @@ pub use archive::{
     PROJECT_ARCHIVE_SCHEMA,
 };
 pub use authoring::{compose_models, import_model, revision_bytes, transform_model};
-pub use comparison::{compare, Comparison, COMPARISON_SCHEMA};
+pub use comparison::{compare, compare_loaded, Comparison, ComparisonBody, COMPARISON_SCHEMA};
 pub use correction::{
     record_correction, staleness_report, DataCorrection, StalenessReport, DATA_CORRECTION_SCHEMA,
     STALENESS_REPORT_SCHEMA,

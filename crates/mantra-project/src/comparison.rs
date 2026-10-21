@@ -42,7 +42,15 @@ pub enum CheckRule {
     EffectiveObservations,
     /// The objective by its name with its quadrature declaration.
     ObjectiveDeclaration,
-    /// Each endpoint's likelihood declaration, censored slots included.
+    /// Each endpoint's likelihood treatment: its prediction source and the class of its
+    /// observation law. The five built-in normal kinds (additive, proportional, combined,
+    /// power, SD-additive) are one class, `normal_family`: densities of the same observed value
+    /// on the same scale, with the same censored contribution, so their objectives are
+    /// comparable and the residual structure is part of the model being compared (issue #50).
+    /// Every other likelihood is its own class, by its declaration's canonical hash, censored
+    /// slots included: a log-normal, transform-both-sides, custom or discrete law scores the
+    /// observation on another scale or measure. The recorded value names the declaration
+    /// (kind and hash) and its class.
     LikelihoodTreatment,
     /// The runtime policy's numerical mode.
     NumericalMode,
@@ -382,16 +390,14 @@ pub struct SubjectDifferences {
     pub totals: SubjectTotals,
 }
 
-/// `manifests/comparisons/<id>.json`: a comparison over exact attempts.
+/// The assessment a comparison carries, apart from its record metadata: what `compare_loaded`
+/// computes over in-memory fits. A screening report (issue #50) embeds one verbatim, with
+/// candidate ids in place of attempt ids; a project comparison records one with its id, time
+/// and agent.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-#[schemars(title = "mantra comparison")]
-pub struct Comparison {
-    /// Always `mantra.comparison/v1alpha1`.
-    pub schema_version: String,
-    /// `cmp:<64 hex>`, the content id of this manifest without this field.
-    pub comparison_id: String,
-    /// The attempt every candidate is compared with.
+pub struct ComparisonBody {
+    /// The candidate every other is compared with.
     pub reference: String,
     /// Every candidate named, the reference first.
     pub candidates: Vec<Candidate>,
@@ -403,24 +409,10 @@ pub struct Comparison {
     pub results: Vec<CandidateResult>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub subject_differences: Option<SubjectDifferences>,
-    /// RFC 3339 UTC.
-    pub recorded_at: String,
-    pub agent: Agent,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub note: Option<String>,
 }
 
-impl Comparison {
-    pub fn computed_id(&self) -> Result<String, String> {
-        content_id(IdKind::Comparison, self)
-    }
-
-    pub fn with_id(mut self) -> Result<Self, String> {
-        self.comparison_id = self.computed_id()?;
-        Ok(self)
-    }
-
-    /// The attempt ids whose standing is `compared`, the reference first.
+impl ComparisonBody {
+    /// The ids whose standing is `compared`, the reference first.
     pub fn compared(&self) -> Vec<&str> {
         self.candidates
             .iter()
@@ -429,32 +421,25 @@ impl Comparison {
             .collect()
     }
 
-    pub fn candidate(&self, attempt_id: &str) -> Option<&Candidate> {
-        self.candidates.iter().find(|c| c.attempt_id == attempt_id)
+    pub fn candidate(&self, id: &str) -> Option<&Candidate> {
+        self.candidates.iter().find(|c| c.attempt_id == id)
     }
 
-    pub fn result(&self, attempt_id: &str) -> Option<&CandidateResult> {
-        self.results.iter().find(|r| r.attempt_id == attempt_id)
+    pub fn result(&self, id: &str) -> Option<&CandidateResult> {
+        self.results.iter().find(|r| r.attempt_id == id)
     }
 
+    pub fn check(&self, rule: CheckRule) -> Option<&Check> {
+        self.checks.iter().find(|c| c.rule == rule)
+    }
+
+    /// The invariants of the assessment itself; the ids are whatever the caller named them.
     pub fn validate(&self) -> Result<(), String> {
-        if self.schema_version != COMPARISON_SCHEMA {
-            return Err(format!("comparison schema `{}`", self.schema_version));
-        }
-        IdKind::Comparison.validate(&self.comparison_id)?;
-        if self.computed_id()? != self.comparison_id {
-            return Err(format!(
-                "comparison id {} is not its content's id",
-                self.comparison_id
-            ));
-        }
-        mantra_jobs::JobId::parse(&self.reference)?;
         if self.candidates.first().map(|c| c.attempt_id.as_str()) != Some(self.reference.as_str()) {
             return Err("a comparison lists its reference as its first candidate".into());
         }
         let mut seen = BTreeSet::new();
         for candidate in &self.candidates {
-            mantra_jobs::JobId::parse(&candidate.attempt_id)?;
             if !seen.insert(candidate.attempt_id.as_str()) {
                 return Err(format!(
                     "candidate {} is listed twice",
@@ -505,23 +490,135 @@ impl Comparison {
     }
 }
 
+/// `manifests/comparisons/<id>.json`: a comparison over exact attempts.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(title = "mantra comparison")]
+pub struct Comparison {
+    /// Always `mantra.comparison/v1alpha1`.
+    pub schema_version: String,
+    /// `cmp:<64 hex>`, the content id of this manifest without this field.
+    pub comparison_id: String,
+    /// The attempt every candidate is compared with.
+    pub reference: String,
+    /// Every candidate named, the reference first.
+    pub candidates: Vec<Candidate>,
+    pub counts: Counts,
+    pub checks: Vec<Check>,
+    pub ranking: RankingVerdict,
+    pub uncertainty: UncertaintyVerdict,
+    /// The compared results, the reference first.
+    pub results: Vec<CandidateResult>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subject_differences: Option<SubjectDifferences>,
+    /// RFC 3339 UTC.
+    pub recorded_at: String,
+    pub agent: Agent,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+}
+
+impl Comparison {
+    pub fn computed_id(&self) -> Result<String, String> {
+        content_id(IdKind::Comparison, self)
+    }
+
+    pub fn with_id(mut self) -> Result<Self, String> {
+        self.comparison_id = self.computed_id()?;
+        Ok(self)
+    }
+
+    /// The assessment without the record's id, time, agent and note.
+    pub fn body(&self) -> ComparisonBody {
+        ComparisonBody {
+            reference: self.reference.clone(),
+            candidates: self.candidates.clone(),
+            counts: self.counts.clone(),
+            checks: self.checks.clone(),
+            ranking: self.ranking.clone(),
+            uncertainty: self.uncertainty.clone(),
+            results: self.results.clone(),
+            subject_differences: self.subject_differences.clone(),
+        }
+    }
+
+    /// A record of `body`, before its id is computed.
+    pub fn from_body(body: ComparisonBody, recorder: &Recorder, note: Option<String>) -> Self {
+        Comparison {
+            schema_version: COMPARISON_SCHEMA.into(),
+            comparison_id: String::new(),
+            reference: body.reference,
+            candidates: body.candidates,
+            counts: body.counts,
+            checks: body.checks,
+            ranking: body.ranking,
+            uncertainty: body.uncertainty,
+            results: body.results,
+            subject_differences: body.subject_differences,
+            recorded_at: recorder.recorded_at.clone(),
+            agent: recorder.agent.clone(),
+            note,
+        }
+    }
+
+    /// The attempt ids whose standing is `compared`, the reference first.
+    pub fn compared(&self) -> Vec<&str> {
+        self.candidates
+            .iter()
+            .filter(|c| c.standing == Standing::Compared)
+            .map(|c| c.attempt_id.as_str())
+            .collect()
+    }
+
+    pub fn candidate(&self, attempt_id: &str) -> Option<&Candidate> {
+        self.candidates.iter().find(|c| c.attempt_id == attempt_id)
+    }
+
+    pub fn result(&self, attempt_id: &str) -> Option<&CandidateResult> {
+        self.results.iter().find(|r| r.attempt_id == attempt_id)
+    }
+
+    pub fn validate(&self) -> Result<(), String> {
+        if self.schema_version != COMPARISON_SCHEMA {
+            return Err(format!("comparison schema `{}`", self.schema_version));
+        }
+        IdKind::Comparison.validate(&self.comparison_id)?;
+        if self.computed_id()? != self.comparison_id {
+            return Err(format!(
+                "comparison id {} is not its content's id",
+                self.comparison_id
+            ));
+        }
+        mantra_jobs::JobId::parse(&self.reference)?;
+        for candidate in &self.candidates {
+            mantra_jobs::JobId::parse(&candidate.attempt_id)?;
+        }
+        self.body().validate()
+    }
+}
+
 // ---- building a comparison -----------------------------------------------------------------
 
 type StoreResult<T> = std::result::Result<T, StoreError>;
 
-/// Everything a compared fit result holds, read from the store's objects.
-struct LoadedFit {
-    result: FitResult,
-    config: Option<FitConfig>,
-    policy: RuntimePolicy,
-    events: mantra_data::CanonicalEventDocument,
-    model: mantra_model::ScientificModel,
-    effective_digest: String,
+/// Everything a compared fit result holds: read from the store's objects by `compare`, or
+/// supplied in memory to `compare_loaded`.
+#[derive(Debug, Clone)]
+pub struct LoadedFit {
+    pub result: FitResult,
+    pub config: Option<FitConfig>,
+    pub policy: RuntimePolicy,
+    pub events: mantra_data::CanonicalEventDocument,
+    pub model: mantra_model::ScientificModel,
+    /// The data cut: the view's effective digest, or the event document's fingerprint.
+    pub effective_digest: String,
 }
 
-struct Loaded {
-    candidate: Candidate,
-    fit: Option<LoadedFit>,
+/// A candidate with its fit where it can be compared; `candidate.standing` says why not.
+#[derive(Debug, Clone)]
+pub struct Loaded {
+    pub candidate: Candidate,
+    pub fit: Option<LoadedFit>,
 }
 
 fn invalid(message: impl Into<String>) -> StoreError {
@@ -662,19 +759,19 @@ fn load(store: &Store, attempt_id: &str) -> StoreResult<Loaded> {
 }
 
 /// The observation-class records by state and the subjects a document holds.
-#[derive(Default)]
-struct EventCounts {
-    observed: u64,
-    censored: u64,
-    aggregate: u64,
-    excluded: u64,
-    missing: u64,
-    subjects: BTreeSet<String>,
+#[derive(Debug, Clone, Default)]
+pub struct EventCounts {
+    pub observed: u64,
+    pub censored: u64,
+    pub aggregate: u64,
+    pub excluded: u64,
+    pub missing: u64,
+    pub subjects: BTreeSet<String>,
     /// Subjects with at least one observed, censored or aggregate record.
-    with_observations: BTreeSet<String>,
+    pub with_observations: BTreeSet<String>,
 }
 
-fn event_counts(events: &mantra_data::CanonicalEventDocument) -> EventCounts {
+pub fn event_counts(events: &mantra_data::CanonicalEventDocument) -> EventCounts {
     let mut counts = EventCounts::default();
     for record in &events.records {
         counts.subjects.insert(record.subject.0.clone());
@@ -716,7 +813,8 @@ fn enum_word<T: Serialize>(value: &T) -> String {
     }
 }
 
-fn objective_declaration(fit: &LoadedFit) -> (String, Option<Quadrature>) {
+/// The objective by its name with its quadrature declaration.
+pub fn objective_declaration(fit: &LoadedFit) -> (String, Option<Quadrature>) {
     let name = fit.result.population_evaluation.objective_name.clone();
     let declaration = fit.result.marginal_approximation.as_ref().or(fit
         .result
@@ -741,7 +839,23 @@ fn objective_declaration(fit: &LoadedFit) -> (String, Option<Quadrature>) {
     }
 }
 
-fn likelihood_treatment(model: &mantra_model::ScientificModel) -> String {
+/// The class of an endpoint's observation law for the likelihood-treatment rule: the five
+/// built-in normal kinds are `normal_family`; any other law is `declaration`, its own class.
+fn likelihood_class(likelihood: &mantra_model::ObservationLikelihood) -> &'static str {
+    use mantra_model::ObservationLikelihood as L;
+    match likelihood {
+        L::AdditiveNormal { .. }
+        | L::ProportionalNormal { .. }
+        | L::CombinedNormal { .. }
+        | L::PowerNormal { .. }
+        | L::CombinedSdNormal { .. } => "normal_family",
+        _ => "declaration",
+    }
+}
+
+/// Per endpoint: the declaration (kind and canonical hash of prediction and likelihood) and its
+/// class. The recorded value of the likelihood-treatment rule.
+pub fn likelihood_treatment(model: &mantra_model::ScientificModel) -> String {
     let mut parts = Vec::new();
     for endpoint in &model.endpoints {
         let kind = serde_json::to_value(&endpoint.likelihood)
@@ -753,7 +867,26 @@ fn likelihood_treatment(model: &mantra_model::ScientificModel) -> String {
             "likelihood": endpoint.likelihood,
         }))
         .unwrap_or_default();
-        parts.push(format!("{}: {kind} {hash}", endpoint.id.0));
+        parts.push(format!(
+            "{}: {kind} {hash}; class {}",
+            endpoint.id.0,
+            likelihood_class(&endpoint.likelihood)
+        ));
+    }
+    parts.join("; ")
+}
+
+/// What the likelihood-treatment rule compares: per endpoint, the prediction source and the
+/// class, where a `declaration` class is the declaration's own hash.
+pub fn likelihood_treatment_class(model: &mantra_model::ScientificModel) -> String {
+    let mut parts = Vec::new();
+    for endpoint in &model.endpoints {
+        let prediction = canonical_sha256(&endpoint.prediction).unwrap_or_default();
+        let class = match likelihood_class(&endpoint.likelihood) {
+            "normal_family" => "normal_family".to_string(),
+            _ => canonical_sha256(&endpoint.likelihood).unwrap_or_default(),
+        };
+        parts.push(format!("{}: {prediction} {class}", endpoint.id.0));
     }
     parts.join("; ")
 }
@@ -793,7 +926,7 @@ fn residual_chart(domain: &ParameterDomain) -> &'static str {
 /// The estimates a result reports: from its uncertainty report where there is one (every
 /// descriptor, with the standard deviation, RSE and the declared interval), else from the fitted
 /// model with the chart its domain declares and no uncertainty.
-fn parameter_estimates(fit: &LoadedFit) -> Vec<ParameterEstimate> {
+pub fn parameter_estimates(fit: &LoadedFit) -> Vec<ParameterEstimate> {
     if let Some(report) = &fit.result.uncertainty {
         return report
             .parameter_summaries
@@ -883,7 +1016,8 @@ fn parameter_estimates(fit: &LoadedFit) -> Vec<ParameterEstimate> {
     estimates
 }
 
-fn spectrum(fit: &LoadedFit) -> Option<Spectrum> {
+/// The metric spectrum of the uncertainty report, where there is one.
+pub fn spectrum(fit: &LoadedFit) -> Option<Spectrum> {
     let report = fit.result.uncertainty.as_ref()?;
     let spectrum = &report.metric_spectrum;
     Some(Spectrum {
@@ -897,7 +1031,8 @@ fn spectrum(fit: &LoadedFit) -> Option<Spectrum> {
     })
 }
 
-fn audit(fit: &LoadedFit) -> Option<Audit> {
+/// The conditional-Hessian audit as the result reports it.
+pub fn audit(fit: &LoadedFit) -> Option<Audit> {
     let audit = fit.result.conditional_hessian_audit.as_ref()?;
     Some(Audit {
         statistic: audit.statistic.clone(),
@@ -929,7 +1064,8 @@ fn audit(fit: &LoadedFit) -> Option<Audit> {
     })
 }
 
-fn uncertainty_definition(report: Option<&ParameterUncertaintyReport>) -> String {
+/// The uncertainty definition: operator, chart, provenance.
+pub fn uncertainty_definition(report: Option<&ParameterUncertaintyReport>) -> String {
     match report {
         Some(report) => format!(
             "metric operator {}; request chart {}; {}; spectrum of {}",
@@ -943,7 +1079,7 @@ fn uncertainty_definition(report: Option<&ParameterUncertaintyReport>) -> String
 }
 
 /// Every subject of the data cut with its term and status in this result.
-fn subject_terms(fit: &LoadedFit, counts: &EventCounts) -> Vec<SubjectTerm> {
+pub fn subject_terms(fit: &LoadedFit, counts: &EventCounts) -> Vec<SubjectTerm> {
     let evaluation = &fit.result.population_evaluation;
     let evaluated: BTreeMap<&str, f64> = evaluation
         .subjects
@@ -987,7 +1123,8 @@ fn subject_terms(fit: &LoadedFit, counts: &EventCounts) -> Vec<SubjectTerm> {
         .collect()
 }
 
-fn settings(fit: &LoadedFit, marginal: &str) -> Settings {
+/// The analysis requests the fit ran under.
+pub fn settings(fit: &LoadedFit, marginal: &str) -> Settings {
     let config = fit.config.as_ref();
     Settings {
         marginal_approximation: marginal.to_string(),
@@ -1006,14 +1143,59 @@ fn settings(fit: &LoadedFit, marginal: &str) -> Settings {
 }
 
 /// The values of the seven rules for one fit.
-struct CheckValues {
-    values: BTreeMap<CheckRule, String>,
+#[derive(Debug, Clone)]
+pub struct CheckValues {
+    /// The recorded value of every rule.
+    pub values: BTreeMap<CheckRule, String>,
     /// Parameter id to chart, for the shared-id rule.
-    charts: BTreeMap<String, String>,
-    has_uncertainty: bool,
+    pub charts: BTreeMap<String, String>,
+    /// What the likelihood-treatment rule compares (`likelihood_treatment_class`).
+    pub likelihood_class: String,
+    pub has_uncertainty: bool,
 }
 
-fn check_values(
+/// Whether `rule` holds between a reference and a candidate: equal recorded values, except that
+/// the parameter charts need only agree on shared ids, the uncertainty definition needs a report
+/// on both sides, and the likelihood treatment compares classes.
+pub fn rule_holds(rule: CheckRule, reference: &CheckValues, candidate: &CheckValues) -> bool {
+    match rule {
+        CheckRule::ParameterCharts => candidate.charts.iter().all(|(id, chart)| {
+            reference
+                .charts
+                .get(id)
+                .is_none_or(|reference_chart| reference_chart == chart)
+        }),
+        CheckRule::UncertaintyDefinition => {
+            candidate.has_uncertainty
+                && reference.has_uncertainty
+                && candidate.values[&rule] == reference.values[&rule]
+        }
+        CheckRule::LikelihoodTreatment => candidate.likelihood_class == reference.likelihood_class,
+        _ => candidate.values[&rule] == reference.values[&rule],
+    }
+}
+
+/// The rules that do not hold between a reference and a candidate, each with the two recorded
+/// values. The one algorithm behind a comparison's checks and a screening's pairwise
+/// commensurability (issue #50).
+pub fn commensurability(
+    reference: &CheckValues,
+    candidate: &CheckValues,
+) -> Vec<(CheckRule, String, String)> {
+    CheckRule::ALL
+        .iter()
+        .filter(|rule| !rule_holds(**rule, reference, candidate))
+        .map(|rule| {
+            (
+                *rule,
+                reference.values[rule].clone(),
+                candidate.values[rule].clone(),
+            )
+        })
+        .collect()
+}
+
+pub fn check_values(
     fit: &LoadedFit,
     counts: &EventCounts,
     estimates: &[ParameterEstimate],
@@ -1064,6 +1246,7 @@ fn check_values(
     CheckValues {
         values,
         charts,
+        likelihood_class: likelihood_treatment_class(&fit.model),
         has_uncertainty: fit.result.uncertainty.is_some(),
     }
 }
@@ -1100,12 +1283,33 @@ pub fn compare(
         .iter()
         .map(|id| load(store, id))
         .collect::<StoreResult<_>>()?;
+    let body = compare_loaded(reference, &loaded).map_err(StoreError::Invalid)?;
+    let comparison = Comparison::from_body(body, recorder, note)
+        .with_id()
+        .map_err(StoreError::Invalid)?;
+    comparison.validate().map_err(StoreError::Invalid)?;
+    Ok(comparison)
+}
+
+/// Compares in-memory fits: `loaded[0]` is the reference, which must be comparable; a
+/// candidate that is not stays listed with its standing. The body is validated; the caller
+/// records it, or embeds it.
+pub fn compare_loaded(reference: &str, loaded: &[Loaded]) -> Result<ComparisonBody, String> {
+    if loaded.first().map(|l| l.candidate.attempt_id.as_str()) != Some(reference) {
+        return Err(format!(
+            "the reference {reference} is the first of the loaded candidates"
+        ));
+    }
+    if loaded.len() < 2 {
+        return Err("a comparison names at least one candidate".into());
+    }
+
     if let Standing::Failed { reason } | Standing::Indeterminate { reason } =
         &loaded[0].candidate.standing
     {
-        return Err(invalid(format!(
+        return Err(format!(
             "reference {reference} cannot be compared: {reason}"
-        )));
+        ));
     }
 
     // Per compared fit: its counts, estimates, check values and result.
@@ -1116,7 +1320,7 @@ pub fn compare(
         result: CandidateResult,
     }
     let mut compared: Vec<Compared> = Vec::new();
-    for entry in &loaded {
+    for entry in loaded {
         let Some(fit) = &entry.fit else { continue };
         let counts = event_counts(&fit.events);
         let estimates = parameter_estimates(fit);
@@ -1154,21 +1358,7 @@ pub fn compare(
         let mut candidate_values = BTreeMap::new();
         for candidate in compared.iter().skip(1) {
             let value = candidate.values.values[&rule].clone();
-            let same = match rule {
-                CheckRule::ParameterCharts => candidate.values.charts.iter().all(|(id, chart)| {
-                    reference_fit
-                        .values
-                        .charts
-                        .get(id)
-                        .is_none_or(|reference_chart| reference_chart == chart)
-                }),
-                CheckRule::UncertaintyDefinition => {
-                    candidate.values.has_uncertainty
-                        && reference_fit.values.has_uncertainty
-                        && value == reference_value
-                }
-                _ => value == reference_value,
-            };
+            let same = rule_holds(rule, &reference_fit.values, &candidate.values);
             if !same {
                 holds = false;
                 let reason = format!(
@@ -1303,9 +1493,7 @@ pub fn compare(
             .filter(|c| matches!(c.standing, Standing::Indeterminate { .. }))
             .count() as u64,
     };
-    let comparison = Comparison {
-        schema_version: COMPARISON_SCHEMA.into(),
-        comparison_id: String::new(),
+    let body = ComparisonBody {
         reference: reference.to_string(),
         candidates,
         counts,
@@ -1314,12 +1502,7 @@ pub fn compare(
         uncertainty,
         results: compared.into_iter().map(|c| c.result).collect(),
         subject_differences,
-        recorded_at: recorder.recorded_at.clone(),
-        agent: recorder.agent.clone(),
-        note,
-    }
-    .with_id()
-    .map_err(StoreError::Invalid)?;
-    comparison.validate().map_err(StoreError::Invalid)?;
-    Ok(comparison)
+    };
+    body.validate()?;
+    Ok(body)
 }
