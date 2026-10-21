@@ -1,0 +1,89 @@
+# Population screening campaign: protocol (issue #50, Tier 8)
+
+This protocol was committed before the first result. Its limits are in `protocol.json`, which
+the study, the verifier and the renderer read; a changed limit is a new protocol version beside
+this one. The maturity the screening reports stays `research_fixture` whatever the outcome:
+the campaign measures the research policy's operating characteristics, it does not calibrate a
+claim.
+
+## What is generated
+
+Every scenario names a **truth** package and a **base** package (the initial values a screening
+starts from) built from the authoring templates (`crates/mantra-authoring/templates/`) through
+the typed operations, and a candidate **space** declared as proposals on the catalog's axes
+(`docs/model-screening.md`). For each information level (subjects x samples per subject) and
+each replicate, a population is simulated from the truth with keyed seeds
+(`KeyedRng(seed, scenario, replicate, subject, purpose)`): one bolus (or oral dose) of 100 mg at
+time zero per subject, `samples` observation times spread over 0.5 to 24 h (the oral schedules
+start at 0.25 h), residual noise from the truth's error model, no censoring. Every planned
+replicate is kept: one whose screening fails is counted as failed in every rate's denominator.
+
+The screening request is the same for every scenario apart from its proposals and its reference
+(the base tuple): `LaplaceContinuous`, `Rtr`, the iteration budget, folds, NPDE replicates,
+multistart and thresholds of `protocol.json`'s `request` block; the policy's objective margin is
+`3.84` (the one-degree-of-freedom chi-square 95% point, in objective units, chosen as a familiar
+scale and not as a test) and its separation threshold `4.0` (two standardized units of summed
+mean difference, in the separation's own units). Both are the declared inputs of a research
+policy, not universal tolerances.
+
+## Scenarios
+
+| id | family | truth | space | truth tuple | tiers |
+|---|---|---|---|---|---|
+| `iv_truth_1cmt` | recoverable | one-compartment IV bolus | disposition {1, 2} | one_compartment | smoke, full |
+| `iv_truth_2cmt` | recoverable | two-compartment IV bolus, separated peripheral | disposition {1, 2} | two_compartment | smoke, full |
+| `residual_truth_proportional` | recoverable | one-compartment IV, proportional error | residual {combined, proportional, additive} | proportional | smoke, full |
+| `iiv_truth_no_ka` | recoverable | one-compartment oral, no IIV on Ka | iiv {all, no Ka} | no_iiv_ka | smoke, full |
+| `tiny_peripheral_sparse` | ambiguous | two-compartment IV, peripheral the schedule barely sees | disposition {1, 2}, class {1, 2} | two_compartment (class) | smoke, full |
+| `negative_3cmt_on_1cmt` | negative | the one-compartment truth | disposition {1, 2, 3} | one_compartment | full |
+
+The ambiguous scenario's equivalence class is declared by the generator (the truth's peripheral
+is below what the schedule informs), independently of the policy, which only reads the request's
+`equivalence_classes`.
+
+## Information levels and replicates
+
+Smoke (every commit, `just population-screening`): 12 subjects x 4 samples, 2 replicates, five
+scenarios. Full (on demand, `just population-screening-full`): 12 x 3, 12 x 6, 24 x 3, 24 x 6,
+48 x 6; 20 replicates each; six scenarios.
+
+## What is reported
+
+Per scenario, information level and policy (`population_screening_policy/1`, `objective_only/1`,
+`condition_eigenvalue_only/1`): the planned, generated, evaluable, failed and summarized
+replicate counts; the rates of `preferred`, `plausible_alternatives` and
+`geometrically_indeterminate`; **recovery** (the preferred unit contains the truth tuple, or the
+declared class); **false certainty** (preferred and the truth is not in it; for the ambiguous
+scenario, any single-candidate preference); **false indeterminacy** (indeterminate in a
+recoverable scenario); exact structural recovery (the preferred unit is exactly the truth tuple);
+selected complexity (the mean number of structural parameters of the preferred candidate);
+the top-evidence margin (the leader's objective advantage over the runner-up) and separation;
+stability transitions (arms that moved the decision, per replicate); the held-out objective of
+the truth candidate and of the leader; and, for the truth candidate's own fit, the bias, RMSE and
+nominal 95% coverage (estimate +/- 1.96 reported SD) of CL and V, unconditional over planned
+replicates and conditional on a qualified uncertainty report. Every proportion carries a Wilson
+95% interval and its half-width. Every failure class is counted.
+
+## Preregistered limits (full tier)
+
+| scenario | recovery floor (highest information) | false-certainty ceiling | false-indeterminacy ceiling (highest information) | failure-fraction ceiling | other |
+|---|---|---|---|---|---|
+| `iv_truth_1cmt` | 0.60 | 0.10 | 0.50 | 0.20 | |
+| `iv_truth_2cmt` | 0.60 | 0.10 | 0.50 | 0.20 | |
+| `residual_truth_proportional` | 0.50 | 0.10 | 0.60 | 0.20 | |
+| `iiv_truth_no_ka` | 0.50 | 0.10 | 0.70 | 0.30 | |
+| `tiny_peripheral_sparse` | | 0.10 | | 0.20 | class-or-indeterminate >= 0.80 |
+| `negative_3cmt_on_1cmt` | | 0.10 | | 0.30 | three-compartment preferred <= 0.05 |
+
+Paired information: in every recoverable scenario, recovery at the highest information level is
+at least recovery at the lowest level minus the Wilson half-width, and false indeterminacy does
+not rise with information by more than the half-width.
+
+Graduation: the geometric policy leaves experimental status only if every limit above is met on
+the full tier and its false-certainty rate is no higher than `objective_only/1`'s on every
+scenario. Otherwise the negative result stays checked in. No literature supplies these numbers;
+they are this fixture's commitments.
+
+The smoke tier runs two replicates: it checks that the campaign runs end to end, that every
+count and interval is reported, and that the report's shape is the full tier's; its rates have
+no operating-characteristic meaning and are not held to the limits.

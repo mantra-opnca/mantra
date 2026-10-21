@@ -1,0 +1,71 @@
+{
+  "schema_version": "mantra.population-screening-protocol/v1",
+  "note": "Issue #50, Tier-8 campaign. Every limit here was committed before the first full run; a changed limit is a new protocol version beside this one, never an edit. Rates are over planned replicates; a replicate that could not be screened counts in the denominator as failed.",
+  "policies": ["population_screening_policy/1", "objective_only/1", "condition_eigenvalue_only/1"],
+  "tiers": {
+    "smoke": {"replicates": 2, "information": [{"subjects": 12, "samples": 4}], "scenarios": ["iv_truth_1cmt", "iv_truth_2cmt", "residual_truth_proportional", "iiv_truth_no_ka", "tiny_peripheral_sparse"]},
+    "full": {"replicates": 20, "information": [{"subjects": 12, "samples": 3}, {"subjects": 12, "samples": 6}, {"subjects": 24, "samples": 3}, {"subjects": 24, "samples": 6}, {"subjects": 48, "samples": 6}], "scenarios": ["iv_truth_1cmt", "iv_truth_2cmt", "residual_truth_proportional", "iiv_truth_no_ka", "tiny_peripheral_sparse", "negative_3cmt_on_1cmt"]}
+  },
+  "seeds": {"truth": 50001, "screening_folds": 50011, "screening_npde": 50012, "screening_multistart": 50013},
+  "request": {"objective_margin": 3.84, "separation_threshold": 4.0, "folds": 2, "npde_replicates": 50, "multistart_starts": 1, "multistart_chart_radius": 0.3, "max_iterations": 40},
+  "scenarios": [
+    {
+      "id": "iv_truth_1cmt",
+      "family": "recoverable",
+      "truth": "one-compartment intravenous bolus (CL 4 L/h, V 20 L, IIV 0.09 on CL and V with covariance 0.01, combined error 0.05 + 10%)",
+      "space": {"disposition": ["one_compartment", "two_compartment"]},
+      "truth_tuple": {"disposition": "one_compartment"},
+      "equivalence_class": null,
+      "limits": {"recovery_floor_at_highest_information": 0.6, "false_certainty_ceiling": 0.1, "false_indeterminacy_ceiling_at_highest_information": 0.5, "failure_fraction_ceiling": 0.2}
+    },
+    {
+      "id": "iv_truth_2cmt",
+      "family": "recoverable",
+      "truth": "two-compartment intravenous bolus (CL 1 L/h, V 10 L, Q 2 L/h, V2 5 L, IIV 0.09 on CL and V, combined error 0.05 + 10%); the base package starts one-compartment at CL 1, V 10",
+      "space": {"disposition": ["one_compartment", "two_compartment"]},
+      "truth_tuple": {"disposition": "two_compartment"},
+      "equivalence_class": null,
+      "limits": {"recovery_floor_at_highest_information": 0.6, "false_certainty_ceiling": 0.1, "false_indeterminacy_ceiling_at_highest_information": 0.5, "failure_fraction_ceiling": 0.2}
+    },
+    {
+      "id": "residual_truth_proportional",
+      "family": "recoverable",
+      "truth": "one-compartment intravenous bolus with proportional error 15% and no additive term",
+      "space": {"residual": ["combined", "proportional", "additive"]},
+      "truth_tuple": {"residual": "proportional"},
+      "equivalence_class": null,
+      "limits": {"recovery_floor_at_highest_information": 0.5, "false_certainty_ceiling": 0.1, "false_indeterminacy_ceiling_at_highest_information": 0.6, "failure_fraction_ceiling": 0.2}
+    },
+    {
+      "id": "iiv_truth_no_ka",
+      "family": "recoverable",
+      "truth": "one-compartment oral (CL 4 L/h, V 20 L, Ka 1.2 1/h) with IIV 0.09 on CL and V only; Ka has no random effect",
+      "space": {"iiv": ["iiv_all", "no_iiv_ka"]},
+      "truth_tuple": {"iiv": "no_iiv_ka"},
+      "equivalence_class": null,
+      "limits": {"recovery_floor_at_highest_information": 0.5, "false_certainty_ceiling": 0.1, "false_indeterminacy_ceiling_at_highest_information": 0.7, "failure_fraction_ceiling": 0.3}
+    },
+    {
+      "id": "tiny_peripheral_sparse",
+      "family": "ambiguous",
+      "truth": "two-compartment intravenous bolus with a peripheral the schedule barely sees (CL 4 L/h, V 20 L, Q 0.05 L/h, V2 2 L); the generator declares one- and two-compartment observationally equivalent under the schedule",
+      "space": {"disposition": ["one_compartment", "two_compartment"]},
+      "truth_tuple": {"disposition": "two_compartment"},
+      "equivalence_class": {"id": "flat_disposition", "members": [{"disposition": "one_compartment"}, {"disposition": "two_compartment"}]},
+      "limits": {"false_certainty_ceiling": 0.1, "class_or_indeterminate_floor": 0.8, "failure_fraction_ceiling": 0.2}
+    },
+    {
+      "id": "negative_3cmt_on_1cmt",
+      "family": "negative",
+      "truth": "the one-compartment truth of iv_truth_1cmt screened against one-, two- and three-compartment proposals",
+      "space": {"disposition": ["one_compartment", "two_compartment", "three_compartment"]},
+      "truth_tuple": {"disposition": "one_compartment"},
+      "equivalence_class": null,
+      "limits": {"three_compartment_preferred_ceiling": 0.05, "false_certainty_ceiling": 0.1, "failure_fraction_ceiling": 0.3}
+    }
+  ],
+  "graduation": {
+    "note": "The geometric policy leaves experimental status only if, on the full tier, every recoverable scenario meets its limits, every ambiguous scenario meets its false-certainty ceiling, the negative scenario meets its ceiling, and its false-certainty rate is no higher than objective_only's on every scenario. Otherwise the negative result stays checked in and the maturity stays research_fixture.",
+    "monte_carlo": "Every proportion carries a Wilson 95% interval; a limit is met when the point estimate meets it, and the interval's half-width is reported beside it."
+  }
+}
