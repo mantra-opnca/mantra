@@ -39,10 +39,11 @@ use mantra_model::{load_model_package, MarginalApproximation, ModelPackage, Runt
 use mantra_screening::{
     screen, Arm as StabilityArm, ArmDeclaration, Axis, BaseDeclaration, BaselinePolicy,
     CatalogReference, Construct, DataBindingIdentity, DecisionOutcome, EquivalenceClass,
-    FitRequest, HeldOutSpec, LocalGeometrySpec, Maturity, MultistartSpec, NpdeSpec, ObjectiveSpec,
-    PolicyDecision, PolicySpec, PopulationGeometrySpec, PopulationPoint, PredictiveProtocol,
-    Proposal, Proposals, ReferenceChoice, Runtime, ScreeningReport, ScreeningRequest, SearchPlan,
-    StabilitySpec, CATALOG_V1_ID, POLICY_ID, POLICY_VERSIONS, SCREENING_REQUEST_SCHEMA,
+    FitRequest, HeldOutSpec, IndeterminacyReason, LocalGeometrySpec, Maturity, MultistartSpec,
+    NpdeSpec, ObjectiveSpec, PolicyDecision, PolicySpec, PopulationGeometrySpec, PopulationPoint,
+    PredictiveProtocol, Proposal, Proposals, ReferenceChoice, Runtime, ScreeningReport,
+    ScreeningRequest, SearchPlan, StabilitySpec, CATALOG_V1_ID, POLICY_ID, POLICY_VERSIONS,
+    SCREENING_REQUEST_SCHEMA,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -730,9 +731,13 @@ struct PolicyOutcome {
     #[serde(skip_serializing_if = "Option::is_none")]
     selected_complexity: Option<f64>,
     three_compartment_preferred: bool,
-    /// The arms that moved this policy's decision, counted by the arm's declared kind
-    /// (`multistart`, `subject_fold`, `residual_stratum`, `leave_one_proposal_out`,
-    /// `time_window_thinning`); a baseline is not held to the arms and has none.
+    /// The arms that moved this policy's decision from `preferred` to indeterminate (the
+    /// `stability_transition` reason), counted by the arm's declared kind (`multistart`,
+    /// `subject_fold`, `residual_stratum`, `leave_one_proposal_out`, `time_window_thinning`).
+    /// An arm whose decision differs from a main decision that was not preferred (the
+    /// leave-one-proposal-out arm that leaves one admissible candidate, which it prefers) is
+    /// in the report's `stability` and not here: it moved nothing. A baseline is not held to
+    /// the arms and has none.
     transitions_by_arm_kind: BTreeMap<String, u64>,
     /// The subject-fold arms among those in which some fitted candidate's training refit did
     /// not converge within the budget: the arm's decision then reads an unconverged candidate
@@ -815,7 +820,11 @@ fn policy_outcome(
 ) -> PolicyOutcome {
     let mut transitions_by_arm_kind: BTreeMap<String, u64> = BTreeMap::new();
     let mut fold_transitions_with_unconverged_refit = 0;
-    for label in transitions {
+    let moved = decision
+        .reasons
+        .iter()
+        .any(|r| matches!(r, IndeterminacyReason::StabilityTransition));
+    for label in transitions.iter().filter(|_| moved) {
         let arm = arms
             .iter()
             .find(|a| a.label == *label)
