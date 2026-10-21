@@ -31,6 +31,7 @@
     "uncertainty",
     "sir",
     "fit",
+    "screen-models",
     "fit-occasion",
     "fit-group",
     "fit-group-occasion",
@@ -107,7 +108,7 @@
         }
       ],
       "volatile_keys_removed": [],
-      "seconds": 1.55,
+      "seconds": 0.72,
       "passed": true
     },
     {
@@ -117,7 +118,7 @@
       "report_bytes": 889,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.02,
+      "seconds": 0.01,
       "passed": true
     },
     {
@@ -401,7 +402,7 @@
         "model",
         "output"
       ],
-      "seconds": 0.04,
+      "seconds": 0.03,
       "passed": true
     },
     {
@@ -569,7 +570,7 @@
       "id": "simulate (eta-zero template)",
       "command": "simulate",
       "report_identical": true,
-      "report_bytes": 2601,
+      "report_bytes": 2609,
       "files": [],
       "volatile_keys_removed": [],
       "seconds": 0.01,
@@ -579,7 +580,7 @@
       "id": "simulate (stochastic)",
       "command": "simulate",
       "report_identical": true,
-      "report_bytes": 41468,
+      "report_bytes": 41453,
       "files": [],
       "volatile_keys_removed": [],
       "seconds": 0.02,
@@ -589,7 +590,7 @@
       "id": "simulate (parameter uncertainty)",
       "command": "simulate",
       "report_identical": true,
-      "report_bytes": 94218,
+      "report_bytes": 94263,
       "files": [],
       "bundle": {
         "command": "simulate-with-parameter-uncertainty",
@@ -602,7 +603,37 @@
         "r_bundle_valid": true
       },
       "volatile_keys_removed": [],
-      "seconds": 0.1,
+      "seconds": 0.11,
+      "passed": true
+    },
+    {
+      "id": "screen-models (dry run)",
+      "command": "screen-models",
+      "report_identical": true,
+      "report_bytes": 38826,
+      "files": [],
+      "volatile_keys_removed": [],
+      "seconds": 0.03,
+      "passed": true
+    },
+    {
+      "id": "screen-models",
+      "command": "screen-models",
+      "report_identical": true,
+      "report_bytes": 3175937,
+      "files": [],
+      "bundle": {
+        "command": "screen-models",
+        "status": "success",
+        "manifest_identical": true,
+        "files": 39,
+        "files_identical": 39,
+        "frontend": "mantra-r",
+        "argv_recorded": true,
+        "r_bundle_valid": true
+      },
+      "volatile_keys_removed": [],
+      "seconds": 23.6,
       "passed": true
     },
     {
@@ -619,7 +650,7 @@
       "id": "outputs",
       "command": "outputs",
       "report_identical": true,
-      "report_bytes": 49813,
+      "report_bytes": 49809,
       "files": [],
       "volatile_keys_removed": [],
       "seconds": 0.01,
@@ -642,7 +673,7 @@
       "report_bytes": 7776,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.03,
+      "seconds": 0.02,
       "passed": true
     },
     {
@@ -659,7 +690,7 @@
       "id": "design-sampling",
       "command": "design-sampling",
       "report_identical": true,
-      "report_bytes": 84673,
+      "report_bytes": 84810,
       "files": [],
       "bundle": {
         "command": "experimental-design-sampling",
@@ -677,14 +708,14 @@
         "simulation_estimation_wall_seconds",
         "total_wall_seconds"
       ],
-      "seconds": 1.27,
+      "seconds": 1.19,
       "passed": true
     },
     {
       "id": "explore",
       "command": "explore",
       "report_identical": true,
-      "report_bytes": 3251,
+      "report_bytes": 3266,
       "files": [],
       "bundle": {
         "command": "surface-exploration",
@@ -704,17 +735,17 @@
       "id": "explore-sensitivity",
       "command": "explore-sensitivity",
       "report_identical": true,
-      "report_bytes": 136645,
+      "report_bytes": 136813,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.02,
+      "seconds": 0.01,
       "passed": true
     },
     {
       "id": "evaluate-population (single-level)",
       "command": "evaluate-population",
       "report_identical": true,
-      "report_bytes": 4552,
+      "report_bytes": 4555,
       "files": [],
       "volatile_keys_removed": [],
       "seconds": 0.01,
@@ -724,7 +755,7 @@
       "id": "evaluate-population (occasion)",
       "command": "evaluate-population",
       "report_identical": true,
-      "report_bytes": 180027,
+      "report_bytes": 179983,
       "files": [],
       "volatile_keys_removed": [],
       "seconds": 0.07,
@@ -754,7 +785,7 @@
       "id": "diagnostics (single-level)",
       "command": "diagnostics",
       "report_identical": true,
-      "report_bytes": 13679,
+      "report_bytes": 13685,
       "files": [],
       "bundle": {
         "command": "diagnostics",
@@ -767,14 +798,14 @@
         "r_bundle_valid": true
       },
       "volatile_keys_removed": [],
-      "seconds": 0.06,
+      "seconds": 0.07,
       "passed": true
     },
     {
       "id": "diagnostics (occasion)",
       "command": "diagnostics",
       "report_identical": true,
-      "report_bytes": 3486,
+      "report_bytes": 3487,
       "files": [],
       "bundle": {
         "command": "diagnostics",
@@ -787,14 +818,14 @@
         "r_bundle_valid": true
       },
       "volatile_keys_removed": [],
-      "seconds": 0.08,
+      "seconds": 0.09,
       "passed": true
     },
     {
       "id": "information",
       "command": "information",
       "report_identical": true,
-      "report_bytes": 871,
+      "report_bytes": 869,
       "files": [],
       "volatile_keys_removed": [],
       "seconds": 0.01,
@@ -804,17 +835,17 @@
       "id": "information (Monte Carlo)",
       "command": "information",
       "report_identical": true,
-      "report_bytes": 1014,
+      "report_bytes": 1015,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.03,
+      "seconds": 0.02,
       "passed": true
     },
     {
       "id": "decode",
       "command": "decode",
       "report_identical": true,
-      "report_bytes": 333876,
+      "report_bytes": 333866,
       "files": [],
       "volatile_keys_removed": [],
       "seconds": 0.05,
@@ -824,7 +855,7 @@
       "id": "classify",
       "command": "classify",
       "report_identical": true,
-      "report_bytes": 577,
+      "report_bytes": 578,
       "files": [],
       "bundle": {
         "command": "mixture-classification",
@@ -844,17 +875,17 @@
       "id": "geometry",
       "command": "geometry",
       "report_identical": true,
-      "report_bytes": 37393,
+      "report_bytes": 37405,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.02,
+      "seconds": 0.01,
       "passed": true
     },
     {
       "id": "laplace-adequacy",
       "command": "laplace-adequacy",
       "report_identical": true,
-      "report_bytes": 7766,
+      "report_bytes": 7770,
       "files": [],
       "volatile_keys_removed": [],
       "seconds": 0.02,
@@ -867,24 +898,24 @@
       "report_bytes": 12607,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.02,
+      "seconds": 0.01,
       "passed": true
     },
     {
       "id": "identifiability (post-fit)",
       "command": "identifiability",
       "report_identical": true,
-      "report_bytes": 47364,
+      "report_bytes": 47321,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.81,
+      "seconds": 0.77,
       "passed": true
     },
     {
       "id": "uncertainty",
       "command": "uncertainty",
       "report_identical": true,
-      "report_bytes": 53288,
+      "report_bytes": 58053,
       "files": [],
       "bundle": {
         "command": "parameter-uncertainty",
@@ -897,14 +928,14 @@
         "r_bundle_valid": true
       },
       "volatile_keys_removed": [],
-      "seconds": 0.1,
+      "seconds": 0.12,
       "passed": true
     },
     {
       "id": "sir",
       "command": "sir",
       "report_identical": true,
-      "report_bytes": 698528,
+      "report_bytes": 700706,
       "files": [
         {
           "name": "resample.json",
@@ -912,14 +943,14 @@
         }
       ],
       "volatile_keys_removed": [],
-      "seconds": 0.36,
+      "seconds": 0.37,
       "passed": true
     },
     {
       "id": "fit",
       "command": "fit",
       "report_identical": true,
-      "report_bytes": 138202,
+      "report_bytes": 143275,
       "files": [],
       "bundle": {
         "command": "fit",
@@ -939,7 +970,7 @@
       "id": "fit (held parameters)",
       "command": "fit",
       "report_identical": true,
-      "report_bytes": 79834,
+      "report_bytes": 79839,
       "files": [],
       "volatile_keys_removed": [],
       "seconds": 0.03,
@@ -949,7 +980,7 @@
       "id": "fit-occasion",
       "command": "fit-occasion",
       "report_identical": true,
-      "report_bytes": 70730,
+      "report_bytes": 70820,
       "files": [],
       "bundle": {
         "command": "fit-occasion",
@@ -969,7 +1000,7 @@
       "id": "fit-group (single tier)",
       "command": "fit-group",
       "report_identical": true,
-      "report_bytes": 29117,
+      "report_bytes": 29126,
       "files": [],
       "bundle": {
         "command": "fit-group",
@@ -982,14 +1013,14 @@
         "r_bundle_valid": true
       },
       "volatile_keys_removed": [],
-      "seconds": 0.18,
+      "seconds": 0.17,
       "passed": true
     },
     {
       "id": "fit-group (group chain)",
       "command": "fit-group",
       "report_identical": true,
-      "report_bytes": 37052,
+      "report_bytes": 37051,
       "files": [],
       "bundle": {
         "command": "fit-group",
@@ -1002,14 +1033,14 @@
         "r_bundle_valid": true
       },
       "volatile_keys_removed": [],
-      "seconds": 0.19,
+      "seconds": 0.17,
       "passed": true
     },
     {
       "id": "fit-group-occasion",
       "command": "fit-group-occasion",
       "report_identical": true,
-      "report_bytes": 35684,
+      "report_bytes": 35696,
       "files": [],
       "bundle": {
         "command": "fit-group-occasion",
@@ -1022,7 +1053,7 @@
         "r_bundle_valid": true
       },
       "volatile_keys_removed": [],
-      "seconds": 0.24,
+      "seconds": 0.23,
       "passed": true
     },
     {
@@ -1032,17 +1063,17 @@
       "report_bytes": 95,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.02,
+      "seconds": 0.01,
       "passed": true
     },
     {
       "id": "project ls",
       "command": "project ls",
       "report_identical": true,
-      "report_bytes": 80001,
+      "report_bytes": 80044,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.02,
+      "seconds": 0.01,
       "passed": true
     },
     {
@@ -1069,17 +1100,17 @@
       "id": "project runs",
       "command": "project runs",
       "report_identical": true,
-      "report_bytes": 3237,
+      "report_bytes": 3236,
       "files": [],
       "volatile_keys_removed": [],
-      "seconds": 0.02,
+      "seconds": 0.01,
       "passed": true
     },
     {
       "id": "project show comparison",
       "command": "project show",
       "report_identical": true,
-      "report_bytes": 29825,
+      "report_bytes": 29868,
       "files": [],
       "volatile_keys_removed": [],
       "seconds": 0.01,
@@ -1156,10 +1187,10 @@
       "passed": true
     }
   ],
-  "head": "462fc65cf2177fce5ed532043989dda2377f58f1",
-  "working_tree_dirty": false,
+  "head": "1a316130dff764e423ff863be7b8c6bec27b0fd5",
+  "working_tree_dirty": true,
   "bindings_r": {
-    "head": "b3e04c5f1a9f4055b037626d766bf4f8d6828880",
-    "working_tree_dirty": false
+    "head": "f3b8cc17f07fdbfc9f0d661fd1d0ea03669cac7c",
+    "working_tree_dirty": true
   }
 }
