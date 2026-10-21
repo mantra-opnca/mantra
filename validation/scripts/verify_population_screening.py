@@ -96,14 +96,38 @@ def main():
         rank = "condition_eigenvalue_only/1"
         cells = {(s["id"], c["information"]["subjects"], c["information"]["samples"]): c
                  for s in study["scenarios"] for c in s["cells"]}
-        claim("the geometric policy prefers nothing in any replicate",
-              all(c["policies"][main]["preferred"]["count"] == 0 for c in cells.values()))
-        claim("the geometric policy is indeterminate in at least 95% of every cell outside residual_truth_proportional",
+        unchanged = ("iv_truth_1cmt", "residual_truth_proportional", "iiv_truth_no_ka", "negative_3cmt_on_1cmt")
+        claim("the geometric policy prefers nothing in the one-compartment, residual, IIV and negative scenarios",
+              all(c["policies"][main]["preferred"]["count"] == 0 for (sid, _, _), c in cells.items() if sid in unchanged))
+        claim("the geometric policy is indeterminate in at least 95% of every cell of iv_truth_1cmt, iiv_truth_no_ka and the negative challenge",
               all(c["policies"][main]["geometrically_indeterminate"]["rate"] >= 0.95
-                  for (sid, _, _), c in cells.items() if sid != "residual_truth_proportional"))
+                  for (sid, _, _), c in cells.items() if sid in ("iv_truth_1cmt", "iiv_truth_no_ka", "negative_3cmt_on_1cmt")))
         claim("the geometric policy reaches plausible alternatives in 20 to 40% of residual_truth_proportional",
               all(0.2 <= cells[("residual_truth_proportional", i["subjects"], i["samples"])]["policies"][main]["plausible_alternatives"]["rate"] <= 0.4
                   for i in tier["information"]))
+        six = [(12, 6), (24, 6), (48, 6)]
+        claim("the geometric policy prefers the two-compartment truth in 7, 8 and 12 of the six-sample replicates",
+              [cells[("iv_truth_2cmt", n, k)]["policies"][main]["recovery"]["count"] for n, k in six] == [7, 8, 12])
+        claim("every six-sample preference of the two-compartment scenario is the truth",
+              all(cells[("iv_truth_2cmt", n, k)]["policies"][main]["preferred"]["count"]
+                  == cells[("iv_truth_2cmt", n, k)]["policies"][main]["recovery"]["count"] for n, k in six))
+        claim("the geometric policy prefers the two-compartment truth only where it is admissible",
+              all(cells[("iv_truth_2cmt", n, k)]["policies"][main]["preferred"]["count"]
+                  <= cells[("iv_truth_2cmt", n, k)]["truth_passes_all_gates"]["count"] for n, k in six))
+        claim("stability transitions are the reason in 3, 2 and 1 of the two-compartment six-sample cells",
+              [cells[("iv_truth_2cmt", n, k)]["policies"][main]["reasons"].get("StabilityTransition", 0) for n, k in six] == [3, 2, 1])
+        claim("every limit of the two-compartment scenario is met by the geometric policy",
+              all(l["met"] for l in study["limits"] if l["scenario"] == "iv_truth_2cmt" and l["policy"] == main))
+        claim("the geometric policy prefers the class in 6, 17, 11, 19 and 20 of the ambiguous scenario's replicates",
+              [cells[("tiny_peripheral_sparse", i["subjects"], i["samples"])]["policies"][main]["preferred"]["count"]
+               for i in tier["information"]] == [6, 17, 11, 19, 20])
+        claim("every such preference is scored as false certainty",
+              all(cells[("tiny_peripheral_sparse", i["subjects"], i["samples"])]["policies"][main]["false_certainty"]["count"]
+                  == cells[("tiny_peripheral_sparse", i["subjects"], i["samples"])]["policies"][main]["preferred"]["count"]
+                  for i in tier["information"]))
+        claim("class-or-indeterminate is zero for the geometric policy at 48 x 6",
+              cells[("tiny_peripheral_sparse", 48, 6)]["policies"][main]["class_or_indeterminate"]["count"] == 0)
+        claim("69 of the 90 limits are met", sum(l["met"] for l in study["limits"]) == 69 and len(study["limits"]) == 90)
         claim("no replicate failed", all(c["counts"]["failed"] == 0 for c in cells.values()))
         claim("the preregistered limits are not all met", not study["all_limits_met"])
         claim("objective-only recovers iv_truth_2cmt at 48 x 6 in at least 90%",
@@ -134,8 +158,6 @@ def main():
               all(0.4 <= cells[("iv_truth_1cmt", n, 3)]["truth_passes_all_gates"]["rate"] <= 0.75 for n in (12, 24)))
         claim("the tiny-peripheral truth is never locally identified at three samples",
               all(cells[("tiny_peripheral_sparse", n, 3)]["truth_locally_identified"]["count"] == 0 for n in (12, 24)))
-        claim("stability transitions are the reason in 10, 10 and 13 of the two-compartment six-sample cells",
-              [cells[("iv_truth_2cmt", n, 6)]["policies"][main]["reasons"].get("StabilityTransition", 0) for n in (12, 24, 48)] == [10, 10, 13])
         claim("no stability arm moves the residual scenario",
               all(cells[("residual_truth_proportional", i["subjects"], i["samples"])]["policies"][main]["reasons"].get("StabilityTransition", 0) == 0
                   for i in tier["information"]))

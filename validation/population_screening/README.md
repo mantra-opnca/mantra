@@ -23,16 +23,16 @@ is absent from is reported, not counted; a multistart arm replaces a fit only by
 converged). `reports/study.json` is the run after that correction; the policy's thresholds and
 the protocol's limits did not change.
 
-## Findings of the first full campaign
+## Findings of the full campaign
 
-The campaign is a negative result for the geometric policy as preregistered, and it is kept. The
-second full run added the "Was the truth candidate itself admissible?" table below, which
-separates three causes the first write-up ran together.
+The campaign is a negative result for the geometric policy as preregistered, and it is kept: 69
+of the 90 limits are met, as many as in the run before, with the two-compartment scenario's
+limits now met by the geometric policy and the ambiguous scenario's now failed by it. The second
+full run added the "Was the truth candidate itself admissible?" table below, which separates the
+causes the first write-up ran together; the third corrected two rules of the v1 stability
+treatment (`reports/study_b2161dbd.json` is the run before that correction) and moved exactly
+the cells those rules had been deciding.
 
-- `population_screening_policy/1` **prefers nothing in any of the 600 replicates** (no replicate
-  failed). It is geometrically indeterminate in 95 to 100% of the replicates of every cell of four
-  scenarios and of the negative challenge, and reaches plausible alternatives in 20 to 40% of
-  the `residual_truth_proportional` replicates.
 - **The truth candidate was often not admissible under the policy's own gates.** The
   two-compartment truth never passes them at three samples per subject (its expected information
   at the fitted point is not of full numerical rank under that schedule and its observed-Hessian
@@ -42,21 +42,42 @@ separates three causes the first write-up ran together.
   replicate; the proportional-error truth in 90 to 100%; the Ka-without-IIV truth in 50 to 75% at
   three samples and 100% at six. The tiny-peripheral truth is never admissible, as the generator
   declared.
+- **Where the two-compartment truth was admissible, the geometric policy prefers it.** At
+  12 x 6, 24 x 6 and 48 x 6 the truth passes every gate in 10, 10 and 13 of 20 replicates and is
+  preferred in 7, 8 and 12 of them (recovery 35%, 40% and 60%) with no false certainty; the
+  scenario's six limits for the geometric policy are met, the recovery floor at 48 x 6 exactly
+  (0.60 against 0.60). The admissible replicates it does not prefer are `stability_transition`
+  in 3, 2 and 1: a subject-fold arm whose training refit of the truth did not converge within
+  the 40-iteration budget and so fails the convergence gate within the margin of the
+  one-compartment fit. In the second run the same cells were indeterminate in 10, 10 and 13
+  because the leave-one-proposal-out arm that removes the leader's own proposal was counted; it
+  is now reported as omitting the leading unit and never counted. At three samples nothing is
+  preferred, since the truth is never admissible there.
+- **The ambiguous scenario is false certainty for the geometric policy, which the defective
+  arm rule had been hiding.** The policy prefers the declared class `flat_disposition` in 6, 17,
+  11, 19 and 20 of 20 replicates, every time with the one-compartment candidate as the class's
+  only passing member: the two-compartment member is within the margin of it (in 67 of the 73)
+  and gated by its rank-deficient expected information, but a gated member of the leading unit
+  never blocks, where the same candidate outside the class would make the decision indeterminate
+  with `rank_deficient_information`. The protocol scores a preference whose passing members are
+  one candidate as false certainty (30 to 100%, against a ceiling of 0.10), and
+  class-or-indeterminate is 0% at the highest information. In the second run every one of those
+  preferences was turned indeterminate by the omitted arms (both leave-one-proposal-out arms
+  remove a member of the class), which is why the first write-up read this scenario as a
+  success. The class rule, a unit preferred on the strength of whichever members pass, is a v1
+  semantic rather than a defect of an arm; a v2 would let a gated member of the leading class
+  block like any other candidate within the margin, or prefer a class only where every member
+  passes.
 - **Where the truth was admissible in a nested space, the superset blocked.** In `iv_truth_1cmt`
   and `iiv_truth_no_ka` at six samples the superset candidate (a peripheral the data do not
   inform, a random effect with no variance) sits within `3.84` of the leader and fails the rank
   gate or the uncertainty qualification, which the policy counts as a reason not to decide rather
   than as evidence for the simpler model. Where both candidates pass (`residual_truth_proportional`)
   the leader is a plausible alternative, never preferred: the proportional and combined fits are
-  within the margin of each other, and no stability arm moves anything there.
-- **Where the two-compartment truth was admissible, the stability rule turned a preference
-  into indeterminacy by construction.** At 12 x 6, 24 x 6 and 48 x 6 the pre-stability decision
-  preferred the truth in the admissible replicates, and `stability_transition` is the reason in
-  10, 10 and 13 of 20 replicates. The arm that moves is `without proposal two_compartment`: the
-  leave-one-proposal-out arm that removes the leader's own proposal, whose leader therefore
-  changes in every replicate; a multistart arm whose perturbed refit does not converge within the
-  40-iteration budget counts the same way. Both are defects of the v1 stability treatment, not
-  evidence about the data.
+  within the margin of each other, and no stability arm moves anything there. The geometric
+  policy prefers nothing in any replicate of these three scenarios or of the negative challenge
+  and is indeterminate in 95 to 100% of every cell of `iv_truth_1cmt`, `iiv_truth_no_ka` and
+  `negative_3cmt_on_1cmt`; the correction of the arm rules changed none of these decisions.
 - `objective_only/1` recovers the separated two-compartment truth (70% at 12 x 3 rising to 95%
   at 48 x 6) with no false certainty there, and never recovers a truth that is the simpler of
   two nested candidates (0 to 15% on `iv_truth_1cmt`): a superset model is never behind its
@@ -70,13 +91,14 @@ separates three causes the first write-up ran together.
   candidate in any replicate.
 
 What this says: at three samples per subject the designs do not make the richer truths
-admissible under gates this strict, which the campaign now records per cell; where the truth is
-admissible, v1 cannot prefer a simpler model over a superset it cannot reject by likelihood
-alone, and its stability rule counts an arm that removes the leader as a transition. The limits
-of `protocol.json` stay as committed and are not met; the fixes (an arm that removes the
-leader's unit is reported but not a transition; a superset's rank-deficient or unqualified block
-supports the simpler candidate; a margin on nested pairs) are a new policy version to be
-preregistered beside this one. The maturity of every screening report stays `research_fixture`.
+admissible under gates this strict, which the campaign records per cell; where a separated truth
+is admissible the geometric policy prefers it and is never falsely certain about it; it cannot
+prefer a simpler model over a superset it cannot reject by likelihood alone, and its class rule
+turns a declared equivalence into a single-member preference. The limits of `protocol.json`
+stay as committed and are not all met; the remaining changes (a superset's rank-deficient or
+unqualified block supports the simpler candidate; a margin on nested pairs; a gated member of the
+leading class blocks) are a new policy version to be preregistered beside this one. The maturity
+of every screening report stays `research_fixture`.
 
 ## Outcomes and recovery
 
@@ -106,16 +128,16 @@ the smallest quadratic separation of predicted laws between the leader and anoth
 | iv_truth_2cmt | 12 x 3 | geometric (main) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
 | iv_truth_2cmt | 12 x 3 | objective only | 70% (14/20, ±19) | 0% (0/20, ±8) | 30% (6/20, ±19) | 70% (14/20, ±19) | 0% (0/20, ±8) | 10.5 | — |
 | iv_truth_2cmt | 12 x 3 | rank only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | — | — |
-| iv_truth_2cmt | 12 x 6 | geometric (main) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 34.2 | 29.7 |
+| iv_truth_2cmt | 12 x 6 | geometric (main) | 35% (7/20, ±19) | 0% (0/20, ±8) | 65% (13/20, ±19) | 35% (7/20, ±19) | 0% (0/20, ±8) | 34.2 | 29.7 |
 | iv_truth_2cmt | 12 x 6 | objective only | 90% (18/20, ±14) | 0% (0/20, ±8) | 10% (2/20, ±14) | 90% (18/20, ±14) | 0% (0/20, ±8) | 29.3 | — |
 | iv_truth_2cmt | 12 x 6 | rank only | 25% (5/20, ±18) | 75% (15/20, ±18) | 0% (0/20, ±8) | 0% (0/20, ±8) | 25% (5/20, ±18) | — | — |
 | iv_truth_2cmt | 24 x 3 | geometric (main) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
 | iv_truth_2cmt | 24 x 3 | objective only | 85% (17/20, ±15) | 0% (0/20, ±8) | 15% (3/20, ±15) | 85% (17/20, ±15) | 0% (0/20, ±8) | 18.9 | — |
 | iv_truth_2cmt | 24 x 3 | rank only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | — | — |
-| iv_truth_2cmt | 24 x 6 | geometric (main) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 60.4 | 58.5 |
+| iv_truth_2cmt | 24 x 6 | geometric (main) | 40% (8/20, ±20) | 0% (0/20, ±8) | 60% (12/20, ±20) | 40% (8/20, ±20) | 0% (0/20, ±8) | 60.4 | 58.5 |
 | iv_truth_2cmt | 24 x 6 | objective only | 85% (17/20, ±15) | 0% (0/20, ±8) | 15% (3/20, ±15) | 85% (17/20, ±15) | 0% (0/20, ±8) | 59.3 | — |
 | iv_truth_2cmt | 24 x 6 | rank only | 20% (4/20, ±17) | 80% (16/20, ±17) | 0% (0/20, ±8) | 0% (0/20, ±8) | 20% (4/20, ±17) | — | — |
-| iv_truth_2cmt | 48 x 6 | geometric (main) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 116 | 115 |
+| iv_truth_2cmt | 48 x 6 | geometric (main) | 60% (12/20, ±20) | 0% (0/20, ±8) | 40% (8/20, ±20) | 60% (12/20, ±20) | 0% (0/20, ±8) | 116 | 115 |
 | iv_truth_2cmt | 48 x 6 | objective only | 95% (19/20, ±11) | 0% (0/20, ±8) | 5% (1/20, ±11) | 95% (19/20, ±11) | 0% (0/20, ±8) | 117 | — |
 | iv_truth_2cmt | 48 x 6 | rank only | 5% (1/20, ±11) | 95% (19/20, ±11) | 0% (0/20, ±8) | 0% (0/20, ±8) | 5% (1/20, ±11) | — | — |
 | residual_truth_proportional | 12 x 3 | geometric (main) | 0% (0/20, ±8) | 40% (8/20, ±20) | 60% (12/20, ±20) | 0% (0/20, ±8) | 0% (0/20, ±8) | 10.5 | 6.53 |
@@ -148,19 +170,19 @@ the smallest quadratic separation of predicted laws between the leader and anoth
 | iiv_truth_no_ka | 48 x 6 | geometric (main) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 1.35 | 0.148 |
 | iiv_truth_no_ka | 48 x 6 | objective only | 5% (1/20, ±11) | 95% (19/20, ±11) | 0% (0/20, ±8) | 0% (0/20, ±8) | 5% (1/20, ±11) | 1.27 | — |
 | iiv_truth_no_ka | 48 x 6 | rank only | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
-| tiny_peripheral_sparse | 12 x 3 | geometric (main) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
+| tiny_peripheral_sparse | 12 x 3 | geometric (main) | 30% (6/20, ±19) | 0% (0/20, ±8) | 70% (14/20, ±19) | 0% (0/20, ±8) | 30% (6/20, ±19) | — | — |
 | tiny_peripheral_sparse | 12 x 3 | objective only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 75% (15/20, ±18) | 25% (5/20, ±18) | — | — |
 | tiny_peripheral_sparse | 12 x 3 | rank only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | — | — |
-| tiny_peripheral_sparse | 12 x 6 | geometric (main) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
+| tiny_peripheral_sparse | 12 x 6 | geometric (main) | 85% (17/20, ±15) | 0% (0/20, ±8) | 15% (3/20, ±15) | 0% (0/20, ±8) | 85% (17/20, ±15) | — | — |
 | tiny_peripheral_sparse | 12 x 6 | objective only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 60% (12/20, ±20) | 40% (8/20, ±20) | — | — |
 | tiny_peripheral_sparse | 12 x 6 | rank only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 5% (1/20, ±11) | 95% (19/20, ±11) | — | — |
-| tiny_peripheral_sparse | 24 x 3 | geometric (main) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
+| tiny_peripheral_sparse | 24 x 3 | geometric (main) | 55% (11/20, ±20) | 0% (0/20, ±8) | 45% (9/20, ±20) | 0% (0/20, ±8) | 55% (11/20, ±20) | — | — |
 | tiny_peripheral_sparse | 24 x 3 | objective only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 70% (14/20, ±19) | 30% (6/20, ±19) | — | — |
 | tiny_peripheral_sparse | 24 x 3 | rank only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | — | — |
-| tiny_peripheral_sparse | 24 x 6 | geometric (main) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
+| tiny_peripheral_sparse | 24 x 6 | geometric (main) | 95% (19/20, ±11) | 0% (0/20, ±8) | 5% (1/20, ±11) | 0% (0/20, ±8) | 95% (19/20, ±11) | — | — |
 | tiny_peripheral_sparse | 24 x 6 | objective only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 45% (9/20, ±20) | 55% (11/20, ±20) | — | — |
 | tiny_peripheral_sparse | 24 x 6 | rank only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | — | — |
-| tiny_peripheral_sparse | 48 x 6 | geometric (main) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
+| tiny_peripheral_sparse | 48 x 6 | geometric (main) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | — | — |
 | tiny_peripheral_sparse | 48 x 6 | objective only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 60% (12/20, ±20) | 40% (8/20, ±20) | — | — |
 | tiny_peripheral_sparse | 48 x 6 | rank only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | — | — |
 | negative_3cmt_on_1cmt | 12 x 3 | geometric (main) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
@@ -209,10 +231,10 @@ Full tier: at least one preregistered limit is not met: the negative result stay
 | iv_truth_1cmt | rank only | paired information indeterminacy does not rise | 0.0806 | 0 | 0.081 | met |
 | iv_truth_2cmt | geometric (main) | failure fraction ceiling | 0.2 | 0 | 0 | met |
 | iv_truth_2cmt | geometric (main) | false certainty ceiling | 0.1 | 0 | 0.081 | met |
-| iv_truth_2cmt | geometric (main) | false indeterminacy ceiling at highest information | 0.5 | 1 | 0.081 | **not met** |
-| iv_truth_2cmt | geometric (main) | recovery floor at highest information | 0.6 | 0 | 0.081 | **not met** |
-| iv_truth_2cmt | geometric (main) | paired information recovery does not fall | -0.0806 | 0 | 0.081 | met |
-| iv_truth_2cmt | geometric (main) | paired information indeterminacy does not rise | 1.08 | 1 | 0.081 | met |
+| iv_truth_2cmt | geometric (main) | false indeterminacy ceiling at highest information | 0.5 | 0.4 | 0.2 | met |
+| iv_truth_2cmt | geometric (main) | recovery floor at highest information | 0.6 | 0.6 | 0.2 | met |
+| iv_truth_2cmt | geometric (main) | paired information recovery does not fall | -0.197 | 0.6 | 0.2 | met |
+| iv_truth_2cmt | geometric (main) | paired information indeterminacy does not rise | 1.2 | 0.4 | 0.2 | met |
 | iv_truth_2cmt | objective only | failure fraction ceiling | 0.2 | 0 | 0 | met |
 | iv_truth_2cmt | objective only | false certainty ceiling | 0.1 | 0 | 0.081 | met |
 | iv_truth_2cmt | objective only | false indeterminacy ceiling at highest information | 0.5 | 0.05 | 0.11 | met |
@@ -261,9 +283,9 @@ Full tier: at least one preregistered limit is not met: the negative result stay
 | iiv_truth_no_ka | rank only | recovery floor at highest information | 0.5 | 0 | 0.081 | **not met** |
 | iiv_truth_no_ka | rank only | paired information recovery does not fall | -0.0806 | 0 | 0.081 | met |
 | iiv_truth_no_ka | rank only | paired information indeterminacy does not rise | 0.0806 | 0 | 0.081 | met |
-| tiny_peripheral_sparse | geometric (main) | class or indeterminate floor | 0.8 | 1 | 0.081 | met |
+| tiny_peripheral_sparse | geometric (main) | class or indeterminate floor | 0.8 | 0 | 0.081 | **not met** |
 | tiny_peripheral_sparse | geometric (main) | failure fraction ceiling | 0.2 | 0 | 0 | met |
-| tiny_peripheral_sparse | geometric (main) | false certainty ceiling | 0.1 | 0 | 0.081 | met |
+| tiny_peripheral_sparse | geometric (main) | false certainty ceiling | 0.1 | 1 | 0.081 | **not met** |
 | tiny_peripheral_sparse | objective only | class or indeterminate floor | 0.8 | 0.6 | 0.2 | **not met** |
 | tiny_peripheral_sparse | objective only | failure fraction ceiling | 0.2 | 0 | 0 | met |
 | tiny_peripheral_sparse | objective only | false certainty ceiling | 0.1 | 0.55 | 0.2 | **not met** |
@@ -287,35 +309,35 @@ Full tier: at least one preregistered limit is not met: the negative result stay
 | Scenario | Subjects x samples | Planned | Generated | Evaluable | Failed | Truth fitted | Truth converged | Truth uncertainty qualified | Mean arms moving | Failures by class |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
 | iv_truth_1cmt | 12 x 3 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 90% (18/20, ±14) | 40% (8/20, ±20) | 0.45 | predictive_simulation 2 |
-| iv_truth_1cmt | 12 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | 1.3 | predictive_simulation 4 |
+| iv_truth_1cmt | 12 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | 1.1 | predictive_simulation 4 |
 | iv_truth_1cmt | 24 x 3 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 95% (19/20, ±11) | 75% (15/20, ±18) | 0.8 | predictive_simulation 2 |
-| iv_truth_1cmt | 24 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | 1.6 | predictive_simulation 6 |
-| iv_truth_1cmt | 48 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | 1.3 | predictive_simulation 4 |
+| iv_truth_1cmt | 24 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | 1.3 | predictive_simulation 6 |
+| iv_truth_1cmt | 48 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | 1.2 | predictive_simulation 4 |
 | iv_truth_2cmt | 12 x 3 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 85% (17/20, ±15) | 0% (0/20, ±8) | 0.75 | — |
-| iv_truth_2cmt | 12 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 60% (12/20, ±20) | 0.75 | — |
+| iv_truth_2cmt | 12 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 60% (12/20, ±20) | 0.25 | — |
 | iv_truth_2cmt | 24 x 3 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 90% (18/20, ±14) | 0% (0/20, ±8) | 0.85 | — |
-| iv_truth_2cmt | 24 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 95% (19/20, ±11) | 60% (12/20, ±20) | 0.8 | — |
-| iv_truth_2cmt | 48 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 65% (13/20, ±19) | 0.9 | — |
-| residual_truth_proportional | 12 x 3 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 95% (19/20, ±11) | 1.8 | — |
-| residual_truth_proportional | 12 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | 2.1 | — |
-| residual_truth_proportional | 24 x 3 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 90% (18/20, ±14) | 2.1 | — |
-| residual_truth_proportional | 24 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | 1.9 | — |
+| iv_truth_2cmt | 24 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 95% (19/20, ±11) | 60% (12/20, ±20) | 0.3 | — |
+| iv_truth_2cmt | 48 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 65% (13/20, ±19) | 0.2 | — |
+| residual_truth_proportional | 12 x 3 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 95% (19/20, ±11) | 1.6 | — |
+| residual_truth_proportional | 12 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | 1.8 | — |
+| residual_truth_proportional | 24 x 3 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 90% (18/20, ±14) | 1.9 | — |
+| residual_truth_proportional | 24 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | 1.8 | — |
 | residual_truth_proportional | 48 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 95% (19/20, ±11) | 95% (19/20, ±11) | 1.6 | — |
-| iiv_truth_no_ka | 12 x 3 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 95% (19/20, ±11) | 50% (10/20, ±20) | 0.8 | — |
+| iiv_truth_no_ka | 12 x 3 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 95% (19/20, ±11) | 50% (10/20, ±20) | 0.6 | — |
 | iiv_truth_no_ka | 12 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | 1.4 | — |
-| iiv_truth_no_ka | 24 x 3 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 75% (15/20, ±18) | 1.4 | — |
-| iiv_truth_no_ka | 24 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | 1.6 | — |
+| iiv_truth_no_ka | 24 x 3 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 75% (15/20, ±18) | 1 | — |
+| iiv_truth_no_ka | 24 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | 1.4 | — |
 | iiv_truth_no_ka | 48 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | 1.4 | — |
-| tiny_peripheral_sparse | 12 x 3 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 85% (17/20, ±15) | 0% (0/20, ±8) | 0.5 | predictive_simulation 2 |
-| tiny_peripheral_sparse | 12 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 60% (12/20, ±20) | 20% (4/20, ±17) | 1 | predictive_simulation 10 |
-| tiny_peripheral_sparse | 24 x 3 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 75% (15/20, ±18) | 0% (0/20, ±8) | 0.9 | — |
-| tiny_peripheral_sparse | 24 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 45% (9/20, ±20) | 20% (4/20, ±17) | 1.1 | predictive_simulation 10 |
-| tiny_peripheral_sparse | 48 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 60% (12/20, ±20) | 5% (1/20, ±11) | 1 | — |
+| tiny_peripheral_sparse | 12 x 3 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 85% (17/20, ±15) | 0% (0/20, ±8) | 0.1 | predictive_simulation 2 |
+| tiny_peripheral_sparse | 12 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 60% (12/20, ±20) | 20% (4/20, ±17) | 0.1 | predictive_simulation 10 |
+| tiny_peripheral_sparse | 24 x 3 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 75% (15/20, ±18) | 0% (0/20, ±8) | 0.15 | — |
+| tiny_peripheral_sparse | 24 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 45% (9/20, ±20) | 20% (4/20, ±17) | 0.05 | predictive_simulation 10 |
+| tiny_peripheral_sparse | 48 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 60% (12/20, ±20) | 5% (1/20, ±11) | 0 | — |
 | negative_3cmt_on_1cmt | 12 x 3 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 95% (19/20, ±11) | 50% (10/20, ±20) | 0 | predictive_simulation 11 |
 | negative_3cmt_on_1cmt | 12 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | 0.15 | predictive_simulation 17, uncertainty_estimation 1 |
-| negative_3cmt_on_1cmt | 24 x 3 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 85% (17/20, ±15) | 0.1 | predictive_simulation 19 |
+| negative_3cmt_on_1cmt | 24 x 3 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 85% (17/20, ±15) | 0 | predictive_simulation 19 |
 | negative_3cmt_on_1cmt | 24 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | 0.35 | predictive_simulation 12, uncertainty_estimation 5 |
-| negative_3cmt_on_1cmt | 48 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | 0.95 | predictive_simulation 18, uncertainty_estimation 1 |
+| negative_3cmt_on_1cmt | 48 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | 0.65 | predictive_simulation 18, uncertainty_estimation 1 |
 <!-- counts:end -->
 
 ## Was the truth candidate itself admissible?
@@ -443,10 +465,10 @@ for the truth candidate and for the leader.
 | iv_truth_1cmt | 24 x 6 | -32.185 | — |
 | iv_truth_1cmt | 48 x 6 | -83.59 | — |
 | iv_truth_2cmt | 12 x 3 | 111.32 | — |
-| iv_truth_2cmt | 12 x 6 | 80.876 | — |
+| iv_truth_2cmt | 12 x 6 | 80.876 | 80.197 |
 | iv_truth_2cmt | 24 x 3 | 132.99 | — |
-| iv_truth_2cmt | 24 x 6 | 115 | — |
-| iv_truth_2cmt | 48 x 6 | 209.46 | — |
+| iv_truth_2cmt | 24 x 6 | 115 | 115.22 |
+| iv_truth_2cmt | 48 x 6 | 209.46 | 208.76 |
 | residual_truth_proportional | 12 x 3 | 9.9075 | 17.95 |
 | residual_truth_proportional | 12 x 6 | -18.734 | -47.318 |
 | residual_truth_proportional | 24 x 3 | -16.487 | -16.865 |
@@ -457,11 +479,11 @@ for the truth candidate and for the leader.
 | iiv_truth_no_ka | 24 x 3 | -0.43781 | — |
 | iiv_truth_no_ka | 24 x 6 | -54.565 | -48.63 |
 | iiv_truth_no_ka | 48 x 6 | -121.18 | — |
-| tiny_peripheral_sparse | 12 x 3 | 135.94 | — |
-| tiny_peripheral_sparse | 12 x 6 | 26.543 | — |
-| tiny_peripheral_sparse | 24 x 3 | 36.594 | — |
-| tiny_peripheral_sparse | 24 x 6 | -31.844 | — |
-| tiny_peripheral_sparse | 48 x 6 | -78.171 | — |
+| tiny_peripheral_sparse | 12 x 3 | 135.94 | 35.014 |
+| tiny_peripheral_sparse | 12 x 6 | 26.543 | -3.9125 |
+| tiny_peripheral_sparse | 24 x 3 | 36.594 | 36.076 |
+| tiny_peripheral_sparse | 24 x 6 | -31.844 | -35.296 |
+| tiny_peripheral_sparse | 48 x 6 | -78.171 | -82.2 |
 | negative_3cmt_on_1cmt | 12 x 3 | 27.618 | — |
 | negative_3cmt_on_1cmt | 12 x 6 | -1.2187 | — |
 | negative_3cmt_on_1cmt | 24 x 3 | 27.29 | — |
