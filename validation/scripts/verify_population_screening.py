@@ -120,6 +120,64 @@ def main():
                         claim(f"{label} {policy} replicate {row['replicate']}: recovered xor false certainty when preferred",
                               not (outcome["recovered"] and outcome["false_certainty"]))
             claim(f"{label}: CL coverage denominator is planned", cell["cl"]["coverage_95"]["denominator"] == counts["planned"])
+            # Since the fourth amendment: the added reporting is held to its own denominators and
+            # arithmetic.
+            if "parameters" in cell:
+                qualified = cell["truth_uncertainty_qualified"]["count"]
+                for name, r in cell["parameters"].items():
+                    claim(f"{label} {name}: unconditional coverage denominator is planned",
+                          r["coverage_95"]["denominator"] == counts["planned"])
+                    claim(f"{label} {name}: collapse denominator is planned",
+                          r.get("collapsed") is None or r["collapsed"]["denominator"] == counts["planned"])
+                    claim(f"{label} {name}: bias SE present iff two or more estimates",
+                          (r.get("bias_se") is not None) == (r["estimates"] >= 2))
+                for name, r in cell["parameters_conditional"].items():
+                    claim(f"{label} {name}: conditional coverage denominator is the qualified count",
+                          r["coverage_95"]["denominator"] == qualified and r["estimates"] <= qualified)
+                claim(f"{label}: the parameters are the conditional parameters",
+                      sorted(cell["parameters"]) == sorted(cell["parameters_conditional"]))
+                claim(f"{label}: CL and V are among the parameters", {"CL", "V"} <= set(cell["parameters"]))
+                claim(f"{label}: duplicate rate is derivations over tuples",
+                      0.0 <= cell["duplicate_rate"] <= 1.0
+                      and (cell["tuples_planned"] == 0 or abs(cell["duplicate_rate"] - cell["duplicate_derivations"] / cell["tuples_planned"]) < 1e-12))
+                for entry in cell["npde"].values():
+                    claim(f"{label}: an NPDE mean's SE is present iff two or more values", (entry.get("se") is not None) == (entry["n"] >= 2))
+                for name in ("held_out_leader_not_worse", "held_out_best_is_truth", "truth_collapsed"):
+                    claim(f"{label} {name}: denominator is planned", cell[name]["denominator"] == counts["planned"])
+                if scenario.get("intended_use"):
+                    claim(f"{label}: the truth's intended-use value is recorded", scenario["intended_use"].get("truth_value") is not None)
+                for policy in policies:
+                    p = cell["policies"][policy]
+                    for name in ("false_inclusion", "overfit", "underfit", "preferred_equals_held_out_best"):
+                        claim(f"{label} {policy} {name}: denominator is planned", p[name]["denominator"] == counts["planned"])
+                    r = p["retained_intended_use"]
+                    claim(f"{label} {policy}: retained-set rates over planned replicates",
+                          r["truth_within_envelope"]["denominator"] == counts["planned"] and r["single_candidate"]["denominator"] == counts["planned"]
+                          and r["truth_within_envelope"]["count"] <= r["replicates_with_a_set"] and r["single_candidate"]["count"] <= r["replicates_with_a_set"])
+                    claim(f"{label} {policy}: the spread ratio's SE is present iff two or more values",
+                          (r["spread_ratio"].get("se") is not None) == (r["spread_ratio"]["n"] >= 2))
+                    claim(f"{label} {policy}: the confusion sums over the space's axes",
+                          sorted(p["proposal_confusion"]) == sorted(scenario["space"]))
+                    for row in cell["replicates"]:
+                        o = row["policies"].get(policy)
+                        if o is None:
+                            continue
+                        preferred = o["outcome"] == "preferred"
+                        for axis, c in o["proposal_confusion"].items():
+                            claim(f"{label} {policy} replicate {row['replicate']} {axis}: TP/FN/FP arithmetic",
+                                  (c["tp"] in (0, 1) and c["fn"] == 1 - c["tp"] and c["fp"] <= len(scenario["space"][axis]) - 1) if preferred
+                                  else (c["tp"], c["fp"], c["fn"]) == (0, 0, 0))
+                        claim(f"{label} {policy} replicate {row['replicate']}: false inclusion is any FP",
+                              o["false_inclusion"] == any(c["fp"] > 0 for c in o["proposal_confusion"].values()))
+                        claim(f"{label} {policy} replicate {row['replicate']}: never both overfit and underfit, and an overfit is not exact",
+                              not (o["overfit"] and o["underfit"]) and not (o["overfit"] and o["exact"]) and not (o["underfit"] and o["exact"]))
+                        claim(f"{label} {policy} replicate {row['replicate']}: overfit or underfit only when preferred",
+                              preferred or not (o["overfit"] or o["underfit"]))
+                        claim(f"{label} {policy} replicate {row['replicate']}: held-out agreement only when preferred",
+                              preferred or o.get("preferred_equals_held_out_best") is None)
+                        spread = o.get("retained_intended_use")
+                        claim(f"{label} {policy} replicate {row['replicate']}: a retained spread has a candidate and an ordered envelope",
+                              spread is None or (spread["candidates"] >= 1 and spread["minimum"] <= spread["maximum"]))
             # Since the third amendment: an arm reported and not counted never moved a decision,
             # and the fold arms with an unconverged refit are those reported for it.
             for policy in policies:

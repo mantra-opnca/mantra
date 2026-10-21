@@ -892,7 +892,8 @@ pub fn likelihood_treatment_class(model: &mantra_model::ScientificModel) -> Stri
 }
 
 /// A block's covariance: as declared, or the product of its declared Cholesky factor.
-fn block_covariance(block: &mantra_model::RandomEffectBlock) -> Vec<Vec<f64>> {
+/// A random-effect block's covariance, from `covariance` or from its declared factor.
+pub fn block_covariance(block: &mantra_model::RandomEffectBlock) -> Vec<Vec<f64>> {
     if !block.covariance.is_empty() {
         return block.covariance.clone();
     }

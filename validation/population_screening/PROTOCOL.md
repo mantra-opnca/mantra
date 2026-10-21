@@ -65,6 +65,27 @@ nominal 95% coverage (estimate +/- 1.96 reported SD) of CL and V, unconditional 
 replicates and conditional on a qualified uncertainty report. Every proportion carries a Wilson
 95% interval and its half-width. Every failure class is counted.
 
+Since the fourth amendment, beside those: every parameter of the truth (fixed, residual, Omega
+cells) from the truth candidate's own fit, unconditional and conditional on a qualified
+uncertainty report, with the bias's Monte Carlo standard error, the mean nominal 95% interval
+width and, for a variance, covariance or residual parameter, the **collapse frequency** (the
+fit's metric carries no information on the coordinate, or its boundary diagnostics report it
+collapsed); **proposal-level** true and false positives and misses per axis against the truth
+tuple, **false inclusion** (any false positive), **overfit** and **underfit** (a single preferred
+candidate strictly nesting, or nested in, the truth candidate by the frozen ledger's nesting) and
+the duplicate-derivation rate of the candidate graph; the **in-sample NPDE** mean and variance of
+the truth candidate and of the leader, whether the leader's held-out objective is at most the
+truth's, whether the held-out best candidate is the truth and whether a preferred decision holds
+it; a Monte Carlo standard error, `sd / sqrt(n)` over the independent replicates, beside every
+reported mean (the replicates are independent by construction, keyed per scenario, replicate and
+subject, and at most twenty per cell, so the error is analytic and no bootstrap seed is added;
+an RMSE carries the bias's error beside it); and the fixture's declared **intended-use summary**
+(`intended_use` on every scenario: `typical_concentration` at a declared time after the declared
+dose, eta zero, with an envelope factor) simulated from the truth and from every fitted
+candidate, with the truth fit's bias and RMSE, and over each policy's retained set the spread
+ratio, whether the truth's value lies within the retained envelope widened by the factor, and
+whether the set is one candidate.
+
 ## Preregistered limits (full tier)
 
 | scenario | recovery floor (highest information) | false-certainty ceiling | false-indeterminacy ceiling (highest information) | failure-fraction ceiling | other |
@@ -146,3 +167,9 @@ the earlier value).
   the arms not counted, by reason and kind (`arms_not_counted`), in place of the fold transitions
   with an unconverged refit, which the rule makes zero. No limit, policy threshold, tier, seed or
   request setting changed.
+- **2026-10-21, fourth.** Reporting added; no scenario, limit, policy, tier, seed or request
+  setting changed. The quantities are listed under "What is reported" ("Since the fourth
+  amendment"); each scenario gains `intended_use` (`typical_concentration` at 24 h after the
+  100 mg dose, by the scenario's route, envelope factor 1.1), recorded in the amendment as
+  `fields_added: {scenarios: [intended_use]}` so a report made before it is held to the protocol
+  without the field.

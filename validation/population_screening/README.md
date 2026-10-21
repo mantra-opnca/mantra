@@ -653,6 +653,23 @@ for the truth candidate and for the leader.
 | negative_3cmt_on_1cmt | 48 x 6 | V | 20 | 20 | -0.301 | 0.514 | 0.428 | 0.895 | 100% (20/20, ±8) |
 <!-- recovery:end -->
 
+Every parameter of the truth (fixed effects, residual parameters, Omega cells) from the truth
+candidate's own fit, since the fourth amendment: unconditional over planned replicates, with the
+bias's Monte Carlo standard error, the mean width of the nominal 95% interval and, for a variance,
+covariance or residual parameter, the replicates in which the fit's metric carried no information
+on it or its boundary diagnostics reported it collapsed.
+
+<!-- parameters:start -->
+Not recorded: this report was made before the fourth amendment added it; the next full run carries it.
+<!-- parameters:end -->
+
+The same, conditional on a qualified uncertainty report (the coverage denominator is the
+qualified count).
+
+<!-- parameters_conditional:start -->
+Not recorded: this report was made before the fourth amendment added it; the next full run carries it.
+<!-- parameters_conditional:end -->
+
 <!-- held_out:start -->
 | Scenario | Subjects x samples | Truth candidate, mean held-out objective | Leader, mean held-out objective |
 |---|---|---:|---:|
@@ -687,5 +704,43 @@ for the truth candidate and for the leader.
 | negative_3cmt_on_1cmt | 24 x 6 | -32.908 | -23.332 |
 | negative_3cmt_on_1cmt | 48 x 6 | -80.826 | -78.959 |
 <!-- held_out:end -->
+
+The in-sample NPDE (labeled in-sample, never held-out) of the truth candidate and of the main
+policy's leader, the mean of the per-replicate means and variances with their standard errors;
+and the held-out agreement rates: the leader's summed held-out objective at most the truth
+candidate's, and the fitted candidate with the lowest summed held-out objective being the truth.
+
+<!-- predictive:start -->
+Not recorded: this report was made before the fourth amendment added it; the next full run carries it.
+<!-- predictive:end -->
+
+## Proposals and the intended use
+
+Proposal-level confusion against the truth tuple, per axis of the space and over replicates: a
+preferred decision carries the truth's proposal (TP) or misses it (FN), and carries proposals the
+truth does not (FP, distinct proposals); **false inclusion** is any FP; **overfit** and
+**underfit** are a single preferred candidate that strictly nests the truth candidate, or is
+strictly nested in it, by the frozen ledger's nesting; the last column is whether a preferred
+decision holds the held-out best candidate. The duplicate-derivation rate is the derivations
+beyond the first of every duplicate class over the tuples enumerated (the spaces here have none).
+
+<!-- proposals:start -->
+Not recorded: this report was made before the fourth amendment added it; the next full run carries it.
+<!-- proposals:end -->
+
+Each fixture declares an intended-use summary (`typical_concentration`: the typical subject's
+prediction at the declared time after the declared dose, eta zero), simulated from the truth
+package and from every fitted candidate's fitted package. The first table is the declaration and
+the truth's own value; the second the truth candidate's fit's recovery of it; the third the
+spread over each policy's retained set (the preferred unit, the leader and its alternatives, or
+the indeterminate retained set): the ratio of the largest to the smallest retained prediction,
+whether the truth's value lies within the retained envelope widened by the declared factor, and
+how often the retained set is a single candidate, a point with no spread. A screening whose
+retained set carries the truth's value is one whose indeterminacy a downstream decision can
+use as evidence; a single preferred candidate whose point misses it is not.
+
+<!-- intended_use:start -->
+Not recorded: this report was made before the fourth amendment added it; the next full run carries it.
+<!-- intended_use:end -->
 
 <!-- evidence-tier: full -->

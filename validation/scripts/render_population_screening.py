@@ -46,6 +46,25 @@ def info(cell):
     return f"{cell['information']['subjects']} x {cell['information']['samples']}"
 
 
+def with_se(value, se, digits=3):
+    """A mean with its Monte Carlo standard error (fourth amendment), or the mean alone."""
+    if value is None:
+        return "—"
+    return number(value, digits) if se is None else f"{number(value, digits)} ± {number(se, 2)}"
+
+
+def mean_se(entry, digits=3):
+    return with_se(entry.get("mean"), entry.get("se"), digits) if entry else "—"
+
+
+NOT_RECORDED = ("Not recorded: this report was made before the fourth amendment added it; "
+                "the next full run carries it.")
+
+
+def recorded(study, key):
+    return all(key in cell for scenario in study["scenarios"] for cell in scenario["cells"])
+
+
 def rates_block(study):
     rows = []
     for scenario in study["scenarios"]:
@@ -56,7 +75,8 @@ def rates_block(study):
                     scenario["id"], info(cell), label,
                     pct(p["preferred"]), pct(p["plausible_alternatives"]), pct(p["geometrically_indeterminate"]),
                     pct(p["recovery"]), pct(p["false_certainty"]),
-                    number(p.get("mean_leader_margin")), number(p.get("mean_leader_separation")),
+                    with_se(p.get("mean_leader_margin"), p.get("mean_leader_margin_se")),
+                    with_se(p.get("mean_leader_separation"), p.get("mean_leader_separation_se")),
                 ])
     return table(
         ["Scenario", "Subjects x samples", "Policy", "Preferred", "Plausible alternatives", "Indeterminate",
@@ -201,7 +221,8 @@ def held_out_block(study):
         for cell in scenario["cells"]:
             rows.append([
                 scenario["id"], info(cell),
-                number(cell.get("mean_held_out_truth"), 5), number(cell.get("mean_held_out_leader"), 5),
+                with_se(cell.get("mean_held_out_truth"), cell.get("mean_held_out_truth_se"), 5),
+                with_se(cell.get("mean_held_out_leader"), cell.get("mean_held_out_leader_se"), 5),
             ])
     return table(
         ["Scenario", "Subjects x samples", "Truth candidate, mean held-out objective",
@@ -209,6 +230,120 @@ def held_out_block(study):
         ["---", "---", "---:", "---:"],
         rows,
     )
+
+
+def parameters_block(study, conditional):
+    """Every parameter of the truth from the truth candidate's own fit (fourth amendment):
+    unconditional over planned replicates, or conditional on a qualified uncertainty report."""
+    key = "parameters_conditional" if conditional else "parameters"
+    if not recorded(study, key):
+        return NOT_RECORDED
+    rows = []
+    for scenario in study["scenarios"]:
+        for cell in scenario["cells"]:
+            for name, r in cell[key].items():
+                row = [
+                    scenario["id"], info(cell), f"`{name}`", number(r["truth"]), str(r["estimates"]),
+                    with_se(r.get("bias"), r.get("bias_se")), number(r.get("rmse")), number(r.get("empirical_sd")),
+                    number(r.get("mean_reported_sd")), number(r.get("mean_interval_width")), pct(r["coverage_95"]),
+                ]
+                if not conditional:
+                    row.append("—" if r.get("collapsed") is None else pct(r["collapsed"]))
+                rows.append(row)
+    header = ["Scenario", "Subjects x samples", "Parameter", "Truth", "Estimates", "Bias ± SE", "RMSE", "Empirical SD",
+              "Mean reported SD", "Mean 95% interval width", "95% coverage"]
+    if not conditional:
+        header.append("Collapsed or uninformed")
+    return table(header, ["---", "---", "---"] + ["---:"] * (len(header) - 3), rows)
+
+
+def proposals_block(study):
+    """Proposal-level confusion per axis, false inclusion, overfit and underfit per policy, and the
+    duplicate-derivation rate of the candidate graph (fourth amendment)."""
+    if not recorded(study, "duplicate_rate"):
+        return NOT_RECORDED
+    rows = []
+    for scenario in study["scenarios"]:
+        axes = list(scenario["space"])
+        for cell in scenario["cells"]:
+            for policy, label in policies(study).items():
+                p = cell["policies"][policy]
+                confusion = "; ".join(
+                    f"{axis} {c['tp']}/{c['fp']}/{c['fn']}" for axis, c in p["proposal_confusion"].items()
+                ) or "—"
+                rows.append([
+                    scenario["id"], info(cell), label, confusion, pct(p["false_inclusion"]), pct(p["overfit"]),
+                    pct(p["underfit"]), pct(p["preferred_equals_held_out_best"]),
+                    f"{cell['duplicate_derivations']}/{cell['tuples_planned']}",
+                ])
+        del axes
+    return table(
+        ["Scenario", "Subjects x samples", "Policy", "Per axis: TP/FP/FN (replicates)", "False inclusion", "Overfit",
+         "Underfit", "Preferred holds the held-out best", "Duplicate derivations / tuples"],
+        ["---", "---", "---", "---", "---:", "---:", "---:", "---:", "---:"],
+        rows,
+    )
+
+
+def predictive_block(study):
+    """The in-sample NPDE of the truth candidate and the leader, and the held-out agreement rates
+    (fourth amendment)."""
+    if not recorded(study, "npde"):
+        return NOT_RECORDED
+    rows = []
+    for scenario in study["scenarios"]:
+        for cell in scenario["cells"]:
+            n = cell["npde"]
+            rows.append([
+                scenario["id"], info(cell), mean_se(n["truth_mean"]), mean_se(n["truth_variance"]),
+                mean_se(n["leader_mean"]), mean_se(n["leader_variance"]),
+                pct(cell["held_out_leader_not_worse"]), pct(cell["held_out_best_is_truth"]),
+            ])
+    return table(
+        ["Scenario", "Subjects x samples", "Truth NPDE mean ± SE", "Truth NPDE variance ± SE", "Leader NPDE mean ± SE",
+         "Leader NPDE variance ± SE", "Leader held-out not worse than truth", "Held-out best is the truth"],
+        ["---", "---", "---:", "---:", "---:", "---:", "---:", "---:"],
+        rows,
+    )
+
+
+def intended_use_block(study):
+    """The fixture's intended-use summary: the truth's value, the truth fit's recovery of it, and
+    the spread over each policy's retained set (fourth amendment)."""
+    if not all(s.get("intended_use") for s in study["scenarios"]) or not recorded(study, "intended_use_truth_fit"):
+        return NOT_RECORDED
+    declared = []
+    for scenario in study["scenarios"]:
+        u = scenario["intended_use"]
+        declared.append([
+            scenario["id"], u["summary"].replace("_", " "), number(u["time_h"]), number(u["dose_mg"]), u["route"],
+            number(u.get("envelope_factor", 1.1)), number(u.get("truth_value"), 4),
+        ])
+    fits = []
+    spreads = []
+    for scenario in study["scenarios"]:
+        for cell in scenario["cells"]:
+            f = cell.get("intended_use_truth_fit")
+            fits.append([
+                scenario["id"], info(cell), "—" if f is None else str(f["estimates"]),
+                "—" if f is None else with_se(f.get("bias"), f.get("bias_se"), 3),
+                "—" if f is None else number(f.get("rmse")),
+            ])
+            for policy, label in policies(study).items():
+                r = cell["policies"][policy]["retained_intended_use"]
+                spreads.append([
+                    scenario["id"], info(cell), label, str(r["replicates_with_a_set"]), mean_se(r["spread_ratio"]),
+                    pct(r["truth_within_envelope"]), pct(r["single_candidate"]),
+                ])
+    return "\n\n".join([
+        table(["Scenario", "Summary", "Time (h)", "Dose (mg)", "Route", "Envelope factor", "Truth value (mg/L)"],
+              ["---", "---", "---:", "---:", "---", "---:", "---:"], declared),
+        table(["Scenario", "Subjects x samples", "Truth fits", "Truth fit bias ± SE (mg/L)", "RMSE (mg/L)"],
+              ["---", "---", "---:", "---:", "---:"], fits),
+        table(["Scenario", "Subjects x samples", "Policy", "Replicates with a retained set", "Spread ratio (max/min) ± SE",
+               "Truth within the retained envelope", "Retained set is one candidate"],
+              ["---", "---", "---", "---:", "---:", "---:", "---:"], spreads),
+    ])
 
 
 def limits_block(study):
@@ -265,7 +400,12 @@ def main():
         "ladder": ladder_block(layer, args.mode),
         "truth_gates": truth_gates_block(study),
         "recovery": recovery_block(study),
+        "parameters": parameters_block(study, conditional=False),
+        "parameters_conditional": parameters_block(study, conditional=True),
         "held_out": held_out_block(study),
+        "predictive": predictive_block(study),
+        "proposals": proposals_block(study),
+        "intended_use": intended_use_block(study),
     }
     if args.check:
         check_readme_blocks(layer, args.mode, blocks, TITLE, FULL_RECIPE, "render_population_screening.py")

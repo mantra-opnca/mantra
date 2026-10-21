@@ -30,12 +30,16 @@ use mantra_data::{
 };
 use mantra_engine::rng::KeyedRng;
 use mantra_engine::{simulate_subject, PredictionRecordState};
+use mantra_fit::metric_spectrum::EigenvalueSign;
 use mantra_fit::{OptimizerKind, ParameterUncertaintyRequest};
 use mantra_geometry::GeometryRequest;
 use mantra_identifiability::{
     AssessmentMode, IdentifiabilityRequest, OperatorSpec, IDENTIFIABILITY_REQUEST_SCHEMA,
 };
-use mantra_model::{load_model_package, MarginalApproximation, ModelPackage, RuntimePolicy};
+use mantra_model::{
+    load_model_package, MarginalApproximation, ModelPackage, ParameterRole, RuntimePolicy,
+};
+use mantra_project::comparison::block_covariance;
 use mantra_screening::{
     screen, Arm as StabilityArm, ArmDeclaration, Axis, BaseDeclaration, BaselinePolicy,
     CatalogReference, Construct, DataBindingIdentity, DecisionOutcome, EquivalenceClass,
@@ -128,12 +132,34 @@ struct Scenario {
     truth_tuple: BTreeMap<String, String>,
     equivalence_class: Option<ClassSpec>,
     limits: BTreeMap<String, f64>,
+    /// The fixture's intended-use summary (fourth amendment): the quantity a downstream decision
+    /// would read from a fitted candidate, simulated from every fitted candidate at the typical
+    /// subject and compared across the retained set.
+    #[serde(default)]
+    intended_use: Option<IntendedUse>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 struct ClassSpec {
     id: String,
     members: Vec<BTreeMap<String, String>>,
+}
+
+/// `typical_concentration`: the typical subject's (eta zero) predicted concentration at
+/// `time_h` after one dose of `dose_mg` by `route` (`iv` or `extravascular`).
+#[derive(Debug, Clone, Deserialize, Serialize)]
+struct IntendedUse {
+    summary: String,
+    time_h: f64,
+    dose_mg: f64,
+    route: String,
+    /// The retained set's envelope is `[minimum / factor, maximum * factor]`.
+    #[serde(default = "default_envelope_factor")]
+    envelope_factor: f64,
+}
+
+fn default_envelope_factor() -> f64 {
+    1.1
 }
 
 // ---- arguments ---------------------------------------------------------------------------------
@@ -559,6 +585,154 @@ fn document(records: Vec<Value>) -> CanonicalEventDocument {
         .document
 }
 
+/// The intended-use summary of a package: the typical subject's prediction at the declared
+/// time after the declared dose, from the package as it is (the truth, or a fitted candidate).
+fn typical_prediction(package: &[u8], intended: &IntendedUse) -> Option<f64> {
+    assert_eq!(
+        intended.summary, "typical_concentration",
+        "the intended-use summary {} is not implemented",
+        intended.summary
+    );
+    let package = load_model_package(package).ok()?.package;
+    let plan = package.compile().ok()?;
+    let solver = RuntimePolicy::default().generic_ode_solver;
+    let records = vec![
+        json!({
+            "subject": "typical", "time": 0.0, "order": 0, "source_row": 0, "kind": "dose",
+            "administration": intended.route, "amount": intended.dose_mg
+        }),
+        json!({
+            "subject": "typical", "time": intended.time_h, "order": null, "source_row": 1,
+            "kind": "observation", "value": 0.0
+        }),
+    ];
+    let population = compile_event_document(&document(records)).ok()?;
+    let eta = vec![0.0; plan.eta_ids.len()];
+    let predictions = simulate_subject(&plan, &population.subjects[0], &eta, solver).ok()?;
+    predictions
+        .iter()
+        .find(|p| p.record_state == PredictionRecordState::Observed)
+        .map(|p| p.prediction)
+}
+
+/// An estimate with the standard deviation its uncertainty report gives it, by kind.
+#[derive(Debug, Clone, Serialize)]
+struct Estimate {
+    kind: String,
+    estimate: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    sd: Option<f64>,
+}
+
+/// The truth package's parameters by the comparison's ids: fixed and residual parameters by
+/// their own id, Omega cells as `omega_variance[E]` and `omega_covariance[A,B]` (a covariance
+/// under both orders of its effects, so a report's id finds it either way).
+fn truth_values(package: &ModelPackage) -> BTreeMap<String, Estimate> {
+    let model = &package.scientific_model;
+    let mut out = BTreeMap::new();
+    for p in &model.parameters {
+        let kind = match p.role {
+            ParameterRole::Structural => "fixed",
+            ParameterRole::Residual => "residual",
+        };
+        out.insert(
+            p.id.0.clone(),
+            Estimate {
+                kind: kind.into(),
+                estimate: p.value,
+                sd: None,
+            },
+        );
+    }
+    for block in &model.random_effects {
+        let covariance = block_covariance(block);
+        for (i, effect) in block.effects.iter().enumerate() {
+            for j in 0..=i {
+                let Some(value) = covariance.get(i).and_then(|r| r.get(j)).copied() else {
+                    continue;
+                };
+                let other = &block.effects[j].0;
+                let ids: Vec<(String, &str)> = if i == j {
+                    vec![(format!("omega_variance[{}]", effect.0), "omega_variance")]
+                } else {
+                    vec![
+                        (
+                            format!("omega_covariance[{},{}]", effect.0, other),
+                            "omega_covariance",
+                        ),
+                        (
+                            format!("omega_covariance[{},{}]", other, effect.0),
+                            "omega_covariance",
+                        ),
+                    ]
+                };
+                for (id, kind) in ids {
+                    out.insert(
+                        id,
+                        Estimate {
+                            kind: kind.into(),
+                            estimate: value,
+                            sd: None,
+                        },
+                    );
+                }
+            }
+        }
+    }
+    out
+}
+
+/// The parameter a chart coordinate of the metric spectrum carries: `log_X` is `X`,
+/// `omega_log_cholesky_i_j` the Omega cell `(i, j)` of the candidate's effects in `eta_order`
+/// (the diagonal coordinate parameterizes the variance of row `i`, a strict-lower one the
+/// covariance it mostly moves); any other name is itself.
+fn coordinate_parameter(name: &str, eta_order: &[String]) -> String {
+    if let Some(rest) = name.strip_prefix("log_") {
+        return rest.to_string();
+    }
+    if let Some(rest) = name.strip_prefix("omega_log_cholesky_") {
+        if let Some((i, j)) = rest.split_once('_') {
+            if let (Ok(i), Ok(j)) = (i.parse::<usize>(), j.parse::<usize>()) {
+                if let (Some(a), Some(b)) = (eta_order.get(i), eta_order.get(j)) {
+                    return if i == j {
+                        format!("omega_variance[{a}]")
+                    } else {
+                        format!("omega_covariance[{a},{b}]")
+                    };
+                }
+            }
+        }
+    }
+    name.to_string()
+}
+
+/// A mean with its Monte Carlo standard error, `sd / sqrt(n)` over independent replicates
+/// (absent below two values).
+#[derive(Debug, Clone, Serialize)]
+struct MeanSe {
+    n: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    mean: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    se: Option<f64>,
+}
+
+fn mean_se(values: &[f64]) -> MeanSe {
+    let mean = mean(values);
+    let se = mean.and_then(|m| {
+        (values.len() > 1).then(|| {
+            (values.iter().map(|v| (v - m).powi(2)).sum::<f64>()
+                / ((values.len() - 1) as f64 * values.len() as f64))
+                .sqrt()
+        })
+    });
+    MeanSe {
+        n: values.len() as u64,
+        mean,
+        se,
+    }
+}
+
 // ---- the request -------------------------------------------------------------------------------
 
 fn identifiability(mode: AssessmentMode) -> IdentifiabilityRequest {
@@ -713,6 +887,25 @@ struct PolicyOutcome {
     #[serde(skip_serializing_if = "Option::is_none")]
     selected_complexity: Option<f64>,
     three_compartment_preferred: bool,
+    /// Per axis of the scenario's space, for a preferred decision: whether some preferred tuple
+    /// carries the truth's proposal (`tp`), the truth's proposal missed (`fn`, `1 - tp`) and the
+    /// distinct proposals other than the truth's the preferred tuples carry (`fp`); zeros where
+    /// nothing is preferred.
+    proposal_confusion: BTreeMap<String, Confusion>,
+    /// Some preferred tuple carries a proposal the truth does not (any `fp`).
+    false_inclusion: bool,
+    /// A single preferred candidate that strictly nests the truth candidate (`overfit`) or is
+    /// strictly nested in it (`underfit`), by the frozen ledger's nesting.
+    overfit: bool,
+    underfit: bool,
+    /// For a preferred decision where some candidate has a summed held-out objective: whether the
+    /// candidate with the lowest one is among the preferred.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    preferred_equals_held_out_best: Option<bool>,
+    /// The intended-use summary over the retained set (the preferred unit, the leader and the
+    /// alternatives, or the indeterminate retained set), where every retained candidate has one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    retained_intended_use: Option<RetainedSpread>,
     /// The arms that moved this policy's decision from `preferred` to indeterminate (the
     /// `stability_transition` reason), counted by the arm's declared kind (`multistart`,
     /// `subject_fold`, `residual_stratum`, `leave_one_proposal_out`, `time_window_thinning`).
@@ -725,6 +918,37 @@ struct PolicyOutcome {
     /// reads did not converge; `leader_absent`: the leading unit is not in the arm) and the
     /// arm's declared kind. An arm with both reasons is under both.
     arms_not_counted: BTreeMap<String, BTreeMap<String, u64>>,
+}
+
+#[derive(Debug, Clone, Default, Serialize)]
+struct Confusion {
+    tp: u64,
+    fp: u64,
+    #[serde(rename = "fn")]
+    missed: u64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct RetainedSpread {
+    candidates: u64,
+    minimum: f64,
+    maximum: f64,
+    /// `maximum / minimum`, absent where the minimum is not positive.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    spread_ratio: Option<f64>,
+    /// The truth's own value lies within `[minimum / factor, maximum * factor]` for the
+    /// scenario's declared envelope factor.
+    truth_within_envelope: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct NpdeRow {
+    records: u64,
+    records_without_npde: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    mean: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    variance: Option<f64>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -753,10 +977,41 @@ struct ReplicateRow {
     truth_v: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     truth_v_sd: Option<f64>,
+    /// Every parameter of the truth candidate's fit as the comparison reads it (fixed, residual,
+    /// Omega cells), with the standard deviation its uncertainty report gives it.
+    truth_estimates: BTreeMap<String, Estimate>,
+    /// The parameters the truth fit's metric carries no information on, each the parameter of
+    /// the chart coordinate carrying most of a numerically-zero direction of its spectrum.
+    truth_uninformed_coordinates: Vec<String>,
+    /// The truth fit's boundary diagnostics report a collapsed variance or residual scale.
+    truth_collapsed: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    truth_npde: Option<NpdeRow>,
     #[serde(skip_serializing_if = "Option::is_none")]
     truth_held_out_objective: Option<f64>,
+    /// The main policy's leader (the first preferred candidate, or the leading unit's first
+    /// passing member), its held-out objective and its in-sample NPDE.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    leader_candidate: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     leader_held_out_objective: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    leader_npde: Option<NpdeRow>,
+    /// The fitted candidate with the lowest summed held-out objective (ties by id).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    held_out_best_candidate: Option<String>,
+    /// The leader's held-out objective is at most the truth candidate's; absent without both.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    leader_held_out_not_worse: Option<bool>,
+    /// Tuples the request enumerated, and the derivations beyond the first of every duplicate
+    /// class (tuples that materialized a package another tuple had).
+    tuples_planned: u64,
+    duplicate_derivations: u64,
+    /// The intended-use summary of every fitted candidate's fitted package, and of the truth
+    /// candidate's.
+    intended_use_by_candidate: BTreeMap<String, f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    truth_fit_intended_use: Option<f64>,
     stability_transitions: u64,
     stability_arms: u64,
     /// The subject-fold arms, and those among them in which some fitted candidate's training
@@ -799,6 +1054,8 @@ fn policy_outcome(
     transitions: &[String],
     scenario: &Scenario,
     truth_id: Option<&str>,
+    row: &ReplicateRow,
+    truth_value: Option<f64>,
 ) -> PolicyOutcome {
     let mut transitions_by_arm_kind: BTreeMap<String, u64> = BTreeMap::new();
     let mut arms_not_counted: BTreeMap<String, BTreeMap<String, u64>> = BTreeMap::new();
@@ -839,33 +1096,38 @@ fn policy_outcome(
             .map(|r| tuple_words(&r.axes))
             .unwrap_or_default()
     };
-    let (outcome, preferred, retained) = match &decision.outcome {
-        DecisionOutcome::Preferred { candidates, .. } => (
-            "preferred".to_string(),
-            candidates.iter().map(|c| tuple_of(c)).collect::<Vec<_>>(),
-            candidates.iter().map(|c| tuple_of(c)).collect::<Vec<_>>(),
-        ),
-        DecisionOutcome::PlausibleAlternatives {
-            leader,
-            alternatives,
-        } => {
-            let mut retained: Vec<BTreeMap<String, String>> = Vec::new();
-            if let Some(leader) = leader {
-                for unit in &decision.units {
-                    if unit.id == *leader {
-                        retained.extend(unit.passing.iter().map(|c| tuple_of(c)));
+    let (outcome, preferred_ids, retained_ids): (String, Vec<String>, Vec<String>) =
+        match &decision.outcome {
+            DecisionOutcome::Preferred { candidates, .. } => (
+                "preferred".to_string(),
+                candidates.clone(),
+                candidates.clone(),
+            ),
+            DecisionOutcome::PlausibleAlternatives {
+                leader,
+                alternatives,
+            } => {
+                let mut retained: Vec<String> = Vec::new();
+                if let Some(leader) = leader {
+                    for unit in &decision.units {
+                        if unit.id == *leader {
+                            retained.extend(unit.passing.iter().cloned());
+                        }
                     }
                 }
+                retained.extend(alternatives.iter().cloned());
+                ("plausible_alternatives".to_string(), Vec::new(), retained)
             }
-            retained.extend(alternatives.iter().map(|c| tuple_of(c)));
-            ("plausible_alternatives".to_string(), Vec::new(), retained)
-        }
-        DecisionOutcome::GeometricallyIndeterminate { retained } => (
-            "geometrically_indeterminate".to_string(),
-            Vec::new(),
-            retained.iter().map(|c| tuple_of(c)).collect(),
-        ),
-    };
+            DecisionOutcome::GeometricallyIndeterminate { retained } => (
+                "geometrically_indeterminate".to_string(),
+                Vec::new(),
+                retained.clone(),
+            ),
+        };
+    let preferred: Vec<BTreeMap<String, String>> =
+        preferred_ids.iter().map(|c| tuple_of(c)).collect();
+    let retained: Vec<BTreeMap<String, String>> =
+        retained_ids.iter().map(|c| tuple_of(c)).collect();
     let truth_tuple = &scenario.truth_tuple;
     let matches =
         |t: &BTreeMap<String, String>| truth_tuple.iter().all(|(a, id)| t.get(a) == Some(id));
@@ -925,11 +1187,71 @@ fn policy_outcome(
         }
         _ => None,
     };
-    let _ = truth_id;
+    // Proposal-level confusion per axis of the space, against the truth tuple.
+    let mut proposal_confusion = BTreeMap::new();
+    for axis_word in scenario.space.keys() {
+        let mut confusion = Confusion::default();
+        if outcome == "preferred" {
+            let truth_proposal = scenario.truth_tuple.get(axis_word);
+            let carried: std::collections::BTreeSet<&String> =
+                preferred.iter().filter_map(|t| t.get(axis_word)).collect();
+            let tp = truth_proposal.is_some_and(|p| carried.contains(p));
+            confusion.tp = u64::from(tp);
+            confusion.missed = u64::from(!tp);
+            confusion.fp = carried
+                .iter()
+                .filter(|p| Some(**p) != truth_proposal)
+                .count() as u64;
+        }
+        proposal_confusion.insert(axis_word.clone(), confusion);
+    }
+    let false_inclusion = proposal_confusion.values().any(|c| c.fp > 0);
+    let (overfit, underfit) = match (preferred_ids.as_slice(), truth_id) {
+        ([single], Some(truth)) if single != truth => (
+            report.decisions.ledger.nested(truth, single),
+            report.decisions.ledger.nested(single, truth),
+        ),
+        _ => (false, false),
+    };
+    let preferred_equals_held_out_best = match (&outcome[..], &row.held_out_best_candidate) {
+        ("preferred", Some(best)) => Some(preferred_ids.contains(best)),
+        _ => None,
+    };
+    let envelope_factor = scenario
+        .intended_use
+        .as_ref()
+        .map_or(1.1, |i| i.envelope_factor);
+    let retained_intended_use = {
+        let values: Vec<f64> = retained_ids
+            .iter()
+            .filter_map(|id| row.intended_use_by_candidate.get(id).copied())
+            .collect();
+        match truth_value {
+            Some(truth) if !values.is_empty() && values.len() == retained_ids.len() => {
+                let minimum = values.iter().cloned().fold(f64::INFINITY, f64::min);
+                let maximum = values.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
+                Some(RetainedSpread {
+                    candidates: values.len() as u64,
+                    minimum,
+                    maximum,
+                    spread_ratio: (minimum > 0.0).then(|| maximum / minimum),
+                    truth_within_envelope: minimum / envelope_factor <= truth
+                        && truth <= maximum * envelope_factor,
+                })
+            }
+            _ => None,
+        }
+    };
     PolicyOutcome {
         outcome,
         preferred,
         retained,
+        proposal_confusion,
+        false_inclusion,
+        overfit,
+        underfit,
+        preferred_equals_held_out_best,
+        retained_intended_use,
         reasons: decision.reasons.iter().map(|r| format!("{r:?}")).collect(),
         transitions_by_arm_kind,
         arms_not_counted,
@@ -966,8 +1288,20 @@ fn run_replicate(
         truth_cl_sd: None,
         truth_v: None,
         truth_v_sd: None,
+        truth_estimates: BTreeMap::new(),
+        truth_uninformed_coordinates: Vec::new(),
+        truth_collapsed: false,
+        truth_npde: None,
         truth_held_out_objective: None,
+        leader_candidate: None,
         leader_held_out_objective: None,
+        leader_npde: None,
+        held_out_best_candidate: None,
+        leader_held_out_not_worse: None,
+        tuples_planned: 0,
+        duplicate_derivations: 0,
+        intended_use_by_candidate: BTreeMap::new(),
+        truth_fit_intended_use: None,
         stability_transitions: 0,
         stability_arms: 0,
         fold_arms: 0,
@@ -1013,6 +1347,7 @@ fn run_replicate(
             return row;
         }
     };
+    let artifacts = screened.artifacts;
     let report = screened.report;
     // `MANTRA_SCREENING_STUDY_DUMP=DIR` writes every replicate's full screening report there,
     // with its generated events and the bundle artifacts (every candidate's package, fit and
@@ -1035,7 +1370,7 @@ fn run_replicate(
             serde_json::to_vec_pretty(&events).unwrap(),
         )
         .unwrap();
-        for (path, bytes) in &screened.artifacts {
+        for (path, bytes) in &artifacts {
             let target = dir.join(&stem).join(path);
             std::fs::create_dir_all(target.parent().unwrap()).unwrap();
             std::fs::write(target, bytes).unwrap();
@@ -1106,7 +1441,55 @@ fn run_replicate(
                         row.truth_v = Some(p.estimate);
                         row.truth_v_sd = p.standard_deviation;
                     }
+                    row.truth_estimates.insert(
+                        p.id.clone(),
+                        Estimate {
+                            kind: p.kind.clone(),
+                            estimate: p.estimate,
+                            sd: p.standard_deviation,
+                        },
+                    );
                 }
+                let eta_order: Vec<String> = output
+                    .comparison_result
+                    .parameters
+                    .iter()
+                    .filter_map(|p| {
+                        p.id.strip_prefix("omega_variance[")
+                            .and_then(|r| r.strip_suffix(']'))
+                            .map(str::to_string)
+                    })
+                    .collect();
+                if let Some(uncertainty) = &output.uncertainty.output {
+                    let spectrum = &uncertainty.metric_spectrum;
+                    for direction in &spectrum.directions {
+                        if direction.sign != EigenvalueSign::NumericallyZero {
+                            continue;
+                        }
+                        let Some(index) = (0..direction.vector.len()).max_by(|a, b| {
+                            direction.vector[*a]
+                                .abs()
+                                .total_cmp(&direction.vector[*b].abs())
+                        }) else {
+                            continue;
+                        };
+                        row.truth_uninformed_coordinates.push(coordinate_parameter(
+                            &spectrum.parameters[index],
+                            &eta_order,
+                        ));
+                    }
+                }
+                row.truth_collapsed = output
+                    .fit
+                    .boundary_diagnostics
+                    .iter()
+                    .any(|d| d.contains("collapsed") || d.contains("negligible information"));
+                row.truth_npde = output
+                    .predictive
+                    .in_sample_npde
+                    .output
+                    .as_ref()
+                    .map(npde_row);
                 row.truth_held_out_objective = output
                     .predictive
                     .held_out_leave_subjects_out
@@ -1116,6 +1499,43 @@ fn run_replicate(
             }
         }
     }
+    row.tuples_planned = report.denominators.planned;
+    row.duplicate_derivations = report
+        .universe
+        .duplicate_classes
+        .iter()
+        .map(|c| c.derivations.len().saturating_sub(1) as u64)
+        .sum();
+    if let Some(intended) = &scenario.intended_use {
+        for record in report.ledger.iter().filter(|r| r.fitted()) {
+            let path = format!("candidates/{}.fitted.model.json", record.candidate_id);
+            if let Some(value) = artifacts
+                .get(&path)
+                .and_then(|bytes| typical_prediction(bytes, intended))
+            {
+                row.intended_use_by_candidate
+                    .insert(record.candidate_id.clone(), value);
+            }
+        }
+        row.truth_fit_intended_use = row
+            .truth_candidate
+            .as_ref()
+            .and_then(|id| row.intended_use_by_candidate.get(id).copied());
+    }
+    let held_out_of = |id: &str| -> Option<f64> {
+        report
+            .candidate(id)
+            .and_then(|r| r.stages.objective.output.as_ref())
+            .and_then(|o| o.predictive.held_out_leave_subjects_out.output.as_ref())
+            .and_then(|h| h.summed_held_out_objective)
+    };
+    row.held_out_best_candidate = report
+        .ledger
+        .iter()
+        .filter(|r| r.fitted())
+        .filter_map(|r| held_out_of(&r.candidate_id).map(|v| (v, r.candidate_id.clone())))
+        .min_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.cmp(&b.1)))
+        .map(|(_, id)| id);
     let leader_id = match &report.decisions.main.outcome {
         DecisionOutcome::Preferred { candidates, .. } => candidates.first().cloned(),
         DecisionOutcome::PlausibleAlternatives { leader, .. } => leader.as_ref().and_then(|l| {
@@ -1130,13 +1550,24 @@ fn run_replicate(
         DecisionOutcome::GeometricallyIndeterminate { .. } => None,
     };
     if let Some(leader) = leader_id {
-        row.leader_held_out_objective = report
+        row.leader_held_out_objective = held_out_of(&leader);
+        row.leader_npde = report
             .candidate(&leader)
             .and_then(|r| r.stages.objective.output.as_ref())
-            .and_then(|o| o.predictive.held_out_leave_subjects_out.output.as_ref())
-            .and_then(|h| h.summed_held_out_objective);
+            .and_then(|o| o.predictive.in_sample_npde.output.as_ref())
+            .map(npde_row);
+        row.leader_candidate = Some(leader);
     }
+    row.leader_held_out_not_worse =
+        match (row.leader_held_out_objective, row.truth_held_out_objective) {
+            (Some(leader), Some(truth)) => Some(leader <= truth),
+            _ => None,
+        };
     let truth_id = row.truth_candidate.clone();
+    let truth_value = scenario
+        .intended_use
+        .as_ref()
+        .and_then(|intended| typical_prediction(&built.truth, intended));
     // Every listed policy by name: the request's main version from the report, every other
     // listed version re-decided with its own stability arms on the same report (a pure
     // function of it), the baselines from the report's.
@@ -1168,19 +1599,28 @@ fn run_replicate(
                     .clone();
                 (decision, Vec::new(), Vec::new())
             };
-        row.policies.insert(
-            name.clone(),
-            policy_outcome(
-                &report,
-                &decision,
-                &arms,
-                &transitions,
-                scenario,
-                truth_id.as_deref(),
-            ),
+        let outcome = policy_outcome(
+            &report,
+            &decision,
+            &arms,
+            &transitions,
+            scenario,
+            truth_id.as_deref(),
+            &row,
+            truth_value,
         );
+        row.policies.insert(name.clone(), outcome);
     }
     row
+}
+
+fn npde_row(summary: &mantra_screening::stages::objective::NpdeSummary) -> NpdeRow {
+    NpdeRow {
+        records: summary.records,
+        records_without_npde: summary.records_without_npde,
+        mean: summary.mean,
+        variance: summary.variance,
+    }
 }
 
 // ---- aggregation ---------------------------------------------------------------------------
@@ -1240,11 +1680,38 @@ struct PolicySummary {
     mean_leader_separation: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     mean_selected_complexity: Option<f64>,
+    /// The Monte Carlo standard errors of the three means above (fourth amendment).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    mean_leader_margin_se: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    mean_leader_separation_se: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    mean_selected_complexity_se: Option<f64>,
+    /// Over planned replicates: the proposal-level confusion summed per axis, and the rates of
+    /// false inclusion, overfit, underfit and agreement of the preference with the held-out
+    /// best candidate.
+    proposal_confusion: BTreeMap<String, Confusion>,
+    false_inclusion: Rate,
+    overfit: Rate,
+    underfit: Rate,
+    preferred_equals_held_out_best: Rate,
+    retained_intended_use: RetainedSummary,
     reasons: BTreeMap<String, u64>,
     /// Over evaluable replicates: the arms that moved the decision, by declared kind, and the
     /// arms reported and not counted, by reason and kind.
     transitions_by_arm_kind: BTreeMap<String, u64>,
     arms_not_counted: BTreeMap<String, BTreeMap<String, u64>>,
+}
+
+/// The intended-use spread over the retained set, over the replicates that have one.
+#[derive(Debug, Clone, Serialize)]
+struct RetainedSummary {
+    replicates_with_a_set: u64,
+    spread_ratio: MeanSe,
+    /// Over planned replicates: the truth's value within the retained set's envelope.
+    truth_within_envelope: Rate,
+    /// Over planned replicates: a retained set of one candidate (a point, no spread).
+    single_candidate: Rate,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -1260,6 +1727,17 @@ struct ParameterRecovery {
     mean_reported_sd: Option<f64>,
     coverage_95: Rate,
     estimates: u64,
+    /// The Monte Carlo standard error of the bias, and the mean width of the nominal 95%
+    /// interval (`2 x 1.96 x reported SD`) over the estimates that have one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    bias_se: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    mean_interval_width: Option<f64>,
+    /// For a variance, covariance or residual parameter: the replicates in which the truth fit's
+    /// metric carries no information on it, or its boundary diagnostics report it collapsed;
+    /// absent for a fixed effect.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    collapsed: Option<Rate>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -1287,6 +1765,34 @@ struct Cell {
     truth_metric_outcomes: BTreeMap<String, u64>,
     cl: ParameterRecovery,
     v: ParameterRecovery,
+    /// Every parameter of the truth (fixed, residual, Omega cells) from the truth candidate's own
+    /// fit: unconditional over planned replicates, and conditional on a qualified uncertainty
+    /// report (the coverage denominator is then the qualified count).
+    parameters: BTreeMap<String, ParameterRecovery>,
+    parameters_conditional: BTreeMap<String, ParameterRecovery>,
+    /// The truth fit's boundary diagnostics report a collapse, over planned replicates.
+    truth_collapsed: Rate,
+    /// The in-sample NPDE of the truth candidate and of the leader: the mean of the per-replicate
+    /// means and of the per-replicate variances, each with its standard error.
+    npde: NpdeCell,
+    /// Over planned replicates: the leader's held-out objective at most the truth's, and the
+    /// held-out best candidate the truth.
+    held_out_leader_not_worse: Rate,
+    held_out_best_is_truth: Rate,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    mean_held_out_truth_se: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    mean_held_out_leader_se: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    mean_stability_transitions_se: Option<f64>,
+    /// Derivations beyond the first of every duplicate class over the tuples enumerated, summed
+    /// over evaluable replicates.
+    tuples_planned: u64,
+    duplicate_derivations: u64,
+    duplicate_rate: f64,
+    /// The truth candidate's fitted intended-use summary against the truth's own.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    intended_use_truth_fit: Option<IntendedUseRecovery>,
     #[serde(skip_serializing_if = "Option::is_none")]
     mean_held_out_truth: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1299,6 +1805,26 @@ struct Cell {
     failures_by_class: BTreeMap<String, u64>,
     policies: BTreeMap<String, PolicySummary>,
     replicates: Vec<ReplicateRow>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct NpdeCell {
+    truth_mean: MeanSe,
+    truth_variance: MeanSe,
+    leader_mean: MeanSe,
+    leader_variance: MeanSe,
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct IntendedUseRecovery {
+    truth: f64,
+    estimates: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    bias: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    bias_se: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    rmse: Option<f64>,
 }
 
 fn mean(values: &[f64]) -> Option<f64> {
@@ -1333,6 +1859,14 @@ fn recovery(truth: f64, estimates: &[(f64, Option<f64>)], planned: u64) -> Param
         mean_reported_sd: mean(&reported),
         coverage_95: rate(covered, planned),
         estimates: values.len() as u64,
+        bias_se: mean_se(&values).se,
+        mean_interval_width: mean(
+            &reported
+                .iter()
+                .map(|sd| 2.0 * 1.96 * sd)
+                .collect::<Vec<_>>(),
+        ),
+        collapsed: None,
     }
 }
 
@@ -1396,6 +1930,28 @@ fn summarize(
             }
         }
         let ambiguous = scenario.equivalence_class.is_some();
+        let mut proposal_confusion: BTreeMap<String, Confusion> = BTreeMap::new();
+        for r in &rows {
+            if let Some(p) = r.policies.get(policy) {
+                for (axis_word, c) in &p.proposal_confusion {
+                    let total = proposal_confusion.entry(axis_word.clone()).or_default();
+                    total.tp += c.tp;
+                    total.fp += c.fp;
+                    total.missed += c.missed;
+                }
+            }
+        }
+        let spread_ratios: Vec<f64> = rows
+            .iter()
+            .filter_map(|r| r.policies.get(policy))
+            .filter_map(|p| p.retained_intended_use.as_ref())
+            .filter_map(|s| s.spread_ratio)
+            .collect();
+        let with_a_set = rows
+            .iter()
+            .filter_map(|r| r.policies.get(policy))
+            .filter(|p| p.retained_intended_use.is_some())
+            .count() as u64;
         summaries.insert(
             policy.clone(),
             PolicySummary {
@@ -1438,6 +1994,41 @@ fn summarize(
                 mean_leader_margin: mean(&margins),
                 mean_leader_separation: mean(&separations),
                 mean_selected_complexity: mean(&complexity),
+                mean_leader_margin_se: mean_se(&margins).se,
+                mean_leader_separation_se: mean_se(&separations).se,
+                mean_selected_complexity_se: mean_se(&complexity).se,
+                proposal_confusion,
+                false_inclusion: rate(count(&|r| flag(r, &|p| p.false_inclusion)), planned),
+                overfit: rate(count(&|r| flag(r, &|p| p.overfit)), planned),
+                underfit: rate(count(&|r| flag(r, &|p| p.underfit)), planned),
+                preferred_equals_held_out_best: rate(
+                    count(&|r| flag(r, &|p| p.preferred_equals_held_out_best == Some(true))),
+                    planned,
+                ),
+                retained_intended_use: RetainedSummary {
+                    replicates_with_a_set: with_a_set,
+                    spread_ratio: mean_se(&spread_ratios),
+                    truth_within_envelope: rate(
+                        count(&|r| {
+                            flag(r, &|p| {
+                                p.retained_intended_use
+                                    .as_ref()
+                                    .is_some_and(|s| s.truth_within_envelope)
+                            })
+                        }),
+                        planned,
+                    ),
+                    single_candidate: rate(
+                        count(&|r| {
+                            flag(r, &|p| {
+                                p.retained_intended_use
+                                    .as_ref()
+                                    .is_some_and(|s| s.candidates == 1)
+                            })
+                        }),
+                        planned,
+                    ),
+                },
                 reasons,
                 transitions_by_arm_kind,
                 arms_not_counted,
@@ -1465,6 +2056,83 @@ fn summarize(
         .filter(|r| r.evaluable)
         .map(|r| r.stability_transitions as f64)
         .collect();
+    // Every parameter of the truth, from the truth candidate's own fit.
+    let truths = truth_values(&load_model_package(&built.truth).unwrap().package);
+    let mut parameters = BTreeMap::new();
+    let mut parameters_conditional = BTreeMap::new();
+    let qualified = rows
+        .iter()
+        .filter(|r| r.truth_uncertainty_qualified)
+        .count() as u64;
+    for (id, truth) in &truths {
+        let estimates: Vec<(f64, Option<f64>)> = rows
+            .iter()
+            .filter_map(|r| r.truth_estimates.get(id).map(|e| (e.estimate, e.sd)))
+            .collect();
+        if estimates.is_empty() {
+            continue;
+        }
+        let conditional: Vec<(f64, Option<f64>)> = rows
+            .iter()
+            .filter(|r| r.truth_uncertainty_qualified)
+            .filter_map(|r| r.truth_estimates.get(id).map(|e| (e.estimate, e.sd)))
+            .collect();
+        let collapsed = (truth.kind != "fixed").then(|| {
+            rate(
+                count(&|r| {
+                    r.truth_uninformed_coordinates.iter().any(|c| c == id)
+                        || (r.truth_collapsed
+                            && r.truth_estimates.get(id).is_some_and(|e| {
+                                e.kind != "fixed"
+                                    && e.estimate.abs() < 1e-6 * truth.estimate.abs().max(1e-300)
+                            }))
+                }),
+                planned,
+            )
+        });
+        let mut unconditional = recovery(truth.estimate, &estimates, planned);
+        unconditional.collapsed = collapsed.clone();
+        parameters.insert(id.clone(), unconditional);
+        let mut conditional = recovery(truth.estimate, &conditional, qualified);
+        conditional.collapsed = None;
+        parameters_conditional.insert(id.clone(), conditional);
+    }
+    let npde_of = |select: &dyn Fn(&ReplicateRow) -> Option<&NpdeRow>, mean_or_variance: bool| {
+        mean_se(
+            &rows
+                .iter()
+                .filter_map(select)
+                .filter_map(|n| if mean_or_variance { n.mean } else { n.variance })
+                .collect::<Vec<_>>(),
+        )
+    };
+    let intended_use_truth_fit = {
+        let truth_value = scenario
+            .intended_use
+            .as_ref()
+            .and_then(|intended| typical_prediction(&built.truth, intended));
+        truth_value.map(|truth| {
+            let values: Vec<f64> = rows
+                .iter()
+                .filter_map(|r| r.truth_fit_intended_use)
+                .collect();
+            IntendedUseRecovery {
+                truth,
+                estimates: values.len() as u64,
+                bias: mean(&values).map(|m| m - truth),
+                bias_se: mean_se(&values).se,
+                rmse: mean(
+                    &values
+                        .iter()
+                        .map(|v| (v - truth).powi(2))
+                        .collect::<Vec<_>>(),
+                )
+                .map(f64::sqrt),
+            }
+        })
+    };
+    let tuples_planned: u64 = rows.iter().map(|r| r.tuples_planned).sum();
+    let duplicate_derivations: u64 = rows.iter().map(|r| r.duplicate_derivations).sum();
     Cell {
         information,
         counts: Counts {
@@ -1507,6 +2175,37 @@ fn summarize(
         },
         cl: recovery(built.truth_cl, &cl, planned),
         v: recovery(built.truth_v, &v, planned),
+        parameters,
+        parameters_conditional,
+        truth_collapsed: rate(count(&|r| r.truth_collapsed), planned),
+        npde: NpdeCell {
+            truth_mean: npde_of(&|r| r.truth_npde.as_ref(), true),
+            truth_variance: npde_of(&|r| r.truth_npde.as_ref(), false),
+            leader_mean: npde_of(&|r| r.leader_npde.as_ref(), true),
+            leader_variance: npde_of(&|r| r.leader_npde.as_ref(), false),
+        },
+        held_out_leader_not_worse: rate(
+            count(&|r| r.leader_held_out_not_worse == Some(true)),
+            planned,
+        ),
+        held_out_best_is_truth: rate(
+            count(&|r| {
+                r.held_out_best_candidate.is_some()
+                    && r.held_out_best_candidate == r.truth_candidate
+            }),
+            planned,
+        ),
+        mean_held_out_truth_se: mean_se(&held_truth).se,
+        mean_held_out_leader_se: mean_se(&held_leader).se,
+        mean_stability_transitions_se: mean_se(&transitions).se,
+        tuples_planned,
+        duplicate_derivations,
+        duplicate_rate: if tuples_planned > 0 {
+            duplicate_derivations as f64 / tuples_planned as f64
+        } else {
+            0.0
+        },
+        intended_use_truth_fit,
         mean_held_out_truth: mean(&held_truth),
         mean_held_out_leader: mean(&held_leader),
         mean_stability_transitions: mean(&transitions).unwrap_or(0.0),
@@ -1637,6 +2336,7 @@ fn main() {
             "schedule": "`samples` observation times spread evenly over 0.5 to 24 h (0.25 to 24 h oral)",
             "random_effects": "the truth's Omega through its Cholesky factor, keyed per scenario, replicate and subject",
             "residual": "the truth's own error model at the engine's deterministic prediction; no censoring",
+            "intended_use": "the scenario's declared summary (`typical_concentration`: the typical subject's prediction at the declared time after the declared dose, eta zero) simulated from the truth package and from every fitted candidate's fitted package; `monte_carlo`: every mean carries `sd / sqrt(n)` over the independent replicates it is taken over",
             "seeds": serde_json::to_value(&protocol.seeds).unwrap(),
         },
         "scenarios": [],
@@ -1697,6 +2397,11 @@ fn main() {
             "space": scenario.space,
             "truth_tuple": scenario.truth_tuple,
             "equivalence_class": scenario.equivalence_class,
+            "intended_use": scenario.intended_use.as_ref().map(|intended| json!({
+                "summary": intended.summary, "time_h": intended.time_h, "dose_mg": intended.dose_mg,
+                "route": intended.route, "envelope_factor": intended.envelope_factor,
+                "truth_value": typical_prediction(&built.truth, intended),
+            })),
             "limits_declared": scenario.limits,
             "cells": cells,
             "limits": outcomes,
