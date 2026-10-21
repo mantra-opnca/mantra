@@ -213,7 +213,11 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   smallest magnitude is Vieta's product with the determinant formed from the parameters
   (`mammillary::polish_smallest_root_by_vieta`; found under #50, where a two-compartment fit on
   one-compartment data walked `Q` to `1e13` and the closed form's elimination eigenvalue had no
-  digits left). `validation/mammillary/README.md` is the evidence. A `generic_ode` compilation proves affine in its state (`y' = A y + b`, `A` and
+  digits left), and since the same issue's external comparison the whole decomposition comes from the
+  arrowhead structure (`mammillary::arrowhead_decomposition`: a cancellation-free characteristic
+  polynomial, roots bracketed by the peripheral rates, closed-form eigenvector projectors), where the
+  cubic closed form gave a three-compartment fit at `Q2 = 1.8e8` an objective 1.29 nats too low.
+  `validation/mammillary/README.md` is the evidence. A `generic_ode` compilation proves affine in its state (`y' = A y + b`, `A` and
   `b` constant between events; a structural rewrite, never a sample —
   `crates/mantra-model/src/affine_state.rs`, #139) executes on the same matrix-exponential loop
   (`matrix_exponential::simulate_linear_system`, `generic_ode_exponential.rs`), notice

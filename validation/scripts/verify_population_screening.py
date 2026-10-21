@@ -511,6 +511,8 @@ def main():
         claim("every FeRx candidate is evaluated, unsupported by name or an error",
               f["candidates"] == len(candidates) and f["unsupported"] + f["errors"] + len(evaluated) == f["candidates"])
         claim("the FeRx within-tolerance count is its own", f["within_tolerance"] == sum(1 for c in evaluated if c["ferx"]["within_tolerance"]))
+        claim("every FeRx candidate outside the tolerance carries a diagnosis",
+              all("diagnosis" in c["ferx"] for c in evaluated if not c["ferx"]["within_tolerance"]))
         claim("the transit scenario is excluded by name", "absorption_truth_transit" in ext["selection"]["excluded"]
               and all(r["scenario"] != "absorption_truth_transit" for r in ext["records"]))
         claim("every record is at the full tier's highest information level",

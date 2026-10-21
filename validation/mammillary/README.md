@@ -249,6 +249,22 @@ the reports above:
   campaign), where the closed form's elimination eigenvalue had no digits, every conditional-mode
   search failed, and the objective was noise the fit descended; with Vieta's product the
   objective is constant from `Q = 1e6` to `1e16` with every subject converged.
+- `a_three_compartment_disposition_with_a_huge_exchange_rate_keeps_its_digits`: the spectral
+  decomposition is formed from the arrowhead structure (`arrowhead_decomposition`): the
+  characteristic polynomial `(l + k10) prod_i (l + ki1) + sum_i k1i l prod_(j!=i) (l + kj1)`,
+  whose coefficients are sums of positive products, its roots bracketed by the peripheral rates
+  (the secular equation is strictly monotone between consecutive ones) and found by a bracketed
+  Newton iteration, and each projector `x y^T / (y^T x)` from the closed-form eigenvectors `x =
+  (1, k1i / (l + ki1))`, `y = (1, ki1 / (l + ki1))`. Found by issue #50's external comparison: a
+  three-compartment fit on one-compartment data walked its second exchange clearance to
+  `Q2 = 1.8e8 L/h`, where the cubic closed form (`m cos(theta / 3) - b / 3` near `|arg| = 1`) gave
+  both small eigenvalues to `1e-3` relative, the typical concentration was off by `1.4e-2`, and
+  the fit's objective sat 1.29 nats below its true value; the test holds the eigenvalues to a
+  60-digit `mpmath` solution at `1e-13` and the central amount to the 60-digit matrix exponential
+  at `1e-10`, and asserts that the closed form misses there. With the structural decomposition
+  that fit's objective is the exact infinite-`Q2` limit (the two-compartment model with central
+  volume `V + VP2`) to `1e-8` from `Q2 = 1e7` to `1e16`. Coincident peripheral rates (within
+  `1e-8`), whose root sits on the shared pole, keep the closed forms.
 - `propagate` (homogeneous decay + infusion + depot bolus/zero-order forcing) at each degree,
   against concrete `scipy.linalg.expm`-derived golden values (bolus/infusion/peripheral cases) and
   independently hand-derived closed forms (the depot cases — bolus-into-depot reproduces the

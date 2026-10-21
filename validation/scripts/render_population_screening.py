@@ -232,8 +232,21 @@ def external_block(layer, study):
     ]
     n = s.get("nlmixr2")
     if n:
-        lines.append(f"- **nlmixr2 FOCEI, a different estimator:** the likelihood-only rule agrees with `objective_only/1` in {n['agreements']} of "
-                     f"{n['replicates']} replicates; {n['fits_converged']} refits converged, {n['fits_failed']} failed.")
+        lines.append(f"- **nlmixr2 FOCEI, a different estimator:** the likelihood-only rule on the campaign's units agrees with `objective_only/1` "
+                     f"in {n['agreements']} of {n['replicates']} replicates and names the same leading unit in {n.get('same_leader', '—')}; "
+                     f"{n['fits_converged']} refits converged, {n['fits_failed']} failed.")
+    diagnosed = []
+    for r in ext["records"]:
+        for c in r["candidates"]:
+            diag = (c.get("ferx") or {}).get("diagnosis")
+            if diag:
+                differing = diag["differing_at_the_same_point"]
+                diagnosed.append([
+                    r["scenario"], str(r["replicate"]), ", ".join(f"{k} {v}" for k, v in c["tuple"].items()) or "base",
+                    number(c["ferx"]["difference"], 3), f"{c['ferx']['modes_converged']}/{c['ferx']['subjects']}",
+                    f"{len(differing)}/{diag['subjects']}", str(diag["below_ferx_variance_floor"]),
+                    number(diag.get("largest_exchange_rate_per_h"), 3),
+                ])
     rows = []
     for r in ext["records"]:
         for c in r["candidates"]:
@@ -253,6 +266,11 @@ def external_block(layer, study):
         ["Scenario", "Replicate", "Candidate", "MANTRA `LaplaceContinuous`", "FeRx `laplace_exact_hessian_n1` + normalization",
          "Difference", "Within tolerance"],
         ["---", "---:", "---", "---:", "---:", "---:", "---"], rows)
+    if diagnosed:
+        out += "\n\nFeRx outside the tolerance, diagnosed:\n\n" + table(
+            ["Scenario", "Replicate", "Candidate", "Difference", "FeRx modes converged", "Subjects scored differently at MANTRA's modes",
+             "Of those, smallest residual variance below FeRx's floor", "Largest Q/V (1/h)"],
+            ["---", "---:", "---", "---:", "---:", "---:", "---:", "---:"], diagnosed)
     if differences:
         out += "\n\nnlmixr2 differences:\n\n" + table(["Scenario", "Replicate", "Campaign objective-only", "nlmixr2 likelihood-only"],
                                                          ["---", "---:", "---", "---"], differences)

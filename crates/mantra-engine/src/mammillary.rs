@@ -1633,9 +1633,199 @@ pub(crate) fn mammillary_spectral_decomposition<T: DualNumber>(
     if a.len() % 2 == 1 {
         determinant = determinant.scale_owned(-1.0);
     }
+    if let Some(decomposition) =
+        arrowhead_decomposition(central_clearance, central_volume, peripherals)
+    {
+        return Ok(decomposition);
+    }
     let e = eigenvalues(&a, Some(&determinant))?;
     let p = projectors(&a, &e);
     Ok((e, p))
+}
+
+/// The coefficients, by ascending power, of the product of two polynomials.
+fn polynomial_product<T: DualNumber>(a: &[T], b: &[T]) -> Vec<T> {
+    let dimension = a[0].dimension();
+    let mut out = vec![T::constant(0.0, dimension); a.len() + b.len() - 1];
+    for (i, x) in a.iter().enumerate() {
+        for (j, y) in b.iter().enumerate() {
+            out[i + j] = out[i + j].clone().add_owned(&x.multiply(y));
+        }
+    }
+    out
+}
+
+/// The value and the first derivative of a polynomial (ascending powers) at `x`, by Horner.
+fn polynomial_and_derivative<T: DualNumber>(coefficients: &[T], x: &T) -> (T, T) {
+    let dimension = x.dimension();
+    let mut value = T::constant(0.0, dimension);
+    let mut derivative = T::constant(0.0, dimension);
+    for c in coefficients.iter().rev() {
+        derivative = derivative.multiply(x).add_owned(&value);
+        value = value.multiply(x).add_owned(c);
+    }
+    (value, derivative)
+}
+
+/// The spectral decomposition of a mammillary rate matrix from its structure, with no
+/// cancellation that grows with the rates (issue #50).
+///
+/// The matrix is an arrowhead: central `-(k10 + sum_i k1i)`, peripheral `-ki1`, couplings `ki1`
+/// into central and `k1i` out of it, with `k10 = CL/V`, `k1i = Q_i/V`, `ki1 = Q_i/VP_i`. Its
+/// characteristic polynomial is `(l + k10) prod_i (l + ki1) + sum_i k1i l prod_(j!=i) (l + kj1)`,
+/// whose coefficients are sums of positive products, where the trace-and-minor coefficients
+/// (Faddeev-LeVerrier) cancel the `k1i ki1` products of a fast peripheral against each other. Its
+/// roots `-mu` satisfy the secular equation `k10 + sum_i k1i - mu = sum_i k1i ki1 / (ki1 - mu)`,
+/// strictly decreasing in `mu` between consecutive peripheral rates, so exactly one root lies in
+/// `(0, d_1)`, one in each `(d_i, d_(i+1))` and one above `d_n` (the rates `d` sorted): each is
+/// found by a bracketed Newton iteration on the polynomial, and the brackets keep them distinct,
+/// where the closed forms (the cubic's `m cos(theta / 3) - b / 3` near `|arg| = 1`) lost both
+/// small eigenvalues of a three-compartment disposition whose second peripheral exchanged at
+/// `Q2 = 1.8e8 L/h` to `1e-3` relative and a fit on one-compartment data descended that error.
+/// The projector of an eigenvalue `l` is `x y^T / (y^T x)` with the right eigenvector `x = (1,
+/// k1i / (l + ki1))` and the left `y = (1, ki1 / (l + ki1))`, whose normalizer `1 + sum_i k1i ki1
+/// / (l + ki1)^2` is a sum of positive terms, where the Sylvester product of `A - l_j I` cancels
+/// in proportion to the fast rate. The derivatives are carried by three Newton steps from the
+/// converged value in the derivative arithmetic (each doubles the order it carries exactly).
+/// `None` where the structure gives no bracket (no peripheral, a nonpositive or non-finite rate,
+/// two peripheral rates within `1e-8` of each other, whose root sits on the shared pole), and the
+/// caller keeps the closed forms.
+fn arrowhead_decomposition<T: DualNumber>(
+    central_clearance: &T,
+    central_volume: &T,
+    peripherals: &[(T, T)],
+) -> Option<(Vec<T>, Vec<Matrix<T>>)> {
+    if peripherals.is_empty() {
+        return None;
+    }
+    let dimension = central_clearance.dimension();
+    let k10 = central_clearance.divide(central_volume);
+    let outflows: Vec<T> = peripherals
+        .iter()
+        .map(|(q, _)| q.divide(central_volume))
+        .collect();
+    let inflows: Vec<T> = peripherals.iter().map(|(q, v)| q.divide(v)).collect();
+    let positive = |x: &T| x.value().is_finite() && x.value() > 0.0;
+    if !positive(&k10) || !outflows.iter().all(positive) || !inflows.iter().all(positive) {
+        return None;
+    }
+    let mut rates: Vec<f64> = inflows.iter().map(DualNumber::value).collect();
+    rates.sort_by(f64::total_cmp);
+    if rates.windows(2).any(|w| w[1] - w[0] <= 1e-8 * w[1]) {
+        return None;
+    }
+    // The characteristic polynomial in `l`, ascending powers, from positive products.
+    let one = T::constant(1.0, dimension);
+    let linear = |c: &T| vec![c.clone(), one.clone()];
+    let mut polynomial = linear(&k10);
+    for inflow in &inflows {
+        polynomial = polynomial_product(&polynomial, &linear(inflow));
+    }
+    for (i, outflow) in outflows.iter().enumerate() {
+        let mut term = vec![T::constant(0.0, dimension), outflow.clone()];
+        for (j, inflow) in inflows.iter().enumerate() {
+            if j != i {
+                term = polynomial_product(&term, &linear(inflow));
+            }
+        }
+        for (k, c) in term.into_iter().enumerate() {
+            polynomial[k] = polynomial[k].clone().add_owned(&c);
+        }
+    }
+    let values: Vec<f64> = polynomial.iter().map(DualNumber::value).collect();
+    let at = |mu: f64| -> (f64, f64) {
+        let l = -mu;
+        let (mut p, mut dp) = (0.0, 0.0);
+        for c in values.iter().rev() {
+            dp = dp * l + p;
+            p = p * l + c;
+        }
+        (p, dp)
+    };
+    let bound = 2.0
+        * (k10.value()
+            + outflows.iter().map(DualNumber::value).sum::<f64>()
+            + inflows.iter().map(DualNumber::value).sum::<f64>());
+    let mut edges = vec![0.0];
+    edges.extend(rates.iter().copied());
+    edges.push(bound);
+    let mut roots = Vec::with_capacity(edges.len() - 1);
+    for bracket in edges.windows(2) {
+        let (mut lo, mut hi) = (bracket[0], bracket[1]);
+        let (p_lo, _) = at(lo);
+        let (p_hi, _) = at(hi);
+        if p_lo == 0.0 || p_hi == 0.0 || p_lo.signum() == p_hi.signum() {
+            return None;
+        }
+        let rising = p_hi > p_lo;
+        let mut mu = 0.5 * (lo + hi);
+        for _ in 0..400 {
+            let (p, dp) = at(mu);
+            if p == 0.0 {
+                break;
+            }
+            if (p > 0.0) == rising {
+                hi = mu;
+            } else {
+                lo = mu;
+            }
+            // `p` is in `l = -mu`, so `dp/dmu = -dp`.
+            let newton = mu + p / dp;
+            let next = if dp != 0.0 && newton > lo && newton < hi {
+                newton
+            } else {
+                0.5 * (lo + hi)
+            };
+            let converged = (next - mu).abs() <= 4.0 * f64::EPSILON * mu.abs();
+            mu = next;
+            if converged || hi - lo <= 4.0 * f64::EPSILON * hi {
+                break;
+            }
+        }
+        roots.push(-mu);
+    }
+    // The roots in the derivative arithmetic, by Newton steps from the converged values.
+    let mut eigenvalues = Vec::with_capacity(roots.len());
+    for root in roots {
+        let mut l = T::constant(root, dimension);
+        for _ in 0..3 {
+            let (p, dp) = polynomial_and_derivative(&polynomial, &l);
+            if dp.value() == 0.0 || !dp.value().is_finite() {
+                return None;
+            }
+            l = l.subtract(&p.divide(&dp));
+        }
+        if !l.value().is_finite() {
+            return None;
+        }
+        eigenvalues.push(l);
+    }
+    let n = peripherals.len() + 1;
+    let mut projectors = Vec::with_capacity(n);
+    for l in &eigenvalues {
+        let shifted: Vec<T> = inflows.iter().map(|k| l.add(k)).collect();
+        let mut right = vec![one.clone()];
+        let mut left = vec![one.clone()];
+        let mut normalizer = one.clone();
+        for ((outflow, inflow), s) in outflows.iter().zip(&inflows).zip(&shifted) {
+            if s.value() == 0.0 {
+                return None;
+            }
+            right.push(outflow.divide(s));
+            left.push(inflow.divide(s));
+            normalizer = normalizer.add_owned(&outflow.multiply(inflow).divide(&s.multiply(s)));
+        }
+        let projector: Matrix<T> = right
+            .iter()
+            .map(|r| {
+                left.iter()
+                    .map(|c| r.multiply(c).divide(&normalizer))
+                    .collect()
+            })
+            .collect();
+        projectors.push(projector);
+    }
+    Some((eigenvalues, projectors))
 }
 
 /// The disposition parameters of a mammillary kernel with their spectral decomposition.
@@ -3320,6 +3510,78 @@ mod tests {
         );
         // The product of the eigenvalues is the determinant, to rounding.
         assert!((got[0] * got[1] - c).abs() / c < 1e-13);
+    }
+
+    /// Issue #50: a three-compartment disposition whose second peripheral exchanges at
+    /// `Q2 = 1.8e8 L/h` (a fit of the screening campaign's negative challenge walked there).
+    /// The closed forms' small eigenvalues were off by `1e-3` relative and the typical
+    /// concentration by `1.4e-2`; the structural decomposition matches a 60-digit `mpmath`
+    /// eigen-solution and matrix exponential, computed independently for this test.
+    #[test]
+    fn a_three_compartment_disposition_with_a_huge_exchange_rate_keeps_its_digits() {
+        let (cl, v, q, vp, q2, vp2) = (
+            4.016413692533447_f64,
+            12.552839890008206_f64,
+            25.44694885639496_f64,
+            5.516096893301427_f64,
+            177162072.6967212_f64,
+            2.0774083833320582_f64,
+        );
+        let (e, p) = mammillary_spectral_decomposition(
+            &value(cl),
+            &value(v),
+            &[(value(q), value(vp)), (value(q2), value(vp2))],
+        )
+        .unwrap();
+        let mut got: Vec<f64> = e.iter().map(DualNumber::value).collect();
+        got.sort_by(|a, b| b.total_cmp(a));
+        // mpmath, 60 digits.
+        let expected = [-0.1969568568937345, -6.430125763683748, -99393636.61192945];
+        for (g, x) in got.iter().zip(expected) {
+            assert!((g - x).abs() / x.abs() < 1e-13, "{g} vs {x}");
+        }
+        // The plausible wrong implementation: the closed forms on the same matrix.
+        let a = mammillary_rate_matrix(
+            &value(cl),
+            &value(v),
+            &[(value(q), value(vp)), (value(q2), value(vp2))],
+        );
+        let mut closed: Vec<f64> = eigenvalues(&a, None)
+            .unwrap()
+            .iter()
+            .map(DualNumber::value)
+            .collect();
+        closed.sort_by(|a, b| b.total_cmp(a));
+        assert!(
+            (closed[1] - expected[1]).abs() / expected[1].abs() > 1e-6,
+            "the closed form must be the wrong implementation here: {}",
+            closed[1]
+        );
+        // The central amount after a 100 mg bolus, `sum_i exp(l_i t) P_i[0][0] 100`, against the
+        // 60-digit matrix exponential at 0.5, 5 and 24 h.
+        for (t, exact) in [
+            (0.5_f64, 56.093_536_222_030_56),
+            (5.0, 22.706_469_220_141_32),
+            (24.0, 0.538_197_110_555_048_6),
+        ] {
+            let amount: f64 = e
+                .iter()
+                .zip(&p)
+                .map(|(l, pr)| mantra_types::math::exp(l.value() * t) * pr[0][0].value() * 100.0)
+                .sum();
+            assert!(
+                (amount - exact).abs() / exact < 1e-10,
+                "t = {t}: {amount} vs {exact}"
+            );
+        }
+        // The projectors sum to the identity.
+        for r in 0..3 {
+            for c in 0..3 {
+                let sum: f64 = p.iter().map(|pr| pr[r][c].value()).sum();
+                let identity = if r == c { 1.0 } else { 0.0 };
+                assert!((sum - identity).abs() < 1e-12, "({r}, {c}): {sum}");
+            }
+        }
     }
 
     /// Each `propagate` case below was cross-checked against an independent

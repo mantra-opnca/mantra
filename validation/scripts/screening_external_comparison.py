@@ -246,26 +246,77 @@ def ferx_evaluate(root, ferx_bin, model_text, data_csv, point, scratch, tag, n_o
     }
 
 
-def likelihood_only(objectives, margin):
-    """The likelihood-only rule on a map of candidate -> objective in log-likelihood units: the
-    leader, the outcome and the retained set, as `objective_only/1` decides it."""
-    ranked = sorted(objectives.items(), key=lambda kv: (kv[1], kv[0]))
+def unit_of(report):
+    """Each candidate's decision unit as the policies form it: a declared equivalence class is one
+    unit (`class:<id>`), any other candidate its own."""
+    out = {}
+    for cid, evidence in report["decisions"]["ledger"]["candidates"].items():
+        cls = evidence.get("equivalence_class")
+        out[cid] = f"class:{cls}" if cls else cid
+    return out
+
+
+def likelihood_only(objectives, margin, units):
+    """The likelihood-only rule as `objective_only/1` decides it, on the campaign's units: a unit's
+    objective is its best converged member's, in log-likelihood units; the leading unit is
+    preferred where it is ahead of every other by the margin, else the units within the margin
+    are plausible alternatives."""
+    by_unit = {}
+    for cid, value in objectives.items():
+        u = units[cid]
+        by_unit[u] = min(value, by_unit.get(u, float("inf")))
+    ranked = sorted(by_unit.items(), key=lambda kv: (kv[1], kv[0]))
     leader, best = ranked[0]
-    within = [c for c, v in ranked[1:] if v - best < margin]
+    within = [u for u, v in ranked[1:] if v - best < margin]
     if within:
-        return {"outcome": "plausible_alternatives", "leader": leader, "retained": [leader] + within}
+        return {"outcome": "plausible_alternatives", "leader": leader, "retained": sorted([leader] + within)}
     return {"outcome": "preferred", "leader": leader, "retained": [leader]}
 
 
-def baseline_outcome(report):
+def baseline_outcome(report, units):
+    """`objective_only/1`'s outcome on the same report, in units."""
     baseline = next(b for b in report["decisions"]["baselines"] if b["policy"]["id"] == "objective_only")
     outcome = baseline["outcome"]
+    to_units = lambda ids: sorted({units[i] for i in ids})  # noqa: E731
     if outcome["outcome"] == "preferred":
-        return {"outcome": "preferred", "leader": outcome["candidates"][0], "retained": outcome["candidates"]}
+        return {"outcome": "preferred", "leader": units[outcome["candidates"][0]], "retained": to_units(outcome["candidates"])}
     if outcome["outcome"] == "plausible_alternatives":
         leader = outcome.get("leader")
-        return {"outcome": "plausible_alternatives", "leader": leader, "retained": ([leader] if leader else []) + outcome["alternatives"]}
-    return {"outcome": "geometrically_indeterminate", "leader": None, "retained": outcome.get("retained", [])}
+        members = ([leader] if leader else []) + outcome["alternatives"]
+        return {"outcome": "plausible_alternatives", "leader": units[leader] if leader else None, "retained": to_units(members)}
+    return {"outcome": "geometrically_indeterminate", "leader": None, "retained": to_units(outcome.get("retained", []))}
+
+
+def diagnose(root, ferx_bin, mantra_bin, model_text, point, fitted_path, events_path, data_csv, events, ported, scratch, tag):
+    """Why FeRx's objective differs at a candidate: its own mode search, and the subjects whose
+    conditional objective differs between the tools at the same point (MANTRA's modes), each
+    with its smallest observation and the proxy `(sigma_prop y_min)^2 + sigma_add^2` of its
+    smallest residual variance, beside FeRx's variance floor `1e-12`."""
+    mantra = run_json([mantra_bin, fitted_path, events_path, "mode"], root)
+    at = dict(point, eta={s["subject"]: s["mode"]["eta"] for s in mantra["subjects"]})
+    model_path = scratch / f"{tag}.diag.ferx"
+    model_path.write_bytes(model_text.encode())
+    point_path = scratch / f"{tag}.diag.point.json"
+    point_path.write_bytes(json.dumps(at).encode())
+    ferx = run_json([ferx_bin, model_path, data_csv, point_path], root)
+    by_id = {str(s["subject"]): s for s in ferx["subjects"]}
+    smallest = {}
+    for r in events["records"]:
+        if r["kind"] == "observation":
+            smallest[r["subject"]] = min(abs(r["value"]), smallest.get(r["subject"], float("inf")))
+    err = ported["error"]
+    differing = []
+    for s in mantra["subjects"]:
+        f = by_id[str(s["subject"])]
+        offset = 0.5 * (f["n_obs"] + len(s["mode"]["eta"])) * LOG2PI
+        difference = s["mode"]["q"] - (f["q"] + offset)
+        if abs(difference) > 1e-6 * (1.0 + abs(s["mode"]["q"])):
+            y = smallest.get(s["subject"])
+            proxy = ((err["prop"] or 0.0) * y) ** 2 + (err["add"] or 0.0) ** 2 if y is not None else None
+            differing.append({"subject": s["subject"], "q_difference": difference, "smallest_observation": y,
+                              "proxy_smallest_variance": proxy})
+    return {"subjects": len(mantra["subjects"]), "differing_at_the_same_point": differing,
+            "below_ferx_variance_floor": sum(1 for d in differing if d["proxy_smallest_variance"] is not None and d["proxy_smallest_variance"] < 1e-12)}
 
 
 def main():
@@ -276,7 +327,8 @@ def main():
     campaign = json.loads((layer / "reports" / "study.json").read_text())
     binary = root / "target" / "release" / "examples" / "population_screening_study"
     ferx_bin = root / "validation" / "ferx" / "harness" / "target" / "release" / "ferx-fixed-point"
-    for path in (binary, ferx_bin):
+    mantra_bin = root / "target" / "release" / "examples" / "ferx_fixed_point"
+    for path in (binary, ferx_bin, mantra_bin):
         if not path.exists():
             sys.exit(f"{path} is not built")
     tolerance = json.loads((root / "validation" / "ferx" / "tolerances.json").read_text())["tolerances"]["objective_total"]
@@ -325,6 +377,12 @@ def main():
                     difference = ferx["objective"] - entry["mantra_objective"]
                     ferx["difference"] = difference
                     ferx["within_tolerance"] = abs(difference) <= tolerance["atol"] + tolerance["rtol"] * abs(entry["mantra_objective"])
+                    if not ferx["within_tolerance"]:
+                        fitted_path = dump / stem / "candidates" / f"{cid}.fitted.model.json"
+                        ferx["diagnosis"] = diagnose(root, ferx_bin, mantra_bin, text, point, fitted_path, dump / f"{stem}.events.json",
+                                                     data_csv, events, ported, scratch, f"{stem}_{cid.replace(':', '_')}")
+                        rates = [ported["theta"][k] / ported["theta"]["V"] for k in ported["theta"] if k.startswith("Q")]
+                        ferx["diagnosis"]["largest_exchange_rate_per_h"] = max(rates) if rates else None
                     entry["ferx"] = ferx
                 except Unsupported as e:
                     entry["unsupported_by_name"] = str(e)
@@ -360,8 +418,9 @@ def main():
                         if refit.get(field):
                             tool_versions[key] = refit[field]
                 converged = {cid: r["objf"] / 2.0 for cid, r in refits.items() if r.get("converged") and r.get("objf") is not None}
-                campaign_outcome = baseline_outcome(report)
-                external = likelihood_only(converged, margin) if converged else None
+                units = unit_of(report)
+                campaign_outcome = baseline_outcome(report, units)
+                external = likelihood_only(converged, margin, units) if converged else None
                 record["nlmixr2"] = {
                     "refits": refits,
                     "fits_converged": len(converged), "fits_failed": len(refits) - len(converged),
@@ -369,6 +428,7 @@ def main():
                     "campaign_objective_only": campaign_outcome,
                     "agrees": external is not None and external["outcome"] == campaign_outcome["outcome"]
                     and external["leader"] == campaign_outcome["leader"] and sorted(external["retained"]) == sorted(campaign_outcome["retained"]),
+                    "same_leader": external is not None and external["leader"] == campaign_outcome["leader"],
                 }
             records.append(record)
     candidates = [c for r in records for c in r["candidates"]]
@@ -393,6 +453,7 @@ def main():
             "agreements": sum(1 for r in records if r["nlmixr2"] and r["nlmixr2"]["agrees"]),
             "differences": [{"scenario": r["scenario"], "replicate": r["replicate"], "campaign": r["nlmixr2"]["campaign_objective_only"],
                              "nlmixr2": r["nlmixr2"]["likelihood_only"]} for r in records if r["nlmixr2"] and not r["nlmixr2"]["agrees"]],
+            "same_leader": sum(1 for r in records if r["nlmixr2"] and r["nlmixr2"]["same_leader"]),
             "fits_converged": sum(r["nlmixr2"]["fits_converged"] for r in records if r["nlmixr2"]),
             "fits_failed": sum(r["nlmixr2"]["fits_failed"] for r in records if r["nlmixr2"]),
         },
@@ -408,7 +469,7 @@ def main():
         "tools": tool_versions,
         "arms": {
             "ferx": "laplace_exact_hessian_n1 at MANTRA's fitted point, normalized by 0.5 * n_obs * log(2 pi): the same objective at the same point",
-            "nlmixr2": "FOCEI refit from the candidate's starting values; the likelihood-only rule on objf / 2 against objective_only/1: a different estimator, labeled, never pooled",
+            "nlmixr2": "FOCEI refit from the candidate's starting values; the likelihood-only rule on objf / 2 over the campaign's units (a declared class is one unit, its best member's objective) against objective_only/1: a different estimator, labeled, never pooled",
         },
         "slice_seconds": slice_seconds,
         "summary": summary,
