@@ -1,5 +1,3 @@
-pub mod geometry_probes;
-
 pub use mantra_authoring as authoring;
 pub use mantra_data as data;
 pub use mantra_design as design;
@@ -9,6 +7,9 @@ pub use mantra_explore as explore;
 pub use mantra_fit as fit;
 pub use mantra_geometry as geometry;
 pub use mantra_identifiability as identifiability;
+/// The geometry report with profile probes (issue #47), kept at this path; it lives in
+/// `mantra-identifiability`, which sits above both `mantra-geometry` and `mantra-explore`.
+pub use mantra_identifiability::geometry_probes;
 pub use mantra_information as information;
 pub use mantra_interop as interop;
 pub use mantra_interop::bundle;

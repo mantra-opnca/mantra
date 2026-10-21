@@ -7,6 +7,7 @@
 
 mod assess;
 mod classify;
+pub mod geometry_probes;
 mod linalg;
 mod post_fit;
 mod probe;
