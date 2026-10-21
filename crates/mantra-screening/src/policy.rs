@@ -8,6 +8,13 @@
 //! quadratic separation of predicted laws, behind the mandatory gates. Its two baselines,
 //! `objective_only/1` (gates and margin) and `condition_eigenvalue_only/1` (the rank gate of the
 //! named expected-information operator), are reported beside it so the campaign compares them.
+//! `population_screening_policy/2` keeps every gate, the margin, the separation and the stability
+//! treatment and adds three rules over the declared nesting of candidates (`nesting.rs`): a
+//! passing extension not ahead of a passing nested subset by the margin is an unsupported
+//! extension, not a competitor; a gated extension within the margin whose only failed gates say
+//! its added structure is not informed supports its subset instead of blocking; and a class is
+//! preferred only where every member passes. The request's `policy.version` selects the
+//! version and the decision names it.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -17,7 +24,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::report::ScreeningReport;
-use crate::request::{PolicySpec, POLICY_ID, POLICY_VERSION};
+use crate::request::{PolicySpec, POLICY_ID, POLICY_VERSIONS};
 use crate::separation::PairSeparation;
 use crate::stages::StageStatus;
 
@@ -34,6 +41,11 @@ pub struct CandidateEvidence {
     pub stopped_short_blocks: u64,
     pub uncertainty_reported: bool,
     pub uncertainty_qualified: bool,
+    /// Why the uncertainty report is not qualified, by condition; empty where it is qualified or
+    /// absent. Version 2 reads it: an extension unqualified only by boundary diagnostics or the
+    /// metric has structure the data do not inform.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub uncertainty_disqualifiers: Vec<UncertaintyDisqualifier>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub metric_outcome: Option<MetricOutcome>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -49,6 +61,61 @@ pub struct CandidateEvidence {
     pub equivalence_class: Option<String>,
 }
 
+/// A condition the uncertainty qualification did not meet (`mantra_fit::UncertaintyQualification`).
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum UncertaintyDisqualifier {
+    /// The fit behind the report did not converge.
+    FitNotConverged,
+    /// A subject was not evaluated or failed.
+    SubjectFailures,
+    /// The fit carries boundary diagnostics (a collapsed variance, a near-singular Omega, a
+    /// near-boundary correlation).
+    BoundaryDiagnostics,
+    /// The metric did not factor with full numerical rank and no ridge.
+    Metric,
+    /// Too many draws failed.
+    Draws,
+    /// The dOFV distribution was not adequate, or a draw was read at a stopped-short search.
+    Dofv,
+}
+
+pub fn uncertainty_disqualifiers(
+    qualification: &mantra_fit::uncertainty::UncertaintyQualification,
+) -> Vec<UncertaintyDisqualifier> {
+    let mut out = Vec::new();
+    let fit = &qualification.fit;
+    if !fit.converged {
+        out.push(UncertaintyDisqualifier::FitNotConverged);
+    }
+    if !fit.all_subjects_evaluated || !fit.no_subject_failures {
+        out.push(UncertaintyDisqualifier::SubjectFailures);
+    }
+    if !fit.no_boundary_diagnostics {
+        out.push(UncertaintyDisqualifier::BoundaryDiagnostics);
+    }
+    if !qualification.metric.qualifies() {
+        out.push(UncertaintyDisqualifier::Metric);
+    }
+    if qualification
+        .draws
+        .as_ref()
+        .is_some_and(|d| !d.failure_fraction_adequate)
+    {
+        out.push(UncertaintyDisqualifier::Draws);
+    }
+    if qualification
+        .d_ofv
+        .as_ref()
+        .is_some_and(|d| !d.cdf_adequate || d.unconverged_draws > 0)
+    {
+        out.push(UncertaintyDisqualifier::Dofv);
+    }
+    out
+}
+
 /// The frozen inputs of a decision.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -58,6 +125,11 @@ pub struct Ledger {
     pub candidates: BTreeMap<String, CandidateEvidence>,
     /// Keyed `a|b` with `a < b`.
     pub separations: BTreeMap<String, PairSeparation>,
+    /// Candidate id to the ids of the candidates it is strictly nested in (`nesting::nestings`,
+    /// from the catalog's declared `nests_in` and the tuples that reached each candidate). Read
+    /// by version 2; empty where nothing nests.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub nestings: BTreeMap<String, Vec<String>>,
 }
 
 fn pair_key(a: &str, b: &str) -> String {
@@ -114,6 +186,9 @@ impl Ledger {
                         .map_or(0, |b| b.unconverged_block_evaluations as u64),
                     uncertainty_reported: uncertainty.is_some(),
                     uncertainty_qualified: uncertainty.is_some_and(|u| u.qualification.qualified),
+                    uncertainty_disqualifiers: uncertainty
+                        .map(|u| uncertainty_disqualifiers(&u.qualification))
+                        .unwrap_or_default(),
                     metric_outcome: uncertainty.map(|u| u.qualification.metric),
                     identifiability_state: fitted_geometry.and_then(|g| g.identifiability_state),
                     objective: objective.map(|o| o.fit.objective),
@@ -134,11 +209,19 @@ impl Ledger {
                 .iter()
                 .map(|s| (pair_key(&s.a, &s.b), s.clone()))
                 .collect(),
+            nestings: crate::nesting::nestings(&report.universe, &crate::catalog::Catalog::v1()),
         }
     }
 
     pub fn separation(&self, a: &str, b: &str) -> Option<&PairSeparation> {
         self.separations.get(&pair_key(a, b))
+    }
+
+    /// Whether candidate `inner` is strictly nested in candidate `outer`.
+    pub fn nested(&self, inner: &str, outer: &str) -> bool {
+        self.nestings
+            .get(inner)
+            .is_some_and(|supersets| supersets.iter().any(|s| s == outer))
     }
 }
 
@@ -246,6 +329,11 @@ pub enum Classification {
     PlausibleAlternative,
     /// Behind the leader by the margin and separated from it: not retained.
     NotRetained,
+    /// Version 2: a passing extension of the passing unit `of`, not ahead of it by the margin;
+    /// the data do not support its added structure, so it does not compete.
+    UnsupportedExtension {
+        of: String,
+    },
     /// Failed a mandatory gate.
     Gated {
         failed_gates: Vec<PolicyGate>,
@@ -279,6 +367,37 @@ pub enum IndeterminacyReason {
     StabilityTransition,
     /// More than one unit passes the rank gate and nothing else is decided.
     NoUniqueRankPass,
+    /// Version 2: a member of the leading class was not fitted (or did not compile or was
+    /// infeasible), so the class cannot be preferred as a whole.
+    ClassMemberNotEvaluated,
+}
+
+/// Version 2: what a nested pair the decision used says.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum NestedRole {
+    /// A passing extension not ahead of its passing subset by the margin: not a competitor.
+    UnsupportedExtension,
+    /// A gated extension within the margin whose only failed gates say its added structure is
+    /// not informed: it supports its subset and does not block.
+    UninformedExtension,
+    /// An unsupported extension that is nevertheless ahead of the leader by the margin through a
+    /// chain of steps none of which is supported: it stays a plausible alternative.
+    ChainAhead,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct NestedPair {
+    /// The nested unit or candidate.
+    pub subset: String,
+    /// The unit or candidate it is nested in.
+    pub superset: String,
+    /// `objective_superset - objective_subset`.
+    pub difference: f64,
+    pub role: NestedRole,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -363,6 +482,9 @@ pub struct PolicyDecision {
     pub units: Vec<Unit>,
     pub margins: Vec<Margin>,
     pub separations_used: Vec<SeparationUse>,
+    /// Version 2: every nested pair the rules acted on.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub nested_pairs: Vec<NestedPair>,
     pub outcome: DecisionOutcome,
     pub classification: BTreeMap<String, Classification>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -453,17 +575,45 @@ fn units(ledger: &Ledger, gates: &BTreeMap<String, Vec<GateEvaluation>>) -> Vec<
         .collect()
 }
 
-/// The main policy: gates, the objective margin and the separation.
+/// Which of the versioned rules a decision applies.
+#[derive(Debug, Clone, Copy)]
+struct Rules {
+    /// Version 2: every member of the leading class must pass.
+    class_members_block: bool,
+    /// Version 2: unsupported and uninformed extensions over the declared nesting.
+    nested_pairs: bool,
+}
+
+const RULES_V1: Rules = Rules {
+    class_members_block: false,
+    nested_pairs: false,
+};
+
+const RULES_V2: Rules = Rules {
+    class_members_block: true,
+    nested_pairs: true,
+};
+
+/// The main policy at the request's version: gates, the objective margin and the separation
+/// (version 1), plus the nesting and whole-class rules (version 2).
 pub fn decide(ledger: &Ledger, policy: &PolicySpec) -> PolicyDecision {
+    let rules = match policy.version {
+        1 => RULES_V1,
+        2 => RULES_V2,
+        other => panic!(
+            "policy version {other} is not implemented; the request validation names {POLICY_VERSIONS:?}"
+        ),
+    };
     decide_with(
         ledger,
         PolicyIdentity {
             id: POLICY_ID.into(),
-            version: POLICY_VERSION,
+            version: policy.version,
         },
         &MAIN_GATES,
         Some(policy.objective_margin),
         Some(policy.separation_threshold),
+        rules,
     )
 }
 
@@ -478,6 +628,7 @@ pub fn decide_objective_only(ledger: &Ledger, policy: &PolicySpec) -> PolicyDeci
         &OBJECTIVE_ONLY_GATES,
         Some(policy.objective_margin),
         None,
+        RULES_V1,
     )
 }
 
@@ -571,11 +722,32 @@ pub fn decide_condition_eigenvalue_only(ledger: &Ledger, _policy: &PolicySpec) -
         units,
         margins: Vec::new(),
         separations_used: Vec::new(),
+        nested_pairs: Vec::new(),
         outcome,
         classification,
         reasons,
         rationale,
     }
+}
+
+/// Whether every failed gate of a candidate says only that its structure is not informed: the
+/// rank gate, the metric gate, or the uncertainty gate failed through boundary diagnostics or
+/// the metric alone.
+fn informational_only(failed: &[PolicyGate], e: &CandidateEvidence) -> bool {
+    failed.iter().all(|gate| match gate {
+        PolicyGate::ExpectedInformationFullRank | PolicyGate::MetricQualifies => true,
+        PolicyGate::UncertaintyQualified => {
+            !e.uncertainty_disqualifiers.is_empty()
+                && e.uncertainty_disqualifiers.iter().all(|d| {
+                    matches!(
+                        d,
+                        UncertaintyDisqualifier::BoundaryDiagnostics
+                            | UncertaintyDisqualifier::Metric
+                    )
+                })
+        }
+        _ => false,
+    })
 }
 
 fn decide_with(
@@ -584,6 +756,7 @@ fn decide_with(
     applied: &[PolicyGate],
     margin: Option<f64>,
     separation_threshold: Option<f64>,
+    rules: Rules,
 ) -> PolicyDecision {
     let gates: BTreeMap<String, Vec<GateEvaluation>> = ledger
         .candidates
@@ -619,16 +792,63 @@ fn decide_with(
         );
     }
 
-    // The leader: the passing unit with the lowest objective; ties break on the unit id.
-    let leader = units
+    let margin_value = margin.unwrap_or(0.0);
+    let passing_units: Vec<&Unit> = units
         .iter()
         .filter(|u| !u.passing.is_empty() && u.objective.is_some())
-        .min_by(|a, b| {
-            a.objective
-                .unwrap()
-                .total_cmp(&b.objective.unwrap())
-                .then_with(|| a.id.cmp(&b.id))
-        });
+        .collect();
+
+    // Version 2: a passing unit nested in another (every passing member nested in some passing
+    // member of the other) and not behind it by the margin makes the other an unsupported
+    // extension, which does not compete. Recorded against the lowest subset id.
+    let mut nested_pairs: Vec<NestedPair> = Vec::new();
+    let mut unsupported: BTreeMap<String, String> = BTreeMap::new();
+    if rules.nested_pairs {
+        for superset in &passing_units {
+            for subset in &passing_units {
+                let nested = subset.id != superset.id
+                    && subset.passing.iter().all(|inner| {
+                        superset
+                            .passing
+                            .iter()
+                            .any(|outer| ledger.nested(inner, outer))
+                    });
+                if !nested {
+                    continue;
+                }
+                let difference = superset.objective.unwrap() - subset.objective.unwrap();
+                if difference > -margin_value {
+                    nested_pairs.push(NestedPair {
+                        subset: subset.id.clone(),
+                        superset: superset.id.clone(),
+                        difference,
+                        role: NestedRole::UnsupportedExtension,
+                    });
+                    unsupported
+                        .entry(superset.id.clone())
+                        .or_insert_with(|| subset.id.clone());
+                    rationale.push(format!(
+                        "{} extends {} and is not ahead of it by {margin_value} (difference \
+                         {difference}): an unsupported extension, not a competitor",
+                        superset.id, subset.id
+                    ));
+                }
+            }
+        }
+    }
+    let competitors: Vec<&Unit> = passing_units
+        .iter()
+        .copied()
+        .filter(|u| !unsupported.contains_key(&u.id))
+        .collect();
+
+    // The leader: the competing unit with the lowest objective; ties break on the unit id.
+    let leader = competitors.iter().copied().min_by(|a, b| {
+        a.objective
+            .unwrap()
+            .total_cmp(&b.objective.unwrap())
+            .then_with(|| a.id.cmp(&b.id))
+    });
     let Some(leader) = leader else {
         reasons.insert(IndeterminacyReason::NoCandidatePassedGates);
         rationale.push("no candidate passes every mandatory gate".into());
@@ -643,6 +863,7 @@ fn decide_with(
             units,
             margins: Vec::new(),
             separations_used: Vec::new(),
+            nested_pairs,
             outcome: DecisionOutcome::GeometricallyIndeterminate {
                 retained: Vec::new(),
             },
@@ -651,7 +872,6 @@ fn decide_with(
             rationale,
         };
     };
-    let margin_value = margin.unwrap_or(0.0);
     let leader_objective = leader.objective.unwrap();
     rationale.push(format!(
         "leader {} at objective {leader_objective} ({} passing member(s))",
@@ -660,46 +880,131 @@ fn decide_with(
     ));
 
     // A gated-out fitted candidate within the margin of the leader blocks the decision with the
-    // reason of its failed gate; one behind the leader by the margin does not.
+    // reason of its failed gate; one behind the leader by the margin does not. Version 2: a
+    // member of the leading class that fails a gate blocks whatever its margin (a class is
+    // preferred as a whole), and a gated extension of a passing candidate, not ahead of it or
+    // of the leader by the margin and failing only informational gates, supports its subset.
     for (id, e) in &ledger.candidates {
-        if leader.members.contains(id) || !e.fitted {
-            continue;
-        }
         let failed: Vec<PolicyGate> = gates[id]
             .iter()
             .filter(|g| !g.holds)
             .map(|g| g.gate)
             .collect();
-        if failed.is_empty() {
-            continue;
-        }
-        let within = e
-            .objective
-            .is_some_and(|o| o - leader_objective < margin_value);
-        if within {
+        if leader.members.contains(id) {
+            if !rules.class_members_block || failed.is_empty() {
+                continue;
+            }
+            let class = leader.id.trim_start_matches("class:");
+            if !e.fitted {
+                reasons.insert(IndeterminacyReason::ClassMemberNotEvaluated);
+                rationale.push(format!(
+                    "{id} is a member of the leading class {class} and was not evaluated"
+                ));
+                continue;
+            }
             for gate in failed {
                 if let Some(reason) = reason_of(gate) {
                     reasons.insert(reason);
                     rationale.push(format!(
-                        "{id} is within the margin of the leader and fails {}",
+                        "{id} is a member of the leading class {class} and fails {}",
                         gate.word()
                     ));
                 }
             }
+            continue;
+        }
+        if !e.fitted || failed.is_empty() {
+            continue;
+        }
+        let Some(objective) = e.objective else {
+            continue;
+        };
+        if objective - leader_objective >= margin_value {
+            continue;
+        }
+        if rules.nested_pairs
+            && objective - leader_objective > -margin_value
+            && informational_only(&failed, e)
+        {
+            let subset = ledger.candidates.iter().find(|(t, te)| {
+                gates[*t].iter().all(|g| g.holds)
+                    && ledger.nested(t, id)
+                    && te
+                        .objective
+                        .is_some_and(|ot| objective - ot > -margin_value)
+            });
+            if let Some((subset, se)) = subset {
+                nested_pairs.push(NestedPair {
+                    subset: subset.clone(),
+                    superset: id.clone(),
+                    difference: objective - se.objective.unwrap(),
+                    role: NestedRole::UninformedExtension,
+                });
+                rationale.push(format!(
+                    "{id} extends {subset} within the margin and fails only {}: its added \
+                     structure is not informed and supports {subset}",
+                    failed
+                        .iter()
+                        .map(|g| g.word())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ));
+                continue;
+            }
+        }
+        for gate in failed {
+            if let Some(reason) = reason_of(gate) {
+                reasons.insert(reason);
+                rationale.push(format!(
+                    "{id} is within the margin of the leader and fails {}",
+                    gate.word()
+                ));
+            }
         }
     }
 
-    // Margins and separations of the leader against every other passing unit.
+    // Margins and separations of the leader against every other competing unit.
     let mut margins = Vec::new();
     let mut separations_used = Vec::new();
     let mut alternatives: Vec<String> = Vec::new();
     let mut all_ahead = true;
     let mut all_separated = true;
     let mut any_separation_below = false;
-    for other in units
-        .iter()
-        .filter(|u| u.id != leader.id && !u.passing.is_empty())
-    {
+    // Version 2: an unsupported extension is classified so, unless it is ahead of the leader by
+    // the margin through a chain of steps none of which is supported: then nothing is preferred
+    // over it and it stays a plausible alternative.
+    for (superset_id, subset_id) in &unsupported {
+        let superset = units.iter().find(|u| u.id == *superset_id).unwrap();
+        let difference = superset.objective.unwrap() - leader_objective;
+        if difference <= -margin_value {
+            nested_pairs.push(NestedPair {
+                subset: leader.id.clone(),
+                superset: superset.id.clone(),
+                difference,
+                role: NestedRole::ChainAhead,
+            });
+            rationale.push(format!(
+                "{} is ahead of the leader {} by the margin through extensions none of which is \
+                 supported step by step: it stays a plausible alternative",
+                superset.id, leader.id
+            ));
+            all_ahead = false;
+            alternatives.extend(superset.passing.iter().cloned());
+            for member in &superset.passing {
+                classification.insert(member.clone(), Classification::PlausibleAlternative);
+            }
+        } else {
+            for member in &superset.passing {
+                classification.insert(
+                    member.clone(),
+                    Classification::UnsupportedExtension {
+                        of: subset_id.clone(),
+                    },
+                );
+            }
+        }
+    }
+    for other in competitors.iter().copied().filter(|u| u.id != leader.id) {
         let other_objective = other.objective.unwrap();
         let difference = other_objective - leader_objective;
         let ahead = difference >= margin_value;
@@ -834,6 +1139,7 @@ fn decide_with(
         units,
         margins,
         separations_used,
+        nested_pairs,
         outcome,
         classification,
         reasons: reasons.into_iter().collect(),

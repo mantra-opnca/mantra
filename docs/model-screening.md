@@ -32,10 +32,17 @@ prespecified, and how it is built: `base` (the base package unchanged on that ax
 typed authoring operations (`docs/model-authoring.md`; `json_patch` is refused by name) or a
 model composition with its child packages inline (`docs/model-composition.md`, at most one per
 candidate, on the disposition axis). The catalog states, as data, which operations a mechanism
-may use and which mechanisms the grammar makes incompatible (a Michaelis-Menten kernel has no
-peripheral compartment; a depot takes an extravascular dose); a proposal may add its own
+may use, which mechanisms the grammar makes incompatible (a Michaelis-Menten kernel has no
+peripheral compartment; a depot takes an extravascular dose), and which mechanism's
+parametrization contains which on the same axis (`nests_in`: one compartment in two in three;
+an additive or proportional error in a combined one, proportional in power; an effect removed
+from the base in the base, the base in an effect added), declared only where it holds by
+construction and read by policy version 2 alone; a proposal may add its own
 `requires`/`excludes` constraints and the data support it needs (a route, a subject count,
-observed records per subject, an endpoint, a covariate, no censored record). The v1 catalog lists
+observed records per subject, an endpoint, a covariate, no censored record). A `base` proposal
+may declare what the base package is on its axis (`base_mechanism`, a mechanism of the axis
+other than `base`); the candidate graph records it (`base_mechanisms`) and only the nesting reads
+it, since the `base` mechanism itself nests in nothing the catalog does not declare against it. The v1 catalog lists
 no recirculation mechanism (the grammar has no such kernel) and no IOV mechanism: an IOV proposal
 loads, and every candidate carrying one is `unsupported` by name, in the denominators.
 
@@ -117,11 +124,14 @@ random effects are held at zero). A pair with a law outside the built-in normal 
 
 ## The policy
 
-`population_screening_policy/1` is a pure function of the frozen ledger and the request's
+`population_screening_policy` is a pure function of the frozen ledger and the request's
 thresholds (`objective_margin` in objective units, `separation_threshold` in the separation's own
 units; neither is defaulted), recomputable from the report alone (`mantra_screening::decide` on
-`decisions.ledger`, `decide_all` on the report). Every gate, margin and separation it used is in
-the decision.
+`decisions.ledger`, `decide_all` on the report). The request's `policy.version` selects version 1
+or 2 (`POLICY_VERSIONS`; any other is refused by name) and every decision names the version it
+was made under, on the main decision and on every stability arm. Every gate, margin, separation
+and nested pair it used is in the decision. Version 1 is the following; version 2 is the same
+with the three rules of the next section.
 
 - **Gates**, per candidate: compiles; feasible; fitted; converged and not stopped at the noise
   floor; no flagged conditional-Hessian block; no stopped-short block evaluation; uncertainty
@@ -153,7 +163,54 @@ the decision.
 Two baselines are decided beside the main policy and reported with it: `objective_only/1`
 (the gates short of the rank gate, and the margin; no geometry) and `condition_eigenvalue_only/1`
 (the rank gate alone: exactly one passing unit is preferred, several are plausible alternatives
-with no leader, none is indeterminate). The campaign compares the three.
+with no leader, none is indeterminate). The baselines are version 1's under either main
+version. The campaign compares them with both versions of the main policy.
+
+### Version 2
+
+`population_screening_policy/2` keeps every gate, the margin, the separation, the stability
+arms and the baselines of version 1 and reads one more input of the frozen ledger: the
+**nesting** of candidates (`decisions.ledger.nestings`, candidate to the candidates it is strictly
+nested in; `mantra_screening::nestings`). A tuple is nested in another when, on every axis either
+declares a proposal for (an axis one of them leaves out is the base), the mechanisms are equal or
+the first is declared nested in the second through the catalog's `nests_in` chain, with the
+`base` mechanism replaced by the request's `base_mechanism` where one is declared, and on at least
+one axis strictly; a candidate reached by several tuples nests through any of them. A unit is
+nested in another when every passing member of it is nested in some passing member of the other.
+Version 1 reads none of this; three rules do:
+
+- **An unsupported extension does not compete.** A passing unit nested in another passing unit
+  and not behind it by the margin (`objective_superset - objective_subset > -objective_margin`)
+  makes the other an *unsupported extension*: its added structure does not buy the margin, so it
+  is left out of the competitors, its passing members are classified `unsupported_extension`
+  (naming the subset) and the pair is recorded in `nested_pairs` with role
+  `unsupported_extension`. The leader is the competitor with the lowest objective, and the
+  margins and separations are the leader's against the other competitors; an unsupported
+  extension is not required to be separated from its subset, which is the point. One guard: an
+  unsupported extension that is nevertheless ahead of the leader by the margin, through a chain
+  of extensions none of which is supported step by step, stays a plausible alternative (role
+  `chain_ahead`), so nothing is preferred over a model ahead of it by the margin.
+- **An uninformed extension supports its subset.** A gated fitted candidate within the margin of
+  the leader that extends a passing candidate, is not ahead of that candidate or of the leader by
+  the margin, and fails only gates that say its added structure is not informed does not block:
+  the rank gate, the metric gate, or the uncertainty gate where the report is unqualified by
+  boundary diagnostics (a collapsed variance, a near-singular Omega) and/or the metric alone
+  (`uncertainty_disqualifiers` on the candidate's evidence; `draws`, `d_ofv`, `subject_failures`
+  and `fit_not_converged` are not such conditions). It is recorded in `nested_pairs` with role
+  `uninformed_extension` and stays `gated`. A gated extension that did not converge, carries a
+  flagged or stopped-short block, or is not commensurate with the reference blocks as in version
+  1: none of those says that its structure is uninformed. One ahead of the leader by the margin
+  blocks as in version 1: the data want the structure and it is not identified.
+- **A class is preferred only as a whole.** A member of the leading class that fails a gate
+  makes the decision `geometrically_indeterminate` with that gate's reason, whatever its margin
+  (under version 1 a gated member of the leading unit never blocked, so a class could be
+  preferred on one passing member); a member that was not fitted gives
+  `class_member_not_evaluated`.
+
+Neither threshold changes meaning. What version 2 adds is read from the catalog and the request,
+never from a fit: the nesting is a structural fact of the model space, stated as data before any
+candidate is fitted. `validation/population_screening/README.md` reports both versions on the
+same evidence.
 
 ## Failures and denominators
 

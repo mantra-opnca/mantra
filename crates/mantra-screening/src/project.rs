@@ -314,6 +314,13 @@ pub fn record_screening(store: &Store, inputs: &RecordingInputs<'_>) -> Result<R
                     reason: "behind the leader by the objective margin and separated from it"
                         .into(),
                 }),
+                Classification::UnsupportedExtension { of } => Some(Exclusion {
+                    attempt_id,
+                    reason: format!(
+                        "an extension of {of} not ahead of it by the objective margin: its added \
+                         structure is unsupported"
+                    ),
+                }),
                 _ => None,
             }
         })

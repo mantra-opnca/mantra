@@ -49,7 +49,8 @@ scenarios. Full (on demand, `just population-screening-full`): 12 x 3, 12 x 6, 2
 
 ## What is reported
 
-Per scenario, information level and policy (`population_screening_policy/1`, `objective_only/1`,
+Per scenario, information level and policy (`population_screening_policy/1`,
+`population_screening_policy/2` since the amendment below, `objective_only/1`,
 `condition_eigenvalue_only/1`): the planned, generated, evaluable, failed and summarized
 replicate counts; the rates of `preferred`, `plausible_alternatives` and
 `geometrically_indeterminate`; **recovery** (the preferred unit contains the truth tuple, or the
@@ -79,11 +80,33 @@ Paired information: in every recoverable scenario, recovery at the highest infor
 at least recovery at the lowest level minus the Wilson half-width, and false indeterminacy does
 not rise with information by more than the half-width.
 
-Graduation: the geometric policy leaves experimental status only if every limit above is met on
-the full tier and its false-certainty rate is no higher than `objective_only/1`'s on every
+Every policy listed in `protocol.json` is held to every limit above.
+
+Graduation: a geometric policy version leaves experimental status only if every limit above is
+met on the full tier and its false-certainty rate is no higher than `objective_only/1`'s on every
 scenario. Otherwise the negative result stays checked in. No literature supplies these numbers;
 they are this fixture's commitments.
 
 The smoke tier runs two replicates: it checks that the campaign runs end to end, that every
 count and interval is reported, and that the report's shape is the full tier's; its rates have
 no operating-characteristic meaning and are not held to the limits.
+
+## Amendments
+
+An amendment adds to the protocol without changing a limit; it is dated, recorded in
+`protocol.json` (`amendments`) and echoed into every later report, and the verifier holds a
+report made before it to the protocol minus the amendment.
+
+- **2026-10-21.** `population_screening_policy/2` is added to the policies evaluated, after the
+  third full run (947c9691) and before its own first full run. Its rules are
+  `docs/model-screening.md` at the commit that adds this entry: over the catalog's declared
+  nesting of mechanisms (`nests_in`) and the request's declared base mechanisms, a passing
+  extension not ahead of a passing nested subset by the margin is an unsupported extension and
+  does not compete; a gated extension within the margin whose only failed gates say its added
+  structure is not informed (the rank gate, the metric gate, or an uncertainty report unqualified
+  by boundary diagnostics or the metric alone) supports its subset instead of blocking, while an
+  unconverged, flagged or non-commensurate one blocks as before; and a declared class is
+  preferred only where every member passes. The gates, the margin, the separation, the
+  stability arms and the baselines are version 1's. The campaign's screening request names
+  version 2 as its main policy and re-decides version 1, with its own stability arms, on the same
+  report. No limit, tier, seed or request setting changed.

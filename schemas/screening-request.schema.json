@@ -6834,6 +6834,13 @@
     "Proposal": {
       "additionalProperties": false,
       "properties": {
+        "base_mechanism": {
+          "description": "On a `base` construct only: the catalog mechanism the base package has on this axis, as\nthe author declares it (`one_compartment`, `combined_normal`). It changes nothing about\nenumeration or materialization; `population_screening_policy/2` reads it to place the\nbase tuple in the declared nesting (`nesting.rs`), since the `base` mechanism itself\nnests in nothing but what the catalog declares against it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "construct": {
           "$ref": "#/$defs/Construct"
         },

@@ -37,7 +37,20 @@ def main():
 
     tier = protocol["tiers"][args.mode]
     claim("the report's mode is the tier", study["mode"] == args.mode)
-    claim("the report echoes the protocol", study["protocol"] == protocol)
+    # The report echoes the protocol it ran under. A later amendment adds a policy and a dated
+    # entry and changes nothing else, so a report made before it is held to the protocol minus
+    # those two keys, and to the amendments saying what they may say.
+    strip = lambda p: {k: v for k, v in p.items() if k not in ("policies", "amendments")}  # noqa: E731
+    claim("the report echoes the protocol's limits, tiers, seeds, request and scenarios",
+          strip(study["protocol"]) == strip(protocol))
+    policies = study["protocol"]["policies"]
+    claim("the report's policies are among the protocol's", set(policies) <= set(protocol["policies"]))
+    claim("the report's policies are in the protocol's order",
+          [p for p in policies if p in policies] == policies)
+    claim("every amendment changed no limit",
+          all(a.get("limits_changed") is False for a in protocol.get("amendments", [])))
+    claim("every amendment the report echoes is the protocol's",
+          all(a in protocol.get("amendments", []) for a in study["protocol"].get("amendments", [])))
     claim("the scenarios are the tier's", [s["id"] for s in study["scenarios"]] == tier["scenarios"])
     claim("limits apply on the full tier only", study["limits_apply"] == (args.mode == "full"))
     claim("the report is stamped", "head" in study and "working_tree_dirty" in study)
@@ -54,7 +67,8 @@ def main():
             claim(f"{label}: generated <= planned", counts["generated"] <= counts["planned"])
             claim(f"{label}: one row per planned replicate", len(cell["replicates"]) == counts["planned"])
             claim(f"{label}: evaluable rows", sum(r["evaluable"] for r in cell["replicates"]) == counts["evaluable"])
-            for policy in protocol["policies"]:
+            claim(f"{label}: one summary per policy the report ran", sorted(cell["policies"]) == sorted(policies))
+            for policy in policies:
                 summary = cell["policies"][policy]
                 for name in RATES:
                     rate = summary[name]
@@ -127,7 +141,11 @@ def main():
                   for i in tier["information"]))
         claim("class-or-indeterminate is zero for the geometric policy at 48 x 6",
               cells[("tiny_peripheral_sparse", 48, 6)]["policies"][main]["class_or_indeterminate"]["count"] == 0)
-        claim("69 of the 90 limits are met", sum(l["met"] for l in study["limits"]) == 69 and len(study["limits"]) == 90)
+        first_three = [l for l in study["limits"] if l["policy"] in (main, objective, rank)]
+        claim("69 of the 90 limits of version 1 and the two baselines are met",
+              sum(l["met"] for l in first_three) == 69 and len(first_three) == 90)
+        claim("version 1 meets 21 of its 30 limits",
+              sum(l["met"] for l in first_three if l["policy"] == main) == 21)
         claim("no replicate failed", all(c["counts"]["failed"] == 0 for c in cells.values()))
         claim("the preregistered limits are not all met", not study["all_limits_met"])
         claim("objective-only recovers iv_truth_2cmt at 48 x 6 in at least 90%",
@@ -163,7 +181,7 @@ def main():
                   for i in tier["information"]))
         claim("no policy prefers the three-compartment candidate",
               all(c["policies"][p]["three_compartment_preferred"]["count"] == 0
-                  for (sid, _, _), c in cells.items() if sid == "negative_3cmt_on_1cmt" for p in protocol["policies"]))
+                  for (sid, _, _), c in cells.items() if sid == "negative_3cmt_on_1cmt" for p in policies))
     if failures:
         print("\n".join(f"FAIL: {f}" for f in failures))
         raise SystemExit(1)

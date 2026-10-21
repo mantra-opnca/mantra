@@ -2,7 +2,7 @@
   "schema_version": "mantra.screening-catalog/v1alpha1",
   "id": "mantra.screening-catalog/v1",
   "version": 1,
-  "note": "The bounded v1 mechanism catalog of issue #50: what a screening may propose on each axis, stated as data. A mechanism names the grammar it maps to and the typed authoring operations a proposal of it may use; a rule states a compatibility the grammar itself imposes. `base` on any axis is the base package unchanged on that axis. The `recirculation` axis is listed empty: the v1alpha5 grammar has no enterohepatic-recirculation kernel, and a generic_ode that writes one is not a catalogued mechanism. The `iov` axis is listed empty: an IOV proposal loads but is refused per candidate as unsupported in v1 (issue #81 tracks the occasion/group information it would need).",
+  "note": "The bounded v1 mechanism catalog of issue #50: what a screening may propose on each axis, stated as data. A mechanism names the grammar it maps to and the typed authoring operations a proposal of it may use; a rule states a compatibility the grammar itself imposes. `base` on any axis is the base package unchanged on that axis. `nests_in` names the mechanisms on the same axis whose parametrization contains this one (a one-compartment disposition is a two-compartment one with its peripheral removed; an additive or proportional error is a combined one with the other term at zero; an effect removed from the base nests in the base, which nests in an effect added to it); it is declared only where it holds by construction, so a mechanism it does not name is not nested, and `population_screening_policy/2` reads it. The `recirculation` axis is listed empty: the v1alpha5 grammar has no enterohepatic-recirculation kernel, and a generic_ode that writes one is not a catalogued mechanism. The `iov` axis is listed empty: an IOV proposal loads but is refused per candidate as unsupported in v1 (issue #81 tracks the occasion/group information it would need).",
   "axes": [
     {
       "axis": "administration",
@@ -26,8 +26,8 @@
       "axis": "disposition",
       "mechanisms": [
         {"id": "base", "description": "the base package's disposition", "grammar": [], "operations_allowed": []},
-        {"id": "one_compartment", "description": "one disposition compartment", "grammar": ["one_compartment_linear", "mammillary_linear.peripherals=0"], "operations_allowed": ["set_component", "remove_parameter", "remove_individual", "remove_random_effect", "set_expression", "set_initial"]},
-        {"id": "two_compartment", "description": "central plus one peripheral compartment", "grammar": ["mammillary_linear.peripherals=1", "transit_absorption_linear.peripherals=1"], "operations_allowed": ["add_peripheral", "set_component", "add_parameter", "set_parameter", "add_individual", "set_expression", "add_random_effect", "set_covariance", "set_initial"]},
+        {"id": "one_compartment", "description": "one disposition compartment", "grammar": ["one_compartment_linear", "mammillary_linear.peripherals=0"], "operations_allowed": ["set_component", "remove_parameter", "remove_individual", "remove_random_effect", "set_expression", "set_initial"], "nests_in": ["two_compartment"]},
+        {"id": "two_compartment", "description": "central plus one peripheral compartment", "grammar": ["mammillary_linear.peripherals=1", "transit_absorption_linear.peripherals=1"], "operations_allowed": ["add_peripheral", "set_component", "add_parameter", "set_parameter", "add_individual", "set_expression", "add_random_effect", "set_covariance", "set_initial"], "nests_in": ["three_compartment"]},
         {"id": "three_compartment", "description": "central plus two peripheral compartments", "grammar": ["mammillary_linear.peripherals=2", "transit_absorption_linear.peripherals=2"], "operations_allowed": ["add_peripheral", "set_component", "add_parameter", "set_parameter", "add_individual", "set_expression", "add_random_effect", "set_covariance", "set_initial"]}
       ]
     },
@@ -50,8 +50,8 @@
       "axis": "residual",
       "mechanisms": [
         {"id": "base", "description": "the base package's residual error", "grammar": [], "operations_allowed": []},
-        {"id": "additive_normal", "description": "additive normal residual error", "grammar": ["additive_normal"], "operations_allowed": ["set_residual_error", "add_parameter", "set_parameter", "remove_parameter", "set_initial"]},
-        {"id": "proportional_normal", "description": "proportional normal residual error", "grammar": ["proportional_normal"], "operations_allowed": ["set_residual_error", "add_parameter", "set_parameter", "remove_parameter", "set_initial"]},
+        {"id": "additive_normal", "description": "additive normal residual error", "grammar": ["additive_normal"], "operations_allowed": ["set_residual_error", "add_parameter", "set_parameter", "remove_parameter", "set_initial"], "nests_in": ["combined_normal", "combined_sd_normal"]},
+        {"id": "proportional_normal", "description": "proportional normal residual error", "grammar": ["proportional_normal"], "operations_allowed": ["set_residual_error", "add_parameter", "set_parameter", "remove_parameter", "set_initial"], "nests_in": ["combined_normal", "combined_sd_normal", "power_normal"]},
         {"id": "combined_normal", "description": "variance-additive combined residual error", "grammar": ["combined_normal"], "operations_allowed": ["set_residual_error", "add_parameter", "set_parameter", "remove_parameter", "set_initial"]},
         {"id": "power_normal", "description": "power-of-prediction residual error", "grammar": ["power_normal"], "operations_allowed": ["set_residual_error", "add_parameter", "set_parameter", "remove_parameter", "set_initial"]},
         {"id": "combined_sd_normal", "description": "SD-additive combined residual error", "grammar": ["combined_sd_normal"], "operations_allowed": ["set_residual_error", "add_parameter", "set_parameter", "remove_parameter", "set_initial"]}
@@ -60,9 +60,9 @@
     {
       "axis": "iiv",
       "mechanisms": [
-        {"id": "base", "description": "the base package's subject-level random effects", "grammar": [], "operations_allowed": []},
+        {"id": "base", "description": "the base package's subject-level random effects", "grammar": [], "operations_allowed": [], "nests_in": ["add_effect"]},
         {"id": "add_effect", "description": "a subject-level random effect added to an individual parameter", "grammar": ["random_effects.level=subject"], "operations_allowed": ["add_random_effect", "set_expression", "set_covariance", "set_initial"]},
-        {"id": "remove_effect", "description": "a subject-level random effect removed from an individual parameter", "grammar": ["random_effects.level=subject"], "operations_allowed": ["remove_random_effect", "set_expression", "set_covariance", "set_initial"]},
+        {"id": "remove_effect", "description": "a subject-level random effect removed from an individual parameter", "grammar": ["random_effects.level=subject"], "operations_allowed": ["remove_random_effect", "set_expression", "set_covariance", "set_initial"], "nests_in": ["base"]},
         {"id": "block_join", "description": "a covariance between subject-level random effects declared or removed", "grammar": ["random_effects.covariance"], "operations_allowed": ["set_covariance", "add_random_effect", "remove_random_effect", "set_initial"]}
       ]
     },

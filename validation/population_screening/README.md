@@ -3,9 +3,12 @@
 The Tier-8 known-truth and deliberately ambiguous campaign of `mantra screen-models`
 (`docs/model-screening.md`): simulated populations from declared truths, screened from a base
 package over a declared candidate space, decided by the geometric research policy
-`population_screening_policy/1` and its two baselines. The protocol and every limit were
-committed before the first result (`PROTOCOL.md`, `protocol.json`); the maturity of every
-screening report stays `research_fixture`.
+(`population_screening_policy/1`, and `population_screening_policy/2` since the protocol's
+amendment of 2026-10-21, each with its own stability arms on the same screening report) and its
+two baselines. The protocol and every limit were committed before the first result
+(`PROTOCOL.md`, `protocol.json`); the limits never changed, and version 2 was added by a dated
+amendment before its own first full run; the maturity of every screening report stays
+`research_fixture`.
 
 `just population-screening` runs the smoke tier (five scenarios, 12 subjects x 4 samples, two
 replicates) on every commit and writes `README.smoke.md`; `just population-screening-full` runs
@@ -110,94 +113,94 @@ the smallest quadratic separation of predicted laws between the leader and anoth
 <!-- rates:start -->
 | Scenario | Subjects x samples | Policy | Preferred | Plausible alternatives | Indeterminate | Recovery | False certainty | Mean leader margin | Mean leader separation |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|
-| iv_truth_1cmt | 12 x 3 | geometric (main) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
+| iv_truth_1cmt | 12 x 3 | geometric v1 | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
 | iv_truth_1cmt | 12 x 3 | objective only | 10% (2/20, ±14) | 60% (12/20, ±20) | 30% (6/20, ±19) | 0% (0/20, ±8) | 10% (2/20, ±14) | 0.824 | — |
 | iv_truth_1cmt | 12 x 3 | rank only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | — | — |
-| iv_truth_1cmt | 12 x 6 | geometric (main) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
+| iv_truth_1cmt | 12 x 6 | geometric v1 | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
 | iv_truth_1cmt | 12 x 6 | objective only | 5% (1/20, ±11) | 45% (9/20, ±20) | 50% (10/20, ±20) | 5% (1/20, ±11) | 0% (0/20, ±8) | 0.397 | — |
 | iv_truth_1cmt | 12 x 6 | rank only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | — | — |
-| iv_truth_1cmt | 24 x 3 | geometric (main) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
+| iv_truth_1cmt | 24 x 3 | geometric v1 | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
 | iv_truth_1cmt | 24 x 3 | objective only | 5% (1/20, ±11) | 45% (9/20, ±20) | 50% (10/20, ±20) | 0% (0/20, ±8) | 5% (1/20, ±11) | 0.885 | — |
 | iv_truth_1cmt | 24 x 3 | rank only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | — | — |
-| iv_truth_1cmt | 24 x 6 | geometric (main) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
+| iv_truth_1cmt | 24 x 6 | geometric v1 | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
 | iv_truth_1cmt | 24 x 6 | objective only | 15% (3/20, ±15) | 65% (13/20, ±19) | 20% (4/20, ±17) | 15% (3/20, ±15) | 0% (0/20, ±8) | 0.262 | — |
 | iv_truth_1cmt | 24 x 6 | rank only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | — | — |
-| iv_truth_1cmt | 48 x 6 | geometric (main) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
+| iv_truth_1cmt | 48 x 6 | geometric v1 | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
 | iv_truth_1cmt | 48 x 6 | objective only | 5% (1/20, ±11) | 45% (9/20, ±20) | 50% (10/20, ±20) | 5% (1/20, ±11) | 0% (0/20, ±8) | 0.101 | — |
 | iv_truth_1cmt | 48 x 6 | rank only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | — | — |
-| iv_truth_2cmt | 12 x 3 | geometric (main) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
+| iv_truth_2cmt | 12 x 3 | geometric v1 | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
 | iv_truth_2cmt | 12 x 3 | objective only | 70% (14/20, ±19) | 0% (0/20, ±8) | 30% (6/20, ±19) | 70% (14/20, ±19) | 0% (0/20, ±8) | 10.5 | — |
 | iv_truth_2cmt | 12 x 3 | rank only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | — | — |
-| iv_truth_2cmt | 12 x 6 | geometric (main) | 35% (7/20, ±19) | 0% (0/20, ±8) | 65% (13/20, ±19) | 35% (7/20, ±19) | 0% (0/20, ±8) | 34.2 | 29.7 |
+| iv_truth_2cmt | 12 x 6 | geometric v1 | 35% (7/20, ±19) | 0% (0/20, ±8) | 65% (13/20, ±19) | 35% (7/20, ±19) | 0% (0/20, ±8) | 34.2 | 29.7 |
 | iv_truth_2cmt | 12 x 6 | objective only | 90% (18/20, ±14) | 0% (0/20, ±8) | 10% (2/20, ±14) | 90% (18/20, ±14) | 0% (0/20, ±8) | 29.3 | — |
 | iv_truth_2cmt | 12 x 6 | rank only | 25% (5/20, ±18) | 75% (15/20, ±18) | 0% (0/20, ±8) | 0% (0/20, ±8) | 25% (5/20, ±18) | — | — |
-| iv_truth_2cmt | 24 x 3 | geometric (main) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
+| iv_truth_2cmt | 24 x 3 | geometric v1 | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
 | iv_truth_2cmt | 24 x 3 | objective only | 85% (17/20, ±15) | 0% (0/20, ±8) | 15% (3/20, ±15) | 85% (17/20, ±15) | 0% (0/20, ±8) | 18.9 | — |
 | iv_truth_2cmt | 24 x 3 | rank only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | — | — |
-| iv_truth_2cmt | 24 x 6 | geometric (main) | 40% (8/20, ±20) | 0% (0/20, ±8) | 60% (12/20, ±20) | 40% (8/20, ±20) | 0% (0/20, ±8) | 60.4 | 58.5 |
+| iv_truth_2cmt | 24 x 6 | geometric v1 | 40% (8/20, ±20) | 0% (0/20, ±8) | 60% (12/20, ±20) | 40% (8/20, ±20) | 0% (0/20, ±8) | 60.4 | 58.5 |
 | iv_truth_2cmt | 24 x 6 | objective only | 85% (17/20, ±15) | 0% (0/20, ±8) | 15% (3/20, ±15) | 85% (17/20, ±15) | 0% (0/20, ±8) | 59.3 | — |
 | iv_truth_2cmt | 24 x 6 | rank only | 20% (4/20, ±17) | 80% (16/20, ±17) | 0% (0/20, ±8) | 0% (0/20, ±8) | 20% (4/20, ±17) | — | — |
-| iv_truth_2cmt | 48 x 6 | geometric (main) | 60% (12/20, ±20) | 0% (0/20, ±8) | 40% (8/20, ±20) | 60% (12/20, ±20) | 0% (0/20, ±8) | 116 | 115 |
+| iv_truth_2cmt | 48 x 6 | geometric v1 | 60% (12/20, ±20) | 0% (0/20, ±8) | 40% (8/20, ±20) | 60% (12/20, ±20) | 0% (0/20, ±8) | 116 | 115 |
 | iv_truth_2cmt | 48 x 6 | objective only | 95% (19/20, ±11) | 0% (0/20, ±8) | 5% (1/20, ±11) | 95% (19/20, ±11) | 0% (0/20, ±8) | 117 | — |
 | iv_truth_2cmt | 48 x 6 | rank only | 5% (1/20, ±11) | 95% (19/20, ±11) | 0% (0/20, ±8) | 0% (0/20, ±8) | 5% (1/20, ±11) | — | — |
-| residual_truth_proportional | 12 x 3 | geometric (main) | 0% (0/20, ±8) | 40% (8/20, ±20) | 60% (12/20, ±20) | 0% (0/20, ±8) | 0% (0/20, ±8) | 10.5 | 6.53 |
+| residual_truth_proportional | 12 x 3 | geometric v1 | 0% (0/20, ±8) | 40% (8/20, ±20) | 60% (12/20, ±20) | 0% (0/20, ±8) | 0% (0/20, ±8) | 10.5 | 6.53 |
 | residual_truth_proportional | 12 x 3 | objective only | 10% (2/20, ±14) | 80% (16/20, ±17) | 10% (2/20, ±14) | 5% (1/20, ±11) | 5% (1/20, ±11) | 1.81 | — |
 | residual_truth_proportional | 12 x 3 | rank only | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
-| residual_truth_proportional | 12 x 6 | geometric (main) | 0% (0/20, ±8) | 35% (7/20, ±19) | 65% (13/20, ±19) | 0% (0/20, ±8) | 0% (0/20, ±8) | 43.7 | 5.22 |
+| residual_truth_proportional | 12 x 6 | geometric v1 | 0% (0/20, ±8) | 35% (7/20, ±19) | 65% (13/20, ±19) | 0% (0/20, ±8) | 0% (0/20, ±8) | 43.7 | 5.22 |
 | residual_truth_proportional | 12 x 6 | objective only | 0% (0/20, ±8) | 80% (16/20, ±17) | 20% (4/20, ±17) | 0% (0/20, ±8) | 0% (0/20, ±8) | 13.4 | — |
 | residual_truth_proportional | 12 x 6 | rank only | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
-| residual_truth_proportional | 24 x 3 | geometric (main) | 0% (0/20, ±8) | 35% (7/20, ±19) | 65% (13/20, ±19) | 0% (0/20, ±8) | 0% (0/20, ±8) | 24.3 | 5.66 |
+| residual_truth_proportional | 24 x 3 | geometric v1 | 0% (0/20, ±8) | 35% (7/20, ±19) | 65% (13/20, ±19) | 0% (0/20, ±8) | 0% (0/20, ±8) | 24.3 | 5.66 |
 | residual_truth_proportional | 24 x 3 | objective only | 10% (2/20, ±14) | 55% (11/20, ±20) | 35% (7/20, ±19) | 5% (1/20, ±11) | 5% (1/20, ±11) | 13.6 | — |
 | residual_truth_proportional | 24 x 3 | rank only | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
-| residual_truth_proportional | 24 x 6 | geometric (main) | 0% (0/20, ±8) | 35% (7/20, ±19) | 65% (13/20, ±19) | 0% (0/20, ±8) | 0% (0/20, ±8) | 88.4 | 6.96 |
+| residual_truth_proportional | 24 x 6 | geometric v1 | 0% (0/20, ±8) | 35% (7/20, ±19) | 65% (13/20, ±19) | 0% (0/20, ±8) | 0% (0/20, ±8) | 88.4 | 6.96 |
 | residual_truth_proportional | 24 x 6 | objective only | 0% (0/20, ±8) | 90% (18/20, ±14) | 10% (2/20, ±14) | 0% (0/20, ±8) | 0% (0/20, ±8) | 15.3 | — |
 | residual_truth_proportional | 24 x 6 | rank only | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
-| residual_truth_proportional | 48 x 6 | geometric (main) | 0% (0/20, ±8) | 20% (4/20, ±17) | 80% (16/20, ±17) | 0% (0/20, ±8) | 0% (0/20, ±8) | 209 | 9.23 |
+| residual_truth_proportional | 48 x 6 | geometric v1 | 0% (0/20, ±8) | 20% (4/20, ±17) | 80% (16/20, ±17) | 0% (0/20, ±8) | 0% (0/20, ±8) | 209 | 9.23 |
 | residual_truth_proportional | 48 x 6 | objective only | 0% (0/20, ±8) | 85% (17/20, ±15) | 15% (3/20, ±15) | 0% (0/20, ±8) | 0% (0/20, ±8) | 40 | — |
 | residual_truth_proportional | 48 x 6 | rank only | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
-| iiv_truth_no_ka | 12 x 3 | geometric (main) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0.358 | 0.798 |
+| iiv_truth_no_ka | 12 x 3 | geometric v1 | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0.358 | 0.798 |
 | iiv_truth_no_ka | 12 x 3 | objective only | 15% (3/20, ±15) | 50% (10/20, ±20) | 35% (7/20, ±19) | 15% (3/20, ±15) | 0% (0/20, ±8) | 1.92 | — |
 | iiv_truth_no_ka | 12 x 3 | rank only | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
-| iiv_truth_no_ka | 12 x 6 | geometric (main) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 1.51 | 0.212 |
+| iiv_truth_no_ka | 12 x 6 | geometric v1 | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 1.51 | 0.212 |
 | iiv_truth_no_ka | 12 x 6 | objective only | 5% (1/20, ±11) | 95% (19/20, ±11) | 0% (0/20, ±8) | 0% (0/20, ±8) | 5% (1/20, ±11) | 1.22 | — |
 | iiv_truth_no_ka | 12 x 6 | rank only | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
-| iiv_truth_no_ka | 24 x 3 | geometric (main) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
+| iiv_truth_no_ka | 24 x 3 | geometric v1 | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
 | iiv_truth_no_ka | 24 x 3 | objective only | 10% (2/20, ±14) | 55% (11/20, ±20) | 35% (7/20, ±19) | 10% (2/20, ±14) | 0% (0/20, ±8) | 1.36 | — |
 | iiv_truth_no_ka | 24 x 3 | rank only | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
-| iiv_truth_no_ka | 24 x 6 | geometric (main) | 0% (0/20, ±8) | 5% (1/20, ±11) | 95% (19/20, ±11) | 0% (0/20, ±8) | 0% (0/20, ±8) | 2.06 | 0.228 |
+| iiv_truth_no_ka | 24 x 6 | geometric v1 | 0% (0/20, ±8) | 5% (1/20, ±11) | 95% (19/20, ±11) | 0% (0/20, ±8) | 0% (0/20, ±8) | 2.06 | 0.228 |
 | iiv_truth_no_ka | 24 x 6 | objective only | 15% (3/20, ±15) | 70% (14/20, ±19) | 15% (3/20, ±15) | 10% (2/20, ±14) | 5% (1/20, ±11) | 1.03 | — |
 | iiv_truth_no_ka | 24 x 6 | rank only | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
-| iiv_truth_no_ka | 48 x 6 | geometric (main) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 1.35 | 0.148 |
+| iiv_truth_no_ka | 48 x 6 | geometric v1 | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 1.35 | 0.148 |
 | iiv_truth_no_ka | 48 x 6 | objective only | 5% (1/20, ±11) | 95% (19/20, ±11) | 0% (0/20, ±8) | 0% (0/20, ±8) | 5% (1/20, ±11) | 1.27 | — |
 | iiv_truth_no_ka | 48 x 6 | rank only | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
-| tiny_peripheral_sparse | 12 x 3 | geometric (main) | 30% (6/20, ±19) | 0% (0/20, ±8) | 70% (14/20, ±19) | 0% (0/20, ±8) | 30% (6/20, ±19) | — | — |
+| tiny_peripheral_sparse | 12 x 3 | geometric v1 | 30% (6/20, ±19) | 0% (0/20, ±8) | 70% (14/20, ±19) | 0% (0/20, ±8) | 30% (6/20, ±19) | — | — |
 | tiny_peripheral_sparse | 12 x 3 | objective only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 75% (15/20, ±18) | 25% (5/20, ±18) | — | — |
 | tiny_peripheral_sparse | 12 x 3 | rank only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | — | — |
-| tiny_peripheral_sparse | 12 x 6 | geometric (main) | 85% (17/20, ±15) | 0% (0/20, ±8) | 15% (3/20, ±15) | 0% (0/20, ±8) | 85% (17/20, ±15) | — | — |
+| tiny_peripheral_sparse | 12 x 6 | geometric v1 | 85% (17/20, ±15) | 0% (0/20, ±8) | 15% (3/20, ±15) | 0% (0/20, ±8) | 85% (17/20, ±15) | — | — |
 | tiny_peripheral_sparse | 12 x 6 | objective only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 60% (12/20, ±20) | 40% (8/20, ±20) | — | — |
 | tiny_peripheral_sparse | 12 x 6 | rank only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 5% (1/20, ±11) | 95% (19/20, ±11) | — | — |
-| tiny_peripheral_sparse | 24 x 3 | geometric (main) | 55% (11/20, ±20) | 0% (0/20, ±8) | 45% (9/20, ±20) | 0% (0/20, ±8) | 55% (11/20, ±20) | — | — |
+| tiny_peripheral_sparse | 24 x 3 | geometric v1 | 55% (11/20, ±20) | 0% (0/20, ±8) | 45% (9/20, ±20) | 0% (0/20, ±8) | 55% (11/20, ±20) | — | — |
 | tiny_peripheral_sparse | 24 x 3 | objective only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 70% (14/20, ±19) | 30% (6/20, ±19) | — | — |
 | tiny_peripheral_sparse | 24 x 3 | rank only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | — | — |
-| tiny_peripheral_sparse | 24 x 6 | geometric (main) | 95% (19/20, ±11) | 0% (0/20, ±8) | 5% (1/20, ±11) | 0% (0/20, ±8) | 95% (19/20, ±11) | — | — |
+| tiny_peripheral_sparse | 24 x 6 | geometric v1 | 95% (19/20, ±11) | 0% (0/20, ±8) | 5% (1/20, ±11) | 0% (0/20, ±8) | 95% (19/20, ±11) | — | — |
 | tiny_peripheral_sparse | 24 x 6 | objective only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 45% (9/20, ±20) | 55% (11/20, ±20) | — | — |
 | tiny_peripheral_sparse | 24 x 6 | rank only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | — | — |
-| tiny_peripheral_sparse | 48 x 6 | geometric (main) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | — | — |
+| tiny_peripheral_sparse | 48 x 6 | geometric v1 | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | — | — |
 | tiny_peripheral_sparse | 48 x 6 | objective only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 60% (12/20, ±20) | 40% (8/20, ±20) | — | — |
 | tiny_peripheral_sparse | 48 x 6 | rank only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | — | — |
-| negative_3cmt_on_1cmt | 12 x 3 | geometric (main) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
+| negative_3cmt_on_1cmt | 12 x 3 | geometric v1 | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
 | negative_3cmt_on_1cmt | 12 x 3 | objective only | 0% (0/20, ±8) | 15% (3/20, ±15) | 85% (17/20, ±15) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0.392 | — |
 | negative_3cmt_on_1cmt | 12 x 3 | rank only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | — | — |
-| negative_3cmt_on_1cmt | 12 x 6 | geometric (main) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
+| negative_3cmt_on_1cmt | 12 x 6 | geometric v1 | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
 | negative_3cmt_on_1cmt | 12 x 6 | objective only | 0% (0/20, ±8) | 25% (5/20, ±18) | 75% (15/20, ±18) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0.611 | — |
 | negative_3cmt_on_1cmt | 12 x 6 | rank only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | — | — |
-| negative_3cmt_on_1cmt | 24 x 3 | geometric (main) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
+| negative_3cmt_on_1cmt | 24 x 3 | geometric v1 | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
 | negative_3cmt_on_1cmt | 24 x 3 | objective only | 0% (0/20, ±8) | 20% (4/20, ±17) | 80% (16/20, ±17) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0.57 | — |
 | negative_3cmt_on_1cmt | 24 x 3 | rank only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | — | — |
-| negative_3cmt_on_1cmt | 24 x 6 | geometric (main) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
+| negative_3cmt_on_1cmt | 24 x 6 | geometric v1 | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
 | negative_3cmt_on_1cmt | 24 x 6 | objective only | 0% (0/20, ±8) | 25% (5/20, ±18) | 75% (15/20, ±18) | 0% (0/20, ±8) | 0% (0/20, ±8) | 0.681 | — |
 | negative_3cmt_on_1cmt | 24 x 6 | rank only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | — | — |
-| negative_3cmt_on_1cmt | 48 x 6 | geometric (main) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
+| negative_3cmt_on_1cmt | 48 x 6 | geometric v1 | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | — | — |
 | negative_3cmt_on_1cmt | 48 x 6 | objective only | 10% (2/20, ±14) | 15% (3/20, ±15) | 75% (15/20, ±18) | 10% (2/20, ±14) | 0% (0/20, ±8) | 0.491 | — |
 | negative_3cmt_on_1cmt | 48 x 6 | rank only | 100% (20/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | 100% (20/20, ±8) | 0% (0/20, ±8) | — | — |
 <!-- rates:end -->
@@ -211,12 +214,12 @@ Full tier: at least one preregistered limit is not met: the negative result stay
 
 | Scenario | Policy | Limit | Threshold | Value | Half-width | Outcome |
 |---|---|---|---:|---:|---:|---|
-| iv_truth_1cmt | geometric (main) | failure fraction ceiling | 0.2 | 0 | 0 | met |
-| iv_truth_1cmt | geometric (main) | false certainty ceiling | 0.1 | 0 | 0.081 | met |
-| iv_truth_1cmt | geometric (main) | false indeterminacy ceiling at highest information | 0.5 | 1 | 0.081 | **not met** |
-| iv_truth_1cmt | geometric (main) | recovery floor at highest information | 0.6 | 0 | 0.081 | **not met** |
-| iv_truth_1cmt | geometric (main) | paired information recovery does not fall | -0.0806 | 0 | 0.081 | met |
-| iv_truth_1cmt | geometric (main) | paired information indeterminacy does not rise | 1.08 | 1 | 0.081 | met |
+| iv_truth_1cmt | geometric v1 | failure fraction ceiling | 0.2 | 0 | 0 | met |
+| iv_truth_1cmt | geometric v1 | false certainty ceiling | 0.1 | 0 | 0.081 | met |
+| iv_truth_1cmt | geometric v1 | false indeterminacy ceiling at highest information | 0.5 | 1 | 0.081 | **not met** |
+| iv_truth_1cmt | geometric v1 | recovery floor at highest information | 0.6 | 0 | 0.081 | **not met** |
+| iv_truth_1cmt | geometric v1 | paired information recovery does not fall | -0.0806 | 0 | 0.081 | met |
+| iv_truth_1cmt | geometric v1 | paired information indeterminacy does not rise | 1.08 | 1 | 0.081 | met |
 | iv_truth_1cmt | objective only | failure fraction ceiling | 0.2 | 0 | 0 | met |
 | iv_truth_1cmt | objective only | false certainty ceiling | 0.1 | 0.1 | 0.14 | met |
 | iv_truth_1cmt | objective only | false indeterminacy ceiling at highest information | 0.5 | 0.5 | 0.2 | met |
@@ -229,12 +232,12 @@ Full tier: at least one preregistered limit is not met: the negative result stay
 | iv_truth_1cmt | rank only | recovery floor at highest information | 0.6 | 1 | 0.081 | met |
 | iv_truth_1cmt | rank only | paired information recovery does not fall | 0.919 | 1 | 0.081 | met |
 | iv_truth_1cmt | rank only | paired information indeterminacy does not rise | 0.0806 | 0 | 0.081 | met |
-| iv_truth_2cmt | geometric (main) | failure fraction ceiling | 0.2 | 0 | 0 | met |
-| iv_truth_2cmt | geometric (main) | false certainty ceiling | 0.1 | 0 | 0.081 | met |
-| iv_truth_2cmt | geometric (main) | false indeterminacy ceiling at highest information | 0.5 | 0.4 | 0.2 | met |
-| iv_truth_2cmt | geometric (main) | recovery floor at highest information | 0.6 | 0.6 | 0.2 | met |
-| iv_truth_2cmt | geometric (main) | paired information recovery does not fall | -0.197 | 0.6 | 0.2 | met |
-| iv_truth_2cmt | geometric (main) | paired information indeterminacy does not rise | 1.2 | 0.4 | 0.2 | met |
+| iv_truth_2cmt | geometric v1 | failure fraction ceiling | 0.2 | 0 | 0 | met |
+| iv_truth_2cmt | geometric v1 | false certainty ceiling | 0.1 | 0 | 0.081 | met |
+| iv_truth_2cmt | geometric v1 | false indeterminacy ceiling at highest information | 0.5 | 0.4 | 0.2 | met |
+| iv_truth_2cmt | geometric v1 | recovery floor at highest information | 0.6 | 0.6 | 0.2 | met |
+| iv_truth_2cmt | geometric v1 | paired information recovery does not fall | -0.197 | 0.6 | 0.2 | met |
+| iv_truth_2cmt | geometric v1 | paired information indeterminacy does not rise | 1.2 | 0.4 | 0.2 | met |
 | iv_truth_2cmt | objective only | failure fraction ceiling | 0.2 | 0 | 0 | met |
 | iv_truth_2cmt | objective only | false certainty ceiling | 0.1 | 0 | 0.081 | met |
 | iv_truth_2cmt | objective only | false indeterminacy ceiling at highest information | 0.5 | 0.05 | 0.11 | met |
@@ -247,12 +250,12 @@ Full tier: at least one preregistered limit is not met: the negative result stay
 | iv_truth_2cmt | rank only | recovery floor at highest information | 0.6 | 0 | 0.081 | **not met** |
 | iv_truth_2cmt | rank only | paired information recovery does not fall | -0.0806 | 0 | 0.081 | met |
 | iv_truth_2cmt | rank only | paired information indeterminacy does not rise | 0.0806 | 0 | 0.081 | met |
-| residual_truth_proportional | geometric (main) | failure fraction ceiling | 0.2 | 0 | 0 | met |
-| residual_truth_proportional | geometric (main) | false certainty ceiling | 0.1 | 0 | 0.081 | met |
-| residual_truth_proportional | geometric (main) | false indeterminacy ceiling at highest information | 0.6 | 0.8 | 0.17 | **not met** |
-| residual_truth_proportional | geometric (main) | recovery floor at highest information | 0.5 | 0 | 0.081 | **not met** |
-| residual_truth_proportional | geometric (main) | paired information recovery does not fall | -0.0806 | 0 | 0.081 | met |
-| residual_truth_proportional | geometric (main) | paired information indeterminacy does not rise | 0.768 | 0.8 | 0.17 | **not met** |
+| residual_truth_proportional | geometric v1 | failure fraction ceiling | 0.2 | 0 | 0 | met |
+| residual_truth_proportional | geometric v1 | false certainty ceiling | 0.1 | 0 | 0.081 | met |
+| residual_truth_proportional | geometric v1 | false indeterminacy ceiling at highest information | 0.6 | 0.8 | 0.17 | **not met** |
+| residual_truth_proportional | geometric v1 | recovery floor at highest information | 0.5 | 0 | 0.081 | **not met** |
+| residual_truth_proportional | geometric v1 | paired information recovery does not fall | -0.0806 | 0 | 0.081 | met |
+| residual_truth_proportional | geometric v1 | paired information indeterminacy does not rise | 0.768 | 0.8 | 0.17 | **not met** |
 | residual_truth_proportional | objective only | failure fraction ceiling | 0.2 | 0 | 0 | met |
 | residual_truth_proportional | objective only | false certainty ceiling | 0.1 | 0.05 | 0.11 | met |
 | residual_truth_proportional | objective only | false indeterminacy ceiling at highest information | 0.6 | 0.15 | 0.15 | met |
@@ -265,12 +268,12 @@ Full tier: at least one preregistered limit is not met: the negative result stay
 | residual_truth_proportional | rank only | recovery floor at highest information | 0.5 | 0 | 0.081 | **not met** |
 | residual_truth_proportional | rank only | paired information recovery does not fall | -0.0806 | 0 | 0.081 | met |
 | residual_truth_proportional | rank only | paired information indeterminacy does not rise | 0.0806 | 0 | 0.081 | met |
-| iiv_truth_no_ka | geometric (main) | failure fraction ceiling | 0.3 | 0 | 0 | met |
-| iiv_truth_no_ka | geometric (main) | false certainty ceiling | 0.1 | 0 | 0.081 | met |
-| iiv_truth_no_ka | geometric (main) | false indeterminacy ceiling at highest information | 0.7 | 1 | 0.081 | **not met** |
-| iiv_truth_no_ka | geometric (main) | recovery floor at highest information | 0.5 | 0 | 0.081 | **not met** |
-| iiv_truth_no_ka | geometric (main) | paired information recovery does not fall | -0.0806 | 0 | 0.081 | met |
-| iiv_truth_no_ka | geometric (main) | paired information indeterminacy does not rise | 1.08 | 1 | 0.081 | met |
+| iiv_truth_no_ka | geometric v1 | failure fraction ceiling | 0.3 | 0 | 0 | met |
+| iiv_truth_no_ka | geometric v1 | false certainty ceiling | 0.1 | 0 | 0.081 | met |
+| iiv_truth_no_ka | geometric v1 | false indeterminacy ceiling at highest information | 0.7 | 1 | 0.081 | **not met** |
+| iiv_truth_no_ka | geometric v1 | recovery floor at highest information | 0.5 | 0 | 0.081 | **not met** |
+| iiv_truth_no_ka | geometric v1 | paired information recovery does not fall | -0.0806 | 0 | 0.081 | met |
+| iiv_truth_no_ka | geometric v1 | paired information indeterminacy does not rise | 1.08 | 1 | 0.081 | met |
 | iiv_truth_no_ka | objective only | failure fraction ceiling | 0.3 | 0 | 0 | met |
 | iiv_truth_no_ka | objective only | false certainty ceiling | 0.1 | 0.05 | 0.11 | met |
 | iiv_truth_no_ka | objective only | false indeterminacy ceiling at highest information | 0.7 | 0 | 0.081 | met |
@@ -283,18 +286,18 @@ Full tier: at least one preregistered limit is not met: the negative result stay
 | iiv_truth_no_ka | rank only | recovery floor at highest information | 0.5 | 0 | 0.081 | **not met** |
 | iiv_truth_no_ka | rank only | paired information recovery does not fall | -0.0806 | 0 | 0.081 | met |
 | iiv_truth_no_ka | rank only | paired information indeterminacy does not rise | 0.0806 | 0 | 0.081 | met |
-| tiny_peripheral_sparse | geometric (main) | class or indeterminate floor | 0.8 | 0 | 0.081 | **not met** |
-| tiny_peripheral_sparse | geometric (main) | failure fraction ceiling | 0.2 | 0 | 0 | met |
-| tiny_peripheral_sparse | geometric (main) | false certainty ceiling | 0.1 | 1 | 0.081 | **not met** |
+| tiny_peripheral_sparse | geometric v1 | class or indeterminate floor | 0.8 | 0 | 0.081 | **not met** |
+| tiny_peripheral_sparse | geometric v1 | failure fraction ceiling | 0.2 | 0 | 0 | met |
+| tiny_peripheral_sparse | geometric v1 | false certainty ceiling | 0.1 | 1 | 0.081 | **not met** |
 | tiny_peripheral_sparse | objective only | class or indeterminate floor | 0.8 | 0.6 | 0.2 | **not met** |
 | tiny_peripheral_sparse | objective only | failure fraction ceiling | 0.2 | 0 | 0 | met |
 | tiny_peripheral_sparse | objective only | false certainty ceiling | 0.1 | 0.55 | 0.2 | **not met** |
 | tiny_peripheral_sparse | rank only | class or indeterminate floor | 0.8 | 0 | 0.081 | **not met** |
 | tiny_peripheral_sparse | rank only | failure fraction ceiling | 0.2 | 0 | 0 | met |
 | tiny_peripheral_sparse | rank only | false certainty ceiling | 0.1 | 1 | 0.081 | **not met** |
-| negative_3cmt_on_1cmt | geometric (main) | failure fraction ceiling | 0.3 | 0 | 0 | met |
-| negative_3cmt_on_1cmt | geometric (main) | false certainty ceiling | 0.1 | 0 | 0.081 | met |
-| negative_3cmt_on_1cmt | geometric (main) | three compartment preferred ceiling | 0.05 | 0 | 0.081 | met |
+| negative_3cmt_on_1cmt | geometric v1 | failure fraction ceiling | 0.3 | 0 | 0 | met |
+| negative_3cmt_on_1cmt | geometric v1 | false certainty ceiling | 0.1 | 0 | 0.081 | met |
+| negative_3cmt_on_1cmt | geometric v1 | three compartment preferred ceiling | 0.05 | 0 | 0.081 | met |
 | negative_3cmt_on_1cmt | objective only | failure fraction ceiling | 0.3 | 0 | 0 | met |
 | negative_3cmt_on_1cmt | objective only | false certainty ceiling | 0.1 | 0 | 0.081 | met |
 | negative_3cmt_on_1cmt | objective only | three compartment preferred ceiling | 0.05 | 0 | 0.081 | met |

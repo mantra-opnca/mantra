@@ -50,6 +50,12 @@ pub struct Mechanism {
     /// The words of the typed operations a proposal of this mechanism may use
     /// (`TransformOperation::word`). `base` allows none: it is the base package unchanged.
     pub operations_allowed: Vec<String>,
+    /// Mechanisms on the same axis whose parametrization contains this one (a one-compartment
+    /// disposition is a two-compartment one with its peripheral removed). Declared only where it
+    /// holds by construction; a mechanism not named here is not nested. Read by
+    /// `population_screening_policy/2` through the candidate nesting (`nesting.rs`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub nests_in: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -132,6 +138,27 @@ impl Catalog {
                     axis.axis.word()
                 )));
             }
+            for mechanism in &axis.mechanisms {
+                for target in &mechanism.nests_in {
+                    if !ids.contains(target.as_str()) {
+                        return Err(MantraError::Validation(format!(
+                            "screening catalog axis {}: mechanism {} nests in {}, which the axis \
+                             does not list",
+                            axis.axis.word(),
+                            mechanism.id,
+                            target
+                        )));
+                    }
+                }
+                if self.nests_in(axis.axis, &mechanism.id, &mechanism.id) {
+                    return Err(MantraError::Validation(format!(
+                        "screening catalog axis {}: mechanism {} nests in itself through the \
+                         declared chain",
+                        axis.axis.word(),
+                        mechanism.id
+                    )));
+                }
+            }
         }
         for axis in Axis::ALL {
             if !seen_axes.contains(&axis) {
@@ -180,6 +207,28 @@ impl Catalog {
             .and_then(|a| a.mechanisms.iter().find(|m| m.id == id))
     }
 
+    /// Whether mechanism `inner` on `axis` is nested in `outer` through the declared `nests_in`
+    /// chain (transitively; a mechanism is not nested in itself unless the declaration cycles,
+    /// which `validate` refuses).
+    pub fn nests_in(&self, axis: Axis, inner: &str, outer: &str) -> bool {
+        let mut frontier = vec![inner.to_string()];
+        let mut seen = BTreeSet::new();
+        while let Some(current) = frontier.pop() {
+            let Some(mechanism) = self.mechanism(axis, &current) else {
+                continue;
+            };
+            for target in &mechanism.nests_in {
+                if target == outer {
+                    return true;
+                }
+                if seen.insert(target.clone()) {
+                    frontier.push(target.clone());
+                }
+            }
+        }
+        false
+    }
+
     /// The rules a proposal of `mechanism` on `axis` carries.
     pub fn rules_for(&self, axis: Axis, mechanism: &str) -> Vec<&CompatibilityRule> {
         self.rules
@@ -212,6 +261,53 @@ mod tests {
             Some(1),
             "v1 lists no recirculation mechanism"
         );
+    }
+
+    #[test]
+    fn the_declared_nestings_are_a_strict_transitive_order() {
+        let catalog = Catalog::v1();
+        assert!(catalog.nests_in(Axis::Disposition, "one_compartment", "two_compartment"));
+        assert!(catalog.nests_in(Axis::Disposition, "one_compartment", "three_compartment"));
+        assert!(!catalog.nests_in(Axis::Disposition, "two_compartment", "one_compartment"));
+        assert!(!catalog.nests_in(Axis::Disposition, "one_compartment", "one_compartment"));
+        assert!(!catalog.nests_in(Axis::Disposition, "base", "two_compartment"));
+        assert!(catalog.nests_in(Axis::Residual, "proportional_normal", "combined_normal"));
+        assert!(!catalog.nests_in(Axis::Residual, "additive_normal", "power_normal"));
+        assert!(catalog.nests_in(Axis::Iiv, "remove_effect", "add_effect"));
+        assert!(!catalog.nests_in(Axis::Elimination, "linear", "michaelis_menten"));
+    }
+
+    #[test]
+    fn a_nesting_naming_an_unlisted_mechanism_or_a_cycle_is_refused() {
+        let mut catalog = Catalog::v1();
+        let axis = catalog
+            .axes
+            .iter_mut()
+            .find(|a| a.axis == Axis::Disposition)
+            .unwrap();
+        let three = axis
+            .mechanisms
+            .iter_mut()
+            .find(|m| m.id == "three_compartment")
+            .unwrap();
+        three.nests_in.push("four_compartment".into());
+        let error = catalog.validate().unwrap_err().to_string();
+        assert!(error.contains("four_compartment"), "{error}");
+
+        let mut catalog = Catalog::v1();
+        let axis = catalog
+            .axes
+            .iter_mut()
+            .find(|a| a.axis == Axis::Disposition)
+            .unwrap();
+        let three = axis
+            .mechanisms
+            .iter_mut()
+            .find(|m| m.id == "three_compartment")
+            .unwrap();
+        three.nests_in.push("one_compartment".into());
+        let error = catalog.validate().unwrap_err().to_string();
+        assert!(error.contains("nests in itself"), "{error}");
     }
 
     #[test]

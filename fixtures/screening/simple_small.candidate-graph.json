@@ -1,9 +1,9 @@
 {
   "schema_version": "mantra.screening-candidate-graph/v1alpha1",
-  "request_hash": "99faa0f702e75b2f1bf8a74e180f631d3ac2df6b0184a0adf36ff97e00c7670c",
+  "request_hash": "8dce48f2f70302b4c27cd9935e72b3199d87f54ed706e2c6196d8a8b0c9acf8c",
   "catalog_id": "mantra.screening-catalog/v1",
   "catalog_version": 1,
-  "catalog_sha256": "3e2dc50760bddf0e99433adcd168c2fa05e5959bb82c5cc4768145c0e7c83377",
+  "catalog_sha256": "601e726e6ef719436712bf0647d8547db1994743b5d876b01ddf6fb4228b8ff0",
   "base_semantic_hash": "1cf2752ef0b4c8e8aefaf6d31242561bb24c2b34407953bf79d76cfe77e6d8e9",
   "axes": [
     {
@@ -28,6 +28,10 @@
       ]
     }
   ],
+  "base_mechanisms": {
+    "disposition": "one_compartment",
+    "residual": "combined_normal"
+  },
   "nodes": [
     {
       "candidate_id": "cand:1cf2752ef0b4c8e8",

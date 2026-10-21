@@ -991,6 +991,13 @@
           "minimum": 0,
           "type": "integer"
         },
+        "uncertainty_disqualifiers": {
+          "description": "Why the uncertainty report is not qualified, by condition; empty where it is qualified or\nabsent. Version 2 reads it: an extension unqualified only by boundary diagnostics or the\nmetric has structure the data do not inform.",
+          "items": {
+            "$ref": "#/$defs/UncertaintyDisqualifier"
+          },
+          "type": "array"
+        },
         "uncertainty_qualified": {
           "type": "boolean"
         },
@@ -1021,6 +1028,37 @@
             "$ref": "#/$defs/AxisArity"
           },
           "type": "array"
+        },
+        "base_mechanisms": {
+          "additionalProperties": false,
+          "description": "What the base package is, per axis, where a base proposal declared it\n(`Proposal::base_mechanism`); read by the nesting (`nesting.rs`), by nothing else.",
+          "properties": {
+            "administration": {
+              "type": "string"
+            },
+            "disposition": {
+              "type": "string"
+            },
+            "elimination": {
+              "type": "string"
+            },
+            "iiv": {
+              "type": "string"
+            },
+            "input_absorption": {
+              "type": "string"
+            },
+            "iov": {
+              "type": "string"
+            },
+            "recirculation": {
+              "type": "string"
+            },
+            "residual": {
+              "type": "string"
+            }
+          },
+          "type": "object"
         },
         "base_semantic_hash": {
           "type": "string"
@@ -1569,6 +1607,24 @@
           },
           "required": [
             "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Version 2: a passing extension of the passing unit `of`, not ahead of it by the margin;\nthe data do not support its added structure, so it does not compete.",
+          "properties": {
+            "kind": {
+              "const": "unsupported_extension",
+              "type": "string"
+            },
+            "of": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "of"
           ],
           "type": "object"
         },
@@ -6930,6 +6986,11 @@
           "const": "no_unique_rank_pass",
           "description": "More than one unit passes the rank gate and nothing else is decided.",
           "type": "string"
+        },
+        {
+          "const": "class_member_not_evaluated",
+          "description": "Version 2: a member of the leading class was not fitted (or did not compile or was\ninfeasible), so the class cannot be preferred as a whole.",
+          "type": "string"
         }
       ]
     },
@@ -7418,6 +7479,16 @@
           "additionalProperties": {
             "$ref": "#/$defs/CandidateEvidence"
           },
+          "type": "object"
+        },
+        "nestings": {
+          "additionalProperties": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "description": "Candidate id to the ids of the candidates it is strictly nested in (`nesting::nestings`,\nfrom the catalog's declared `nests_in` and the tuples that reached each candidate). Read\nby version 2; empty where nothing nests.",
           "type": "object"
         },
         "reference": {
@@ -8674,6 +8745,54 @@
         "value"
       ],
       "type": "object"
+    },
+    "NestedPair": {
+      "additionalProperties": false,
+      "properties": {
+        "difference": {
+          "description": "`objective_superset - objective_subset`.",
+          "format": "double",
+          "type": "number"
+        },
+        "role": {
+          "$ref": "#/$defs/NestedRole"
+        },
+        "subset": {
+          "description": "The nested unit or candidate.",
+          "type": "string"
+        },
+        "superset": {
+          "description": "The unit or candidate it is nested in.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "subset",
+        "superset",
+        "difference",
+        "role"
+      ],
+      "type": "object"
+    },
+    "NestedRole": {
+      "description": "Version 2: what a nested pair the decision used says.",
+      "oneOf": [
+        {
+          "const": "unsupported_extension",
+          "description": "A passing extension not ahead of its passing subset by the margin: not a competitor.",
+          "type": "string"
+        },
+        {
+          "const": "uninformed_extension",
+          "description": "A gated extension within the margin whose only failed gates say its added structure is\nnot informed: it supports its subset and does not block.",
+          "type": "string"
+        },
+        {
+          "const": "chain_ahead",
+          "description": "An unsupported extension that is nevertheless ahead of the leader by the margin through a\nchain of steps none of which is supported: it stays a plausible alternative.",
+          "type": "string"
+        }
+      ]
     },
     "NewParameter": {
       "additionalProperties": false,
@@ -10160,6 +10279,13 @@
         "margins": {
           "items": {
             "$ref": "#/$defs/Margin"
+          },
+          "type": "array"
+        },
+        "nested_pairs": {
+          "description": "Version 2: every nested pair the rules acted on.",
+          "items": {
+            "$ref": "#/$defs/NestedPair"
           },
           "type": "array"
         },
@@ -14421,6 +14547,41 @@
         "detail"
       ],
       "type": "object"
+    },
+    "UncertaintyDisqualifier": {
+      "description": "A condition the uncertainty qualification did not meet (`mantra_fit::UncertaintyQualification`).",
+      "oneOf": [
+        {
+          "const": "fit_not_converged",
+          "description": "The fit behind the report did not converge.",
+          "type": "string"
+        },
+        {
+          "const": "subject_failures",
+          "description": "A subject was not evaluated or failed.",
+          "type": "string"
+        },
+        {
+          "const": "boundary_diagnostics",
+          "description": "The fit carries boundary diagnostics (a collapsed variance, a near-singular Omega, a\nnear-boundary correlation).",
+          "type": "string"
+        },
+        {
+          "const": "metric",
+          "description": "The metric did not factor with full numerical rank and no ridge.",
+          "type": "string"
+        },
+        {
+          "const": "draws",
+          "description": "Too many draws failed.",
+          "type": "string"
+        },
+        {
+          "const": "dofv",
+          "description": "The dOFV distribution was not adequate, or a draw was read at a stopped-short search.",
+          "type": "string"
+        }
+      ]
     },
     "UncertaintyQualification": {
       "additionalProperties": false,

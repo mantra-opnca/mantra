@@ -19,11 +19,17 @@ from render_parallel_readmes import table  # noqa: E402
 
 TITLE = "Population screening campaign (issue #50)"
 FULL_RECIPE = "population-screening-full"
-POLICIES = {
-    "population_screening_policy/1": "geometric (main)",
+POLICY_LABELS = {
+    "population_screening_policy/1": "geometric v1",
+    "population_screening_policy/2": "geometric v2 (main)",
     "objective_only/1": "objective only",
     "condition_eigenvalue_only/1": "rank only",
 }
+
+
+def policies(study):
+    """The policies the report ran, in the protocol's order, with their labels."""
+    return {name: POLICY_LABELS.get(name, name) for name in study["protocol"]["policies"]}
 
 
 def pct(rate):
@@ -44,7 +50,7 @@ def rates_block(study):
     rows = []
     for scenario in study["scenarios"]:
         for cell in scenario["cells"]:
-            for policy, label in POLICIES.items():
+            for policy, label in policies(study).items():
                 p = cell["policies"][policy]
                 rows.append([
                     scenario["id"], info(cell), label,
@@ -140,7 +146,7 @@ def limits_block(study):
     rows = []
     for limit in study["limits"]:
         rows.append([
-            limit["scenario"], POLICIES.get(limit["policy"], limit["policy"]), limit["limit"].replace("_", " "),
+            limit["scenario"], POLICY_LABELS.get(limit["policy"], limit["policy"]), limit["limit"].replace("_", " "),
             number(limit["threshold"]), number(limit["value"]), number(limit["half_width"], 2),
             "met" if limit["met"] else "**not met**",
         ])

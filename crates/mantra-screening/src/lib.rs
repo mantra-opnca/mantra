@@ -12,6 +12,7 @@
 pub mod candidates;
 pub mod catalog;
 pub mod failure;
+pub mod nesting;
 pub mod policy;
 pub mod project;
 pub mod report;
@@ -30,10 +31,11 @@ pub use catalog::{
     SCREENING_CATALOG_SCHEMA,
 };
 pub use failure::{FailureClass, FailureRecord, Stage};
+pub use nesting::{derivation_nested, nestings};
 pub use policy::{
     decide, decide_all, decide_condition_eigenvalue_only, decide_objective_only, CandidateEvidence,
-    Classification, DecisionOutcome, Decisions, IndeterminacyReason, Ledger, PolicyDecision,
-    PolicyGate,
+    Classification, DecisionOutcome, Decisions, IndeterminacyReason, Ledger, NestedPair,
+    NestedRole, PolicyDecision, PolicyGate, UncertaintyDisqualifier,
 };
 pub use report::{
     CandidateRecord, CandidateStages, CatalogStamp, Denominators, Provenance, ScreeningReport,
@@ -44,8 +46,8 @@ pub use request::{
     DataBindingIdentity, DataSupport, EquivalenceClass, FitRequest, HeldOutSpec, LocalGeometrySpec,
     Maturity, MultistartSpec, NpdeSpec, ObjectiveSpec, PolicySpec, PopulationGeometrySpec,
     PopulationPoint, PredictiveProtocol, Proposal, Proposals, ReferenceChoice, ResourceLimits,
-    RuntimeReference, ScreeningRequest, SearchPlan, StabilitySpec, ThinningSpec, POLICY_ID,
-    POLICY_VERSION, SCREENING_REQUEST_SCHEMA,
+    RuntimeReference, ScreeningRequest, SearchPlan, StabilitySpec, ThinningSpec,
+    LATEST_POLICY_VERSION, POLICY_ID, POLICY_VERSIONS, SCREENING_REQUEST_SCHEMA,
 };
 pub use resume::Checkpoint;
 pub use separation::{PairSeparation, SeparationDeclaration, SEPARATION_NAME};
@@ -561,6 +563,7 @@ pub fn screen(
                 reference: None,
                 candidates: BTreeMap::new(),
                 separations: BTreeMap::new(),
+                nestings: BTreeMap::new(),
             },
             main: placeholder_decision(),
             main_before_stability: placeholder_decision(),
@@ -593,6 +596,7 @@ fn placeholder_decision() -> PolicyDecision {
         units: Vec::new(),
         margins: Vec::new(),
         separations_used: Vec::new(),
+        nested_pairs: Vec::new(),
         outcome: DecisionOutcome::GeometricallyIndeterminate {
             retained: Vec::new(),
         },

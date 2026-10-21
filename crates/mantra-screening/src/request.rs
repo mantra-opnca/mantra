@@ -23,9 +23,14 @@ use serde::{Deserialize, Serialize};
 use crate::catalog::{Catalog, BASE_MECHANISM};
 
 pub const SCREENING_REQUEST_SCHEMA: &str = "mantra.screening-request/v1alpha1";
-/// The id of the v1 decision policy.
+/// The id of the decision policy; `PolicySpec::version` selects one of `POLICY_VERSIONS`
+/// (`docs/model-screening.md`, "The policy").
 pub const POLICY_ID: &str = "population_screening_policy";
-pub const POLICY_VERSION: u32 = 1;
+/// The policy versions this build implements: 1 (gates, margin, separation) and 2 (the same with
+/// the nested-parsimony, uninformed-extension and whole-class rules).
+pub const POLICY_VERSIONS: [u32; 2] = [1, 2];
+/// The newest implemented version.
+pub const LATEST_POLICY_VERSION: u32 = 2;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -203,6 +208,13 @@ pub struct Proposal {
     /// Data support the candidate's feasibility stage checks.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub required_data_support: Vec<DataSupport>,
+    /// On a `base` construct only: the catalog mechanism the base package has on this axis, as
+    /// the author declares it (`one_compartment`, `combined_normal`). It changes nothing about
+    /// enumeration or materialization; `population_screening_policy/2` reads it to place the
+    /// base tuple in the declared nesting (`nesting.rs`), since the `base` mechanism itself
+    /// nests in nothing but what the catalog declares against it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base_mechanism: Option<String>,
 }
 
 /// How a proposal is materialized.
@@ -540,6 +552,25 @@ impl ScreeningRequest {
                     axis.word()
                 )));
             };
+            if let Some(base_mechanism) = &proposal.base_mechanism {
+                if !matches!(proposal.construct, Construct::Base) {
+                    return Err(invalid(format!(
+                        "proposal {} declares base_mechanism {base_mechanism} but is not the base \
+                         construct",
+                        proposal.id
+                    )));
+                }
+                if base_mechanism == BASE_MECHANISM
+                    || catalog.mechanism(axis, base_mechanism).is_none()
+                {
+                    return Err(invalid(format!(
+                        "proposal {} declares base_mechanism {base_mechanism}, which is not a \
+                         mechanism of axis {} other than base",
+                        proposal.id,
+                        axis.word()
+                    )));
+                }
+            }
             match &proposal.construct {
                 Construct::Base => {
                     if proposal.mechanism != BASE_MECHANISM {
@@ -731,11 +762,17 @@ impl ScreeningRequest {
                 ));
             }
         }
-        if self.policy.id != POLICY_ID || self.policy.version != POLICY_VERSION {
+        if self.policy.id != POLICY_ID || !POLICY_VERSIONS.contains(&self.policy.version) {
             return Err(invalid(format!(
                 "policy {} version {} is not implemented; this build implements {POLICY_ID} \
-                 version {POLICY_VERSION}",
-                self.policy.id, self.policy.version
+                 versions {}",
+                self.policy.id,
+                self.policy.version,
+                POLICY_VERSIONS
+                    .iter()
+                    .map(u32::to_string)
+                    .collect::<Vec<_>>()
+                    .join(", ")
             )));
         }
         if self.policy.objective_margin < 0.0 || !self.policy.objective_margin.is_finite() {

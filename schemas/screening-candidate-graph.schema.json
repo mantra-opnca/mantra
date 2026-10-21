@@ -5999,6 +5999,37 @@
       },
       "type": "array"
     },
+    "base_mechanisms": {
+      "additionalProperties": false,
+      "description": "What the base package is, per axis, where a base proposal declared it\n(`Proposal::base_mechanism`); read by the nesting (`nesting.rs`), by nothing else.",
+      "properties": {
+        "administration": {
+          "type": "string"
+        },
+        "disposition": {
+          "type": "string"
+        },
+        "elimination": {
+          "type": "string"
+        },
+        "iiv": {
+          "type": "string"
+        },
+        "input_absorption": {
+          "type": "string"
+        },
+        "iov": {
+          "type": "string"
+        },
+        "recirculation": {
+          "type": "string"
+        },
+        "residual": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
     "base_semantic_hash": {
       "type": "string"
     },

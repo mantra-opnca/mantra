@@ -5,6 +5,8 @@
 
 mod support;
 
+use std::collections::BTreeMap;
+
 use std::collections::BTreeSet;
 
 use mantra_data::load_event_document;
@@ -179,6 +181,42 @@ fn the_small_space_is_screened_end_to_end() {
         mantra_screening::decide_all(&report, &request.policy, &request.stability);
     assert_eq!(&recomputed, decisions);
     assert_eq!(arms, report.stability);
+    // Version 2 is decided from the same report, named on the main decision, on the
+    // pre-stability one and on every arm, with the same gates, and the frozen ledger carries
+    // the nesting the catalog declares (the one-compartment base nests in the two-compartment
+    // proposal on the disposition axis).
+    let mut version_two = small_request();
+    version_two.policy.version = 2;
+    let (v2, v2_arms) =
+        mantra_screening::decide_all(&report, &version_two.policy, &version_two.stability);
+    assert_eq!(v2.main.policy.version, 2);
+    assert_eq!(v2.main_before_stability.policy.version, 2);
+    assert_eq!(v2.main.gates_applied, decisions.main.gates_applied);
+    assert_eq!(v2_arms.len(), arms.len());
+    assert!(v2_arms.iter().all(|a| a.decision.policy.version == 2));
+    assert_eq!(v2.ledger.candidates, decisions.ledger.candidates);
+    assert_eq!(v2.baselines, decisions.baselines);
+    assert!(
+        !v2.ledger.nestings.is_empty(),
+        "the small space nests on the disposition axis"
+    );
+    let base_id = &report
+        .universe
+        .node_for_tuple(&BTreeMap::new())
+        .expect("the base tuple")
+        .candidate_id;
+    let supersets = &v2.ledger.nestings[base_id];
+    assert!(
+        supersets.iter().all(|s| s != base_id),
+        "nothing nests in itself"
+    );
+    assert!(!supersets.is_empty(), "the base nests in its extensions");
+    for s in supersets {
+        assert!(
+            !v2.ledger.nested(s, base_id),
+            "the relation is antisymmetric"
+        );
+    }
     // The arms: one multistart start, four folds, two residual strata, six proposals left out,
     // one thinning; each decided on its own ledger, every candidate of the arm classified.
     assert_eq!(

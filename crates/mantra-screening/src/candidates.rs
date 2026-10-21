@@ -189,6 +189,10 @@ pub struct CandidateGraph {
     pub base_semantic_hash: String,
     /// The axes that declare proposals, in enumeration order, with their arity.
     pub axes: Vec<AxisArity>,
+    /// What the base package is, per axis, where a base proposal declared it
+    /// (`Proposal::base_mechanism`); read by the nesting (`nesting.rs`), by nothing else.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub base_mechanisms: BTreeMap<Axis, String>,
     /// In canonical order of first derivation.
     pub nodes: Vec<CandidateNode>,
     /// Compiled packages reached by more than one derivation.
@@ -382,6 +386,16 @@ pub fn enumerate(
             .map(|(axis, proposals)| AxisArity {
                 axis: *axis,
                 proposals: proposals.iter().map(|p| p.id.clone()).collect(),
+            })
+            .collect(),
+        base_mechanisms: Axis::ALL
+            .iter()
+            .filter_map(|axis| {
+                request
+                    .proposals
+                    .on(*axis)
+                    .iter()
+                    .find_map(|p| p.base_mechanism.clone().map(|m| (*axis, m)))
             })
             .collect(),
         nodes,

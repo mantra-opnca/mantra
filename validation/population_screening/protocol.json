@@ -1,7 +1,10 @@
 {
   "schema_version": "mantra.population-screening-protocol/v1",
   "note": "Issue #50, Tier-8 campaign. Every limit here was committed before the first full run; a changed limit is a new protocol version beside this one, never an edit. Rates are over planned replicates; a replicate that could not be screened counts in the denominator as failed.",
-  "policies": ["population_screening_policy/1", "objective_only/1", "condition_eigenvalue_only/1"],
+  "policies": ["population_screening_policy/1", "population_screening_policy/2", "objective_only/1", "condition_eigenvalue_only/1"],
+  "amendments": [
+    {"date": "2026-10-21", "change": "population_screening_policy/2 added to the policies evaluated, after the third full run (947c9691) and before its own first full run; its rules (nested parsimony, uninformed extensions and a class preferred only as a whole over the catalog's declared nesting) are docs/model-screening.md at the commit that adds this entry. Every policy is held to the same limits. No limit, tier, seed or request setting changed.", "after_runs": ["03cd6e65", "b2161dbd", "947c9691"], "limits_changed": false}
+  ],
   "tiers": {
     "smoke": {"replicates": 2, "information": [{"subjects": 12, "samples": 4}], "scenarios": ["iv_truth_1cmt", "iv_truth_2cmt", "residual_truth_proportional", "iiv_truth_no_ka", "tiny_peripheral_sparse"]},
     "full": {"replicates": 20, "information": [{"subjects": 12, "samples": 3}, {"subjects": 12, "samples": 6}, {"subjects": 24, "samples": 3}, {"subjects": 24, "samples": 6}, {"subjects": 48, "samples": 6}], "scenarios": ["iv_truth_1cmt", "iv_truth_2cmt", "residual_truth_proportional", "iiv_truth_no_ka", "tiny_peripheral_sparse", "negative_3cmt_on_1cmt"]}

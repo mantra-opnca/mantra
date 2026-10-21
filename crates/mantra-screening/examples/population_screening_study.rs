@@ -42,7 +42,7 @@ use mantra_screening::{
     LocalGeometrySpec, Maturity, MultistartSpec, NpdeSpec, ObjectiveSpec, PolicyDecision,
     PolicySpec, PopulationGeometrySpec, PopulationPoint, PredictiveProtocol, Proposal, Proposals,
     ReferenceChoice, Runtime, ScreeningReport, ScreeningRequest, SearchPlan, StabilitySpec,
-    CATALOG_V1_ID, POLICY_ID, POLICY_VERSION, SCREENING_REQUEST_SCHEMA,
+    CATALOG_V1_ID, POLICY_ID, POLICY_VERSIONS, SCREENING_REQUEST_SCHEMA,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -52,11 +52,38 @@ use serde_json::{json, Value};
 #[derive(Debug, Clone, Deserialize)]
 struct Protocol {
     schema_version: String,
+    /// The policies reported per cell, by `id/version`. Every `population_screening_policy/N`
+    /// is decided with its stability arms on the same screening report (`decide_all` is pure);
+    /// the request's main policy is the highest listed version, the others are recomputed.
     policies: Vec<String>,
+    /// Dated additions to the protocol that changed no limit (a policy version added after a
+    /// run); echoed into the report and held by the verifier.
+    #[serde(default)]
+    #[allow(dead_code)]
+    amendments: Vec<Value>,
     tiers: BTreeMap<String, Tier>,
     seeds: Seeds,
     request: RequestSettings,
     scenarios: Vec<Scenario>,
+}
+
+/// The versions of the main policy a protocol lists, parsed from `population_screening_policy/N`.
+fn main_policy_versions(policies: &[String]) -> Vec<u32> {
+    let prefix = format!("{POLICY_ID}/");
+    let versions: Vec<u32> = policies
+        .iter()
+        .filter_map(|name| name.strip_prefix(&prefix))
+        .map(|v| {
+            let version: u32 = v.parse().unwrap_or_else(|_| panic!("policy version {v}"));
+            assert!(
+                POLICY_VERSIONS.contains(&version),
+                "protocol lists {POLICY_ID}/{version}, which this build does not implement"
+            );
+            version
+        })
+        .collect();
+    assert!(!versions.is_empty(), "protocol lists no {POLICY_ID}");
+    versions
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -250,6 +277,16 @@ fn proposal(id: &str, mechanism: &str, rationale: &str, construct: Construct) ->
         requires: vec![],
         excludes: vec![],
         required_data_support: vec![],
+        base_mechanism: None,
+    }
+}
+
+/// The base proposal of an axis, declaring what the base package is there so the nesting
+/// places the base tuple (`population_screening_policy/2`).
+fn base_of(id: &str, rationale: &str, base_mechanism: &str) -> Proposal {
+    Proposal {
+        base_mechanism: Some(base_mechanism.into()),
+        ..proposal(id, "base", rationale, Construct::Base)
     }
 }
 
@@ -264,12 +301,7 @@ fn build(scenario: &Scenario) -> Built {
     let base_iv = transformed(&iv, &[set("CL", 3.0), set("V", 25.0)]);
     let disposition_12 = Proposals {
         disposition: vec![
-            proposal(
-                "one_compartment",
-                "base",
-                "the base disposition",
-                Construct::Base,
-            ),
+            base_of("one_compartment", "the base disposition", "one_compartment"),
             proposal(
                 "two_compartment",
                 "two_compartment",
@@ -296,12 +328,7 @@ fn build(scenario: &Scenario) -> Built {
             oral: false,
             proposals: Proposals {
                 disposition: vec![
-                    proposal(
-                        "one_compartment",
-                        "base",
-                        "the base disposition",
-                        Construct::Base,
-                    ),
+                    base_of("one_compartment", "the base disposition", "one_compartment"),
                     proposal(
                         "two_compartment",
                         "two_compartment",
@@ -329,12 +356,7 @@ fn build(scenario: &Scenario) -> Built {
             oral: false,
             proposals: Proposals {
                 disposition: vec![
-                    proposal(
-                        "one_compartment",
-                        "base",
-                        "the base disposition",
-                        Construct::Base,
-                    ),
+                    base_of("one_compartment", "the base disposition", "one_compartment"),
                     proposal(
                         "two_compartment",
                         "two_compartment",
@@ -353,12 +375,7 @@ fn build(scenario: &Scenario) -> Built {
             oral: false,
             proposals: Proposals {
                 residual: vec![
-                    proposal(
-                        "combined",
-                        "base",
-                        "the base combined error",
-                        Construct::Base,
-                    ),
+                    base_of("combined", "the base combined error", "combined_normal"),
                     proposal(
                         "proportional",
                         "proportional_normal",
@@ -407,12 +424,7 @@ fn build(scenario: &Scenario) -> Built {
             oral: false,
             proposals: Proposals {
                 disposition: vec![
-                    proposal(
-                        "one_compartment",
-                        "base",
-                        "the base disposition",
-                        Construct::Base,
-                    ),
+                    base_of("one_compartment", "the base disposition", "one_compartment"),
                     proposal(
                         "two_compartment",
                         "two_compartment",
@@ -583,6 +595,7 @@ fn request(
     scenario: &Scenario,
     settings: &RequestSettings,
     seeds: &Seeds,
+    policy_version: u32,
     base_hash: &str,
     fingerprint: &str,
 ) -> ScreeningRequest {
@@ -647,7 +660,7 @@ fn request(
         },
         policy: PolicySpec {
             id: POLICY_ID.into(),
-            version: POLICY_VERSION,
+            version: policy_version,
             reference: ReferenceChoice::Base,
             objective_margin: settings.objective_margin,
             separation_threshold: settings.separation_threshold,
@@ -912,11 +925,13 @@ fn run_replicate(
     row.generated = true;
     let population: SegmentedPopulation = compile_event_document(&events).unwrap();
     let fingerprint = mantra_data::semantic_fingerprint(&events).unwrap();
+    let versions = main_policy_versions(&protocol.policies);
     let request = request(
         built,
         scenario,
         &protocol.request,
         &protocol.seeds,
+        *versions.iter().max().unwrap(),
         &base.semantic_hash().unwrap(),
         &fingerprint,
     );
@@ -1034,22 +1049,35 @@ fn run_replicate(
             .and_then(|h| h.summed_held_out_objective);
     }
     let truth_id = row.truth_candidate.clone();
-    row.policies.insert(
-        protocol.policies[0].clone(),
-        policy_outcome(
-            &report,
-            &report.decisions.main,
-            scenario,
-            truth_id.as_deref(),
-        ),
-    );
-    for (name, decision) in protocol.policies[1..]
-        .iter()
-        .zip(&report.decisions.baselines)
-    {
+    // Every listed policy by name: the request's main version from the report, every other
+    // listed version re-decided with its own stability arms on the same report (a pure
+    // function of it), the baselines from the report's.
+    for name in &protocol.policies {
+        let decision: PolicyDecision =
+            if let Some(version) = name.strip_prefix(&format!("{POLICY_ID}/")) {
+                let version: u32 = version.parse().unwrap();
+                if version == request.policy.version {
+                    report.decisions.main.clone()
+                } else {
+                    let mut spec = request.policy.clone();
+                    spec.version = version;
+                    mantra_screening::decide_all(&report, &spec, &request.stability)
+                        .0
+                        .main
+                }
+            } else {
+                let (id, version) = name.split_once('/').unwrap();
+                report
+                    .decisions
+                    .baselines
+                    .iter()
+                    .find(|b| b.policy.id == id && b.policy.version.to_string() == version)
+                    .unwrap_or_else(|| panic!("the report carries no baseline {name}"))
+                    .clone()
+            };
         row.policies.insert(
             name.clone(),
-            policy_outcome(&report, decision, scenario, truth_id.as_deref()),
+            policy_outcome(&report, &decision, scenario, truth_id.as_deref()),
         );
     }
     row

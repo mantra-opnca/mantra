@@ -171,8 +171,13 @@ fn the_request_refusals_are_named() {
                 r.proposals.residual.remove(0);
             }),
         ),
-        ("is not implemented", Box::new(|r| r.policy.version = 7)),
+        ("versions 1, 2", Box::new(|r| r.policy.version = 7)),
     ];
+    let mut version_two = small_request();
+    version_two.policy.version = 2;
+    version_two
+        .validate(&catalog)
+        .expect("policy version 2 is implemented");
     for (expected, mutate) in cases {
         let mut request = small_request();
         mutate(&mut request);

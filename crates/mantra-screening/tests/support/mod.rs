@@ -18,7 +18,7 @@ use mantra_screening::{
     DataBindingIdentity, FitRequest, HeldOutSpec, LocalGeometrySpec, Maturity, MultistartSpec,
     NpdeSpec, ObjectiveSpec, PolicySpec, PopulationGeometrySpec, PopulationPoint,
     PredictiveProtocol, Proposal, Proposals, ReferenceChoice, ScreeningRequest, SearchPlan,
-    StabilitySpec, CATALOG_V1_ID, POLICY_ID, POLICY_VERSION, SCREENING_REQUEST_SCHEMA,
+    StabilitySpec, CATALOG_V1_ID, POLICY_ID, SCREENING_REQUEST_SCHEMA,
 };
 
 pub fn root() -> PathBuf {
@@ -74,6 +74,16 @@ pub fn base_proposal(id: &str, rationale: &str) -> Proposal {
         requires: vec![],
         excludes: vec![],
         required_data_support: vec![],
+        base_mechanism: None,
+    }
+}
+
+/// A base proposal that declares what the base package is on its axis (`base_mechanism`), so
+/// the nesting places the base tuple.
+pub fn base_proposal_of(id: &str, rationale: &str, mechanism: &str) -> Proposal {
+    Proposal {
+        base_mechanism: Some(mechanism.into()),
+        ..base_proposal(id, rationale)
     }
 }
 
@@ -92,6 +102,7 @@ pub fn operations_proposal(
         requires: vec![],
         excludes: vec![],
         required_data_support: vec![],
+        base_mechanism: None,
     }
 }
 
@@ -180,11 +191,11 @@ pub fn small_request() -> ScreeningRequest {
         },
         proposals: Proposals {
             disposition: vec![
-                base_proposal("one_compartment", "the base disposition"),
+                base_proposal_of("one_compartment", "the base disposition", "one_compartment"),
                 two_compartment(),
             ],
             residual: vec![
-                base_proposal("combined", "the base combined error"),
+                base_proposal_of("combined", "the base combined error", "combined_normal"),
                 proportional_residual(),
             ],
             iiv: vec![base_proposal("iiv_all", "the base IIV"), no_iiv_on_ka()],
@@ -234,7 +245,7 @@ pub fn small_request() -> ScreeningRequest {
         },
         policy: PolicySpec {
             id: POLICY_ID.into(),
-            version: POLICY_VERSION,
+            version: 1,
             reference: ReferenceChoice::Base,
             objective_margin: 3.84,
             separation_threshold: 4.0,

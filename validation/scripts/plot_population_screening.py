@@ -18,11 +18,17 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dashboard_style as ds  # noqa: E402
 from evidence_tier import add_mode_argument, asset_path, report_path  # noqa: E402
 
-POLICIES = {
-    "population_screening_policy/1": ("geometric (main)", ds.TEAL),
+POLICY_STYLE = {
+    "population_screening_policy/1": ("geometric v1", ds.TEAL),
+    "population_screening_policy/2": ("geometric v2 (main)", ds.BLUE),
     "objective_only/1": ("objective only", ds.ORANGE),
     "condition_eigenvalue_only/1": ("rank only", ds.PURPLE),
 }
+
+
+def policies(study):
+    """The policies the report ran, in the protocol's order, with a label and a colour each."""
+    return {name: POLICY_STYLE.get(name, (name, ds.PINK)) for name in study["protocol"]["policies"]}
 
 
 def main():
@@ -43,12 +49,14 @@ def main():
         x = np.arange(len(cells))
         for row, metric in enumerate(("recovery", "false_certainty", "geometrically_indeterminate")):
             axis = axes[row][column]
-            for offset, (policy, (label, color)) in enumerate(POLICIES.items()):
+            styles = policies(study)
+            spread = 0.72 / max(len(styles), 1)
+            for offset, (policy, (label, color)) in enumerate(styles.items()):
                 rates = [c["policies"][policy][metric] for c in cells]
                 y = np.array([r["rate"] for r in rates])
                 low = np.array([r["wilson_low"] for r in rates])
                 high = np.array([r["wilson_high"] for r in rates])
-                xs = x + (offset - 1) * 0.18
+                xs = x + (offset - (len(styles) - 1) / 2) * spread
                 axis.errorbar(xs, y, yerr=[y - low, high - y], fmt="o-", color=color, label=label, capsize=3)
             axis.set_xticks(x)
             axis.set_xticklabels(labels)

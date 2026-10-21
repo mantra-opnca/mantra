@@ -14,7 +14,8 @@ use mantra_screening::stages::stability::{summarize, StabilityArm};
 use mantra_screening::{
     apply_stability, arms_without_leader, decide, decide_condition_eigenvalue_only,
     decide_objective_only, multistart_arm_value, ArmDeclaration, CandidateEvidence, Classification,
-    DecisionOutcome, IndeterminacyReason, Ledger, PolicyGate, StageStatus, StartOutcome,
+    DecisionOutcome, IndeterminacyReason, Ledger, NestedRole, PolicyGate, StageStatus,
+    StartOutcome, UncertaintyDisqualifier,
 };
 use support::*;
 
@@ -29,6 +30,7 @@ fn good(objective: f64) -> CandidateEvidence {
         stopped_short_blocks: 0,
         uncertainty_reported: true,
         uncertainty_qualified: true,
+        uncertainty_disqualifiers: Vec::new(),
         metric_outcome: Some(MetricOutcome::PositiveDefinite),
         identifiability_state: Some(IdentifiabilityState::LocallyIdentifiedAtTestedPoints),
         objective: Some(objective),
@@ -67,6 +69,7 @@ fn ledger(
             .map(|(id, e)| (id.to_string(), e))
             .collect(),
         separations: separations.into_iter().collect(),
+        nestings: BTreeMap::new(),
     }
 }
 
@@ -509,4 +512,305 @@ fn a_multistart_arm_replaces_a_fit_only_by_a_start_that_converged() {
         multistart_arm_value(Some(100.0), true, None),
         (Some(100.0), true)
     );
+}
+
+fn version_two() -> mantra_screening::PolicySpec {
+    let mut policy = policy();
+    policy.version = 2;
+    policy
+}
+
+fn nested(ledger: &mut Ledger, inner: &str, outers: &[&str]) {
+    ledger.nestings.insert(
+        inner.to_string(),
+        outers.iter().map(|o| o.to_string()).collect(),
+    );
+}
+
+fn reasons_of(decision: &mantra_screening::PolicyDecision) -> Vec<IndeterminacyReason> {
+    decision.reasons.clone()
+}
+
+#[test]
+fn version_two_prefers_a_class_only_where_every_member_passes() {
+    let in_class = |objective: f64| CandidateEvidence {
+        equivalence_class: Some("flat".into()),
+        ..good(objective)
+    };
+    let mut gated = in_class(100.5);
+    gated.identifiability_state = Some(IdentifiabilityState::LocallyUnidentifiableUnderDesign);
+    let separations = vec![separated("a", "c", 25.0), separated("b", "c", 25.0)];
+    let ledger_with = |b: CandidateEvidence| {
+        ledger(
+            vec![("a", in_class(100.0)), ("b", b), ("c", good(120.0))],
+            separations.clone(),
+        )
+    };
+
+    // Version 1 prefers the class on its one passing member; version 2 does not decide, with
+    // the gate's own reason, and names the member.
+    let one_member = ledger_with(gated.clone());
+    let v1 = decide(&one_member, &policy());
+    assert_eq!(v1.policy.version, 1);
+    assert_eq!(
+        v1.outcome,
+        DecisionOutcome::Preferred {
+            candidates: vec!["a".into()],
+            class: Some("flat".into()),
+        }
+    );
+    let v2 = decide(&one_member, &version_two());
+    assert_eq!(v2.policy.version, 2);
+    assert_eq!(
+        reasons_of(&v2),
+        vec![IndeterminacyReason::RankDeficientInformation]
+    );
+    assert!(matches!(
+        v2.outcome,
+        DecisionOutcome::GeometricallyIndeterminate { .. }
+    ));
+    assert!(v2
+        .rationale
+        .iter()
+        .any(|r| r
+            == "b is a member of the leading class flat and fails expected_information_full_rank"));
+    assert_eq!(v2.gates_applied, v1.gates_applied);
+
+    // A member that was never fitted: the class cannot be preferred as a whole.
+    let mut unfitted = in_class(0.0);
+    unfitted.fitted = false;
+    unfitted.converged = false;
+    unfitted.uncertainty_reported = false;
+    unfitted.uncertainty_qualified = false;
+    unfitted.objective = None;
+    let v2 = decide(&ledger_with(unfitted), &version_two());
+    assert_eq!(
+        reasons_of(&v2),
+        vec![IndeterminacyReason::ClassMemberNotEvaluated]
+    );
+
+    // Every member passing: preferred as a whole under both versions.
+    let whole = ledger_with(in_class(100.5));
+    let v2 = decide(&whole, &version_two());
+    assert_eq!(v2.outcome, decide(&whole, &policy()).outcome);
+    assert_eq!(
+        v2.outcome,
+        DecisionOutcome::Preferred {
+            candidates: vec!["a".into(), "b".into()],
+            class: Some("flat".into()),
+        }
+    );
+}
+
+#[test]
+fn version_two_takes_a_passing_extension_within_the_margin_of_its_subset_as_unsupported() {
+    // `two` extends `one` (the nesting the catalog declares), fits 0.5 better, and the two laws
+    // are barely separated; `other` is far behind and separated from both.
+    let separations = vec![
+        separated("one", "two", 1.0),
+        separated("one", "other", 25.0),
+        separated("two", "other", 25.0),
+    ];
+    let mut within = ledger(
+        vec![
+            ("one", good(100.5)),
+            ("two", good(100.0)),
+            ("other", good(130.0)),
+        ],
+        separations.clone(),
+    );
+    nested(&mut within, "one", &["two"]);
+
+    let v1 = decide(&within, &policy());
+    assert_eq!(
+        v1.outcome,
+        DecisionOutcome::PlausibleAlternatives {
+            leader: Some("two".into()),
+            alternatives: vec!["one".into()],
+        }
+    );
+    assert!(v1.nested_pairs.is_empty(), "version 1 reads no nesting");
+
+    let v2 = decide(&within, &version_two());
+    assert_eq!(
+        v2.outcome,
+        DecisionOutcome::Preferred {
+            candidates: vec!["one".into()],
+            class: None,
+        }
+    );
+    assert_eq!(
+        v2.classification["two"],
+        Classification::UnsupportedExtension { of: "one".into() }
+    );
+    assert_eq!(v2.classification["other"], Classification::NotRetained);
+    assert_eq!(v2.nested_pairs.len(), 1);
+    let pair = &v2.nested_pairs[0];
+    assert_eq!(
+        (pair.subset.as_str(), pair.superset.as_str()),
+        ("one", "two")
+    );
+    assert_eq!(pair.role, NestedRole::UnsupportedExtension);
+    assert!((pair.difference + 0.5).abs() < 1e-12);
+    assert!(
+        v2.margins.iter().all(|m| m.other == "other"),
+        "an unsupported extension is not a competitor: {:?}",
+        v2.margins
+    );
+    assert!(v2.separations_used.iter().all(|s| s.other == "other"));
+
+    // An extension ahead of its subset by the margin is a competitor, decided as version 1
+    // does (here the subset is behind but not separated: plausible alternatives).
+    let mut ahead = within.clone();
+    ahead.candidates.get_mut("two").unwrap().objective = Some(97.0);
+    let v1 = decide(&ahead, &policy());
+    let v2 = decide(&ahead, &version_two());
+    assert_eq!(v2.outcome, v1.outcome);
+    assert_eq!(
+        v2.outcome,
+        DecisionOutcome::PlausibleAlternatives {
+            leader: Some("two".into()),
+            alternatives: vec!["one".into()],
+        }
+    );
+    assert!(v2.nested_pairs.is_empty());
+}
+
+#[test]
+fn version_two_lets_an_extension_gated_only_by_information_support_its_subset() {
+    let separations = vec![
+        separated("one", "two", 1.0),
+        separated("one", "other", 25.0),
+        separated("two", "other", 25.0),
+    ];
+    let with_two = |two: CandidateEvidence| {
+        let mut ledger = ledger(
+            vec![("one", good(100.0)), ("two", two), ("other", good(130.0))],
+            separations.clone(),
+        );
+        nested(&mut ledger, "one", &["two"]);
+        ledger
+    };
+    let preferred_one = DecisionOutcome::Preferred {
+        candidates: vec!["one".into()],
+        class: None,
+    };
+
+    // Rank-deficient within the margin: version 1 blocks, version 2 reads it as support.
+    let mut rank_deficient = good(99.5);
+    rank_deficient.identifiability_state =
+        Some(IdentifiabilityState::LocallyUnidentifiableUnderDesign);
+    let ledger_rank = with_two(rank_deficient.clone());
+    let v1 = decide(&ledger_rank, &policy());
+    assert_eq!(
+        reasons_of(&v1),
+        vec![IndeterminacyReason::RankDeficientInformation]
+    );
+    let v2 = decide(&ledger_rank, &version_two());
+    assert_eq!(v2.outcome, preferred_one);
+    assert_eq!(v2.nested_pairs.len(), 1);
+    assert_eq!(v2.nested_pairs[0].role, NestedRole::UninformedExtension);
+    assert_eq!(v2.nested_pairs[0].superset, "two");
+    assert!(matches!(
+        v2.classification["two"],
+        Classification::Gated { .. }
+    ));
+    assert!(v2.rationale.iter().any(|r| r.starts_with(
+        "two extends one within the margin and fails only expected_information_full_rank"
+    )));
+
+    // Uncertainty unqualified by boundary diagnostics alone (a collapsed variance): support.
+    let mut boundary = good(99.5);
+    boundary.uncertainty_qualified = false;
+    boundary.uncertainty_disqualifiers = vec![UncertaintyDisqualifier::BoundaryDiagnostics];
+    assert_eq!(
+        decide(&with_two(boundary), &version_two()).outcome,
+        preferred_one
+    );
+
+    // Unqualified because draws failed: that says nothing about structure, so it blocks.
+    let mut draws = good(99.5);
+    draws.uncertainty_qualified = false;
+    draws.uncertainty_disqualifiers = vec![
+        UncertaintyDisqualifier::BoundaryDiagnostics,
+        UncertaintyDisqualifier::Draws,
+    ];
+    assert_eq!(
+        reasons_of(&decide(&with_two(draws), &version_two())),
+        vec![IndeterminacyReason::UncertaintyUnqualified]
+    );
+
+    // Unqualified with no recorded condition (no uncertainty report at all): blocks.
+    let mut absent = good(99.5);
+    absent.uncertainty_reported = false;
+    absent.uncertainty_qualified = false;
+    assert_eq!(
+        reasons_of(&decide(&with_two(absent), &version_two())),
+        vec![IndeterminacyReason::UncertaintyUnqualified]
+    );
+
+    // Unconverged: blocks under both versions (owner decision: a fit the budget cut short is
+    // not evidence that its structure is uninformed).
+    let mut unconverged = rank_deficient.clone();
+    unconverged.converged = false;
+    let v2 = decide(&with_two(unconverged), &version_two());
+    assert!(reasons_of(&v2).contains(&IndeterminacyReason::FitNotConverged));
+    assert!(v2.nested_pairs.is_empty());
+
+    // Ahead of the leader by the margin: the data want the structure and it is not identified,
+    // which blocks as in version 1.
+    let mut ahead = rank_deficient.clone();
+    ahead.objective = Some(97.0);
+    assert_eq!(
+        reasons_of(&decide(&with_two(ahead), &version_two())),
+        vec![IndeterminacyReason::RankDeficientInformation]
+    );
+
+    // Not nested: a gated candidate within the margin blocks as in version 1.
+    let mut unrelated = with_two(rank_deficient);
+    unrelated.nestings.clear();
+    assert_eq!(
+        reasons_of(&decide(&unrelated, &version_two())),
+        vec![IndeterminacyReason::RankDeficientInformation]
+    );
+}
+
+#[test]
+fn version_two_keeps_a_chain_of_unsupported_extensions_ahead_of_the_leader_plausible() {
+    // one < two < three, each step within the margin of 2, three ahead of one by 3.
+    let mut chain = ledger(
+        vec![
+            ("one", good(100.0)),
+            ("two", good(98.5)),
+            ("three", good(97.0)),
+        ],
+        vec![
+            separated("one", "two", 1.0),
+            separated("one", "three", 1.0),
+            separated("three", "two", 1.0),
+        ],
+    );
+    nested(&mut chain, "one", &["three", "two"]);
+    nested(&mut chain, "two", &["three"]);
+    let v2 = decide(&chain, &version_two());
+    assert_eq!(
+        v2.outcome,
+        DecisionOutcome::PlausibleAlternatives {
+            leader: Some("one".into()),
+            alternatives: vec!["three".into()],
+        }
+    );
+    assert_eq!(
+        v2.classification["two"],
+        Classification::UnsupportedExtension { of: "one".into() }
+    );
+    assert_eq!(
+        v2.classification["three"],
+        Classification::PlausibleAlternative
+    );
+    assert!(v2
+        .nested_pairs
+        .iter()
+        .any(|p| p.role == NestedRole::ChainAhead && p.superset == "three"));
+    assert!(v2.reasons.is_empty());
 }
