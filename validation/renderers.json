@@ -440,6 +440,14 @@
   ]
  },
  {
+  "script": "render_population_screening.py",
+  "args": [
+   "--mode",
+   "smoke"
+  ],
+  "write": true
+ },
+ {
   "script": "render_rodas4_jet_engine_tables.py",
   "args": [],
   "write": true,

@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""Hold the population screening campaign's report (issue #50) to its protocol and to itself.
+
+The report's scenarios are the tier's, every cell counts its planned replicates in every
+denominator, every rate is its count over its denominator inside its Wilson interval, every
+limit's `met` flag is what the recorded value and threshold say, and a smoke report claims no
+operating characteristic. The README is held to the report by the renderer's `--check`.
+
+    python3 validation/scripts/verify_population_screening.py [ROOT] --mode smoke|full
+"""
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from evidence_tier import add_mode_argument, report_path  # noqa: E402
+
+RATES = ("preferred", "plausible_alternatives", "geometrically_indeterminate", "recovery", "exact_recovery",
+         "false_certainty", "false_indeterminacy", "class_or_indeterminate", "three_compartment_preferred")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("root", nargs="?", default=".")
+    add_mode_argument(parser)
+    args = parser.parse_args()
+    layer = Path(args.root) / "validation" / "population_screening"
+    study = json.loads(report_path(layer / "reports", "study", args.mode).read_text())
+    protocol = json.loads((layer / "protocol.json").read_text())
+    failures = []
+
+    def claim(text, holds):
+        if not holds:
+            failures.append(text)
+
+    tier = protocol["tiers"][args.mode]
+    claim("the report's mode is the tier", study["mode"] == args.mode)
+    claim("the report echoes the protocol", study["protocol"] == protocol)
+    claim("the scenarios are the tier's", [s["id"] for s in study["scenarios"]] == tier["scenarios"])
+    claim("limits apply on the full tier only", study["limits_apply"] == (args.mode == "full"))
+    claim("the report is stamped", "head" in study and "working_tree_dirty" in study)
+    for scenario in study["scenarios"]:
+        declared = next(s for s in protocol["scenarios"] if s["id"] == scenario["id"])
+        claim(f"{scenario['id']}: the declared limits are the protocol's", scenario["limits_declared"] == declared["limits"])
+        claim(f"{scenario['id']}: the cells are the tier's information levels",
+              [c["information"] for c in scenario["cells"]] == tier["information"])
+        for cell in scenario["cells"]:
+            counts = cell["counts"]
+            label = f"{scenario['id']} {cell['information']}"
+            claim(f"{label}: planned replicates are the tier's", counts["planned"] == tier["replicates"])
+            claim(f"{label}: planned = evaluable + failed", counts["planned"] == counts["evaluable"] + counts["failed"])
+            claim(f"{label}: generated <= planned", counts["generated"] <= counts["planned"])
+            claim(f"{label}: one row per planned replicate", len(cell["replicates"]) == counts["planned"])
+            claim(f"{label}: evaluable rows", sum(r["evaluable"] for r in cell["replicates"]) == counts["evaluable"])
+            for policy in protocol["policies"]:
+                summary = cell["policies"][policy]
+                for name in RATES:
+                    rate = summary[name]
+                    claim(f"{label} {policy} {name}: denominator is planned", rate["denominator"] == counts["planned"])
+                    expected = rate["count"] / rate["denominator"] if rate["denominator"] else 0.0
+                    claim(f"{label} {policy} {name}: rate is count over denominator", abs(rate["rate"] - expected) < 1e-12)
+                    claim(f"{label} {policy} {name}: the interval holds the rate",
+                          rate["wilson_low"] - 1e-12 <= rate["rate"] <= rate["wilson_high"] + 1e-12)
+                outcomes = summary["preferred"]["count"] + summary["plausible_alternatives"]["count"] \
+                    + summary["geometrically_indeterminate"]["count"]
+                claim(f"{label} {policy}: outcomes sum to evaluable", outcomes == counts["evaluable"])
+                claim(f"{label} {policy}: recovery implies preferred",
+                      summary["recovery"]["count"] <= summary["preferred"]["count"])
+                claim(f"{label} {policy}: false certainty implies preferred",
+                      summary["false_certainty"]["count"] <= summary["preferred"]["count"])
+                # Per row: recovery and false certainty are exclusive for a recoverable scenario.
+                for row in cell["replicates"]:
+                    outcome = row["policies"].get(policy)
+                    if outcome and scenario["equivalence_class"] is None:
+                        claim(f"{label} {policy} replicate {row['replicate']}: recovered xor false certainty when preferred",
+                              not (outcome["recovered"] and outcome["false_certainty"]))
+            claim(f"{label}: CL coverage denominator is planned", cell["cl"]["coverage_95"]["denominator"] == counts["planned"])
+        for limit in scenario["limits"]:
+            name = limit["limit"]
+            if name.startswith("paired_information"):
+                continue
+            threshold = declared["limits"][name]
+            claim(f"{scenario['id']} {limit['policy']} {name}: threshold is the protocol's", limit["threshold"] == threshold)
+            if name.endswith("floor") or name.endswith("floor_at_highest_information"):
+                expected = limit["value"] >= threshold
+            else:
+                expected = limit["value"] <= threshold
+            claim(f"{scenario['id']} {limit['policy']} {name}: met is what the value says", limit["met"] == expected)
+    claim("all_limits_met is the conjunction", study["all_limits_met"] == all(l["met"] for l in study["limits"]))
+    if failures:
+        print("\n".join(f"FAIL: {f}" for f in failures))
+        raise SystemExit(1)
+    print(f"population screening ({args.mode}): {len(study['scenarios'])} scenarios verified")
+
+
+if __name__ == "__main__":
+    main()

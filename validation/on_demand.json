@@ -547,6 +547,12 @@
   "plateau-rule-study": {
    "class": "heavy"
   },
+  "population-screening": {
+   "class": "core"
+  },
+  "population-screening-full": {
+   "class": "core"
+  },
   "positive-definiteness": {
    "class": "core"
   },

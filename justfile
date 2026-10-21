@@ -263,6 +263,27 @@ uncertainty-failure-full:
     python3 validation/scripts/render_uncertainty_failure.py . --mode full
     python3 validation/scripts/verify_uncertainty_failure.py . --mode full
 
+# Issue #50: the population screening campaign (Tier 8). Simulated populations from declared truths,
+# screened from a base package over a declared candidate space and decided by the geometric research
+# policy and its two baselines; every planned replicate in every denominator, Wilson intervals on every
+# rate, the preregistered limits of validation/population_screening/protocol.json evaluated on the full
+# tier. The smoke slice (five scenarios, 12 x 4, two replicates) needs the release example
+# (`just validation` builds it) and writes README.smoke.md; the full campaign is
+# `just population-screening-full`.
+population-screening:
+    ./target/release/examples/population_screening_study --mode smoke
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_population_screening.py . --mode smoke
+    python3 validation/scripts/render_population_screening.py . --mode smoke
+    python3 validation/scripts/verify_population_screening.py . --mode smoke
+
+# Issue #50, full tier (on demand, about an hour): six scenarios, five information levels, twenty
+# replicates each. Commit the code, run on a clean tree, commit the report.
+population-screening-full:
+    cargo run -q --release -p mantra-screening --example population_screening_study -- --mode full
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_population_screening.py . --mode full
+    python3 validation/scripts/render_population_screening.py . --mode full
+    python3 validation/scripts/verify_population_screening.py . --mode full
+
 # Issues #280 and #278: the Laplace objective and its derivatives as Omega's last Cholesky pivot goes from
 # 1e-1 to 1e-12, Omega declared by its factor. The gradient and Hessian in the Omega coordinates against
 # finite differences (dense closure, adjoint gradient, matrix-free Hessian operator, which eliminate in the
@@ -975,6 +996,7 @@ validation-serial:
     just uncertainty-failure
     python3 validation/scripts/render_uncertainty_failure.py . --mode full --check
     python3 validation/scripts/verify_uncertainty_failure.py . --mode full
+    just population-screening
     just omega-conditioning
     just positive-definiteness
     just omega-sigma-leaves

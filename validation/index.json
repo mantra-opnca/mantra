@@ -636,6 +636,12 @@
     "runs": "`just check-heavy` (`population_mixture_recovery`); the smoke tier (`README.smoke.md`) in `just validation`; the full Study I grid (`README.md`) on demand (`just validation-population-mixture-full`)"
   },
   {
+    "dir": "population_screening",
+    "evidence": "The Tier-8 population screening campaign (issue #50): simulated populations from declared one- and two-compartment, residual and IIV truths and a deliberately ambiguous tiny-peripheral truth, screened by `mantra screen-models` from a base package over a declared candidate space; the geometric research policy and its objective-only and rank-only baselines compared on recovery, false certainty, false indeterminacy, stability transitions, held-out objectives and the truth candidate's parameter recovery, every planned replicate in every denominator with Wilson intervals; the preregistered limits of `protocol.json`, evaluated on the full tier.",
+    "tier": "every commit",
+    "runs": "`just population-screening` (smoke, five scenarios, 12 x 4 subjects x samples, two replicates, run by `just validation`); the full campaign (six scenarios, five information levels, twenty replicates) on demand (`just population-screening-full`)"
+  },
+  {
     "dir": "positive_definiteness",
     "evidence": "What `mantra_model::cholesky` calls positive definite (issue #278): each pivot against its own diagonal entry instead of an absolute `1e-14`; rank-deficient and full-rank covariances in three units beside the absolute rule, factor accuracy, the damping floor in the matrix's own unit, a covariance carried by its factor, and fits under exact changes of units for every population optimizer; when an occasion-level variance is reported as collapsed.",
     "tier": "every commit",
