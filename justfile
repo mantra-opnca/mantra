@@ -276,7 +276,7 @@ population-screening:
     python3 validation/scripts/render_population_screening.py . --mode smoke
     python3 validation/scripts/verify_population_screening.py . --mode smoke
 
-# Issue #50, full tier (on demand, about an hour): six scenarios, five information levels, twenty
+# Issue #50, full tier (on demand, about ten minutes): six scenarios, five information levels, twenty
 # replicates each. Commit the code, run on a clean tree, commit the report.
 population-screening-full:
     cargo run -q --release -p mantra-screening --example population_screening_study -- --mode full
@@ -997,6 +997,8 @@ validation-serial:
     python3 validation/scripts/render_uncertainty_failure.py . --mode full --check
     python3 validation/scripts/verify_uncertainty_failure.py . --mode full
     just population-screening
+    python3 validation/scripts/render_population_screening.py . --mode full --check
+    python3 validation/scripts/verify_population_screening.py . --mode full
     just omega-conditioning
     just positive-definiteness
     just omega-sigma-leaves

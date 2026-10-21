@@ -89,6 +89,44 @@ def main():
                 expected = limit["value"] <= threshold
             claim(f"{scenario['id']} {limit['policy']} {name}: met is what the value says", limit["met"] == expected)
     claim("all_limits_met is the conjunction", study["all_limits_met"] == all(l["met"] for l in study["limits"]))
+    if args.mode == "full":
+        # The README's findings, held to the report.
+        main = "population_screening_policy/1"
+        objective = "objective_only/1"
+        rank = "condition_eigenvalue_only/1"
+        cells = {(s["id"], c["information"]["subjects"], c["information"]["samples"]): c
+                 for s in study["scenarios"] for c in s["cells"]}
+        claim("the geometric policy prefers nothing in any replicate",
+              all(c["policies"][main]["preferred"]["count"] == 0 for c in cells.values()))
+        claim("the geometric policy is indeterminate in at least 95% of every cell outside residual_truth_proportional",
+              all(c["policies"][main]["geometrically_indeterminate"]["rate"] >= 0.95
+                  for (sid, _, _), c in cells.items() if sid != "residual_truth_proportional"))
+        claim("the geometric policy reaches plausible alternatives in 20 to 40% of residual_truth_proportional",
+              all(0.2 <= cells[("residual_truth_proportional", i["subjects"], i["samples"])]["policies"][main]["plausible_alternatives"]["rate"] <= 0.4
+                  for i in tier["information"]))
+        claim("no replicate failed", all(c["counts"]["failed"] == 0 for c in cells.values()))
+        claim("the preregistered limits are not all met", not study["all_limits_met"])
+        claim("objective-only recovers iv_truth_2cmt at 48 x 6 in at least 90%",
+              cells[("iv_truth_2cmt", 48, 6)]["policies"][objective]["recovery"]["rate"] >= 0.9)
+        claim("objective-only recovers iv_truth_2cmt at 12 x 3 in at least 60%",
+              cells[("iv_truth_2cmt", 12, 3)]["policies"][objective]["recovery"]["rate"] >= 0.6)
+        claim("objective-only never recovers iv_truth_1cmt above 15%",
+              all(cells[("iv_truth_1cmt", i["subjects"], i["samples"])]["policies"][objective]["recovery"]["rate"] <= 0.15
+                  for i in tier["information"]))
+        claim("objective-only is falsely certain on the ambiguous scenario in every cell (over 0.2)",
+              all(cells[("tiny_peripheral_sparse", i["subjects"], i["samples"])]["policies"][objective]["false_certainty"]["rate"] > 0.2
+                  for i in tier["information"]))
+        claim("rank-only recovers iv_truth_1cmt in every replicate",
+              all(cells[("iv_truth_1cmt", i["subjects"], i["samples"])]["policies"][rank]["recovery"]["rate"] == 1.0
+                  for i in tier["information"]))
+        claim("rank-only is falsely certain in 95 to 100% of the ambiguous scenario's replicates",
+              all(cells[("tiny_peripheral_sparse", i["subjects"], i["samples"])]["policies"][rank]["false_certainty"]["rate"] >= 0.95
+                  for i in tier["information"]))
+        claim("rank-only is falsely certain in every replicate of iv_truth_2cmt at 12 x 3",
+              cells[("iv_truth_2cmt", 12, 3)]["policies"][rank]["false_certainty"]["rate"] == 1.0)
+        claim("no policy prefers the three-compartment candidate",
+              all(c["policies"][p]["three_compartment_preferred"]["count"] == 0
+                  for (sid, _, _), c in cells.items() if sid == "negative_3cmt_on_1cmt" for p in protocol["policies"]))
     if failures:
         print("\n".join(f"FAIL: {f}" for f in failures))
         raise SystemExit(1)

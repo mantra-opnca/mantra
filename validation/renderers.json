@@ -443,7 +443,7 @@
   "script": "render_population_screening.py",
   "args": [
    "--mode",
-   "smoke"
+   "full"
   ],
   "write": true
  },
