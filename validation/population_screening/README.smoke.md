@@ -72,16 +72,16 @@ The smoke tier runs two replicates per cell: its rates have no operating-charact
 | residual_truth_proportional | 12 x 4 | geometric v2 (main) | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 |
 | iiv_truth_no_ka | 12 x 4 | geometric v1 | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | iiv_truth_no_ka | 12 x 4 | geometric v2 (main) | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 |
-| tiny_peripheral_sparse | 12 x 4 | geometric v1 | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 |
-| tiny_peripheral_sparse | 12 x 4 | geometric v2 (main) | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| tiny_peripheral_sparse | 12 x 4 | geometric v1 | 4 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 2 |
+| tiny_peripheral_sparse | 12 x 4 | geometric v2 (main) | 4 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0 |
 | absorption_truth_transit | 12 x 4 | geometric v1 | 4 | 3 | 0 | 0 | 0 | 0 | 0 | 3 | 0 |
 | absorption_truth_transit | 12 x 4 | geometric v2 (main) | 4 | 3 | 0 | 0 | 0 | 0 | 0 | 3 | 0 |
 | weak_iiv_ka_near_boundary | 12 x 4 | geometric v1 | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 4 |
 | weak_iiv_ka_near_boundary | 12 x 4 | geometric v2 (main) | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | iiv_v_vs_proportional_sparse | 12 x 4 | geometric v1 | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 |
 | iiv_v_vs_proportional_sparse | 12 x 4 | geometric v2 (main) | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 |
-| deep_peripheral_extrapolation | 12 x 4 | geometric v1 | 4 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 2 |
-| deep_peripheral_extrapolation | 12 x 4 | geometric v2 (main) | 4 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0 |
+| deep_peripheral_extrapolation | 12 x 4 | geometric v1 | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 |
+| deep_peripheral_extrapolation | 12 x 4 | geometric v2 (main) | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 <!-- arms:end -->
 
 <!-- ladder:start -->
@@ -89,7 +89,30 @@ The fit-budget ladder is on-demand evidence (`just population-screening-budget-l
 <!-- ladder:end -->
 
 <!-- design_check:start -->
-The design-check report (`just population-screening-design-check`) is not checked in.
+Design-check report at `59b3a048`; a variance class is declared where the joint standard error of the effect's log standard deviation is at least 0.3.
+
+| Scenario | Subjects x samples | Rule | Effect | Fixed-effect FIM state | Smallest relative eigenvalue | Omega block: SE of log SD | Joint observed Hessian: SE of log SD | Class declared | Follows the rule |
+|---|---|---|---|---|---:|---:|---:|---|---|
+| absorption_truth_transit | 12 x 3 | none | — | locally identified at tested points | 0.0052 | — | — | no | yes |
+| absorption_truth_transit | 12 x 6 | none | — | locally identified at tested points | 0.071 | — | — | no | yes |
+| absorption_truth_transit | 24 x 3 | none | — | locally identified at tested points | 0.0052 | — | — | no | yes |
+| absorption_truth_transit | 24 x 6 | none | — | locally identified at tested points | 0.071 | — | — | no | yes |
+| absorption_truth_transit | 48 x 6 | none | — | locally identified at tested points | 0.071 | — | — | no | yes |
+| weak_iiv_ka_near_boundary | 12 x 3 | variance log sd se | `ETA_KA` | locally identified at tested points | 0.0015 | 5.2 | 0.83 | yes | yes |
+| weak_iiv_ka_near_boundary | 12 x 6 | variance log sd se | `ETA_KA` | locally identified at tested points | 0.028 | 0.95 | 0.76 | yes | yes |
+| weak_iiv_ka_near_boundary | 24 x 3 | variance log sd se | `ETA_KA` | locally identified at tested points | 0.0015 | 3.1 | 1.1 | yes | yes |
+| weak_iiv_ka_near_boundary | 24 x 6 | variance log sd se | `ETA_KA` | locally identified at tested points | 0.028 | 0.65 | 0.67 | yes | yes |
+| weak_iiv_ka_near_boundary | 48 x 6 | variance log sd se | `ETA_KA` | locally identified at tested points | 0.028 | 0.45 | 0.44 | yes | yes |
+| iiv_v_vs_proportional_sparse | 12 x 3 | variance log sd se | `ETA_V` | locally identified at tested points | 0.016 | 0.38 | 0.46 | yes | yes |
+| iiv_v_vs_proportional_sparse | 12 x 6 | variance log sd se | `ETA_V` | locally identified at tested points | 0.015 | 0.31 | 0.37 | yes | yes |
+| iiv_v_vs_proportional_sparse | 24 x 3 | variance log sd se | `ETA_V` | locally identified at tested points | 0.016 | 0.27 | 0.32 | yes | yes |
+| iiv_v_vs_proportional_sparse | 24 x 6 | variance log sd se | `ETA_V` | locally identified at tested points | 0.015 | 0.22 | 0.24 | no | yes |
+| iiv_v_vs_proportional_sparse | 48 x 6 | variance log sd se | `ETA_V` | locally identified at tested points | 0.015 | 0.16 | 0.16 | no | yes |
+| deep_peripheral_extrapolation | 12 x 3 | fixed effect direction | — | locally unidentifiable under design | -1.8e-19 | — | — | yes | yes |
+| deep_peripheral_extrapolation | 12 x 6 | fixed effect direction | — | weakly informed under design | 1.6e-09 | — | — | yes | yes |
+| deep_peripheral_extrapolation | 24 x 3 | fixed effect direction | — | locally unidentifiable under design | 4.6e-19 | — | — | yes | yes |
+| deep_peripheral_extrapolation | 24 x 6 | fixed effect direction | — | weakly informed under design | 1.6e-09 | — | — | yes | yes |
+| deep_peripheral_extrapolation | 48 x 6 | fixed effect direction | — | weakly informed under design | 1.6e-09 | — | — | yes | yes |
 <!-- design_check:end -->
 
 <!-- external:start -->
@@ -103,7 +126,7 @@ The external-comparison report (`just population-screening-external`) is not che
 | iv_truth_2cmt | 12 x 4 | 0% (0/2, ±33) | 50% (1/2, ±41) | 0% (0/2, ±33) | expected_information_full_rank 1, metric_qualifies 2, uncertainty_qualified 2 | RegularizedRankDeficient 2 |
 | residual_truth_proportional | 12 x 4 | 100% (2/2, ±33) | 100% (2/2, ±33) | 100% (2/2, ±33) | — | PositiveDefinite 2 |
 | iiv_truth_no_ka | 12 x 4 | 100% (2/2, ±33) | 100% (2/2, ±33) | 100% (2/2, ±33) | — | PositiveDefinite 2 |
-| tiny_peripheral_sparse | 12 x 4 | 0% (0/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | expected_information_full_rank 2, metric_qualifies 1, uncertainty_qualified 2 | PositiveDefinite 1, RegularizedRankDeficient 1 |
+| tiny_peripheral_sparse | 12 x 4 | 0% (0/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | expected_information_full_rank 2, metric_qualifies 2, uncertainty_qualified 2 | RegularizedRankDeficient 2 |
 | absorption_truth_transit | 12 x 4 | 0% (0/2, ±33) | 100% (2/2, ±33) | 0% (0/2, ±33) | converged 1, metric_qualifies 2, no_flagged_laplace_block 1, uncertainty_qualified 2 | RegularizedIndefinite 1, RegularizedRankDeficient 1 |
 | weak_iiv_ka_near_boundary | 12 x 4 | 0% (0/2, ±33) | 100% (2/2, ±33) | 0% (0/2, ±33) | metric_qualifies 1, uncertainty_qualified 2 | PositiveDefinite 1, RegularizedRankDeficient 1 |
 | iiv_v_vs_proportional_sparse | 12 x 4 | 100% (2/2, ±33) | 100% (2/2, ±33) | 100% (2/2, ±33) | — | PositiveDefinite 2 |
@@ -121,7 +144,7 @@ The external-comparison report (`just population-screening-external`) is not che
 | residual_truth_proportional | 12 x 4 | V | 20 | 2 | -1.24 | 1.41 | 0.928 | 1.81 | 100% (2/2, ±33) |
 | iiv_truth_no_ka | 12 x 4 | CL | 4 | 2 | 0.0548 | 0.424 | 0.594 | 0.404 | 100% (2/2, ±33) |
 | iiv_truth_no_ka | 12 x 4 | V | 20 | 2 | -0.244 | 3.54 | 5 | 2.12 | 100% (2/2, ±33) |
-| tiny_peripheral_sparse | 12 x 4 | CL | 4 | 2 | -1.02 | 1.66 | 1.86 | 0.778 | 50% (1/2, ±41) |
+| tiny_peripheral_sparse | 12 x 4 | CL | 4 | 2 | -1.02 | 1.66 | 1.86 | 0.777 | 50% (1/2, ±41) |
 | tiny_peripheral_sparse | 12 x 4 | V | 20 | 2 | 4.02 | 4.07 | 0.902 | 1.63 | 0% (0/2, ±33) |
 | absorption_truth_transit | 12 x 4 | CL | 4 | 2 | -0.252 | 0.617 | 0.797 | 0.118 | 50% (1/2, ±41) |
 | absorption_truth_transit | 12 x 4 | V | 20 | 2 | 4.21 | 4.48 | 2.17 | 1.6 | 50% (1/2, ±41) |
@@ -144,7 +167,7 @@ The external-comparison report (`just population-screening-external`) is not che
 | iv_truth_1cmt | 12 x 4 | `omega_variance[ETA_CL]` | 0.09 | 2 | -0.0336 ± 0.024 | 0.0411 | 0.0336 | 0.0292 | 0.114 | 50% (1/2, ±41) | 0% (0/2, ±33) |
 | iv_truth_1cmt | 12 x 4 | `omega_variance[ETA_V]` | 0.09 | 2 | 0.0146 ± 0.036 | 0.0386 | 0.0505 | 0.0526 | 0.206 | 100% (2/2, ±33) | 0% (0/2, ±33) |
 | iv_truth_2cmt | 12 x 4 | `CL` | 1 | 2 | -0.0239 ± 0.13 | 0.132 | 0.184 | 0.0769 | 0.301 | 50% (1/2, ±41) | — |
-| iv_truth_2cmt | 12 x 4 | `SIGMA_ADD` | 0.05 | 2 | -0.05 ± 2.8e-06 | 0.05 | 3.95e-06 | 0.00277 | 0.0108 | 0% (0/2, ±33) | 100% (2/2, ±33) |
+| iv_truth_2cmt | 12 x 4 | `SIGMA_ADD` | 0.05 | 2 | -0.05 ± 2.7e-06 | 0.05 | 3.75e-06 | 0.00263 | 0.0103 | 0% (0/2, ±33) | 100% (2/2, ±33) |
 | iv_truth_2cmt | 12 x 4 | `SIGMA_PROP` | 0.1 | 2 | -0.0207 ± 0.017 | 0.0271 | 0.0247 | 0.0113 | 0.0445 | 50% (1/2, ±41) | 0% (0/2, ±33) |
 | iv_truth_2cmt | 12 x 4 | `V` | 10 | 2 | 0.468 ± 0.18 | 0.501 | 0.253 | 1.1 | 4.32 | 100% (2/2, ±33) | — |
 | iv_truth_2cmt | 12 x 4 | `omega_covariance[ETA_V,ETA_CL]` | 0 | 2 | -0.00571 ± 0.00032 | 0.00572 | 0.00045 | 0.0223 | 0.0872 | 100% (2/2, ±33) | 0% (0/2, ±33) |
@@ -164,14 +187,14 @@ The external-comparison report (`just population-screening-external`) is not che
 | iiv_truth_no_ka | 12 x 4 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 2 | -0.0254 ± 0.0017 | 0.0255 | 0.00234 | 0.0265 | 0.104 | 100% (2/2, ±33) | 0% (0/2, ±33) |
 | iiv_truth_no_ka | 12 x 4 | `omega_variance[ETA_CL]` | 0.09 | 2 | 0.00698 ± 0.07 | 0.0704 | 0.0991 | 0.044 | 0.173 | 50% (1/2, ±41) | 0% (0/2, ±33) |
 | iiv_truth_no_ka | 12 x 4 | `omega_variance[ETA_V]` | 0.09 | 2 | -0.0236 ± 0.0037 | 0.0239 | 0.00523 | 0.036 | 0.141 | 100% (2/2, ±33) | 0% (0/2, ±33) |
-| tiny_peripheral_sparse | 12 x 4 | `CL` | 4 | 2 | -1.02 ± 1.3 | 1.66 | 1.86 | 0.778 | 3.05 | 50% (1/2, ±41) | — |
-| tiny_peripheral_sparse | 12 x 4 | `Q` | 0.05 | 2 | 1.13 ± 1.2 | 1.63 | 1.66 | 0.464 | 1.82 | 0% (0/2, ±33) | — |
-| tiny_peripheral_sparse | 12 x 4 | `SIGMA_ADD` | 0.05 | 2 | -0.000933 ± 0.0048 | 0.00493 | 0.00685 | 0.00799 | 0.0313 | 100% (2/2, ±33) | 0% (0/2, ±33) |
-| tiny_peripheral_sparse | 12 x 4 | `SIGMA_PROP` | 0.1 | 2 | -0.0773 ± 0.023 | 0.0805 | 0.0321 | 0.0198 | 0.0778 | 50% (1/2, ±41) | 50% (1/2, ±41) |
-| tiny_peripheral_sparse | 12 x 4 | `V` | 20 | 2 | 4.02 ± 0.64 | 4.07 | 0.902 | 1.63 | 6.39 | 0% (0/2, ±33) | — |
-| tiny_peripheral_sparse | 12 x 4 | `VP` | 2 | 2 | 4.05e+09 ± 4e+09 | 5.72e+09 | 5.72e+09 | 4.05e+12 | 1.59e+13 | 100% (2/2, ±33) | — |
+| tiny_peripheral_sparse | 12 x 4 | `CL` | 4 | 2 | -1.02 ± 1.3 | 1.66 | 1.86 | 0.777 | 3.05 | 50% (1/2, ±41) | — |
+| tiny_peripheral_sparse | 12 x 4 | `Q` | 0.05 | 2 | 1.13 ± 1.2 | 1.63 | 1.66 | 0.463 | 1.81 | 0% (0/2, ±33) | — |
+| tiny_peripheral_sparse | 12 x 4 | `SIGMA_ADD` | 0.05 | 2 | -0.000932 ± 0.0048 | 0.00493 | 0.00685 | 0.00797 | 0.0313 | 100% (2/2, ±33) | 0% (0/2, ±33) |
+| tiny_peripheral_sparse | 12 x 4 | `SIGMA_PROP` | 0.1 | 2 | -0.0773 ± 0.023 | 0.0805 | 0.0321 | 0.0196 | 0.0768 | 50% (1/2, ±41) | 50% (1/2, ±41) |
+| tiny_peripheral_sparse | 12 x 4 | `V` | 20 | 2 | 4.02 ± 0.64 | 4.07 | 0.902 | 1.63 | 6.38 | 0% (0/2, ±33) | — |
+| tiny_peripheral_sparse | 12 x 4 | `VP` | 2 | 2 | 7.07e+14 ± 7.1e+14 | 1e+15 | 1e+15 | 7.07e+17 | 2.77e+18 | 100% (2/2, ±33) | — |
 | tiny_peripheral_sparse | 12 x 4 | `omega_covariance[ETA_V,ETA_CL]` | 0.01 | 2 | -0.00762 ± 0.0038 | 0.00852 | 0.00539 | 0.0315 | 0.124 | 100% (2/2, ±33) | 0% (0/2, ±33) |
-| tiny_peripheral_sparse | 12 x 4 | `omega_variance[ETA_CL]` | 0.09 | 2 | 0.133 ± 0.1 | 0.167 | 0.142 | 0.24 | 0.942 | 100% (2/2, ±33) | 0% (0/2, ±33) |
+| tiny_peripheral_sparse | 12 x 4 | `omega_variance[ETA_CL]` | 0.09 | 2 | 0.133 ± 0.1 | 0.167 | 0.142 | 0.241 | 0.943 | 100% (2/2, ±33) | 0% (0/2, ±33) |
 | tiny_peripheral_sparse | 12 x 4 | `omega_variance[ETA_V]` | 0.09 | 2 | -0.0358 ± 0.0072 | 0.0365 | 0.0102 | 0.0229 | 0.0897 | 50% (1/2, ±41) | 0% (0/2, ±33) |
 | absorption_truth_transit | 12 x 4 | `CL` | 4 | 2 | -0.252 ± 0.56 | 0.617 | 0.797 | 0.118 | 0.464 | 50% (1/2, ±41) | — |
 | absorption_truth_transit | 12 x 4 | `KTR` | 1.5 | 2 | -0.165 ± 0.28 | 0.329 | 0.403 | 0.108 | 0.423 | 50% (1/2, ±41) | — |
@@ -295,28 +318,28 @@ The external-comparison report (`just population-screening-external`) is not che
 | Scenario | Subjects x samples | Truth candidate, mean held-out objective | Leader, mean held-out objective |
 |---|---|---:|---:|
 | iv_truth_1cmt | 12 x 4 | 102.36 ± 27 | 129.79 |
-| iv_truth_2cmt | 12 x 4 | 51.345 ± 0.27 | — |
+| iv_truth_2cmt | 12 x 4 | 81.469 ± 34 | — |
 | residual_truth_proportional | 12 x 4 | 6.0753 ± 17 | 6.0753 ± 17 |
 | iiv_truth_no_ka | 12 x 4 | 38.817 ± 48 | 38.817 ± 48 |
-| tiny_peripheral_sparse | 12 x 4 | -4.063 ± 8 | — |
+| tiny_peripheral_sparse | 12 x 4 | 44.056 ± 47 | — |
 | absorption_truth_transit | 12 x 4 | 30.904 ± 6.3 | — |
 | weak_iiv_ka_near_boundary | 12 x 4 | 101.28 ± 71 | — |
 | iiv_v_vs_proportional_sparse | 12 x 4 | 3.1282 ± 39 | 3.1282 ± 39 |
-| deep_peripheral_extrapolation | 12 x 4 | 10.535 ± 8.6 | — |
+| deep_peripheral_extrapolation | 12 x 4 | 7.3419 ± 3.8 | — |
 <!-- held_out:end -->
 
 <!-- predictive:start -->
 | Scenario | Subjects x samples | Truth NPDE mean ± SE | Truth NPDE variance ± SE | Leader NPDE mean ± SE | Leader NPDE variance ± SE | Leader held-out not worse than truth | Held-out best is the truth |
 |---|---|---:|---:|---:|---:|---:|---:|
 | iv_truth_1cmt | 12 x 4 | -0.0661 ± 0.018 | 1.02 ± 0.07 | -0.0837 | 0.952 | 50% (1/2, ±41) | 50% (1/2, ±41) |
-| iv_truth_2cmt | 12 x 4 | 0.00209 ± 0.057 | 1.11 ± 0.12 | — | — | 0% (0/2, ±33) | 100% (2/2, ±33) |
+| iv_truth_2cmt | 12 x 4 | 0.00209 ± 0.057 | 1.11 ± 0.12 | — | — | 0% (0/2, ±33) | 50% (1/2, ±41) |
 | residual_truth_proportional | 12 x 4 | -0.0394 ± 0.075 | 0.999 ± 0.018 | -0.0394 ± 0.075 | 0.999 ± 0.018 | 100% (2/2, ±33) | 50% (1/2, ±41) |
 | iiv_truth_no_ka | 12 x 4 | -0.00276 ± 0.042 | 1.03 ± 0.09 | -0.00276 ± 0.042 | 1.03 ± 0.09 | 100% (2/2, ±33) | 100% (2/2, ±33) |
-| tiny_peripheral_sparse | 12 x 4 | -0.0172 ± 0.012 | 0.982 ± 0.072 | — | — | 0% (0/2, ±33) | 0% (0/2, ±33) |
+| tiny_peripheral_sparse | 12 x 4 | -0.0167 ± 0.012 | 0.982 ± 0.072 | — | — | 0% (0/2, ±33) | 50% (1/2, ±41) |
 | absorption_truth_transit | 12 x 4 | -0.0187 ± 0.086 | 1.28 ± 0.029 | — | — | 0% (0/2, ±33) | 100% (2/2, ±33) |
 | weak_iiv_ka_near_boundary | 12 x 4 | -0.0159 ± 0.068 | 1.02 ± 0.015 | — | — | 0% (0/2, ±33) | 0% (0/2, ±33) |
 | iiv_v_vs_proportional_sparse | 12 x 4 | 0.0597 ± 0.0068 | 0.894 ± 0.00044 | 0.0597 ± 0.0068 | 0.894 ± 0.00044 | 100% (2/2, ±33) | 50% (1/2, ±41) |
-| deep_peripheral_extrapolation | 12 x 4 | 0.0359 ± 0.0077 | 1.13 ± 0.11 | — | — | 0% (0/2, ±33) | 0% (0/2, ±33) |
+| deep_peripheral_extrapolation | 12 x 4 | 0.0359 ± 0.0077 | 1.13 ± 0.11 | — | — | 0% (0/2, ±33) | 50% (1/2, ±41) |
 <!-- predictive:end -->
 
 <!-- proposals:start -->
@@ -328,7 +351,7 @@ The external-comparison report (`just population-screening-external`) is not che
 | iv_truth_1cmt | 12 x 4 | rank only | disposition 2/0/0 | 0% (0/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 50% (1/2, ±41) | 0/4 |
 | iv_truth_2cmt | 12 x 4 | geometric v1 | disposition 0/0/0 | 0% (0/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 0/4 |
 | iv_truth_2cmt | 12 x 4 | geometric v2 (main) | disposition 0/0/0 | 0% (0/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 0/4 |
-| iv_truth_2cmt | 12 x 4 | objective only | disposition 2/0/0 | 0% (0/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 100% (2/2, ±33) | 0/4 |
+| iv_truth_2cmt | 12 x 4 | objective only | disposition 2/0/0 | 0% (0/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 50% (1/2, ±41) | 0/4 |
 | iv_truth_2cmt | 12 x 4 | rank only | disposition 0/1/1 | 50% (1/2, ±41) | 0% (0/2, ±33) | 50% (1/2, ±41) | 0% (0/2, ±33) | 0/4 |
 | residual_truth_proportional | 12 x 4 | geometric v1 | residual 0/0/0 | 0% (0/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 0/6 |
 | residual_truth_proportional | 12 x 4 | geometric v2 (main) | residual 2/0/0 | 0% (0/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 50% (1/2, ±41) | 0/6 |
@@ -341,7 +364,7 @@ The external-comparison report (`just population-screening-external`) is not che
 | tiny_peripheral_sparse | 12 x 4 | geometric v1 | disposition 0/1/1 | 50% (1/2, ±41) | 0% (0/2, ±33) | 50% (1/2, ±41) | 50% (1/2, ±41) | 0/4 |
 | tiny_peripheral_sparse | 12 x 4 | geometric v2 (main) | disposition 0/0/0 | 0% (0/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 0/4 |
 | tiny_peripheral_sparse | 12 x 4 | objective only | disposition 2/2/0 | 100% (2/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 100% (2/2, ±33) | 0/4 |
-| tiny_peripheral_sparse | 12 x 4 | rank only | disposition 0/2/2 | 100% (2/2, ±33) | 0% (0/2, ±33) | 100% (2/2, ±33) | 100% (2/2, ±33) | 0/4 |
+| tiny_peripheral_sparse | 12 x 4 | rank only | disposition 0/2/2 | 100% (2/2, ±33) | 0% (0/2, ±33) | 100% (2/2, ±33) | 50% (1/2, ±41) | 0/4 |
 | absorption_truth_transit | 12 x 4 | geometric v1 | input_absorption 0/0/0 | 0% (0/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 0/4 |
 | absorption_truth_transit | 12 x 4 | geometric v2 (main) | input_absorption 0/0/0 | 0% (0/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 0/4 |
 | absorption_truth_transit | 12 x 4 | objective only | input_absorption 1/0/0 | 0% (0/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 50% (1/2, ±41) | 0/4 |
@@ -354,10 +377,10 @@ The external-comparison report (`just population-screening-external`) is not che
 | iiv_v_vs_proportional_sparse | 12 x 4 | geometric v2 (main) | iiv 0/0/0 | 0% (0/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 0/4 |
 | iiv_v_vs_proportional_sparse | 12 x 4 | objective only | iiv 2/0/0 | 0% (0/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 50% (1/2, ±41) | 0/4 |
 | iiv_v_vs_proportional_sparse | 12 x 4 | rank only | iiv 0/0/0 | 0% (0/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 0/4 |
-| deep_peripheral_extrapolation | 12 x 4 | geometric v1 | disposition 0/1/1 | 50% (1/2, ±41) | 0% (0/2, ±33) | 50% (1/2, ±41) | 50% (1/2, ±41) | 0/4 |
+| deep_peripheral_extrapolation | 12 x 4 | geometric v1 | disposition 0/1/1 | 50% (1/2, ±41) | 0% (0/2, ±33) | 50% (1/2, ±41) | 0% (0/2, ±33) | 0/4 |
 | deep_peripheral_extrapolation | 12 x 4 | geometric v2 (main) | disposition 0/0/0 | 0% (0/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 0/4 |
 | deep_peripheral_extrapolation | 12 x 4 | objective only | disposition 2/2/0 | 100% (2/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 100% (2/2, ±33) | 0/4 |
-| deep_peripheral_extrapolation | 12 x 4 | rank only | disposition 0/2/2 | 100% (2/2, ±33) | 0% (0/2, ±33) | 100% (2/2, ±33) | 100% (2/2, ±33) | 0/4 |
+| deep_peripheral_extrapolation | 12 x 4 | rank only | disposition 0/2/2 | 100% (2/2, ±33) | 0% (0/2, ±33) | 100% (2/2, ±33) | 50% (1/2, ±41) | 0/4 |
 <!-- proposals:end -->
 
 <!-- intended_use:start -->
@@ -379,7 +402,7 @@ The external-comparison report (`just population-screening-external`) is not che
 | iv_truth_2cmt | 12 x 4 | 2 | 0.0408 ± 0.24 | 0.241 |
 | residual_truth_proportional | 12 x 4 | 2 | 0.00426 ± 0.013 | 0.0132 |
 | iiv_truth_no_ka | 12 x 4 | 2 | -0.00687 ± 0.0065 | 0.00945 |
-| tiny_peripheral_sparse | 12 x 4 | 2 | 0.023 ± 0.015 | 0.0272 |
+| tiny_peripheral_sparse | 12 x 4 | 2 | 0.0229 ± 0.015 | 0.0272 |
 | absorption_truth_transit | 12 x 4 | 2 | 0.116 ± 0.11 | 0.161 |
 | weak_iiv_ka_near_boundary | 12 x 4 | 2 | -0.00998 ± 0.015 | 0.0181 |
 | iiv_v_vs_proportional_sparse | 12 x 4 | 2 | -0.00287 ± 0.014 | 0.0145 |

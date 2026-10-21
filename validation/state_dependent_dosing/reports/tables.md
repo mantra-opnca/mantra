@@ -14,8 +14,8 @@
 | `occasion_generic_ode` | generic_ode, occasion-level effects (diffsol BDF) | hand-derived closed form (amounts) | 96 | 2.67e-06 | 2.40e-07 | 1e-05 |
 | `iov_lumped` | one_compartment_linear, iov_lumped | hand-derived closed form (per-occasion mono-exponential) | 96 | 0 | 0 | 1e-08 |
 | `absorption_first_order` | mammillary_linear absorption: first_order (F reads the unabsorbed stage, lag reads central) | explicit ODE chain, RK4 step 1e-3 h | 96 | 2.93e-14 | 6.28e-15 | 1e-04 |
-| `absorption_zero_order` | mammillary_linear absorption: zero_order (duration, amount and F read the state) | explicit ODE chain, RK4 step 1e-3 h | 96 | 1.87e-14 | 5.35e-15 | 1e-04 |
-| `absorption_parallel` | mammillary_linear absorption: parallel (pathway fractions read a stage; FR2 = 1 - FR1) | explicit ODE chain, RK4 step 1e-3 h | 96 | 1.69e-14 | 3.57e-15 | 1e-04 |
+| `absorption_zero_order` | mammillary_linear absorption: zero_order (duration, amount and F read the state) | explicit ODE chain, RK4 step 1e-3 h | 96 | 1.91e-14 | 5.35e-15 | 1e-04 |
+| `absorption_parallel` | mammillary_linear absorption: parallel (pathway fractions read a stage; FR2 = 1 - FR1) | explicit ODE chain, RK4 step 1e-3 h | 96 | 1.78e-14 | 3.42e-15 | 1e-04 |
 | `absorption_k0ka` | mammillary_linear absorption: k0ka (fraction and duration read the two stages) | explicit ODE chain, RK4 step 1e-3 h | 96 | 2.04e-14 | 4.27e-15 | 1e-04 |
 | `absorption_k0ka_star` | mammillary_linear absorption: k0ka_star (derived first-order rate) | explicit ODE chain, RK4 step 1e-3 h | 96 | 5.15e-14 | 6.88e-15 | 1e-04 |
 | `transit_integer_n` | transit_absorption_linear, N = 3 (explicit stages; amount and lag from dose_values) | explicit 3-stage ODE chain, RK4 step 1e-3 h | 96 | 7.58e-14 | 7.03e-14 | 1e-04 |
@@ -30,9 +30,9 @@
 | `one_compartment_bolus` | d prediction / d eta_2 | 96 | 1e-06 | 1.00e-09 | 5.94 |
 | `iv_infusion` | d prediction / d eta_1 | 96 | 1e-06 | 3.49e-09 | 6.53 |
 | `iv_infusion` | d prediction / d eta_2 | 96 | 1e-06 | 4.54e-09 | 5.06 |
-| `mammillary_depot` | d prediction / d eta_1 | 96 | 1e-06 | 1.18e-09 | 1.28 |
-| `mammillary_depot` | d prediction / d eta_2 | 96 | 1e-06 | 1.27e-09 | 2.41 |
-| `mammillary_depot` | d prediction / d eta_3 | 96 | 1e-06 | 1.28e-09 | 1.67 |
+| `mammillary_depot` | d prediction / d eta_1 | 96 | 1e-06 | 1.40e-09 | 1.28 |
+| `mammillary_depot` | d prediction / d eta_2 | 96 | 1e-06 | 7.43e-09 | 2.41 |
+| `mammillary_depot` | d prediction / d eta_3 | 96 | 1e-06 | 1.42e-09 | 1.67 |
 | `depot_dose_fraction` | d prediction / d eta_1 | 96 | 1e-06 | 8.46e-09 | 10.9 |
 | `depot_dose_fraction` | d prediction / d log D50 | 96 | 1e-06 | 3.40e-09 | 0.274 |
 | `michaelis_menten` | d prediction / d eta_1 | 96 | 1e-06 | 5.65e-10 | 1.26 |
@@ -56,16 +56,16 @@
 | `absorption_first_order` | d prediction / d eta_KA | 96 | 1e-06 | 1.17e-09 | 4.39 |
 | `absorption_first_order` | d prediction / d eta_F | 96 | 1e-06 | 9.65e-10 | 4.79 |
 | `absorption_zero_order` | d prediction / d eta_KA | 96 | 1e-06 | 0 | 0 |
-| `absorption_zero_order` | d prediction / d eta_F | 96 | 1e-06 | 7.25e-10 | 4.16 |
+| `absorption_zero_order` | d prediction / d eta_F | 96 | 1e-06 | 5.00e-10 | 4.16 |
 | `absorption_parallel` | d prediction / d eta_KA | 96 | 1e-06 | 1.17e-09 | 1.06 |
-| `absorption_parallel` | d prediction / d eta_F | 96 | 1e-06 | 7.79e-10 | 5.26 |
+| `absorption_parallel` | d prediction / d eta_F | 96 | 1e-06 | 1.07e-09 | 5.26 |
 | `absorption_k0ka` | d prediction / d eta_KA | 96 | 1e-06 | 1.13e-09 | 1.25 |
 | `absorption_k0ka` | d prediction / d eta_F | 96 | 1e-06 | 1.08e-09 | 4.8 |
 | `absorption_k0ka_star` | d prediction / d eta_KA | 96 | 1e-06 | 0 | 0 |
 | `absorption_k0ka_star` | d prediction / d eta_F | 96 | 1e-06 | 1.48e-09 | 7.69 |
-| `transit_integer_n` | d prediction / d eta_KTR | 96 | 1e-06 | 2.30e-09 | 2.5 |
+| `transit_integer_n` | d prediction / d eta_KTR | 96 | 1e-06 | 1.47e-09 | 2.5 |
 | `transit_integer_n` | d prediction / d eta_shape | 96 | 1e-06 | 0 | 0 |
-| `transit_continuous_n` | d prediction / d eta_KTR | 96 | 1e-06 | 1.67e-09 | 4.5 |
+| `transit_continuous_n` | d prediction / d eta_KTR | 96 | 1e-06 | 2.08e-09 | 4.5 |
 | `transit_continuous_n` | d prediction / d eta_shape | 96 | 1e-06 | 0 | 0 |
 | `transit_savic` | d prediction / d eta_KTR | 96 | 1e-06 | 1.92e-09 | 3.25 |
 | `transit_savic` | d prediction / d eta_shape | 96 | 1e-06 | 3.24e-09 | 3.25 |
@@ -122,10 +122,10 @@ Largest difference from a fixed 50/50 split: 0.3244 mg/L.
 | `absorption_k0ka_star` | `absorption_zero` | 81.13 | 2.68e-12 | 1.60e-13 |
 | `absorption_k0ka_star` | `absorption_first` | 44.07 | 3.80e-13 | 4.49e-14 |
 | `absorption_k0ka_star` | `unabsorbed` | 125.20 | 2.61e-12 | 4.49e-14 |
-| `transit_integer_n` | `transit_1` | 66.44 | 4.41e-13 | 2.99e-14 |
+| `transit_integer_n` | `transit_1` | 66.44 | 4.41e-13 | 3.00e-14 |
 | `transit_integer_n` | `transit_2` | 33.31 | 1.24e-12 | 4.28e-14 |
 | `transit_integer_n` | `transit_3` | 26.06 | 1.85e-12 | 4.54e-13 |
-| `transit_integer_n` | `unabsorbed` | 97.86 | 1.15e-12 | 1.21e-14 |
+| `transit_integer_n` | `unabsorbed` | 97.86 | 1.17e-12 | 1.22e-14 |
 | `transit_continuous_n` | `unabsorbed` | 126.53 | 3.66e-10 | 3.65e-10 |
 | `transit_savic` | `unabsorbed` | 88.29 | 2.88e-10 | 2.88e-10 |
 

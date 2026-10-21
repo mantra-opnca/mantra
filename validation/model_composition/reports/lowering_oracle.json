@@ -15,15 +15,15 @@
       "fixture": "fixtures/mammillary_dual_absorption.model.json",
       "kind": "mammillary_linear",
       "laplace_objective": {
-        "closed_form": -1.4672653172706807,
-        "generic_ode": -1.4672653172708647,
-        "relative_gap": 7.460688406484927e-14
+        "closed_form": -1.4672653172706898,
+        "generic_ode": -1.4672653172708607,
+        "relative_gap": 6.929710582621717e-14
       },
       "max_relative_gap": {
-        "conditional_nll": 7.988139893134146e-15,
-        "gradient": 8.026009876810265e-14,
-        "hessian": 1.2376006793091218e-13,
-        "prediction": 5.971659680481899e-15
+        "conditional_nll": 5.644648961497832e-14,
+        "gradient": 8.930675729976539e-14,
+        "hessian": 1.1212662154540816e-13,
+        "prediction": 5.0349287502102285e-15
       },
       "smallest_prediction_at_modes": 0.003927676804694658,
       "status": "lowered",
@@ -74,17 +74,17 @@
       "fixture": "fixtures/mammillary_four_compartment_extravascular.model.json",
       "kind": "mammillary_linear",
       "laplace_objective": {
-        "closed_form": -4.1191701678380825,
-        "generic_ode": -4.119170167838083,
-        "relative_gap": 1.7350046796260706e-16
+        "closed_form": -4.119170167838119,
+        "generic_ode": -4.119170167838117,
+        "relative_gap": 3.470009359252117e-16
       },
       "max_relative_gap": {
-        "conditional_nll": 7.103293033675001e-14,
-        "gradient": 2.558521786732676e-13,
-        "hessian": 2.9077071445634587e-12,
-        "prediction": 2.4104923079927444e-15
+        "conditional_nll": 2.3502771632836373e-14,
+        "gradient": 4.831332812400624e-14,
+        "hessian": 1.1519093059907272e-13,
+        "prediction": 1.026796696708461e-15
       },
-      "smallest_prediction_at_modes": 0.2883783820530945,
+      "smallest_prediction_at_modes": 0.2883783820530946,
       "status": "lowered",
       "subjects": 2
     },
@@ -135,17 +135,17 @@
       "fixture": "fixtures/mammillary_multi_route_depot.model.json",
       "kind": "mammillary_linear",
       "laplace_objective": {
-        "closed_form": 0.7276235118191128,
-        "generic_ode": 0.7276235118188779,
-        "relative_gap": 1.3598054807862575e-13
+        "closed_form": 0.7276235118189058,
+        "generic_ode": 0.7276235118187988,
+        "relative_gap": 6.194955025888984e-14
       },
       "max_relative_gap": {
-        "conditional_nll": 7.914434550121811e-14,
-        "gradient": 3.6531012958805704e-13,
-        "hessian": 2.9077071445634587e-12,
+        "conditional_nll": 1.127832828664508e-13,
+        "gradient": 2.41633779837945e-13,
+        "hessian": 6.563288588090311e-13,
         "prediction": 9.030782611542027e-15
       },
-      "smallest_prediction_at_modes": 0.9597034552515463,
+      "smallest_prediction_at_modes": 0.9597034552515433,
       "status": "lowered",
       "subjects": 4
     },
@@ -162,17 +162,17 @@
       "fixture": "fixtures/mammillary_three_compartment.model.json",
       "kind": "mammillary_linear",
       "laplace_objective": {
-        "closed_form": -6.211747818466073,
-        "generic_ode": -6.211747818466275,
-        "relative_gap": 2.8079833736434683e-14
+        "closed_form": -6.211747818466076,
+        "generic_ode": -6.211747818466289,
+        "relative_gap": 2.9557719722562766e-14
       },
       "max_relative_gap": {
-        "conditional_nll": 1.5035298343894885e-13,
-        "gradient": 2.6141341848071717e-13,
-        "hessian": 4.364387363164797e-13,
-        "prediction": 1.1789069767559632e-14
+        "conditional_nll": 1.578245748555882e-13,
+        "gradient": 2.575637117569502e-13,
+        "hessian": 4.3063061625143766e-13,
+        "prediction": 1.1629758013943963e-14
       },
-      "smallest_prediction_at_modes": 0.13192430740079167,
+      "smallest_prediction_at_modes": 0.1319243074007916,
       "status": "lowered",
       "subjects": 2
     },
@@ -188,17 +188,17 @@
       "fixture": "fixtures/mammillary_two_compartment.model.json",
       "kind": "mammillary_linear",
       "laplace_objective": {
-        "closed_form": 16.27727076163089,
-        "generic_ode": 16.277270761630895,
-        "relative_gap": 2.0562933392757347e-16
+        "closed_form": 16.277270761630884,
+        "generic_ode": 16.27727076163088,
+        "relative_gap": 2.056293339275736e-16
       },
       "max_relative_gap": {
-        "conditional_nll": 2.4866679958061604e-15,
-        "gradient": 1.5002424629061564e-14,
-        "hessian": 1.989956597332845e-14,
-        "prediction": 4.887194057246184e-16
+        "conditional_nll": 8.63020069132737e-15,
+        "gradient": 8.268002906683834e-14,
+        "hessian": 4.987025375023259e-14,
+        "prediction": 1.3038155360420436e-15
       },
-      "smallest_prediction_at_modes": 2.9678530484977053,
+      "smallest_prediction_at_modes": 2.967853048497704,
       "status": "lowered",
       "subjects": 2
     },
@@ -239,17 +239,17 @@
       "fixture": "fixtures/one_compartment_iv_initial_state.model.json",
       "kind": "one_compartment_linear",
       "laplace_objective": {
-        "closed_form": 7.908143445772079,
+        "closed_form": 7.90814344577208,
         "generic_ode": 7.908143445772083,
-        "relative_gap": 4.985204970636535e-16
+        "relative_gap": 3.988163976509228e-16
       },
       "max_relative_gap": {
         "conditional_nll": 1.8625790405529775e-15,
         "gradient": 2.8713485198127724e-15,
-        "hessian": 1.5797316901530564e-14,
+        "hessian": 1.7086893791451427e-14,
         "prediction": 4.0041724691598296e-16
       },
-      "smallest_prediction_at_modes": 0.5589260647260244,
+      "smallest_prediction_at_modes": 0.5589260647260246,
       "status": "lowered",
       "subjects": 2
     },
@@ -292,9 +292,9 @@
       "fixture": "fixtures/one_compartment_multi_route.model.json",
       "kind": "one_compartment_linear",
       "laplace_objective": {
-        "closed_form": 1.469795061345828,
+        "closed_form": 1.469795061345827,
         "generic_ode": 1.4697950613458919,
-        "relative_gap": 2.5892369459820963e-14
+        "relative_gap": 2.625198570231848e-14
       },
       "max_relative_gap": {
         "conditional_nll": 5.234249343397177e-15,
@@ -318,9 +318,9 @@
       "fixture": "fixtures/one_compartment_oral.model.json",
       "kind": "one_compartment_linear",
       "laplace_objective": {
-        "closed_form": -1.1545237092515448,
+        "closed_form": -1.154523709251543,
         "generic_ode": -1.1545237092514986,
-        "relative_gap": 2.1436421249896903e-14
+        "relative_gap": 2.061194350951627e-14
       },
       "max_relative_gap": {
         "conditional_nll": 4.657122200977804e-15,
@@ -344,9 +344,9 @@
       "fixture": "fixtures/one_compartment_oral_bounded.model.json",
       "kind": "one_compartment_linear",
       "laplace_objective": {
-        "closed_form": -1.1545237092515448,
+        "closed_form": -1.154523709251543,
         "generic_ode": -1.1545237092514986,
-        "relative_gap": 2.1436421249896903e-14
+        "relative_gap": 2.061194350951627e-14
       },
       "max_relative_gap": {
         "conditional_nll": 4.657122200977804e-15,
@@ -464,9 +464,9 @@
       "fixture": "fixtures/one_compartment_oral_iov_same.model.json",
       "kind": "one_compartment_linear",
       "laplace_objective": {
-        "closed_form": -1.1433296543892242,
-        "generic_ode": -1.1433296543891895,
-        "relative_gap": 1.616128358853683e-14
+        "closed_form": -1.143329654389217,
+        "generic_ode": -1.1433296543891878,
+        "relative_gap": 1.3674932267223516e-14
       },
       "max_relative_gap": {
         "conditional_nll": 9.435919541149531e-16,
@@ -490,9 +490,9 @@
       "fixture": "fixtures/one_compartment_oral_shash.model.json",
       "kind": "one_compartment_linear",
       "laplace_objective": {
-        "closed_form": -4.529626040229105,
-        "generic_ode": -4.529626040229151,
-        "relative_gap": 8.352332958576086e-15
+        "closed_form": -4.529626040229101,
+        "generic_ode": -4.529626040229155,
+        "relative_gap": 9.637307259895477e-15
       },
       "max_relative_gap": {
         "conditional_nll": 1.035461690637581e-14,
@@ -516,9 +516,9 @@
       "fixture": "fixtures/one_compartment_oral_tukey_gh.model.json",
       "kind": "one_compartment_linear",
       "laplace_objective": {
-        "closed_form": -1.162536210782835,
+        "closed_form": -1.1625362107828368,
         "generic_ode": -1.162536210782835,
-        "relative_gap": 0.0
+        "relative_gap": 8.214229341191982e-16
       },
       "max_relative_gap": {
         "conditional_nll": 1.7869982213115185e-14,
@@ -526,7 +526,7 @@
         "hessian": 3.9465717357493047e-14,
         "prediction": 2.070889598972738e-15
       },
-      "smallest_prediction_at_modes": 0.22983054049229257,
+      "smallest_prediction_at_modes": 0.22983054049229248,
       "status": "lowered",
       "subjects": 2
     },
@@ -543,8 +543,8 @@
       "kind": "transit_absorption_linear",
       "laplace_objective": {
         "closed_form": -14.271152344792476,
-        "generic_ode": -14.271152344779537,
-        "relative_gap": 8.472827017932061e-13
+        "generic_ode": -14.271152344779535,
+        "relative_gap": 8.473990228670383e-13
       },
       "max_relative_gap": {
         "conditional_nll": 4.654161063156249e-12,
@@ -569,9 +569,9 @@
       "fixture": "fixtures/one_compartment_transit_multi_route.model.json",
       "kind": "transit_absorption_linear",
       "laplace_objective": {
-        "closed_form": -3.326050560970462,
+        "closed_form": -3.3260505609704674,
         "generic_ode": -3.326050560956752,
-        "relative_gap": 3.1691543807143093e-12
+        "relative_gap": 3.170386236524378e-12
       },
       "max_relative_gap": {
         "conditional_nll": 2.1388210607584284e-11,
@@ -727,17 +727,17 @@
       "fixture": "fixtures/two_compartment_transit_savic.model.json",
       "kind": "transit_absorption_linear",
       "laplace_objective": {
-        "closed_form": -5.110359952682089,
-        "generic_ode": -5.110359952246828,
-        "relative_gap": 7.123323662253147e-11
+        "closed_form": -5.110359952682078,
+        "generic_ode": -5.110359952246801,
+        "relative_gap": 7.123585303329599e-11
       },
       "max_relative_gap": {
-        "conditional_nll": 1.0488652357323232e-11,
-        "gradient": 2.7106648559701623e-11,
-        "hessian": 1.2287723904443339e-10,
+        "conditional_nll": 1.048852910641421e-11,
+        "gradient": 2.7106382433842598e-11,
+        "hessian": 1.2287584032998618e-10,
         "prediction": 2.992346808091415e-9
       },
-      "smallest_prediction_at_modes": 0.001553882749579638,
+      "smallest_prediction_at_modes": 0.0015538827495796394,
       "status": "lowered",
       "subjects": 3
     },
@@ -756,16 +756,16 @@
       "kind": "transit_absorption_linear",
       "laplace_objective": {
         "closed_form": 7.547517622099152,
-        "generic_ode": 7.547517622277609,
-        "relative_gap": 2.0878254583895802e-11
+        "generic_ode": 7.5475176222776215,
+        "relative_gap": 2.0879709333499732e-11
       },
       "max_relative_gap": {
-        "conditional_nll": 2.6145828177432423e-11,
-        "gradient": 4.1397294436142115e-11,
-        "hessian": 1.2287723904443339e-10,
+        "conditional_nll": 2.6147042838767778e-11,
+        "gradient": 4.1397426527062427e-11,
+        "hessian": 1.2287584032998618e-10,
         "prediction": 2.8949305632080286e-9
       },
-      "smallest_prediction_at_modes": 0.08836333172467406,
+      "smallest_prediction_at_modes": 0.08836333172467407,
       "status": "lowered",
       "subjects": 4
     },
@@ -795,8 +795,8 @@
       "kind": "one_compartment_linear",
       "laplace_objective": {
         "closed_form": -2.4398059136015844,
-        "generic_ode": -2.4398059136016537,
-        "relative_gap": 2.014006559575689e-14
+        "generic_ode": -2.439805913601572,
+        "relative_gap": 3.614883568469258e-15
       },
       "max_relative_gap": {
         "conditional_nll": 1.1916166667982294e-15,
@@ -820,9 +820,9 @@
       "fixture": "validation/basic/fixtures/simple_truth.model.json",
       "kind": "one_compartment_linear",
       "laplace_objective": {
-        "closed_form": -4.595225394923328,
+        "closed_form": -4.595225394923339,
         "generic_ode": -4.595225394923307,
-        "relative_gap": 3.809727145602345e-15
+        "relative_gap": 5.714590718403507e-15
       },
       "max_relative_gap": {
         "conditional_nll": 4.3015654499143654e-15,
@@ -830,7 +830,7 @@
         "hessian": 1.1087158494119833e-14,
         "prediction": 5.390667835745824e-16
       },
-      "smallest_prediction_at_modes": 0.23142071873062162,
+      "smallest_prediction_at_modes": 0.2314207187306217,
       "status": "lowered",
       "subjects": 2
     },
@@ -1055,8 +1055,8 @@
       "kind": "one_compartment_linear",
       "laplace_objective": {
         "closed_form": -1.22403462412663,
-        "generic_ode": -1.2240346241266442,
-        "relative_gap": 6.3896733265933134e-15
+        "generic_ode": -1.2240346241266478,
+        "relative_gap": 7.987091658241628e-15
       },
       "max_relative_gap": {
         "conditional_nll": 4.109129204818707e-15,
@@ -1064,7 +1064,7 @@
         "hessian": 1.5808802491078966e-14,
         "prediction": 5.798327720688862e-16
       },
-      "smallest_prediction_at_modes": 0.21193498583583084,
+      "smallest_prediction_at_modes": 0.21193498583583092,
       "status": "lowered",
       "subjects": 2
     },
@@ -1081,8 +1081,8 @@
       "kind": "one_compartment_linear",
       "laplace_objective": {
         "closed_form": -1.22403462412663,
-        "generic_ode": -1.2240346241266442,
-        "relative_gap": 6.3896733265933134e-15
+        "generic_ode": -1.2240346241266478,
+        "relative_gap": 7.987091658241628e-15
       },
       "max_relative_gap": {
         "conditional_nll": 4.109129204818707e-15,
@@ -1090,7 +1090,7 @@
         "hessian": 1.5808802491078966e-14,
         "prediction": 5.798327720688862e-16
       },
-      "smallest_prediction_at_modes": 0.21193498583583084,
+      "smallest_prediction_at_modes": 0.21193498583583092,
       "status": "lowered",
       "subjects": 2
     },
@@ -1106,9 +1106,9 @@
       "fixture": "validation/covariance_replication/fixtures/truth.model.json",
       "kind": "one_compartment_linear",
       "laplace_objective": {
-        "closed_form": -1.0925319856017603,
-        "generic_ode": -1.0925319856017746,
-        "relative_gap": 6.791224608743659e-15
+        "closed_form": -1.092531985601755,
+        "generic_ode": -1.0925319856017728,
+        "relative_gap": 8.48903076092958e-15
       },
       "max_relative_gap": {
         "conditional_nll": 4.660447568806801e-15,
@@ -1116,7 +1116,7 @@
         "hessian": 1.1782050556634986e-14,
         "prediction": 5.390667835745824e-16
       },
-      "smallest_prediction_at_modes": 0.22967158477258712,
+      "smallest_prediction_at_modes": 0.22967158477258706,
       "status": "lowered",
       "subjects": 2
     },
@@ -1351,9 +1351,9 @@
       "fixture": "validation/damped_newton_high_omega_spike/fixtures/sweep.model.json",
       "kind": "one_compartment_linear",
       "laplace_objective": {
-        "closed_form": -5.142568530758056,
-        "generic_ode": -5.142568530757951,
-        "relative_gap": 1.7062089417451034e-14
+        "closed_form": -5.142568530758047,
+        "generic_ode": -5.142568530757953,
+        "relative_gap": 1.5326961680083156e-14
       },
       "max_relative_gap": {
         "conditional_nll": 1.3585018710217788e-14,
@@ -1361,7 +1361,7 @@
         "hessian": 1.6247691755737415e-14,
         "prediction": 1.5632898049956114e-15
       },
-      "smallest_prediction_at_modes": 0.24653199580224594,
+      "smallest_prediction_at_modes": 0.24653199580224586,
       "status": "lowered",
       "subjects": 2
     },
@@ -1468,9 +1468,9 @@
       "fixture": "validation/error-handling/fixtures/oral_lognormal.model.json",
       "kind": "one_compartment_linear",
       "laplace_objective": {
-        "closed_form": -2.089529259639927,
+        "closed_form": -2.0895292596399235,
         "generic_ode": -2.08952925963992,
-        "relative_gap": 2.2998414193459078e-15
+        "relative_gap": 1.1499207096729553e-15
       },
       "max_relative_gap": {
         "conditional_nll": 4.46261218195729e-15,
@@ -1494,9 +1494,9 @@
       "fixture": "validation/explore/fixtures/confounded.model.json",
       "kind": "one_compartment_linear",
       "laplace_objective": {
-        "closed_form": -2.439805913601588,
-        "generic_ode": -2.4398059136016252,
-        "relative_gap": 1.0844650705407646e-14
+        "closed_form": -2.4398059136015933,
+        "generic_ode": -2.439805913601629,
+        "relative_gap": 1.032823876705489e-14
       },
       "max_relative_gap": {
         "conditional_nll": 6.052015477952246e-16,
@@ -1504,7 +1504,7 @@
         "hessian": 3.568949106536412e-15,
         "prediction": 5.27070345836638e-16
       },
-      "smallest_prediction_at_modes": 0.2198452745471789,
+      "smallest_prediction_at_modes": 0.21984527454717895,
       "status": "lowered",
       "subjects": 2
     },
@@ -1521,8 +1521,8 @@
       "kind": "one_compartment_linear",
       "laplace_objective": {
         "closed_form": -2.4398059136015844,
-        "generic_ode": -2.4398059136016537,
-        "relative_gap": 2.014006559575689e-14
+        "generic_ode": -2.439805913601572,
+        "relative_gap": 3.614883568469258e-15
       },
       "max_relative_gap": {
         "conditional_nll": 1.1916166667982294e-15,
@@ -1732,15 +1732,15 @@
       "fixture": "validation/identifiability_design/fixtures/two_compartment_oral.model.json",
       "kind": "mammillary_linear",
       "laplace_objective": {
-        "closed_form": -7.471235619661659,
-        "generic_ode": -7.471235619661739,
-        "relative_gap": 9.436174527772509e-15
+        "closed_form": -7.471235619661645,
+        "generic_ode": -7.471235619661744,
+        "relative_gap": 1.1742794967894671e-14
       },
       "max_relative_gap": {
-        "conditional_nll": 3.7978175745544774e-14,
-        "gradient": 3.503514771155076e-13,
-        "hessian": 3.694092774571691e-13,
-        "prediction": 1.1610978135810157e-14
+        "conditional_nll": 3.514750426140474e-14,
+        "gradient": 3.54708179421605e-13,
+        "hessian": 3.7380826602522815e-13,
+        "prediction": 1.1802895129790488e-14
       },
       "smallest_prediction_at_modes": 0.5876041627272601,
       "status": "lowered",
@@ -1757,9 +1757,9 @@
       "fixture": "validation/initial_state/fixtures/initial_state_initial.model.json",
       "kind": "one_compartment_linear",
       "laplace_objective": {
-        "closed_form": 10.879329577315577,
+        "closed_form": 10.879329577315584,
         "generic_ode": 10.879329577315563,
-        "relative_gap": 1.1962674006737417e-15
+        "relative_gap": 1.7944011010106116e-15
       },
       "max_relative_gap": {
         "conditional_nll": 1.4007918818292735e-15,
@@ -1782,9 +1782,9 @@
       "fixture": "validation/initial_state/fixtures/initial_state_truth.model.json",
       "kind": "one_compartment_linear",
       "laplace_objective": {
-        "closed_form": 6.125174146898611,
-        "generic_ode": 6.125174146898619,
-        "relative_gap": 1.1218821621055412e-15
+        "closed_form": 6.125174146898609,
+        "generic_ode": 6.125174146898621,
+        "relative_gap": 1.62049645637467e-15
       },
       "max_relative_gap": {
         "conditional_nll": 2.258832936428185e-15,
@@ -1847,9 +1847,9 @@
       "fixture": "validation/large_scale/fixtures/sparse_multidose_study.model.json",
       "kind": "one_compartment_linear",
       "laplace_objective": {
-        "closed_form": 14.23093261671533,
-        "generic_ode": 14.230932616715322,
-        "relative_gap": 5.831411917123088e-16
+        "closed_form": 14.230932616715332,
+        "generic_ode": 14.23093261671532,
+        "relative_gap": 8.163976683972323e-16
       },
       "max_relative_gap": {
         "conditional_nll": 3.4908457585910206e-15,
@@ -1873,9 +1873,9 @@
       "fixture": "validation/large_scale/fixtures/sparse_multidose_study_initial.model.json",
       "kind": "one_compartment_linear",
       "laplace_objective": {
-        "closed_form": 15.201648216458027,
-        "generic_ode": 15.201648216458059,
-        "relative_gap": 1.9735290312453547e-15
+        "closed_form": 15.201648216458025,
+        "generic_ode": 15.201648216458057,
+        "relative_gap": 1.973529031245355e-15
       },
       "max_relative_gap": {
         "conditional_nll": 1.38613124115475e-14,
@@ -1899,9 +1899,9 @@
       "fixture": "validation/linear_algebra/fixtures/five_by_five_literal_initial.model.json",
       "kind": "one_compartment_linear",
       "laplace_objective": {
-        "closed_form": 10.481761920735693,
-        "generic_ode": 10.4817619207357,
-        "relative_gap": 6.188446866128468e-16
+        "closed_form": 10.481761920735705,
+        "generic_ode": 10.48176192073568,
+        "relative_gap": 2.165956403144963e-15
       },
       "max_relative_gap": {
         "prediction": 2.9309384812318157e-16
@@ -1934,8 +1934,8 @@
       "fixture": "validation/linear_algebra/fixtures/marginal_initial.model.json",
       "kind": "one_compartment_linear",
       "laplace_objective": {
-        "closed_form": 11.988560939204584,
-        "generic_ode": 11.988560939204586,
+        "closed_form": 11.988560939204586,
+        "generic_ode": 11.988560939204584,
         "relative_gap": 1.3676317551380976e-16
       },
       "max_relative_gap": {
@@ -2296,9 +2296,9 @@
       "fixture": "validation/omega_sigma_leaves/fixtures/omega_median_scale_naive.model.json",
       "kind": "one_compartment_linear",
       "laplace_objective": {
-        "closed_form": 10.294593156492772,
-        "generic_ode": 10.294593156492772,
-        "relative_gap": 0.0
+        "closed_form": 10.29459315649277,
+        "generic_ode": 10.294593156492773,
+        "relative_gap": 3.1454994700346507e-16
       },
       "max_relative_gap": {
         "conditional_nll": 1.4519244911198296e-15,
@@ -2379,7 +2379,7 @@
       "max_relative_gap": {
         "conditional_nll": 6.102384832519025e-16,
         "gradient": 6.270087329295605e-15,
-        "hessian": 3.9231552535516274e-15,
+        "hessian": 3.792383411766573e-15,
         "prediction": 2.8361400743287795e-16
       },
       "smallest_prediction_at_modes": 0.0701164379319908,
@@ -2399,8 +2399,8 @@
       "kind": "one_compartment_linear",
       "laplace_objective": {
         "closed_form": -2.4398059136015844,
-        "generic_ode": -2.4398059136016537,
-        "relative_gap": 2.014006559575689e-14
+        "generic_ode": -2.439805913601572,
+        "relative_gap": 3.614883568469258e-15
       },
       "max_relative_gap": {
         "conditional_nll": 1.1916166667982294e-15,
@@ -2425,8 +2425,8 @@
       "kind": "one_compartment_linear",
       "laplace_objective": {
         "closed_form": -2.4398059136015844,
-        "generic_ode": -2.4398059136016537,
-        "relative_gap": 2.014006559575689e-14
+        "generic_ode": -2.439805913601572,
+        "relative_gap": 3.614883568469258e-15
       },
       "max_relative_gap": {
         "conditional_nll": 1.1916166667982294e-15,
@@ -2451,8 +2451,8 @@
       "kind": "one_compartment_linear",
       "laplace_objective": {
         "closed_form": -2.4398059136015844,
-        "generic_ode": -2.4398059136016537,
-        "relative_gap": 2.014006559575689e-14
+        "generic_ode": -2.439805913601572,
+        "relative_gap": 3.614883568469258e-15
       },
       "max_relative_gap": {
         "conditional_nll": 1.1916166667982294e-15,
@@ -2477,8 +2477,8 @@
       "kind": "one_compartment_linear",
       "laplace_objective": {
         "closed_form": -2.4398059136015844,
-        "generic_ode": -2.4398059136016537,
-        "relative_gap": 2.014006559575689e-14
+        "generic_ode": -2.439805913601572,
+        "relative_gap": 3.614883568469258e-15
       },
       "max_relative_gap": {
         "conditional_nll": 1.1916166667982294e-15,
@@ -2555,8 +2555,8 @@
       "kind": "one_compartment_linear",
       "laplace_objective": {
         "closed_form": -2.4398059136015844,
-        "generic_ode": -2.4398059136016537,
-        "relative_gap": 2.014006559575689e-14
+        "generic_ode": -2.439805913601572,
+        "relative_gap": 3.614883568469258e-15
       },
       "max_relative_gap": {
         "conditional_nll": 1.1916166667982294e-15,
@@ -2581,8 +2581,8 @@
       "kind": "one_compartment_linear",
       "laplace_objective": {
         "closed_form": -2.4398059136015844,
-        "generic_ode": -2.4398059136016537,
-        "relative_gap": 2.014006559575689e-14
+        "generic_ode": -2.439805913601572,
+        "relative_gap": 3.614883568469258e-15
       },
       "max_relative_gap": {
         "conditional_nll": 1.1916166667982294e-15,
@@ -2607,8 +2607,8 @@
       "kind": "one_compartment_linear",
       "laplace_objective": {
         "closed_form": -2.4398059136015844,
-        "generic_ode": -2.4398059136016537,
-        "relative_gap": 2.014006559575689e-14
+        "generic_ode": -2.439805913601572,
+        "relative_gap": 3.614883568469258e-15
       },
       "max_relative_gap": {
         "conditional_nll": 1.1916166667982294e-15,
@@ -2762,9 +2762,9 @@
       "fixture": "validation/optimizer_scaling/fixtures/tier3_1cmt_full_iiv_initial.model.json",
       "kind": "one_compartment_linear",
       "laplace_objective": {
-        "closed_form": 5.723322268664743,
+        "closed_form": 5.723322268664745,
         "generic_ode": 5.723322268664743,
-        "relative_gap": 0.0
+        "relative_gap": 2.642081947609862e-16
       },
       "max_relative_gap": {
         "conditional_nll": 1.8342431841816667e-15,
@@ -2789,8 +2789,8 @@
       "kind": "one_compartment_linear",
       "laplace_objective": {
         "closed_form": 4.837757649537315,
-        "generic_ode": 4.837757649537332,
-        "relative_gap": 2.8907315081227852e-15
+        "generic_ode": 4.837757649537334,
+        "relative_gap": 3.195019035293604e-15
       },
       "max_relative_gap": {
         "conditional_nll": 3.480387205939926e-14,
@@ -2815,15 +2815,15 @@
       "fixture": "validation/optimizer_scaling/fixtures/tier4_2cmt_mammillary_initial.model.json",
       "kind": "mammillary_linear",
       "laplace_objective": {
-        "closed_form": -0.04127484328228803,
-        "generic_ode": -0.04127484328228537,
-        "relative_gap": 2.558916386284024e-15
+        "closed_form": -0.041274843282277374,
+        "generic_ode": -0.04127484328226849,
+        "relative_gap": 8.529721287613499e-15
       },
       "max_relative_gap": {
-        "conditional_nll": 4.184239190695143e-15,
-        "gradient": 6.026120047066894e-15,
-        "hessian": 2.5093895219864148e-14,
-        "prediction": 1.080862237854596e-15
+        "conditional_nll": 5.135202643125838e-15,
+        "gradient": 9.14808297743157e-15,
+        "hessian": 8.188534229639419e-14,
+        "prediction": 1.1904743720106276e-15
       },
       "smallest_prediction_at_modes": 0.2309023990235176,
       "status": "lowered",
@@ -2842,17 +2842,17 @@
       "fixture": "validation/optimizer_scaling/fixtures/tier4_2cmt_mammillary_truth.model.json",
       "kind": "mammillary_linear",
       "laplace_objective": {
-        "closed_form": -1.4774430578380597,
-        "generic_ode": -1.477443057838049,
-        "relative_gap": 4.302073059835461e-15
+        "closed_form": -1.4774430578380242,
+        "generic_ode": -1.4774430578380295,
+        "relative_gap": 2.1510365299177567e-15
       },
       "max_relative_gap": {
-        "conditional_nll": 1.1468893912374262e-14,
-        "gradient": 1.7122610602316447e-14,
-        "hessian": 3.293060865458645e-14,
-        "prediction": 1.743362373004482e-15
+        "conditional_nll": 1.2447945831723278e-14,
+        "gradient": 1.542997488460571e-14,
+        "hessian": 4.797018582752054e-14,
+        "prediction": 1.8678882567905162e-15
       },
-      "smallest_prediction_at_modes": 0.24015355459508378,
+      "smallest_prediction_at_modes": 0.24015355459508367,
       "status": "lowered",
       "subjects": 2
     },
@@ -2870,17 +2870,17 @@
       "fixture": "validation/optimizer_scaling/fixtures/tier5_3cmt_mammillary_initial.model.json",
       "kind": "mammillary_linear",
       "laplace_objective": {
-        "closed_form": -3.7020617215523792,
-        "generic_ode": -3.702061721552381,
-        "relative_gap": 3.7778254403980643e-16
+        "closed_form": -3.702061721552388,
+        "generic_ode": -3.7020617215523863,
+        "relative_gap": 3.777825440398059e-16
       },
       "max_relative_gap": {
-        "conditional_nll": 7.056271304485738e-14,
-        "gradient": 1.4796709843638811e-13,
-        "hessian": 5.82716708159588e-14,
-        "prediction": 1.9355039507263698e-15
+        "conditional_nll": 3.965733872676268e-14,
+        "gradient": 8.824315372979241e-14,
+        "hessian": 6.662126527882415e-14,
+        "prediction": 1.2831657533689302e-15
       },
-      "smallest_prediction_at_modes": 0.2298063233148289,
+      "smallest_prediction_at_modes": 0.2298063233148288,
       "status": "lowered",
       "subjects": 2
     },
@@ -2898,17 +2898,17 @@
       "fixture": "validation/optimizer_scaling/fixtures/tier5_3cmt_mammillary_truth.model.json",
       "kind": "mammillary_linear",
       "laplace_objective": {
-        "closed_form": -4.8888374353143,
-        "generic_ode": -4.888837435314335,
-        "relative_gap": 6.032962733009905e-15
+        "closed_form": -4.88883743531429,
+        "generic_ode": -4.888837435314304,
+        "relative_gap": 2.4131850932039745e-15
       },
       "max_relative_gap": {
-        "conditional_nll": 2.6569990756543264e-15,
-        "gradient": 1.1434248302108614e-14,
-        "hessian": 8.91375113275149e-14,
-        "prediction": 7.381226442429735e-16
+        "conditional_nll": 8.540354171745189e-15,
+        "gradient": 3.505845350869537e-14,
+        "hessian": 1.6262634256386326e-13,
+        "prediction": 5.90498115394379e-16
       },
-      "smallest_prediction_at_modes": 0.23986061718677354,
+      "smallest_prediction_at_modes": 0.23986061718677384,
       "status": "lowered",
       "subjects": 2
     },
@@ -3049,7 +3049,7 @@
         "hessian": 1.1277441466636357e-14,
         "prediction": 3.7365355962309367e-16
       },
-      "smallest_prediction_at_modes": 0.2529060828473959,
+      "smallest_prediction_at_modes": 0.25290608284739585,
       "status": "lowered",
       "subjects": 2
     },
@@ -3075,7 +3075,7 @@
         "hessian": 1.1277441466636357e-14,
         "prediction": 3.7365355962309367e-16
       },
-      "smallest_prediction_at_modes": 0.2529060828473959,
+      "smallest_prediction_at_modes": 0.25290608284739585,
       "status": "lowered",
       "subjects": 2
     },
@@ -3295,9 +3295,9 @@
       "fixture": "validation/population_mixture/fixtures/two_class_recovery_naive.model.json",
       "kind": "one_compartment_linear",
       "laplace_objective": {
-        "closed_form": -1.1545237092515448,
+        "closed_form": -1.154523709251543,
         "generic_ode": -1.1545237092514986,
-        "relative_gap": 2.1436421249896903e-14
+        "relative_gap": 2.061194350951627e-14
       },
       "max_relative_gap": {
         "conditional_nll": 4.657122200977804e-15,
@@ -3360,9 +3360,9 @@
       "fixture": "validation/random_effect_transforms/fixtures/shash_kurtosis_only.declared_heavy_tail_t_dist.model.json",
       "kind": "one_compartment_linear",
       "laplace_objective": {
-        "closed_form": -1.6458638301355295,
-        "generic_ode": -1.6458638301354513,
-        "relative_gap": 2.9540333876368623e-14
+        "closed_form": -1.645863830135517,
+        "generic_ode": -1.645863830135462,
+        "relative_gap": 2.081250795835072e-14
       },
       "max_relative_gap": {
         "conditional_nll": 1.7659441044169266e-14,
@@ -3386,9 +3386,9 @@
       "fixture": "validation/random_effect_transforms/fixtures/shash_kurtosis_only.identity.model.json",
       "kind": "one_compartment_linear",
       "laplace_objective": {
-        "closed_form": -1.6622397089988992,
+        "closed_form": -1.6622397089988956,
         "generic_ode": -1.6622397089989205,
-        "relative_gap": 8.006898101906287e-15
+        "relative_gap": 9.34138111889067e-15
       },
       "max_relative_gap": {
         "conditional_nll": 4.011896330414753e-15,
@@ -3396,7 +3396,7 @@
         "hessian": 5.98944039266297e-15,
         "prediction": 5.995902104678507e-16
       },
-      "smallest_prediction_at_modes": 0.28140572283726245,
+      "smallest_prediction_at_modes": 0.2814057228372624,
       "status": "lowered",
       "subjects": 2
     },
@@ -3412,9 +3412,9 @@
       "fixture": "validation/random_effect_transforms/fixtures/shash_skew_and_kurtosis.declared_shash.model.json",
       "kind": "one_compartment_linear",
       "laplace_objective": {
-        "closed_form": -5.466851735075501,
-        "generic_ode": -5.466851735075439,
-        "relative_gap": 9.614027339113396e-15
+        "closed_form": -5.46685173507551,
+        "generic_ode": -5.466851735075446,
+        "relative_gap": 9.888713834516622e-15
       },
       "max_relative_gap": {
         "conditional_nll": 1.7316313270131085e-14,
@@ -3422,7 +3422,7 @@
         "hessian": 2.7609730221540137e-14,
         "prediction": 2.772007009578037e-15
       },
-      "smallest_prediction_at_modes": 0.2566620961605135,
+      "smallest_prediction_at_modes": 0.25666209616051355,
       "status": "lowered",
       "subjects": 2
     },
@@ -3438,9 +3438,9 @@
       "fixture": "validation/random_effect_transforms/fixtures/shash_skew_and_kurtosis.declared_tukey_g_h.model.json",
       "kind": "one_compartment_linear",
       "laplace_objective": {
-        "closed_form": -1.6720550249139654,
-        "generic_ode": -1.6720550249139032,
-        "relative_gap": 2.326766806795477e-14
+        "closed_form": -1.6720550249139672,
+        "generic_ode": -1.6720550249139068,
+        "relative_gap": 2.2602877551727477e-14
       },
       "max_relative_gap": {
         "conditional_nll": 2.1945752499284676e-15,
@@ -3464,9 +3464,9 @@
       "fixture": "validation/random_effect_transforms/fixtures/shash_skew_and_kurtosis.identity.model.json",
       "kind": "one_compartment_linear",
       "laplace_objective": {
-        "closed_form": -1.6622397089988992,
+        "closed_form": -1.6622397089988956,
         "generic_ode": -1.6622397089989205,
-        "relative_gap": 8.006898101906287e-15
+        "relative_gap": 9.34138111889067e-15
       },
       "max_relative_gap": {
         "conditional_nll": 4.011896330414753e-15,
@@ -3474,7 +3474,7 @@
         "hessian": 5.98944039266297e-15,
         "prediction": 5.995902104678507e-16
       },
-      "smallest_prediction_at_modes": 0.28140572283726245,
+      "smallest_prediction_at_modes": 0.2814057228372624,
       "status": "lowered",
       "subjects": 2
     },
@@ -3490,9 +3490,9 @@
       "fixture": "validation/random_effect_transforms/fixtures/shash_skew_only.declared_box_cox.model.json",
       "kind": "one_compartment_linear",
       "laplace_objective": {
-        "closed_form": -1.6724537800338934,
-        "generic_ode": -1.6724537800339059,
-        "relative_gap": 4.652839262815611e-15
+        "closed_form": -1.6724537800338952,
+        "generic_ode": -1.672453780033945,
+        "relative_gap": 1.8611357051262174e-14
       },
       "max_relative_gap": {
         "conditional_nll": 6.550231529699593e-16,
@@ -3516,9 +3516,9 @@
       "fixture": "validation/random_effect_transforms/fixtures/shash_skew_only.identity.model.json",
       "kind": "one_compartment_linear",
       "laplace_objective": {
-        "closed_form": -1.6622397089988992,
+        "closed_form": -1.6622397089988956,
         "generic_ode": -1.6622397089989205,
-        "relative_gap": 8.006898101906287e-15
+        "relative_gap": 9.34138111889067e-15
       },
       "max_relative_gap": {
         "conditional_nll": 4.011896330414753e-15,
@@ -3526,7 +3526,7 @@
         "hessian": 5.98944039266297e-15,
         "prediction": 5.995902104678507e-16
       },
-      "smallest_prediction_at_modes": 0.28140572283726245,
+      "smallest_prediction_at_modes": 0.2814057228372624,
       "status": "lowered",
       "subjects": 2
     },
@@ -3548,9 +3548,9 @@
       "fixture": "validation/tbs_likelihoods/fixtures/one_compartment_tbs_box_cox.model.json",
       "kind": "one_compartment_linear",
       "laplace_objective": {
-        "closed_form": -0.17283740944217962,
+        "closed_form": -0.17283740944217874,
         "generic_ode": -0.17283740944217918,
-        "relative_gap": 3.786451611065839e-16
+        "relative_gap": 3.7864516110658404e-16
       },
       "max_relative_gap": {
         "conditional_nll": 5.054794527386455e-15,
@@ -3624,9 +3624,9 @@
       "fixture": "validation/uncertainty_failure/fixtures/absent_ka_iiv.model.json",
       "kind": "one_compartment_linear",
       "laplace_objective": {
-        "closed_form": 4.879188596702385,
-        "generic_ode": 4.879188596702397,
-        "relative_gap": 1.963930781635053e-15
+        "closed_form": 4.879188596702388,
+        "generic_ode": 4.879188596702398,
+        "relative_gap": 1.6617875844604292e-15
       },
       "max_relative_gap": {
         "conditional_nll": 1.2761453044435889e-14,
@@ -3634,7 +3634,7 @@
         "hessian": 1.5928286213829922e-14,
         "prediction": 4.308529803449304e-15
       },
-      "smallest_prediction_at_modes": 0.2425936326250793,
+      "smallest_prediction_at_modes": 0.2425936326250792,
       "status": "lowered",
       "subjects": 2
     },
