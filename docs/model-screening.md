@@ -105,7 +105,13 @@ allows, and every record names its evaluation point.
    (`leader_in_arm`). A multistart arm replaces a candidate's fit by a perturbed start only
    where that start converged: a start that did not converge within the budget, failed or was
    not run is no evidence of another optimum, and the candidate keeps the main fit's values
-   (`multistart_arm_value`). No arm removes a candidate from the universe.
+   (`multistart_arm_value`). A subject-fold or thinning arm reads a refit per fitted candidate
+   (the training refit on the fold, the refit on the thinned schedule); where any of those
+   refits did not converge within the budget, failed or is absent, the arm reads a candidate
+   as unconverged where the main decision read a converged fit, which is no evidence against
+   the preference: the arm is reported with `refits_converged_in_arm: false`
+   (`fold_refits_converged`, `thinning_refits_converged`) and never counted, under every policy
+   version. No arm removes a candidate from the universe.
 6. **Policy** (`decisions`): see below.
 
 The **comparison** (`comparison`) is the project comparison's body (`docs/project-contract.md`
@@ -147,11 +153,13 @@ with the three rules of the next section.
   another when its objective is lower by at least the margin, *separated* when the pair's
   minimum separation is at least the threshold.
 - `preferred`: the leader is ahead of and separated from every other passing unit, no
-  indeterminacy reason applies, and every stability arm that holds the leading unit keeps its
-  leader, its retained set and its outcome. An arm built without the leading unit (the
+  indeterminacy reason applies, and every *counted* stability arm keeps its leader, its
+  retained set and its outcome. An arm is counted where it holds the leading unit and every
+  refit it reads converged (`arm_is_counted`). An arm built without the leading unit (the
   leave-one-proposal-out arm for a proposal the leader carries) cannot test whether the
-  preference holds: it is reported in `stability` and named in the rationale, never counted as
-  a transition. `plausible_alternative`: a passing unit within the margin or the threshold of the
+  preference holds, and neither can a subject-fold or thinning arm in which a candidate's refit
+  did not converge: each is reported in `stability` and named in its own rationale line, never
+  counted as a transition. `plausible_alternative`: a passing unit within the margin or the threshold of the
   leader. `not_retained`: a passing unit behind by the margin and separated. `gated`: a fitted
   candidate failing a gate. A gated candidate *within the margin* of the leader makes the
   decision `geometrically_indeterminate` with the reason of its gate (`rank_deficient_information`,

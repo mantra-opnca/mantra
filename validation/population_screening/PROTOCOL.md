@@ -131,3 +131,18 @@ the earlier value).
   which no extension the ladder could converge is cut short. The policies, their thresholds, the
   limits, the tiers and the seeds are unchanged. The stability arms are redrawn once more against
   the fourth run by the re-keying, and never again by a request-only change.
+- **2026-10-21, third.** A stability arm in which a refit the arm reads did not converge is
+  reported and never counted, under every policy version. A subject-fold arm reads each fitted
+  candidate's training refit on the fold, a thinning arm its refit on the thinned schedule; where
+  any such refit did not converge within the budget, failed or is absent, the arm reads a
+  candidate as unconverged where the main decision read a converged fit, which is no evidence
+  against the preference. The arm carries `refits_converged_in_arm: false` and its own rationale
+  line, as the arm the leading unit is absent from already does (`leader_in_arm`) and as a
+  multistart arm already refuses a start that did not converge (`multistart_arm_value`). Decided
+  after the fifth full run (3ebe250f), in which 52 of the 77 subject-fold arms that moved a
+  preferred decision of `population_screening_policy/2` read an unconverged training refit on
+  half the subjects (every one of the one-compartment scenario's 7, 35 of the negative
+  challenge's 45) where the main decision had read an uninformed extension. The study reports
+  the arms not counted, by reason and kind (`arms_not_counted`), in place of the fold transitions
+  with an unconverged refit, which the rule makes zero. No limit, policy threshold, tier, seed or
+  request setting changed.

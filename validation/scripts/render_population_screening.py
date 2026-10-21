@@ -91,8 +91,9 @@ ARM_KINDS = ("multistart", "subject_fold", "residual_stratum", "leave_one_propos
 
 def arms_block(study):
     """The stability arms that moved each geometric version's decision, by the arm's declared kind,
-    and the subject-fold arms whose training refits did not converge (absent in a report made before
-    the study counted them)."""
+    the subject-fold arms whose training refits did not converge, and the arms reported and not
+    counted, by reason (absent in a report made before the study counted them; a report made
+    before the third amendment counted a fold arm with an unconverged refit instead)."""
     rows = []
     versions = [p for p in study["protocol"]["policies"] if p.startswith("population_screening_policy/")]
     for scenario in study["scenarios"]:
@@ -102,17 +103,20 @@ def arms_block(study):
             for policy in versions:
                 p = cell["policies"][policy]
                 by_kind = p.get("transitions_by_arm_kind")
+                not_counted = p.get("arms_not_counted")
                 rows.append([
                     scenario["id"], info(cell), POLICY_LABELS.get(policy, policy),
                     "—" if fold_arms is None else str(fold_arms),
                     "—" if unconverged is None else str(unconverged),
                     *(["—"] * len(ARM_KINDS) if by_kind is None else [str(by_kind.get(k, 0)) for k in ARM_KINDS]),
-                    "—" if by_kind is None else str(p.get("fold_transitions_with_unconverged_refit", 0)),
+                    *(["—", "—"] if not_counted is None else
+                      [str(sum(not_counted.get(reason, {}).values())) for reason in ("unconverged_refit", "leader_absent")]),
                 ])
     return table(
         ["Scenario", "Subjects x samples", "Policy", "Fold arms", "Fold arms with an unconverged refit",
-         *[f"Moved: {k.replace('_', ' ')}" for k in ARM_KINDS], "Moved: subject fold with an unconverged refit"],
-        ["---", "---", "---"] + ["---:"] * (2 + len(ARM_KINDS) + 1),
+         *[f"Moved: {k.replace('_', ' ')}" for k in ARM_KINDS],
+         "Reported, not counted: unconverged refit", "Reported, not counted: leader absent"],
+        ["---", "---", "---"] + ["---:"] * (2 + len(ARM_KINDS) + 2),
         rows,
     )
 

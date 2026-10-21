@@ -12,10 +12,11 @@ use mantra_identifiability::IdentifiabilityState;
 use mantra_screening::separation::{PairSeparation, SkippedRecords};
 use mantra_screening::stages::stability::{summarize, StabilityArm};
 use mantra_screening::{
-    apply_stability, arms_without_leader, decide, decide_condition_eigenvalue_only,
-    decide_objective_only, multistart_arm_value, ArmDeclaration, CandidateEvidence, Classification,
-    DecisionOutcome, IndeterminacyReason, Ledger, NestedRole, PolicyGate, StageStatus,
-    StartOutcome, UncertaintyDisqualifier,
+    any_transition, apply_stability, arm_is_counted, arms_with_unconverged_refits,
+    arms_without_leader, decide, decide_condition_eigenvalue_only, decide_objective_only,
+    multistart_arm_value, ArmDeclaration, CandidateEvidence, Classification, DecisionOutcome,
+    IndeterminacyReason, Ledger, NestedRole, PolicyGate, StageStatus, StartOutcome,
+    UncertaintyDisqualifier,
 };
 use support::*;
 
@@ -410,6 +411,7 @@ fn a_preference_an_arm_moves_becomes_indeterminate_with_the_arm_named() {
         leader_changed: summarize(decision).leader != summarize(&main).leader,
         retained_set_changed: false,
         leader_in_arm: true,
+        refits_converged_in_arm: true,
     };
     let stable = apply_stability(main.clone(), &[arm("same", &main)]);
     assert_eq!(stable.outcome, main.outcome);
@@ -478,6 +480,101 @@ fn a_preference_an_arm_moves_becomes_indeterminate_with_the_arm_named() {
         moved.outcome,
         DecisionOutcome::GeometricallyIndeterminate { .. }
     ));
+}
+
+#[test]
+fn a_subject_fold_arm_with_an_unconverged_refit_is_reported_not_counted() {
+    let main = decide(
+        &ledger(
+            vec![("cand:a", good(100.0)), ("cand:b", good(110.0))],
+            vec![separated("cand:a", "cand:b", 20.0)],
+        ),
+        &policy(),
+    );
+    assert!(matches!(main.outcome, DecisionOutcome::Preferred { .. }));
+    // A fold arm in which the extension's training refit did not converge within the margin of
+    // the leader: the arm reads a gated candidate within the margin, so its outcome is
+    // indeterminate where the main decision was preferred.
+    let mut unconverged = good(101.0);
+    unconverged.converged = false;
+    let fold = decide(
+        &ledger(
+            vec![("cand:a", good(100.0)), ("cand:b", unconverged)],
+            vec![separated("cand:a", "cand:b", 20.0)],
+        ),
+        &policy(),
+    );
+    let arm =
+        |label: &str, decision: &mantra_screening::PolicyDecision, refits: bool| StabilityArm {
+            label: label.into(),
+            declared: ArmDeclaration::SubjectFold {
+                fold: 0,
+                held_out_subjects: Vec::new(),
+            },
+            candidates_in_arm: 2,
+            decision: decision.clone(),
+            summary: summarize(decision),
+            transitions: Vec::new(),
+            leader_changed: summarize(decision).leader != summarize(&main).leader,
+            retained_set_changed: false,
+            leader_in_arm: true,
+            refits_converged_in_arm: refits,
+        };
+    // With every refit converged the same arm is the transition it looks like.
+    let counted = arm("subject fold 0", &fold, true);
+    assert!(arm_is_counted(&counted));
+    assert_eq!(
+        any_transition(std::slice::from_ref(&counted), &main),
+        vec!["subject fold 0"]
+    );
+    let moved = apply_stability(main.clone(), &[counted]);
+    assert!(matches!(
+        moved.outcome,
+        DecisionOutcome::GeometricallyIndeterminate { .. }
+    ));
+    assert_eq!(
+        moved.reasons,
+        vec![IndeterminacyReason::StabilityTransition]
+    );
+    // With a refit that did not converge the arm is reported, not counted.
+    let reported_arm = arm("subject fold 0", &fold, false);
+    assert!(!arm_is_counted(&reported_arm));
+    assert!(any_transition(std::slice::from_ref(&reported_arm), &main).is_empty());
+    assert_eq!(
+        arms_with_unconverged_refits(std::slice::from_ref(&reported_arm)),
+        vec!["subject fold 0"]
+    );
+    let kept = apply_stability(
+        main.clone(),
+        &[arm("same", &main, true), reported_arm.clone()],
+    );
+    assert_eq!(kept.outcome, main.outcome);
+    assert!(kept.reasons.is_empty());
+    assert!(kept.rationale.iter().any(|r| {
+        r.starts_with("1 arm(s) have a refit that did not converge and are reported, not counted")
+            && r.contains("subject fold 0")
+    }));
+    assert_eq!(
+        kept.rationale.last().unwrap(),
+        "stable across 1 arm(s): same"
+    );
+    // An arm that fails both tests is one reported arm, not two: the counted denominator is the
+    // other arm alone.
+    let mut both = reported_arm;
+    both.leader_in_arm = false;
+    let kept = apply_stability(main.clone(), &[arm("same", &main, true), both]);
+    assert_eq!(
+        kept.rationale.last().unwrap(),
+        "stable across 1 arm(s): same"
+    );
+    assert!(kept
+        .rationale
+        .iter()
+        .any(|r| r.starts_with("1 arm(s) omit the leading unit")));
+    assert!(kept
+        .rationale
+        .iter()
+        .any(|r| r.starts_with("1 arm(s) have a refit that did not converge")));
 }
 
 #[test]

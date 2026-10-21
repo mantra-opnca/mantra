@@ -18,7 +18,7 @@
 | residual_truth_proportional | 12 x 4 | objective only | 0% (0/2, ±33) | 100% (2/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 0.000982 | — |
 | residual_truth_proportional | 12 x 4 | rank only | 0% (0/2, ±33) | 100% (2/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | — | — |
 | iiv_truth_no_ka | 12 x 4 | geometric v1 | 0% (0/2, ±33) | 0% (0/2, ±33) | 100% (2/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | — | — |
-| iiv_truth_no_ka | 12 x 4 | geometric v2 (main) | 50% (1/2, ±41) | 0% (0/2, ±33) | 50% (1/2, ±41) | 50% (1/2, ±41) | 0% (0/2, ±33) | — | — |
+| iiv_truth_no_ka | 12 x 4 | geometric v2 (main) | 100% (2/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 100% (2/2, ±33) | 0% (0/2, ±33) | — | — |
 | iiv_truth_no_ka | 12 x 4 | objective only | 0% (0/2, ±33) | 100% (2/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 0.338 | — |
 | iiv_truth_no_ka | 12 x 4 | rank only | 0% (0/2, ±33) | 100% (2/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | 0% (0/2, ±33) | — | — |
 | tiny_peripheral_sparse | 12 x 4 | geometric v1 | 50% (1/2, ±41) | 0% (0/2, ±33) | 50% (1/2, ±41) | 0% (0/2, ±33) | 50% (1/2, ±41) | — | — |
@@ -37,23 +37,23 @@ The smoke tier runs two replicates per cell: its rates have no operating-charact
 | iv_truth_1cmt | 12 x 4 | 2 | 2 | 2 | 0 | 100% (2/2, ±33) | 100% (2/2, ±33) | 50% (1/2, ±41) | 0 | — |
 | iv_truth_2cmt | 12 x 4 | 2 | 2 | 2 | 0 | 100% (2/2, ±33) | 100% (2/2, ±33) | 0% (0/2, ±33) | 1 | — |
 | residual_truth_proportional | 12 x 4 | 2 | 2 | 2 | 0 | 100% (2/2, ±33) | 100% (2/2, ±33) | 100% (2/2, ±33) | 0 | — |
-| iiv_truth_no_ka | 12 x 4 | 2 | 2 | 2 | 0 | 100% (2/2, ±33) | 100% (2/2, ±33) | 100% (2/2, ±33) | 0.5 | — |
+| iiv_truth_no_ka | 12 x 4 | 2 | 2 | 2 | 0 | 100% (2/2, ±33) | 100% (2/2, ±33) | 100% (2/2, ±33) | 0 | — |
 | tiny_peripheral_sparse | 12 x 4 | 2 | 2 | 2 | 0 | 100% (2/2, ±33) | 100% (2/2, ±33) | 0% (0/2, ±33) | 0.5 | — |
 <!-- counts:end -->
 
 <!-- arms:start -->
-| Scenario | Subjects x samples | Policy | Fold arms | Fold arms with an unconverged refit | Moved: multistart | Moved: subject fold | Moved: residual stratum | Moved: leave one proposal out | Moved: time window thinning | Moved: subject fold with an unconverged refit |
-|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| iv_truth_1cmt | 12 x 4 | geometric v1 | 4 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
-| iv_truth_1cmt | 12 x 4 | geometric v2 (main) | 4 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
-| iv_truth_2cmt | 12 x 4 | geometric v1 | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| iv_truth_2cmt | 12 x 4 | geometric v2 (main) | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| residual_truth_proportional | 12 x 4 | geometric v1 | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| residual_truth_proportional | 12 x 4 | geometric v2 (main) | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| iiv_truth_no_ka | 12 x 4 | geometric v1 | 4 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
-| iiv_truth_no_ka | 12 x 4 | geometric v2 (main) | 4 | 1 | 0 | 1 | 0 | 0 | 0 | 1 |
-| tiny_peripheral_sparse | 12 x 4 | geometric v1 | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| tiny_peripheral_sparse | 12 x 4 | geometric v2 (main) | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Scenario | Subjects x samples | Policy | Fold arms | Fold arms with an unconverged refit | Moved: multistart | Moved: subject fold | Moved: residual stratum | Moved: leave one proposal out | Moved: time window thinning | Reported, not counted: unconverged refit | Reported, not counted: leader absent |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| iv_truth_1cmt | 12 x 4 | geometric v1 | 4 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0 |
+| iv_truth_1cmt | 12 x 4 | geometric v2 (main) | 4 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
+| iv_truth_2cmt | 12 x 4 | geometric v1 | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| iv_truth_2cmt | 12 x 4 | geometric v2 (main) | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| residual_truth_proportional | 12 x 4 | geometric v1 | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 |
+| residual_truth_proportional | 12 x 4 | geometric v2 (main) | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 |
+| iiv_truth_no_ka | 12 x 4 | geometric v1 | 4 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0 |
+| iiv_truth_no_ka | 12 x 4 | geometric v2 (main) | 4 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 2 |
+| tiny_peripheral_sparse | 12 x 4 | geometric v1 | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 |
+| tiny_peripheral_sparse | 12 x 4 | geometric v2 (main) | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 <!-- arms:end -->
 
 <!-- ladder:start -->
@@ -91,7 +91,7 @@ The fit-budget ladder is on-demand evidence (`just population-screening-budget-l
 | iv_truth_1cmt | 12 x 4 | 102.36 | 129.79 |
 | iv_truth_2cmt | 12 x 4 | 51.345 | — |
 | residual_truth_proportional | 12 x 4 | 6.0753 | 6.0753 |
-| iiv_truth_no_ka | 12 x 4 | 29.442 | -0.38327 |
+| iiv_truth_no_ka | 12 x 4 | 29.442 | 29.442 |
 | tiny_peripheral_sparse | 12 x 4 | -4.063 | — |
 <!-- held_out:end -->
 

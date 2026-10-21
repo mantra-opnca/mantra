@@ -235,6 +235,18 @@ fn the_small_space_is_screened_end_to_end() {
             arm.candidates_in_arm
         );
         assert_eq!(arm.decision.policy.id, "population_screening_policy");
+        // An arm's refit flag is the helper's answer for the refits it reads; an arm that reads
+        // none is counted on the leader alone.
+        let expected = match &arm.declared {
+            mantra_screening::ArmDeclaration::SubjectFold { fold, .. } => {
+                mantra_screening::fold_refits_converged(&report, *fold)
+            }
+            mantra_screening::ArmDeclaration::TimeWindowThinning { .. } => {
+                mantra_screening::thinning_refits_converged(&report)
+            }
+            _ => true,
+        };
+        assert_eq!(arm.refits_converged_in_arm, expected, "{}", arm.label);
     }
     let strata: Vec<&str> = report
         .stability

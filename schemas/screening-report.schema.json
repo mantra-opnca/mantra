@@ -12118,6 +12118,10 @@
           "description": "Whether every member of the main decision's leading unit is in the arm. An arm built\nwithout the leader (a proposal left out that the leader carries) cannot test whether the\npreference holds; it is reported and never counted as a transition.",
           "type": "boolean"
         },
+        "refits_converged_in_arm": {
+          "description": "Whether every refit the arm reads converged. A subject-fold arm reads each fitted\ncandidate's training refit on the fold, a thinning arm its refit on the thinned schedule;\nan arm in which any such refit did not converge within the budget, failed or is absent\nreads a candidate as unconverged where the main decision read a converged fit, which is\nno evidence against the preference. Such an arm is reported and never counted, under\nevery policy version, as `multistart_arm_value` already refuses a start that did not\nconverge. An arm that reads no refit (multistart, residual stratum, leave one proposal\nout) is `true`.",
+          "type": "boolean"
+        },
         "retained_set_changed": {
           "type": "boolean"
         },
@@ -12140,7 +12144,8 @@
         "summary",
         "leader_changed",
         "retained_set_changed",
-        "leader_in_arm"
+        "leader_in_arm",
+        "refits_converged_in_arm"
       ],
       "type": "object"
     },

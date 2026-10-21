@@ -292,6 +292,48 @@ pub struct StabilityArm {
     /// without the leader (a proposal left out that the leader carries) cannot test whether the
     /// preference holds; it is reported and never counted as a transition.
     pub leader_in_arm: bool,
+    /// Whether every refit the arm reads converged. A subject-fold arm reads each fitted
+    /// candidate's training refit on the fold, a thinning arm its refit on the thinned schedule;
+    /// an arm in which any such refit did not converge within the budget, failed or is absent
+    /// reads a candidate as unconverged where the main decision read a converged fit, which is
+    /// no evidence against the preference. Such an arm is reported and never counted, under
+    /// every policy version, as `multistart_arm_value` already refuses a start that did not
+    /// converge. An arm that reads no refit (multistart, residual stratum, leave one proposal
+    /// out) is `true`.
+    pub refits_converged_in_arm: bool,
+}
+
+/// Whether every fitted candidate's training refit on subject fold `fold` converged: a candidate
+/// without a fold outcome, or whose outcome says the refit did not converge or does not say, is
+/// no evidence.
+pub fn fold_refits_converged(report: &ScreeningReport, fold: u64) -> bool {
+    report.ledger.iter().filter(|r| r.fitted()).all(|record| {
+        record
+            .stages
+            .objective
+            .output
+            .as_ref()
+            .and_then(|o| o.predictive.held_out_leave_subjects_out.output.as_ref())
+            .is_some_and(|h| {
+                h.folds
+                    .iter()
+                    .any(|f| f.fold == fold && f.training_fit_converged == Some(true))
+            })
+    })
+}
+
+/// Whether every fitted candidate's refit on the thinned schedule converged, on the rule of
+/// [`fold_refits_converged`].
+pub fn thinning_refits_converged(report: &ScreeningReport) -> bool {
+    report.ledger.iter().filter(|r| r.fitted()).all(|record| {
+        record
+            .stages
+            .stability
+            .output
+            .as_ref()
+            .and_then(|s| s.thinning.as_ref())
+            .is_some_and(|t| t.converged == Some(true))
+    })
 }
 
 /// What a multistart arm's ledger holds for a fitted candidate: the perturbed start's objective
@@ -354,6 +396,7 @@ fn arm(
     ledger: &Ledger,
     policy: &PolicySpec,
     main: &PolicyDecision,
+    refits_converged: bool,
 ) -> StabilityArm {
     let decision = decide(ledger, policy);
     let summary = summarize(&decision);
@@ -392,6 +435,7 @@ fn arm(
         leader_changed: summary.leader != main_summary.leader,
         retained_set_changed: main_retained != arm_retained,
         leader_in_arm,
+        refits_converged_in_arm: refits_converged,
         transitions,
         summary,
         decision,
@@ -436,6 +480,7 @@ pub fn arms(
                 &arm_ledger,
                 policy,
                 main,
+                true,
             ));
         }
     }
@@ -486,6 +531,7 @@ pub fn arms(
                 &arm_ledger,
                 policy,
                 main,
+                fold_refits_converged(report, fold as u64),
             ));
         }
     }
@@ -524,6 +570,7 @@ pub fn arms(
                 &arm_ledger,
                 policy,
                 main,
+                true,
             ));
         }
     }
@@ -564,6 +611,7 @@ pub fn arms(
                 &arm_ledger,
                 policy,
                 main,
+                true,
             ));
         }
     }
@@ -595,17 +643,25 @@ pub fn arms(
             &arm_ledger,
             policy,
             main,
+            thinning_refits_converged(report),
         ));
     }
     arms
 }
 
+/// Whether an arm can test the preference: it holds the leading unit and every refit it reads
+/// converged. Any other arm is reported, never counted.
+pub fn arm_is_counted(arm: &StabilityArm) -> bool {
+    arm.leader_in_arm && arm.refits_converged_in_arm
+}
+
 /// The arms that moved the leader or the retained set, or left `preferred`. An arm the leading
-/// unit is absent from is never one of them: it is reported, not counted.
+/// unit is absent from, or in which a refit did not converge, is never one of them: it is
+/// reported, not counted ([`arm_is_counted`]).
 pub fn any_transition(arms: &[StabilityArm], main: &PolicyDecision) -> Vec<String> {
     let main_summary = summarize(main);
     arms.iter()
-        .filter(|a| a.leader_in_arm)
+        .filter(|a| arm_is_counted(a))
         .filter(|a| {
             a.leader_changed || a.retained_set_changed || a.summary.outcome != main_summary.outcome
         })
@@ -621,11 +677,19 @@ pub fn arms_without_leader(arms: &[StabilityArm]) -> Vec<String> {
         .collect()
 }
 
+/// The arms in which a refit the arm reads did not converge, by label.
+pub fn arms_with_unconverged_refits(arms: &[StabilityArm]) -> Vec<String> {
+    arms.iter()
+        .filter(|a| !a.refits_converged_in_arm)
+        .map(|a| a.label.clone())
+        .collect()
+}
+
 /// The main decision under the stability requirement: a `preferred` outcome that any counted arm
 /// moved (its leader, its retained set or its outcome) becomes geometrically indeterminate with
 /// the reason `stability_transition` and the arms named; any other outcome is kept, with the
-/// moving arms named in the rationale. An arm the leading unit is absent from is named as
-/// reported only.
+/// moving arms named in the rationale. An arm the leading unit is absent from, or in which a
+/// refit did not converge, is named as reported only.
 pub fn apply_stability(mut main: PolicyDecision, arms: &[StabilityArm]) -> PolicyDecision {
     let moved = any_transition(arms, &main);
     let omitted = arms_without_leader(arms);
@@ -636,13 +700,21 @@ pub fn apply_stability(mut main: PolicyDecision, arms: &[StabilityArm]) -> Polic
             omitted.join(", ")
         ));
     }
-    let counted = arms.len() - omitted.len();
+    let unconverged = arms_with_unconverged_refits(arms);
+    if !unconverged.is_empty() {
+        main.rationale.push(format!(
+            "{} arm(s) have a refit that did not converge and are reported, not counted: {}",
+            unconverged.len(),
+            unconverged.join(", ")
+        ));
+    }
+    let counted = arms.iter().filter(|a| arm_is_counted(a)).count();
     if moved.is_empty() {
         if counted > 0 {
             main.rationale.push(format!(
                 "stable across {counted} arm(s): {}",
                 arms.iter()
-                    .filter(|a| a.leader_in_arm)
+                    .filter(|a| arm_is_counted(a))
                     .map(|a| a.label.as_str())
                     .collect::<Vec<_>>()
                     .join(", ")

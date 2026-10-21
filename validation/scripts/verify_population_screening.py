@@ -35,12 +35,14 @@ def main():
         if not holds:
             failures.append(text)
 
-    tier = protocol["tiers"][args.mode]
     claim("the report's mode is the tier", study["mode"] == args.mode)
     # The report echoes the protocol it ran under. A later amendment adds a policy and a dated
-    # entry, or changes a request setting it records as `request: {field: {from, to}}`, and
-    # changes nothing else; so a report is held to the protocol minus the policies and the
-    # amendment list, with every request change of an amendment it does not echo undone.
+    # entry, changes a request setting it records as `request: {field: {from, to}}`, adds
+    # scenarios it records as `scenarios_added` (to the scenario list and to the tiers), or adds
+    # reporting fields it records as `fields_added: {block: [field, ...]}` (on every scenario, the
+    # generator or the request), and changes nothing else; so a report is held to the protocol
+    # minus the policies and the amendment list, with every such change of an amendment it does
+    # not echo undone.
     strip = lambda p: {k: v for k, v in p.items() if k not in ("policies", "amendments")}  # noqa: E731
 
     def protocol_as_of(echoed):
@@ -52,10 +54,24 @@ def main():
                 claim(f"the amendment of {amendment['date']} records the request's {field} it changed from",
                       as_of["request"].get(field) == change["to"])
                 as_of["request"][field] = change["from"]
+            added = set(amendment.get("scenarios_added", []))
+            if added:
+                claim(f"the amendment of {amendment['date']} adds scenarios the protocol declares",
+                      added <= {s["id"] for s in as_of["scenarios"]})
+                as_of["scenarios"] = [s for s in as_of["scenarios"] if s["id"] not in added]
+                for tier_spec in as_of["tiers"].values():
+                    tier_spec["scenarios"] = [s for s in tier_spec["scenarios"] if s not in added]
+            for block, fields in amendment.get("fields_added", {}).items():
+                targets = as_of["scenarios"] if block == "scenarios" else [as_of[block]]
+                for target in targets:
+                    for field in fields:
+                        target.pop(field, None)
         return as_of
 
+    as_of = protocol_as_of(study["protocol"].get("amendments", []))
+    tier = as_of["tiers"][args.mode]
     claim("the report echoes the protocol's limits, tiers, seeds, request and scenarios as of its amendments",
-          strip(study["protocol"]) == protocol_as_of(study["protocol"].get("amendments", [])))
+          strip(study["protocol"]) == as_of)
     policies = study["protocol"]["policies"]
     claim("the report's policies are among the protocol's", set(policies) <= set(protocol["policies"]))
     claim("the report's policies are in the protocol's order",
@@ -104,25 +120,45 @@ def main():
                         claim(f"{label} {policy} replicate {row['replicate']}: recovered xor false certainty when preferred",
                               not (outcome["recovered"] and outcome["false_certainty"]))
             claim(f"{label}: CL coverage denominator is planned", cell["cl"]["coverage_95"]["denominator"] == counts["planned"])
+            # Since the third amendment: an arm reported and not counted never moved a decision,
+            # and the fold arms with an unconverged refit are those reported for it.
+            for policy in policies:
+                if not policy.startswith("population_screening_policy/"):
+                    continue  # a baseline is not held to the arms and has none
+                for row in cell["replicates"]:
+                    outcome = row["policies"].get(policy)
+                    if outcome is None or "arms_not_counted" not in outcome:
+                        continue
+                    not_counted = outcome["arms_not_counted"]
+                    claim(f"{label} {policy} replicate {row['replicate']}: the fold arms with an unconverged refit are the fold arms reported for it",
+                          not_counted.get("unconverged_refit", {}).get("subject_fold", 0) == row["fold_arms_with_unconverged_refit"])
+                    claim(f"{label} {policy} replicate {row['replicate']}: only counted fold arms moved the decision",
+                          outcome["transitions_by_arm_kind"].get("subject_fold", 0)
+                          <= row["fold_arms"] - row["fold_arms_with_unconverged_refit"])
         for limit in scenario["limits"]:
             name = limit["limit"]
             if name.startswith("paired_information"):
                 continue
             threshold = declared["limits"][name]
             claim(f"{scenario['id']} {limit['policy']} {name}: threshold is the protocol's", limit["threshold"] == threshold)
-            if name.endswith("floor") or name.endswith("floor_at_highest_information"):
+            if "floor" in name:
                 expected = limit["value"] >= threshold
             else:
                 expected = limit["value"] <= threshold
             claim(f"{scenario['id']} {limit['policy']} {name}: met is what the value says", limit["met"] == expected)
     claim("all_limits_met is the conjunction", study["all_limits_met"] == all(l["met"] for l in study["limits"]))
     if args.mode == "full":
-        # The README's findings, held to the report.
+        # The README's findings of the fifth full run (3ebe250f, archived as study_3ebe250f.json
+        # when the third amendment was preregistered), held to that report.
         main = "population_screening_policy/1"
         objective = "objective_only/1"
         rank = "condition_eigenvalue_only/1"
+        fifth = json.loads((layer / "reports" / "study_3ebe250f.json").read_text())
+        claim("the archived fifth run is the run the third amendment followed",
+              fifth["head"].startswith("3ebe250f") and fifth["protocol"]["request"]["max_iterations"] == 200
+              and len(fifth["protocol"].get("amendments", [])) == 2)
         cells = {(s["id"], c["information"]["subjects"], c["information"]["samples"]): c
-                 for s in study["scenarios"] for c in s["cells"]}
+                 for s in fifth["scenarios"] for c in s["cells"]}
         unchanged = ("iv_truth_1cmt", "residual_truth_proportional", "iiv_truth_no_ka", "negative_3cmt_on_1cmt")
         claim("the geometric policy prefers nothing in the one-compartment, residual, IIV and negative scenarios",
               all(c["policies"][main]["preferred"]["count"] == 0 for (sid, _, _), c in cells.items() if sid in unchanged))
@@ -142,8 +178,8 @@ def main():
         # keyed by the request hash until the fifth run), and version 1 moved in 14 replicates.
         third = json.loads((layer / "reports" / "study_947c9691.json").read_text())
         fourth = json.loads((layer / "reports" / "study_cf975acf.json").read_text())
-        by_cell = lambda study: {(s["id"], c["information"]["subjects"], c["information"]["samples"]): c  # noqa: E731
-                                 for s in study["scenarios"] for c in s["cells"]}
+        by_cell = lambda report: {(s["id"], c["information"]["subjects"], c["information"]["samples"]): c  # noqa: E731
+                                 for s in report["scenarios"] for c in s["cells"]}
         third_cells, fourth_cells = by_cell(third), by_cell(fourth)
         claim("the archived third run is the run before version 2 was preregistered",
               third["head"].startswith("947c9691") and third["protocol"]["policies"] == [main, objective, rank])
@@ -174,8 +210,6 @@ def main():
               fourth_cells[("iv_truth_1cmt", 48, 6)]["policies"][v2]["reasons"].get("FitNotConverged", 0) == 10)
         # The fifth run: the second amendment (budget 200), the kernel's elimination eigenvalue and
         # the draws keyed by the data.
-        claim("this is the fifth run, under the second amendment, at a budget of 200",
-              study["protocol"]["request"]["max_iterations"] == 200 and len(study["protocol"].get("amendments", [])) == 2)
         one_compartment_truths = ("iv_truth_1cmt", "residual_truth_proportional", "iiv_truth_no_ka", "negative_3cmt_on_1cmt")
         claim("the truth candidate's main fit is the fourth run's in all but six replicates of the one-compartment truths (the budget), and moves in 198 of the 200 where the truth is two-compartment (the kernel's eigenvalue)",
               sum(1 for key in cells if key[0] in one_compartment_truths
@@ -183,20 +217,20 @@ def main():
               and sum(1 for key in cells if key[0] in ("iv_truth_2cmt", "tiny_peripheral_sparse")
                       for ra, rb in zip(fourth_cells[key]["replicates"], cells[key]["replicates"]) if ra["truth_cl"] != rb["truth_cl"]) == 198)
         by_policy = {}
-        for l in study["limits"]:
+        for l in fifth["limits"]:
             by_policy.setdefault(l["policy"], []).append(l)
         claim("version 2 meets every one of its 30 limits; version 1 21, objective-only 26, rank-only 24: 101 of 120",
               [sum(l["met"] for l in by_policy[p]) for p in (main, v2, objective, rank)] == [21, 30, 26, 24]
-              and all(len(by_policy[p]) == 30 for p in (main, v2, objective, rank)) and sum(l["met"] for l in study["limits"]) == 101)
+              and all(len(by_policy[p]) == 30 for p in (main, v2, objective, rank)) and sum(l["met"] for l in fifth["limits"]) == 101)
         claim("version 2 is never falsely certain anywhere",
               all(c["policies"][v2]["false_certainty"]["count"] == 0 for c in cells.values()))
         claim("version 2's false certainty is no higher than objective-only's on every scenario",
               all(max(c["policies"][v2]["false_certainty"]["rate"] for c in s["cells"])
-                  <= max(c["policies"][objective]["false_certainty"]["rate"] for c in s["cells"]) for s in study["scenarios"]))
+                  <= max(c["policies"][objective]["false_certainty"]["rate"] for c in s["cells"]) for s in fifth["scenarios"]))
         claim("version 2 meets the protocol's graduation criterion and no other policy does",
               all(l["met"] for l in by_policy[v2]) and not any(all(l["met"] for l in by_policy[p]) for p in (main, objective, rank)))
         claim("the report's all_limits_met is false: the limits hold every listed policy, and version 1 and the baselines miss some",
-              not study["all_limits_met"])
+              not fifth["all_limits_met"])
         claim("version 2 recovers the one-compartment truth in 5, 17, 8, 19 and 20 of 20",
               counts("iv_truth_1cmt", v2, "recovery") == [5, 17, 8, 19, 20])
         claim("at 48 x 6 version 2 prefers the one-compartment truth in every replicate, with no reason left",

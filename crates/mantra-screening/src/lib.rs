@@ -52,8 +52,9 @@ pub use request::{
 pub use resume::Checkpoint;
 pub use separation::{PairSeparation, SeparationDeclaration, SEPARATION_NAME};
 pub use stages::stability::{
-    apply_stability, arms_without_leader, multistart_arm_value, ArmDeclaration,
-    StabilityArm as Arm, StartOutcome, Transition,
+    any_transition, apply_stability, arm_is_counted, arms_with_unconverged_refits,
+    arms_without_leader, fold_refits_converged, multistart_arm_value, thinning_refits_converged,
+    ArmDeclaration, StabilityArm as Arm, StartOutcome, Transition,
 };
 pub use stages::{StageRecord, StageStatus};
 

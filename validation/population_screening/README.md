@@ -429,68 +429,68 @@ subject-fold arms in which some fitted candidate's training refit did not conver
 budget:
 
 <!-- arms:start -->
-| Scenario | Subjects x samples | Policy | Fold arms | Fold arms with an unconverged refit | Moved: multistart | Moved: subject fold | Moved: residual stratum | Moved: leave one proposal out | Moved: time window thinning | Moved: subject fold with an unconverged refit |
-|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| iv_truth_1cmt | 12 x 3 | geometric v1 | 40 | 7 | 0 | 0 | 0 | 0 | 0 | 0 |
-| iv_truth_1cmt | 12 x 3 | geometric v2 (main) | 40 | 7 | 0 | 2 | 0 | 0 | 0 | 2 |
-| iv_truth_1cmt | 12 x 6 | geometric v1 | 40 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
-| iv_truth_1cmt | 12 x 6 | geometric v2 (main) | 40 | 2 | 0 | 2 | 0 | 0 | 0 | 2 |
-| iv_truth_1cmt | 24 x 3 | geometric v1 | 40 | 4 | 0 | 0 | 0 | 0 | 0 | 0 |
-| iv_truth_1cmt | 24 x 3 | geometric v2 (main) | 40 | 4 | 0 | 2 | 0 | 0 | 0 | 2 |
-| iv_truth_1cmt | 24 x 6 | geometric v1 | 40 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
-| iv_truth_1cmt | 24 x 6 | geometric v2 (main) | 40 | 1 | 0 | 1 | 0 | 0 | 0 | 1 |
-| iv_truth_1cmt | 48 x 6 | geometric v1 | 40 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
-| iv_truth_1cmt | 48 x 6 | geometric v2 (main) | 40 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
-| iv_truth_2cmt | 12 x 3 | geometric v1 | 40 | 5 | 0 | 0 | 0 | 0 | 0 | 0 |
-| iv_truth_2cmt | 12 x 3 | geometric v2 (main) | 40 | 5 | 0 | 0 | 0 | 0 | 0 | 0 |
-| iv_truth_2cmt | 12 x 6 | geometric v1 | 40 | 5 | 0 | 3 | 0 | 0 | 0 | 3 |
-| iv_truth_2cmt | 12 x 6 | geometric v2 (main) | 40 | 5 | 0 | 3 | 0 | 0 | 0 | 3 |
-| iv_truth_2cmt | 24 x 3 | geometric v1 | 40 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
-| iv_truth_2cmt | 24 x 3 | geometric v2 (main) | 40 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
-| iv_truth_2cmt | 24 x 6 | geometric v1 | 40 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| iv_truth_2cmt | 24 x 6 | geometric v2 (main) | 40 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| iv_truth_2cmt | 48 x 6 | geometric v1 | 40 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
-| iv_truth_2cmt | 48 x 6 | geometric v2 (main) | 40 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
-| residual_truth_proportional | 12 x 3 | geometric v1 | 40 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
-| residual_truth_proportional | 12 x 3 | geometric v2 (main) | 40 | 1 | 0 | 2 | 0 | 0 | 0 | 0 |
-| residual_truth_proportional | 12 x 6 | geometric v1 | 40 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| residual_truth_proportional | 12 x 6 | geometric v2 (main) | 40 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| residual_truth_proportional | 24 x 3 | geometric v1 | 40 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| residual_truth_proportional | 24 x 3 | geometric v2 (main) | 40 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| residual_truth_proportional | 24 x 6 | geometric v1 | 40 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| residual_truth_proportional | 24 x 6 | geometric v2 (main) | 40 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| residual_truth_proportional | 48 x 6 | geometric v1 | 40 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
-| residual_truth_proportional | 48 x 6 | geometric v2 (main) | 40 | 1 | 0 | 1 | 0 | 0 | 0 | 1 |
-| iiv_truth_no_ka | 12 x 3 | geometric v1 | 40 | 11 | 0 | 0 | 0 | 0 | 0 | 0 |
-| iiv_truth_no_ka | 12 x 3 | geometric v2 (main) | 40 | 11 | 0 | 7 | 0 | 0 | 0 | 3 |
-| iiv_truth_no_ka | 12 x 6 | geometric v1 | 40 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| iiv_truth_no_ka | 12 x 6 | geometric v2 (main) | 40 | 0 | 0 | 2 | 0 | 0 | 0 | 0 |
-| iiv_truth_no_ka | 24 x 3 | geometric v1 | 40 | 7 | 0 | 1 | 0 | 0 | 0 | 0 |
-| iiv_truth_no_ka | 24 x 3 | geometric v2 (main) | 40 | 7 | 0 | 4 | 0 | 0 | 0 | 3 |
-| iiv_truth_no_ka | 24 x 6 | geometric v1 | 40 | 0 | 1 | 2 | 0 | 0 | 0 | 0 |
-| iiv_truth_no_ka | 24 x 6 | geometric v2 (main) | 40 | 0 | 1 | 5 | 0 | 0 | 0 | 0 |
-| iiv_truth_no_ka | 48 x 6 | geometric v1 | 40 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| iiv_truth_no_ka | 48 x 6 | geometric v2 (main) | 40 | 0 | 0 | 1 | 0 | 0 | 0 | 0 |
-| tiny_peripheral_sparse | 12 x 3 | geometric v1 | 40 | 3 | 0 | 1 | 0 | 0 | 0 | 1 |
-| tiny_peripheral_sparse | 12 x 3 | geometric v2 (main) | 40 | 3 | 0 | 0 | 0 | 0 | 0 | 0 |
-| tiny_peripheral_sparse | 12 x 6 | geometric v1 | 40 | 3 | 0 | 0 | 0 | 0 | 0 | 0 |
-| tiny_peripheral_sparse | 12 x 6 | geometric v2 (main) | 40 | 3 | 0 | 0 | 0 | 0 | 0 | 0 |
-| tiny_peripheral_sparse | 24 x 3 | geometric v1 | 40 | 4 | 0 | 1 | 0 | 0 | 0 | 1 |
-| tiny_peripheral_sparse | 24 x 3 | geometric v2 (main) | 40 | 4 | 0 | 0 | 0 | 0 | 0 | 0 |
-| tiny_peripheral_sparse | 24 x 6 | geometric v1 | 40 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| tiny_peripheral_sparse | 24 x 6 | geometric v2 (main) | 40 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| tiny_peripheral_sparse | 48 x 6 | geometric v1 | 40 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
-| tiny_peripheral_sparse | 48 x 6 | geometric v2 (main) | 40 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
-| negative_3cmt_on_1cmt | 12 x 3 | geometric v1 | 40 | 20 | 0 | 0 | 0 | 0 | 0 | 0 |
-| negative_3cmt_on_1cmt | 12 x 3 | geometric v2 (main) | 40 | 20 | 0 | 3 | 0 | 0 | 0 | 3 |
-| negative_3cmt_on_1cmt | 12 x 6 | geometric v1 | 40 | 23 | 0 | 0 | 0 | 0 | 0 | 0 |
-| negative_3cmt_on_1cmt | 12 x 6 | geometric v2 (main) | 40 | 23 | 1 | 16 | 0 | 0 | 0 | 13 |
-| negative_3cmt_on_1cmt | 24 x 3 | geometric v1 | 40 | 30 | 0 | 0 | 0 | 0 | 0 | 0 |
-| negative_3cmt_on_1cmt | 24 x 3 | geometric v2 (main) | 40 | 30 | 0 | 5 | 0 | 0 | 0 | 5 |
-| negative_3cmt_on_1cmt | 24 x 6 | geometric v1 | 40 | 21 | 0 | 0 | 0 | 0 | 0 | 0 |
-| negative_3cmt_on_1cmt | 24 x 6 | geometric v2 (main) | 40 | 21 | 1 | 12 | 0 | 0 | 0 | 5 |
-| negative_3cmt_on_1cmt | 48 x 6 | geometric v1 | 40 | 24 | 0 | 0 | 0 | 0 | 0 | 0 |
-| negative_3cmt_on_1cmt | 48 x 6 | geometric v2 (main) | 40 | 24 | 0 | 9 | 0 | 0 | 0 | 9 |
+| Scenario | Subjects x samples | Policy | Fold arms | Fold arms with an unconverged refit | Moved: multistart | Moved: subject fold | Moved: residual stratum | Moved: leave one proposal out | Moved: time window thinning | Reported, not counted: unconverged refit | Reported, not counted: leader absent |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| iv_truth_1cmt | 12 x 3 | geometric v1 | 40 | 7 | 0 | 0 | 0 | 0 | 0 | — | — |
+| iv_truth_1cmt | 12 x 3 | geometric v2 (main) | 40 | 7 | 0 | 2 | 0 | 0 | 0 | — | — |
+| iv_truth_1cmt | 12 x 6 | geometric v1 | 40 | 2 | 0 | 0 | 0 | 0 | 0 | — | — |
+| iv_truth_1cmt | 12 x 6 | geometric v2 (main) | 40 | 2 | 0 | 2 | 0 | 0 | 0 | — | — |
+| iv_truth_1cmt | 24 x 3 | geometric v1 | 40 | 4 | 0 | 0 | 0 | 0 | 0 | — | — |
+| iv_truth_1cmt | 24 x 3 | geometric v2 (main) | 40 | 4 | 0 | 2 | 0 | 0 | 0 | — | — |
+| iv_truth_1cmt | 24 x 6 | geometric v1 | 40 | 1 | 0 | 0 | 0 | 0 | 0 | — | — |
+| iv_truth_1cmt | 24 x 6 | geometric v2 (main) | 40 | 1 | 0 | 1 | 0 | 0 | 0 | — | — |
+| iv_truth_1cmt | 48 x 6 | geometric v1 | 40 | 1 | 0 | 0 | 0 | 0 | 0 | — | — |
+| iv_truth_1cmt | 48 x 6 | geometric v2 (main) | 40 | 1 | 0 | 0 | 0 | 0 | 0 | — | — |
+| iv_truth_2cmt | 12 x 3 | geometric v1 | 40 | 5 | 0 | 0 | 0 | 0 | 0 | — | — |
+| iv_truth_2cmt | 12 x 3 | geometric v2 (main) | 40 | 5 | 0 | 0 | 0 | 0 | 0 | — | — |
+| iv_truth_2cmt | 12 x 6 | geometric v1 | 40 | 5 | 0 | 3 | 0 | 0 | 0 | — | — |
+| iv_truth_2cmt | 12 x 6 | geometric v2 (main) | 40 | 5 | 0 | 3 | 0 | 0 | 0 | — | — |
+| iv_truth_2cmt | 24 x 3 | geometric v1 | 40 | 1 | 0 | 0 | 0 | 0 | 0 | — | — |
+| iv_truth_2cmt | 24 x 3 | geometric v2 (main) | 40 | 1 | 0 | 0 | 0 | 0 | 0 | — | — |
+| iv_truth_2cmt | 24 x 6 | geometric v1 | 40 | 0 | 0 | 0 | 0 | 0 | 0 | — | — |
+| iv_truth_2cmt | 24 x 6 | geometric v2 (main) | 40 | 0 | 0 | 0 | 0 | 0 | 0 | — | — |
+| iv_truth_2cmt | 48 x 6 | geometric v1 | 40 | 1 | 0 | 0 | 0 | 0 | 0 | — | — |
+| iv_truth_2cmt | 48 x 6 | geometric v2 (main) | 40 | 1 | 0 | 0 | 0 | 0 | 0 | — | — |
+| residual_truth_proportional | 12 x 3 | geometric v1 | 40 | 1 | 0 | 0 | 0 | 0 | 0 | — | — |
+| residual_truth_proportional | 12 x 3 | geometric v2 (main) | 40 | 1 | 0 | 2 | 0 | 0 | 0 | — | — |
+| residual_truth_proportional | 12 x 6 | geometric v1 | 40 | 0 | 0 | 0 | 0 | 0 | 0 | — | — |
+| residual_truth_proportional | 12 x 6 | geometric v2 (main) | 40 | 0 | 0 | 0 | 0 | 0 | 0 | — | — |
+| residual_truth_proportional | 24 x 3 | geometric v1 | 40 | 0 | 0 | 0 | 0 | 0 | 0 | — | — |
+| residual_truth_proportional | 24 x 3 | geometric v2 (main) | 40 | 0 | 0 | 0 | 0 | 0 | 0 | — | — |
+| residual_truth_proportional | 24 x 6 | geometric v1 | 40 | 0 | 0 | 0 | 0 | 0 | 0 | — | — |
+| residual_truth_proportional | 24 x 6 | geometric v2 (main) | 40 | 0 | 0 | 0 | 0 | 0 | 0 | — | — |
+| residual_truth_proportional | 48 x 6 | geometric v1 | 40 | 1 | 0 | 0 | 0 | 0 | 0 | — | — |
+| residual_truth_proportional | 48 x 6 | geometric v2 (main) | 40 | 1 | 0 | 1 | 0 | 0 | 0 | — | — |
+| iiv_truth_no_ka | 12 x 3 | geometric v1 | 40 | 11 | 0 | 0 | 0 | 0 | 0 | — | — |
+| iiv_truth_no_ka | 12 x 3 | geometric v2 (main) | 40 | 11 | 0 | 7 | 0 | 0 | 0 | — | — |
+| iiv_truth_no_ka | 12 x 6 | geometric v1 | 40 | 0 | 0 | 0 | 0 | 0 | 0 | — | — |
+| iiv_truth_no_ka | 12 x 6 | geometric v2 (main) | 40 | 0 | 0 | 2 | 0 | 0 | 0 | — | — |
+| iiv_truth_no_ka | 24 x 3 | geometric v1 | 40 | 7 | 0 | 1 | 0 | 0 | 0 | — | — |
+| iiv_truth_no_ka | 24 x 3 | geometric v2 (main) | 40 | 7 | 0 | 4 | 0 | 0 | 0 | — | — |
+| iiv_truth_no_ka | 24 x 6 | geometric v1 | 40 | 0 | 1 | 2 | 0 | 0 | 0 | — | — |
+| iiv_truth_no_ka | 24 x 6 | geometric v2 (main) | 40 | 0 | 1 | 5 | 0 | 0 | 0 | — | — |
+| iiv_truth_no_ka | 48 x 6 | geometric v1 | 40 | 0 | 0 | 0 | 0 | 0 | 0 | — | — |
+| iiv_truth_no_ka | 48 x 6 | geometric v2 (main) | 40 | 0 | 0 | 1 | 0 | 0 | 0 | — | — |
+| tiny_peripheral_sparse | 12 x 3 | geometric v1 | 40 | 3 | 0 | 1 | 0 | 0 | 0 | — | — |
+| tiny_peripheral_sparse | 12 x 3 | geometric v2 (main) | 40 | 3 | 0 | 0 | 0 | 0 | 0 | — | — |
+| tiny_peripheral_sparse | 12 x 6 | geometric v1 | 40 | 3 | 0 | 0 | 0 | 0 | 0 | — | — |
+| tiny_peripheral_sparse | 12 x 6 | geometric v2 (main) | 40 | 3 | 0 | 0 | 0 | 0 | 0 | — | — |
+| tiny_peripheral_sparse | 24 x 3 | geometric v1 | 40 | 4 | 0 | 1 | 0 | 0 | 0 | — | — |
+| tiny_peripheral_sparse | 24 x 3 | geometric v2 (main) | 40 | 4 | 0 | 0 | 0 | 0 | 0 | — | — |
+| tiny_peripheral_sparse | 24 x 6 | geometric v1 | 40 | 0 | 0 | 0 | 0 | 0 | 0 | — | — |
+| tiny_peripheral_sparse | 24 x 6 | geometric v2 (main) | 40 | 0 | 0 | 0 | 0 | 0 | 0 | — | — |
+| tiny_peripheral_sparse | 48 x 6 | geometric v1 | 40 | 2 | 0 | 0 | 0 | 0 | 0 | — | — |
+| tiny_peripheral_sparse | 48 x 6 | geometric v2 (main) | 40 | 2 | 0 | 0 | 0 | 0 | 0 | — | — |
+| negative_3cmt_on_1cmt | 12 x 3 | geometric v1 | 40 | 20 | 0 | 0 | 0 | 0 | 0 | — | — |
+| negative_3cmt_on_1cmt | 12 x 3 | geometric v2 (main) | 40 | 20 | 0 | 3 | 0 | 0 | 0 | — | — |
+| negative_3cmt_on_1cmt | 12 x 6 | geometric v1 | 40 | 23 | 0 | 0 | 0 | 0 | 0 | — | — |
+| negative_3cmt_on_1cmt | 12 x 6 | geometric v2 (main) | 40 | 23 | 1 | 16 | 0 | 0 | 0 | — | — |
+| negative_3cmt_on_1cmt | 24 x 3 | geometric v1 | 40 | 30 | 0 | 0 | 0 | 0 | 0 | — | — |
+| negative_3cmt_on_1cmt | 24 x 3 | geometric v2 (main) | 40 | 30 | 0 | 5 | 0 | 0 | 0 | — | — |
+| negative_3cmt_on_1cmt | 24 x 6 | geometric v1 | 40 | 21 | 0 | 0 | 0 | 0 | 0 | — | — |
+| negative_3cmt_on_1cmt | 24 x 6 | geometric v2 (main) | 40 | 21 | 1 | 12 | 0 | 0 | 0 | — | — |
+| negative_3cmt_on_1cmt | 48 x 6 | geometric v1 | 40 | 24 | 0 | 0 | 0 | 0 | 0 | — | — |
+| negative_3cmt_on_1cmt | 48 x 6 | geometric v2 (main) | 40 | 24 | 0 | 9 | 0 | 0 | 0 | — | — |
 <!-- arms:end -->
 
 ## The fit budget

@@ -696,24 +696,6 @@ fn arm_kind(declared: &ArmDeclaration) -> String {
         .to_string()
 }
 
-/// Whether some fitted candidate's training refit on fold `fold` did not converge within the
-/// budget.
-fn fold_refit_unconverged(report: &ScreeningReport, fold: u64) -> bool {
-    report.ledger.iter().any(|record| {
-        record
-            .stages
-            .objective
-            .output
-            .as_ref()
-            .and_then(|o| o.predictive.held_out_leave_subjects_out.output.as_ref())
-            .is_some_and(|h| {
-                h.folds
-                    .iter()
-                    .any(|f| f.fold == fold && f.training_fit_converged == Some(false))
-            })
-    })
-}
-
 #[derive(Debug, Clone, Serialize)]
 struct PolicyOutcome {
     outcome: String,
@@ -739,10 +721,10 @@ struct PolicyOutcome {
     /// in the report's `stability` and not here: it moved nothing. A baseline is not held to
     /// the arms and has none.
     transitions_by_arm_kind: BTreeMap<String, u64>,
-    /// The subject-fold arms among those in which some fitted candidate's training refit did
-    /// not converge within the budget: the arm's decision then reads an unconverged candidate
-    /// where the main decision read a converged one, or the reverse.
-    fold_transitions_with_unconverged_refit: u64,
+    /// The arms reported and not counted, by the reason (`unconverged_refit`: a refit the arm
+    /// reads did not converge; `leader_absent`: the leading unit is not in the arm) and the
+    /// arm's declared kind. An arm with both reasons is under both.
+    arms_not_counted: BTreeMap<String, BTreeMap<String, u64>>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -819,7 +801,21 @@ fn policy_outcome(
     truth_id: Option<&str>,
 ) -> PolicyOutcome {
     let mut transitions_by_arm_kind: BTreeMap<String, u64> = BTreeMap::new();
-    let mut fold_transitions_with_unconverged_refit = 0;
+    let mut arms_not_counted: BTreeMap<String, BTreeMap<String, u64>> = BTreeMap::new();
+    for arm in arms {
+        for (reason, applies) in [
+            ("unconverged_refit", !arm.refits_converged_in_arm),
+            ("leader_absent", !arm.leader_in_arm),
+        ] {
+            if applies {
+                *arms_not_counted
+                    .entry(reason.to_string())
+                    .or_default()
+                    .entry(arm_kind(&arm.declared))
+                    .or_insert(0) += 1;
+            }
+        }
+    }
     let moved = decision
         .reasons
         .iter()
@@ -829,14 +825,13 @@ fn policy_outcome(
             .iter()
             .find(|a| a.label == *label)
             .unwrap_or_else(|| panic!("the transition {label} names no arm"));
+        assert!(
+            mantra_screening::arm_is_counted(arm),
+            "the transition {label} names an arm that is reported, not counted"
+        );
         *transitions_by_arm_kind
             .entry(arm_kind(&arm.declared))
             .or_insert(0) += 1;
-        if let ArmDeclaration::SubjectFold { fold, .. } = &arm.declared {
-            if fold_refit_unconverged(report, *fold) {
-                fold_transitions_with_unconverged_refit += 1;
-            }
-        }
     }
     let tuple_of = |id: &str| -> BTreeMap<String, String> {
         report
@@ -937,7 +932,7 @@ fn policy_outcome(
         retained,
         reasons: decision.reasons.iter().map(|r| format!("{r:?}")).collect(),
         transitions_by_arm_kind,
-        fold_transitions_with_unconverged_refit,
+        arms_not_counted,
         recovered,
         exact,
         false_certainty,
@@ -1056,19 +1051,14 @@ fn run_replicate(
         .collect();
     row.stability_arms = report.stability.len() as u64;
     row.stability_transitions = report.decisions.stability_transitions.len() as u64;
-    let folds: Vec<u64> = report
+    let folds: Vec<&StabilityArm> = report
         .stability
         .iter()
-        .filter_map(|a| match &a.declared {
-            ArmDeclaration::SubjectFold { fold, .. } => Some(*fold),
-            _ => None,
-        })
+        .filter(|a| matches!(a.declared, ArmDeclaration::SubjectFold { .. }))
         .collect();
     row.fold_arms = folds.len() as u64;
-    row.fold_arms_with_unconverged_refit = folds
-        .iter()
-        .filter(|fold| fold_refit_unconverged(&report, **fold))
-        .count() as u64;
+    row.fold_arms_with_unconverged_refit =
+        folds.iter().filter(|a| !a.refits_converged_in_arm).count() as u64;
     let truth_node = report
         .universe
         .node_for_tuple(&tuple(&scenario.truth_tuple));
@@ -1252,9 +1242,9 @@ struct PolicySummary {
     mean_selected_complexity: Option<f64>,
     reasons: BTreeMap<String, u64>,
     /// Over evaluable replicates: the arms that moved the decision, by declared kind, and the
-    /// subject-fold arms among them in which a training refit did not converge.
+    /// arms reported and not counted, by reason and kind.
     transitions_by_arm_kind: BTreeMap<String, u64>,
-    fold_transitions_with_unconverged_refit: u64,
+    arms_not_counted: BTreeMap<String, BTreeMap<String, u64>>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -1385,7 +1375,7 @@ fn summarize(
             .collect();
         let mut reasons = BTreeMap::new();
         let mut transitions_by_arm_kind: BTreeMap<String, u64> = BTreeMap::new();
-        let mut fold_transitions_with_unconverged_refit = 0;
+        let mut arms_not_counted: BTreeMap<String, BTreeMap<String, u64>> = BTreeMap::new();
         for r in &rows {
             if let Some(p) = r.policies.get(policy) {
                 for reason in &p.reasons {
@@ -1394,8 +1384,15 @@ fn summarize(
                 for (kind, n) in &p.transitions_by_arm_kind {
                     *transitions_by_arm_kind.entry(kind.clone()).or_insert(0) += n;
                 }
-                fold_transitions_with_unconverged_refit +=
-                    p.fold_transitions_with_unconverged_refit;
+                for (reason, kinds) in &p.arms_not_counted {
+                    for (kind, n) in kinds {
+                        *arms_not_counted
+                            .entry(reason.clone())
+                            .or_default()
+                            .entry(kind.clone())
+                            .or_insert(0) += n;
+                    }
+                }
             }
         }
         let ambiguous = scenario.equivalence_class.is_some();
@@ -1443,7 +1440,7 @@ fn summarize(
                 mean_selected_complexity: mean(&complexity),
                 reasons,
                 transitions_by_arm_kind,
-                fold_transitions_with_unconverged_refit,
+                arms_not_counted,
             },
         );
     }
