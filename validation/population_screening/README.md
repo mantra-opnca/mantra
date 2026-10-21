@@ -19,19 +19,38 @@ the denominator), with its count and the half-width of its Wilson 95% interval.
 
 ## Findings of the first full campaign
 
-The campaign is a negative result for the geometric policy as preregistered, and it is kept.
+The campaign is a negative result for the geometric policy as preregistered, and it is kept. The
+second full run added the "Was the truth candidate itself admissible?" table below, which
+separates three causes the first write-up ran together.
 
 - `population_screening_policy/1` **prefers nothing in any of the 600 replicates** (no replicate
   failed). It is geometrically indeterminate in 95 to 100% of the replicates of every cell of four
   scenarios and of the negative challenge, and reaches plausible alternatives in 20 to 40% of
-  the `residual_truth_proportional` replicates. The reasons are its own gates on a competitor within the objective margin: in every
-  recoverable scenario the superset candidate (a peripheral the data do not inform, a residual
-  term the data do not need, a random effect with no variance) sits within `3.84` of the leader
-  and fails the rank gate of the expected information at its fitted point or the uncertainty
-  qualification, which the policy counts as a reason not to decide rather than as evidence for
-  the simpler model. Where both candidates pass the gates (`residual_truth_proportional`) the
-  leader is a plausible alternative, never preferred, because the proportional and combined fits
-  are within the margin of each other.
+  the `residual_truth_proportional` replicates.
+- **The truth candidate was often not admissible under the policy's own gates.** The
+  two-compartment truth never passes them at three samples per subject (its expected information
+  at the fitted point is not of full numerical rank under that schedule and its observed-Hessian
+  metric is rank-deficient) and passes them in 50 to 65% of the six-sample replicates. The
+  one-compartment truth passes in 40 to 75% of the three-sample replicates (its 2 x 2 Omega goes
+  to a boundary: a fitted correlation of -1 between the CL and V effects) and in every six-sample
+  replicate; the proportional-error truth in 90 to 100%; the Ka-without-IIV truth in 50 to 75% at
+  three samples and 100% at six. The tiny-peripheral truth is never admissible, as the generator
+  declared.
+- **Where the truth was admissible in a nested space, the superset blocked.** In `iv_truth_1cmt`
+  and `iiv_truth_no_ka` at six samples the superset candidate (a peripheral the data do not
+  inform, a random effect with no variance) sits within `3.84` of the leader and fails the rank
+  gate or the uncertainty qualification, which the policy counts as a reason not to decide rather
+  than as evidence for the simpler model. Where both candidates pass (`residual_truth_proportional`)
+  the leader is a plausible alternative, never preferred: the proportional and combined fits are
+  within the margin of each other, and no stability arm moves anything there.
+- **Where the two-compartment truth was admissible, the stability rule turned a preference
+  into indeterminacy by construction.** At 12 x 6, 24 x 6 and 48 x 6 the pre-stability decision
+  preferred the truth in the admissible replicates, and `stability_transition` is the reason in
+  10, 10 and 13 of 20 replicates. The arm that moves is `without proposal two_compartment`: the
+  leave-one-proposal-out arm that removes the leader's own proposal, whose leader therefore
+  changes in every replicate; a multistart arm whose perturbed refit does not converge within the
+  40-iteration budget counts the same way. Both are defects of the v1 stability treatment, not
+  evidence about the data.
 - `objective_only/1` recovers the separated two-compartment truth (70% at 12 x 3 rising to 95%
   at 48 x 6) with no false certainty there, and never recovers a truth that is the simpler of
   two nested candidates (0 to 15% on `iv_truth_1cmt`): a superset model is never behind its
@@ -44,12 +63,14 @@ The campaign is a negative result for the geometric policy as preregistered, and
 - The negative challenge holds for every policy: no policy prefers the three-compartment
   candidate in any replicate.
 
-What this says: the two mandatory gates and the margin are each doing what they were declared
-to do, and their conjunction cannot prefer a simpler model over a superset it cannot reject by
-likelihood alone. A policy in which a superset's rank-deficient or unqualified block *supports*
-the simpler candidate, and a margin defined on nested pairs, is a new policy version to be
-preregistered beside this one; the limits of `protocol.json` stay as committed and are not met.
-The maturity of every screening report stays `research_fixture`.
+What this says: at three samples per subject the designs do not make the richer truths
+admissible under gates this strict, which the campaign now records per cell; where the truth is
+admissible, v1 cannot prefer a simpler model over a superset it cannot reject by likelihood
+alone, and its stability rule counts an arm that removes the leader as a transition. The limits
+of `protocol.json` stay as committed and are not met; the fixes (an arm that removes the
+leader's unit is reported but not a transition; a superset's rank-deficient or unqualified block
+supports the simpler candidate; a margin on nested pairs) are a new policy version to be
+preregistered beside this one. The maturity of every screening report stays `research_fixture`.
 
 ## Outcomes and recovery
 
@@ -300,6 +321,38 @@ qualified (the observed Laplace Hessian factored with no ridge), which gates it 
 its metric came out.
 
 <!-- truth_gates:start -->
+| Scenario | Subjects x samples | Truth passes every gate | Truth locally identified | Truth uncertainty qualified | Gates the truth failed (replicates) | Truth metric outcomes |
+|---|---|---:|---:|---:|---|---|
+| iv_truth_1cmt | 12 x 3 | 40% (8/20, ±20) | 100% (20/20, ±8) | 40% (8/20, ±20) | converged 2, metric_qualifies 10, no_flagged_laplace_block 1, uncertainty_qualified 12 | PositiveDefinite 10, RegularizedIndefinite 2, RegularizedRankDeficient 8 |
+| iv_truth_1cmt | 12 x 6 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | — | PositiveDefinite 20 |
+| iv_truth_1cmt | 24 x 3 | 75% (15/20, ±18) | 100% (20/20, ±8) | 75% (15/20, ±18) | converged 3, metric_qualifies 3, uncertainty_qualified 5 | PositiveDefinite 17, RegularizedRankDeficient 3 |
+| iv_truth_1cmt | 24 x 6 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | — | PositiveDefinite 20 |
+| iv_truth_1cmt | 48 x 6 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | — | PositiveDefinite 20 |
+| iv_truth_2cmt | 12 x 3 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | converged 6, expected_information_full_rank 20, metric_qualifies 13, uncertainty_qualified 20 | PositiveDefinite 7, RegularizedIndefinite 1, RegularizedRankDeficient 12 |
+| iv_truth_2cmt | 12 x 6 | 50% (10/20, ±20) | 75% (15/20, ±18) | 60% (12/20, ±20) | converged 2, expected_information_full_rank 5, metric_qualifies 8, uncertainty_qualified 8 | PositiveDefinite 12, RegularizedRankDeficient 8 |
+| iv_truth_2cmt | 24 x 3 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | converged 3, expected_information_full_rank 20, metric_qualifies 14, uncertainty_qualified 20 | PositiveDefinite 6, RegularizedIndefinite 1, RegularizedRankDeficient 13 |
+| iv_truth_2cmt | 24 x 6 | 50% (10/20, ±20) | 80% (16/20, ±17) | 60% (12/20, ±20) | converged 3, expected_information_full_rank 4, metric_qualifies 7, uncertainty_qualified 8 | PositiveDefinite 13, RegularizedRankDeficient 7 |
+| iv_truth_2cmt | 48 x 6 | 65% (13/20, ±19) | 95% (19/20, ±11) | 65% (13/20, ±19) | converged 1, expected_information_full_rank 1, metric_qualifies 7, uncertainty_qualified 7 | PositiveDefinite 13, RegularizedRankDeficient 7 |
+| residual_truth_proportional | 12 x 3 | 95% (19/20, ±11) | 100% (20/20, ±8) | 95% (19/20, ±11) | uncertainty_qualified 1 | PositiveDefinite 20 |
+| residual_truth_proportional | 12 x 6 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | — | PositiveDefinite 20 |
+| residual_truth_proportional | 24 x 3 | 90% (18/20, ±14) | 100% (20/20, ±8) | 90% (18/20, ±14) | converged 2, uncertainty_qualified 2 | PositiveDefinite 20 |
+| residual_truth_proportional | 24 x 6 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | — | PositiveDefinite 20 |
+| residual_truth_proportional | 48 x 6 | 95% (19/20, ±11) | 100% (20/20, ±8) | 95% (19/20, ±11) | converged 1, uncertainty_qualified 1 | PositiveDefinite 20 |
+| iiv_truth_no_ka | 12 x 3 | 50% (10/20, ±20) | 100% (20/20, ±8) | 50% (10/20, ±20) | converged 1, metric_qualifies 10, uncertainty_qualified 10 | PositiveDefinite 10, RegularizedRankDeficient 10 |
+| iiv_truth_no_ka | 12 x 6 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | — | PositiveDefinite 20 |
+| iiv_truth_no_ka | 24 x 3 | 75% (15/20, ±18) | 100% (20/20, ±8) | 75% (15/20, ±18) | metric_qualifies 5, uncertainty_qualified 5 | PositiveDefinite 15, RegularizedRankDeficient 5 |
+| iiv_truth_no_ka | 24 x 6 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | — | PositiveDefinite 20 |
+| iiv_truth_no_ka | 48 x 6 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | — | PositiveDefinite 20 |
+| tiny_peripheral_sparse | 12 x 3 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | converged 4, expected_information_full_rank 20, metric_qualifies 15, uncertainty_qualified 20 | PositiveDefinite 5, RegularizedIndefinite 1, RegularizedRankDeficient 14 |
+| tiny_peripheral_sparse | 12 x 6 | 5% (1/20, ±11) | 5% (1/20, ±11) | 20% (4/20, ±17) | converged 8, expected_information_full_rank 19, metric_qualifies 13, uncertainty_qualified 16 | PositiveDefinite 7, RegularizedIndefinite 5, RegularizedRankDeficient 8 |
+| tiny_peripheral_sparse | 24 x 3 | 0% (0/20, ±8) | 0% (0/20, ±8) | 0% (0/20, ±8) | converged 6, expected_information_full_rank 20, metric_qualifies 11, uncertainty_qualified 20 | PositiveDefinite 9, RegularizedIndefinite 1, RegularizedRankDeficient 10 |
+| tiny_peripheral_sparse | 24 x 6 | 0% (0/20, ±8) | 0% (0/20, ±8) | 20% (4/20, ±17) | converged 11, expected_information_full_rank 20, metric_qualifies 11, uncertainty_qualified 16 | PositiveDefinite 9, RegularizedIndefinite 5, RegularizedRankDeficient 6 |
+| tiny_peripheral_sparse | 48 x 6 | 0% (0/20, ±8) | 0% (0/20, ±8) | 5% (1/20, ±11) | converged 8, expected_information_full_rank 20, metric_qualifies 15, uncertainty_qualified 19 | PositiveDefinite 5, RegularizedIndefinite 4, RegularizedRankDeficient 11 |
+| negative_3cmt_on_1cmt | 12 x 3 | 50% (10/20, ±20) | 100% (20/20, ±8) | 50% (10/20, ±20) | converged 1, metric_qualifies 8, uncertainty_qualified 10 | PositiveDefinite 12, RegularizedIndefinite 1, RegularizedRankDeficient 7 |
+| negative_3cmt_on_1cmt | 12 x 6 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | — | PositiveDefinite 20 |
+| negative_3cmt_on_1cmt | 24 x 3 | 85% (17/20, ±15) | 100% (20/20, ±8) | 85% (17/20, ±15) | metric_qualifies 3, uncertainty_qualified 3 | PositiveDefinite 17, RegularizedRankDeficient 3 |
+| negative_3cmt_on_1cmt | 24 x 6 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | — | PositiveDefinite 20 |
+| negative_3cmt_on_1cmt | 48 x 6 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | — | PositiveDefinite 20 |
 <!-- truth_gates:end -->
 
 ## The truth candidate's own fit and the predictive evidence

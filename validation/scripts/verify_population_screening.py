@@ -124,6 +124,21 @@ def main():
                   for i in tier["information"]))
         claim("rank-only is falsely certain in every replicate of iv_truth_2cmt at 12 x 3",
               cells[("iv_truth_2cmt", 12, 3)]["policies"][rank]["false_certainty"]["rate"] == 1.0)
+        claim("the two-compartment truth is never admissible at three samples",
+              all(cells[("iv_truth_2cmt", n, 3)]["truth_passes_all_gates"]["count"] == 0 for n in (12, 24)))
+        claim("the two-compartment truth is admissible in 50 to 65% of six-sample replicates",
+              all(0.5 <= cells[("iv_truth_2cmt", n, 6)]["truth_passes_all_gates"]["rate"] <= 0.65 for n in (12, 24, 48)))
+        claim("the one-compartment truth is admissible in every six-sample replicate",
+              all(cells[("iv_truth_1cmt", n, 6)]["truth_passes_all_gates"]["rate"] == 1.0 for n in (12, 24, 48)))
+        claim("the one-compartment truth is admissible in 40 to 75% of three-sample replicates",
+              all(0.4 <= cells[("iv_truth_1cmt", n, 3)]["truth_passes_all_gates"]["rate"] <= 0.75 for n in (12, 24)))
+        claim("the tiny-peripheral truth is never locally identified at three samples",
+              all(cells[("tiny_peripheral_sparse", n, 3)]["truth_locally_identified"]["count"] == 0 for n in (12, 24)))
+        claim("stability transitions are the reason in 10, 10 and 13 of the two-compartment six-sample cells",
+              [cells[("iv_truth_2cmt", n, 6)]["policies"][main]["reasons"].get("StabilityTransition", 0) for n in (12, 24, 48)] == [10, 10, 13])
+        claim("no stability arm moves the residual scenario",
+              all(cells[("residual_truth_proportional", i["subjects"], i["samples"])]["policies"][main]["reasons"].get("StabilityTransition", 0) == 0
+                  for i in tier["information"]))
         claim("no policy prefers the three-compartment candidate",
               all(c["policies"][p]["three_compartment_preferred"]["count"] == 0
                   for (sid, _, _), c in cells.items() if sid == "negative_3cmt_on_1cmt" for p in protocol["policies"]))
