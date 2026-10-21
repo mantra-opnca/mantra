@@ -32,8 +32,8 @@
 //! `tier4_moderate` carries seven more and a stationarity audit of every arm:
 //! `rtr_restarted_from_laplace_at_eta_point` (issue #178), RTR from the first simultaneous arm's
 //! final point; and `.../gradient_test_only` (issue #282), the three curvature-model arms from the
-//! conditional modes in each state with the objective tolerance at `1e-14`, so that a fit can end
-//! only on its gradient tolerance.
+//! conditional modes in each state with the objective tolerance at `1e-14` and the plateau's
+//! gradient multiple at one, so that a fit can end only on its gradient tolerance.
 //!
 //! Every simultaneous arm reports the marginal `LaplaceContinuous` objective at its final `theta`
 //! with the modes re-converged (post hoc), the gap to RTR's objective, the fixed-effect and Omega
@@ -597,8 +597,12 @@ fn main() {
         max_iterations,
         ..FitConfig::default()
     };
-    // `gradient_test_only` asks for the gradient tolerance itself: with the objective tolerance
-    // at 1e-14 the plateau rule cannot end the fit.
+    // `gradient_test_only` asks for the gradient tolerance itself. The objective tolerance at
+    // 1e-14 is not enough: an accepted step of length 3e-10 changes the objective by exactly
+    // zero in floating point, which is within any objective tolerance, and the plateau rule then
+    // ended the centered trust region on Tier 4 at a gradient of 6.7e-4 (issue #50's rerun). The
+    // plateau's gradient multiple at one makes that branch hold only where the gradient test
+    // already does.
     let simultaneous_config = |merit,
                                eta_initialization,
                                logdet_curvature,
@@ -613,6 +617,11 @@ fn main() {
                     1e-14
                 } else {
                     FitConfig::default().objective_tolerance
+                },
+                plateau_gradient_multiplier: if gradient_test_only {
+                    1.0
+                } else {
+                    FitConfig::default().plateau_gradient_multiplier
                 },
                 latent_coordinates,
                 ..FitConfig::default()
