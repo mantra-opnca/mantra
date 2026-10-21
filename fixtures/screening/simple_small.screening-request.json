@@ -1,9 +1,9 @@
 {
   "schema_version": "mantra.screening-request/v1alpha1",
   "base": {
-    "model_semantic_hash": "0b1283cddfbd40ca7e1e6af1db24ca3fb6d5887995dac9872a9fff8463876285",
+    "model_semantic_hash": "1cf2752ef0b4c8e8aefaf6d31242561bb24c2b34407953bf79d76cfe77e6d8e9",
     "data_binding": {
-      "event_fingerprint": "e0c537972c6f94c81b629d7b37d01ac589f09a8f85a9f5d0ca3ab12ee33977e3"
+      "event_fingerprint": "ad297742ad13ea31e8757d17d8d8a7df2995be42c7c1a7c5560fc097fc9a318d"
     }
   },
   "catalog": {

@@ -1,0 +1,553 @@
+//! Stage 4, objective, uncertainty and predictive evidence: the candidate refitted under the
+//! declared population objective, its uncertainty report, the values the project comparison
+//! reads (estimates, spectrum, audit, subject terms), and the declared predictive protocol: the
+//! held-out leave-subjects-out refits and the in-sample NPDE, each under its own name. Nothing
+//! in-sample is called held-out.
+
+use std::collections::BTreeMap;
+
+use mantra_data::{CanonicalEventDocument, SegmentedPopulation};
+use mantra_engine::diagnostics::{
+    compute_population_diagnostics, DiagnosticsConfig, PopulationDiagnostics,
+};
+use mantra_engine::rng::KeyedRng;
+use mantra_fit::uncertainty::{compile_fitted_plan, UncertaintyQualification};
+use mantra_fit::{
+    estimate_parameter_uncertainty, fit_with_optimizer, ConditionalHessianAudit, FitConfig,
+    FitResult, MetricSpectrum, OptimizerKind, ParameterUncertaintyRequest,
+};
+use mantra_information::BlockEvaluationReport;
+use mantra_model::{ExecutableModelPlan, MarginalApproximation, ModelPackage, RuntimePolicy};
+use mantra_project::comparison::{
+    audit, check_values, event_counts, objective_declaration, parameter_estimates,
+    settings as comparison_settings, spectrum, subject_terms, CandidateResult, CheckValues,
+    LoadedFit,
+};
+use mantra_types::Result;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use super::StageRecord;
+use crate::failure::{FailureClass, FailureRecord, Stage};
+use crate::request::{HeldOutSpec, NpdeSpec};
+
+/// What the ledger keeps of a fit; the full result is a bundle artifact.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FitSummary {
+    pub objective: f64,
+    pub objective_name: String,
+    pub converged: bool,
+    pub stopped_at_noise_floor: bool,
+    pub optimizer: String,
+    pub iterations: u64,
+    pub evaluated_subjects: u64,
+    pub failed_subjects: u64,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub boundary_diagnostics: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub conditional_hessian_audit: Option<ConditionalHessianAudit>,
+    /// Blocks whose mode search stopped short, as the fit reports them (issue #276); absent for
+    /// a single-level fit, which carries none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub block_evaluations: Option<BlockEvaluationReport>,
+    pub artifact: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct UncertaintySummary {
+    pub qualification: UncertaintyQualification,
+    pub metric_spectrum: MetricSpectrum,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub block_evaluations: Option<BlockEvaluationReport>,
+}
+
+/// One held-out fold.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FoldOutcome {
+    pub fold: u64,
+    pub held_out_subjects: Vec<String>,
+    pub training_subjects: u64,
+    pub training_fit_converged: Option<bool>,
+    pub training_objective: Option<f64>,
+    /// The held-out subjects' marginal objective under the training fit, by the declared
+    /// objective's name; absent where a fit or an evaluation failed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held_out_objective: Option<f64>,
+    pub held_out_failed_subjects: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub failure: Option<FailureRecord>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct HeldOut {
+    /// `held_out_leave_subjects_out`.
+    pub protocol: String,
+    pub objective_name: String,
+    pub folds: Vec<FoldOutcome>,
+    /// The sum over folds of the held-out objective, where every fold has one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub summed_held_out_objective: Option<f64>,
+    pub folds_completed: u64,
+    pub assignment_seed: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct NpdeSummary {
+    /// `in_sample_npde`.
+    pub protocol: String,
+    pub replicates: u64,
+    pub seed: u64,
+    pub records: u64,
+    pub records_without_npde: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mean: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub variance: Option<f64>,
+    pub artifact: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Predictive {
+    pub held_out_leave_subjects_out: StageRecord<HeldOut>,
+    pub in_sample_npde: StageRecord<NpdeSummary>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ObjectiveOutput {
+    pub fit: FitSummary,
+    pub uncertainty: StageRecord<UncertaintySummary>,
+    /// What the project comparison reads of this fit (issue #290), unchanged.
+    pub comparison_result: CandidateResult,
+    pub predictive: Predictive,
+}
+
+/// What the orchestrator keeps of a fitted candidate beyond the ledger: the full result, the
+/// fitted package and plan, the comparison's check values and the diagnostics.
+pub struct Fitted {
+    pub result: FitResult,
+    pub fitted_package: ModelPackage,
+    pub fitted_model_hash: String,
+    pub fitted_plan: ExecutableModelPlan,
+    pub loaded: LoadedFit,
+    pub check_values: CheckValues,
+    pub diagnostics: Option<PopulationDiagnostics>,
+    pub fold_results: Vec<FitResult>,
+}
+
+pub const OPERATOR_FIT: &str = "population_fit";
+
+pub struct FitSettings<'a> {
+    pub optimizer: OptimizerKind,
+    pub config: &'a FitConfig,
+    pub approximation: MarginalApproximation,
+    pub uncertainty: &'a ParameterUncertaintyRequest,
+    pub held_out: &'a HeldOutSpec,
+    pub npde: &'a NpdeSpec,
+}
+
+/// Leave-subjects-out fold assignment: the sorted subject ids shuffled by a keyed draw and dealt
+/// round-robin, so neither enumeration order nor thread scheduling moves a subject.
+pub fn fold_assignment(
+    population: &SegmentedPopulation,
+    folds: usize,
+    seed: u64,
+    request_hash: &str,
+) -> BTreeMap<String, usize> {
+    let mut subjects: Vec<String> = population
+        .subjects
+        .iter()
+        .map(|s| s.subject.0.clone())
+        .collect();
+    subjects.sort();
+    let mut rng = KeyedRng::new(seed, Some(request_hash), 0, "", "screening.fold_assignment");
+    for i in (1..subjects.len()).rev() {
+        let j = (rng.sample_uniform() * (i + 1) as f64).floor() as usize;
+        subjects.swap(i, j.min(i));
+    }
+    subjects
+        .into_iter()
+        .enumerate()
+        .map(|(index, subject)| (subject, index % folds))
+        .collect()
+}
+
+/// Runs the fit, the uncertainty report, the comparison values and the predictive protocol.
+#[allow(clippy::too_many_arguments)]
+pub fn run(
+    candidate: &str,
+    package: &ModelPackage,
+    plan: &ExecutableModelPlan,
+    events: &CanonicalEventDocument,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    settings: &FitSettings<'_>,
+    assignment: &BTreeMap<String, usize>,
+    event_fingerprint: &str,
+) -> (StageRecord<ObjectiveOutput>, Option<Fitted>) {
+    let mut result = match fit_with_optimizer(
+        settings.optimizer,
+        plan,
+        population,
+        policy,
+        settings.config,
+    ) {
+        Ok(result) => result,
+        Err(error) => {
+            return (
+                StageRecord::failed(
+                    candidate,
+                    Stage::Objective,
+                    FailureClass::OptimizationNonconvergence,
+                    OPERATOR_FIT,
+                    "fit_error",
+                    error.to_string(),
+                    None,
+                ),
+                None,
+            )
+        }
+    };
+    let objective_name = result.population_evaluation.objective_name.clone();
+
+    // Uncertainty at the fitted point; a failure is a record, the fit stays usable.
+    let uncertainty = match estimate_parameter_uncertainty(
+        package,
+        &result,
+        population,
+        policy,
+        settings.uncertainty,
+    ) {
+        Ok(report) => {
+            let summary = UncertaintySummary {
+                qualification: report.qualification.clone(),
+                metric_spectrum: report.metric_spectrum.clone(),
+                block_evaluations: report.block_evaluations.clone(),
+            };
+            result.uncertainty = Some(report);
+            StageRecord::completed(summary)
+        }
+        Err(error) => StageRecord::failed(
+            candidate,
+            Stage::Objective,
+            FailureClass::UncertaintyEstimation,
+            "parameter_uncertainty",
+            "uncertainty_error",
+            error.to_string(),
+            None,
+        ),
+    };
+
+    let (_, fitted_model_hash, fitted_plan) =
+        match compile_fitted_plan(package, &result, population) {
+            Ok(fitted) => fitted,
+            Err(error) => {
+                return (
+                    StageRecord::failed(
+                        candidate,
+                        Stage::Objective,
+                        FailureClass::CompileRejection,
+                        OPERATOR_FIT,
+                        "fitted_plan_failed",
+                        error.to_string(),
+                        None,
+                    ),
+                    None,
+                )
+            }
+        };
+    let mut fitted_package = package.clone();
+    fitted_package.scientific_model = result.model.clone();
+
+    let loaded = LoadedFit {
+        result: result.clone(),
+        config: Some(settings.config.clone()),
+        policy: policy.clone(),
+        events: events.clone(),
+        model: package.scientific_model.clone(),
+        effective_digest: event_fingerprint.into(),
+    };
+    let counts = event_counts(events);
+    let estimates = parameter_estimates(&loaded);
+    let check_values = check_values(&loaded, &counts, &estimates);
+    let (marginal, quadrature) = objective_declaration(&loaded);
+    let comparison_result = CandidateResult {
+        attempt_id: candidate.into(),
+        objective: result.objective,
+        objective_name: objective_name.clone(),
+        quadrature,
+        converged: result.converged,
+        stopped_at_noise_floor: result.stopped_at_noise_floor,
+        optimizer: result.optimizer.clone(),
+        settings: comparison_settings(&loaded, &marginal),
+        parameters: estimates,
+        spectrum: spectrum(&loaded),
+        audit: audit(&loaded),
+        subjects: subject_terms(&loaded, &counts),
+    };
+
+    let (held_out, fold_results) = held_out_folds(
+        candidate,
+        package,
+        plan,
+        population,
+        policy,
+        settings,
+        assignment,
+        &objective_name,
+    );
+    let (npde, diagnostics) = in_sample_npde(
+        candidate,
+        &fitted_plan,
+        &fitted_model_hash,
+        population,
+        policy,
+        &result,
+        settings.npde,
+    );
+
+    let output = ObjectiveOutput {
+        fit: FitSummary {
+            objective: result.objective,
+            objective_name,
+            converged: result.converged,
+            stopped_at_noise_floor: result.stopped_at_noise_floor,
+            optimizer: result.optimizer.clone(),
+            iterations: result.iterations.len() as u64,
+            evaluated_subjects: result.population_evaluation.evaluated_subjects as u64,
+            failed_subjects: result.population_evaluation.failed_subjects as u64,
+            boundary_diagnostics: result.boundary_diagnostics.clone(),
+            conditional_hessian_audit: result.conditional_hessian_audit.clone(),
+            block_evaluations: None,
+            artifact: format!("candidates/{candidate}.fit.json"),
+        },
+        uncertainty,
+        comparison_result,
+        predictive: Predictive {
+            held_out_leave_subjects_out: held_out,
+            in_sample_npde: npde,
+        },
+    };
+    (
+        StageRecord::completed(output),
+        Some(Fitted {
+            result,
+            fitted_package,
+            fitted_model_hash,
+            fitted_plan,
+            loaded,
+            check_values,
+            diagnostics,
+            fold_results,
+        }),
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn held_out_folds(
+    candidate: &str,
+    package: &ModelPackage,
+    plan: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    settings: &FitSettings<'_>,
+    assignment: &BTreeMap<String, usize>,
+    objective_name: &str,
+) -> (StageRecord<HeldOut>, Vec<FitResult>) {
+    let folds = settings.held_out.folds;
+    let mut outcomes = Vec::with_capacity(folds);
+    let mut fold_results = Vec::new();
+    for fold in 0..folds {
+        let in_fold = |subject: &str| assignment.get(subject).copied() == Some(fold);
+        let held = population.filter_subjects(|s| in_fold(&s.subject.0));
+        let training = population.filter_subjects(|s| !in_fold(&s.subject.0));
+        let mut held_out_subjects: Vec<String> =
+            held.subjects.iter().map(|s| s.subject.0.clone()).collect();
+        held_out_subjects.sort();
+        let mut outcome = FoldOutcome {
+            fold: fold as u64,
+            held_out_subjects,
+            training_subjects: training.subjects.len() as u64,
+            training_fit_converged: None,
+            training_objective: None,
+            held_out_objective: None,
+            held_out_failed_subjects: 0,
+            failure: None,
+        };
+        let failure = |code: &str, message: String| FailureRecord {
+            candidate: candidate.into(),
+            stage: Stage::Objective,
+            class: FailureClass::PredictiveSimulation,
+            operator_or_objective: format!("held_out_leave_subjects_out fold {fold}"),
+            code: code.into(),
+            message,
+            attempted_fallback: None,
+            partial_usable: false,
+        };
+        if held.subjects.is_empty() || training.subjects.is_empty() {
+            outcome.failure = Some(failure(
+                "fold_empty",
+                "the fold holds out no subject, or leaves none to train on".into(),
+            ));
+            outcomes.push(outcome);
+            continue;
+        }
+        let training_fit = match fit_with_optimizer(
+            settings.optimizer,
+            plan,
+            &training,
+            policy,
+            settings.config,
+        ) {
+            Ok(fit) => fit,
+            Err(error) => {
+                outcome.failure = Some(failure("training_fit_error", error.to_string()));
+                outcomes.push(outcome);
+                continue;
+            }
+        };
+        outcome.training_fit_converged = Some(training_fit.converged);
+        outcome.training_objective = Some(training_fit.objective);
+        let evaluation =
+            compile_fitted_plan(package, &training_fit, &held).and_then(|(_, _, fold_plan)| {
+                mantra_engine::agq::evaluate_population_with_approximation(
+                    &fold_plan,
+                    &held,
+                    policy,
+                    settings.approximation,
+                    None,
+                    None,
+                )
+            });
+        match evaluation {
+            Ok(evaluation) => {
+                outcome.held_out_failed_subjects = evaluation.failed_subjects as u64;
+                if evaluation.failed_subjects == 0 {
+                    outcome.held_out_objective = evaluation.objective;
+                }
+                if outcome.held_out_objective.is_none() {
+                    outcome.failure = Some(failure(
+                        "held_out_evaluation_incomplete",
+                        format!(
+                            "{} of {} held-out subjects failed to evaluate; no objective is \
+                             summed over a partial fold",
+                            evaluation.failed_subjects, evaluation.total_subjects
+                        ),
+                    ));
+                }
+            }
+            Err(error) => {
+                outcome.failure = Some(failure("held_out_evaluation_error", error.to_string()));
+            }
+        }
+        fold_results.push(training_fit);
+        outcomes.push(outcome);
+    }
+    let completed = outcomes
+        .iter()
+        .filter(|o| o.held_out_objective.is_some())
+        .count();
+    let summed = (completed == outcomes.len() && !outcomes.is_empty())
+        .then(|| outcomes.iter().filter_map(|o| o.held_out_objective).sum());
+    let output = HeldOut {
+        protocol: "held_out_leave_subjects_out".into(),
+        objective_name: objective_name.into(),
+        folds: outcomes,
+        summed_held_out_objective: summed,
+        folds_completed: completed as u64,
+        assignment_seed: settings.held_out.seed,
+    };
+    let record = if summed.is_some() {
+        StageRecord::completed(output)
+    } else {
+        let first = output
+            .folds
+            .iter()
+            .find_map(|o| o.failure.clone())
+            .map(|f| f.message)
+            .unwrap_or_default();
+        StageRecord::failed(
+            candidate,
+            Stage::Objective,
+            FailureClass::PredictiveSimulation,
+            "held_out_leave_subjects_out",
+            "held_out_fold_failed",
+            first,
+            Some(output),
+        )
+    };
+    (record, fold_results)
+}
+
+fn in_sample_npde(
+    candidate: &str,
+    fitted_plan: &ExecutableModelPlan,
+    fitted_model_hash: &str,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    result: &FitResult,
+    spec: &NpdeSpec,
+) -> (StageRecord<NpdeSummary>, Option<PopulationDiagnostics>) {
+    let config = DiagnosticsConfig {
+        npde_replicates: spec.replicates,
+        npde_seed: Some(spec.seed),
+        enable_shash: Some(false),
+    };
+    match compute_population_diagnostics(
+        fitted_plan,
+        population,
+        fitted_model_hash,
+        policy,
+        &result.population_evaluation,
+        &config,
+    ) {
+        Ok(diagnostics) => {
+            let values: Vec<f64> = diagnostics
+                .residuals
+                .iter()
+                .filter_map(|r| r.npde)
+                .collect();
+            let n = values.len() as f64;
+            let mean = (n > 0.0).then(|| values.iter().sum::<f64>() / n);
+            let variance = mean
+                .filter(|_| n > 1.0)
+                .map(|m| values.iter().map(|v| (v - m).powi(2)).sum::<f64>() / (n - 1.0));
+            let summary = NpdeSummary {
+                protocol: "in_sample_npde".into(),
+                replicates: spec.replicates as u64,
+                seed: spec.seed,
+                records: diagnostics.residuals.len() as u64,
+                records_without_npde: (diagnostics.residuals.len() - values.len()) as u64,
+                mean,
+                variance,
+                artifact: format!("candidates/{candidate}.diagnostics.json"),
+            };
+            (StageRecord::completed(summary), Some(diagnostics))
+        }
+        Err(error) => (
+            StageRecord::failed(
+                candidate,
+                Stage::Objective,
+                FailureClass::PredictiveSimulation,
+                "in_sample_npde",
+                "npde_failed",
+                error.to_string(),
+                None,
+            ),
+            None,
+        ),
+    }
+}
+
+/// A fit-free error type for the orchestrator's own refusals.
+pub fn refuse(message: impl Into<String>) -> mantra_types::MantraError {
+    mantra_types::MantraError::Validation(message.into())
+}
+
+pub type OrchestratorResult<T> = Result<T>;

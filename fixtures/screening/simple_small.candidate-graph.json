@@ -1,10 +1,10 @@
 {
   "schema_version": "mantra.screening-candidate-graph/v1alpha1",
-  "request_hash": "ff0d2886a8b6d52aaea9543ea7f6fcadb71038417c0589a04273429b6afa6b63",
+  "request_hash": "1b03883e5cba115e3e1216282bde91205dbd93cebf09698a17e2e5523a4db38b",
   "catalog_id": "mantra.screening-catalog/v1",
   "catalog_version": 1,
   "catalog_sha256": "3e2dc50760bddf0e99433adcd168c2fa05e5959bb82c5cc4768145c0e7c83377",
-  "base_semantic_hash": "0b1283cddfbd40ca7e1e6af1db24ca3fb6d5887995dac9872a9fff8463876285",
+  "base_semantic_hash": "1cf2752ef0b4c8e8aefaf6d31242561bb24c2b34407953bf79d76cfe77e6d8e9",
   "axes": [
     {
       "axis": "disposition",
@@ -30,7 +30,7 @@
   ],
   "nodes": [
     {
-      "candidate_id": "cand:0b1283cddfbd40ca",
+      "candidate_id": "cand:1cf2752ef0b4c8e8",
       "derivations": [
         {
           "axes": {
@@ -49,11 +49,11 @@
       ],
       "materialization": {
         "outcome": "compiled",
-        "semantic_hash": "0b1283cddfbd40ca7e1e6af1db24ca3fb6d5887995dac9872a9fff8463876285"
+        "semantic_hash": "1cf2752ef0b4c8e8aefaf6d31242561bb24c2b34407953bf79d76cfe77e6d8e9"
       }
     },
     {
-      "candidate_id": "cand:cfc2d139e4eaebd4",
+      "candidate_id": "cand:10defefa715e184f",
       "derivations": [
         {
           "axes": {
@@ -115,29 +115,29 @@
                 "change": "changed",
                 "before": [
                   [
-                    0.09,
-                    0.01,
+                    0.055,
+                    0.0,
                     0.0
                   ],
                   [
-                    0.01,
-                    0.09,
+                    0.0,
+                    0.028,
                     0.0
                   ],
                   [
                     0.0,
                     0.0,
-                    0.16
+                    0.075
                   ]
                 ],
                 "after": [
                   [
-                    0.09,
-                    0.01
+                    0.055,
+                    0.0
                   ],
                   [
-                    0.01,
-                    0.09
+                    0.0,
+                    0.028
                   ]
                 ]
               },
@@ -153,11 +153,11 @@
       ],
       "materialization": {
         "outcome": "compiled",
-        "semantic_hash": "cfc2d139e4eaebd4107689fe1fae4e66b6e2c7ed733e58063e9d173166433554"
+        "semantic_hash": "10defefa715e184f1e3c2aca1b9873894154657310df4d5f59721fe4935cf4ca"
       }
     },
     {
-      "candidate_id": "cand:f776ebb3eeb4dd3f",
+      "candidate_id": "cand:93b1804cbc3891bd",
       "derivations": [
         {
           "axes": {
@@ -203,7 +203,7 @@
                   "unit": {
                     "symbol": "mg/L"
                   },
-                  "value": 0.05
+                  "value": 0.04
                 }
               }
             ]
@@ -213,11 +213,11 @@
       ],
       "materialization": {
         "outcome": "compiled",
-        "semantic_hash": "f776ebb3eeb4dd3f5253b008d15848002b334d7904bef7da34e9db8b23fb0c65"
+        "semantic_hash": "93b1804cbc3891bd9c1162d4d81c0287c986846c9c6434cd19ee7b606825cedd"
       }
     },
     {
-      "candidate_id": "cand:6bdf101f9405fb10",
+      "candidate_id": "cand:d8f7e0dc5d573ed5",
       "derivations": [
         {
           "axes": {
@@ -303,7 +303,7 @@
                   "unit": {
                     "symbol": "mg/L"
                   },
-                  "value": 0.05
+                  "value": 0.04
                 }
               },
               {
@@ -311,29 +311,29 @@
                 "change": "changed",
                 "before": [
                   [
-                    0.09,
-                    0.01,
+                    0.055,
+                    0.0,
                     0.0
                   ],
                   [
-                    0.01,
-                    0.09,
+                    0.0,
+                    0.028,
                     0.0
                   ],
                   [
                     0.0,
                     0.0,
-                    0.16
+                    0.075
                   ]
                 ],
                 "after": [
                   [
-                    0.09,
-                    0.01
+                    0.055,
+                    0.0
                   ],
                   [
-                    0.01,
-                    0.09
+                    0.0,
+                    0.028
                   ]
                 ]
               },
@@ -349,11 +349,11 @@
       ],
       "materialization": {
         "outcome": "compiled",
-        "semantic_hash": "6bdf101f9405fb10e3abdf94c5327d0a5e66b733eeafee7e51051388a6c538ac"
+        "semantic_hash": "d8f7e0dc5d573ed5e0ebb7029d05d22f432d4c9573efae6af04c0baf285ccb5f"
       }
     },
     {
-      "candidate_id": "cand:5c0037a1558990fd",
+      "candidate_id": "cand:882e608c5f09237e",
       "derivations": [
         {
           "axes": {
@@ -526,11 +526,11 @@
       ],
       "materialization": {
         "outcome": "compiled",
-        "semantic_hash": "5c0037a1558990fdf9e6eaeaf520d3641c8d32ce7ccb9b80ce7875c060bcbfad"
+        "semantic_hash": "882e608c5f09237e8dbf8e01c308ee7fc4368e169900e9166422102d3a3459db"
       }
     },
     {
-      "candidate_id": "cand:3fe8aafc230d76d1",
+      "candidate_id": "cand:f06315eddc962586",
       "derivations": [
         {
           "axes": {
@@ -736,29 +736,29 @@
                 "change": "changed",
                 "before": [
                   [
-                    0.09,
-                    0.01,
+                    0.055,
+                    0.0,
                     0.0
                   ],
                   [
-                    0.01,
-                    0.09,
+                    0.0,
+                    0.028,
                     0.0
                   ],
                   [
                     0.0,
                     0.0,
-                    0.16
+                    0.075
                   ]
                 ],
                 "after": [
                   [
-                    0.09,
-                    0.01
+                    0.055,
+                    0.0
                   ],
                   [
-                    0.01,
-                    0.09
+                    0.0,
+                    0.028
                   ]
                 ]
               },
@@ -774,11 +774,11 @@
       ],
       "materialization": {
         "outcome": "compiled",
-        "semantic_hash": "3fe8aafc230d76d1826706d511b9abceb4ce4229aafc803573a7571f1f972974"
+        "semantic_hash": "f06315eddc962586fc5050ed2b0dc68eeda319b2589db72e65932810ec37036c"
       }
     },
     {
-      "candidate_id": "cand:385019ad10917184",
+      "candidate_id": "cand:20cb704ae70ad6ad",
       "derivations": [
         {
           "axes": {
@@ -947,7 +947,7 @@
                   "unit": {
                     "symbol": "mg/L"
                   },
-                  "value": 0.05
+                  "value": 0.04
                 }
               },
               {
@@ -983,11 +983,11 @@
       ],
       "materialization": {
         "outcome": "compiled",
-        "semantic_hash": "385019ad109171849c957ad24f95ae7ba5a8eb14633fd0ac3f998c64b0ea3fad"
+        "semantic_hash": "20cb704ae70ad6ad261a175bfb47ab71ef5b65ec7c30d534eb723614768d2842"
       }
     },
     {
-      "candidate_id": "cand:3e714804f2292996",
+      "candidate_id": "cand:89df84452574d64a",
       "derivations": [
         {
           "axes": {
@@ -1191,7 +1191,7 @@
                   "unit": {
                     "symbol": "mg/L"
                   },
-                  "value": 0.05
+                  "value": 0.04
                 }
               },
               {
@@ -1225,29 +1225,29 @@
                 "change": "changed",
                 "before": [
                   [
-                    0.09,
-                    0.01,
+                    0.055,
+                    0.0,
                     0.0
                   ],
                   [
-                    0.01,
-                    0.09,
+                    0.0,
+                    0.028,
                     0.0
                   ],
                   [
                     0.0,
                     0.0,
-                    0.16
+                    0.075
                   ]
                 ],
                 "after": [
                   [
-                    0.09,
-                    0.01
+                    0.055,
+                    0.0
                   ],
                   [
-                    0.01,
-                    0.09
+                    0.0,
+                    0.028
                   ]
                 ]
               },
@@ -1263,7 +1263,7 @@
       ],
       "materialization": {
         "outcome": "compiled",
-        "semantic_hash": "3e714804f229299632a679fbc5e3a08c0092a4d7cbc4ee15bc08fa08fed37044"
+        "semantic_hash": "89df84452574d64a1dfb5cd1bd0ab8c4909d01247b3f59589aa441686a50cd52"
       }
     }
   ],

@@ -28,20 +28,25 @@ pub fn root() -> PathBuf {
         .unwrap()
 }
 
-pub fn oral_model_bytes() -> Vec<u8> {
-    std::fs::read(root().join("fixtures/one_compartment_oral.model.json")).unwrap()
+/// The base of the small request: the basic validation layer's initial one-compartment oral
+/// model over its eight-subject population (the fixtures `mantra fit` is documented on).
+pub const BASE_MODEL: &str = "validation/basic/fixtures/simple_initial.model.json";
+pub const BASE_EVENTS: &str = "validation/basic/fixtures/simple_population.events.json";
+
+pub fn base_model_bytes() -> Vec<u8> {
+    std::fs::read(root().join(BASE_MODEL)).unwrap()
 }
 
-pub fn oral_model_hash() -> String {
-    mantra_model::load_model_package(&oral_model_bytes())
+pub fn base_model_hash() -> String {
+    mantra_model::load_model_package(&base_model_bytes())
         .unwrap()
         .package
         .semantic_hash()
         .unwrap()
 }
 
-pub fn oral_events() -> (String, SegmentedPopulation) {
-    let bytes = std::fs::read(root().join("fixtures/one_compartment_oral.events.json")).unwrap();
+pub fn base_events() -> (String, SegmentedPopulation) {
+    let bytes = std::fs::read(root().join(BASE_EVENTS)).unwrap();
     let loaded = load_event_document(&bytes).unwrap();
     let fingerprint = mantra_data::semantic_fingerprint(&loaded.document).unwrap();
     (
@@ -158,13 +163,13 @@ pub fn post_fit_identifiability() -> IdentifiabilityRequest {
     request
 }
 
-/// The small oral request: disposition x residual x IIV, eight tuples, every one compiling.
-pub fn oral_small_request() -> ScreeningRequest {
-    let (event_fingerprint, _) = oral_events();
+/// The small request: disposition x residual x IIV, eight tuples, every one compiling.
+pub fn small_request() -> ScreeningRequest {
+    let (event_fingerprint, _) = base_events();
     ScreeningRequest {
         schema_version: SCREENING_REQUEST_SCHEMA.into(),
         base: BaseDeclaration {
-            model_semantic_hash: oral_model_hash(),
+            model_semantic_hash: base_model_hash(),
             composition: None,
             data_binding: DataBindingIdentity { event_fingerprint },
         },

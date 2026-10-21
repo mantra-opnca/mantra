@@ -2224,7 +2224,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
             ("run-table.schema.json", &["validation/project/fixtures/run_table.json"]),
             (
                 "screening-request.schema.json",
-                &["fixtures/screening/oral_small.screening-request.json"],
+                &["fixtures/screening/simple_small.screening-request.json"],
             ),
             (
                 "screening-catalog.schema.json",
@@ -2232,7 +2232,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
             ),
             (
                 "screening-candidate-graph.schema.json",
-                &["fixtures/screening/oral_small.candidate-graph.json"],
+                &["fixtures/screening/simple_small.candidate-graph.json"],
             ),
             (
                 "project-archive.schema.json",

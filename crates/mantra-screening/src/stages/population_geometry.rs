@@ -1,0 +1,144 @@
+//! Stage 3, population geometry: the request's named population operators at a declared point.
+//! At the fitted point the post-fit identifiability assessment of the expected-information
+//! operator (the policy's rank gate) and the geometry report with its profile probes (issues #48
+//! and #47) run on the fitted package; at the initial point the geometry report runs on the
+//! initial package. An observed-Hessian kind in the geometry request keeps its own
+//! `InformationKind` name; it is never called expected Fisher geometry. The embedded geometry
+//! report's copy of the runtime policy has its thread and lane counts cleared: they never change a
+//! result, the bundle's runtime-policy file records them, and the screening report is
+//! byte-identical across thread counts.
+
+use mantra_data::SegmentedPopulation;
+use mantra_geometry::{GeometryReport, GeometryRequest};
+use mantra_identifiability::geometry_probes::analyze_geometry_with_profile_probes;
+use mantra_identifiability::{
+    assess_post_fit, IdentifiabilityReport, IdentifiabilityRequest, IdentifiabilityState, Lineage,
+};
+use mantra_model::{ExecutableModelPlan, ModelPackage, RuntimePolicy};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use super::StageRecord;
+use crate::failure::{FailureClass, Stage};
+use crate::request::PopulationPoint;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PopulationGeometryOutput {
+    pub point: PopulationPoint,
+    /// The objective the fit minimised, by name.
+    pub objective_name: String,
+    /// The post-fit assessment of the named expected-information operator; at the initial point
+    /// there is no fitted point to assess and this is absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub identifiability: Option<IdentifiabilityReport>,
+    /// Its state, repeated for the policy.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub identifiability_state: Option<IdentifiabilityState>,
+    pub geometry: GeometryReport,
+}
+
+pub const OPERATOR: &str = "population_geometry";
+
+/// The geometry report with the runtime-only fields of its policy copy cleared.
+fn without_thread_counts(mut report: GeometryReport) -> GeometryReport {
+    report.runtime_policy.num_threads = None;
+    report.runtime_policy.lanes = None;
+    report
+}
+
+/// The stage at the fitted point: `fitted` is the fitted plan, `start` the initial one.
+#[allow(clippy::too_many_arguments)]
+pub fn run_fitted(
+    candidate: &str,
+    fitted_package: &ModelPackage,
+    fitted: &ExecutableModelPlan,
+    start: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    identifiability: &IdentifiabilityRequest,
+    geometry: &GeometryRequest,
+    policy: &RuntimePolicy,
+    objective_name: &str,
+    model_hash: &str,
+    fitted_model_hash: &str,
+    event_fingerprint: &str,
+) -> StageRecord<PopulationGeometryOutput> {
+    let lineage = Lineage {
+        model_hash: model_hash.into(),
+        event_fingerprint: event_fingerprint.into(),
+        request_hash: mantra_data::canonical_hash(identifiability).unwrap_or_default(),
+        fitted_model_hash: Some(fitted_model_hash.into()),
+        engine_version: env!("CARGO_PKG_VERSION").into(),
+    };
+    let assessment =
+        match assess_post_fit(fitted, start, population, identifiability, policy, lineage) {
+            Ok(report) => report,
+            Err(error) => {
+                return StageRecord::failed(
+                    candidate,
+                    Stage::PopulationGeometry,
+                    FailureClass::BoundaryIdentifiability,
+                    OPERATOR,
+                    "population_identifiability_failed",
+                    error.to_string(),
+                    None,
+                )
+                .at(PopulationPoint::Fitted)
+            }
+        };
+    let geometry_report =
+        match analyze_geometry_with_profile_probes(fitted_package, population, policy, geometry) {
+            Ok(report) => without_thread_counts(report),
+            Err(error) => {
+                return StageRecord::failed(
+                    candidate,
+                    Stage::PopulationGeometry,
+                    FailureClass::BoundaryIdentifiability,
+                    OPERATOR,
+                    "geometry_failed",
+                    error.to_string(),
+                    None,
+                )
+                .at(PopulationPoint::Fitted)
+            }
+        };
+    StageRecord::completed(PopulationGeometryOutput {
+        point: PopulationPoint::Fitted,
+        objective_name: objective_name.into(),
+        identifiability_state: Some(assessment.state),
+        identifiability: Some(assessment),
+        geometry: geometry_report,
+    })
+    .at(PopulationPoint::Fitted)
+}
+
+/// The stage at the initial point: the geometry report alone.
+pub fn run_initial(
+    candidate: &str,
+    package: &ModelPackage,
+    population: &SegmentedPopulation,
+    geometry: &GeometryRequest,
+    policy: &RuntimePolicy,
+    objective_name: &str,
+) -> StageRecord<PopulationGeometryOutput> {
+    match analyze_geometry_with_profile_probes(package, population, policy, geometry) {
+        Ok(report) => StageRecord::completed(PopulationGeometryOutput {
+            point: PopulationPoint::Initial,
+            objective_name: objective_name.into(),
+            identifiability: None,
+            identifiability_state: None,
+            geometry: without_thread_counts(report),
+        })
+        .at(PopulationPoint::Initial),
+        Err(error) => StageRecord::failed(
+            candidate,
+            Stage::PopulationGeometry,
+            FailureClass::BoundaryIdentifiability,
+            OPERATOR,
+            "geometry_failed",
+            error.to_string(),
+            None,
+        )
+        .at(PopulationPoint::Initial),
+    }
+}

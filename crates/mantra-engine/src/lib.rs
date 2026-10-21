@@ -13,7 +13,7 @@ pub mod derived_metrics;
 pub mod diagnostics;
 pub mod distribution_sampler;
 mod dose_events;
-mod dose_route;
+pub mod dose_route;
 pub mod eval_counts;
 #[cfg(test)]
 #[path = "../../support/evidence_provenance.rs"]

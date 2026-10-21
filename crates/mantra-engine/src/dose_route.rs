@@ -25,8 +25,9 @@ pub(crate) fn shape_of_action<T: DualNumber>(action: &Action<T>) -> Option<DoseS
 }
 
 /// The shape of a statically lowered dose record; `None` for any other record and for an infusion
-/// stop.
-pub(crate) fn shape_of_event(event: &EventKind) -> Option<DoseShape> {
+/// stop. Public so a screening's feasibility stage (issue #50) admits a candidate's doses by the
+/// same table and shape as the kernels do.
+pub fn shape_of_event(event: &EventKind) -> Option<DoseShape> {
     match event {
         EventKind::BolusDose { .. } => Some(DoseShape::IvBolus),
         EventKind::ExtravascularDose { .. } => Some(DoseShape::ExtravascularInstantaneous),

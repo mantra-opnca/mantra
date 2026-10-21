@@ -17,7 +17,7 @@ use support::*;
 /// The space: disposition {one, two, broken} x elimination {linear_base, mm} x residual
 /// {combined, combined_again (no-op), proportional} x iiv {all, no_ka, no_ka_reordered}.
 fn adversarial_request() -> ScreeningRequest {
-    let mut request = oral_small_request();
+    let mut request = small_request();
     let broken = operations_proposal(
         "broken_volume",
         "two_compartment",
@@ -195,7 +195,7 @@ fn the_production_enumerator_matches_an_independent_depth_first_walk() {
     let request = adversarial_request();
     let catalog = Catalog::v1();
     request.validate(&catalog).unwrap();
-    let base = oral_model_bytes();
+    let base = base_model_bytes();
     let reference = reference_walk(&base, &request, &catalog);
     let graph = dry_run(&base, &request).unwrap();
     assert_eq!(graph.counts.enumerated as usize, reference.len());

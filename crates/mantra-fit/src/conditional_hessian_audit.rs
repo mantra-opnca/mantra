@@ -28,6 +28,7 @@
 
 use mantra_engine::prior_whitened_curvature::BlockCurvature;
 use mantra_model::{ExecutableModelPlan, MarginalApproximation, RuntimePolicy};
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 /// A block is flagged `nearly_singular` when the smallest eigenvalue of its prior-whitened
@@ -53,7 +54,7 @@ the approximating Gaussian along that direction in units of the prior's";
 
 pub use mantra_information::BlockKind;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum BlockFinding {
     /// Positive definite, with a prior-whitened eigenvalue below the threshold.
@@ -66,14 +67,14 @@ pub enum BlockFinding {
 }
 
 /// One component of a block's widest direction.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct DirectionComponent {
     pub coordinate: String,
     pub value: f64,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct FlaggedBlock {
     pub block: String,
@@ -99,7 +100,7 @@ pub struct FlaggedBlock {
     pub reported_hessian_log_determinant: Option<f64>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum NotAuditedReason {
     /// The block's Hessian could not be recomputed at its reported mode.
@@ -109,7 +110,7 @@ pub enum NotAuditedReason {
     LogDeterminantMismatch,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct UnauditedBlock {
     pub block: String,
@@ -121,7 +122,7 @@ pub struct UnauditedBlock {
 
 /// The finding of a fit's audit. Present on a fit result only when a block was flagged or could
 /// not be audited; absent means every evaluated block was audited and none was flagged.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ConditionalHessianAudit {
     /// What was measured, in full.

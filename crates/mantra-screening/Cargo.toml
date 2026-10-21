@@ -18,6 +18,7 @@ mantra-geometry = { path = "../mantra-geometry" }
 mantra-identifiability = { path = "../mantra-identifiability" }
 mantra-information = { path = "../mantra-information" }
 mantra-interop = { path = "../mantra-interop" }
+mantra-jobs = { path = "../mantra-jobs" }
 mantra-model = { path = "../mantra-model" }
 mantra-project = { path = "../mantra-project" }
 mantra-types = { path = "../mantra-types" }

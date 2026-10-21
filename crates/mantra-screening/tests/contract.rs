@@ -21,10 +21,10 @@ fn pretty(value: &impl serde::Serialize) -> Vec<u8> {
 }
 
 #[test]
-fn the_committed_oral_small_request_is_what_the_helper_generates() {
-    let request = oral_small_request();
+fn the_committed_small_request_is_what_the_helper_generates() {
+    let request = small_request();
     request.validate(&Catalog::v1()).unwrap();
-    let path = root().join("fixtures/screening/oral_small.screening-request.json");
+    let path = root().join("fixtures/screening/simple_small.screening-request.json");
     let expected = pretty(&request);
     if std::env::var_os("MANTRA_WRITE_SCREENING_FIXTURES").is_some() {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -33,7 +33,7 @@ fn the_committed_oral_small_request_is_what_the_helper_generates() {
     let committed = std::fs::read(&path).unwrap_or_default();
     assert!(
         committed == expected,
-        "fixtures/screening/oral_small.screening-request.json differs from the helper's request; \
+        "fixtures/screening/simple_small.screening-request.json differs from the helper's request; \
          regenerate with MANTRA_WRITE_SCREENING_FIXTURES=1"
     );
     let reloaded: ScreeningRequest = serde_json::from_slice(&committed).unwrap();
@@ -42,7 +42,7 @@ fn the_committed_oral_small_request_is_what_the_helper_generates() {
 
 #[test]
 fn the_request_round_trips_canonically_and_refuses_unknown_fields() {
-    let request = oral_small_request();
+    let request = small_request();
     let value = serde_json::to_value(&request).unwrap();
     let back: ScreeningRequest = serde_json::from_value(value.clone()).unwrap();
     assert_eq!(back, request);
@@ -74,7 +74,7 @@ fn the_request_round_trips_canonically_and_refuses_unknown_fields() {
 
 #[test]
 fn a_json_patch_is_not_a_screening_operation() {
-    let mut request = oral_small_request();
+    let mut request = small_request();
     request.proposals.disposition[1].construct = Construct::Operations {
         operations: vec![TransformOperation::JsonPatch {
             patch: vec![json!({"op": "remove", "path": "/scientific_model/random_effects/0"})],
@@ -89,7 +89,7 @@ fn a_json_patch_is_not_a_screening_operation() {
 
 #[test]
 fn an_operation_outside_its_mechanism_is_refused_by_name() {
-    let mut request = oral_small_request();
+    let mut request = small_request();
     // `remove_random_effect` is not an operation of the `two_compartment` mechanism.
     request.proposals.disposition[1].construct = Construct::Operations {
         operations: vec![TransformOperation::RemoveRandomEffect {
@@ -174,7 +174,7 @@ fn the_request_refusals_are_named() {
         ("is not implemented", Box::new(|r| r.policy.version = 7)),
     ];
     for (expected, mutate) in cases {
-        let mut request = oral_small_request();
+        let mut request = small_request();
         mutate(&mut request);
         let error = request.validate(&catalog).unwrap_err().to_string();
         assert!(
@@ -186,7 +186,7 @@ fn the_request_refusals_are_named() {
 
 #[test]
 fn the_request_hash_ignores_the_runtime_reference_only() {
-    let mut request = oral_small_request();
+    let mut request = small_request();
     let hash = request.hash().unwrap();
     request.runtime = Some(mantra_screening::RuntimeReference {
         runtime_policy: Some("policy.json".into()),
@@ -198,18 +198,18 @@ fn the_request_hash_ignores_the_runtime_reference_only() {
 }
 
 #[test]
-fn the_dry_run_enumerates_the_oral_small_space() {
-    let request = oral_small_request();
-    let graph = dry_run(&oral_model_bytes(), &request).unwrap();
+fn the_dry_run_enumerates_the_small_space() {
+    let request = small_request();
+    let graph = dry_run(&base_model_bytes(), &request).unwrap();
     assert_eq!(graph.counts.enumerated, 8);
     assert_eq!(graph.counts.compiled, 8);
     assert_eq!(graph.counts.unique_compiled, 8);
     assert!(graph.duplicate_classes.is_empty());
-    assert_eq!(graph.base_semantic_hash, oral_model_hash());
+    assert_eq!(graph.base_semantic_hash, base_model_hash());
     let base = graph.base_node().unwrap();
     assert_eq!(
         base.materialization.semantic_hash(),
-        Some(oral_model_hash().as_str())
+        Some(base_model_hash().as_str())
     );
     assert!(base.derivations[0].operations.is_empty());
     // Canonical order: disposition slowest, iiv fastest.
@@ -245,9 +245,9 @@ fn the_dry_run_enumerates_the_oral_small_space() {
 }
 
 #[test]
-fn the_committed_oral_small_candidate_graph_is_the_dry_run() {
-    let graph = dry_run(&oral_model_bytes(), &oral_small_request()).unwrap();
-    let path = root().join("fixtures/screening/oral_small.candidate-graph.json");
+fn the_committed_small_candidate_graph_is_the_dry_run() {
+    let graph = dry_run(&base_model_bytes(), &small_request()).unwrap();
+    let path = root().join("fixtures/screening/simple_small.candidate-graph.json");
     let expected = pretty(&graph);
     if std::env::var_os("MANTRA_WRITE_SCREENING_FIXTURES").is_some() {
         std::fs::write(&path, &expected).unwrap();
@@ -255,16 +255,16 @@ fn the_committed_oral_small_candidate_graph_is_the_dry_run() {
     let committed = std::fs::read(&path).unwrap_or_default();
     assert!(
         committed == expected,
-        "fixtures/screening/oral_small.candidate-graph.json differs from the dry run; regenerate \
+        "fixtures/screening/simple_small.candidate-graph.json differs from the dry run; regenerate \
          with MANTRA_WRITE_SCREENING_FIXTURES=1"
     );
 }
 
 #[test]
 fn a_base_package_that_is_not_the_pinned_one_is_refused() {
-    let mut request = oral_small_request();
+    let mut request = small_request();
     request.base.model_semantic_hash = "ab".repeat(32);
-    let error = dry_run(&oral_model_bytes(), &request)
+    let error = dry_run(&base_model_bytes(), &request)
         .unwrap_err()
         .to_string();
     assert!(error.contains("the request pins"), "{error}");
@@ -272,12 +272,12 @@ fn a_base_package_that_is_not_the_pinned_one_is_refused() {
 
 #[test]
 fn a_bounded_search_refuses_a_space_larger_than_its_limit() {
-    let mut request = oral_small_request();
+    let mut request = small_request();
     request.search = SearchPlan::Bounded {
         max_candidates: 4,
         beam: None,
     };
-    let error = dry_run(&oral_model_bytes(), &request)
+    let error = dry_run(&base_model_bytes(), &request)
         .unwrap_err()
         .to_string();
     assert!(error.contains("enumerate 8 tuples"), "{error}");
@@ -285,7 +285,7 @@ fn a_bounded_search_refuses_a_space_larger_than_its_limit() {
         max_candidates: 8,
         beam: Some(3),
     };
-    let graph = dry_run(&oral_model_bytes(), &request).unwrap();
+    let graph = dry_run(&base_model_bytes(), &request).unwrap();
     assert_eq!(graph.counts.enumerated, 8);
 }
 
