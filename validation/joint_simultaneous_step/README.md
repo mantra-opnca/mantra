@@ -18,16 +18,23 @@ second random-effect state of [issue #282](https://github.com/jprybylski/mantra/
 what the reports render to, and `validation/scripts/verify_joint_simultaneous_step.py` asserts
 every number the prose states about the current run outside a table. §3b compares the study's
 September 2026 run (`b264b1da`) with its 12 October 2026 run (`360e4956`) and names the commits
-that moved it (issue #279); §3c compares the October run with the current one.
+that moved it (issue #279); §3c compares the October run with issue #282's own run (`1026cbe9`)
+and with the current one.
 
 <!-- generated:revision:begin -->
-Computed at `1026cbe9b1`: [`reports/joint_simultaneous_step_spike.json`](reports/joint_simultaneous_step_spike.json), at most 200 outer iterations per arm, 7.0 s for the whole study in release on 14 logical cores.
+Computed at `91eafeda5d`: [`reports/joint_simultaneous_step_spike.json`](reports/joint_simultaneous_step_spike.json), at most 200 outer iterations per arm, 7.7 s for the whole study in release on 14 logical cores.
 <!-- generated:revision:end -->
 
 September's run is kept as
 [`reports/joint_simultaneous_step_spike_b264b1da.json`](reports/joint_simultaneous_step_spike_b264b1da.json)
-and the October run before issue #282 as
-[`reports/joint_simultaneous_step_spike_360e4956.json`](reports/joint_simultaneous_step_spike_360e4956.json).
+the October run before issue #282 as
+[`reports/joint_simultaneous_step_spike_360e4956.json`](reports/joint_simultaneous_step_spike_360e4956.json),
+and issue #282's own run as
+[`reports/joint_simultaneous_step_spike_1026cbe9.json`](reports/joint_simultaneous_step_spike_1026cbe9.json).
+The current run (21 October 2026) follows issue #50's arrowhead decomposition of the mammillary
+kernel, which moved every two-compartment fit in its last bits, and two corrections it exposed:
+the centered trust region on Tier 4 no longer stalls (§3c), and the arms meant to end only on the
+gradient test can no longer be ended by the plateau rule.
 Three of September's conclusions are withdrawn in §3b: that RTR cannot reach Tier 4's optimum
 from this start, that RTR's Tier 4 stall points have indefinite Hessians, and that masking the
 cross blocks speeds RTR up on Tier 6. §§6, 8, 10 and 12 rest on the calibration ladder's own
@@ -40,12 +47,12 @@ assert; and none of §§6-13 is from this run.
 <!-- generated:overview:begin -->
 | fixture | RTR | RTR, cross blocks masked | modes | modes, exact curvature | modes, secant | modes, secant, trust region | zero | zero, secant, trust region |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| issue21_six_subject_iv | 15 it, 22 ms | 16 it, 18 ms | 12 it, 4.7 ms | 12 it, 5.3 ms | 12 it, 4.3 ms | 14 it, 5.3 ms | 13 it, 4.6 ms | 20 it, 6.8 ms |
-| tier1_well_conditioned | 10 it, 18 ms | 11 it, 18 ms | 10 it, 5.5 ms | 10 it, 6.4 ms | 10 it, 5.1 ms | 14 it, 7.0 ms | 10 it, 4.7 ms | 21 it, 9.3 ms |
-| tier4_moderate | 13 it, 149 ms | 17 it, 154 ms | 189 it, 360 ms | 28 it, 173 ms | 42 it, 82 ms | 200 it, 365 ms, **no** | 198 it, 366 ms | 47 it, 90 ms |
-| mixed_domain_chart | 6 it, 25 ms | 7 it, 28 ms | 4 it, 6.6 ms | 3 it, 8.3 ms | 4 it, 6.0 ms | 10 it, 11 ms | 15 it, 14 ms | 22 it, 21 ms |
-| near_singular_omega | 10 it, 20 ms | 11 it, 21 ms | 134 it, 62 ms | 25 it, 19 ms | 26 it, 13 ms | 33 it, 16 ms | 72 it, 34 ms | 45 it, 22 ms |
-| tier6_generic_ode_nonlinear | 25 it, 199 ms | 28 it, 248 ms | 11 it, 42 ms | 11 it, 72 ms | 11 it, 41 ms | 23 it, 74 ms | 200 it, 580 ms, **no** | 88 it, 367 ms, **no** |
+| issue21_six_subject_iv | 15 it, 29 ms | 16 it, 18 ms | 12 it, 5.1 ms | 12 it, 5.2 ms | 12 it, 4.9 ms | 14 it, 5.6 ms | 13 it, 4.9 ms | 20 it, 6.6 ms |
+| tier1_well_conditioned | 10 it, 21 ms | 11 it, 19 ms | 10 it, 6.7 ms | 10 it, 7.3 ms | 10 it, 6.5 ms | 14 it, 8.3 ms | 10 it, 5.8 ms | 21 it, 11 ms |
+| tier4_moderate | 13 it, 181 ms | 17 it, 189 ms | 189 it, 409 ms | 28 it, 263 ms | 45 it, 101 ms | 47 it, 100 ms | 198 it, 420 ms | 87 it, 191 ms |
+| mixed_domain_chart | 6 it, 30 ms | 7 it, 30 ms | 4 it, 7.9 ms | 3 it, 10 ms | 4 it, 7.4 ms | 10 it, 13 ms | 15 it, 17 ms | 21 it, 23 ms |
+| near_singular_omega | 10 it, 22 ms | 11 it, 22 ms | 134 it, 69 ms | 25 it, 22 ms | 26 it, 15 ms | 33 it, 18 ms | 72 it, 36 ms | 50 it, 26 ms |
+| tier6_generic_ode_nonlinear | 25 it, 215 ms | 28 it, 266 ms | 11 it, 46 ms | 11 it, 81 ms | 11 it, 46 ms | 23 it, 79 ms | 200 it, 598 ms, **no** | 88 it, 370 ms, **no** |
 <!-- generated:overview:end -->
 
 Outer iterations and wall time per fit; **no** marks an arm that did not converge. The six
@@ -66,9 +73,10 @@ itself (the centered state, the default; §3c has the same arms carrying the non
   iterations to the lowest objective any arm reaches (to within 5e-6 nats). The estimate has a
   singular Omega: the smallest eigenvalue of its correlation matrix is under 1e-5 where RTR stops
   and falls for as long as an arm follows it, and RTR's own result says so in its boundary
-  diagnostics (§3a). The simultaneous Laplace arms that converge take 28 to 198 iterations and
-  stop 3e-4 to 6e-3 nats above RTR, on their plateau rule; the trust region from the conditional
-  modes does not converge in 200. September's page read this
+  diagnostics (§3a). All six simultaneous Laplace arms converge, in 28 to 198 iterations, and
+  stop 1.5e-4 to 5.5e-3 nats above RTR, on their plateau rule; the trust region from the
+  conditional modes, which ran to the iteration cap in every earlier run, converges in 47 since
+  the mammillary kernel's arrowhead decomposition (§3c). September's page read this
   fixture the other way round, RTR stalled at −9.79 and the simultaneous arms at −10.88. That was
   September's RTR and not the surface: its closure computed the gradient in the Omega
   coordinates through `Omega^-1`, which loses it near a singular Omega, and the commit that
@@ -78,26 +86,29 @@ itself (the centered state, the default; §3c has the same arms carrying the non
   fourth-order curvature (`LogDetCurvature::Exact`,
   `mantra_information::subject_half_logdet_jet_at`) it takes 25 and with its per-subject SR1
   secant (`LogDetCurvature::Secant`) 26. On Tier 4 the exact model takes 28 iterations and the
-  secant 42 against 189, each stopping about 1e-3 nats above RTR. In September the exact model
+  secant 45 against 189, stopping 1.5e-3 and 3e-3 nats above RTR. In September the exact model
   took 72 iterations there and the secant 66; in the October run before issue #282 the exact
-  model did not converge in 200 and the secant took 92, on the same path as now and tested on a
+  model did not converge in 200 and the secant took 92, on the same path as at issue #282's run and tested on a
   gradient that does not fall at a collapsing variance (§3c). The other four fixtures have no
   tail under any of the three. Per trial the secant costs what the curvature-free arm costs,
-  and the exact model between about the same and three times as much.
+  and the exact model between about the same and four times as much.
 - **What the step stops on, and the state it carries (issue #282, §3c).** The fit stops on the
   merit's gradient over `(theta, w)`, where `eta = B(theta) w` and `B B^T = Omega`, and no longer
   on the gradient over `(theta, eta)`, which is the first divided by a pivot of Omega and does
   not fall as a fit approaches a singular Omega. No arm's path changed
-  with it: every simultaneous arm takes the iterations it took before for as long as both runs
-  last. The random effects can also be carried as `w` itself (`FitConfig::latent_coordinates`,
-  `--latent-coordinates non-centered`): on Tier 4 the trust region from the conditional modes,
-  the configuration `OptimizerKind::JointSimultaneous` ships, then converges in 48 iterations
-  where carrying `eta` it does not in 200, and on Tier 6 it takes 56 iterations where carrying
-  `eta` it takes 23. `eta` stays the default.
+  with it: at that issue's own run every simultaneous arm took the iterations it took before for
+  as long as both runs lasted. The random effects can also be carried as `w` itself
+  (`FitConfig::latent_coordinates`, `--latent-coordinates non-centered`). At issue #282's run the
+  trust region from the conditional modes on Tier 4, the configuration
+  `OptimizerKind::JointSimultaneous` ships, converged that way in 48 iterations where carrying
+  `eta` it did not in 200. That stall rested on the old mammillary kernel's last bits: now both
+  states converge there, carrying `eta` in 47 iterations and `w` in 63, and asked for the
+  gradient tolerance alone `w` takes 78 to `eta`'s 146 (§3c). On Tier 6 it takes 50 iterations
+  where carrying `eta` it takes 23. `eta` stays the default.
 - **The Steihaug–Toint trust region on the joint space takes more iterations than
   Levenberg–Marquardt with the same secant on every fixture where both converge**, and reaches
-  the same fixed points. On Tier 4 from the conditional modes it does not converge in 200
-  iterations; from zero it converges in 47. On Tier 6 from zero, where the Levenberg–Marquardt
+  the same fixed points. On Tier 4 it converges from the conditional modes in 47 iterations
+  (it ran to the cap before the arrowhead decomposition) and from zero in 87. On Tier 6 from zero, where the Levenberg–Marquardt
   arm runs to the iteration cap, it stops with `TrustRegionCollapsed`.
 <!-- generated:ladder-header:begin -->
 - **On the calibration ladder (September 2026, not re-run here; §6) the method matches RTR's coverage on three of four tiers and has a real, non-noise gap on the fourth.** On Tiers 0, 1 and 6 (n = 500/500/30) the 95% coverage counts are identical to RTR's on every parameter and the mean absolute relative bias differs by at most 0.0022 percentage points. **Tier 2 does not confirm convergence on 72/500 replicates (85.6% converged against RTR's 97.8%), at 47.9 mean outer iterations against RTR's 14.6, and coverage is lower across every parameter** (`CL` 446/500 against RTR's 464/500). The ladder's wall-time ratios are against September's RTR, which has since become several times faster on the `generic_ode` tier (§3b).
@@ -249,45 +260,45 @@ gradient over `(theta, w)` for the simultaneous ones, which a plateau rule may a
 <!-- generated:results-closed-form:begin -->
 | fixture | arm | converged | outer | marginal | gap to RTR | fixed | Omega ratio | eta distance to modes | wall | g |
 |---|---|---|---:|---:|---:|---:|---|---:|---:|---:|
-| issue21_six_subject_iv | `rtr` | yes | 15 | -20.90970 |  |  |  |  | 22 ms | 8.3e-10 |
-|  | `rtr_cross_blocks_masked` | yes | 16 | -20.90970 | +6.0e-14 | 0.00% |  |  | 18 ms | 8.2e-8 |
-|  | `simultaneous/laplace_at_eta/modes` | yes | 12 | -20.90970 | +1.7e-7 | 0.00% | 1.000, 1.000 | 3.8e-4 | 4.7 ms | 2.3e-3 |
-|  | `simultaneous/laplace_at_eta/modes/exact_curvature` | yes | 12 | -20.90970 | +1.6e-7 | 0.00% | 1.000, 1.000 | 3.8e-4 | 5.3 ms | 1.9e-3 |
-|  | `simultaneous/laplace_at_eta/modes/secant_curvature` | yes | 12 | -20.90970 | +2.1e-7 | 0.00% | 1.000, 1.000 | 3.9e-4 | 4.3 ms | 4.1e-3 |
-|  | `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region` | yes | 14 | -20.90970 | +7.6e-8 | 0.00% | 1.000, 1.000 | 3.8e-4 | 5.3 ms | 4.9e-3 |
-|  | `simultaneous/laplace_at_eta/zero` | yes | 13 | -20.90970 | +2.5e-6 | 0.01% | 1.001, 1.001 | 3.8e-4 | 4.6 ms | 9.1e-3 |
-|  | `simultaneous/laplace_at_eta/zero/secant_curvature/trust_region` | yes | 20 | -20.90970 | +4.8e-8 | 0.00% | 1.000, 1.000 | 3.8e-4 | 6.8 ms | 4.7e-3 |
-|  | `simultaneous/joint_penalized/modes` | yes | 12 | -19.52967 | +1.4e0 | 22.39% | 0.995, 0.998 | 1.3e-8 | 3.9 ms | 1.5e-3 |
-|  | `simultaneous/laplace_at_eta/modes/non_centered` | yes | 15 | -20.90970 | +3.6e-8 | 0.00% | 1.000, 1.000 | 3.8e-4 | 5.4 ms | 2.2e-3 |
-|  | `simultaneous/laplace_at_eta/modes/exact_curvature/non_centered` | yes | 14 | -20.90970 | +3.0e-7 | 0.00% | 1.000, 1.000 | 3.8e-4 | 6.6 ms | 6.1e-3 |
+| issue21_six_subject_iv | `rtr` | yes | 15 | -20.90970 |  |  |  |  | 29 ms | 8.3e-10 |
+|  | `rtr_cross_blocks_masked` | yes | 16 | -20.90970 | +7.8e-14 | 0.00% |  |  | 18 ms | 8.2e-8 |
+|  | `simultaneous/laplace_at_eta/modes` | yes | 12 | -20.90970 | +1.7e-7 | 0.00% | 1.000, 1.000 | 3.8e-4 | 5.1 ms | 2.3e-3 |
+|  | `simultaneous/laplace_at_eta/modes/exact_curvature` | yes | 12 | -20.90970 | +1.6e-7 | 0.00% | 1.000, 1.000 | 3.8e-4 | 5.2 ms | 1.9e-3 |
+|  | `simultaneous/laplace_at_eta/modes/secant_curvature` | yes | 12 | -20.90970 | +2.1e-7 | 0.00% | 1.000, 1.000 | 3.9e-4 | 4.9 ms | 4.1e-3 |
+|  | `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region` | yes | 14 | -20.90970 | +7.6e-8 | 0.00% | 1.000, 1.000 | 3.8e-4 | 5.6 ms | 4.9e-3 |
+|  | `simultaneous/laplace_at_eta/zero` | yes | 13 | -20.90970 | +2.5e-6 | 0.01% | 1.001, 1.001 | 3.8e-4 | 4.9 ms | 9.1e-3 |
+|  | `simultaneous/laplace_at_eta/zero/secant_curvature/trust_region` | yes | 20 | -20.90970 | +4.8e-8 | 0.00% | 1.000, 1.000 | 3.8e-4 | 6.6 ms | 4.7e-3 |
+|  | `simultaneous/joint_penalized/modes` | yes | 12 | -19.52967 | +1.4e0 | 22.39% | 0.995, 0.998 | 1.3e-8 | 4.2 ms | 1.5e-3 |
+|  | `simultaneous/laplace_at_eta/modes/non_centered` | yes | 15 | -20.90970 | +3.6e-8 | 0.00% | 1.000, 1.000 | 3.8e-4 | 5.6 ms | 2.2e-3 |
+|  | `simultaneous/laplace_at_eta/modes/exact_curvature/non_centered` | yes | 14 | -20.90970 | +3.0e-7 | 0.00% | 1.000, 1.000 | 3.8e-4 | 6.5 ms | 6.1e-3 |
 |  | `simultaneous/laplace_at_eta/modes/secant_curvature/non_centered` | yes | 12 | -20.90970 | +2.4e-8 | 0.00% | 1.000, 1.000 | 3.8e-4 | 4.4 ms | 1.0e-3 |
-|  | `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region/non_centered` | yes | 24 | -20.90970 | +1.8e-8 | 0.00% | 1.000, 1.000 | 3.8e-4 | 8.4 ms | 4.1e-4 |
-| tier1_well_conditioned | `rtr` | yes | 10 | -116.57249 |  |  |  |  | 18 ms | 2.2e-8 |
-|  | `rtr_cross_blocks_masked` | yes | 11 | -116.57249 | -2.7e-10 | 0.00% |  |  | 18 ms | 5.5e-7 |
-|  | `simultaneous/laplace_at_eta/modes` | yes | 10 | -116.57249 | +1.5e-6 | 0.01% | 1.000 | 2.7e-4 | 5.5 ms | 2.4e-3 |
-|  | `simultaneous/laplace_at_eta/modes/exact_curvature` | yes | 10 | -116.57249 | +1.5e-6 | 0.01% | 1.000 | 2.7e-4 | 6.4 ms | 2.6e-3 |
-|  | `simultaneous/laplace_at_eta/modes/secant_curvature` | yes | 10 | -116.57249 | +1.5e-6 | 0.01% | 1.000 | 2.7e-4 | 5.1 ms | 2.6e-3 |
-|  | `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region` | yes | 14 | -116.57249 | +8.4e-9 | 0.00% | 1.000 | 2.7e-4 | 7.0 ms | 7.8e-5 |
-|  | `simultaneous/laplace_at_eta/zero` | yes | 10 | -116.57249 | +1.5e-6 | 0.01% | 1.000 | 2.7e-4 | 4.7 ms | 2.9e-3 |
-|  | `simultaneous/laplace_at_eta/zero/secant_curvature/trust_region` | yes | 21 | -116.57249 | +8.5e-9 | 0.00% | 1.000 | 2.7e-4 | 9.3 ms | 1.7e-4 |
-|  | `simultaneous/joint_penalized/modes` | yes | 10 | -116.16210 | +4.1e-1 | 5.11% | 0.996 | 7.0e-7 | 4.1 ms | 2.5e-3 |
-|  | `simultaneous/laplace_at_eta/modes/non_centered` | yes | 12 | -116.57249 | +1.9e-8 | 0.00% | 1.000 | 2.7e-4 | 6.1 ms | 8.4e-4 |
-|  | `simultaneous/laplace_at_eta/modes/exact_curvature/non_centered` | yes | 12 | -116.57249 | +8.4e-9 | 0.00% | 1.000 | 2.7e-4 | 7.5 ms | 1.1e-4 |
-|  | `simultaneous/laplace_at_eta/modes/secant_curvature/non_centered` | yes | 14 | -116.57249 | +8.4e-9 | 0.00% | 1.000 | 2.7e-4 | 7.1 ms | 2.1e-5 |
-|  | `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region/non_centered` | yes | 16 | -116.57249 | +8.4e-9 | 0.00% | 1.000 | 2.7e-4 | 7.7 ms | 5.7e-5 |
-| mixed_domain_chart | `rtr` | yes | 6 | 18.17806 |  |  |  |  | 25 ms | 4.2e-7 |
-|  | `rtr_cross_blocks_masked` | yes | 7 | 18.17806 | -4.9e-8 | 0.00% |  |  | 28 ms | 1.7e-6 |
-|  | `simultaneous/laplace_at_eta/modes` | yes | 4 | 18.17810 | +3.7e-5 | 0.04% | 1.000, 1.000 | 3.1e-3 | 6.6 ms | 4.3e-3 |
-|  | `simultaneous/laplace_at_eta/modes/exact_curvature` | yes | 3 | 18.17810 | +3.6e-5 | 0.04% | 1.000, 1.000 | 3.1e-3 | 8.3 ms | 4.8e-5 |
-|  | `simultaneous/laplace_at_eta/modes/secant_curvature` | yes | 4 | 18.17810 | +3.6e-5 | 0.04% | 1.000, 1.000 | 3.1e-3 | 6.0 ms | 7.4e-5 |
-|  | `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region` | yes | 10 | 18.17810 | +3.6e-5 | 0.04% | 1.000, 1.000 | 3.1e-3 | 11 ms | 1.6e-4 |
-|  | `simultaneous/laplace_at_eta/zero` | yes | 15 | 18.17810 | +3.7e-5 | 0.04% | 1.000, 1.000 | 3.1e-3 | 14 ms | 5.9e-3 |
-|  | `simultaneous/laplace_at_eta/zero/secant_curvature/trust_region` | yes | 22 | 18.17810 | +3.6e-5 | 0.04% | 1.000, 1.000 | 3.1e-3 | 21 ms | 4.1e-4 |
-|  | `simultaneous/joint_penalized/modes` | yes | 3 | 22.23726 | +4.1e0 | 10.21% | 0.993, 0.974 | 2.5e-8 | 3.8 ms | 1.6e-4 |
-|  | `simultaneous/laplace_at_eta/modes/non_centered` | yes | 13 | 18.17810 | +3.7e-5 | 0.04% | 1.000, 1.000 | 3.1e-3 | 14 ms | 8.1e-3 |
-|  | `simultaneous/laplace_at_eta/modes/exact_curvature/non_centered` | yes | 4 | 18.17810 | +3.6e-5 | 0.04% | 1.000, 1.000 | 3.1e-3 | 11 ms | 1.0e-3 |
-|  | `simultaneous/laplace_at_eta/modes/secant_curvature/non_centered` | yes | 10 | 18.17810 | +3.7e-5 | 0.04% | 1.000, 1.000 | 3.1e-3 | 11 ms | 2.0e-3 |
-|  | `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region/non_centered` | yes | 8 | 18.17810 | +3.6e-5 | 0.04% | 1.000, 1.000 | 3.1e-3 | 9.8 ms | 1.3e-3 |
+|  | `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region/non_centered` | yes | 24 | -20.90970 | +1.8e-8 | 0.00% | 1.000, 1.000 | 3.8e-4 | 8.2 ms | 4.1e-4 |
+| tier1_well_conditioned | `rtr` | yes | 10 | -116.57249 |  |  |  |  | 21 ms | 2.2e-8 |
+|  | `rtr_cross_blocks_masked` | yes | 11 | -116.57249 | -2.7e-10 | 0.00% |  |  | 19 ms | 5.5e-7 |
+|  | `simultaneous/laplace_at_eta/modes` | yes | 10 | -116.57249 | +1.5e-6 | 0.01% | 1.000 | 2.7e-4 | 6.7 ms | 2.4e-3 |
+|  | `simultaneous/laplace_at_eta/modes/exact_curvature` | yes | 10 | -116.57249 | +1.5e-6 | 0.01% | 1.000 | 2.7e-4 | 7.3 ms | 2.6e-3 |
+|  | `simultaneous/laplace_at_eta/modes/secant_curvature` | yes | 10 | -116.57249 | +1.5e-6 | 0.01% | 1.000 | 2.7e-4 | 6.5 ms | 2.6e-3 |
+|  | `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region` | yes | 14 | -116.57249 | +8.4e-9 | 0.00% | 1.000 | 2.7e-4 | 8.3 ms | 7.8e-5 |
+|  | `simultaneous/laplace_at_eta/zero` | yes | 10 | -116.57249 | +1.5e-6 | 0.01% | 1.000 | 2.7e-4 | 5.8 ms | 2.9e-3 |
+|  | `simultaneous/laplace_at_eta/zero/secant_curvature/trust_region` | yes | 21 | -116.57249 | +8.5e-9 | 0.00% | 1.000 | 2.7e-4 | 11 ms | 1.7e-4 |
+|  | `simultaneous/joint_penalized/modes` | yes | 10 | -116.16210 | +4.1e-1 | 5.11% | 0.996 | 7.0e-7 | 4.6 ms | 2.5e-3 |
+|  | `simultaneous/laplace_at_eta/modes/non_centered` | yes | 12 | -116.57249 | +1.9e-8 | 0.00% | 1.000 | 2.7e-4 | 6.7 ms | 8.4e-4 |
+|  | `simultaneous/laplace_at_eta/modes/exact_curvature/non_centered` | yes | 12 | -116.57249 | +8.4e-9 | 0.00% | 1.000 | 2.7e-4 | 8.3 ms | 1.1e-4 |
+|  | `simultaneous/laplace_at_eta/modes/secant_curvature/non_centered` | yes | 14 | -116.57249 | +8.4e-9 | 0.00% | 1.000 | 2.7e-4 | 8.0 ms | 2.1e-5 |
+|  | `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region/non_centered` | yes | 16 | -116.57249 | +8.4e-9 | 0.00% | 1.000 | 2.7e-4 | 8.9 ms | 5.7e-5 |
+| mixed_domain_chart | `rtr` | yes | 6 | 18.17806 |  |  |  |  | 30 ms | 4.2e-7 |
+|  | `rtr_cross_blocks_masked` | yes | 7 | 18.17806 | -4.9e-8 | 0.00% |  |  | 30 ms | 1.7e-6 |
+|  | `simultaneous/laplace_at_eta/modes` | yes | 4 | 18.17810 | +3.7e-5 | 0.04% | 1.000, 1.000 | 3.1e-3 | 7.9 ms | 4.3e-3 |
+|  | `simultaneous/laplace_at_eta/modes/exact_curvature` | yes | 3 | 18.17810 | +3.6e-5 | 0.04% | 1.000, 1.000 | 3.1e-3 | 10 ms | 4.8e-5 |
+|  | `simultaneous/laplace_at_eta/modes/secant_curvature` | yes | 4 | 18.17810 | +3.6e-5 | 0.04% | 1.000, 1.000 | 3.1e-3 | 7.4 ms | 7.4e-5 |
+|  | `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region` | yes | 10 | 18.17810 | +3.6e-5 | 0.04% | 1.000, 1.000 | 3.1e-3 | 13 ms | 1.6e-4 |
+|  | `simultaneous/laplace_at_eta/zero` | yes | 15 | 18.17810 | +3.7e-5 | 0.04% | 1.000, 1.000 | 3.1e-3 | 17 ms | 5.9e-3 |
+|  | `simultaneous/laplace_at_eta/zero/secant_curvature/trust_region` | yes | 21 | 18.17810 | +3.6e-5 | 0.04% | 1.000, 1.000 | 3.1e-3 | 23 ms | 2.9e-3 |
+|  | `simultaneous/joint_penalized/modes` | yes | 3 | 22.23726 | +4.1e0 | 10.21% | 0.993, 0.974 | 2.5e-8 | 4.6 ms | 1.6e-4 |
+|  | `simultaneous/laplace_at_eta/modes/non_centered` | yes | 13 | 18.17810 | +3.7e-5 | 0.04% | 1.000, 1.000 | 3.1e-3 | 16 ms | 8.1e-3 |
+|  | `simultaneous/laplace_at_eta/modes/exact_curvature/non_centered` | yes | 4 | 18.17810 | +3.6e-5 | 0.04% | 1.000, 1.000 | 3.1e-3 | 13 ms | 1.0e-3 |
+|  | `simultaneous/laplace_at_eta/modes/secant_curvature/non_centered` | yes | 10 | 18.17810 | +3.7e-5 | 0.04% | 1.000, 1.000 | 3.1e-3 | 13 ms | 2.0e-3 |
+|  | `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region/non_centered` | yes | 8 | 18.17810 | +3.6e-5 | 0.04% | 1.000, 1.000 | 3.1e-3 | 12 ms | 1.3e-3 |
 <!-- generated:results-closed-form:end -->
 
 **Fixtures whose modes move nonlinearly with θ**
@@ -295,52 +306,52 @@ gradient over `(theta, w)` for the simultaneous ones, which a plateau rule may a
 <!-- generated:results-nonlinear:begin -->
 | fixture | arm | converged | outer | marginal | gap to RTR | fixed | Omega ratio | eta distance to modes | wall | g |
 |---|---|---|---:|---:|---:|---:|---|---:|---:|---:|
-| tier4_moderate | `rtr` | yes | 13 | -10.88075 |  |  |  |  | 149 ms | 3.7e-6 |
-|  | `rtr_cross_blocks_masked` | yes | 17 | -10.88075 | -2.3e-6 | 0.00% |  |  | 154 ms | 2.6e-6 |
-|  | `simultaneous/laplace_at_eta/modes` | yes | 189 | -10.87531 | +5.4e-3 | 0.35% | 1.000, 0.999, 1.015 | 4.4e-3 | 360 ms | 9.9e-3 |
-|  | `simultaneous/laplace_at_eta/modes/exact_curvature` | yes | 28 | -10.87930 | +1.5e-3 | 0.34% | 1.000, 0.998, 1.007 | 4.3e-3 | 173 ms | 6.3e-3 |
-|  | `simultaneous/laplace_at_eta/modes/secant_curvature` | yes | 42 | -10.87986 | +8.9e-4 | 0.34% | 1.000, 0.998, 1.006 | 4.3e-3 | 82 ms | 9.1e-3 |
-|  | `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region` | no (iteration cap) | 200 | -10.86873 | +1.2e-2 | 0.25% | 0.999, 0.977, 0.946 | 4.4e-3 | 365 ms | 2.4e0 |
-|  | `simultaneous/laplace_at_eta/zero` | yes | 198 | -10.87551 | +5.2e-3 | 0.35% | 1.000, 0.998, 1.015 | 4.4e-3 | 366 ms | 1.0e-2 |
-|  | `simultaneous/laplace_at_eta/zero/secant_curvature/trust_region` | yes | 47 | -10.88038 | +3.7e-4 | 0.34% | 1.000, 0.997, 1.005 | 4.3e-3 | 90 ms | 8.1e-3 |
-|  | `simultaneous/joint_penalized/modes` | no (iteration cap) | 200 | 6.33788 | +1.7e1 | 16.91% | 0.987, 0.178, 67.644 | 2.4e-4 | 122 ms | 2.3e1 |
-|  | `simultaneous/laplace_at_eta/modes/non_centered` | no (iteration cap) | 200 | -10.87310 | +7.6e-3 | 0.35% | 1.000, 1.002, 1.015 | 4.4e-3 | 371 ms | 4.4e-2 |
-|  | `simultaneous/laplace_at_eta/modes/exact_curvature/non_centered` | yes | 21 | -10.88055 | +1.9e-4 | 0.34% | 1.000, 0.998, 1.005 | 4.3e-3 | 138 ms | 6.2e-3 |
-|  | `simultaneous/laplace_at_eta/modes/secant_curvature/non_centered` | yes | 34 | -10.87655 | +4.2e-3 | 0.36% | 1.000, 0.998, 1.013 | 4.3e-3 | 66 ms | 9.5e-3 |
-|  | `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region/non_centered` | yes | 48 | -10.88027 | +4.8e-4 | 0.34% | 1.000, 0.998, 1.005 | 4.3e-3 | 94 ms | 7.9e-3 |
-|  | `simultaneous/laplace_at_eta/modes/exact_curvature/gradient_test_only` | yes | 46 | -10.88061 | +1.4e-4 | 0.34% | 1.000, 0.998, 1.004 | 4.3e-3 | 277 ms | 6.0e-5 |
-|  | `simultaneous/laplace_at_eta/modes/secant_curvature/gradient_test_only` | yes | 61 | -10.88061 | +1.4e-4 | 0.34% | 1.000, 0.998, 1.004 | 4.3e-3 | 118 ms | 1.1e-5 |
-|  | `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region/gradient_test_only` | no (iteration cap) | 200 | -10.86873 | +1.2e-2 | 0.25% | 0.999, 0.977, 0.946 | 4.4e-3 | 356 ms | 2.4e0 |
-|  | `simultaneous/laplace_at_eta/modes/exact_curvature/non_centered/gradient_test_only` | yes | 30 | -10.88061 | +1.4e-4 | 0.34% | 1.000, 0.998, 1.004 | 4.3e-3 | 195 ms | 7.3e-5 |
-|  | `simultaneous/laplace_at_eta/modes/secant_curvature/non_centered/gradient_test_only` | yes | 65 | -10.88061 | +1.4e-4 | 0.34% | 1.000, 0.998, 1.004 | 4.3e-3 | 120 ms | 8.4e-5 |
-|  | `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region/non_centered/gradient_test_only` | yes | 64 | -10.88061 | +1.4e-4 | 0.34% | 1.000, 0.998, 1.004 | 4.3e-3 | 120 ms | 6.4e-5 |
-|  | `rtr_restarted_from_laplace_at_eta_point` | yes | 10 | -10.88075 | -1.6e-6 | 0.00% |  |  | 102 ms | 1.1e-6 |
-| near_singular_omega | `rtr` | yes | 10 | -32.98432 |  |  |  |  | 20 ms | 1.4e-8 |
-|  | `rtr_cross_blocks_masked` | yes | 11 | -32.98432 | -6.2e-10 | 0.00% |  |  | 21 ms | 6.7e-6 |
-|  | `simultaneous/laplace_at_eta/modes` | yes | 134 | -32.98429 | +3.2e-5 | 0.08% | 1.000, 1.002, 1.001 | 5.0e-3 | 62 ms | 1.0e-2 |
-|  | `simultaneous/laplace_at_eta/modes/exact_curvature` | yes | 25 | -32.98430 | +2.4e-5 | 0.08% | 1.000, 1.001, 1.000 | 5.0e-3 | 19 ms | 9.6e-3 |
-|  | `simultaneous/laplace_at_eta/modes/secant_curvature` | yes | 26 | -32.98429 | +3.8e-5 | 0.08% | 1.000, 1.002, 1.001 | 5.0e-3 | 13 ms | 7.6e-3 |
-|  | `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region` | yes | 33 | -32.98429 | +3.7e-5 | 0.07% | 1.000, 1.002, 1.001 | 5.0e-3 | 16 ms | 6.3e-4 |
-|  | `simultaneous/laplace_at_eta/zero` | yes | 72 | -32.98428 | +4.3e-5 | 0.08% | 1.000, 1.002, 1.001 | 5.0e-3 | 34 ms | 9.9e-3 |
-|  | `simultaneous/laplace_at_eta/zero/secant_curvature/trust_region` | yes | 45 | -32.98429 | +3.7e-5 | 0.07% | 1.000, 1.002, 1.001 | 5.0e-3 | 22 ms | 5.7e-3 |
-|  | `simultaneous/joint_penalized/modes` | no (iteration cap) | 200 | -19.36569 | +1.4e1 | 80.81% | 0.914, 0.401, 15.162 | 2.6e-5 | 75 ms | 1.1e1 |
-|  | `simultaneous/laplace_at_eta/modes/non_centered` | yes | 55 | -32.98429 | +3.5e-5 | 0.07% | 1.000, 1.002, 1.001 | 5.0e-3 | 27 ms | 4.9e-3 |
-|  | `simultaneous/laplace_at_eta/modes/exact_curvature/non_centered` | yes | 25 | -32.98429 | +3.7e-5 | 0.07% | 1.000, 1.002, 1.001 | 5.1e-3 | 23 ms | 2.4e-3 |
-|  | `simultaneous/laplace_at_eta/modes/secant_curvature/non_centered` | yes | 61 | -32.98429 | +3.5e-5 | 0.08% | 1.001, 1.002, 1.001 | 5.0e-3 | 30 ms | 9.4e-3 |
-|  | `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region/non_centered` | yes | 60 | -32.98429 | +3.6e-5 | 0.07% | 1.000, 1.002, 1.001 | 5.0e-3 | 30 ms | 3.2e-3 |
-| tier6_generic_ode_nonlinear | `rtr` | yes | 25 | 0.50252 |  |  |  |  | 199 ms | 8.7e-6 |
-|  | `rtr_cross_blocks_masked` | yes | 28 | 0.50252 | -3.9e-8 | 0.00% |  |  | 248 ms | 3.7e-6 |
-|  | `simultaneous/laplace_at_eta/modes` | yes | 11 | 0.50252 | -1.2e-8 | 0.01% | 1.000 | 9.4e-5 | 42 ms | 3.1e-4 |
-|  | `simultaneous/laplace_at_eta/modes/exact_curvature` | yes | 11 | 0.50252 | -1.2e-8 | 0.01% | 1.000 | 9.4e-5 | 72 ms | 2.4e-4 |
-|  | `simultaneous/laplace_at_eta/modes/secant_curvature` | yes | 11 | 0.50252 | -1.1e-8 | 0.01% | 1.000 | 9.4e-5 | 41 ms | 2.4e-4 |
-|  | `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region` | yes | 23 | 0.50252 | -3.2e-8 | 0.00% | 1.000 | 9.4e-5 | 74 ms | 3.5e-4 |
-|  | `simultaneous/laplace_at_eta/zero` | no (iteration cap) | 200 | 1265.83884 | +1.3e3 | 275.34% | 0.191 | 1.3e0 | 580 ms | 2.4e10 |
-|  | `simultaneous/laplace_at_eta/zero/secant_curvature/trust_region` | no (trust region collapsed) | 88 | 1265.83975 | +1.3e3 | 275.34% | 0.191 | 1.3e0 | 367 ms | 2.4e10 |
-|  | `simultaneous/joint_penalized/modes` | yes | 12 | 1.25889 | +7.6e-1 | 18.35% | 1.000 | 1.7e-9 | 20 ms | 1.4e-4 |
-|  | `simultaneous/laplace_at_eta/modes/non_centered` | yes | 36 | 0.50252 | -2.6e-8 | 0.01% | 1.000 | 9.4e-5 | 112 ms | 1.9e-3 |
-|  | `simultaneous/laplace_at_eta/modes/exact_curvature/non_centered` | yes | 32 | 0.50252 | -3.2e-8 | 0.00% | 1.000 | 9.4e-5 | 186 ms | 1.3e-3 |
-|  | `simultaneous/laplace_at_eta/modes/secant_curvature/non_centered` | yes | 36 | 0.50252 | -3.2e-8 | 0.00% | 1.000 | 9.4e-5 | 113 ms | 5.0e-4 |
-|  | `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region/non_centered` | yes | 56 | 0.50252 | -3.2e-8 | 0.00% | 1.000 | 9.4e-5 | 167 ms | 6.8e-6 |
+| tier4_moderate | `rtr` | yes | 13 | -10.88075 |  |  |  |  | 181 ms | 3.7e-6 |
+|  | `rtr_cross_blocks_masked` | yes | 17 | -10.88075 | -2.3e-6 | 0.00% |  |  | 189 ms | 2.6e-6 |
+|  | `simultaneous/laplace_at_eta/modes` | yes | 189 | -10.87531 | +5.4e-3 | 0.35% | 1.000, 0.999, 1.015 | 4.4e-3 | 409 ms | 9.9e-3 |
+|  | `simultaneous/laplace_at_eta/modes/exact_curvature` | yes | 28 | -10.87930 | +1.5e-3 | 0.34% | 1.000, 0.998, 1.007 | 4.3e-3 | 263 ms | 6.3e-3 |
+|  | `simultaneous/laplace_at_eta/modes/secant_curvature` | yes | 45 | -10.87767 | +3.1e-3 | 0.35% | 1.000, 0.998, 1.010 | 4.3e-3 | 101 ms | 7.3e-3 |
+|  | `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region` | yes | 47 | -10.87929 | +1.5e-3 | 0.34% | 1.000, 0.998, 1.007 | 4.3e-3 | 100 ms | 8.3e-3 |
+|  | `simultaneous/laplace_at_eta/zero` | yes | 198 | -10.87551 | +5.2e-3 | 0.35% | 1.000, 0.998, 1.015 | 4.4e-3 | 420 ms | 1.0e-2 |
+|  | `simultaneous/laplace_at_eta/zero/secant_curvature/trust_region` | yes | 87 | -10.88060 | +1.5e-4 | 0.34% | 1.000, 0.998, 1.005 | 4.3e-3 | 191 ms | 1.6e-3 |
+|  | `simultaneous/joint_penalized/modes` | no (iteration cap) | 200 | 6.33788 | +1.7e1 | 16.91% | 0.987, 0.178, 67.644 | 2.4e-4 | 136 ms | 2.3e1 |
+|  | `simultaneous/laplace_at_eta/modes/non_centered` | no (iteration cap) | 200 | -10.87310 | +7.6e-3 | 0.35% | 1.000, 1.002, 1.015 | 4.4e-3 | 429 ms | 4.4e-2 |
+|  | `simultaneous/laplace_at_eta/modes/exact_curvature/non_centered` | yes | 21 | -10.88055 | +1.9e-4 | 0.34% | 1.000, 0.998, 1.005 | 4.3e-3 | 181 ms | 6.2e-3 |
+|  | `simultaneous/laplace_at_eta/modes/secant_curvature/non_centered` | yes | 33 | -10.87662 | +4.1e-3 | 0.35% | 1.000, 0.999, 1.012 | 4.3e-3 | 73 ms | 8.6e-3 |
+|  | `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region/non_centered` | yes | 63 | -10.88059 | +1.6e-4 | 0.35% | 1.000, 0.998, 1.004 | 4.3e-3 | 136 ms | 5.0e-3 |
+|  | `simultaneous/laplace_at_eta/modes/exact_curvature/gradient_test_only` | yes | 46 | -10.88061 | +1.4e-4 | 0.34% | 1.000, 0.998, 1.004 | 4.3e-3 | 386 ms | 6.0e-5 |
+|  | `simultaneous/laplace_at_eta/modes/secant_curvature/gradient_test_only` | yes | 66 | -10.88061 | +1.4e-4 | 0.34% | 1.000, 0.998, 1.004 | 4.3e-3 | 140 ms | 7.5e-5 |
+|  | `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region/gradient_test_only` | yes | 146 | -10.88061 | +1.4e-4 | 0.34% | 1.000, 0.998, 1.004 | 4.3e-3 | 296 ms | 8.2e-5 |
+|  | `simultaneous/laplace_at_eta/modes/exact_curvature/non_centered/gradient_test_only` | yes | 30 | -10.88061 | +1.4e-4 | 0.34% | 1.000, 0.998, 1.004 | 4.3e-3 | 253 ms | 7.3e-5 |
+|  | `simultaneous/laplace_at_eta/modes/secant_curvature/non_centered/gradient_test_only` | yes | 69 | -10.88061 | +1.4e-4 | 0.34% | 1.000, 0.998, 1.004 | 4.3e-3 | 149 ms | 8.9e-5 |
+|  | `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region/non_centered/gradient_test_only` | yes | 78 | -10.88061 | +1.4e-4 | 0.34% | 1.000, 0.998, 1.004 | 4.3e-3 | 176 ms | 9.2e-5 |
+|  | `rtr_restarted_from_laplace_at_eta_point` | yes | 10 | -10.88075 | -1.6e-6 | 0.00% |  |  | 125 ms | 1.1e-6 |
+| near_singular_omega | `rtr` | yes | 10 | -32.98432 |  |  |  |  | 22 ms | 1.4e-8 |
+|  | `rtr_cross_blocks_masked` | yes | 11 | -32.98432 | -6.2e-10 | 0.00% |  |  | 22 ms | 6.7e-6 |
+|  | `simultaneous/laplace_at_eta/modes` | yes | 134 | -32.98429 | +3.2e-5 | 0.08% | 1.000, 1.002, 1.001 | 5.0e-3 | 69 ms | 1.0e-2 |
+|  | `simultaneous/laplace_at_eta/modes/exact_curvature` | yes | 25 | -32.98430 | +2.4e-5 | 0.08% | 1.000, 1.001, 1.000 | 5.0e-3 | 22 ms | 9.6e-3 |
+|  | `simultaneous/laplace_at_eta/modes/secant_curvature` | yes | 26 | -32.98429 | +3.8e-5 | 0.08% | 1.000, 1.002, 1.001 | 5.0e-3 | 15 ms | 7.6e-3 |
+|  | `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region` | yes | 33 | -32.98429 | +3.6e-5 | 0.07% | 1.000, 1.002, 1.001 | 5.0e-3 | 18 ms | 3.5e-3 |
+|  | `simultaneous/laplace_at_eta/zero` | yes | 72 | -32.98428 | +4.3e-5 | 0.08% | 1.000, 1.002, 1.001 | 5.0e-3 | 36 ms | 9.9e-3 |
+|  | `simultaneous/laplace_at_eta/zero/secant_curvature/trust_region` | yes | 50 | -32.98429 | +3.6e-5 | 0.07% | 1.000, 1.002, 1.001 | 5.0e-3 | 26 ms | 5.2e-3 |
+|  | `simultaneous/joint_penalized/modes` | no (iteration cap) | 200 | -19.36569 | +1.4e1 | 80.81% | 0.914, 0.401, 15.162 | 2.6e-5 | 78 ms | 1.1e1 |
+|  | `simultaneous/laplace_at_eta/modes/non_centered` | yes | 55 | -32.98429 | +3.5e-5 | 0.07% | 1.000, 1.002, 1.001 | 5.0e-3 | 28 ms | 4.9e-3 |
+|  | `simultaneous/laplace_at_eta/modes/exact_curvature/non_centered` | yes | 25 | -32.98429 | +3.7e-5 | 0.07% | 1.000, 1.002, 1.001 | 5.1e-3 | 25 ms | 2.4e-3 |
+|  | `simultaneous/laplace_at_eta/modes/secant_curvature/non_centered` | yes | 57 | -32.98429 | +3.6e-5 | 0.07% | 1.000, 1.002, 1.001 | 5.0e-3 | 30 ms | 2.0e-3 |
+|  | `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region/non_centered` | yes | 50 | -32.98429 | +3.8e-5 | 0.08% | 1.000, 1.002, 1.001 | 5.0e-3 | 26 ms | 5.8e-3 |
+| tier6_generic_ode_nonlinear | `rtr` | yes | 25 | 0.50252 |  |  |  |  | 215 ms | 8.7e-6 |
+|  | `rtr_cross_blocks_masked` | yes | 28 | 0.50252 | -3.9e-8 | 0.00% |  |  | 266 ms | 3.7e-6 |
+|  | `simultaneous/laplace_at_eta/modes` | yes | 11 | 0.50252 | -1.2e-8 | 0.01% | 1.000 | 9.4e-5 | 46 ms | 3.1e-4 |
+|  | `simultaneous/laplace_at_eta/modes/exact_curvature` | yes | 11 | 0.50252 | -1.2e-8 | 0.01% | 1.000 | 9.4e-5 | 81 ms | 2.4e-4 |
+|  | `simultaneous/laplace_at_eta/modes/secant_curvature` | yes | 11 | 0.50252 | -1.1e-8 | 0.01% | 1.000 | 9.4e-5 | 46 ms | 2.4e-4 |
+|  | `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region` | yes | 23 | 0.50252 | -3.2e-8 | 0.00% | 1.000 | 9.4e-5 | 79 ms | 3.5e-4 |
+|  | `simultaneous/laplace_at_eta/zero` | no (iteration cap) | 200 | 1265.83883 | +1.3e3 | 275.34% | 0.191 | 1.3e0 | 598 ms | 2.4e10 |
+|  | `simultaneous/laplace_at_eta/zero/secant_curvature/trust_region` | no (trust region collapsed) | 88 | 1265.83974 | +1.3e3 | 275.34% | 0.191 | 1.3e0 | 370 ms | 2.4e10 |
+|  | `simultaneous/joint_penalized/modes` | yes | 12 | 1.25889 | +7.6e-1 | 18.35% | 1.000 | 1.7e-9 | 24 ms | 1.4e-4 |
+|  | `simultaneous/laplace_at_eta/modes/non_centered` | yes | 36 | 0.50252 | -2.6e-8 | 0.01% | 1.000 | 9.4e-5 | 120 ms | 1.9e-3 |
+|  | `simultaneous/laplace_at_eta/modes/exact_curvature/non_centered` | yes | 32 | 0.50252 | -3.2e-8 | 0.00% | 1.000 | 9.4e-5 | 196 ms | 1.3e-3 |
+|  | `simultaneous/laplace_at_eta/modes/secant_curvature/non_centered` | yes | 34 | 0.50252 | -3.1e-8 | 0.00% | 1.000 | 9.4e-5 | 137 ms | 8.5e-3 |
+|  | `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region/non_centered` | yes | 50 | 0.50252 | +1.3e-6 | 0.03% | 1.000 | 9.4e-5 | 159 ms | 9.7e-3 |
 <!-- generated:results-nonlinear:end -->
 
 ![iterations and wall time](assets/arms_iterations_wall.png)
@@ -352,36 +363,36 @@ What the Laplace-merit arms spend, on the three fixtures above:
 <!-- generated:cost:begin -->
 | fixture | arm | converged | outer | rejected trials | trial evaluations | mode searches | final damping (trust-region arms: final radius) | wall per trial |
 |---|---|---|---:|---:|---:|---:|---:|---:|
-| tier4_moderate | `simultaneous/laplace_at_eta/modes` | yes | 189 | 27 | 190 | 16 | 2.7e0 | 1.89 ms |
-|  | `simultaneous/laplace_at_eta/modes/exact_curvature` | yes | 28 | 7 | 29 | 16 | 3.8e-3 | 5.95 ms |
-|  | `simultaneous/laplace_at_eta/modes/secant_curvature` | yes | 42 | 6 | 43 | 16 | 8.2e-5 | 1.90 ms |
-|  | `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region` | no (iteration cap) | 200 | 37 | 201 | 16 | 1.0e2 | 1.82 ms |
-|  | `simultaneous/laplace_at_eta/zero` | yes | 198 | 23 | 199 | 0 | 2.2e0 | 1.84 ms |
-|  | `simultaneous/laplace_at_eta/zero/secant_curvature/trust_region` | yes | 47 | 10 | 48 | 0 | 1.2e-1 | 1.88 ms |
-|  | `simultaneous/laplace_at_eta/modes/non_centered` | no (iteration cap) | 200 | 24 | 201 | 16 | 5.7e0 | 1.85 ms |
-|  | `simultaneous/laplace_at_eta/modes/exact_curvature/non_centered` | yes | 21 | 2 | 22 | 16 | 1.2e-6 | 6.29 ms |
-|  | `simultaneous/laplace_at_eta/modes/secant_curvature/non_centered` | yes | 34 | 3 | 35 | 16 | 3.1e3 | 1.90 ms |
-|  | `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region/non_centered` | yes | 48 | 10 | 49 | 16 | 1.2e-1 | 1.92 ms |
-| near_singular_omega | `simultaneous/laplace_at_eta/modes` | yes | 134 | 2 | 135 | 8 | 9.6e-1 | 0.46 ms |
-|  | `simultaneous/laplace_at_eta/modes/exact_curvature` | yes | 25 | 4 | 26 | 8 | 2.0e-1 | 0.73 ms |
-|  | `simultaneous/laplace_at_eta/modes/secant_curvature` | yes | 26 | 0 | 27 | 8 | 3.2e-2 | 0.49 ms |
-|  | `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region` | yes | 33 | 6 | 34 | 8 | 2.0e0 | 0.48 ms |
-|  | `simultaneous/laplace_at_eta/zero` | yes | 72 | 3 | 73 | 0 | 9.3e-1 | 0.46 ms |
-|  | `simultaneous/laplace_at_eta/zero/secant_curvature/trust_region` | yes | 45 | 10 | 46 | 0 | 5.0e-1 | 0.47 ms |
-|  | `simultaneous/laplace_at_eta/modes/non_centered` | yes | 55 | 5 | 56 | 8 | 7.6e0 | 0.49 ms |
-|  | `simultaneous/laplace_at_eta/modes/exact_curvature/non_centered` | yes | 25 | 3 | 26 | 8 | 5.5e-2 | 0.88 ms |
-|  | `simultaneous/laplace_at_eta/modes/secant_curvature/non_centered` | yes | 61 | 5 | 62 | 8 | 5.3e2 | 0.48 ms |
-|  | `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region/non_centered` | yes | 60 | 13 | 61 | 8 | 1.2e-1 | 0.49 ms |
-| tier6_generic_ode_nonlinear | `simultaneous/laplace_at_eta/modes` | yes | 11 | 0 | 12 | 8 | 5.6e-2 | 3.47 ms |
-|  | `simultaneous/laplace_at_eta/modes/exact_curvature` | yes | 11 | 0 | 12 | 8 | 5.6e-2 | 6.00 ms |
-|  | `simultaneous/laplace_at_eta/modes/secant_curvature` | yes | 11 | 0 | 12 | 8 | 5.6e-2 | 3.45 ms |
-|  | `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region` | yes | 23 | 5 | 24 | 8 | 6.2e0 | 3.07 ms |
-|  | `simultaneous/laplace_at_eta/zero` | no (iteration cap) | 200 | 200 | 201 | 0 | 1.0e12 | 2.89 ms |
-|  | `simultaneous/laplace_at_eta/zero/secant_curvature/trust_region` | no (trust region collapsed) | 88 | 87 | 89 | 0 | 1.0e-12 | 4.12 ms |
-|  | `simultaneous/laplace_at_eta/modes/non_centered` | yes | 36 | 6 | 37 | 8 | 1.6e-2 | 3.04 ms |
-|  | `simultaneous/laplace_at_eta/modes/exact_curvature/non_centered` | yes | 32 | 3 | 33 | 8 | 7.6e-2 | 5.63 ms |
-|  | `simultaneous/laplace_at_eta/modes/secant_curvature/non_centered` | yes | 36 | 5 | 37 | 8 | 4.0e-2 | 3.06 ms |
-|  | `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region/non_centered` | yes | 56 | 11 | 57 | 8 | 1.0e0 | 2.93 ms |
+| tier4_moderate | `simultaneous/laplace_at_eta/modes` | yes | 189 | 27 | 190 | 16 | 2.7e0 | 2.15 ms |
+|  | `simultaneous/laplace_at_eta/modes/exact_curvature` | yes | 28 | 7 | 29 | 16 | 3.8e-3 | 9.07 ms |
+|  | `simultaneous/laplace_at_eta/modes/secant_curvature` | yes | 45 | 6 | 46 | 16 | 3.0e0 | 2.19 ms |
+|  | `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region` | yes | 47 | 12 | 48 | 16 | 1.0e0 | 2.07 ms |
+|  | `simultaneous/laplace_at_eta/zero` | yes | 198 | 23 | 199 | 0 | 2.2e0 | 2.11 ms |
+|  | `simultaneous/laplace_at_eta/zero/secant_curvature/trust_region` | yes | 87 | 21 | 88 | 0 | 8.0e0 | 2.17 ms |
+|  | `simultaneous/laplace_at_eta/modes/non_centered` | no (iteration cap) | 200 | 24 | 201 | 16 | 5.7e0 | 2.14 ms |
+|  | `simultaneous/laplace_at_eta/modes/exact_curvature/non_centered` | yes | 21 | 2 | 22 | 16 | 1.2e-6 | 8.21 ms |
+|  | `simultaneous/laplace_at_eta/modes/secant_curvature/non_centered` | yes | 33 | 3 | 34 | 16 | 9.3e2 | 2.16 ms |
+|  | `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region/non_centered` | yes | 63 | 13 | 64 | 16 | 6.2e-2 | 2.13 ms |
+| near_singular_omega | `simultaneous/laplace_at_eta/modes` | yes | 134 | 2 | 135 | 8 | 9.6e-1 | 0.51 ms |
+|  | `simultaneous/laplace_at_eta/modes/exact_curvature` | yes | 25 | 4 | 26 | 8 | 2.0e-1 | 0.86 ms |
+|  | `simultaneous/laplace_at_eta/modes/secant_curvature` | yes | 26 | 0 | 27 | 8 | 3.2e-2 | 0.55 ms |
+|  | `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region` | yes | 33 | 7 | 34 | 8 | 2.0e0 | 0.53 ms |
+|  | `simultaneous/laplace_at_eta/zero` | yes | 72 | 3 | 73 | 0 | 9.3e-1 | 0.49 ms |
+|  | `simultaneous/laplace_at_eta/zero/secant_curvature/trust_region` | yes | 50 | 11 | 51 | 0 | 2.0e0 | 0.51 ms |
+|  | `simultaneous/laplace_at_eta/modes/non_centered` | yes | 55 | 5 | 56 | 8 | 7.6e0 | 0.51 ms |
+|  | `simultaneous/laplace_at_eta/modes/exact_curvature/non_centered` | yes | 25 | 3 | 26 | 8 | 5.5e-2 | 0.98 ms |
+|  | `simultaneous/laplace_at_eta/modes/secant_curvature/non_centered` | yes | 57 | 3 | 58 | 8 | 3.3e-2 | 0.52 ms |
+|  | `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region/non_centered` | yes | 50 | 8 | 51 | 8 | 1.0e0 | 0.52 ms |
+| tier6_generic_ode_nonlinear | `simultaneous/laplace_at_eta/modes` | yes | 11 | 0 | 12 | 8 | 5.6e-2 | 3.80 ms |
+|  | `simultaneous/laplace_at_eta/modes/exact_curvature` | yes | 11 | 0 | 12 | 8 | 5.6e-2 | 6.75 ms |
+|  | `simultaneous/laplace_at_eta/modes/secant_curvature` | yes | 11 | 0 | 12 | 8 | 5.6e-2 | 3.80 ms |
+|  | `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region` | yes | 23 | 5 | 24 | 8 | 6.2e0 | 3.31 ms |
+|  | `simultaneous/laplace_at_eta/zero` | no (iteration cap) | 200 | 200 | 201 | 0 | 1.0e12 | 2.97 ms |
+|  | `simultaneous/laplace_at_eta/zero/secant_curvature/trust_region` | no (trust region collapsed) | 88 | 87 | 89 | 0 | 1.0e-12 | 4.16 ms |
+|  | `simultaneous/laplace_at_eta/modes/non_centered` | yes | 36 | 6 | 37 | 8 | 1.6e-2 | 3.23 ms |
+|  | `simultaneous/laplace_at_eta/modes/exact_curvature/non_centered` | yes | 32 | 3 | 33 | 8 | 7.6e-2 | 5.93 ms |
+|  | `simultaneous/laplace_at_eta/modes/secant_curvature/non_centered` | yes | 34 | 4 | 35 | 8 | 9.1e-2 | 3.91 ms |
+|  | `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region/non_centered` | yes | 50 | 8 | 51 | 8 | 1.6e1 | 3.12 ms |
 <!-- generated:cost:end -->
 
 The joint-penalized merit against RTR:
@@ -411,18 +422,18 @@ Reading the tables:
   of a Newton method whose Hessian is wrong near the fixed point by exactly the excluded term.
   The exact curvature and its SR1 secant both remove the tail on `near_singular_omega` (25 and
   26 iterations, at most four rejected trials). On `tier4_moderate`, where the fixed point is on
-  the boundary of the positive-definite cone (§3a), they take 28 and 42 iterations and stop
-  about 1e-3 nats above RTR. That is the default plateau rule's resolution on a slope this
+  the boundary of the positive-definite cone (§3a), they take 28 and 45 iterations and stop
+  1.5e-3 and 3e-3 nats above RTR. That is the default plateau rule's resolution on a slope this
   shallow; asked for their gradient tolerance alone the same arms go on to the merit's own
-  stationary point, 1.4e-4 nats above RTR, in 46 and 61 iterations (§3c). Before issue #282 the
+  stationary point, 1.4e-4 nats above RTR, in 46 and 66 iterations (§3c). Before issue #282 the
   first ran to 200 iterations without converging and the second took 92.
 - **The trust region trades iterations for a different failure mode.** Against the
   Levenberg–Marquardt arm with the same secant, the trust region needs more iterations on every
   fixture where both converge; tCG's forcing tolerance is a more conservative acceptance rule
-  than a damping raised by a fixed factor on rejection. On `tier4_moderate` from the conditional
-  modes it reaches the iteration cap with a gradient norm above one, further from RTR's objective
-  than any other Laplace arm; from zero on the same fixture it converges, and so it does from the
-  modes with the random effects carried non-centered (§3c). On Tier 6 from zero,
+  than a damping raised by a fixed factor on rejection. On `tier4_moderate` it converges from the
+  conditional modes (47 iterations, 1.5e-3 nats above RTR) and from zero (87, 1.5e-4 up), in
+  either state (§3c); before the mammillary kernel's arrowhead decomposition the centered arm
+  from the modes reached the iteration cap with a gradient norm above one. On Tier 6 from zero,
   the method's worst case, it reports `TrustRegionCollapsed` where the Levenberg–Marquardt arm
   runs to the cap with its damping at the ceiling. Every trust-region arm's radius is recorded
   per iteration, and none reports `converged` on a collapsed radius (checked in
@@ -453,21 +464,21 @@ its Omega, which is unit-free and zero where Omega is singular. One extra arm,
 | `rtr_cross_blocks_masked` | yes | -10.880752 | 5.6e-5 | 1.0e-9 | 1.0e3 | 1.0e-12 | 3.6e-10 |
 | `simultaneous/laplace_at_eta/modes` | yes | -10.875311 | 1.7e-1 | 2.1e-2 | 1.0e3 | 2.1e-5 | 7.6e-3 |
 | `simultaneous/laplace_at_eta/modes/exact_curvature` | yes | -10.879297 | 1.7e-1 | 5.3e-3 | 1.0e3 | 5.3e-6 | 1.9e-3 |
-| `simultaneous/laplace_at_eta/modes/secant_curvature` | yes | -10.879863 | 1.7e-1 | 3.0e-3 | 1.0e3 | 3.0e-6 | 1.1e-3 |
-| `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region` | no (iteration cap) | -10.868732 | 2.5e0 | 5.3e-9 | 1.0e3 | 5.2e-12 | 2.1e-9 |
+| `simultaneous/laplace_at_eta/modes/secant_curvature` | yes | -10.877674 | 1.7e-1 | 1.2e-2 | 1.0e3 | 1.2e-5 | 4.2e-3 |
+| `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region` | yes | -10.879292 | 1.7e-1 | 5.3e-3 | 1.0e3 | 5.3e-6 | 1.9e-3 |
 | `simultaneous/laplace_at_eta/zero` | yes | -10.875512 | 1.7e-1 | 2.1e-2 | 1.0e3 | 2.1e-5 | 7.3e-3 |
-| `simultaneous/laplace_at_eta/zero/secant_curvature/trust_region` | yes | -10.880376 | 1.7e-1 | 9.4e-4 | 1.0e3 | 9.4e-7 | 3.4e-4 |
+| `simultaneous/laplace_at_eta/zero/secant_curvature/trust_region` | yes | -10.880596 | 1.7e-1 | 7.7e-5 | 1.0e3 | 7.7e-8 | 2.8e-5 |
 | `simultaneous/joint_penalized/modes` | no (iteration cap) | 6.337882 | 3.4e1 | -1.8e1 | 1.5e3 | -1.2e-2 | 7.1e-9 |
 | `simultaneous/laplace_at_eta/modes/non_centered` | no (iteration cap) | -10.873102 | 1.5e-1 | 3.0e-2 | 1.0e3 | 3.0e-5 | 1.1e-2 |
 | `simultaneous/laplace_at_eta/modes/exact_curvature/non_centered` | yes | -10.880555 | 1.7e-1 | 2.4e-4 | 1.0e3 | 2.4e-7 | 8.5e-5 |
-| `simultaneous/laplace_at_eta/modes/secant_curvature/non_centered` | yes | -10.876547 | 1.7e-1 | 1.6e-2 | 1.0e3 | 1.6e-5 | 5.8e-3 |
-| `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region/non_centered` | yes | -10.880273 | 1.7e-1 | 1.4e-3 | 1.0e3 | 1.4e-6 | 4.9e-4 |
+| `simultaneous/laplace_at_eta/modes/secant_curvature/non_centered` | yes | -10.876621 | 1.7e-1 | 1.6e-2 | 1.0e3 | 1.6e-5 | 5.7e-3 |
+| `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region/non_centered` | yes | -10.880590 | 1.7e-1 | 8.0e-5 | 1.0e3 | 7.9e-8 | 2.9e-5 |
 | `simultaneous/laplace_at_eta/modes/exact_curvature/gradient_test_only` | yes | -10.880609 | 1.7e-1 | 2.0e-5 | 1.0e3 | 2.0e-8 | 7.2e-6 |
-| `simultaneous/laplace_at_eta/modes/secant_curvature/gradient_test_only` | yes | -10.880612 | 1.7e-1 | 9.6e-6 | 1.0e3 | 9.6e-9 | 3.4e-6 |
-| `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region/gradient_test_only` | no (iteration cap) | -10.868732 | 2.5e0 | 5.3e-9 | 1.0e3 | 5.2e-12 | 2.1e-9 |
+| `simultaneous/laplace_at_eta/modes/secant_curvature/gradient_test_only` | yes | -10.880606 | 1.7e-1 | 3.4e-5 | 1.0e3 | 3.4e-8 | 1.2e-5 |
+| `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region/gradient_test_only` | yes | -10.880614 | 1.7e-1 | 2.7e-9 | 1.0e3 | 2.7e-12 | 9.8e-10 |
 | `simultaneous/laplace_at_eta/modes/exact_curvature/non_centered/gradient_test_only` | yes | -10.880614 | 1.7e-1 | 2.1e-7 | 1.0e3 | 2.1e-10 | 7.4e-8 |
-| `simultaneous/laplace_at_eta/modes/secant_curvature/non_centered/gradient_test_only` | yes | -10.880613 | 1.7e-1 | 5.2e-6 | 1.0e3 | 5.2e-9 | 1.9e-6 |
-| `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region/non_centered/gradient_test_only` | yes | -10.880614 | 1.7e-1 | 2.5e-6 | 1.0e3 | 2.5e-9 | 8.9e-7 |
+| `simultaneous/laplace_at_eta/modes/secant_curvature/non_centered/gradient_test_only` | yes | -10.880613 | 1.7e-1 | 5.6e-6 | 1.0e3 | 5.6e-9 | 2.0e-6 |
+| `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region/non_centered/gradient_test_only` | yes | -10.880614 | 1.7e-1 | 2.1e-7 | 1.0e3 | 2.1e-10 | 7.7e-8 |
 | `rtr_restarted_from_laplace_at_eta_point` | yes | -10.880751 | 2.6e-5 | 2.7e-6 | 1.0e3 | 2.7e-9 | 9.9e-7 |
 <!-- generated:tier4-stationarity:end -->
 
@@ -498,11 +509,10 @@ Reading it:
 - **Under the default stopping policy every simultaneous arm that converges stops short of the
   boundary**, on its plateau rule, with Omega still inside the cone. How short depends on the
   curvature model. With the curvature excluded it is 5e-3 nats up (smallest correlation
-  eigenvalue 7e-3); the Levenberg–Marquardt arms with a curvature model stop 1.5e-3 and 9e-4
-  nats up and the trust region from zero 4e-4 up. The trust region from the conditional modes
-  is 1.2e-2 nats up when it reaches the iteration cap, with an Omega that has collapsed further
-  than RTR's (2e-9) without the objective following. Carried non-centered (§3c) the same four
-  arms end 2e-4 to 8e-3 nats up, the trust region from the modes converged at 5e-4.
+  eigenvalue 7e-3); the Levenberg–Marquardt arms with a curvature model stop 1.5e-3 and 3e-3
+  nats up, the trust region from the conditional modes 1.5e-3 and the trust region from zero
+  1.5e-4 up. Carried non-centered (§3c) the same four arms end 1.6e-4 to 8e-3 nats up, the trust
+  region from the modes at 1.6e-4.
 - **Asked for their gradient tolerance alone, they go to the boundary and to one point**, 1.4e-4
   nats above RTR (§3c). Every converged simultaneous arm's marginal gradient norm is 0.17 where
   it stops, those included. It is not a sign of an unfinished fit: the Laplace-at-current-η merit's
@@ -785,7 +795,8 @@ Reading it:
   conditional modes converged for the first time, in 48 iterations, and the exact-curvature arm
   got faster. At `f0ca19fc` (the step's own joint blocks in that basis) the trust region from the
   modes stopped converging again and so did the exact-curvature arm, which had converged at
-  every commit before it.
+  every commit before it. Since issue #50's arrowhead decomposition of the mammillary kernel it
+  converges again, in 47 iterations (§3c).
 
 The exact-curvature arm on either side of each commit it moved at:
 
@@ -893,23 +904,26 @@ the same iterates, to the bit):
 
 Whether a tolerance in those units is one a fit can meet is a separate question from where the
 default policy stops, because the default policy also has a plateau rule. So Tier 4 carries the
-three curvature-model arms again, in each state, with the objective tolerance at `1e-14`: a fit
-can then end only on the gradient tolerance (`.../gradient_test_only`).
+three curvature-model arms again, in each state, with the objective tolerance at `1e-14` and the
+plateau rule's gradient multiple at one: a fit can then end only on the gradient tolerance
+(`.../gradient_test_only`). The tolerance alone did not do that: an accepted step of `3e-10`
+changes the objective by exactly zero, within any objective tolerance, and in this run's first
+pass the plateau rule ended the centered trust region at a gradient of 6.7e-4.
 
 <!-- generated:gradient-test:begin -->
 | state | curvature model, step control | converged | outer | gap to RTR | gradient over (theta, w) | largest subject gradient in eta | smallest eigenvalue of Omega's correlation matrix | marginal gradient norm |
 |---|---|---|---:|---:|---:|---:|---:|---:|
 | centered | exact curvature, LM | yes | 46 | +1.41e-4 | 6.0e-5 | 9.7e-2 | 7.2e-6 | 1.7e-1 |
-|  | secant, LM | yes | 61 | +1.38e-4 | 1.1e-5 | 1.2e-2 | 3.4e-6 | 1.7e-1 |
-|  | secant, trust region | no (iteration cap) | 200 | +1.20e-2 | 2.4e0 | 1.4e-1 | 2.1e-9 | 2.5e0 |
+|  | secant, LM | yes | 66 | +1.44e-4 | 7.5e-5 | 5.3e-2 | 1.2e-5 | 1.7e-1 |
+|  | secant, trust region | yes | 146 | +1.36e-4 | 8.2e-5 | 1.2e-2 | 9.8e-10 | 1.7e-1 |
 | non-centered | exact curvature, LM | yes | 30 | +1.36e-4 | 7.3e-5 | 1.3e0 | 7.4e-8 | 1.7e-1 |
-|  | secant, LM | yes | 65 | +1.37e-4 | 8.4e-5 | 2.5e-1 | 1.9e-6 | 1.7e-1 |
-|  | secant, trust region | yes | 64 | +1.36e-4 | 6.4e-5 | 2.4e-1 | 8.9e-7 | 1.7e-1 |
+|  | secant, LM | yes | 69 | +1.37e-4 | 8.9e-5 | 2.5e-1 | 2.0e-6 | 1.7e-1 |
+|  | secant, trust region | yes | 78 | +1.36e-4 | 9.2e-5 | 2.4e-1 | 7.7e-8 | 1.7e-1 |
 <!-- generated:gradient-test:end -->
 
-Five of the six meet it, in 30 to 65 iterations, and they are at one point: between 1.36e-4 and
-1.41e-4 nats above RTR's objective, on an Omega as far collapsed as RTR's (smallest correlation
-eigenvalues from 7e-6 to 7e-8; RTR's is 3e-6). The gradient with respect
+All six meet it, in 30 to 146 iterations, and they are at one point: between 1.36e-4 and
+1.44e-4 nats above RTR's objective, on an Omega as far collapsed as RTR's or further (smallest
+correlation eigenvalues from 1.2e-5 to 1e-9; RTR's is 3e-6). The gradient with respect
 to `eta` is between 1e-2 and 1.3 at that point, a hundred to ten thousand times the tolerance.
 (That is this run's measurement, on a gradient along a collapsing pivot, which moves with the
 last bits of the arithmetic: at issue #296's record-derivative change the centered secant arm's
@@ -919,11 +933,15 @@ property it is for, at least ten times the tolerance.)
 The marginal gradient norm is 0.17 there as it is where every other converged simultaneous arm
 stops on this fixture: that is the Laplace-at-current-η merit's own stationary point, which is a
 different estimator from the marginal optimum (§1), and on this fixture it lies 1.4e-4 nats
-from it. The sixth, the centered trust region, is the subject of the next paragraph.
+from it. The centered trust region takes the most iterations to get there, 146 against the
+non-centered state's 78; that is the subject of the next paragraph.
 
-**The state.** With the test right, the trust region from the conditional modes still does not
-converge on Tier 4, and it is the configuration `OptimizerKind::JointSimultaneous` ships (§12).
-That is the centered parameterization of a hierarchical model meeting a variance that goes to
+**The state.** With the test right, the trust region from the conditional modes is the slowest
+of the six on Tier 4 carrying `eta`, and it is the configuration `OptimizerKind::JointSimultaneous`
+ships (§12). At issue #282's own run it did not converge at all, at a gradient above one; that
+stall rested on the old mammillary kernel's last bits, and since issue #50's arrowhead
+decomposition the centered step reaches the point, slowly. The slowness is the centered
+parameterization of a hierarchical model meeting a variance that goes to
 zero. In `(theta, eta)` the partial derivatives in Omega's coordinates are the `1/p` terms above
 and the second ones `1/p^2`; they cancel only against the cross blocks between `theta` and each
 `eta_i`, and the trust region's block-Jacobi metric (§1) is built without those. The other
@@ -939,7 +957,7 @@ refuses one by name. Either state stops on the same gradient.
 The four arms from the conditional modes, in the October run, now, and carried non-centered:
 
 <!-- generated:coordinates:begin -->
-Simultaneous arms of `360e4956` that take the same iterations in this run for as long as both run (merit, step length and rejection of every iteration, to the bit): 55 of 55. What differs is where each stops.
+Simultaneous arms of `360e4956` that take the same iterations in this run for as long as both run (merit, step length and rejection of every iteration, to the bit): 0 of 55. What differs is where each stops.
 
 | fixture | curvature model, step control | before: converged | outer | gap to RTR | centered: converged | outer | gap to RTR | gradient over (theta, w) | largest subject gradient in eta | non-centered: converged | outer | gap to RTR | gradient over (theta, w) |
 |---|---|---|---:|---:|---|---:|---:|---:|---:|---|---:|---:|---:|
@@ -953,20 +971,20 @@ Simultaneous arms of `360e4956` that take the same iterations in this run for as
 |  | secant, trust region | yes | 14 | +8.4e-9 | yes | 14 | +8.4e-9 | 7.8e-5 | 3.0e-6 | yes | 16 | +8.4e-9 | 5.7e-5 |
 | tier4_moderate | curvature excluded, LM | yes | 189 | +5.4e-3 | yes | 189 | +5.4e-3 | 9.9e-3 | 1.3e-4 | no (iteration cap) | 200 | +7.6e-3 | 4.4e-2 |
 |  | exact curvature, LM | no (iteration cap) | 200 | +1.4e-4 | yes | 28 | +1.5e-3 | 6.3e-3 | 6.1e-1 | yes | 21 | +1.9e-4 | 6.2e-3 |
-|  | secant, LM | yes | 92 | +1.4e-4 | yes | 42 | +8.9e-4 | 9.1e-3 | 7.5e-1 | yes | 34 | +4.2e-3 | 9.5e-3 |
-|  | secant, trust region | no (iteration cap) | 200 | +1.2e-2 | no (iteration cap) | 200 | +1.2e-2 | 2.4e0 | 1.4e-1 | yes | 48 | +4.8e-4 | 7.9e-3 |
+|  | secant, LM | yes | 92 | +1.4e-4 | yes | 45 | +3.1e-3 | 7.3e-3 | 4.4e-4 | yes | 33 | +4.1e-3 | 8.6e-3 |
+|  | secant, trust region | no (iteration cap) | 200 | +1.2e-2 | yes | 47 | +1.5e-3 | 8.3e-3 | 4.9e-3 | yes | 63 | +1.6e-4 | 5.0e-3 |
 | mixed_domain_chart | curvature excluded, LM | yes | 4 | +3.7e-5 | yes | 4 | +3.7e-5 | 4.3e-3 | 2.5e-4 | yes | 13 | +3.7e-5 | 8.1e-3 |
 |  | exact curvature, LM | yes | 3 | +3.6e-5 | yes | 3 | +3.6e-5 | 4.8e-5 | 8.0e-6 | yes | 4 | +3.6e-5 | 1.0e-3 |
 |  | secant, LM | yes | 4 | +3.6e-5 | yes | 4 | +3.6e-5 | 7.4e-5 | 3.0e-5 | yes | 10 | +3.7e-5 | 2.0e-3 |
 |  | secant, trust region | yes | 10 | +3.6e-5 | yes | 10 | +3.6e-5 | 1.6e-4 | 1.1e-4 | yes | 8 | +3.6e-5 | 1.3e-3 |
 | near_singular_omega | curvature excluded, LM | yes | 136 | +3.2e-5 | yes | 134 | +3.2e-5 | 1.0e-2 | 1.3e-3 | yes | 55 | +3.5e-5 | 4.9e-3 |
 |  | exact curvature, LM | yes | 26 | +3.6e-5 | yes | 25 | +2.4e-5 | 9.6e-3 | 5.3e-3 | yes | 25 | +3.7e-5 | 2.4e-3 |
-|  | secant, LM | yes | 26 | +3.8e-5 | yes | 26 | +3.8e-5 | 7.6e-3 | 1.1e-3 | yes | 61 | +3.5e-5 | 9.4e-3 |
-|  | secant, trust region | yes | 33 | +3.7e-5 | yes | 33 | +3.7e-5 | 6.3e-4 | 5.7e-4 | yes | 60 | +3.6e-5 | 3.2e-3 |
+|  | secant, LM | yes | 26 | +3.8e-5 | yes | 26 | +3.8e-5 | 7.6e-3 | 1.1e-3 | yes | 57 | +3.6e-5 | 2.0e-3 |
+|  | secant, trust region | yes | 33 | +3.7e-5 | yes | 33 | +3.6e-5 | 3.5e-3 | 1.4e-3 | yes | 50 | +3.8e-5 | 5.8e-3 |
 | tier6_generic_ode_nonlinear | curvature excluded, LM | yes | 11 | -1.2e-8 | yes | 11 | -1.2e-8 | 3.1e-4 | 2.1e-4 | yes | 36 | -2.6e-8 | 1.9e-3 |
 |  | exact curvature, LM | yes | 11 | -1.2e-8 | yes | 11 | -1.2e-8 | 2.4e-4 | 1.5e-4 | yes | 32 | -3.2e-8 | 1.3e-3 |
-|  | secant, LM | yes | 11 | -1.1e-8 | yes | 11 | -1.1e-8 | 2.4e-4 | 1.5e-4 | yes | 36 | -3.2e-8 | 5.0e-4 |
-|  | secant, trust region | yes | 23 | -3.2e-8 | yes | 23 | -3.2e-8 | 3.5e-4 | 1.5e-4 | yes | 56 | -3.2e-8 | 6.8e-6 |
+|  | secant, LM | yes | 11 | -1.1e-8 | yes | 11 | -1.1e-8 | 2.4e-4 | 1.5e-4 | yes | 34 | -3.1e-8 | 8.5e-3 |
+|  | secant, trust region | yes | 23 | -3.2e-8 | yes | 23 | -3.2e-8 | 3.5e-4 | 1.5e-4 | yes | 50 | +1.3e-6 | 9.7e-3 |
 <!-- generated:coordinates:end -->
 
 ![the two states, and the gradients on Tier 4](assets/latent_coordinates.png)
@@ -977,26 +995,32 @@ only on its gradient tolerance, in both states, with the October run's gradient 
 
 Reading it:
 
-- **No path changed.** Every simultaneous arm of the October run takes the same iterations in
-  this one for as long as both last. Off Tier 4 an arm stops within two iterations of where it
-  did; one stops later, the trust region from zero on Tier 4 (47 for 46).
+- **No path changed at issue #282.** At that issue's own run
+  (`reports/joint_simultaneous_step_spike_1026cbe9.json`) every simultaneous arm of the October
+  run took the same iterations for as long as both lasted, and off Tier 4 an arm stopped within
+  two iterations of where it did; one stopped later, the trust region from zero on Tier 4 (47 for
+  46). In the current run none of the 55 paths is the October run's to the bit (the table's first
+  line): the commits since moved the arithmetic's last bits, the mammillary kernel among them,
+  and the counts above are this run's.
 - **On Tier 4 the two Levenberg–Marquardt arms with a curvature model now stop**, the exact
-  model at 28 iterations where it ran to the cap and the secant at 42 where it took 92. Their
+  model at 28 iterations where it ran to the cap and the secant at 45 where it took 92. Their
   gradient over `(theta, w)` is under 1e-2 there, and the largest subject gradient in `eta` is
-  0.6 and 0.8. They stop 1.5e-3 and 9e-4 nats above RTR, earlier and so higher than the 1.4e-4
+  0.6 and under 1e-2. They stop 1.5e-3 and 3e-3 nats above RTR, earlier and so higher than the 1.4e-4
   both reached in the October run. That is the default plateau rule, not the gradient test: it
   ends a fit at an accepted step that gains under `objective_tolerance (1 + |merit|)`, 1.2e-3
   nats here, once the gradient is under a hundred times its tolerance, and the gradient over
   `(theta, eta)` had kept that gate shut. A caller who wants the last 1e-3 nats asks for a
   tighter objective tolerance and gets the table above.
-- **Carried non-centered, the shipped configuration converges on Tier 4**: 48 iterations, 5e-4
-  nats above RTR, against the iteration cap and 1.2e-2. The exact model converges in 21, 2e-4
-  nats above RTR, the closest any arm under the default stopping policy gets on this fixture.
+- **Carried non-centered, the shipped configuration converges on Tier 4**: 63 iterations, 1.6e-4
+  nats above RTR, against the centered state's 47 and 1.5e-3 (the iteration cap and 1.2e-2 at
+  issue #282's run, 48 and 5e-4 non-centered). The exact model converges in 21, 2e-4 nats above
+  RTR; the closest any arm under the default stopping policy gets on this fixture is the centered
+  trust region from zero, 1.5e-4.
   Without a curvature model the non-centered step does not converge there in 200 iterations,
   and the secant under Levenberg–Marquardt stops early, 4e-3 nats up.
 - **Away from the boundary the non-centered state is the slower one.** On Tier 6 it takes 32 to
-  36 iterations where the centered state takes 11, and 56 under the trust region for 23. On
-  `near_singular_omega` the secant takes 61 for 26 and the trust region 60 for 33, though the
+  36 iterations where the centered state takes 11, and 50 under the trust region for 23. On
+  `near_singular_omega` the secant takes 57 for 26 and the trust region 50 for 33, though the
   curvature-free arm takes 55 for 134. On the three closed-form fixtures it is between two
   fewer and ten more. It reaches the same fixed points: every converged non-centered arm off
   Tier 4 is within 5e-5 nats of RTR. That is the usual trade between the two parameterizations:
@@ -1027,7 +1051,7 @@ non-centered blocks and Laplace term against finite differences down to a pivot 
 <!-- generated:q2-iterations:begin -->
 | fixture | `rtr` iterations | masked iterations | masked objective minus `rtr`'s (nats) |
 |---|---:|---:|---:|
-| issue21_six_subject_iv | 15 | 16 | +6.0e-14 |
+| issue21_six_subject_iv | 15 | 16 | +7.8e-14 |
 | tier1_well_conditioned | 10 | 11 | -2.7e-10 |
 | tier4_moderate | 13 | 17 | -2.3e-6 |
 | mixed_domain_chart | 6 | 7 | -4.9e-8 |
@@ -1065,13 +1089,13 @@ There is no occasion-level fixture (the IOV substrate is `validation/iov_fitting
    in September, did not converge in 200 iterations in the October run before issue #282, and
    takes 28 since (§3, §3b, §3c). The Hessian-graded
    fourth-order pass per subject per trial costs between about the same as the curvature-free
-   pass and three times it (cost table, §3).
+   pass and four times it (cost table, §3).
 2. **Does a per-subject SR1 secant of the log-determinant blocks match it at lower cost? Yes,
    and it is the default curvature** (`LogDetCurvature::Secant`, `J`'s Hessian exact). In
    September it was within one iteration of the exact model's on five fixtures (66 against 72 on
    Tier 4) at the curvature-free cost, which is why it is the default
    curvature for (3) and (4) and for the shipped optimizer (§12). At the current tree it is
-   within one iteration of the exact model on five fixtures, takes 42 iterations to its 28 on
+   within one iteration of the exact model on five fixtures, takes 45 iterations to its 28 on
    Tier 4, and still costs what the curvature-free arm costs per trial. `Exact` stays as the
    reference model.
 3. **Is a Steihaug–Toint trust region on the joint step more robust? Mixed** (tCG against the arrow
@@ -1079,11 +1103,12 @@ There is no occasion-level fixture (the IOV substrate is `validation/iov_fitting
    converges to the same fixed points as Levenberg–Marquardt everywhere it converges, at more
    iterations (tCG's forcing rule is more conservative). Its win is Tier 6's zero-initialization
    case: a run to the iteration cap becomes a `TrustRegionCollapsed` report (after 88 iterations
-   now, 60 in September). Its loss is `tier4_moderate` from the conditional modes, where it does
-   not confirm convergence in 200 iterations in any run with the random effects carried as
-   `eta`, though it converges from zero (in 47 iterations now, 128 in September) and, with them
-   carried non-centered, from the modes in 48 (§3c). The robustness story is therefore
-   initialization-dependent, not uniformly better than LM.
+   now, 60 in September). Its loss was `tier4_moderate` from the conditional modes, where
+   carrying `eta` it did not confirm convergence in 200 iterations in any run before issue #50's
+   arrowhead decomposition of the mammillary kernel; it converges there now in 47, from zero in
+   87 (128 in September), and carried non-centered from the modes in 63 (§3c). The robustness
+   story is therefore initialization-dependent, and on that fixture dependent on the last bits
+   of the arithmetic, not uniformly better than LM.
 4. **Does the method hold up across the calibration ladder? On three tiers of four, at smoke
    and full scale.** `--population-optimizer joint-simultaneous` (§6):
    Tiers 0/1/6 match RTR's coverage counts and, to the precision §6 gives, its bias at full

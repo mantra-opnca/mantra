@@ -5917,9 +5917,13 @@ mod tests {
             &population,
             &RuntimePolicy::default(),
             &JointSimultaneousConfig {
+                // The gradient test alone: an objective tolerance of 1e-14 does not keep the
+                // plateau rule from ending a fit whose accepted step changes the objective by
+                // exactly zero; the plateau's gradient multiple at one does.
                 fit: FitConfig {
                     max_iterations: 200,
                     objective_tolerance: 1e-14,
+                    plateau_gradient_multiplier: 1.0,
                     latent_coordinates,
                     ..base.fit.clone()
                 },
@@ -5997,21 +6001,19 @@ mod tests {
     }
 
     /// Issue #282, same fixture: under the trust region from the conditional modes, the control
-    /// `OptimizerKind::JointSimultaneous` ships, the centered step does not meet the gradient
-    /// tolerance (its block-Jacobi metric does not see the cross blocks that carry the descent
-    /// direction at a collapsing pivot) and the non-centered one does, at the point above.
+    /// `OptimizerKind::JointSimultaneous` ships, both states meet the gradient tolerance at the
+    /// same point, and the non-centered one in fewer iterations: carried as `w` the effects move
+    /// with Omega and no block grows as the pivot collapses, where the centered step's
+    /// block-Jacobi metric does not see the cross blocks that carry the descent direction.
     ///
-    /// Since the mammillary kernel's arrowhead decomposition (issue #50) the centered step reaches
-    /// that optimum too (within `1e-6` nats of the non-centered one's marginal objective), and
-    /// then stops by the plateau rule (an accepted step that changes the objective by less than
-    /// its tolerance, at a gradient under `plateau_gradient_multiplier` times the tolerance) with
-    /// its gradient over `(theta, w)` still above the tolerance. Before it, the old kernel's last
-    /// bits left the centered step stalled for 200 iterations at a gradient of 1.46, `4.5e-3`
-    /// nats short: that stall was not the state's property, and is no longer asserted. What
-    /// discriminates the states is the gradient test itself.
+    /// When the issue closed, the centered step did not meet the tolerance here at all (200
+    /// iterations at a gradient of 1.46, `4.5e-3` nats short). That stall rested on the last
+    /// bits of the old mammillary kernel: since its arrowhead decomposition (issue #50) the
+    /// centered step reaches the optimum, in 146 iterations in the joint-step study against the
+    /// non-centered 78, and is no longer asserted to stall.
     #[test]
     #[ignore = "heavy: run with just check-heavy"]
-    fn the_non_centered_trust_region_meets_the_gradient_tolerance_at_a_singular_omega_where_the_centered_one_does_not(
+    fn the_non_centered_trust_region_meets_the_gradient_tolerance_at_a_singular_omega_in_fewer_iterations(
     ) {
         let reference = tier4_rtr_objective();
         let run = |coordinates| {
@@ -6024,23 +6026,25 @@ mod tests {
         let centered = run(LatentCoordinates::Centered);
         let non_centered = run(LatentCoordinates::NonCentered);
         let tolerance = 1e-4;
-        let last = |r: &JointSimultaneousResult| r.iterations.last().unwrap().gradient_norm;
+        for (named, fitted) in [("centered", &centered), ("non-centered", &non_centered)] {
+            assert!(
+                fitted.converged && fitted.iterations.last().unwrap().gradient_norm < tolerance,
+                "{named}: {} iterations, last {:?}",
+                fitted.iterations.len(),
+                fitted.iterations.last()
+            );
+            let gap = fitted.marginal_objective_at_reconverged_modes - reference;
+            assert!(
+                (1e-4..2e-4).contains(&gap),
+                "{named}: {gap} nats from the default optimizer"
+            );
+        }
         assert!(
-            non_centered.converged
-                && non_centered.iterations.len() < 100
-                && last(&non_centered) < tolerance,
-            "{:?}",
-            non_centered.iterations.last()
-        );
-        assert!(
-            last(&centered) >= tolerance,
-            "the centered step meets the gradient tolerance: {:?}",
-            centered.iterations.last()
-        );
-        let gap = non_centered.marginal_objective_at_reconverged_modes - reference;
-        assert!(
-            (1e-4..2e-4).contains(&gap),
-            "non-centered: {gap} nats from the default optimizer"
+            non_centered.iterations.len() < 100
+                && 3 * non_centered.iterations.len() < 2 * centered.iterations.len(),
+            "non-centered {} iterations against centered {}",
+            non_centered.iterations.len(),
+            centered.iterations.len()
         );
     }
 }

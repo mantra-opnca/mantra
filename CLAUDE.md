@@ -80,8 +80,10 @@ damping is `lambda L^T L`, which is `lambda I` on eta). That is the joint step's
 *centered* state, `eta` itself; issue #282 added the *non-centered* one, `w` with `eta = B(c) w`,
 as an analysis request on `FitConfig` (`latent_coordinates`, `--latent-coordinates non-centered`;
 every other optimizer refuses a non-default value by name, and the result's `optimizer` names it).
-Carried as `w` the effects move with Omega and no block grows as a pivot collapses: it converges
-at a singular-Omega optimum where the centered trust region stalls, and takes up to about three
+Carried as `w` the effects move with Omega and no block grows as a pivot collapses: at Tier 4's
+singular-Omega optimum it meets the gradient tolerance in about half the centered trust region's
+iterations (78 against 146; at issue #282 the centered one stalled outright, on the old mammillary
+kernel's last bits, which issue #50's arrowhead decomposition removed), and takes up to about three
 times the iterations where Omega is well inside the cone, which is why it is not the default. Either
 state stops on the merit's gradient over `(theta, w)`, computed under the centered state by the
 chain rule through `eta = B(c) w`: the gradient with respect to `eta` at fixed `eta` is that one
