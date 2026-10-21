@@ -48,6 +48,7 @@ pub use request::{
 };
 pub use resume::Checkpoint;
 pub use separation::{PairSeparation, SeparationDeclaration, SEPARATION_NAME};
+pub use stages::stability::{apply_stability, ArmDeclaration, StabilityArm as Arm, Transition};
 pub use stages::{StageRecord, StageStatus};
 
 use std::collections::BTreeMap;
@@ -67,6 +68,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::stages::feasibility::compile_against;
 use crate::stages::objective::{fold_assignment, FitSettings};
+use crate::stages::stability::{thinned_population, StabilityArm};
 
 /// Enumerates the canonical candidate graph of `request` over the base package, with its
 /// compilation outcomes, duplicate classes and resource estimate, fitting nothing.
@@ -156,6 +158,10 @@ pub fn screen(
         request.predictive.held_out.seed,
         &request_hash,
     );
+    let thinned = match &request.stability.time_window_thinning {
+        Some(spec) => Some(thinned_population(events, spec, &request_hash)?),
+        None => None,
+    };
     let proposals_of = |node: &CandidateNode| -> Vec<(Axis, Proposal)> {
         let mut seen = std::collections::BTreeSet::new();
         let mut out = Vec::new();
@@ -260,10 +266,12 @@ pub fn screen(
                 p.feasibility.clone(),
                 events,
                 population,
+                thinned.as_ref(),
                 request,
                 policy,
                 &settings,
                 &assignment,
+                &request_hash,
                 &event_fingerprint,
             );
             if let Some(checkpoint) = &runtime.checkpoint {
@@ -551,12 +559,17 @@ pub fn screen(
                 separations: BTreeMap::new(),
             },
             main: placeholder_decision(),
+            main_before_stability: placeholder_decision(),
             baselines: Vec::new(),
+            stability_transitions: Vec::new(),
         },
+        stability: Vec::<StabilityArm>::new(),
         denominators,
         failures,
     };
-    report.decisions = decide_all(&report, &request.policy);
+    let (decisions, arms) = decide_all(&report, &request.policy, &request.stability);
+    report.decisions = decisions;
+    report.stability = arms;
     Ok(Screened { report, artifacts })
 }
 
@@ -633,6 +646,7 @@ fn unevaluated_record(
                 .map(|p| StageRecord::not_run(reason).at(*p))
                 .collect(),
             objective: StageRecord::not_run(reason),
+            stability: StageRecord::not_run(reason),
         },
         artifacts: Vec::new(),
     }
@@ -646,10 +660,12 @@ fn evaluate_candidate(
     feasibility: StageRecord<stages::feasibility::FeasibilityOutput>,
     events: &CanonicalEventDocument,
     population: &SegmentedPopulation,
+    thinned: Option<&(SegmentedPopulation, u64, u64)>,
     request: &ScreeningRequest,
     policy: &RuntimePolicy,
     settings: &FitSettings<'_>,
     assignment: &BTreeMap<String, usize>,
+    request_hash: &str,
     event_fingerprint: &str,
 ) -> CandidateEvaluation {
     let id = node.candidate_id.as_str();
@@ -722,6 +738,20 @@ fn evaluate_candidate(
             },
         })
         .collect();
+    let stability = if fitted.is_some() {
+        stages::stability::run_candidate(
+            id,
+            plan,
+            population,
+            thinned,
+            policy,
+            settings,
+            &request.stability,
+            request_hash,
+        )
+    } else {
+        StageRecord::not_run("fit_failed")
+    };
     let (axes, mechanisms, prespecified) = record_head(node);
     let record = CandidateRecord {
         candidate_id: id.into(),
@@ -736,6 +766,7 @@ fn evaluate_candidate(
             local_geometry,
             population_geometry,
             objective,
+            stability,
         },
         artifacts: Vec::new(),
     };
@@ -881,6 +912,12 @@ fn collect_failures(ledger: &[CandidateRecord]) -> Vec<FailureRecord> {
             failures.extend(g.failure.iter().cloned());
         }
         failures.extend(s.objective.failure.iter().cloned());
+        if let Some(output) = &s.stability.output {
+            if let Some(m) = &output.multistart {
+                failures.extend(m.starts.iter().filter_map(|x| x.failure.clone()));
+            }
+            failures.extend(output.thinning.iter().filter_map(|t| t.failure.clone()));
+        }
         if let Some(output) = &s.objective.output {
             failures.extend(output.uncertainty.failure.iter().cloned());
             let p = &output.predictive;

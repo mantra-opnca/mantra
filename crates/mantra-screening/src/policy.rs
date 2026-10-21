@@ -841,19 +841,36 @@ fn decide_with(
     }
 }
 
-/// The three decisions a report carries.
+/// The decisions a report carries.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Decisions {
     pub ledger: Ledger,
+    /// The main policy's decision under the stability requirement (`apply_stability`).
     pub main: PolicyDecision,
+    /// The main policy's decision on the main ledger alone, before the stability requirement.
+    pub main_before_stability: PolicyDecision,
     pub baselines: Vec<PolicyDecision>,
+    /// The arms that moved the decision, by label.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stability_transitions: Vec<String>,
 }
 
-/// Every decision of `report` under `policy`: the main one and the declared baselines.
-pub fn decide_all(report: &ScreeningReport, policy: &PolicySpec) -> Decisions {
+/// Every decision of `report` under `policy`: the main one, re-decided on every declared
+/// stability arm and held to them, and the declared baselines. A pure function of the report's
+/// ledger, so a decision is recomputable from the report alone.
+pub fn decide_all(
+    report: &ScreeningReport,
+    policy: &PolicySpec,
+    stability: &crate::request::StabilitySpec,
+) -> (Decisions, Vec<crate::stages::stability::StabilityArm>) {
     let ledger = Ledger::from_report(report, policy);
-    let main = decide(&ledger, policy);
+    let main_before_stability = decide(&ledger, policy);
+    let arms =
+        crate::stages::stability::arms(report, &ledger, policy, stability, &main_before_stability);
+    let stability_transitions =
+        crate::stages::stability::any_transition(&arms, &main_before_stability);
+    let main = crate::stages::stability::apply_stability(main_before_stability.clone(), &arms);
     let baselines = policy
         .baselines
         .iter()
@@ -864,9 +881,14 @@ pub fn decide_all(report: &ScreeningReport, policy: &PolicySpec) -> Decisions {
             }
         })
         .collect();
-    Decisions {
-        ledger,
-        main,
-        baselines,
-    }
+    (
+        Decisions {
+            ledger,
+            main,
+            main_before_stability,
+            baselines,
+            stability_transitions,
+        },
+        arms,
+    )
 }

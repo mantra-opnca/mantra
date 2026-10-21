@@ -10,9 +10,11 @@ use std::collections::BTreeMap;
 use mantra_fit::metric_spectrum::MetricOutcome;
 use mantra_identifiability::IdentifiabilityState;
 use mantra_screening::separation::{PairSeparation, SkippedRecords};
+use mantra_screening::stages::stability::{summarize, StabilityArm};
 use mantra_screening::{
-    decide, decide_condition_eigenvalue_only, decide_objective_only, CandidateEvidence,
-    Classification, DecisionOutcome, IndeterminacyReason, Ledger, PolicyGate, StageStatus,
+    apply_stability, decide, decide_condition_eigenvalue_only, decide_objective_only,
+    ArmDeclaration, CandidateEvidence, Classification, DecisionOutcome, IndeterminacyReason,
+    Ledger, PolicyGate, StageStatus,
 };
 use support::*;
 
@@ -371,4 +373,73 @@ fn the_rank_baseline_prefers_a_unique_pass_and_is_indeterminate_without_one() {
         vec![IndeterminacyReason::RankDeficientInformation]
     );
     let _: BTreeMap<String, Classification> = decision.classification;
+}
+
+#[test]
+fn a_preference_an_arm_moves_becomes_indeterminate_with_the_arm_named() {
+    let main = decide(
+        &ledger(
+            vec![("cand:a", good(100.0)), ("cand:b", good(110.0))],
+            vec![separated("cand:a", "cand:b", 20.0)],
+        ),
+        &policy(),
+    );
+    assert!(matches!(main.outcome, DecisionOutcome::Preferred { .. }));
+    // An arm in which the order flips.
+    let flipped = decide(
+        &ledger(
+            vec![("cand:a", good(110.0)), ("cand:b", good(100.0))],
+            vec![separated("cand:a", "cand:b", 20.0)],
+        ),
+        &policy(),
+    );
+    let arm = |label: &str, decision: &mantra_screening::PolicyDecision| StabilityArm {
+        label: label.into(),
+        declared: ArmDeclaration::Multistart {
+            start: 0,
+            seed: 1,
+            chart_radius: 0.3,
+        },
+        candidates_in_arm: 2,
+        decision: decision.clone(),
+        summary: summarize(decision),
+        transitions: Vec::new(),
+        leader_changed: summarize(decision).leader != summarize(&main).leader,
+        retained_set_changed: false,
+    };
+    let stable = apply_stability(main.clone(), &[arm("same", &main)]);
+    assert_eq!(stable.outcome, main.outcome);
+    assert!(stable
+        .rationale
+        .last()
+        .unwrap()
+        .starts_with("stable across 1 arm"));
+    let moved = apply_stability(main.clone(), &[arm("same", &main), arm("flip", &flipped)]);
+    assert!(matches!(
+        moved.outcome,
+        DecisionOutcome::GeometricallyIndeterminate { .. }
+    ));
+    assert_eq!(
+        moved.reasons,
+        vec![IndeterminacyReason::StabilityTransition]
+    );
+    assert!(moved
+        .rationale
+        .iter()
+        .any(|r| r.contains("flip") && !r.contains("same")));
+    assert_eq!(
+        moved.classification["cand:a"],
+        Classification::PlausibleAlternative
+    );
+    // An outcome short of preferred is kept, with the moving arm named.
+    let plausible = decide(
+        &ledger(
+            vec![("cand:a", good(100.0)), ("cand:b", good(101.0))],
+            vec![separated("cand:a", "cand:b", 20.0)],
+        ),
+        &policy(),
+    );
+    let kept = apply_stability(plausible.clone(), &[arm("flip", &flipped)]);
+    assert_eq!(kept.outcome, plausible.outcome);
+    assert!(kept.rationale.last().unwrap().contains("flip"));
 }

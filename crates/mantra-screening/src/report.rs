@@ -20,6 +20,7 @@ use crate::stages::feasibility::FeasibilityOutput;
 use crate::stages::local_geometry::LocalGeometryOutput;
 use crate::stages::objective::ObjectiveOutput;
 use crate::stages::population_geometry::PopulationGeometryOutput;
+use crate::stages::stability::{CandidateStabilityOutput, StabilityArm};
 use crate::stages::StageRecord;
 
 pub const SCREENING_REPORT_SCHEMA: &str = "mantra.screening-report/v1alpha1";
@@ -32,6 +33,8 @@ pub struct CandidateStages {
     /// One record per declared evaluation point, in request order.
     pub population_geometry: Vec<StageRecord<PopulationGeometryOutput>>,
     pub objective: StageRecord<ObjectiveOutput>,
+    /// The candidate's own refits of the declared perturbations.
+    pub stability: StageRecord<CandidateStabilityOutput>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -132,7 +135,10 @@ pub struct ScreeningReport {
     pub separation: SeparationDeclaration,
     /// Every pair of fitted candidates, canonical order.
     pub separations: Vec<PairSeparation>,
-    /// The main policy's decision and its baselines', with the ledger they read.
+    /// The declared stability arms, each re-decided by the main policy on its own ledger.
+    pub stability: Vec<StabilityArm>,
+    /// The main policy's decision (under the stability requirement) and its baselines', with
+    /// the ledger they read.
     pub decisions: Decisions,
     pub denominators: Denominators,
     pub failures: Vec<FailureRecord>,

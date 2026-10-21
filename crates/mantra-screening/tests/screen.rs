@@ -17,7 +17,10 @@ fn small_run() -> ScreeningReport {
     let mut request = small_request();
     request.objective.fit.max_iterations = 25;
     request.predictive.in_sample_npde.replicates = 20;
-    request.stability.multistart = None;
+    request.stability.time_window_thinning = Some(mantra_screening::ThinningSpec {
+        keep_every: 2,
+        seed: 14,
+    });
     let bytes = std::fs::read(root().join(BASE_EVENTS)).unwrap();
     let events = load_event_document(&bytes).unwrap().document;
     let (_, population) = base_events();
@@ -161,9 +164,68 @@ fn the_small_space_is_screened_end_to_end() {
     assert_eq!(decisions.main.thresholds.separation_threshold, Some(4.0));
     assert!(decisions.baselines[0].separations_used.is_empty());
     assert!(!decisions.main.rationale.is_empty());
-    // Recomputable from the frozen ledger alone.
+    // Recomputable from the frozen ledger alone: the pre-stability decision from the ledger,
+    // and the whole set from the report.
     let again = mantra_screening::decide(&decisions.ledger, &small_request().policy);
-    assert_eq!(again, decisions.main);
+    assert_eq!(again, decisions.main_before_stability);
+    let mut request = small_request();
+    request.stability.time_window_thinning = Some(mantra_screening::ThinningSpec {
+        keep_every: 2,
+        seed: 14,
+    });
+    let (recomputed, arms) =
+        mantra_screening::decide_all(&report, &request.policy, &request.stability);
+    assert_eq!(&recomputed, decisions);
+    assert_eq!(arms, report.stability);
+    // The arms: two multistart starts, two folds, two residual strata, six proposals left out,
+    // one thinning; each decided on its own ledger, every candidate of the arm classified.
+    assert_eq!(
+        report.stability.len(),
+        2 + 2 + 2 + 6 + 1,
+        "{:?}",
+        report
+            .stability
+            .iter()
+            .map(|a| &a.label)
+            .collect::<Vec<_>>()
+    );
+    for arm in &report.stability {
+        assert_eq!(
+            arm.decision.classification.len() as u64,
+            arm.candidates_in_arm
+        );
+        assert_eq!(arm.decision.policy.id, "population_screening_policy");
+    }
+    let strata: Vec<&str> = report
+        .stability
+        .iter()
+        .filter(|a| {
+            matches!(
+                a.declared,
+                mantra_screening::ArmDeclaration::ResidualStratum { .. }
+            )
+        })
+        .map(|a| a.label.as_str())
+        .collect();
+    assert_eq!(
+        strata,
+        vec!["residual stratum combined", "residual stratum proportional"]
+    );
+    for record in report.ledger.iter().filter(|r| r.fitted()) {
+        let stability = record
+            .stages
+            .stability
+            .output
+            .as_ref()
+            .expect("fitted candidates refit");
+        assert_eq!(stability.multistart.as_ref().unwrap().starts.len(), 2);
+        let thinning = stability.thinning.as_ref().unwrap();
+        assert!(thinning.kept_observation_records > 0 && thinning.dropped_observation_records > 0);
+        assert_eq!(
+            thinning.kept_observation_records + thinning.dropped_observation_records,
+            64
+        );
+    }
     eprintln!("main outcome: {:?}", decisions.main.outcome);
     // Round trip.
     let value: Value = serde_json::to_value(&report).unwrap();

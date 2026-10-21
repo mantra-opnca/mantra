@@ -6,6 +6,7 @@ pub mod feasibility;
 pub mod local_geometry;
 pub mod objective;
 pub mod population_geometry;
+pub mod stability;
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
