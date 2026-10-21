@@ -212,7 +212,11 @@ Version 1 reads none of this; three rules do:
 Neither threshold changes meaning. What version 2 adds is read from the catalog and the request,
 never from a fit: the nesting is a structural fact of the model space, stated as data before any
 candidate is fitted. `validation/population_screening/README.md` reports both versions on the
-same evidence.
+same evidence: on the fifth full campaign (fit budget 200, after the spectral kernel's
+elimination eigenvalue and the keying of the stability draws were corrected) version 2 meets
+every preregistered limit with zero false certainty, which is that protocol's graduation
+criterion; version 1 and the two baselines do not. The maturity of a screening report stays
+`research_fixture`.
 
 ## Failures and denominators
 

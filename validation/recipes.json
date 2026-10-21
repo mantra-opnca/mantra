@@ -948,12 +948,19 @@
    ],
    "seconds": 239.5
   },
+  "population-screening-budget-ladder": {
+   "head": "3ebe250fa43d42cf6f9c07a947a7d306351c847d",
+   "reports": [
+    "validation/population_screening/reports/budget_ladder.json"
+   ],
+   "seconds": 887.1
+  },
   "population-screening-full": {
-   "head": "b2161dbddfeabb087b3d66175b067e3c6a24d2c6",
+   "head": "3ebe250fa43d42cf6f9c07a947a7d306351c847d",
    "reports": [
     "validation/population_screening/reports/study.json"
    ],
-   "seconds": 629.7
+   "seconds": 754.6
   },
   "project-storage-benchmark": {
    "head": "d56ae6d2024065f70b8fcdaad230fb757d190123",

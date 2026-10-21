@@ -218,9 +218,27 @@ def limits_block(study):
             number(limit["threshold"]), number(limit["value"]), number(limit["half_width"], 2),
             "met" if limit["met"] else "**not met**",
         ])
-    verdict = ("every preregistered limit is met" if study["all_limits_met"]
-               else "at least one preregistered limit is not met: the negative result stays checked in")
-    return f"Full tier: {verdict}.\n\n" + table(
+    by_policy = {}
+    for limit in study["limits"]:
+        by_policy.setdefault(limit["policy"], []).append(limit)
+    objective = by_policy.get("objective_only/1", [])
+    lines = []
+    for policy, limits in by_policy.items():
+        met = sum(l["met"] for l in limits)
+        if policy.startswith("population_screening_policy/"):
+            # The protocol's graduation criterion: every limit, and a false certainty no higher than
+            # objective-only's on every scenario.
+            fc = lambda ls, scenario: max((l["value"] for l in ls if l["scenario"] == scenario and l["limit"] == "false_certainty_ceiling"), default=0.0)  # noqa: E731
+            scenarios = sorted({l["scenario"] for l in limits})
+            graduates = met == len(limits) and all(fc(limits, sc) <= fc(objective, sc) for sc in scenarios)
+            verdict = ("meets the protocol's graduation criterion (every limit, false certainty no higher than objective-only's on every scenario)"
+                       if graduates else "stays experimental")
+            lines.append(f"- {POLICY_LABELS.get(policy, policy)}: {met} of {len(limits)} limits met; {verdict}.")
+        else:
+            lines.append(f"- {POLICY_LABELS.get(policy, policy)}: {met} of {len(limits)} limits met.")
+    verdict = ("every listed policy meets every preregistered limit" if study["all_limits_met"]
+               else "not every listed policy meets every preregistered limit (`all_limits_met` is their conjunction)")
+    return f"Full tier: {verdict}.\n\n" + "\n".join(lines) + "\n\n" + table(
         ["Scenario", "Policy", "Limit", "Threshold", "Value", "Half-width", "Outcome"],
         ["---", "---", "---", "---:", "---:", "---:", "---"],
         rows,

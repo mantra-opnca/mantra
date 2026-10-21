@@ -244,6 +244,21 @@ def main():
               all(cells[("iv_truth_1cmt", n, 6)]["truth_passes_all_gates"]["rate"] == 1.0 for n in (12, 24, 48)))
         claim("the tiny-peripheral truth is never locally identified at three samples",
               all(cells[("tiny_peripheral_sparse", n, 3)]["truth_locally_identified"]["count"] == 0 for n in (12, 24)))
+        by_kind = {}
+        for c in cells.values():
+            for kind, n in c["policies"][v2]["transitions_by_arm_kind"].items():
+                by_kind[kind] = by_kind.get(kind, 0) + n
+        claim("the arms that moved a preferred decision of version 2 are 77 subject-fold arms and 3 multistart arms, of no other kind",
+              by_kind == {"subject_fold": 77, "multistart": 3})
+        claim("52 of those subject-fold arms had an unconverged training refit: every one of the one-compartment scenario's 7, 35 of the negative challenge's 45",
+              sum(c["policies"][v2]["fold_transitions_with_unconverged_refit"] for c in cells.values()) == 52
+              and sum(c["policies"][v2]["fold_transitions_with_unconverged_refit"] for key, c in cells.items() if key[0] == "iv_truth_1cmt") == 7
+              and sum(c["policies"][v2]["transitions_by_arm_kind"].get("subject_fold", 0) for key, c in cells.items() if key[0] == "iv_truth_1cmt") == 7
+              and sum(c["policies"][v2]["fold_transitions_with_unconverged_refit"] for key, c in cells.items() if key[0] == "negative_3cmt_on_1cmt") == 35
+              and sum(c["policies"][v2]["transitions_by_arm_kind"].get("subject_fold", 0) for key, c in cells.items() if key[0] == "negative_3cmt_on_1cmt") == 45)
+        claim("the negative challenge's three-compartment training refit does not converge in 20 to 30 of each cell's 40 subject-fold arms",
+              all(20 <= c["fold_arms_with_unconverged_refit"] <= 30 and c["fold_arms"] == 40
+                  for key, c in cells.items() if key[0] == "negative_3cmt_on_1cmt"))
     if args.mode == "full":
         # The fit-budget ladder behind the second amendment (`screening_budget_ladder.py`): what the
         # amendment's text says of it, held to its report.
