@@ -1,0 +1,872 @@
+//! The decision policies (issue #50): versioned, pure functions of a frozen ledger and declared
+//! thresholds. Every gate, margin and separation the policy used is in its decision, so the
+//! decision can be recomputed from the report alone; nothing reads iteration order (every
+//! collection is a `BTreeMap`, ties break on the candidate id) and nothing collapses likelihood,
+//! uncertainty, prediction and geometry into one unlabeled number.
+//!
+//! `population_screening_policy/1` decides on the objective margin and the local Fisher-Rao
+//! quadratic separation of predicted laws, behind the mandatory gates. Its two baselines,
+//! `objective_only/1` (gates and margin) and `condition_eigenvalue_only/1` (the rank gate of the
+//! named expected-information operator), are reported beside it so the campaign compares them.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use mantra_fit::metric_spectrum::MetricOutcome;
+use mantra_identifiability::IdentifiabilityState;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use crate::report::ScreeningReport;
+use crate::request::{PolicySpec, POLICY_ID, POLICY_VERSION};
+use crate::separation::PairSeparation;
+use crate::stages::StageStatus;
+
+/// What the policy reads of one candidate.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CandidateEvidence {
+    pub compiles: bool,
+    pub feasible: bool,
+    pub fitted: bool,
+    pub converged: bool,
+    pub stopped_at_noise_floor: bool,
+    pub flagged_audit_blocks: u64,
+    pub stopped_short_blocks: u64,
+    pub uncertainty_reported: bool,
+    pub uncertainty_qualified: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub metric_outcome: Option<MetricOutcome>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub identifiability_state: Option<IdentifiabilityState>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub objective: Option<f64>,
+    /// The ranking-gated rules that do not hold against the reference, by word.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ranking_mismatches: Vec<String>,
+    /// Whether the comparison compared it with the reference at all.
+    pub compared: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub equivalence_class: Option<String>,
+}
+
+/// The frozen inputs of a decision.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Ledger {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reference: Option<String>,
+    pub candidates: BTreeMap<String, CandidateEvidence>,
+    /// Keyed `a|b` with `a < b`.
+    pub separations: BTreeMap<String, PairSeparation>,
+}
+
+fn pair_key(a: &str, b: &str) -> String {
+    if a <= b {
+        format!("{a}|{b}")
+    } else {
+        format!("{b}|{a}")
+    }
+}
+
+impl Ledger {
+    /// The ledger a report's evidence makes, with the request's equivalence classes resolved.
+    pub fn from_report(report: &ScreeningReport, policy: &PolicySpec) -> Ledger {
+        let compared: BTreeSet<String> = report
+            .comparison
+            .as_ref()
+            .map(|body| body.compared().into_iter().map(str::to_string).collect())
+            .unwrap_or_default();
+        let classes: BTreeMap<String, String> = policy
+            .equivalence_classes
+            .iter()
+            .flat_map(|class| {
+                class.members.iter().filter_map(|member| {
+                    report
+                        .universe
+                        .node_for_tuple(member)
+                        .map(|node| (node.candidate_id.clone(), class.id.clone()))
+                })
+            })
+            .collect();
+        let candidates = report
+            .ledger
+            .iter()
+            .map(|record| {
+                let objective = record.stages.objective.output.as_ref();
+                let uncertainty = objective.and_then(|o| o.uncertainty.output.as_ref());
+                let fitted_geometry = record
+                    .stages
+                    .population_geometry
+                    .iter()
+                    .find(|g| g.evaluation_point == Some(crate::request::PopulationPoint::Fitted))
+                    .and_then(|g| g.output.as_ref());
+                let evidence = CandidateEvidence {
+                    compiles: record.compiled_node(),
+                    feasible: record.stages.feasibility.status == StageStatus::Completed,
+                    fitted: objective.is_some(),
+                    converged: objective.is_some_and(|o| o.fit.converged),
+                    stopped_at_noise_floor: objective.is_some_and(|o| o.fit.stopped_at_noise_floor),
+                    flagged_audit_blocks: objective
+                        .and_then(|o| o.fit.conditional_hessian_audit.as_ref())
+                        .map_or(0, |a| a.flagged.len() as u64),
+                    stopped_short_blocks: objective
+                        .and_then(|o| o.fit.block_evaluations.as_ref())
+                        .map_or(0, |b| b.unconverged_block_evaluations as u64),
+                    uncertainty_reported: uncertainty.is_some(),
+                    uncertainty_qualified: uncertainty.is_some_and(|u| u.qualification.qualified),
+                    metric_outcome: uncertainty.map(|u| u.qualification.metric),
+                    identifiability_state: fitted_geometry.and_then(|g| g.identifiability_state),
+                    objective: objective.map(|o| o.fit.objective),
+                    ranking_mismatches: objective
+                        .map(|o| o.ranking_mismatches.clone())
+                        .unwrap_or_default(),
+                    compared: compared.contains(&record.candidate_id),
+                    equivalence_class: classes.get(&record.candidate_id).cloned(),
+                };
+                (record.candidate_id.clone(), evidence)
+            })
+            .collect();
+        Ledger {
+            reference: report.provenance.reference.clone(),
+            candidates,
+            separations: report
+                .separations
+                .iter()
+                .map(|s| (pair_key(&s.a, &s.b), s.clone()))
+                .collect(),
+        }
+    }
+
+    pub fn separation(&self, a: &str, b: &str) -> Option<&PairSeparation> {
+        self.separations.get(&pair_key(a, b))
+    }
+}
+
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum PolicyGate {
+    Compiles,
+    Feasible,
+    Fitted,
+    Converged,
+    NoFlaggedLaplaceBlock,
+    NoStoppedShortBlock,
+    UncertaintyQualified,
+    MetricQualifies,
+    CommensurateWithReference,
+    /// The named expected-information operator has full numerical rank at the fitted point.
+    ExpectedInformationFullRank,
+}
+
+impl PolicyGate {
+    pub fn word(&self) -> &'static str {
+        match self {
+            Self::Compiles => "compiles",
+            Self::Feasible => "feasible",
+            Self::Fitted => "fitted",
+            Self::Converged => "converged",
+            Self::NoFlaggedLaplaceBlock => "no_flagged_laplace_block",
+            Self::NoStoppedShortBlock => "no_stopped_short_block",
+            Self::UncertaintyQualified => "uncertainty_qualified",
+            Self::MetricQualifies => "metric_qualifies",
+            Self::CommensurateWithReference => "commensurate_with_reference",
+            Self::ExpectedInformationFullRank => "expected_information_full_rank",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GateEvaluation {
+    pub gate: PolicyGate,
+    pub holds: bool,
+    pub value: String,
+}
+
+fn evaluate_gate(gate: PolicyGate, e: &CandidateEvidence) -> GateEvaluation {
+    let (holds, value) = match gate {
+        PolicyGate::Compiles => (e.compiles, e.compiles.to_string()),
+        PolicyGate::Feasible => (e.feasible, e.feasible.to_string()),
+        PolicyGate::Fitted => (e.fitted, e.fitted.to_string()),
+        PolicyGate::Converged => (
+            e.converged && !e.stopped_at_noise_floor,
+            format!(
+                "converged {}, stopped at noise floor {}",
+                e.converged, e.stopped_at_noise_floor
+            ),
+        ),
+        PolicyGate::NoFlaggedLaplaceBlock => (
+            e.flagged_audit_blocks == 0,
+            format!("{} flagged blocks", e.flagged_audit_blocks),
+        ),
+        PolicyGate::NoStoppedShortBlock => (
+            e.stopped_short_blocks == 0,
+            format!("{} stopped-short block evaluations", e.stopped_short_blocks),
+        ),
+        PolicyGate::UncertaintyQualified => (
+            e.uncertainty_qualified,
+            if e.uncertainty_reported {
+                format!("qualified {}", e.uncertainty_qualified)
+            } else {
+                "no uncertainty report".into()
+            },
+        ),
+        PolicyGate::MetricQualifies => {
+            let outcome = e.metric_outcome;
+            (
+                outcome.is_some_and(|o| o.qualifies()),
+                outcome.map_or("no metric".into(), |o| format!("{o:?}")),
+            )
+        }
+        PolicyGate::CommensurateWithReference => (
+            e.compared && e.ranking_mismatches.is_empty(),
+            if !e.compared {
+                "not compared".into()
+            } else if e.ranking_mismatches.is_empty() {
+                "commensurate".into()
+            } else {
+                e.ranking_mismatches.join(", ")
+            },
+        ),
+        PolicyGate::ExpectedInformationFullRank => (
+            e.identifiability_state == Some(IdentifiabilityState::LocallyIdentifiedAtTestedPoints),
+            e.identifiability_state
+                .map_or("not assessed".into(), |s| format!("{s:?}")),
+        ),
+    };
+    GateEvaluation { gate, holds, value }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Classification {
+    Preferred,
+    PlausibleAlternative,
+    /// Behind the leader by the margin and separated from it: not retained.
+    NotRetained,
+    /// Failed a mandatory gate.
+    Gated {
+        failed_gates: Vec<PolicyGate>,
+    },
+    /// Not fitted: nothing to classify.
+    NotEvaluated,
+}
+
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum IndeterminacyReason {
+    /// No candidate passed every gate.
+    NoCandidatePassedGates,
+    /// A fitted candidate within the margin of the leader failed the rank gate.
+    RankDeficientInformation,
+    /// A fitted candidate within the margin of the leader has unqualified uncertainty.
+    UncertaintyUnqualified,
+    /// A fitted candidate within the margin of the leader did not converge or has a flagged or
+    /// stopped-short block.
+    FitNotConverged,
+    /// A fitted candidate within the margin of the leader is not commensurate with the
+    /// reference.
+    NoCommensuratePair,
+    /// A retained pair's separation could not be computed.
+    SeparationUnsupported,
+    /// Every retained alternative is within the separation threshold of the leader.
+    SeparationBelowThresholdEverywhere,
+    /// A stability arm moved the decision.
+    StabilityTransition,
+    /// More than one unit passes the rank gate and nothing else is decided.
+    NoUniqueRankPass,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Unit {
+    pub id: String,
+    pub members: Vec<String>,
+    /// Members passing every gate; the unit passes where this is not empty.
+    pub passing: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub objective: Option<f64>,
+    pub is_class: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Margin {
+    pub leader: String,
+    pub other: String,
+    pub objective_leader: f64,
+    pub objective_other: f64,
+    /// `objective_other - objective_leader`.
+    pub difference: f64,
+    pub ahead: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SeparationUse {
+    pub leader: String,
+    pub other: String,
+    pub status: StageStatus,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub minimum: Option<f64>,
+    pub above_threshold: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "outcome", rename_all = "snake_case", deny_unknown_fields)]
+pub enum DecisionOutcome {
+    Preferred {
+        /// The preferred unit's passing members.
+        candidates: Vec<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        class: Option<String>,
+    },
+    PlausibleAlternatives {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        leader: Option<String>,
+        alternatives: Vec<String>,
+    },
+    GeometricallyIndeterminate {
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        retained: Vec<String>,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PolicyIdentity {
+    pub id: String,
+    pub version: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Thresholds {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub objective_margin: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub separation_threshold: Option<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PolicyDecision {
+    pub policy: PolicyIdentity,
+    pub thresholds: Thresholds,
+    pub gates_applied: Vec<PolicyGate>,
+    /// Per candidate, every gate evaluated.
+    pub gates: BTreeMap<String, Vec<GateEvaluation>>,
+    pub units: Vec<Unit>,
+    pub margins: Vec<Margin>,
+    pub separations_used: Vec<SeparationUse>,
+    pub outcome: DecisionOutcome,
+    pub classification: BTreeMap<String, Classification>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub reasons: Vec<IndeterminacyReason>,
+    pub rationale: Vec<String>,
+}
+
+const MAIN_GATES: [PolicyGate; 10] = [
+    PolicyGate::Compiles,
+    PolicyGate::Feasible,
+    PolicyGate::Fitted,
+    PolicyGate::Converged,
+    PolicyGate::NoFlaggedLaplaceBlock,
+    PolicyGate::NoStoppedShortBlock,
+    PolicyGate::UncertaintyQualified,
+    PolicyGate::MetricQualifies,
+    PolicyGate::CommensurateWithReference,
+    PolicyGate::ExpectedInformationFullRank,
+];
+
+const OBJECTIVE_ONLY_GATES: [PolicyGate; 7] = [
+    PolicyGate::Compiles,
+    PolicyGate::Feasible,
+    PolicyGate::Fitted,
+    PolicyGate::Converged,
+    PolicyGate::NoFlaggedLaplaceBlock,
+    PolicyGate::NoStoppedShortBlock,
+    PolicyGate::CommensurateWithReference,
+];
+
+const RANK_ONLY_GATES: [PolicyGate; 4] = [
+    PolicyGate::Compiles,
+    PolicyGate::Feasible,
+    PolicyGate::Fitted,
+    PolicyGate::ExpectedInformationFullRank,
+];
+
+fn reason_of(gate: PolicyGate) -> Option<IndeterminacyReason> {
+    match gate {
+        PolicyGate::Converged
+        | PolicyGate::NoFlaggedLaplaceBlock
+        | PolicyGate::NoStoppedShortBlock => Some(IndeterminacyReason::FitNotConverged),
+        PolicyGate::UncertaintyQualified | PolicyGate::MetricQualifies => {
+            Some(IndeterminacyReason::UncertaintyUnqualified)
+        }
+        PolicyGate::CommensurateWithReference => Some(IndeterminacyReason::NoCommensuratePair),
+        PolicyGate::ExpectedInformationFullRank => {
+            Some(IndeterminacyReason::RankDeficientInformation)
+        }
+        PolicyGate::Compiles | PolicyGate::Feasible | PolicyGate::Fitted => None,
+    }
+}
+
+/// The units of a ledger: each equivalence class as one, every other candidate as its own.
+fn units(ledger: &Ledger, gates: &BTreeMap<String, Vec<GateEvaluation>>) -> Vec<Unit> {
+    let mut by_unit: BTreeMap<String, (Vec<String>, bool)> = BTreeMap::new();
+    for (id, e) in &ledger.candidates {
+        let (unit, is_class) = match &e.equivalence_class {
+            Some(class) => (format!("class:{class}"), true),
+            None => (id.clone(), false),
+        };
+        by_unit
+            .entry(unit)
+            .or_insert((Vec::new(), is_class))
+            .0
+            .push(id.clone());
+    }
+    by_unit
+        .into_iter()
+        .map(|(id, (members, is_class))| {
+            let passing: Vec<String> = members
+                .iter()
+                .filter(|m| gates[*m].iter().all(|g| g.holds))
+                .cloned()
+                .collect();
+            let objective = passing
+                .iter()
+                .filter_map(|m| ledger.candidates[m].objective)
+                .min_by(|a, b| a.total_cmp(b));
+            Unit {
+                id,
+                members,
+                passing,
+                objective,
+                is_class,
+            }
+        })
+        .collect()
+}
+
+/// The main policy: gates, the objective margin and the separation.
+pub fn decide(ledger: &Ledger, policy: &PolicySpec) -> PolicyDecision {
+    decide_with(
+        ledger,
+        PolicyIdentity {
+            id: POLICY_ID.into(),
+            version: POLICY_VERSION,
+        },
+        &MAIN_GATES,
+        Some(policy.objective_margin),
+        Some(policy.separation_threshold),
+    )
+}
+
+/// The `objective_only/1` baseline: gates and the margin, no geometry.
+pub fn decide_objective_only(ledger: &Ledger, policy: &PolicySpec) -> PolicyDecision {
+    decide_with(
+        ledger,
+        PolicyIdentity {
+            id: "objective_only".into(),
+            version: 1,
+        },
+        &OBJECTIVE_ONLY_GATES,
+        Some(policy.objective_margin),
+        None,
+    )
+}
+
+/// The `condition_eigenvalue_only/1` baseline: the rank gate of the named expected-information
+/// operator alone. Exactly one passing unit is preferred; several are plausible alternatives
+/// with no leader; none is indeterminate.
+pub fn decide_condition_eigenvalue_only(ledger: &Ledger, _policy: &PolicySpec) -> PolicyDecision {
+    let gates: BTreeMap<String, Vec<GateEvaluation>> = ledger
+        .candidates
+        .iter()
+        .map(|(id, e)| {
+            (
+                id.clone(),
+                RANK_ONLY_GATES
+                    .iter()
+                    .map(|g| evaluate_gate(*g, e))
+                    .collect(),
+            )
+        })
+        .collect();
+    let units = units(ledger, &gates);
+    let passing: Vec<&Unit> = units.iter().filter(|u| !u.passing.is_empty()).collect();
+    let mut classification: BTreeMap<String, Classification> = BTreeMap::new();
+    for (id, evaluations) in &gates {
+        let failed: Vec<PolicyGate> = evaluations
+            .iter()
+            .filter(|g| !g.holds)
+            .map(|g| g.gate)
+            .collect();
+        let class = if !ledger.candidates[id].fitted {
+            Classification::NotEvaluated
+        } else if !failed.is_empty() {
+            Classification::Gated {
+                failed_gates: failed,
+            }
+        } else if passing.len() == 1 {
+            Classification::Preferred
+        } else {
+            Classification::PlausibleAlternative
+        };
+        classification.insert(id.clone(), class);
+    }
+    let (outcome, reasons, rationale) = match passing.as_slice() {
+        [] => (
+            DecisionOutcome::GeometricallyIndeterminate {
+                retained: Vec::new(),
+            },
+            vec![IndeterminacyReason::RankDeficientInformation],
+            vec![
+                "no fitted candidate's named expected-information operator has full numerical \
+                  rank at its fitted point"
+                    .to_string(),
+            ],
+        ),
+        [only] => (
+            DecisionOutcome::Preferred {
+                candidates: only.passing.clone(),
+                class: only
+                    .is_class
+                    .then(|| only.id.trim_start_matches("class:").to_string()),
+            },
+            Vec::new(),
+            vec![format!(
+                "exactly one unit passes the rank gate: {}",
+                only.passing.join(", ")
+            )],
+        ),
+        several => (
+            DecisionOutcome::PlausibleAlternatives {
+                leader: None,
+                alternatives: several.iter().flat_map(|u| u.passing.clone()).collect(),
+            },
+            vec![IndeterminacyReason::NoUniqueRankPass],
+            vec![format!(
+                "{} units pass the rank gate; the rank alone orders nothing",
+                several.len()
+            )],
+        ),
+    };
+    PolicyDecision {
+        policy: PolicyIdentity {
+            id: "condition_eigenvalue_only".into(),
+            version: 1,
+        },
+        thresholds: Thresholds {
+            objective_margin: None,
+            separation_threshold: None,
+        },
+        gates_applied: RANK_ONLY_GATES.to_vec(),
+        gates,
+        units,
+        margins: Vec::new(),
+        separations_used: Vec::new(),
+        outcome,
+        classification,
+        reasons,
+        rationale,
+    }
+}
+
+fn decide_with(
+    ledger: &Ledger,
+    identity: PolicyIdentity,
+    applied: &[PolicyGate],
+    margin: Option<f64>,
+    separation_threshold: Option<f64>,
+) -> PolicyDecision {
+    let gates: BTreeMap<String, Vec<GateEvaluation>> = ledger
+        .candidates
+        .iter()
+        .map(|(id, e)| {
+            (
+                id.clone(),
+                applied.iter().map(|g| evaluate_gate(*g, e)).collect(),
+            )
+        })
+        .collect();
+    let units = units(ledger, &gates);
+    let mut rationale = Vec::new();
+    let mut reasons: BTreeSet<IndeterminacyReason> = BTreeSet::new();
+    let mut classification: BTreeMap<String, Classification> = BTreeMap::new();
+    for (id, evaluations) in &gates {
+        let failed: Vec<PolicyGate> = evaluations
+            .iter()
+            .filter(|g| !g.holds)
+            .map(|g| g.gate)
+            .collect();
+        classification.insert(
+            id.clone(),
+            if !ledger.candidates[id].fitted {
+                Classification::NotEvaluated
+            } else if !failed.is_empty() {
+                Classification::Gated {
+                    failed_gates: failed,
+                }
+            } else {
+                Classification::PlausibleAlternative
+            },
+        );
+    }
+
+    // The leader: the passing unit with the lowest objective; ties break on the unit id.
+    let leader = units
+        .iter()
+        .filter(|u| !u.passing.is_empty() && u.objective.is_some())
+        .min_by(|a, b| {
+            a.objective
+                .unwrap()
+                .total_cmp(&b.objective.unwrap())
+                .then_with(|| a.id.cmp(&b.id))
+        });
+    let Some(leader) = leader else {
+        reasons.insert(IndeterminacyReason::NoCandidatePassedGates);
+        rationale.push("no candidate passes every mandatory gate".into());
+        return PolicyDecision {
+            policy: identity,
+            thresholds: Thresholds {
+                objective_margin: margin,
+                separation_threshold,
+            },
+            gates_applied: applied.to_vec(),
+            gates,
+            units,
+            margins: Vec::new(),
+            separations_used: Vec::new(),
+            outcome: DecisionOutcome::GeometricallyIndeterminate {
+                retained: Vec::new(),
+            },
+            classification,
+            reasons: reasons.into_iter().collect(),
+            rationale,
+        };
+    };
+    let margin_value = margin.unwrap_or(0.0);
+    let leader_objective = leader.objective.unwrap();
+    rationale.push(format!(
+        "leader {} at objective {leader_objective} ({} passing member(s))",
+        leader.id,
+        leader.passing.len()
+    ));
+
+    // A gated-out fitted candidate within the margin of the leader blocks the decision with the
+    // reason of its failed gate; one behind the leader by the margin does not.
+    for (id, e) in &ledger.candidates {
+        if leader.members.contains(id) || !e.fitted {
+            continue;
+        }
+        let failed: Vec<PolicyGate> = gates[id]
+            .iter()
+            .filter(|g| !g.holds)
+            .map(|g| g.gate)
+            .collect();
+        if failed.is_empty() {
+            continue;
+        }
+        let within = e
+            .objective
+            .is_some_and(|o| o - leader_objective < margin_value);
+        if within {
+            for gate in failed {
+                if let Some(reason) = reason_of(gate) {
+                    reasons.insert(reason);
+                    rationale.push(format!(
+                        "{id} is within the margin of the leader and fails {}",
+                        gate.word()
+                    ));
+                }
+            }
+        }
+    }
+
+    // Margins and separations of the leader against every other passing unit.
+    let mut margins = Vec::new();
+    let mut separations_used = Vec::new();
+    let mut alternatives: Vec<String> = Vec::new();
+    let mut all_ahead = true;
+    let mut all_separated = true;
+    let mut any_separation_below = false;
+    for other in units
+        .iter()
+        .filter(|u| u.id != leader.id && !u.passing.is_empty())
+    {
+        let other_objective = other.objective.unwrap();
+        let difference = other_objective - leader_objective;
+        let ahead = difference >= margin_value;
+        margins.push(Margin {
+            leader: leader.id.clone(),
+            other: other.id.clone(),
+            objective_leader: leader_objective,
+            objective_other: other_objective,
+            difference,
+            ahead,
+        });
+        let separated = match separation_threshold {
+            None => true,
+            Some(threshold) => {
+                // The separation of two units is the minimum over their passing members.
+                let mut minimum: Option<f64> = None;
+                let mut status = StageStatus::Completed;
+                for a in &leader.passing {
+                    for b in &other.passing {
+                        match ledger.separation(a, b) {
+                            Some(s) if s.status == StageStatus::Completed => {
+                                let m = s.minimum.unwrap_or(f64::INFINITY);
+                                minimum = Some(minimum.map_or(m, |x: f64| x.min(m)));
+                            }
+                            Some(s) => status = s.status,
+                            None => status = StageStatus::NotRun,
+                        }
+                    }
+                }
+                let above = minimum.is_some_and(|m| m >= threshold);
+                separations_used.push(SeparationUse {
+                    leader: leader.id.clone(),
+                    other: other.id.clone(),
+                    status,
+                    minimum,
+                    above_threshold: above,
+                });
+                if status != StageStatus::Completed || minimum.is_none() {
+                    reasons.insert(IndeterminacyReason::SeparationUnsupported);
+                    rationale.push(format!(
+                        "the separation of {} and {} is {:?}",
+                        leader.id, other.id, status
+                    ));
+                }
+                if !above {
+                    any_separation_below = true;
+                }
+                above
+            }
+        };
+        if !(ahead && separated) {
+            alternatives.extend(other.passing.iter().cloned());
+            for member in &other.passing {
+                classification.insert(member.clone(), Classification::PlausibleAlternative);
+            }
+        } else {
+            for member in &other.passing {
+                classification.insert(member.clone(), Classification::NotRetained);
+            }
+        }
+        all_ahead &= ahead;
+        all_separated &= separated;
+    }
+    if separation_threshold.is_some() && !margins.is_empty() && any_separation_below && !all_ahead {
+        // Nothing is ahead and nothing is separated: the laws are the same to the data.
+        if margins.iter().all(|m| !m.ahead) && separations_used.iter().all(|s| !s.above_threshold) {
+            reasons.insert(IndeterminacyReason::SeparationBelowThresholdEverywhere);
+            rationale.push(
+                "every retained alternative is within both the margin and the separation \
+                 threshold of the leader: the data do not distinguish the laws"
+                    .into(),
+            );
+        }
+    }
+
+    let preferred = all_ahead && all_separated && reasons.is_empty();
+    for member in &leader.passing {
+        classification.insert(
+            member.clone(),
+            if preferred {
+                Classification::Preferred
+            } else {
+                Classification::PlausibleAlternative
+            },
+        );
+    }
+    let outcome = if !reasons.is_empty() {
+        let mut retained = leader.passing.clone();
+        retained.extend(alternatives.iter().cloned());
+        rationale.push(format!(
+            "indeterminate: {}",
+            reasons
+                .iter()
+                .map(|r| format!("{r:?}"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+        DecisionOutcome::GeometricallyIndeterminate { retained }
+    } else if preferred {
+        rationale.push(format!(
+            "{} is ahead of every other passing unit by at least {margin_value} and separated \
+             from each by at least {}",
+            leader.id,
+            separation_threshold
+                .map_or("no threshold (not applied)".to_string(), |t| t.to_string())
+        ));
+        DecisionOutcome::Preferred {
+            candidates: leader.passing.clone(),
+            class: leader
+                .is_class
+                .then(|| leader.id.trim_start_matches("class:").to_string()),
+        }
+    } else {
+        rationale.push(format!(
+            "{} leads but {} alternative(s) stay within the margin or the separation threshold",
+            leader.id,
+            alternatives.len()
+        ));
+        DecisionOutcome::PlausibleAlternatives {
+            leader: Some(leader.id.clone()),
+            alternatives,
+        }
+    };
+    PolicyDecision {
+        policy: identity,
+        thresholds: Thresholds {
+            objective_margin: margin,
+            separation_threshold,
+        },
+        gates_applied: applied.to_vec(),
+        gates,
+        units,
+        margins,
+        separations_used,
+        outcome,
+        classification,
+        reasons: reasons.into_iter().collect(),
+        rationale,
+    }
+}
+
+/// The three decisions a report carries.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Decisions {
+    pub ledger: Ledger,
+    pub main: PolicyDecision,
+    pub baselines: Vec<PolicyDecision>,
+}
+
+/// Every decision of `report` under `policy`: the main one and the declared baselines.
+pub fn decide_all(report: &ScreeningReport, policy: &PolicySpec) -> Decisions {
+    let ledger = Ledger::from_report(report, policy);
+    let main = decide(&ledger, policy);
+    let baselines = policy
+        .baselines
+        .iter()
+        .map(|b| match b {
+            crate::request::BaselinePolicy::ObjectiveOnly => decide_objective_only(&ledger, policy),
+            crate::request::BaselinePolicy::ConditionEigenvalueOnly => {
+                decide_condition_eigenvalue_only(&ledger, policy)
+            }
+        })
+        .collect();
+    Decisions {
+        ledger,
+        main,
+        baselines,
+    }
+}

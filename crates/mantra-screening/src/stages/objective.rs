@@ -125,6 +125,11 @@ pub struct ObjectiveOutput {
     pub uncertainty: StageRecord<UncertaintySummary>,
     /// What the project comparison reads of this fit (issue #290), unchanged.
     pub comparison_result: CandidateResult,
+    /// The ranking-gated comparison rules that do not hold against the reference, by word
+    /// (`mantra_project::comparison::commensurability`); empty where every one holds or where
+    /// this is the reference.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ranking_mismatches: Vec<String>,
     pub predictive: Predictive,
 }
 
@@ -329,6 +334,7 @@ pub fn run(
         },
         uncertainty,
         comparison_result,
+        ranking_mismatches: Vec::new(),
         predictive: Predictive {
             held_out_leave_subjects_out: held_out,
             in_sample_npde: npde,

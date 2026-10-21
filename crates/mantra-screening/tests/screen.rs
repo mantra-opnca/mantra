@@ -144,6 +144,27 @@ fn the_small_space_is_screened_end_to_end() {
         );
     }
     assert!(!report.separation.is_a_distance);
+    // Decisions: the main policy and its two baselines, every candidate classified.
+    let decisions = &report.decisions;
+    assert_eq!(decisions.main.policy.id, "population_screening_policy");
+    assert_eq!(decisions.main.policy.version, 1);
+    assert_eq!(decisions.baselines.len(), 2);
+    assert_eq!(decisions.baselines[0].policy.id, "objective_only");
+    assert_eq!(
+        decisions.baselines[1].policy.id,
+        "condition_eigenvalue_only"
+    );
+    assert_eq!(decisions.main.classification.len(), report.ledger.len());
+    assert_eq!(decisions.ledger.candidates.len(), report.ledger.len());
+    assert_eq!(decisions.ledger.reference, report.provenance.reference);
+    assert_eq!(decisions.main.thresholds.objective_margin, Some(3.84));
+    assert_eq!(decisions.main.thresholds.separation_threshold, Some(4.0));
+    assert!(decisions.baselines[0].separations_used.is_empty());
+    assert!(!decisions.main.rationale.is_empty());
+    // Recomputable from the frozen ledger alone.
+    let again = mantra_screening::decide(&decisions.ledger, &small_request().policy);
+    assert_eq!(again, decisions.main);
+    eprintln!("main outcome: {:?}", decisions.main.outcome);
     // Round trip.
     let value: Value = serde_json::to_value(&report).unwrap();
     let back: ScreeningReport = serde_json::from_value(value.clone()).unwrap();

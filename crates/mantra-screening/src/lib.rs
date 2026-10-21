@@ -12,6 +12,7 @@
 pub mod candidates;
 pub mod catalog;
 pub mod failure;
+pub mod policy;
 pub mod report;
 pub mod request;
 pub mod resume;
@@ -28,6 +29,11 @@ pub use catalog::{
     SCREENING_CATALOG_SCHEMA,
 };
 pub use failure::{FailureClass, FailureRecord, Stage};
+pub use policy::{
+    decide, decide_all, decide_condition_eigenvalue_only, decide_objective_only, CandidateEvidence,
+    Classification, DecisionOutcome, Decisions, IndeterminacyReason, Ledger, PolicyDecision,
+    PolicyGate,
+};
 pub use report::{
     CandidateRecord, CandidateStages, CatalogStamp, Denominators, Provenance, ScreeningReport,
     SCREENING_REPORT_SCHEMA,
@@ -53,7 +59,8 @@ use mantra_fit::FitResult;
 use mantra_jobs::JobState;
 use mantra_model::{ExecutableModelPlan, ModelPackage, RuntimePolicy};
 use mantra_project::comparison::{
-    compare_loaded, Candidate as ComparisonCandidate, Loaded, LoadedFit, Standing,
+    check_values, commensurability, compare_loaded, event_counts, parameter_estimates,
+    Candidate as ComparisonCandidate, Gate as ComparisonGate, Loaded, LoadedFit, Standing,
 };
 use mantra_types::{MantraError, Result};
 use serde::{Deserialize, Serialize};
@@ -386,7 +393,44 @@ pub fn screen(
                         &event_fingerprint,
                     ));
                 }
-                match compare_loaded(reference, &loaded) {
+                let body = compare_loaded(reference, &loaded);
+                if body.is_ok() {
+                    // The same algorithm, per candidate: the ranking-gated rules that fail.
+                    let values: Vec<_> = loaded
+                        .iter()
+                        .map(|l| {
+                            l.fit.as_ref().map(|fit| {
+                                let counts = event_counts(&fit.events);
+                                let estimates = parameter_estimates(fit);
+                                check_values(fit, &counts, &estimates)
+                            })
+                        })
+                        .collect();
+                    if let Some(Some(reference_values)) = values.first() {
+                        for (l, candidate_values) in loaded.iter().zip(&values) {
+                            let Some(candidate_values) = candidate_values else {
+                                continue;
+                            };
+                            let mismatches: Vec<String> =
+                                commensurability(reference_values, candidate_values)
+                                    .into_iter()
+                                    .filter(|(rule, _, _)| {
+                                        rule.gates().contains(&ComparisonGate::Ranking)
+                                    })
+                                    .map(|(rule, _, _)| rule.word().to_string())
+                                    .collect();
+                            if let Some(record) = ledger
+                                .iter_mut()
+                                .find(|r| r.candidate_id == l.candidate.attempt_id)
+                            {
+                                if let Some(output) = record.stages.objective.output.as_mut() {
+                                    output.ranking_mismatches = mismatches;
+                                }
+                            }
+                        }
+                    }
+                }
+                match body {
                     Ok(body) => (Some(body), None),
                     Err(error) => (None, Some(format!("comparison_failed: {error}"))),
                 }
@@ -473,7 +517,7 @@ pub fn screen(
         })
         .collect();
 
-    let report = ScreeningReport {
+    let mut report = ScreeningReport {
         schema_version: SCREENING_REPORT_SCHEMA.into(),
         maturity: request.maturity,
         request_hash,
@@ -500,10 +544,45 @@ pub fn screen(
         comparison_unavailable,
         separation: SeparationDeclaration::default(),
         separations,
+        decisions: Decisions {
+            ledger: Ledger {
+                reference: None,
+                candidates: BTreeMap::new(),
+                separations: BTreeMap::new(),
+            },
+            main: placeholder_decision(),
+            baselines: Vec::new(),
+        },
         denominators,
         failures,
     };
+    report.decisions = decide_all(&report, &request.policy);
     Ok(Screened { report, artifacts })
+}
+
+/// The decisions field before the policy runs over the assembled report.
+fn placeholder_decision() -> PolicyDecision {
+    PolicyDecision {
+        policy: policy::PolicyIdentity {
+            id: String::new(),
+            version: 0,
+        },
+        thresholds: policy::Thresholds {
+            objective_margin: None,
+            separation_threshold: None,
+        },
+        gates_applied: Vec::new(),
+        gates: BTreeMap::new(),
+        units: Vec::new(),
+        margins: Vec::new(),
+        separations_used: Vec::new(),
+        outcome: DecisionOutcome::GeometricallyIndeterminate {
+            retained: Vec::new(),
+        },
+        classification: BTreeMap::new(),
+        reasons: Vec::new(),
+        rationale: Vec::new(),
+    }
 }
 
 fn pretty<T: Serialize>(value: &T) -> Result<Vec<u8>> {

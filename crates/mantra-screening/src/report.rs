@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::candidates::{CandidateGraph, Derivation, Materialization};
 use crate::failure::{FailureClass, FailureRecord};
+use crate::policy::Decisions;
 use crate::request::{Axis, Maturity};
 use crate::separation::{PairSeparation, SeparationDeclaration};
 use crate::stages::feasibility::FeasibilityOutput;
@@ -131,6 +132,8 @@ pub struct ScreeningReport {
     pub separation: SeparationDeclaration,
     /// Every pair of fitted candidates, canonical order.
     pub separations: Vec<PairSeparation>,
+    /// The main policy's decision and its baselines', with the ledger they read.
+    pub decisions: Decisions,
     pub denominators: Denominators,
     pub failures: Vec<FailureRecord>,
 }
