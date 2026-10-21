@@ -100,11 +100,11 @@ sensitivity on the first segment (t < 6):
 | t | state abs error | sensitivity max abs error |
 |---:|---:|---:|
 | 1 | 0.0 | 8.9e-16 |
-| 2 | 0.0 | 1.3e-15 |
+| 2 | 0.0 | 1.1e-15 |
 | 4 | 1.8e-15 | 2.2e-15 |
 | 8 | 4.4e-15 | — (2nd segment) |
 | 12 | 8.9e-15 | — |
-| 24 | 1.3e-15 | — |
+| 24 | 8.9e-16 | — |
 <!-- state-two-compartment:end -->
 
 **Three-compartment (2 peripherals, infusion, cubic root solver)** — state across both infusion
@@ -113,9 +113,9 @@ episodes; sensitivity on the first infusion (t < 4):
 <!-- state-three-compartment:start -->
 | t | state abs error | sensitivity max abs error |
 |---:|---:|---:|
-| 2 | 2.1e-15 | 1.2e-15 |
+| 2 | 2.0e-15 | 8.9e-16 |
 | 5 | 4.0e-15 | — (infusion stopped) |
-| 8 | 2.5e-15 | — |
+| 8 | 2.6e-15 | — |
 | 12 | 7.8e-16 | — |
 | 18 | 3.3e-16 | — |
 | 30 | 2.8e-17 | — |
@@ -128,16 +128,16 @@ solver + Ka-factored gut root)** — state across both doses; sensitivity on the
 <!-- state-four-compartment:start -->
 | t | state abs error | sensitivity max abs error |
 |---:|---:|---:|
-| 1 | 1.7e-14 | 2.6e-14 |
-| 2 | 2.0e-14 | 4.4e-14 |
-| 4 | 9.3e-15 | 3.8e-14 |
-| 9 | 1.2e-14 | — (2nd segment) |
-| 16 | 2.3e-14 | — |
-| 36 | 2.7e-14 | — |
+| 1 | 8.0e-15 | 1.4e-14 |
+| 2 | 1.7e-14 | 2.7e-14 |
+| 4 | 2.1e-14 | 3.8e-14 |
+| 9 | 2.3e-14 | — (2nd segment) |
+| 16 | 4.0e-15 | — |
+| 36 | 1.6e-14 | — |
 <!-- state-four-compartment:end -->
 
 <!-- first-order-range:start -->
-Errors land at machine precision (between 2.8e-17 and 4.4e-14, zero aside) across all three fixtures, every observation, both
+Errors land at machine precision (between 2.8e-17 and 3.8e-14, zero aside) across all three fixtures, every observation, both
 in state (full multi-dose trajectories) and first-order `[fixed_log; eta]` sensitivities, tighter
 than [`validation/ode/`](../ode/README.md)'s diffsol-backed comparison, since this
 kernel is a closed-form evaluation with no adaptive-solver tolerance in the loop at all.
@@ -156,7 +156,7 @@ call). First infusion segment (t < 4):
 <!-- second-order:start -->
 | t | gradient max abs error | Hessian max abs error |
 |---:|---:|---:|
-| 2 | 3.3e-16 | 3.1e-16 |
+| 2 | 3.1e-16 | 2.4e-16 |
 <!-- second-order:end -->
 
 ## Joint third-/fourth-order comparison
@@ -226,7 +226,7 @@ Sensitivities are not compared for this fixture; see "Capability boundary" below
 <!-- multi-depot:start -->
 |  | max abs error |
 |---|---:|
-| state (full trajectory) | 1.1e-14 |
+| state (full trajectory) | 1.2e-14 |
 <!-- multi-depot:end -->
 
 Both land at machine precision, consistent with the three peripheral-only fixtures above.
@@ -313,19 +313,19 @@ bioavailability):
 <!-- generated:backend_agreement:begin -->
 | Case (forced backend vs analytical) | value | first | second | third | fourth |
 |---|---:|---:|---:|---:|---:|
-| central, 1 peripherals | 8.4e-15 | 1.1e-14 | 9.3e-15 | 1.3e-14 | 1.8e-14 |
-| central, 2 peripherals | 4.8e-15 | 5.7e-15 | 3.8e-14 | 6.8e-14 | 1.2e-13 |
-| central, 3 peripherals | 1.2e-14 | 4.5e-14 | 2.5e-13 | 2.5e-12 | 3.5e-12 |
-| depots, 1 peripherals | 3.3e-14 | 3.7e-14 | 4.2e-14 | 5.4e-14 | 5.4e-14 |
-| depots, 3 peripherals | 3.2e-14 | 2.9e-14 | 1.2e-13 | 9.0e-13 | 2.1e-12 |
-| route set | 2.7e-14 | 4.1e-14 | 6.5e-14 | 1.2e-13 | 2.0e-13 |
-| initial state and resets | 6.8e-15 | 9.9e-15 | 2.3e-14 | 2.3e-14 | 1.2e-13 |
-| fitted lag | 2.5e-15 | 2.9e-15 | 5.9e-15 | 1.3e-14 | 1.8e-14 |
-| first_order, 1 peripherals | 8.3e-15 | 8.2e-15 | 8.2e-15 | 7.8e-15 | 2.8e-14 |
-| zero_order, 1 peripherals | 6.2e-14 | 3.8e-14 | 3.3e-14 | 5.5e-14 | 3.6e-14 |
-| parallel, 1 peripherals | 3.4e-14 | 1.9e-14 | 1.7e-14 | 2.4e-14 | 3.0e-14 |
-| k0ka, 1 peripherals | 3.1e-14 | 1.8e-14 | 2.0e-14 | 2.4e-14 | 2.7e-14 |
-| k0ka_star, 1 peripherals | 3.5e-14 | 2.2e-14 | 2.3e-14 | 5.3e-13 | 5.3e-12 |
+| central, 1 peripherals | 9.2e-15 | 1.1e-14 | 9.5e-15 | 1.3e-14 | 1.8e-14 |
+| central, 2 peripherals | 4.2e-15 | 7.2e-15 | 3.2e-14 | 7.3e-14 | 2.1e-13 |
+| central, 3 peripherals | 6.3e-15 | 8.4e-14 | 3.9e-13 | 1.9e-12 | 2.6e-12 |
+| depots, 1 peripherals | 3.1e-14 | 3.5e-14 | 4.0e-14 | 5.2e-14 | 5.1e-14 |
+| depots, 3 peripherals | 2.6e-14 | 6.1e-14 | 2.3e-13 | 6.9e-13 | 1.6e-12 |
+| route set | 2.6e-14 | 4.0e-14 | 5.6e-14 | 7.8e-14 | 1.5e-13 |
+| initial state and resets | 7.7e-15 | 1.1e-14 | 1.9e-14 | 1.9e-14 | 1.2e-13 |
+| fitted lag | 2.6e-15 | 2.7e-15 | 5.0e-15 | 1.0e-14 | 1.4e-14 |
+| first_order, 1 peripherals | 8.6e-15 | 8.7e-15 | 8.7e-15 | 8.3e-15 | 1.3e-14 |
+| zero_order, 1 peripherals | 6.0e-14 | 3.6e-14 | 3.2e-14 | 5.5e-14 | 3.3e-14 |
+| parallel, 1 peripherals | 3.5e-14 | 2.1e-14 | 1.8e-14 | 2.0e-14 | 1.3e-14 |
+| k0ka, 1 peripherals | 3.2e-14 | 1.8e-14 | 2.0e-14 | 2.0e-14 | 1.3e-14 |
+| k0ka_star, 1 peripherals | 3.4e-14 | 2.1e-14 | 2.3e-14 | 5.3e-13 | 5.3e-12 |
 <!-- generated:backend_agreement:end -->
 
 The same comparison at three peripherals for every absorption family runs in `just check-heavy`;
@@ -346,11 +346,11 @@ matrix-exponential backend executes; eleven peripherals (twelve compartments) is
 <!-- generated:backend_reference:begin -->
 | Peripherals | Backend | value | first | second | third | fourth |
 |---:|---|---:|---:|---:|---:|---:|
-| 1 | analytical | 2.3e-14 | 2.1e-14 | 1.8e-14 | 2.4e-14 | 5.4e-14 |
+| 1 | analytical | 2.4e-14 | 2.2e-14 | 1.9e-14 | 1.9e-14 | 2.1e-14 |
 | 1 | matrix exponential | 2.8e-14 | 2.6e-14 | 2.3e-14 | 2.2e-14 | 2.3e-14 |
-| 2 | analytical | 1.4e-14 | 1.5e-14 | 2.4e-14 | 1.0e-13 | 5.9e-13 |
+| 2 | analytical | 1.6e-14 | 1.4e-14 | 2.5e-14 | 3.0e-14 | 1.4e-13 |
 | 2 | matrix exponential | 1.9e-14 | 1.6e-14 | 1.1e-14 | 3.0e-14 | 1.4e-14 |
-| 3 | analytical | 2.1e-14 | 6.9e-14 | 2.6e-13 | 2.4e-12 | 2.6e-12 |
+| 3 | analytical | 1.5e-14 | 6.8e-14 | 1.4e-13 | 3.4e-12 | 9.6e-12 |
 | 3 | matrix exponential | 1.7e-14 | 1.9e-14 | 2.2e-14 | 2.1e-13 | 2.1e-14 |
 | 4 | matrix exponential | 1.7e-14 | 1.0e-14 | 1.4e-14 | 8.1e-14 | 2.2e-14 |
 | 7 | matrix exponential | 9.4e-14 | 5.8e-14 | 1.9e-13 | 8.1e-14 | 2.8e-13 |
@@ -366,7 +366,7 @@ two depots splitting each dose in `(log CL, log KA_1, log FR_1)`.
 | Trajectory | Peripherals | Backend | value | first | second | third |
 |---|---:|---|---:|---:|---:|---:|
 | bolus, infusion, bolus | 2 | matrix exponential | 1.5e-14 | 1.6e-14 | 2.5e-14 | 3.7e-14 |
-| bolus, infusion, bolus | 2 | analytical | 9.6e-15 | 1.2e-14 | 1.3e-14 | 6.5e-14 |
+| bolus, infusion, bolus | 2 | analytical | 1.0e-14 | 1.2e-14 | 1.8e-14 | 4.0e-14 |
 | bolus, infusion, bolus | 4 | matrix exponential | 2.5e-14 | 2.4e-14 | 6.9e-14 | 7.6e-14 |
 | bolus, infusion, bolus | 7 | matrix exponential | 2.8e-14 | 2.9e-14 | 3.4e-14 | 4.9e-14 |
 | two depots, fitted fractions | 4 | matrix exponential | 1.5e-14 | 2.2e-14 | 2.7e-14 | 2.1e-14 |
@@ -388,13 +388,13 @@ which does not compound.
 | ka | Placement | Backend | value | first | second | third | fourth |
 |---:|---|---|---:|---:|---:|---:|---:|
 | 2.5000 | separated | matrix exponential | 2.4e-13 | 2.0e-13 | 1.4e-13 | 2.2e-12 | 1.4e-13 |
-| 2.5000 | separated | analytical | 4.8e-13 | 2.8e-13 | 5.5e-13 | 9.8e-11 | 4.6e-11 |
+| 2.5000 | separated | analytical | 4.3e-13 | 3.1e-13 | 5.8e-13 | 9.0e-11 | 4.6e-11 |
 | 0.8000 | near | matrix exponential | 4.4e-14 | 3.1e-14 | 1.6e-14 | 1.5e-12 | 1.9e-14 |
-| 0.8000 | near | analytical | 2.9e-13 | 2.7e-13 | 5.4e-13 | 1.5e-10 | 4.5e-11 |
+| 0.8000 | near | analytical | 2.5e-13 | 3.0e-13 | 5.7e-13 | 1.3e-10 | 4.4e-11 |
 | 0.7845 | on | matrix exponential | 4.5e-14 | 3.1e-14 | 3.0e-14 | 1.5e-12 | 2.5e-14 |
-| 0.7845 | on | analytical | 2.9e-13 | 2.7e-13 | 5.4e-13 | 1.4e-10 | 4.5e-11 |
-| 0.7429 | k0ka_star near | analytical vs matrix exponential | 2.0e-13 | 3.7e-13 | 1.1e-12 | 4.5e-12 | 9.7e-12 |
-| - | zero-order, slow mode | analytical | 1.7e-14 | 1.4e-13 | 3.1e-13 | 2.6e-12 | 4.3e-12 |
+| 0.7845 | on | analytical | 2.5e-13 | 3.0e-13 | 5.7e-13 | 1.3e-10 | 4.4e-11 |
+| 0.7429 | k0ka_star near | analytical vs matrix exponential | 1.9e-13 | 4.0e-13 | 1.3e-12 | 4.3e-12 | 9.6e-12 |
+| - | zero-order, slow mode | analytical | 2.4e-14 | 1.1e-13 | 2.3e-13 | 1.7e-12 | 1.6e-11 |
 | - | zero-order, slow mode | matrix exponential | 1.8e-14 | 2.8e-14 | 1.6e-14 | 5.6e-14 | 6.6e-14 |
 <!-- generated:backend_near_resonance:end -->
 

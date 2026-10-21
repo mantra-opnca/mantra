@@ -110,8 +110,8 @@ reference, one a feasible partner, and one has a negative rate and is outside th
 |---|---|---|---|---|---|---|---|---|---|
 | oral 1-cmt (3 coordinates, 48 starts) | `bfgs` | 48 | 21 | 9 | 17 | 1 | 0 | 0 | 2.2e-11 |
 | oral 1-cmt (3 coordinates, 48 starts) | `levenberg_marquardt` | 48 | 21 | 12 | 6 | 0 | max_iterations 9 | 0 | 8.7e-15 |
-| oral 2-cmt (5 coordinates, 96 starts) | `bfgs` | 96 | 52 | 18 | 0 | 0 | line_search_failed 26 | 0 | 2.2e-11 |
-| oral 2-cmt (5 coordinates, 96 starts) | `levenberg_marquardt` | 96 | 50 | 27 | 0 | 0 | max_iterations 19 | 0 | 5.4e-14 |
+| oral 2-cmt (5 coordinates, 96 starts) | `bfgs` | 96 | 52 | 18 | 0 | 0 | line_search_failed 26 | 0 | 2.3e-11 |
+| oral 2-cmt (5 coordinates, 96 starts) | `levenberg_marquardt` | 96 | 50 | 27 | 0 | 0 | max_iterations 19 | 0 | 5.5e-14 |
 
 *Recall* here is the number of starts that reached the closed-form partner out of the starts run; it
 is measured on these two models, not a guarantee for another. The earlier "17 of 48 stalled" in the

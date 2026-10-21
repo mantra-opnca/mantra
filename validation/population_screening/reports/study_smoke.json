@@ -12,7 +12,7 @@
       "truth": 50001
     }
   },
-  "head": "649943eadeceac9f98386256e7fba091700aa0a5",
+  "head": "6f1ab5cd7ce18dd51f61b1a8d50161990bbdaa72",
   "limits": [
     {
       "half_width": 0.0,
@@ -69,22 +69,22 @@
       "value": 0.0
     },
     {
-      "half_width": 0.32880988624667346,
+      "half_width": 0.40546879426576926,
       "limit": "false_indeterminacy_ceiling_at_highest_information",
-      "met": false,
+      "met": true,
       "policy": "population_screening_policy/2",
       "scenario": "iv_truth_1cmt",
       "threshold": 0.5,
-      "value": 1.0
+      "value": 0.5
     },
     {
-      "half_width": 0.32880988624667346,
+      "half_width": 0.40546879426576926,
       "limit": "recovery_floor_at_highest_information",
       "met": false,
       "policy": "population_screening_policy/2",
       "scenario": "iv_truth_1cmt",
       "threshold": 0.6,
-      "value": 0.0
+      "value": 0.5
     },
     {
       "half_width": 0.0,
@@ -107,11 +107,11 @@
     {
       "half_width": 0.32880988624667346,
       "limit": "false_indeterminacy_ceiling_at_highest_information",
-      "met": false,
+      "met": true,
       "policy": "objective_only/1",
       "scenario": "iv_truth_1cmt",
       "threshold": 0.5,
-      "value": 1.0
+      "value": 0.0
     },
     {
       "half_width": 0.32880988624667346,
@@ -501,22 +501,22 @@
       "value": 0.0
     },
     {
-      "half_width": 0.32880988624667346,
+      "half_width": 0.40546879426576926,
       "limit": "false_indeterminacy_ceiling_at_highest_information",
-      "met": false,
+      "met": true,
       "policy": "population_screening_policy/2",
       "scenario": "iiv_truth_no_ka",
       "threshold": 0.7,
-      "value": 1.0
+      "value": 0.5
     },
     {
-      "half_width": 0.32880988624667346,
+      "half_width": 0.40546879426576926,
       "limit": "recovery_floor_at_highest_information",
-      "met": false,
+      "met": true,
       "policy": "population_screening_policy/2",
       "scenario": "iiv_truth_no_ka",
       "threshold": 0.5,
-      "value": 0.0
+      "value": 0.5
     },
     {
       "half_width": 0.0,
@@ -645,13 +645,13 @@
       "value": 0.0
     },
     {
-      "half_width": 0.40546879426576926,
+      "half_width": 0.32880988624667346,
       "limit": "class_or_indeterminate_floor",
-      "met": false,
+      "met": true,
       "policy": "objective_only/1",
       "scenario": "tiny_peripheral_sparse",
       "threshold": 0.8,
-      "value": 0.5
+      "value": 1.0
     },
     {
       "half_width": 0.0,
@@ -663,13 +663,13 @@
       "value": 0.0
     },
     {
-      "half_width": 0.40546879426576926,
+      "half_width": 0.32880988624667346,
       "limit": "false_certainty_ceiling",
-      "met": false,
+      "met": true,
       "policy": "objective_only/1",
       "scenario": "tiny_peripheral_sparse",
       "threshold": 0.1,
-      "value": 0.5
+      "value": 0.0
     },
     {
       "half_width": 0.32880988624667346,
@@ -712,6 +712,23 @@
         "change": "population_screening_policy/2 added to the policies evaluated, after the third full run (947c9691) and before its own first full run; its rules (nested parsimony, uninformed extensions and a class preferred only as a whole over the catalog's declared nesting) are docs/model-screening.md at the commit that adds this entry. Every policy is held to the same limits. No limit, tier, seed or request setting changed.",
         "date": "2026-10-21",
         "limits_changed": false
+      },
+      {
+        "after_runs": [
+          "03cd6e65",
+          "b2161dbd",
+          "947c9691",
+          "cf975acf"
+        ],
+        "change": "The request's fit budget (max_iterations) is raised from 40 to 200, after the fourth full run (cf975acf) found the nested superset of a simpler truth unconverged at 40 in up to half the replicates of a cell, which blocks the decision under both geometric versions by design. The fit-budget ladder (reports/budget_ladder.json, validation/scripts/screening_budget_ladder.py) at 48 x 6 decided the value: two defects were corrected first (the spectral kernel's elimination eigenvalue is now Vieta's product with the determinant formed from the parameters, where the quadratic formula had lost every digit by Q = 1e13 and every conditional-mode search failed; and the fold, thinning and multistart draws are keyed by the events' fingerprint, not the request hash, so an amendment no longer redraws them), after which every nested extension of every recoverable scenario converges in every replicate at 100 iterations and the negative challenge's two-compartment candidate at 200; the three-compartment candidate still stops short in three replicates at 200 and 400, at the trust region's collapse. 200 is the smallest rung at which no extension the ladder could converge is cut short. The policies, their thresholds, the limits, the tiers and the seeds are unchanged; the stability arms are redrawn once more against the fourth run by the re-keying and never again by a request-only change.",
+        "date": "2026-10-21",
+        "limits_changed": false,
+        "request": {
+          "max_iterations": {
+            "from": 40,
+            "to": 200
+          }
+        }
       }
     ],
     "graduation": {
@@ -727,7 +744,7 @@
     ],
     "request": {
       "folds": 2,
-      "max_iterations": 40,
+      "max_iterations": 200,
       "multistart_chart_radius": 0.3,
       "multistart_starts": 1,
       "npde_replicates": 50,
@@ -960,12 +977,15 @@
             "summarized": 2
           },
           "failures_by_class": {},
+          "fold_arms": 4,
+          "fold_arms_with_unconverged_refit": 1,
           "information": {
             "samples": 4,
             "subjects": 12
           },
-          "mean_held_out_truth": 26.67449654713322,
-          "mean_stability_transitions": 0.5,
+          "mean_held_out_leader": 129.79467990640075,
+          "mean_held_out_truth": 102.35919550003388,
+          "mean_stability_transitions": 0.0,
           "policies": {
             "condition_eigenvalue_only/1": {
               "class_or_indeterminate": {
@@ -1000,6 +1020,7 @@
                 "wilson_high": 0.6576197724933469,
                 "wilson_low": 0.0
               },
+              "fold_transitions_with_unconverged_refit": 0,
               "geometrically_indeterminate": {
                 "count": 0,
                 "denominator": 2,
@@ -1041,7 +1062,8 @@
                 "rate": 0.0,
                 "wilson_high": 0.6576197724933469,
                 "wilson_low": 0.0
-              }
+              },
+              "transitions_by_arm_kind": {}
             },
             "objective_only/1": {
               "class_or_indeterminate": {
@@ -1069,28 +1091,30 @@
                 "wilson_low": 0.0
               },
               "false_indeterminacy": {
-                "count": 2,
-                "denominator": 2,
-                "half_width": 0.32880988624667346,
-                "rate": 1.0,
-                "wilson_high": 1.0,
-                "wilson_low": 0.34238022750665303
-              },
-              "geometrically_indeterminate": {
-                "count": 2,
-                "denominator": 2,
-                "half_width": 0.32880988624667346,
-                "rate": 1.0,
-                "wilson_high": 1.0,
-                "wilson_low": 0.34238022750665303
-              },
-              "plausible_alternatives": {
                 "count": 0,
                 "denominator": 2,
                 "half_width": 0.32880988624667346,
                 "rate": 0.0,
                 "wilson_high": 0.6576197724933469,
                 "wilson_low": 0.0
+              },
+              "fold_transitions_with_unconverged_refit": 0,
+              "geometrically_indeterminate": {
+                "count": 0,
+                "denominator": 2,
+                "half_width": 0.32880988624667346,
+                "rate": 0.0,
+                "wilson_high": 0.6576197724933469,
+                "wilson_low": 0.0
+              },
+              "mean_leader_margin": 0.5083424994245951,
+              "plausible_alternatives": {
+                "count": 2,
+                "denominator": 2,
+                "half_width": 0.32880988624667346,
+                "rate": 1.0,
+                "wilson_high": 1.0,
+                "wilson_low": 0.34238022750665303
               },
               "preferred": {
                 "count": 0,
@@ -1100,9 +1124,7 @@
                 "wilson_high": 0.6576197724933469,
                 "wilson_low": 0.0
               },
-              "reasons": {
-                "FitNotConverged": 2
-              },
+              "reasons": {},
               "recovery": {
                 "count": 0,
                 "denominator": 2,
@@ -1118,7 +1140,8 @@
                 "rate": 0.0,
                 "wilson_high": 0.6576197724933469,
                 "wilson_low": 0.0
-              }
+              },
+              "transitions_by_arm_kind": {}
             },
             "population_screening_policy/1": {
               "class_or_indeterminate": {
@@ -1153,6 +1176,7 @@
                 "wilson_high": 1.0,
                 "wilson_low": 0.34238022750665303
               },
+              "fold_transitions_with_unconverged_refit": 0,
               "geometrically_indeterminate": {
                 "count": 2,
                 "denominator": 2,
@@ -1178,7 +1202,6 @@
                 "wilson_low": 0.0
               },
               "reasons": {
-                "FitNotConverged": 1,
                 "NoCandidatePassedGates": 1,
                 "RankDeficientInformation": 1,
                 "UncertaintyUnqualified": 1
@@ -1198,7 +1221,8 @@
                 "rate": 0.0,
                 "wilson_high": 0.6576197724933469,
                 "wilson_low": 0.0
-              }
+              },
+              "transitions_by_arm_kind": {}
             },
             "population_screening_policy/2": {
               "class_or_indeterminate": {
@@ -1210,12 +1234,12 @@
                 "wilson_low": 0.0
               },
               "exact_recovery": {
-                "count": 0,
+                "count": 1,
                 "denominator": 2,
-                "half_width": 0.32880988624667346,
-                "rate": 0.0,
-                "wilson_high": 0.6576197724933469,
-                "wilson_low": 0.0
+                "half_width": 0.40546879426576926,
+                "rate": 0.5,
+                "wilson_high": 0.9054687942657693,
+                "wilson_low": 0.09453120573423074
               },
               "false_certainty": {
                 "count": 0,
@@ -1226,21 +1250,23 @@
                 "wilson_low": 0.0
               },
               "false_indeterminacy": {
-                "count": 2,
+                "count": 1,
                 "denominator": 2,
-                "half_width": 0.32880988624667346,
-                "rate": 1.0,
-                "wilson_high": 1.0,
-                "wilson_low": 0.34238022750665303
+                "half_width": 0.40546879426576926,
+                "rate": 0.5,
+                "wilson_high": 0.9054687942657693,
+                "wilson_low": 0.09453120573423074
               },
+              "fold_transitions_with_unconverged_refit": 0,
               "geometrically_indeterminate": {
-                "count": 2,
+                "count": 1,
                 "denominator": 2,
-                "half_width": 0.32880988624667346,
-                "rate": 1.0,
-                "wilson_high": 1.0,
-                "wilson_low": 0.34238022750665303
+                "half_width": 0.40546879426576926,
+                "rate": 0.5,
+                "wilson_high": 0.9054687942657693,
+                "wilson_low": 0.09453120573423074
               },
+              "mean_selected_complexity": 2.0,
               "plausible_alternatives": {
                 "count": 0,
                 "denominator": 2,
@@ -1250,26 +1276,23 @@
                 "wilson_low": 0.0
               },
               "preferred": {
-                "count": 0,
+                "count": 1,
                 "denominator": 2,
-                "half_width": 0.32880988624667346,
-                "rate": 0.0,
-                "wilson_high": 0.6576197724933469,
-                "wilson_low": 0.0
+                "half_width": 0.40546879426576926,
+                "rate": 0.5,
+                "wilson_high": 0.9054687942657693,
+                "wilson_low": 0.09453120573423074
               },
               "reasons": {
-                "FitNotConverged": 1,
-                "NoCandidatePassedGates": 1,
-                "RankDeficientInformation": 1,
-                "UncertaintyUnqualified": 1
+                "NoCandidatePassedGates": 1
               },
               "recovery": {
-                "count": 0,
+                "count": 1,
                 "denominator": 2,
-                "half_width": 0.32880988624667346,
-                "rate": 0.0,
-                "wilson_high": 0.6576197724933469,
-                "wilson_low": 0.0
+                "half_width": 0.40546879426576926,
+                "rate": 0.5,
+                "wilson_high": 0.9054687942657693,
+                "wilson_low": 0.09453120573423074
               },
               "three_compartment_preferred": {
                 "count": 0,
@@ -1278,7 +1301,8 @@
                 "rate": 0.0,
                 "wilson_high": 0.6576197724933469,
                 "wilson_low": 0.0
-              }
+              },
+              "transitions_by_arm_kind": {}
             }
           },
           "replicates": [
@@ -1286,11 +1310,14 @@
               "candidates_fitted": 2,
               "evaluable": true,
               "failures_by_class": {},
+              "fold_arms": 2,
+              "fold_arms_with_unconverged_refit": 1,
               "generated": true,
               "policies": {
                 "condition_eigenvalue_only/1": {
                   "exact": true,
                   "false_certainty": false,
+                  "fold_transitions_with_unconverged_refit": 0,
                   "outcome": "preferred",
                   "preferred": [
                     {
@@ -1305,27 +1332,33 @@
                     }
                   ],
                   "selected_complexity": 2.0,
-                  "three_compartment_preferred": false
+                  "three_compartment_preferred": false,
+                  "transitions_by_arm_kind": {}
                 },
                 "objective_only/1": {
                   "exact": false,
                   "false_certainty": false,
-                  "outcome": "geometrically_indeterminate",
+                  "fold_transitions_with_unconverged_refit": 0,
+                  "leader_margin": 0.2660047647516799,
+                  "outcome": "plausible_alternatives",
                   "preferred": [],
-                  "reasons": [
-                    "FitNotConverged"
-                  ],
+                  "reasons": [],
                   "recovered": false,
                   "retained": [
+                    {
+                      "disposition": "two_compartment"
+                    },
                     {
                       "disposition": "one_compartment"
                     }
                   ],
-                  "three_compartment_preferred": false
+                  "three_compartment_preferred": false,
+                  "transitions_by_arm_kind": {}
                 },
                 "population_screening_policy/1": {
                   "exact": false,
                   "false_certainty": false,
+                  "fold_transitions_with_unconverged_refit": 0,
                   "outcome": "geometrically_indeterminate",
                   "preferred": [],
                   "reasons": [
@@ -1333,11 +1366,13 @@
                   ],
                   "recovered": false,
                   "retained": [],
-                  "three_compartment_preferred": false
+                  "three_compartment_preferred": false,
+                  "transitions_by_arm_kind": {}
                 },
                 "population_screening_policy/2": {
                   "exact": false,
                   "false_certainty": false,
+                  "fold_transitions_with_unconverged_refit": 0,
                   "outcome": "geometrically_indeterminate",
                   "preferred": [],
                   "reasons": [
@@ -1345,7 +1380,8 @@
                   ],
                   "recovered": false,
                   "retained": [],
-                  "three_compartment_preferred": false
+                  "three_compartment_preferred": false,
+                  "transitions_by_arm_kind": {}
                 }
               },
               "replicate": 0,
@@ -1359,7 +1395,7 @@
                 "uncertainty_qualified"
               ],
               "truth_fitted": true,
-              "truth_held_out_objective": 47.421182575502534,
+              "truth_held_out_objective": 74.92371109366701,
               "truth_identifiability_state": "LocallyIdentifiedAtTestedPoints",
               "truth_metric_outcome": "PositiveDefinite",
               "truth_uncertainty_qualified": false,
@@ -1370,11 +1406,15 @@
               "candidates_fitted": 2,
               "evaluable": true,
               "failures_by_class": {},
+              "fold_arms": 2,
+              "fold_arms_with_unconverged_refit": 0,
               "generated": true,
+              "leader_held_out_objective": 129.79467990640075,
               "policies": {
                 "condition_eigenvalue_only/1": {
                   "exact": true,
                   "false_certainty": false,
+                  "fold_transitions_with_unconverged_refit": 0,
                   "outcome": "preferred",
                   "preferred": [
                     {
@@ -1389,33 +1429,38 @@
                     }
                   ],
                   "selected_complexity": 2.0,
-                  "three_compartment_preferred": false
+                  "three_compartment_preferred": false,
+                  "transitions_by_arm_kind": {}
                 },
                 "objective_only/1": {
                   "exact": false,
                   "false_certainty": false,
-                  "outcome": "geometrically_indeterminate",
+                  "fold_transitions_with_unconverged_refit": 0,
+                  "leader_margin": 0.7506802340975103,
+                  "outcome": "plausible_alternatives",
                   "preferred": [],
-                  "reasons": [
-                    "FitNotConverged"
-                  ],
+                  "reasons": [],
                   "recovered": false,
                   "retained": [
+                    {
+                      "disposition": "two_compartment"
+                    },
                     {
                       "disposition": "one_compartment"
                     }
                   ],
-                  "three_compartment_preferred": false
+                  "three_compartment_preferred": false,
+                  "transitions_by_arm_kind": {}
                 },
                 "population_screening_policy/1": {
                   "exact": false,
                   "false_certainty": false,
+                  "fold_transitions_with_unconverged_refit": 0,
                   "outcome": "geometrically_indeterminate",
                   "preferred": [],
                   "reasons": [
                     "RankDeficientInformation",
-                    "UncertaintyUnqualified",
-                    "FitNotConverged"
+                    "UncertaintyUnqualified"
                   ],
                   "recovered": false,
                   "retained": [
@@ -1423,37 +1468,41 @@
                       "disposition": "one_compartment"
                     }
                   ],
-                  "three_compartment_preferred": false
+                  "three_compartment_preferred": false,
+                  "transitions_by_arm_kind": {}
                 },
                 "population_screening_policy/2": {
-                  "exact": false,
+                  "exact": true,
                   "false_certainty": false,
-                  "outcome": "geometrically_indeterminate",
-                  "preferred": [],
-                  "reasons": [
-                    "RankDeficientInformation",
-                    "UncertaintyUnqualified",
-                    "FitNotConverged"
+                  "fold_transitions_with_unconverged_refit": 0,
+                  "outcome": "preferred",
+                  "preferred": [
+                    {
+                      "disposition": "one_compartment"
+                    }
                   ],
-                  "recovered": false,
+                  "reasons": [],
+                  "recovered": true,
                   "retained": [
                     {
                       "disposition": "one_compartment"
                     }
                   ],
-                  "three_compartment_preferred": false
+                  "selected_complexity": 2.0,
+                  "three_compartment_preferred": false,
+                  "transitions_by_arm_kind": {}
                 }
               },
               "replicate": 1,
               "stability_arms": 5,
-              "stability_transitions": 1,
+              "stability_transitions": 0,
               "truth_candidate": "cand:30229b4131de6435",
               "truth_cl": 4.4286287877693296,
               "truth_cl_sd": 0.38590361452311794,
               "truth_converged": true,
               "truth_failed_gates": [],
               "truth_fitted": true,
-              "truth_held_out_objective": 5.927810518763905,
+              "truth_held_out_objective": 129.79467990640075,
               "truth_identifiability_state": "LocallyIdentifiedAtTestedPoints",
               "truth_metric_outcome": "PositiveDefinite",
               "truth_uncertainty_qualified": true,
@@ -1584,22 +1633,22 @@
           "value": 0.0
         },
         {
-          "half_width": 0.32880988624667346,
+          "half_width": 0.40546879426576926,
           "limit": "false_indeterminacy_ceiling_at_highest_information",
-          "met": false,
+          "met": true,
           "policy": "population_screening_policy/2",
           "scenario": "iv_truth_1cmt",
           "threshold": 0.5,
-          "value": 1.0
+          "value": 0.5
         },
         {
-          "half_width": 0.32880988624667346,
+          "half_width": 0.40546879426576926,
           "limit": "recovery_floor_at_highest_information",
           "met": false,
           "policy": "population_screening_policy/2",
           "scenario": "iv_truth_1cmt",
           "threshold": 0.6,
-          "value": 0.0
+          "value": 0.5
         },
         {
           "half_width": 0.0,
@@ -1622,11 +1671,11 @@
         {
           "half_width": 0.32880988624667346,
           "limit": "false_indeterminacy_ceiling_at_highest_information",
-          "met": false,
+          "met": true,
           "policy": "objective_only/1",
           "scenario": "iv_truth_1cmt",
           "threshold": 0.5,
-          "value": 1.0
+          "value": 0.0
         },
         {
           "half_width": 0.32880988624667346,
@@ -1699,7 +1748,7 @@
       "cells": [
         {
           "cl": {
-            "bias": -0.023903781640324695,
+            "bias": -0.023903781641953947,
             "coverage_95": {
               "count": 1,
               "denominator": 2,
@@ -1708,10 +1757,10 @@
               "wilson_high": 0.9054687942657693,
               "wilson_low": 0.09453120573423074
             },
-            "empirical_sd": 0.18378990544611337,
+            "empirical_sd": 0.18378990544380958,
             "estimates": 2,
-            "mean_reported_sd": 0.07688636458622952,
-            "rmse": 0.1321391518387112,
+            "mean_reported_sd": 0.07688636459436807,
+            "rmse": 0.13213915183740377,
             "truth": 1.0
           },
           "counts": {
@@ -1722,11 +1771,13 @@
             "summarized": 2
           },
           "failures_by_class": {},
+          "fold_arms": 4,
+          "fold_arms_with_unconverged_refit": 0,
           "information": {
             "samples": 4,
             "subjects": 12
           },
-          "mean_held_out_truth": 138.3133276414775,
+          "mean_held_out_truth": 51.34478401777338,
           "mean_stability_transitions": 1.0,
           "policies": {
             "condition_eigenvalue_only/1": {
@@ -1762,6 +1813,7 @@
                 "wilson_high": 0.6576197724933469,
                 "wilson_low": 0.0
               },
+              "fold_transitions_with_unconverged_refit": 0,
               "geometrically_indeterminate": {
                 "count": 0,
                 "denominator": 2,
@@ -1805,7 +1857,8 @@
                 "rate": 0.0,
                 "wilson_high": 0.6576197724933469,
                 "wilson_low": 0.0
-              }
+              },
+              "transitions_by_arm_kind": {}
             },
             "objective_only/1": {
               "class_or_indeterminate": {
@@ -1840,6 +1893,7 @@
                 "wilson_high": 0.6576197724933469,
                 "wilson_low": 0.0
               },
+              "fold_transitions_with_unconverged_refit": 0,
               "geometrically_indeterminate": {
                 "count": 0,
                 "denominator": 2,
@@ -1848,7 +1902,7 @@
                 "wilson_high": 0.6576197724933469,
                 "wilson_low": 0.0
               },
-              "mean_leader_margin": 23.358785097394428,
+              "mean_leader_margin": 23.358785096376515,
               "mean_selected_complexity": 4.0,
               "plausible_alternatives": {
                 "count": 0,
@@ -1882,7 +1936,8 @@
                 "rate": 0.0,
                 "wilson_high": 0.6576197724933469,
                 "wilson_low": 0.0
-              }
+              },
+              "transitions_by_arm_kind": {}
             },
             "population_screening_policy/1": {
               "class_or_indeterminate": {
@@ -1917,6 +1972,7 @@
                 "wilson_high": 1.0,
                 "wilson_low": 0.34238022750665303
               },
+              "fold_transitions_with_unconverged_refit": 0,
               "geometrically_indeterminate": {
                 "count": 2,
                 "denominator": 2,
@@ -1960,7 +2016,8 @@
                 "rate": 0.0,
                 "wilson_high": 0.6576197724933469,
                 "wilson_low": 0.0
-              }
+              },
+              "transitions_by_arm_kind": {}
             },
             "population_screening_policy/2": {
               "class_or_indeterminate": {
@@ -1995,6 +2052,7 @@
                 "wilson_high": 1.0,
                 "wilson_low": 0.34238022750665303
               },
+              "fold_transitions_with_unconverged_refit": 0,
               "geometrically_indeterminate": {
                 "count": 2,
                 "denominator": 2,
@@ -2038,7 +2096,8 @@
                 "rate": 0.0,
                 "wilson_high": 0.6576197724933469,
                 "wilson_low": 0.0
-              }
+              },
+              "transitions_by_arm_kind": {}
             }
           },
           "replicates": [
@@ -2046,11 +2105,14 @@
               "candidates_fitted": 2,
               "evaluable": true,
               "failures_by_class": {},
+              "fold_arms": 2,
+              "fold_arms_with_unconverged_refit": 0,
               "generated": true,
               "policies": {
                 "condition_eigenvalue_only/1": {
                   "exact": false,
                   "false_certainty": false,
+                  "fold_transitions_with_unconverged_refit": 0,
                   "outcome": "plausible_alternatives",
                   "preferred": [],
                   "reasons": [
@@ -2065,11 +2127,13 @@
                       "disposition": "one_compartment"
                     }
                   ],
-                  "three_compartment_preferred": false
+                  "three_compartment_preferred": false,
+                  "transitions_by_arm_kind": {}
                 },
                 "objective_only/1": {
                   "exact": true,
                   "false_certainty": false,
+                  "fold_transitions_with_unconverged_refit": 0,
                   "leader_margin": 19.057294837933163,
                   "outcome": "preferred",
                   "preferred": [
@@ -2085,11 +2149,13 @@
                     }
                   ],
                   "selected_complexity": 4.0,
-                  "three_compartment_preferred": false
+                  "three_compartment_preferred": false,
+                  "transitions_by_arm_kind": {}
                 },
                 "population_screening_policy/1": {
                   "exact": false,
                   "false_certainty": false,
+                  "fold_transitions_with_unconverged_refit": 0,
                   "outcome": "geometrically_indeterminate",
                   "preferred": [],
                   "reasons": [
@@ -2101,11 +2167,13 @@
                       "disposition": "one_compartment"
                     }
                   ],
-                  "three_compartment_preferred": false
+                  "three_compartment_preferred": false,
+                  "transitions_by_arm_kind": {}
                 },
                 "population_screening_policy/2": {
                   "exact": false,
                   "false_certainty": false,
+                  "fold_transitions_with_unconverged_refit": 0,
                   "outcome": "geometrically_indeterminate",
                   "preferred": [],
                   "reasons": [
@@ -2117,37 +2185,41 @@
                       "disposition": "one_compartment"
                     }
                   ],
-                  "three_compartment_preferred": false
+                  "three_compartment_preferred": false,
+                  "transitions_by_arm_kind": {}
                 }
               },
               "replicate": 0,
               "stability_arms": 5,
               "stability_transitions": 1,
               "truth_candidate": "cand:80c8d12c2ad7cd85",
-              "truth_cl": 0.8461371299050942,
-              "truth_cl_sd": 0.04977251145018417,
+              "truth_cl": 0.8461371299050939,
+              "truth_cl_sd": 0.04977251145018439,
               "truth_converged": true,
               "truth_failed_gates": [
                 "uncertainty_qualified",
                 "metric_qualifies"
               ],
               "truth_fitted": true,
-              "truth_held_out_objective": 197.96073989749078,
+              "truth_held_out_objective": 51.07286056347771,
               "truth_identifiability_state": "LocallyIdentifiedAtTestedPoints",
               "truth_metric_outcome": "RegularizedRankDeficient",
               "truth_uncertainty_qualified": false,
               "truth_v": 10.646600336678272,
-              "truth_v_sd": 0.9837845742871453
+              "truth_v_sd": 0.9837845742871495
             },
             {
               "candidates_fitted": 2,
               "evaluable": true,
               "failures_by_class": {},
+              "fold_arms": 2,
+              "fold_arms_with_unconverged_refit": 0,
               "generated": true,
               "policies": {
                 "condition_eigenvalue_only/1": {
                   "exact": false,
                   "false_certainty": true,
+                  "fold_transitions_with_unconverged_refit": 0,
                   "outcome": "preferred",
                   "preferred": [
                     {
@@ -2162,12 +2234,14 @@
                     }
                   ],
                   "selected_complexity": 2.0,
-                  "three_compartment_preferred": false
+                  "three_compartment_preferred": false,
+                  "transitions_by_arm_kind": {}
                 },
                 "objective_only/1": {
                   "exact": true,
                   "false_certainty": false,
-                  "leader_margin": 27.660275356855692,
+                  "fold_transitions_with_unconverged_refit": 0,
+                  "leader_margin": 27.660275354819866,
                   "outcome": "preferred",
                   "preferred": [
                     {
@@ -2182,11 +2256,13 @@
                     }
                   ],
                   "selected_complexity": 4.0,
-                  "three_compartment_preferred": false
+                  "three_compartment_preferred": false,
+                  "transitions_by_arm_kind": {}
                 },
                 "population_screening_policy/1": {
                   "exact": false,
                   "false_certainty": false,
+                  "fold_transitions_with_unconverged_refit": 0,
                   "outcome": "geometrically_indeterminate",
                   "preferred": [],
                   "reasons": [
@@ -2199,11 +2275,13 @@
                       "disposition": "one_compartment"
                     }
                   ],
-                  "three_compartment_preferred": false
+                  "three_compartment_preferred": false,
+                  "transitions_by_arm_kind": {}
                 },
                 "population_screening_policy/2": {
                   "exact": false,
                   "false_certainty": false,
+                  "fold_transitions_with_unconverged_refit": 0,
                   "outcome": "geometrically_indeterminate",
                   "preferred": [],
                   "reasons": [
@@ -2216,15 +2294,16 @@
                       "disposition": "one_compartment"
                     }
                   ],
-                  "three_compartment_preferred": false
+                  "three_compartment_preferred": false,
+                  "transitions_by_arm_kind": {}
                 }
               },
               "replicate": 1,
               "stability_arms": 5,
               "stability_transitions": 1,
               "truth_candidate": "cand:80c8d12c2ad7cd85",
-              "truth_cl": 1.1060553068142565,
-              "truth_cl_sd": 0.10400021772227487,
+              "truth_cl": 1.1060553068109982,
+              "truth_cl_sd": 0.10400021773855174,
               "truth_converged": true,
               "truth_failed_gates": [
                 "uncertainty_qualified",
@@ -2232,12 +2311,12 @@
                 "expected_information_full_rank"
               ],
               "truth_fitted": true,
-              "truth_held_out_objective": 78.66591538546425,
+              "truth_held_out_objective": 51.616707472069045,
               "truth_identifiability_state": "WeaklyInformedUnderDesign",
               "truth_metric_outcome": "RegularizedRankDeficient",
               "truth_uncertainty_qualified": false,
-              "truth_v": 10.289076923251633,
-              "truth_v_sd": 1.222581948142147
+              "truth_v": 10.289076923333738,
+              "truth_v_sd": 1.2225819491309338
             }
           ],
           "truth_converged": {
@@ -2289,7 +2368,7 @@
             "wilson_low": 0.0
           },
           "v": {
-            "bias": 0.46783862996495174,
+            "bias": 0.4678386300060051,
             "coverage_95": {
               "count": 2,
               "denominator": 2,
@@ -2298,10 +2377,10 @@
               "wilson_high": 1.0,
               "wilson_low": 0.34238022750665303
             },
-            "empirical_sd": 0.2528072300669381,
+            "empirical_sd": 0.2528072300088811,
             "estimates": 2,
-            "mean_reported_sd": 1.1031832612146462,
-            "rmse": 0.5008280458146716,
+            "mean_reported_sd": 1.1031832617090416,
+            "rmse": 0.500828045838367,
             "truth": 10.0
           }
         }
@@ -2503,12 +2582,14 @@
             "summarized": 2
           },
           "failures_by_class": {},
+          "fold_arms": 4,
+          "fold_arms_with_unconverged_refit": 0,
           "information": {
             "samples": 4,
             "subjects": 12
           },
-          "mean_held_out_leader": -18.872001333442647,
-          "mean_held_out_truth": -18.872001333442647,
+          "mean_held_out_leader": 6.075282103726316,
+          "mean_held_out_truth": 6.075282103726316,
           "mean_stability_transitions": 0.0,
           "policies": {
             "condition_eigenvalue_only/1": {
@@ -2544,6 +2625,7 @@
                 "wilson_high": 0.6576197724933469,
                 "wilson_low": 0.0
               },
+              "fold_transitions_with_unconverged_refit": 0,
               "geometrically_indeterminate": {
                 "count": 0,
                 "denominator": 2,
@@ -2586,7 +2668,8 @@
                 "rate": 0.0,
                 "wilson_high": 0.6576197724933469,
                 "wilson_low": 0.0
-              }
+              },
+              "transitions_by_arm_kind": {}
             },
             "objective_only/1": {
               "class_or_indeterminate": {
@@ -2621,6 +2704,7 @@
                 "wilson_high": 0.6576197724933469,
                 "wilson_low": 0.0
               },
+              "fold_transitions_with_unconverged_refit": 0,
               "geometrically_indeterminate": {
                 "count": 0,
                 "denominator": 2,
@@ -2662,7 +2746,8 @@
                 "rate": 0.0,
                 "wilson_high": 0.6576197724933469,
                 "wilson_low": 0.0
-              }
+              },
+              "transitions_by_arm_kind": {}
             },
             "population_screening_policy/1": {
               "class_or_indeterminate": {
@@ -2697,6 +2782,7 @@
                 "wilson_high": 0.9054687942657693,
                 "wilson_low": 0.09453120573423074
               },
+              "fold_transitions_with_unconverged_refit": 0,
               "geometrically_indeterminate": {
                 "count": 1,
                 "denominator": 2,
@@ -2741,7 +2827,8 @@
                 "rate": 0.0,
                 "wilson_high": 0.6576197724933469,
                 "wilson_low": 0.0
-              }
+              },
+              "transitions_by_arm_kind": {}
             },
             "population_screening_policy/2": {
               "class_or_indeterminate": {
@@ -2776,6 +2863,7 @@
                 "wilson_high": 0.6576197724933469,
                 "wilson_low": 0.0
               },
+              "fold_transitions_with_unconverged_refit": 0,
               "geometrically_indeterminate": {
                 "count": 0,
                 "denominator": 2,
@@ -2819,7 +2907,8 @@
                 "rate": 0.0,
                 "wilson_high": 0.6576197724933469,
                 "wilson_low": 0.0
-              }
+              },
+              "transitions_by_arm_kind": {}
             }
           },
           "replicates": [
@@ -2827,12 +2916,15 @@
               "candidates_fitted": 3,
               "evaluable": true,
               "failures_by_class": {},
+              "fold_arms": 2,
+              "fold_arms_with_unconverged_refit": 0,
               "generated": true,
-              "leader_held_out_objective": -10.06299792018677,
+              "leader_held_out_objective": 23.05431484633695,
               "policies": {
                 "condition_eigenvalue_only/1": {
                   "exact": false,
                   "false_certainty": false,
+                  "fold_transitions_with_unconverged_refit": 0,
                   "outcome": "plausible_alternatives",
                   "preferred": [],
                   "reasons": [
@@ -2850,11 +2942,13 @@
                       "residual": "proportional"
                     }
                   ],
-                  "three_compartment_preferred": false
+                  "three_compartment_preferred": false,
+                  "transitions_by_arm_kind": {}
                 },
                 "objective_only/1": {
                   "exact": false,
                   "false_certainty": false,
+                  "fold_transitions_with_unconverged_refit": 0,
                   "leader_margin": 0.0019644847040041213,
                   "outcome": "plausible_alternatives",
                   "preferred": [],
@@ -2868,11 +2962,13 @@
                       "residual": "proportional"
                     }
                   ],
-                  "three_compartment_preferred": false
+                  "three_compartment_preferred": false,
+                  "transitions_by_arm_kind": {}
                 },
                 "population_screening_policy/1": {
                   "exact": false,
                   "false_certainty": false,
+                  "fold_transitions_with_unconverged_refit": 0,
                   "leader_margin": 0.0019644847040041213,
                   "leader_separation": 0.00016179071236418468,
                   "outcome": "plausible_alternatives",
@@ -2887,11 +2983,13 @@
                       "residual": "proportional"
                     }
                   ],
-                  "three_compartment_preferred": false
+                  "three_compartment_preferred": false,
+                  "transitions_by_arm_kind": {}
                 },
                 "population_screening_policy/2": {
                   "exact": true,
                   "false_certainty": false,
+                  "fold_transitions_with_unconverged_refit": 0,
                   "leader_margin": 51.39584476638241,
                   "leader_separation": 5.126983864154526,
                   "outcome": "preferred",
@@ -2908,7 +3006,8 @@
                     }
                   ],
                   "selected_complexity": 2.0,
-                  "three_compartment_preferred": false
+                  "three_compartment_preferred": false,
+                  "transitions_by_arm_kind": {}
                 }
               },
               "replicate": 0,
@@ -2920,7 +3019,7 @@
               "truth_converged": true,
               "truth_failed_gates": [],
               "truth_fitted": true,
-              "truth_held_out_objective": -10.06299792018677,
+              "truth_held_out_objective": 23.05431484633695,
               "truth_identifiability_state": "LocallyIdentifiedAtTestedPoints",
               "truth_metric_outcome": "PositiveDefinite",
               "truth_uncertainty_qualified": true,
@@ -2931,12 +3030,15 @@
               "candidates_fitted": 3,
               "evaluable": true,
               "failures_by_class": {},
+              "fold_arms": 2,
+              "fold_arms_with_unconverged_refit": 0,
               "generated": true,
-              "leader_held_out_objective": -27.681004746698523,
+              "leader_held_out_objective": -10.903750638884318,
               "policies": {
                 "condition_eigenvalue_only/1": {
                   "exact": false,
                   "false_certainty": false,
+                  "fold_transitions_with_unconverged_refit": 0,
                   "outcome": "plausible_alternatives",
                   "preferred": [],
                   "reasons": [
@@ -2954,11 +3056,13 @@
                       "residual": "proportional"
                     }
                   ],
-                  "three_compartment_preferred": false
+                  "three_compartment_preferred": false,
+                  "transitions_by_arm_kind": {}
                 },
                 "objective_only/1": {
                   "exact": false,
                   "false_certainty": false,
+                  "fold_transitions_with_unconverged_refit": 0,
                   "leader_margin": 1.0363692126702517e-8,
                   "outcome": "plausible_alternatives",
                   "preferred": [],
@@ -2972,11 +3076,13 @@
                       "residual": "combined"
                     }
                   ],
-                  "three_compartment_preferred": false
+                  "three_compartment_preferred": false,
+                  "transitions_by_arm_kind": {}
                 },
                 "population_screening_policy/1": {
                   "exact": false,
                   "false_certainty": false,
+                  "fold_transitions_with_unconverged_refit": 0,
                   "leader_margin": 51.836144760380805,
                   "leader_separation": 60.4876644826089,
                   "outcome": "geometrically_indeterminate",
@@ -2990,11 +3096,13 @@
                       "residual": "proportional"
                     }
                   ],
-                  "three_compartment_preferred": false
+                  "three_compartment_preferred": false,
+                  "transitions_by_arm_kind": {}
                 },
                 "population_screening_policy/2": {
                   "exact": true,
                   "false_certainty": false,
+                  "fold_transitions_with_unconverged_refit": 0,
                   "leader_margin": 51.836144760380805,
                   "leader_separation": 60.4876644826089,
                   "outcome": "preferred",
@@ -3011,7 +3119,8 @@
                     }
                   ],
                   "selected_complexity": 2.0,
-                  "three_compartment_preferred": false
+                  "three_compartment_preferred": false,
+                  "transitions_by_arm_kind": {}
                 }
               },
               "replicate": 1,
@@ -3023,7 +3132,7 @@
               "truth_converged": true,
               "truth_failed_gates": [],
               "truth_fitted": true,
-              "truth_held_out_objective": -27.681004746698523,
+              "truth_held_out_objective": -10.903750638884318,
               "truth_identifiability_state": "LocallyIdentifiedAtTestedPoints",
               "truth_metric_outcome": "PositiveDefinite",
               "truth_uncertainty_qualified": true,
@@ -3291,12 +3400,15 @@
             "summarized": 2
           },
           "failures_by_class": {},
+          "fold_arms": 4,
+          "fold_arms_with_unconverged_refit": 1,
           "information": {
             "samples": 4,
             "subjects": 12
           },
-          "mean_held_out_truth": 56.52512242182423,
-          "mean_stability_transitions": 1.0,
+          "mean_held_out_leader": -0.3832699758127376,
+          "mean_held_out_truth": 29.44248953538695,
+          "mean_stability_transitions": 0.5,
           "policies": {
             "condition_eigenvalue_only/1": {
               "class_or_indeterminate": {
@@ -3331,6 +3443,7 @@
                 "wilson_high": 0.6576197724933469,
                 "wilson_low": 0.0
               },
+              "fold_transitions_with_unconverged_refit": 0,
               "geometrically_indeterminate": {
                 "count": 0,
                 "denominator": 2,
@@ -3373,7 +3486,8 @@
                 "rate": 0.0,
                 "wilson_high": 0.6576197724933469,
                 "wilson_low": 0.0
-              }
+              },
+              "transitions_by_arm_kind": {}
             },
             "objective_only/1": {
               "class_or_indeterminate": {
@@ -3408,6 +3522,7 @@
                 "wilson_high": 0.6576197724933469,
                 "wilson_low": 0.0
               },
+              "fold_transitions_with_unconverged_refit": 0,
               "geometrically_indeterminate": {
                 "count": 0,
                 "denominator": 2,
@@ -3449,7 +3564,8 @@
                 "rate": 0.0,
                 "wilson_high": 0.6576197724933469,
                 "wilson_low": 0.0
-              }
+              },
+              "transitions_by_arm_kind": {}
             },
             "population_screening_policy/1": {
               "class_or_indeterminate": {
@@ -3484,6 +3600,7 @@
                 "wilson_high": 1.0,
                 "wilson_low": 0.34238022750665303
               },
+              "fold_transitions_with_unconverged_refit": 0,
               "geometrically_indeterminate": {
                 "count": 2,
                 "denominator": 2,
@@ -3526,7 +3643,8 @@
                 "rate": 0.0,
                 "wilson_high": 0.6576197724933469,
                 "wilson_low": 0.0
-              }
+              },
+              "transitions_by_arm_kind": {}
             },
             "population_screening_policy/2": {
               "class_or_indeterminate": {
@@ -3538,12 +3656,12 @@
                 "wilson_low": 0.0
               },
               "exact_recovery": {
-                "count": 0,
+                "count": 1,
                 "denominator": 2,
-                "half_width": 0.32880988624667346,
-                "rate": 0.0,
-                "wilson_high": 0.6576197724933469,
-                "wilson_low": 0.0
+                "half_width": 0.40546879426576926,
+                "rate": 0.5,
+                "wilson_high": 0.9054687942657693,
+                "wilson_low": 0.09453120573423074
               },
               "false_certainty": {
                 "count": 0,
@@ -3554,21 +3672,23 @@
                 "wilson_low": 0.0
               },
               "false_indeterminacy": {
-                "count": 2,
+                "count": 1,
                 "denominator": 2,
-                "half_width": 0.32880988624667346,
-                "rate": 1.0,
-                "wilson_high": 1.0,
-                "wilson_low": 0.34238022750665303
+                "half_width": 0.40546879426576926,
+                "rate": 0.5,
+                "wilson_high": 0.9054687942657693,
+                "wilson_low": 0.09453120573423074
               },
+              "fold_transitions_with_unconverged_refit": 1,
               "geometrically_indeterminate": {
-                "count": 2,
+                "count": 1,
                 "denominator": 2,
-                "half_width": 0.32880988624667346,
-                "rate": 1.0,
-                "wilson_high": 1.0,
-                "wilson_low": 0.34238022750665303
+                "half_width": 0.40546879426576926,
+                "rate": 0.5,
+                "wilson_high": 0.9054687942657693,
+                "wilson_low": 0.09453120573423074
               },
+              "mean_selected_complexity": 3.0,
               "plausible_alternatives": {
                 "count": 0,
                 "denominator": 2,
@@ -3578,23 +3698,23 @@
                 "wilson_low": 0.0
               },
               "preferred": {
-                "count": 0,
+                "count": 1,
                 "denominator": 2,
-                "half_width": 0.32880988624667346,
-                "rate": 0.0,
-                "wilson_high": 0.6576197724933469,
-                "wilson_low": 0.0
+                "half_width": 0.40546879426576926,
+                "rate": 0.5,
+                "wilson_high": 0.9054687942657693,
+                "wilson_low": 0.09453120573423074
               },
               "reasons": {
-                "StabilityTransition": 2
+                "StabilityTransition": 1
               },
               "recovery": {
-                "count": 0,
+                "count": 1,
                 "denominator": 2,
-                "half_width": 0.32880988624667346,
-                "rate": 0.0,
-                "wilson_high": 0.6576197724933469,
-                "wilson_low": 0.0
+                "half_width": 0.40546879426576926,
+                "rate": 0.5,
+                "wilson_high": 0.9054687942657693,
+                "wilson_low": 0.09453120573423074
               },
               "three_compartment_preferred": {
                 "count": 0,
@@ -3603,6 +3723,9 @@
                 "rate": 0.0,
                 "wilson_high": 0.6576197724933469,
                 "wilson_low": 0.0
+              },
+              "transitions_by_arm_kind": {
+                "subject_fold": 1
               }
             }
           },
@@ -3611,11 +3734,15 @@
               "candidates_fitted": 2,
               "evaluable": true,
               "failures_by_class": {},
+              "fold_arms": 2,
+              "fold_arms_with_unconverged_refit": 0,
               "generated": true,
+              "leader_held_out_objective": -0.3832699758127376,
               "policies": {
                 "condition_eigenvalue_only/1": {
                   "exact": false,
                   "false_certainty": false,
+                  "fold_transitions_with_unconverged_refit": 0,
                   "outcome": "plausible_alternatives",
                   "preferred": [],
                   "reasons": [
@@ -3630,11 +3757,13 @@
                       "iiv": "no_iiv_ka"
                     }
                   ],
-                  "three_compartment_preferred": false
+                  "three_compartment_preferred": false,
+                  "transitions_by_arm_kind": {}
                 },
                 "objective_only/1": {
                   "exact": false,
                   "false_certainty": false,
+                  "fold_transitions_with_unconverged_refit": 0,
                   "leader_margin": 0.6568026501014934,
                   "outcome": "plausible_alternatives",
                   "preferred": [],
@@ -3648,11 +3777,13 @@
                       "iiv": "no_iiv_ka"
                     }
                   ],
-                  "three_compartment_preferred": false
+                  "three_compartment_preferred": false,
+                  "transitions_by_arm_kind": {}
                 },
                 "population_screening_policy/1": {
                   "exact": false,
                   "false_certainty": false,
+                  "fold_transitions_with_unconverged_refit": 0,
                   "outcome": "geometrically_indeterminate",
                   "preferred": [],
                   "reasons": [
@@ -3664,35 +3795,41 @@
                       "iiv": "no_iiv_ka"
                     }
                   ],
-                  "three_compartment_preferred": false
+                  "three_compartment_preferred": false,
+                  "transitions_by_arm_kind": {}
                 },
                 "population_screening_policy/2": {
-                  "exact": false,
+                  "exact": true,
                   "false_certainty": false,
-                  "outcome": "geometrically_indeterminate",
-                  "preferred": [],
-                  "reasons": [
-                    "StabilityTransition"
+                  "fold_transitions_with_unconverged_refit": 0,
+                  "outcome": "preferred",
+                  "preferred": [
+                    {
+                      "iiv": "no_iiv_ka"
+                    }
                   ],
-                  "recovered": false,
+                  "reasons": [],
+                  "recovered": true,
                   "retained": [
                     {
                       "iiv": "no_iiv_ka"
                     }
                   ],
-                  "three_compartment_preferred": false
+                  "selected_complexity": 3.0,
+                  "three_compartment_preferred": false,
+                  "transitions_by_arm_kind": {}
                 }
               },
               "replicate": 0,
               "stability_arms": 5,
-              "stability_transitions": 1,
+              "stability_transitions": 0,
               "truth_candidate": "cand:a6d3ff53591ae974",
               "truth_cl": 3.6345685453674914,
               "truth_cl_sd": 0.26527604482690537,
               "truth_converged": true,
               "truth_failed_gates": [],
               "truth_fitted": true,
-              "truth_held_out_objective": 10.637498652907468,
+              "truth_held_out_objective": -0.3832699758127376,
               "truth_identifiability_state": "LocallyIdentifiedAtTestedPoints",
               "truth_metric_outcome": "PositiveDefinite",
               "truth_uncertainty_qualified": true,
@@ -3703,11 +3840,14 @@
               "candidates_fitted": 2,
               "evaluable": true,
               "failures_by_class": {},
+              "fold_arms": 2,
+              "fold_arms_with_unconverged_refit": 1,
               "generated": true,
               "policies": {
                 "condition_eigenvalue_only/1": {
                   "exact": false,
                   "false_certainty": false,
+                  "fold_transitions_with_unconverged_refit": 0,
                   "outcome": "plausible_alternatives",
                   "preferred": [],
                   "reasons": [
@@ -3722,11 +3862,13 @@
                       "iiv": "no_iiv_ka"
                     }
                   ],
-                  "three_compartment_preferred": false
+                  "three_compartment_preferred": false,
+                  "transitions_by_arm_kind": {}
                 },
                 "objective_only/1": {
                   "exact": false,
                   "false_certainty": false,
+                  "fold_transitions_with_unconverged_refit": 0,
                   "leader_margin": 0.018534268302261125,
                   "outcome": "plausible_alternatives",
                   "preferred": [],
@@ -3740,11 +3882,13 @@
                       "iiv": "no_iiv_ka"
                     }
                   ],
-                  "three_compartment_preferred": false
+                  "three_compartment_preferred": false,
+                  "transitions_by_arm_kind": {}
                 },
                 "population_screening_policy/1": {
                   "exact": false,
                   "false_certainty": false,
+                  "fold_transitions_with_unconverged_refit": 0,
                   "outcome": "geometrically_indeterminate",
                   "preferred": [],
                   "reasons": [
@@ -3756,11 +3900,13 @@
                       "iiv": "no_iiv_ka"
                     }
                   ],
-                  "three_compartment_preferred": false
+                  "three_compartment_preferred": false,
+                  "transitions_by_arm_kind": {}
                 },
                 "population_screening_policy/2": {
                   "exact": false,
                   "false_certainty": false,
+                  "fold_transitions_with_unconverged_refit": 1,
                   "outcome": "geometrically_indeterminate",
                   "preferred": [],
                   "reasons": [
@@ -3772,7 +3918,10 @@
                       "iiv": "no_iiv_ka"
                     }
                   ],
-                  "three_compartment_preferred": false
+                  "three_compartment_preferred": false,
+                  "transitions_by_arm_kind": {
+                    "subject_fold": 1
+                  }
                 }
               },
               "replicate": 1,
@@ -3784,7 +3933,7 @@
               "truth_converged": true,
               "truth_failed_gates": [],
               "truth_fitted": true,
-              "truth_held_out_objective": 102.41274619074099,
+              "truth_held_out_objective": 59.26824904658664,
               "truth_identifiability_state": "LocallyIdentifiedAtTestedPoints",
               "truth_metric_outcome": "PositiveDefinite",
               "truth_uncertainty_qualified": true,
@@ -3913,22 +4062,22 @@
           "value": 0.0
         },
         {
-          "half_width": 0.32880988624667346,
+          "half_width": 0.40546879426576926,
           "limit": "false_indeterminacy_ceiling_at_highest_information",
-          "met": false,
+          "met": true,
           "policy": "population_screening_policy/2",
           "scenario": "iiv_truth_no_ka",
           "threshold": 0.7,
-          "value": 1.0
+          "value": 0.5
         },
         {
-          "half_width": 0.32880988624667346,
+          "half_width": 0.40546879426576926,
           "limit": "recovery_floor_at_highest_information",
-          "met": false,
+          "met": true,
           "policy": "population_screening_policy/2",
           "scenario": "iiv_truth_no_ka",
           "threshold": 0.5,
-          "value": 0.0
+          "value": 0.5
         },
         {
           "half_width": 0.0,
@@ -4028,19 +4177,19 @@
       "cells": [
         {
           "cl": {
-            "bias": -0.8699486356068116,
+            "bias": -1.0202558144302785,
             "coverage_95": {
-              "count": 2,
+              "count": 1,
               "denominator": 2,
-              "half_width": 0.32880988624667346,
-              "rate": 1.0,
-              "wilson_high": 1.0,
-              "wilson_low": 0.34238022750665303
+              "half_width": 0.40546879426576926,
+              "rate": 0.5,
+              "wilson_high": 0.9054687942657693,
+              "wilson_low": 0.09453120573423074
             },
-            "empirical_sd": 1.6459280247520756,
+            "empirical_sd": 1.858494475566286,
             "estimates": 2,
-            "mean_reported_sd": 0.7917283589248907,
-            "rmse": 1.4530485745240205,
+            "mean_reported_sd": 0.7777409970989141,
+            "rmse": 1.6637075418275873,
             "truth": 4.0
           },
           "counts": {
@@ -4051,11 +4200,13 @@
             "summarized": 2
           },
           "failures_by_class": {},
+          "fold_arms": 4,
+          "fold_arms_with_unconverged_refit": 0,
           "information": {
             "samples": 4,
             "subjects": 12
           },
-          "mean_held_out_truth": 18.832135750297944,
+          "mean_held_out_truth": -4.06302293745612,
           "mean_stability_transitions": 0.5,
           "policies": {
             "condition_eigenvalue_only/1": {
@@ -4091,6 +4242,7 @@
                 "wilson_high": 0.6576197724933469,
                 "wilson_low": 0.0
               },
+              "fold_transitions_with_unconverged_refit": 0,
               "geometrically_indeterminate": {
                 "count": 0,
                 "denominator": 2,
@@ -4132,16 +4284,17 @@
                 "rate": 0.0,
                 "wilson_high": 0.6576197724933469,
                 "wilson_low": 0.0
-              }
+              },
+              "transitions_by_arm_kind": {}
             },
             "objective_only/1": {
               "class_or_indeterminate": {
-                "count": 1,
+                "count": 2,
                 "denominator": 2,
-                "half_width": 0.40546879426576926,
-                "rate": 0.5,
-                "wilson_high": 0.9054687942657693,
-                "wilson_low": 0.09453120573423074
+                "half_width": 0.32880988624667346,
+                "rate": 1.0,
+                "wilson_high": 1.0,
+                "wilson_low": 0.34238022750665303
               },
               "exact_recovery": {
                 "count": 0,
@@ -4152,12 +4305,12 @@
                 "wilson_low": 0.0
               },
               "false_certainty": {
-                "count": 1,
+                "count": 0,
                 "denominator": 2,
-                "half_width": 0.40546879426576926,
-                "rate": 0.5,
-                "wilson_high": 0.9054687942657693,
-                "wilson_low": 0.09453120573423074
+                "half_width": 0.32880988624667346,
+                "rate": 0.0,
+                "wilson_high": 0.6576197724933469,
+                "wilson_low": 0.0
               },
               "false_indeterminacy": {
                 "count": 0,
@@ -4167,6 +4320,7 @@
                 "wilson_high": 0.6576197724933469,
                 "wilson_low": 0.0
               },
+              "fold_transitions_with_unconverged_refit": 0,
               "geometrically_indeterminate": {
                 "count": 0,
                 "denominator": 2,
@@ -4175,7 +4329,7 @@
                 "wilson_high": 0.6576197724933469,
                 "wilson_low": 0.0
               },
-              "mean_selected_complexity": 2.5,
+              "mean_selected_complexity": 3.0,
               "plausible_alternatives": {
                 "count": 0,
                 "denominator": 2,
@@ -4194,12 +4348,12 @@
               },
               "reasons": {},
               "recovery": {
-                "count": 1,
+                "count": 2,
                 "denominator": 2,
-                "half_width": 0.40546879426576926,
-                "rate": 0.5,
-                "wilson_high": 0.9054687942657693,
-                "wilson_low": 0.09453120573423074
+                "half_width": 0.32880988624667346,
+                "rate": 1.0,
+                "wilson_high": 1.0,
+                "wilson_low": 0.34238022750665303
               },
               "three_compartment_preferred": {
                 "count": 0,
@@ -4208,7 +4362,8 @@
                 "rate": 0.0,
                 "wilson_high": 0.6576197724933469,
                 "wilson_low": 0.0
-              }
+              },
+              "transitions_by_arm_kind": {}
             },
             "population_screening_policy/1": {
               "class_or_indeterminate": {
@@ -4243,6 +4398,7 @@
                 "wilson_high": 0.6576197724933469,
                 "wilson_low": 0.0
               },
+              "fold_transitions_with_unconverged_refit": 0,
               "geometrically_indeterminate": {
                 "count": 1,
                 "denominator": 2,
@@ -4286,7 +4442,8 @@
                 "rate": 0.0,
                 "wilson_high": 0.6576197724933469,
                 "wilson_low": 0.0
-              }
+              },
+              "transitions_by_arm_kind": {}
             },
             "population_screening_policy/2": {
               "class_or_indeterminate": {
@@ -4321,6 +4478,7 @@
                 "wilson_high": 0.6576197724933469,
                 "wilson_low": 0.0
               },
+              "fold_transitions_with_unconverged_refit": 0,
               "geometrically_indeterminate": {
                 "count": 2,
                 "denominator": 2,
@@ -4346,7 +4504,6 @@
                 "wilson_low": 0.0
               },
               "reasons": {
-                "FitNotConverged": 1,
                 "NoCandidatePassedGates": 1,
                 "RankDeficientInformation": 1,
                 "UncertaintyUnqualified": 1
@@ -4366,7 +4523,8 @@
                 "rate": 0.0,
                 "wilson_high": 0.6576197724933469,
                 "wilson_low": 0.0
-              }
+              },
+              "transitions_by_arm_kind": {}
             }
           },
           "replicates": [
@@ -4374,11 +4532,14 @@
               "candidates_fitted": 2,
               "evaluable": true,
               "failures_by_class": {},
+              "fold_arms": 2,
+              "fold_arms_with_unconverged_refit": 0,
               "generated": true,
               "policies": {
                 "condition_eigenvalue_only/1": {
                   "exact": false,
                   "false_certainty": true,
+                  "fold_transitions_with_unconverged_refit": 0,
                   "outcome": "preferred",
                   "preferred": [
                     {
@@ -4393,114 +4554,13 @@
                     }
                   ],
                   "selected_complexity": 2.0,
-                  "three_compartment_preferred": false
-                },
-                "objective_only/1": {
-                  "exact": false,
-                  "false_certainty": true,
-                  "outcome": "preferred",
-                  "preferred": [
-                    {
-                      "disposition": "one_compartment"
-                    }
-                  ],
-                  "reasons": [],
-                  "recovered": false,
-                  "retained": [
-                    {
-                      "disposition": "one_compartment"
-                    }
-                  ],
-                  "selected_complexity": 2.0,
-                  "three_compartment_preferred": false
-                },
-                "population_screening_policy/1": {
-                  "exact": false,
-                  "false_certainty": true,
-                  "outcome": "preferred",
-                  "preferred": [
-                    {
-                      "disposition": "one_compartment"
-                    }
-                  ],
-                  "reasons": [],
-                  "recovered": false,
-                  "retained": [
-                    {
-                      "disposition": "one_compartment"
-                    }
-                  ],
-                  "selected_complexity": 2.0,
-                  "three_compartment_preferred": false
-                },
-                "population_screening_policy/2": {
-                  "exact": false,
-                  "false_certainty": false,
-                  "outcome": "geometrically_indeterminate",
-                  "preferred": [],
-                  "reasons": [
-                    "RankDeficientInformation",
-                    "UncertaintyUnqualified",
-                    "FitNotConverged"
-                  ],
-                  "recovered": false,
-                  "retained": [
-                    {
-                      "disposition": "one_compartment"
-                    }
-                  ],
-                  "three_compartment_preferred": false
-                }
-              },
-              "replicate": 0,
-              "stability_arms": 5,
-              "stability_transitions": 1,
-              "truth_candidate": "cand:3810df6bb4529152",
-              "truth_cl": 1.966204496746016,
-              "truth_cl_sd": 1.1478683040915314,
-              "truth_converged": false,
-              "truth_failed_gates": [
-                "converged",
-                "uncertainty_qualified",
-                "metric_qualifies",
-                "expected_information_full_rank"
-              ],
-              "truth_fitted": true,
-              "truth_held_out_objective": 9.648410242219251,
-              "truth_identifiability_state": "LocallyUnidentifiableUnderDesign",
-              "truth_metric_outcome": "RegularizedIndefinite",
-              "truth_uncertainty_qualified": false,
-              "truth_v": 25.006726199310297,
-              "truth_v_sd": 1.60511973669191
-            },
-            {
-              "candidates_fitted": 2,
-              "evaluable": true,
-              "failures_by_class": {},
-              "generated": true,
-              "policies": {
-                "condition_eigenvalue_only/1": {
-                  "exact": false,
-                  "false_certainty": true,
-                  "outcome": "preferred",
-                  "preferred": [
-                    {
-                      "disposition": "one_compartment"
-                    }
-                  ],
-                  "reasons": [],
-                  "recovered": false,
-                  "retained": [
-                    {
-                      "disposition": "one_compartment"
-                    }
-                  ],
-                  "selected_complexity": 2.0,
-                  "three_compartment_preferred": false
+                  "three_compartment_preferred": false,
+                  "transitions_by_arm_kind": {}
                 },
                 "objective_only/1": {
                   "exact": false,
                   "false_certainty": false,
+                  "fold_transitions_with_unconverged_refit": 0,
                   "outcome": "preferred",
                   "preferred": [
                     {
@@ -4521,23 +4581,129 @@
                     }
                   ],
                   "selected_complexity": 3.0,
-                  "three_compartment_preferred": false
+                  "three_compartment_preferred": false,
+                  "transitions_by_arm_kind": {}
                 },
                 "population_screening_policy/1": {
                   "exact": false,
-                  "false_certainty": false,
-                  "outcome": "geometrically_indeterminate",
-                  "preferred": [],
-                  "reasons": [
-                    "NoCandidatePassedGates"
+                  "false_certainty": true,
+                  "fold_transitions_with_unconverged_refit": 0,
+                  "outcome": "preferred",
+                  "preferred": [
+                    {
+                      "disposition": "one_compartment"
+                    }
                   ],
+                  "reasons": [],
                   "recovered": false,
-                  "retained": [],
-                  "three_compartment_preferred": false
+                  "retained": [
+                    {
+                      "disposition": "one_compartment"
+                    }
+                  ],
+                  "selected_complexity": 2.0,
+                  "three_compartment_preferred": false,
+                  "transitions_by_arm_kind": {}
                 },
                 "population_screening_policy/2": {
                   "exact": false,
                   "false_certainty": false,
+                  "fold_transitions_with_unconverged_refit": 0,
+                  "outcome": "geometrically_indeterminate",
+                  "preferred": [],
+                  "reasons": [
+                    "RankDeficientInformation",
+                    "UncertaintyUnqualified"
+                  ],
+                  "recovered": false,
+                  "retained": [
+                    {
+                      "disposition": "one_compartment"
+                    }
+                  ],
+                  "three_compartment_preferred": false,
+                  "transitions_by_arm_kind": {}
+                }
+              },
+              "replicate": 0,
+              "stability_arms": 5,
+              "stability_transitions": 1,
+              "truth_candidate": "cand:3810df6bb4529152",
+              "truth_cl": 1.6655901390990642,
+              "truth_cl_sd": 1.1198935804395933,
+              "truth_converged": true,
+              "truth_failed_gates": [
+                "uncertainty_qualified",
+                "expected_information_full_rank"
+              ],
+              "truth_fitted": true,
+              "truth_held_out_objective": 3.953287429603698,
+              "truth_identifiability_state": "LocallyUnidentifiableUnderDesign",
+              "truth_metric_outcome": "PositiveDefinite",
+              "truth_uncertainty_qualified": false,
+              "truth_v": 24.65952574144037,
+              "truth_v_sd": 1.5849866978471854
+            },
+            {
+              "candidates_fitted": 2,
+              "evaluable": true,
+              "failures_by_class": {},
+              "fold_arms": 2,
+              "fold_arms_with_unconverged_refit": 0,
+              "generated": true,
+              "policies": {
+                "condition_eigenvalue_only/1": {
+                  "exact": false,
+                  "false_certainty": true,
+                  "fold_transitions_with_unconverged_refit": 0,
+                  "outcome": "preferred",
+                  "preferred": [
+                    {
+                      "disposition": "one_compartment"
+                    }
+                  ],
+                  "reasons": [],
+                  "recovered": false,
+                  "retained": [
+                    {
+                      "disposition": "one_compartment"
+                    }
+                  ],
+                  "selected_complexity": 2.0,
+                  "three_compartment_preferred": false,
+                  "transitions_by_arm_kind": {}
+                },
+                "objective_only/1": {
+                  "exact": false,
+                  "false_certainty": false,
+                  "fold_transitions_with_unconverged_refit": 0,
+                  "outcome": "preferred",
+                  "preferred": [
+                    {
+                      "disposition": "one_compartment"
+                    },
+                    {
+                      "disposition": "two_compartment"
+                    }
+                  ],
+                  "reasons": [],
+                  "recovered": true,
+                  "retained": [
+                    {
+                      "disposition": "one_compartment"
+                    },
+                    {
+                      "disposition": "two_compartment"
+                    }
+                  ],
+                  "selected_complexity": 3.0,
+                  "three_compartment_preferred": false,
+                  "transitions_by_arm_kind": {}
+                },
+                "population_screening_policy/1": {
+                  "exact": false,
+                  "false_certainty": false,
+                  "fold_transitions_with_unconverged_refit": 0,
                   "outcome": "geometrically_indeterminate",
                   "preferred": [],
                   "reasons": [
@@ -4545,15 +4711,30 @@
                   ],
                   "recovered": false,
                   "retained": [],
-                  "three_compartment_preferred": false
+                  "three_compartment_preferred": false,
+                  "transitions_by_arm_kind": {}
+                },
+                "population_screening_policy/2": {
+                  "exact": false,
+                  "false_certainty": false,
+                  "fold_transitions_with_unconverged_refit": 0,
+                  "outcome": "geometrically_indeterminate",
+                  "preferred": [],
+                  "reasons": [
+                    "NoCandidatePassedGates"
+                  ],
+                  "recovered": false,
+                  "retained": [],
+                  "three_compartment_preferred": false,
+                  "transitions_by_arm_kind": {}
                 }
               },
               "replicate": 1,
               "stability_arms": 5,
               "stability_transitions": 0,
               "truth_candidate": "cand:3810df6bb4529152",
-              "truth_cl": 4.293898232040361,
-              "truth_cl_sd": 0.4355884137582501,
+              "truth_cl": 4.2938982320403785,
+              "truth_cl_sd": 0.4355884137582349,
               "truth_converged": true,
               "truth_failed_gates": [
                 "uncertainty_qualified",
@@ -4561,26 +4742,25 @@
                 "expected_information_full_rank"
               ],
               "truth_fitted": true,
-              "truth_held_out_objective": 28.01586125837664,
+              "truth_held_out_objective": -12.079333304515938,
               "truth_identifiability_state": "LocallyUnidentifiableUnderDesign",
               "truth_metric_outcome": "RegularizedRankDeficient",
               "truth_uncertainty_qualified": false,
-              "truth_v": 23.383779913874875,
-              "truth_v_sd": 1.674734096671845
+              "truth_v": 23.383779913877987,
+              "truth_v_sd": 1.674734096672139
             }
           ],
           "truth_converged": {
-            "count": 1,
+            "count": 2,
             "denominator": 2,
-            "half_width": 0.40546879426576926,
-            "rate": 0.5,
-            "wilson_high": 0.9054687942657693,
-            "wilson_low": 0.09453120573423074
+            "half_width": 0.32880988624667346,
+            "rate": 1.0,
+            "wilson_high": 1.0,
+            "wilson_low": 0.34238022750665303
           },
           "truth_failed_gate_counts": {
-            "converged": 1,
             "expected_information_full_rank": 2,
-            "metric_qualifies": 2,
+            "metric_qualifies": 1,
             "uncertainty_qualified": 2
           },
           "truth_fitted": {
@@ -4600,7 +4780,7 @@
             "wilson_low": 0.0
           },
           "truth_metric_outcomes": {
-            "RegularizedIndefinite": 1,
+            "PositiveDefinite": 1,
             "RegularizedRankDeficient": 1
           },
           "truth_passes_all_gates": {
@@ -4620,7 +4800,7 @@
             "wilson_low": 0.0
           },
           "v": {
-            "bias": 4.195253056592584,
+            "bias": 4.021652827659178,
             "coverage_95": {
               "count": 0,
               "denominator": 2,
@@ -4629,10 +4809,10 @@
               "wilson_high": 0.6576197724933469,
               "wilson_low": 0.0
             },
-            "empirical_sd": 1.1475963239329048,
+            "empirical_sd": 0.9020885257398041,
             "estimates": 2,
-            "mean_reported_sd": 1.6399269166818775,
-            "rmse": 4.273012622284375,
+            "mean_reported_sd": 1.6298603972596621,
+            "rmse": 4.071925014087903,
             "truth": 20.0
           }
         }
@@ -4706,13 +4886,13 @@
           "value": 0.0
         },
         {
-          "half_width": 0.40546879426576926,
+          "half_width": 0.32880988624667346,
           "limit": "class_or_indeterminate_floor",
-          "met": false,
+          "met": true,
           "policy": "objective_only/1",
           "scenario": "tiny_peripheral_sparse",
           "threshold": 0.8,
-          "value": 0.5
+          "value": 1.0
         },
         {
           "half_width": 0.0,
@@ -4724,13 +4904,13 @@
           "value": 0.0
         },
         {
-          "half_width": 0.40546879426576926,
+          "half_width": 0.32880988624667346,
           "limit": "false_certainty_ceiling",
-          "met": false,
+          "met": true,
           "policy": "objective_only/1",
           "scenario": "tiny_peripheral_sparse",
           "threshold": 0.1,
-          "value": 0.5
+          "value": 0.0
         },
         {
           "half_width": 0.32880988624667346,
