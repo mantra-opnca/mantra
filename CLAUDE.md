@@ -209,8 +209,11 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   `mammillary::Disposition::propagator`. The shared Padé [6/6] primitive scales to
   Higham's `θ_6 = 0.5415` (#284; it was `1.87`), and the closed-form convolutions take
   their series within `|x| <= 0.5` (`kernel_steps::PHI_SERIES_BAND`, #285), where the
-  direct quotient's `k`-th derivative loses `eps / x^k`. `validation/mammillary/README.md`
-  is the evidence. A `generic_ode` compilation proves affine in its state (`y' = A y + b`, `A` and
+  direct quotient's `k`-th derivative loses `eps / x^k`. The spectral kernel's eigenvalue of
+  smallest magnitude is Vieta's product with the determinant formed from the parameters
+  (`mammillary::polish_smallest_root_by_vieta`; found under #50, where a two-compartment fit on
+  one-compartment data walked `Q` to `1e13` and the closed form's elimination eigenvalue had no
+  digits left). `validation/mammillary/README.md` is the evidence. A `generic_ode` compilation proves affine in its state (`y' = A y + b`, `A` and
   `b` constant between events; a structural rewrite, never a sample —
   `crates/mantra-model/src/affine_state.rs`, #139) executes on the same matrix-exponential loop
   (`matrix_exponential::simulate_linear_system`, `generic_ode_exponential.rs`), notice

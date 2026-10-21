@@ -238,6 +238,17 @@ the reports above:
 - Faddeev-LeVerrier characteristic-polynomial coefficients and the resulting eigenvalues, at each
   supported degree (2/3/4), against values independently computed with `numpy.linalg.eigvals`
   before this module was written.
+- `the_elimination_eigenvalue_keeps_its_digits_when_the_intercompartmental_rate_is_huge`: the
+  eigenvalue of smallest magnitude is taken from Vieta's product with the determinant formed from
+  the parameters (`(-1)^n (CL/V) prod_i (Q_i/VP_i)`, `polish_smallest_root_by_vieta`), never from
+  the closed form, whose `(-b + sqrt(b^2 - 4c)) / 2` (and the cubic's `m cos(theta) - b/3`, and
+  the Faddeev-LeVerrier constant term itself) cancels to `|b| / |root|` of its digits. At `Q =
+  1e8 L/h` against `CL = 4 L/h` the direct formula differs from the cancellation-free
+  `2c / (b + sqrt(b^2 - 4c))` by more than `1e-10` relative; the kernel's agrees to `1e-13`. A
+  two-compartment fit on one-compartment data walks `Q` to `1e13` (issue #50's screening
+  campaign), where the closed form's elimination eigenvalue had no digits, every conditional-mode
+  search failed, and the objective was noise the fit descended; with Vieta's product the
+  objective is constant from `Q = 1e6` to `1e16` with every subject converged.
 - `propagate` (homogeneous decay + infusion + depot bolus/zero-order forcing) at each degree,
   against concrete `scipy.linalg.expm`-derived golden values (bolus/infusion/peripheral cases) and
   independently hand-derived closed forms (the depot cases — bolus-into-depot reproduces the

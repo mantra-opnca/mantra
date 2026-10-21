@@ -1461,24 +1461,72 @@ fn quartic_roots<T: DualNumber>(b: &T, c: &T, d: &T, e: &T) -> Result<Vec<T>> {
     ])
 }
 
+/// The root of smallest magnitude, recomputed from the others by Vieta's product: the product of
+/// a matrix's eigenvalues is its determinant. The closed forms above compute the smallest root as
+/// the difference of two nearly equal numbers (the quadratic's `(-b + sqrt(b^2 - 4c)) / 2`, the
+/// cubic's `m cos(theta) - b/3`), which loses `|b| / |root|` of its relative precision, and the
+/// Faddeev-LeVerrier constant term loses as much to the same cancellation, so the determinant
+/// must come from the parameters themselves: for a mammillary matrix it is `(-1)^n (CL/V)
+/// prod_i (Q_i/VP_i)`, a product of positive factors (`mammillary_spectral_decomposition`). A
+/// two-compartment disposition with an inter-compartmental clearance a hundred times the
+/// elimination clearance kept six digits of its elimination eigenvalue through the closed form,
+/// and a fit that walks `Q` toward infinity (a one-compartment truth screened against a
+/// two-compartment candidate, issue #50) evaluated a kernel whose slow eigenvalue had none, so
+/// every conditional-mode search failed and the objective was noise the fit descended. The
+/// division carries the derivatives with the same precision. Returned unchanged where the solver
+/// gave fewer roots than the degree (the cubic's single-real-root branch, which the physical
+/// eigenproblem never takes) or the product of the others is not a finite nonzero number.
+fn polish_smallest_root_by_vieta<T: DualNumber>(mut roots: Vec<T>, determinant: &T) -> Vec<T> {
+    let degree = roots.len();
+    if degree < 2 {
+        return roots;
+    }
+    let smallest = (0..degree)
+        .min_by(|&i, &j| roots[i].value().abs().total_cmp(&roots[j].value().abs()))
+        .unwrap();
+    let mut product_of_others = T::constant(1.0, determinant.dimension());
+    for (j, root) in roots.iter().enumerate() {
+        if j != smallest {
+            product_of_others = product_of_others.multiply_owned(root);
+        }
+    }
+    let product = product_of_others.value();
+    if product == 0.0 || !product.is_finite() {
+        return roots;
+    }
+    roots[smallest] = determinant.divide(&product_of_others);
+    roots
+}
+
 /// The eigenvalues of a compartmental mammillary rate matrix of size 2-4 — the only place this
-/// module branches on peripheral count, per the Abel-Ruffini bound (see module doc).
-fn eigenvalues<T: DualNumber>(a: &Matrix<T>) -> Result<Vec<T>> {
+/// module branches on peripheral count, per the Abel-Ruffini bound (see module doc). Given the
+/// matrix's determinant formed without cancellation, the root of smallest magnitude (the
+/// elimination eigenvalue) is taken from Vieta's product (`polish_smallest_root_by_vieta`), never
+/// from the closed form's cancellation; without one, the closed forms stand.
+fn eigenvalues<T: DualNumber>(a: &Matrix<T>, determinant: Option<&T>) -> Result<Vec<T>> {
     let coefficients = faddeev_leverrier_coefficients(a);
-    match coefficients.as_slice() {
-        [c0] => Ok(vec![c0.scale(-1.0)]),
-        [b, c] => Ok(quadratic_roots(b, c)?.to_vec()),
-        [b, c, d] => real_cubic_roots(b, c, d),
-        [b, c, d, e] => quartic_roots(b, c, d, e),
+    let roots = match coefficients.as_slice() {
+        [c0] => vec![c0.scale(-1.0)],
+        [b, c] => quadratic_roots(b, c)?.to_vec(),
+        [b, c, d] => real_cubic_roots(b, c, d)?,
+        [b, c, d, e] => quartic_roots(b, c, d, e)?,
         // Compilation resolves more peripherals to the matrix-exponential backend (issue #92);
         // only a spectral decomposition asked of such a matrix arrives here.
-        _ => Err(MantraError::Unsupported(
-            "the analytical spectral kernel solves at most 3 peripheral compartments (a quartic \
-characteristic polynomial); a mammillary_linear component with more executes on the \
+        _ => {
+            return Err(MantraError::Unsupported(
+                "the analytical spectral kernel solves at most 3 peripheral compartments (a \
+quartic characteristic polynomial); a mammillary_linear component with more executes on the \
 matrix-exponential backend"
-                .into(),
-        )),
-    }
+                    .into(),
+            ))
+        }
+    };
+    Ok(match determinant {
+        Some(determinant) if roots.len() == a.len() => {
+            polish_smallest_root_by_vieta(roots, determinant)
+        }
+        _ => roots,
+    })
 }
 
 /// Sylvester's (Lagrange-interpolation) spectral projectors `L_i = prod_{j!=i} (A - lambda_j I) /
@@ -1575,7 +1623,17 @@ pub(crate) fn mammillary_spectral_decomposition<T: DualNumber>(
     peripherals: &[(T, T)],
 ) -> Result<(Vec<T>, Vec<Matrix<T>>)> {
     let a = mammillary_rate_matrix(central_clearance, central_volume, peripherals);
-    let e = eigenvalues(&a)?;
+    // The determinant from the parameters, a product of positive factors with the sign of
+    // `(-1)^n`: what Vieta's product needs where the closed forms and the characteristic
+    // polynomial's constant term cancel (`polish_smallest_root_by_vieta`).
+    let mut determinant = central_clearance.divide(central_volume);
+    for (q, v) in peripherals {
+        determinant = determinant.multiply_owned(&q.divide(v));
+    }
+    if a.len() % 2 == 1 {
+        determinant = determinant.scale_owned(-1.0);
+    }
+    let e = eigenvalues(&a, Some(&determinant))?;
     let p = projectors(&a, &e);
     Ok((e, p))
 }
@@ -3174,7 +3232,7 @@ mod tests {
     #[test]
     fn eigenvalues_match_known_spectra_at_each_supported_degree() {
         let a2 = vec![vec![value(-0.8), value(0.2)], vec![value(0.5), value(-0.2)]];
-        let mut eigenvalues2: Vec<f64> = eigenvalues(&a2)
+        let mut eigenvalues2: Vec<f64> = eigenvalues(&a2, None)
             .unwrap()
             .iter()
             .map(DualNumber::value)
@@ -3190,7 +3248,7 @@ mod tests {
             vec![value(0.5), value(-0.2), value(0.0)],
             vec![value(0.15), value(0.0), value(-0.4)],
         ];
-        let mut eigenvalues3: Vec<f64> = eigenvalues(&a3)
+        let mut eigenvalues3: Vec<f64> = eigenvalues(&a3, None)
             .unwrap()
             .iter()
             .map(DualNumber::value)
@@ -3211,7 +3269,7 @@ mod tests {
             vec![value(0.15), value(0.0), value(-0.4), value(0.0)],
             vec![value(0.25), value(0.0), value(0.0), value(-0.1)],
         ];
-        let mut eigenvalues4: Vec<f64> = eigenvalues(&a4)
+        let mut eigenvalues4: Vec<f64> = eigenvalues(&a4, None)
             .unwrap()
             .iter()
             .map(DualNumber::value)
@@ -3226,6 +3284,42 @@ mod tests {
         for (got, want) in eigenvalues4.iter().zip(expected4.iter()) {
             assert!((got - want).abs() < 1e-6, "{got} vs {want}");
         }
+    }
+
+    /// A two-compartment disposition whose inter-compartmental clearance is a million times the
+    /// elimination clearance: the quadratic formula's smaller root cancels to a few digits, Vieta's
+    /// keeps them all. The expected value is the algebraically equal, cancellation-free form
+    /// `2c / (b + sqrt(b^2 - 4c))`, computed here independently of the kernel.
+    #[test]
+    fn the_elimination_eigenvalue_keeps_its_digits_when_the_intercompartmental_rate_is_huge() {
+        let (cl, v, q, vp) = (4.0_f64, 18.0_f64, 1.0e8_f64, 1.5_f64);
+        let (e, _) =
+            mammillary_spectral_decomposition(&value(cl), &value(v), &[(value(q), value(vp))])
+                .unwrap();
+        let mut got: Vec<f64> = e.iter().map(DualNumber::value).collect();
+        got.sort_by(f64::total_cmp);
+        // Monic t^2 + b t + c with b = -trace, c = det.
+        let b = (cl + q) / v + q / vp;
+        let c = cl * q / (v * vp);
+        let fast = -(b + (b * b - 4.0 * c).sqrt()) / 2.0;
+        let slow = -2.0 * c / (b + (b * b - 4.0 * c).sqrt());
+        let cancelled = (-b + (b * b - 4.0 * c).sqrt()) / 2.0;
+        assert!(
+            (cancelled - slow).abs() / slow.abs() > 1e-10,
+            "the direct formula must be the plausible wrong implementation here: {cancelled} vs {slow}"
+        );
+        assert!(
+            (got[0] - fast).abs() / fast.abs() < 1e-14,
+            "{} vs {fast}",
+            got[0]
+        );
+        assert!(
+            (got[1] - slow).abs() / slow.abs() < 1e-13,
+            "{} vs {slow}",
+            got[1]
+        );
+        // The product of the eigenvalues is the determinant, to rounding.
+        assert!((got[0] * got[1] - c).abs() / c < 1e-13);
     }
 
     /// Each `propagate` case below was cross-checked against an independent
