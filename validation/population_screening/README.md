@@ -398,7 +398,30 @@ log standard deviation at the truth is at least 0.3. The last column holds the d
 rule.
 
 <!-- design_check:start -->
-The design-check report (`just population-screening-design-check`) is not checked in.
+Design-check report at `59b3a048`; a variance class is declared where the joint standard error of the effect's log standard deviation is at least 0.3.
+
+| Scenario | Subjects x samples | Rule | Effect | Fixed-effect FIM state | Smallest relative eigenvalue | Omega block: SE of log SD | Joint observed Hessian: SE of log SD | Class declared | Follows the rule |
+|---|---|---|---|---|---:|---:|---:|---|---|
+| absorption_truth_transit | 12 x 3 | none | — | locally identified at tested points | 0.0052 | — | — | no | yes |
+| absorption_truth_transit | 12 x 6 | none | — | locally identified at tested points | 0.071 | — | — | no | yes |
+| absorption_truth_transit | 24 x 3 | none | — | locally identified at tested points | 0.0052 | — | — | no | yes |
+| absorption_truth_transit | 24 x 6 | none | — | locally identified at tested points | 0.071 | — | — | no | yes |
+| absorption_truth_transit | 48 x 6 | none | — | locally identified at tested points | 0.071 | — | — | no | yes |
+| weak_iiv_ka_near_boundary | 12 x 3 | variance log sd se | `ETA_KA` | locally identified at tested points | 0.0015 | 5.2 | 0.83 | yes | yes |
+| weak_iiv_ka_near_boundary | 12 x 6 | variance log sd se | `ETA_KA` | locally identified at tested points | 0.028 | 0.95 | 0.76 | yes | yes |
+| weak_iiv_ka_near_boundary | 24 x 3 | variance log sd se | `ETA_KA` | locally identified at tested points | 0.0015 | 3.1 | 1.1 | yes | yes |
+| weak_iiv_ka_near_boundary | 24 x 6 | variance log sd se | `ETA_KA` | locally identified at tested points | 0.028 | 0.65 | 0.67 | yes | yes |
+| weak_iiv_ka_near_boundary | 48 x 6 | variance log sd se | `ETA_KA` | locally identified at tested points | 0.028 | 0.45 | 0.44 | yes | yes |
+| iiv_v_vs_proportional_sparse | 12 x 3 | variance log sd se | `ETA_V` | locally identified at tested points | 0.016 | 0.38 | 0.46 | yes | yes |
+| iiv_v_vs_proportional_sparse | 12 x 6 | variance log sd se | `ETA_V` | locally identified at tested points | 0.015 | 0.31 | 0.37 | yes | yes |
+| iiv_v_vs_proportional_sparse | 24 x 3 | variance log sd se | `ETA_V` | locally identified at tested points | 0.016 | 0.27 | 0.32 | yes | yes |
+| iiv_v_vs_proportional_sparse | 24 x 6 | variance log sd se | `ETA_V` | locally identified at tested points | 0.015 | 0.22 | 0.24 | no | yes |
+| iiv_v_vs_proportional_sparse | 48 x 6 | variance log sd se | `ETA_V` | locally identified at tested points | 0.015 | 0.16 | 0.16 | no | yes |
+| deep_peripheral_extrapolation | 12 x 3 | fixed effect direction | — | locally unidentifiable under design | -1.8e-19 | — | — | yes | yes |
+| deep_peripheral_extrapolation | 12 x 6 | fixed effect direction | — | weakly informed under design | 1.6e-09 | — | — | yes | yes |
+| deep_peripheral_extrapolation | 24 x 3 | fixed effect direction | — | locally unidentifiable under design | 4.6e-19 | — | — | yes | yes |
+| deep_peripheral_extrapolation | 24 x 6 | fixed effect direction | — | weakly informed under design | 1.6e-09 | — | — | yes | yes |
+| deep_peripheral_extrapolation | 48 x 6 | fixed effect direction | — | weakly informed under design | 1.6e-09 | — | — | yes | yes |
 <!-- design_check:end -->
 
 ## Denominators and failures

@@ -955,6 +955,13 @@
    ],
    "seconds": 887.1
   },
+  "population-screening-design-check": {
+   "head": "59b3a048a300ec7ee0fb16abd6ab6a0c10abc9ac",
+   "reports": [
+    "validation/population_screening/reports/design_check.json"
+   ],
+   "seconds": 148.4
+  },
   "population-screening-full": {
    "head": "3ebe250fa43d42cf6f9c07a947a7d306351c847d",
    "reports": [

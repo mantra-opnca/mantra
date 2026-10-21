@@ -1,0 +1,1802 @@
+{
+  "schema_version": "mantra.population-screening-design-check/v1",
+  "campaign_protocol_amendments": 6,
+  "rule": {
+    "fixed_effect_direction": "the class is declared where the pre-fit eta-zero expected FIM's own state is locally_unidentifiable_under_design or weakly_informed_under_design at the information level",
+    "variance_log_sd_se": "the class is declared at the information levels where the standard error of the effect's log standard deviation, from the Laplace observed Hessian at the truth over every free coordinate on the first replicate's data, is at least 0.3",
+    "operators": [
+      "identifiability pre_fit_design eta_zero_expected_fim",
+      "information omega_expected_information_log_cholesky",
+      "information population_laplace_nll_observed_hessian"
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "absorption_truth_transit",
+      "rule": "none",
+      "effect": null,
+      "equivalence_class": null,
+      "declared_at": null,
+      "cells": [
+        {
+          "information": {
+            "subjects": 12,
+            "samples": 3
+          },
+          "fixed_effect_fim": {
+            "state": "locally_identified_at_tested_points",
+            "parameters": [
+              "log_CL",
+              "log_V",
+              "log_KTR"
+            ],
+            "eigenvalues": [
+              1688.059651825081,
+              470.69147159864997,
+              8.82011694069473
+            ],
+            "smallest_relative_eigenvalue": 0.005225003115949532,
+            "directions": [
+              {
+                "eigenvalue": 1688.059651825081,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_V",
+                    "loading": 0.7486448933228435
+                  },
+                  {
+                    "parameter": "log_KTR",
+                    "loading": -0.6625287702976013
+                  }
+                ]
+              },
+              {
+                "eigenvalue": 470.69147159864997,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_CL",
+                    "loading": 0.9199100747915512
+                  },
+                  {
+                    "parameter": "log_V",
+                    "loading": -0.27614079797290747
+                  },
+                  {
+                    "parameter": "log_KTR",
+                    "loading": -0.2784092562970721
+                  }
+                ]
+              },
+              {
+                "eigenvalue": 8.82011694069473,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_CL",
+                    "loading": 0.3913808912906025
+                  },
+                  {
+                    "parameter": "log_V",
+                    "loading": 0.6027247160989121
+                  },
+                  {
+                    "parameter": "log_KTR",
+                    "loading": 0.6953732195994172
+                  }
+                ]
+              }
+            ]
+          },
+          "omega_expected_block": {
+            "log_sd_se": {
+              "ETA_CL": 0.3954826577531764,
+              "ETA_V": 0.5029482842563211,
+              "ETA_KA": 0.3945070385431278
+            },
+            "smallest_eigenvalue": 3.5650523667774765
+          },
+          "joint_observed_hessian": {
+            "log_sd_se": {
+              "ETA_CL": 0.4126822320778523,
+              "ETA_V": 0.8643257712352395,
+              "ETA_KA": 0.2918870179979202
+            },
+            "smallest_eigenvalue": -32.052688256875236,
+            "largest_eigenvalue": 110.47488749986793
+          },
+          "target_effect": null,
+          "target_joint_log_sd_se": null,
+          "target_omega_block_log_sd_se": null,
+          "class_declared": false,
+          "declaration_follows_rule": true
+        },
+        {
+          "information": {
+            "subjects": 12,
+            "samples": 6
+          },
+          "fixed_effect_fim": {
+            "state": "locally_identified_at_tested_points",
+            "parameters": [
+              "log_CL",
+              "log_V",
+              "log_KTR"
+            ],
+            "eigenvalues": [
+              6474.622495121253,
+              2620.12278354657,
+              462.56548652263405
+            ],
+            "smallest_relative_eigenvalue": 0.07144285043200366,
+            "directions": [
+              {
+                "eigenvalue": 6474.622495121253,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_V",
+                    "loading": -0.5285581076635557
+                  },
+                  {
+                    "parameter": "log_KTR",
+                    "loading": 0.8285184390781608
+                  }
+                ]
+              },
+              {
+                "eigenvalue": 2620.12278354657,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_CL",
+                    "loading": 0.9773370896678159
+                  }
+                ]
+              },
+              {
+                "eigenvalue": 462.56548652263405,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_V",
+                    "loading": 0.8488328020105389
+                  },
+                  {
+                    "parameter": "log_KTR",
+                    "loading": 0.5185115080708459
+                  }
+                ]
+              }
+            ]
+          },
+          "omega_expected_block": {
+            "log_sd_se": {
+              "ETA_CL": 0.2156155797158537,
+              "ETA_V": 0.2449315781841645,
+              "ETA_KA": 0.21487837914510743
+            },
+            "smallest_eigenvalue": 16.593362883410098
+          },
+          "joint_observed_hessian": {
+            "log_sd_se": {
+              "ETA_CL": 0.31376134345008144,
+              "ETA_V": 0.20598639112440137,
+              "ETA_KA": 0.18448796757995575
+            },
+            "smallest_eigenvalue": 9.279390876446973,
+            "largest_eigenvalue": 142.2249595734734
+          },
+          "target_effect": null,
+          "target_joint_log_sd_se": null,
+          "target_omega_block_log_sd_se": null,
+          "class_declared": false,
+          "declaration_follows_rule": true
+        },
+        {
+          "information": {
+            "subjects": 24,
+            "samples": 3
+          },
+          "fixed_effect_fim": {
+            "state": "locally_identified_at_tested_points",
+            "parameters": [
+              "log_CL",
+              "log_V",
+              "log_KTR"
+            ],
+            "eigenvalues": [
+              3376.1193036501613,
+              941.3829431972998,
+              17.640233881388138
+            ],
+            "smallest_relative_eigenvalue": 0.0052250031159491415,
+            "directions": [
+              {
+                "eigenvalue": 3376.1193036501613,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_V",
+                    "loading": 0.7486448933228435
+                  },
+                  {
+                    "parameter": "log_KTR",
+                    "loading": -0.6625287702976014
+                  }
+                ]
+              },
+              {
+                "eigenvalue": 941.3829431972998,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_CL",
+                    "loading": 0.9199100747915514
+                  },
+                  {
+                    "parameter": "log_V",
+                    "loading": -0.2761407979729071
+                  },
+                  {
+                    "parameter": "log_KTR",
+                    "loading": -0.27840925629707164
+                  }
+                ]
+              },
+              {
+                "eigenvalue": 17.640233881388138,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_CL",
+                    "loading": 0.3913808912906019
+                  },
+                  {
+                    "parameter": "log_V",
+                    "loading": 0.6027247160989122
+                  },
+                  {
+                    "parameter": "log_KTR",
+                    "loading": 0.6953732195994173
+                  }
+                ]
+              }
+            ]
+          },
+          "omega_expected_block": {
+            "log_sd_se": {
+              "ETA_CL": 0.2831443254102908,
+              "ETA_V": 0.3373297218415165,
+              "ETA_KA": 0.2817826529090652
+            },
+            "smallest_eigenvalue": 7.6183515658486405
+          },
+          "joint_observed_hessian": {
+            "log_sd_se": {
+              "ETA_CL": 0.21167541030504902,
+              "ETA_V": 0.3777451042978503,
+              "ETA_KA": 0.1743180348709107
+            },
+            "smallest_eigenvalue": -53.4602992317664,
+            "largest_eigenvalue": 212.13999228488387
+          },
+          "target_effect": null,
+          "target_joint_log_sd_se": null,
+          "target_omega_block_log_sd_se": null,
+          "class_declared": false,
+          "declaration_follows_rule": true
+        },
+        {
+          "information": {
+            "subjects": 24,
+            "samples": 6
+          },
+          "fixed_effect_fim": {
+            "state": "locally_identified_at_tested_points",
+            "parameters": [
+              "log_CL",
+              "log_V",
+              "log_KTR"
+            ],
+            "eigenvalues": [
+              12949.24499024251,
+              5240.245567093139,
+              925.1309730452667
+            ],
+            "smallest_relative_eigenvalue": 0.07144285043200353,
+            "directions": [
+              {
+                "eigenvalue": 12949.24499024251,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_V",
+                    "loading": -0.5285581076635556
+                  },
+                  {
+                    "parameter": "log_KTR",
+                    "loading": 0.8285184390781608
+                  }
+                ]
+              },
+              {
+                "eigenvalue": 5240.245567093139,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_CL",
+                    "loading": 0.9773370896678159
+                  }
+                ]
+              },
+              {
+                "eigenvalue": 925.1309730452667,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_V",
+                    "loading": 0.8488328020105389
+                  },
+                  {
+                    "parameter": "log_KTR",
+                    "loading": 0.5185115080708459
+                  }
+                ]
+              }
+            ]
+          },
+          "omega_expected_block": {
+            "log_sd_se": {
+              "ETA_CL": 0.15208430702187004,
+              "ETA_V": 0.17523352338804746,
+              "ETA_KA": 0.15210307502161752
+            },
+            "smallest_eigenvalue": 32.40414630075702
+          },
+          "joint_observed_hessian": {
+            "log_sd_se": {
+              "ETA_CL": 0.16794128600130745,
+              "ETA_V": 0.152970481197619,
+              "ETA_KA": 0.1632857541372747
+            },
+            "smallest_eigenvalue": 27.187128135254067,
+            "largest_eigenvalue": 303.71552149349657
+          },
+          "target_effect": null,
+          "target_joint_log_sd_se": null,
+          "target_omega_block_log_sd_se": null,
+          "class_declared": false,
+          "declaration_follows_rule": true
+        },
+        {
+          "information": {
+            "subjects": 48,
+            "samples": 6
+          },
+          "fixed_effect_fim": {
+            "state": "locally_identified_at_tested_points",
+            "parameters": [
+              "log_CL",
+              "log_V",
+              "log_KTR"
+            ],
+            "eigenvalues": [
+              25898.489980485014,
+              10480.491134186283,
+              1850.2619460905253
+            ],
+            "smallest_relative_eigenvalue": 0.07144285043200324,
+            "directions": [
+              {
+                "eigenvalue": 25898.489980485014,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_V",
+                    "loading": -0.5285581076635556
+                  },
+                  {
+                    "parameter": "log_KTR",
+                    "loading": 0.8285184390781607
+                  }
+                ]
+              },
+              {
+                "eigenvalue": 10480.491134186283,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_CL",
+                    "loading": 0.9773370896678159
+                  }
+                ]
+              },
+              {
+                "eigenvalue": 1850.2619460905253,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_V",
+                    "loading": 0.8488328020105388
+                  },
+                  {
+                    "parameter": "log_KTR",
+                    "loading": 0.5185115080708459
+                  }
+                ]
+              }
+            ]
+          },
+          "omega_expected_block": {
+            "log_sd_se": {
+              "ETA_CL": 0.10752291412938265,
+              "ETA_V": 0.12504848578637792,
+              "ETA_KA": 0.10763512250242921
+            },
+            "smallest_eigenvalue": 63.606696930243395
+          },
+          "joint_observed_hessian": {
+            "log_sd_se": {
+              "ETA_CL": 0.11234234809412931,
+              "ETA_V": 0.11755864642857139,
+              "ETA_KA": 0.1301836119108387
+            },
+            "smallest_eigenvalue": 47.01975759119716,
+            "largest_eigenvalue": 709.1354193585274
+          },
+          "target_effect": null,
+          "target_joint_log_sd_se": null,
+          "target_omega_block_log_sd_se": null,
+          "class_declared": false,
+          "declaration_follows_rule": true
+        }
+      ],
+      "declaration_follows_rule": true
+    },
+    {
+      "id": "weak_iiv_ka_near_boundary",
+      "rule": "variance_log_sd_se",
+      "effect": "ETA_KA",
+      "equivalence_class": "flat_ka_iiv",
+      "declared_at": null,
+      "cells": [
+        {
+          "information": {
+            "subjects": 12,
+            "samples": 3
+          },
+          "fixed_effect_fim": {
+            "state": "locally_identified_at_tested_points",
+            "parameters": [
+              "log_CL",
+              "log_V",
+              "log_Ka"
+            ],
+            "eigenvalues": [
+              4967.506800882205,
+              1368.1250532757986,
+              7.2771078619482195
+            ],
+            "smallest_relative_eigenvalue": 0.0014649417008660843,
+            "directions": [
+              {
+                "eigenvalue": 4967.506800882205,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_CL",
+                    "loading": 0.7774869407274243
+                  },
+                  {
+                    "parameter": "log_V",
+                    "loading": -0.5960842136040895
+                  }
+                ]
+              },
+              {
+                "eigenvalue": 1368.1250532757986,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_CL",
+                    "loading": -0.5567646292331065
+                  },
+                  {
+                    "parameter": "log_V",
+                    "loading": -0.5041461055556339
+                  },
+                  {
+                    "parameter": "log_Ka",
+                    "loading": 0.6601892545990196
+                  }
+                ]
+              },
+              {
+                "eigenvalue": 7.2771078619482195,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_CL",
+                    "loading": 0.29245034558576255
+                  },
+                  {
+                    "parameter": "log_V",
+                    "loading": 0.6249162460242828
+                  },
+                  {
+                    "parameter": "log_Ka",
+                    "loading": 0.7238456194670838
+                  }
+                ]
+              }
+            ]
+          },
+          "omega_expected_block": {
+            "log_sd_se": {
+              "ETA_CL": 0.3528150960062421,
+              "ETA_V": 0.6418181681272704,
+              "ETA_KA": 5.189017353732803
+            },
+            "smallest_eigenvalue": 0.03693661340571028
+          },
+          "joint_observed_hessian": {
+            "log_sd_se": {
+              "ETA_CL": 0.1207635269493051,
+              "ETA_V": 0.0633669098899046,
+              "ETA_KA": 0.8293461087111752
+            },
+            "smallest_eigenvalue": -10.479158969404555,
+            "largest_eigenvalue": 345.0405129914246
+          },
+          "target_effect": "ETA_KA",
+          "target_joint_log_sd_se": 0.8293461087111752,
+          "target_omega_block_log_sd_se": 5.189017353732803,
+          "class_declared": true,
+          "declaration_follows_rule": true
+        },
+        {
+          "information": {
+            "subjects": 12,
+            "samples": 6
+          },
+          "fixed_effect_fim": {
+            "state": "locally_identified_at_tested_points",
+            "parameters": [
+              "log_CL",
+              "log_V",
+              "log_Ka"
+            ],
+            "eigenvalues": [
+              9644.852566418855,
+              1656.2804027853886,
+              268.5126537964446
+            ],
+            "smallest_relative_eigenvalue": 0.02783999568135894,
+            "directions": [
+              {
+                "eigenvalue": 9644.852566418855,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_CL",
+                    "loading": 0.8537783093597425
+                  },
+                  {
+                    "parameter": "log_V",
+                    "loading": -0.5029993998669762
+                  }
+                ]
+              },
+              {
+                "eigenvalue": 1656.2804027853886,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_CL",
+                    "loading": 0.48654743914552306
+                  },
+                  {
+                    "parameter": "log_V",
+                    "loading": 0.6789961844804241
+                  },
+                  {
+                    "parameter": "log_Ka",
+                    "loading": -0.5497597392697643
+                  }
+                ]
+              },
+              {
+                "eigenvalue": 268.5126537964446,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_V",
+                    "loading": 0.5347483381876819
+                  },
+                  {
+                    "parameter": "log_Ka",
+                    "loading": 0.8244452843444245
+                  }
+                ]
+              }
+            ]
+          },
+          "omega_expected_block": {
+            "log_sd_se": {
+              "ETA_CL": 0.21475079190043547,
+              "ETA_V": 0.2468569170891953,
+              "ETA_KA": 0.952022283386568
+            },
+            "smallest_eigenvalue": 1.102004837068866
+          },
+          "joint_observed_hessian": {
+            "log_sd_se": {
+              "ETA_CL": 0.18698717734038664,
+              "ETA_V": 0.26109907878305394,
+              "ETA_KA": 0.7580614475644916
+            },
+            "smallest_eigenvalue": 1.7261075126796264,
+            "largest_eigenvalue": 416.6872197632887
+          },
+          "target_effect": "ETA_KA",
+          "target_joint_log_sd_se": 0.7580614475644916,
+          "target_omega_block_log_sd_se": 0.952022283386568,
+          "class_declared": true,
+          "declaration_follows_rule": true
+        },
+        {
+          "information": {
+            "subjects": 24,
+            "samples": 3
+          },
+          "fixed_effect_fim": {
+            "state": "locally_identified_at_tested_points",
+            "parameters": [
+              "log_CL",
+              "log_V",
+              "log_Ka"
+            ],
+            "eigenvalues": [
+              9935.013601764414,
+              2736.250106551599,
+              14.554215723896784
+            ],
+            "smallest_relative_eigenvalue": 0.0014649417008661186,
+            "directions": [
+              {
+                "eigenvalue": 9935.013601764414,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_CL",
+                    "loading": 0.7774869407274244
+                  },
+                  {
+                    "parameter": "log_V",
+                    "loading": -0.5960842136040894
+                  }
+                ]
+              },
+              {
+                "eigenvalue": 2736.250106551599,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_CL",
+                    "loading": -0.5567646292331067
+                  },
+                  {
+                    "parameter": "log_V",
+                    "loading": -0.5041461055556344
+                  },
+                  {
+                    "parameter": "log_Ka",
+                    "loading": 0.660189254599019
+                  }
+                ]
+              },
+              {
+                "eigenvalue": 14.554215723896784,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_CL",
+                    "loading": 0.2924503455857621
+                  },
+                  {
+                    "parameter": "log_V",
+                    "loading": 0.6249162460242825
+                  },
+                  {
+                    "parameter": "log_Ka",
+                    "loading": 0.7238456194670843
+                  }
+                ]
+              }
+            ]
+          },
+          "omega_expected_block": {
+            "log_sd_se": {
+              "ETA_CL": 0.22496182530279482,
+              "ETA_V": 0.40271271538814496,
+              "ETA_KA": 3.1166437198962007
+            },
+            "smallest_eigenvalue": 0.10243000922346396
+          },
+          "joint_observed_hessian": {
+            "log_sd_se": {
+              "ETA_CL": 0.5734558790061547,
+              "ETA_V": 0.49207425380843844,
+              "ETA_KA": 1.077146576120466
+            },
+            "smallest_eigenvalue": -0.7998663077045495,
+            "largest_eigenvalue": 565.5653589646925
+          },
+          "target_effect": "ETA_KA",
+          "target_joint_log_sd_se": 1.077146576120466,
+          "target_omega_block_log_sd_se": 3.1166437198962007,
+          "class_declared": true,
+          "declaration_follows_rule": true
+        },
+        {
+          "information": {
+            "subjects": 24,
+            "samples": 6
+          },
+          "fixed_effect_fim": {
+            "state": "locally_identified_at_tested_points",
+            "parameters": [
+              "log_CL",
+              "log_V",
+              "log_Ka"
+            ],
+            "eigenvalues": [
+              19289.705132837713,
+              3312.5608055707735,
+              537.0253075928897
+            ],
+            "smallest_relative_eigenvalue": 0.02783999568135896,
+            "directions": [
+              {
+                "eigenvalue": 19289.705132837713,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_CL",
+                    "loading": 0.8537783093597423
+                  },
+                  {
+                    "parameter": "log_V",
+                    "loading": -0.5029993998669766
+                  }
+                ]
+              },
+              {
+                "eigenvalue": 3312.5608055707735,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_CL",
+                    "loading": 0.48654743914552323
+                  },
+                  {
+                    "parameter": "log_V",
+                    "loading": 0.6789961844804236
+                  },
+                  {
+                    "parameter": "log_Ka",
+                    "loading": -0.5497597392697647
+                  }
+                ]
+              },
+              {
+                "eigenvalue": 537.0253075928897,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_V",
+                    "loading": 0.5347483381876822
+                  },
+                  {
+                    "parameter": "log_Ka",
+                    "loading": 0.8244452843444244
+                  }
+                ]
+              }
+            ]
+          },
+          "omega_expected_block": {
+            "log_sd_se": {
+              "ETA_CL": 0.1512733218406089,
+              "ETA_V": 0.17195696255401582,
+              "ETA_KA": 0.650575450771382
+            },
+            "smallest_eigenvalue": 2.3601780690709067
+          },
+          "joint_observed_hessian": {
+            "log_sd_se": {
+              "ETA_CL": 0.12911148342529966,
+              "ETA_V": 0.1911820123166095,
+              "ETA_KA": 0.6675028595861506
+            },
+            "smallest_eigenvalue": 2.2182376406089013,
+            "largest_eigenvalue": 854.0707824102203
+          },
+          "target_effect": "ETA_KA",
+          "target_joint_log_sd_se": 0.6675028595861506,
+          "target_omega_block_log_sd_se": 0.650575450771382,
+          "class_declared": true,
+          "declaration_follows_rule": true
+        },
+        {
+          "information": {
+            "subjects": 48,
+            "samples": 6
+          },
+          "fixed_effect_fim": {
+            "state": "locally_identified_at_tested_points",
+            "parameters": [
+              "log_CL",
+              "log_V",
+              "log_Ka"
+            ],
+            "eigenvalues": [
+              38579.410265675404,
+              6625.121611141557,
+              1074.050615185777
+            ],
+            "smallest_relative_eigenvalue": 0.027839995681358913,
+            "directions": [
+              {
+                "eigenvalue": 38579.410265675404,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_CL",
+                    "loading": 0.8537783093597423
+                  },
+                  {
+                    "parameter": "log_V",
+                    "loading": -0.5029993998669766
+                  }
+                ]
+              },
+              {
+                "eigenvalue": 6625.121611141557,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_CL",
+                    "loading": 0.48654743914552356
+                  },
+                  {
+                    "parameter": "log_V",
+                    "loading": 0.6789961844804242
+                  },
+                  {
+                    "parameter": "log_Ka",
+                    "loading": -0.5497597392697635
+                  }
+                ]
+              },
+              {
+                "eigenvalue": 1074.050615185777,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_V",
+                    "loading": 0.5347483381876813
+                  },
+                  {
+                    "parameter": "log_Ka",
+                    "loading": 0.824445284344425
+                  }
+                ]
+              }
+            ]
+          },
+          "omega_expected_block": {
+            "log_sd_se": {
+              "ETA_CL": 0.10676238321292932,
+              "ETA_V": 0.1204026830361177,
+              "ETA_KA": 0.44898998755999037
+            },
+            "smallest_eigenvalue": 4.955655989202677
+          },
+          "joint_observed_hessian": {
+            "log_sd_se": {
+              "ETA_CL": 0.0987145606228894,
+              "ETA_V": 0.13096430510863855,
+              "ETA_KA": 0.4381632476371579
+            },
+            "smallest_eigenvalue": 5.158954479359978,
+            "largest_eigenvalue": 1429.4471889928811
+          },
+          "target_effect": "ETA_KA",
+          "target_joint_log_sd_se": 0.4381632476371579,
+          "target_omega_block_log_sd_se": 0.44898998755999037,
+          "class_declared": true,
+          "declaration_follows_rule": true
+        }
+      ],
+      "declaration_follows_rule": true
+    },
+    {
+      "id": "iiv_v_vs_proportional_sparse",
+      "rule": "variance_log_sd_se",
+      "effect": "ETA_V",
+      "equivalence_class": "flat_v_iiv",
+      "declared_at": [
+        {
+          "subjects": 12,
+          "samples": 3
+        },
+        {
+          "subjects": 12,
+          "samples": 6
+        },
+        {
+          "subjects": 24,
+          "samples": 3
+        }
+      ],
+      "cells": [
+        {
+          "information": {
+            "subjects": 12,
+            "samples": 3
+          },
+          "fixed_effect_fim": {
+            "state": "locally_identified_at_tested_points",
+            "parameters": [
+              "log_CL",
+              "log_V"
+            ],
+            "eigenvalues": [
+              25458.775905986702,
+              404.27742734663025
+            ],
+            "smallest_relative_eigenvalue": 0.015879688357348057,
+            "directions": [
+              {
+                "eigenvalue": 25458.775905986702,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_CL",
+                    "loading": 0.7938087423697822
+                  },
+                  {
+                    "parameter": "log_V",
+                    "loading": -0.6081674773755209
+                  }
+                ]
+              },
+              {
+                "eigenvalue": 404.27742734663025,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_CL",
+                    "loading": 0.6081674773755209
+                  },
+                  {
+                    "parameter": "log_V",
+                    "loading": 0.7938087423697822
+                  }
+                ]
+              }
+            ]
+          },
+          "omega_expected_block": {
+            "log_sd_se": {
+              "ETA_CL": 0.23096131004679674,
+              "ETA_V": 0.3752828581946472
+            },
+            "smallest_eigenvalue": 7.0685323879471795
+          },
+          "joint_observed_hessian": {
+            "log_sd_se": {
+              "ETA_CL": 0.47080515956729685,
+              "ETA_V": 0.4640114413406656
+            },
+            "smallest_eigenvalue": 4.124733336389546,
+            "largest_eigenvalue": 382.8605605973876
+          },
+          "target_effect": "ETA_V",
+          "target_joint_log_sd_se": 0.4640114413406656,
+          "target_omega_block_log_sd_se": 0.3752828581946472,
+          "class_declared": true,
+          "declaration_follows_rule": true
+        },
+        {
+          "information": {
+            "subjects": 12,
+            "samples": 6
+          },
+          "fixed_effect_fim": {
+            "state": "locally_identified_at_tested_points",
+            "parameters": [
+              "log_CL",
+              "log_V"
+            ],
+            "eigenvalues": [
+              43679.4323210405,
+              659.7783456261786
+            ],
+            "smallest_relative_eigenvalue": 0.01510501191446029,
+            "directions": [
+              {
+                "eigenvalue": 43679.4323210405,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_CL",
+                    "loading": 0.8072033389085735
+                  },
+                  {
+                    "parameter": "log_V",
+                    "loading": -0.5902734702278687
+                  }
+                ]
+              },
+              {
+                "eigenvalue": 659.7783456261786,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_CL",
+                    "loading": 0.5902734702278687
+                  },
+                  {
+                    "parameter": "log_V",
+                    "loading": 0.8072033389085735
+                  }
+                ]
+              }
+            ]
+          },
+          "omega_expected_block": {
+            "log_sd_se": {
+              "ETA_CL": 0.21970244866116764,
+              "ETA_V": 0.3124412251560506
+            },
+            "smallest_eigenvalue": 10.222504083133705
+          },
+          "joint_observed_hessian": {
+            "log_sd_se": {
+              "ETA_CL": 0.48033724108731624,
+              "ETA_V": 0.37299135443887504
+            },
+            "smallest_eigenvalue": 3.7459968553379657,
+            "largest_eigenvalue": 447.32927040396316
+          },
+          "target_effect": "ETA_V",
+          "target_joint_log_sd_se": 0.37299135443887504,
+          "target_omega_block_log_sd_se": 0.3124412251560506,
+          "class_declared": true,
+          "declaration_follows_rule": true
+        },
+        {
+          "information": {
+            "subjects": 24,
+            "samples": 3
+          },
+          "fixed_effect_fim": {
+            "state": "locally_identified_at_tested_points",
+            "parameters": [
+              "log_CL",
+              "log_V"
+            ],
+            "eigenvalues": [
+              50917.55181197338,
+              808.554854693275
+            ],
+            "smallest_relative_eigenvalue": 0.01587968835734835,
+            "directions": [
+              {
+                "eigenvalue": 50917.55181197338,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_CL",
+                    "loading": 0.7938087423697823
+                  },
+                  {
+                    "parameter": "log_V",
+                    "loading": -0.6081674773755209
+                  }
+                ]
+              },
+              {
+                "eigenvalue": 808.554854693275,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_CL",
+                    "loading": 0.6081674773755209
+                  },
+                  {
+                    "parameter": "log_V",
+                    "loading": 0.7938087423697823
+                  }
+                ]
+              }
+            ]
+          },
+          "omega_expected_block": {
+            "log_sd_se": {
+              "ETA_CL": 0.16342827699262785,
+              "ETA_V": 0.26537727163869274
+            },
+            "smallest_eigenvalue": 14.134927886002128
+          },
+          "joint_observed_hessian": {
+            "log_sd_se": {
+              "ETA_CL": 0.32801810727155384,
+              "ETA_V": 0.3248383616036863
+            },
+            "smallest_eigenvalue": 8.66254728888641,
+            "largest_eigenvalue": 768.0452726542007
+          },
+          "target_effect": "ETA_V",
+          "target_joint_log_sd_se": 0.3248383616036863,
+          "target_omega_block_log_sd_se": 0.26537727163869274,
+          "class_declared": true,
+          "declaration_follows_rule": true
+        },
+        {
+          "information": {
+            "subjects": 24,
+            "samples": 6
+          },
+          "fixed_effect_fim": {
+            "state": "locally_identified_at_tested_points",
+            "parameters": [
+              "log_CL",
+              "log_V"
+            ],
+            "eigenvalues": [
+              87358.864642081,
+              1319.5566912523573
+            ],
+            "smallest_relative_eigenvalue": 0.01510501191446029,
+            "directions": [
+              {
+                "eigenvalue": 87358.864642081,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_CL",
+                    "loading": 0.8072033389085735
+                  },
+                  {
+                    "parameter": "log_V",
+                    "loading": -0.5902734702278687
+                  }
+                ]
+              },
+              {
+                "eigenvalue": 1319.5566912523573,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_CL",
+                    "loading": 0.5902734702278687
+                  },
+                  {
+                    "parameter": "log_V",
+                    "loading": 0.8072033389085735
+                  }
+                ]
+              }
+            ]
+          },
+          "omega_expected_block": {
+            "log_sd_se": {
+              "ETA_CL": 0.1554295010390378,
+              "ETA_V": 0.2209377750693851
+            },
+            "smallest_eigenvalue": 20.442811408906913
+          },
+          "joint_observed_hessian": {
+            "log_sd_se": {
+              "ETA_CL": 0.3250504995142952,
+              "ETA_V": 0.23519915348173506
+            },
+            "smallest_eigenvalue": 8.844218475898098,
+            "largest_eigenvalue": 870.5996239467751
+          },
+          "target_effect": "ETA_V",
+          "target_joint_log_sd_se": 0.23519915348173506,
+          "target_omega_block_log_sd_se": 0.2209377750693851,
+          "class_declared": false,
+          "declaration_follows_rule": true
+        },
+        {
+          "information": {
+            "subjects": 48,
+            "samples": 6
+          },
+          "fixed_effect_fim": {
+            "state": "locally_identified_at_tested_points",
+            "parameters": [
+              "log_CL",
+              "log_V"
+            ],
+            "eigenvalues": [
+              174717.72928416217,
+              2639.113382504751
+            ],
+            "smallest_relative_eigenvalue": 0.015105011914460485,
+            "directions": [
+              {
+                "eigenvalue": 174717.72928416217,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_CL",
+                    "loading": 0.8072033389085735
+                  },
+                  {
+                    "parameter": "log_V",
+                    "loading": -0.5902734702278687
+                  }
+                ]
+              },
+              {
+                "eigenvalue": 2639.113382504751,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_CL",
+                    "loading": 0.5902734702278687
+                  },
+                  {
+                    "parameter": "log_V",
+                    "loading": 0.8072033389085735
+                  }
+                ]
+              }
+            ]
+          },
+          "omega_expected_block": {
+            "log_sd_se": {
+              "ETA_CL": 0.10983100262356348,
+              "ETA_V": 0.15620689504091131
+            },
+            "smallest_eigenvalue": 40.89822373345176
+          },
+          "joint_observed_hessian": {
+            "log_sd_se": {
+              "ETA_CL": 0.12535778741166714,
+              "ETA_V": 0.15807808803003506
+            },
+            "smallest_eigenvalue": 39.64840928070205,
+            "largest_eigenvalue": 1827.4178887679768
+          },
+          "target_effect": "ETA_V",
+          "target_joint_log_sd_se": 0.15807808803003506,
+          "target_omega_block_log_sd_se": 0.15620689504091131,
+          "class_declared": false,
+          "declaration_follows_rule": true
+        }
+      ],
+      "declaration_follows_rule": true
+    },
+    {
+      "id": "deep_peripheral_extrapolation",
+      "rule": "fixed_effect_direction",
+      "effect": null,
+      "equivalence_class": "flat_disposition_within_24h",
+      "declared_at": null,
+      "cells": [
+        {
+          "information": {
+            "subjects": 12,
+            "samples": 3
+          },
+          "fixed_effect_fim": {
+            "state": "locally_unidentifiable_under_design",
+            "parameters": [
+              "log_CL",
+              "log_V",
+              "log_Q",
+              "log_VP"
+            ],
+            "eigenvalues": [
+              3985.3821392931177,
+              725.5912831638901,
+              0.8157221518808662,
+              -7.224608708616784e-16
+            ],
+            "smallest_relative_eigenvalue": -1.812776907234849e-19,
+            "directions": [
+              {
+                "eigenvalue": 3985.3821392931177,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_CL",
+                    "loading": 0.7590396450902539
+                  },
+                  {
+                    "parameter": "log_V",
+                    "loading": -0.6495165471358504
+                  }
+                ]
+              },
+              {
+                "eigenvalue": 725.5912831638901,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_CL",
+                    "loading": 0.6482041410378764
+                  },
+                  {
+                    "parameter": "log_V",
+                    "loading": 0.760341631313255
+                  }
+                ]
+              },
+              {
+                "eigenvalue": 0.8157221518808662,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_Q",
+                    "loading": 0.9002320006143086
+                  },
+                  {
+                    "parameter": "log_VP",
+                    "loading": -0.4323645899494332
+                  }
+                ]
+              },
+              {
+                "eigenvalue": -7.224608708616784e-16,
+                "class": "null",
+                "loadings": [
+                  {
+                    "parameter": "log_Q",
+                    "loading": 0.4312025879248683
+                  },
+                  {
+                    "parameter": "log_VP",
+                    "loading": 0.9016698215996163
+                  }
+                ]
+              }
+            ]
+          },
+          "omega_expected_block": {
+            "log_sd_se": {
+              "ETA_CL": 0.23067659718209563,
+              "ETA_V": 0.22615077846925227
+            },
+            "smallest_eigenvalue": 18.69421246455668
+          },
+          "joint_observed_hessian": {
+            "log_sd_se": {
+              "ETA_CL": 0.2434433294698442,
+              "ETA_V": 0.2660571841907316
+            },
+            "smallest_eigenvalue": -0.30590248154044813,
+            "largest_eigenvalue": 167.412473022271
+          },
+          "target_effect": null,
+          "target_joint_log_sd_se": null,
+          "target_omega_block_log_sd_se": null,
+          "class_declared": true,
+          "declaration_follows_rule": true
+        },
+        {
+          "information": {
+            "subjects": 12,
+            "samples": 6
+          },
+          "fixed_effect_fim": {
+            "state": "weakly_informed_under_design",
+            "parameters": [
+              "log_CL",
+              "log_V",
+              "log_Q",
+              "log_VP"
+            ],
+            "eigenvalues": [
+              8270.216281755296,
+              1051.4873382932783,
+              1.5204353181307646,
+              1.3142396840749532e-05
+            ],
+            "smallest_relative_eigenvalue": 1.5891237173255824e-09,
+            "directions": [
+              {
+                "eigenvalue": 8270.216281755296,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_CL",
+                    "loading": 0.8476430348723928
+                  },
+                  {
+                    "parameter": "log_V",
+                    "loading": -0.5281190528459896
+                  }
+                ]
+              },
+              {
+                "eigenvalue": 1051.4873382932783,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_CL",
+                    "loading": 0.5264544454480113
+                  },
+                  {
+                    "parameter": "log_V",
+                    "loading": 0.8490950684320546
+                  }
+                ]
+              },
+              {
+                "eigenvalue": 1.5204353181307646,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_Q",
+                    "loading": 0.8987015339674735
+                  },
+                  {
+                    "parameter": "log_VP",
+                    "loading": -0.4346527130466955
+                  }
+                ]
+              },
+              {
+                "eigenvalue": 1.3142396840749532e-05,
+                "class": "weak",
+                "loadings": [
+                  {
+                    "parameter": "log_Q",
+                    "loading": 0.43348014663585727
+                  },
+                  {
+                    "parameter": "log_VP",
+                    "loading": 0.9005735401800599
+                  }
+                ]
+              }
+            ]
+          },
+          "omega_expected_block": {
+            "log_sd_se": {
+              "ETA_CL": 0.21434282795778312,
+              "ETA_V": 0.22251401259925038
+            },
+            "smallest_eigenvalue": 20.179457817788126
+          },
+          "joint_observed_hessian": {
+            "log_sd_se": {
+              "ETA_CL": 0.17598722501382905,
+              "ETA_V": 0.23626732854848506
+            },
+            "smallest_eigenvalue": -0.8636997704125478,
+            "largest_eigenvalue": 150.9278706858236
+          },
+          "target_effect": null,
+          "target_joint_log_sd_se": null,
+          "target_omega_block_log_sd_se": null,
+          "class_declared": true,
+          "declaration_follows_rule": true
+        },
+        {
+          "information": {
+            "subjects": 24,
+            "samples": 3
+          },
+          "fixed_effect_fim": {
+            "state": "locally_unidentifiable_under_design",
+            "parameters": [
+              "log_CL",
+              "log_V",
+              "log_Q",
+              "log_VP"
+            ],
+            "eigenvalues": [
+              7970.764278586235,
+              1451.182566327778,
+              1.6314443037617428,
+              3.6621167362323e-15
+            ],
+            "smallest_relative_eigenvalue": 4.594436127123616e-19,
+            "directions": [
+              {
+                "eigenvalue": 7970.764278586235,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_CL",
+                    "loading": 0.7590396450902539
+                  },
+                  {
+                    "parameter": "log_V",
+                    "loading": -0.6495165471358504
+                  }
+                ]
+              },
+              {
+                "eigenvalue": 1451.182566327778,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_CL",
+                    "loading": 0.6482041410378765
+                  },
+                  {
+                    "parameter": "log_V",
+                    "loading": 0.7603416313132552
+                  }
+                ]
+              },
+              {
+                "eigenvalue": 1.6314443037617428,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_Q",
+                    "loading": 0.9002320006143109
+                  },
+                  {
+                    "parameter": "log_VP",
+                    "loading": -0.43236458994942883
+                  }
+                ]
+              },
+              {
+                "eigenvalue": 3.6621167362323e-15,
+                "class": "null",
+                "loadings": [
+                  {
+                    "parameter": "log_Q",
+                    "loading": 0.43120258792486393
+                  },
+                  {
+                    "parameter": "log_VP",
+                    "loading": 0.9016698215996184
+                  }
+                ]
+              }
+            ]
+          },
+          "omega_expected_block": {
+            "log_sd_se": {
+              "ETA_CL": 0.16094734313769157,
+              "ETA_V": 0.1597948197806462
+            },
+            "smallest_eigenvalue": 38.366646002442394
+          },
+          "joint_observed_hessian": {
+            "log_sd_se": {
+              "ETA_CL": 0.1512683997548759,
+              "ETA_V": 0.19111624394163704
+            },
+            "smallest_eigenvalue": -0.4295402462392535,
+            "largest_eigenvalue": 283.22076778974207
+          },
+          "target_effect": null,
+          "target_joint_log_sd_se": null,
+          "target_omega_block_log_sd_se": null,
+          "class_declared": true,
+          "declaration_follows_rule": true
+        },
+        {
+          "information": {
+            "subjects": 24,
+            "samples": 6
+          },
+          "fixed_effect_fim": {
+            "state": "weakly_informed_under_design",
+            "parameters": [
+              "log_CL",
+              "log_V",
+              "log_Q",
+              "log_VP"
+            ],
+            "eigenvalues": [
+              16540.432563510592,
+              2102.9746765865584,
+              3.0408706362615177,
+              2.6284793675725894e-05
+            ],
+            "smallest_relative_eigenvalue": 1.5891237169765486e-09,
+            "directions": [
+              {
+                "eigenvalue": 16540.432563510592,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_CL",
+                    "loading": 0.8476430348723928
+                  },
+                  {
+                    "parameter": "log_V",
+                    "loading": -0.5281190528459896
+                  }
+                ]
+              },
+              {
+                "eigenvalue": 2102.9746765865584,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_CL",
+                    "loading": 0.5264544454480113
+                  },
+                  {
+                    "parameter": "log_V",
+                    "loading": 0.8490950684320546
+                  }
+                ]
+              },
+              {
+                "eigenvalue": 3.0408706362615177,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_Q",
+                    "loading": 0.8987015339674723
+                  },
+                  {
+                    "parameter": "log_VP",
+                    "loading": -0.4346527130466981
+                  }
+                ]
+              },
+              {
+                "eigenvalue": 2.6284793675725894e-05,
+                "class": "weak",
+                "loadings": [
+                  {
+                    "parameter": "log_Q",
+                    "loading": 0.4334801466358599
+                  },
+                  {
+                    "parameter": "log_VP",
+                    "loading": 0.9005735401800586
+                  }
+                ]
+              }
+            ]
+          },
+          "omega_expected_block": {
+            "log_sd_se": {
+              "ETA_CL": 0.151211715379036,
+              "ETA_V": 0.15685530429920638
+            },
+            "smallest_eigenvalue": 40.61143871621897
+          },
+          "joint_observed_hessian": {
+            "log_sd_se": {
+              "ETA_CL": 0.24338810767935407,
+              "ETA_V": 0.17325619099285366
+            },
+            "smallest_eigenvalue": -0.6049101090965971,
+            "largest_eigenvalue": 302.1100415735907
+          },
+          "target_effect": null,
+          "target_joint_log_sd_se": null,
+          "target_omega_block_log_sd_se": null,
+          "class_declared": true,
+          "declaration_follows_rule": true
+        },
+        {
+          "information": {
+            "subjects": 48,
+            "samples": 6
+          },
+          "fixed_effect_fim": {
+            "state": "weakly_informed_under_design",
+            "parameters": [
+              "log_CL",
+              "log_V",
+              "log_Q",
+              "log_VP"
+            ],
+            "eigenvalues": [
+              33080.8651270212,
+              4205.949353173129,
+              6.081741272523332,
+              5.2569587413291346e-05
+            ],
+            "smallest_relative_eigenvalue": 1.589123718845893e-09,
+            "directions": [
+              {
+                "eigenvalue": 33080.8651270212,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_CL",
+                    "loading": 0.8476430348723931
+                  },
+                  {
+                    "parameter": "log_V",
+                    "loading": -0.528119052845989
+                  }
+                ]
+              },
+              {
+                "eigenvalue": 4205.949353173129,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_CL",
+                    "loading": 0.5264544454480109
+                  },
+                  {
+                    "parameter": "log_V",
+                    "loading": 0.849095068432055
+                  }
+                ]
+              },
+              {
+                "eigenvalue": 6.081741272523332,
+                "class": "informed",
+                "loadings": [
+                  {
+                    "parameter": "log_Q",
+                    "loading": 0.8987015339674819
+                  },
+                  {
+                    "parameter": "log_VP",
+                    "loading": -0.4346527130466783
+                  }
+                ]
+              },
+              {
+                "eigenvalue": 5.2569587413291346e-05,
+                "class": "weak",
+                "loadings": [
+                  {
+                    "parameter": "log_Q",
+                    "loading": 0.43348014663584006
+                  },
+                  {
+                    "parameter": "log_VP",
+                    "loading": 0.9005735401800682
+                  }
+                ]
+              }
+            ]
+          },
+          "omega_expected_block": {
+            "log_sd_se": {
+              "ETA_CL": 0.10675698026044414,
+              "ETA_V": 0.11068090338939396
+            },
+            "smallest_eigenvalue": 81.5689563823418
+          },
+          "joint_observed_hessian": {
+            "log_sd_se": {
+              "ETA_CL": 0.1226855515180698,
+              "ETA_V": 0.1219167536432056
+            },
+            "smallest_eigenvalue": 0.3305192932795527,
+            "largest_eigenvalue": 703.5217614886558
+          },
+          "target_effect": null,
+          "target_joint_log_sd_se": null,
+          "target_omega_block_log_sd_se": null,
+          "class_declared": true,
+          "declaration_follows_rule": true
+        }
+      ],
+      "declaration_follows_rule": true
+    }
+  ],
+  "head": "59b3a048a300ec7ee0fb16abd6ab6a0c10abc9ac",
+  "working_tree_dirty": false
+}
