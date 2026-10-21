@@ -162,10 +162,10 @@ pub fn screen(
         population,
         request.predictive.held_out.folds,
         request.predictive.held_out.seed,
-        &request_hash,
+        &event_fingerprint,
     );
     let thinned = match &request.stability.time_window_thinning {
-        Some(spec) => Some(thinned_population(events, spec, &request_hash)?),
+        Some(spec) => Some(thinned_population(events, spec, &event_fingerprint)?),
         None => None,
     };
     let proposals_of = |node: &CandidateNode| -> Vec<(Axis, Proposal)> {
@@ -277,7 +277,6 @@ pub fn screen(
                 policy,
                 &settings,
                 &assignment,
-                &request_hash,
                 &event_fingerprint,
             );
             if let Some(checkpoint) = &runtime.checkpoint {
@@ -673,7 +672,6 @@ fn evaluate_candidate(
     policy: &RuntimePolicy,
     settings: &FitSettings<'_>,
     assignment: &BTreeMap<String, usize>,
-    request_hash: &str,
     event_fingerprint: &str,
 ) -> CandidateEvaluation {
     let id = node.candidate_id.as_str();
@@ -755,7 +753,7 @@ fn evaluate_candidate(
             policy,
             settings,
             &request.stability,
-            request_hash,
+            event_fingerprint,
         )
     } else {
         StageRecord::not_run("fit_failed")

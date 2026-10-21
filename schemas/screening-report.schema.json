@@ -5509,6 +5509,13 @@
         },
         "stopped_at_noise_floor": {
           "type": "boolean"
+        },
+        "unconverged_stop": {
+          "description": "Why an unconverged fit stopped, from its trace: `iteration_budget` (the request's\n`max_iterations` reached), or the optimizer's own last rejection by name\n(`trust-region-collapsed`: the radius hit its floor with every trial refused; ...).\nAbsent for a converged fit.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [

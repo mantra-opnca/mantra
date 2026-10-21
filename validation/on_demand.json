@@ -550,6 +550,9 @@
   "population-screening": {
    "class": "core"
   },
+  "population-screening-budget-ladder": {
+   "class": "core"
+  },
   "population-screening-full": {
    "class": "core"
   },

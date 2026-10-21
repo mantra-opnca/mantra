@@ -39,6 +39,12 @@ pub struct FitSummary {
     pub objective_name: String,
     pub converged: bool,
     pub stopped_at_noise_floor: bool,
+    /// Why an unconverged fit stopped, from its trace: `iteration_budget` (the request's
+    /// `max_iterations` reached), or the optimizer's own last rejection by name
+    /// (`trust-region-collapsed`: the radius hit its floor with every trial refused; ...).
+    /// Absent for a converged fit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unconverged_stop: Option<String>,
     pub optimizer: String,
     pub iterations: u64,
     pub evaluated_subjects: u64,
@@ -158,12 +164,15 @@ pub struct FitSettings<'a> {
 }
 
 /// Leave-subjects-out fold assignment: the sorted subject ids shuffled by a keyed draw and dealt
-/// round-robin, so neither enumeration order nor thread scheduling moves a subject.
+/// round-robin, so neither enumeration order nor thread scheduling moves a subject. The draw is
+/// keyed by the seed and the events' semantic fingerprint, never by the request: a request that
+/// changes its policy, budget or thresholds on the same data keeps its folds, and only other data
+/// redraws them.
 pub fn fold_assignment(
     population: &SegmentedPopulation,
     folds: usize,
     seed: u64,
-    request_hash: &str,
+    event_fingerprint: &str,
 ) -> BTreeMap<String, usize> {
     let mut subjects: Vec<String> = population
         .subjects
@@ -171,7 +180,13 @@ pub fn fold_assignment(
         .map(|s| s.subject.0.clone())
         .collect();
     subjects.sort();
-    let mut rng = KeyedRng::new(seed, Some(request_hash), 0, "", "screening.fold_assignment");
+    let mut rng = KeyedRng::new(
+        seed,
+        Some(event_fingerprint),
+        0,
+        "",
+        "screening.fold_assignment",
+    );
     for i in (1..subjects.len()).rev() {
         let j = (rng.sample_uniform() * (i + 1) as f64).floor() as usize;
         subjects.swap(i, j.min(i));
@@ -181,6 +196,20 @@ pub fn fold_assignment(
         .enumerate()
         .map(|(index, subject)| (subject, index % folds))
         .collect()
+}
+
+/// Why an unconverged fit stopped: the iteration budget, or the last iteration's rejection by
+/// its name where the optimizer stopped itself short of the budget.
+fn unconverged_stop(result: &FitResult, max_iterations: usize) -> Option<String> {
+    if result.converged {
+        return None;
+    }
+    let last = result.iterations.last();
+    Some(match last.and_then(|it| it.rejection_reason) {
+        Some(reason) if result.iterations.len() < max_iterations => reason.name().to_string(),
+        _ if result.iterations.len() >= max_iterations => "iteration_budget".to_string(),
+        _ => "other".to_string(),
+    })
 }
 
 /// Runs the fit, the uncertainty report, the comparison values and the predictive protocol.
@@ -323,6 +352,7 @@ pub fn run(
             objective_name,
             converged: result.converged,
             stopped_at_noise_floor: result.stopped_at_noise_floor,
+            unconverged_stop: unconverged_stop(&result, settings.config.max_iterations),
             optimizer: result.optimizer.clone(),
             iterations: result.iterations.len() as u64,
             evaluated_subjects: result.population_evaluation.evaluated_subjects as u64,

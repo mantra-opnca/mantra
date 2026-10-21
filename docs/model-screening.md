@@ -82,15 +82,17 @@ allows, and every record names its evaluation point.
    so the screening report is byte-identical across thread counts.
 4. **Objective, uncertainty and predictive evidence** (`stages.objective`): the fit under the
    request's named objective (`LaplaceContinuous`, or `AdaptiveGaussHermiteContinuous` with its
-   node count) and optimizer, with its convergence, boundary diagnostics and conditional-Hessian
-   audit (issue #271); the uncertainty report's qualification and metric spectrum (issue #106);
+   node count) and optimizer, with its convergence (and, for an unconverged fit, why it stopped:
+   `unconverged_stop` is `iteration_budget` or the optimizer's last rejection by name, such as
+   `trust-region-collapsed`), boundary diagnostics and conditional-Hessian audit (issue #271); the uncertainty report's qualification and metric spectrum (issue #106);
    what the project comparison reads of the fit (estimates, spectrum, audit, subject terms;
    issue #290), unchanged; and two predictive protocols under their own names:
    `held_out_leave_subjects_out` (K folds assigned by a keyed draw over the sorted subject ids;
    each fold's training refit from the candidate's initial values, and the held-out fold's
    marginal objective under it) and `in_sample_npde` (the NPDE of the population diagnostics at
-   the fitted point, labeled in-sample, never held-out). Fold assignment depends on the request
-   hash and the seed, not on enumeration order or thread scheduling.
+   the fitted point, labeled in-sample, never held-out). Fold assignment depends on the seed and
+   the events' semantic fingerprint, not on the request, enumeration order or thread scheduling:
+   a request that changes its policy, budget or thresholds on the same data keeps its folds.
 5. **Stability** (`stages.stability` per candidate, `stability` arms per screening): the
    multistart refits from perturbed starts (uniform within `chart_radius` in the free
    fixed-effect chart, keyed per candidate and start), the refit on the thinned schedule (every

@@ -38,11 +38,24 @@ def main():
     tier = protocol["tiers"][args.mode]
     claim("the report's mode is the tier", study["mode"] == args.mode)
     # The report echoes the protocol it ran under. A later amendment adds a policy and a dated
-    # entry and changes nothing else, so a report made before it is held to the protocol minus
-    # those two keys, and to the amendments saying what they may say.
+    # entry, or changes a request setting it records as `request: {field: {from, to}}`, and
+    # changes nothing else; so a report is held to the protocol minus the policies and the
+    # amendment list, with every request change of an amendment it does not echo undone.
     strip = lambda p: {k: v for k, v in p.items() if k not in ("policies", "amendments")}  # noqa: E731
-    claim("the report echoes the protocol's limits, tiers, seeds, request and scenarios",
-          strip(study["protocol"]) == strip(protocol))
+
+    def protocol_as_of(echoed):
+        as_of = json.loads(json.dumps(strip(protocol)))
+        for amendment in reversed(protocol.get("amendments", [])):
+            if amendment in echoed:
+                continue
+            for field, change in amendment.get("request", {}).items():
+                claim(f"the amendment of {amendment['date']} records the request's {field} it changed from",
+                      as_of["request"].get(field) == change["to"])
+                as_of["request"][field] = change["from"]
+        return as_of
+
+    claim("the report echoes the protocol's limits, tiers, seeds, request and scenarios as of its amendments",
+          strip(study["protocol"]) == protocol_as_of(study["protocol"].get("amendments", [])))
     policies = study["protocol"]["policies"]
     claim("the report's policies are among the protocol's", set(policies) <= set(protocol["policies"]))
     claim("the report's policies are in the protocol's order",
@@ -236,6 +249,44 @@ def main():
         claim("no policy prefers the three-compartment candidate",
               all(c["policies"][p]["three_compartment_preferred"]["count"] == 0
                   for (sid, _, _), c in cells.items() if sid == "negative_3cmt_on_1cmt" for p in policies))
+    if args.mode == "full":
+        # The fit-budget ladder behind the second amendment (`screening_budget_ladder.py`): what the
+        # amendment's text says of it, held to its report.
+        ladder_path = layer / "reports" / "budget_ladder.json"
+        claim("the fit-budget ladder's report is checked in beside the full campaign", ladder_path.exists())
+        if ladder_path.exists():
+            ladder = json.loads(ladder_path.read_text())
+            claim("the ladder is stamped", "head" in ladder and "working_tree_dirty" in ladder)
+            claim("the ladder's budgets are 40, 100, 200 and 400 at 48 x 6 with 20 replicates",
+                  ladder["budgets"] == [40, 100, 200, 400] and ladder["information"] == {"subjects": 48, "samples": 6}
+                  and ladder["replicates"] == 20)
+            claim("the ladder's campaign budget is the protocol's request budget",
+                  ladder["campaign_budget"] == protocol["request"]["max_iterations"])
+            amendment = next((a for a in protocol.get("amendments", []) if "request" in a), None)
+            claim("the second amendment raised the budget from 40 to 200",
+                  amendment is not None and amendment["request"] == {"max_iterations": {"from": 40, "to": 200}})
+
+            def extension(scenario, mechanism, budget):
+                cell = next(c for c in next(s for s in ladder["scenarios"] if s["id"] == scenario)["cells"] if c["budget"] == budget)
+                return next(e["summary"] for e in cell["extensions"] if mechanism in e["mechanisms"].values())
+            claim("the two-compartment superset of the one-compartment truth meets the converged gate in 11, 20, 20 and 20 of 20",
+                  [extension("iv_truth_1cmt", "two_compartment", b)["meets_gate"] for b in ladder["budgets"]] == [11, 20, 20, 20])
+            claim("the one-compartment truth's own fit is byte-identical across the budgets",
+                  next(s for s in ladder["scenarios"] if s["id"] == "iv_truth_1cmt")["truth_fit_identical_across_budgets"])
+            claim("the full-IIV superset of the no-IIV-on-Ka truth converges in every replicate at every budget",
+                  all(extension("iiv_truth_no_ka", "base", b)["converged"] == 20 for b in ladder["budgets"]))
+            claim("the negative challenge's two-compartment candidate converges in 11, 18, 20 and 20 of 20",
+                  [extension("negative_3cmt_on_1cmt", "two_compartment", b)["converged"] for b in ladder["budgets"]] == [11, 18, 20, 20])
+            claim("the negative challenge's three-compartment candidate converges in 2, 16, 17 and 17 of 20: three stop short at 200 and at 400",
+                  [extension("negative_3cmt_on_1cmt", "three_compartment", b)["converged"] for b in ladder["budgets"]] == [2, 16, 17, 17])
+            claim("every unconverged three-compartment fit at 200 and 400 stopped at the trust region's collapse",
+                  all(set(extension("negative_3cmt_on_1cmt", "three_compartment", b).get("unconverged_stops", {})) <= {"trust-region-collapsed"}
+                      for b in (200, 400)))
+            claim("200 is the smallest budget at which every extension the ladder could converge converges",
+                  all(extension(s, m, 200)["converged"] == 20 for s, m in
+                      (("iv_truth_1cmt", "two_compartment"), ("iiv_truth_no_ka", "base"), ("negative_3cmt_on_1cmt", "two_compartment"),
+                       ("residual_truth_proportional", "base"), ("residual_truth_proportional", "additive_normal")))
+                  and extension("negative_3cmt_on_1cmt", "two_compartment", 100)["converged"] < 20)
     if failures:
         print("\n".join(f"FAIL: {f}" for f in failures))
         raise SystemExit(1)

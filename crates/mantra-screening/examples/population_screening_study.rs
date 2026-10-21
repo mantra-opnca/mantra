@@ -37,12 +37,12 @@ use mantra_identifiability::{
 };
 use mantra_model::{load_model_package, MarginalApproximation, ModelPackage, RuntimePolicy};
 use mantra_screening::{
-    screen, Axis, BaseDeclaration, BaselinePolicy, CatalogReference, Construct,
-    DataBindingIdentity, DecisionOutcome, EquivalenceClass, FitRequest, HeldOutSpec,
-    LocalGeometrySpec, Maturity, MultistartSpec, NpdeSpec, ObjectiveSpec, PolicyDecision,
-    PolicySpec, PopulationGeometrySpec, PopulationPoint, PredictiveProtocol, Proposal, Proposals,
-    ReferenceChoice, Runtime, ScreeningReport, ScreeningRequest, SearchPlan, StabilitySpec,
-    CATALOG_V1_ID, POLICY_ID, POLICY_VERSIONS, SCREENING_REQUEST_SCHEMA,
+    screen, Arm as StabilityArm, ArmDeclaration, Axis, BaseDeclaration, BaselinePolicy,
+    CatalogReference, Construct, DataBindingIdentity, DecisionOutcome, EquivalenceClass,
+    FitRequest, HeldOutSpec, LocalGeometrySpec, Maturity, MultistartSpec, NpdeSpec, ObjectiveSpec,
+    PolicyDecision, PolicySpec, PopulationGeometrySpec, PopulationPoint, PredictiveProtocol,
+    Proposal, Proposals, ReferenceChoice, Runtime, ScreeningReport, ScreeningRequest, SearchPlan,
+    StabilitySpec, CATALOG_V1_ID, POLICY_ID, POLICY_VERSIONS, SCREENING_REQUEST_SCHEMA,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -687,6 +687,32 @@ fn request(
 
 // ---- per replicate -------------------------------------------------------------------------
 
+/// The `kind` word of an arm's declaration, as the report serializes it.
+fn arm_kind(declared: &ArmDeclaration) -> String {
+    serde_json::to_value(declared).unwrap()["kind"]
+        .as_str()
+        .unwrap()
+        .to_string()
+}
+
+/// Whether some fitted candidate's training refit on fold `fold` did not converge within the
+/// budget.
+fn fold_refit_unconverged(report: &ScreeningReport, fold: u64) -> bool {
+    report.ledger.iter().any(|record| {
+        record
+            .stages
+            .objective
+            .output
+            .as_ref()
+            .and_then(|o| o.predictive.held_out_leave_subjects_out.output.as_ref())
+            .is_some_and(|h| {
+                h.folds
+                    .iter()
+                    .any(|f| f.fold == fold && f.training_fit_converged == Some(false))
+            })
+    })
+}
+
 #[derive(Debug, Clone, Serialize)]
 struct PolicyOutcome {
     outcome: String,
@@ -704,6 +730,14 @@ struct PolicyOutcome {
     #[serde(skip_serializing_if = "Option::is_none")]
     selected_complexity: Option<f64>,
     three_compartment_preferred: bool,
+    /// The arms that moved this policy's decision, counted by the arm's declared kind
+    /// (`multistart`, `subject_fold`, `residual_stratum`, `leave_one_proposal_out`,
+    /// `time_window_thinning`); a baseline is not held to the arms and has none.
+    transitions_by_arm_kind: BTreeMap<String, u64>,
+    /// The subject-fold arms among those in which some fitted candidate's training refit did
+    /// not converge within the budget: the arm's decision then reads an unconverged candidate
+    /// where the main decision read a converged one, or the reverse.
+    fold_transitions_with_unconverged_refit: u64,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -738,6 +772,10 @@ struct ReplicateRow {
     leader_held_out_objective: Option<f64>,
     stability_transitions: u64,
     stability_arms: u64,
+    /// The subject-fold arms, and those among them in which some fitted candidate's training
+    /// refit did not converge within the budget (a property of the fits, not of a policy).
+    fold_arms: u64,
+    fold_arms_with_unconverged_refit: u64,
     candidates_fitted: u64,
     failures_by_class: BTreeMap<String, u64>,
     policies: BTreeMap<String, PolicyOutcome>,
@@ -770,9 +808,27 @@ fn structural_parameters(report: &ScreeningReport, candidate: &str) -> Option<f6
 fn policy_outcome(
     report: &ScreeningReport,
     decision: &PolicyDecision,
+    arms: &[StabilityArm],
+    transitions: &[String],
     scenario: &Scenario,
     truth_id: Option<&str>,
 ) -> PolicyOutcome {
+    let mut transitions_by_arm_kind: BTreeMap<String, u64> = BTreeMap::new();
+    let mut fold_transitions_with_unconverged_refit = 0;
+    for label in transitions {
+        let arm = arms
+            .iter()
+            .find(|a| a.label == *label)
+            .unwrap_or_else(|| panic!("the transition {label} names no arm"));
+        *transitions_by_arm_kind
+            .entry(arm_kind(&arm.declared))
+            .or_insert(0) += 1;
+        if let ArmDeclaration::SubjectFold { fold, .. } = &arm.declared {
+            if fold_refit_unconverged(report, *fold) {
+                fold_transitions_with_unconverged_refit += 1;
+            }
+        }
+    }
     let tuple_of = |id: &str| -> BTreeMap<String, String> {
         report
             .candidate(id)
@@ -871,6 +927,8 @@ fn policy_outcome(
         preferred,
         retained,
         reasons: decision.reasons.iter().map(|r| format!("{r:?}")).collect(),
+        transitions_by_arm_kind,
+        fold_transitions_with_unconverged_refit,
         recovered,
         exact,
         false_certainty,
@@ -908,6 +966,8 @@ fn run_replicate(
         leader_held_out_objective: None,
         stability_transitions: 0,
         stability_arms: 0,
+        fold_arms: 0,
+        fold_arms_with_unconverged_refit: 0,
         candidates_fitted: 0,
         failures_by_class: BTreeMap::new(),
         policies: BTreeMap::new(),
@@ -951,15 +1011,31 @@ fn run_replicate(
     };
     let report = screened.report;
     // `MANTRA_SCREENING_STUDY_DUMP=DIR` writes every replicate's full screening report there,
-    // for reading a decision's gates by hand; never part of the study's own output.
+    // with its generated events and the bundle artifacts (every candidate's package, fit and
+    // diagnostics) under a directory of the same stem, for reading a decision's gates or
+    // reproducing one fit by hand; never part of the study's own output.
     if let Some(dir) = std::env::var_os("MANTRA_SCREENING_STUDY_DUMP") {
         let dir = PathBuf::from(dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let name = format!(
-            "{}_{}x{}_{replicate}.json",
+        let stem = format!(
+            "{}_{}x{}_{replicate}",
             scenario.id, information.subjects, information.samples
         );
-        std::fs::write(dir.join(name), serde_json::to_vec(&report).unwrap()).unwrap();
+        std::fs::write(
+            dir.join(format!("{stem}.json")),
+            serde_json::to_vec(&report).unwrap(),
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join(format!("{stem}.events.json")),
+            serde_json::to_vec_pretty(&events).unwrap(),
+        )
+        .unwrap();
+        for (path, bytes) in &screened.artifacts {
+            let target = dir.join(&stem).join(path);
+            std::fs::create_dir_all(target.parent().unwrap()).unwrap();
+            std::fs::write(target, bytes).unwrap();
+        }
     }
     row.evaluable = true;
     row.candidates_fitted = report.denominators.fitted;
@@ -971,6 +1047,19 @@ fn run_replicate(
         .collect();
     row.stability_arms = report.stability.len() as u64;
     row.stability_transitions = report.decisions.stability_transitions.len() as u64;
+    let folds: Vec<u64> = report
+        .stability
+        .iter()
+        .filter_map(|a| match &a.declared {
+            ArmDeclaration::SubjectFold { fold, .. } => Some(*fold),
+            _ => None,
+        })
+        .collect();
+    row.fold_arms = folds.len() as u64;
+    row.fold_arms_with_unconverged_refit = folds
+        .iter()
+        .filter(|fold| fold_refit_unconverged(&report, **fold))
+        .count() as u64;
     let truth_node = report
         .universe
         .node_for_tuple(&tuple(&scenario.truth_tuple));
@@ -1053,31 +1142,43 @@ fn run_replicate(
     // listed version re-decided with its own stability arms on the same report (a pure
     // function of it), the baselines from the report's.
     for name in &protocol.policies {
-        let decision: PolicyDecision =
+        let (decision, arms, transitions): (PolicyDecision, Vec<StabilityArm>, Vec<String>) =
             if let Some(version) = name.strip_prefix(&format!("{POLICY_ID}/")) {
                 let version: u32 = version.parse().unwrap();
                 if version == request.policy.version {
-                    report.decisions.main.clone()
+                    (
+                        report.decisions.main.clone(),
+                        report.stability.clone(),
+                        report.decisions.stability_transitions.clone(),
+                    )
                 } else {
                     let mut spec = request.policy.clone();
                     spec.version = version;
-                    mantra_screening::decide_all(&report, &spec, &request.stability)
-                        .0
-                        .main
+                    let (decisions, arms) =
+                        mantra_screening::decide_all(&report, &spec, &request.stability);
+                    (decisions.main, arms, decisions.stability_transitions)
                 }
             } else {
                 let (id, version) = name.split_once('/').unwrap();
-                report
+                let decision = report
                     .decisions
                     .baselines
                     .iter()
                     .find(|b| b.policy.id == id && b.policy.version.to_string() == version)
                     .unwrap_or_else(|| panic!("the report carries no baseline {name}"))
-                    .clone()
+                    .clone();
+                (decision, Vec::new(), Vec::new())
             };
         row.policies.insert(
             name.clone(),
-            policy_outcome(&report, &decision, scenario, truth_id.as_deref()),
+            policy_outcome(
+                &report,
+                &decision,
+                &arms,
+                &transitions,
+                scenario,
+                truth_id.as_deref(),
+            ),
         );
     }
     row
@@ -1141,6 +1242,10 @@ struct PolicySummary {
     #[serde(skip_serializing_if = "Option::is_none")]
     mean_selected_complexity: Option<f64>,
     reasons: BTreeMap<String, u64>,
+    /// Over evaluable replicates: the arms that moved the decision, by declared kind, and the
+    /// subject-fold arms among them in which a training refit did not converge.
+    transitions_by_arm_kind: BTreeMap<String, u64>,
+    fold_transitions_with_unconverged_refit: u64,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -1188,6 +1293,10 @@ struct Cell {
     #[serde(skip_serializing_if = "Option::is_none")]
     mean_held_out_leader: Option<f64>,
     mean_stability_transitions: f64,
+    /// Over evaluable replicates: the subject-fold arms, and those in which some fitted
+    /// candidate's training refit did not converge within the budget.
+    fold_arms: u64,
+    fold_arms_with_unconverged_refit: u64,
     failures_by_class: BTreeMap<String, u64>,
     policies: BTreeMap<String, PolicySummary>,
     replicates: Vec<ReplicateRow>,
@@ -1266,11 +1375,18 @@ fn summarize(
             .filter_map(|r| r.policies.get(policy).and_then(|p| p.selected_complexity))
             .collect();
         let mut reasons = BTreeMap::new();
+        let mut transitions_by_arm_kind: BTreeMap<String, u64> = BTreeMap::new();
+        let mut fold_transitions_with_unconverged_refit = 0;
         for r in &rows {
             if let Some(p) = r.policies.get(policy) {
                 for reason in &p.reasons {
                     *reasons.entry(reason.clone()).or_insert(0) += 1;
                 }
+                for (kind, n) in &p.transitions_by_arm_kind {
+                    *transitions_by_arm_kind.entry(kind.clone()).or_insert(0) += n;
+                }
+                fold_transitions_with_unconverged_refit +=
+                    p.fold_transitions_with_unconverged_refit;
             }
         }
         let ambiguous = scenario.equivalence_class.is_some();
@@ -1317,6 +1433,8 @@ fn summarize(
                 mean_leader_separation: mean(&separations),
                 mean_selected_complexity: mean(&complexity),
                 reasons,
+                transitions_by_arm_kind,
+                fold_transitions_with_unconverged_refit,
             },
         );
     }
@@ -1386,6 +1504,11 @@ fn summarize(
         mean_held_out_truth: mean(&held_truth),
         mean_held_out_leader: mean(&held_leader),
         mean_stability_transitions: mean(&transitions).unwrap_or(0.0),
+        fold_arms: rows.iter().map(|r| r.fold_arms).sum(),
+        fold_arms_with_unconverged_refit: rows
+            .iter()
+            .map(|r| r.fold_arms_with_unconverged_refit)
+            .sum(),
         failures_by_class,
         policies: summaries,
         replicates: rows,

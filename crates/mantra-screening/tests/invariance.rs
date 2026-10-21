@@ -142,3 +142,107 @@ fn an_interrupted_run_resumes_without_evaluating_a_completed_candidate_twice() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// The three keyed draws of a screening (the leave-subjects-out folds, the thinning offsets and
+/// the multistart starts) are keyed by the seed and the events' semantic fingerprint, never by the
+/// request: a request that changes its policy version or its fit budget on the same data moves no
+/// draw, and only other data does. (The fourth campaign of `validation/population_screening`
+/// redrew its folds when its request was amended; this holds the rule that stops it.)
+#[test]
+fn a_request_amendment_on_the_same_data_moves_no_keyed_draw() {
+    use mantra_screening::request::ThinningSpec;
+    use mantra_screening::stages::objective::fold_assignment;
+    use mantra_screening::stages::stability::thinned_population;
+
+    let bytes = std::fs::read(root().join(BASE_EVENTS)).unwrap();
+    let events = load_event_document(&bytes).unwrap().document;
+    let fingerprint = mantra_data::semantic_fingerprint(&events).unwrap();
+    let (_, population) = base_events();
+    let folds = fold_assignment(&population, 2, 50011, &fingerprint);
+    assert_eq!(folds, fold_assignment(&population, 2, 50011, &fingerprint));
+    assert_ne!(
+        folds,
+        fold_assignment(&population, 2, 50011, "another-data-fingerprint"),
+        "the folds must depend on the data they partition"
+    );
+    let spec = ThinningSpec {
+        keep_every: 2,
+        seed: 7,
+    };
+    let (thinned, kept, dropped) = thinned_population(&events, &spec, &fingerprint).unwrap();
+    let (again, kept_again, dropped_again) =
+        thinned_population(&events, &spec, &fingerprint).unwrap();
+    assert_eq!((kept, dropped), (kept_again, dropped_again));
+    assert_eq!(
+        serde_json::to_vec(&thinned).unwrap(),
+        serde_json::to_vec(&again).unwrap()
+    );
+
+    // End to end: two requests differing in the policy version and the budget give the same arms.
+    let screen_with = |version: u32, budget: usize| -> ScreeningReport {
+        let mut request = small_request();
+        request.policy.version = version;
+        request.objective.fit.max_iterations = budget;
+        request.predictive.in_sample_npde.replicates = 20;
+        let policy = RuntimePolicy {
+            num_threads: Some(2),
+            ..RuntimePolicy::default()
+        };
+        screen(
+            &base_model_bytes(),
+            &events,
+            &population,
+            &request,
+            &policy,
+            &Runtime::default(),
+        )
+        .unwrap()
+        .report
+    };
+    let a = screen_with(1, 25);
+    let b = screen_with(2, 30);
+    assert_ne!(a.request_hash, b.request_hash);
+    let declared = |r: &ScreeningReport| -> Vec<serde_json::Value> {
+        r.stability
+            .iter()
+            .map(|arm| serde_json::to_value(&arm.declared).unwrap())
+            .collect()
+    };
+    assert_eq!(
+        declared(&a),
+        declared(&b),
+        "the arms' declarations moved with the request"
+    );
+    let starts = |r: &ScreeningReport| -> Vec<serde_json::Value> {
+        r.ledger
+            .iter()
+            .filter_map(|c| c.stages.stability.output.as_ref())
+            .filter_map(|s| s.multistart.as_ref())
+            .flat_map(|m| {
+                m.starts
+                    .iter()
+                    .map(|s| serde_json::to_value(&s.start_coordinates).unwrap())
+            })
+            .collect()
+    };
+    assert!(!starts(&a).is_empty());
+    assert_eq!(
+        starts(&a),
+        starts(&b),
+        "the multistart starts moved with the request"
+    );
+    let held_out = |r: &ScreeningReport| -> Vec<Vec<String>> {
+        r.ledger
+            .iter()
+            .filter_map(|c| c.stages.objective.output.as_ref())
+            .filter_map(|o| o.predictive.held_out_leave_subjects_out.output.as_ref())
+            .flat_map(|h| h.folds.iter().map(|f| f.held_out_subjects.clone()))
+            .collect()
+    };
+    assert!(!held_out(&a).is_empty());
+    assert_eq!(
+        held_out(&a),
+        held_out(&b),
+        "the folds moved with the request"
+    );
+}

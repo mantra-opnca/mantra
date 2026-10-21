@@ -284,6 +284,15 @@ population-screening-full:
     python3 validation/scripts/render_population_screening.py . --mode full
     python3 validation/scripts/verify_population_screening.py . --mode full
 
+# Issue #50, the fit-budget ladder (on demand, about ten minutes): the campaign's scenarios whose truth
+# is a nested subset, at the full tier's highest information level, once per fit budget, and what every
+# extension candidate's fit says at its stop (validation/population_screening/reports/budget_ladder.json).
+# Commit the code, run on a clean tree, commit the report.
+population-screening-budget-ladder:
+    cargo build -q --release -p mantra-screening --example population_screening_study
+    python3 validation/scripts/screening_budget_ladder.py .
+    python3 validation/scripts/render_population_screening.py . --mode full
+
 # Issues #280 and #278: the Laplace objective and its derivatives as Omega's last Cholesky pivot goes from
 # 1e-1 to 1e-12, Omega declared by its factor. The gradient and Hessian in the Omega coordinates against
 # finite differences (dense closure, adjoint gradient, matrix-free Hessian operator, which eliminate in the

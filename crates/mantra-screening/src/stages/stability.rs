@@ -77,11 +77,12 @@ pub struct CandidateStabilityOutput {
 }
 
 /// The thinned population: every `keep_every`-th observation-class record of each subject,
-/// counted from a keyed offset; doses and every other record kept.
+/// counted from a keyed offset; doses and every other record kept. The offset is keyed by the
+/// seed, the subject and the events' semantic fingerprint, never by the request.
 pub fn thinned_population(
     events: &CanonicalEventDocument,
     spec: &ThinningSpec,
-    request_hash: &str,
+    event_fingerprint: &str,
 ) -> Result<(SegmentedPopulation, u64, u64)> {
     let mut document = events.clone();
     let mut counters: BTreeMap<String, u64> = BTreeMap::new();
@@ -101,7 +102,7 @@ pub fn thinned_population(
         let offset = *offsets.entry(subject.clone()).or_insert_with(|| {
             let mut rng = KeyedRng::new(
                 spec.seed,
-                Some(request_hash),
+                Some(event_fingerprint),
                 0,
                 &subject,
                 "screening.thinning",
@@ -122,7 +123,8 @@ pub fn thinned_population(
     Ok((population, kept, dropped))
 }
 
-/// The per-candidate refits of the declared arms.
+/// The per-candidate refits of the declared arms. The multistart draws are keyed by the seed,
+/// the candidate, the start and the events' semantic fingerprint, never by the request.
 #[allow(clippy::too_many_arguments)]
 pub fn run_candidate(
     candidate: &str,
@@ -132,7 +134,7 @@ pub fn run_candidate(
     policy: &RuntimePolicy,
     settings: &FitSettings<'_>,
     spec: &StabilitySpec,
-    request_hash: &str,
+    event_fingerprint: &str,
 ) -> StageRecord<CandidateStabilityOutput> {
     let mut output = CandidateStabilityOutput::default();
     let failure = |operator: String, code: &str, message: String| FailureRecord {
@@ -152,7 +154,7 @@ pub fn run_candidate(
         for start in 0..multistart.starts {
             let mut rng = KeyedRng::new(
                 multistart.seed,
-                Some(request_hash),
+                Some(event_fingerprint),
                 start,
                 candidate,
                 "screening.multistart",

@@ -86,6 +86,74 @@ def counts_block(study):
     )
 
 
+ARM_KINDS = ("multistart", "subject_fold", "residual_stratum", "leave_one_proposal_out", "time_window_thinning")
+
+
+def arms_block(study):
+    """The stability arms that moved each geometric version's decision, by the arm's declared kind,
+    and the subject-fold arms whose training refits did not converge (absent in a report made before
+    the study counted them)."""
+    rows = []
+    versions = [p for p in study["protocol"]["policies"] if p.startswith("population_screening_policy/")]
+    for scenario in study["scenarios"]:
+        for cell in scenario["cells"]:
+            fold_arms = cell.get("fold_arms")
+            unconverged = cell.get("fold_arms_with_unconverged_refit")
+            for policy in versions:
+                p = cell["policies"][policy]
+                by_kind = p.get("transitions_by_arm_kind")
+                rows.append([
+                    scenario["id"], info(cell), POLICY_LABELS.get(policy, policy),
+                    "—" if fold_arms is None else str(fold_arms),
+                    "—" if unconverged is None else str(unconverged),
+                    *(["—"] * len(ARM_KINDS) if by_kind is None else [str(by_kind.get(k, 0)) for k in ARM_KINDS]),
+                    "—" if by_kind is None else str(p.get("fold_transitions_with_unconverged_refit", 0)),
+                ])
+    return table(
+        ["Scenario", "Subjects x samples", "Policy", "Fold arms", "Fold arms with an unconverged refit",
+         *[f"Moved: {k.replace('_', ' ')}" for k in ARM_KINDS], "Moved: subject fold with an unconverged refit"],
+        ["---", "---", "---"] + ["---:"] * (2 + len(ARM_KINDS) + 1),
+        rows,
+    )
+
+
+def ladder_block(layer, mode):
+    """The fit-budget ladder (`screening_budget_ladder.py`): what every extension candidate's fit says
+    at its stop, per budget, where the truth is the nested subset."""
+    path = layer / "reports" / "budget_ladder.json"
+    if mode != "full" or not path.exists():
+        return "The fit-budget ladder is on-demand evidence (`just population-screening-budget-ladder`); no report is checked in."
+    ladder = json.loads(path.read_text())
+    rows = []
+    for scenario in ladder["scenarios"]:
+        for cell in scenario["cells"]:
+            for ext in cell["extensions"]:
+                s = ext["summary"]
+                medians = "; ".join(f"{k} {v:.3g}" for k, v in s["added_parameter_medians"].items()) or "—"
+                stops = ", ".join(f"{k} {v}" for k, v in s.get("unconverged_stops", {}).items()) or "—"
+                rows.append([
+                    scenario["id"], ", ".join(f"{a} {m}" for a, m in ext["mechanisms"].items()), str(cell["budget"]),
+                    f"{s['meets_gate']}/{s['replicates']}", f"{s['converged']}/{s['replicates']}",
+                    f"{s['stopped_at_noise_floor']}/{s['replicates']}", stops, f"{s['rank_deficient']}/{s['replicates']}",
+                    f"{s['uncertainty_qualified']}/{s['replicates']}",
+                    number(s["mean_iterations"], 3), number(s["max_fitted_gradient_norm"], 2),
+                    ", ".join(s["null_coordinates"]) or "—", medians,
+                ])
+    head = (ladder.get("head") or "")[:8]
+    intro = (f"Ladder at {ladder['information']['subjects']} x {ladder['information']['samples']}, "
+             f"{ladder['replicates']} replicates per scenario, budgets {', '.join(str(b) for b in ladder['budgets'])} "
+             f"(the campaign's budget is {ladder['campaign_budget']}; report revision {head}). "
+             "The truth candidate's own fit is byte-identical across budgets in every scenario: "
+             + ("yes" if all(s["truth_fit_identical_across_budgets"] for s in ladder["scenarios"]) else "**no**") + ".\n\n")
+    return intro + table(
+        ["Scenario", "Extension", "Budget", "Meets the converged gate", "Converged", "At the noise floor",
+         "Unconverged stops", "Rank deficient at the stop", "Uncertainty qualified", "Mean iterations",
+         "Max gradient norm at the stop", "Null coordinates", "Median of the added parameters"],
+        ["---", "---", "---:", "---:", "---:", "---:", "---", "---:", "---:", "---:", "---:", "---", "---"],
+        rows,
+    )
+
+
 def truth_gates_block(study):
     rows = []
     for scenario in study["scenarios"]:
@@ -171,6 +239,8 @@ def main():
         "rates": rates_block(study),
         "limits": limits_block(study),
         "counts": counts_block(study),
+        "arms": arms_block(study),
+        "ladder": ladder_block(layer, args.mode),
         "truth_gates": truth_gates_block(study),
         "recovery": recovery_block(study),
         "held_out": held_out_block(study),

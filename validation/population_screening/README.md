@@ -408,6 +408,81 @@ Full tier: at least one preregistered limit is not met: the negative result stay
 | negative_3cmt_on_1cmt | 48 x 6 | 20 | 20 | 20 | 0 | 100% (20/20, ±8) | 100% (20/20, ±8) | 100% (20/20, ±8) | 1.4 | predictive_simulation 25, uncertainty_estimation 1 |
 <!-- counts:end -->
 
+The arms that moved each geometric version's decision, by the arm's declared kind, and the
+subject-fold arms in which some fitted candidate's training refit did not converge within the
+budget:
+
+<!-- arms:start -->
+| Scenario | Subjects x samples | Policy | Fold arms | Fold arms with an unconverged refit | Moved: multistart | Moved: subject fold | Moved: residual stratum | Moved: leave one proposal out | Moved: time window thinning | Moved: subject fold with an unconverged refit |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| iv_truth_1cmt | 12 x 3 | geometric v1 | — | — | — | — | — | — | — | — |
+| iv_truth_1cmt | 12 x 3 | geometric v2 (main) | — | — | — | — | — | — | — | — |
+| iv_truth_1cmt | 12 x 6 | geometric v1 | — | — | — | — | — | — | — | — |
+| iv_truth_1cmt | 12 x 6 | geometric v2 (main) | — | — | — | — | — | — | — | — |
+| iv_truth_1cmt | 24 x 3 | geometric v1 | — | — | — | — | — | — | — | — |
+| iv_truth_1cmt | 24 x 3 | geometric v2 (main) | — | — | — | — | — | — | — | — |
+| iv_truth_1cmt | 24 x 6 | geometric v1 | — | — | — | — | — | — | — | — |
+| iv_truth_1cmt | 24 x 6 | geometric v2 (main) | — | — | — | — | — | — | — | — |
+| iv_truth_1cmt | 48 x 6 | geometric v1 | — | — | — | — | — | — | — | — |
+| iv_truth_1cmt | 48 x 6 | geometric v2 (main) | — | — | — | — | — | — | — | — |
+| iv_truth_2cmt | 12 x 3 | geometric v1 | — | — | — | — | — | — | — | — |
+| iv_truth_2cmt | 12 x 3 | geometric v2 (main) | — | — | — | — | — | — | — | — |
+| iv_truth_2cmt | 12 x 6 | geometric v1 | — | — | — | — | — | — | — | — |
+| iv_truth_2cmt | 12 x 6 | geometric v2 (main) | — | — | — | — | — | — | — | — |
+| iv_truth_2cmt | 24 x 3 | geometric v1 | — | — | — | — | — | — | — | — |
+| iv_truth_2cmt | 24 x 3 | geometric v2 (main) | — | — | — | — | — | — | — | — |
+| iv_truth_2cmt | 24 x 6 | geometric v1 | — | — | — | — | — | — | — | — |
+| iv_truth_2cmt | 24 x 6 | geometric v2 (main) | — | — | — | — | — | — | — | — |
+| iv_truth_2cmt | 48 x 6 | geometric v1 | — | — | — | — | — | — | — | — |
+| iv_truth_2cmt | 48 x 6 | geometric v2 (main) | — | — | — | — | — | — | — | — |
+| residual_truth_proportional | 12 x 3 | geometric v1 | — | — | — | — | — | — | — | — |
+| residual_truth_proportional | 12 x 3 | geometric v2 (main) | — | — | — | — | — | — | — | — |
+| residual_truth_proportional | 12 x 6 | geometric v1 | — | — | — | — | — | — | — | — |
+| residual_truth_proportional | 12 x 6 | geometric v2 (main) | — | — | — | — | — | — | — | — |
+| residual_truth_proportional | 24 x 3 | geometric v1 | — | — | — | — | — | — | — | — |
+| residual_truth_proportional | 24 x 3 | geometric v2 (main) | — | — | — | — | — | — | — | — |
+| residual_truth_proportional | 24 x 6 | geometric v1 | — | — | — | — | — | — | — | — |
+| residual_truth_proportional | 24 x 6 | geometric v2 (main) | — | — | — | — | — | — | — | — |
+| residual_truth_proportional | 48 x 6 | geometric v1 | — | — | — | — | — | — | — | — |
+| residual_truth_proportional | 48 x 6 | geometric v2 (main) | — | — | — | — | — | — | — | — |
+| iiv_truth_no_ka | 12 x 3 | geometric v1 | — | — | — | — | — | — | — | — |
+| iiv_truth_no_ka | 12 x 3 | geometric v2 (main) | — | — | — | — | — | — | — | — |
+| iiv_truth_no_ka | 12 x 6 | geometric v1 | — | — | — | — | — | — | — | — |
+| iiv_truth_no_ka | 12 x 6 | geometric v2 (main) | — | — | — | — | — | — | — | — |
+| iiv_truth_no_ka | 24 x 3 | geometric v1 | — | — | — | — | — | — | — | — |
+| iiv_truth_no_ka | 24 x 3 | geometric v2 (main) | — | — | — | — | — | — | — | — |
+| iiv_truth_no_ka | 24 x 6 | geometric v1 | — | — | — | — | — | — | — | — |
+| iiv_truth_no_ka | 24 x 6 | geometric v2 (main) | — | — | — | — | — | — | — | — |
+| iiv_truth_no_ka | 48 x 6 | geometric v1 | — | — | — | — | — | — | — | — |
+| iiv_truth_no_ka | 48 x 6 | geometric v2 (main) | — | — | — | — | — | — | — | — |
+| tiny_peripheral_sparse | 12 x 3 | geometric v1 | — | — | — | — | — | — | — | — |
+| tiny_peripheral_sparse | 12 x 3 | geometric v2 (main) | — | — | — | — | — | — | — | — |
+| tiny_peripheral_sparse | 12 x 6 | geometric v1 | — | — | — | — | — | — | — | — |
+| tiny_peripheral_sparse | 12 x 6 | geometric v2 (main) | — | — | — | — | — | — | — | — |
+| tiny_peripheral_sparse | 24 x 3 | geometric v1 | — | — | — | — | — | — | — | — |
+| tiny_peripheral_sparse | 24 x 3 | geometric v2 (main) | — | — | — | — | — | — | — | — |
+| tiny_peripheral_sparse | 24 x 6 | geometric v1 | — | — | — | — | — | — | — | — |
+| tiny_peripheral_sparse | 24 x 6 | geometric v2 (main) | — | — | — | — | — | — | — | — |
+| tiny_peripheral_sparse | 48 x 6 | geometric v1 | — | — | — | — | — | — | — | — |
+| tiny_peripheral_sparse | 48 x 6 | geometric v2 (main) | — | — | — | — | — | — | — | — |
+| negative_3cmt_on_1cmt | 12 x 3 | geometric v1 | — | — | — | — | — | — | — | — |
+| negative_3cmt_on_1cmt | 12 x 3 | geometric v2 (main) | — | — | — | — | — | — | — | — |
+| negative_3cmt_on_1cmt | 12 x 6 | geometric v1 | — | — | — | — | — | — | — | — |
+| negative_3cmt_on_1cmt | 12 x 6 | geometric v2 (main) | — | — | — | — | — | — | — | — |
+| negative_3cmt_on_1cmt | 24 x 3 | geometric v1 | — | — | — | — | — | — | — | — |
+| negative_3cmt_on_1cmt | 24 x 3 | geometric v2 (main) | — | — | — | — | — | — | — | — |
+| negative_3cmt_on_1cmt | 24 x 6 | geometric v1 | — | — | — | — | — | — | — | — |
+| negative_3cmt_on_1cmt | 24 x 6 | geometric v2 (main) | — | — | — | — | — | — | — | — |
+| negative_3cmt_on_1cmt | 48 x 6 | geometric v1 | — | — | — | — | — | — | — | — |
+| negative_3cmt_on_1cmt | 48 x 6 | geometric v2 (main) | — | — | — | — | — | — | — | — |
+<!-- arms:end -->
+
+## The fit budget
+
+<!-- ladder:start -->
+The fit-budget ladder is on-demand evidence (`just population-screening-budget-ladder`); no report is checked in.
+<!-- ladder:end -->
+
 ## Was the truth candidate itself admissible?
 
 The policy can only prefer a candidate that passes every gate. This table says, per cell, how
