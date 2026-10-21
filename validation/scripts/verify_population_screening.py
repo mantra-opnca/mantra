@@ -120,32 +120,86 @@ def main():
               all(0.2 <= cells[("residual_truth_proportional", i["subjects"], i["samples"])]["policies"][main]["plausible_alternatives"]["rate"] <= 0.4
                   for i in tier["information"]))
         six = [(12, 6), (24, 6), (48, 6)]
-        claim("the geometric policy prefers the two-compartment truth in 7, 8 and 12 of the six-sample replicates",
-              [cells[("iv_truth_2cmt", n, k)]["policies"][main]["recovery"]["count"] for n, k in six] == [7, 8, 12])
-        claim("every six-sample preference of the two-compartment scenario is the truth",
-              all(cells[("iv_truth_2cmt", n, k)]["policies"][main]["preferred"]["count"]
-                  == cells[("iv_truth_2cmt", n, k)]["policies"][main]["recovery"]["count"] for n, k in six))
-        claim("the geometric policy prefers the two-compartment truth only where it is admissible",
-              all(cells[("iv_truth_2cmt", n, k)]["policies"][main]["preferred"]["count"]
-                  <= cells[("iv_truth_2cmt", n, k)]["truth_passes_all_gates"]["count"] for n, k in six))
-        claim("stability transitions are the reason in 3, 2 and 1 of the two-compartment six-sample cells",
-              [cells[("iv_truth_2cmt", n, k)]["policies"][main]["reasons"].get("StabilityTransition", 0) for n, k in six] == [3, 2, 1])
-        claim("every limit of the two-compartment scenario is met by the geometric policy",
-              all(l["met"] for l in study["limits"] if l["scenario"] == "iv_truth_2cmt" and l["policy"] == main))
-        claim("the geometric policy prefers the class in 6, 17, 11, 19 and 20 of the ambiguous scenario's replicates",
-              [cells[("tiny_peripheral_sparse", i["subjects"], i["samples"])]["policies"][main]["preferred"]["count"]
-               for i in tier["information"]] == [6, 17, 11, 19, 20])
-        claim("every such preference is scored as false certainty",
-              all(cells[("tiny_peripheral_sparse", i["subjects"], i["samples"])]["policies"][main]["false_certainty"]["count"]
-                  == cells[("tiny_peripheral_sparse", i["subjects"], i["samples"])]["policies"][main]["preferred"]["count"]
-                  for i in tier["information"]))
-        claim("class-or-indeterminate is zero for the geometric policy at 48 x 6",
-              cells[("tiny_peripheral_sparse", 48, 6)]["policies"][main]["class_or_indeterminate"]["count"] == 0)
-        first_three = [l for l in study["limits"] if l["policy"] in (main, objective, rank)]
-        claim("69 of the 90 limits of version 1 and the two baselines are met",
-              sum(l["met"] for l in first_three) == 69 and len(first_three) == 90)
-        claim("version 1 meets 21 of its 30 limits",
-              sum(l["met"] for l in first_three if l["policy"] == main) == 21)
+        v2 = "population_screening_policy/2"
+        levels = [(i["subjects"], i["samples"]) for i in tier["information"]]
+        def counts(scenario, policy, name):
+            return [cells[(scenario, n, k)]["policies"][policy][name]["count"] for n, k in levels]
+        # Version 1 on this run's folds (the fold assignment is keyed by the request hash, which
+        # the amendment changed): the archived third run is the same screenings on the earlier
+        # folds, with the same main fits.
+        archive = json.loads((layer / "reports" / "study_947c9691.json").read_text())
+        archived = {(s["id"], c["information"]["subjects"], c["information"]["samples"]): c
+                    for s in archive["scenarios"] for c in s["cells"]}
+        claim("the archived third run is the run before version 2 was preregistered",
+              archive["head"].startswith("947c9691") and archive["protocol"]["policies"] == [main, objective, rank])
+        claim("the truth candidate's main fit is the same in every replicate as in the third run",
+              all(ra["truth_cl"] == rb["truth_cl"] and ra["truth_v"] == rb["truth_v"] and ra["truth_converged"] == rb["truth_converged"]
+                  for key, c in cells.items() for ra, rb in zip(archived[key]["replicates"], c["replicates"])))
+        moved = [(key, ra["replicate"]) for key, c in cells.items()
+                 for ra, rb in zip(archived[key]["replicates"], c["replicates"])
+                 if ra["policies"].get(main) != rb["policies"].get(main)]
+        claim("version 1's decision moved in 14 of the 600 replicates between the third run and this one", len(moved) == 14)
+        claim("every move of version 1 is a stability transition taken or released by a subject-fold arm",
+              all({archived[key]["replicates"][r]["policies"][main]["outcome"], cells[key]["replicates"][r]["policies"][main]["outcome"]}
+                  == {"preferred", "geometrically_indeterminate"}
+                  and "StabilityTransition" in archived[key]["replicates"][r]["policies"][main]["reasons"]
+                  + cells[key]["replicates"][r]["policies"][main]["reasons"]
+                  for key, r in moved))
+        claim("version 1 prefers the two-compartment truth in 10, 10 and 11 of the six-sample replicates (7, 8 and 12 on the third run's folds)",
+              [cells[("iv_truth_2cmt", n, k)]["policies"][main]["recovery"]["count"] for n, k in six] == [10, 10, 11]
+              and [archived[("iv_truth_2cmt", n, k)]["policies"][main]["recovery"]["count"] for n, k in six] == [7, 8, 12])
+        claim("every six-sample preference of the two-compartment scenario is the truth, under both versions",
+              all(cells[("iv_truth_2cmt", n, k)]["policies"][p]["preferred"]["count"]
+                  == cells[("iv_truth_2cmt", n, k)]["policies"][p]["recovery"]["count"] for n, k in six for p in (main, v2)))
+        claim("the two-compartment truth is preferred only where it is admissible",
+              all(cells[("iv_truth_2cmt", n, k)]["policies"][p]["preferred"]["count"]
+                  <= cells[("iv_truth_2cmt", n, k)]["truth_passes_all_gates"]["count"] for n, k in six for p in (main, v2)))
+        claim("version 2 decides the two-compartment scenario exactly as version 1 in every replicate",
+              all(r["policies"][main] == r["policies"][v2] for key, c in cells.items() if key[0] == "iv_truth_2cmt" for r in c["replicates"]))
+        claim("the two-compartment recovery floor at 48 x 6 is missed by one replicate under both versions (0.55 against 0.60)",
+              all(l["value"] == 0.55 and not l["met"] for l in study["limits"]
+                  if l["scenario"] == "iv_truth_2cmt" and l["limit"] == "recovery_floor_at_highest_information" and l["policy"] in (main, v2)))
+        claim("version 1 prefers the class in 8, 17, 14, 20 and 20 of the ambiguous scenario's replicates, every one false certainty",
+              counts("tiny_peripheral_sparse", main, "preferred") == [8, 17, 14, 20, 20]
+              and counts("tiny_peripheral_sparse", main, "false_certainty") == [8, 17, 14, 20, 20])
+        claim("version 2 never prefers in the ambiguous scenario and is class-or-indeterminate in every replicate",
+              counts("tiny_peripheral_sparse", v2, "preferred") == [0] * 5
+              and counts("tiny_peripheral_sparse", v2, "class_or_indeterminate") == [20] * 5)
+        claim("version 2 is never falsely certain anywhere",
+              all(c["policies"][v2]["false_certainty"]["count"] == 0 for c in cells.values()))
+        claim("version 2 recovers the no-IIV-on-Ka truth in 1, 14, 1, 9 and 17 of 20",
+              counts("iiv_truth_no_ka", v2, "recovery") == [1, 14, 1, 9, 17])
+        claim("version 2 recovers the proportional-error truth in 4, 9, 6, 9 and 11 of 20",
+              counts("residual_truth_proportional", v2, "recovery") == [4, 9, 6, 9, 11])
+        residual_plausible = [r["policies"][v2]["retained"] for key, c in cells.items() if key[0] == "residual_truth_proportional"
+                              for r in c["replicates"] if r["policies"][v2]["outcome"] == "plausible_alternatives"]
+        claim("the residual scenario's remaining alternatives under version 2 retain the additive candidate in all but one of 38 replicates",
+              len(residual_plausible) == 38
+              and sum(any(t == {"residual": "additive"} for t in retained) for retained in residual_plausible) == 37)
+        claim("version 2 recovers the one-compartment truth in 1, 4, 4, 6 and 5 of 20",
+              counts("iv_truth_1cmt", v2, "recovery") == [1, 4, 4, 6, 5])
+        claim("at 48 x 6 the one-compartment superset's unconverged fit blocks version 2 in 10 replicates and a stability arm in 5",
+              cells[("iv_truth_1cmt", 48, 6)]["policies"][v2]["reasons"].get("FitNotConverged", 0) == 10
+              and cells[("iv_truth_1cmt", 48, 6)]["policies"][v2]["reasons"].get("StabilityTransition", 0) == 5)
+        claim("version 2 prefers the one-compartment truth of the negative challenge in one replicate at 48 x 6 and nowhere else",
+              counts("negative_3cmt_on_1cmt", v2, "preferred") == [0, 0, 0, 0, 1] and counts("negative_3cmt_on_1cmt", v2, "recovery") == [0, 0, 0, 0, 1])
+        claim("stability transitions are the leading reason version 2 stays indeterminate on the IIV scenario",
+              counts("iiv_truth_no_ka", v2, "geometrically_indeterminate") == [19, 6, 19, 10, 3]
+              and [cells[("iiv_truth_no_ka", n, k)]["policies"][v2]["reasons"].get("StabilityTransition", 0) for n, k in levels] == [6, 5, 8, 7, 2])
+        by_policy = {}
+        for l in study["limits"]:
+            by_policy.setdefault(l["policy"], []).append(l)
+        claim("version 2 meets 27 of its 30 limits, version 1 20, each baseline 24: 95 of 120",
+              [sum(l["met"] for l in by_policy[p]) for p in (main, v2, objective, rank)] == [20, 27, 24, 24]
+              and all(len(by_policy[p]) == 30 for p in (main, v2, objective, rank)) and sum(l["met"] for l in study["limits"]) == 95)
+        claim("the limits version 2 misses are the one-compartment recovery floor and indeterminacy ceiling and the two-compartment recovery floor",
+              sorted((l["scenario"], l["limit"]) for l in by_policy[v2] if not l["met"])
+              == [("iv_truth_1cmt", "false_indeterminacy_ceiling_at_highest_information"),
+                  ("iv_truth_1cmt", "recovery_floor_at_highest_information"),
+                  ("iv_truth_2cmt", "recovery_floor_at_highest_information")])
+        claim("version 2's false certainty is no higher than objective-only's on every scenario",
+              all(max(c["policies"][v2]["false_certainty"]["rate"] for c in s["cells"])
+                  <= max(c["policies"][objective]["false_certainty"]["rate"] for c in s["cells"]) for s in study["scenarios"]))
         claim("no replicate failed", all(c["counts"]["failed"] == 0 for c in cells.values()))
         claim("the preregistered limits are not all met", not study["all_limits_met"])
         claim("objective-only recovers iv_truth_2cmt at 48 x 6 in at least 90%",
@@ -176,7 +230,7 @@ def main():
               all(0.4 <= cells[("iv_truth_1cmt", n, 3)]["truth_passes_all_gates"]["rate"] <= 0.75 for n in (12, 24)))
         claim("the tiny-peripheral truth is never locally identified at three samples",
               all(cells[("tiny_peripheral_sparse", n, 3)]["truth_locally_identified"]["count"] == 0 for n in (12, 24)))
-        claim("no stability arm moves the residual scenario",
+        claim("no stability arm moves version 1 on the residual scenario",
               all(cells[("residual_truth_proportional", i["subjects"], i["samples"])]["policies"][main]["reasons"].get("StabilityTransition", 0) == 0
                   for i in tier["information"]))
         claim("no policy prefers the three-compartment candidate",
