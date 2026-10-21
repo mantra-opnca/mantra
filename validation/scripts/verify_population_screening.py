@@ -352,7 +352,9 @@ def main():
               all(20 <= c["fold_arms_with_unconverged_refit"] <= 30 and c["fold_arms"] == 40
                   for key, c in cells.items() if key[0] == "negative_3cmt_on_1cmt"))
     if args.mode == "full" and len(study["protocol"].get("amendments", [])) >= 6:
-        # The sixth full run (the third to sixth amendments): what the README's findings state.
+        # The seventh full run (the third to sixth amendments, after the mammillary kernel's
+        # arrowhead decomposition): what the README's findings state. The sixth run, on the old
+        # kernel, is kept as study_1f84d892.json.
         v2 = "population_screening_policy/2"
         main = "population_screening_policy/1"
         objective = "objective_only/1"
@@ -368,9 +370,9 @@ def main():
         by_policy = {}
         for l in study["limits"]:
             by_policy.setdefault(l["policy"], []).append(l)
-        claim("version 2 meets 44 of its 47 limits, version 1 30, objective-only 41, rank-only 35: 150 of 188",
-              [sum(l["met"] for l in by_policy[p]) for p in (main, v2, objective, rank)] == [30, 44, 41, 35]
-              and sum(l["met"] for l in study["limits"]) == 150 and len(study["limits"]) == 188)
+        claim("version 2 meets 44 of its 47 limits, version 1 30, objective-only 40, rank-only 35: 149 of 188",
+              [sum(l["met"] for l in by_policy[p]) for p in (main, v2, objective, rank)] == [30, 44, 40, 35]
+              and sum(l["met"] for l in study["limits"]) == 149 and len(study["limits"]) == 188)
         claim("version 2 meets every limit of the six earlier scenarios and misses three of the seventeen new ones",
               all(l["met"] for l in by_policy[v2] if l["scenario"] in original)
               and sorted((l["scenario"], l["limit"]) for l in by_policy[v2] if not l["met"])
@@ -382,24 +384,42 @@ def main():
                if max(c["policies"][v2]["false_certainty"]["rate"] for c in s["cells"])
                > max(c["policies"][objective]["false_certainty"]["rate"] for c in s["cells"])] == ["iiv_v_vs_proportional_sparse"])
         fifth = json.loads((layer / "reports" / "study_3ebe250f.json").read_text())
-        fifth_cells = {(s["id"], c["information"]["subjects"], c["information"]["samples"]): c
-                       for s in fifth["scenarios"] for c in s["cells"]}
-        claim("the truth candidate's main fit is the fifth run's in every replicate of the six earlier scenarios",
+        sixth = json.loads((layer / "reports" / "study_1f84d892.json").read_text())
+        by_key = lambda report: {(s["id"], c["information"]["subjects"], c["information"]["samples"]): c  # noqa: E731
+                                 for s in report["scenarios"] for c in s["cells"]}
+        fifth_cells, sixth_cells = by_key(fifth), by_key(sixth)
+        sixth_counts = lambda scenario, policy, name: [sixth_cells[(scenario, n, k)]["policies"][policy][name]["count"] for n, k in levels]  # noqa: E731
+        claim("the archived sixth run is the run before the kernel's arrowhead decomposition, under the same six amendments",
+              sixth["head"].startswith("1f84d892") and len(sixth["protocol"].get("amendments", [])) == 6)
+        claim("in the sixth run the truth candidate's main fit was the fifth run's in every replicate of the six earlier scenarios",
               all(ra["truth_cl"] == rb["truth_cl"] and ra["truth_v"] == rb["truth_v"] and ra["truth_converged"] == rb["truth_converged"]
-                  for key in fifth_cells for ra, rb in zip(fifth_cells[key]["replicates"], cells[key]["replicates"])))
-        claim("the fold-arm rule releases: one-compartment 6, 19, 10, 20, 20; two-compartment 0, 10, 0, 10, 13; residual 4, 11, 8, 9, 12; IIV 5, 17, 14, 15, 18; negative 3, 12, 5, 8, 17",
-              counts("iv_truth_1cmt", v2, "recovery") == [6, 19, 10, 20, 20]
+                  for key in fifth_cells for ra, rb in zip(fifth_cells[key]["replicates"], sixth_cells[key]["replicates"])))
+        claim("the sixth run's fold-arm release: one-compartment 6, 19, 10, 20, 20; two-compartment 0, 10, 0, 10, 13; negative 3, 12, 5, 8, 17; 342 fold arms not counted",
+              sixth_counts("iv_truth_1cmt", v2, "recovery") == [6, 19, 10, 20, 20]
+              and sixth_counts("iv_truth_2cmt", v2, "recovery") == [0, 10, 0, 10, 13]
+              and sixth_counts("negative_3cmt_on_1cmt", v2, "recovery") == [3, 12, 5, 8, 17]
+              and sum(c["policies"][v2]["arms_not_counted"].get("unconverged_refit", {}).get("subject_fold", 0) for c in sixth_cells.values()) == 342)
+        two_compartment = ("iv_truth_2cmt", "tiny_peripheral_sparse", "deep_peripheral_extrapolation")
+        moved = lambda keep: sum(1 for key in cells if (key[0] in two_compartment) == keep  # noqa: E731
+                                 for ra, rb in zip(sixth_cells[key]["replicates"], cells[key]["replicates"]) if ra["truth_cl"] != rb["truth_cl"])
+        claim("the truth candidate's main fit is the sixth run's in every replicate whose truth has no peripheral, and moves in 298 of the 300 whose truth has one",
+              moved(False) == 0 and moved(True) == 298)
+        claim("the seventh run: one-compartment 6, 18, 10, 19, 20; two-compartment 0, 10, 0, 10, 13; residual 4, 11, 8, 9, 12; IIV 5, 17, 14, 15, 18; negative 7, 19, 11, 13, 18",
+              counts("iv_truth_1cmt", v2, "recovery") == [6, 18, 10, 19, 20]
               and counts("iv_truth_2cmt", v2, "recovery") == [0, 10, 0, 10, 13]
               and counts("residual_truth_proportional", v2, "recovery") == [4, 11, 8, 9, 12]
               and counts("iiv_truth_no_ka", v2, "recovery") == [5, 17, 14, 15, 18]
-              and counts("negative_3cmt_on_1cmt", v2, "recovery") == [3, 12, 5, 8, 17])
+              and counts("negative_3cmt_on_1cmt", v2, "recovery") == [7, 19, 11, 13, 18])
+        claim("the negative challenge's subject-fold arms with an unconverged refit fall from 20 to 30 per cell to 11, 9, 11, 5 and 2",
+              all(20 <= sixth_cells[("negative_3cmt_on_1cmt", n, k)]["fold_arms_with_unconverged_refit"] <= 30 for n, k in levels)
+              and [cells[("negative_3cmt_on_1cmt", n, k)]["fold_arms_with_unconverged_refit"] for n, k in levels] == [11, 9, 11, 5, 2])
         not_counted = sum(c["policies"][v2]["arms_not_counted"].get("unconverged_refit", {}).get("subject_fold", 0) for c in cells.values())
         moved = {}
         for c in cells.values():
             for kind, n in c["policies"][v2]["transitions_by_arm_kind"].items():
                 moved[kind] = moved.get(kind, 0) + n
-        claim("342 of the 2000 subject-fold arms are reported and not counted; 32 subject-fold and 3 multistart arms still move a preferred decision of version 2",
-              not_counted == 342 and sum(c["fold_arms"] for c in cells.values()) == 2000 and moved == {"subject_fold": 32, "multistart": 3})
+        claim("255 of the 2000 subject-fold arms are reported and not counted; 28 subject-fold and 2 multistart arms still move a preferred decision of version 2",
+              not_counted == 255 and sum(c["fold_arms"] for c in cells.values()) == 2000 and moved == {"subject_fold": 28, "multistart": 2})
         claim("transit: version 2 recovers 0, 18, 0, 20, 20 with zero false certainty; nothing passes the gates at three samples; objective-only 4, 20, 1, 20, 20; rank-only falsely certain in 10 and 13 at three samples",
               counts("absorption_truth_transit", v2, "recovery") == [0, 18, 0, 20, 20]
               and counts("absorption_truth_transit", v2, "false_certainty") == [0] * 5
@@ -426,11 +446,12 @@ def main():
               and counts("iiv_v_vs_proportional_sparse", v2, "recovery")[3:] == [2, 5]
               and counts("iiv_v_vs_proportional_sparse", objective, "recovery")[3:] == [15, 18])
         deep = "deep_peripheral_extrapolation"
-        claim("deep peripheral: version 2 class-or-indeterminate everywhere with zero false certainty; the truth fails the rank gate in every replicate; the envelope holds the 72 h truth in 0 (v2), 6 (objective-only, which prefers the two-compartment candidate in 19 at 48 x 6), 0 and 0 of 20",
+        claim("deep peripheral: version 2 class-or-indeterminate everywhere with zero false certainty; the truth fails the rank gate in every replicate; the envelope holds the 72 h truth in 0 (v2), 6 (objective-only, which prefers the two-compartment candidate in all 20 at 48 x 6), 0 and 0 of 20; objective-only falsely certain in 3, 1, 1, 0, 0",
               counts(deep, v2, "class_or_indeterminate") == [20] * 5 and counts(deep, v2, "false_certainty") == [0] * 5
               and all(c["truth_failed_gate_counts"].get("expected_information_full_rank", 0) == 20 for key, c in cells.items() if key[0] == deep)
               and [cells[(deep, 48, 6)]["policies"][p]["retained_intended_use"]["truth_within_envelope"]["count"] for p in (v2, objective, main, rank)] == [0, 6, 0, 0]
-              and cells[(deep, 48, 6)]["policies"][objective]["recovery"]["count"] == 19
+              and cells[(deep, 48, 6)]["policies"][objective]["recovery"]["count"] == 20
+              and counts(deep, objective, "false_certainty") == [3, 1, 1, 0, 0]
               and all(not l["met"] for l in study["limits"] if l["scenario"] == deep and l["limit"].startswith("intended_use")))
         fit = cells[(deep, 48, 6)]["intended_use_truth_fit"]
         truth_values = sorted(r["truth_fit_intended_use"] for r in cells[(deep, 48, 6)]["replicates"])
