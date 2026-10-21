@@ -286,6 +286,29 @@ pub struct StabilityArm {
     pub transitions: Vec<Transition>,
     pub leader_changed: bool,
     pub retained_set_changed: bool,
+    /// Whether every member of the main decision's leading unit is in the arm. An arm built
+    /// without the leader (a proposal left out that the leader carries) cannot test whether the
+    /// preference holds; it is reported and never counted as a transition.
+    pub leader_in_arm: bool,
+}
+
+/// What a multistart arm's ledger holds for a fitted candidate: the perturbed start's objective
+/// where that start converged, else the main fit's own values. A start that did not converge
+/// within the budget, failed, or was not run is no evidence of another optimum; a transition
+/// needs a start that converged somewhere else.
+pub fn multistart_arm_value(
+    main_objective: Option<f64>,
+    main_converged: bool,
+    start: Option<&StartOutcome>,
+) -> (Option<f64>, bool) {
+    match start {
+        Some(StartOutcome {
+            converged: Some(true),
+            objective: Some(objective),
+            ..
+        }) => (Some(*objective), true),
+        _ => (main_objective, main_converged),
+    }
 }
 
 /// The outcome word, the leading unit and the retained set of a decision.
@@ -354,12 +377,19 @@ fn arm(
         .filter(|id| in_arm.contains(id))
         .collect();
     let arm_retained: BTreeSet<&String> = summary.retained.iter().collect();
+    let leader_in_arm = main_summary.leader.as_ref().is_none_or(|leader| {
+        main.units.iter().find(|u| u.id == *leader).map_or_else(
+            || in_arm.contains(leader),
+            |u| u.members.iter().all(|m| in_arm.contains(m)),
+        )
+    });
     StabilityArm {
         label,
         declared,
         candidates_in_arm: ledger.candidates.len() as u64,
         leader_changed: summary.leader != main_summary.leader,
         retained_set_changed: main_retained != arm_retained,
+        leader_in_arm,
         transitions,
         summary,
         decision,
@@ -389,16 +419,10 @@ pub fn arms(
                 let outcome = stability_of(id)
                     .and_then(|s| s.multistart.as_ref())
                     .and_then(|m| m.starts.iter().find(|s| s.start == start));
-                match outcome.and_then(|o| o.objective.map(|v| (v, o.converged))) {
-                    Some((objective, converged)) => {
-                        e.objective = Some(objective);
-                        e.converged = converged.unwrap_or(false);
-                    }
-                    None => {
-                        e.fitted = false;
-                        e.objective = None;
-                    }
-                }
+                let (objective, converged) =
+                    multistart_arm_value(e.objective, e.converged, outcome);
+                e.objective = objective;
+                e.converged = converged;
             }
             arms.push(arm(
                 format!("multistart start {start}"),
@@ -574,10 +598,12 @@ pub fn arms(
     arms
 }
 
-/// Whether any arm moved the leader or the retained set, or left `preferred`.
+/// The arms that moved the leader or the retained set, or left `preferred`. An arm the leading
+/// unit is absent from is never one of them: it is reported, not counted.
 pub fn any_transition(arms: &[StabilityArm], main: &PolicyDecision) -> Vec<String> {
     let main_summary = summarize(main);
     arms.iter()
+        .filter(|a| a.leader_in_arm)
         .filter(|a| {
             a.leader_changed || a.retained_set_changed || a.summary.outcome != main_summary.outcome
         })
@@ -585,18 +611,36 @@ pub fn any_transition(arms: &[StabilityArm], main: &PolicyDecision) -> Vec<Strin
         .collect()
 }
 
-/// The main decision under the stability requirement: a `preferred` outcome that any arm moved
-/// (its leader, its retained set or its outcome) becomes geometrically indeterminate with the
-/// reason `stability_transition` and the arms named; any other outcome is kept, with the moving
-/// arms named in the rationale.
+/// The arms the leading unit is absent from, by label.
+pub fn arms_without_leader(arms: &[StabilityArm]) -> Vec<String> {
+    arms.iter()
+        .filter(|a| !a.leader_in_arm)
+        .map(|a| a.label.clone())
+        .collect()
+}
+
+/// The main decision under the stability requirement: a `preferred` outcome that any counted arm
+/// moved (its leader, its retained set or its outcome) becomes geometrically indeterminate with
+/// the reason `stability_transition` and the arms named; any other outcome is kept, with the
+/// moving arms named in the rationale. An arm the leading unit is absent from is named as
+/// reported only.
 pub fn apply_stability(mut main: PolicyDecision, arms: &[StabilityArm]) -> PolicyDecision {
     let moved = any_transition(arms, &main);
+    let omitted = arms_without_leader(arms);
+    if !omitted.is_empty() {
+        main.rationale.push(format!(
+            "{} arm(s) omit the leading unit and are reported, not counted: {}",
+            omitted.len(),
+            omitted.join(", ")
+        ));
+    }
+    let counted = arms.len() - omitted.len();
     if moved.is_empty() {
-        if !arms.is_empty() {
+        if counted > 0 {
             main.rationale.push(format!(
-                "stable across {} arm(s): {}",
-                arms.len(),
+                "stable across {counted} arm(s): {}",
                 arms.iter()
+                    .filter(|a| a.leader_in_arm)
                     .map(|a| a.label.as_str())
                     .collect::<Vec<_>>()
                     .join(", ")
@@ -605,9 +649,8 @@ pub fn apply_stability(mut main: PolicyDecision, arms: &[StabilityArm]) -> Polic
         return main;
     }
     main.rationale.push(format!(
-        "{} of {} arm(s) move the decision: {}",
+        "{} of {counted} arm(s) move the decision: {}",
         moved.len(),
-        arms.len(),
         moved.join(", ")
     ));
     if let DecisionOutcome::Preferred { candidates, .. } = &main.outcome {

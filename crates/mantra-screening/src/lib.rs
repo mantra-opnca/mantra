@@ -49,7 +49,10 @@ pub use request::{
 };
 pub use resume::Checkpoint;
 pub use separation::{PairSeparation, SeparationDeclaration, SEPARATION_NAME};
-pub use stages::stability::{apply_stability, ArmDeclaration, StabilityArm as Arm, Transition};
+pub use stages::stability::{
+    apply_stability, arms_without_leader, multistart_arm_value, ArmDeclaration,
+    StabilityArm as Arm, StartOutcome, Transition,
+};
 pub use stages::{StageRecord, StageStatus};
 
 use std::collections::BTreeMap;

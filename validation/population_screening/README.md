@@ -17,6 +17,12 @@ and the page is held to the report by `verify_population_screening.py`.
 Every proportion below is over the planned replicates (a replicate whose screening failed is in
 the denominator), with its count and the half-width of its Wilson 95% interval.
 
+`reports/study_b2161dbd.json` is the second full run, kept under its revision as the record of
+the v1 stability treatment before two of its arm rules were corrected (an arm the leading unit
+is absent from is reported, not counted; a multistart arm replaces a fit only by a start that
+converged). `reports/study.json` is the run after that correction; the policy's thresholds and
+the protocol's limits did not change.
+
 ## Findings of the first full campaign
 
 The campaign is a negative result for the geometric policy as preregistered, and it is kept. The

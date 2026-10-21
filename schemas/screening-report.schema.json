@@ -11981,6 +11981,10 @@
         "leader_changed": {
           "type": "boolean"
         },
+        "leader_in_arm": {
+          "description": "Whether every member of the main decision's leading unit is in the arm. An arm built\nwithout the leader (a proposal left out that the leader carries) cannot test whether the\npreference holds; it is reported and never counted as a transition.",
+          "type": "boolean"
+        },
         "retained_set_changed": {
           "type": "boolean"
         },
@@ -12002,7 +12006,8 @@
         "decision",
         "summary",
         "leader_changed",
-        "retained_set_changed"
+        "retained_set_changed",
+        "leader_in_arm"
       ],
       "type": "object"
     },

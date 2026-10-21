@@ -955,11 +955,7 @@ fn run_replicate(
         .map(|(c, n)| (c.word().to_string(), *n))
         .collect();
     row.stability_arms = report.stability.len() as u64;
-    row.stability_transitions = report
-        .stability
-        .iter()
-        .filter(|a| a.leader_changed || a.retained_set_changed)
-        .count() as u64;
+    row.stability_transitions = report.decisions.stability_transitions.len() as u64;
     let truth_node = report
         .universe
         .node_for_tuple(&tuple(&scenario.truth_tuple));

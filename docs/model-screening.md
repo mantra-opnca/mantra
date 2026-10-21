@@ -91,8 +91,12 @@ allows, and every record names its evaluation point.
    multistart start, one per subject fold (the training fits' objectives), one per residual
    stratum, one per proposal left out, one for the thinning. Each arm re-decides the main
    policy on a ledger that differs from the main one in exactly the declared way, and records
-   every classification transition, whether the leader moved and whether the retained set
-   changed. No arm removes a candidate from the universe.
+   every classification transition, whether the leader moved, whether the retained set
+   changed and whether the main decision's leading unit is in the arm at all
+   (`leader_in_arm`). A multistart arm replaces a candidate's fit by a perturbed start only
+   where that start converged: a start that did not converge within the budget, failed or was
+   not run is no evidence of another optimum, and the candidate keeps the main fit's values
+   (`multistart_arm_value`). No arm removes a candidate from the universe.
 6. **Policy** (`decisions`): see below.
 
 The **comparison** (`comparison`) is the project comparison's body (`docs/project-contract.md`
@@ -131,8 +135,11 @@ the decision.
   another when its objective is lower by at least the margin, *separated* when the pair's
   minimum separation is at least the threshold.
 - `preferred`: the leader is ahead of and separated from every other passing unit, no
-  indeterminacy reason applies, and every stability arm keeps its leader, its retained set and
-  its outcome. `plausible_alternative`: a passing unit within the margin or the threshold of the
+  indeterminacy reason applies, and every stability arm that holds the leading unit keeps its
+  leader, its retained set and its outcome. An arm built without the leading unit (the
+  leave-one-proposal-out arm for a proposal the leader carries) cannot test whether the
+  preference holds: it is reported in `stability` and named in the rationale, never counted as
+  a transition. `plausible_alternative`: a passing unit within the margin or the threshold of the
   leader. `not_retained`: a passing unit behind by the margin and separated. `gated`: a fitted
   candidate failing a gate. A gated candidate *within the margin* of the leader makes the
   decision `geometrically_indeterminate` with the reason of its gate (`rank_deficient_information`,

@@ -12,9 +12,9 @@ use mantra_identifiability::IdentifiabilityState;
 use mantra_screening::separation::{PairSeparation, SkippedRecords};
 use mantra_screening::stages::stability::{summarize, StabilityArm};
 use mantra_screening::{
-    apply_stability, decide, decide_condition_eigenvalue_only, decide_objective_only,
-    ArmDeclaration, CandidateEvidence, Classification, DecisionOutcome, IndeterminacyReason,
-    Ledger, PolicyGate, StageStatus,
+    apply_stability, arms_without_leader, decide, decide_condition_eigenvalue_only,
+    decide_objective_only, multistart_arm_value, ArmDeclaration, CandidateEvidence, Classification,
+    DecisionOutcome, IndeterminacyReason, Ledger, PolicyGate, StageStatus, StartOutcome,
 };
 use support::*;
 
@@ -406,6 +406,7 @@ fn a_preference_an_arm_moves_becomes_indeterminate_with_the_arm_named() {
         transitions: Vec::new(),
         leader_changed: summarize(decision).leader != summarize(&main).leader,
         retained_set_changed: false,
+        leader_in_arm: true,
     };
     let stable = apply_stability(main.clone(), &[arm("same", &main)]);
     assert_eq!(stable.outcome, main.outcome);
@@ -442,4 +443,70 @@ fn a_preference_an_arm_moves_becomes_indeterminate_with_the_arm_named() {
     let kept = apply_stability(plausible.clone(), &[arm("flip", &flipped)]);
     assert_eq!(kept.outcome, plausible.outcome);
     assert!(kept.rationale.last().unwrap().contains("flip"));
+    // An arm the leading unit is absent from (its proposal left out) prefers whoever is left; it
+    // is reported, never a transition.
+    let without_leader = decide(
+        &ledger(vec![("cand:b", good(110.0))], Vec::new()),
+        &policy(),
+    );
+    let mut absent = arm("without leader", &without_leader);
+    assert!(absent.leader_changed);
+    absent.leader_in_arm = false;
+    let reported = apply_stability(main.clone(), &[arm("same", &main), absent.clone()]);
+    assert_eq!(reported.outcome, main.outcome);
+    assert!(reported.reasons.is_empty());
+    assert!(reported
+        .rationale
+        .iter()
+        .any(|r| r.starts_with("1 arm(s) omit the leading unit") && r.contains("without leader")));
+    assert!(reported
+        .rationale
+        .last()
+        .unwrap()
+        .starts_with("stable across 1 arm(s): same"));
+    assert_eq!(
+        arms_without_leader(&[absent.clone()]),
+        vec!["without leader"]
+    );
+    // The same arm with the leader present is the transition it looks like.
+    absent.leader_in_arm = true;
+    let moved = apply_stability(main.clone(), &[absent]);
+    assert!(matches!(
+        moved.outcome,
+        DecisionOutcome::GeometricallyIndeterminate { .. }
+    ));
+}
+
+#[test]
+fn a_multistart_arm_replaces_a_fit_only_by_a_start_that_converged() {
+    let start = |converged: Option<bool>, objective: Option<f64>| StartOutcome {
+        start: 0,
+        start_coordinates: BTreeMap::new(),
+        converged,
+        objective,
+        failure: None,
+    };
+    // Converged elsewhere: the arm takes the start's value, converged.
+    assert_eq!(
+        multistart_arm_value(Some(100.0), true, Some(&start(Some(true), Some(97.0)))),
+        (Some(97.0), true)
+    );
+    // Not converged within the budget: the main fit's values stay, whatever the start reached.
+    assert_eq!(
+        multistart_arm_value(Some(100.0), true, Some(&start(Some(false), Some(130.0)))),
+        (Some(100.0), true)
+    );
+    assert_eq!(
+        multistart_arm_value(Some(100.0), true, Some(&start(None, Some(130.0)))),
+        (Some(100.0), true)
+    );
+    // Failed or not run: the same.
+    assert_eq!(
+        multistart_arm_value(Some(100.0), false, Some(&start(None, None))),
+        (Some(100.0), false)
+    );
+    assert_eq!(
+        multistart_arm_value(Some(100.0), true, None),
+        (Some(100.0), true)
+    );
 }
