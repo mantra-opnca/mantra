@@ -178,6 +178,87 @@ def ladder_block(layer, mode):
     )
 
 
+def design_check_block(layer):
+    """The design checks behind the declared equivalence classes (fifth amendment), from
+    `reports/design_check.json` where it exists."""
+    path = layer / "reports" / "design_check.json"
+    if not path.exists():
+        return "The design-check report (`just population-screening-design-check`) is not checked in."
+    check = json.loads(path.read_text())
+    rows = []
+    for scenario in check["scenarios"]:
+        for cell in scenario["cells"]:
+            rows.append([
+                scenario["id"], f"{cell['information']['subjects']} x {cell['information']['samples']}",
+                scenario["rule"].replace("_", " "), "—" if scenario["effect"] is None else f"`{scenario['effect']}`",
+                cell["fixed_effect_fim"]["state"].replace("_", " "),
+                number(cell["fixed_effect_fim"].get("smallest_relative_eigenvalue"), 2),
+                number(cell.get("target_omega_block_log_sd_se"), 2), number(cell.get("target_joint_log_sd_se"), 2),
+                "yes" if cell["class_declared"] else "no", "yes" if cell["declaration_follows_rule"] else "**no**",
+            ])
+    return (f"Design-check report at `{check.get('head', '?')[:8]}`"
+            f"{' (dirty tree)' if check.get('working_tree_dirty') else ''}; a variance class is declared where the joint "
+            f"standard error of the effect's log standard deviation is at least 0.3.\n\n") + table(
+        ["Scenario", "Subjects x samples", "Rule", "Effect", "Fixed-effect FIM state", "Smallest relative eigenvalue",
+         "Omega block: SE of log SD", "Joint observed Hessian: SE of log SD", "Class declared", "Follows the rule"],
+        ["---", "---", "---", "---", "---", "---:", "---:", "---:", "---", "---"],
+        rows,
+    )
+
+
+def external_block(layer, study):
+    """The external comparison at commensurate points (sixth amendment), from
+    `reports/external_comparison.json` where it exists."""
+    path = layer / "reports" / "external_comparison.json"
+    if not path.exists():
+        return "The external-comparison report (`just population-screening-external`) is not checked in."
+    ext = json.loads(path.read_text())
+    s = ext["summary"]
+    f = s["ferx"]
+    head = ext.get("campaign_head") or "?"
+    lines = [
+        f"External-comparison report at `{ext.get('head', '?')[:8]}`{' (dirty tree)' if ext.get('working_tree_dirty') else ''}, "
+        f"commensurate with the campaign at `{head[:8]}`"
+        f"{'' if head == study.get('head') else ' (**not this campaign**)'}; the first {ext['selection']['replicates']} replicates at "
+        f"{ext['selection']['information']['subjects']} x {ext['selection']['information']['samples']} of {len(ext['selection']['scenarios'])} scenarios "
+        f"({', '.join(f'`{k}` excluded: {v}' for k, v in ext['selection']['excluded'].items())}). FeRx `ferx-core` at "
+        f"`{(ext['tools'].get('ferx_core_commit') or '?')[:8]}`; nlmixr2 {ext['tools'].get('nlmixr2') or '—'}, rxode2 {ext['tools'].get('rxode2') or '—'}.",
+        "",
+        f"- **FeRx, the same objective at the same point:** {f['within_tolerance']} of {f['candidates'] - f['unsupported']} evaluated "
+        f"candidates within the fixed-point tolerance (|difference| <= {number(ext['tolerance']['atol'], 2)} + {number(ext['tolerance']['rtol'], 2)} |value|; "
+        f"largest |difference| {number(f['max_abs_difference'], 3)}); {f['unsupported']} unsupported by name, {f['errors']} evaluation errors; "
+        f"{f['modes_converged']} of {f['subjects']} conditional modes converged in FeRx; {f['same_margin_verdict']} of {f['pairs']} candidate pairs "
+        f"with the same ahead-by-{number(ext['margin'])} verdict (largest margin difference {number(f['max_abs_margin_difference'], 3)}).",
+    ]
+    n = s.get("nlmixr2")
+    if n:
+        lines.append(f"- **nlmixr2 FOCEI, a different estimator:** the likelihood-only rule agrees with `objective_only/1` in {n['agreements']} of "
+                     f"{n['replicates']} replicates; {n['fits_converged']} refits converged, {n['fits_failed']} failed.")
+    rows = []
+    for r in ext["records"]:
+        for c in r["candidates"]:
+            fx = c.get("ferx") or {}
+            rows.append([
+                r["scenario"], str(r["replicate"]), ", ".join(f"{k} {v}" for k, v in c["tuple"].items()) or "base",
+                number(c["mantra_objective"], 8),
+                "—" if "objective" not in fx else number(fx["objective"], 8),
+                c["unsupported_by_name"] or ("error" if "error" in fx else ("—" if "difference" not in fx else number(fx["difference"], 2))),
+                "—" if "within_tolerance" not in fx else ("yes" if fx["within_tolerance"] else "**no**"),
+            ])
+    differences = []
+    for d in (n or {}).get("differences", []):
+        differences.append([d["scenario"], str(d["replicate"]), f"{d['campaign']['outcome']} ({d['campaign'].get('leader') or '—'})",
+                            "—" if d["nlmixr2"] is None else f"{d['nlmixr2']['outcome']} ({d['nlmixr2'].get('leader') or '—'})"])
+    out = "\n".join(lines) + "\n\n" + table(
+        ["Scenario", "Replicate", "Candidate", "MANTRA `LaplaceContinuous`", "FeRx `laplace_exact_hessian_n1` + normalization",
+         "Difference", "Within tolerance"],
+        ["---", "---:", "---", "---:", "---:", "---:", "---"], rows)
+    if differences:
+        out += "\n\nnlmixr2 differences:\n\n" + table(["Scenario", "Replicate", "Campaign objective-only", "nlmixr2 likelihood-only"],
+                                                         ["---", "---:", "---", "---"], differences)
+    return out
+
+
 def truth_gates_block(study):
     rows = []
     for scenario in study["scenarios"]:
@@ -398,6 +479,8 @@ def main():
         "counts": counts_block(study),
         "arms": arms_block(study),
         "ladder": ladder_block(layer, args.mode),
+        "design_check": design_check_block(layer),
+        "external": external_block(layer, study),
         "truth_gates": truth_gates_block(study),
         "recovery": recovery_block(study),
         "parameters": parameters_block(study, conditional=False),

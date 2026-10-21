@@ -387,6 +387,20 @@ Full tier: not every listed policy meets every preregistered limit (`all_limits_
 | negative_3cmt_on_1cmt | rank only | three compartment preferred ceiling | 0.05 | 0 | 0.081 | met |
 <!-- limits:end -->
 
+## The design checks behind the declared classes
+
+Each ambiguous scenario's equivalence class is the generator's declaration, independent of the
+policy. Since the fifth amendment the declaration follows a design check recorded before the
+scenario ran (`just population-screening-design-check`, `PROTOCOL.md` "Amendments"): the deep
+peripheral's class where the design's own pre-fit assessment finds the Q/VP direction null or
+weak, a variance class at the information levels where the joint standard error of the effect's
+log standard deviation at the truth is at least 0.3. The last column holds the declaration to the
+rule.
+
+<!-- design_check:start -->
+The design-check report (`just population-screening-design-check`) is not checked in.
+<!-- design_check:end -->
+
 ## Denominators and failures
 
 <!-- counts:start -->
@@ -742,5 +756,21 @@ use as evidence; a single preferred candidate whose point misses it is not.
 <!-- intended_use:start -->
 Not recorded: this report was made before the fourth amendment added it; the next full run carries it.
 <!-- intended_use:end -->
+
+## Established tools at commensurate points
+
+The sixth amendment's external comparison (`just population-screening-external`, on demand),
+reported only at shared semantic points and never as a parity claim. FeRx's exact one-node
+Laplace objective (`laplace_exact_hessian_n1`, the harness of `validation/ferx/`) is evaluated
+at every fitted candidate's own optimum on the campaign's own replicates and held to the
+fixed-point gate's tolerance for a summed objective, with the pairwise margins the policy reads;
+nlmixr2's FOCEI, a different estimator, refits every candidate from its starting values and the
+likelihood-only rule on its objective is compared with the campaign's `objective_only/1` outcome
+on the same replicate, every difference listed. Neither tool carries a transit-absorption kernel
+at this port, so the transit scenario is excluded by name.
+
+<!-- external:start -->
+The external-comparison report (`just population-screening-external`) is not checked in.
+<!-- external:end -->
 
 <!-- evidence-tier: full -->

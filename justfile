@@ -267,7 +267,7 @@ uncertainty-failure-full:
 # screened from a base package over a declared candidate space and decided by the geometric research
 # policy and its two baselines; every planned replicate in every denominator, Wilson intervals on every
 # rate, the preregistered limits of validation/population_screening/protocol.json evaluated on the full
-# tier. The smoke slice (five scenarios, 12 x 4, two replicates) needs the release example
+# tier. The smoke slice (nine scenarios, 12 x 4, two replicates) needs the release example
 # (`just validation` builds it) and writes README.smoke.md; the full campaign is
 # `just population-screening-full`.
 population-screening:
@@ -276,7 +276,7 @@ population-screening:
     python3 validation/scripts/render_population_screening.py . --mode smoke
     python3 validation/scripts/verify_population_screening.py . --mode smoke
 
-# Issue #50, full tier (on demand, about ten minutes): six scenarios, five information levels, twenty
+# Issue #50, full tier (on demand, about twenty minutes): ten scenarios, five information levels, twenty
 # replicates each. Commit the code, run on a clean tree, commit the report.
 population-screening-full:
     cargo run -q --release -p mantra-screening --example population_screening_study -- --mode full
@@ -292,6 +292,32 @@ population-screening-budget-ladder:
     cargo build -q --release -p mantra-screening --example population_screening_study
     python3 validation/scripts/screening_budget_ladder.py .
     python3 validation/scripts/render_population_screening.py . --mode full
+
+# Issue #50, the design checks behind the fifth amendment's declared equivalence classes (on demand,
+# about a minute): on the first replicate's design at every information level of the full tier, the
+# pre-fit eta-zero expected FIM's own classification, the Omega expected block and the Laplace observed
+# Hessian at the truth, and whether each declaration follows its recorded rule
+# (validation/population_screening/reports/design_check.json). Commit the code, run on a clean tree,
+# commit the report.
+population-screening-design-check:
+    cargo build -q --release -p mantra-cli -p mantra-screening --example population_screening_study
+    python3 validation/scripts/screening_design_check.py .
+    python3 validation/scripts/render_population_screening.py . --mode full
+
+# Issue #50, the external comparison at commensurate points (on demand, about half an hour; needs the
+# FeRx harness build, nightly with native nlopt, and R with nlmixr2): on the campaign's own first two
+# replicates at 48 x 6 of every scenario but the transit one, FeRx's exact one-node Laplace objective at
+# every fitted candidate's optimum against the fit's LaplaceContinuous value and the pairwise margins
+# the policy reads (the same objective at the same point), and an nlmixr2 FOCEI refit of every
+# candidate under the likelihood-only rule against objective_only/1 (a different estimator, labeled,
+# never pooled). validation/population_screening/reports/external_comparison.json; nothing of either
+# tool's raw output is checked in. Commit the code, run on a clean tree, commit the report.
+population-screening-external:
+    cargo build -q --release -p mantra-screening --example population_screening_study
+    cd validation/ferx/harness && cargo build --release
+    python3 validation/scripts/screening_external_comparison.py .
+    python3 validation/scripts/render_population_screening.py . --mode full
+    python3 validation/scripts/verify_population_screening.py . --mode full
 
 # Issues #280 and #278: the Laplace objective and its derivatives as Omega's last Cholesky pivot goes from
 # 1e-1 to 1e-12, Omega declared by its factor. The gradient and Hessian in the Omega coordinates against

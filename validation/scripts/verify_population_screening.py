@@ -389,6 +389,42 @@ def main():
                       (("iv_truth_1cmt", "two_compartment"), ("iiv_truth_no_ka", "base"), ("negative_3cmt_on_1cmt", "two_compartment"),
                        ("residual_truth_proportional", "base"), ("residual_truth_proportional", "additive_normal")))
                   and extension("negative_3cmt_on_1cmt", "two_compartment", 100)["converged"] < 20)
+    # The design checks behind the fifth amendment's declared classes, where the report is in.
+    check_path = layer / "reports" / "design_check.json"
+    if check_path.exists():
+        check = json.loads(check_path.read_text())
+        claim("the design-check report is stamped", "head" in check and "working_tree_dirty" in check)
+        by_id = {s["id"]: s for s in protocol["scenarios"]}
+        for scenario in check["scenarios"]:
+            declared = by_id[scenario["id"]].get("equivalence_class")
+            claim(f"{scenario['id']}: the design check names the protocol's class",
+                  scenario["equivalence_class"] == (None if declared is None else declared["id"])
+                  and scenario["declared_at"] == (None if declared is None else declared.get("declared_at")))
+            claim(f"{scenario['id']}: every cell of the full tier is checked",
+                  [c["information"] for c in scenario["cells"]] == protocol["tiers"]["full"]["information"])
+            claim(f"{scenario['id']}: the declaration follows the recorded rule",
+                  scenario["declaration_follows_rule"] and all(c["declaration_follows_rule"] for c in scenario["cells"]))
+    # The external comparison (sixth amendment), where its report is in: stamped, commensurate with
+    # this campaign, its counts its own.
+    external_path = layer / "reports" / "external_comparison.json"
+    if external_path.exists() and args.mode == "full":
+        ext = json.loads(external_path.read_text())
+        claim("the external-comparison report is stamped", "head" in ext and "working_tree_dirty" in ext)
+        claim("the external comparison is commensurate with this campaign's report", ext["campaign_head"] == study["head"])
+        f = ext["summary"]["ferx"]
+        candidates = [c for r in ext["records"] for c in r["candidates"]]
+        evaluated = [c for c in candidates if c["ferx"] and "objective" in c["ferx"]]
+        claim("every FeRx candidate is evaluated, unsupported by name or an error",
+              f["candidates"] == len(candidates) and f["unsupported"] + f["errors"] + len(evaluated) == f["candidates"])
+        claim("the FeRx within-tolerance count is its own", f["within_tolerance"] == sum(1 for c in evaluated if c["ferx"]["within_tolerance"]))
+        claim("the transit scenario is excluded by name", "absorption_truth_transit" in ext["selection"]["excluded"]
+              and all(r["scenario"] != "absorption_truth_transit" for r in ext["records"]))
+        claim("every record is at the full tier's highest information level",
+              all(r["information"] == protocol["tiers"]["full"]["information"][-1] for r in ext["records"]))
+        n = ext["summary"].get("nlmixr2")
+        if n:
+            claim("the nlmixr2 agreement count is its own", n["agreements"] == sum(1 for r in ext["records"] if r["nlmixr2"] and r["nlmixr2"]["agrees"])
+                  and len(n["differences"]) == n["replicates"] - n["agreements"])
     if failures:
         print("\n".join(f"FAIL: {f}" for f in failures))
         raise SystemExit(1)

@@ -553,6 +553,13 @@
   "population-screening-budget-ladder": {
    "class": "core"
   },
+  "population-screening-design-check": {
+   "class": "record"
+  },
+  "population-screening-external": {
+   "class": "heavy",
+   "external": "the FeRx harness (nightly Rust, native nlopt) and R with nlmixr2"
+  },
   "population-screening-full": {
    "class": "core"
   },

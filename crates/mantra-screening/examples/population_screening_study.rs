@@ -137,12 +137,49 @@ struct Scenario {
     /// subject and compared across the retained set.
     #[serde(default)]
     intended_use: Option<IntendedUse>,
+    /// The observation schedule's spacing over the day (fifth amendment): `even` (the default)
+    /// or `log_spaced`.
+    #[serde(default)]
+    schedule: Schedule,
+}
+
+#[derive(Debug, Clone, Copy, Default, Deserialize, Serialize, PartialEq)]
+#[serde(rename_all = "snake_case")]
+enum Schedule {
+    #[default]
+    Even,
+    LogSpaced,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 struct ClassSpec {
     id: String,
     members: Vec<BTreeMap<String, String>>,
+    /// The generator's reason, as the request's equivalence class carries it; the campaign's
+    /// first class keeps the wording it was declared with.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    rationale: Option<String>,
+    /// The information levels the class is declared at (fifth amendment): the class enters the
+    /// screening request and the ambiguous scoring applies only in those cells, and the
+    /// scenario is scored as recoverable by its truth tuple elsewhere. Absent: every cell.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    declared_at: Option<Vec<Information>>,
+}
+
+impl ClassSpec {
+    fn applies_at(&self, information: Information) -> bool {
+        self.declared_at
+            .as_ref()
+            .is_none_or(|levels| levels.contains(&information))
+    }
+}
+
+/// The scenario's class where it is declared at `information`.
+fn class_at(scenario: &Scenario, information: Information) -> Option<&ClassSpec> {
+    scenario
+        .equivalence_class
+        .as_ref()
+        .filter(|c| c.applies_at(information))
 }
 
 /// `typical_concentration`: the typical subject's (eta zero) predicted concentration at
@@ -164,16 +201,21 @@ fn default_envelope_factor() -> f64 {
 
 // ---- arguments ---------------------------------------------------------------------------------
 
-fn parse_args() -> (String, PathBuf, PathBuf) {
+fn parse_args() -> (String, PathBuf, PathBuf, Option<PathBuf>) {
     let args: Vec<String> = std::env::args().collect();
     let mut mode = "full".to_string();
     let mut output = None;
+    let mut generate = None;
     let mut protocol = root().join("validation/population_screening/protocol.json");
     let mut i = 1;
     while i < args.len() {
         match args[i].as_str() {
             "--mode" => {
                 mode = args[i + 1].clone();
+                i += 2;
+            }
+            "--generate" => {
+                generate = Some(PathBuf::from(&args[i + 1]));
                 i += 2;
             }
             "--output" => {
@@ -200,7 +242,41 @@ fn parse_args() -> (String, PathBuf, PathBuf) {
                 "study.json"
             })
     });
-    (mode, output, protocol)
+    (mode, output, protocol, generate)
+}
+
+/// `--generate DIR`: for every scenario of the tier, its truth and base packages, and for every
+/// information level the first replicate's events, written for a design check or an external
+/// tool; no screening runs.
+fn generate_only(dir: &Path, protocol: &Protocol, tier: &Tier) {
+    std::fs::create_dir_all(dir).unwrap();
+    for id in &tier.scenarios {
+        let scenario = protocol.scenarios.iter().find(|s| s.id == *id).unwrap();
+        let built = build(scenario);
+        std::fs::write(dir.join(format!("{id}.truth.model.json")), &built.truth).unwrap();
+        std::fs::write(dir.join(format!("{id}.base.model.json")), &built.base).unwrap();
+        let truth = load_model_package(&built.truth).unwrap().package;
+        for information in &tier.information {
+            let events = generate(
+                &truth,
+                built.oral,
+                scenario.schedule,
+                *information,
+                id,
+                0,
+                protocol.seeds.truth,
+            );
+            std::fs::write(
+                dir.join(format!(
+                    "{id}_{}x{}_0.events.json",
+                    information.subjects, information.samples
+                )),
+                serde_json::to_vec_pretty(&events).unwrap(),
+            )
+            .unwrap();
+        }
+    }
+    eprintln!("wrote {}", dir.display());
 }
 
 fn root() -> PathBuf {
@@ -269,6 +345,60 @@ fn residual(kind: &str) -> TransformOperation {
         likelihood,
         new_parameters: vec![],
     }
+}
+
+fn no_iiv_on(parameter: &str, individual: &str, effect: &str) -> Vec<TransformOperation> {
+    vec![
+        TransformOperation::SetExpression {
+            individual: individual.into(),
+            expression: serde_json::from_value(json!({"op": "fixed", "id": parameter})).unwrap(),
+        },
+        TransformOperation::RemoveRandomEffect {
+            effect: effect.into(),
+        },
+    ]
+}
+
+fn covariance(row: &str, column: &str, value: f64) -> TransformOperation {
+    TransformOperation::SetCovariance {
+        row: row.into(),
+        column: column.into(),
+        value,
+    }
+}
+
+/// Three fixed transit compartments (an Erlang input of shape 3) with mean transit time
+/// `3 / ktr`, in place of the oral template's first-order depot: the component, the transit rate
+/// with the template's absorption random effect, and the depot's rate removed.
+fn transit_absorption(ktr: f64) -> Vec<TransformOperation> {
+    vec![
+        TransformOperation::AddParameter {
+            id: "KTR".into(),
+            value: ktr,
+            unit: "1/h".into(),
+            domain: serde_json::from_value(json!("positive")).unwrap(),
+            role: ParameterRole::Structural,
+        },
+        TransformOperation::AddIndividual {
+            id: "KTR_i".into(),
+            unit: "1/h".into(),
+            expression: serde_json::from_value(json!({
+                "op": "multiply",
+                "args": [{"op": "fixed", "id": "KTR"}, {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_KA"}}]
+            }))
+            .unwrap(),
+        },
+        TransformOperation::SetComponent {
+            component: serde_json::from_value(json!({
+                "kind": "transit_absorption_linear", "id": "PK",
+                "central_clearance": "CL_i", "central_volume": "V_i",
+                "absorption": {"model": "transit", "rate": "KTR_i", "n": 3.0}
+            }))
+            .unwrap(),
+        },
+        TransformOperation::RemoveIndividual { id: "Ka_i".into() },
+        TransformOperation::RemoveParameter { id: "Ka".into() },
+    ]
 }
 
 fn no_iiv_on_ka() -> Vec<TransformOperation> {
@@ -443,6 +573,112 @@ fn build(scenario: &Scenario) -> Built {
                 ..Proposals::default()
             },
         },
+        "absorption_truth_transit" => Built {
+            truth: transformed(&oral, &transit_absorption(1.5)),
+            base: transformed(&oral, &[set("CL", 3.0), set("V", 25.0), set("Ka", 1.0)]),
+            truth_cl: 4.0,
+            truth_v: 20.0,
+            oral: true,
+            proposals: Proposals {
+                input_absorption: vec![
+                    base_of(
+                        "first_order_depot",
+                        "the base first-order depot",
+                        "first_order_depot",
+                    ),
+                    proposal(
+                        "transit_absorption",
+                        "transit_absorption",
+                        "three fixed transit compartments in place of the depot",
+                        ops(transit_absorption(1.0)),
+                    ),
+                ],
+                ..Proposals::default()
+            },
+        },
+        "weak_iiv_ka_near_boundary" => Built {
+            truth: transformed(&oral, &[covariance("ETA_KA", "ETA_KA", 0.01)]),
+            base: transformed(&oral, &[set("CL", 3.0), set("V", 25.0), set("Ka", 1.0)]),
+            truth_cl: 4.0,
+            truth_v: 20.0,
+            oral: true,
+            proposals: Proposals {
+                iiv: vec![
+                    proposal(
+                        "iiv_all",
+                        "base",
+                        "the base IIV on CL, V and Ka",
+                        Construct::Base,
+                    ),
+                    proposal(
+                        "no_iiv_ka",
+                        "remove_effect",
+                        "no random effect on Ka",
+                        ops(no_iiv_on_ka()),
+                    ),
+                ],
+                ..Proposals::default()
+            },
+        },
+        "iiv_v_vs_proportional_sparse" => Built {
+            truth: transformed(
+                &iv,
+                &[
+                    residual("proportional"),
+                    set("SIGMA_PROP", 0.15),
+                    covariance("ETA_CL", "ETA_V", 0.0),
+                    covariance("ETA_V", "ETA_V", 0.0225),
+                ],
+            ),
+            base: transformed(
+                &iv,
+                &[
+                    residual("proportional"),
+                    set("SIGMA_PROP", 0.10),
+                    set("CL", 3.0),
+                    set("V", 25.0),
+                ],
+            ),
+            truth_cl: 4.0,
+            truth_v: 20.0,
+            oral: false,
+            proposals: Proposals {
+                iiv: vec![
+                    proposal(
+                        "iiv_all",
+                        "base",
+                        "the base IIV on CL and V",
+                        Construct::Base,
+                    ),
+                    proposal(
+                        "no_iiv_v",
+                        "remove_effect",
+                        "no random effect on V",
+                        ops(no_iiv_on("V", "V_i", "ETA_V")),
+                    ),
+                ],
+                ..Proposals::default()
+            },
+        },
+        "deep_peripheral_extrapolation" => Built {
+            truth: transformed(&iv, &[add_peripheral(0.3, 60.0)]),
+            base: base_iv,
+            truth_cl: 4.0,
+            truth_v: 20.0,
+            oral: false,
+            proposals: Proposals {
+                disposition: vec![
+                    base_of("one_compartment", "the base disposition", "one_compartment"),
+                    proposal(
+                        "two_compartment",
+                        "two_compartment",
+                        "a peripheral compartment",
+                        ops(vec![add_peripheral(0.5, 40.0)]),
+                    ),
+                ],
+                ..Proposals::default()
+            },
+        },
         "tiny_peripheral_sparse" => Built {
             truth: transformed(&iv, &[add_peripheral(0.05, 2.0)]),
             base: base_iv,
@@ -492,15 +728,20 @@ fn cholesky(matrix: &[Vec<f64>]) -> Vec<Vec<f64>> {
     l
 }
 
-/// The schedule: one 100 mg dose at time zero and `samples` observation times over the day.
-fn schedule(oral: bool, samples: usize) -> Vec<f64> {
-    let (start, end) = if oral { (0.25, 24.0) } else { (0.5, 24.0) };
+/// The schedule: one 100 mg dose at time zero and `samples` observation times over the day,
+/// evenly spaced or log-spaced between the first and the last.
+fn schedule(kind: Schedule, oral: bool, samples: usize) -> Vec<f64> {
+    let (start, end): (f64, f64) = if oral { (0.25, 24.0) } else { (0.5, 24.0) };
     (0..samples)
         .map(|k| {
             if samples == 1 {
                 4.0
             } else {
-                start + (end - start) * k as f64 / (samples - 1) as f64
+                let fraction = k as f64 / (samples - 1) as f64;
+                match kind {
+                    Schedule::Even => start + (end - start) * fraction,
+                    Schedule::LogSpaced => start * mantra_types::math::powf(end / start, fraction),
+                }
             }
         })
         .collect()
@@ -511,6 +752,7 @@ fn schedule(oral: bool, samples: usize) -> Vec<f64> {
 fn generate(
     truth: &ModelPackage,
     oral: bool,
+    kind: Schedule,
     information: Information,
     scenario: &str,
     replicate: usize,
@@ -520,7 +762,7 @@ fn generate(
     let solver = RuntimePolicy::default().generic_ode_solver;
     let omega = &plan.omega;
     let factor = cholesky(omega);
-    let times = schedule(oral, information.samples);
+    let times = schedule(kind, oral, information.samples);
     let mut records = Vec::new();
     let mut row = 0usize;
     for s in 0..information.subjects {
@@ -765,15 +1007,27 @@ fn tuple(map: &BTreeMap<String, String>) -> BTreeMap<Axis, String> {
     map.iter().map(|(a, id)| (axis(a), id.clone())).collect()
 }
 
+/// What a screening request binds to beyond the protocol: the main policy version, the base
+/// package and the events.
+struct RequestIdentity<'a> {
+    policy_version: u32,
+    base_hash: &'a str,
+    fingerprint: &'a str,
+}
+
 fn request(
     built: &Built,
     scenario: &Scenario,
+    information: Information,
     settings: &RequestSettings,
     seeds: &Seeds,
-    policy_version: u32,
-    base_hash: &str,
-    fingerprint: &str,
+    identity: RequestIdentity<'_>,
 ) -> ScreeningRequest {
+    let RequestIdentity {
+        policy_version,
+        base_hash,
+        fingerprint,
+    } = identity;
     ScreeningRequest {
         schema_version: SCREENING_REQUEST_SCHEMA.into(),
         base: BaseDeclaration {
@@ -839,16 +1093,16 @@ fn request(
             reference: ReferenceChoice::Base,
             objective_margin: settings.objective_margin,
             separation_threshold: settings.separation_threshold,
-            equivalence_classes: scenario
-                .equivalence_class
-                .iter()
+            equivalence_classes: class_at(scenario, information)
                 .map(|c| EquivalenceClass {
                     id: c.id.clone(),
-                    rationale:
+                    rationale: c.rationale.clone().unwrap_or_else(|| {
                         "declared by the generator: the schedule does not inform the peripheral"
-                            .into(),
+                            .into()
+                    }),
                     members: c.members.iter().map(tuple).collect(),
                 })
+                .into_iter()
                 .collect(),
             baselines: vec![
                 BaselinePolicy::ObjectiveOnly,
@@ -1047,16 +1301,30 @@ fn structural_parameters(report: &ScreeningReport, candidate: &str) -> Option<f6
         })
 }
 
+/// What a policy's outcome is scored against: the scenario, the class declared at the cell, the
+/// truth candidate, the row's candidate-level values and the truth's intended-use value.
+struct ScoringContext<'a> {
+    scenario: &'a Scenario,
+    class: Option<&'a ClassSpec>,
+    truth_id: Option<&'a str>,
+    row: &'a ReplicateRow,
+    truth_value: Option<f64>,
+}
+
 fn policy_outcome(
     report: &ScreeningReport,
     decision: &PolicyDecision,
     arms: &[StabilityArm],
     transitions: &[String],
-    scenario: &Scenario,
-    truth_id: Option<&str>,
-    row: &ReplicateRow,
-    truth_value: Option<f64>,
+    context: ScoringContext<'_>,
 ) -> PolicyOutcome {
+    let ScoringContext {
+        scenario,
+        class,
+        truth_id,
+        row,
+        truth_value,
+    } = context;
     let mut transitions_by_arm_kind: BTreeMap<String, u64> = BTreeMap::new();
     let mut arms_not_counted: BTreeMap<String, BTreeMap<String, u64>> = BTreeMap::new();
     for arm in arms {
@@ -1131,11 +1399,8 @@ fn policy_outcome(
     let truth_tuple = &scenario.truth_tuple;
     let matches =
         |t: &BTreeMap<String, String>| truth_tuple.iter().all(|(a, id)| t.get(a) == Some(id));
-    let class_members: Vec<&BTreeMap<String, String>> = scenario
-        .equivalence_class
-        .iter()
-        .flat_map(|c| c.members.iter())
-        .collect();
+    let class_members: Vec<&BTreeMap<String, String>> =
+        class.iter().flat_map(|c| c.members.iter()).collect();
     let in_class = |t: &BTreeMap<String, String>| {
         class_members
             .iter()
@@ -1144,7 +1409,7 @@ fn policy_outcome(
     // Recovery: the preferred unit holds the truth tuple; in an ambiguous scenario it must be
     // the declared class (every member), never a single member.
     let recovered = outcome == "preferred"
-        && if scenario.equivalence_class.is_some() {
+        && if class.is_some() {
             !class_members.is_empty()
                 && class_members.iter().all(|m| {
                     preferred
@@ -1157,7 +1422,7 @@ fn policy_outcome(
     let _ = in_class;
     let exact = outcome == "preferred" && preferred.len() == 1 && matches(&preferred[0]);
     let false_certainty = outcome == "preferred"
-        && if scenario.equivalence_class.is_some() {
+        && if class.is_some() {
             // Any single-candidate preference in an ambiguous scenario is false certainty.
             preferred.len() == 1
         } else {
@@ -1315,6 +1580,7 @@ fn run_replicate(
     let events = generate(
         &truth,
         built.oral,
+        scenario.schedule,
         information,
         &scenario.id,
         replicate,
@@ -1324,14 +1590,18 @@ fn run_replicate(
     let population: SegmentedPopulation = compile_event_document(&events).unwrap();
     let fingerprint = mantra_data::semantic_fingerprint(&events).unwrap();
     let versions = main_policy_versions(&protocol.policies);
+    let base_hash = base.semantic_hash().unwrap();
     let request = request(
         built,
         scenario,
+        information,
         &protocol.request,
         &protocol.seeds,
-        *versions.iter().max().unwrap(),
-        &base.semantic_hash().unwrap(),
-        &fingerprint,
+        RequestIdentity {
+            policy_version: *versions.iter().max().unwrap(),
+            base_hash: &base_hash,
+            fingerprint: &fingerprint,
+        },
     );
     let screened = match screen(
         &built.base,
@@ -1604,10 +1874,13 @@ fn run_replicate(
             &decision,
             &arms,
             &transitions,
-            scenario,
-            truth_id.as_deref(),
-            &row,
-            truth_value,
+            ScoringContext {
+                scenario,
+                class: class_at(scenario, information),
+                truth_id: truth_id.as_deref(),
+                row: &row,
+                truth_value,
+            },
         );
         row.policies.insert(name.clone(), outcome);
     }
@@ -1929,7 +2202,7 @@ fn summarize(
                 }
             }
         }
-        let ambiguous = scenario.equivalence_class.is_some();
+        let ambiguous = class_at(scenario, information).is_some();
         let mut proposal_confusion: BTreeMap<String, Confusion> = BTreeMap::new();
         for r in &rows {
             if let Some(p) = r.policies.get(policy) {
@@ -2269,6 +2542,14 @@ fn evaluate_limits(scenario: &Scenario, cells: &[Cell], policies: &[String]) -> 
                     let r = at(highest).class_or_indeterminate;
                     (r.rate, r.half_width, r.rate >= *threshold)
                 }
+                "class_or_indeterminate_floor_at_lowest_information" => {
+                    let r = at(&cells[0]).class_or_indeterminate;
+                    (r.rate, r.half_width, r.rate >= *threshold)
+                }
+                "intended_use_truth_within_retained_envelope_floor_at_highest_information" => {
+                    let r = at(highest).retained_intended_use.truth_within_envelope;
+                    (r.rate, r.half_width, r.rate >= *threshold)
+                }
                 "three_compartment_preferred_ceiling" => {
                     let worst = cells
                         .iter()
@@ -2319,7 +2600,7 @@ fn evaluate_limits(scenario: &Scenario, cells: &[Cell], policies: &[String]) -> 
 // ---- main ------------------------------------------------------------------------------------
 
 fn main() {
-    let (mode, output, protocol_path) = parse_args();
+    let (mode, output, protocol_path, generate) = parse_args();
     let protocol: Protocol =
         serde_json::from_slice(&std::fs::read(&protocol_path).unwrap()).unwrap();
     assert_eq!(
@@ -2327,13 +2608,17 @@ fn main() {
         "mantra.population-screening-protocol/v1"
     );
     let tier = &protocol.tiers[&mode];
+    if let Some(dir) = generate {
+        generate_only(&dir, &protocol, tier);
+        return;
+    }
     let mut report = json!({
         "mode": mode,
         "protocol": serde_json::from_slice::<Value>(&std::fs::read(&protocol_path).unwrap()).unwrap(),
         "tier": {"replicates": tier.replicates, "information": tier.information, "scenarios": tier.scenarios},
         "generator": {
             "dose": "100 mg at time zero per subject (intravenous bolus, or extravascular for the oral scenario)",
-            "schedule": "`samples` observation times spread evenly over 0.5 to 24 h (0.25 to 24 h oral)",
+            "schedule": "`samples` observation times over 0.5 to 24 h (0.25 to 24 h oral), evenly spaced, or log-spaced between the first and the last where the scenario declares `schedule: log_spaced`",
             "random_effects": "the truth's Omega through its Cholesky factor, keyed per scenario, replicate and subject",
             "residual": "the truth's own error model at the engine's deterministic prediction; no censoring",
             "intended_use": "the scenario's declared summary (`typical_concentration`: the typical subject's prediction at the declared time after the declared dose, eta zero) simulated from the truth package and from every fitted candidate's fitted package; `monte_carlo`: every mean carries `sd / sqrt(n)` over the independent replicates it is taken over",
@@ -2397,6 +2682,7 @@ fn main() {
             "space": scenario.space,
             "truth_tuple": scenario.truth_tuple,
             "equivalence_class": scenario.equivalence_class,
+            "schedule": scenario.schedule,
             "intended_use": scenario.intended_use.as_ref().map(|intended| json!({
                 "summary": intended.summary, "time_h": intended.time_h, "dose_mg": intended.dose_mg,
                 "route": intended.route, "envelope_factor": intended.envelope_factor,

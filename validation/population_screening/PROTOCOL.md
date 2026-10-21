@@ -15,8 +15,10 @@ the typed operations, and a candidate **space** declared as proposals on the cat
 each replicate, a population is simulated from the truth with keyed seeds
 (`KeyedRng(seed, scenario, replicate, subject, purpose)`): one bolus (or oral dose) of 100 mg at
 time zero per subject, `samples` observation times spread over 0.5 to 24 h (the oral schedules
-start at 0.25 h), residual noise from the truth's error model, no censoring. Every planned
-replicate is kept: one whose screening fails is counted as failed in every rate's denominator.
+start at 0.25 h), evenly or, where the scenario declares `schedule: log_spaced`, log-spaced
+between the first and the last (fifth amendment), residual noise from the truth's error model,
+no censoring. Every planned replicate is kept: one whose screening fails is counted as failed in
+every rate's denominator.
 
 The screening request is the same for every scenario apart from its proposals and its reference
 (the base tuple): `LaplaceContinuous`, `Rtr`, the iteration budget, folds, NPDE replicates,
@@ -36,16 +38,27 @@ policy, not universal tolerances.
 | `iiv_truth_no_ka` | recoverable | one-compartment oral, no IIV on Ka | iiv {all, no Ka} | no_iiv_ka | smoke, full |
 | `tiny_peripheral_sparse` | ambiguous | two-compartment IV, peripheral the schedule barely sees | disposition {1, 2}, class {1, 2} | two_compartment (class) | smoke, full |
 | `negative_3cmt_on_1cmt` | negative | the one-compartment truth | disposition {1, 2, 3} | one_compartment | full |
+| `absorption_truth_transit` | recoverable | one-compartment oral through three fixed transit compartments, log-spaced schedule | input_absorption {first-order depot, transit} | transit_absorption | smoke, full |
+| `weak_iiv_ka_near_boundary` | ambiguous | one-compartment oral, Ka variance 0.01 (a weak effect at the practical boundary) | iiv {all, no Ka}, class {all, no Ka} | iiv_all (class) | smoke, full |
+| `iiv_v_vs_proportional_sparse` | ambiguous at 12 x 3, 12 x 6, 24 x 3; recoverable at 24 x 6, 48 x 6 | one-compartment IV, proportional error 15%, V variance 0.0225 | iiv {all, no V}, class {all, no V} at the declared levels | iiv_all (class where declared) | smoke, full |
+| `deep_peripheral_extrapolation` | ambiguous within the sampled day | two-compartment IV, Q 0.3 L/h, VP 60 L; intended use at 72 h | disposition {1, 2}, class {1, 2} | two_compartment (class) | smoke, full |
 
-The ambiguous scenario's equivalence class is declared by the generator (the truth's peripheral
-is below what the schedule informs), independently of the policy, which only reads the request's
-`equivalence_classes`.
+The ambiguous scenarios' equivalence classes are declared by the generator, independently of the
+policy, which only reads the request's `equivalence_classes`: the first (the truth's peripheral
+is below what the schedule informs) and, since the fifth amendment, three more, each from a
+design check recorded in the amendment (the deep peripheral's direction of the design's expected
+information is null or weak at every level; a variance class is declared where the joint standard
+error of the effect's log standard deviation at the truth is at least 0.3). A class may be
+declared at a subset of the information levels (`declared_at`): it enters the screening request
+and the ambiguous scoring applies only in those cells, and the scenario is scored as recoverable
+by its truth tuple elsewhere.
 
 ## Information levels and replicates
 
-Smoke (every commit, `just population-screening`): 12 subjects x 4 samples, 2 replicates, five
-scenarios. Full (on demand, `just population-screening-full`): 12 x 3, 12 x 6, 24 x 3, 24 x 6,
-48 x 6; 20 replicates each; six scenarios.
+Smoke (every commit, `just population-screening`): 12 subjects x 4 samples, 2 replicates, nine
+scenarios (every scenario but the negative challenge). Full (on demand,
+`just population-screening-full`): 12 x 3, 12 x 6, 24 x 3, 24 x 6, 48 x 6; 20 replicates each;
+ten scenarios since the fifth amendment (six before it).
 
 ## What is reported
 
@@ -96,6 +109,15 @@ whether the set is one candidate.
 | `iiv_truth_no_ka` | 0.50 | 0.10 | 0.70 | 0.30 | |
 | `tiny_peripheral_sparse` | | 0.10 | | 0.20 | class-or-indeterminate >= 0.80 |
 | `negative_3cmt_on_1cmt` | | 0.10 | | 0.30 | three-compartment preferred <= 0.05 |
+| `absorption_truth_transit` | 0.50 | 0.10 | 0.70 | 0.30 | |
+| `weak_iiv_ka_near_boundary` | | 0.10 | | 0.30 | class-or-indeterminate >= 0.80 |
+| `iiv_v_vs_proportional_sparse` | 0.50 | 0.10 | | 0.20 | class-or-indeterminate at the lowest information >= 0.80 |
+| `deep_peripheral_extrapolation` | | 0.10 | | 0.20 | class-or-indeterminate >= 0.80; the truth's intended-use value within the retained envelope at the highest information >= 0.80 |
+
+The last four rows are the fifth amendment's, committed before any of those scenarios ran. The
+intended-use limit is held for every policy: a policy whose retained set at 48 x 6 is a single
+candidate whose 72 h prediction misses the truth's fails it, which is the designed demonstration
+that a screening's retained set, not a nominal winner, is what a downstream decision should read.
 
 Paired information: in every recoverable scenario, recovery at the highest information level is
 at least recovery at the lowest level minus the Wilson half-width, and false indeterminacy does
@@ -173,3 +195,30 @@ the earlier value).
   100 mg dose, by the scenario's route, envelope factor 1.1), recorded in the amendment as
   `fields_added: {scenarios: [intended_use]}` so a report made before it is held to the protocol
   without the field.
+- **2026-10-21, fifth.** Four scenarios added with their limits before any of them ran
+  (`absorption_truth_transit`, `weak_iiv_ka_near_boundary`, `iiv_v_vs_proportional_sparse`,
+  `deep_peripheral_extrapolation`; the scenario and limit tables above), with two limit kinds
+  (`class_or_indeterminate_floor_at_lowest_information`,
+  `intended_use_truth_within_retained_envelope_floor_at_highest_information`), the scenarios'
+  declared schedules (`schedule`, recorded as `fields_added`) and a class declared at a subset of
+  the information levels (`declared_at`). Each class follows a design check run on the first
+  replicate's design at every information level before this entry, whose numbers the amendment
+  in `protocol.json` records (`validation/scripts/screening_design_check.py` regenerates them):
+  the deep peripheral's Q/VP direction of the pre-fit eta-zero expected FIM is null at three
+  samples and weak at six; the joint standard error of the Ka standard deviation's logarithm at
+  the truth, from the Laplace observed Hessian over every free coordinate, is 0.83, 0.76, 1.08,
+  0.67 and 0.44 at 12 x 3, 12 x 6, 24 x 3, 24 x 6 and 48 x 6 (at least 0.3 everywhere: the class
+  at every level), the V standard deviation's 0.46, 0.37, 0.32, 0.24 and 0.16 (the class at the
+  first three levels). No existing scenario's limits, no policy, seed or request setting changed.
+- **2026-10-21, sixth.** An external comparison at commensurate points
+  (`validation/scripts/screening_external_comparison.py`, `just population-screening-external`,
+  `reports/external_comparison.json`), reported beside the campaign and never pooled with it: on
+  the campaign's own first two replicates at the full tier's highest information level of every
+  scenario but the transit one (neither tool carries a transit-absorption kernel at this port),
+  FeRx's exact one-node Laplace objective at every fitted candidate's own optimum against the
+  fit's `LaplaceContinuous` value under the fixed-point gate's tolerance for a summed objective,
+  with every pair's margins and ahead-by-the-margin verdicts (the same objective at the same
+  point); and an nlmixr2 FOCEI refit of every candidate from its starting values, the
+  likelihood-only rule on its objective against `objective_only/1` on the same replicate, an
+  agreement rate with every difference listed (a different estimator, labeled; no parity
+  claimed). No scenario, limit, policy, tier, seed or request setting changed.
