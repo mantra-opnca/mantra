@@ -11,7 +11,9 @@ step receipt; `validation/project/fixtures/`; the step analysis request of issue
 of issue #290: the comparison, the decision, the run table and the project archive; and the worked
 example's records: the data correction, the staleness report and the lineage; and the garbage
 collection report), the job records (issue
-#189: request, supervisor, exit) and the plot specification. Legacy
+#189: request, supervisor, exit), the plot specification, and the model screening request,
+mechanism catalog and candidate graph (issue #50; `fixtures/screening/`,
+`crates/mantra-screening/catalog/v1.json`). Legacy
 v1alpha1-v1alpha3 event inputs migrate to the
 current v1alpha5 unified-dose document and are not valid against its generated schema.
 The retained v1alpha1 through v1alpha4 model packages are likewise migration

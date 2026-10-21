@@ -1,0 +1,153 @@
+{
+  "$defs": {
+    "Axis": {
+      "description": "The mechanism axes, in enumeration order.",
+      "enum": [
+        "administration",
+        "input_absorption",
+        "disposition",
+        "elimination",
+        "recirculation",
+        "residual",
+        "iiv",
+        "iov"
+      ],
+      "type": "string"
+    },
+    "CatalogAxis": {
+      "additionalProperties": false,
+      "properties": {
+        "axis": {
+          "$ref": "#/$defs/Axis"
+        },
+        "mechanisms": {
+          "items": {
+            "$ref": "#/$defs/Mechanism"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "axis",
+        "mechanisms"
+      ],
+      "type": "object"
+    },
+    "CompatibilityRule": {
+      "additionalProperties": false,
+      "description": "A compatibility the grammar imposes: a proposal of `mechanism` on `axis` requires, or\nexcludes, a mechanism of `any_of` on `target_axis`.",
+      "properties": {
+        "any_of": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "axis": {
+          "$ref": "#/$defs/Axis"
+        },
+        "kind": {
+          "$ref": "#/$defs/RuleKind"
+        },
+        "mechanism": {
+          "type": "string"
+        },
+        "rationale": {
+          "type": "string"
+        },
+        "target_axis": {
+          "$ref": "#/$defs/Axis"
+        }
+      },
+      "required": [
+        "mechanism",
+        "axis",
+        "kind",
+        "target_axis",
+        "any_of",
+        "rationale"
+      ],
+      "type": "object"
+    },
+    "Mechanism": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "grammar": {
+          "description": "The grammar constructs (component kinds, route sets, likelihood kinds, random-effect\ndeclarations) the mechanism maps to. Documentation of the mapping, read by nothing.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "operations_allowed": {
+          "description": "The words of the typed operations a proposal of this mechanism may use\n(`TransformOperation::word`). `base` allows none: it is the base package unchanged.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "description",
+        "grammar",
+        "operations_allowed"
+      ],
+      "type": "object"
+    },
+    "RuleKind": {
+      "enum": [
+        "requires",
+        "excludes"
+      ],
+      "type": "string"
+    }
+  },
+  "$id": "mantra.screening-catalog/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "axes": {
+      "items": {
+        "$ref": "#/$defs/CatalogAxis"
+      },
+      "type": "array"
+    },
+    "id": {
+      "type": "string"
+    },
+    "note": {
+      "type": "string"
+    },
+    "rules": {
+      "items": {
+        "$ref": "#/$defs/CompatibilityRule"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "mantra.screening-catalog/v1alpha1"
+    },
+    "version": {
+      "format": "uint32",
+      "minimum": 0,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schema_version",
+    "id",
+    "version",
+    "note",
+    "axes",
+    "rules"
+  ],
+  "title": "MANTRA model screening mechanism catalog",
+  "type": "object"
+}

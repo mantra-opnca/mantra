@@ -21,7 +21,9 @@ pub mod render;
 pub mod templates;
 mod typed;
 
-pub use apply::{apply_operations, package_document, Gate, TransformError, Transformed};
+pub use apply::{
+    apply_operations, package_document, Gate, TransformError, Transformed, NO_OP_MESSAGE_PREFIX,
+};
 pub use diff::{diff, ChangeKind, DiffEntry, ModelDiff};
 pub use operations::{CovariateForm, DoseSlot, IdClass, NewParameter, TransformOperation};
 

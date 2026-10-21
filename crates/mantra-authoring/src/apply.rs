@@ -28,6 +28,17 @@ impl fmt::Display for TransformError {
 
 impl std::error::Error for TransformError {}
 
+/// The start of the message of a refused no-op: a list of operations that changes nothing.
+pub const NO_OP_MESSAGE_PREFIX: &str = "the operations change nothing";
+
+impl TransformError {
+    /// Whether the refusal was that the operations changed nothing (issue #50: a screening
+    /// records such a derivation as a named candidate outcome, never as an error).
+    pub fn is_no_op(&self) -> bool {
+        self.operation.is_none() && self.message.starts_with(NO_OP_MESSAGE_PREFIX)
+    }
+}
+
 /// What a result must pass before it is returned.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Gate {
@@ -122,8 +133,8 @@ pub fn apply_operations(
     let after = serde_json::to_value(&package).map_err(|e| whole(e.to_string()))?;
     if after == before {
         return Err(whole(match gate {
-            Gate::Compile => "the operations change nothing; a no-op is not a revision".into(),
-            Gate::Load => "the operations change nothing; a no-op is not an edit".into(),
+            Gate::Compile => format!("{NO_OP_MESSAGE_PREFIX}; a no-op is not a revision"),
+            Gate::Load => format!("{NO_OP_MESSAGE_PREFIX}; a no-op is not an edit"),
         }));
     }
     let mut bytes = serde_json::to_vec_pretty(&after).map_err(|e| whole(e.to_string()))?;

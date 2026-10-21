@@ -17,4 +17,5 @@ pub use mantra_manifolds as manifolds;
 pub use mantra_model as model;
 pub use mantra_plot as plot;
 pub use mantra_project as project;
+pub use mantra_screening as screening;
 pub use mantra_types as types;

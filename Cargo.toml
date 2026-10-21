@@ -21,6 +21,7 @@ members = [
   "crates/mantra-jobs",
   "crates/mantra-plot",
   "crates/mantra-project",
+  "crates/mantra-screening",
   "crates/mantra-tui",
 ]
 

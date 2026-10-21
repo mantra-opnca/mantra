@@ -3,7 +3,7 @@ use clap::{Parser, Subcommand};
 use mantra_api::information::MatrixFreeOperator;
 use mantra_api::{
     bundle, data, design, engine, explore, fit, geometry, identifiability, information, jobs,
-    model, plot, project, types,
+    model, plot, project, screening, types,
 };
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -1869,6 +1869,27 @@ simulation-estimation replicates",
             contract_schema::<project::RunTable>(project::RUN_TABLE_SCHEMA, "MANTRA run table")?,
         ),
         (
+            "screening-request.schema.json",
+            contract_schema::<screening::ScreeningRequest>(
+                screening::SCREENING_REQUEST_SCHEMA,
+                "MANTRA model screening request",
+            )?,
+        ),
+        (
+            "screening-catalog.schema.json",
+            contract_schema::<screening::Catalog>(
+                screening::SCREENING_CATALOG_SCHEMA,
+                "MANTRA model screening mechanism catalog",
+            )?,
+        ),
+        (
+            "screening-candidate-graph.schema.json",
+            contract_schema::<screening::CandidateGraph>(
+                screening::CANDIDATE_GRAPH_SCHEMA,
+                "MANTRA model screening candidate graph",
+            )?,
+        ),
+        (
             "project-archive.schema.json",
             contract_schema::<project::ArchiveManifest>(
                 project::PROJECT_ARCHIVE_SCHEMA,
@@ -1975,7 +1996,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 48] = [
+        let cases: [(&str, &[&str]); 51] = [
             (
                 "model-package.schema.json",
                 &[
@@ -2201,6 +2222,18 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
             ("comparison.schema.json", &["validation/project/fixtures/comparison.json"]),
             ("decision.schema.json", &["validation/project/fixtures/decision.json"]),
             ("run-table.schema.json", &["validation/project/fixtures/run_table.json"]),
+            (
+                "screening-request.schema.json",
+                &["fixtures/screening/oral_small.screening-request.json"],
+            ),
+            (
+                "screening-catalog.schema.json",
+                &["crates/mantra-screening/catalog/v1.json"],
+            ),
+            (
+                "screening-candidate-graph.schema.json",
+                &["fixtures/screening/oral_small.candidate-graph.json"],
+            ),
             (
                 "project-archive.schema.json",
                 &["validation/project/fixtures/project_archive.json"],

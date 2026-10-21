@@ -1,0 +1,85 @@
+{
+  "schema_version": "mantra.screening-catalog/v1alpha1",
+  "id": "mantra.screening-catalog/v1",
+  "version": 1,
+  "note": "The bounded v1 mechanism catalog of issue #50: what a screening may propose on each axis, stated as data. A mechanism names the grammar it maps to and the typed authoring operations a proposal of it may use; a rule states a compatibility the grammar itself imposes. `base` on any axis is the base package unchanged on that axis. The `recirculation` axis is listed empty: the v1alpha5 grammar has no enterohepatic-recirculation kernel, and a generic_ode that writes one is not a catalogued mechanism. The `iov` axis is listed empty: an IOV proposal loads but is refused per candidate as unsupported in v1 (issue #81 tracks the occasion/group information it would need).",
+  "axes": [
+    {
+      "axis": "administration",
+      "mechanisms": [
+        {"id": "base", "description": "the base package's route declaration", "grammar": [], "operations_allowed": []},
+        {"id": "iv_only", "description": "a route set accepting intravenous doses only", "grammar": ["routes.iv"], "operations_allowed": ["set_component", "set_dose_value", "add_parameter", "set_parameter", "remove_parameter", "add_individual", "set_expression", "remove_individual", "rename", "set_initial"]},
+        {"id": "extravascular_only", "description": "a route set accepting extravascular doses only", "grammar": ["routes.extravascular"], "operations_allowed": ["set_component", "set_dose_value", "add_parameter", "set_parameter", "remove_parameter", "add_individual", "set_expression", "remove_individual", "rename", "set_initial"]},
+        {"id": "iv_and_extravascular", "description": "a route set accepting both intravenous and extravascular doses, chosen per event (issue #259)", "grammar": ["routes.iv", "routes.extravascular"], "operations_allowed": ["set_component", "set_dose_value", "add_parameter", "set_parameter", "remove_parameter", "add_individual", "set_expression", "remove_individual", "rename", "set_initial"]}
+      ]
+    },
+    {
+      "axis": "input_absorption",
+      "mechanisms": [
+        {"id": "base", "description": "the base package's input model", "grammar": [], "operations_allowed": []},
+        {"id": "first_order_depot", "description": "a first-order absorption depot", "grammar": ["one_compartment_linear.absorption_rate", "mammillary_linear.dosing.first_order", "transit_absorption_linear"], "operations_allowed": ["set_component", "add_parameter", "set_parameter", "remove_parameter", "add_individual", "set_expression", "remove_individual", "add_random_effect", "remove_random_effect", "set_covariance", "set_initial"]},
+        {"id": "transit_absorption", "description": "transit-compartment absorption (fixed Erlang or continuous-shape Savic)", "grammar": ["transit_absorption_linear", "generic_ode.dosing.transit"], "operations_allowed": ["set_component", "add_parameter", "set_parameter", "remove_parameter", "add_individual", "set_expression", "remove_individual", "add_random_effect", "remove_random_effect", "set_covariance", "set_initial"]},
+        {"id": "zero_order_input", "description": "a zero-order input of declared duration", "grammar": ["mammillary_linear.dosing.zero_order", "dose.rate_and_duration"], "operations_allowed": ["set_component", "set_dose_value", "add_parameter", "set_parameter", "remove_parameter", "add_individual", "set_expression", "remove_individual", "add_random_effect", "remove_random_effect", "set_covariance", "set_initial"]}
+      ]
+    },
+    {
+      "axis": "disposition",
+      "mechanisms": [
+        {"id": "base", "description": "the base package's disposition", "grammar": [], "operations_allowed": []},
+        {"id": "one_compartment", "description": "one disposition compartment", "grammar": ["one_compartment_linear", "mammillary_linear.peripherals=0"], "operations_allowed": ["set_component", "remove_parameter", "remove_individual", "remove_random_effect", "set_expression", "set_initial"]},
+        {"id": "two_compartment", "description": "central plus one peripheral compartment", "grammar": ["mammillary_linear.peripherals=1", "transit_absorption_linear.peripherals=1"], "operations_allowed": ["add_peripheral", "set_component", "add_parameter", "set_parameter", "add_individual", "set_expression", "add_random_effect", "set_covariance", "set_initial"]},
+        {"id": "three_compartment", "description": "central plus two peripheral compartments", "grammar": ["mammillary_linear.peripherals=2", "transit_absorption_linear.peripherals=2"], "operations_allowed": ["add_peripheral", "set_component", "add_parameter", "set_parameter", "add_individual", "set_expression", "add_random_effect", "set_covariance", "set_initial"]}
+      ]
+    },
+    {
+      "axis": "elimination",
+      "mechanisms": [
+        {"id": "base", "description": "the base package's elimination", "grammar": [], "operations_allowed": []},
+        {"id": "linear", "description": "first-order elimination by a clearance", "grammar": ["one_compartment_linear", "mammillary_linear", "transit_absorption_linear", "matrix_exponential"], "operations_allowed": ["set_component", "add_parameter", "set_parameter", "remove_parameter", "add_individual", "set_expression", "remove_individual", "add_random_effect", "remove_random_effect", "set_covariance", "set_initial"]},
+        {"id": "michaelis_menten", "description": "saturable Michaelis-Menten elimination from one compartment", "grammar": ["one_compartment_michaelis_menten"], "operations_allowed": ["set_component", "add_parameter", "set_parameter", "remove_parameter", "add_individual", "set_expression", "remove_individual", "add_random_effect", "remove_random_effect", "set_covariance", "set_initial"]},
+        {"id": "zero_order", "description": "constant-rate elimination clamped at zero from one compartment", "grammar": ["one_compartment_zero_order_elimination"], "operations_allowed": ["set_component", "add_parameter", "set_parameter", "remove_parameter", "add_individual", "set_expression", "remove_individual", "add_random_effect", "remove_random_effect", "set_covariance", "set_initial"]}
+      ]
+    },
+    {
+      "axis": "recirculation",
+      "mechanisms": [
+        {"id": "base", "description": "the base package has no recirculation; the grammar has no recirculation kernel", "grammar": [], "operations_allowed": []}
+      ]
+    },
+    {
+      "axis": "residual",
+      "mechanisms": [
+        {"id": "base", "description": "the base package's residual error", "grammar": [], "operations_allowed": []},
+        {"id": "additive_normal", "description": "additive normal residual error", "grammar": ["additive_normal"], "operations_allowed": ["set_residual_error", "add_parameter", "set_parameter", "remove_parameter", "set_initial"]},
+        {"id": "proportional_normal", "description": "proportional normal residual error", "grammar": ["proportional_normal"], "operations_allowed": ["set_residual_error", "add_parameter", "set_parameter", "remove_parameter", "set_initial"]},
+        {"id": "combined_normal", "description": "variance-additive combined residual error", "grammar": ["combined_normal"], "operations_allowed": ["set_residual_error", "add_parameter", "set_parameter", "remove_parameter", "set_initial"]},
+        {"id": "power_normal", "description": "power-of-prediction residual error", "grammar": ["power_normal"], "operations_allowed": ["set_residual_error", "add_parameter", "set_parameter", "remove_parameter", "set_initial"]},
+        {"id": "combined_sd_normal", "description": "SD-additive combined residual error", "grammar": ["combined_sd_normal"], "operations_allowed": ["set_residual_error", "add_parameter", "set_parameter", "remove_parameter", "set_initial"]}
+      ]
+    },
+    {
+      "axis": "iiv",
+      "mechanisms": [
+        {"id": "base", "description": "the base package's subject-level random effects", "grammar": [], "operations_allowed": []},
+        {"id": "add_effect", "description": "a subject-level random effect added to an individual parameter", "grammar": ["random_effects.level=subject"], "operations_allowed": ["add_random_effect", "set_expression", "set_covariance", "set_initial"]},
+        {"id": "remove_effect", "description": "a subject-level random effect removed from an individual parameter", "grammar": ["random_effects.level=subject"], "operations_allowed": ["remove_random_effect", "set_expression", "set_covariance", "set_initial"]},
+        {"id": "block_join", "description": "a covariance between subject-level random effects declared or removed", "grammar": ["random_effects.covariance"], "operations_allowed": ["set_covariance", "add_random_effect", "remove_random_effect", "set_initial"]}
+      ]
+    },
+    {
+      "axis": "iov",
+      "mechanisms": [
+        {"id": "base", "description": "no inter-occasion variability proposed; an occasion-level proposal is refused per candidate in v1", "grammar": [], "operations_allowed": []}
+      ]
+    }
+  ],
+  "rules": [
+    {"mechanism": "first_order_depot", "axis": "input_absorption", "kind": "excludes", "target_axis": "administration", "any_of": ["iv_only"], "rationale": "a depot absorbs an extravascular dose; a route set accepting intravenous doses only has nothing for it to absorb"},
+    {"mechanism": "transit_absorption", "axis": "input_absorption", "kind": "excludes", "target_axis": "administration", "any_of": ["iv_only"], "rationale": "transit absorption takes an extravascular dose"},
+    {"mechanism": "zero_order_input", "axis": "input_absorption", "kind": "excludes", "target_axis": "administration", "any_of": ["iv_only"], "rationale": "a zero-order input models an extravascular dose's entry"},
+    {"mechanism": "michaelis_menten", "axis": "elimination", "kind": "excludes", "target_axis": "disposition", "any_of": ["two_compartment", "three_compartment"], "rationale": "the grammar's Michaelis-Menten kernel is one_compartment_michaelis_menten; it has no peripheral compartments"},
+    {"mechanism": "zero_order", "axis": "elimination", "kind": "excludes", "target_axis": "disposition", "any_of": ["two_compartment", "three_compartment"], "rationale": "the grammar's zero-order kernel is one_compartment_zero_order_elimination; it has no peripheral compartments"},
+    {"mechanism": "michaelis_menten", "axis": "elimination", "kind": "excludes", "target_axis": "input_absorption", "any_of": ["first_order_depot", "transit_absorption", "zero_order_input"], "rationale": "one_compartment_michaelis_menten takes an instantaneous dose into its single compartment; it declares no absorption input"},
+    {"mechanism": "zero_order", "axis": "elimination", "kind": "excludes", "target_axis": "input_absorption", "any_of": ["first_order_depot", "transit_absorption", "zero_order_input"], "rationale": "one_compartment_zero_order_elimination takes an instantaneous dose into its single compartment; it declares no absorption input"}
+  ]
+}

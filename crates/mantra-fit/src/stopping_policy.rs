@@ -12,6 +12,7 @@
 //! (`docs/extending-optimizers.md`, "Stopping and acceptance policy").
 
 use mantra_types::{MantraError, Result};
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::catalog::OptimizerFamily;
@@ -42,7 +43,7 @@ pub const DEFAULT_ARMIJO_C1: f64 = 1e-2;
 /// sign convention and the norm the gradient bound is measured in stay each family's own; this
 /// chooses only whether the change is compared to `objective_tolerance` as it is (`Absolute`) or
 /// scaled by `1 + |objective|` (`Relative`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 pub enum PlateauObjective {
     /// The fitter's own rule: absolute for the trust-region fitters, relative for the descent
@@ -84,7 +85,7 @@ impl std::str::FromStr for PlateauObjective {
 }
 
 /// The step-length condition of a trust-region plateau stop.
-#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 pub enum PlateauStepGate {
     /// `step_norm < DEFAULT_PLATEAU_STEP_GATE`.
@@ -131,7 +132,7 @@ impl std::str::FromStr for PlateauStepGate {
 /// The declared stopping and step-acceptance rules of a fit (issue #263). The thresholds they
 /// are compared with (`gradient_tolerance`, `objective_tolerance`, `plateau_gradient_multiplier`,
 /// `initial_step`) stay on [`crate::FitConfig`].
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct StoppingPolicy {
     /// Plateau stop's objective-change test, for every optimizer.

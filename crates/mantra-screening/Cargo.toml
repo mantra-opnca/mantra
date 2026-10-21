@@ -1,0 +1,29 @@
+[package]
+name = "mantra-screening"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+mantra-authoring = { path = "../mantra-authoring" }
+mantra-data = { path = "../mantra-data" }
+mantra-engine = { path = "../mantra-engine" }
+mantra-exec = { path = "../mantra-exec" }
+mantra-explore = { path = "../mantra-explore" }
+mantra-fit = { path = "../mantra-fit" }
+mantra-geometry = { path = "../mantra-geometry" }
+mantra-identifiability = { path = "../mantra-identifiability" }
+mantra-information = { path = "../mantra-information" }
+mantra-interop = { path = "../mantra-interop" }
+mantra-model = { path = "../mantra-model" }
+mantra-project = { path = "../mantra-project" }
+mantra-types = { path = "../mantra-types" }
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+
+[dev-dependencies]

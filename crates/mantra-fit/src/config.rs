@@ -5,6 +5,7 @@ use crate::chart_units::ChartUnit;
 use crate::stopping_policy::StoppingPolicy;
 use mantra_model::{cholesky, MarginalApproximation};
 use mantra_types::{MantraError, Result};
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -163,7 +164,7 @@ impl FitConfig {
 /// fixture; `validation/joint_simultaneous_step/README.md`, section 3c).
 ///
 /// Either way the fit stops on the gradient over `(theta, w)`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 pub enum LatentCoordinates {
     /// The random effects themselves.
@@ -210,7 +211,7 @@ impl std::str::FromStr for LatentCoordinates {
 /// typical value (`shash`, whose shape parameters only shift `T(0)`). The ridge then turns that
 /// null direction into a ~`1/metric_ridge` inverse-metric blow-up. See
 /// `validation/random_effect_transforms/metric_degeneracy/README.md`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 pub enum FixedEffectMetric {
     /// `individual_expected_fim_at_eta_zero` for every iteration — every release before issue

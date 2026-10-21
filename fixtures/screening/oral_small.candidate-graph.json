@@ -1,0 +1,1288 @@
+{
+  "schema_version": "mantra.screening-candidate-graph/v1alpha1",
+  "request_hash": "ff0d2886a8b6d52aaea9543ea7f6fcadb71038417c0589a04273429b6afa6b63",
+  "catalog_id": "mantra.screening-catalog/v1",
+  "catalog_version": 1,
+  "catalog_sha256": "3e2dc50760bddf0e99433adcd168c2fa05e5959bb82c5cc4768145c0e7c83377",
+  "base_semantic_hash": "0b1283cddfbd40ca7e1e6af1db24ca3fb6d5887995dac9872a9fff8463876285",
+  "axes": [
+    {
+      "axis": "disposition",
+      "proposals": [
+        "one_compartment",
+        "two_compartment"
+      ]
+    },
+    {
+      "axis": "residual",
+      "proposals": [
+        "combined",
+        "proportional"
+      ]
+    },
+    {
+      "axis": "iiv",
+      "proposals": [
+        "iiv_all",
+        "no_iiv_ka"
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "candidate_id": "cand:0b1283cddfbd40ca",
+      "derivations": [
+        {
+          "axes": {
+            "disposition": "one_compartment",
+            "residual": "combined",
+            "iiv": "iiv_all"
+          },
+          "mechanisms": {
+            "disposition": "base",
+            "residual": "base",
+            "iiv": "base"
+          },
+          "operations": [],
+          "prespecified": true
+        }
+      ],
+      "materialization": {
+        "outcome": "compiled",
+        "semantic_hash": "0b1283cddfbd40ca7e1e6af1db24ca3fb6d5887995dac9872a9fff8463876285"
+      }
+    },
+    {
+      "candidate_id": "cand:cfc2d139e4eaebd4",
+      "derivations": [
+        {
+          "axes": {
+            "disposition": "one_compartment",
+            "residual": "combined",
+            "iiv": "no_iiv_ka"
+          },
+          "mechanisms": {
+            "disposition": "base",
+            "residual": "base",
+            "iiv": "remove_effect"
+          },
+          "operations": [
+            {
+              "kind": "set_expression",
+              "individual": "Ka_i",
+              "expression": {
+                "op": "fixed",
+                "id": "Ka"
+              }
+            },
+            {
+              "kind": "remove_random_effect",
+              "effect": "ETA_KA"
+            }
+          ],
+          "diff": {
+            "changes": [
+              {
+                "path": "scientific_model.individual_parameters[id=Ka_i].expression.args",
+                "change": "removed",
+                "before": [
+                  {
+                    "id": "Ka",
+                    "op": "fixed"
+                  },
+                  {
+                    "arg": {
+                      "id": "ETA_KA",
+                      "op": "random_effect"
+                    },
+                    "op": "exp"
+                  }
+                ]
+              },
+              {
+                "path": "scientific_model.individual_parameters[id=Ka_i].expression.id",
+                "change": "added",
+                "after": "Ka"
+              },
+              {
+                "path": "scientific_model.individual_parameters[id=Ka_i].expression.op",
+                "change": "changed",
+                "before": "multiply",
+                "after": "fixed"
+              },
+              {
+                "path": "scientific_model.random_effects[id=IIV].covariance",
+                "change": "changed",
+                "before": [
+                  [
+                    0.09,
+                    0.01,
+                    0.0
+                  ],
+                  [
+                    0.01,
+                    0.09,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.16
+                  ]
+                ],
+                "after": [
+                  [
+                    0.09,
+                    0.01
+                  ],
+                  [
+                    0.01,
+                    0.09
+                  ]
+                ]
+              },
+              {
+                "path": "scientific_model.random_effects[id=IIV].effects[]",
+                "change": "removed",
+                "before": "ETA_KA"
+              }
+            ]
+          },
+          "prespecified": true
+        }
+      ],
+      "materialization": {
+        "outcome": "compiled",
+        "semantic_hash": "cfc2d139e4eaebd4107689fe1fae4e66b6e2c7ed733e58063e9d173166433554"
+      }
+    },
+    {
+      "candidate_id": "cand:f776ebb3eeb4dd3f",
+      "derivations": [
+        {
+          "axes": {
+            "disposition": "one_compartment",
+            "residual": "proportional",
+            "iiv": "iiv_all"
+          },
+          "mechanisms": {
+            "disposition": "base",
+            "residual": "proportional_normal",
+            "iiv": "base"
+          },
+          "operations": [
+            {
+              "kind": "set_residual_error",
+              "endpoint": "DV",
+              "likelihood": {
+                "kind": "proportional_normal",
+                "sigma_prop": "SIGMA_PROP"
+              }
+            }
+          ],
+          "diff": {
+            "changes": [
+              {
+                "path": "scientific_model.endpoints[id=DV].likelihood.kind",
+                "change": "changed",
+                "before": "combined_normal",
+                "after": "proportional_normal"
+              },
+              {
+                "path": "scientific_model.endpoints[id=DV].likelihood.sigma_add",
+                "change": "removed",
+                "before": "SIGMA_ADD"
+              },
+              {
+                "path": "scientific_model.parameters[id=SIGMA_ADD]",
+                "change": "removed",
+                "before": {
+                  "domain": "nonnegative",
+                  "id": "SIGMA_ADD",
+                  "role": "residual",
+                  "unit": {
+                    "symbol": "mg/L"
+                  },
+                  "value": 0.05
+                }
+              }
+            ]
+          },
+          "prespecified": true
+        }
+      ],
+      "materialization": {
+        "outcome": "compiled",
+        "semantic_hash": "f776ebb3eeb4dd3f5253b008d15848002b334d7904bef7da34e9db8b23fb0c65"
+      }
+    },
+    {
+      "candidate_id": "cand:6bdf101f9405fb10",
+      "derivations": [
+        {
+          "axes": {
+            "disposition": "one_compartment",
+            "residual": "proportional",
+            "iiv": "no_iiv_ka"
+          },
+          "mechanisms": {
+            "disposition": "base",
+            "residual": "proportional_normal",
+            "iiv": "remove_effect"
+          },
+          "operations": [
+            {
+              "kind": "set_residual_error",
+              "endpoint": "DV",
+              "likelihood": {
+                "kind": "proportional_normal",
+                "sigma_prop": "SIGMA_PROP"
+              }
+            },
+            {
+              "kind": "set_expression",
+              "individual": "Ka_i",
+              "expression": {
+                "op": "fixed",
+                "id": "Ka"
+              }
+            },
+            {
+              "kind": "remove_random_effect",
+              "effect": "ETA_KA"
+            }
+          ],
+          "diff": {
+            "changes": [
+              {
+                "path": "scientific_model.endpoints[id=DV].likelihood.kind",
+                "change": "changed",
+                "before": "combined_normal",
+                "after": "proportional_normal"
+              },
+              {
+                "path": "scientific_model.endpoints[id=DV].likelihood.sigma_add",
+                "change": "removed",
+                "before": "SIGMA_ADD"
+              },
+              {
+                "path": "scientific_model.individual_parameters[id=Ka_i].expression.args",
+                "change": "removed",
+                "before": [
+                  {
+                    "id": "Ka",
+                    "op": "fixed"
+                  },
+                  {
+                    "arg": {
+                      "id": "ETA_KA",
+                      "op": "random_effect"
+                    },
+                    "op": "exp"
+                  }
+                ]
+              },
+              {
+                "path": "scientific_model.individual_parameters[id=Ka_i].expression.id",
+                "change": "added",
+                "after": "Ka"
+              },
+              {
+                "path": "scientific_model.individual_parameters[id=Ka_i].expression.op",
+                "change": "changed",
+                "before": "multiply",
+                "after": "fixed"
+              },
+              {
+                "path": "scientific_model.parameters[id=SIGMA_ADD]",
+                "change": "removed",
+                "before": {
+                  "domain": "nonnegative",
+                  "id": "SIGMA_ADD",
+                  "role": "residual",
+                  "unit": {
+                    "symbol": "mg/L"
+                  },
+                  "value": 0.05
+                }
+              },
+              {
+                "path": "scientific_model.random_effects[id=IIV].covariance",
+                "change": "changed",
+                "before": [
+                  [
+                    0.09,
+                    0.01,
+                    0.0
+                  ],
+                  [
+                    0.01,
+                    0.09,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.16
+                  ]
+                ],
+                "after": [
+                  [
+                    0.09,
+                    0.01
+                  ],
+                  [
+                    0.01,
+                    0.09
+                  ]
+                ]
+              },
+              {
+                "path": "scientific_model.random_effects[id=IIV].effects[]",
+                "change": "removed",
+                "before": "ETA_KA"
+              }
+            ]
+          },
+          "prespecified": true
+        }
+      ],
+      "materialization": {
+        "outcome": "compiled",
+        "semantic_hash": "6bdf101f9405fb10e3abdf94c5327d0a5e66b733eeafee7e51051388a6c538ac"
+      }
+    },
+    {
+      "candidate_id": "cand:5c0037a1558990fd",
+      "derivations": [
+        {
+          "axes": {
+            "disposition": "two_compartment",
+            "residual": "combined",
+            "iiv": "iiv_all"
+          },
+          "mechanisms": {
+            "disposition": "two_compartment",
+            "residual": "base",
+            "iiv": "base"
+          },
+          "operations": [
+            {
+              "kind": "add_peripheral",
+              "clearance": {
+                "id": "Q",
+                "value": 2.0,
+                "unit": "L/h",
+                "domain": "positive"
+              },
+              "volume": {
+                "id": "VP",
+                "value": 40.0,
+                "unit": "L",
+                "domain": "positive"
+              }
+            }
+          ],
+          "diff": {
+            "changes": [
+              {
+                "path": "capability_requirements[]",
+                "change": "removed",
+                "before": "pk.one_compartment"
+              },
+              {
+                "path": "capability_requirements[]",
+                "change": "removed",
+                "before": "route.extravascular_first_order"
+              },
+              {
+                "path": "capability_requirements[]",
+                "change": "added",
+                "after": "pk.mammillary_n_compartment"
+              },
+              {
+                "path": "capability_requirements[]",
+                "change": "added",
+                "after": "pk.depot_absorption"
+              },
+              {
+                "path": "scientific_model.components[id=PK].absorption_rate",
+                "change": "removed",
+                "before": "Ka_i"
+              },
+              {
+                "path": "scientific_model.components[id=PK].administration",
+                "change": "removed",
+                "before": "extravascular_first_order"
+              },
+              {
+                "path": "scientific_model.components[id=PK].central_clearance",
+                "change": "added",
+                "after": "CL_i"
+              },
+              {
+                "path": "scientific_model.components[id=PK].central_volume",
+                "change": "added",
+                "after": "V_i"
+              },
+              {
+                "path": "scientific_model.components[id=PK].clearance",
+                "change": "removed",
+                "before": "CL_i"
+              },
+              {
+                "path": "scientific_model.components[id=PK].dosing",
+                "change": "added",
+                "after": {
+                  "depots": [
+                    {
+                      "dose_fraction": null,
+                      "dosing": "bolus",
+                      "rate_constant": "Ka_i"
+                    }
+                  ],
+                  "mode": "depot"
+                }
+              },
+              {
+                "path": "scientific_model.components[id=PK].kind",
+                "change": "changed",
+                "before": "one_compartment_linear",
+                "after": "mammillary_linear"
+              },
+              {
+                "path": "scientific_model.components[id=PK].peripherals",
+                "change": "added",
+                "after": [
+                  {
+                    "clearance": "Q_i",
+                    "volume": "VP_i"
+                  }
+                ]
+              },
+              {
+                "path": "scientific_model.components[id=PK].volume",
+                "change": "removed",
+                "before": "V_i"
+              },
+              {
+                "path": "scientific_model.individual_parameters[id=Q_i]",
+                "change": "added",
+                "after": {
+                  "expression": {
+                    "id": "Q",
+                    "op": "fixed"
+                  },
+                  "id": "Q_i",
+                  "unit": {
+                    "symbol": "L/h"
+                  }
+                }
+              },
+              {
+                "path": "scientific_model.individual_parameters[id=VP_i]",
+                "change": "added",
+                "after": {
+                  "expression": {
+                    "id": "VP",
+                    "op": "fixed"
+                  },
+                  "id": "VP_i",
+                  "unit": {
+                    "symbol": "L"
+                  }
+                }
+              },
+              {
+                "path": "scientific_model.parameters[id=Q]",
+                "change": "added",
+                "after": {
+                  "domain": "positive",
+                  "id": "Q",
+                  "role": "structural",
+                  "unit": {
+                    "symbol": "L/h"
+                  },
+                  "value": 2.0
+                }
+              },
+              {
+                "path": "scientific_model.parameters[id=VP]",
+                "change": "added",
+                "after": {
+                  "domain": "positive",
+                  "id": "VP",
+                  "role": "structural",
+                  "unit": {
+                    "symbol": "L"
+                  },
+                  "value": 40.0
+                }
+              }
+            ]
+          },
+          "prespecified": true
+        }
+      ],
+      "materialization": {
+        "outcome": "compiled",
+        "semantic_hash": "5c0037a1558990fdf9e6eaeaf520d3641c8d32ce7ccb9b80ce7875c060bcbfad"
+      }
+    },
+    {
+      "candidate_id": "cand:3fe8aafc230d76d1",
+      "derivations": [
+        {
+          "axes": {
+            "disposition": "two_compartment",
+            "residual": "combined",
+            "iiv": "no_iiv_ka"
+          },
+          "mechanisms": {
+            "disposition": "two_compartment",
+            "residual": "base",
+            "iiv": "remove_effect"
+          },
+          "operations": [
+            {
+              "kind": "add_peripheral",
+              "clearance": {
+                "id": "Q",
+                "value": 2.0,
+                "unit": "L/h",
+                "domain": "positive"
+              },
+              "volume": {
+                "id": "VP",
+                "value": 40.0,
+                "unit": "L",
+                "domain": "positive"
+              }
+            },
+            {
+              "kind": "set_expression",
+              "individual": "Ka_i",
+              "expression": {
+                "op": "fixed",
+                "id": "Ka"
+              }
+            },
+            {
+              "kind": "remove_random_effect",
+              "effect": "ETA_KA"
+            }
+          ],
+          "diff": {
+            "changes": [
+              {
+                "path": "capability_requirements[]",
+                "change": "removed",
+                "before": "pk.one_compartment"
+              },
+              {
+                "path": "capability_requirements[]",
+                "change": "removed",
+                "before": "route.extravascular_first_order"
+              },
+              {
+                "path": "capability_requirements[]",
+                "change": "added",
+                "after": "pk.mammillary_linear"
+              },
+              {
+                "path": "scientific_model.components[id=PK].absorption_rate",
+                "change": "removed",
+                "before": "Ka_i"
+              },
+              {
+                "path": "scientific_model.components[id=PK].administration",
+                "change": "removed",
+                "before": "extravascular_first_order"
+              },
+              {
+                "path": "scientific_model.components[id=PK].central_clearance",
+                "change": "added",
+                "after": "CL_i"
+              },
+              {
+                "path": "scientific_model.components[id=PK].central_volume",
+                "change": "added",
+                "after": "V_i"
+              },
+              {
+                "path": "scientific_model.components[id=PK].clearance",
+                "change": "removed",
+                "before": "CL_i"
+              },
+              {
+                "path": "scientific_model.components[id=PK].dosing",
+                "change": "added",
+                "after": {
+                  "depots": [
+                    {
+                      "dose_fraction": null,
+                      "dosing": "bolus",
+                      "rate_constant": "Ka_i"
+                    }
+                  ],
+                  "mode": "depot"
+                }
+              },
+              {
+                "path": "scientific_model.components[id=PK].kind",
+                "change": "changed",
+                "before": "one_compartment_linear",
+                "after": "mammillary_linear"
+              },
+              {
+                "path": "scientific_model.components[id=PK].peripherals",
+                "change": "added",
+                "after": [
+                  {
+                    "clearance": "Q_i",
+                    "volume": "VP_i"
+                  }
+                ]
+              },
+              {
+                "path": "scientific_model.components[id=PK].volume",
+                "change": "removed",
+                "before": "V_i"
+              },
+              {
+                "path": "scientific_model.individual_parameters[id=Ka_i].expression.args",
+                "change": "removed",
+                "before": [
+                  {
+                    "id": "Ka",
+                    "op": "fixed"
+                  },
+                  {
+                    "arg": {
+                      "id": "ETA_KA",
+                      "op": "random_effect"
+                    },
+                    "op": "exp"
+                  }
+                ]
+              },
+              {
+                "path": "scientific_model.individual_parameters[id=Ka_i].expression.id",
+                "change": "added",
+                "after": "Ka"
+              },
+              {
+                "path": "scientific_model.individual_parameters[id=Ka_i].expression.op",
+                "change": "changed",
+                "before": "multiply",
+                "after": "fixed"
+              },
+              {
+                "path": "scientific_model.individual_parameters[id=Q_i]",
+                "change": "added",
+                "after": {
+                  "expression": {
+                    "id": "Q",
+                    "op": "fixed"
+                  },
+                  "id": "Q_i",
+                  "unit": {
+                    "symbol": "L/h"
+                  }
+                }
+              },
+              {
+                "path": "scientific_model.individual_parameters[id=VP_i]",
+                "change": "added",
+                "after": {
+                  "expression": {
+                    "id": "VP",
+                    "op": "fixed"
+                  },
+                  "id": "VP_i",
+                  "unit": {
+                    "symbol": "L"
+                  }
+                }
+              },
+              {
+                "path": "scientific_model.parameters[id=Q]",
+                "change": "added",
+                "after": {
+                  "domain": "positive",
+                  "id": "Q",
+                  "role": "structural",
+                  "unit": {
+                    "symbol": "L/h"
+                  },
+                  "value": 2.0
+                }
+              },
+              {
+                "path": "scientific_model.parameters[id=VP]",
+                "change": "added",
+                "after": {
+                  "domain": "positive",
+                  "id": "VP",
+                  "role": "structural",
+                  "unit": {
+                    "symbol": "L"
+                  },
+                  "value": 40.0
+                }
+              },
+              {
+                "path": "scientific_model.random_effects[id=IIV].covariance",
+                "change": "changed",
+                "before": [
+                  [
+                    0.09,
+                    0.01,
+                    0.0
+                  ],
+                  [
+                    0.01,
+                    0.09,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.16
+                  ]
+                ],
+                "after": [
+                  [
+                    0.09,
+                    0.01
+                  ],
+                  [
+                    0.01,
+                    0.09
+                  ]
+                ]
+              },
+              {
+                "path": "scientific_model.random_effects[id=IIV].effects[]",
+                "change": "removed",
+                "before": "ETA_KA"
+              }
+            ]
+          },
+          "prespecified": true
+        }
+      ],
+      "materialization": {
+        "outcome": "compiled",
+        "semantic_hash": "3fe8aafc230d76d1826706d511b9abceb4ce4229aafc803573a7571f1f972974"
+      }
+    },
+    {
+      "candidate_id": "cand:385019ad10917184",
+      "derivations": [
+        {
+          "axes": {
+            "disposition": "two_compartment",
+            "residual": "proportional",
+            "iiv": "iiv_all"
+          },
+          "mechanisms": {
+            "disposition": "two_compartment",
+            "residual": "proportional_normal",
+            "iiv": "base"
+          },
+          "operations": [
+            {
+              "kind": "add_peripheral",
+              "clearance": {
+                "id": "Q",
+                "value": 2.0,
+                "unit": "L/h",
+                "domain": "positive"
+              },
+              "volume": {
+                "id": "VP",
+                "value": 40.0,
+                "unit": "L",
+                "domain": "positive"
+              }
+            },
+            {
+              "kind": "set_residual_error",
+              "endpoint": "DV",
+              "likelihood": {
+                "kind": "proportional_normal",
+                "sigma_prop": "SIGMA_PROP"
+              }
+            }
+          ],
+          "diff": {
+            "changes": [
+              {
+                "path": "capability_requirements[]",
+                "change": "removed",
+                "before": "pk.one_compartment"
+              },
+              {
+                "path": "capability_requirements[]",
+                "change": "removed",
+                "before": "route.extravascular_first_order"
+              },
+              {
+                "path": "capability_requirements[]",
+                "change": "added",
+                "after": "pk.mammillary_n_compartment"
+              },
+              {
+                "path": "capability_requirements[]",
+                "change": "added",
+                "after": "pk.depot_absorption"
+              },
+              {
+                "path": "scientific_model.components[id=PK].absorption_rate",
+                "change": "removed",
+                "before": "Ka_i"
+              },
+              {
+                "path": "scientific_model.components[id=PK].administration",
+                "change": "removed",
+                "before": "extravascular_first_order"
+              },
+              {
+                "path": "scientific_model.components[id=PK].central_clearance",
+                "change": "added",
+                "after": "CL_i"
+              },
+              {
+                "path": "scientific_model.components[id=PK].central_volume",
+                "change": "added",
+                "after": "V_i"
+              },
+              {
+                "path": "scientific_model.components[id=PK].clearance",
+                "change": "removed",
+                "before": "CL_i"
+              },
+              {
+                "path": "scientific_model.components[id=PK].dosing",
+                "change": "added",
+                "after": {
+                  "depots": [
+                    {
+                      "dose_fraction": null,
+                      "dosing": "bolus",
+                      "rate_constant": "Ka_i"
+                    }
+                  ],
+                  "mode": "depot"
+                }
+              },
+              {
+                "path": "scientific_model.components[id=PK].kind",
+                "change": "changed",
+                "before": "one_compartment_linear",
+                "after": "mammillary_linear"
+              },
+              {
+                "path": "scientific_model.components[id=PK].peripherals",
+                "change": "added",
+                "after": [
+                  {
+                    "clearance": "Q_i",
+                    "volume": "VP_i"
+                  }
+                ]
+              },
+              {
+                "path": "scientific_model.components[id=PK].volume",
+                "change": "removed",
+                "before": "V_i"
+              },
+              {
+                "path": "scientific_model.endpoints[id=DV].likelihood.kind",
+                "change": "changed",
+                "before": "combined_normal",
+                "after": "proportional_normal"
+              },
+              {
+                "path": "scientific_model.endpoints[id=DV].likelihood.sigma_add",
+                "change": "removed",
+                "before": "SIGMA_ADD"
+              },
+              {
+                "path": "scientific_model.individual_parameters[id=Q_i]",
+                "change": "added",
+                "after": {
+                  "expression": {
+                    "id": "Q",
+                    "op": "fixed"
+                  },
+                  "id": "Q_i",
+                  "unit": {
+                    "symbol": "L/h"
+                  }
+                }
+              },
+              {
+                "path": "scientific_model.individual_parameters[id=VP_i]",
+                "change": "added",
+                "after": {
+                  "expression": {
+                    "id": "VP",
+                    "op": "fixed"
+                  },
+                  "id": "VP_i",
+                  "unit": {
+                    "symbol": "L"
+                  }
+                }
+              },
+              {
+                "path": "scientific_model.parameters[id=SIGMA_ADD]",
+                "change": "removed",
+                "before": {
+                  "domain": "nonnegative",
+                  "id": "SIGMA_ADD",
+                  "role": "residual",
+                  "unit": {
+                    "symbol": "mg/L"
+                  },
+                  "value": 0.05
+                }
+              },
+              {
+                "path": "scientific_model.parameters[id=Q]",
+                "change": "added",
+                "after": {
+                  "domain": "positive",
+                  "id": "Q",
+                  "role": "structural",
+                  "unit": {
+                    "symbol": "L/h"
+                  },
+                  "value": 2.0
+                }
+              },
+              {
+                "path": "scientific_model.parameters[id=VP]",
+                "change": "added",
+                "after": {
+                  "domain": "positive",
+                  "id": "VP",
+                  "role": "structural",
+                  "unit": {
+                    "symbol": "L"
+                  },
+                  "value": 40.0
+                }
+              }
+            ]
+          },
+          "prespecified": true
+        }
+      ],
+      "materialization": {
+        "outcome": "compiled",
+        "semantic_hash": "385019ad109171849c957ad24f95ae7ba5a8eb14633fd0ac3f998c64b0ea3fad"
+      }
+    },
+    {
+      "candidate_id": "cand:3e714804f2292996",
+      "derivations": [
+        {
+          "axes": {
+            "disposition": "two_compartment",
+            "residual": "proportional",
+            "iiv": "no_iiv_ka"
+          },
+          "mechanisms": {
+            "disposition": "two_compartment",
+            "residual": "proportional_normal",
+            "iiv": "remove_effect"
+          },
+          "operations": [
+            {
+              "kind": "add_peripheral",
+              "clearance": {
+                "id": "Q",
+                "value": 2.0,
+                "unit": "L/h",
+                "domain": "positive"
+              },
+              "volume": {
+                "id": "VP",
+                "value": 40.0,
+                "unit": "L",
+                "domain": "positive"
+              }
+            },
+            {
+              "kind": "set_residual_error",
+              "endpoint": "DV",
+              "likelihood": {
+                "kind": "proportional_normal",
+                "sigma_prop": "SIGMA_PROP"
+              }
+            },
+            {
+              "kind": "set_expression",
+              "individual": "Ka_i",
+              "expression": {
+                "op": "fixed",
+                "id": "Ka"
+              }
+            },
+            {
+              "kind": "remove_random_effect",
+              "effect": "ETA_KA"
+            }
+          ],
+          "diff": {
+            "changes": [
+              {
+                "path": "capability_requirements[]",
+                "change": "removed",
+                "before": "pk.one_compartment"
+              },
+              {
+                "path": "capability_requirements[]",
+                "change": "removed",
+                "before": "route.extravascular_first_order"
+              },
+              {
+                "path": "capability_requirements[]",
+                "change": "added",
+                "after": "pk.mammillary_linear"
+              },
+              {
+                "path": "scientific_model.components[id=PK].absorption_rate",
+                "change": "removed",
+                "before": "Ka_i"
+              },
+              {
+                "path": "scientific_model.components[id=PK].administration",
+                "change": "removed",
+                "before": "extravascular_first_order"
+              },
+              {
+                "path": "scientific_model.components[id=PK].central_clearance",
+                "change": "added",
+                "after": "CL_i"
+              },
+              {
+                "path": "scientific_model.components[id=PK].central_volume",
+                "change": "added",
+                "after": "V_i"
+              },
+              {
+                "path": "scientific_model.components[id=PK].clearance",
+                "change": "removed",
+                "before": "CL_i"
+              },
+              {
+                "path": "scientific_model.components[id=PK].dosing",
+                "change": "added",
+                "after": {
+                  "depots": [
+                    {
+                      "dose_fraction": null,
+                      "dosing": "bolus",
+                      "rate_constant": "Ka_i"
+                    }
+                  ],
+                  "mode": "depot"
+                }
+              },
+              {
+                "path": "scientific_model.components[id=PK].kind",
+                "change": "changed",
+                "before": "one_compartment_linear",
+                "after": "mammillary_linear"
+              },
+              {
+                "path": "scientific_model.components[id=PK].peripherals",
+                "change": "added",
+                "after": [
+                  {
+                    "clearance": "Q_i",
+                    "volume": "VP_i"
+                  }
+                ]
+              },
+              {
+                "path": "scientific_model.components[id=PK].volume",
+                "change": "removed",
+                "before": "V_i"
+              },
+              {
+                "path": "scientific_model.endpoints[id=DV].likelihood.kind",
+                "change": "changed",
+                "before": "combined_normal",
+                "after": "proportional_normal"
+              },
+              {
+                "path": "scientific_model.endpoints[id=DV].likelihood.sigma_add",
+                "change": "removed",
+                "before": "SIGMA_ADD"
+              },
+              {
+                "path": "scientific_model.individual_parameters[id=Ka_i].expression.args",
+                "change": "removed",
+                "before": [
+                  {
+                    "id": "Ka",
+                    "op": "fixed"
+                  },
+                  {
+                    "arg": {
+                      "id": "ETA_KA",
+                      "op": "random_effect"
+                    },
+                    "op": "exp"
+                  }
+                ]
+              },
+              {
+                "path": "scientific_model.individual_parameters[id=Ka_i].expression.id",
+                "change": "added",
+                "after": "Ka"
+              },
+              {
+                "path": "scientific_model.individual_parameters[id=Ka_i].expression.op",
+                "change": "changed",
+                "before": "multiply",
+                "after": "fixed"
+              },
+              {
+                "path": "scientific_model.individual_parameters[id=Q_i]",
+                "change": "added",
+                "after": {
+                  "expression": {
+                    "id": "Q",
+                    "op": "fixed"
+                  },
+                  "id": "Q_i",
+                  "unit": {
+                    "symbol": "L/h"
+                  }
+                }
+              },
+              {
+                "path": "scientific_model.individual_parameters[id=VP_i]",
+                "change": "added",
+                "after": {
+                  "expression": {
+                    "id": "VP",
+                    "op": "fixed"
+                  },
+                  "id": "VP_i",
+                  "unit": {
+                    "symbol": "L"
+                  }
+                }
+              },
+              {
+                "path": "scientific_model.parameters[id=SIGMA_ADD]",
+                "change": "removed",
+                "before": {
+                  "domain": "nonnegative",
+                  "id": "SIGMA_ADD",
+                  "role": "residual",
+                  "unit": {
+                    "symbol": "mg/L"
+                  },
+                  "value": 0.05
+                }
+              },
+              {
+                "path": "scientific_model.parameters[id=Q]",
+                "change": "added",
+                "after": {
+                  "domain": "positive",
+                  "id": "Q",
+                  "role": "structural",
+                  "unit": {
+                    "symbol": "L/h"
+                  },
+                  "value": 2.0
+                }
+              },
+              {
+                "path": "scientific_model.parameters[id=VP]",
+                "change": "added",
+                "after": {
+                  "domain": "positive",
+                  "id": "VP",
+                  "role": "structural",
+                  "unit": {
+                    "symbol": "L"
+                  },
+                  "value": 40.0
+                }
+              },
+              {
+                "path": "scientific_model.random_effects[id=IIV].covariance",
+                "change": "changed",
+                "before": [
+                  [
+                    0.09,
+                    0.01,
+                    0.0
+                  ],
+                  [
+                    0.01,
+                    0.09,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.16
+                  ]
+                ],
+                "after": [
+                  [
+                    0.09,
+                    0.01
+                  ],
+                  [
+                    0.01,
+                    0.09
+                  ]
+                ]
+              },
+              {
+                "path": "scientific_model.random_effects[id=IIV].effects[]",
+                "change": "removed",
+                "before": "ETA_KA"
+              }
+            ]
+          },
+          "prespecified": true
+        }
+      ],
+      "materialization": {
+        "outcome": "compiled",
+        "semantic_hash": "3e714804f229299632a679fbc5e3a08c0092a4d7cbc4ee15bc08fa08fed37044"
+      }
+    }
+  ],
+  "duplicate_classes": [],
+  "counts": {
+    "enumerated": 8,
+    "infeasible": 0,
+    "transform_refused": 0,
+    "no_op": 0,
+    "does_not_compile": 0,
+    "compiled": 8,
+    "unique_compiled": 8,
+    "nodes": 8
+  },
+  "resource_estimate": {
+    "fits_main": 8,
+    "fits_held_out": 16,
+    "fits_multistart": 16,
+    "fits_thinning": 0,
+    "information_evaluations": 16
+  }
+}

@@ -6,12 +6,13 @@
 //! the all-optimizer tests and the validation scripts (through `mantra optimizers`) read this
 //! table, so adding an optimizer is a variant, a row here and its algorithm.
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use mantra_types::{MantraError, Result};
 
 /// Supported population optimizer algorithms for fitting NLME models.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 pub enum OptimizerKind {
     NaturalGradient,

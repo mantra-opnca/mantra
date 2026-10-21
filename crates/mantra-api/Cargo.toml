@@ -24,6 +24,7 @@ mantra-manifolds = { path = "../mantra-manifolds" }
 mantra-model = { path = "../mantra-model" }
 mantra-plot = { path = "../mantra-plot" }
 mantra-project = { path = "../mantra-project" }
+mantra-screening = { path = "../mantra-screening" }
 mantra-types = { path = "../mantra-types" }
 
 [dev-dependencies]

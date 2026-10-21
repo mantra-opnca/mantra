@@ -1,0 +1,253 @@
+{
+  "schema_version": "mantra.screening-request/v1alpha1",
+  "base": {
+    "model_semantic_hash": "0b1283cddfbd40ca7e1e6af1db24ca3fb6d5887995dac9872a9fff8463876285",
+    "data_binding": {
+      "event_fingerprint": "e0c537972c6f94c81b629d7b37d01ac589f09a8f85a9f5d0ca3ab12ee33977e3"
+    }
+  },
+  "catalog": {
+    "id": "mantra.screening-catalog/v1",
+    "version": 1
+  },
+  "proposals": {
+    "disposition": [
+      {
+        "id": "one_compartment",
+        "mechanism": "base",
+        "rationale": "the base disposition",
+        "prespecified": true,
+        "construct": {
+          "kind": "base"
+        }
+      },
+      {
+        "id": "two_compartment",
+        "mechanism": "two_compartment",
+        "rationale": "a peripheral compartment the sparse schedule may or may not support",
+        "prespecified": true,
+        "construct": {
+          "kind": "operations",
+          "operations": [
+            {
+              "kind": "add_peripheral",
+              "clearance": {
+                "id": "Q",
+                "value": 2.0,
+                "unit": "L/h",
+                "domain": "positive"
+              },
+              "volume": {
+                "id": "VP",
+                "value": 40.0,
+                "unit": "L",
+                "domain": "positive"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "residual": [
+      {
+        "id": "combined",
+        "mechanism": "base",
+        "rationale": "the base combined error",
+        "prespecified": true,
+        "construct": {
+          "kind": "base"
+        }
+      },
+      {
+        "id": "proportional",
+        "mechanism": "proportional_normal",
+        "rationale": "proportional error without the additive floor",
+        "prespecified": true,
+        "construct": {
+          "kind": "operations",
+          "operations": [
+            {
+              "kind": "set_residual_error",
+              "endpoint": "DV",
+              "likelihood": {
+                "kind": "proportional_normal",
+                "sigma_prop": "SIGMA_PROP"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "iiv": [
+      {
+        "id": "iiv_all",
+        "mechanism": "base",
+        "rationale": "the base IIV",
+        "prespecified": true,
+        "construct": {
+          "kind": "base"
+        }
+      },
+      {
+        "id": "no_iiv_ka",
+        "mechanism": "remove_effect",
+        "rationale": "absorption variability may not be supported by the schedule",
+        "prespecified": true,
+        "construct": {
+          "kind": "operations",
+          "operations": [
+            {
+              "kind": "set_expression",
+              "individual": "Ka_i",
+              "expression": {
+                "op": "fixed",
+                "id": "Ka"
+              }
+            },
+            {
+              "kind": "remove_random_effect",
+              "effect": "ETA_KA"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "search": {
+    "kind": "cartesian"
+  },
+  "local_geometry": {
+    "identifiability": {
+      "schema_version": "mantra.identifiability-request/v1alpha1",
+      "mode": "pre_fit_design",
+      "operator": {
+        "kind": "eta_zero_expected_fim"
+      },
+      "thresholds": {
+        "null": {
+          "absolute": 0.0,
+          "relative": 1e-10
+        },
+        "weak": {
+          "absolute": 0.0,
+          "relative": 0.0001
+        }
+      },
+      "evaluation_points": [],
+      "censoring": "reject",
+      "loading_display_threshold": 0.05,
+      "time_windows": [],
+      "robustness": {
+        "angle_tolerance": 0.2
+      },
+      "deficient_membership_threshold": 0.5,
+      "post_fit": {
+        "boundary_ratio_factor": 100.0,
+        "bounded_margin": 0.01,
+        "displacement_alignment_threshold": 0.5
+      }
+    },
+    "finite_difference_step": 0.00001
+  },
+  "population_geometry": {
+    "evaluation_points": [
+      "fitted"
+    ],
+    "identifiability": {
+      "schema_version": "mantra.identifiability-request/v1alpha1",
+      "mode": "post_fit",
+      "operator": {
+        "kind": "eta_zero_expected_fim"
+      },
+      "thresholds": {
+        "null": {
+          "absolute": 0.0,
+          "relative": 1e-10
+        },
+        "weak": {
+          "absolute": 0.0,
+          "relative": 0.0001
+        }
+      },
+      "evaluation_points": [],
+      "censoring": "reject",
+      "loading_display_threshold": 0.05,
+      "time_windows": [],
+      "robustness": {
+        "angle_tolerance": 0.2
+      },
+      "deficient_membership_threshold": 0.5,
+      "post_fit": {
+        "boundary_ratio_factor": 100.0,
+        "bounded_margin": 0.01,
+        "displacement_alignment_threshold": 0.5
+      }
+    },
+    "geometry": {
+      "schema_version": "mantra.geometry-request/v1alpha2",
+      "information_kind": "individual_expected_fim_at_eta_zero",
+      "finite_difference_step": 0.00001,
+      "rank_relative_tolerance": 1e-10,
+      "ill_condition_threshold": 100000000.0,
+      "fixed_chart_radius": 0.1,
+      "information_distance": 1.0,
+      "information_scaled_chart_radius_cap": 0.5,
+      "weak_direction_count": 1,
+      "ebe_sensitivity_diagnostic": false
+    }
+  },
+  "objective": {
+    "optimizer": "rtr",
+    "fit": {
+      "max_iterations": 60
+    },
+    "uncertainty": {
+      "schema_version": "mantra.parameter-uncertainty-request/v1alpha1",
+      "provider": "geometry",
+      "metric_operator": "full_observed_laplace_hessian",
+      "chart": "model_declared_product",
+      "finite_difference_step": 0.0001,
+      "regularization": {
+        "initial_relative_ridge": 1e-6,
+        "multiplier": 10.0,
+        "maximum_attempts": 14
+      },
+      "draws": null,
+      "d_ofv": null
+    }
+  },
+  "predictive": {
+    "held_out": {
+      "folds": 2,
+      "seed": 11
+    },
+    "in_sample_npde": {
+      "replicates": 50,
+      "seed": 12
+    }
+  },
+  "stability": {
+    "multistart": {
+      "starts": 2,
+      "seed": 13,
+      "chart_radius": 0.3
+    },
+    "subject_folds": true,
+    "residual_marginalization": true,
+    "leave_one_proposal_out": true
+  },
+  "policy": {
+    "id": "population_screening_policy",
+    "version": 1,
+    "reference": {
+      "kind": "base"
+    },
+    "objective_margin": 3.84,
+    "separation_threshold": 4.0,
+    "baselines": [
+      "objective_only",
+      "condition_eigenvalue_only"
+    ]
+  },
+  "maturity": "research_fixture"
+}
