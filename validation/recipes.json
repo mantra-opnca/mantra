@@ -970,11 +970,11 @@
    "seconds": 148.4
   },
   "population-screening-full": {
-   "head": "1f84d8925450a8f72e53819ecf1d01c66b821432",
+   "head": "35d7dce97b5f03d7f9d43576e125c474f9578af8",
    "reports": [
     "validation/population_screening/reports/study.json"
    ],
-   "seconds": 1939.3
+   "seconds": 1166.1
   },
   "project-storage-benchmark": {
    "head": "d56ae6d2024065f70b8fcdaad230fb757d190123",
