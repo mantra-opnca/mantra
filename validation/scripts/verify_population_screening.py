@@ -548,6 +548,9 @@ def main():
         claim("the FeRx within-tolerance count is its own", f["within_tolerance"] == sum(1 for c in evaluated if c["ferx"]["within_tolerance"]))
         claim("every FeRx candidate outside the tolerance carries a diagnosis",
               all("diagnosis" in c["ferx"] for c in evaluated if not c["ferx"]["within_tolerance"]))
+        claim("every excluded scenario has a reason and no record",
+              all(reason for reason in ext["selection"]["excluded"].values())
+              and not {r["scenario"] for r in ext["records"]} & set(ext["selection"]["excluded"]))
         claim("the transit scenario is excluded by name", "absorption_truth_transit" in ext["selection"]["excluded"]
               and all(r["scenario"] != "absorption_truth_transit" for r in ext["records"]))
         claim("every record is at the full tier's highest information level",
@@ -589,6 +592,9 @@ def main():
                 claim("in the last difference every candidate sits at one objective and objective-only is indeterminate",
                       last["nlmixr2"]["campaign_objective_only"]["outcome"] == "geometrically_indeterminate"
                       and max(c["mantra_objective"] for c in last["candidates"]) - min(c["mantra_objective"] for c in last["candidates"]) < 1e-3)
+            claim("no replicate with a candidate the port refuses by name is comparable",
+                  all(not r["nlmixr2"]["comparable"] for r in ext["records"] if r["nlmixr2"] and any(c["unsupported_by_name"] for c in r["candidates"]))
+                  or not any("unsupported_by_name" in r["nlmixr2"] for r in ext["records"] if r["nlmixr2"]))
             claim("no refit at its starting values, or further than the stated gap from MANTRA's optimum, counts as converged",
                   all(not ref.get("converged") for r in ext["records"] for ref in r["nlmixr2"]["refits"].values() if ref.get("failure") == "returned its starting values")
                   and all(abs(ref["objective_gap_to_mantra_after_constant"]) <= ext["commensurate_gap_nats"]

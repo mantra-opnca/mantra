@@ -4819,9 +4819,9 @@ FeRx outside the tolerance, diagnosed:
 | negative_3cmt_on_1cmt | 1 | disposition three_compartment | 2.47e+05 | 48/48 | 48/48 | 0 | 5.28e+05 |
 | weak_iiv_ka_near_boundary | 0 | iiv iiv_all | 0.0543 | 26/48 | 0/48 | 0 | — |
 
-nlmixr2 replicates not comparable (a refit failed):
+nlmixr2 replicates not comparable (a refit failed, or a candidate the port refuses by name never reached nlmixr2):
 
-| Scenario | Replicate | Failed refits |
+| Scenario | Replicate | Failed or unported candidates |
 |---|---:|---|
 | residual_truth_proportional | 0 | {'residual': 'proportional'}: returned its starting values |
 | residual_truth_proportional | 1 | {'residual': 'proportional'}: objective -3580 nats from MANTRA's optimum: not the same likelihood fitted |

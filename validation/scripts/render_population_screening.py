@@ -286,8 +286,8 @@ def external_block(layer, study):
             ["---", "---:", "---", "---:", "---:", "---:", "---:", "---:"], diagnosed)
     not_comparable = [[d["scenario"], str(d["replicate"]), "; ".join(d["failed"])] for d in (n or {}).get("not_comparable", [])]
     if not_comparable:
-        out += "\n\nnlmixr2 replicates not comparable (a refit failed):\n\n" + table(
-            ["Scenario", "Replicate", "Failed refits"], ["---", "---:", "---"], not_comparable)
+        out += "\n\nnlmixr2 replicates not comparable (a refit failed, or a candidate the port refuses by name never reached nlmixr2):\n\n" + table(
+            ["Scenario", "Replicate", "Failed or unported candidates"], ["---", "---:", "---"], not_comparable)
     if differences:
         out += "\n\nnlmixr2 differences:\n\n" + table(["Scenario", "Replicate", "Campaign objective-only", "nlmixr2 likelihood-only"],
                                                          ["---", "---:", "---", "---"], differences)

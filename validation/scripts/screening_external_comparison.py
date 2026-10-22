@@ -453,11 +453,16 @@ def main():
                 units = unit_of(report)
                 campaign_outcome = baseline_outcome(report, units)
                 external = likelihood_only(converged, margin, units) if converged else None
-                comparable = len(converged) == len(refits) and len(refits) > 0
+                # A replicate whose candidates did not all reach nlmixr2 (a candidate the port refuses by
+                # name) is not comparable: the likelihood-only rule over the ported subset alone would
+                # name a leader among fewer candidates than the campaign compared.
+                unported = [c for c in record["candidates"] if c["unsupported_by_name"]]
+                comparable = len(converged) == len(refits) and len(refits) > 0 and not unported
                 record["nlmixr2"] = {
                     "refits": refits,
                     "fits_converged": len(converged), "fits_failed": len(refits) - len(converged),
                     "comparable": comparable,
+                    "unsupported_by_name": [c["candidate"] for c in unported],
                     "likelihood_only": external if comparable else None,
                     "campaign_objective_only": campaign_outcome,
                     "agrees": comparable and external["outcome"] == campaign_outcome["outcome"]
@@ -490,7 +495,9 @@ def main():
                              "nlmixr2": r["nlmixr2"]["likelihood_only"]} for r in records if r["nlmixr2"] and r["nlmixr2"]["comparable"] and not r["nlmixr2"]["agrees"]],
             "not_comparable": [{"scenario": r["scenario"], "replicate": r["replicate"],
                                 "failed": sorted(str(next(c["tuple"] for c in r["candidates"] if c["candidate"] == cid)) + ": " + (ref.get("failure") or ref.get("error") or "not converged")
-                                                 for cid, ref in r["nlmixr2"]["refits"].items() if not ref.get("converged"))}
+                                                 for cid, ref in r["nlmixr2"]["refits"].items() if not ref.get("converged"))
+                                + [str(c["tuple"]) + ": unsupported by name (" + c["unsupported_by_name"] + ")"
+                                   for c in r["candidates"] if c["unsupported_by_name"]]}
                                for r in records if r["nlmixr2"] and not r["nlmixr2"]["comparable"]],
             "largest_objective_gap_after_constant_converged": max(
                 (abs(ref["objective_gap_to_mantra_after_constant"]) for r in records if r["nlmixr2"]
