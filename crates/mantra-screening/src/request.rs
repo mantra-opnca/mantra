@@ -722,6 +722,16 @@ impl ScreeningRequest {
                         )));
                     }
                     document.validate()?;
+                    if let Some(extra) = children
+                        .keys()
+                        .find(|k| !document.children.iter().any(|c| &c.namespace == *k))
+                    {
+                        return Err(invalid(format!(
+                            "proposal {} carries a package for {extra}, which its composition declares \
+                             no child for",
+                            proposal.id
+                        )));
+                    }
                     for child in &document.children {
                         let Some(package) = children.get(&child.namespace) else {
                             return Err(invalid(format!(
