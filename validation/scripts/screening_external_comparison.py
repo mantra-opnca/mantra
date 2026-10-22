@@ -21,7 +21,8 @@ Two arms, each reported for what it is and never pooled with the campaign's own 
 
 The replicates are the campaign's own: the first two at the full tier's highest information
 level of every scenario but the transit one (neither tool carries a transit-absorption kernel
-at this port) and the censored one (the port writes observed records only). A candidate the
+at this port), the censored one (the port writes observed records only) and the two covariate
+ones (the port writes no covariate record). A candidate the
 port cannot express (a generic_ode, a covariate expression, occasion effects) is
 `unsupported_by_name`, in the denominator. The draws are keyed by scenario, replicate, subject and the events' fingerprint,
 so a scratch run of those cells reproduces the campaign's populations and fits byte for byte.
@@ -62,6 +63,8 @@ EXCLUDED = {
     # The port writes observed records only: a censored record would be dropped from the external
     # tools' data while MANTRA scores its tail, and the two objectives would be of different data.
     "blq_censored_1cmt": "the port writes observed records only, so a censored record would be dropped from the external data while MANTRA scores it through the likelihood's tail",
+    "covariate_wt_on_cl": "the port writes no covariate record, so a weight effect cannot reach either tool",
+    "covariate_weak_effect": "the port writes no covariate record, so a weight effect cannot reach either tool",
 }
 STRUCTURES = {
     # MANTRA component -> (FeRx pk call, nlmixr2 structure, parameter ids in the call's order)
