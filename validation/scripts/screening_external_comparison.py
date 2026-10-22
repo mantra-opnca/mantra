@@ -49,6 +49,12 @@ import evidence_provenance  # noqa: E402
 LAYER = Path("validation") / "population_screening"
 SCHEMA = "mantra.population-screening-external/v1"
 LOG2PI = math.log(2 * math.pi)
+# A refit whose objective, with nlmixr2's dropped `0.5 n log(2 pi)` added back, is further than this
+# from MANTRA's own optimum on the same candidate is not the same likelihood fitted. Chosen after the
+# first full runs of this comparison, and stated as such: there FOCEI and the Laplace objective
+# differed by at most 22 nats on every refit that fitted, and nlmixr2's proportional-only refits on
+# concentrations near 1e-6 sat 1100 to 3800 nats below, two of them at their starting values.
+COMMENSURATE_GAP_NATS = 100.0
 EXCLUDED = {"absorption_truth_transit": "neither FeRx nor nlmixr2 carries a transit-absorption kernel at this port"}
 STRUCTURES = {
     # MANTRA component -> (FeRx pk call, nlmixr2 structure, parameter ids in the call's order)
@@ -425,6 +431,10 @@ def main():
                     refit["objective_gap_to_mantra_after_constant"] = (
                         refit["objf"] / 2.0 + 0.5 * n_obs * LOG2PI - next(c["mantra_objective"] for c in record["candidates"] if c["candidate"] == cid)
                         if refit.get("objf") is not None else None)
+                    gap = refit["objective_gap_to_mantra_after_constant"]
+                    if refit.get("converged") and gap is not None and abs(gap) > COMMENSURATE_GAP_NATS:
+                        refit["converged"] = False
+                        refit["failure"] = f"objective {gap:+.0f} nats from MANTRA's optimum: not the same likelihood fitted"
                     refits[cid] = refit
                     for key, field in (("nlmixr2", "nlmixr2_version"), ("rxode2", "rxode2_version"), ("r", "r_version")):
                         if refit.get(field):
@@ -482,6 +492,7 @@ def main():
     }
     report = {
         "schema_version": SCHEMA,
+        "commensurate_gap_nats": COMMENSURATE_GAP_NATS,
         "campaign_head": campaign.get("head"),
         "campaign_protocol_amendments": len(campaign.get("protocol", {}).get("amendments", [])),
         "selection": {"information": information, "replicates": args.replicates, "scenarios": scenarios, "excluded": EXCLUDED,

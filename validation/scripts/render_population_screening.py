@@ -233,7 +233,8 @@ def external_block(layer, study):
     n = s.get("nlmixr2")
     if n:
         lines.append(f"- **nlmixr2 FOCEI, a different estimator:** {n['fits_converged']} refits converged and {n['fits_failed']} failed "
-                     f"(a refit that returns its starting values is failed, whatever its message); {n.get('comparable', '—')} of {n['replicates']} replicates "
+                     f"(a refit that returns its starting values, or whose objective is more than {number(ext.get('commensurate_gap_nats'))} nats from MANTRA's own "
+                     f"optimum after nlmixr2's dropped constant, is failed, whatever its message); {n.get('comparable', '—')} of {n['replicates']} replicates "
                      f"have every refit converged, and on those the likelihood-only rule on the campaign's units agrees with `objective_only/1` in "
                      f"{n['agreements']} and names the same leading unit in {n.get('same_leader', '—')}. Converged refits' objectives are within "
                      f"{number(n.get('largest_objective_gap_after_constant_converged'), 2)} nats of MANTRA's after nlmixr2's dropped `0.5 n log(2 pi)`.")

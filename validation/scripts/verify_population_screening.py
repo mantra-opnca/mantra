@@ -543,8 +543,10 @@ def main():
             claim("the nlmixr2 agreement count is its own, over the comparable replicates", n["agreements"] == sum(1 for r in ext["records"] if r["nlmixr2"] and r["nlmixr2"]["agrees"])
                   and len(n["differences"]) == n["comparable"] - n["agreements"]
                   and len(n["not_comparable"]) == n["replicates"] - n["comparable"])
-            claim("no refit at its starting values counts as converged",
-                  all(not ref.get("converged") for r in ext["records"] for ref in r["nlmixr2"]["refits"].values() if ref.get("failure") == "returned its starting values"))
+            claim("no refit at its starting values, or further than the stated gap from MANTRA's optimum, counts as converged",
+                  all(not ref.get("converged") for r in ext["records"] for ref in r["nlmixr2"]["refits"].values() if ref.get("failure") == "returned its starting values")
+                  and all(abs(ref["objective_gap_to_mantra_after_constant"]) <= ext["commensurate_gap_nats"]
+                          for r in ext["records"] for ref in r["nlmixr2"]["refits"].values() if ref.get("converged")))
     if failures:
         print("\n".join(f"FAIL: {f}" for f in failures))
         raise SystemExit(1)
