@@ -588,6 +588,13 @@
         "latent_coordinates": {
           "type": "string"
         },
+        "latent_treatment": {
+          "description": "How the Laplace treatment integrates the random effects, where it is not the subject-level\nblock alone: `joint_laplace` over the subject and occasion effects of an occasion-aware\nfit, with its inner treatment (issue #50).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "marginal_approximation": {
           "type": "string"
         },

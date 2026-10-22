@@ -35,7 +35,10 @@ pub struct PopulationGeometryOutput {
     /// Its state, repeated for the policy.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub identifiability_state: Option<IdentifiabilityState>,
-    pub geometry: GeometryReport,
+    /// The geometry report with its probes; absent only on an occasion-level plan, whose
+    /// operators it does not evaluate (the stage's warning says so).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub geometry: Option<GeometryReport>,
 }
 
 pub const OPERATOR: &str = "population_geometry";
@@ -74,6 +77,9 @@ pub fn run_fitted(
         fitted_model_hash: Some(fitted_model_hash.into()),
         engine_version: env!("CARGO_PKG_VERSION").into(),
     };
+    let occasion = fitted.occasion_block.is_some();
+    let (identifiability, _) = super::local_geometry::operator_for(fitted, identifiability);
+    let identifiability = &identifiability;
     let assessment =
         match assess_post_fit(fitted, start, population, identifiability, policy, lineage) {
             Ok(report) => report,
@@ -90,9 +96,19 @@ pub fn run_fitted(
                 .at(PopulationPoint::Fitted)
             }
         };
+    let mut warnings = Vec::new();
+    if occasion {
+        warnings.push(super::local_geometry::LATENT_ZERO_WARNING.to_string());
+    }
     let geometry_report =
         match analyze_geometry_with_profile_probes(fitted_package, population, policy, geometry) {
-            Ok(report) => without_thread_counts(report),
+            Ok(report) => Some(without_thread_counts(report)),
+            // The geometry report's operators are subject-level; on an occasion-level plan its
+            // absence is stated, and the assessment above, which the policy reads, is kept.
+            Err(mantra_types::MantraError::Unsupported(message)) if occasion => {
+                warnings.push(format!("geometry_unsupported_for_occasion_plan: {message}"));
+                None
+            }
             Err(error) => {
                 return StageRecord::failed(
                     candidate,
@@ -107,7 +123,7 @@ pub fn run_fitted(
             }
         };
     let indeterminate = assessment.state == IdentifiabilityState::Indeterminate;
-    StageRecord::completed_unless(
+    let mut record = StageRecord::completed_unless(
         PopulationGeometryOutput {
             point: PopulationPoint::Fitted,
             objective_name: objective_name.into(),
@@ -118,7 +134,9 @@ pub fn run_fitted(
         indeterminate,
         INDETERMINATE_REASON,
     )
-    .at(PopulationPoint::Fitted)
+    .at(PopulationPoint::Fitted);
+    record.warnings = warnings;
+    record
 }
 
 /// The stage at the initial point: the geometry report alone.
@@ -136,7 +154,7 @@ pub fn run_initial(
             objective_name: objective_name.into(),
             identifiability: None,
             identifiability_state: None,
-            geometry: without_thread_counts(report),
+            geometry: Some(without_thread_counts(report)),
         })
         .at(PopulationPoint::Initial),
         Err(error) => StageRecord::failed(

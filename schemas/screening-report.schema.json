@@ -9466,6 +9466,73 @@
         }
       ]
     },
+    "OccasionFitQualification": {
+      "additionalProperties": false,
+      "description": "The occasion-aware sibling of [`crate::uncertainty::FitQualification`], sourced from\n[`OccasionFitResult`]/its `occasion_population_evaluation` rather than `FitResult`/\n`PopulationEvaluation`. `non_converged_subjects`/`no_non_converged_subjects` is a genuinely\noccasion-specific qualification axis: a subject's `[eta; kappa]` mode not converging at the\nfitted point is a real failure mode `FitResult` has no analog of.",
+      "properties": {
+        "all_subjects_evaluated": {
+          "type": "boolean"
+        },
+        "boundary_diagnostics": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "converged": {
+          "type": "boolean"
+        },
+        "evaluated_subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failed_subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failures": {
+          "items": {
+            "$ref": "#/$defs/OccasionSubjectFailure"
+          },
+          "type": "array"
+        },
+        "no_boundary_diagnostics": {
+          "type": "boolean"
+        },
+        "no_non_converged_subjects": {
+          "type": "boolean"
+        },
+        "no_subject_failures": {
+          "type": "boolean"
+        },
+        "non_converged_subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "total_subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "converged",
+        "total_subjects",
+        "evaluated_subjects",
+        "failed_subjects",
+        "non_converged_subjects",
+        "all_subjects_evaluated",
+        "no_subject_failures",
+        "no_non_converged_subjects",
+        "no_boundary_diagnostics",
+        "failures",
+        "boundary_diagnostics"
+      ],
+      "type": "object"
+    },
     "OccasionKey": {
       "oneOf": [
         {
@@ -9616,6 +9683,22 @@
         }
       ]
     },
+    "OccasionSubjectFailure": {
+      "additionalProperties": false,
+      "properties": {
+        "message": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "message"
+      ],
+      "type": "object"
+    },
     "OccasionTrigger": {
       "description": "The event that opens a new occasion. The trigger record, and every record ordered after it,\nbelong to the new occasion.",
       "oneOf": [
@@ -9687,6 +9770,47 @@
           "type": "object"
         }
       ]
+    },
+    "OccasionUncertaintyQualification": {
+      "additionalProperties": false,
+      "properties": {
+        "d_ofv": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DofvQualification"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "draws": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DrawQualification"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "fit": {
+          "$ref": "#/$defs/OccasionFitQualification"
+        },
+        "metric": {
+          "$ref": "#/$defs/MetricOutcome",
+          "description": "What became of the selected metric at the fitted point (issue #106)."
+        },
+        "qualified": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "qualified",
+        "fit",
+        "metric"
+      ],
+      "type": "object"
     },
     "OdeSolverFailureKind": {
       "description": "Distinguishes the family of ODE-solver-level failure behind a [`MantraError::OdeSolverFailure`]\n(issue #137 phase 3), sourced from the underlying diffsol error's own type rather than by\nsubstring-matching a stringified message. `SingularStageMatrix` and `MinimumStepSizeReached`\nare the two the issue calls out explicitly (diffsol's `LinearSolverError::LuSolveFailed`/\n`LuNotInitialized`/`KluFailedToAnalyze`/`KluFailedToFactorize` and\n`OdeSolverError::StepSizeTooSmall` respectively); `StepBudgetExceeded` is MANTRA's own\ndeterministic step-count safety valve (`GENERIC_ODE_STEP_BUDGET`, not a diffsol error at all);\n`NonlinearSolverDiverged` covers diffsol's own Newton/error-test failure-count exhaustion;\n`Other` is any further diffsol failure that doesn't fit the above but is still known to\noriginate from the ODE solver layer specifically, distinct from every other kind of numerical\nfailure `MantraError::Numerical` still covers.",
@@ -10607,7 +10731,15 @@
       "additionalProperties": false,
       "properties": {
         "geometry": {
-          "$ref": "#/$defs/GeometryReport"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GeometryReport"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The geometry report with its probes; absent only on an occasion-level plan, whose\noperators it does not evaluate (the stage's warning says so)."
         },
         "identifiability": {
           "anyOf": [
@@ -10641,8 +10773,7 @@
       },
       "required": [
         "point",
-        "objective_name",
-        "geometry"
+        "objective_name"
       ],
       "type": "object"
     },
@@ -11306,6 +11437,17 @@
         "grid_factor"
       ],
       "type": "object"
+    },
+    "Qualification": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/UncertaintyQualification"
+        },
+        {
+          "$ref": "#/$defs/OccasionUncertaintyQualification"
+        }
+      ],
+      "description": "An uncertainty report's qualification, by the fitter that wrote it. Serialized as the\nfitter's own record (untagged), so a population fit's is the bytes it always was."
     },
     "RandomEffectFlag": {
       "additionalProperties": false,
@@ -12096,6 +12238,13 @@
         },
         "latent_coordinates": {
           "type": "string"
+        },
+        "latent_treatment": {
+          "description": "How the Laplace treatment integrates the random effects, where it is not the subject-level\nblock alone: `joint_laplace` over the subject and occasion effects of an occasion-aware\nfit, with its inner treatment (issue #50).",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "marginal_approximation": {
           "type": "string"
@@ -14836,6 +14985,41 @@
             "variance"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Adds an occasion-level random effect (issue #52) to an individual parameter: `effect`\nwith `variance` in the occasion-level block `block` (declared under `rule` if the model has\nnone; an existing occasion block grows by a zero row and column and keeps its rule, which\n`rule` must equal), the parameter multiplied by `exp(effect)`.",
+          "properties": {
+            "block": {
+              "type": "string"
+            },
+            "effect": {
+              "type": "string"
+            },
+            "individual_parameter": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "add_occasion_effect",
+              "type": "string"
+            },
+            "rule": {
+              "$ref": "#/$defs/OccasionRule"
+            },
+            "variance": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "effect",
+            "block",
+            "individual_parameter",
+            "rule",
+            "variance"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -15037,7 +15221,7 @@
           "$ref": "#/$defs/MetricSpectrum"
         },
         "qualification": {
-          "$ref": "#/$defs/UncertaintyQualification"
+          "$ref": "#/$defs/Qualification"
         }
       },
       "required": [

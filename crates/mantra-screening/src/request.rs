@@ -340,6 +340,52 @@ pub struct ObjectiveSpec {
     pub optimizer: OptimizerKind,
     pub fit: FitRequest,
     pub uncertainty: ParameterUncertaintyRequest,
+    /// How a candidate with an occasion-level random-effect block (catalog v2's
+    /// `occasion_kappa`) is fitted: the occasion-aware trust-region fitter (`mantra
+    /// fit-occasion`) under `LaplaceContinuous` with the joint subject and occasion effects, the
+    /// fit request's budget, stopping and audit, and its own uncertainty request. Absent, such a
+    /// candidate is `unsupported` by name (`occasion_fitter_not_declared`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub occasion: Option<OccasionObjectiveSpec>,
+}
+
+/// The occasion-aware fitter's declared settings (`mantra fit-occasion`'s own).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct OccasionObjectiveSpec {
+    /// Each subject's `[eta; kappa]` mode search inside the outer loop.
+    pub inner: OccasionInner,
+    /// The step of the Laplace log-determinant's gradient along the linearized mode path.
+    pub logdet_finite_difference_step: f64,
+    pub uncertainty: mantra_fit::occasion_uncertainty::OccasionParameterUncertaintyRequest,
+}
+
+/// `mantra_fit::occasion_fit::OccasionInnerTreatment`, as a request names it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum OccasionInner {
+    ColdStart,
+    WarmStart,
+    WarmStartWithPredictor,
+}
+
+impl OccasionObjectiveSpec {
+    /// The fitter's configuration under the request's fit settings.
+    pub fn config(&self, fit: FitConfig) -> mantra_fit::occasion_fit::OccasionFitConfig {
+        use mantra_fit::occasion_fit::OccasionInnerTreatment as T;
+        mantra_fit::occasion_fit::OccasionFitConfig {
+            fit,
+            inner: match self.inner {
+                OccasionInner::ColdStart => T::ColdStart,
+                OccasionInner::WarmStart => T::WarmStart,
+                OccasionInner::WarmStartWithPredictor => T::WarmStartWithPredictor,
+            },
+            logdet_gradient:
+                mantra_information::LogdetGradientCandidate::LinearizedModeCentralFiniteDifference {
+                    step: self.logdet_finite_difference_step,
+                },
+        }
+    }
 }
 
 /// The analysis-request fields of a `FitConfig`; the numerical ones keep the fitter's defaults.
@@ -560,6 +606,26 @@ impl ScreeningRequest {
         }
         if let Some(intended) = &self.intended_use {
             intended.validate().map_err(invalid)?;
+        }
+        if let Some(occasion) = &self.objective.occasion {
+            if !(occasion.logdet_finite_difference_step.is_finite()
+                && occasion.logdet_finite_difference_step > 0.0)
+            {
+                return Err(invalid(
+                    "objective.occasion.logdet_finite_difference_step must be finite and positive",
+                ));
+            }
+            if !self.objective.marginal_approximation.is_default() {
+                return Err(invalid(
+                    "objective.occasion fits under LaplaceContinuous only; an adaptive \
+                     Gauss-Hermite objective has no occasion-aware fitter, so the two could not \
+                     be compared",
+                ));
+            }
+            occasion
+                .uncertainty
+                .validate()
+                .map_err(|e| invalid(e.to_string()))?;
         }
         if self.proposals.is_empty() {
             return Err(invalid(

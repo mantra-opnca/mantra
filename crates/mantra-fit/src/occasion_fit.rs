@@ -334,7 +334,9 @@ struct Derivatives {
     sensitivities: Vec<(SubjectId, Vec<f64>, Vec<Vec<f64>>)>,
 }
 
-pub(crate) fn settings_for(policy: &RuntimePolicy) -> OccasionPopulationSettings {
+/// The occasion-aware population evaluation this fitter accepts every step against: the exact
+/// joint Laplace treatment at the policy's mode-search tolerance and budget.
+pub fn settings_for(policy: &RuntimePolicy) -> OccasionPopulationSettings {
     OccasionPopulationSettings {
         treatment: OccasionPopulationTreatment::JointLaplace,
         tolerance: policy.eta_tolerance,

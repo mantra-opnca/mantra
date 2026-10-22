@@ -83,34 +83,48 @@ pub enum UncertaintyDisqualifier {
 }
 
 pub fn uncertainty_disqualifiers(
-    qualification: &mantra_fit::uncertainty::UncertaintyQualification,
+    qualification: &crate::stages::objective::Qualification,
 ) -> Vec<UncertaintyDisqualifier> {
+    use crate::stages::objective::Qualification;
+    // What each fitter's qualification says, read the same way: the occasion-aware one adds the
+    // subjects whose joint mode did not converge, which are subject failures of its fit.
+    let (converged, subjects_ok, boundary_ok, metric, draws, d_ofv) = match qualification {
+        Qualification::Population(q) => (
+            q.fit.converged,
+            q.fit.all_subjects_evaluated && q.fit.no_subject_failures,
+            q.fit.no_boundary_diagnostics,
+            q.metric,
+            q.draws.as_ref(),
+            q.d_ofv.as_ref(),
+        ),
+        Qualification::Occasion(q) => (
+            q.fit.converged,
+            q.fit.all_subjects_evaluated
+                && q.fit.no_subject_failures
+                && q.fit.no_non_converged_subjects,
+            q.fit.no_boundary_diagnostics,
+            q.metric,
+            q.draws.as_ref(),
+            q.d_ofv.as_ref(),
+        ),
+    };
     let mut out = Vec::new();
-    let fit = &qualification.fit;
-    if !fit.converged {
+    if !converged {
         out.push(UncertaintyDisqualifier::FitNotConverged);
     }
-    if !fit.all_subjects_evaluated || !fit.no_subject_failures {
+    if !subjects_ok {
         out.push(UncertaintyDisqualifier::SubjectFailures);
     }
-    if !fit.no_boundary_diagnostics {
+    if !boundary_ok {
         out.push(UncertaintyDisqualifier::BoundaryDiagnostics);
     }
-    if !qualification.metric.qualifies() {
+    if !metric.qualifies() {
         out.push(UncertaintyDisqualifier::Metric);
     }
-    if qualification
-        .draws
-        .as_ref()
-        .is_some_and(|d| !d.failure_fraction_adequate)
-    {
+    if draws.is_some_and(|d| !d.failure_fraction_adequate) {
         out.push(UncertaintyDisqualifier::Draws);
     }
-    if qualification
-        .d_ofv
-        .as_ref()
-        .is_some_and(|d| !d.cdf_adequate || d.unconverged_draws > 0)
-    {
+    if d_ofv.is_some_and(|d| !d.cdf_adequate || d.unconverged_draws > 0) {
         out.push(UncertaintyDisqualifier::Dofv);
     }
     out
@@ -188,11 +202,11 @@ impl Ledger {
                         .and_then(|o| o.fit.block_evaluations.as_ref())
                         .map_or(0, |b| b.unconverged_block_evaluations as u64),
                     uncertainty_reported: uncertainty.is_some(),
-                    uncertainty_qualified: uncertainty.is_some_and(|u| u.qualification.qualified),
+                    uncertainty_qualified: uncertainty.is_some_and(|u| u.qualification.qualified()),
                     uncertainty_disqualifiers: uncertainty
                         .map(|u| uncertainty_disqualifiers(&u.qualification))
                         .unwrap_or_default(),
-                    metric_outcome: uncertainty.map(|u| u.qualification.metric),
+                    metric_outcome: uncertainty.map(|u| u.qualification.metric()),
                     identifiability_state: fitted_geometry.and_then(|g| g.identifiability_state),
                     objective: objective.map(|o| o.fit.objective),
                     ranking_mismatches: objective

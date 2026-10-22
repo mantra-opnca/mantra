@@ -104,6 +104,27 @@ fn information_about_mean(residual: &ResidualError, prediction: &Prediction) -> 
     (variance > 0.0 && variance.is_finite()).then(|| 1.0 / variance)
 }
 
+/// The typical subject's predictions under `plan`: every random effect at zero, the occasion
+/// effects of an occasion-level plan included (one zero kappa per occasion group of the subject's
+/// own schedule).
+pub fn typical_predictions(
+    plan: &ExecutableModelPlan,
+    subject: &mantra_data::SubjectEvents,
+    solver: GenericOdeSolverPolicy,
+) -> mantra_types::Result<Vec<Prediction>> {
+    match &plan.occasion_block {
+        Some(block) => {
+            let schedule = mantra_engine::occasions::build_subject_schedule(&block.rule, subject)?;
+            let latent =
+                vec![0.0; plan.eta_ids.len() + block.kappa_ids.len() * schedule.groups.len()];
+            mantra_engine::occasion_execution::simulate_subject_occasion_aware(
+                plan, subject, &schedule, &latent, solver,
+            )
+        }
+        None => simulate_subject(plan, subject, &vec![0.0; plan.eta_ids.len()], solver),
+    }
+}
+
 /// The separation of the laws of `plan_a` and `plan_b` over `population`.
 pub fn separation(
     a: &str,
@@ -133,12 +154,10 @@ pub fn separation(
             }
         }
     }
-    let eta_a = vec![0.0; plan_a.eta_ids.len()];
-    let eta_b = vec![0.0; plan_b.eta_ids.len()];
     let mut sum_a = 0.0;
     let mut sum_b = 0.0;
     for subject in &population.subjects {
-        let predictions_a = match simulate_subject(plan_a, subject, &eta_a, solver) {
+        let predictions_a = match typical_predictions(plan_a, subject, solver) {
             Ok(p) => p,
             Err(error) => {
                 pair.status = StageStatus::Failed;
@@ -149,7 +168,7 @@ pub fn separation(
                 return pair;
             }
         };
-        let predictions_b = match simulate_subject(plan_b, subject, &eta_b, solver) {
+        let predictions_b = match typical_predictions(plan_b, subject, solver) {
             Ok(p) => p,
             Err(error) => {
                 pair.status = StageStatus::Failed;
@@ -237,7 +256,9 @@ impl Default for PopulationSeparationDeclaration {
             name: POPULATION_SEPARATION_NAME.into(),
             law:
                 "per subject, the Gaussian law of the observed records N(mu, Sigma), mu = f(theta, \
-                  0) and Sigma = J Omega J^T + diag(Var(y | mu)), each candidate at its fitted \
+                  0) and Sigma = J P J^T + diag(Var(y | mu)), J the latent Jacobian at zero and P its \
+                 prior covariance (Omega, and on an occasion-level plan Omega and Pi once per \
+                 occasion group), each candidate at its fitted \
                   point"
                     .into(),
             linearization: "first order in the random effects at eta = 0 (J = d f / d eta at eta \
@@ -296,6 +317,9 @@ fn whitened_frobenius(lower: &[Vec<f64>], d: &[Vec<f64>]) -> f64 {
     total
 }
 
+/// One record's prediction at the zero latent vector and its Jacobian with respect to it.
+type LatentRow = (Prediction, Vec<f64>);
+
 /// One law's observed rows of one subject: keyed by row and endpoint, the mean and the marginal
 /// covariance in that order.
 struct SubjectLaw {
@@ -315,15 +339,64 @@ fn subject_law(
     let bound = mantra_engine::covariates::bind_subject_covariates(plan, subject)
         .map_err(|e| format!("covariate_binding_failed: {e}"))?;
     let plan = bound.as_ref().unwrap_or(plan);
-    let eta = vec![0.0; plan.eta_ids.len()];
-    let sensitivities = mantra_engine::eta_first_order_sensitivities(plan, subject, &eta, solver)
-        .map_err(|e| format!("subject_simulation_failed: {e}"))?;
+    // The latent vector at zero, its prior covariance and each record's Jacobian with respect to
+    // it: `eta` with Omega, and on an occasion-level plan `[eta; kappa_group_0; ...]` with Omega
+    // and Pi once per occasion group of the subject's schedule.
+    let q = plan.eta_ids.len();
+    let (rows, prior): (Vec<LatentRow>, Vec<Vec<f64>>) = match &plan.occasion_block {
+        Some(block) => {
+            let schedule = mantra_engine::occasions::build_subject_schedule(&block.rule, subject)
+                .map_err(|e| format!("occasion_schedule_failed: {e}"))?;
+            let r = block.kappa_ids.len();
+            let groups = schedule.groups.len();
+            let latent = vec![0.0; q + r * groups];
+            let joint =
+                mantra_engine::occasion_execution::simulate_subject_occasion_aware_with_joint_sensitivities(
+                    plan, subject, &schedule, &latent, solver,
+                )
+                .map_err(|e| format!("subject_simulation_failed: {e}"))?;
+            let n = q + r * groups;
+            let mut prior = vec![vec![0.0; n]; n];
+            for a in 0..q {
+                for b in 0..q {
+                    prior[a][b] = plan.omega[a][b];
+                }
+            }
+            for g in 0..groups {
+                let base = q + r * g;
+                for a in 0..r {
+                    for b in 0..r {
+                        prior[base + a][base + b] = block.pi[a][b];
+                    }
+                }
+            }
+            (
+                joint
+                    .into_iter()
+                    .map(|j| (j.prediction, j.latent_gradient))
+                    .collect(),
+                prior,
+            )
+        }
+        None => {
+            let eta = vec![0.0; q];
+            let sensitivities =
+                mantra_engine::eta_first_order_sensitivities(plan, subject, &eta, solver)
+                    .map_err(|e| format!("subject_simulation_failed: {e}"))?;
+            (
+                sensitivities
+                    .into_iter()
+                    .map(|s| (s.prediction, s.eta_derivatives))
+                    .collect(),
+                plan.omega.clone(),
+            )
+        }
+    };
     let mut keys = Vec::new();
     let mut mean = Vec::new();
     let mut jacobian: Vec<Vec<f64>> = Vec::new();
     let mut variance = Vec::new();
-    for s in &sensitivities {
-        let p = &s.prediction;
+    for (p, gradient) in &rows {
         match p.record_state {
             PredictionRecordState::Observed => {}
             other => {
@@ -350,12 +423,12 @@ fn subject_law(
         }
         keys.push((p.source_row, p.endpoint));
         mean.push(p.prediction);
-        jacobian.push(s.eta_derivatives.clone());
+        jacobian.push(gradient.clone());
         variance.push(v);
     }
     let n = mean.len();
-    let q = plan.eta_ids.len();
-    let omega = &plan.omega;
+    let q = prior.len();
+    let omega = &prior;
     let mut covariance = vec![vec![0.0; n]; n];
     for i in 0..n {
         for j in 0..=i {
@@ -412,10 +485,7 @@ pub fn population_separation(
                 return pair;
             }
         }
-        if plan.occasion_block.is_some()
-            || plan.period_block.is_some()
-            || !plan.group_chain.is_empty()
-        {
+        if plan.period_block.is_some() || !plan.group_chain.is_empty() {
             pair.status = StageStatus::Unsupported;
             pair.reason = Some("first_order_marginal_law_not_defined_for_this_level".into());
             return pair;

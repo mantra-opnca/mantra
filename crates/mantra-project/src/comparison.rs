@@ -14,6 +14,7 @@ use crate::manifests::*;
 use crate::store::{PayloadState, Store, StoreError};
 use crate::Recorder;
 use mantra_data::EventKind;
+use mantra_fit::occasion_fit::{OccasionFitConfig, OccasionFitResult};
 use mantra_fit::uncertainty::ParameterUncertaintyReport;
 use mantra_fit::{FitConfig, FitResult};
 use mantra_interop::bundle::RunBundleStatus;
@@ -316,6 +317,11 @@ pub struct Settings {
     pub max_iterations: Option<u64>,
     pub held: bool,
     pub numerical_mode: String,
+    /// How the Laplace treatment integrates the random effects, where it is not the subject-level
+    /// block alone: `joint_laplace` over the subject and occasion effects of an occasion-aware
+    /// fit, with its inner treatment (issue #50).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub latent_treatment: Option<String>,
 }
 
 /// The quadrature declaration of an adaptive Gauss-Hermite objective.
@@ -601,11 +607,109 @@ impl Comparison {
 
 type StoreResult<T> = std::result::Result<T, StoreError>;
 
+/// A fit as a comparison reads it: a population fit (`mantra fit`) or an occasion-aware one
+/// (`mantra fit-occasion`, issue #50), each through its own result type, never one forged into
+/// the other's.
+#[derive(Debug, Clone)]
+pub enum FitRecord {
+    Population(Box<FitResult>),
+    Occasion(Box<OccasionFitResult>),
+}
+
+impl From<FitResult> for FitRecord {
+    fn from(result: FitResult) -> Self {
+        Self::Population(Box::new(result))
+    }
+}
+
+impl From<OccasionFitResult> for FitRecord {
+    fn from(result: OccasionFitResult) -> Self {
+        Self::Occasion(Box::new(result))
+    }
+}
+
+impl FitRecord {
+    pub fn objective(&self) -> f64 {
+        match self {
+            Self::Population(r) => r.objective,
+            Self::Occasion(r) => r.objective,
+        }
+    }
+
+    /// The objective by its name: an occasion-aware fit minimizes the exact Laplace objective of
+    /// the joint subject and occasion effects, `LaplaceContinuous`, with its latent treatment
+    /// stated in the settings.
+    pub fn objective_name(&self) -> String {
+        match self {
+            Self::Population(r) => r.population_evaluation.objective_name.clone(),
+            Self::Occasion(_) => mantra_model::LAPLACE_CONTINUOUS_NAME.to_string(),
+        }
+    }
+
+    pub fn converged(&self) -> bool {
+        match self {
+            Self::Population(r) => r.converged,
+            Self::Occasion(r) => r.converged,
+        }
+    }
+
+    pub fn stopped_at_noise_floor(&self) -> bool {
+        match self {
+            Self::Population(r) => r.stopped_at_noise_floor,
+            Self::Occasion(_) => false,
+        }
+    }
+
+    pub fn optimizer(&self) -> String {
+        match self {
+            Self::Population(r) => r.optimizer.clone(),
+            Self::Occasion(r) => r.optimizer.clone(),
+        }
+    }
+
+    pub fn model(&self) -> &mantra_model::ScientificModel {
+        match self {
+            Self::Population(r) => &r.model,
+            Self::Occasion(r) => &r.model,
+        }
+    }
+
+    pub fn conditional_hessian_audit(&self) -> Option<&mantra_fit::ConditionalHessianAudit> {
+        match self {
+            Self::Population(r) => r.conditional_hessian_audit.as_ref(),
+            Self::Occasion(r) => r.conditional_hessian_audit.as_ref(),
+        }
+    }
+
+    pub fn has_uncertainty(&self) -> bool {
+        match self {
+            Self::Population(r) => r.uncertainty.is_some(),
+            Self::Occasion(r) => r.uncertainty.is_some(),
+        }
+    }
+
+    /// The population fit, where this is one.
+    pub fn population(&self) -> Option<&FitResult> {
+        match self {
+            Self::Population(r) => Some(r),
+            Self::Occasion(_) => None,
+        }
+    }
+
+    /// The occasion-aware fit, where this is one.
+    pub fn occasion(&self) -> Option<&OccasionFitResult> {
+        match self {
+            Self::Population(_) => None,
+            Self::Occasion(r) => Some(r),
+        }
+    }
+}
+
 /// Everything a compared fit result holds: read from the store's objects by `compare`, or
 /// supplied in memory to `compare_loaded`.
 #[derive(Debug, Clone)]
 pub struct LoadedFit {
-    pub result: FitResult,
+    pub result: FitRecord,
     pub config: Option<FitConfig>,
     pub policy: RuntimePolicy,
     pub events: mantra_data::CanonicalEventDocument,
@@ -654,11 +758,12 @@ fn load(store: &Store, attempt_id: &str) -> StoreResult<Loaded> {
                 reason: "the result's status is failed".into(),
             });
         }
-        if analysis.command != "fit" {
+        if analysis.command != "fit" && analysis.command != "fit-occasion" {
             return Err(Standing::Indeterminate {
                 reason: format!("command `{}` is not a fit", analysis.command),
             });
         }
+        let occasion = analysis.command == "fit-occasion";
         let run_id = attempt
             .run_id
             .clone()
@@ -686,14 +791,27 @@ fn load(store: &Store, attempt_id: &str) -> StoreResult<Loaded> {
             .ok_or_else(|| Standing::Indeterminate {
                 reason: "the run has no fit_estimates artifact".into(),
             })?;
-        let result: FitResult = serde_json::from_slice(&read(&estimates.digest, &estimates.path)?)
-            .map_err(|e| Standing::Failed {
-                reason: format!("{} does not parse as a fit result: {e}", estimates.path),
-            })?;
+        let estimates_bytes = read(&estimates.digest, &estimates.path)?;
+        let result: FitRecord = if occasion {
+            serde_json::from_slice::<OccasionFitResult>(&estimates_bytes)
+                .map(FitRecord::from)
+                .map_err(|e| Standing::Failed {
+                    reason: format!(
+                        "{} does not parse as an occasion-aware fit result: {e}",
+                        estimates.path
+                    ),
+                })?
+        } else {
+            serde_json::from_slice::<FitResult>(&estimates_bytes)
+                .map(FitRecord::from)
+                .map_err(|e| Standing::Failed {
+                    reason: format!("{} does not parse as a fit result: {e}", estimates.path),
+                })?
+        };
         // A fitted block states its covariance, as the matrix or its factor; a result whose
         // block states neither (or a ragged one) has no estimate to report for its cells, and
         // nothing is made up for them.
-        for block in &result.model.random_effects {
+        for block in &result.model().random_effects {
             let n = block.effects.len();
             let covariance = block_covariance(block);
             if covariance.len() != n || covariance.iter().any(|row| row.len() != n) {
@@ -706,16 +824,17 @@ fn load(store: &Store, attempt_id: &str) -> StoreResult<Loaded> {
             }
         }
         let config = match run.artifacts.iter().find(|a| a.kind == "fit_configuration") {
-            Some(entry) => Some(
-                serde_json::from_slice::<FitConfig>(&read(&entry.digest, &entry.path)?).map_err(
-                    |e| Standing::Failed {
-                        reason: format!(
-                            "{} does not parse as a fit configuration: {e}",
-                            entry.path
-                        ),
-                    },
-                )?,
-            ),
+            Some(entry) => {
+                let bytes = read(&entry.digest, &entry.path)?;
+                let parsed = if occasion {
+                    serde_json::from_slice::<OccasionFitConfig>(&bytes).map(|c| c.fit)
+                } else {
+                    serde_json::from_slice::<FitConfig>(&bytes)
+                };
+                Some(parsed.map_err(|e| Standing::Failed {
+                    reason: format!("{} does not parse as a fit configuration: {e}", entry.path),
+                })?)
+            }
             None => None,
         };
         let policy: RuntimePolicy =
@@ -815,9 +934,11 @@ fn enum_word<T: Serialize>(value: &T) -> String {
 
 /// The objective by its name with its quadrature declaration.
 pub fn objective_declaration(fit: &LoadedFit) -> (String, Option<Quadrature>) {
-    let name = fit.result.population_evaluation.objective_name.clone();
-    let declaration = fit.result.marginal_approximation.as_ref().or(fit
-        .result
+    let name = fit.result.objective_name();
+    let Some(population) = fit.result.population() else {
+        return (name, None);
+    };
+    let declaration = population.marginal_approximation.as_ref().or(population
         .population_evaluation
         .marginal_approximation
         .as_deref());
@@ -928,7 +1049,7 @@ fn residual_chart(domain: &ParameterDomain) -> &'static str {
 /// descriptor, with the standard deviation, RSE and the declared interval), else from the fitted
 /// model with the chart its domain declares and no uncertainty.
 pub fn parameter_estimates(fit: &LoadedFit) -> Vec<ParameterEstimate> {
-    if let Some(report) = &fit.result.uncertainty {
+    if let Some(report) = fit.result.occasion().and_then(|r| r.uncertainty.as_ref()) {
         return report
             .parameter_summaries
             .iter()
@@ -965,7 +1086,44 @@ pub fn parameter_estimates(fit: &LoadedFit) -> Vec<ParameterEstimate> {
             })
             .collect();
     }
-    let model = &fit.result.model;
+    if let Some(report) = fit.result.population().and_then(|r| r.uncertainty.as_ref()) {
+        return report
+            .parameter_summaries
+            .iter()
+            .map(|summary| {
+                let quantiles = &summary.natural.quantiles;
+                let interval = match (quantiles.first(), quantiles.last()) {
+                    (Some(low), Some(high)) if quantiles.len() >= 2 => Some(Interval {
+                        definition: format!(
+                            "draw quantiles {} and {} of {} successful {} draws",
+                            low.probability,
+                            high.probability,
+                            report.counts.successful,
+                            report
+                                .provenance
+                                .draw_construction
+                                .as_ref()
+                                .map(enum_word)
+                                .unwrap_or_else(|| "undeclared".into())
+                        ),
+                        lower: low.value,
+                        upper: high.value,
+                    }),
+                    _ => None,
+                };
+                ParameterEstimate {
+                    id: summary.descriptor.parameter.clone(),
+                    kind: enum_word(&summary.descriptor.kind),
+                    chart: summary.descriptor.chart.clone(),
+                    estimate: summary.natural.estimate,
+                    standard_deviation: summary.natural.standard_deviation,
+                    rse_percent: summary.relative_standard_error_percent,
+                    interval,
+                }
+            })
+            .collect();
+    }
+    let model = fit.result.model();
     let mut estimates: Vec<ParameterEstimate> = model
         .parameters
         .iter()
@@ -1019,22 +1177,38 @@ pub fn parameter_estimates(fit: &LoadedFit) -> Vec<ParameterEstimate> {
 
 /// The metric spectrum of the uncertainty report, where there is one.
 pub fn spectrum(fit: &LoadedFit) -> Option<Spectrum> {
-    let report = fit.result.uncertainty.as_ref()?;
-    let spectrum = &report.metric_spectrum;
+    let (spectrum, chart, qualified) = match &fit.result {
+        FitRecord::Population(r) => {
+            let report = r.uncertainty.as_ref()?;
+            (
+                &report.metric_spectrum,
+                report.provenance.chart.clone(),
+                report.qualification.qualified,
+            )
+        }
+        FitRecord::Occasion(r) => {
+            let report = r.uncertainty.as_ref()?;
+            (
+                &report.metric_spectrum,
+                report.provenance.chart.clone(),
+                report.qualification.qualified,
+            )
+        }
+    };
     Some(Spectrum {
         operator: spectrum.operator.clone(),
-        chart: report.provenance.chart.clone(),
+        chart,
         eigenvalues: spectrum.directions.iter().map(|d| d.eigenvalue).collect(),
         rank_tolerance: spectrum.rank_tolerance,
         numerical_rank: spectrum.numerical_rank as u64,
         outcome: enum_word(&spectrum.outcome),
-        qualified: report.qualification.qualified,
+        qualified,
     })
 }
 
 /// The conditional-Hessian audit as the result reports it.
 pub fn audit(fit: &LoadedFit) -> Option<Audit> {
-    let audit = fit.result.conditional_hessian_audit.as_ref()?;
+    let audit = fit.result.conditional_hessian_audit()?;
     Some(Audit {
         statistic: audit.statistic.clone(),
         objective: audit.objective.clone(),
@@ -1065,6 +1239,23 @@ pub fn audit(fit: &LoadedFit) -> Option<Audit> {
     })
 }
 
+/// The uncertainty definition of a fit's report, whichever fitter wrote it.
+pub fn fit_uncertainty_definition(result: &FitRecord) -> String {
+    match result {
+        FitRecord::Population(r) => uncertainty_definition(r.uncertainty.as_ref()),
+        FitRecord::Occasion(r) => match r.uncertainty.as_ref() {
+            Some(report) => format!(
+                "occasion-aware provider {}; request chart {}; {}; spectrum of {}",
+                enum_word(&report.request.provider),
+                enum_word(&report.request.chart),
+                report.provenance.chart,
+                report.metric_spectrum.operator
+            ),
+            None => "no uncertainty report".into(),
+        },
+    }
+}
+
 /// The uncertainty definition: operator, chart, provenance.
 pub fn uncertainty_definition(report: Option<&ParameterUncertaintyReport>) -> String {
     match report {
@@ -1081,22 +1272,51 @@ pub fn uncertainty_definition(report: Option<&ParameterUncertaintyReport>) -> St
 
 /// Every subject of the data cut with its term and status in this result.
 pub fn subject_terms(fit: &LoadedFit, counts: &EventCounts) -> Vec<SubjectTerm> {
-    let evaluation = &fit.result.population_evaluation;
-    let evaluated: BTreeMap<&str, f64> = evaluation
-        .subjects
-        .iter()
-        .map(|s| (s.subject.0.as_str(), s.laplace_nll))
-        .collect();
-    let failed: BTreeMap<&str, (String, String)> = evaluation
-        .failures
-        .iter()
-        .map(|f| {
-            (
-                f.subject.0.as_str(),
-                (enum_word(&f.stage), enum_word(&f.error_kind)),
-            )
-        })
-        .collect();
+    let (evaluated, failed): (BTreeMap<String, f64>, BTreeMap<String, (String, String)>) =
+        match &fit.result {
+            FitRecord::Population(r) => {
+                let evaluation = &r.population_evaluation;
+                (
+                    evaluation
+                        .subjects
+                        .iter()
+                        .map(|s| (s.subject.0.clone(), s.laplace_nll))
+                        .collect(),
+                    evaluation
+                        .failures
+                        .iter()
+                        .map(|f| {
+                            (
+                                f.subject.0.clone(),
+                                (enum_word(&f.stage), enum_word(&f.error_kind)),
+                            )
+                        })
+                        .collect(),
+                )
+            }
+            FitRecord::Occasion(r) => {
+                use mantra_engine::occasion_population::OccasionSubjectOutcome;
+                let mut evaluated = BTreeMap::new();
+                let mut failed = BTreeMap::new();
+                for outcome in &r.occasion_population_evaluation.subjects {
+                    match outcome {
+                        OccasionSubjectOutcome::Evaluated(e) => {
+                            evaluated.insert(e.subject.0.clone(), e.laplace_nll);
+                        }
+                        OccasionSubjectOutcome::Failed(f) => {
+                            failed.insert(
+                                f.subject.0.clone(),
+                                (
+                                    "occasion_laplace".to_string(),
+                                    "evaluation_failed".to_string(),
+                                ),
+                            );
+                        }
+                    }
+                }
+                (evaluated, failed)
+            }
+        };
     let mut subjects: BTreeSet<String> = counts.subjects.clone();
     subjects.extend(evaluated.keys().map(|s| s.to_string()));
     subjects.extend(failed.keys().map(|s| s.to_string()));
@@ -1138,8 +1358,18 @@ pub fn settings(fit: &LoadedFit, marginal: &str) -> Settings {
             .map(|c| enum_word(&c.fixed_effect_metric))
             .unwrap_or_else(|| enum_word(&mantra_fit::FixedEffectMetric::default())),
         max_iterations: config.map(|c| c.max_iterations as u64),
-        held: fit.result.held.as_ref().is_some_and(|h| !h.held.is_empty()),
+        held: fit
+            .result
+            .population()
+            .and_then(|r| r.held.as_ref())
+            .is_some_and(|h| !h.held.is_empty()),
         numerical_mode: enum_word(&fit.policy.execution.numerical_mode),
+        latent_treatment: fit.result.occasion().map(|r| {
+            format!(
+                "joint_laplace over the subject and occasion effects ({})",
+                r.optimizer
+            )
+        }),
     }
 }
 
@@ -1242,13 +1472,13 @@ pub fn check_values(
     );
     values.insert(
         CheckRule::UncertaintyDefinition,
-        uncertainty_definition(fit.result.uncertainty.as_ref()),
+        fit_uncertainty_definition(&fit.result),
     );
     CheckValues {
         values,
         charts,
         likelihood_class: likelihood_treatment_class(&fit.model),
-        has_uncertainty: fit.result.uncertainty.is_some(),
+        has_uncertainty: fit.result.has_uncertainty(),
     }
 }
 
@@ -1329,12 +1559,12 @@ pub fn compare_loaded(reference: &str, loaded: &[Loaded]) -> Result<ComparisonBo
         let (marginal, quadrature) = objective_declaration(fit);
         let result = CandidateResult {
             attempt_id: entry.candidate.attempt_id.clone(),
-            objective: fit.result.objective,
-            objective_name: fit.result.population_evaluation.objective_name.clone(),
+            objective: fit.result.objective(),
+            objective_name: fit.result.objective_name(),
             quadrature,
-            converged: fit.result.converged,
-            stopped_at_noise_floor: fit.result.stopped_at_noise_floor,
-            optimizer: fit.result.optimizer.clone(),
+            converged: fit.result.converged(),
+            stopped_at_noise_floor: fit.result.stopped_at_noise_floor(),
+            optimizer: fit.result.optimizer(),
             settings: settings(fit, &marginal),
             parameters: estimates,
             spectrum: spectrum(fit),

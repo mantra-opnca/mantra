@@ -89,6 +89,7 @@ fn level_word(level: &RandomEffectLevel) -> String {
 
 /// Runs the stage. `proposals` are the candidate's chosen proposals (every derivation's), for
 /// their declared data support.
+#[allow(clippy::too_many_arguments)]
 pub fn run(
     candidate: &str,
     plan: &ExecutableModelPlan,
@@ -97,6 +98,7 @@ pub fn run(
     population: &SegmentedPopulation,
     proposals: &[(Axis, Proposal)],
     catalog_version: u32,
+    occasion_fitter_declared: bool,
 ) -> StageRecord<FeasibilityOutput> {
     let counts = event_counts(events);
     let doses = events
@@ -125,11 +127,26 @@ pub fn run(
     let unsupported = |code: &str, message: String| {
         StageRecord::unsupported(candidate, Stage::Feasibility, OPERATOR, code, message)
     };
-    let supported_iov: &[&str] = if catalog_version >= 2 {
-        &["base", "none", "iov_lumped_kappa"]
-    } else {
-        &[]
+    let supported_iov: &[&str] = match (catalog_version >= 2, occasion_fitter_declared) {
+        (true, true) => &["base", "none", "iov_lumped_kappa", "occasion_kappa"],
+        (true, false) => &["base", "none", "iov_lumped_kappa"],
+        _ => &[],
     };
+    if catalog_version >= 2 && !occasion_fitter_declared {
+        if let Some((_, proposal)) = proposals
+            .iter()
+            .find(|(axis, p)| *axis == Axis::Iov && p.mechanism == "occasion_kappa")
+        {
+            return unsupported(
+                "occasion_fitter_not_declared",
+                format!(
+                    "the occasion-level proposal {} needs the request to declare how an \
+                     occasion-aware candidate is fitted (objective.occasion)",
+                    proposal.id
+                ),
+            );
+        }
+    }
     if let Some((_, proposal)) = proposals
         .iter()
         .find(|(axis, p)| *axis == Axis::Iov && !supported_iov.contains(&p.mechanism.as_str()))
@@ -151,14 +168,6 @@ pub fn run(
             )
         };
     }
-    if plan.occasion_block.is_some() || plan.period_block.is_some() {
-        return unsupported(
-            "unsupported_random_effect_level",
-            "the model declares an occasion- or period-level random-effect block; v1 screens \
-             subject-level random effects only"
-                .into(),
-        );
-    }
     if !plan.group_chain.is_empty() {
         return unsupported(
             "unsupported_random_effect_level",
@@ -166,6 +175,40 @@ pub fn run(
              random effects only"
                 .into(),
         );
+    }
+    if plan.period_block.is_some() {
+        return unsupported(
+            "unsupported_random_effect_level",
+            "the model declares a period-level random-effect block; the screening fits subject- \
+             and occasion-level blocks only"
+                .into(),
+        );
+    }
+    if plan.occasion_block.is_some() {
+        if catalog_version < 2 {
+            return unsupported(
+                "unsupported_random_effect_level",
+                "the model declares an occasion-level random-effect block; v1 screens \
+                 subject-level random effects only (catalog v2 screens one occasion block)"
+                    .into(),
+            );
+        }
+        if !occasion_fitter_declared {
+            return unsupported(
+                "occasion_fitter_not_declared",
+                "the model declares an occasion-level random-effect block and the request \
+                 declares no occasion-aware fitter (objective.occasion)"
+                    .into(),
+            );
+        }
+        if !plan.iov_lumped.is_empty() {
+            return unsupported(
+                "unsupported_random_effect_level",
+                "the model declares both an occasion-level block and lumped occasion etas; the \
+                 screening fits one of the two"
+                    .into(),
+            );
+        }
     }
     if !plan.iov_lumped.is_empty() {
         if catalog_version < 2 {
@@ -190,9 +233,10 @@ pub fn run(
             );
         }
     }
+    let occasion_screened = catalog_version >= 2 && occasion_fitter_declared;
     if let Some(level) = random_effect_levels
         .iter()
-        .find(|level| level.as_str() != "subject")
+        .find(|level| level.as_str() != "subject" && !(occasion_screened && *level == "occasion"))
     {
         return unsupported(
             "unsupported_random_effect_level",

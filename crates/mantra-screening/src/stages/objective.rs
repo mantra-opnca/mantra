@@ -11,6 +11,10 @@ use mantra_engine::diagnostics::{
     compute_population_diagnostics, DiagnosticsConfig, PopulationDiagnostics,
 };
 use mantra_engine::rng::KeyedRng;
+use mantra_fit::occasion_fit::{fit_trust_region_occasion_experimental, OccasionFitConfig};
+use mantra_fit::occasion_uncertainty::{
+    OccasionParameterUncertaintyRequest, OccasionUncertaintyQualification,
+};
 use mantra_fit::uncertainty::{compile_fitted_plan, UncertaintyQualification};
 use mantra_fit::{
     estimate_parameter_uncertainty, fit_with_optimizer, ConditionalHessianAudit, FitConfig,
@@ -21,7 +25,7 @@ use mantra_model::{ExecutableModelPlan, MarginalApproximation, ModelPackage, Run
 use mantra_project::comparison::{
     audit, check_values, event_counts, objective_declaration, parameter_estimates,
     settings as comparison_settings, spectrum, subject_terms, CandidateResult, CheckValues,
-    LoadedFit,
+    FitRecord, LoadedFit,
 };
 use mantra_types::Result;
 use schemars::JsonSchema;
@@ -63,10 +67,35 @@ pub struct FitSummary {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct UncertaintySummary {
-    pub qualification: UncertaintyQualification,
+    pub qualification: Qualification,
     pub metric_spectrum: MetricSpectrum,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub block_evaluations: Option<BlockEvaluationReport>,
+}
+
+/// An uncertainty report's qualification, by the fitter that wrote it. Serialized as the
+/// fitter's own record (untagged), so a population fit's is the bytes it always was.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(untagged)]
+pub enum Qualification {
+    Population(UncertaintyQualification),
+    Occasion(OccasionUncertaintyQualification),
+}
+
+impl Qualification {
+    pub fn qualified(&self) -> bool {
+        match self {
+            Self::Population(q) => q.qualified,
+            Self::Occasion(q) => q.qualified,
+        }
+    }
+
+    pub fn metric(&self) -> mantra_fit::metric_spectrum::MetricOutcome {
+        match self {
+            Self::Population(q) => q.metric,
+            Self::Occasion(q) => q.metric,
+        }
+    }
 }
 
 /// One held-out fold.
@@ -147,14 +176,14 @@ pub struct ObjectiveOutput {
 /// What the orchestrator keeps of a fitted candidate beyond the ledger: the full result, the
 /// fitted package and plan, the comparison's check values and the diagnostics.
 pub struct Fitted {
-    pub result: FitResult,
+    pub result: FitRecord,
     pub fitted_package: ModelPackage,
     pub fitted_model_hash: String,
     pub fitted_plan: ExecutableModelPlan,
     pub loaded: LoadedFit,
     pub check_values: CheckValues,
     pub diagnostics: Option<PopulationDiagnostics>,
-    pub fold_results: Vec<FitResult>,
+    pub fold_results: Vec<FitRecord>,
 }
 
 pub const OPERATOR_FIT: &str = "population_fit";
@@ -166,6 +195,78 @@ pub struct FitSettings<'a> {
     pub uncertainty: &'a ParameterUncertaintyRequest,
     pub held_out: &'a HeldOutSpec,
     pub npde: &'a NpdeSpec,
+    /// The occasion-aware fitter's configuration and uncertainty request, where the request
+    /// declares one (`objective.occasion`).
+    pub occasion: Option<&'a OccasionFitConfig>,
+    pub occasion_uncertainty: Option<&'a OccasionParameterUncertaintyRequest>,
+}
+
+/// Fits a candidate with the fitter its plan needs: a plan with an occasion-level block with the
+/// declared occasion-aware fitter, every other with the request's optimizer. The result is that
+/// fitter's own record.
+pub fn fit_candidate(
+    plan: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    settings: &FitSettings<'_>,
+) -> Result<FitRecord> {
+    if plan.occasion_block.is_some() {
+        let config = settings.occasion.ok_or_else(|| {
+            refuse("an occasion-level candidate needs the request's objective.occasion")
+        })?;
+        fit_trust_region_occasion_experimental(plan, population, policy, config)
+            .map(FitRecord::from)
+    } else {
+        fit_with_optimizer(
+            settings.optimizer,
+            plan,
+            population,
+            policy,
+            settings.config,
+        )
+        .map(FitRecord::from)
+    }
+}
+
+/// The fitted plan of a candidate: its package with the fitted model, compiled and bound to the
+/// data as the CLI binds it, and the fitted package's hash.
+pub fn compile_fitted(
+    package: &ModelPackage,
+    fit: &FitRecord,
+    population: &SegmentedPopulation,
+) -> Result<(String, ExecutableModelPlan)> {
+    match fit {
+        FitRecord::Population(result) => {
+            compile_fitted_plan(package, result, population).map(|(_, hash, plan)| (hash, plan))
+        }
+        FitRecord::Occasion(result) => {
+            let mut fitted = package.clone();
+            fitted.scientific_model = result.model.clone();
+            let hash = fitted.semantic_hash()?;
+            let plan = super::feasibility::compile_against(&fitted, population)?;
+            if let Some(block) = plan.occasion_block.as_ref() {
+                mantra_engine::occasions::validate_rule_against_declarations(
+                    &block.rule,
+                    &population.declarations,
+                )?;
+            }
+            Ok((hash, plan))
+        }
+    }
+}
+
+fn iterations_of(fit: &FitRecord) -> &[mantra_fit::FitIteration] {
+    match fit {
+        FitRecord::Population(r) => &r.iterations,
+        FitRecord::Occasion(r) => &r.iterations,
+    }
+}
+
+fn boundary_diagnostics_of(fit: &FitRecord) -> Vec<String> {
+    match fit {
+        FitRecord::Population(r) => r.boundary_diagnostics.clone(),
+        FitRecord::Occasion(r) => r.boundary_diagnostics.clone(),
+    }
 }
 
 /// Leave-subjects-out fold assignment: the sorted subject ids shuffled by a keyed draw and dealt
@@ -205,14 +306,15 @@ pub fn fold_assignment(
 
 /// Why an unconverged fit stopped: the iteration budget, or the last iteration's rejection by
 /// its name where the optimizer stopped itself short of the budget.
-fn unconverged_stop(result: &FitResult, max_iterations: usize) -> Option<String> {
-    if result.converged {
+fn unconverged_stop(result: &FitRecord, max_iterations: usize) -> Option<String> {
+    if result.converged() {
         return None;
     }
-    let last = result.iterations.last();
+    let iterations = iterations_of(result);
+    let last = iterations.last();
     Some(match last.and_then(|it| it.rejection_reason) {
-        Some(reason) if result.iterations.len() < max_iterations => reason.name().to_string(),
-        _ if result.iterations.len() >= max_iterations => "iteration_budget".to_string(),
+        Some(reason) if iterations.len() < max_iterations => reason.name().to_string(),
+        _ if iterations.len() >= max_iterations => "iteration_budget".to_string(),
         _ => "other".to_string(),
     })
 }
@@ -230,13 +332,7 @@ pub fn run(
     assignment: &BTreeMap<String, usize>,
     event_fingerprint: &str,
 ) -> (StageRecord<ObjectiveOutput>, Option<Fitted>) {
-    let mut result = match fit_with_optimizer(
-        settings.optimizer,
-        plan,
-        population,
-        policy,
-        settings.config,
-    ) {
+    let mut result = match fit_candidate(plan, population, policy, settings) {
         Ok(result) => result,
         Err(error) => {
             return (
@@ -253,31 +349,14 @@ pub fn run(
             )
         }
     };
-    let objective_name = result.population_evaluation.objective_name.clone();
+    let objective_name = result.objective_name();
 
-    // Uncertainty at the fitted point; a failure is a record, the fit stays usable.
-    let uncertainty = match estimate_parameter_uncertainty(
-        package,
-        &result,
-        population,
-        policy,
-        settings.uncertainty,
-    ) {
-        Ok(mut report) => {
-            // The fit artifact's copy of the runtime policy carries no thread or lane count:
-            // neither changes a result, the bundle's runtime-policy file records them, and a
-            // candidate's artifacts are byte-identical across thread counts.
-            report.runtime_policy.num_threads = None;
-            report.runtime_policy.lanes = None;
-            let summary = UncertaintySummary {
-                qualification: report.qualification.clone(),
-                metric_spectrum: report.metric_spectrum.clone(),
-                block_evaluations: report.block_evaluations.clone(),
-            };
-            result.uncertainty = Some(report);
-            StageRecord::completed(summary)
-        }
-        Err(error) => StageRecord::failed(
+    // Uncertainty at the fitted point; a failure is a record, the fit stays usable. Each
+    // fitter's report keeps no thread or lane count in its copy of the runtime policy: neither
+    // changes a result, the bundle's runtime-policy file records them, and a candidate's
+    // artifacts are byte-identical across thread counts.
+    let uncertainty_failed = |error: mantra_types::MantraError| {
+        StageRecord::failed(
             candidate,
             Stage::Objective,
             FailureClass::UncertaintyEstimation,
@@ -285,29 +364,71 @@ pub fn run(
             "uncertainty_error",
             error.to_string(),
             None,
-        ),
+        )
+    };
+    let uncertainty = match &mut result {
+        FitRecord::Population(fit) => {
+            match estimate_parameter_uncertainty(
+                package,
+                fit,
+                population,
+                policy,
+                settings.uncertainty,
+            ) {
+                Ok(mut report) => {
+                    report.runtime_policy.num_threads = None;
+                    report.runtime_policy.lanes = None;
+                    let summary = UncertaintySummary {
+                        qualification: Qualification::Population(report.qualification.clone()),
+                        metric_spectrum: report.metric_spectrum.clone(),
+                        block_evaluations: report.block_evaluations.clone(),
+                    };
+                    fit.uncertainty = Some(report);
+                    StageRecord::completed(summary)
+                }
+                Err(error) => uncertainty_failed(error),
+            }
+        }
+        FitRecord::Occasion(fit) => {
+            let request = settings.occasion_uncertainty.cloned().unwrap_or_default();
+            match mantra_fit::estimate_occasion_parameter_uncertainty(
+                package, fit, population, policy, &request,
+            ) {
+                Ok(mut report) => {
+                    report.runtime_policy.num_threads = None;
+                    report.runtime_policy.lanes = None;
+                    let summary = UncertaintySummary {
+                        qualification: Qualification::Occasion(report.qualification.clone()),
+                        metric_spectrum: report.metric_spectrum.clone(),
+                        block_evaluations: report.block_evaluations.clone(),
+                    };
+                    fit.uncertainty = Some(report);
+                    StageRecord::completed(summary)
+                }
+                Err(error) => uncertainty_failed(error),
+            }
+        }
     };
 
-    let (_, fitted_model_hash, fitted_plan) =
-        match compile_fitted_plan(package, &result, population) {
-            Ok(fitted) => fitted,
-            Err(error) => {
-                return (
-                    StageRecord::failed(
-                        candidate,
-                        Stage::Objective,
-                        FailureClass::CompileRejection,
-                        OPERATOR_FIT,
-                        "fitted_plan_failed",
-                        error.to_string(),
-                        None,
-                    ),
+    let (fitted_model_hash, fitted_plan) = match compile_fitted(package, &result, population) {
+        Ok(fitted) => fitted,
+        Err(error) => {
+            return (
+                StageRecord::failed(
+                    candidate,
+                    Stage::Objective,
+                    FailureClass::CompileRejection,
+                    OPERATOR_FIT,
+                    "fitted_plan_failed",
+                    error.to_string(),
                     None,
-                )
-            }
-        };
+                ),
+                None,
+            )
+        }
+    };
     let mut fitted_package = package.clone();
-    fitted_package.scientific_model = result.model.clone();
+    fitted_package.scientific_model = result.model().clone();
 
     let loaded = LoadedFit {
         result: result.clone(),
@@ -323,12 +444,12 @@ pub fn run(
     let (marginal, quadrature) = objective_declaration(&loaded);
     let comparison_result = CandidateResult {
         attempt_id: candidate.into(),
-        objective: result.objective,
+        objective: result.objective(),
         objective_name: objective_name.clone(),
         quadrature,
-        converged: result.converged,
-        stopped_at_noise_floor: result.stopped_at_noise_floor,
-        optimizer: result.optimizer.clone(),
+        converged: result.converged(),
+        stopped_at_noise_floor: result.stopped_at_noise_floor(),
+        optimizer: result.optimizer(),
         settings: comparison_settings(&loaded, &marginal),
         parameters: estimates,
         spectrum: spectrum(&loaded),
@@ -346,30 +467,51 @@ pub fn run(
         assignment,
         &objective_name,
     );
-    let (npde, diagnostics) = in_sample_npde(
-        candidate,
-        &fitted_plan,
-        &fitted_model_hash,
-        population,
-        policy,
-        &result,
-        settings.npde,
-    );
+    let (npde, diagnostics) = match &result {
+        FitRecord::Population(fit) => in_sample_npde(
+            candidate,
+            &fitted_plan,
+            &fitted_model_hash,
+            population,
+            policy,
+            fit,
+            settings.npde,
+        ),
+        // The population diagnostics' simulated NPDE is defined for subject-level plans; the
+        // occasion-aware diagnostics carry kappa shrinkage and empirical Bayes estimates only.
+        FitRecord::Occasion(_) => (
+            StageRecord::unsupported(
+                candidate,
+                Stage::Objective,
+                "in_sample_npde",
+                "npde_not_defined_for_occasion_plans",
+                "the in-sample NPDE simulates subject-level plans; an occasion-level plan's \
+                 diagnostics carry kappa shrinkage and empirical Bayes estimates, not NPDE",
+            ),
+            None,
+        ),
+    };
 
     let output = ObjectiveOutput {
         fit: FitSummary {
-            objective: result.objective,
+            objective: result.objective(),
             objective_name,
-            converged: result.converged,
-            stopped_at_noise_floor: result.stopped_at_noise_floor,
+            converged: result.converged(),
+            stopped_at_noise_floor: result.stopped_at_noise_floor(),
             unconverged_stop: unconverged_stop(&result, settings.config.max_iterations),
-            optimizer: result.optimizer.clone(),
-            iterations: result.iterations.len() as u64,
-            evaluated_subjects: result.population_evaluation.evaluated_subjects as u64,
-            failed_subjects: result.population_evaluation.failed_subjects as u64,
-            boundary_diagnostics: result.boundary_diagnostics.clone(),
-            conditional_hessian_audit: result.conditional_hessian_audit.clone(),
-            block_evaluations: None,
+            optimizer: result.optimizer(),
+            iterations: iterations_of(&result).len() as u64,
+            evaluated_subjects: match &result {
+                FitRecord::Population(r) => r.population_evaluation.evaluated_subjects,
+                FitRecord::Occasion(r) => r.occasion_population_evaluation.evaluated_subjects,
+            } as u64,
+            failed_subjects: match &result {
+                FitRecord::Population(r) => r.population_evaluation.failed_subjects,
+                FitRecord::Occasion(r) => r.occasion_population_evaluation.failed_subjects,
+            } as u64,
+            boundary_diagnostics: boundary_diagnostics_of(&result),
+            conditional_hessian_audit: result.conditional_hessian_audit().cloned(),
+            block_evaluations: result.occasion().and_then(|r| r.block_evaluations.clone()),
             artifact: format!("candidates/{candidate}.fit.json"),
         },
         uncertainty,
@@ -405,7 +547,7 @@ fn held_out_folds(
     settings: &FitSettings<'_>,
     assignment: &BTreeMap<String, usize>,
     objective_name: &str,
-) -> (StageRecord<HeldOut>, Vec<FitResult>) {
+) -> (StageRecord<HeldOut>, Vec<FitRecord>) {
     let folds = settings.held_out.folds;
     let mut outcomes = Vec::with_capacity(folds);
     let mut fold_results = Vec::new();
@@ -444,13 +586,7 @@ fn held_out_folds(
             outcomes.push(outcome);
             continue;
         }
-        let training_fit = match fit_with_optimizer(
-            settings.optimizer,
-            plan,
-            &training,
-            policy,
-            settings.config,
-        ) {
+        let training_fit = match fit_candidate(plan, &training, policy, settings) {
             Ok(fit) => fit,
             Err(error) => {
                 outcome.failure = Some(failure("training_fit_error", error.to_string()));
@@ -458,32 +594,47 @@ fn held_out_folds(
                 continue;
             }
         };
-        outcome.training_fit_converged = Some(training_fit.converged);
-        outcome.training_objective = Some(training_fit.objective);
-        let evaluation =
-            compile_fitted_plan(package, &training_fit, &held).and_then(|(_, _, fold_plan)| {
-                mantra_engine::agq::evaluate_population_with_approximation(
-                    &fold_plan,
-                    &held,
-                    policy,
-                    settings.approximation,
-                    None,
-                    None,
-                )
-            });
+        outcome.training_fit_converged = Some(training_fit.converged());
+        outcome.training_objective = Some(training_fit.objective());
+        // The held-out subjects' marginal objective under the training fit, by the fit's own
+        // objective: the declared approximation, or the occasion-aware joint Laplace.
+        let evaluation = compile_fitted(package, &training_fit, &held).and_then(
+            |(_, fold_plan)| -> Result<(Option<f64>, usize, usize)> {
+                match &training_fit {
+                    FitRecord::Population(_) => {
+                        mantra_engine::agq::evaluate_population_with_approximation(
+                            &fold_plan,
+                            &held,
+                            policy,
+                            settings.approximation,
+                            None,
+                            None,
+                        )
+                        .map(|e| (e.objective, e.failed_subjects, e.total_subjects))
+                    }
+                    FitRecord::Occasion(_) => {
+                        mantra_engine::occasion_population::evaluate_population_occasion_aware(
+                            &fold_plan,
+                            &held,
+                            &mantra_fit::occasion_fit::settings_for(policy),
+                        )
+                        .map(|e| (e.objective, e.failed_subjects, e.total_subjects))
+                    }
+                }
+            },
+        );
         match evaluation {
-            Ok(evaluation) => {
-                outcome.held_out_failed_subjects = evaluation.failed_subjects as u64;
-                if evaluation.failed_subjects == 0 {
-                    outcome.held_out_objective = evaluation.objective;
+            Ok((objective, failed_subjects, total_subjects)) => {
+                outcome.held_out_failed_subjects = failed_subjects as u64;
+                if failed_subjects == 0 {
+                    outcome.held_out_objective = objective;
                 }
                 if outcome.held_out_objective.is_none() {
                     outcome.failure = Some(failure(
                         "held_out_evaluation_incomplete",
                         format!(
-                            "{} of {} held-out subjects failed to evaluate; no objective is \
-                             summed over a partial fold",
-                            evaluation.failed_subjects, evaluation.total_subjects
+                            "{failed_subjects} of {total_subjects} held-out subjects failed to \
+                             evaluate; no objective is summed over a partial fold"
                         ),
                     ));
                 }

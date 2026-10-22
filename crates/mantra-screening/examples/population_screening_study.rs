@@ -1065,6 +1065,7 @@ fn request(
                 covariance_pivot_floor: None,
             },
             uncertainty: ParameterUncertaintyRequest::default(),
+            occasion: None,
         },
         predictive: PredictiveProtocol {
             held_out: HeldOutSpec {
@@ -1679,12 +1680,12 @@ fn run_replicate(
                     .uncertainty
                     .output
                     .as_ref()
-                    .is_some_and(|u| u.qualification.qualified);
+                    .is_some_and(|u| u.qualification.qualified());
                 row.truth_metric_outcome = output
                     .uncertainty
                     .output
                     .as_ref()
-                    .map(|u| format!("{:?}", u.qualification.metric));
+                    .map(|u| format!("{:?}", u.qualification.metric()));
                 row.truth_identifiability_state = record
                     .stages
                     .population_geometry

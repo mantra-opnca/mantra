@@ -8,7 +8,7 @@
 use std::collections::BTreeMap;
 
 use mantra_data::{compile_event_document, CanonicalEventDocument, DoseAdministration};
-use mantra_engine::{simulate_subject, PredictionRecordState};
+use mantra_engine::PredictionRecordState;
 use mantra_model::{ExecutableModelPlan, GenericOdeSolverPolicy};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -149,9 +149,8 @@ pub fn typical_prediction(
         .map_err(|e| e.to_string())?
         .document;
     let population = compile_event_document(&document).map_err(|e| e.to_string())?;
-    let eta = vec![0.0; plan.eta_ids.len()];
-    let predictions =
-        simulate_subject(plan, &population.subjects[0], &eta, solver).map_err(|e| e.to_string())?;
+    let predictions = crate::separation::typical_predictions(plan, &population.subjects[0], solver)
+        .map_err(|e| e.to_string())?;
     predictions
         .iter()
         .find(|p| p.record_state == PredictionRecordState::Observed)

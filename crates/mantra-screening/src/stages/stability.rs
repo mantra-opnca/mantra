@@ -8,9 +8,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use super::objective::fit_candidate;
 use mantra_data::{CanonicalEventDocument, EventKind, SegmentedPopulation};
 use mantra_engine::rng::KeyedRng;
-use mantra_fit::fit_with_optimizer;
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use mantra_types::Result;
 use schemars::JsonSchema;
@@ -173,18 +173,11 @@ pub fn run_candidate(
             let operator = format!("multistart start {start}");
             match plan
                 .with_free_fixed_coordinates(&values)
-                .and_then(|perturbed| {
-                    fit_with_optimizer(
-                        settings.optimizer,
-                        &perturbed,
-                        population,
-                        policy,
-                        settings.config,
-                    )
-                }) {
+                .and_then(|perturbed| fit_candidate(&perturbed, population, policy, settings))
+            {
                 Ok(fit) => {
-                    outcome.converged = Some(fit.converged);
-                    outcome.objective = Some(fit.objective);
+                    outcome.converged = Some(fit.converged());
+                    outcome.objective = Some(fit.objective());
                 }
                 Err(error) => {
                     outcome.failure = Some(failure(operator, "start_fit_error", error.to_string()));
@@ -214,10 +207,10 @@ pub fn run_candidate(
             objective: None,
             failure: None,
         };
-        match fit_with_optimizer(settings.optimizer, plan, thinned, policy, settings.config) {
+        match fit_candidate(plan, thinned, policy, settings) {
             Ok(fit) => {
-                outcome.converged = Some(fit.converged);
-                outcome.objective = Some(fit.objective);
+                outcome.converged = Some(fit.converged());
+                outcome.objective = Some(fit.objective());
             }
             Err(error) => {
                 outcome.failure = Some(failure(

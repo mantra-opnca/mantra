@@ -402,3 +402,130 @@ fn under_record_run_the_candidates_comparison_and_decision_enter_the_project() {
     assert!(store.verify().unwrap().valid);
     let _ = fs::remove_dir_all(&dir);
 }
+
+/// Under `--record-run` an occasion-level candidate (issue #50, catalog v2's `occasion_kappa`)
+/// enters the project as a `fit-occasion` attempt whose estimates are the occasion-aware fitter's
+/// own result, and the project's comparison, reading it back from the store, compares it with the
+/// subject-level base under one objective.
+#[test]
+fn under_record_run_an_occasion_level_candidate_enters_the_project_as_an_occasion_fit() {
+    let dir = scratch("record-occasion");
+    let base = "fixtures/one_compartment_oral.model.json";
+    // The lumped-IOV fixture's six multiple-dose subjects three times over.
+    let mut events: Value = serde_json::from_slice(
+        &fs::read(root().join("fixtures/one_compartment_oral_iov_lumped.events.json")).unwrap(),
+    )
+    .unwrap();
+    let original = events["records"].as_array().unwrap().clone();
+    let mut records = Vec::new();
+    for copy in 0..3 {
+        for r in &original {
+            let mut r = r.clone();
+            r["subject"] = serde_json::json!(format!("{}-{copy}", r["subject"].as_str().unwrap()));
+            r["source_row"] = serde_json::json!(records.len());
+            records.push(r);
+        }
+    }
+    events["records"] = serde_json::json!(records);
+    let events_path = dir.join("events.json");
+    fs::write(&events_path, serde_json::to_vec_pretty(&events).unwrap()).unwrap();
+    let document = mantra_api::data::load_event_document(&fs::read(&events_path).unwrap())
+        .unwrap()
+        .document;
+    let model_bytes = fs::read(root().join(base)).unwrap();
+    let mut request: Value =
+        serde_json::from_slice(&fs::read(root().join(REQUEST)).unwrap()).unwrap();
+    request["catalog"] = serde_json::json!({"id": "mantra.screening-catalog/v2", "version": 2});
+    request["base"]["model_semantic_hash"] =
+        serde_json::json!(mantra_api::model::load_model_package(&model_bytes)
+            .unwrap()
+            .package
+            .semantic_hash()
+            .unwrap());
+    request["base"]["data_binding"]["event_fingerprint"] =
+        serde_json::json!(mantra_api::data::semantic_fingerprint(&document).unwrap());
+    request["proposals"] = serde_json::json!({"iov": [
+        {"id": "no_iov", "mechanism": "base", "rationale": "no occasion effect in the base",
+         "prespecified": true, "construct": {"kind": "base"}, "base_mechanism": "none"},
+        {"id": "cl_kappa", "mechanism": "occasion_kappa",
+         "rationale": "clearance varies between dosing occasions", "prespecified": true,
+         "construct": {"kind": "operations", "operations": [{"kind": "add_occasion_effect",
+            "effect": "KAPPA_CL", "block": "IOV", "individual_parameter": "CL_i",
+            "rule": {"trigger": {"kind": "dose"}, "sharing": {"mode": "independent"},
+                     "before_first_boundary": "own_occasion"},
+            "variance": 0.04}]}}
+    ]});
+    request["objective"]["occasion"] = serde_json::json!({
+        "inner": "warm_start_with_predictor",
+        "logdet_finite_difference_step": 1e-4,
+        "uncertainty": {"schema_version": "mantra.occasion-parameter-uncertainty-request/v1alpha1"}
+    });
+    request["objective"]["fit"]["max_iterations"] = serde_json::json!(15);
+    request["predictive"]["held_out"]["folds"] = serde_json::json!(2);
+    request["predictive"]["in_sample_npde"]["replicates"] = serde_json::json!(5);
+    request["stability"]["multistart"] = Value::Null;
+    request["stability"]
+        .as_object_mut()
+        .unwrap()
+        .remove("multistart");
+    let request_path = dir.join("request.json");
+    fs::write(&request_path, serde_json::to_vec_pretty(&request).unwrap()).unwrap();
+
+    let project = dir.join("project");
+    let p = s(&project);
+    json(&["project", "init", &p, "--name", "occasion"]);
+    json(&[
+        "project",
+        "add-model",
+        "--project",
+        &p,
+        base,
+        "--name",
+        "base",
+    ]);
+    json(&[
+        "project",
+        "add-data",
+        "--project",
+        &p,
+        &s(&events_path),
+        "--name",
+        "trial",
+    ]);
+    let attempt = "screen-models-20261020-130000-00bb";
+    let output = mantra(&[
+        "--record-run",
+        &p,
+        "--attempt",
+        attempt,
+        "screen-models",
+        base,
+        &s(&events_path),
+        "--request",
+        &s(&request_path),
+        "--bundle",
+        &s(&dir.join("unused")),
+    ]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let store = Store::open(&project).unwrap();
+    let analyses: Vec<_> = store
+        .list_ids(layout::ANALYSES_DIR)
+        .unwrap()
+        .into_iter()
+        .map(|id| store.analysis(&id).unwrap())
+        .collect();
+    assert!(
+        analyses.iter().any(|a| a.command == "fit-occasion"),
+        "{analyses:?}"
+    );
+    assert!(analyses.iter().any(|a| a.command == "fit"));
+    let comparisons = store.list_ids(layout::COMPARISONS_DIR).unwrap();
+    let comparison = store.comparison(&comparisons[0]).unwrap();
+    assert_eq!(comparison.counts.compared, 2, "{:?}", comparison.candidates);
+    assert!(store.verify().unwrap().valid);
+    let _ = fs::remove_dir_all(&dir);
+}

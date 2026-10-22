@@ -163,6 +163,17 @@ pub enum TransformOperation {
         max_groups: usize,
         variance: f64,
     },
+    /// Adds an occasion-level random effect (issue #52) to an individual parameter: `effect`
+    /// with `variance` in the occasion-level block `block` (declared under `rule` if the model has
+    /// none; an existing occasion block grows by a zero row and column and keeps its rule, which
+    /// `rule` must equal), the parameter multiplied by `exp(effect)`.
+    AddOccasionEffect {
+        effect: String,
+        block: String,
+        individual_parameter: String,
+        rule: OccasionRule,
+        variance: f64,
+    },
 }
 
 impl TransformOperation {
@@ -188,6 +199,7 @@ impl TransformOperation {
             Self::Rename { .. } => "rename",
             Self::SetDoseValue { .. } => "set_dose_value",
             Self::AddIovLumped { .. } => "add_iov_lumped",
+            Self::AddOccasionEffect { .. } => "add_occasion_effect",
         }
     }
 }

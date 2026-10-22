@@ -49,10 +49,10 @@ pub use report::{
 pub use request::{
     Axis, BaseDeclaration, BaselinePolicy, CatalogReference, CompositionPin, Constraint, Construct,
     DataBindingIdentity, DataSupport, EquivalenceClass, FitRequest, HeldOutSpec, LocalGeometrySpec,
-    Maturity, MultistartSpec, NpdeSpec, ObjectiveSpec, PolicySpec, PopulationGeometrySpec,
-    PopulationPoint, PredictiveProtocol, Proposal, Proposals, ReferenceChoice, ResourceLimits,
-    RuntimeReference, ScreeningRequest, SearchPlan, StabilitySpec, ThinningSpec,
-    LATEST_POLICY_VERSION, POLICY_ID, POLICY_VERSIONS, SCREENING_REQUEST_SCHEMA,
+    Maturity, MultistartSpec, NpdeSpec, ObjectiveSpec, OccasionInner, OccasionObjectiveSpec,
+    PolicySpec, PopulationGeometrySpec, PopulationPoint, PredictiveProtocol, Proposal, Proposals,
+    ReferenceChoice, ResourceLimits, RuntimeReference, ScreeningRequest, SearchPlan, StabilitySpec,
+    ThinningSpec, LATEST_POLICY_VERSION, POLICY_ID, POLICY_VERSIONS, SCREENING_REQUEST_SCHEMA,
 };
 pub use resume::Checkpoint;
 pub use separation::{PairSeparation, SeparationDeclaration, SEPARATION_NAME};
@@ -123,12 +123,29 @@ pub struct CandidateEvaluation {
     pub record: CandidateRecord,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fit: Option<FitResult>,
+    /// The occasion-aware fit of a candidate with an occasion-level block, in place of `fit`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub occasion_fit: Option<mantra_fit::occasion_fit::OccasionFitResult>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fitted_package: Option<ModelPackage>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fitted_model_hash: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub diagnostics: Option<PopulationDiagnostics>,
+}
+
+impl CandidateEvaluation {
+    /// The candidate's fit, whichever fitter wrote it.
+    pub fn fit_record(&self) -> Option<mantra_project::comparison::FitRecord> {
+        self.fit
+            .clone()
+            .map(Into::into)
+            .or_else(|| self.occasion_fit.clone().map(Into::into))
+    }
+
+    pub fn is_fitted(&self) -> bool {
+        self.fit.is_some() || self.occasion_fit.is_some()
+    }
 }
 
 /// Runs a screening request over the base package and the data.
@@ -170,6 +187,11 @@ pub fn screen(
         .objective
         .fit
         .config(request.objective.marginal_approximation);
+    let occasion_config = request
+        .objective
+        .occasion
+        .as_ref()
+        .map(|o| o.config(config.clone()));
     let settings = FitSettings {
         optimizer: request.objective.optimizer,
         config: &config,
@@ -177,6 +199,8 @@ pub fn screen(
         uncertainty: &request.objective.uncertainty,
         held_out: &request.predictive.held_out,
         npde: &request.predictive.in_sample_npde,
+        occasion: occasion_config.as_ref(),
+        occasion_uncertainty: request.objective.occasion.as_ref().map(|o| &o.uncertainty),
     };
     let assignment = fold_assignment(
         population,
@@ -225,6 +249,7 @@ pub fn screen(
                     population,
                     &proposals_of(node),
                     catalog.version,
+                    request.objective.occasion.is_some(),
                 );
                 (Some(plan), record)
             }
@@ -408,7 +433,9 @@ pub fn screen(
             Some("reference_not_enumerated: the policy's reference is not a candidate".into()),
         ),
         Some(reference) => {
-            let fitted_reference = evaluations.get(reference).is_some_and(|e| e.fit.is_some());
+            let fitted_reference = evaluations
+                .get(reference)
+                .is_some_and(CandidateEvaluation::is_fitted);
             if !fitted_reference {
                 (
                     None,
@@ -487,7 +514,7 @@ pub fn screen(
         .filter(|r| {
             evaluations
                 .get(&r.candidate_id)
-                .is_some_and(|e| e.fit.is_some())
+                .is_some_and(CandidateEvaluation::is_fitted)
         })
         .map(|r| r.candidate_id.clone())
         .collect();
@@ -555,6 +582,9 @@ pub fn screen(
     }
     for (id, evaluation) in &evaluations {
         if let Some(fit) = &evaluation.fit {
+            artifacts.insert(format!("candidates/{id}.fit.json"), pretty(fit)?);
+        }
+        if let Some(fit) = &evaluation.occasion_fit {
             artifacts.insert(format!("candidates/{id}.fit.json"), pretty(fit)?);
         }
         if let Some(package) = &evaluation.fitted_package {
@@ -883,7 +913,8 @@ fn evaluate_candidate(
     match fitted {
         Some(fitted) => CandidateEvaluation {
             record,
-            fit: Some(fitted.result),
+            fit: fitted.result.population().cloned(),
+            occasion_fit: fitted.result.occasion().cloned(),
             fitted_package: Some(fitted.fitted_package),
             fitted_model_hash: Some(fitted.fitted_model_hash),
             diagnostics: fitted.diagnostics,
@@ -891,6 +922,7 @@ fn evaluate_candidate(
         None => CandidateEvaluation {
             record,
             fit: None,
+            occasion_fit: None,
             fitted_package: None,
             fitted_model_hash: None,
             diagnostics: None,
@@ -908,7 +940,7 @@ fn loaded_of(
     config: &mantra_fit::FitConfig,
     event_fingerprint: &str,
 ) -> Loaded {
-    let (standing, state, fit) = match evaluation.and_then(|e| e.fit.as_ref()) {
+    let (standing, state, fit) = match evaluation.and_then(CandidateEvaluation::fit_record) {
         Some(fit) => {
             let node = graph
                 .node(&record.candidate_id)
@@ -919,7 +951,7 @@ fn loaded_of(
                 Standing::Compared,
                 JobState::Completed,
                 Some(LoadedFit {
-                    result: fit.clone(),
+                    result: fit,
                     config: Some(config.clone()),
                     policy: policy.clone(),
                     events: events.clone(),
@@ -995,7 +1027,7 @@ fn denominators(
                 .uncertainty
                 .output
                 .as_ref()
-                .is_some_and(|u| u.qualification.qualified)
+                .is_some_and(|u| u.qualification.qualified())
             {
                 d.uncertainty_qualified += 1;
             }

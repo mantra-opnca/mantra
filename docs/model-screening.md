@@ -289,6 +289,30 @@ not read):
 
 The uninformed-extension rule, the chain guard and the class rule are version 2's.
 
+### Occasion-level candidates
+
+Under catalog v2 a request that declares `objective.occasion` (the inner mode-search treatment,
+the log-determinant gradient's step and an occasion-aware uncertainty request) screens a
+candidate with one occasion-level random-effect block (`occasion_kappa`, the authoring layer's
+`add_occasion_effect`). Every stage evaluates it through its own evaluators, never through a
+subject-level one:
+
+- the fit, its held-out folds, multistart and thinning refits are the occasion-aware
+  trust-region fitter's (`mantra fit-occasion`), under `LaplaceContinuous` with the joint subject
+  and occasion effects; the fit artifact is its own result (`OccasionFitResult`);
+- its uncertainty is the occasion-aware report, whose qualification the policy reads as it reads
+  a population fit's (the subjects whose joint mode did not converge count as subject failures);
+- local and population geometry evaluate the fixed-effect expected information at the zero latent
+  vector `[eta; kappa]` (`fixed_effect_expected_fim_at_latent_zero`), the eta-zero operator's
+  definition on such a plan, and the stage says so in a warning; the subject-level geometry report
+  is absent, with its reason;
+- both separations read the latent vector, the predicted laws at `[eta; kappa] = 0` and the
+  marginal laws with prior covariance `Omega` and `Pi` once per occasion group;
+- the comparison reads its result through `comparison::FitRecord` and ranks it with the
+  subject-level candidates under one objective: with the occasion variance vanishing, the joint
+  Laplace objective is the subject-level one (a test holds the limit), and `settings.latent_treatment`
+  names the treatment. Under `--record-run` it is a `fit-occasion` attempt.
+
 ## The intended use
 
 A request may declare its `intended_use`: the summary a downstream decision reads from the
@@ -354,9 +378,11 @@ attempt).
 
 ## Limits
 
-Subject-level random effects, and under catalog v2 lumped inter-occasion etas, which compile
-to subject-level ones; under v1 a lumped-IOV candidate, and under either an occasion, period or
-group block outside the supported subsets, is named `unsupported`. A request-level uncertainty
+Subject-level random effects; under catalog v2 also lumped inter-occasion etas, which compile
+to subject-level ones, and one occasion-level block where the request declares the
+occasion-aware fitter. Under v1 a lumped-IOV or occasion candidate, and under either a period or
+group block, is named `unsupported`; an occasion candidate's in-sample NPDE is `unsupported` by
+name (`npde_not_defined_for_occasion_plans`). A request-level uncertainty
 metric applies to every candidate: for lumped IOV `validation/iov_lumped_eta/README.md`
 recommends `expected_block_product_information`, which a request declares. The separation is defined for the five built-in normal residual kinds. The
 multistart perturbs the free fixed effects only. The policy's thresholds are the request's, in

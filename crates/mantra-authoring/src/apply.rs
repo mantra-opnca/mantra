@@ -242,7 +242,99 @@ fn apply(document: &mut Value, operation: &TransformOperation) -> Step<()> {
             *max_groups,
             *variance,
         ),
+        TransformOperation::AddOccasionEffect {
+            effect,
+            block,
+            individual_parameter,
+            rule,
+            variance,
+        } => add_occasion_effect(
+            document,
+            effect,
+            block,
+            individual_parameter,
+            rule,
+            *variance,
+        ),
     }
+}
+
+/// Multiplies an individual parameter's expression by `exp` of `argument`.
+fn multiply_by_exp(document: &mut Value, individual: &str, argument: Value) -> Step<()> {
+    let factor = json!({"op": "exp", "arg": argument});
+    let model = model_mut(document)?;
+    let entry = array_mut(model, "individual_parameters")
+        .iter_mut()
+        .find(|p| id_of(p) == Some(individual))
+        .ok_or_else(|| format!("the model has no individual parameter `{individual}`"))?;
+    let expression = entry
+        .get_mut("expression")
+        .ok_or_else(|| format!("`{individual}` has no expression"))?;
+    if expression["op"].as_str() == Some("multiply") && expression["args"].is_array() {
+        expression["args"]
+            .as_array_mut()
+            .expect("an array")
+            .push(factor);
+    } else {
+        let inner = expression.take();
+        *expression = json!({"op": "multiply", "args": [inner, factor]});
+    }
+    Ok(())
+}
+
+fn add_occasion_effect(
+    document: &mut Value,
+    effect: &str,
+    block: &str,
+    individual: &str,
+    rule: &mantra_model::OccasionRule,
+    variance: f64,
+) -> Step<()> {
+    let level = mantra_model::RandomEffectLevel::Occasion(rule.clone());
+    let mut existing_level = None;
+    typed::with_package(document, |package| {
+        let blocks = &package.scientific_model.random_effects;
+        if let Some(other) = blocks.iter().find(|b| {
+            b.id.0 != block && matches!(b.level, mantra_model::RandomEffectLevel::Occasion(_))
+        }) {
+            return Err(format!(
+                "the model already declares the occasion-level block `{}`; add `{effect}` to it",
+                other.id.0
+            ));
+        }
+        existing_level = blocks
+            .iter()
+            .find(|b| b.id.0 == block)
+            .map(|b| b.level.clone());
+        Ok(())
+    })?;
+    match &existing_level {
+        Some(found) if *found != level => {
+            return Err(format!(
+                "block `{block}` is not an occasion-level block under the given rule"
+            ))
+        }
+        _ => {}
+    }
+    typed::add_random_effect(document, effect, block, variance)?;
+    if existing_level.is_none() {
+        typed::with_package(document, |package| {
+            let owner = package
+                .scientific_model
+                .random_effects
+                .iter_mut()
+                .find(|b| b.id.0 == block)
+                .expect("the block the effect was added to");
+            owner.level = level.clone();
+            Ok(())
+        })?;
+    }
+    multiply_by_exp(
+        document,
+        individual,
+        json!({"op": "random_effect", "id": effect}),
+    )?;
+    typed::with_package(document, |_| Ok(()))
 }
 
 fn add_iov_lumped(
@@ -309,32 +401,14 @@ fn add_iov_lumped(
             });
         Ok(())
     })?;
-    let factor = json!({
-        "op": "exp",
-        "arg": {
+    multiply_by_exp(
+        document,
+        individual,
+        json!({
             "op": "add",
             "args": etas.iter().map(|e| json!({"op": "random_effect", "id": e})).collect::<Vec<_>>(),
-        },
-    });
-    {
-        let model = model_mut(document)?;
-        let entry = array_mut(model, "individual_parameters")
-            .iter_mut()
-            .find(|p| id_of(p) == Some(individual))
-            .ok_or_else(|| format!("the model has no individual parameter `{individual}`"))?;
-        let expression = entry
-            .get_mut("expression")
-            .ok_or_else(|| format!("`{individual}` has no expression"))?;
-        if expression["op"].as_str() == Some("multiply") && expression["args"].is_array() {
-            expression["args"]
-                .as_array_mut()
-                .expect("an array")
-                .push(factor);
-        } else {
-            let inner = expression.take();
-            *expression = json!({"op": "multiply", "args": [inner, factor]});
-        }
-    }
+        }),
+    )?;
     // Re-derive the capability list over the finished package.
     typed::with_package(document, |_| Ok(()))
 }

@@ -88,6 +88,9 @@ pub struct RecordingInputs<'a> {
     pub request_bytes: &'a [u8],
     pub policy_bytes: &'a [u8],
     pub config_bytes: &'a [u8],
+    /// The occasion-aware fitter's configuration, where the request declares one; recorded as an
+    /// occasion-level candidate's `fit_configuration`.
+    pub occasion_config_bytes: Option<&'a [u8]>,
     pub environment: &'a BundleEnvironment,
     /// The screening's own attempt: the candidates' attempt ids derive from it.
     pub attempt: &'a JobId,
@@ -120,6 +123,16 @@ pub fn record_screening(store: &Store, inputs: &RecordingInputs<'_>) -> Result<R
             .artifacts
             .get(&format!("candidates/{id}.fit.json"))
             .ok_or_else(|| MantraError::Validation(format!("no fit artifact for {id}")))?;
+        // An occasion-level candidate is a `fit-occasion` analysis whose estimates are the
+        // occasion-aware fitter's own result.
+        let occasion = mantra_model::load_model_package(model_bytes)
+            .map_err(|e| MantraError::Validation(e.to_string()))?
+            .package
+            .scientific_model
+            .random_effects
+            .iter()
+            .any(|b| matches!(b.level, mantra_model::RandomEffectLevel::Occasion(_)));
+        let command = if occasion { "fit-occasion" } else { "fit" };
         let derivation = &record.derivations[0];
         let revision = if derivation.operations.is_empty() && derivation.composition.is_none() {
             inputs.base_revision.clone()
@@ -155,7 +168,7 @@ pub fn record_screening(store: &Store, inputs: &RecordingInputs<'_>) -> Result<R
         let analysis = record_analysis(
             store,
             &AnalysisInputs {
-                command: "fit".into(),
+                command: command.into(),
                 revision: &revision,
                 view: inputs.view,
                 requests: BTreeMap::from([(
@@ -169,18 +182,47 @@ pub fn record_screening(store: &Store, inputs: &RecordingInputs<'_>) -> Result<R
             },
         )
         .map_err(store_error)?;
-        let fit: mantra_fit::FitResult = serde_json::from_slice(fit_bytes)
-            .map_err(|e| MantraError::Serialization(e.to_string()))?;
-        let subject_results = serde_json::to_vec_pretty(&fit.population_evaluation)
-            .map_err(|e| MantraError::Serialization(e.to_string()))?;
-        let qualified = fit
-            .uncertainty
-            .as_ref()
-            .is_none_or(|u| u.qualification.qualified);
-        let status = if fit.converged && qualified {
+        let serialization = |e: serde_json::Error| MantraError::Serialization(e.to_string());
+        let (converged, qualified, failures, subject_results, subject_kind) = if occasion {
+            let fit: mantra_fit::occasion_fit::OccasionFitResult =
+                serde_json::from_slice(fit_bytes).map_err(serialization)?;
+            (
+                fit.converged,
+                fit.uncertainty
+                    .as_ref()
+                    .is_none_or(|u| u.qualification.qualified),
+                fit.occasion_population_evaluation.failed_subjects,
+                serde_json::to_vec_pretty(&fit.occasion_population_evaluation)
+                    .map_err(serialization)?,
+                "occasion_population_evaluation",
+            )
+        } else {
+            let fit: mantra_fit::FitResult =
+                serde_json::from_slice(fit_bytes).map_err(serialization)?;
+            (
+                fit.converged,
+                fit.uncertainty
+                    .as_ref()
+                    .is_none_or(|u| u.qualification.qualified),
+                fit.population_evaluation.failures.len(),
+                serde_json::to_vec_pretty(&fit.population_evaluation).map_err(serialization)?,
+                "population_evaluation",
+            )
+        };
+        let status = if converged && qualified {
             RunBundleStatus::Success
         } else {
             RunBundleStatus::Partial
+        };
+        let config_bytes = if occasion {
+            inputs.occasion_config_bytes.ok_or_else(|| {
+                MantraError::Validation(format!(
+                    "{id} is an occasion-level candidate and the recording has no occasion-aware \
+                     fit configuration"
+                ))
+            })?
+        } else {
+            inputs.config_bytes
         };
         let candidate_hex = &id[id.len().saturating_sub(4)..];
         let attempt_id = JobId::parse(&format!(
@@ -191,7 +233,7 @@ pub fn record_screening(store: &Store, inputs: &RecordingInputs<'_>) -> Result<R
         .map_err(MantraError::Validation)?;
         let builder = RunBundleBuilder::new(
             attempt_id.as_str().to_string(),
-            "fit",
+            command,
             status,
             inputs.environment.clone(),
             model_bytes.clone(),
@@ -208,18 +250,15 @@ pub fn record_screening(store: &Store, inputs: &RecordingInputs<'_>) -> Result<R
             "configuration",
             "configuration.json",
             "fit_configuration",
-            inputs.config_bytes.to_vec(),
+            config_bytes.to_vec(),
         )
         .with_artifact(
             "subject-results",
             "subject-results.json",
-            "population_evaluation",
+            subject_kind,
             subject_results,
         )
-        .with_counts(
-            fit.population_evaluation.failures.len() + usize::from(!qualified),
-            fit.population_evaluation.failures.len(),
-        );
+        .with_counts(failures + usize::from(!qualified), failures);
         let published = publish_run(store, &builder, &attempt_id, inputs.created_at.to_string())
             .map_err(store_error)?;
         let attempt = Attempt {

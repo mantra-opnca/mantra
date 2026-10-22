@@ -1730,3 +1730,77 @@ fn add_iov_lumped_adds_tied_occasion_etas_that_compile_to_a_lumped_plan() {
         op
     );
 }
+
+#[test]
+fn add_occasion_effect_declares_an_occasion_block_that_compiles() {
+    let out = edit(
+        &oral(),
+        &[TransformOperation::AddOccasionEffect {
+            effect: "KAPPA_CL".into(),
+            block: "IOV".into(),
+            individual_parameter: "CL_i".into(),
+            rule: per_dose_rule(),
+            variance: 0.04,
+        }],
+    );
+    assert!(out.compiles, "{:?}", out.compile_error);
+    let doc: Value = serde_json::from_slice(&out.bytes).unwrap();
+    let block = &doc["scientific_model"]["random_effects"][1];
+    assert_eq!(block["id"], "IOV");
+    assert_eq!(block["effects"], json!(["KAPPA_CL"]));
+    assert_eq!(block["covariance"], json!([[0.04]]));
+    assert_eq!(
+        block["level"]["occasion"],
+        serde_json::to_value(per_dose_rule()).unwrap()
+    );
+    let expression = doc["scientific_model"]["individual_parameters"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["id"] == "CL_i")
+        .unwrap()["expression"]
+        .to_string();
+    assert!(
+        expression.contains("ETA_CL") && expression.contains("KAPPA_CL"),
+        "{expression}"
+    );
+    let plan = mantra_model::load_model_package(&out.bytes)
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    assert!(plan.occasion_block.is_some());
+    assert_eq!(plan.kappa_dimension(), 1);
+    // A second effect joins the block under the same rule; another rule is refused.
+    let two = edit(
+        &out.bytes,
+        &[TransformOperation::AddOccasionEffect {
+            effect: "KAPPA_V".into(),
+            block: "IOV".into(),
+            individual_parameter: "V_i".into(),
+            rule: per_dose_rule(),
+            variance: 0.02,
+        }],
+    );
+    let doc: Value = serde_json::from_slice(&two.bytes).unwrap();
+    assert_eq!(
+        doc["scientific_model"]["random_effects"][1]["effects"],
+        json!(["KAPPA_CL", "KAPPA_V"])
+    );
+    let mut other_rule = per_dose_rule();
+    other_rule.before_first_boundary = serde_json::from_value(json!("reject")).unwrap();
+    let error = refused(
+        &out.bytes,
+        &[TransformOperation::AddOccasionEffect {
+            effect: "KAPPA_V".into(),
+            block: "IOV".into(),
+            individual_parameter: "V_i".into(),
+            rule: other_rule,
+            variance: 0.02,
+        }],
+    );
+    assert!(
+        error.contains("not an occasion-level block under the given rule"),
+        "{error}"
+    );
+}

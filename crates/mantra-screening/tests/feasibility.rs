@@ -42,6 +42,7 @@ fn feasibility_under(
         &population,
         proposals,
         catalog_version,
+        false,
     )
 }
 

@@ -6141,6 +6141,41 @@
             "variance"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Adds an occasion-level random effect (issue #52) to an individual parameter: `effect`\nwith `variance` in the occasion-level block `block` (declared under `rule` if the model has\nnone; an existing occasion block grows by a zero row and column and keeps its rule, which\n`rule` must equal), the parameter multiplied by `exp(effect)`.",
+          "properties": {
+            "block": {
+              "type": "string"
+            },
+            "effect": {
+              "type": "string"
+            },
+            "individual_parameter": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "add_occasion_effect",
+              "type": "string"
+            },
+            "rule": {
+              "$ref": "#/$defs/OccasionRule"
+            },
+            "variance": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "effect",
+            "block",
+            "individual_parameter",
+            "rule",
+            "variance"
+          ],
+          "type": "object"
         }
       ]
     },

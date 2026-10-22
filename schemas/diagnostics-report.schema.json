@@ -75,7 +75,7 @@
     },
     "EpsilonShrinkage": {
       "additionalProperties": false,
-      "description": "Population-level residual ($\\epsilon$) shrinkage diagnostic.",
+      "description": "Population-level residual ($\\epsilon$) shrinkage diagnostic. The three spreads are `NaN`\n(`null` in JSON) where no residual pass ran (`observation_count: 0`).",
       "properties": {
         "by_endpoint": {
           "description": "Per-endpoint IWRES spread and shrinkage; empty for single-endpoint models (issue #46). The\npooled fields above mix endpoints with different error models, so multi-endpoint reports\nshould be read through this breakdown.",
@@ -91,7 +91,10 @@
         },
         "sd_iwres": {
           "format": "double",
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "sd_npde": {
           "format": "double",
@@ -102,17 +105,20 @@
         },
         "sd_shrinkage_fraction": {
           "format": "double",
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "sd_shrinkage_percent": {
           "format": "double",
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         }
       },
       "required": [
-        "sd_shrinkage_fraction",
-        "sd_shrinkage_percent",
-        "sd_iwres",
         "observation_count"
       ],
       "type": "object"

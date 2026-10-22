@@ -197,12 +197,28 @@ pub struct EtaShrinkage {
     pub shash_classification: Option<String>,
 }
 
-/// Population-level residual ($\epsilon$) shrinkage diagnostic.
+/// A number that is `NaN` where it was not computed, which JSON writes as `null`: read back as
+/// `NaN`, so a report that says "not computed" round-trips (found under issue #50, where an
+/// occasion-aware fit's diagnostics, which run no residual pass, could not be read back).
+fn number_or_null_as_nan<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> std::result::Result<f64, D::Error> {
+    Option::<f64>::deserialize(deserializer).map(|value| value.unwrap_or(f64::NAN))
+}
+
+/// Population-level residual ($\epsilon$) shrinkage diagnostic. The three spreads are `NaN`
+/// (`null` in JSON) where no residual pass ran (`observation_count: 0`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct EpsilonShrinkage {
+    #[serde(deserialize_with = "number_or_null_as_nan")]
+    #[schemars(with = "Option<f64>")]
     pub sd_shrinkage_fraction: f64,
+    #[serde(deserialize_with = "number_or_null_as_nan")]
+    #[schemars(with = "Option<f64>")]
     pub sd_shrinkage_percent: f64,
+    #[serde(deserialize_with = "number_or_null_as_nan")]
+    #[schemars(with = "Option<f64>")]
     pub sd_iwres: f64,
     pub sd_npde: Option<f64>,
     pub observation_count: usize,
@@ -2305,6 +2321,29 @@ fn collect_expression_ids(
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn an_epsilon_shrinkage_that_was_not_computed_round_trips_through_json() {
+        let not_computed = EpsilonShrinkage {
+            sd_shrinkage_fraction: f64::NAN,
+            sd_shrinkage_percent: f64::NAN,
+            sd_iwres: f64::NAN,
+            sd_npde: None,
+            observation_count: 0,
+            by_endpoint: Vec::new(),
+        };
+        let json = serde_json::to_string(&not_computed).unwrap();
+        assert!(json.contains("\"sd_iwres\":null"), "{json}");
+        let back: EpsilonShrinkage = serde_json::from_str(&json).unwrap();
+        assert!(back.sd_shrinkage_fraction.is_nan() && back.sd_iwres.is_nan());
+        assert_eq!(back.observation_count, 0);
+        let computed: EpsilonShrinkage = serde_json::from_str(
+            r#"{"sd_shrinkage_fraction": 0.1, "sd_shrinkage_percent": 10.0, "sd_iwres": 0.9,
+                "sd_npde": null, "observation_count": 4}"#,
+        )
+        .unwrap();
+        assert_eq!(computed.sd_iwres, 0.9);
+    }
     use super::*;
     use crate::evaluate_population;
     use mantra_data::{compile_events, CanonicalEventDocument};

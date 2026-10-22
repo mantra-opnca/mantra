@@ -223,6 +223,7 @@ pub fn small_request() -> ScreeningRequest {
                 covariance_pivot_floor: None,
             },
             uncertainty: ParameterUncertaintyRequest::default(),
+            occasion: None,
         },
         predictive: PredictiveProtocol {
             // Four folds: six training subjects, at least the six free Omega coordinates.

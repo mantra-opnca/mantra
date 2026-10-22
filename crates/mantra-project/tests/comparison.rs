@@ -1282,7 +1282,7 @@ fn compare_loaded_over_in_memory_fits_equals_compare_over_the_store() {
                 standing: Standing::Compared,
             },
             fit: Some(LoadedFit {
-                result,
+                result: result.into(),
                 config: Some(config),
                 policy,
                 events,

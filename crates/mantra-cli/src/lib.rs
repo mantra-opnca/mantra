@@ -5237,6 +5237,13 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                             .objective
                             .fit
                             .config(request_document.objective.marginal_approximation);
+                        let occasion_config_bytes = request_document
+                            .objective
+                            .occasion
+                            .as_ref()
+                            .map(|o| serde_json::to_vec_pretty(&o.config(config.clone())))
+                            .transpose()
+                            .context("serialize occasion-aware fit configuration")?;
                         let recorded = screening::project::record_screening(
                             &store,
                             &screening::project::RecordingInputs {
@@ -5250,6 +5257,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                                 policy_bytes: &policy_bytes,
                                 config_bytes: &serde_json::to_vec_pretty(&config)
                                     .context("serialize fit configuration")?,
+                                occasion_config_bytes: occasion_config_bytes.as_deref(),
                                 environment: &env,
                                 attempt,
                                 created_at: &manifest.created_at,

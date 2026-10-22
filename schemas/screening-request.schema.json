@@ -5070,6 +5070,17 @@
           "$ref": "#/$defs/MarginalApproximation",
           "description": "The named population objective every candidate is fitted and compared under."
         },
+        "occasion": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OccasionObjectiveSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How a candidate with an occasion-level random-effect block (catalog v2's\n`occasion_kappa`) is fitted: the occasion-aware trust-region fitter (`mantra\nfit-occasion`) under `LaplaceContinuous` with the joint subject and occasion effects, the\nfit request's budget, stopping and audit, and its own uncertainty request. Absent, such a\ncandidate is `unsupported` by name (`occasion_fitter_not_declared`)."
+        },
         "optimizer": {
           "$ref": "#/$defs/OptimizerKind"
         },
@@ -5594,6 +5605,15 @@
         }
       ]
     },
+    "OccasionInner": {
+      "description": "`mantra_fit::occasion_fit::OccasionInnerTreatment`, as a request names it.",
+      "enum": [
+        "cold_start",
+        "warm_start",
+        "warm_start_with_predictor"
+      ],
+      "type": "string"
+    },
     "OccasionKey": {
       "oneOf": [
         {
@@ -5658,6 +5678,86 @@
           "type": "string"
         }
       ]
+    },
+    "OccasionObjectiveSpec": {
+      "additionalProperties": false,
+      "description": "The occasion-aware fitter's declared settings (`mantra fit-occasion`'s own).",
+      "properties": {
+        "inner": {
+          "$ref": "#/$defs/OccasionInner",
+          "description": "Each subject's `[eta; kappa]` mode search inside the outer loop."
+        },
+        "logdet_finite_difference_step": {
+          "description": "The step of the Laplace log-determinant's gradient along the linearized mode path.",
+          "format": "double",
+          "type": "number"
+        },
+        "uncertainty": {
+          "$ref": "#/$defs/OccasionParameterUncertaintyRequest"
+        }
+      },
+      "required": [
+        "inner",
+        "logdet_finite_difference_step",
+        "uncertainty"
+      ],
+      "type": "object"
+    },
+    "OccasionParameterUncertaintyRequest": {
+      "additionalProperties": false,
+      "description": "The occasion-aware sibling of [`crate::uncertainty::ParameterUncertaintyRequest`]. No\n`metric_operator` field: only one occasion-aware metric kind is in scope this round\n(`OccasionExperimentalMetricKind`'s own doc comment says why), so there is nothing to select.",
+      "properties": {
+        "chart": {
+          "$ref": "#/$defs/ParameterChart",
+          "default": "model_declared_product"
+        },
+        "d_ofv": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DofvQualificationPolicy"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "draws": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UncertaintyDrawRequest"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "finite_difference_step": {
+          "default": 0.0001,
+          "format": "double",
+          "type": "number"
+        },
+        "provider": {
+          "$ref": "#/$defs/UncertaintyProvider",
+          "default": "geometry"
+        },
+        "regularization": {
+          "$ref": "#/$defs/MetricRegularizationPolicy",
+          "default": {
+            "initial_relative_ridge": 1e-6,
+            "maximum_attempts": 14,
+            "multiplier": 10.0
+          }
+        },
+        "schema_version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version"
+      ],
+      "type": "object"
     },
     "OccasionRule": {
       "additionalProperties": false,
@@ -8932,6 +9032,41 @@
             "block",
             "rule",
             "max_groups",
+            "variance"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Adds an occasion-level random effect (issue #52) to an individual parameter: `effect`\nwith `variance` in the occasion-level block `block` (declared under `rule` if the model has\nnone; an existing occasion block grows by a zero row and column and keeps its rule, which\n`rule` must equal), the parameter multiplied by `exp(effect)`.",
+          "properties": {
+            "block": {
+              "type": "string"
+            },
+            "effect": {
+              "type": "string"
+            },
+            "individual_parameter": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "add_occasion_effect",
+              "type": "string"
+            },
+            "rule": {
+              "$ref": "#/$defs/OccasionRule"
+            },
+            "variance": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "effect",
+            "block",
+            "individual_parameter",
+            "rule",
             "variance"
           ],
           "type": "object"

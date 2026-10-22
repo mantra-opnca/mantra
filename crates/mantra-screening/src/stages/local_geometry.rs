@@ -63,6 +63,30 @@ pub struct LocalGeometryOutput {
 
 pub const OPERATOR: &str = "individual_expected_fim_at_eta_zero";
 
+/// The warning a stage carries where it evaluates the fixed-effect information of an
+/// occasion-level plan at the zero latent vector in place of the eta-zero operator the request
+/// names: the same definition on a plan whose latent vector is `[eta; kappa]`.
+pub const LATENT_ZERO_WARNING: &str = "occasion-level plan: the fixed-effect expected information \
+     is evaluated at the zero latent vector [eta; kappa] (fixed_effect_expected_fim_at_latent_zero), \
+     the eta-zero operator's definition on an occasion-level plan";
+
+/// The request's operator as it applies to `plan`: on an occasion-level plan the eta-zero
+/// operator is its latent-zero counterpart; every other operator is the request's own.
+pub fn operator_for(
+    plan: &ExecutableModelPlan,
+    request: &IdentifiabilityRequest,
+) -> (IdentifiabilityRequest, bool) {
+    if plan.occasion_block.is_some()
+        && request.operator == mantra_identifiability::OperatorSpec::EtaZeroExpectedFim
+    {
+        let mut mapped = request.clone();
+        mapped.operator = mantra_identifiability::OperatorSpec::LatentZeroExpectedFim;
+        (mapped, true)
+    } else {
+        (request.clone(), false)
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn run(
     candidate: &str,
@@ -74,8 +98,13 @@ pub fn run(
     model_hash: &str,
     event_fingerprint: &str,
 ) -> StageRecord<LocalGeometryOutput> {
+    let occasion = plan.occasion_block.is_some();
     let decomposition = match information_decomposition(
-        InformationKind::IndividualExpectedFimAtEtaZero,
+        if occasion {
+            InformationKind::FixedEffectExpectedFimAtLatentZero
+        } else {
+            InformationKind::IndividualExpectedFimAtEtaZero
+        },
         plan,
         population,
         policy,
@@ -106,8 +135,16 @@ pub fn run(
         fitted_model_hash: None,
         engine_version: env!("CARGO_PKG_VERSION").into(),
     };
+    let (request, _) = operator_for(plan, request);
+    let request = &request;
+    let warn = |mut record: StageRecord<LocalGeometryOutput>| {
+        if occasion {
+            record.warnings.push(LATENT_ZERO_WARNING.into());
+        }
+        record
+    };
     match assess(plan, population, request, policy, lineage) {
-        Ok(identifiability) => {
+        Ok(identifiability) => warn({
             let indeterminate = identifiability.state
                 == mantra_identifiability::IdentifiabilityState::Indeterminate;
             StageRecord::completed_unless(
@@ -118,7 +155,7 @@ pub fn run(
                 indeterminate,
                 super::population_geometry::INDETERMINATE_REASON,
             )
-        }
+        }),
         Err(error) => StageRecord::failed(
             candidate,
             Stage::LocalGeometry,
