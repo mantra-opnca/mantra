@@ -540,8 +540,11 @@ def main():
               all(r["information"] == protocol["tiers"]["full"]["information"][-1] for r in ext["records"]))
         n = ext["summary"].get("nlmixr2")
         if n:
-            claim("the nlmixr2 agreement count is its own", n["agreements"] == sum(1 for r in ext["records"] if r["nlmixr2"] and r["nlmixr2"]["agrees"])
-                  and len(n["differences"]) == n["replicates"] - n["agreements"])
+            claim("the nlmixr2 agreement count is its own, over the comparable replicates", n["agreements"] == sum(1 for r in ext["records"] if r["nlmixr2"] and r["nlmixr2"]["agrees"])
+                  and len(n["differences"]) == n["comparable"] - n["agreements"]
+                  and len(n["not_comparable"]) == n["replicates"] - n["comparable"])
+            claim("no refit at its starting values counts as converged",
+                  all(not ref.get("converged") for r in ext["records"] for ref in r["nlmixr2"]["refits"].values() if ref.get("failure") == "returned its starting values"))
     if failures:
         print("\n".join(f"FAIL: {f}" for f in failures))
         raise SystemExit(1)

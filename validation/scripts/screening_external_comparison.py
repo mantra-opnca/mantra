@@ -413,6 +413,18 @@ def main():
                         continue
                     refit = json.loads(out_path.read_text())
                     refit.pop("model_text", None)
+                    # A fit that returns its starting values has not fitted, whatever its message
+                    # says (nlmixr2's FOCEI on a proportional-only error with concentrations near
+                    # 1e-6 exits "normally" from bobyqa without moving).
+                    estimates = refit.get("estimates") or {}
+                    unmoved = bool(spec["theta"]) and all(
+                        abs(estimates.get(f"t{p.lower()}", float("nan")) - math.log(v)) < 1e-8 for p, v in spec["theta"].items())
+                    if refit.get("converged") and unmoved:
+                        refit["converged"] = False
+                        refit["failure"] = "returned its starting values"
+                    refit["objective_gap_to_mantra_after_constant"] = (
+                        refit["objf"] / 2.0 + 0.5 * n_obs * LOG2PI - next(c["mantra_objective"] for c in record["candidates"] if c["candidate"] == cid)
+                        if refit.get("objf") is not None else None)
                     refits[cid] = refit
                     for key, field in (("nlmixr2", "nlmixr2_version"), ("rxode2", "rxode2_version"), ("r", "r_version")):
                         if refit.get(field):
@@ -421,14 +433,16 @@ def main():
                 units = unit_of(report)
                 campaign_outcome = baseline_outcome(report, units)
                 external = likelihood_only(converged, margin, units) if converged else None
+                comparable = len(converged) == len(refits) and len(refits) > 0
                 record["nlmixr2"] = {
                     "refits": refits,
                     "fits_converged": len(converged), "fits_failed": len(refits) - len(converged),
-                    "likelihood_only": external,
+                    "comparable": comparable,
+                    "likelihood_only": external if comparable else None,
                     "campaign_objective_only": campaign_outcome,
-                    "agrees": external is not None and external["outcome"] == campaign_outcome["outcome"]
+                    "agrees": comparable and external["outcome"] == campaign_outcome["outcome"]
                     and external["leader"] == campaign_outcome["leader"] and sorted(external["retained"]) == sorted(campaign_outcome["retained"]),
-                    "same_leader": external is not None and external["leader"] == campaign_outcome["leader"],
+                    "same_leader": comparable and external["leader"] == campaign_outcome["leader"],
                 }
             records.append(record)
     candidates = [c for r in records for c in r["candidates"]]
@@ -450,9 +464,17 @@ def main():
         },
         "nlmixr2": None if args.skip_nlmixr2 else {
             "replicates": len(records),
+            "comparable": sum(1 for r in records if r["nlmixr2"] and r["nlmixr2"]["comparable"]),
             "agreements": sum(1 for r in records if r["nlmixr2"] and r["nlmixr2"]["agrees"]),
             "differences": [{"scenario": r["scenario"], "replicate": r["replicate"], "campaign": r["nlmixr2"]["campaign_objective_only"],
-                             "nlmixr2": r["nlmixr2"]["likelihood_only"]} for r in records if r["nlmixr2"] and not r["nlmixr2"]["agrees"]],
+                             "nlmixr2": r["nlmixr2"]["likelihood_only"]} for r in records if r["nlmixr2"] and r["nlmixr2"]["comparable"] and not r["nlmixr2"]["agrees"]],
+            "not_comparable": [{"scenario": r["scenario"], "replicate": r["replicate"],
+                                "failed": sorted(str(next(c["tuple"] for c in r["candidates"] if c["candidate"] == cid)) + ": " + (ref.get("failure") or ref.get("error") or "not converged")
+                                                 for cid, ref in r["nlmixr2"]["refits"].items() if not ref.get("converged"))}
+                               for r in records if r["nlmixr2"] and not r["nlmixr2"]["comparable"]],
+            "largest_objective_gap_after_constant_converged": max(
+                (abs(ref["objective_gap_to_mantra_after_constant"]) for r in records if r["nlmixr2"]
+                 for ref in r["nlmixr2"]["refits"].values() if ref.get("converged") and ref.get("objective_gap_to_mantra_after_constant") is not None), default=None),
             "same_leader": sum(1 for r in records if r["nlmixr2"] and r["nlmixr2"]["same_leader"]),
             "fits_converged": sum(r["nlmixr2"]["fits_converged"] for r in records if r["nlmixr2"]),
             "fits_failed": sum(r["nlmixr2"]["fits_failed"] for r in records if r["nlmixr2"]),
