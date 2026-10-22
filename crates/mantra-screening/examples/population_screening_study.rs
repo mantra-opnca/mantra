@@ -16,7 +16,7 @@
 //!
 //! Writes `validation/population_screening/reports/study{_smoke}.json`, or under `--mode pilot`
 //! (the tier the protocol declares for fixing a version 3 threshold on seeds of its own)
-//! `reports/pilot_v3.json`.
+//! `reports/pilot_v3.json` (`--mode pilot_v4`: `reports/pilot_v4.json`).
 
 #[path = "../../support/evidence_provenance.rs"]
 mod evidence_provenance;
@@ -407,8 +407,8 @@ fn parse_args() -> (String, PathBuf, PathBuf, Option<PathBuf>) {
         }
     }
     assert!(
-        mode == "smoke" || mode == "full" || mode == "pilot",
-        "--mode expects smoke|full|pilot"
+        ["smoke", "full", "pilot", "pilot_v4"].contains(&mode.as_str()),
+        "--mode expects smoke|full|pilot|pilot_v4"
     );
     let output = output.unwrap_or_else(|| {
         root()
@@ -416,6 +416,7 @@ fn parse_args() -> (String, PathBuf, PathBuf, Option<PathBuf>) {
             .join(match mode.as_str() {
                 "smoke" => "study_smoke.json",
                 "pilot" => "pilot_v3.json",
+                "pilot_v4" => "pilot_v4.json",
                 _ => "study.json",
             })
     });

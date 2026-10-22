@@ -89,6 +89,10 @@ def main():
     claim("the report's policies are among the protocol's", set(policies) <= set(protocol["policies"]))
     claim("the report's policies are in the protocol's order",
           [p for p in policies if p in policies] == policies)
+    seed_sets = [("the campaign", set(protocol["seeds"].values()))] + [
+        (name, set(spec["seeds"].values())) for name, spec in protocol["tiers"].items() if spec.get("seeds")]
+    claim("every tier with seeds of its own draws from seeds the campaign and every other such tier do not use",
+          all(not (a & b) for i, (_, a) in enumerate(seed_sets) for _, b in seed_sets[i + 1:]))
     claim("every amendment changed no limit",
           all(a.get("limits_changed") is False for a in protocol.get("amendments", [])))
     claim("every amendment the report echoes is the protocol's",

@@ -327,3 +327,21 @@ the earlier value).
   campaign's targets through this criterion; the deep peripheral's 72 h envelope, met by no
   evaluated policy, stays evaluated, reported and missed. Recorded as `changed: {graduation:
   {criterion, note}}`. No limit, ceiling, tier, seed or request setting changed.
+
+- **2026-10-22, twelfth.** A pilot of `population_screening_policy/4` (`docs/model-screening.md`,
+  "Version 4", at the commit that adds this entry) is declared on seeds of its own, disjoint from
+  the campaign's and the version 3 pilot's (tier `pilot_v4`: five replicates at the full tier's
+  information levels over its eighteen scenarios), to fix the one setting version 4 adds,
+  `policy.stability_arm_rule`, before version 4 is preregistered for the campaign. The three
+  candidates, `scaled_margin`, `contradiction_only` and `scaled_margin_and_contradiction_only`,
+  are decided on the same screenings. The rule, applied by
+  `validation/scripts/screening_pilot_v4_decision.py` to `reports/pilot_v4.json`: the candidate
+  under which version 4 meets the most of the full tier's limits on the pilot's cells under the
+  graduation criterion (the limits some policy evaluated on the pilot meets, the false-certainty
+  ceilings among them); a tie goes to the lowest false certainty summed over the pilot's cells, then
+  to `scaled_margin`, `contradiction_only` and `scaled_margin_and_contradiction_only` in that order
+  (the one that changes version 3 least first). Stated in advance: a rule that counts fewer
+  stability transitions turns indeterminate replicates into preferred ones, the false ones among
+  them, so it may raise false certainty on the nested scenarios with a weak extension; the pilot is
+  where that is measured. Recorded as `tiers_added: [pilot_v4]`. No limit, seed or request setting
+  of the campaign changed.

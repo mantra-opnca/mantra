@@ -293,6 +293,15 @@ population-screening-pilot:
     cargo run -q --release -p mantra-screening --example population_screening_study -- --mode pilot
     python3 validation/scripts/screening_pilot_decision.py .
 
+# Issue #50, the version 4 pilot (on demand, about an hour and a half, most of it the recirculation negative
+# challenge; the protocol's twelfth amendment): the pilot_v4 tier's own seeds, five replicates over the full
+# tier's scenarios and levels, version 4 decided under each candidate stability arm rule on the same
+# screenings (validation/population_screening/reports/pilot_v4.json) and the declared rule applied to it
+# (reports/pilot_v4_decision.json). Commit the code, run on a clean tree, commit the reports.
+population-screening-pilot-v4:
+    cargo run -q --release -p mantra-screening --example population_screening_study -- --mode pilot_v4
+    python3 validation/scripts/screening_pilot_v4_decision.py .
+
 # Issue #50, the fit-budget ladder (on demand, about ten minutes): the campaign's scenarios whose truth
 # is a nested subset, at the full tier's highest information level, once per fit budget, and what every
 # extension candidate's fit says at its stop (validation/population_screening/reports/budget_ladder.json).
