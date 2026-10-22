@@ -345,3 +345,20 @@ the earlier value).
   them, so it may raise false certainty on the nested scenarios with a weak extension; the pilot is
   where that is measured. Recorded as `tiers_added: [pilot_v4]`. No limit, seed or request setting
   of the campaign changed.
+- **2026-10-22, thirteenth.** `population_screening_policy/4` added to the policies evaluated, and
+  named the campaign's main policy, before its own first full run: its rules are
+  `docs/model-screening.md`, "Version 4", at the commit that adds this entry, and its rule,
+  `policy.stability_arm_rule`, is `contradiction_only`. This departs from the twelfth amendment's
+  selection rule, and is recorded so: on the pilot's own seeds all three candidates met 84 of the 85
+  counted limits with a false certainty of 1 summed over the pilot's cells, as version 3 did, so the
+  rule's tie order chose `scaled_margin`; `scaled_margin` recovered the truth in 235 of the pilot's
+  cell-replicates and was falsely indeterminate in 113 (version 3: 243 and 105),
+  `contradiction_only` in 265 and 83, both together in 263 and 85, at the same false certainty.
+  Scaling the margin made a fold more decisive, and a fold that prefers another candidate is a
+  contradiction. The project owner chose `contradiction_only` after reading those counts, on the
+  pilot's seeds alone; the campaign's seeds were not read. Stated in advance: version 4 keeps
+  preferences that a half of the subjects only weakens, so it may raise false certainty where a weak
+  nested extension is kept out (`iiv_v_vs_proportional_sparse` at 24 x 6, where version 3 is
+  already at 0.15 against its ceiling of 0.10); such a result stays checked in. Recorded as
+  `request: {stability_arm_rule: {from: null, to: contradiction_only}}` and `policies_added`. No
+  limit, tier, seed or other request setting changed.

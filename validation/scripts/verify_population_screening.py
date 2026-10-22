@@ -628,6 +628,32 @@ def main():
               all(c["policies"][p]["negative_candidate_preferred"]["count"] == 0
                   for (sid, _, _), c in cells.items() if sid == "recirculation_negative_1cmt" for p in (v1, v2, v3)))
         claim("no replicate failed", all(c["counts"]["failed"] == 0 for c in cells.values()))
+    # The version 4 pilot (twelfth amendment) and the rule the thirteenth preregistered from it.
+    pilot_path = layer / "reports" / "pilot_v4.json"
+    decision_path = layer / "reports" / "pilot_v4_decision.json"
+    if pilot_path.exists() and decision_path.exists():
+        pilot = json.loads(pilot_path.read_text())
+        decision = json.loads(decision_path.read_text())
+        claim("the version 4 pilot ran on its own tier's seeds", pilot["mode"] == "pilot_v4"
+              and pilot["protocol"]["tiers"]["pilot_v4"]["seeds"] == protocol["tiers"]["pilot_v4"]["seeds"])
+        claim("the pilot decision is the pilot report's", decision["pilot_head"] == pilot["head"])
+        chosen = decision["chosen_stability_arm_rule"]
+        preregistered = protocol["request"].get("stability_arm_rule")
+        departure = [a for a in protocol["amendments"] if "stability_arm_rule" in a.get("request", {})]
+        claim("the preregistered stability arm rule is the pilot rule's choice, or a dated amendment names the departure from it",
+              preregistered is None or preregistered == chosen
+              or any(chosen in a["change"] and preregistered in a["change"] and "departs" in a["change"] for a in departure))
+        totals = {}
+        for scenario in pilot["scenarios"]:
+            for cell in scenario["cells"]:
+                for name, outcome in cell["policies"].items():
+                    t = totals.setdefault(name, [0, 0])
+                    t[0] += outcome["recovery"]["count"]
+                    t[1] += outcome["false_indeterminacy"]["count"]
+        for name, (recovery, indeterminate) in totals.items():
+            if name.startswith("population_screening_policy/3") or name.startswith("population_screening_policy/4@"):
+                claim(f"the amendment quotes the pilot's recovery and false indeterminacy of {name}",
+                      all(f"{recovery}" in a["change"] and f"{indeterminate}" in a["change"] for a in departure))
     # The external comparison (sixth amendment), where its report is in: stamped, commensurate with
     # this campaign, its counts its own.
     external_path = layer / "reports" / "external_comparison.json"
