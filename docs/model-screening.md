@@ -160,8 +160,8 @@ random effects are held at zero). A pair with a law outside the built-in normal 
 `population_screening_policy` is a pure function of the frozen ledger and the request's
 thresholds (`objective_margin` in objective units, `separation_threshold` in the separation's own
 units; neither is defaulted), recomputable from the report alone (`mantra_screening::decide` on
-`decisions.ledger`, `decide_all` on the report). The request's `policy.version` selects version 1
-or 2 (`POLICY_VERSIONS`; any other is refused by name) and every decision names the version it
+`decisions.ledger`, `decide_all` on the report). The request's `policy.version` selects version 1,
+2 or 3 (`POLICY_VERSIONS`; any other is refused by name) and every decision names the version it
 was made under, on the main decision and on every stability arm. Every gate, margin, separation
 and nested pair it used is in the decision. Version 1 is the following; version 2 is the same
 with the three rules of the next section.
@@ -256,6 +256,38 @@ candidates sit within the margin of each other in half the replicates, and the d
 extrapolation), and on one of those scenarios its false certainty exceeds `objective_only/1`'s,
 so under the amended protocol it stays experimental. The maturity of a screening report stays
 `research_fixture`.
+
+### Version 3
+
+`population_screening_policy/3` is version 2 with two changes, both about the separation, and
+reads `policy.population_separation_threshold`, which the request must declare (a version 1 or 2
+request that declares it is refused, so no threshold is declared for a quantity the policy does
+not read):
+
+- **The separation of first-order marginal laws.** Version 1's separation holds the random
+  effects at zero, so two candidates that predict the same typical curve with different
+  between-subject variability (a variance on V against a proportional residual error, a variance
+  on Ka against none) are never separated, however rich the data. Version 3 reads
+  `population_separations` instead (`local_fisher_rao_quadratic_form_of_first_order_marginal_laws/v1`,
+  declared in the report's `population_separation`): per subject, the Gaussian law of the
+  observed records `N(mu, Sigma)` with `mu = f(theta, 0)` and `Sigma = J Omega J^T +
+  diag(Var(y | mu))`, `J` the eta Jacobian at zero (a first-order linearization, named so, not
+  the Laplace marginal the objective uses), each candidate at its fitted point, and the Gaussian
+  Fisher-Rao quadratic form `Delta mu^T Sigma^-1 Delta mu + 1/2 tr((Sigma^-1 Delta Sigma)^2)`
+  under each law, summed over subjects, the minimum compared with the threshold. It is local and
+  is not a distance; it is about twice the Kullback-Leibler divergence only where the covariances
+  differ little. A covariance with no Cholesky factor is a failed pair, never damped; censored,
+  missing, excluded and aggregate records are counted and skipped; an occasion, period or group
+  block is `unsupported` by name. It is computed only for a version 3 request, so earlier
+  reports are unchanged.
+- **A separated extension competes.** Version 2 takes a passing extension within the margin of a
+  passing nested subset as unsupported. Version 3 does so only where their marginal laws are not
+  separated; where they are, the extension is recorded with role `separated_extension` and stays
+  a competitor, so the subset is not preferred over an extension the data tell apart from it (the
+  decision then has plausible alternatives, or the extension leads). Where the marginal separation
+  of the pair is not available, version 2's rule applies to the pair and the rationale says so.
+
+The uninformed-extension rule, the chain guard and the class rule are version 2's.
 
 ## The intended use
 

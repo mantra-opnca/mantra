@@ -1093,6 +1093,7 @@ fn request(
             reference: ReferenceChoice::Base,
             objective_margin: settings.objective_margin,
             separation_threshold: settings.separation_threshold,
+            population_separation_threshold: None,
             equivalence_classes: class_at(scenario, information)
                 .map(|c| EquivalenceClass {
                     id: c.id.clone(),

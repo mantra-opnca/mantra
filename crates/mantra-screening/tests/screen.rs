@@ -619,3 +619,64 @@ fn the_intended_use_is_reported_and_read_by_no_decision() {
         }
     }
 }
+
+/// A version 3 screening computes the first-order marginal-law separation of every pair of
+/// fitted candidates beside the eta-zero one and declares it; versions 1 and 2 re-decided on its
+/// report are their own decisions, and a version 2 run computes no marginal separation at all,
+/// so its report is what it was.
+#[test]
+fn a_version_three_screening_carries_both_separations() {
+    let mut request = small_request();
+    request.proposals.iiv.truncate(1);
+    request.policy.version = 3;
+    request.policy.population_separation_threshold = Some(7.68);
+    request.objective.fit.max_iterations = 15;
+    request.predictive.in_sample_npde.replicates = 5;
+    request.stability.multistart = None;
+    let bytes = std::fs::read(root().join(BASE_EVENTS)).unwrap();
+    let events = load_event_document(&bytes).unwrap().document;
+    let (_, population) = base_events();
+    let run = |request: &mantra_screening::ScreeningRequest| {
+        screen(
+            &base_model_bytes(),
+            &events,
+            &population,
+            request,
+            &RuntimePolicy::default(),
+            &Runtime::default(),
+        )
+        .unwrap()
+        .report
+    };
+    let report = run(&request);
+    let fitted = report.ledger.iter().filter(|r| r.fitted()).count();
+    assert_eq!(
+        report.population_separations.len(),
+        fitted * (fitted - 1) / 2
+    );
+    assert_eq!(
+        report.population_separation.as_ref().unwrap().name,
+        mantra_screening::separation::POPULATION_SEPARATION_NAME
+    );
+    for (p, e) in report
+        .population_separations
+        .iter()
+        .zip(&report.separations)
+    {
+        assert_eq!((&p.a, &p.b), (&e.a, &e.b));
+        assert_eq!(p.status, StageStatus::Completed, "{p:?}");
+        assert_eq!(p.records_summed, e.records_summed);
+    }
+    assert_eq!(report.decisions.main.policy.version, 3);
+    let mut v2 = request.clone();
+    v2.policy.version = 2;
+    v2.policy.population_separation_threshold = None;
+    let (redecided, _) = mantra_screening::decide_all(&report, &v2.policy, &v2.stability);
+    let report_v2 = run(&v2);
+    assert!(report_v2.population_separations.is_empty());
+    assert!(report_v2.population_separation.is_none());
+    assert_eq!(
+        serde_json::to_value(&redecided.main_before_stability).unwrap(),
+        serde_json::to_value(&report_v2.decisions.main_before_stability).unwrap()
+    );
+}

@@ -77,6 +77,9 @@ fn v2_request(events: &mantra_data::CanonicalEventDocument) -> mantra_screening:
     request.objective.fit.max_iterations = 15;
     request.predictive.in_sample_npde.replicates = 5;
     request.stability.multistart = None;
+    // Version 3, so the first-order marginal-law separation runs on a covariate-bearing plan.
+    request.policy.version = 3;
+    request.policy.population_separation_threshold = Some(7.68);
     request
 }
 
@@ -137,6 +140,15 @@ fn a_v2_request_screens_a_covariate_effect_and_stamps_its_catalog() {
         .comparison_result;
     let text = serde_json::to_string(estimates).unwrap();
     assert!(text.contains("THETA_WT_CL"), "{text}");
+    // The marginal separation binds each subject's weight: the pair differs by the effect.
+    assert_eq!(report.population_separations.len(), 1);
+    let pair = &report.population_separations[0];
+    assert_eq!(
+        pair.status,
+        mantra_screening::StageStatus::Completed,
+        "{pair:?}"
+    );
+    assert!(pair.minimum.unwrap() > 0.0);
 }
 
 #[test]
@@ -224,6 +236,8 @@ fn a_lumped_iov_proposal_is_screened_through_every_stage() {
         lumped,
     ];
     request.predictive.held_out.folds = 2;
+    request.policy.version = 3;
+    request.policy.population_separation_threshold = Some(7.68);
     request.objective.fit.max_iterations = 15;
     request.predictive.in_sample_npde.replicates = 5;
     request.stability.multistart = None;
@@ -281,6 +295,14 @@ fn a_lumped_iov_proposal_is_screened_through_every_stage() {
     assert_eq!(
         report.separations[0].status,
         mantra_screening::StageStatus::Completed
+    );
+    // The marginal separation reads the masked occasion sensitivities of the lumped plan.
+    assert_eq!(report.population_separations.len(), 1);
+    assert_eq!(
+        report.population_separations[0].status,
+        mantra_screening::StageStatus::Completed,
+        "{:?}",
+        report.population_separations[0]
     );
     assert!(report
         .decisions

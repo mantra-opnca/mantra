@@ -130,6 +130,9 @@ pub struct Ledger {
     /// by version 2; empty where nothing nests.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub nestings: BTreeMap<String, Vec<String>>,
+    /// The first-order marginal-law separations, keyed as `separations`; read by version 3.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub population_separations: BTreeMap<String, PairSeparation>,
 }
 
 fn pair_key(a: &str, b: &str) -> String {
@@ -212,11 +215,29 @@ impl Ledger {
             nestings: crate::catalog::Catalog::shipped(&report.catalog.id, report.catalog.version)
                 .map(|catalog| crate::nesting::nestings(&report.universe, &catalog))
                 .unwrap_or_default(),
+            population_separations: report
+                .population_separations
+                .iter()
+                .map(|s| (pair_key(&s.a, &s.b), s.clone()))
+                .collect(),
         }
     }
 
     pub fn separation(&self, a: &str, b: &str) -> Option<&PairSeparation> {
         self.separations.get(&pair_key(a, b))
+    }
+
+    /// The first-order marginal-law separation of `a` and `b`.
+    pub fn population_separation(&self, a: &str, b: &str) -> Option<&PairSeparation> {
+        self.population_separations.get(&pair_key(a, b))
+    }
+
+    /// The separation the rules read.
+    fn separation_by(&self, kind: SeparationKind, a: &str, b: &str) -> Option<&PairSeparation> {
+        match kind {
+            SeparationKind::PredictedLaws => self.separation(a, b),
+            SeparationKind::FirstOrderMarginalLaws => self.population_separation(a, b),
+        }
     }
 
     /// Whether candidate `inner` is strictly nested in candidate `outer`.
@@ -388,6 +409,9 @@ pub enum NestedRole {
     /// An unsupported extension that is nevertheless ahead of the leader by the margin through a
     /// chain of steps none of which is supported: it stays a plausible alternative.
     ChainAhead,
+    /// Version 3: a passing extension within the margin of its passing subset whose first-order
+    /// marginal law is separated from the subset's: it stays a competitor.
+    SeparatedExtension,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -431,6 +455,10 @@ pub struct Margin {
 pub struct SeparationUse {
     pub leader: String,
     pub other: String,
+    /// The separation read, by name, where it is not the eta-zero separation of the predicted
+    /// laws (version 3).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub separation: Option<String>,
     pub status: StageStatus,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub minimum: Option<f64>,
@@ -471,6 +499,10 @@ pub struct Thresholds {
     pub objective_margin: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub separation_threshold: Option<f64>,
+    /// Version 3: the threshold its first-order marginal-law separation is compared with, in
+    /// place of `separation_threshold` (which it records but does not read).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub population_separation_threshold: Option<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -577,6 +609,15 @@ fn units(ledger: &Ledger, gates: &BTreeMap<String, Vec<GateEvaluation>>) -> Vec<
         .collect()
 }
 
+/// Which separation a decision reads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SeparationKind {
+    /// The eta-zero separation of the predicted laws (versions 1 and 2).
+    PredictedLaws,
+    /// The first-order marginal-law separation (version 3).
+    FirstOrderMarginalLaws,
+}
+
 /// Which of the versioned rules a decision applies.
 #[derive(Debug, Clone, Copy)]
 struct Rules {
@@ -584,16 +625,32 @@ struct Rules {
     class_members_block: bool,
     /// Version 2: unsupported and uninformed extensions over the declared nesting.
     nested_pairs: bool,
+    /// Version 3: the separation read.
+    separation: SeparationKind,
+    /// Version 3: an extension within the margin of its subset is unsupported only where the
+    /// separation does not separate the two; where it does, it competes.
+    separated_extensions_compete: bool,
 }
 
 const RULES_V1: Rules = Rules {
     class_members_block: false,
     nested_pairs: false,
+    separation: SeparationKind::PredictedLaws,
+    separated_extensions_compete: false,
 };
 
 const RULES_V2: Rules = Rules {
     class_members_block: true,
     nested_pairs: true,
+    separation: SeparationKind::PredictedLaws,
+    separated_extensions_compete: false,
+};
+
+const RULES_V3: Rules = Rules {
+    class_members_block: true,
+    nested_pairs: true,
+    separation: SeparationKind::FirstOrderMarginalLaws,
+    separated_extensions_compete: true,
 };
 
 /// The main policy at the request's version: gates, the objective margin and the separation
@@ -602,6 +659,7 @@ pub fn decide(ledger: &Ledger, policy: &PolicySpec) -> PolicyDecision {
     let rules = match policy.version {
         1 => RULES_V1,
         2 => RULES_V2,
+        3 => RULES_V3,
         other => panic!(
             "policy version {other} is not implemented; the request validation names {POLICY_VERSIONS:?}"
         ),
@@ -616,6 +674,7 @@ pub fn decide(ledger: &Ledger, policy: &PolicySpec) -> PolicyDecision {
         Some(policy.objective_margin),
         Some(policy.separation_threshold),
         rules,
+        policy.population_separation_threshold,
     )
 }
 
@@ -631,6 +690,7 @@ pub fn decide_objective_only(ledger: &Ledger, policy: &PolicySpec) -> PolicyDeci
         Some(policy.objective_margin),
         None,
         RULES_V1,
+        None,
     )
 }
 
@@ -718,6 +778,7 @@ pub fn decide_condition_eigenvalue_only(ledger: &Ledger, _policy: &PolicySpec) -
         thresholds: Thresholds {
             objective_margin: None,
             separation_threshold: None,
+            population_separation_threshold: None,
         },
         gates_applied: RANK_ONLY_GATES.to_vec(),
         gates,
@@ -759,7 +820,44 @@ fn decide_with(
     margin: Option<f64>,
     separation_threshold: Option<f64>,
     rules: Rules,
+    population_separation_threshold: Option<f64>,
 ) -> PolicyDecision {
+    // The threshold the rules' separation is compared with.
+    let read_threshold = match rules.separation {
+        SeparationKind::PredictedLaws => separation_threshold,
+        SeparationKind::FirstOrderMarginalLaws => {
+            separation_threshold.map(|_| population_separation_threshold.unwrap_or(f64::INFINITY))
+        }
+    };
+    let separation_name = match rules.separation {
+        SeparationKind::PredictedLaws => None,
+        SeparationKind::FirstOrderMarginalLaws => {
+            Some(crate::separation::POPULATION_SEPARATION_NAME.to_string())
+        }
+    };
+    // The minimum separation of two units over their passing members, and its status.
+    let unit_separation = |x: &Unit, y: &Unit| -> (StageStatus, Option<f64>) {
+        let mut minimum: Option<f64> = None;
+        let mut status = StageStatus::Completed;
+        for a in &x.passing {
+            for b in &y.passing {
+                match ledger.separation_by(rules.separation, a, b) {
+                    Some(s) if s.status == StageStatus::Completed => {
+                        let m = s.minimum.unwrap_or(f64::INFINITY);
+                        minimum = Some(minimum.map_or(m, |v: f64| v.min(m)));
+                    }
+                    Some(s) => status = s.status,
+                    None => status = StageStatus::NotRun,
+                }
+            }
+        }
+        (status, minimum)
+    };
+    let thresholds = Thresholds {
+        objective_margin: margin,
+        separation_threshold,
+        population_separation_threshold,
+    };
     let gates: BTreeMap<String, Vec<GateEvaluation>> = ledger
         .candidates
         .iter()
@@ -819,6 +917,37 @@ fn decide_with(
                     continue;
                 }
                 let difference = superset.objective.unwrap() - subset.objective.unwrap();
+                if difference > -margin_value && rules.separated_extensions_compete {
+                    if let Some(threshold) = read_threshold {
+                        let (status, minimum) = unit_separation(superset, subset);
+                        if status == StageStatus::Completed
+                            && minimum.is_some_and(|m| m >= threshold)
+                        {
+                            nested_pairs.push(NestedPair {
+                                subset: subset.id.clone(),
+                                superset: superset.id.clone(),
+                                difference,
+                                role: NestedRole::SeparatedExtension,
+                            });
+                            rationale.push(format!(
+                                "{} extends {} within the margin (difference {difference}) and \
+                                 their first-order marginal laws are separated ({} at least \
+                                 {threshold}): it stays a competitor",
+                                superset.id,
+                                subset.id,
+                                minimum.unwrap()
+                            ));
+                            continue;
+                        }
+                        if status != StageStatus::Completed {
+                            rationale.push(format!(
+                                "the first-order marginal-law separation of {} and {} is \
+                                 {status:?}: version 2's rule applies to the pair",
+                                superset.id, subset.id
+                            ));
+                        }
+                    }
+                }
                 if difference > -margin_value {
                     nested_pairs.push(NestedPair {
                         subset: subset.id.clone(),
@@ -856,10 +985,7 @@ fn decide_with(
         rationale.push("no candidate passes every mandatory gate".into());
         return PolicyDecision {
             policy: identity,
-            thresholds: Thresholds {
-                objective_margin: margin,
-                separation_threshold,
-            },
+            thresholds: thresholds.clone(),
             gates_applied: applied.to_vec(),
             gates,
             units,
@@ -1018,28 +1144,16 @@ fn decide_with(
             difference,
             ahead,
         });
-        let separated = match separation_threshold {
+        let separated = match read_threshold {
             None => true,
             Some(threshold) => {
                 // The separation of two units is the minimum over their passing members.
-                let mut minimum: Option<f64> = None;
-                let mut status = StageStatus::Completed;
-                for a in &leader.passing {
-                    for b in &other.passing {
-                        match ledger.separation(a, b) {
-                            Some(s) if s.status == StageStatus::Completed => {
-                                let m = s.minimum.unwrap_or(f64::INFINITY);
-                                minimum = Some(minimum.map_or(m, |x: f64| x.min(m)));
-                            }
-                            Some(s) => status = s.status,
-                            None => status = StageStatus::NotRun,
-                        }
-                    }
-                }
+                let (status, minimum) = unit_separation(leader, other);
                 let above = minimum.is_some_and(|m| m >= threshold);
                 separations_used.push(SeparationUse {
                     leader: leader.id.clone(),
                     other: other.id.clone(),
+                    separation: separation_name.clone(),
                     status,
                     minimum,
                     above_threshold: above,
@@ -1132,10 +1246,7 @@ fn decide_with(
     };
     PolicyDecision {
         policy: identity,
-        thresholds: Thresholds {
-            objective_margin: margin,
-            separation_threshold,
-        },
+        thresholds: thresholds.clone(),
         gates_applied: applied.to_vec(),
         gates,
         units,

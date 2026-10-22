@@ -523,6 +523,25 @@ pub fn screen(
         })
     })?;
 
+    // Version 3's first-order marginal-law separations, only where the policy reads them.
+    let population_separations: Vec<PairSeparation> = if request.policy.version >= 3 {
+        mantra_exec::progress::nested(|| {
+            map_outer(ExecAxis::Candidate, policy.num_threads, pairs.len(), |k| {
+                let (a, b) = &pairs[k];
+                separation::population_separation(
+                    a,
+                    b,
+                    &fitted_plans[a],
+                    &fitted_plans[b],
+                    population,
+                    policy.generic_ode_solver,
+                )
+            })
+        })?
+    } else {
+        Vec::new()
+    };
+
     let denominators = denominators(&graph, &ledger, &pruned, &prepared_by_index);
     let failures = collect_failures(&ledger);
     let mut artifacts = BTreeMap::new();
@@ -590,12 +609,16 @@ pub fn screen(
         comparison_unavailable,
         separation: SeparationDeclaration::default(),
         separations,
+        population_separation: (request.policy.version >= 3)
+            .then(separation::PopulationSeparationDeclaration::default),
+        population_separations,
         decisions: Decisions {
             ledger: Ledger {
                 reference: None,
                 candidates: BTreeMap::new(),
                 separations: BTreeMap::new(),
                 nestings: BTreeMap::new(),
+                population_separations: BTreeMap::new(),
             },
             main: placeholder_decision(),
             main_before_stability: placeholder_decision(),
@@ -635,6 +658,7 @@ fn placeholder_decision() -> PolicyDecision {
         thresholds: policy::Thresholds {
             objective_margin: None,
             separation_threshold: None,
+            population_separation_threshold: None,
         },
         gates_applied: Vec::new(),
         gates: BTreeMap::new(),

@@ -6733,8 +6733,9 @@ pub(crate) fn add_hidden_markov_dual(
 /// First-order eta sensitivities for the eta-only entry points below. An `iov_lumped` model takes
 /// the masked-eta path (each occasion group's eta drives only its own segment), because
 /// `simulate_subject_with_sensitivities` itself stays guarded against the unmasked summed-eta
-/// evaluation.
-fn eta_first_order_sensitivities(
+/// evaluation. Public for issue #50's first-order marginal-law separation; a caller binds the
+/// subject's time-invariant covariates first (`covariates::bind_subject_covariates`).
+pub fn eta_first_order_sensitivities(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     eta: &[f64],

@@ -6531,6 +6531,14 @@
           "format": "double",
           "type": "number"
         },
+        "population_separation_threshold": {
+          "description": "Version 3 only, and required by it: in the first-order marginal-law separation's own units\n(`separation::PopulationSeparationDeclaration`), the threshold its separation is compared\nwith. A version 1 or 2 request that declares it is refused, so a threshold is never\ndeclared for a quantity the policy does not read.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "reference": {
           "$ref": "#/$defs/ReferenceChoice"
         },

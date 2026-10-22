@@ -249,6 +249,7 @@ pub fn small_request() -> ScreeningRequest {
             reference: ReferenceChoice::Base,
             objective_margin: 3.84,
             separation_threshold: 4.0,
+            population_separation_threshold: None,
             equivalence_classes: vec![],
             baselines: vec![
                 BaselinePolicy::ObjectiveOnly,

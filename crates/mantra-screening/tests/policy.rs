@@ -71,6 +71,7 @@ fn ledger(
             .collect(),
         separations: separations.into_iter().collect(),
         nestings: BTreeMap::new(),
+        population_separations: BTreeMap::new(),
     }
 }
 
@@ -910,4 +911,151 @@ fn version_two_keeps_a_chain_of_unsupported_extensions_ahead_of_the_leader_plaus
         .iter()
         .any(|p| p.role == NestedRole::ChainAhead && p.superset == "three"));
     assert!(v2.reasons.is_empty());
+}
+
+fn version_three(threshold: f64) -> mantra_screening::PolicySpec {
+    let mut policy = policy();
+    policy.version = 3;
+    policy.population_separation_threshold = Some(threshold);
+    policy
+}
+
+fn with_population(mut ledger: Ledger, separations: Vec<(String, PairSeparation)>) -> Ledger {
+    ledger.population_separations = separations.into_iter().collect();
+    ledger
+}
+
+/// Version 3 keeps a passing extension within the margin of its subset as a competitor where the
+/// first-order marginal laws separate the two, which version 2 takes as unsupported: the subset
+/// is then not preferred over an extension the data tell apart from it, the decision has
+/// plausible alternatives, and the nested pair is recorded as a separated extension. Where the
+/// marginal laws do not separate them, version 3 decides as version 2.
+#[test]
+fn version_three_keeps_a_separated_extension_within_the_margin_as_a_competitor() {
+    let predicted = vec![
+        separated("one", "two", 1.0),
+        separated("one", "other", 25.0),
+        separated("two", "other", 25.0),
+    ];
+    let base = |population: f64| {
+        let mut l = with_population(
+            ledger(
+                vec![
+                    ("one", good(100.5)),
+                    ("two", good(100.0)),
+                    ("other", good(130.0)),
+                ],
+                predicted.clone(),
+            ),
+            vec![
+                separated("one", "two", population),
+                separated("one", "other", 40.0),
+                separated("two", "other", 40.0),
+            ],
+        );
+        nested(&mut l, "one", &["two"]);
+        l
+    };
+    let separated_ledger = base(20.0);
+    let v2 = decide(&separated_ledger, &version_two());
+    assert_eq!(
+        v2.outcome,
+        DecisionOutcome::Preferred {
+            candidates: vec!["one".into()],
+            class: None
+        }
+    );
+    let v3 = decide(&separated_ledger, &version_three(7.68));
+    assert_eq!(v3.policy.version, 3);
+    assert_eq!(v3.thresholds.population_separation_threshold, Some(7.68));
+    assert_eq!(
+        v3.outcome,
+        DecisionOutcome::PlausibleAlternatives {
+            leader: Some("two".into()),
+            alternatives: vec!["one".into()],
+        }
+    );
+    assert!(v3.nested_pairs.iter().any(|p| p.subset == "one"
+        && p.superset == "two"
+        && p.role == NestedRole::SeparatedExtension));
+    assert!(v3.separations_used.iter().all(|u| u.separation.as_deref()
+        == Some(mantra_screening::separation::POPULATION_SEPARATION_NAME)));
+    // Not separated: version 3 is version 2.
+    let close = base(1.0);
+    let v3 = decide(&close, &version_three(7.68));
+    assert_eq!(v3.outcome, decide(&close, &version_two()).outcome);
+    assert!(v3
+        .nested_pairs
+        .iter()
+        .any(|p| p.superset == "two" && p.role == NestedRole::UnsupportedExtension));
+    // The threshold is version 3's own: a separation of 20 does not separate at a threshold of 25.
+    let v3 = decide(&separated_ledger, &version_three(25.0));
+    assert_eq!(
+        v3.outcome,
+        DecisionOutcome::Preferred {
+            candidates: vec!["one".into()],
+            class: None
+        }
+    );
+}
+
+/// Version 3 reads the first-order marginal-law separation for every comparison it makes: a
+/// leader ahead by the margin whose typical curves are far apart but whose marginal laws are not
+/// is not preferred, and an unavailable marginal separation of a nested pair falls back to
+/// version 2's rule with a line saying so.
+#[test]
+fn version_three_reads_the_marginal_separation_and_falls_back_by_name() {
+    let l = with_population(
+        ledger(
+            vec![("a", good(100.0)), ("b", good(110.0))],
+            vec![separated("a", "b", 25.0)],
+        ),
+        vec![separated("a", "b", 1.0)],
+    );
+    assert!(matches!(
+        decide(&l, &version_two()).outcome,
+        DecisionOutcome::Preferred { .. }
+    ));
+    let v3 = decide(&l, &version_three(4.0));
+    assert!(
+        !matches!(v3.outcome, DecisionOutcome::Preferred { .. }),
+        "{:?}",
+        v3.outcome
+    );
+    assert!(v3.separations_used.iter().all(|u| !u.above_threshold));
+
+    // A nested pair without a marginal separation: version 2's rule, said.
+    let mut missing = ledger(
+        vec![("one", good(100.5)), ("two", good(100.0))],
+        vec![separated("one", "two", 1.0)],
+    );
+    nested(&mut missing, "one", &["two"]);
+    let v3 = decide(&missing, &version_three(4.0));
+    assert!(v3
+        .nested_pairs
+        .iter()
+        .any(|p| p.superset == "two" && p.role == NestedRole::UnsupportedExtension));
+    assert!(
+        v3.rationale
+            .iter()
+            .any(|r| r.contains("version 2's rule applies to the pair")),
+        "{:?}",
+        v3.rationale
+    );
+}
+
+#[test]
+fn version_three_requires_its_threshold_and_earlier_versions_refuse_it() {
+    let catalog = mantra_screening::Catalog::v1();
+    let mut request = small_request();
+    request.policy.version = 3;
+    let error = request.validate(&catalog).unwrap_err().to_string();
+    assert!(error.contains("which the request must declare"), "{error}");
+    request.policy.population_separation_threshold = Some(-1.0);
+    assert!(request.validate(&catalog).is_err());
+    request.policy.population_separation_threshold = Some(7.68);
+    request.validate(&catalog).unwrap();
+    request.policy.version = 2;
+    let error = request.validate(&catalog).unwrap_err().to_string();
+    assert!(error.contains("read by version 3 only"), "{error}");
 }

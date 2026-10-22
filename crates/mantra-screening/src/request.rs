@@ -26,11 +26,13 @@ pub const SCREENING_REQUEST_SCHEMA: &str = "mantra.screening-request/v1alpha1";
 /// The id of the decision policy; `PolicySpec::version` selects one of `POLICY_VERSIONS`
 /// (`docs/model-screening.md`, "The policy").
 pub const POLICY_ID: &str = "population_screening_policy";
-/// The policy versions this build implements: 1 (gates, margin, separation) and 2 (the same with
-/// the nested-parsimony, uninformed-extension and whole-class rules).
-pub const POLICY_VERSIONS: [u32; 2] = [1, 2];
+/// The policy versions this build implements: 1 (gates, margin, separation), 2 (the same with
+/// the nested-parsimony, uninformed-extension and whole-class rules) and 3 (version 2 with the
+/// first-order marginal-law separation in place of the eta-zero one, and an extension within the
+/// margin of its subset that the marginal laws separate from it kept as a competitor).
+pub const POLICY_VERSIONS: [u32; 3] = [1, 2, 3];
 /// The newest implemented version.
-pub const LATEST_POLICY_VERSION: u32 = 2;
+pub const LATEST_POLICY_VERSION: u32 = 3;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -446,6 +448,12 @@ pub struct PolicySpec {
     /// In the separation's own units: the sum over observed records of squared standardized mean
     /// differences between two candidates' predicted laws at eta = 0. Declared, never defaulted.
     pub separation_threshold: f64,
+    /// Version 3 only, and required by it: in the first-order marginal-law separation's own units
+    /// (`separation::PopulationSeparationDeclaration`), the threshold its separation is compared
+    /// with. A version 1 or 2 request that declares it is refused, so a threshold is never
+    /// declared for a quantity the policy does not read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub population_separation_threshold: Option<f64>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub equivalence_classes: Vec<EquivalenceClass>,
     /// The baselines reported beside the main decision.
@@ -808,6 +816,29 @@ impl ScreeningRequest {
             return Err(invalid(
                 "policy.separation_threshold must be finite and not negative",
             ));
+        }
+        match (
+            self.policy.version,
+            self.policy.population_separation_threshold,
+        ) {
+            (3, None) => {
+                return Err(invalid(
+                    "policy version 3 compares the first-order marginal-law separation with \
+                     policy.population_separation_threshold, which the request must declare",
+                ))
+            }
+            (3, Some(t)) if t < 0.0 || !t.is_finite() => {
+                return Err(invalid(
+                    "policy.population_separation_threshold must be finite and not negative",
+                ))
+            }
+            (v, Some(_)) if v < 3 => {
+                return Err(invalid(format!(
+                    "policy.population_separation_threshold is read by version 3 only; version \
+                     {v} does not read it"
+                )))
+            }
+            _ => {}
         }
         match &self.policy.reference {
             ReferenceChoice::Candidate { axes } => self.validate_tuple("policy.reference", axes)?,

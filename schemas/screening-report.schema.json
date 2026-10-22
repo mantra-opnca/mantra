@@ -7488,6 +7488,13 @@
           "description": "Candidate id to the ids of the candidates it is strictly nested in (`nesting::nestings`,\nfrom the catalog's declared `nests_in` and the tuples that reached each candidate). Read\nby version 2; empty where nothing nests.",
           "type": "object"
         },
+        "population_separations": {
+          "additionalProperties": {
+            "$ref": "#/$defs/PairSeparation"
+          },
+          "description": "The first-order marginal-law separations, keyed as `separations`; read by version 3.",
+          "type": "object"
+        },
         "reference": {
           "type": [
             "string",
@@ -8787,6 +8794,11 @@
         {
           "const": "chain_ahead",
           "description": "An unsupported extension that is nevertheless ahead of the leader by the margin through a\nchain of steps none of which is supported: it stays a plausible alternative.",
+          "type": "string"
+        },
+        {
+          "const": "separated_extension",
+          "description": "Version 3: a passing extension within the margin of its passing subset whose first-order\nmarginal law is separated from the subset's: it stays a competitor.",
           "type": "string"
         }
       ]
@@ -10641,6 +10653,43 @@
       ],
       "type": "string"
     },
+    "PopulationSeparationDeclaration": {
+      "additionalProperties": false,
+      "description": "What the first-order marginal-law separation is, stated in the report beside its values.",
+      "properties": {
+        "form": {
+          "type": "string"
+        },
+        "is_a_distance": {
+          "type": "boolean"
+        },
+        "law": {
+          "type": "string"
+        },
+        "linearization": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "records": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "law",
+        "linearization",
+        "form",
+        "records",
+        "is_a_distance",
+        "note"
+      ],
+      "type": "object"
+    },
     "PortReference": {
       "additionalProperties": false,
       "description": "A port of a child.",
@@ -12001,6 +12050,13 @@
         },
         "other": {
           "type": "string"
+        },
+        "separation": {
+          "description": "The separation read, by name, where it is not the eta-zero separation of the predicted\nlaws (version 3).",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "status": {
           "$ref": "#/$defs/StageStatus"
@@ -14257,6 +14313,14 @@
             "null"
           ]
         },
+        "population_separation_threshold": {
+          "description": "Version 3: the threshold its first-order marginal-law separation is compared with, in\nplace of `separation_threshold` (which it records but does not read).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "separation_threshold": {
           "format": "double",
           "type": [
@@ -15321,6 +15385,23 @@
     },
     "maturity": {
       "$ref": "#/$defs/Maturity"
+    },
+    "population_separation": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PopulationSeparationDeclaration"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Version 3's first-order marginal-law separation: what it is, and one per pair of fitted\ncandidates. Computed only where the request's policy is version 3 or later, so a report of\nan earlier version is unchanged."
+    },
+    "population_separations": {
+      "items": {
+        "$ref": "#/$defs/PairSeparation"
+      },
+      "type": "array"
     },
     "provenance": {
       "$ref": "#/$defs/Provenance"
