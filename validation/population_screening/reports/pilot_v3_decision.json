@@ -1,0 +1,35 @@
+{
+  "schema_version": "mantra.population-screening-pilot-decision/v1",
+  "rule": "the threshold under which population_screening_policy/3 meets more of the full tier's limits on the pilot's cells, a tie going to 7.68",
+  "pilot_head": "8f31a702cf553ec972735616d6380cc84e25f179",
+  "counts": {
+    "4.0": {
+      "met": 46,
+      "of": 47,
+      "not_met": [
+        [
+          "deep_peripheral_extrapolation",
+          "intended_use_truth_within_retained_envelope_floor_at_highest_information",
+          0.0,
+          0.8
+        ]
+      ]
+    },
+    "7.68": {
+      "met": 46,
+      "of": 47,
+      "not_met": [
+        [
+          "deep_peripheral_extrapolation",
+          "intended_use_truth_within_retained_envelope_floor_at_highest_information",
+          0.0,
+          0.8
+        ]
+      ]
+    }
+  },
+  "chosen_population_separation_threshold": 7.68,
+  "tie": true,
+  "head": "8f31a702cf553ec972735616d6380cc84e25f179",
+  "working_tree_dirty": false
+}
