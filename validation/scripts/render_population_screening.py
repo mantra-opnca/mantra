@@ -200,14 +200,18 @@ def design_check_block(layer):
                 cell["fixed_effect_fim"]["state"].replace("_", " "),
                 number(cell["fixed_effect_fim"].get("smallest_relative_eigenvalue"), 2),
                 number(cell.get("target_omega_block_log_sd_se"), 2), number(cell.get("target_joint_log_sd_se"), 2),
+                number(cell.get("target_coefficient_se"), 2),
+                "—" if not cell.get("censored_fraction") else f"{100 * cell['censored_fraction']:.0f}%",
                 "yes" if cell["class_declared"] else "no", "yes" if cell["declaration_follows_rule"] else "**no**",
             ])
     return (f"Design-check report at `{check.get('head', '?')[:8]}`"
             f"{' (dirty tree)' if check.get('working_tree_dirty') else ''}; a variance class is declared where the joint "
-            f"standard error of the effect's log standard deviation is at least 0.3.\n\n") + table(
+            f"standard error of the effect's log standard deviation is at least 0.3, a covariate class where the joint "
+            f"standard error of the coefficient is at least half the true coefficient, a structural class at every level.\n\n") + table(
         ["Scenario", "Subjects x samples", "Rule", "Effect", "Fixed-effect FIM state", "Smallest relative eigenvalue",
-         "Omega block: SE of log SD", "Joint observed Hessian: SE of log SD", "Class declared", "Follows the rule"],
-        ["---", "---", "---", "---", "---", "---:", "---:", "---:", "---", "---"],
+         "Omega block: SE of log SD", "Joint observed Hessian: SE of log SD", "Joint observed Hessian: SE of the coefficient",
+         "Censored records", "Class declared", "Follows the rule"],
+        ["---", "---", "---", "---", "---", "---:", "---:", "---:", "---:", "---:", "---", "---"],
         rows,
     )
 

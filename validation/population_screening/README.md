@@ -565,30 +565,70 @@ log standard deviation at the truth is at least 0.3. The last column holds the d
 rule.
 
 <!-- design_check:start -->
-Design-check report at `59b3a048`; a variance class is declared where the joint standard error of the effect's log standard deviation is at least 0.3.
+Design-check report at `3d9e7302`; a variance class is declared where the joint standard error of the effect's log standard deviation is at least 0.3, a covariate class where the joint standard error of the coefficient is at least half the true coefficient, a structural class at every level.
 
-| Scenario | Subjects x samples | Rule | Effect | Fixed-effect FIM state | Smallest relative eigenvalue | Omega block: SE of log SD | Joint observed Hessian: SE of log SD | Class declared | Follows the rule |
-|---|---|---|---|---|---:|---:|---:|---|---|
-| absorption_truth_transit | 12 x 3 | none | — | locally identified at tested points | 0.0052 | — | — | no | yes |
-| absorption_truth_transit | 12 x 6 | none | — | locally identified at tested points | 0.071 | — | — | no | yes |
-| absorption_truth_transit | 24 x 3 | none | — | locally identified at tested points | 0.0052 | — | — | no | yes |
-| absorption_truth_transit | 24 x 6 | none | — | locally identified at tested points | 0.071 | — | — | no | yes |
-| absorption_truth_transit | 48 x 6 | none | — | locally identified at tested points | 0.071 | — | — | no | yes |
-| weak_iiv_ka_near_boundary | 12 x 3 | variance log sd se | `ETA_KA` | locally identified at tested points | 0.0015 | 5.2 | 0.83 | yes | yes |
-| weak_iiv_ka_near_boundary | 12 x 6 | variance log sd se | `ETA_KA` | locally identified at tested points | 0.028 | 0.95 | 0.76 | yes | yes |
-| weak_iiv_ka_near_boundary | 24 x 3 | variance log sd se | `ETA_KA` | locally identified at tested points | 0.0015 | 3.1 | 1.1 | yes | yes |
-| weak_iiv_ka_near_boundary | 24 x 6 | variance log sd se | `ETA_KA` | locally identified at tested points | 0.028 | 0.65 | 0.67 | yes | yes |
-| weak_iiv_ka_near_boundary | 48 x 6 | variance log sd se | `ETA_KA` | locally identified at tested points | 0.028 | 0.45 | 0.44 | yes | yes |
-| iiv_v_vs_proportional_sparse | 12 x 3 | variance log sd se | `ETA_V` | locally identified at tested points | 0.016 | 0.38 | 0.46 | yes | yes |
-| iiv_v_vs_proportional_sparse | 12 x 6 | variance log sd se | `ETA_V` | locally identified at tested points | 0.015 | 0.31 | 0.37 | yes | yes |
-| iiv_v_vs_proportional_sparse | 24 x 3 | variance log sd se | `ETA_V` | locally identified at tested points | 0.016 | 0.27 | 0.32 | yes | yes |
-| iiv_v_vs_proportional_sparse | 24 x 6 | variance log sd se | `ETA_V` | locally identified at tested points | 0.015 | 0.22 | 0.24 | no | yes |
-| iiv_v_vs_proportional_sparse | 48 x 6 | variance log sd se | `ETA_V` | locally identified at tested points | 0.015 | 0.16 | 0.16 | no | yes |
-| deep_peripheral_extrapolation | 12 x 3 | fixed effect direction | — | locally unidentifiable under design | -1.8e-19 | — | — | yes | yes |
-| deep_peripheral_extrapolation | 12 x 6 | fixed effect direction | — | weakly informed under design | 1.6e-09 | — | — | yes | yes |
-| deep_peripheral_extrapolation | 24 x 3 | fixed effect direction | — | locally unidentifiable under design | 4.6e-19 | — | — | yes | yes |
-| deep_peripheral_extrapolation | 24 x 6 | fixed effect direction | — | weakly informed under design | 1.6e-09 | — | — | yes | yes |
-| deep_peripheral_extrapolation | 48 x 6 | fixed effect direction | — | weakly informed under design | 1.6e-09 | — | — | yes | yes |
+| Scenario | Subjects x samples | Rule | Effect | Fixed-effect FIM state | Smallest relative eigenvalue | Omega block: SE of log SD | Joint observed Hessian: SE of log SD | Joint observed Hessian: SE of the coefficient | Censored records | Class declared | Follows the rule |
+|---|---|---|---|---|---:|---:|---:|---:|---:|---|---|
+| absorption_truth_transit | 12 x 3 | none | — | locally identified at tested points | 0.0052 | — | — | — | — | no | yes |
+| absorption_truth_transit | 12 x 6 | none | — | locally identified at tested points | 0.071 | — | — | — | — | no | yes |
+| absorption_truth_transit | 24 x 3 | none | — | locally identified at tested points | 0.0052 | — | — | — | — | no | yes |
+| absorption_truth_transit | 24 x 6 | none | — | locally identified at tested points | 0.071 | — | — | — | — | no | yes |
+| absorption_truth_transit | 48 x 6 | none | — | locally identified at tested points | 0.071 | — | — | — | — | no | yes |
+| weak_iiv_ka_near_boundary | 12 x 3 | variance log sd se | `ETA_KA` | locally identified at tested points | 0.0015 | 5.2 | 0.83 | — | — | yes | yes |
+| weak_iiv_ka_near_boundary | 12 x 6 | variance log sd se | `ETA_KA` | locally identified at tested points | 0.028 | 0.95 | 0.76 | — | — | yes | yes |
+| weak_iiv_ka_near_boundary | 24 x 3 | variance log sd se | `ETA_KA` | locally identified at tested points | 0.0015 | 3.1 | 1.1 | — | — | yes | yes |
+| weak_iiv_ka_near_boundary | 24 x 6 | variance log sd se | `ETA_KA` | locally identified at tested points | 0.028 | 0.65 | 0.67 | — | — | yes | yes |
+| weak_iiv_ka_near_boundary | 48 x 6 | variance log sd se | `ETA_KA` | locally identified at tested points | 0.028 | 0.45 | 0.44 | — | — | yes | yes |
+| iiv_v_vs_proportional_sparse | 12 x 3 | variance log sd se | `ETA_V` | locally identified at tested points | 0.016 | 0.38 | 0.46 | — | — | yes | yes |
+| iiv_v_vs_proportional_sparse | 12 x 6 | variance log sd se | `ETA_V` | locally identified at tested points | 0.015 | 0.31 | 0.37 | — | — | yes | yes |
+| iiv_v_vs_proportional_sparse | 24 x 3 | variance log sd se | `ETA_V` | locally identified at tested points | 0.016 | 0.27 | 0.32 | — | — | yes | yes |
+| iiv_v_vs_proportional_sparse | 24 x 6 | variance log sd se | `ETA_V` | locally identified at tested points | 0.015 | 0.22 | 0.24 | — | — | no | yes |
+| iiv_v_vs_proportional_sparse | 48 x 6 | variance log sd se | `ETA_V` | locally identified at tested points | 0.015 | 0.16 | 0.16 | — | — | no | yes |
+| deep_peripheral_extrapolation | 12 x 3 | fixed effect direction | — | locally unidentifiable under design | 2.5e-19 | — | — | — | — | yes | yes |
+| deep_peripheral_extrapolation | 12 x 6 | fixed effect direction | — | weakly informed under design | 1.6e-09 | — | — | — | — | yes | yes |
+| deep_peripheral_extrapolation | 24 x 3 | fixed effect direction | — | locally unidentifiable under design | 3.8e-19 | — | — | — | — | yes | yes |
+| deep_peripheral_extrapolation | 24 x 6 | fixed effect direction | — | weakly informed under design | 1.6e-09 | — | — | — | — | yes | yes |
+| deep_peripheral_extrapolation | 48 x 6 | fixed effect direction | — | weakly informed under design | 1.6e-09 | — | — | — | — | yes | yes |
+| blq_censored_1cmt | 12 x 3 | none | — | indeterminate | 0.17 | — | — | — | 25% | no | yes |
+| blq_censored_1cmt | 12 x 6 | none | — | indeterminate | 0.12 | — | — | — | 22% | no | yes |
+| blq_censored_1cmt | 24 x 3 | none | — | indeterminate | 0.17 | — | — | — | 24% | no | yes |
+| blq_censored_1cmt | 24 x 6 | none | — | indeterminate | 0.12 | — | — | — | 19% | no | yes |
+| blq_censored_1cmt | 48 x 6 | none | — | indeterminate | 0.12 | — | — | — | 20% | no | yes |
+| covariate_wt_on_cl | 12 x 3 | coefficient se | — | locally identified at tested points | 0.033 | — | — | 0.25 | — | no | yes |
+| covariate_wt_on_cl | 12 x 6 | coefficient se | — | locally identified at tested points | 0.04 | — | — | 0.47 | — | yes | yes |
+| covariate_wt_on_cl | 24 x 3 | coefficient se | — | locally identified at tested points | 0.043 | — | — | 0.27 | — | no | yes |
+| covariate_wt_on_cl | 24 x 6 | coefficient se | — | locally identified at tested points | 0.052 | — | — | 0.26 | — | no | yes |
+| covariate_wt_on_cl | 48 x 6 | coefficient se | — | locally identified at tested points | 0.053 | — | — | 0.18 | — | no | yes |
+| covariate_weak_effect | 12 x 3 | coefficient se | — | locally identified at tested points | 0.033 | — | — | 0.46 | — | yes | yes |
+| covariate_weak_effect | 12 x 6 | coefficient se | — | locally identified at tested points | 0.037 | — | — | 0.46 | — | yes | yes |
+| covariate_weak_effect | 24 x 3 | coefficient se | — | locally identified at tested points | 0.045 | — | — | 0.26 | — | yes | yes |
+| covariate_weak_effect | 24 x 6 | coefficient se | — | locally identified at tested points | 0.05 | — | — | 0.25 | — | yes | yes |
+| covariate_weak_effect | 48 x 6 | coefficient se | — | locally identified at tested points | 0.052 | — | — | 0.17 | — | yes | yes |
+| recirculation_vs_peripheral_iv | 12 x 3 | structural | — | locally unidentifiable under design | -3.9e-19 | — | — | — | — | yes | yes |
+| recirculation_vs_peripheral_iv | 12 x 6 | structural | — | locally identified at tested points | 0.00045 | — | — | — | — | yes | yes |
+| recirculation_vs_peripheral_iv | 24 x 3 | structural | — | locally unidentifiable under design | 3.5e-19 | — | — | — | — | yes | yes |
+| recirculation_vs_peripheral_iv | 24 x 6 | structural | — | locally identified at tested points | 0.00045 | — | — | — | — | yes | yes |
+| recirculation_vs_peripheral_iv | 48 x 6 | structural | — | locally identified at tested points | 0.00045 | — | — | — | — | yes | yes |
+| recirculation_negative_1cmt | 12 x 3 | none | — | locally identified at tested points | 0.17 | — | — | — | — | no | yes |
+| recirculation_negative_1cmt | 12 x 6 | none | — | locally identified at tested points | 0.12 | — | — | — | — | no | yes |
+| recirculation_negative_1cmt | 24 x 3 | none | — | locally identified at tested points | 0.17 | — | — | — | — | no | yes |
+| recirculation_negative_1cmt | 24 x 6 | none | — | locally identified at tested points | 0.12 | — | — | — | — | no | yes |
+| recirculation_negative_1cmt | 48 x 6 | none | — | locally identified at tested points | 0.12 | — | — | — | — | no | yes |
+| iov_cl_lumped | 12 x 3 | none | — | locally identified at tested points | 0.16 | — | — | — | — | no | yes |
+| iov_cl_lumped | 12 x 6 | none | — | locally identified at tested points | 0.11 | — | — | — | — | no | yes |
+| iov_cl_lumped | 24 x 3 | none | — | locally identified at tested points | 0.16 | — | — | — | — | no | yes |
+| iov_cl_lumped | 24 x 6 | none | — | locally identified at tested points | 0.11 | — | — | — | — | no | yes |
+| iov_cl_lumped | 48 x 6 | none | — | locally identified at tested points | 0.11 | — | — | — | — | no | yes |
+| iov_cl_occasion | 12 x 3 | none | — | locally identified at tested points | 0.16 | — | — | — | — | no | yes |
+| iov_cl_occasion | 12 x 6 | none | — | locally identified at tested points | 0.11 | — | — | — | — | no | yes |
+| iov_cl_occasion | 24 x 3 | none | — | locally identified at tested points | 0.16 | — | — | — | — | no | yes |
+| iov_cl_occasion | 24 x 6 | none | — | locally identified at tested points | 0.11 | — | — | — | — | no | yes |
+| iov_cl_occasion | 48 x 6 | none | — | locally identified at tested points | 0.11 | — | — | — | — | no | yes |
+| iiv_vs_iov_sparse | 12 x 3 | variance log sd se | `CL_IOV_OCC1` | locally identified at tested points | 0.16 | 0.23 | 0.28 | — | — | no | yes |
+| iiv_vs_iov_sparse | 12 x 6 | variance log sd se | `CL_IOV_OCC1` | locally identified at tested points | 0.11 | 0.17 | 0.19 | — | — | no | yes |
+| iiv_vs_iov_sparse | 24 x 3 | variance log sd se | `CL_IOV_OCC1` | locally identified at tested points | 0.16 | 0.16 | 0.17 | — | — | no | yes |
+| iiv_vs_iov_sparse | 24 x 6 | variance log sd se | `CL_IOV_OCC1` | locally identified at tested points | 0.11 | 0.12 | 0.12 | — | — | no | yes |
+| iiv_vs_iov_sparse | 48 x 6 | variance log sd se | `CL_IOV_OCC1` | locally identified at tested points | 0.11 | 0.085 | 0.093 | — | — | no | yes |
 <!-- design_check:end -->
 
 ## Denominators and failures
