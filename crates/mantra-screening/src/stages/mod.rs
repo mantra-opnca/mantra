@@ -123,6 +123,30 @@ impl<T> StageRecord<T> {
         }
     }
 
+    /// A stage that ran to the end and kept its output, whose evaluation the operator itself
+    /// calls indeterminate (numerical failure, incomplete contributions, Monte Carlo uncertainty
+    /// overlapping a threshold): the output is kept, the status says it supports no stronger
+    /// claim, and `reason` names why.
+    pub fn indeterminate(output: T, reason: &str) -> Self {
+        Self {
+            status: StageStatus::Indeterminate,
+            reason: Some(reason.into()),
+            evaluation_point: None,
+            warnings: Vec::new(),
+            output: Some(output),
+            failure: None,
+        }
+    }
+
+    /// `completed`, or `indeterminate` by `reason` where `indeterminate` holds.
+    pub fn completed_unless(output: T, indeterminate: bool, reason: &str) -> Self {
+        if indeterminate {
+            Self::indeterminate(output, reason)
+        } else {
+            Self::completed(output)
+        }
+    }
+
     pub fn is_completed(&self) -> bool {
         self.status == StageStatus::Completed
     }

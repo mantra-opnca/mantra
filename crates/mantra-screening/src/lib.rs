@@ -12,6 +12,7 @@
 pub mod candidates;
 pub mod catalog;
 pub mod failure;
+pub mod intended_use;
 pub mod nesting;
 pub mod policy;
 pub mod project;
@@ -31,6 +32,10 @@ pub use catalog::{
     SCREENING_CATALOG_SCHEMA,
 };
 pub use failure::{FailureClass, FailureRecord, Stage};
+pub use intended_use::{
+    IntendedUseDeclaration, IntendedUseReport, IntendedUseSummary, IntendedUseValue,
+    RetainedEnvelope,
+};
 pub use nesting::{derivation_nested, nestings};
 pub use policy::{
     decide, decide_all, decide_condition_eigenvalue_only, decide_objective_only, CandidateEvidence,
@@ -90,6 +95,20 @@ pub struct Runtime {
     /// Evaluate this many candidates (in canonical order), checkpoint them, and stop with an
     /// error naming the count; a later run resumes from the checkpoints. No report is written.
     pub stop_after_candidates: Option<usize>,
+    /// The order the evaluation set is handed to the workers in. Scheduling is runtime policy:
+    /// no identity, seed, evidence or decision depends on it, which `Schedule::Reversed` lets a
+    /// test hold.
+    pub schedule: Schedule,
+}
+
+/// The order a run hands its evaluation set to the execution layer.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Schedule {
+    /// Canonical candidate order.
+    #[default]
+    Canonical,
+    /// Reverse canonical order.
+    Reversed,
 }
 
 /// A screening's report and the artifacts a bundle carries beside it, by published path.
@@ -252,10 +271,17 @@ pub fn screen(
         .map_or(to_evaluate.len(), |k| k.min(to_evaluate.len()));
     let mut reused = Vec::new();
     let mut fresh = Vec::new();
-    let work: Vec<&Prepared> = to_evaluate[..budget]
+    let mut work: Vec<&Prepared> = to_evaluate[..budget]
         .iter()
         .map(|i| &prepared[*i])
         .collect();
+    if runtime.schedule == Schedule::Reversed {
+        work.reverse();
+    }
+    let failed_candidates = mantra_exec::progress::counter(
+        mantra_exec::progress::Unit::FailedCandidate,
+        Some(work.len()),
+    );
     let evaluations: Vec<Result<(CandidateEvaluation, bool)>> =
         map_outer(ExecAxis::Candidate, policy.num_threads, work.len(), |k| {
             let p = work[k];
@@ -282,6 +308,9 @@ pub fn screen(
             );
             if let Some(checkpoint) = &runtime.checkpoint {
                 checkpoint.store(&node.candidate_id, &evaluation)?;
+            }
+            if evaluation.record.has_failure() {
+                failed_candidates.tick();
             }
             Ok((evaluation, false))
         })?;
@@ -478,7 +507,8 @@ pub fn screen(
                 .map(move |b| (a.clone(), b.clone()))
         })
         .collect();
-    let separations: Vec<PairSeparation> =
+    // Pairs are not candidates: the candidate count an observer sees is the evaluation set's.
+    let separations: Vec<PairSeparation> = mantra_exec::progress::nested(|| {
         map_outer(ExecAxis::Candidate, policy.num_threads, pairs.len(), |k| {
             let (a, b) = &pairs[k];
             separation::separation(
@@ -489,7 +519,8 @@ pub fn screen(
                 population,
                 policy.generic_ode_solver,
             )
-        })?;
+        })
+    })?;
 
     let denominators = denominators(&graph, &ledger, &pruned, &prepared_by_index);
     let failures = collect_failures(&ledger);
@@ -573,10 +604,23 @@ pub fn screen(
         stability: Vec::<StabilityArm>::new(),
         denominators,
         failures,
+        intended_use: None,
     };
     let (decisions, arms) = decide_all(&report, &request.policy, &request.stability);
     report.decisions = decisions;
     report.stability = arms;
+    if let Some(declaration) = &request.intended_use {
+        let decisions: Vec<&PolicyDecision> = std::iter::once(&report.decisions.main)
+            .chain(report.decisions.baselines.iter())
+            .collect();
+        report.intended_use = Some(intended_use::report(
+            declaration,
+            &fitted_plans,
+            events,
+            &decisions,
+            policy.generic_ode_solver,
+        ));
+    }
     Ok(Screened { report, artifacts })
 }
 
@@ -617,6 +661,40 @@ impl CandidateRecord {
     /// Whether this record is of a compiled package (one that could have been evaluated).
     pub fn compiled_node(&self) -> bool {
         matches!(self.materialization, Materialization::Compiled { .. })
+    }
+
+    /// Every failure this record's stages recorded, in stage order: what the report's `failures`
+    /// collects for it.
+    pub fn failures(&self) -> Vec<FailureRecord> {
+        let mut failures = Vec::new();
+        let s = &self.stages;
+        failures.extend(s.feasibility.failure.iter().cloned());
+        failures.extend(s.local_geometry.failure.iter().cloned());
+        for g in &s.population_geometry {
+            failures.extend(g.failure.iter().cloned());
+        }
+        failures.extend(s.objective.failure.iter().cloned());
+        if let Some(output) = &s.stability.output {
+            if let Some(m) = &output.multistart {
+                failures.extend(m.starts.iter().filter_map(|x| x.failure.clone()));
+            }
+            failures.extend(output.thinning.iter().filter_map(|t| t.failure.clone()));
+        }
+        if let Some(output) = &s.objective.output {
+            failures.extend(output.uncertainty.failure.iter().cloned());
+            let p = &output.predictive;
+            failures.extend(p.held_out_leave_subjects_out.failure.iter().cloned());
+            if let Some(held) = &p.held_out_leave_subjects_out.output {
+                failures.extend(held.folds.iter().filter_map(|f| f.failure.clone()));
+            }
+            failures.extend(p.in_sample_npde.failure.iter().cloned());
+        }
+        failures
+    }
+
+    /// Whether any stage of this record recorded a failure.
+    pub fn has_failure(&self) -> bool {
+        !self.failures().is_empty()
     }
 }
 
@@ -910,30 +988,5 @@ fn denominators(
 }
 
 fn collect_failures(ledger: &[CandidateRecord]) -> Vec<FailureRecord> {
-    let mut failures = Vec::new();
-    for record in ledger {
-        let s = &record.stages;
-        failures.extend(s.feasibility.failure.iter().cloned());
-        failures.extend(s.local_geometry.failure.iter().cloned());
-        for g in &s.population_geometry {
-            failures.extend(g.failure.iter().cloned());
-        }
-        failures.extend(s.objective.failure.iter().cloned());
-        if let Some(output) = &s.stability.output {
-            if let Some(m) = &output.multistart {
-                failures.extend(m.starts.iter().filter_map(|x| x.failure.clone()));
-            }
-            failures.extend(output.thinning.iter().filter_map(|t| t.failure.clone()));
-        }
-        if let Some(output) = &s.objective.output {
-            failures.extend(output.uncertainty.failure.iter().cloned());
-            let p = &output.predictive;
-            failures.extend(p.held_out_leave_subjects_out.failure.iter().cloned());
-            if let Some(held) = &p.held_out_leave_subjects_out.output {
-                failures.extend(held.folds.iter().filter_map(|f| f.failure.clone()));
-            }
-            failures.extend(p.in_sample_npde.failure.iter().cloned());
-        }
-    }
-    failures
+    ledger.iter().flat_map(CandidateRecord::failures).collect()
 }

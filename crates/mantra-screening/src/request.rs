@@ -54,6 +54,11 @@ pub struct ScreeningRequest {
     /// Runtime policy and resource limits, referenced apart from the request's identity.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub runtime: Option<RuntimeReference>,
+    /// The use the screened models are for: the summary a downstream decision reads and the
+    /// ratio within which two models are equivalent for it. Reported beside the decisions; no
+    /// decision reads it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub intended_use: Option<crate::intended_use::IntendedUseDeclaration>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -528,6 +533,9 @@ impl ScreeningRequest {
                     "screening request pins catalog sha256 {sha}; the shipped catalog is {shipped}"
                 )));
             }
+        }
+        if let Some(intended) = &self.intended_use {
+            intended.validate().map_err(invalid)?;
         }
         if self.proposals.is_empty() {
             return Err(invalid(

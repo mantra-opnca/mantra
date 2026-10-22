@@ -107,10 +107,18 @@ pub fn run(
         engine_version: env!("CARGO_PKG_VERSION").into(),
     };
     match assess(plan, population, request, policy, lineage) {
-        Ok(identifiability) => StageRecord::completed(LocalGeometryOutput {
-            information,
-            identifiability,
-        }),
+        Ok(identifiability) => {
+            let indeterminate = identifiability.state
+                == mantra_identifiability::IdentifiabilityState::Indeterminate;
+            StageRecord::completed_unless(
+                LocalGeometryOutput {
+                    information,
+                    identifiability,
+                },
+                indeterminate,
+                super::population_geometry::INDETERMINATE_REASON,
+            )
+        }
         Err(error) => StageRecord::failed(
             candidate,
             Stage::LocalGeometry,

@@ -2080,7 +2080,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 51] = [
+        let cases: [(&str, &[&str]); 52] = [
             (
                 "model-package.schema.json",
                 &[
@@ -2317,6 +2317,10 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
             (
                 "screening-candidate-graph.schema.json",
                 &["fixtures/screening/simple_small.candidate-graph.json"],
+            ),
+            (
+                "screening-report.schema.json",
+                &["fixtures/screening/simple_small.screening-report.json"],
             ),
             (
                 "project-archive.schema.json",
@@ -5116,6 +5120,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                         .transpose()
                         .map_err(anyhow::Error::msg)?,
                     stop_after_candidates,
+                    schedule: screening::Schedule::Canonical,
                 };
                 let screened = {
                     let _phase = ctx.progress.phase_with(

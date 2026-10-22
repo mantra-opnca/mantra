@@ -110,6 +110,7 @@ fn an_interrupted_run_resumes_without_evaluating_a_completed_candidate_twice() {
         &Runtime {
             checkpoint: Some(checkpoint()),
             stop_after_candidates: Some(3),
+            ..Runtime::default()
         },
     )
     .unwrap_err();
@@ -127,6 +128,7 @@ fn an_interrupted_run_resumes_without_evaluating_a_completed_candidate_twice() {
         &Runtime {
             checkpoint: Some(checkpoint()),
             stop_after_candidates: None,
+            ..Runtime::default()
         },
     )
     .unwrap();
@@ -244,5 +246,160 @@ fn a_request_amendment_on_the_same_data_moves_no_keyed_draw() {
         held_out(&a),
         held_out(&b),
         "the folds moved with the request"
+    );
+}
+
+/// Scheduling is runtime policy (issue #50): the evaluation set handed to the workers in reverse
+/// canonical order gives the canonical report byte for byte, and a progress observer counts the
+/// candidates attempted, completed and failed without moving a byte of it.
+#[test]
+fn neither_the_schedule_nor_an_observer_moves_the_report() {
+    use mantra_exec::progress::{observe, IterationSnapshot, Loop, Observer, Unit};
+    use mantra_screening::Schedule;
+    use std::sync::{Arc, Mutex};
+
+    #[derive(Default)]
+    struct Counts(Mutex<std::collections::BTreeMap<&'static str, (usize, Option<usize>)>>);
+    impl Observer for Counts {
+        fn iteration(&self, _: Loop, _: &IterationSnapshot<'_>) {}
+        fn advance(&self, unit: Unit, completed: usize, total: Option<usize>) {
+            let mut map = self.0.lock().unwrap();
+            let entry = map.entry(unit.name()).or_insert((0, total));
+            entry.0 = entry.0.max(completed);
+        }
+    }
+
+    let canonical = run(Some(3), NumericalMode::Strict, &Runtime::default()).unwrap();
+    let reversed = run(
+        Some(3),
+        NumericalMode::Strict,
+        &Runtime {
+            schedule: Schedule::Reversed,
+            ..Runtime::default()
+        },
+    )
+    .unwrap();
+    assert!(
+        canonical == reversed,
+        "the report moved with the scheduling order"
+    );
+    let counts = Arc::new(Counts::default());
+    let observed = observe(counts.clone(), || {
+        run(Some(3), NumericalMode::Strict, &Runtime::default()).unwrap()
+    });
+    assert!(canonical == observed, "an observer moved the report");
+    let report: ScreeningReport = serde_json::from_slice(&canonical).unwrap();
+    let evaluated = report
+        .ledger
+        .iter()
+        .filter(|r| r.stages.objective.status != mantra_screening::StageStatus::NotRun)
+        .count();
+    let failed = report.ledger.iter().filter(|r| r.has_failure()).count();
+    let map = counts.0.lock().unwrap();
+    assert_eq!(
+        map.get("candidate"),
+        Some(&(evaluated, Some(evaluated))),
+        "every candidate attempted is counted once, pairs are not candidates: {map:?}"
+    );
+    assert_eq!(
+        map.get("failed_candidate").map(|c| c.0),
+        Some(failed),
+        "{map:?}"
+    );
+}
+
+/// The order proposals are listed in moves no candidate identity, keyed draw or decision
+/// (issue #50): reversing every axis's list of proposals gives the same candidates, the
+/// same folds, the same multistart starts and the same classification of every candidate.
+#[test]
+fn the_order_of_the_proposals_moves_no_identity_draw_or_decision() {
+    let bytes = std::fs::read(root().join(BASE_EVENTS)).unwrap();
+    let events = load_event_document(&bytes).unwrap().document;
+    let (_, population) = base_events();
+    let screen_with = |reverse: bool| -> ScreeningReport {
+        let mut request = small_request();
+        request.objective.fit.max_iterations = 25;
+        request.predictive.in_sample_npde.replicates = 20;
+        if reverse {
+            for list in [
+                &mut request.proposals.disposition,
+                &mut request.proposals.residual,
+                &mut request.proposals.iiv,
+            ] {
+                list.reverse();
+            }
+        }
+        let policy = RuntimePolicy {
+            num_threads: Some(3),
+            ..RuntimePolicy::default()
+        };
+        screen(
+            &base_model_bytes(),
+            &events,
+            &population,
+            &request,
+            &policy,
+            &Runtime::default(),
+        )
+        .unwrap()
+        .report
+    };
+    let a = screen_with(false);
+    let b = screen_with(true);
+    let by_id = |r: &ScreeningReport| -> std::collections::BTreeMap<String, serde_json::Value> {
+        r.ledger
+            .iter()
+            .map(|c| {
+                let folds = c
+                    .stages
+                    .objective
+                    .output
+                    .as_ref()
+                    .and_then(|o| o.predictive.held_out_leave_subjects_out.output.as_ref())
+                    .map(|h| {
+                        h.folds
+                            .iter()
+                            .map(|f| f.held_out_subjects.clone())
+                            .collect::<Vec<_>>()
+                    });
+                let starts = c
+                    .stages
+                    .stability
+                    .output
+                    .as_ref()
+                    .and_then(|s| s.multistart.as_ref())
+                    .map(|m| {
+                        m.starts
+                            .iter()
+                            .map(|s| serde_json::to_value(&s.start_coordinates).unwrap())
+                            .collect::<Vec<_>>()
+                    });
+                (
+                    c.candidate_id.clone(),
+                    serde_json::json!({
+                        "hash": c.semantic_hash,
+                        "objective": c.objective(),
+                        "folds": folds,
+                        "starts": starts,
+                        "class": serde_json::to_value(
+                            r.decisions.main.classification.get(&c.candidate_id)
+                        ).unwrap(),
+                    }),
+                )
+            })
+            .collect()
+    };
+    let (x, y) = (by_id(&a), by_id(&b));
+    assert_eq!(
+        x.keys().collect::<Vec<_>>(),
+        y.keys().collect::<Vec<_>>(),
+        "the candidate set moved"
+    );
+    for (id, value) in &x {
+        assert_eq!(value, &y[id], "{id} moved with the proposal order");
+    }
+    assert_eq!(
+        serde_json::to_value(&a.decisions.main.outcome).unwrap(),
+        serde_json::to_value(&b.decisions.main.outcome).unwrap()
     );
 }

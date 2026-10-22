@@ -110,6 +110,11 @@ pub struct NpdeSummary {
     pub seed: u64,
     pub records: u64,
     pub records_without_npde: u64,
+    /// The records without an NPDE value by their record state (`observed`, `censored`,
+    /// `missing`, `excluded`, `aggregate`): a censored record has no NPDE by construction, an
+    /// observed one only where the simulation could not give one, and the two are never lumped.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub records_without_npde_by_state: BTreeMap<String, u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mean: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -238,7 +243,7 @@ pub fn run(
                 StageRecord::failed(
                     candidate,
                     Stage::Objective,
-                    FailureClass::OptimizationNonconvergence,
+                    FailureClass::of_fit_error(&error),
                     OPERATOR_FIT,
                     "fit_error",
                     error.to_string(),
@@ -258,7 +263,12 @@ pub fn run(
         policy,
         settings.uncertainty,
     ) {
-        Ok(report) => {
+        Ok(mut report) => {
+            // The fit artifact's copy of the runtime policy carries no thread or lane count:
+            // neither changes a result, the bundle's runtime-policy file records them, and a
+            // candidate's artifacts are byte-identical across thread counts.
+            report.runtime_policy.num_threads = None;
+            report.runtime_policy.lanes = None;
             let summary = UncertaintySummary {
                 qualification: report.qualification.clone(),
                 metric_spectrum: report.metric_spectrum.clone(),
@@ -549,6 +559,14 @@ fn in_sample_npde(
                 .iter()
                 .filter_map(|r| r.npde)
                 .collect();
+            let mut by_state: BTreeMap<String, u64> = BTreeMap::new();
+            for r in diagnostics.residuals.iter().filter(|r| r.npde.is_none()) {
+                let state = serde_json::to_value(r.record_state)
+                    .ok()
+                    .and_then(|v| v.as_str().map(str::to_string))
+                    .unwrap_or_default();
+                *by_state.entry(state).or_default() += 1;
+            }
             let n = values.len() as f64;
             let mean = (n > 0.0).then(|| values.iter().sum::<f64>() / n);
             let variance = mean
@@ -560,6 +578,7 @@ fn in_sample_npde(
                 seed: spec.seed,
                 records: diagnostics.residuals.len() as u64,
                 records_without_npde: (diagnostics.residuals.len() - values.len()) as u64,
+                records_without_npde_by_state: by_state,
                 mean,
                 variance,
                 artifact: format!("candidates/{candidate}.diagnostics.json"),

@@ -257,6 +257,7 @@ pub fn small_request() -> ScreeningRequest {
         },
         maturity: Maturity::ResearchFixture,
         runtime: None,
+        intended_use: None,
     }
 }
 

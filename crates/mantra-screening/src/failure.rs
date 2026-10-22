@@ -36,6 +36,22 @@ impl FailureClass {
         FailureClass::PolicyEligibility,
     ];
 
+    /// The class of an error a fit returned instead of a result: a numerical or solver failure
+    /// is of a conditional-mode search or an objective evaluation; a refusal of the request or
+    /// the start (validation, an unsupported treatment) is of the initialization; anything else
+    /// of the optimization. A fit that returns a result without converging is not an error and
+    /// is gated by the policy, not classed here.
+    pub fn of_fit_error(error: &mantra_types::MantraError) -> Self {
+        use mantra_types::MantraError;
+        match error {
+            MantraError::Numerical(_) | MantraError::OdeSolverFailure { .. } => {
+                Self::ConditionalModeOrObjectiveEvaluation
+            }
+            MantraError::Validation(_) | MantraError::Unsupported(_) => Self::Initialization,
+            _ => Self::OptimizationNonconvergence,
+        }
+    }
+
     pub fn word(&self) -> &'static str {
         match self {
             Self::DataGeneration => "data_generation",

@@ -73,7 +73,10 @@ allows, and every record names its evaluation point.
 2. **Local geometry** (`stages.local_geometry`): the individual-law expected Fisher information
    at the zero random effect of the initial plan (`individual_expected_fim_at_eta_zero`,
    declared `level: individual`, never called population information) and the request's pre-fit
-   identifiability assessment (issue #61).
+   identifiability assessment (issue #61). A stage whose assessment is `indeterminate`
+   (numerical failure, incomplete contributions, Monte Carlo uncertainty overlapping a
+   threshold) is itself `indeterminate` by `identifiability_indeterminate` and keeps its output;
+   the same holds for population geometry at the fitted point.
 3. **Population geometry** (`stages.population_geometry`, at `fitted`, optionally also at
    `initial`): the post-fit identifiability assessment of the request's expected-information
    operator (its state is the policy's rank gate) and the geometry report with its weak-direction
@@ -90,7 +93,9 @@ allows, and every record names its evaluation point.
    `held_out_leave_subjects_out` (K folds assigned by a keyed draw over the sorted subject ids;
    each fold's training refit from the candidate's initial values, and the held-out fold's
    marginal objective under it) and `in_sample_npde` (the NPDE of the population diagnostics at
-   the fitted point, labeled in-sample, never held-out). Fold assignment depends on the seed and
+   the fitted point, labeled in-sample, never held-out; the records without an NPDE value are
+   counted by record state, `records_without_npde_by_state`, so a censored record and an
+   observed one the simulation could not score are never lumped). Fold assignment depends on the seed and
    the events' semantic fingerprint, not on the request, enumeration order or thread scheduling:
    a request that changes its policy, budget or thresholds on the same data keeps its folds.
 5. **Stability** (`stages.stability` per candidate, `stability` arms per screening): the
@@ -232,6 +237,19 @@ extrapolation), and on one of those scenarios its false certainty exceeds `objec
 so under the amended protocol it stays experimental. The maturity of a screening report stays
 `research_fixture`.
 
+## The intended use
+
+A request may declare its `intended_use`: the summary a downstream decision reads from the
+screened models (`typical_prediction`: the typical subject's prediction of the first endpoint at
+`time` after one `dose` by `route`, in the events' units), the `practical_equivalence_ratio`
+within which two models' values are equivalent for that use, and its rationale. The report's
+`intended_use` gives every fitted candidate's value and, for the main decision and each
+baseline, the retained set's envelope (minimum, maximum, spread ratio) and whether the set is
+practically equivalent on the use. No decision reads it: with and without the declaration the
+ledger and the decisions are the same. A decision that keeps several models carries their
+disagreement on the quantity that matters into the analysis that uses them; a retained set that
+is not practically equivalent is the evidence a single nominal winner would hide.
+
 ## Failures and denominators
 
 Every failure is a `FailureRecord` naming the candidate, the stage, the objective or operator,
@@ -240,7 +258,11 @@ a stable code (`fit_error`, `route_not_admitted`, `data_support_unmet`, `held_ou
 `compile_rejection`, `initialization`, `conditional_mode_or_objective_evaluation`,
 `optimization_nonconvergence`, `boundary_identifiability`, `uncertainty_estimation`,
 `predictive_simulation`, `policy_eligibility`), the fallback attempted and whether a partial
-quantity remains usable. `denominators` count the planned tuples, the infeasible, unmaterialized
+quantity remains usable. A fit that returns an error instead of a result is classed by the error:
+a numerical or solver failure (a conditional-mode search, an objective evaluation) is
+`conditional_mode_or_objective_evaluation`, a refusal of the request or the start
+`initialization`; a fit that returns a result without converging is not a failure and is gated
+by the policy. `denominators` count the planned tuples, the infeasible, unmaterialized
 and non-compiling ones, the compiled, feasible, unsupported, beam-pruned, fitted, converged,
 uncertainty-qualified and predictive-complete candidates, and the failures by class.
 
@@ -253,8 +275,14 @@ first `N` in canonical order, checkpoints them and stops with an error naming th
 reused is written beside the checkpoints and said on stderr, never in the report: a resumed report
 is byte-identical to a fresh one. Candidates and separations run on the execution layer's
 candidate axis in canonical order; a strict-mode report is byte-identical across thread counts and
-carries no thread count (the bundle's `runtime-policy.json` does); a relaxed run names its mode in
-`provenance.numerical_mode`.
+scheduling orders (`Runtime::schedule`, canonical or reversed, a runtime control outside the
+request) and carries no thread count (the bundle's `runtime-policy.json` does, and the candidates'
+fit artifacts clear the copy their uncertainty report holds, so two bundles differ only in what
+names the run); a relaxed run names its mode in `provenance.numerical_mode`. The order the
+proposals are listed in moves no candidate identity, keyed draw or decision. A progress observer
+sees the candidates attempted and completed on the candidate axis and the ones whose evaluation
+recorded a failure (`failed_candidate`); separations do not count as candidates, and nothing the
+observer sees reaches the report.
 
 ## Bundles and projects
 

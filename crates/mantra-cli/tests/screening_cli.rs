@@ -147,7 +147,160 @@ fn a_run_writes_a_verified_bundle_with_every_candidate_beside_the_report() {
             assert!(bundle.join(artifact.as_str().unwrap()).exists());
         }
     }
+
     let _ = fs::remove_dir_all(&dir);
+}
+
+/// Scheduling never reaches a bundle (issue #50): the same screening at one and at two threads
+/// writes every file byte for byte, the manifest apart from what names the run and the runtime
+/// policy apart from its thread count; and the library entry point gives the CLI's report byte
+/// for byte. The small request on its disposition axis alone keeps the runs short.
+#[test]
+fn a_bundle_is_byte_identical_across_thread_counts_and_the_library_is_the_cli() {
+    let dir = scratch("identity");
+    let mut request: Value =
+        serde_json::from_slice(&fs::read(root().join(REQUEST)).unwrap()).unwrap();
+    for axis in ["residual", "iiv"] {
+        request["proposals"][axis]
+            .as_array_mut()
+            .unwrap()
+            .truncate(1);
+    }
+    let request_path = dir.join("request.json");
+    fs::write(&request_path, serde_json::to_vec_pretty(&request).unwrap()).unwrap();
+    let run = |threads: &str, bundle: &Path| {
+        let output = mantra(&[
+            "screen-models",
+            MODEL,
+            EVENTS,
+            "--request",
+            &s(&request_path),
+            "--threads",
+            threads,
+            "--bundle",
+            &s(bundle),
+        ]);
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    };
+    let (bundle, again) = (dir.join("one"), dir.join("two"));
+    run("2", &bundle);
+    run("1", &again);
+    let files = |root: &Path| -> std::collections::BTreeMap<String, Vec<u8>> {
+        let mut out = std::collections::BTreeMap::new();
+        let mut stack = vec![root.to_path_buf()];
+        while let Some(dir) = stack.pop() {
+            for entry in fs::read_dir(&dir).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    stack.push(path);
+                } else {
+                    let key = path
+                        .strip_prefix(root)
+                        .unwrap()
+                        .to_string_lossy()
+                        .into_owned();
+                    out.insert(key, fs::read(&path).unwrap());
+                }
+            }
+        }
+        out
+    };
+    let (first, second) = (files(&bundle), files(&again));
+    assert_eq!(
+        first.keys().collect::<Vec<_>>(),
+        second.keys().collect::<Vec<_>>()
+    );
+    let mut differing = Vec::new();
+    for (name, bytes) in &first {
+        if bytes != &second[name] {
+            differing.push(name.clone());
+        }
+    }
+    for name in &differing {
+        let a: Value = serde_json::from_slice(&first[name]).unwrap();
+        let b: Value = serde_json::from_slice(&second[name]).unwrap();
+        let mut differences = Vec::new();
+        json_differences(&a, &b, String::new(), &mut differences);
+        // What names the run (its id, its time and the arguments it was given) and the runtime
+        // policy, which records the thread count, with its hash. Nothing else may differ.
+        let allowed = |path: &str| {
+            matches!(
+                path,
+                "/bundle_id" | "/created_at" | "/runtime_policy/sha256"
+            ) || path.starts_with("/environment/cli_args")
+                || path.ends_with("/num_threads")
+        };
+        let unexplained: Vec<&String> = differences.iter().filter(|p| !allowed(p)).collect();
+        assert!(
+            unexplained.is_empty(),
+            "{name} differs between thread counts at {unexplained:?}"
+        );
+    }
+    assert!(
+        !differing
+            .iter()
+            .any(|n| n == "screening.json" || n.starts_with("candidates")),
+        "the report or a candidate artifact moved with the thread count: {differing:?}"
+    );
+
+    // The library entry point gives the CLI's report byte for byte.
+    let model_bytes = fs::read(root().join(MODEL)).unwrap();
+    let events = mantra_api::data::load_event_document(&fs::read(root().join(EVENTS)).unwrap())
+        .unwrap()
+        .document;
+    let population = mantra_api::data::compile_event_document(&events).unwrap();
+    let request: mantra_api::screening::ScreeningRequest = serde_json::from_value(request).unwrap();
+    let policy = mantra_api::model::RuntimePolicy {
+        num_threads: Some(2),
+        ..Default::default()
+    };
+    let screened = mantra_api::screening::screen(
+        &model_bytes,
+        &events,
+        &population,
+        &request,
+        &policy,
+        &mantra_api::screening::Runtime::default(),
+    )
+    .unwrap();
+    // The bundle writes the pretty-printed report with no trailing newline.
+    let library = serde_json::to_vec_pretty(&screened.report).unwrap();
+    if library != first["screening.json"] {
+        let mut differences = Vec::new();
+        json_differences(
+            &serde_json::from_slice(&library).unwrap(),
+            &serde_json::from_slice(&first["screening.json"]).unwrap(),
+            String::new(),
+            &mut differences,
+        );
+        differences.truncate(12);
+        panic!("the library's report differs from the CLI's at {differences:?}");
+    }
+    let _ = fs::remove_dir_all(&dir);
+}
+
+fn json_differences(a: &Value, b: &Value, path: String, out: &mut Vec<String>) {
+    match (a, b) {
+        (Value::Object(x), Value::Object(y)) => {
+            for key in x.keys().chain(y.keys().filter(|k| !x.contains_key(*k))) {
+                match (x.get(key), y.get(key)) {
+                    (Some(p), Some(q)) => json_differences(p, q, format!("{path}/{key}"), out),
+                    _ => out.push(format!("{path}/{key}")),
+                }
+            }
+        }
+        (Value::Array(x), Value::Array(y)) if x.len() == y.len() => {
+            for (i, (p, q)) in x.iter().zip(y).enumerate() {
+                json_differences(p, q, format!("{path}/{i}"), out);
+            }
+        }
+        _ if a != b => out.push(path),
+        _ => {}
+    }
 }
 
 #[test]

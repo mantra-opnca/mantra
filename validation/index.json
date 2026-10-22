@@ -639,7 +639,7 @@
     "dir": "population_screening",
     "evidence": "The Tier-8 population screening campaign (issue #50): simulated populations from declared one- and two-compartment, residual and IIV truths and a deliberately ambiguous tiny-peripheral truth, screened by `mantra screen-models` from a base package over a declared candidate space; the geometric research policy and its objective-only and rank-only baselines compared on recovery, false certainty, false indeterminacy, stability transitions, held-out objectives and the truth candidate's parameter recovery, every planned replicate in every denominator with Wilson intervals; the preregistered limits of `protocol.json`, evaluated on the full tier.",
     "tier": "every commit",
-    "runs": "`just population-screening` (smoke, five scenarios, 12 x 4 subjects x samples, two replicates, run by `just validation`); the full campaign (six scenarios, five information levels, twenty replicates) on demand (`just population-screening-full`)"
+    "runs": "`just population-screening` (smoke: the smoke tier's scenarios as `protocol.json` lists them, 12 x 4 subjects x samples, two replicates, run by `just validation`); the full campaign (the full tier's scenarios, five information levels, twenty replicates) on demand (`just population-screening-full`), with its budget ladder, design checks and external comparison (`just population-screening-budget-ladder`, `-design-check`, `-external`)"
   },
   {
     "dir": "positive_definiteness",

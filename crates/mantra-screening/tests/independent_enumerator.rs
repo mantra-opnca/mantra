@@ -310,3 +310,96 @@ fn the_production_enumerator_matches_an_independent_depth_first_walk() {
         "the catalog rule and the proposal's excludes"
     );
 }
+
+/// The ledger of a screening over the adversarial space (issue #50): one record per node of the
+/// graph, each duplicate keeping every derivation that reached it, each compiled record's semantic
+/// hash the hash of the package the run emitted for it, and every candidate that was not
+/// evaluated (infeasible, no-op, not compiling, beam-pruned) present with its stages `not_run` by
+/// the reason. The beam keeps the evaluation to one candidate.
+#[test]
+fn the_ledger_keeps_every_derivation_and_the_hash_of_every_emitted_package() {
+    use mantra_data::load_event_document;
+    use mantra_model::RuntimePolicy;
+    use mantra_screening::{screen, Runtime, SearchPlan, StageStatus};
+
+    let mut request = adversarial_request();
+    request.search = SearchPlan::Bounded {
+        max_candidates: 54,
+        beam: Some(1),
+    };
+    request.objective.fit.max_iterations = 5;
+    request.predictive.in_sample_npde.replicates = 5;
+    request.stability.multistart = None;
+    let base = base_model_bytes();
+    let graph = dry_run(&base, &request).unwrap();
+    let bytes = std::fs::read(root().join(BASE_EVENTS)).unwrap();
+    let events = load_event_document(&bytes).unwrap().document;
+    let (_, population) = base_events();
+    let screened = screen(
+        &base,
+        &events,
+        &population,
+        &request,
+        &RuntimePolicy::default(),
+        &Runtime::default(),
+    )
+    .unwrap();
+    let report = &screened.report;
+    assert_eq!(report.ledger.len(), graph.nodes.len());
+    for (record, node) in report.ledger.iter().zip(&graph.nodes) {
+        assert_eq!(record.candidate_id, node.candidate_id);
+        assert_eq!(
+            record.derivations, node.derivations,
+            "{}",
+            record.candidate_id
+        );
+        match &record.materialization {
+            Materialization::Compiled { semantic_hash, .. } => {
+                let path = format!("candidates/{}.model.json", record.candidate_id);
+                let emitted = mantra_model::load_model_package(&screened.artifacts[&path])
+                    .unwrap()
+                    .package
+                    .semantic_hash()
+                    .unwrap();
+                assert_eq!(&emitted, semantic_hash, "{path}");
+                assert_eq!(record.semantic_hash.as_deref(), Some(emitted.as_str()));
+                assert!(
+                    record.candidate_id.ends_with(&emitted[..16]),
+                    "{} is not named by its hash",
+                    record.candidate_id
+                );
+            }
+            other => {
+                assert!(record.semantic_hash.is_none() || other.semantic_hash().is_some());
+                assert_eq!(record.stages.objective.status, StageStatus::NotRun);
+                assert!(!screened
+                    .artifacts
+                    .contains_key(&format!("candidates/{}.model.json", record.candidate_id)));
+            }
+        }
+    }
+    for class in &graph.duplicate_classes {
+        let record = report
+            .ledger
+            .iter()
+            .find(|r| r.candidate_id == class.candidate_id)
+            .unwrap();
+        let canonical: Vec<String> = record.derivations.iter().map(|d| d.canonical()).collect();
+        assert_eq!(canonical, class.derivations, "{}", class.candidate_id);
+        assert!(record.derivations.len() >= 2);
+    }
+    assert!(graph
+        .duplicate_classes
+        .iter()
+        .any(|c| c.derivations.len() == 4));
+    let evaluated = report
+        .ledger
+        .iter()
+        .filter(|r| r.stages.objective.status != StageStatus::NotRun)
+        .count();
+    assert_eq!(evaluated, 1, "the beam evaluates one candidate");
+    assert_eq!(
+        report.denominators.beam_pruned,
+        report.denominators.feasible - 1
+    );
+}

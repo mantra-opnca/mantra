@@ -3911,6 +3911,55 @@
       ],
       "type": "object"
     },
+    "IntendedUseDeclaration": {
+      "additionalProperties": false,
+      "properties": {
+        "dose": {
+          "description": "In the events' amount unit.",
+          "format": "double",
+          "type": "number"
+        },
+        "practical_equivalence_ratio": {
+          "description": "Two values are practically equivalent for this use when the larger is at most this\nmultiple of the smaller (at least one). A ratio, in the summary's own units.",
+          "format": "double",
+          "type": "number"
+        },
+        "rationale": {
+          "description": "Why this summary and ratio are the ones the intended use reads.",
+          "type": "string"
+        },
+        "route": {
+          "$ref": "#/$defs/DoseAdministration"
+        },
+        "summary": {
+          "$ref": "#/$defs/IntendedUseSummary"
+        },
+        "time": {
+          "description": "In the events' time unit, after the dose.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "summary",
+        "time",
+        "dose",
+        "route",
+        "practical_equivalence_ratio",
+        "rationale"
+      ],
+      "type": "object"
+    },
+    "IntendedUseSummary": {
+      "description": "What the intended-use value of a model is.",
+      "oneOf": [
+        {
+          "const": "typical_prediction",
+          "description": "The typical subject's (zero random effect) predicted value of the first endpoint at\n`time` after one dose of `dose` by `route`, in the events' units.",
+          "type": "string"
+        }
+      ]
+    },
     "IovLumpedDeclaration": {
       "additionalProperties": false,
       "description": "A lighter-weight alternative to an occasion-level (kappa/Pi) block for small, known occasion\ncounts (issue #183): declares that a fixed set of `max_groups` etas already present in a\nsubject-level `RandomEffectBlock` each represent one occasion group's contribution to\n`parameter`, with occasion boundaries determined by the same event-triggered `rule` the\noccasion-level path uses (`crates/mantra-engine/src/occasions.rs`), reused here purely for\nboundary detection. Execution masks every eta except the active segment's to zero and\nre-evaluates `parameter`'s expression per occasion segment — see\n`mantra_engine::iov_lumped`. This does not, by itself, make the tagged etas share a variance;\npair with `RandomEffectBlock.same` for that (issue #186), which `compile()` cross-checks when\nboth are present.",
@@ -9015,6 +9064,17 @@
     "catalog": {
       "$ref": "#/$defs/CatalogReference",
       "description": "The mechanism catalog the proposals are drawn from, pinned by id and version."
+    },
+    "intended_use": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/IntendedUseDeclaration"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The use the screened models are for: the summary a downstream decision reads and the\nratio within which two models are equivalent for it. Reported beside the decisions; no\ndecision reads it."
     },
     "local_geometry": {
       "$ref": "#/$defs/LocalGeometrySpec"

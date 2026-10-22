@@ -1111,6 +1111,7 @@ fn request(
         },
         maturity: Maturity::ResearchFixture,
         runtime: None,
+        intended_use: None,
     }
 }
 

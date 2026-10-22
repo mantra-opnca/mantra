@@ -36,11 +36,14 @@ pub enum Unit {
     MetricSubject,
     /// A stage of an importance-sampling schedule.
     SirIteration,
+    /// A screening candidate whose evaluation recorded a failure (issue #50); its attempts and
+    /// completions are the candidate axis's own count.
+    FailedCandidate,
 }
 
 impl Unit {
     /// Every unit, in a fixed order an observer can index a table by ([`Unit::index`]).
-    pub const ALL: [Unit; 13] = [
+    pub const ALL: [Unit; 14] = [
         Unit::Axis(Axis::Subject),
         Unit::Axis(Axis::Group),
         Unit::Axis(Axis::Occasion),
@@ -54,6 +57,7 @@ impl Unit {
         Unit::SimulatedSubject,
         Unit::MetricSubject,
         Unit::SirIteration,
+        Unit::FailedCandidate,
     ];
 
     pub const fn index(self) -> usize {
@@ -62,6 +66,7 @@ impl Unit {
             Unit::SimulatedSubject => 10,
             Unit::MetricSubject => 11,
             Unit::SirIteration => 12,
+            Unit::FailedCandidate => 13,
         }
     }
 
@@ -71,6 +76,7 @@ impl Unit {
             Unit::SimulatedSubject => "simulated_subject",
             Unit::MetricSubject => "metric_subject",
             Unit::SirIteration => "sir_iteration",
+            Unit::FailedCandidate => "failed_candidate",
         }
     }
 }

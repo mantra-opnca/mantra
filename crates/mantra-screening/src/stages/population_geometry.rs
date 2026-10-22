@@ -40,6 +40,10 @@ pub struct PopulationGeometryOutput {
 
 pub const OPERATOR: &str = "population_geometry";
 
+/// Why a geometry stage is `indeterminate`: the identifiability assessment of its operator says
+/// so, and its output is kept.
+pub const INDETERMINATE_REASON: &str = "identifiability_indeterminate";
+
 /// The geometry report with the runtime-only fields of its policy copy cleared.
 fn without_thread_counts(mut report: GeometryReport) -> GeometryReport {
     report.runtime_policy.num_threads = None;
@@ -102,13 +106,18 @@ pub fn run_fitted(
                 .at(PopulationPoint::Fitted)
             }
         };
-    StageRecord::completed(PopulationGeometryOutput {
-        point: PopulationPoint::Fitted,
-        objective_name: objective_name.into(),
-        identifiability_state: Some(assessment.state),
-        identifiability: Some(assessment),
-        geometry: geometry_report,
-    })
+    let indeterminate = assessment.state == IdentifiabilityState::Indeterminate;
+    StageRecord::completed_unless(
+        PopulationGeometryOutput {
+            point: PopulationPoint::Fitted,
+            objective_name: objective_name.into(),
+            identifiability_state: Some(assessment.state),
+            identifiability: Some(assessment),
+            geometry: geometry_report,
+        },
+        indeterminate,
+        INDETERMINATE_REASON,
+    )
     .at(PopulationPoint::Fitted)
 }
 

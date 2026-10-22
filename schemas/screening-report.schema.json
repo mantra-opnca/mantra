@@ -7278,6 +7278,107 @@
         }
       ]
     },
+    "IntendedUseDeclaration": {
+      "additionalProperties": false,
+      "properties": {
+        "dose": {
+          "description": "In the events' amount unit.",
+          "format": "double",
+          "type": "number"
+        },
+        "practical_equivalence_ratio": {
+          "description": "Two values are practically equivalent for this use when the larger is at most this\nmultiple of the smaller (at least one). A ratio, in the summary's own units.",
+          "format": "double",
+          "type": "number"
+        },
+        "rationale": {
+          "description": "Why this summary and ratio are the ones the intended use reads.",
+          "type": "string"
+        },
+        "route": {
+          "$ref": "#/$defs/DoseAdministration"
+        },
+        "summary": {
+          "$ref": "#/$defs/IntendedUseSummary"
+        },
+        "time": {
+          "description": "In the events' time unit, after the dose.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "summary",
+        "time",
+        "dose",
+        "route",
+        "practical_equivalence_ratio",
+        "rationale"
+      ],
+      "type": "object"
+    },
+    "IntendedUseReport": {
+      "additionalProperties": false,
+      "properties": {
+        "declaration": {
+          "$ref": "#/$defs/IntendedUseDeclaration"
+        },
+        "note": {
+          "type": "string"
+        },
+        "retained": {
+          "description": "The main decision first, then each baseline's.",
+          "items": {
+            "$ref": "#/$defs/RetainedEnvelope"
+          },
+          "type": "array"
+        },
+        "values": {
+          "additionalProperties": {
+            "$ref": "#/$defs/IntendedUseValue"
+          },
+          "description": "By candidate id, for every fitted candidate.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "declaration",
+        "values",
+        "retained",
+        "note"
+      ],
+      "type": "object"
+    },
+    "IntendedUseSummary": {
+      "description": "What the intended-use value of a model is.",
+      "oneOf": [
+        {
+          "const": "typical_prediction",
+          "description": "The typical subject's (zero random effect) predicted value of the first endpoint at\n`time` after one dose of `dose` by `route`, in the events' units.",
+          "type": "string"
+        }
+      ]
+    },
+    "IntendedUseValue": {
+      "additionalProperties": false,
+      "description": "One fitted candidate's value, or why it has none.",
+      "properties": {
+        "failure": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "value": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
     "Interval": {
       "additionalProperties": false,
       "description": "An interval the uncertainty report declares: the outermost draw quantiles, where draws were\ntaken. Nothing else is an interval; none is derived here.",
@@ -8869,6 +8970,15 @@
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
+        },
+        "records_without_npde_by_state": {
+          "additionalProperties": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "The records without an NPDE value by their record state (`observed`, `censored`,\n`missing`, `excluded`, `aggregate`): a censored record has no NPDE by construction, an\nobserved one only where the simulation could not give one, and the two are never lumped.",
+          "type": "object"
         },
         "replicates": {
           "format": "uint64",
@@ -11318,6 +11428,60 @@
         "fits_multistart",
         "fits_thinning",
         "information_evaluations"
+      ],
+      "type": "object"
+    },
+    "RetainedEnvelope": {
+      "additionalProperties": false,
+      "description": "A policy's retained set on the intended use: the candidates it keeps (preferred members,\nleader and alternatives, or the indeterminate retained set), their values' envelope, and\nwhether they are practically equivalent for the use.",
+      "properties": {
+        "maximum": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "minimum": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "policy": {
+          "$ref": "#/$defs/PolicyIdentity"
+        },
+        "practically_equivalent": {
+          "description": "Every retained candidate has a value and the spread is within the declared ratio.",
+          "type": "boolean"
+        },
+        "retained": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "spread_ratio": {
+          "description": "`maximum / minimum` where the minimum is positive.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "with_value": {
+          "description": "How many retained candidates have a value; the envelope is over those.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "policy",
+        "retained",
+        "with_value",
+        "practically_equivalent"
       ],
       "type": "object"
     },
@@ -14980,6 +15144,17 @@
         "$ref": "#/$defs/FailureRecord"
       },
       "type": "array"
+    },
+    "intended_use": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/IntendedUseReport"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The request's declared intended use, each fitted candidate's value of it and each\npolicy's retained envelope; read by no decision."
     },
     "ledger": {
       "description": "Canonical order.",

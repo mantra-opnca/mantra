@@ -142,6 +142,10 @@ pub struct ScreeningReport {
     pub decisions: Decisions,
     pub denominators: Denominators,
     pub failures: Vec<FailureRecord>,
+    /// The request's declared intended use, each fitted candidate's value of it and each
+    /// policy's retained envelope; read by no decision.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub intended_use: Option<crate::intended_use::IntendedUseReport>,
 }
 
 impl ScreeningReport {

@@ -1,7 +1,8 @@
 //! The orchestrator end to end on the small space (issue #50): every candidate is in the
 //! ledger with every stage recorded, the comparison body is the project's over the fitted
 //! candidates, every pair of fitted candidates has a separation, the denominators count what the
-//! ledger holds, and the report round-trips.
+//! ledger holds, and the report round-trips, refuses unknown fields and is the shape of its
+//! committed example.
 
 mod support;
 
@@ -15,7 +16,7 @@ use mantra_screening::{screen, Runtime, ScreeningReport, StageStatus};
 use serde_json::Value;
 use support::*;
 
-fn small_run() -> ScreeningReport {
+fn small_run_uncached() -> ScreeningReport {
     let mut request = small_request();
     request.objective.fit.max_iterations = 15;
     request.predictive.in_sample_npde.replicates = 20;
@@ -47,6 +48,148 @@ fn small_run() -> ScreeningReport {
         .keys()
         .all(|k| k.starts_with("candidates/cand:")));
     screened.report
+}
+
+fn small_run() -> ScreeningReport {
+    small_run_uncached()
+}
+
+/// The example's run: the small request on its disposition axis alone (two candidates), with
+/// every stage and arm kind the small run has, so the committed example stays small.
+fn example_run() -> ScreeningReport {
+    example_run_with(Some(intended_use()))
+}
+
+/// The intended use of the example: the typical concentration 12 h after a 100 mg oral dose,
+/// two models equivalent for it within 25%.
+fn intended_use() -> mantra_screening::IntendedUseDeclaration {
+    mantra_screening::IntendedUseDeclaration {
+        summary: mantra_screening::IntendedUseSummary::TypicalPrediction,
+        time: 12.0,
+        dose: 100.0,
+        route: mantra_data::DoseAdministration::Extravascular,
+        practical_equivalence_ratio: 1.25,
+        rationale: "a trough-like concentration a dosing decision would read".into(),
+    }
+}
+
+fn example_screened(
+    intended: Option<mantra_screening::IntendedUseDeclaration>,
+) -> mantra_screening::Screened {
+    let mut request = small_request();
+    request.intended_use = intended;
+    request.proposals.residual.truncate(1);
+    request.proposals.iiv.truncate(1);
+    request.objective.fit.max_iterations = 15;
+    request.predictive.in_sample_npde.replicates = 10;
+    request.stability.multistart.as_mut().unwrap().starts = 1;
+    request.stability.time_window_thinning = Some(mantra_screening::ThinningSpec {
+        keep_every: 2,
+        seed: 14,
+    });
+    let bytes = std::fs::read(root().join(BASE_EVENTS)).unwrap();
+    let events = load_event_document(&bytes).unwrap().document;
+    let (_, population) = base_events();
+    screen(
+        &base_model_bytes(),
+        &events,
+        &population,
+        &request,
+        &RuntimePolicy::default(),
+        &Runtime::default(),
+    )
+    .unwrap()
+}
+
+fn example_run_with(intended: Option<mantra_screening::IntendedUseDeclaration>) -> ScreeningReport {
+    example_screened(intended).report
+}
+
+/// Every key path of a JSON value, array indices collapsed: the shape of a document.
+fn key_paths(value: &Value, prefix: String, out: &mut BTreeSet<String>) {
+    match value {
+        Value::Object(map) => {
+            for (k, v) in map {
+                let path = format!("{prefix}/{k}");
+                out.insert(path.clone());
+                key_paths(v, path, out);
+            }
+        }
+        Value::Array(items) => {
+            for v in items {
+                key_paths(v, format!("{prefix}/[]"), out);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// The committed example report (`fixtures/screening/simple_small.screening-report.json`) is
+/// what the example's run writes: it loads under the report's own type, re-serializes to its own
+/// bytes, holds every key the run's report holds and no other (numbers may differ by platform;
+/// the shape may not), and an unknown field anywhere it is tested is refused.
+#[test]
+fn the_committed_example_report_is_the_shape_of_a_run() {
+    let report = example_run();
+    let path = root().join("fixtures/screening/simple_small.screening-report.json");
+    let mut fresh = serde_json::to_vec_pretty(&report).unwrap();
+    fresh.push(b'\n');
+    if std::env::var_os("MANTRA_WRITE_SCREENING_FIXTURES").is_some() {
+        std::fs::write(&path, &fresh).unwrap();
+    }
+    let committed = std::fs::read(&path).expect(
+        "fixtures/screening/simple_small.screening-report.json; write it with \
+         MANTRA_WRITE_SCREENING_FIXTURES=1",
+    );
+    let loaded: ScreeningReport = serde_json::from_slice(&committed).unwrap();
+    let mut again = serde_json::to_vec_pretty(&loaded).unwrap();
+    again.push(b'\n');
+    assert!(
+        again == committed,
+        "the committed report does not round-trip canonically"
+    );
+    let (mut a, mut b) = (BTreeSet::new(), BTreeSet::new());
+    key_paths(
+        &serde_json::from_slice(&fresh).unwrap(),
+        String::new(),
+        &mut a,
+    );
+    key_paths(
+        &serde_json::from_slice(&committed).unwrap(),
+        String::new(),
+        &mut b,
+    );
+    let missing: Vec<_> = a.difference(&b).collect();
+    let extra: Vec<_> = b.difference(&a).collect();
+    assert!(
+        missing.is_empty() && extra.is_empty(),
+        "the committed report's shape differs from a run's (regenerate with \
+         MANTRA_WRITE_SCREENING_FIXTURES=1): missing {missing:?}, extra {extra:?}"
+    );
+    let value: Value = serde_json::from_slice(&committed).unwrap();
+    for pointer in [
+        "",
+        "/provenance",
+        "/denominators",
+        "/ledger/0",
+        "/ledger/0/stages/objective",
+        "/decisions/main",
+        "/separations/0",
+        "/universe",
+    ] {
+        let mut broken = value.clone();
+        broken
+            .pointer_mut(pointer)
+            .unwrap_or_else(|| panic!("{pointer}"))
+            .as_object_mut()
+            .unwrap()
+            .insert("unlisted".into(), serde_json::json!(1));
+        let error = serde_json::from_value::<ScreeningReport>(broken).unwrap_err();
+        assert!(
+            error.to_string().contains("unknown field"),
+            "{pointer}: {error}"
+        );
+    }
 }
 
 #[test]
@@ -284,4 +427,195 @@ fn the_small_space_is_screened_end_to_end() {
     let back: ScreeningReport = serde_json::from_value(value.clone()).unwrap();
     assert_eq!(serde_json::to_value(&back).unwrap(), value);
     assert!(value["universe"]["nodes"][0].get("bytes").is_none());
+}
+
+/// Censored, missing and excluded records through every stage of a screening (issue #50): the
+/// basic population with one record of each state, screened on its disposition axis. Each
+/// stage counts the states apart: feasibility counts them, every separation sums the observed
+/// records and skips the others by state, the in-sample NPDE names the states it has no value
+/// for, and the fits are of the data with those records in their own states.
+#[test]
+fn censored_missing_and_excluded_records_stay_distinct_through_a_screening() {
+    let mut value: Value =
+        serde_json::from_slice(&std::fs::read(root().join(BASE_EVENTS)).unwrap()).unwrap();
+    let records = value["records"].as_array_mut().unwrap();
+    let mut changed = BTreeMap::<&str, usize>::new();
+    for (subject, state) in [
+        ("simple-01", "censored"),
+        ("simple-02", "missing"),
+        ("simple-03", "excluded"),
+    ] {
+        let record = records
+            .iter_mut()
+            .rev()
+            .find(|r| r["subject"] == subject && r["kind"] == "observation")
+            .unwrap();
+        let object = record.as_object_mut().unwrap();
+        let observed = object.remove("value").unwrap();
+        match state {
+            "censored" => {
+                object.insert("kind".into(), serde_json::json!("censored_observation"));
+                object.insert(
+                    "lloq".into(),
+                    serde_json::json!(observed.as_f64().unwrap() * 1.5),
+                );
+            }
+            "missing" => {
+                object.insert("kind".into(), serde_json::json!("missing_observation"));
+            }
+            _ => {
+                object.insert("kind".into(), serde_json::json!("excluded_observation"));
+                object.insert("value".into(), observed);
+                object.insert("reason".into(), serde_json::json!("sample handling"));
+            }
+        }
+        *changed.entry(state).or_default() += 1;
+    }
+    let loaded = load_event_document(&serde_json::to_vec(&value).unwrap()).unwrap();
+    let events = loaded.document;
+    let population = mantra_data::compile_event_document(&events).unwrap();
+    let mut request = small_request();
+    request.base.data_binding.event_fingerprint =
+        mantra_data::semantic_fingerprint(&events).unwrap();
+    request.proposals.residual.truncate(1);
+    request.proposals.iiv.truncate(1);
+    request.objective.fit.max_iterations = 15;
+    request.predictive.in_sample_npde.replicates = 10;
+    request.stability.multistart = None;
+    let report = screen(
+        &base_model_bytes(),
+        &events,
+        &population,
+        &request,
+        &RuntimePolicy::default(),
+        &Runtime::default(),
+    )
+    .unwrap()
+    .report;
+    let observed_total = 64 - 3;
+    for record in &report.ledger {
+        let counts = &record
+            .stages
+            .feasibility
+            .output
+            .as_ref()
+            .unwrap()
+            .record_counts;
+        assert_eq!(
+            (
+                counts.observed,
+                counts.censored,
+                counts.missing,
+                counts.excluded
+            ),
+            (observed_total, 1, 1, 1)
+        );
+        if let Some(output) = record.stages.objective.output.as_ref() {
+            let npde = output.predictive.in_sample_npde.output.as_ref().unwrap();
+            for state in ["censored", "missing", "excluded"] {
+                assert_eq!(
+                    npde.records_without_npde_by_state.get(state),
+                    Some(&1),
+                    "{}: {:?}",
+                    record.candidate_id,
+                    npde.records_without_npde_by_state
+                );
+            }
+            assert_eq!(
+                npde.records_without_npde_by_state.values().sum::<u64>(),
+                npde.records_without_npde
+            );
+        }
+    }
+    assert!(!report.separations.is_empty());
+    for s in &report.separations {
+        assert_eq!(s.status, StageStatus::Completed, "{s:?}");
+        assert_eq!(s.records_summed, observed_total);
+        assert_eq!(s.records_skipped.censored, 1);
+        assert_eq!(s.records_skipped.missing, 1);
+        assert_eq!(s.records_skipped.excluded, 1);
+        assert_eq!(s.records_skipped.aggregate, 0);
+    }
+    assert_eq!(changed.len(), 3);
+}
+
+/// The intended use is reported and read by no decision (issue #50): with and without the
+/// declaration the decisions and the ledger are the same, every fitted candidate has its value,
+/// the value is the typical subject's prediction at the declared time, and every policy's
+/// retained set has its envelope, practically equivalent exactly where its spread is within the
+/// declared ratio.
+#[test]
+fn the_intended_use_is_reported_and_read_by_no_decision() {
+    let screened = example_screened(Some(intended_use()));
+    let with = screened.report.clone();
+    let without = example_run_with(None);
+    assert!(without.intended_use.is_none());
+    assert_eq!(
+        serde_json::to_value(&with.decisions).unwrap(),
+        serde_json::to_value(&without.decisions).unwrap()
+    );
+    assert_eq!(
+        serde_json::to_value(&with.ledger).unwrap(),
+        serde_json::to_value(&without.ledger).unwrap()
+    );
+    assert_ne!(with.request_hash, without.request_hash);
+    let report = with.intended_use.as_ref().unwrap();
+    let fitted: Vec<&str> = with
+        .ledger
+        .iter()
+        .filter(|r| r.fitted())
+        .map(|r| r.candidate_id.as_str())
+        .collect();
+    assert_eq!(
+        report.values.keys().map(String::as_str).collect::<Vec<_>>(),
+        fitted
+    );
+    for (id, value) in &report.values {
+        let v = value
+            .value
+            .unwrap_or_else(|| panic!("{id}: {:?}", value.failure));
+        assert!(v > 0.0 && v < 10.0, "{id}: {v}");
+    }
+    // The one-compartment oral candidate's value is its closed form at the fitted fixed
+    // effects: D Ka / (V (Ka - k)) (exp(-k t) - exp(-Ka t)), k = CL / V.
+    let base = with
+        .ledger
+        .iter()
+        .find(|r| r.axes.values().any(|p| p == "one_compartment"))
+        .unwrap();
+    let fitted = mantra_model::load_model_package(
+        &screened.artifacts[&format!("candidates/{}.fitted.model.json", base.candidate_id)],
+    )
+    .unwrap()
+    .package;
+    let value_of = |id: &str| {
+        fitted
+            .scientific_model
+            .parameters
+            .iter()
+            .find(|p| p.id.0 == id)
+            .unwrap()
+            .value
+    };
+    let (cl, v, ka) = (value_of("CL"), value_of("V"), value_of("Ka"));
+    let k = cl / v;
+    let t = 12.0;
+    let exp = mantra_types::math::exp;
+    let closed = 100.0 * ka / (v * (ka - k)) * (exp(-k * t) - exp(-ka * t));
+    let reported = report.values[&base.candidate_id].value.unwrap();
+    assert!(
+        (reported - closed).abs() <= 1e-9 * closed,
+        "{reported} vs the closed form {closed}"
+    );
+    assert_eq!(report.retained.len(), 1 + with.decisions.baselines.len());
+    assert_eq!(report.retained[0].policy, with.decisions.main.policy);
+    for envelope in &report.retained {
+        if let (Some(lo), Some(hi)) = (envelope.minimum, envelope.maximum) {
+            assert!(lo <= hi);
+            assert_eq!(
+                envelope.practically_equivalent,
+                envelope.with_value as usize == envelope.retained.len() && hi / lo <= 1.25
+            );
+        }
+    }
 }
