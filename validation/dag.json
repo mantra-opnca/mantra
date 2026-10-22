@@ -850,7 +850,9 @@
   {
    "command": "just uncertainty-failure",
    "seconds": 3.7,
-   "after": []
+   "after": [
+    4
+   ]
   },
   {
    "command": "python3 validation/scripts/render_uncertainty_failure.py . --mode full --check",
@@ -884,12 +886,17 @@
   {
    "command": "just omega-conditioning",
    "seconds": 15.7,
-   "after": []
+   "after": [
+    9,
+    49
+   ]
   },
   {
    "command": "just positive-definiteness",
    "seconds": 8.9,
-   "after": []
+   "after": [
+    9
+   ]
   },
   {
    "command": "just omega-sigma-leaves",

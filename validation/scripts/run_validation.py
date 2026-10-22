@@ -75,6 +75,45 @@ def layers_of(text):
     return {match.group(1) for match in LAYER.finditer(text)}
 
 
+EXAMPLE = re.compile(r"(?:target/release/examples/|--example\s+)([A-Za-z0-9_]+)")
+# Code, not evidence: a line that runs a script under it does not read another line's output there.
+CODE_LAYERS = {"validation/scripts"}
+
+
+def hidden_layers(root, dumped, line):
+    """The study layers a `just X` line reads without naming them: those its recipe's own lines name,
+    and those named in the source of each example they run (a study's inputs are often a constant in
+    its example, which no command line shows). A dependency on them is as real as one on a layer the
+    line names; without it the line can read another line's output before or after it is rewritten,
+    and the gate then sees a result that depends on the schedule."""
+    if not line.startswith("just "):
+        return set()
+    try:
+        body = lines_of(dumped, line.split()[1])
+    except SystemExit:
+        return set()
+    layers = set()
+    for text in body:
+        layers |= layers_of(text)
+        for example in EXAMPLE.findall(text):
+            for source in sorted(root.glob(f"crates/*/examples/{example}.rs")):
+                layers |= layers_of(source.read_text(encoding="utf-8"))
+    return {layer for layer in layers if layer.startswith("validation/") and layer not in CODE_LAYERS}
+
+
+def unordered_hidden_reads(root, dumped, plan):
+    """(line, layer, writer) for each hidden read whose latest earlier line naming the layer is not one
+    the line waits for: what `--check-plan` refuses."""
+    nodes = plan["nodes"]
+    out = []
+    for index, node in enumerate(nodes):
+        for layer in sorted(hidden_layers(root, dumped, node["command"]) - layers_of(node["command"])):
+            earlier = [j for j in range(index) if layer in layers_of(nodes[j]["command"])]
+            if earlier and earlier[-1] not in node["after"]:
+                out.append((node["command"], layer, nodes[earlier[-1]]["command"]))
+    return out
+
+
 def written_layers(paths):
     return {"/".join(Path(path).parts[:2]) if path.startswith("validation/") else path for path in paths}
 
@@ -90,8 +129,9 @@ def split(lines):
     return lines[:start], lines[start:end], lines[end:]
 
 
-def build_plan(lines, footprint):
-    """The dependency graph of the middle lines, from a serial audit's writes."""
+def build_plan(lines, footprint, hidden=lambda line: set()):
+    """The dependency graph of the middle lines, from a serial audit's writes and, for a `just X`
+    line, the layers it reads without naming them (`hidden_layers`)."""
     prologue, middle, epilogue = split(lines)
     rows = {row["command"]: row for row in footprint["lines"]}
     wrote = {line: written_layers(rows.get(line, {}).get("writes", [])) for line in middle}
@@ -100,7 +140,7 @@ def build_plan(lines, footprint):
     readers = {}  # layer -> indices that named it since it was last written
     nodes = []
     for index, line in enumerate(middle):
-        mentioned = layers_of(line)
+        mentioned = layers_of(line) | hidden(line)
         touched = wrote[line] | mentioned
         deps = set()
         for layer in touched:
@@ -238,7 +278,7 @@ def main():
     lines = lines_of(dumped, arguments.recipe)
     if arguments.plan:
         footprint = json.loads(Path(arguments.plan).read_text())
-        plan = build_plan(lines, footprint)
+        plan = build_plan(lines, footprint, lambda line: hidden_layers(root, dumped, line))
         (root / PLAN).write_bytes((json.dumps(plan, indent=1) + "\n").encode())
         nodes = plan["nodes"]
         path = max(critical_path(nodes), default=0.0)
@@ -250,6 +290,10 @@ def main():
     if not plan_matches(plan, lines):
         sys.exit(f"{PLAN} does not match `{arguments.recipe}`: make it again (time_recipe.py --footprint, then --plan)"
                  + ("" if arguments.check_plan else ", or run with --serial"))
+    unordered = unordered_hidden_reads(root, dumped, plan)
+    if unordered:
+        sys.exit("\n".join(f"{PLAN}: `{line}` reads {layer} (its recipe or example names it) but does not wait for `{writer}`"
+                           for line, layer, writer in unordered))
     if arguments.check_plan:
         print(f"run_validation: {PLAN} matches the {len(lines)} lines of `{arguments.recipe}`")
         return
