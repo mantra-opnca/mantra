@@ -1476,7 +1476,7 @@ fn set_residual_error_reaches_its_refusals() {
             value: 0.5
         }]
     )
-    .contains("not in the matrix"));
+    .contains("is not declared by `covariance`; set its factor with json_patch"));
 }
 
 #[test]

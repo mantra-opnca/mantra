@@ -545,8 +545,14 @@ fn set_covariance(document: &mut Value, row: &str, column: &str, value: f64) -> 
     let i = effects.iter().position(|e| e == row).expect("present");
     let j = effects.iter().position(|e| e == column).expect("present");
     let block_id = id_of(block).unwrap_or("?").to_string();
+    // A block declared by its factor still carries an empty `covariance` list when written back,
+    // so the factor, not the list's absence, is what says the block is not declared by its matrix.
+    let by_factor = block
+        .get("covariance_cholesky")
+        .is_some_and(|f| !f.is_null());
     let matrix = block
         .get_mut("covariance")
+        .filter(|_| !by_factor)
         .and_then(Value::as_array_mut)
         .ok_or_else(|| {
             format!("block `{block_id}` is not declared by `covariance`; set its factor with json_patch")
