@@ -21,7 +21,9 @@ Two arms, each reported for what it is and never pooled with the campaign's own 
 
 The replicates are the campaign's own: the first two at the full tier's highest information
 level of every scenario but the transit one (neither tool carries a transit-absorption kernel
-at this port). The draws are keyed by scenario, replicate, subject and the events' fingerprint,
+at this port) and the censored one (the port writes observed records only). A candidate the
+port cannot express (a generic_ode, a covariate expression, occasion effects) is
+`unsupported_by_name`, in the denominator. The draws are keyed by scenario, replicate, subject and the events' fingerprint,
 so a scratch run of those cells reproduces the campaign's populations and fits byte for byte.
 
     python3 validation/scripts/screening_external_comparison.py [ROOT] [--replicates 2]
@@ -55,7 +57,12 @@ LOG2PI = math.log(2 * math.pi)
 # differed by at most 22 nats on every refit that fitted, and nlmixr2's proportional-only refits on
 # concentrations near 1e-6 sat 1100 to 3800 nats below, two of them at their starting values.
 COMMENSURATE_GAP_NATS = 100.0
-EXCLUDED = {"absorption_truth_transit": "neither FeRx nor nlmixr2 carries a transit-absorption kernel at this port"}
+EXCLUDED = {
+    "absorption_truth_transit": "neither FeRx nor nlmixr2 carries a transit-absorption kernel at this port",
+    # The port writes observed records only: a censored record would be dropped from the external
+    # tools' data while MANTRA scores its tail, and the two objectives would be of different data.
+    "blq_censored_1cmt": "the port writes observed records only, so a censored record would be dropped from the external data while MANTRA scores it through the likelihood's tail",
+}
 STRUCTURES = {
     # MANTRA component -> (FeRx pk call, nlmixr2 structure, parameter ids in the call's order)
     ("one_compartment_linear", "iv_bolus"): ("one_cpt_iv(cl=CL, v=V)", "one_cpt_iv", ["CL", "V"]),
