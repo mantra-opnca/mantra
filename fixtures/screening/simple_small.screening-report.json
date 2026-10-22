@@ -318,7 +318,13 @@
               "subjects": 8,
               "subjects_with_observations": 8
             },
-            "routes": [],
+            "routes": [
+              {
+                "shape": "extravascular_instantaneous",
+                "doses": 8,
+                "admitted": true
+              }
+            ],
             "random_effect_levels": [
               "subject"
             ]
@@ -7377,7 +7383,13 @@
               "subjects": 8,
               "subjects_with_observations": 8
             },
-            "routes": [],
+            "routes": [
+              {
+                "shape": "extravascular_instantaneous",
+                "doses": 8,
+                "admitted": true
+              }
+            ],
             "random_effect_levels": [
               "subject"
             ]

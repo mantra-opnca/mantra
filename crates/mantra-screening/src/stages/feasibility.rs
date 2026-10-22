@@ -6,7 +6,10 @@
 
 use std::collections::BTreeMap;
 
-use mantra_data::{CanonicalEventDocument, DoseAdministration, EventKind, SegmentedPopulation};
+use mantra_data::{
+    lower_doses_for_execution, CanonicalEventDocument, DoseAdministration, EventKind,
+    SegmentedPopulation,
+};
 use mantra_engine::dose_route::shape_of_event;
 use mantra_model::{
     CompilationNotice, DoseShape, ExecutableModelPlan, ModelPackage, RandomEffectLevel,
@@ -256,11 +259,27 @@ pub fn run(
         );
     }
 
-    // Route admission by the compiled table, over the lowered dose records.
+    // Route admission by the compiled table, over the lowered dose records: a segmented
+    // population still holds the canonical `dose` records, which name no execution shape until
+    // they are lowered, as every executor lowers them.
     let table = plan.kernel.route_table();
     let mut shapes: BTreeMap<String, (DoseShape, u64)> = BTreeMap::new();
     for subject in &population.subjects {
-        for record in &subject.events {
+        let lowered = match lower_doses_for_execution(subject) {
+            Ok(lowered) => lowered,
+            Err(error) => {
+                return StageRecord::failed(
+                    candidate,
+                    Stage::Feasibility,
+                    FailureClass::DataGeneration,
+                    OPERATOR,
+                    "dose_lowering_failed",
+                    format!("subject {}: {error}", subject.subject.0),
+                    None,
+                );
+            }
+        };
+        for record in &lowered.events {
             if let Some(shape) = shape_of_event(&record.event) {
                 shapes.entry(format!("{shape:?}")).or_insert((shape, 0)).1 += 1;
             }
