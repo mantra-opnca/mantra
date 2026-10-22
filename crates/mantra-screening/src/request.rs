@@ -111,10 +111,12 @@ pub enum Axis {
     Residual,
     Iiv,
     Iov,
+    /// A covariate effect on an individual parameter (catalog v2).
+    Covariate,
 }
 
 impl Axis {
-    pub const ALL: [Axis; 8] = [
+    pub const ALL: [Axis; 9] = [
         Axis::Administration,
         Axis::InputAbsorption,
         Axis::Disposition,
@@ -123,7 +125,17 @@ impl Axis {
         Axis::Residual,
         Axis::Iiv,
         Axis::Iov,
+        Axis::Covariate,
     ];
+
+    /// The first catalog version that lists this axis; a catalog lists every axis of its version
+    /// or earlier, and a proposal on an axis its catalog does not list is refused by name.
+    pub fn first_catalog_version(&self) -> u32 {
+        match self {
+            Self::Covariate => 2,
+            _ => 1,
+        }
+    }
 
     pub fn word(&self) -> &'static str {
         match self {
@@ -135,6 +147,7 @@ impl Axis {
             Self::Residual => "residual",
             Self::Iiv => "iiv",
             Self::Iov => "iov",
+            Self::Covariate => "covariate",
         }
     }
 }
@@ -159,6 +172,8 @@ pub struct Proposals {
     pub iiv: Vec<Proposal>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub iov: Vec<Proposal>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub covariate: Vec<Proposal>,
 }
 
 impl Proposals {
@@ -172,6 +187,7 @@ impl Proposals {
             Axis::Residual => &self.residual,
             Axis::Iiv => &self.iiv,
             Axis::Iov => &self.iov,
+            Axis::Covariate => &self.covariate,
         }
     }
 
@@ -527,7 +543,7 @@ impl ScreeningRequest {
             )));
         }
         if let Some(sha) = &self.catalog.sha256 {
-            let shipped = Catalog::v1_sha256();
+            let shipped = catalog.sha256();
             if *sha != shipped {
                 return Err(invalid(format!(
                     "screening request pins catalog sha256 {sha}; the shipped catalog is {shipped}"

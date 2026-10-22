@@ -29,7 +29,7 @@ pub use candidates::{
 };
 pub use catalog::{
     Catalog, CatalogAxis, CompatibilityRule, Mechanism, RuleKind, BASE_MECHANISM, CATALOG_V1_ID,
-    SCREENING_CATALOG_SCHEMA,
+    CATALOG_V2_ID, SCREENING_CATALOG_SCHEMA,
 };
 pub use failure::{FailureClass, FailureRecord, Stage};
 pub use intended_use::{
@@ -85,7 +85,7 @@ use crate::stages::stability::{thinned_population, StabilityArm};
 /// Enumerates the canonical candidate graph of `request` over the base package, with its
 /// compilation outcomes, duplicate classes and resource estimate, fitting nothing.
 pub fn dry_run(base: &[u8], request: &ScreeningRequest) -> Result<CandidateGraph> {
-    enumerate(base, request, &Catalog::v1())
+    enumerate(base, request, &Catalog::for_reference(&request.catalog)?)
 }
 
 /// Controls of a run that are not analysis requests: where to checkpoint, and a budget.
@@ -140,7 +140,7 @@ pub fn screen(
     policy: &RuntimePolicy,
     runtime: &Runtime,
 ) -> Result<Screened> {
-    let catalog = Catalog::v1();
+    let catalog = Catalog::for_reference(&request.catalog)?;
     request.validate(&catalog)?;
     let event_fingerprint = mantra_data::semantic_fingerprint(events)?;
     if event_fingerprint != request.base.data_binding.event_fingerprint {
@@ -224,6 +224,7 @@ pub fn screen(
                     events,
                     population,
                     &proposals_of(node),
+                    catalog.version,
                 );
                 (Some(plan), record)
             }
@@ -569,7 +570,7 @@ pub fn screen(
         catalog: CatalogStamp {
             id: catalog.id.clone(),
             version: catalog.version,
-            sha256: Catalog::v1_sha256(),
+            sha256: catalog.sha256(),
         },
         provenance: Provenance {
             base_model_hash: graph.base_semantic_hash.clone(),

@@ -42,6 +42,7 @@ revision.
 | `add_endpoint {endpoint}`, `remove_endpoint {id}` | a residual parameter another endpoint owns is refused; one no likelihood reads afterwards is removed |
 | `rename {class, from, to}` | one id of one class, everywhere the package reads it (below) |
 | `set_dose_value {slot, source}` | one slot of `dose_values`; `event` clears it |
+| `add_iov_lumped {id, individual_parameter, block, rule, max_groups, variance}` | lumped inter-occasion variability (issue #183): `<id>_OCC1` .. `<id>_OCC<max_groups>` added to the subject block with `variance` and tied by `same`, the parameter multiplied by `exp` of their sum, and the `iov_lumped` declaration under the occasion `rule`; issue #50's catalog v2 screens it |
 
 The typed operations read the document as a `ModelPackage`, change it through the grammar's own
 types and write it back, so they can only produce what the grammar holds; `capability_requirements`

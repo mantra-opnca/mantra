@@ -3,7 +3,8 @@
 //! name: an edit MANTRA applied, not a scientific operation it understood.
 
 use mantra_model::{
-    DoseValueSource, Endpoint, Expression, ParameterDomain, ParameterRole, StructuralComponent,
+    DoseValueSource, Endpoint, Expression, OccasionRule, ParameterDomain, ParameterRole,
+    StructuralComponent,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -149,6 +150,19 @@ pub enum TransformOperation {
         slot: DoseSlot,
         source: DoseValueSource,
     },
+    /// Adds lumped inter-occasion variability (issue #183) to an individual parameter: one eta
+    /// per occasion group, `<id>_OCC1` .. `<id>_OCC<max_groups>`, each added to the subject-level
+    /// `block` with `variance` and tied to the first by `same`, the parameter multiplied by
+    /// `exp` of their sum, and the `iov_lumped` declaration that masks each record to its own
+    /// occasion's eta under `rule`.
+    AddIovLumped {
+        id: String,
+        individual_parameter: String,
+        block: String,
+        rule: OccasionRule,
+        max_groups: usize,
+        variance: f64,
+    },
 }
 
 impl TransformOperation {
@@ -173,6 +187,7 @@ impl TransformOperation {
             Self::RemoveEndpoint { .. } => "remove_endpoint",
             Self::Rename { .. } => "rename",
             Self::SetDoseValue { .. } => "set_dose_value",
+            Self::AddIovLumped { .. } => "add_iov_lumped",
         }
     }
 }

@@ -366,17 +366,26 @@
     },
     "Axis": {
       "description": "The mechanism axes, in enumeration order.",
-      "enum": [
-        "administration",
-        "input_absorption",
-        "disposition",
-        "elimination",
-        "recirculation",
-        "residual",
-        "iiv",
-        "iov"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "administration",
+            "input_absorption",
+            "disposition",
+            "elimination",
+            "recirculation",
+            "residual",
+            "iiv",
+            "iov"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "covariate",
+          "description": "A covariate effect on an individual parameter (catalog v2).",
+          "type": "string"
+        }
+      ]
     },
     "BaseDeclaration": {
       "additionalProperties": false,
@@ -1389,32 +1398,8 @@
         "members": {
           "description": "Each member an axis tuple; axes left out are base.",
           "items": {
-            "additionalProperties": false,
-            "properties": {
-              "administration": {
-                "type": "string"
-              },
-              "disposition": {
-                "type": "string"
-              },
-              "elimination": {
-                "type": "string"
-              },
-              "iiv": {
-                "type": "string"
-              },
-              "input_absorption": {
-                "type": "string"
-              },
-              "iov": {
-                "type": "string"
-              },
-              "recirculation": {
-                "type": "string"
-              },
-              "residual": {
-                "type": "string"
-              }
+            "additionalProperties": {
+              "type": "string"
             },
             "type": "object"
           },
@@ -6949,6 +6934,12 @@
           },
           "type": "array"
         },
+        "covariate": {
+          "items": {
+            "$ref": "#/$defs/Proposal"
+          },
+          "type": "array"
+        },
         "disposition": {
           "items": {
             "$ref": "#/$defs/Proposal"
@@ -7289,32 +7280,8 @@
           "description": "The candidate of this axis tuple (axes left out are base).",
           "properties": {
             "axes": {
-              "additionalProperties": false,
-              "properties": {
-                "administration": {
-                  "type": "string"
-                },
-                "disposition": {
-                  "type": "string"
-                },
-                "elimination": {
-                  "type": "string"
-                },
-                "iiv": {
-                  "type": "string"
-                },
-                "input_absorption": {
-                  "type": "string"
-                },
-                "iov": {
-                  "type": "string"
-                },
-                "recirculation": {
-                  "type": "string"
-                },
-                "residual": {
-                  "type": "string"
-                }
+              "additionalProperties": {
+                "type": "string"
               },
               "type": "object"
             },
@@ -8917,6 +8884,47 @@
             "kind",
             "slot",
             "source"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Adds lumped inter-occasion variability (issue #183) to an individual parameter: one eta\nper occasion group, `<id>_OCC1` .. `<id>_OCC<max_groups>`, each added to the subject-level\n`block` with `variance` and tied to the first by `same`, the parameter multiplied by\n`exp` of their sum, and the `iov_lumped` declaration that masks each record to its own\noccasion's eta under `rule`.",
+          "properties": {
+            "block": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "individual_parameter": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "add_iov_lumped",
+              "type": "string"
+            },
+            "max_groups": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "rule": {
+              "$ref": "#/$defs/OccasionRule"
+            },
+            "variance": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "individual_parameter",
+            "block",
+            "rule",
+            "max_groups",
+            "variance"
           ],
           "type": "object"
         }

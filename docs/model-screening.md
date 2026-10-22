@@ -25,8 +25,9 @@ request's identity).
 
 ## The model space
 
-A request declares **proposals** on eight axes in a fixed enumeration order: `administration`,
-`input_absorption`, `disposition`, `elimination`, `recirculation`, `residual`, `iiv` and `iov`.
+A request declares **proposals** on the axes of its catalog in a fixed enumeration order:
+`administration`, `input_absorption`, `disposition`, `elimination`, `recirculation`, `residual`,
+`iiv`, `iov` and, from catalog v2, `covariate`.
 Each proposal names a mechanism of the shipped catalog on its axis, its rationale, whether it was
 prespecified, and how it is built: `base` (the base package unchanged on that axis), a list of
 typed authoring operations (`docs/model-authoring.md`; `json_patch` is refused by name) or a
@@ -42,9 +43,28 @@ construction and read by policy version 2 alone; a proposal may add its own
 observed records per subject, an endpoint, a covariate, no censored record). A `base` proposal
 may declare what the base package is on its axis (`base_mechanism`, a mechanism of the axis
 other than `base`); the candidate graph records it (`base_mechanisms`) and only the nesting reads
-it, since the `base` mechanism itself nests in nothing the catalog does not declare against it. The v1 catalog lists
-no recirculation mechanism (the grammar has no such kernel) and no IOV mechanism: an IOV proposal
-loads, and every candidate carrying one is `unsupported` by name, in the denominators.
+it, since the `base` mechanism itself nests in nothing the catalog does not declare against it.
+
+The request pins its catalog by id and version (`Catalog::for_reference`); a build ships every
+catalog it ever shipped, each unchanged, and a change is a new version beside them. The report
+and the bundle record the catalog the screening ran under and its SHA-256.
+
+- **v1** (`mantra.screening-catalog/v1`) lists no recirculation mechanism and no IOV mechanism:
+  an IOV proposal loads, and every candidate carrying one is `unsupported` by name, in the
+  denominators.
+- **v2** (`mantra.screening-catalog/v2`) keeps v1's mechanisms and rules and adds: a `covariate`
+  axis (`none`, nested in `power_effect`, `linear_effect` and `exponential_effect`, each the
+  authoring layer's `add_covariate_effect` with a real coefficient, so no effect is the
+  coefficient at zero inside the domain); a recirculation `linear_loop` (`none` nested in it), a
+  first-order transfer from the central compartment to a loop compartment and back written as a
+  `generic_ode` observed through a concentration output, which under linear kinetics and
+  intravenous dosing is observationally a peripheral compartment and is excluded beside one; and
+  on the `iov` axis `none`, `iov_lumped_kappa` (the authoring layer's `add_iov_lumped`: one eta
+  per occasion group on an individual parameter, tied by `same`, each record reading its own
+  occasion's eta; issue #183) and `occasion_kappa` (an occasion-level block). A lumped-IOV plan
+  compiles to an ordinary subject-level eta plan, so every stage evaluates it as it evaluates any
+  other; a lumped declaration on a `generic_ode` component is `iov_lumped_kernel_unsupported`.
+  A pinned catalog that does not list an axis refuses a proposal on it by name.
 
 Candidates are the Cartesian product of the axes, enumerated with the last axis fastest. Each
 tuple is checked against the constraints (a violation is an `infeasible` candidate, nothing is
@@ -302,8 +322,11 @@ attempt).
 
 ## Limits
 
-Single-level (subject-level) random effects only; occasion, group and lumped-IOV candidates are
-named `unsupported`. The separation is defined for the five built-in normal residual kinds. The
+Subject-level random effects, and under catalog v2 lumped inter-occasion etas, which compile
+to subject-level ones; under v1 a lumped-IOV candidate, and under either an occasion, period or
+group block outside the supported subsets, is named `unsupported`. A request-level uncertainty
+metric applies to every candidate: for lumped IOV `validation/iov_lumped_eta/README.md`
+recommends `expected_block_product_information`, which a request declares. The separation is defined for the five built-in normal residual kinds. The
 multistart perturbs the free fixed effects only. The policy's thresholds are the request's, in
 the units stated above; no repository-wide tolerance is assumed, and no claim of
 NONMEM/FOCEI compatibility, of a universal geometric information criterion or of global

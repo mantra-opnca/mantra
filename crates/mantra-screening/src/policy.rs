@@ -209,7 +209,9 @@ impl Ledger {
                 .iter()
                 .map(|s| (pair_key(&s.a, &s.b), s.clone()))
                 .collect(),
-            nestings: crate::nesting::nestings(&report.universe, &crate::catalog::Catalog::v1()),
+            nestings: crate::catalog::Catalog::shipped(&report.catalog.id, report.catalog.version)
+                .map(|catalog| crate::nesting::nestings(&report.universe, &catalog))
+                .unwrap_or_default(),
         }
     }
 

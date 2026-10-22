@@ -3992,6 +3992,213 @@
         }
       ]
     },
+    "OccasionKey": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "series": {
+              "type": "string"
+            },
+            "source": {
+              "const": "series_value",
+              "type": "string"
+            }
+          },
+          "required": [
+            "source",
+            "series"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "source": {
+              "const": "dose_tag",
+              "type": "string"
+            },
+            "tag": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "source",
+            "tag"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "source": {
+              "const": "administration",
+              "type": "string"
+            }
+          },
+          "required": [
+            "source"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "OccasionMissingValue": {
+      "oneOf": [
+        {
+          "const": "reject",
+          "description": "A consumed series or tag record in a declared missing state is an error.",
+          "type": "string"
+        },
+        {
+          "const": "as_level",
+          "description": "A declared missing state is a distinct key value, never equal to any level.",
+          "type": "string"
+        }
+      ]
+    },
+    "OccasionRule": {
+      "additionalProperties": false,
+      "description": "How occasions are delimited and grouped for an occasion-level random-effect block.",
+      "properties": {
+        "before_first_boundary": {
+          "$ref": "#/$defs/PreBoundaryPolicy",
+          "description": "Required: what happens to records ordered before a subject's first occasion boundary."
+        },
+        "missing_value": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OccasionMissingValue"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Required when the trigger or key reads a series or dose tag whose declaration admits\nmissing states; forbidden otherwise. Checked against event declarations at binding time."
+        },
+        "sharing": {
+          "$ref": "#/$defs/OccasionSharing"
+        },
+        "trigger": {
+          "$ref": "#/$defs/OccasionTrigger"
+        }
+      },
+      "required": [
+        "trigger",
+        "sharing",
+        "before_first_boundary"
+      ],
+      "type": "object"
+    },
+    "OccasionSharing": {
+      "description": "Whether distinct occasions share a random-effect draw.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Every occasion draws its own effects; any key only labels occasions.",
+          "properties": {
+            "mode": {
+              "const": "independent",
+              "type": "string"
+            }
+          },
+          "required": [
+            "mode"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Occasions whose key is equal share one draw within a subject (for example, one draw per\nformulation). The key must be read from the trigger's own source.",
+          "properties": {
+            "key": {
+              "$ref": "#/$defs/OccasionKey"
+            },
+            "mode": {
+              "const": "pooled_by_key",
+              "type": "string"
+            }
+          },
+          "required": [
+            "mode",
+            "key"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "OccasionTrigger": {
+      "description": "The event that opens a new occasion. The trigger record, and every record ordered after it,\nbelong to the new occasion.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Every record of a declared event series.",
+          "properties": {
+            "kind": {
+              "const": "series_occurrence",
+              "type": "string"
+            },
+            "series": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "series"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Every record of a declared event series whose value (or declared missing state) differs\nfrom the value in force.",
+          "properties": {
+            "kind": {
+              "const": "series_change",
+              "type": "string"
+            },
+            "series": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "series"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Dose records: every dose, every `every_nth` dose (counting from the first), a dose whose\nadministration differs from the previous dose, or a dose whose declared tag differs from\nthe previous dose. At most one qualifier may be given.",
+          "properties": {
+            "administration_change": {
+              "type": "boolean"
+            },
+            "every_nth": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "kind": {
+              "const": "dose",
+              "type": "string"
+            },
+            "tag_change": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "OmegaForm": {
       "description": "Form of an `Expression::Omega` read (issue #97). Mandatory: variance and SD forms are never\ninterchangeable defaults.",
       "oneOf": [
@@ -4424,6 +4631,25 @@
         "volume"
       ],
       "type": "object"
+    },
+    "PreBoundaryPolicy": {
+      "oneOf": [
+        {
+          "const": "reject",
+          "description": "Any record before the first boundary is an error.",
+          "type": "string"
+        },
+        {
+          "const": "own_occasion",
+          "description": "Records before the first boundary form their own (never pooled) occasion.",
+          "type": "string"
+        },
+        {
+          "const": "join_first",
+          "description": "Records before the first boundary belong to the first triggered occasion.",
+          "type": "string"
+        }
+      ]
     },
     "PredictionSource": {
       "oneOf": [
@@ -5610,6 +5836,47 @@
             "kind",
             "slot",
             "source"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Adds lumped inter-occasion variability (issue #183) to an individual parameter: one eta\nper occasion group, `<id>_OCC1` .. `<id>_OCC<max_groups>`, each added to the subject-level\n`block` with `variance` and tied to the first by `same`, the parameter multiplied by\n`exp` of their sum, and the `iov_lumped` declaration that masks each record to its own\noccasion's eta under `rule`.",
+          "properties": {
+            "block": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "individual_parameter": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "add_iov_lumped",
+              "type": "string"
+            },
+            "max_groups": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "rule": {
+              "$ref": "#/$defs/OccasionRule"
+            },
+            "variance": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "individual_parameter",
+            "block",
+            "rule",
+            "max_groups",
+            "variance"
           ],
           "type": "object"
         }

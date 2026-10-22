@@ -96,6 +96,7 @@ pub fn run(
     events: &CanonicalEventDocument,
     population: &SegmentedPopulation,
     proposals: &[(Axis, Proposal)],
+    catalog_version: u32,
 ) -> StageRecord<FeasibilityOutput> {
     let counts = event_counts(events);
     let doses = events
@@ -124,13 +125,31 @@ pub fn run(
     let unsupported = |code: &str, message: String| {
         StageRecord::unsupported(candidate, Stage::Feasibility, OPERATOR, code, message)
     };
-    if proposals.iter().any(|(axis, _)| *axis == Axis::Iov) {
-        return unsupported(
-            "iov_proposal_unsupported_in_v1",
-            "an inter-occasion variability proposal is not screened in v1 (issue #81 tracks the \
-             occasion/group information it needs)"
-                .into(),
-        );
+    let supported_iov: &[&str] = if catalog_version >= 2 {
+        &["base", "none", "iov_lumped_kappa"]
+    } else {
+        &[]
+    };
+    if let Some((_, proposal)) = proposals
+        .iter()
+        .find(|(axis, p)| *axis == Axis::Iov && !supported_iov.contains(&p.mechanism.as_str()))
+    {
+        return if catalog_version >= 2 {
+            unsupported(
+                "iov_proposal_unsupported",
+                format!(
+                    "the inter-occasion proposal {} ({}) is not a subset the screening supports",
+                    proposal.id, proposal.mechanism
+                ),
+            )
+        } else {
+            unsupported(
+                "iov_proposal_unsupported_in_v1",
+                "an inter-occasion variability proposal is not screened in v1 (issue #81 tracks \
+                 the occasion/group information it needs; catalog v2 screens lumped IOV)"
+                    .into(),
+            )
+        };
     }
     if plan.occasion_block.is_some() || plan.period_block.is_some() {
         return unsupported(
@@ -149,12 +168,27 @@ pub fn run(
         );
     }
     if !plan.iov_lumped.is_empty() {
-        return unsupported(
-            "unsupported_random_effect_level",
-            "the model declares lumped inter-occasion effects; v1 screens subject-level random \
-             effects only"
-                .into(),
-        );
+        if catalog_version < 2 {
+            return unsupported(
+                "unsupported_random_effect_level",
+                "the model declares lumped inter-occasion effects; v1 screens subject-level \
+                 random effects only (catalog v2 screens lumped IOV)"
+                    .into(),
+            );
+        }
+        let kind = serde_json::to_value(&package.scientific_model.components)
+            .ok()
+            .and_then(|v| v[0]["kind"].as_str().map(str::to_string))
+            .unwrap_or_default();
+        if kind == "generic_ode" {
+            return unsupported(
+                "iov_lumped_kernel_unsupported",
+                "lumped inter-occasion effects on a generic_ode component are not executed (the \
+                 masked per-segment execution covers the analytical, mammillary, \
+                 matrix-exponential and transit kernels)"
+                    .into(),
+            );
+        }
     }
     if let Some(level) = random_effect_levels
         .iter()

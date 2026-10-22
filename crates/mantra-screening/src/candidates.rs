@@ -379,7 +379,7 @@ pub fn enumerate(
         request_hash: request.hash()?,
         catalog_id: catalog.id.clone(),
         catalog_version: catalog.version,
-        catalog_sha256: Catalog::v1_sha256(),
+        catalog_sha256: catalog.sha256(),
         base_semantic_hash,
         axes: axes
             .iter()

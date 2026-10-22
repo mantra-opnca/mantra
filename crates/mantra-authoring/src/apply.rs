@@ -226,7 +226,117 @@ fn apply(document: &mut Value, operation: &TransformOperation) -> Step<()> {
         TransformOperation::SetDoseValue { slot, source } => {
             typed::set_dose_value(document, *slot, source)
         }
+        TransformOperation::AddIovLumped {
+            id,
+            individual_parameter,
+            block,
+            rule,
+            max_groups,
+            variance,
+        } => add_iov_lumped(
+            document,
+            id,
+            individual_parameter,
+            block,
+            rule,
+            *max_groups,
+            *variance,
+        ),
     }
+}
+
+fn add_iov_lumped(
+    document: &mut Value,
+    declaration: &str,
+    individual: &str,
+    block: &str,
+    rule: &mantra_model::OccasionRule,
+    max_groups: usize,
+    variance: f64,
+) -> Step<()> {
+    if max_groups < 2 {
+        return Err(format!(
+            "lumped inter-occasion variability needs at least two occasion groups, not {max_groups}"
+        ));
+    }
+    let etas: Vec<String> = (1..=max_groups)
+        .map(|k| format!("{declaration}_OCC{k}"))
+        .collect();
+    for eta in &etas {
+        typed::add_random_effect(document, eta, block, variance)?;
+    }
+    typed::with_package(document, |package| {
+        if package
+            .scientific_model
+            .iov_lumped
+            .iter()
+            .any(|d| d.id.0 == declaration)
+        {
+            return Err(format!(
+                "`{declaration}` is already an iov_lumped declaration"
+            ));
+        }
+        let owner = package
+            .scientific_model
+            .random_effects
+            .iter_mut()
+            .find(|b| b.id.0 == block)
+            .expect("the block the etas were added to");
+        if owner.level != mantra_model::RandomEffectLevel::default() {
+            return Err(format!(
+                "block `{block}` is not subject-level; lumped occasion etas live in a subject block"
+            ));
+        }
+        owner.same.push(mantra_model::CovarianceReplicationGroup {
+            source: vec![mantra_model::SemanticId(etas[0].clone())],
+            replicas: etas[1..]
+                .iter()
+                .map(|e| vec![mantra_model::SemanticId(e.clone())])
+                .collect(),
+        });
+        package
+            .scientific_model
+            .iov_lumped
+            .push(mantra_model::IovLumpedDeclaration {
+                id: mantra_model::SemanticId(declaration.into()),
+                parameter: mantra_model::SemanticId(individual.into()),
+                rule: rule.clone(),
+                max_groups,
+                group_etas: etas
+                    .iter()
+                    .map(|e| mantra_model::SemanticId(e.clone()))
+                    .collect(),
+            });
+        Ok(())
+    })?;
+    let factor = json!({
+        "op": "exp",
+        "arg": {
+            "op": "add",
+            "args": etas.iter().map(|e| json!({"op": "random_effect", "id": e})).collect::<Vec<_>>(),
+        },
+    });
+    {
+        let model = model_mut(document)?;
+        let entry = array_mut(model, "individual_parameters")
+            .iter_mut()
+            .find(|p| id_of(p) == Some(individual))
+            .ok_or_else(|| format!("the model has no individual parameter `{individual}`"))?;
+        let expression = entry
+            .get_mut("expression")
+            .ok_or_else(|| format!("`{individual}` has no expression"))?;
+        if expression["op"].as_str() == Some("multiply") && expression["args"].is_array() {
+            expression["args"]
+                .as_array_mut()
+                .expect("an array")
+                .push(factor);
+        } else {
+            let inner = expression.take();
+            *expression = json!({"op": "multiply", "args": [inner, factor]});
+        }
+    }
+    // Re-derive the capability list over the finished package.
+    typed::with_package(document, |_| Ok(()))
 }
 
 // ---- helpers over the package document --------------------------------------------------------

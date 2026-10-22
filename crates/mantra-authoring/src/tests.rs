@@ -1621,3 +1621,112 @@ fn rename_classes_have_words_and_a_dangling_result_is_refused() {
         json!("Amount")
     );
 }
+
+fn per_dose_rule() -> mantra_model::OccasionRule {
+    serde_json::from_value(json!({
+        "trigger": {"kind": "dose"},
+        "sharing": {"mode": "independent"},
+        "before_first_boundary": "own_occasion"
+    }))
+    .unwrap()
+}
+
+#[test]
+fn add_iov_lumped_adds_tied_occasion_etas_that_compile_to_a_lumped_plan() {
+    let out = edit(
+        &oral(),
+        &[TransformOperation::AddIovLumped {
+            id: "CL_IOV".into(),
+            individual_parameter: "CL_i".into(),
+            block: "IIV".into(),
+            rule: per_dose_rule(),
+            max_groups: 3,
+            variance: 0.03,
+        }],
+    );
+    assert!(out.compiles, "{:?}", out.compile_error);
+    let doc: Value = serde_json::from_slice(&out.bytes).unwrap();
+    let block = &doc["scientific_model"]["random_effects"][0];
+    assert_eq!(
+        block["effects"],
+        json!([
+            "ETA_CL",
+            "ETA_V",
+            "ETA_KA",
+            "CL_IOV_OCC1",
+            "CL_IOV_OCC2",
+            "CL_IOV_OCC3"
+        ])
+    );
+    assert_eq!(
+        block["same"],
+        json!([{"source": ["CL_IOV_OCC1"], "replicas": [["CL_IOV_OCC2"], ["CL_IOV_OCC3"]]}])
+    );
+    let cov = covariance(&doc, 0);
+    for (k, row) in cov.iter().enumerate().skip(3) {
+        for (j, cell) in row.iter().enumerate() {
+            assert_eq!(*cell, if j == k { 0.03 } else { 0.0 }, "({k}, {j})");
+        }
+    }
+    let declaration = &doc["scientific_model"]["iov_lumped"][0];
+    assert_eq!(declaration["id"], "CL_IOV");
+    assert_eq!(declaration["parameter"], "CL_i");
+    assert_eq!(declaration["max_groups"], 3);
+    assert_eq!(
+        declaration["group_etas"],
+        json!(["CL_IOV_OCC1", "CL_IOV_OCC2", "CL_IOV_OCC3"])
+    );
+    // The parameter keeps its subject effect and gains the sum of the occasion etas.
+    let expression = doc["scientific_model"]["individual_parameters"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["id"] == "CL_i")
+        .unwrap()["expression"]
+        .to_string();
+    for id in ["ETA_CL", "CL_IOV_OCC1", "CL_IOV_OCC2", "CL_IOV_OCC3"] {
+        assert!(expression.contains(id), "{expression}");
+    }
+    let plan = mantra_model::load_model_package(&out.bytes)
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    assert_eq!(plan.iov_lumped.len(), 1);
+    assert!(
+        plan.occasion_block.is_none(),
+        "lumped etas are subject-level"
+    );
+    // One occasion group is no inter-occasion variability, and a second declaration of the same
+    // id is refused.
+    let error = apply_operations(
+        &oral(),
+        &[TransformOperation::AddIovLumped {
+            id: "CL_IOV".into(),
+            individual_parameter: "CL_i".into(),
+            block: "IIV".into(),
+            rule: per_dose_rule(),
+            max_groups: 1,
+            variance: 0.03,
+        }],
+    )
+    .unwrap_err();
+    assert!(
+        error.message.contains("at least two occasion groups"),
+        "{error}"
+    );
+    let op = TransformOperation::AddIovLumped {
+        id: "CL_IOV".into(),
+        individual_parameter: "CL_i".into(),
+        block: "IIV".into(),
+        rule: per_dose_rule(),
+        max_groups: 2,
+        variance: 0.03,
+    };
+    let value = serde_json::to_value(&op).unwrap();
+    assert_eq!(value["kind"], "add_iov_lumped");
+    assert_eq!(
+        serde_json::from_value::<TransformOperation>(value).unwrap(),
+        op
+    );
+}

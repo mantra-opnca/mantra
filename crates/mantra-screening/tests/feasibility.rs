@@ -17,6 +17,16 @@ fn feasibility_of(
     proposals: &[(Axis, mantra_screening::Proposal)],
 ) -> mantra_screening::stages::StageRecord<mantra_screening::stages::feasibility::FeasibilityOutput>
 {
+    feasibility_under(model, events, proposals, 1)
+}
+
+fn feasibility_under(
+    model: serde_json::Value,
+    events: &str,
+    proposals: &[(Axis, mantra_screening::Proposal)],
+    catalog_version: u32,
+) -> mantra_screening::stages::StageRecord<mantra_screening::stages::feasibility::FeasibilityOutput>
+{
     let bytes = serde_json::to_vec(&model).unwrap();
     let package = load_model_package(&bytes).unwrap().package;
     let document = load_event_document(&std::fs::read(root().join(events)).unwrap())
@@ -31,6 +41,7 @@ fn feasibility_of(
         &document,
         &population,
         proposals,
+        catalog_version,
     )
 }
 
@@ -150,4 +161,43 @@ fn record_states_are_counted_apart_and_a_data_requirement_is_checked() {
     assert!(failure
         .message
         .contains(&format!("{} censored records", counts.censored)));
+}
+
+/// Under catalog v2 a lumped-IOV plan and a lumped-IOV proposal are feasible; every other
+/// inter-occasion proposal and every occasion, period or group block stays unsupported by name.
+#[test]
+fn catalog_v2_admits_lumped_iov_and_nothing_wider() {
+    let record = feasibility_under(
+        model_at("fixtures/one_compartment_oral_iov_lumped.model.json"),
+        "fixtures/one_compartment_oral_iov_lumped.events.json",
+        &[],
+        2,
+    );
+    assert_eq!(record.status, StageStatus::Completed, "{record:?}");
+    let mut lumped = base_proposal("cl_iov", "lumped occasion etas on CL");
+    lumped.mechanism = "iov_lumped_kappa".into();
+    let record = feasibility_under(model_at(BASE_MODEL), BASE_EVENTS, &[(Axis::Iov, lumped)], 2);
+    assert_eq!(record.status, StageStatus::Completed, "{record:?}");
+    let mut occasion = base_proposal("cl_kappa", "an occasion block on CL");
+    occasion.mechanism = "some_other_subset".into();
+    let record = feasibility_under(
+        model_at(BASE_MODEL),
+        BASE_EVENTS,
+        &[(Axis::Iov, occasion)],
+        2,
+    );
+    assert_unsupported(&record, "iov_proposal_unsupported");
+    for (model, events) in [
+        (
+            "fixtures/one_compartment_iv_bolus_group_iov.model.json",
+            "fixtures/one_compartment_iv_bolus_group_iov.events.json",
+        ),
+        (
+            "validation/nested_random_effects/fixtures/one_compartment_period_recovery.model.json",
+            "validation/nested_random_effects/fixtures/one_compartment_period_recovery.events.json",
+        ),
+    ] {
+        let record = feasibility_under(model_at(model), events, &[], 2);
+        assert_unsupported(&record, "unsupported_random_effect_level");
+    }
 }

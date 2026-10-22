@@ -19,7 +19,19 @@ pub const CATALOG_V1_ID: &str = "mantra.screening-catalog/v1";
 /// The mechanism id that leaves an axis as the base package declares it.
 pub const BASE_MECHANISM: &str = "base";
 
+/// The id of the shipped v2 catalog: v1's mechanisms unchanged, with a covariate axis, a
+/// recirculation loop and the supported inter-occasion subsets.
+pub const CATALOG_V2_ID: &str = "mantra.screening-catalog/v2";
+
 const CATALOG_V1: &str = include_str!("../catalog/v1.json");
+const CATALOG_V2: &str = include_str!("../catalog/v2.json");
+
+/// Every catalog this build ships, by id and version, with its embedded bytes. A shipped catalog
+/// is never edited: a change is a new version beside it.
+const SHIPPED: [(&str, u32, &str); 2] = [
+    (CATALOG_V1_ID, 1, CATALOG_V1),
+    (CATALOG_V2_ID, 2, CATALOG_V2),
+];
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -78,15 +90,64 @@ pub struct CompatibilityRule {
     pub rationale: String,
 }
 
+fn sha256_hex(bytes: &[u8]) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(bytes);
+    format!("{:x}", hasher.finalize())
+}
+
 impl Catalog {
-    /// The shipped v1 catalog, parsed and validated.
+    /// The shipped catalog `id` at `version`, parsed and validated, if this build ships it.
+    pub fn shipped(id: &str, version: u32) -> Option<Catalog> {
+        let text = Self::text_of(id, version)?;
+        let catalog: Catalog = serde_json::from_str(text).expect("a shipped catalog parses");
+        catalog.validate().expect("a shipped catalog is consistent");
+        Some(catalog)
+    }
+
+    fn text_of(id: &str, version: u32) -> Option<&'static str> {
+        SHIPPED
+            .iter()
+            .find(|(i, v, _)| *i == id && *v == version)
+            .map(|(_, _, text)| *text)
+    }
+
+    /// The catalog a request pins, or a refusal naming every catalog this build ships.
+    pub fn for_reference(reference: &crate::request::CatalogReference) -> Result<Catalog> {
+        Self::shipped(&reference.id, reference.version).ok_or_else(|| {
+            MantraError::Validation(format!(
+                "screening request pins catalog {} version {}; this build ships {}",
+                reference.id,
+                reference.version,
+                SHIPPED
+                    .iter()
+                    .map(|(id, version, _)| format!("{id} version {version}"))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ))
+        })
+    }
+
+    /// The shipped v1 catalog.
     pub fn v1() -> Catalog {
-        let catalog: Catalog =
-            serde_json::from_str(CATALOG_V1).expect("the shipped catalog parses");
-        catalog
-            .validate()
-            .expect("the shipped catalog is consistent");
-        catalog
+        Self::shipped(CATALOG_V1_ID, 1).expect("v1 is shipped")
+    }
+
+    /// The shipped v2 catalog.
+    pub fn v2() -> Catalog {
+        Self::shipped(CATALOG_V2_ID, 2).expect("v2 is shipped")
+    }
+
+    /// The bytes of this catalog's embedded file.
+    pub fn bytes(&self) -> &'static [u8] {
+        Self::text_of(&self.id, self.version)
+            .map(str::as_bytes)
+            .unwrap_or_default()
+    }
+
+    /// SHA-256 of this catalog's embedded file, hex.
+    pub fn sha256(&self) -> String {
+        sha256_hex(self.bytes())
     }
 
     /// The bytes of the shipped v1 catalog, as embedded.
@@ -94,11 +155,9 @@ impl Catalog {
         CATALOG_V1.as_bytes()
     }
 
-    /// SHA-256 of the embedded catalog file, hex.
+    /// SHA-256 of the embedded v1 catalog file, hex.
     pub fn v1_sha256() -> String {
-        let mut hasher = Sha256::new();
-        hasher.update(CATALOG_V1.as_bytes());
-        format!("{:x}", hasher.finalize())
+        sha256_hex(CATALOG_V1.as_bytes())
     }
 
     pub fn validate(&self) -> Result<()> {
@@ -160,7 +219,10 @@ impl Catalog {
                 }
             }
         }
-        for axis in Axis::ALL {
+        for axis in Axis::ALL
+            .into_iter()
+            .filter(|a| a.first_catalog_version() <= self.version)
+        {
             if !seen_axes.contains(&axis) {
                 return Err(MantraError::Validation(format!(
                     "screening catalog lists no axis {}",
@@ -261,6 +323,55 @@ mod tests {
             Some(1),
             "v1 lists no recirculation mechanism"
         );
+    }
+
+    #[test]
+    fn v2_is_shipped_beside_v1_which_is_unchanged() {
+        let (v1, v2) = (Catalog::v1(), Catalog::v2());
+        assert_eq!((v2.id.as_str(), v2.version), (CATALOG_V2_ID, 2));
+        assert_eq!(v1.sha256(), Catalog::v1_sha256());
+        assert_ne!(v1.sha256(), v2.sha256());
+        assert!(v1.axes.iter().all(|a| a.axis != Axis::Covariate));
+        assert!(v2.mechanism(Axis::Covariate, "power_effect").is_some());
+        assert!(v2.nests_in(Axis::Covariate, "none", "power_effect"));
+        assert!(v2.nests_in(Axis::Recirculation, "none", "linear_loop"));
+        assert!(v2.nests_in(Axis::Iov, "none", "iov_lumped_kappa"));
+        assert!(v2.nests_in(Axis::Iov, "none", "occasion_kappa"));
+        // Every v1 axis and mechanism is in v2 as v1 declares it.
+        for axis in &v1.axes {
+            let other = v2.axes.iter().find(|a| a.axis == axis.axis).unwrap();
+            for m in &axis.mechanisms {
+                if axis.axis == Axis::Recirculation || axis.axis == Axis::Iov {
+                    assert!(other.mechanisms.iter().any(|n| n.id == m.id));
+                } else {
+                    assert!(
+                        other.mechanisms.contains(m),
+                        "{} {}",
+                        axis.axis.word(),
+                        m.id
+                    );
+                }
+            }
+        }
+        for rule in &v1.rules {
+            assert!(v2.rules.contains(rule));
+        }
+        let error = Catalog::for_reference(&crate::request::CatalogReference {
+            id: CATALOG_V2_ID.into(),
+            version: 3,
+            sha256: None,
+        })
+        .unwrap_err()
+        .to_string();
+        assert!(error.contains("this build ships"), "{error}");
+        // A v1 catalog need not list an axis introduced after it; a v2 one must.
+        let mut broken = Catalog::v2();
+        broken.axes.retain(|a| a.axis != Axis::Covariate);
+        assert!(broken
+            .validate()
+            .unwrap_err()
+            .to_string()
+            .contains("lists no axis covariate"));
     }
 
     #[test]

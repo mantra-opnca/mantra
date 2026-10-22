@@ -2312,7 +2312,10 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
             ),
             (
                 "screening-catalog.schema.json",
-                &["crates/mantra-screening/catalog/v1.json"],
+                &[
+                    "crates/mantra-screening/catalog/v1.json",
+                    "crates/mantra-screening/catalog/v2.json",
+                ],
             ),
             (
                 "screening-candidate-graph.schema.json",
@@ -5093,7 +5096,8 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             let (package, population) = ctx.load(&source, &events)?;
             let _plan = ctx.compile_checked(&package, &population)?;
             let request_document: screening::ScreeningRequest = read_json(&request)?;
-            let catalog = screening::Catalog::v1();
+            let catalog = screening::Catalog::for_reference(&request_document.catalog)
+                .map_err(anyhow::Error::msg)?;
             request_document
                 .validate(&catalog)
                 .map_err(anyhow::Error::msg)?;
@@ -5200,7 +5204,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                         "catalog",
                         "catalog.json",
                         "screening_catalog",
-                        screening::Catalog::v1_bytes().to_vec(),
+                        catalog.bytes().to_vec(),
                     )
                     .with_counts(report.failures.len(), report.failures.len());
                     for (path, bytes) in &screened.artifacts {

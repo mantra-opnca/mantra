@@ -2,17 +2,26 @@
   "$defs": {
     "Axis": {
       "description": "The mechanism axes, in enumeration order.",
-      "enum": [
-        "administration",
-        "input_absorption",
-        "disposition",
-        "elimination",
-        "recirculation",
-        "residual",
-        "iiv",
-        "iov"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "administration",
+            "input_absorption",
+            "disposition",
+            "elimination",
+            "recirculation",
+            "residual",
+            "iiv",
+            "iov"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "covariate",
+          "description": "A covariate effect on an individual parameter (catalog v2).",
+          "type": "string"
+        }
+      ]
     },
     "CatalogAxis": {
       "additionalProperties": false,
