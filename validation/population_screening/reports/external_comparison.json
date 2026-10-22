@@ -1,0 +1,3330 @@
+{
+  "schema_version": "mantra.population-screening-external/v1",
+  "commensurate_gap_nats": 100.0,
+  "campaign_head": "35d7dce97b5f03d7f9d43576e125c474f9578af8",
+  "campaign_protocol_amendments": 6,
+  "selection": {
+    "information": {
+      "subjects": 48,
+      "samples": 6
+    },
+    "replicates": 2,
+    "scenarios": [
+      "iv_truth_1cmt",
+      "iv_truth_2cmt",
+      "residual_truth_proportional",
+      "iiv_truth_no_ka",
+      "tiny_peripheral_sparse",
+      "negative_3cmt_on_1cmt",
+      "weak_iiv_ka_near_boundary",
+      "iiv_v_vs_proportional_sparse",
+      "deep_peripheral_extrapolation"
+    ],
+    "excluded": {
+      "absorption_truth_transit": "neither FeRx nor nlmixr2 carries a transit-absorption kernel at this port"
+    },
+    "subset": false
+  },
+  "margin": 3.84,
+  "tolerance": {
+    "quantity": "objective_total",
+    "rtol": 1e-05,
+    "atol": 1e-06
+  },
+  "tools": {
+    "ferx_core_commit": "4a9510fedd1b99a809cd037e2af4b9020a58a778",
+    "nlmixr2": "7.0.1",
+    "rxode2": "5.1.6",
+    "r": "R version 4.6.1 (2026-06-24)"
+  },
+  "arms": {
+    "ferx": "laplace_exact_hessian_n1 at MANTRA's fitted point, normalized by 0.5 * n_obs * log(2 pi): the same objective at the same point",
+    "nlmixr2": "FOCEI refit from the candidate's starting values; the likelihood-only rule on objf / 2 over the campaign's units (a declared class is one unit, its best member's objective) against objective_only/1: a different estimator, labeled, never pooled"
+  },
+  "slice_seconds": 20.272072792053223,
+  "summary": {
+    "replicates": 18,
+    "ferx": {
+      "candidates": 40,
+      "unsupported": 0,
+      "errors": 0,
+      "within_tolerance": 36,
+      "max_abs_difference": 246822.63120731871,
+      "modes_converged": 1884,
+      "subjects": 1920,
+      "pairs": 26,
+      "same_margin_verdict": 24,
+      "max_abs_margin_difference": 246822.63120771418
+    },
+    "nlmixr2": {
+      "replicates": 18,
+      "comparable": 14,
+      "agreements": 11,
+      "differences": [
+        {
+          "scenario": "iiv_truth_no_ka",
+          "replicate": 1,
+          "campaign": {
+            "outcome": "plausible_alternatives",
+            "leader": "cand:9406d77267aeaf23",
+            "retained": [
+              "cand:9406d77267aeaf23",
+              "cand:a6d3ff53591ae974"
+            ]
+          },
+          "nlmixr2": {
+            "outcome": "plausible_alternatives",
+            "leader": "cand:a6d3ff53591ae974",
+            "retained": [
+              "cand:9406d77267aeaf23",
+              "cand:a6d3ff53591ae974"
+            ]
+          }
+        },
+        {
+          "scenario": "negative_3cmt_on_1cmt",
+          "replicate": 0,
+          "campaign": {
+            "outcome": "plausible_alternatives",
+            "leader": "cand:6a2127b87fae4349",
+            "retained": [
+              "cand:30229b4131de6435",
+              "cand:5e29a03c6fa42555",
+              "cand:6a2127b87fae4349"
+            ]
+          },
+          "nlmixr2": {
+            "outcome": "plausible_alternatives",
+            "leader": "cand:30229b4131de6435",
+            "retained": [
+              "cand:30229b4131de6435",
+              "cand:5e29a03c6fa42555",
+              "cand:6a2127b87fae4349"
+            ]
+          }
+        },
+        {
+          "scenario": "negative_3cmt_on_1cmt",
+          "replicate": 1,
+          "campaign": {
+            "outcome": "geometrically_indeterminate",
+            "leader": null,
+            "retained": [
+              "cand:30229b4131de6435",
+              "cand:5e29a03c6fa42555"
+            ]
+          },
+          "nlmixr2": {
+            "outcome": "plausible_alternatives",
+            "leader": "cand:5e29a03c6fa42555",
+            "retained": [
+              "cand:30229b4131de6435",
+              "cand:5e29a03c6fa42555",
+              "cand:6a2127b87fae4349"
+            ]
+          }
+        }
+      ],
+      "not_comparable": [
+        {
+          "scenario": "residual_truth_proportional",
+          "replicate": 0,
+          "failed": [
+            "{'residual': 'proportional'}: returned its starting values"
+          ]
+        },
+        {
+          "scenario": "residual_truth_proportional",
+          "replicate": 1,
+          "failed": [
+            "{'residual': 'proportional'}: objective -3580 nats from MANTRA's optimum: not the same likelihood fitted"
+          ]
+        },
+        {
+          "scenario": "iiv_v_vs_proportional_sparse",
+          "replicate": 0,
+          "failed": [
+            "{'iiv': 'iiv_all'}: returned its starting values",
+            "{'iiv': 'no_iiv_v'}: objective -3788 nats from MANTRA's optimum: not the same likelihood fitted"
+          ]
+        },
+        {
+          "scenario": "iiv_v_vs_proportional_sparse",
+          "replicate": 1,
+          "failed": [
+            "{'iiv': 'iiv_all'}: objective -1136 nats from MANTRA's optimum: not the same likelihood fitted",
+            "{'iiv': 'no_iiv_v'}: objective -2048 nats from MANTRA's optimum: not the same likelihood fitted"
+          ]
+        }
+      ],
+      "largest_objective_gap_after_constant_converged": 21.875432711146573,
+      "same_leader": 11,
+      "fits_converged": 34,
+      "fits_failed": 6
+    }
+  },
+  "records": [
+    {
+      "scenario": "iv_truth_1cmt",
+      "replicate": 0,
+      "information": {
+        "subjects": 48,
+        "samples": 6
+      },
+      "n_obs": 288,
+      "request_hash": "eac71f29d12ba79dc24180d8893d3953d9ce301913b92dc020406c560534dfca",
+      "candidates": [
+        {
+          "candidate": "cand:30229b4131de6435",
+          "tuple": {
+            "disposition": "one_compartment"
+          },
+          "mantra_objective": -110.55384435042055,
+          "mantra_converged": true,
+          "ferx": {
+            "objective": -110.55384437260182,
+            "normalization_offset": 264.6542975629457,
+            "jitter_removed": true,
+            "subjects": 48,
+            "modes_converged": 48,
+            "difference": -2.218126837760792e-08,
+            "within_tolerance": true
+          },
+          "unsupported_by_name": null
+        },
+        {
+          "candidate": "cand:6a2127b87fae4349",
+          "tuple": {
+            "disposition": "two_compartment"
+          },
+          "mantra_objective": -111.12738075946992,
+          "mantra_converged": true,
+          "ferx": {
+            "objective": -111.12738076017678,
+            "normalization_offset": 264.6542975629457,
+            "jitter_removed": true,
+            "subjects": 48,
+            "modes_converged": 48,
+            "difference": -7.068621243888629e-10,
+            "within_tolerance": true
+          },
+          "unsupported_by_name": null
+        }
+      ],
+      "pairs": [
+        {
+          "a": "cand:30229b4131de6435",
+          "b": "cand:6a2127b87fae4349",
+          "mantra_margin": -0.5735364090493675,
+          "ferx_margin": -0.5735363875749613,
+          "mantra_ahead": false,
+          "ferx_ahead": false,
+          "same_verdict": true
+        }
+      ],
+      "nlmixr2": {
+        "refits": {
+          "cand:30229b4131de6435": {
+            "spec": "cand:30229b4131de6435",
+            "structure": "one_cpt_iv",
+            "objf": -750.24644444021,
+            "ofv_kind": "nlmixr2 focei objf (-2 log-likelihood without additive constants)",
+            "converged": true,
+            "message": "Normal exit from bobyqa",
+            "estimates": {
+              "tcl": 1.44606751219386,
+              "tv": 2.99688586807283,
+              "add.sd": 0.0460508736639702,
+              "prop.sd": 0.107717213899826
+            },
+            "omega": {
+              "eta.cl": [
+                0.0821911151246982,
+                -0.00146434501579344
+              ],
+              "eta.v": [
+                -0.00146434501579344,
+                0.0793903288226538
+              ]
+            },
+            "nlmixr2_version": "7.0.1",
+            "rxode2_version": "5.1.6",
+            "seconds": 2.372,
+            "r_version": "R version 4.6.1 (2026-06-24)",
+            "objective_gap_to_mantra_after_constant": 0.08491969326126991
+          },
+          "cand:6a2127b87fae4349": {
+            "spec": "cand:6a2127b87fae4349",
+            "structure": "two_cpt_iv",
+            "objf": -751.984501092553,
+            "ofv_kind": "nlmixr2 focei objf (-2 log-likelihood without additive constants)",
+            "converged": true,
+            "message": "Normal exit from bobyqa",
+            "estimates": {
+              "tcl": 1.0004367430853,
+              "tv": 2.99428189732428,
+              "tq": 0.370685160768786,
+              "tvp": 8.07347793770023,
+              "add.sd": 0.0460411144531235,
+              "prop.sd": 0.107854100141274
+            },
+            "omega": {
+              "eta.cl": [
+                0.195433946605846,
+                -0.000448802206189392
+              ],
+              "eta.v": [
+                -0.000448802206189392,
+                0.0791077408788181
+              ]
+            },
+            "nlmixr2_version": "7.0.1",
+            "rxode2_version": "5.1.6",
+            "seconds": 5.288,
+            "r_version": "R version 4.6.1 (2026-06-24)",
+            "objective_gap_to_mantra_after_constant": -0.21057222386089336
+          }
+        },
+        "fits_converged": 2,
+        "fits_failed": 0,
+        "comparable": true,
+        "likelihood_only": {
+          "outcome": "plausible_alternatives",
+          "leader": "cand:6a2127b87fae4349",
+          "retained": [
+            "cand:30229b4131de6435",
+            "cand:6a2127b87fae4349"
+          ]
+        },
+        "campaign_objective_only": {
+          "outcome": "plausible_alternatives",
+          "leader": "cand:6a2127b87fae4349",
+          "retained": [
+            "cand:30229b4131de6435",
+            "cand:6a2127b87fae4349"
+          ]
+        },
+        "agrees": true,
+        "same_leader": true
+      }
+    },
+    {
+      "scenario": "iv_truth_1cmt",
+      "replicate": 1,
+      "information": {
+        "subjects": 48,
+        "samples": 6
+      },
+      "n_obs": 288,
+      "request_hash": "69fd19c15d2a88cf5d1c85ab2f11f17c14b7ddf4599b786c17d36d9d55896513",
+      "candidates": [
+        {
+          "candidate": "cand:30229b4131de6435",
+          "tuple": {
+            "disposition": "one_compartment"
+          },
+          "mantra_objective": -112.57118037920236,
+          "mantra_converged": true,
+          "ferx": {
+            "objective": -112.5711803827516,
+            "normalization_offset": 264.6542975629457,
+            "jitter_removed": true,
+            "subjects": 48,
+            "modes_converged": 48,
+            "difference": -3.5492462302499916e-09,
+            "within_tolerance": true
+          },
+          "unsupported_by_name": null
+        },
+        {
+          "candidate": "cand:6a2127b87fae4349",
+          "tuple": {
+            "disposition": "two_compartment"
+          },
+          "mantra_objective": -112.61528171315658,
+          "mantra_converged": true,
+          "ferx": {
+            "objective": -112.61528178318031,
+            "normalization_offset": 264.6542975629457,
+            "jitter_removed": true,
+            "subjects": 48,
+            "modes_converged": 48,
+            "difference": -7.0023730813773e-08,
+            "within_tolerance": true
+          },
+          "unsupported_by_name": null
+        }
+      ],
+      "pairs": [
+        {
+          "a": "cand:30229b4131de6435",
+          "b": "cand:6a2127b87fae4349",
+          "mantra_margin": -0.04410133395421667,
+          "ferx_margin": -0.044101400428701254,
+          "mantra_ahead": false,
+          "ferx_ahead": false,
+          "same_verdict": true
+        }
+      ],
+      "nlmixr2": {
+        "refits": {
+          "cand:30229b4131de6435": {
+            "spec": "cand:30229b4131de6435",
+            "structure": "one_cpt_iv",
+            "objf": -754.630606705926,
+            "ofv_kind": "nlmixr2 focei objf (-2 log-likelihood without additive constants)",
+            "converged": true,
+            "message": "Normal exit from bobyqa",
+            "estimates": {
+              "tcl": 1.41800267658394,
+              "tv": 3.01266262821355,
+              "add.sd": 0.0484206823041781,
+              "prop.sd": 0.0935674932805856
+            },
+            "omega": {
+              "eta.cl": [
+                0.0730419372446713,
+                0.0227715723087445
+              ],
+              "eta.v": [
+                0.0227715723087445,
+                0.0961737385305561
+              ]
+            },
+            "nlmixr2_version": "7.0.1",
+            "rxode2_version": "5.1.6",
+            "seconds": 2.467,
+            "r_version": "R version 4.6.1 (2026-06-24)",
+            "objective_gap_to_mantra_after_constant": -0.08982541081491036
+          },
+          "cand:6a2127b87fae4349": {
+            "spec": "cand:6a2127b87fae4349",
+            "structure": "two_cpt_iv",
+            "objf": -754.708547931095,
+            "ofv_kind": "nlmixr2 focei objf (-2 log-likelihood without additive constants)",
+            "converged": true,
+            "message": "Normal exit from bobyqa",
+            "estimates": {
+              "tcl": 1.32264014077821,
+              "tv": 3.01248061111134,
+              "tq": -1.014868248722,
+              "tvp": 8.46125521847162,
+              "add.sd": 0.0484183912515263,
+              "prop.sd": 0.0936406538447502
+            },
+            "omega": {
+              "eta.cl": [
+                0.0881836409888946,
+                0.0247671767163771
+              ],
+              "eta.v": [
+                0.0247671767163771,
+                0.0962025034818422
+              ]
+            },
+            "nlmixr2_version": "7.0.1",
+            "rxode2_version": "5.1.6",
+            "seconds": 4.095,
+            "r_version": "R version 4.6.1 (2026-06-24)",
+            "objective_gap_to_mantra_after_constant": -0.08469468944522873
+          }
+        },
+        "fits_converged": 2,
+        "fits_failed": 0,
+        "comparable": true,
+        "likelihood_only": {
+          "outcome": "plausible_alternatives",
+          "leader": "cand:6a2127b87fae4349",
+          "retained": [
+            "cand:30229b4131de6435",
+            "cand:6a2127b87fae4349"
+          ]
+        },
+        "campaign_objective_only": {
+          "outcome": "plausible_alternatives",
+          "leader": "cand:6a2127b87fae4349",
+          "retained": [
+            "cand:30229b4131de6435",
+            "cand:6a2127b87fae4349"
+          ]
+        },
+        "agrees": true,
+        "same_leader": true
+      }
+    },
+    {
+      "scenario": "iv_truth_2cmt",
+      "replicate": 0,
+      "information": {
+        "subjects": 48,
+        "samples": 6
+      },
+      "n_obs": 288,
+      "request_hash": "e9ac1ade0ad42cc8a12e95e3c5119ecffd271de1290ae68a850c817c23ae1389",
+      "candidates": [
+        {
+          "candidate": "cand:f7e86562136d9db5",
+          "tuple": {
+            "disposition": "one_compartment"
+          },
+          "mantra_objective": 310.77960412295704,
+          "mantra_converged": true,
+          "ferx": {
+            "objective": 310.7796040651834,
+            "normalization_offset": 264.6542975629457,
+            "jitter_removed": true,
+            "subjects": 48,
+            "modes_converged": 48,
+            "difference": -5.777366141046514e-08,
+            "within_tolerance": true
+          },
+          "unsupported_by_name": null
+        },
+        {
+          "candidate": "cand:80c8d12c2ad7cd85",
+          "tuple": {
+            "disposition": "two_compartment"
+          },
+          "mantra_objective": 195.51362176913022,
+          "mantra_converged": true,
+          "ferx": {
+            "objective": 195.5136216295612,
+            "normalization_offset": 264.6542975629457,
+            "jitter_removed": true,
+            "subjects": 48,
+            "modes_converged": 48,
+            "difference": -1.39569038992704e-07,
+            "within_tolerance": true
+          },
+          "unsupported_by_name": null
+        }
+      ],
+      "pairs": [
+        {
+          "a": "cand:f7e86562136d9db5",
+          "b": "cand:80c8d12c2ad7cd85",
+          "mantra_margin": -115.26598235382681,
+          "ferx_margin": -115.26598243562219,
+          "mantra_ahead": true,
+          "ferx_ahead": true,
+          "same_verdict": true
+        }
+      ],
+      "nlmixr2": {
+        "refits": {
+          "cand:f7e86562136d9db5": {
+            "spec": "cand:f7e86562136d9db5",
+            "structure": "one_cpt_iv",
+            "objf": 83.9538730985141,
+            "ofv_kind": "nlmixr2 focei objf (-2 log-likelihood without additive constants)",
+            "converged": true,
+            "message": "Normal exit from bobyqa",
+            "estimates": {
+              "tcl": -0.0158366936325922,
+              "tv": 2.60524210611279,
+              "add.sd": 0.0162690138069949,
+              "prop.sd": 0.1784946134493
+            },
+            "omega": {
+              "eta.cl": [
+                0.031420627322539,
+                -0.00407847466883781
+              ],
+              "eta.v": [
+                -0.00407847466883781,
+                0.0408845490453019
+              ]
+            },
+            "nlmixr2_version": "7.0.1",
+            "rxode2_version": "5.1.6",
+            "seconds": 2.997,
+            "r_version": "R version 4.6.1 (2026-06-24)",
+            "objective_gap_to_mantra_after_constant": -4.148370010754263
+          },
+          "cand:80c8d12c2ad7cd85": {
+            "spec": "cand:80c8d12c2ad7cd85",
+            "structure": "two_cpt_iv",
+            "objf": -138.725060267738,
+            "ofv_kind": "nlmixr2 focei objf (-2 log-likelihood without additive constants)",
+            "converged": true,
+            "message": "Normal exit from bobyqa",
+            "estimates": {
+              "tcl": -0.0615870124887193,
+              "tv": 2.35573978147653,
+              "tq": 0.53280041539479,
+              "tvp": 1.60528244775713,
+              "add.sd": 0.0843129427578049,
+              "prop.sd": 0.0963729700048841
+            },
+            "omega": {
+              "eta.cl": [
+                0.0541083010557806,
+                -0.0171742483140389
+              ],
+              "eta.v": [
+                -0.0171742483140389,
+                0.0802482870458945
+              ]
+            },
+            "nlmixr2_version": "7.0.1",
+            "rxode2_version": "5.1.6",
+            "seconds": 3.597,
+            "r_version": "R version 4.6.1 (2026-06-24)",
+            "objective_gap_to_mantra_after_constant": -0.22185434005351112
+          }
+        },
+        "fits_converged": 2,
+        "fits_failed": 0,
+        "comparable": true,
+        "likelihood_only": {
+          "outcome": "preferred",
+          "leader": "cand:80c8d12c2ad7cd85",
+          "retained": [
+            "cand:80c8d12c2ad7cd85"
+          ]
+        },
+        "campaign_objective_only": {
+          "outcome": "preferred",
+          "leader": "cand:80c8d12c2ad7cd85",
+          "retained": [
+            "cand:80c8d12c2ad7cd85"
+          ]
+        },
+        "agrees": true,
+        "same_leader": true
+      }
+    },
+    {
+      "scenario": "iv_truth_2cmt",
+      "replicate": 1,
+      "information": {
+        "subjects": 48,
+        "samples": 6
+      },
+      "n_obs": 288,
+      "request_hash": "4f8e956785afcc29a3574f9b48d7893dbe013707caeb851baa2be1ec36f00471",
+      "candidates": [
+        {
+          "candidate": "cand:f7e86562136d9db5",
+          "tuple": {
+            "disposition": "one_compartment"
+          },
+          "mantra_objective": 321.1993420912333,
+          "mantra_converged": true,
+          "ferx": {
+            "objective": 321.1993422645589,
+            "normalization_offset": 264.6542975629457,
+            "jitter_removed": true,
+            "subjects": 48,
+            "modes_converged": 48,
+            "difference": 1.7332558854832314e-07,
+            "within_tolerance": true
+          },
+          "unsupported_by_name": null
+        },
+        {
+          "candidate": "cand:80c8d12c2ad7cd85",
+          "tuple": {
+            "disposition": "two_compartment"
+          },
+          "mantra_objective": 195.9383443569698,
+          "mantra_converged": true,
+          "ferx": {
+            "objective": 195.93834439009322,
+            "normalization_offset": 264.6542975629457,
+            "jitter_removed": true,
+            "subjects": 48,
+            "modes_converged": 48,
+            "difference": 3.312342755634745e-08,
+            "within_tolerance": true
+          },
+          "unsupported_by_name": null
+        }
+      ],
+      "pairs": [
+        {
+          "a": "cand:f7e86562136d9db5",
+          "b": "cand:80c8d12c2ad7cd85",
+          "mantra_margin": -125.2609977342635,
+          "ferx_margin": -125.26099787446566,
+          "mantra_ahead": true,
+          "ferx_ahead": true,
+          "same_verdict": true
+        }
+      ],
+      "nlmixr2": {
+        "refits": {
+          "cand:f7e86562136d9db5": {
+            "spec": "cand:f7e86562136d9db5",
+            "structure": "one_cpt_iv",
+            "objf": 103.087140824595,
+            "ofv_kind": "nlmixr2 focei objf (-2 log-likelihood without additive constants)",
+            "converged": true,
+            "message": "Normal exit from bobyqa",
+            "estimates": {
+              "tcl": 0.0769923297391473,
+              "tv": 2.54391568988662,
+              "add.sd": 0.0030767743950903,
+              "prop.sd": 0.19244634245328
+            },
+            "omega": {
+              "eta.cl": [
+                0.0618825933597983,
+                0.00781174076731813
+              ],
+              "eta.v": [
+                0.00781174076731813,
+                0.0413031715393312
+              ]
+            },
+            "nlmixr2_version": "7.0.1",
+            "rxode2_version": "5.1.6",
+            "seconds": 3.412,
+            "r_version": "R version 4.6.1 (2026-06-24)",
+            "objective_gap_to_mantra_after_constant": -5.001474115990106
+          },
+          "cand:80c8d12c2ad7cd85": {
+            "spec": "cand:80c8d12c2ad7cd85",
+            "structure": "two_cpt_iv",
+            "objf": -138.480544989728,
+            "ofv_kind": "nlmixr2 focei objf (-2 log-likelihood without additive constants)",
+            "converged": true,
+            "message": "Normal exit from bobyqa",
+            "estimates": {
+              "tcl": 0.0525740068324325,
+              "tv": 2.28010945711947,
+              "tq": 0.438621971874915,
+              "tvp": 1.53939563068727,
+              "add.sd": 0.0196307298775073,
+              "prop.sd": 0.10716919278009
+            },
+            "omega": {
+              "eta.cl": [
+                0.0897603965545482,
+                -0.00453806643680588
+              ],
+              "eta.v": [
+                -0.00453806643680588,
+                0.0820977287044469
+              ]
+            },
+            "nlmixr2_version": "7.0.1",
+            "rxode2_version": "5.1.6",
+            "seconds": 3.658,
+            "r_version": "R version 4.6.1 (2026-06-24)",
+            "objective_gap_to_mantra_after_constant": -0.5243192888880799
+          }
+        },
+        "fits_converged": 2,
+        "fits_failed": 0,
+        "comparable": true,
+        "likelihood_only": {
+          "outcome": "preferred",
+          "leader": "cand:80c8d12c2ad7cd85",
+          "retained": [
+            "cand:80c8d12c2ad7cd85"
+          ]
+        },
+        "campaign_objective_only": {
+          "outcome": "preferred",
+          "leader": "cand:80c8d12c2ad7cd85",
+          "retained": [
+            "cand:80c8d12c2ad7cd85"
+          ]
+        },
+        "agrees": true,
+        "same_leader": true
+      }
+    },
+    {
+      "scenario": "residual_truth_proportional",
+      "replicate": 0,
+      "information": {
+        "subjects": 48,
+        "samples": 6
+      },
+      "n_obs": 288,
+      "request_hash": "7c89ce5409e7febbd3b5af5ea436cd8f69a4dca69f16b9552069f93f7cae5ae6",
+      "candidates": [
+        {
+          "candidate": "cand:30229b4131de6435",
+          "tuple": {
+            "residual": "combined"
+          },
+          "mantra_objective": -276.5244728136453,
+          "mantra_converged": true,
+          "ferx": {
+            "objective": -276.52447280341204,
+            "normalization_offset": 264.6542975629457,
+            "jitter_removed": true,
+            "subjects": 48,
+            "modes_converged": 48,
+            "difference": 1.0233236480416963e-08,
+            "within_tolerance": true
+          },
+          "unsupported_by_name": null
+        },
+        {
+          "candidate": "cand:8cdf9251223405f0",
+          "tuple": {
+            "residual": "proportional"
+          },
+          "mantra_objective": -276.524472806361,
+          "mantra_converged": true,
+          "ferx": {
+            "objective": -276.52447281318274,
+            "normalization_offset": 264.6542975629457,
+            "jitter_removed": true,
+            "subjects": 48,
+            "modes_converged": 48,
+            "difference": -6.821721854066709e-09,
+            "within_tolerance": true
+          },
+          "unsupported_by_name": null
+        },
+        {
+          "candidate": "cand:6aa6fc85f8a8991f",
+          "tuple": {
+            "residual": "additive"
+          },
+          "mantra_objective": -30.890197678633704,
+          "mantra_converged": true,
+          "ferx": {
+            "objective": -30.89019783549503,
+            "normalization_offset": 264.6542975629457,
+            "jitter_removed": true,
+            "subjects": 48,
+            "modes_converged": 48,
+            "difference": -1.568613257063589e-07,
+            "within_tolerance": true
+          },
+          "unsupported_by_name": null
+        }
+      ],
+      "pairs": [
+        {
+          "a": "cand:30229b4131de6435",
+          "b": "cand:8cdf9251223405f0",
+          "mantra_margin": 7.284256753337104e-09,
+          "ferx_margin": -9.770701581146568e-09,
+          "mantra_ahead": false,
+          "ferx_ahead": false,
+          "same_verdict": true
+        },
+        {
+          "a": "cand:30229b4131de6435",
+          "b": "cand:6aa6fc85f8a8991f",
+          "mantra_margin": 245.63427513501156,
+          "ferx_margin": 245.634274967917,
+          "mantra_ahead": true,
+          "ferx_ahead": true,
+          "same_verdict": true
+        },
+        {
+          "a": "cand:8cdf9251223405f0",
+          "b": "cand:6aa6fc85f8a8991f",
+          "mantra_margin": 245.6342751277273,
+          "ferx_margin": 245.6342749776877,
+          "mantra_ahead": true,
+          "ferx_ahead": true,
+          "same_verdict": true
+        }
+      ],
+      "nlmixr2": {
+        "refits": {
+          "cand:30229b4131de6435": {
+            "spec": "cand:30229b4131de6435",
+            "structure": "one_cpt_iv",
+            "objf": -1078.30922934876,
+            "ofv_kind": "nlmixr2 focei objf (-2 log-likelihood without additive constants)",
+            "converged": true,
+            "message": "Normal exit from bobyqa",
+            "estimates": {
+              "tcl": 1.43597662340269,
+              "tv": 3.02554922488746,
+              "add.sd": 5.05960762500812e-05,
+              "prop.sd": 0.144147159318913
+            },
+            "omega": {
+              "eta.cl": [
+                0.107091884328768,
+                0.00318824468043564
+              ],
+              "eta.v": [
+                0.00318824468043564,
+                0.0955789471598164
+              ]
+            },
+            "nlmixr2_version": "7.0.1",
+            "rxode2_version": "5.1.6",
+            "seconds": 2.91,
+            "r_version": "R version 4.6.1 (2026-06-24)",
+            "objective_gap_to_mantra_after_constant": 2.024155702210976
+          },
+          "cand:8cdf9251223405f0": {
+            "spec": "cand:8cdf9251223405f0",
+            "structure": "one_cpt_iv",
+            "objf": -5723.59032822427,
+            "ofv_kind": "nlmixr2 focei objf (-2 log-likelihood without additive constants)",
+            "converged": false,
+            "message": "Normal exit from bobyqa",
+            "estimates": {
+              "tcl": 1.09861228866811,
+              "tv": 3.2188758248682,
+              "prop.sd": 0.1
+            },
+            "omega": {
+              "eta.cl": [
+                0.09,
+                0.01
+              ],
+              "eta.v": [
+                0.01,
+                0.09
+              ]
+            },
+            "nlmixr2_version": "7.0.1",
+            "rxode2_version": "5.1.6",
+            "seconds": 2.363,
+            "r_version": "R version 4.6.1 (2026-06-24)",
+            "failure": "returned its starting values",
+            "objective_gap_to_mantra_after_constant": -2320.616393742828
+          },
+          "cand:6aa6fc85f8a8991f": {
+            "spec": "cand:6aa6fc85f8a8991f",
+            "structure": "one_cpt_iv",
+            "objf": -591.324592188529,
+            "ofv_kind": "nlmixr2 focei objf (-2 log-likelihood without additive constants)",
+            "converged": true,
+            "message": "Normal exit from bobyqa",
+            "estimates": {
+              "tcl": 1.43286406383186,
+              "tv": 3.03667063696909,
+              "add.sd": 0.10659318685864
+            },
+            "omega": {
+              "eta.cl": [
+                0.0751339489282789,
+                0.0165913544966619
+              ],
+              "eta.v": [
+                0.0165913544966619,
+                0.102102640854918
+              ]
+            },
+            "nlmixr2_version": "7.0.1",
+            "rxode2_version": "5.1.6",
+            "seconds": 2.243,
+            "r_version": "R version 4.6.1 (2026-06-24)",
+            "objective_gap_to_mantra_after_constant": -0.11780085268507179
+          }
+        },
+        "fits_converged": 2,
+        "fits_failed": 1,
+        "comparable": false,
+        "likelihood_only": null,
+        "campaign_objective_only": {
+          "outcome": "plausible_alternatives",
+          "leader": "cand:30229b4131de6435",
+          "retained": [
+            "cand:30229b4131de6435",
+            "cand:8cdf9251223405f0"
+          ]
+        },
+        "agrees": false,
+        "same_leader": false
+      }
+    },
+    {
+      "scenario": "residual_truth_proportional",
+      "replicate": 1,
+      "information": {
+        "subjects": 48,
+        "samples": 6
+      },
+      "n_obs": 288,
+      "request_hash": "cae61a1432eba09b01c153c18a7f36647e0fbf66d5f66dca16102ea916638e7d",
+      "candidates": [
+        {
+          "candidate": "cand:30229b4131de6435",
+          "tuple": {
+            "residual": "combined"
+          },
+          "mantra_objective": -339.2178852749359,
+          "mantra_converged": true,
+          "ferx": {
+            "objective": -338.6549121291643,
+            "normalization_offset": 264.6542975629457,
+            "jitter_removed": true,
+            "subjects": 48,
+            "modes_converged": 48,
+            "difference": 0.5629731457715934,
+            "within_tolerance": false,
+            "diagnosis": {
+              "subjects": 48,
+              "differing_at_the_same_point": [
+                {
+                  "subject": "s-03",
+                  "q_difference": -0.8685074617664839,
+                  "smallest_observation": 1.4166932953279778e-06,
+                  "proxy_smallest_variance": 1.113303034080915e-13
+                },
+                {
+                  "subject": "s-29",
+                  "q_difference": -0.23923708939318544,
+                  "smallest_observation": 4.3979591706336696e-06,
+                  "proxy_smallest_variance": 4.3334543249053843e-13
+                }
+              ],
+              "below_ferx_variance_floor": 2,
+              "largest_exchange_rate_per_h": null
+            }
+          },
+          "unsupported_by_name": null
+        },
+        {
+          "candidate": "cand:8cdf9251223405f0",
+          "tuple": {
+            "residual": "proportional"
+          },
+          "mantra_objective": -338.9821559297741,
+          "mantra_converged": true,
+          "ferx": {
+            "objective": -338.6487525502577,
+            "normalization_offset": 264.6542975629457,
+            "jitter_removed": true,
+            "subjects": 48,
+            "modes_converged": 48,
+            "difference": 0.3334033795163691,
+            "within_tolerance": false,
+            "diagnosis": {
+              "subjects": 48,
+              "differing_at_the_same_point": [
+                {
+                  "subject": "s-03",
+                  "q_difference": -1.3395742168853673,
+                  "smallest_observation": 1.4166932953279778e-06,
+                  "proxy_smallest_variance": 3.7449562471589876e-14
+                },
+                {
+                  "subject": "s-29",
+                  "q_difference": -0.3222861445799836,
+                  "smallest_observation": 4.3979591706336696e-06,
+                  "proxy_smallest_variance": 3.609087882362757e-13
+                }
+              ],
+              "below_ferx_variance_floor": 2,
+              "largest_exchange_rate_per_h": null
+            }
+          },
+          "unsupported_by_name": null
+        },
+        {
+          "candidate": "cand:6aa6fc85f8a8991f",
+          "tuple": {
+            "residual": "additive"
+          },
+          "mantra_objective": 4.904312365135221,
+          "mantra_converged": true,
+          "ferx": {
+            "objective": 4.90431235953281,
+            "normalization_offset": 264.6542975629457,
+            "jitter_removed": true,
+            "subjects": 48,
+            "modes_converged": 48,
+            "difference": -5.602410979577144e-09,
+            "within_tolerance": true
+          },
+          "unsupported_by_name": null
+        }
+      ],
+      "pairs": [
+        {
+          "a": "cand:30229b4131de6435",
+          "b": "cand:8cdf9251223405f0",
+          "mantra_margin": 0.23572934516181476,
+          "ferx_margin": 0.006159578906590468,
+          "mantra_ahead": false,
+          "ferx_ahead": false,
+          "same_verdict": true
+        },
+        {
+          "a": "cand:30229b4131de6435",
+          "b": "cand:6aa6fc85f8a8991f",
+          "mantra_margin": 344.12219764007114,
+          "ferx_margin": 343.5592244886971,
+          "mantra_ahead": true,
+          "ferx_ahead": true,
+          "same_verdict": true
+        },
+        {
+          "a": "cand:8cdf9251223405f0",
+          "b": "cand:6aa6fc85f8a8991f",
+          "mantra_margin": 343.8864682949093,
+          "ferx_margin": 343.5530649097905,
+          "mantra_ahead": true,
+          "ferx_ahead": true,
+          "same_verdict": true
+        }
+      ],
+      "nlmixr2": {
+        "refits": {
+          "cand:30229b4131de6435": {
+            "spec": "cand:30229b4131de6435",
+            "structure": "one_cpt_iv",
+            "objf": -1163.99350025347,
+            "ofv_kind": "nlmixr2 focei objf (-2 log-likelihood without additive constants)",
+            "converged": true,
+            "message": "Normal exit from bobyqa",
+            "estimates": {
+              "tcl": 1.386554704326,
+              "tv": 3.01939395632151,
+              "add.sd": 5.05960762500812e-05,
+              "prop.sd": 0.107153242291209
+            },
+            "omega": {
+              "eta.cl": [
+                0.15615950186188,
+                -0.0140645849169961
+              ],
+              "eta.v": [
+                -0.0140645849169961,
+                0.172305448866878
+              ]
+            },
+            "nlmixr2_version": "7.0.1",
+            "rxode2_version": "5.1.6",
+            "seconds": 2.47,
+            "r_version": "R version 4.6.1 (2026-06-24)",
+            "objective_gap_to_mantra_after_constant": 21.875432711146573
+          },
+          "cand:8cdf9251223405f0": {
+            "spec": "cand:8cdf9251223405f0",
+            "structure": "one_cpt_iv",
+            "objf": -8367.62655757387,
+            "ofv_kind": "nlmixr2 focei objf (-2 log-likelihood without additive constants)",
+            "converged": false,
+            "message": "Normal exit from bobyqa",
+            "estimates": {
+              "tcl": 1.09861228866811,
+              "tv": 3.0188758248682,
+              "prop.sd": 0.1
+            },
+            "omega": {
+              "eta.cl": [
+                0.09,
+                0.01
+              ],
+              "eta.v": [
+                0.01,
+                0.09
+              ]
+            },
+            "nlmixr2_version": "7.0.1",
+            "rxode2_version": "5.1.6",
+            "seconds": 2.434,
+            "r_version": "R version 4.6.1 (2026-06-24)",
+            "objective_gap_to_mantra_after_constant": -3580.1768252942156,
+            "failure": "objective -3580 nats from MANTRA's optimum: not the same likelihood fitted"
+          },
+          "cand:6aa6fc85f8a8991f": {
+            "spec": "cand:6aa6fc85f8a8991f",
+            "structure": "one_cpt_iv",
+            "objf": -519.945875895984,
+            "ofv_kind": "nlmixr2 focei objf (-2 log-likelihood without additive constants)",
+            "converged": true,
+            "message": "Normal exit from bobyqa",
+            "estimates": {
+              "tcl": 1.36810736319245,
+              "tv": 2.88878260240328,
+              "add.sd": 0.111045897333098
+            },
+            "omega": {
+              "eta.cl": [
+                0.134263546701093,
+                -0.0156587744087816
+              ],
+              "eta.v": [
+                -0.0156587744087816,
+                0.129588168034273
+              ]
+            },
+            "nlmixr2_version": "7.0.1",
+            "rxode2_version": "5.1.6",
+            "seconds": 2.176,
+            "r_version": "R version 4.6.1 (2026-06-24)",
+            "objective_gap_to_mantra_after_constant": -0.2229527501815287
+          }
+        },
+        "fits_converged": 2,
+        "fits_failed": 1,
+        "comparable": false,
+        "likelihood_only": null,
+        "campaign_objective_only": {
+          "outcome": "plausible_alternatives",
+          "leader": "cand:30229b4131de6435",
+          "retained": [
+            "cand:30229b4131de6435",
+            "cand:8cdf9251223405f0"
+          ]
+        },
+        "agrees": false,
+        "same_leader": false
+      }
+    },
+    {
+      "scenario": "iiv_truth_no_ka",
+      "replicate": 0,
+      "information": {
+        "subjects": 48,
+        "samples": 6
+      },
+      "n_obs": 288,
+      "request_hash": "fb1209799b77aff370b03393cb1cc28fc088b59960ab8c60b6618d9a48e02da2",
+      "candidates": [
+        {
+          "candidate": "cand:9406d77267aeaf23",
+          "tuple": {
+            "iiv": "iiv_all"
+          },
+          "mantra_objective": -91.15799052189179,
+          "mantra_converged": true,
+          "ferx": {
+            "objective": -91.157972416282,
+            "normalization_offset": 264.6542975629457,
+            "jitter_removed": true,
+            "subjects": 48,
+            "modes_converged": 45,
+            "difference": 1.810560978299236e-05,
+            "within_tolerance": true
+          },
+          "unsupported_by_name": null
+        },
+        {
+          "candidate": "cand:a6d3ff53591ae974",
+          "tuple": {
+            "iiv": "no_iiv_ka"
+          },
+          "mantra_objective": -88.81177863584335,
+          "mantra_converged": true,
+          "ferx": {
+            "objective": -88.8117786466259,
+            "normalization_offset": 264.6542975629457,
+            "jitter_removed": true,
+            "subjects": 48,
+            "modes_converged": 48,
+            "difference": -1.0782542858578381e-08,
+            "within_tolerance": true
+          },
+          "unsupported_by_name": null
+        }
+      ],
+      "pairs": [
+        {
+          "a": "cand:9406d77267aeaf23",
+          "b": "cand:a6d3ff53591ae974",
+          "mantra_margin": 2.3462118860484367,
+          "ferx_margin": 2.346193769656111,
+          "mantra_ahead": false,
+          "ferx_ahead": false,
+          "same_verdict": true
+        }
+      ],
+      "nlmixr2": {
+        "refits": {
+          "cand:9406d77267aeaf23": {
+            "spec": "cand:9406d77267aeaf23",
+            "structure": "one_cpt_oral",
+            "objf": -706.551621767781,
+            "ofv_kind": "nlmixr2 focei objf (-2 log-likelihood without additive constants)",
+            "converged": true,
+            "message": "Normal exit from bobyqa",
+            "estimates": {
+              "tcl": 1.29237175011534,
+              "tv": 3.0321229603951,
+              "tka": 0.189947855002393,
+              "add.sd": 0.0559566280099754,
+              "prop.sd": 0.105921279846248
+            },
+            "omega": {
+              "eta.cl": [
+                0.076010132099442,
+                0.0233262575997023,
+                0
+              ],
+              "eta.v": [
+                0.0233262575997023,
+                0.121031710106285,
+                0
+              ],
+              "eta.ka": [
+                0,
+                0,
+                0.00908908551621098
+              ]
+            },
+            "nlmixr2_version": "7.0.1",
+            "rxode2_version": "5.1.6",
+            "seconds": 4.456,
+            "r_version": "R version 4.6.1 (2026-06-24)",
+            "objective_gap_to_mantra_after_constant": 2.536477200947033
+          },
+          "cand:a6d3ff53591ae974": {
+            "spec": "cand:a6d3ff53591ae974",
+            "structure": "one_cpt_oral",
+            "objf": -705.923794441927,
+            "ofv_kind": "nlmixr2 focei objf (-2 log-likelihood without additive constants)",
+            "converged": true,
+            "message": "Normal exit from bobyqa",
+            "estimates": {
+              "tcl": 1.29140477837707,
+              "tv": 3.03107687138837,
+              "tka": 0.192519436856459,
+              "add.sd": 0.0553796226164068,
+              "prop.sd": 0.113202730620183
+            },
+            "omega": {
+              "eta.cl": [
+                0.0753833360074717,
+                0.0227215922080787
+              ],
+              "eta.v": [
+                0.0227215922080787,
+                0.123840042189898
+              ]
+            },
+            "nlmixr2_version": "7.0.1",
+            "rxode2_version": "5.1.6",
+            "seconds": 2.545,
+            "r_version": "R version 4.6.1 (2026-06-24)",
+            "objective_gap_to_mantra_after_constant": 0.5041789778255463
+          }
+        },
+        "fits_converged": 2,
+        "fits_failed": 0,
+        "comparable": true,
+        "likelihood_only": {
+          "outcome": "plausible_alternatives",
+          "leader": "cand:9406d77267aeaf23",
+          "retained": [
+            "cand:9406d77267aeaf23",
+            "cand:a6d3ff53591ae974"
+          ]
+        },
+        "campaign_objective_only": {
+          "outcome": "plausible_alternatives",
+          "leader": "cand:9406d77267aeaf23",
+          "retained": [
+            "cand:9406d77267aeaf23",
+            "cand:a6d3ff53591ae974"
+          ]
+        },
+        "agrees": true,
+        "same_leader": true
+      }
+    },
+    {
+      "scenario": "iiv_truth_no_ka",
+      "replicate": 1,
+      "information": {
+        "subjects": 48,
+        "samples": 6
+      },
+      "n_obs": 288,
+      "request_hash": "ca44db21482d0a938f038833cf18812d3e3a69bd84f6571c994918004148af57",
+      "candidates": [
+        {
+          "candidate": "cand:9406d77267aeaf23",
+          "tuple": {
+            "iiv": "iiv_all"
+          },
+          "mantra_objective": -119.31793729156139,
+          "mantra_converged": true,
+          "ferx": {
+            "objective": -119.31793729214183,
+            "normalization_offset": 264.6542975629457,
+            "jitter_removed": true,
+            "subjects": 48,
+            "modes_converged": 48,
+            "difference": -5.804423608424258e-10,
+            "within_tolerance": true
+          },
+          "unsupported_by_name": null
+        },
+        {
+          "candidate": "cand:a6d3ff53591ae974",
+          "tuple": {
+            "iiv": "no_iiv_ka"
+          },
+          "mantra_objective": -118.05666017056112,
+          "mantra_converged": true,
+          "ferx": {
+            "objective": -118.05666016629306,
+            "normalization_offset": 264.6542975629457,
+            "jitter_removed": true,
+            "subjects": 48,
+            "modes_converged": 48,
+            "difference": 4.268059683454339e-09,
+            "within_tolerance": true
+          },
+          "unsupported_by_name": null
+        }
+      ],
+      "pairs": [
+        {
+          "a": "cand:9406d77267aeaf23",
+          "b": "cand:a6d3ff53591ae974",
+          "mantra_margin": 1.2612771210002762,
+          "ferx_margin": 1.2612771258487783,
+          "mantra_ahead": false,
+          "ferx_ahead": false,
+          "same_verdict": true
+        }
+      ],
+      "nlmixr2": {
+        "refits": {
+          "cand:9406d77267aeaf23": {
+            "spec": "cand:9406d77267aeaf23",
+            "structure": "one_cpt_oral",
+            "objf": -765.858587246997,
+            "ofv_kind": "nlmixr2 focei objf (-2 log-likelihood without additive constants)",
+            "converged": true,
+            "message": "Normal exit from bobyqa",
+            "estimates": {
+              "tcl": 1.39635245811751,
+              "tv": 3.0500951433131,
+              "tka": 0.242629520145888,
+              "add.sd": 0.0545501216916356,
+              "prop.sd": 0.0943581586023717
+            },
+            "omega": {
+              "eta.cl": [
+                0.129686693911798,
+                0.00440789563735125,
+                0
+              ],
+              "eta.v": [
+                0.00440789563735125,
+                0.0655529820237379,
+                0
+              ],
+              "eta.ka": [
+                0,
+                0,
+                0.00160000305176145
+              ]
+            },
+            "nlmixr2_version": "7.0.1",
+            "rxode2_version": "5.1.6",
+            "seconds": 6.522,
+            "r_version": "R version 4.6.1 (2026-06-24)",
+            "objective_gap_to_mantra_after_constant": 1.0429412310086121
+          },
+          "cand:a6d3ff53591ae974": {
+            "spec": "cand:a6d3ff53591ae974",
+            "structure": "one_cpt_oral",
+            "objf": -765.955413422645,
+            "ofv_kind": "nlmixr2 focei objf (-2 log-likelihood without additive constants)",
+            "converged": true,
+            "message": "Normal exit from bobyqa",
+            "estimates": {
+              "tcl": 1.39625590021286,
+              "tv": 3.05016747892236,
+              "tka": 0.243212477686079,
+              "add.sd": 0.0545652475415309,
+              "prop.sd": 0.0956992154228158
+            },
+            "omega": {
+              "eta.cl": [
+                0.12967871029769,
+                0.00443897665415234
+              ],
+              "eta.v": [
+                0.00443897665415234,
+                0.0653951769318697
+              ]
+            },
+            "nlmixr2_version": "7.0.1",
+            "rxode2_version": "5.1.6",
+            "seconds": 2.717,
+            "r_version": "R version 4.6.1 (2026-06-24)",
+            "objective_gap_to_mantra_after_constant": -0.26674897781569484
+          }
+        },
+        "fits_converged": 2,
+        "fits_failed": 0,
+        "comparable": true,
+        "likelihood_only": {
+          "outcome": "plausible_alternatives",
+          "leader": "cand:a6d3ff53591ae974",
+          "retained": [
+            "cand:9406d77267aeaf23",
+            "cand:a6d3ff53591ae974"
+          ]
+        },
+        "campaign_objective_only": {
+          "outcome": "plausible_alternatives",
+          "leader": "cand:9406d77267aeaf23",
+          "retained": [
+            "cand:9406d77267aeaf23",
+            "cand:a6d3ff53591ae974"
+          ]
+        },
+        "agrees": false,
+        "same_leader": false
+      }
+    },
+    {
+      "scenario": "tiny_peripheral_sparse",
+      "replicate": 0,
+      "information": {
+        "subjects": 48,
+        "samples": 6
+      },
+      "n_obs": 288,
+      "request_hash": "c85238f5e3fdeb50196041ec7432b9fbe91fd09a34d565a627a25a1c0d4a7c5a",
+      "candidates": [
+        {
+          "candidate": "cand:30229b4131de6435",
+          "tuple": {
+            "disposition": "one_compartment"
+          },
+          "mantra_objective": -98.66602828178148,
+          "mantra_converged": true,
+          "ferx": {
+            "objective": -98.66602817696838,
+            "normalization_offset": 264.6542975629457,
+            "jitter_removed": true,
+            "subjects": 48,
+            "modes_converged": 48,
+            "difference": 1.0481309686838358e-07,
+            "within_tolerance": true
+          },
+          "unsupported_by_name": null
+        },
+        {
+          "candidate": "cand:3810df6bb4529152",
+          "tuple": {
+            "disposition": "two_compartment"
+          },
+          "mantra_objective": -100.37341138484874,
+          "mantra_converged": true,
+          "ferx": {
+            "objective": -100.37341134857166,
+            "normalization_offset": 264.6542975629457,
+            "jitter_removed": true,
+            "subjects": 48,
+            "modes_converged": 48,
+            "difference": 3.627707201303565e-08,
+            "within_tolerance": true
+          },
+          "unsupported_by_name": null
+        }
+      ],
+      "pairs": [
+        {
+          "a": "cand:30229b4131de6435",
+          "b": "cand:3810df6bb4529152",
+          "mantra_margin": -1.707383103067258,
+          "ferx_margin": -1.7073831716032828,
+          "mantra_ahead": false,
+          "ferx_ahead": false,
+          "same_verdict": true
+        }
+      ],
+      "nlmixr2": {
+        "refits": {
+          "cand:30229b4131de6435": {
+            "spec": "cand:30229b4131de6435",
+            "structure": "one_cpt_iv",
+            "objf": -726.788166244003,
+            "ofv_kind": "nlmixr2 focei objf (-2 log-likelihood without additive constants)",
+            "converged": true,
+            "message": "Normal exit from bobyqa",
+            "estimates": {
+              "tcl": 1.36926497238882,
+              "tv": 3.05846434400873,
+              "add.sd": 0.0512530158856493,
+              "prop.sd": 0.0798043864702113
+            },
+            "omega": {
+              "eta.cl": [
+                0.0858456076783901,
+                -0.0194326693899639
+              ],
+              "eta.v": [
+                -0.0194326693899639,
+                0.118989175117997
+              ]
+            },
+            "nlmixr2_version": "7.0.1",
+            "rxode2_version": "5.1.6",
+            "seconds": 2.497,
+            "r_version": "R version 4.6.1 (2026-06-24)",
+            "objective_gap_to_mantra_after_constant": -0.0737572772743249
+          },
+          "cand:3810df6bb4529152": {
+            "spec": "cand:3810df6bb4529152",
+            "structure": "two_cpt_iv",
+            "objf": -730.930826571718,
+            "ofv_kind": "nlmixr2 focei objf (-2 log-likelihood without additive constants)",
+            "converged": true,
+            "message": "Normal exit from bobyqa",
+            "estimates": {
+              "tcl": 0.731611263293306,
+              "tv": 3.05654768891375,
+              "tq": 0.554811367315948,
+              "tvp": 8.16181585495492,
+              "add.sd": 0.05108419590367,
+              "prop.sd": 0.0802668373720497
+            },
+            "omega": {
+              "eta.cl": [
+                0.280373106496131,
+                -0.0228198175709243
+              ],
+              "eta.v": [
+                -0.0228198175709243,
+                0.118028386162082
+              ]
+            },
+            "nlmixr2_version": "7.0.1",
+            "rxode2_version": "5.1.6",
+            "seconds": 4.247,
+            "r_version": "R version 4.6.1 (2026-06-24)",
+            "objective_gap_to_mantra_after_constant": -0.43770433806452047
+          }
+        },
+        "fits_converged": 2,
+        "fits_failed": 0,
+        "comparable": true,
+        "likelihood_only": {
+          "outcome": "preferred",
+          "leader": "class:flat_disposition",
+          "retained": [
+            "class:flat_disposition"
+          ]
+        },
+        "campaign_objective_only": {
+          "outcome": "preferred",
+          "leader": "class:flat_disposition",
+          "retained": [
+            "class:flat_disposition"
+          ]
+        },
+        "agrees": true,
+        "same_leader": true
+      }
+    },
+    {
+      "scenario": "tiny_peripheral_sparse",
+      "replicate": 1,
+      "information": {
+        "subjects": 48,
+        "samples": 6
+      },
+      "n_obs": 288,
+      "request_hash": "1baa96975e560ce2a1861ffee4bd2b7741481e30a4887abcfe29a5b950f133f9",
+      "candidates": [
+        {
+          "candidate": "cand:30229b4131de6435",
+          "tuple": {
+            "disposition": "one_compartment"
+          },
+          "mantra_objective": -83.56925709986331,
+          "mantra_converged": true,
+          "ferx": {
+            "objective": -83.56925732425691,
+            "normalization_offset": 264.6542975629457,
+            "jitter_removed": true,
+            "subjects": 48,
+            "modes_converged": 48,
+            "difference": -2.2439360236603534e-07,
+            "within_tolerance": true
+          },
+          "unsupported_by_name": null
+        },
+        {
+          "candidate": "cand:3810df6bb4529152",
+          "tuple": {
+            "disposition": "two_compartment"
+          },
+          "mantra_objective": -83.56925692255216,
+          "mantra_converged": true,
+          "ferx": {
+            "objective": -83.56925732222624,
+            "normalization_offset": 264.6542975629457,
+            "jitter_removed": true,
+            "subjects": 48,
+            "modes_converged": 48,
+            "difference": -3.996740787215458e-07,
+            "within_tolerance": true
+          },
+          "unsupported_by_name": null
+        }
+      ],
+      "pairs": [
+        {
+          "a": "cand:30229b4131de6435",
+          "b": "cand:3810df6bb4529152",
+          "mantra_margin": 1.7731115065089398e-07,
+          "ferx_margin": 2.0306742953835055e-09,
+          "mantra_ahead": false,
+          "ferx_ahead": false,
+          "same_verdict": true
+        }
+      ],
+      "nlmixr2": {
+        "refits": {
+          "cand:30229b4131de6435": {
+            "spec": "cand:30229b4131de6435",
+            "structure": "one_cpt_iv",
+            "objf": -696.119926377776,
+            "ofv_kind": "nlmixr2 focei objf (-2 log-likelihood without additive constants)",
+            "converged": true,
+            "message": "Normal exit from bobyqa",
+            "estimates": {
+              "tcl": 1.41134792131359,
+              "tv": 3.02687280989318,
+              "add.sd": 0.0547819171445745,
+              "prop.sd": 0.105536304864417
+            },
+            "omega": {
+              "eta.cl": [
+                0.107356486896736,
+                0.00889374229760477
+              ],
+              "eta.v": [
+                0.00889374229760477,
+                0.0600362508689667
+              ]
+            },
+            "nlmixr2_version": "7.0.1",
+            "rxode2_version": "5.1.6",
+            "seconds": 2.385,
+            "r_version": "R version 4.6.1 (2026-06-24)",
+            "objective_gap_to_mantra_after_constant": 0.16359147392103068
+          },
+          "cand:3810df6bb4529152": {
+            "spec": "cand:3810df6bb4529152",
+            "structure": "two_cpt_iv",
+            "objf": -696.637517470101,
+            "ofv_kind": "nlmixr2 focei objf (-2 log-likelihood without additive constants)",
+            "converged": true,
+            "message": "Normal exit from bobyqa",
+            "estimates": {
+              "tcl": 1.30330646348225,
+              "tv": 3.02320550038318,
+              "tq": -0.890611157678055,
+              "tvp": 5.09816167696709,
+              "add.sd": 0.0547661201752158,
+              "prop.sd": 0.105652936314527
+            },
+            "omega": {
+              "eta.cl": [
+                0.133165732709923,
+                0.0101060285102745
+              ],
+              "eta.v": [
+                0.0101060285102745,
+                0.0600785837168165
+              ]
+            },
+            "nlmixr2_version": "7.0.1",
+            "rxode2_version": "5.1.6",
+            "seconds": 3.02,
+            "r_version": "R version 4.6.1 (2026-06-24)",
+            "objective_gap_to_mantra_after_constant": -0.09520424955262285
+          }
+        },
+        "fits_converged": 2,
+        "fits_failed": 0,
+        "comparable": true,
+        "likelihood_only": {
+          "outcome": "preferred",
+          "leader": "class:flat_disposition",
+          "retained": [
+            "class:flat_disposition"
+          ]
+        },
+        "campaign_objective_only": {
+          "outcome": "preferred",
+          "leader": "class:flat_disposition",
+          "retained": [
+            "class:flat_disposition"
+          ]
+        },
+        "agrees": true,
+        "same_leader": true
+      }
+    },
+    {
+      "scenario": "negative_3cmt_on_1cmt",
+      "replicate": 0,
+      "information": {
+        "subjects": 48,
+        "samples": 6
+      },
+      "n_obs": 288,
+      "request_hash": "e4aa8acff15672c93eda3fc0515154b54af5dd5dda9856994f263c10b9a5f97c",
+      "candidates": [
+        {
+          "candidate": "cand:30229b4131de6435",
+          "tuple": {
+            "disposition": "one_compartment"
+          },
+          "mantra_objective": -106.47813964617654,
+          "mantra_converged": true,
+          "ferx": {
+            "objective": -106.47813966841898,
+            "normalization_offset": 264.6542975629457,
+            "jitter_removed": true,
+            "subjects": 48,
+            "modes_converged": 48,
+            "difference": -2.224243189630215e-08,
+            "within_tolerance": true
+          },
+          "unsupported_by_name": null
+        },
+        {
+          "candidate": "cand:6a2127b87fae4349",
+          "tuple": {
+            "disposition": "two_compartment"
+          },
+          "mantra_objective": -108.19394841918827,
+          "mantra_converged": true,
+          "ferx": {
+            "objective": -108.19394842612621,
+            "normalization_offset": 264.6542975629457,
+            "jitter_removed": true,
+            "subjects": 48,
+            "modes_converged": 48,
+            "difference": -6.937938223927631e-09,
+            "within_tolerance": true
+          },
+          "unsupported_by_name": null
+        },
+        {
+          "candidate": "cand:5e29a03c6fa42555",
+          "tuple": {
+            "disposition": "three_compartment"
+          },
+          "mantra_objective": -108.19394828945946,
+          "mantra_converged": true,
+          "ferx": {
+            "objective": -108.19394830157529,
+            "normalization_offset": 264.6542975629457,
+            "jitter_removed": true,
+            "subjects": 48,
+            "modes_converged": 48,
+            "difference": -1.2115833669668064e-08,
+            "within_tolerance": true
+          },
+          "unsupported_by_name": null
+        }
+      ],
+      "pairs": [
+        {
+          "a": "cand:30229b4131de6435",
+          "b": "cand:6a2127b87fae4349",
+          "mantra_margin": -1.7158087730117302,
+          "ferx_margin": -1.7158087577072365,
+          "mantra_ahead": false,
+          "ferx_ahead": false,
+          "same_verdict": true
+        },
+        {
+          "a": "cand:30229b4131de6435",
+          "b": "cand:5e29a03c6fa42555",
+          "mantra_margin": -1.7158086432829123,
+          "ferx_margin": -1.715808633156314,
+          "mantra_ahead": false,
+          "ferx_ahead": false,
+          "same_verdict": true
+        },
+        {
+          "a": "cand:6a2127b87fae4349",
+          "b": "cand:5e29a03c6fa42555",
+          "mantra_margin": 1.2972881791029067e-07,
+          "ferx_margin": 1.2455092246455024e-07,
+          "mantra_ahead": false,
+          "ferx_ahead": false,
+          "same_verdict": true
+        }
+      ],
+      "nlmixr2": {
+        "refits": {
+          "cand:30229b4131de6435": {
+            "spec": "cand:30229b4131de6435",
+            "structure": "one_cpt_iv",
+            "objf": -742.642601779416,
+            "ofv_kind": "nlmixr2 focei objf (-2 log-likelihood without additive constants)",
+            "converged": true,
+            "message": "Normal exit from bobyqa",
+            "estimates": {
+              "tcl": 1.38759518804597,
+              "tv": 3.01697841981244,
+              "add.sd": 0.0565445306303605,
+              "prop.sd": 0.0830985815072231
+            },
+            "omega": {
+              "eta.cl": [
+                0.0626013322203207,
+                0.00903298468766329
+              ],
+              "eta.v": [
+                0.00903298468766329,
+                0.0646195581370104
+              ]
+            },
+            "nlmixr2_version": "7.0.1",
+            "rxode2_version": "5.1.6",
+            "seconds": 2.358,
+            "r_version": "R version 4.6.1 (2026-06-24)",
+            "objective_gap_to_mantra_after_constant": -0.18886368058576863
+          },
+          "cand:6a2127b87fae4349": {
+            "spec": "cand:6a2127b87fae4349",
+            "structure": "two_cpt_iv",
+            "objf": -742.524327853431,
+            "ofv_kind": "nlmixr2 focei objf (-2 log-likelihood without additive constants)",
+            "converged": true,
+            "message": "Normal exit from bobyqa",
+            "estimates": {
+              "tcl": 1.34808190256866,
+              "tv": 3.01674595282633,
+              "tq": -1.89127146957718,
+              "tvp": 7.94324267795513,
+              "add.sd": 0.0564925354622645,
+              "prop.sd": 0.0833172779377852
+            },
+            "omega": {
+              "eta.cl": [
+                0.0675604053609397,
+                0.00953036958238243
+              ],
+              "eta.v": [
+                0.00953036958238243,
+                0.0647846037738373
+              ]
+            },
+            "nlmixr2_version": "7.0.1",
+            "rxode2_version": "5.1.6",
+            "seconds": 4.827,
+            "r_version": "R version 4.6.1 (2026-06-24)",
+            "objective_gap_to_mantra_after_constant": 1.5860820554184727
+          },
+          "cand:5e29a03c6fa42555": {
+            "spec": "cand:5e29a03c6fa42555",
+            "structure": "three_cpt_iv",
+            "objf": -742.571706386237,
+            "ofv_kind": "nlmixr2 focei objf (-2 log-likelihood without additive constants)",
+            "converged": true,
+            "message": "Normal exit from bobyqa",
+            "estimates": {
+              "tcl": 1.36236302907167,
+              "tv": 3.01710807828883,
+              "tq": -2.61497505455334,
+              "tvp": 7.65177897011716,
+              "tq2": -3.72791040218427,
+              "tvp2": 6.35036068519176,
+              "add.sd": 0.0565501521210896,
+              "prop.sd": 0.0831684546526721
+            },
+            "omega": {
+              "eta.cl": [
+                0.0660483236606875,
+                0.0092537192619337
+              ],
+              "eta.v": [
+                0.0092537192619337,
+                0.0645730510793867
+              ]
+            },
+            "nlmixr2_version": "7.0.1",
+            "rxode2_version": "5.1.6",
+            "seconds": 7.385,
+            "r_version": "R version 4.6.1 (2026-06-24)",
+            "objective_gap_to_mantra_after_constant": 1.5623926592866724
+          }
+        },
+        "fits_converged": 3,
+        "fits_failed": 0,
+        "comparable": true,
+        "likelihood_only": {
+          "outcome": "plausible_alternatives",
+          "leader": "cand:30229b4131de6435",
+          "retained": [
+            "cand:30229b4131de6435",
+            "cand:5e29a03c6fa42555",
+            "cand:6a2127b87fae4349"
+          ]
+        },
+        "campaign_objective_only": {
+          "outcome": "plausible_alternatives",
+          "leader": "cand:6a2127b87fae4349",
+          "retained": [
+            "cand:30229b4131de6435",
+            "cand:5e29a03c6fa42555",
+            "cand:6a2127b87fae4349"
+          ]
+        },
+        "agrees": false,
+        "same_leader": false
+      }
+    },
+    {
+      "scenario": "negative_3cmt_on_1cmt",
+      "replicate": 1,
+      "information": {
+        "subjects": 48,
+        "samples": 6
+      },
+      "n_obs": 288,
+      "request_hash": "f609dc602e6345c640ff87bf216f384e1b4244b42e4907843ce6d68bda371359",
+      "candidates": [
+        {
+          "candidate": "cand:30229b4131de6435",
+          "tuple": {
+            "disposition": "one_compartment"
+          },
+          "mantra_objective": -71.2075537701526,
+          "mantra_converged": true,
+          "ferx": {
+            "objective": -71.20755376944163,
+            "normalization_offset": 264.6542975629457,
+            "jitter_removed": true,
+            "subjects": 48,
+            "modes_converged": 48,
+            "difference": 7.109690614015562e-10,
+            "within_tolerance": true
+          },
+          "unsupported_by_name": null
+        },
+        {
+          "candidate": "cand:6a2127b87fae4349",
+          "tuple": {
+            "disposition": "two_compartment"
+          },
+          "mantra_objective": -71.20755336177005,
+          "mantra_converged": true,
+          "ferx": {
+            "objective": -71.20755375723672,
+            "normalization_offset": 264.6542975629457,
+            "jitter_removed": true,
+            "subjects": 48,
+            "modes_converged": 48,
+            "difference": -3.9546667096601595e-07,
+            "within_tolerance": true
+          },
+          "unsupported_by_name": null
+        },
+        {
+          "candidate": "cand:5e29a03c6fa42555",
+          "tuple": {
+            "disposition": "three_compartment"
+          },
+          "mantra_objective": -71.20755376588238,
+          "mantra_converged": true,
+          "ferx": {
+            "objective": 246751.42365355283,
+            "normalization_offset": 264.6542975629457,
+            "jitter_removed": true,
+            "subjects": 48,
+            "modes_converged": 48,
+            "difference": 246822.63120731871,
+            "within_tolerance": false,
+            "diagnosis": {
+              "subjects": 48,
+              "differing_at_the_same_point": [
+                {
+                  "subject": "s-01",
+                  "q_difference": -3067.81685633087,
+                  "smallest_observation": 0.34950206619124335,
+                  "proxy_smallest_variance": 0.004396887970822928
+                },
+                {
+                  "subject": "s-02",
+                  "q_difference": -5166.556046711882,
+                  "smallest_observation": 0.046105031769197315,
+                  "proxy_smallest_variance": 0.0026222099812426907
+                },
+                {
+                  "subject": "s-03",
+                  "q_difference": -3079.5277646311706,
+                  "smallest_observation": 0.06291820582229127,
+                  "proxy_smallest_variance": 0.002649312705102021
+                },
+                {
+                  "subject": "s-04",
+                  "q_difference": -6640.9160223222125,
+                  "smallest_observation": 0.002762867785202558,
+                  "proxy_smallest_variance": 0.0025908931061608353
+                },
+                {
+                  "subject": "s-05",
+                  "q_difference": -3670.8084199446657,
+                  "smallest_observation": 0.21539954541475956,
+                  "proxy_smallest_variance": 0.0032767954127929586
+                },
+                {
+                  "subject": "s-06",
+                  "q_difference": -1e+20,
+                  "smallest_observation": 0.02867051602875268,
+                  "proxy_smallest_variance": 0.002602934126329568
+                },
+                {
+                  "subject": "s-07",
+                  "q_difference": -4379.871791138732,
+                  "smallest_observation": 0.0065842777390881235,
+                  "proxy_smallest_variance": 0.0025914212434004474
+                },
+                {
+                  "subject": "s-08",
+                  "q_difference": -4414.669182451861,
+                  "smallest_observation": 0.039170269448729374,
+                  "proxy_smallest_variance": 0.002613466205721497
+                },
+                {
+                  "subject": "s-09",
+                  "q_difference": -3496.036164937403,
+                  "smallest_observation": 0.07093757114262386,
+                  "proxy_smallest_variance": 0.002665184325718277
+                },
+                {
+                  "subject": "s-10",
+                  "q_difference": -4462.061009550967,
+                  "smallest_observation": 0.29609214820924784,
+                  "proxy_smallest_variance": 0.0038870576067396726
+                },
+                {
+                  "subject": "s-11",
+                  "q_difference": -16779.48926698206,
+                  "smallest_observation": 0.016278993418600125,
+                  "proxy_smallest_variance": 0.002594698553984074
+                },
+                {
+                  "subject": "s-12",
+                  "q_difference": -9775.785285117798,
+                  "smallest_observation": 0.0017894148409175886,
+                  "proxy_smallest_variance": 0.0025908275839811065
+                },
+                {
+                  "subject": "s-13",
+                  "q_difference": -1e+20,
+                  "smallest_observation": 0.008974516285779789,
+                  "proxy_smallest_variance": 0.002591971115056348
+                },
+                {
+                  "subject": "s-14",
+                  "q_difference": -4372.246914731439,
+                  "smallest_observation": 0.011494752170757922,
+                  "proxy_smallest_variance": 0.0025927338746336956
+                },
+                {
+                  "subject": "s-15",
+                  "q_difference": -1e+20,
+                  "smallest_observation": 0.010284264034147889,
+                  "proxy_smallest_variance": 0.0025923440736309047
+                },
+                {
+                  "subject": "s-16",
+                  "q_difference": -4111.078603097672,
+                  "smallest_observation": 0.22952772773808935,
+                  "proxy_smallest_variance": 0.0033697390096231513
+                },
+                {
+                  "subject": "s-17",
+                  "q_difference": -1956.302869749534,
+                  "smallest_observation": 0.000529080697232686,
+                  "proxy_smallest_variance": 0.002590784378770863
+                },
+                {
+                  "subject": "s-18",
+                  "q_difference": -7702.890809989049,
+                  "smallest_observation": 0.03877508723360272,
+                  "proxy_smallest_variance": 0.0026130107650653295
+                },
+                {
+                  "subject": "s-19",
+                  "q_difference": -1e+20,
+                  "smallest_observation": 0.22577972387213918,
+                  "proxy_smallest_variance": 0.0033445071683041944
+                },
+                {
+                  "subject": "s-20",
+                  "q_difference": -1508.9264844109975,
+                  "smallest_observation": 0.014887642198801714,
+                  "proxy_smallest_variance": 0.0025940573874396926
+                },
+                {
+                  "subject": "s-21",
+                  "q_difference": -2092.595043653632,
+                  "smallest_observation": 0.013612442971861406,
+                  "proxy_smallest_variance": 0.002593520023703169
+                },
+                {
+                  "subject": "s-22",
+                  "q_difference": -2426.678997151947,
+                  "smallest_observation": 0.010643835716567025,
+                  "proxy_smallest_variance": 0.0025924553388520072
+                },
+                {
+                  "subject": "s-23",
+                  "q_difference": -6395.561659452705,
+                  "smallest_observation": 0.5761978792338848,
+                  "proxy_smallest_variance": 0.007499717340771395
+                },
+                {
+                  "subject": "s-24",
+                  "q_difference": -2902.9903622518846,
+                  "smallest_observation": 0.03847695559381203,
+                  "proxy_smallest_variance": 0.002612670229718121
+                },
+                {
+                  "subject": "s-25",
+                  "q_difference": -2828.5855526349164,
+                  "smallest_observation": 0.019274250584860056,
+                  "proxy_smallest_variance": 0.0025962731077893617
+                },
+                {
+                  "subject": "s-26",
+                  "q_difference": -1e+20,
+                  "smallest_observation": 0.14091079116246047,
+                  "proxy_smallest_variance": 0.002884364428987145
+                },
+                {
+                  "subject": "s-27",
+                  "q_difference": -1e+20,
+                  "smallest_observation": 0.34479139934303354,
+                  "proxy_smallest_variance": 0.004348529826716413
+                },
+                {
+                  "subject": "s-28",
+                  "q_difference": -3015.5285747687603,
+                  "smallest_observation": 0.585925083459928,
+                  "proxy_smallest_variance": 0.007666858832245748
+                },
+                {
+                  "subject": "s-29",
+                  "q_difference": -6803.366125670428,
+                  "smallest_observation": 0.01712856210064843,
+                  "proxy_smallest_variance": 0.0025951182041023015
+                },
+                {
+                  "subject": "s-30",
+                  "q_difference": -5159.688953182575,
+                  "smallest_observation": 0.009649054396483298,
+                  "proxy_smallest_variance": 0.002592156858545726
+                },
+                {
+                  "subject": "s-31",
+                  "q_difference": -8559.639435289446,
+                  "smallest_observation": 0.03426315365838401,
+                  "proxy_smallest_variance": 0.002608138205481112
+                },
+                {
+                  "subject": "s-32",
+                  "q_difference": -5997.8603488218005,
+                  "smallest_observation": 0.01946351366431652,
+                  "proxy_smallest_variance": 0.0025963815116153525
+                },
+                {
+                  "subject": "s-33",
+                  "q_difference": -7615.032755880969,
+                  "smallest_observation": 0.06042274316862628,
+                  "proxy_smallest_variance": 0.0026447617503576634
+                },
+                {
+                  "subject": "s-34",
+                  "q_difference": -2243.2298874262215,
+                  "smallest_observation": 0.03466441206226343,
+                  "proxy_smallest_variance": 0.0026085471470311556
+                },
+                {
+                  "subject": "s-35",
+                  "q_difference": -1e+20,
+                  "smallest_observation": 0.181040079470741,
+                  "proxy_smallest_variance": 0.0030753916324839058
+                },
+                {
+                  "subject": "s-36",
+                  "q_difference": -6329.438994410192,
+                  "smallest_observation": 0.31106857609299876,
+                  "proxy_smallest_variance": 0.004021506139292538
+                },
+                {
+                  "subject": "s-37",
+                  "q_difference": -1e+20,
+                  "smallest_observation": 0.18767459345011067,
+                  "proxy_smallest_variance": 0.0031115612312092584
+                },
+                {
+                  "subject": "s-38",
+                  "q_difference": -4124.424954943969,
+                  "smallest_observation": 0.010853982913596398,
+                  "proxy_smallest_variance": 0.002592522136651029
+                },
+                {
+                  "subject": "s-39",
+                  "q_difference": -12166.304862675388,
+                  "smallest_observation": 0.006590173583223104,
+                  "proxy_smallest_variance": 0.0025914223918784662
+                },
+                {
+                  "subject": "s-40",
+                  "q_difference": -5451.141354670614,
+                  "smallest_observation": 0.009610870573640799,
+                  "proxy_smallest_variance": 0.0025921459848255207
+                },
+                {
+                  "subject": "s-41",
+                  "q_difference": -1e+20,
+                  "smallest_observation": 0.03872017270798421,
+                  "proxy_smallest_variance": 0.0026129478424838024
+                },
+                {
+                  "subject": "s-42",
+                  "q_difference": -1764.855922176295,
+                  "smallest_observation": 0.09927318051660693,
+                  "proxy_smallest_variance": 0.0027364965040705997
+                },
+                {
+                  "subject": "s-43",
+                  "q_difference": -1e+20,
+                  "smallest_observation": 0.07516550497583467,
+                  "proxy_smallest_variance": 0.002674317709319832
+                },
+                {
+                  "subject": "s-44",
+                  "q_difference": -2677.589452468622,
+                  "smallest_observation": 0.09883814298485707,
+                  "proxy_smallest_variance": 0.002735222179132904
+                },
+                {
+                  "subject": "s-45",
+                  "q_difference": -3403.2609272322397,
+                  "smallest_observation": 0.03176876168844121,
+                  "proxy_smallest_variance": 0.0026057028478228723
+                },
+                {
+                  "subject": "s-46",
+                  "q_difference": -3955.1755586677104,
+                  "smallest_observation": 0.1658424863683975,
+                  "proxy_smallest_variance": 0.002997444266848192
+                },
+                {
+                  "subject": "s-47",
+                  "q_difference": -5572.238965833145,
+                  "smallest_observation": 0.31989913904338274,
+                  "proxy_smallest_variance": 0.004103889534356785
+                },
+                {
+                  "subject": "s-48",
+                  "q_difference": -1e+20,
+                  "smallest_observation": 0.040376596287485696,
+                  "proxy_smallest_variance": 0.002614885041786755
+                }
+              ],
+              "below_ferx_variance_floor": 0,
+              "largest_exchange_rate_per_h": 527886.7040490679
+            }
+          },
+          "unsupported_by_name": null
+        }
+      ],
+      "pairs": [
+        {
+          "a": "cand:30229b4131de6435",
+          "b": "cand:6a2127b87fae4349",
+          "mantra_margin": 4.0838254733444046e-07,
+          "ferx_margin": 1.220490730702295e-08,
+          "mantra_ahead": false,
+          "ferx_ahead": false,
+          "same_verdict": true
+        },
+        {
+          "a": "cand:30229b4131de6435",
+          "b": "cand:5e29a03c6fa42555",
+          "mantra_margin": 4.27021973337105e-09,
+          "ferx_margin": 246822.63120732227,
+          "mantra_ahead": false,
+          "ferx_ahead": true,
+          "same_verdict": false
+        },
+        {
+          "a": "cand:6a2127b87fae4349",
+          "b": "cand:5e29a03c6fa42555",
+          "mantra_margin": -4.041123276010694e-07,
+          "ferx_margin": 246822.63120731007,
+          "mantra_ahead": false,
+          "ferx_ahead": true,
+          "same_verdict": false
+        }
+      ],
+      "nlmixr2": {
+        "refits": {
+          "cand:30229b4131de6435": {
+            "spec": "cand:30229b4131de6435",
+            "structure": "one_cpt_iv",
+            "objf": -671.087497945506,
+            "ofv_kind": "nlmixr2 focei objf (-2 log-likelihood without additive constants)",
+            "converged": true,
+            "message": "Normal exit from bobyqa",
+            "estimates": {
+              "tcl": 1.41287109411599,
+              "tv": 3.02852775555513,
+              "add.sd": 0.0510366225655705,
+              "prop.sd": 0.121437591721507
+            },
+            "omega": {
+              "eta.cl": [
+                0.114514426265083,
+                -0.0136352527702826
+              ],
+              "eta.v": [
+                -0.0136352527702826,
+                0.0839143381904021
+              ]
+            },
+            "nlmixr2_version": "7.0.1",
+            "rxode2_version": "5.1.6",
+            "seconds": 2.421,
+            "r_version": "R version 4.6.1 (2026-06-24)",
+            "objective_gap_to_mantra_after_constant": 0.31810236034530703
+          },
+          "cand:6a2127b87fae4349": {
+            "spec": "cand:6a2127b87fae4349",
+            "structure": "two_cpt_iv",
+            "objf": -671.091283867035,
+            "ofv_kind": "nlmixr2 focei objf (-2 log-likelihood without additive constants)",
+            "converged": true,
+            "message": "Normal exit from bobyqa",
+            "estimates": {
+              "tcl": 1.37693926020505,
+              "tv": 3.02840945184699,
+              "tq": -1.98556201116064,
+              "tvp": 6.0255703253217,
+              "add.sd": 0.0510566612831457,
+              "prop.sd": 0.121378131888448
+            },
+            "omega": {
+              "eta.cl": [
+                0.123122013113275,
+                -0.0139570555024186
+              ],
+              "eta.v": [
+                -0.0139570555024186,
+                0.084129117222126
+              ]
+            },
+            "nlmixr2_version": "7.0.1",
+            "rxode2_version": "5.1.6",
+            "seconds": 4.646,
+            "r_version": "R version 4.6.1 (2026-06-24)",
+            "objective_gap_to_mantra_after_constant": 0.31620899119825197
+          },
+          "cand:5e29a03c6fa42555": {
+            "spec": "cand:5e29a03c6fa42555",
+            "structure": "three_cpt_iv",
+            "objf": -671.130030245959,
+            "ofv_kind": "nlmixr2 focei objf (-2 log-likelihood without additive constants)",
+            "converged": true,
+            "message": "Normal exit from bobyqa",
+            "estimates": {
+              "tcl": 1.27251020886295,
+              "tv": 3.02859285153313,
+              "tq": -0.874184566298386,
+              "tvp": 9.02205274022103,
+              "tq2": -2.43281285625043,
+              "tvp2": 6.10793522527182,
+              "add.sd": 0.0510565437827975,
+              "prop.sd": 0.121308477776343
+            },
+            "omega": {
+              "eta.cl": [
+                0.152094702409097,
+                -0.0156797168227119
+              ],
+              "eta.v": [
+                -0.0156797168227119,
+                0.0841590773464395
+              ]
+            },
+            "nlmixr2_version": "7.0.1",
+            "rxode2_version": "5.1.6",
+            "seconds": 6.668,
+            "r_version": "R version 4.6.1 (2026-06-24)",
+            "objective_gap_to_mantra_after_constant": 0.29683620584859227
+          }
+        },
+        "fits_converged": 3,
+        "fits_failed": 0,
+        "comparable": true,
+        "likelihood_only": {
+          "outcome": "plausible_alternatives",
+          "leader": "cand:5e29a03c6fa42555",
+          "retained": [
+            "cand:30229b4131de6435",
+            "cand:5e29a03c6fa42555",
+            "cand:6a2127b87fae4349"
+          ]
+        },
+        "campaign_objective_only": {
+          "outcome": "geometrically_indeterminate",
+          "leader": null,
+          "retained": [
+            "cand:30229b4131de6435",
+            "cand:5e29a03c6fa42555"
+          ]
+        },
+        "agrees": false,
+        "same_leader": false
+      }
+    },
+    {
+      "scenario": "weak_iiv_ka_near_boundary",
+      "replicate": 0,
+      "information": {
+        "subjects": 48,
+        "samples": 6
+      },
+      "n_obs": 288,
+      "request_hash": "00d3df14294a3c1747dd204dc52d81283423c1813e7fc254ee4ff50310502cb8",
+      "candidates": [
+        {
+          "candidate": "cand:9406d77267aeaf23",
+          "tuple": {
+            "iiv": "iiv_all"
+          },
+          "mantra_objective": -127.77473247628103,
+          "mantra_converged": true,
+          "ferx": {
+            "objective": -127.7204003862118,
+            "normalization_offset": 264.6542975629457,
+            "jitter_removed": true,
+            "subjects": 48,
+            "modes_converged": 26,
+            "difference": 0.05433209006923789,
+            "within_tolerance": false,
+            "diagnosis": {
+              "subjects": 48,
+              "differing_at_the_same_point": [],
+              "below_ferx_variance_floor": 0,
+              "largest_exchange_rate_per_h": null
+            }
+          },
+          "unsupported_by_name": null
+        },
+        {
+          "candidate": "cand:a6d3ff53591ae974",
+          "tuple": {
+            "iiv": "no_iiv_ka"
+          },
+          "mantra_objective": -127.73288279362285,
+          "mantra_converged": true,
+          "ferx": {
+            "objective": -127.73288279361458,
+            "normalization_offset": 264.6542975629457,
+            "jitter_removed": true,
+            "subjects": 48,
+            "modes_converged": 48,
+            "difference": 8.270717444247566e-12,
+            "within_tolerance": true
+          },
+          "unsupported_by_name": null
+        }
+      ],
+      "pairs": [
+        {
+          "a": "cand:9406d77267aeaf23",
+          "b": "cand:a6d3ff53591ae974",
+          "mantra_margin": 0.041849682658181564,
+          "ferx_margin": -0.012482407402785611,
+          "mantra_ahead": false,
+          "ferx_ahead": false,
+          "same_verdict": true
+        }
+      ],
+      "nlmixr2": {
+        "refits": {
+          "cand:9406d77267aeaf23": {
+            "spec": "cand:9406d77267aeaf23",
+            "structure": "one_cpt_oral",
+            "objf": -785.050967523344,
+            "ofv_kind": "nlmixr2 focei objf (-2 log-likelihood without additive constants)",
+            "converged": true,
+            "message": "Normal exit from bobyqa",
+            "estimates": {
+              "tcl": 1.39700636050747,
+              "tv": 3.04583092768569,
+              "tka": 0.175007562245965,
+              "add.sd": 0.043896743599823,
+              "prop.sd": 0.119686966658262
+            },
+            "omega": {
+              "eta.cl": [
+                0.106627548275049,
+                0.0122615371381524,
+                0
+              ],
+              "eta.v": [
+                0.0122615371381524,
+                0.0669831511169152,
+                0
+              ],
+              "eta.ka": [
+                0,
+                0,
+                0.00198411861384081
+              ]
+            },
+            "nlmixr2_version": "7.0.1",
+            "rxode2_version": "5.1.6",
+            "seconds": 6.101,
+            "r_version": "R version 4.6.1 (2026-06-24)",
+            "objective_gap_to_mantra_after_constant": -0.09645372244523287
+          },
+          "cand:a6d3ff53591ae974": {
+            "spec": "cand:a6d3ff53591ae974",
+            "structure": "one_cpt_oral",
+            "objf": -785.096662678916,
+            "ofv_kind": "nlmixr2 focei objf (-2 log-likelihood without additive constants)",
+            "converged": true,
+            "message": "Normal exit from bobyqa",
+            "estimates": {
+              "tcl": 1.39716928295683,
+              "tv": 3.04581727726639,
+              "tka": 0.175691980919525,
+              "add.sd": 0.0439264380788312,
+              "prop.sd": 0.120830518699177
+            },
+            "omega": {
+              "eta.cl": [
+                0.106545593329004,
+                0.0123090879155607
+              ],
+              "eta.v": [
+                0.0123090879155607,
+                0.0670510355108178
+              ]
+            },
+            "nlmixr2_version": "7.0.1",
+            "rxode2_version": "5.1.6",
+            "seconds": 2.788,
+            "r_version": "R version 4.6.1 (2026-06-24)",
+            "objective_gap_to_mantra_after_constant": -0.1611509828894384
+          }
+        },
+        "fits_converged": 2,
+        "fits_failed": 0,
+        "comparable": true,
+        "likelihood_only": {
+          "outcome": "preferred",
+          "leader": "class:flat_ka_iiv",
+          "retained": [
+            "class:flat_ka_iiv"
+          ]
+        },
+        "campaign_objective_only": {
+          "outcome": "preferred",
+          "leader": "class:flat_ka_iiv",
+          "retained": [
+            "class:flat_ka_iiv"
+          ]
+        },
+        "agrees": true,
+        "same_leader": true
+      }
+    },
+    {
+      "scenario": "weak_iiv_ka_near_boundary",
+      "replicate": 1,
+      "information": {
+        "subjects": 48,
+        "samples": 6
+      },
+      "n_obs": 288,
+      "request_hash": "5eea27c6a01100bdba5356cff7ed0a87ae4c4d2b6d95ee9be6a14d7e57ae2e6f",
+      "candidates": [
+        {
+          "candidate": "cand:9406d77267aeaf23",
+          "tuple": {
+            "iiv": "iiv_all"
+          },
+          "mantra_objective": -131.99591991049644,
+          "mantra_converged": true,
+          "ferx": {
+            "objective": -131.9957308208484,
+            "normalization_offset": 264.6542975629457,
+            "jitter_removed": true,
+            "subjects": 48,
+            "modes_converged": 37,
+            "difference": 0.0001890896480460924,
+            "within_tolerance": true
+          },
+          "unsupported_by_name": null
+        },
+        {
+          "candidate": "cand:a6d3ff53591ae974",
+          "tuple": {
+            "iiv": "no_iiv_ka"
+          },
+          "mantra_objective": -129.83812228338775,
+          "mantra_converged": true,
+          "ferx": {
+            "objective": -129.83812230975917,
+            "normalization_offset": 264.6542975629457,
+            "jitter_removed": true,
+            "subjects": 48,
+            "modes_converged": 48,
+            "difference": -2.6371424155513523e-08,
+            "within_tolerance": true
+          },
+          "unsupported_by_name": null
+        }
+      ],
+      "pairs": [
+        {
+          "a": "cand:9406d77267aeaf23",
+          "b": "cand:a6d3ff53591ae974",
+          "mantra_margin": 2.1577976271086925,
+          "ferx_margin": 2.1576085110892222,
+          "mantra_ahead": false,
+          "ferx_ahead": false,
+          "same_verdict": true
+        }
+      ],
+      "nlmixr2": {
+        "refits": {
+          "cand:9406d77267aeaf23": {
+            "spec": "cand:9406d77267aeaf23",
+            "structure": "one_cpt_oral",
+            "objf": -789.698511346387,
+            "ofv_kind": "nlmixr2 focei objf (-2 log-likelihood without additive constants)",
+            "converged": true,
+            "message": "Normal exit from bobyqa",
+            "estimates": {
+              "tcl": 1.37581362911548,
+              "tv": 2.98100551184359,
+              "tka": 0.186731730023545,
+              "add.sd": 0.0538289605439741,
+              "prop.sd": 0.0865996368616125
+            },
+            "omega": {
+              "eta.cl": [
+                0.0904001742277874,
+                0.0121047007058476,
+                0
+              ],
+              "eta.v": [
+                0.0121047007058476,
+                0.0721136063756544,
+                0
+              ],
+              "eta.ka": [
+                0,
+                0,
+                0.00593037376810292
+              ]
+            },
+            "nlmixr2_version": "7.0.1",
+            "rxode2_version": "5.1.6",
+            "seconds": 4.785,
+            "r_version": "R version 4.6.1 (2026-06-24)",
+            "objective_gap_to_mantra_after_constant": 1.8009618002486434
+          },
+          "cand:a6d3ff53591ae974": {
+            "spec": "cand:a6d3ff53591ae974",
+            "structure": "one_cpt_oral",
+            "objf": -789.265971959297,
+            "ofv_kind": "nlmixr2 focei objf (-2 log-likelihood without additive constants)",
+            "converged": true,
+            "message": "Normal exit from bobyqa",
+            "estimates": {
+              "tcl": 1.37557647346552,
+              "tv": 2.97984006289948,
+              "tka": 0.187106425404675,
+              "add.sd": 0.0536289346824135,
+              "prop.sd": 0.0920899668330177
+            },
+            "omega": {
+              "eta.cl": [
+                0.0905276211109827,
+                0.0135190114050435
+              ],
+              "eta.v": [
+                0.0135190114050435,
+                0.0749437243968273
+              ]
+            },
+            "nlmixr2_version": "7.0.1",
+            "rxode2_version": "5.1.6",
+            "seconds": 2.803,
+            "r_version": "R version 4.6.1 (2026-06-24)",
+            "objective_gap_to_mantra_after_constant": -0.14056613331501921
+          }
+        },
+        "fits_converged": 2,
+        "fits_failed": 0,
+        "comparable": true,
+        "likelihood_only": {
+          "outcome": "preferred",
+          "leader": "class:flat_ka_iiv",
+          "retained": [
+            "class:flat_ka_iiv"
+          ]
+        },
+        "campaign_objective_only": {
+          "outcome": "preferred",
+          "leader": "class:flat_ka_iiv",
+          "retained": [
+            "class:flat_ka_iiv"
+          ]
+        },
+        "agrees": true,
+        "same_leader": true
+      }
+    },
+    {
+      "scenario": "iiv_v_vs_proportional_sparse",
+      "replicate": 0,
+      "information": {
+        "subjects": 48,
+        "samples": 6
+      },
+      "n_obs": 288,
+      "request_hash": "7af9f65b715fdfb95cb691752b71fc9474cf6323bbc3615841c16ea4eb601c77",
+      "candidates": [
+        {
+          "candidate": "cand:8cdf9251223405f0",
+          "tuple": {
+            "iiv": "iiv_all"
+          },
+          "mantra_objective": -325.14757657392363,
+          "mantra_converged": true,
+          "ferx": {
+            "objective": -325.14757657825993,
+            "normalization_offset": 264.6542975629457,
+            "jitter_removed": true,
+            "subjects": 48,
+            "modes_converged": 48,
+            "difference": -4.3363002077967394e-09,
+            "within_tolerance": true
+          },
+          "unsupported_by_name": null
+        },
+        {
+          "candidate": "cand:10bd04f2e972f80d",
+          "tuple": {
+            "iiv": "no_iiv_v"
+          },
+          "mantra_objective": -310.273289763938,
+          "mantra_converged": true,
+          "ferx": {
+            "objective": -310.2732900466321,
+            "normalization_offset": 264.6542975629457,
+            "jitter_removed": true,
+            "subjects": 48,
+            "modes_converged": 48,
+            "difference": -2.8269408858250245e-07,
+            "within_tolerance": true
+          },
+          "unsupported_by_name": null
+        }
+      ],
+      "pairs": [
+        {
+          "a": "cand:8cdf9251223405f0",
+          "b": "cand:10bd04f2e972f80d",
+          "mantra_margin": 14.87428680998562,
+          "ferx_margin": 14.874286531627831,
+          "mantra_ahead": true,
+          "ferx_ahead": true,
+          "same_verdict": true
+        }
+      ],
+      "nlmixr2": {
+        "refits": {
+          "cand:8cdf9251223405f0": {
+            "spec": "cand:8cdf9251223405f0",
+            "structure": "one_cpt_iv",
+            "objf": -7075.39615930654,
+            "ofv_kind": "nlmixr2 focei objf (-2 log-likelihood without additive constants)",
+            "converged": false,
+            "message": "Normal exit from bobyqa",
+            "estimates": {
+              "tcl": 1.09861228866811,
+              "tv": 3.2188758248682,
+              "prop.sd": 0.12
+            },
+            "omega": {
+              "eta.cl": [
+                0.09,
+                0.01
+              ],
+              "eta.v": [
+                0.01,
+                0.09
+              ]
+            },
+            "nlmixr2_version": "7.0.1",
+            "rxode2_version": "5.1.6",
+            "seconds": 2.388,
+            "r_version": "R version 4.6.1 (2026-06-24)",
+            "failure": "returned its starting values",
+            "objective_gap_to_mantra_after_constant": -2947.8962055164
+          },
+          "cand:10bd04f2e972f80d": {
+            "spec": "cand:10bd04f2e972f80d",
+            "structure": "one_cpt_iv",
+            "objf": -8725.75061397527,
+            "ofv_kind": "nlmixr2 focei objf (-2 log-likelihood without additive constants)",
+            "converged": false,
+            "message": "Normal exit from bobyqa",
+            "estimates": {
+              "tcl": 1.29861228866811,
+              "tv": 3.2188758248682,
+              "prop.sd": 0.1
+            },
+            "omega": {
+              "eta.cl": 0.09
+            },
+            "nlmixr2_version": "7.0.1",
+            "rxode2_version": "5.1.6",
+            "seconds": 2.005,
+            "r_version": "R version 4.6.1 (2026-06-24)",
+            "objective_gap_to_mantra_after_constant": -3787.9477196607513,
+            "failure": "objective -3788 nats from MANTRA's optimum: not the same likelihood fitted"
+          }
+        },
+        "fits_converged": 0,
+        "fits_failed": 2,
+        "comparable": false,
+        "likelihood_only": null,
+        "campaign_objective_only": {
+          "outcome": "preferred",
+          "leader": "cand:8cdf9251223405f0",
+          "retained": [
+            "cand:8cdf9251223405f0"
+          ]
+        },
+        "agrees": false,
+        "same_leader": false
+      }
+    },
+    {
+      "scenario": "iiv_v_vs_proportional_sparse",
+      "replicate": 1,
+      "information": {
+        "subjects": 48,
+        "samples": 6
+      },
+      "n_obs": 288,
+      "request_hash": "c089091e1ccbfa26740587f51bb47a12feca6f93126cde9d12660814ab4b8cbc",
+      "candidates": [
+        {
+          "candidate": "cand:8cdf9251223405f0",
+          "tuple": {
+            "iiv": "iiv_all"
+          },
+          "mantra_objective": -256.82368342182644,
+          "mantra_converged": true,
+          "ferx": {
+            "objective": -256.8236838125476,
+            "normalization_offset": 264.6542975629457,
+            "jitter_removed": true,
+            "subjects": 48,
+            "modes_converged": 48,
+            "difference": -3.9072114077498554e-07,
+            "within_tolerance": true
+          },
+          "unsupported_by_name": null
+        },
+        {
+          "candidate": "cand:10bd04f2e972f80d",
+          "tuple": {
+            "iiv": "no_iiv_v"
+          },
+          "mantra_objective": -240.64207726091712,
+          "mantra_converged": true,
+          "ferx": {
+            "objective": -240.64207726095992,
+            "normalization_offset": 264.6542975629457,
+            "jitter_removed": true,
+            "subjects": 48,
+            "modes_converged": 48,
+            "difference": -4.2803094402188435e-11,
+            "within_tolerance": true
+          },
+          "unsupported_by_name": null
+        }
+      ],
+      "pairs": [
+        {
+          "a": "cand:8cdf9251223405f0",
+          "b": "cand:10bd04f2e972f80d",
+          "mantra_margin": 16.181606160909325,
+          "ferx_margin": 16.181606551587663,
+          "mantra_ahead": true,
+          "ferx_ahead": true,
+          "same_verdict": true
+        }
+      ],
+      "nlmixr2": {
+        "refits": {
+          "cand:8cdf9251223405f0": {
+            "spec": "cand:8cdf9251223405f0",
+            "structure": "one_cpt_iv",
+            "objf": -3314.70112516242,
+            "ofv_kind": "nlmixr2 focei objf (-2 log-likelihood without additive constants)",
+            "converged": false,
+            "message": "Normal exit from bobyqa",
+            "estimates": {
+              "tcl": 1.30940069852846,
+              "tv": 3.0400513680761,
+              "prop.sd": 0.10048057683898
+            },
+            "omega": {
+              "eta.cl": [
+                0.0880680699564903,
+                0.00916316347929962
+              ],
+              "eta.v": [
+                0.00916316347929962,
+                0.0870145812445348
+              ]
+            },
+            "nlmixr2_version": "7.0.1",
+            "rxode2_version": "5.1.6",
+            "seconds": 2.382,
+            "r_version": "R version 4.6.1 (2026-06-24)",
+            "objective_gap_to_mantra_after_constant": -1135.8725815964378,
+            "failure": "objective -1136 nats from MANTRA's optimum: not the same likelihood fitted"
+          },
+          "cand:10bd04f2e972f80d": {
+            "spec": "cand:10bd04f2e972f80d",
+            "structure": "one_cpt_iv",
+            "objf": -5106.69217598842,
+            "ofv_kind": "nlmixr2 focei objf (-2 log-likelihood without additive constants)",
+            "converged": false,
+            "message": "Normal exit from bobyqa",
+            "estimates": {
+              "tcl": 1.09861228866811,
+              "tv": 3.0188758248682,
+              "prop.sd": 0.1
+            },
+            "omega": {
+              "eta.cl": 0.09
+            },
+            "nlmixr2_version": "7.0.1",
+            "rxode2_version": "5.1.6",
+            "seconds": 2.132,
+            "r_version": "R version 4.6.1 (2026-06-24)",
+            "objective_gap_to_mantra_after_constant": -2048.049713170347,
+            "failure": "objective -2048 nats from MANTRA's optimum: not the same likelihood fitted"
+          }
+        },
+        "fits_converged": 0,
+        "fits_failed": 2,
+        "comparable": false,
+        "likelihood_only": null,
+        "campaign_objective_only": {
+          "outcome": "preferred",
+          "leader": "cand:8cdf9251223405f0",
+          "retained": [
+            "cand:8cdf9251223405f0"
+          ]
+        },
+        "agrees": false,
+        "same_leader": false
+      }
+    },
+    {
+      "scenario": "deep_peripheral_extrapolation",
+      "replicate": 0,
+      "information": {
+        "subjects": 48,
+        "samples": 6
+      },
+      "n_obs": 288,
+      "request_hash": "4bc48cf6bfcccdc57dc8e56be454776a6a2f685c6b71aecb410ca8efdb1fca26",
+      "candidates": [
+        {
+          "candidate": "cand:30229b4131de6435",
+          "tuple": {
+            "disposition": "one_compartment"
+          },
+          "mantra_objective": -99.25047510482116,
+          "mantra_converged": true,
+          "ferx": {
+            "objective": -99.25047510568214,
+            "normalization_offset": 264.6542975629457,
+            "jitter_removed": true,
+            "subjects": 48,
+            "modes_converged": 48,
+            "difference": -8.609788437752286e-10,
+            "within_tolerance": true
+          },
+          "unsupported_by_name": null
+        },
+        {
+          "candidate": "cand:f40cafaf168125e5",
+          "tuple": {
+            "disposition": "two_compartment"
+          },
+          "mantra_objective": -100.58689654848258,
+          "mantra_converged": true,
+          "ferx": {
+            "objective": -100.58689655455453,
+            "normalization_offset": 264.6542975629457,
+            "jitter_removed": true,
+            "subjects": 48,
+            "modes_converged": 48,
+            "difference": -6.071942948437936e-09,
+            "within_tolerance": true
+          },
+          "unsupported_by_name": null
+        }
+      ],
+      "pairs": [
+        {
+          "a": "cand:30229b4131de6435",
+          "b": "cand:f40cafaf168125e5",
+          "mantra_margin": -1.336421443661422,
+          "ferx_margin": -1.336421448872386,
+          "mantra_ahead": false,
+          "ferx_ahead": false,
+          "same_verdict": true
+        }
+      ],
+      "nlmixr2": {
+        "refits": {
+          "cand:30229b4131de6435": {
+            "spec": "cand:30229b4131de6435",
+            "structure": "one_cpt_iv",
+            "objf": -727.300958137242,
+            "ofv_kind": "nlmixr2 focei objf (-2 log-likelihood without additive constants)",
+            "converged": true,
+            "message": "Normal exit from bobyqa",
+            "estimates": {
+              "tcl": 1.39695629772217,
+              "tv": 3.04222012024304,
+              "add.sd": 0.0538765734792036,
+              "prop.sd": 0.0929006332901333
+            },
+            "omega": {
+              "eta.cl": [
+                0.0748836022141351,
+                0.00952943829578605
+              ],
+              "eta.v": [
+                0.00952943829578605,
+                0.0747313129476885
+              ]
+            },
+            "nlmixr2_version": "7.0.1",
+            "rxode2_version": "5.1.6",
+            "seconds": 2.543,
+            "r_version": "R version 4.6.1 (2026-06-24)",
+            "objective_gap_to_mantra_after_constant": 0.2542935991458819
+          },
+          "cand:f40cafaf168125e5": {
+            "spec": "cand:f40cafaf168125e5",
+            "structure": "two_cpt_iv",
+            "objf": -730.393083657793,
+            "ofv_kind": "nlmixr2 focei objf (-2 log-likelihood without additive constants)",
+            "converged": true,
+            "message": "Normal exit from bobyqa",
+            "estimates": {
+              "tcl": 1.37501548768378,
+              "tv": 3.03442764934599,
+              "tq": -2.14043570934334,
+              "tvp": 1.52070000438033,
+              "add.sd": 0.0534106951223295,
+              "prop.sd": 0.0929328764679663
+            },
+            "omega": {
+              "eta.cl": [
+                0.0780006974618135,
+                0.0105439883667976
+              ],
+              "eta.v": [
+                0.0105439883667976,
+                0.0756340653755867
+              ]
+            },
+            "nlmixr2_version": "7.0.1",
+            "rxode2_version": "5.1.6",
+            "seconds": 3.859,
+            "r_version": "R version 4.6.1 (2026-06-24)",
+            "objective_gap_to_mantra_after_constant": 0.04465228253179987
+          }
+        },
+        "fits_converged": 2,
+        "fits_failed": 0,
+        "comparable": true,
+        "likelihood_only": {
+          "outcome": "preferred",
+          "leader": "class:flat_disposition_within_24h",
+          "retained": [
+            "class:flat_disposition_within_24h"
+          ]
+        },
+        "campaign_objective_only": {
+          "outcome": "preferred",
+          "leader": "class:flat_disposition_within_24h",
+          "retained": [
+            "class:flat_disposition_within_24h"
+          ]
+        },
+        "agrees": true,
+        "same_leader": true
+      }
+    },
+    {
+      "scenario": "deep_peripheral_extrapolation",
+      "replicate": 1,
+      "information": {
+        "subjects": 48,
+        "samples": 6
+      },
+      "n_obs": 288,
+      "request_hash": "ec65fef47b69583fcd4c66834c5f6cb1b22244e8c9012ecefc64dce28cf5cb69",
+      "candidates": [
+        {
+          "candidate": "cand:30229b4131de6435",
+          "tuple": {
+            "disposition": "one_compartment"
+          },
+          "mantra_objective": -108.76659937236595,
+          "mantra_converged": true,
+          "ferx": {
+            "objective": -108.76659937336643,
+            "normalization_offset": 264.6542975629457,
+            "jitter_removed": true,
+            "subjects": 48,
+            "modes_converged": 48,
+            "difference": -1.0004868045143667e-09,
+            "within_tolerance": true
+          },
+          "unsupported_by_name": null
+        },
+        {
+          "candidate": "cand:f40cafaf168125e5",
+          "tuple": {
+            "disposition": "two_compartment"
+          },
+          "mantra_objective": -108.76659925217643,
+          "mantra_converged": true,
+          "ferx": {
+            "objective": -108.76659936586987,
+            "normalization_offset": 264.6542975629457,
+            "jitter_removed": true,
+            "subjects": 48,
+            "modes_converged": 48,
+            "difference": -1.1369343155820388e-07,
+            "within_tolerance": true
+          },
+          "unsupported_by_name": null
+        }
+      ],
+      "pairs": [
+        {
+          "a": "cand:30229b4131de6435",
+          "b": "cand:f40cafaf168125e5",
+          "mantra_margin": 1.2018951167647174e-07,
+          "ferx_margin": 7.496566922782222e-09,
+          "mantra_ahead": false,
+          "ferx_ahead": false,
+          "same_verdict": true
+        }
+      ],
+      "nlmixr2": {
+        "refits": {
+          "cand:30229b4131de6435": {
+            "spec": "cand:30229b4131de6435",
+            "structure": "one_cpt_iv",
+            "objf": -746.448146911391,
+            "ofv_kind": "nlmixr2 focei objf (-2 log-likelihood without additive constants)",
+            "converged": true,
+            "message": "Normal exit from bobyqa",
+            "estimates": {
+              "tcl": 1.45426664069426,
+              "tv": 3.00751834923999,
+              "add.sd": 0.0490113317762859,
+              "prop.sd": 0.106776754173551
+            },
+            "omega": {
+              "eta.cl": [
+                0.0626992809746807,
+                0.00405206034824052
+              ],
+              "eta.v": [
+                0.00405206034824052,
+                0.101094733763098
+              ]
+            },
+            "nlmixr2_version": "7.0.1",
+            "rxode2_version": "5.1.6",
+            "seconds": 2.368,
+            "r_version": "R version 4.6.1 (2026-06-24)",
+            "objective_gap_to_mantra_after_constant": 0.19682347961618518
+          },
+          "cand:f40cafaf168125e5": {
+            "spec": "cand:f40cafaf168125e5",
+            "structure": "two_cpt_iv",
+            "objf": -748.640805419057,
+            "ofv_kind": "nlmixr2 focei objf (-2 log-likelihood without additive constants)",
+            "converged": true,
+            "message": "Normal exit from bobyqa",
+            "estimates": {
+              "tcl": 1.4543619854533,
+              "tv": 2.99427995226557,
+              "tq": -1.98093593419898,
+              "tvp": -0.885253375674816,
+              "add.sd": 0.0489787084519211,
+              "prop.sd": 0.106212060529927
+            },
+            "omega": {
+              "eta.cl": [
+                0.0625514980484676,
+                0.00434127557991931
+              ],
+              "eta.v": [
+                0.00434127557991931,
+                0.103126957334317
+              ]
+            },
+            "nlmixr2_version": "7.0.1",
+            "rxode2_version": "5.1.6",
+            "seconds": 5.403,
+            "r_version": "R version 4.6.1 (2026-06-24)",
+            "objective_gap_to_mantra_after_constant": -0.8995058944063317
+          }
+        },
+        "fits_converged": 2,
+        "fits_failed": 0,
+        "comparable": true,
+        "likelihood_only": {
+          "outcome": "preferred",
+          "leader": "class:flat_disposition_within_24h",
+          "retained": [
+            "class:flat_disposition_within_24h"
+          ]
+        },
+        "campaign_objective_only": {
+          "outcome": "preferred",
+          "leader": "class:flat_disposition_within_24h",
+          "retained": [
+            "class:flat_disposition_within_24h"
+          ]
+        },
+        "agrees": true,
+        "same_leader": true
+      }
+    }
+  ],
+  "head": "ec966b532022aaaf8f20db407587302f72d9a760",
+  "working_tree_dirty": false
+}

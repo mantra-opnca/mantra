@@ -543,6 +543,38 @@ def main():
             claim("the nlmixr2 agreement count is its own, over the comparable replicates", n["agreements"] == sum(1 for r in ext["records"] if r["nlmixr2"] and r["nlmixr2"]["agrees"])
                   and len(n["differences"]) == n["comparable"] - n["agreements"]
                   and len(n["not_comparable"]) == n["replicates"] - n["comparable"])
+            if ext["campaign_head"].startswith("35d7dce9"):
+                records = {(r["scenario"], r["replicate"]): r for r in ext["records"]}
+                diagnosed = [(r["scenario"], c) for r in ext["records"] for c in r["candidates"] if not c["ferx"]["within_tolerance"]]
+                claim("the README's external findings: 36 of 40 within tolerance, 24 of 26 pair verdicts, four diagnosed outside",
+                      f["within_tolerance"] == 36 and f["candidates"] == 40 and f["same_margin_verdict"] == 24 and f["pairs"] == 26 and len(diagnosed) == 4)
+                floor = [c for sc, c in diagnosed if sc == "residual_truth_proportional"]
+                claim("two residual candidates differ by two subjects each, every one below FeRx's variance floor",
+                      len(floor) == 2 and all(len(c["ferx"]["diagnosis"]["differing_at_the_same_point"]) == 2
+                                              and c["ferx"]["diagnosis"]["below_ferx_variance_floor"] == 2 for c in floor))
+                weak = [c for sc, c in diagnosed if sc == "weak_iiv_ka_near_boundary"]
+                claim("one weak-Ka candidate has FeRx's modes converged in 26 of 48", len(weak) == 1 and weak[0]["ferx"]["modes_converged"] == 26 and weak[0]["ferx"]["subjects"] == 48)
+                fast = [c for sc, c in diagnosed if sc == "negative_3cmt_on_1cmt"]
+                claim("one three-compartment candidate differs in every subject at an exchange rate near 5e5 per hour",
+                      len(fast) == 1 and len(fast[0]["ferx"]["diagnosis"]["differing_at_the_same_point"]) == 48
+                      and 3e5 < fast[0]["ferx"]["diagnosis"]["largest_exchange_rate_per_h"] < 7e5)
+                refits = [ref for r in ext["records"] for ref in r["nlmixr2"]["refits"].values()]
+                failed = [ref for ref in refits if not ref.get("converged")]
+                claim("nlmixr2 fails six refits, two at their starting values and four 1100 to 3800 nats below, every other within 22 nats",
+                      len(failed) == 6 and sum(1 for ref in failed if ref.get("failure") == "returned its starting values") == 2
+                      and all(1100 < -ref["objective_gap_to_mantra_after_constant"] < 3800 for ref in failed if ref.get("failure") != "returned its starting values")
+                      and all(abs(ref["objective_gap_to_mantra_after_constant"]) < 22 for ref in refits if ref.get("converged")))
+                claim("14 of 18 replicates comparable, 11 agreements, three differences",
+                      n["comparable"] == 14 and n["replicates"] == 18 and n["agreements"] == 11 and len(n["differences"]) == 3)
+                swaps = [d for d in n["differences"] if d["campaign"]["outcome"] == d["nlmixr2"]["outcome"] == "plausible_alternatives"
+                         and sorted(d["campaign"]["retained"]) == sorted(d["nlmixr2"]["retained"]) and d["campaign"]["leader"] != d["nlmixr2"]["leader"]]
+                claim("two differences are a leader swap within the margin over the same retained set", len(swaps) == 2)
+                negative = records[("negative_3cmt_on_1cmt", 0)]["nlmixr2"]["refits"].values()
+                claim("FOCEI puts the negative challenge's three candidates within 0.06 nats", max(r["objf"] for r in negative) / 2 - min(r["objf"] for r in negative) / 2 < 0.06)
+                last = records[("negative_3cmt_on_1cmt", 1)]
+                claim("in the last difference every candidate sits at one objective and objective-only is indeterminate",
+                      last["nlmixr2"]["campaign_objective_only"]["outcome"] == "geometrically_indeterminate"
+                      and max(c["mantra_objective"] for c in last["candidates"]) - min(c["mantra_objective"] for c in last["candidates"]) < 1e-3)
             claim("no refit at its starting values, or further than the stated gap from MANTRA's optimum, counts as converged",
                   all(not ref.get("converged") for r in ext["records"] for ref in r["nlmixr2"]["refits"].values() if ref.get("failure") == "returned its starting values")
                   and all(abs(ref["objective_gap_to_mantra_after_constant"]) <= ext["commensurate_gap_nats"]

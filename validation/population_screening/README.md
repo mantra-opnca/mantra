@@ -2431,7 +2431,113 @@ on the same replicate, every difference listed. Neither tool carries a transit-a
 at this port, so the transit scenario is excluded by name.
 
 <!-- external:start -->
-The external-comparison report (`just population-screening-external`) is not checked in.
+External-comparison report at `ec966b53`, commensurate with the campaign at `35d7dce9`; the first 2 replicates at 48 x 6 of 9 scenarios (`absorption_truth_transit` excluded: neither FeRx nor nlmixr2 carries a transit-absorption kernel at this port). FeRx `ferx-core` at `4a9510fe`; nlmixr2 7.0.1, rxode2 5.1.6.
+
+- **FeRx, the same objective at the same point:** 36 of 40 evaluated candidates within the fixed-point tolerance (|difference| <= 1e-06 + 1e-05 |value|; largest |difference| 2.47e+05); 0 unsupported by name, 0 evaluation errors; 1884 of 1920 conditional modes converged in FeRx; 24 of 26 candidate pairs with the same ahead-by-3.84 verdict (largest margin difference 2.47e+05).
+- **nlmixr2 FOCEI, a different estimator:** 34 refits converged and 6 failed (a refit that returns its starting values, or whose objective is more than 100 nats from MANTRA's own optimum after nlmixr2's dropped constant, is failed, whatever its message); 14 of 18 replicates have every refit converged, and on those the likelihood-only rule on the campaign's units agrees with `objective_only/1` in 11 and names the same leading unit in 11. Converged refits' objectives are within 22 nats of MANTRA's after nlmixr2's dropped `0.5 n log(2 pi)`.
+
+| Scenario | Replicate | Candidate | MANTRA `LaplaceContinuous` | FeRx `laplace_exact_hessian_n1` + normalization | Difference | Within tolerance |
+|---|---:|---|---:|---:|---:|---|
+| iv_truth_1cmt | 0 | disposition one_compartment | -110.55384 | -110.55384 | -2.2e-08 | yes |
+| iv_truth_1cmt | 0 | disposition two_compartment | -111.12738 | -111.12738 | -7.1e-10 | yes |
+| iv_truth_1cmt | 1 | disposition one_compartment | -112.57118 | -112.57118 | -3.5e-09 | yes |
+| iv_truth_1cmt | 1 | disposition two_compartment | -112.61528 | -112.61528 | -7e-08 | yes |
+| iv_truth_2cmt | 0 | disposition one_compartment | 310.7796 | 310.7796 | -5.8e-08 | yes |
+| iv_truth_2cmt | 0 | disposition two_compartment | 195.51362 | 195.51362 | -1.4e-07 | yes |
+| iv_truth_2cmt | 1 | disposition one_compartment | 321.19934 | 321.19934 | 1.7e-07 | yes |
+| iv_truth_2cmt | 1 | disposition two_compartment | 195.93834 | 195.93834 | 3.3e-08 | yes |
+| residual_truth_proportional | 0 | residual combined | -276.52447 | -276.52447 | 1e-08 | yes |
+| residual_truth_proportional | 0 | residual proportional | -276.52447 | -276.52447 | -6.8e-09 | yes |
+| residual_truth_proportional | 0 | residual additive | -30.890198 | -30.890198 | -1.6e-07 | yes |
+| residual_truth_proportional | 1 | residual combined | -339.21789 | -338.65491 | 0.56 | **no** |
+| residual_truth_proportional | 1 | residual proportional | -338.98216 | -338.64875 | 0.33 | **no** |
+| residual_truth_proportional | 1 | residual additive | 4.9043124 | 4.9043124 | -5.6e-09 | yes |
+| iiv_truth_no_ka | 0 | iiv iiv_all | -91.157991 | -91.157972 | 1.8e-05 | yes |
+| iiv_truth_no_ka | 0 | iiv no_iiv_ka | -88.811779 | -88.811779 | -1.1e-08 | yes |
+| iiv_truth_no_ka | 1 | iiv iiv_all | -119.31794 | -119.31794 | -5.8e-10 | yes |
+| iiv_truth_no_ka | 1 | iiv no_iiv_ka | -118.05666 | -118.05666 | 4.3e-09 | yes |
+| tiny_peripheral_sparse | 0 | disposition one_compartment | -98.666028 | -98.666028 | 1e-07 | yes |
+| tiny_peripheral_sparse | 0 | disposition two_compartment | -100.37341 | -100.37341 | 3.6e-08 | yes |
+| tiny_peripheral_sparse | 1 | disposition one_compartment | -83.569257 | -83.569257 | -2.2e-07 | yes |
+| tiny_peripheral_sparse | 1 | disposition two_compartment | -83.569257 | -83.569257 | -4e-07 | yes |
+| negative_3cmt_on_1cmt | 0 | disposition one_compartment | -106.47814 | -106.47814 | -2.2e-08 | yes |
+| negative_3cmt_on_1cmt | 0 | disposition two_compartment | -108.19395 | -108.19395 | -6.9e-09 | yes |
+| negative_3cmt_on_1cmt | 0 | disposition three_compartment | -108.19395 | -108.19395 | -1.2e-08 | yes |
+| negative_3cmt_on_1cmt | 1 | disposition one_compartment | -71.207554 | -71.207554 | 7.1e-10 | yes |
+| negative_3cmt_on_1cmt | 1 | disposition two_compartment | -71.207553 | -71.207554 | -4e-07 | yes |
+| negative_3cmt_on_1cmt | 1 | disposition three_compartment | -71.207554 | 246751.42 | 2.5e+05 | **no** |
+| weak_iiv_ka_near_boundary | 0 | iiv iiv_all | -127.77473 | -127.7204 | 0.054 | **no** |
+| weak_iiv_ka_near_boundary | 0 | iiv no_iiv_ka | -127.73288 | -127.73288 | 8.3e-12 | yes |
+| weak_iiv_ka_near_boundary | 1 | iiv iiv_all | -131.99592 | -131.99573 | 0.00019 | yes |
+| weak_iiv_ka_near_boundary | 1 | iiv no_iiv_ka | -129.83812 | -129.83812 | -2.6e-08 | yes |
+| iiv_v_vs_proportional_sparse | 0 | iiv iiv_all | -325.14758 | -325.14758 | -4.3e-09 | yes |
+| iiv_v_vs_proportional_sparse | 0 | iiv no_iiv_v | -310.27329 | -310.27329 | -2.8e-07 | yes |
+| iiv_v_vs_proportional_sparse | 1 | iiv iiv_all | -256.82368 | -256.82368 | -3.9e-07 | yes |
+| iiv_v_vs_proportional_sparse | 1 | iiv no_iiv_v | -240.64208 | -240.64208 | -4.3e-11 | yes |
+| deep_peripheral_extrapolation | 0 | disposition one_compartment | -99.250475 | -99.250475 | -8.6e-10 | yes |
+| deep_peripheral_extrapolation | 0 | disposition two_compartment | -100.5869 | -100.5869 | -6.1e-09 | yes |
+| deep_peripheral_extrapolation | 1 | disposition one_compartment | -108.7666 | -108.7666 | -1e-09 | yes |
+| deep_peripheral_extrapolation | 1 | disposition two_compartment | -108.7666 | -108.7666 | -1.1e-07 | yes |
+
+FeRx outside the tolerance, diagnosed:
+
+| Scenario | Replicate | Candidate | Difference | FeRx modes converged | Subjects scored differently at MANTRA's modes | Of those, smallest residual variance below FeRx's floor | Largest Q/V (1/h) |
+|---|---:|---|---:|---:|---:|---:|---:|
+| residual_truth_proportional | 1 | residual combined | 0.563 | 48/48 | 2/48 | 2 | — |
+| residual_truth_proportional | 1 | residual proportional | 0.333 | 48/48 | 2/48 | 2 | — |
+| negative_3cmt_on_1cmt | 1 | disposition three_compartment | 2.47e+05 | 48/48 | 48/48 | 0 | 5.28e+05 |
+| weak_iiv_ka_near_boundary | 0 | iiv iiv_all | 0.0543 | 26/48 | 0/48 | 0 | — |
+
+nlmixr2 replicates not comparable (a refit failed):
+
+| Scenario | Replicate | Failed refits |
+|---|---:|---|
+| residual_truth_proportional | 0 | {'residual': 'proportional'}: returned its starting values |
+| residual_truth_proportional | 1 | {'residual': 'proportional'}: objective -3580 nats from MANTRA's optimum: not the same likelihood fitted |
+| iiv_v_vs_proportional_sparse | 0 | {'iiv': 'iiv_all'}: returned its starting values; {'iiv': 'no_iiv_v'}: objective -3788 nats from MANTRA's optimum: not the same likelihood fitted |
+| iiv_v_vs_proportional_sparse | 1 | {'iiv': 'iiv_all'}: objective -1136 nats from MANTRA's optimum: not the same likelihood fitted; {'iiv': 'no_iiv_v'}: objective -2048 nats from MANTRA's optimum: not the same likelihood fitted |
+
+nlmixr2 differences:
+
+| Scenario | Replicate | Campaign objective-only | nlmixr2 likelihood-only |
+|---|---:|---|---|
+| iiv_truth_no_ka | 1 | plausible_alternatives (cand:9406d77267aeaf23) | plausible_alternatives (cand:a6d3ff53591ae974) |
+| negative_3cmt_on_1cmt | 0 | plausible_alternatives (cand:6a2127b87fae4349) | plausible_alternatives (cand:30229b4131de6435) |
+| negative_3cmt_on_1cmt | 1 | geometrically_indeterminate (—) | plausible_alternatives (cand:5e29a03c6fa42555) |
 <!-- external:end -->
+
+Reading it:
+
+- **Where both tools compute the same quantity, they agree, and every disagreement has a named
+  cause.** FeRx's objective is within the fixed-point tolerance at 36 of the 40 fitted candidates,
+  and the ahead-by-the-margin verdict is the same on 24 of the 26 pairs. The four outside it:
+  - **FeRx's variance floor** (the proportional and combined candidates of one residual
+    replicate). Two subjects score differently at MANTRA's modes, and each one's smallest
+    residual variance is below `1e-12`, where FeRx floors the variance (the floor
+    `validation/ferx/README.md` already records). MANTRA evaluates the likelihood as declared.
+  - **FeRx's own mode search** (the full-IIV candidate of one weak-Ka replicate): FeRx's
+    conditional modes converge in 26 of 48 subjects.
+  - **A fast exchange FeRx's kernel does not resolve** (the three-compartment candidate of one
+    negative-challenge replicate, its second exchange rate `5e5` per hour): every subject differs.
+    MANTRA's three-compartment decomposition at such rates is held to a 60-digit reference and
+    to the exact infinite-exchange limit (`validation/mammillary/README.md`). The first run of
+    this comparison found the same disagreement at `Q2 = 1.8e8` and traced it to MANTRA's kernel
+    then: the fit had walked into the old cubic closed form's error, 1.29 nats below the true
+    objective. That is the defect the seventh campaign corrects.
+- **nlmixr2's FOCEI, a different estimator, ranks the same candidates the same way wherever it
+  fitted the same likelihood.** It fails all six proportional-only refits: two return their
+  starting values with a normal exit, and four sit 1100 to 3800 nats below MANTRA's optimum after
+  its dropped constant, where every other refit is within 22 nats. The four replicates holding
+  one are reported, not compared. On the other 14 the likelihood-only rule on the campaign's
+  units agrees with `objective_only/1` in 11. Two of the other three are a leader swap within
+  the margin over the same retained set (the IIV scenario, and the negative challenge whose three
+  candidates FOCEI puts within 0.06 nats). In the last, every candidate sits at the same
+  objective in both tools, and `objective_only/1` is indeterminate because one of its gates holds
+  the two-compartment fit out, which the external rule has no counterpart for.
+- **What this does not test.** Neither tool has a screening layer. The candidates were ported to
+  each tool's model language by `validation/scripts/screening_external_comparison.py`, the
+  transit candidates excluded, and only the likelihood-only rule can be applied to their output.
+  The comparison checks the objective the screening reads and how a different estimator orders
+  the same candidates. It cannot reproduce a screening decision.
 
 <!-- evidence-tier: full -->
