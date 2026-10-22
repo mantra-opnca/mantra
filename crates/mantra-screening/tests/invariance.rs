@@ -10,10 +10,20 @@ use mantra_screening::{screen, Checkpoint, Runtime, ScreeningReport};
 use mantra_types::{ExecutionPolicy, NumericalMode};
 use support::*;
 
-fn run(threads: Option<usize>, mode: NumericalMode, runtime: &Runtime) -> Result<Vec<u8>, String> {
+/// The small request at the cost these tests can afford under coverage instrumentation: four
+/// candidates (the IIV axis at its base), two held-out folds and ten NPDE replicates. Every
+/// parallel axis a screening has (candidates, folds, separations, stability arms) is still run.
+fn lean_request() -> mantra_screening::ScreeningRequest {
     let mut request = small_request();
+    request.proposals.iiv.truncate(1);
     request.objective.fit.max_iterations = 25;
-    request.predictive.in_sample_npde.replicates = 20;
+    request.predictive.held_out.folds = 2;
+    request.predictive.in_sample_npde.replicates = 10;
+    request
+}
+
+fn run(threads: Option<usize>, mode: NumericalMode, runtime: &Runtime) -> Result<Vec<u8>, String> {
+    let mut request = lean_request();
     request.stability.multistart = None;
     let bytes = std::fs::read(root().join(BASE_EVENTS)).unwrap();
     let events = load_event_document(&bytes).unwrap().document;
@@ -97,9 +107,7 @@ fn an_interrupted_run_resumes_without_evaluating_a_completed_candidate_twice() {
     let dir = std::env::temp_dir().join(format!("mantra-screening-resume-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let request_hash = {
-        let mut request = small_request();
-        request.objective.fit.max_iterations = 25;
-        request.predictive.in_sample_npde.replicates = 20;
+        let mut request = lean_request();
         request.stability.multistart = None;
         request.hash().unwrap()
     };
@@ -109,19 +117,19 @@ fn an_interrupted_run_resumes_without_evaluating_a_completed_candidate_twice() {
         NumericalMode::Strict,
         &Runtime {
             checkpoint: Some(checkpoint()),
-            stop_after_candidates: Some(3),
+            stop_after_candidates: Some(2),
             ..Runtime::default()
         },
     )
     .unwrap_err();
-    assert!(stopped.contains("stopped after 3 of 8"), "{stopped}");
+    assert!(stopped.contains("stopped after 2 of 4"), "{stopped}");
     let written = std::fs::read_dir(checkpoint().dir())
         .unwrap()
         .filter_map(|e| e.ok())
         .filter(|e| e.file_name().to_string_lossy().starts_with("cand_"))
         .count();
-    assert_eq!(written, 3);
-    // Resume: the three are read back, the five others evaluated, and the report is the fresh one.
+    assert_eq!(written, 2);
+    // Resume: the two are read back, the two others evaluated, and the report is the fresh one.
     let resumed = run(
         Some(2),
         NumericalMode::Strict,
@@ -135,8 +143,8 @@ fn an_interrupted_run_resumes_without_evaluating_a_completed_candidate_twice() {
     let summary: serde_json::Value =
         serde_json::from_slice(&std::fs::read(checkpoint().dir().join("summary.json")).unwrap())
             .unwrap();
-    assert_eq!(summary["reused_candidates"].as_array().unwrap().len(), 3);
-    assert_eq!(summary["evaluated_candidates"].as_array().unwrap().len(), 5);
+    assert_eq!(summary["reused_candidates"].as_array().unwrap().len(), 2);
+    assert_eq!(summary["evaluated_candidates"].as_array().unwrap().len(), 2);
     let fresh = run(Some(2), NumericalMode::Strict, &Runtime::default()).unwrap();
     assert!(
         resumed == fresh,
@@ -182,10 +190,9 @@ fn a_request_amendment_on_the_same_data_moves_no_keyed_draw() {
 
     // End to end: two requests differing in the policy version and the budget give the same arms.
     let screen_with = |version: u32, budget: usize| -> ScreeningReport {
-        let mut request = small_request();
+        let mut request = lean_request();
         request.policy.version = version;
         request.objective.fit.max_iterations = budget;
-        request.predictive.in_sample_npde.replicates = 20;
         let policy = RuntimePolicy {
             num_threads: Some(2),
             ..RuntimePolicy::default()
@@ -317,9 +324,7 @@ fn the_order_of_the_proposals_moves_no_identity_draw_or_decision() {
     let events = load_event_document(&bytes).unwrap().document;
     let (_, population) = base_events();
     let screen_with = |reverse: bool| -> ScreeningReport {
-        let mut request = small_request();
-        request.objective.fit.max_iterations = 25;
-        request.predictive.in_sample_npde.replicates = 20;
+        let mut request = lean_request();
         if reverse {
             for list in [
                 &mut request.proposals.disposition,

@@ -54,6 +54,25 @@ fn json(args: &[&str]) -> Value {
     })
 }
 
+/// The committed small request at a cost a test can afford under coverage instrumentation, written
+/// beside the test's other files: the axes named kept at their base proposal (the IIV axis always),
+/// two held-out folds and ten NPDE replicates.
+fn lean_request(dir: &Path, base_only: &[&str]) -> PathBuf {
+    let mut request: Value =
+        serde_json::from_slice(&fs::read(root().join(REQUEST)).unwrap()).unwrap();
+    for axis in base_only.iter().chain(&["iiv"]) {
+        request["proposals"][*axis]
+            .as_array_mut()
+            .unwrap()
+            .truncate(1);
+    }
+    request["predictive"]["held_out"]["folds"] = serde_json::json!(2);
+    request["predictive"]["in_sample_npde"]["replicates"] = serde_json::json!(10);
+    let path = dir.join("request.json");
+    fs::write(&path, serde_json::to_vec_pretty(&request).unwrap()).unwrap();
+    path
+}
+
 fn s(path: &Path) -> String {
     path.to_string_lossy().into_owned()
 }
@@ -82,12 +101,13 @@ fn a_run_writes_a_verified_bundle_with_every_candidate_beside_the_report() {
     let dir = scratch("bundle");
     let bundle = dir.join("bundle");
     let report = dir.join("report.json");
+    let request = lean_request(&dir, &[]);
     let output = mantra(&[
         "screen-models",
         MODEL,
         EVENTS,
         "--request",
-        REQUEST,
+        &s(&request),
         "--threads",
         "2",
         "--bundle",
@@ -103,9 +123,9 @@ fn a_run_writes_a_verified_bundle_with_every_candidate_beside_the_report() {
     let report: Value = serde_json::from_slice(&fs::read(&report).unwrap()).unwrap();
     assert_eq!(report["schema_version"], "mantra.screening-report/v1alpha1");
     assert_eq!(report["maturity"], "research_fixture");
-    assert_eq!(report["ledger"].as_array().unwrap().len(), 8);
+    assert_eq!(report["ledger"].as_array().unwrap().len(), 4);
     let fitted = report["denominators"]["fitted"].as_u64().unwrap();
-    assert!(fitted >= 6, "{}", report["denominators"]);
+    assert!(fitted >= 3, "{}", report["denominators"]);
     let verified = json(&["verify-bundle", &s(&bundle)]);
     assert_eq!(
         verified["errors"].as_array().unwrap().len(),
@@ -133,7 +153,7 @@ fn a_run_writes_a_verified_bundle_with_every_candidate_beside_the_report() {
             .iter()
             .filter(|k| **k == "screening_candidate_model")
             .count(),
-        8
+        4
     );
     assert_eq!(
         kinds
@@ -158,16 +178,8 @@ fn a_run_writes_a_verified_bundle_with_every_candidate_beside_the_report() {
 #[test]
 fn a_bundle_is_byte_identical_across_thread_counts_and_the_library_is_the_cli() {
     let dir = scratch("identity");
-    let mut request: Value =
-        serde_json::from_slice(&fs::read(root().join(REQUEST)).unwrap()).unwrap();
-    for axis in ["residual", "iiv"] {
-        request["proposals"][axis]
-            .as_array_mut()
-            .unwrap()
-            .truncate(1);
-    }
-    let request_path = dir.join("request.json");
-    fs::write(&request_path, serde_json::to_vec_pretty(&request).unwrap()).unwrap();
+    let request_path = lean_request(&dir, &["residual"]);
+    let request: Value = serde_json::from_slice(&fs::read(&request_path).unwrap()).unwrap();
     let run = |threads: &str, bundle: &Path| {
         let output = mantra(&[
             "screen-models",
@@ -329,6 +341,7 @@ fn under_record_run_the_candidates_comparison_and_decision_enter_the_project() {
     ]);
     let attempt = "screen-models-20261020-120000-00aa";
     let bundle = dir.join("unused-bundle");
+    let request = lean_request(&dir, &[]);
     let output = mantra(&[
         "--record-run",
         &p,
@@ -338,7 +351,7 @@ fn under_record_run_the_candidates_comparison_and_decision_enter_the_project() {
         MODEL,
         EVENTS,
         "--request",
-        REQUEST,
+        &s(&request),
         "--threads",
         "2",
         "--bundle",
@@ -362,7 +375,7 @@ fn under_record_run_the_candidates_comparison_and_decision_enter_the_project() {
         .iter()
         .filter(|a| a.starts_with("screen-") && a.ends_with("-20261020-120000-00aa"))
         .collect();
-    assert!(candidate_attempts.len() >= 6, "{attempts:?}");
+    assert!(candidate_attempts.len() >= 3, "{attempts:?}");
     let comparisons = store.list_ids(layout::COMPARISONS_DIR).unwrap();
     assert_eq!(comparisons.len(), 1, "{comparisons:?}");
     let comparison = store.comparison(&comparisons[0]).unwrap();
