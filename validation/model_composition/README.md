@@ -160,7 +160,7 @@ objective.
 | kind | fixtures | lowered and compared | lowered, not compared | refused | largest prediction gap | largest conditional NLL gap | largest joint gradient gap | largest joint Hessian gap | largest Laplace objective gap |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | `one_compartment_linear` | 141 | 96 | 32 | 13 | 2.21e-14 | 1.13e-13 | 3.54e-13 | 1.62e-13 | 9.56e-14 |
-| `mammillary_linear` | 18 | 11 | 2 | 5 | 1.18e-14 | 1.50e-13 | 3.65e-13 | 2.91e-12 | 1.36e-13 |
+| `mammillary_linear` | 18 | 11 | 2 | 5 | 1.18e-14 | 1.58e-13 | 3.55e-13 | 6.56e-13 | 6.93e-14 |
 | `one_compartment_michaelis_menten` | 2 | 1 | 1 | 0 | 9.88e-10 | 9.13e-12 | 4.50e-12 | 5.81e-12 | 1.08e-12 |
 | `transit_absorption_linear` | 5 | 4 | 1 | 0 | 2.99e-09 | 2.61e-11 | 4.14e-11 | 1.23e-10 | 7.12e-11 |
 | `matrix_exponential` | 8 | 7 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
