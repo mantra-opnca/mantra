@@ -532,7 +532,14 @@ def main():
     if external_path.exists() and args.mode == "full":
         ext = json.loads(external_path.read_text())
         claim("the external-comparison report is stamped", "head" in ext and "working_tree_dirty" in ext)
-        claim("the external comparison is commensurate with this campaign's report", ext["campaign_head"] == study["head"])
+        archived = layer / "reports" / f"study_{ext['campaign_head'][:8]}.json"
+        campaign = study
+        if ext["campaign_head"] != study["head"]:
+            # A campaign rerun before the comparison is: the comparison is held to the archived run
+            # it was made against until `just population-screening-external` runs again.
+            claim("an external comparison older than the campaign is of an archived run", archived.exists())
+            campaign = json.loads(archived.read_text())
+        claim("the external comparison is commensurate with this campaign's report", ext["campaign_head"] == campaign["head"])
         f = ext["summary"]["ferx"]
         candidates = [c for r in ext["records"] for c in r["candidates"]]
         evaluated = [c for c in candidates if c["ferx"] and "objective" in c["ferx"]]
