@@ -30,7 +30,7 @@
       "order": null,
       "source_row": 2,
       "kind": "observation",
-      "value": 1.3075699402110108
+      "value": 1.3075699402110106
     },
     {
       "subject": "geometry-001",
@@ -38,7 +38,7 @@
       "order": null,
       "source_row": 3,
       "kind": "observation",
-      "value": 2.2390323139809594
+      "value": 2.239032313980959
     },
     {
       "subject": "geometry-001",
@@ -46,7 +46,7 @@
       "order": null,
       "source_row": 4,
       "kind": "observation",
-      "value": 3.993061956699521
+      "value": 3.99306195669952
     },
     {
       "subject": "geometry-001",
@@ -62,7 +62,7 @@
       "order": null,
       "source_row": 6,
       "kind": "observation",
-      "value": 4.665601356276713
+      "value": 4.665601356276712
     },
     {
       "subject": "geometry-001",
@@ -78,7 +78,7 @@
       "order": null,
       "source_row": 8,
       "kind": "observation",
-      "value": 2.7192348427835484
+      "value": 2.719234842783548
     },
     {
       "subject": "geometry-001",
@@ -94,7 +94,7 @@
       "order": null,
       "source_row": 10,
       "kind": "observation",
-      "value": 4.227206264691206
+      "value": 4.227206264691205
     },
     {
       "subject": "geometry-001",
@@ -102,7 +102,7 @@
       "order": null,
       "source_row": 11,
       "kind": "observation",
-      "value": 5.280492691676938
+      "value": 5.280492691676937
     },
     {
       "subject": "geometry-001",
@@ -110,7 +110,7 @@
       "order": null,
       "source_row": 12,
       "kind": "observation",
-      "value": 0.9869369700484494
+      "value": 0.9869369700484492
     },
     {
       "subject": "geometry-001",
@@ -184,7 +184,7 @@
       "order": null,
       "source_row": 21,
       "kind": "observation",
-      "value": 2.455486655633518
+      "value": 2.4554866556335186
     },
     {
       "subject": "geometry-002",
@@ -192,7 +192,7 @@
       "order": null,
       "source_row": 22,
       "kind": "observation",
-      "value": 1.5210129123673388
+      "value": 1.5210129123673393
     },
     {
       "subject": "geometry-002",
@@ -200,7 +200,7 @@
       "order": null,
       "source_row": 23,
       "kind": "observation",
-      "value": 0.22584023786323423
+      "value": 0.2258402378632343
     },
     {
       "subject": "geometry-002",
@@ -282,7 +282,7 @@
       "order": null,
       "source_row": 33,
       "kind": "observation",
-      "value": 4.293746234457664
+      "value": 4.293746234457662
     },
     {
       "subject": "geometry-003",
@@ -290,7 +290,7 @@
       "order": null,
       "source_row": 34,
       "kind": "observation",
-      "value": 3.722772705889779
+      "value": 3.722772705889778
     },
     {
       "subject": "geometry-003",
@@ -298,7 +298,7 @@
       "order": null,
       "source_row": 35,
       "kind": "observation",
-      "value": 2.7485675821079454
+      "value": 2.748567582107945
     },
     {
       "subject": "geometry-003",
@@ -306,7 +306,7 @@
       "order": null,
       "source_row": 36,
       "kind": "observation",
-      "value": 1.9552650360648909
+      "value": 1.9552650360648904
     },
     {
       "subject": "geometry-003",
@@ -314,7 +314,7 @@
       "order": null,
       "source_row": 37,
       "kind": "observation",
-      "value": 0.655033231145611
+      "value": 0.6550332311456107
     },
     {
       "subject": "geometry-003",
@@ -330,7 +330,7 @@
       "order": null,
       "source_row": 39,
       "kind": "observation",
-      "value": 3.765756928361126
+      "value": 3.7657569283611276
     },
     {
       "subject": "geometry-003",
@@ -338,7 +338,7 @@
       "order": null,
       "source_row": 40,
       "kind": "observation",
-      "value": 0.6098072497810273
+      "value": 0.6098072497810275
     },
     {
       "subject": "geometry-003",
@@ -346,7 +346,7 @@
       "order": null,
       "source_row": 41,
       "kind": "observation",
-      "value": 0.09562446759376077
+      "value": 0.0956244675937608
     },
     {
       "subject": "geometry-004",
@@ -452,7 +452,7 @@
       "order": null,
       "source_row": 54,
       "kind": "observation",
-      "value": 0.42285923927089153
+      "value": 0.4228592392708915
     },
     {
       "subject": "geometry-004",
@@ -672,7 +672,7 @@
       "order": null,
       "source_row": 81,
       "kind": "observation",
-      "value": 5.039866890665127
+      "value": 5.039866890665128
     },
     {
       "subject": "geometry-006",
@@ -680,7 +680,7 @@
       "order": null,
       "source_row": 82,
       "kind": "observation",
-      "value": 1.3590805296925237
+      "value": 1.3590805296925241
     },
     {
       "subject": "geometry-006",
@@ -688,7 +688,7 @@
       "order": null,
       "source_row": 83,
       "kind": "observation",
-      "value": 0.28532488719974264
+      "value": 0.2853248871997428
     },
     {
       "subject": "geometry-007",
@@ -916,7 +916,7 @@
       "order": null,
       "source_row": 111,
       "kind": "observation",
-      "value": 0.11592793955946418
+      "value": 0.11592793955946419
     },
     {
       "subject": "geometry-009",
@@ -1120,7 +1120,7 @@
       "order": null,
       "source_row": 136,
       "kind": "observation",
-      "value": 4.133925626250971
+      "value": 4.13392562625097
     },
     {
       "subject": "geometry-010",
@@ -1128,7 +1128,7 @@
       "order": null,
       "source_row": 137,
       "kind": "observation",
-      "value": 3.911223304960896
+      "value": 3.9112233049608953
     },
     {
       "subject": "geometry-010",
@@ -1136,7 +1136,7 @@
       "order": null,
       "source_row": 138,
       "kind": "observation",
-      "value": 0.39230907504281065
+      "value": 0.39230907504281054
     },
     {
       "subject": "geometry-010",
@@ -1226,7 +1226,7 @@
       "order": null,
       "source_row": 149,
       "kind": "observation",
-      "value": 0.10067127641280924
+      "value": 0.10067127641280926
     },
     {
       "subject": "geometry-011",
@@ -1250,7 +1250,7 @@
       "order": null,
       "source_row": 152,
       "kind": "observation",
-      "value": 0.1402086654228914
+      "value": 0.14020866542289145
     },
     {
       "subject": "geometry-011",
@@ -1398,7 +1398,7 @@
       "order": null,
       "source_row": 170,
       "kind": "observation",
-      "value": 1.428893742598333
+      "value": 1.4288937425983332
     },
     {
       "subject": "geometry-013",
@@ -1422,7 +1422,7 @@
       "order": null,
       "source_row": 173,
       "kind": "observation",
-      "value": 5.2434566895468135
+      "value": 5.243456689546814
     },
     {
       "subject": "geometry-013",
@@ -1430,7 +1430,7 @@
       "order": null,
       "source_row": 174,
       "kind": "observation",
-      "value": 5.999139974111513
+      "value": 5.999139974111514
     },
     {
       "subject": "geometry-013",
@@ -1446,7 +1446,7 @@
       "order": null,
       "source_row": 176,
       "kind": "observation",
-      "value": 4.111205565280606
+      "value": 4.111205565280607
     },
     {
       "subject": "geometry-013",
@@ -1454,7 +1454,7 @@
       "order": null,
       "source_row": 177,
       "kind": "observation",
-      "value": 1.5983553886897572
+      "value": 1.5983553886897575
     },
     {
       "subject": "geometry-013",
@@ -1462,7 +1462,7 @@
       "order": null,
       "source_row": 178,
       "kind": "observation",
-      "value": 6.0464035437767
+      "value": 6.046403543776701
     },
     {
       "subject": "geometry-013",
@@ -1486,7 +1486,7 @@
       "order": null,
       "source_row": 181,
       "kind": "observation",
-      "value": 0.31014774135320966
+      "value": 0.3101477413532096
     },
     {
       "subject": "geometry-014",
@@ -1512,7 +1512,7 @@
       "order": null,
       "source_row": 184,
       "kind": "observation",
-      "value": 1.276524293865542
+      "value": 1.2765242938655421
     },
     {
       "subject": "geometry-014",
@@ -1528,7 +1528,7 @@
       "order": null,
       "source_row": 186,
       "kind": "observation",
-      "value": 3.7670371747450866
+      "value": 3.767037174745087
     },
     {
       "subject": "geometry-014",
@@ -1536,7 +1536,7 @@
       "order": null,
       "source_row": 187,
       "kind": "observation",
-      "value": 5.585748400786728
+      "value": 5.58574840078673
     },
     {
       "subject": "geometry-014",
@@ -1544,7 +1544,7 @@
       "order": null,
       "source_row": 188,
       "kind": "observation",
-      "value": 4.775570309175853
+      "value": 4.775570309175854
     },
     {
       "subject": "geometry-014",
@@ -1552,7 +1552,7 @@
       "order": null,
       "source_row": 189,
       "kind": "observation",
-      "value": 4.086421722863557
+      "value": 4.086421722863558
     },
     {
       "subject": "geometry-014",
@@ -1584,7 +1584,7 @@
       "order": null,
       "source_row": 193,
       "kind": "observation",
-      "value": 5.536473681675619
+      "value": 5.53647368167562
     },
     {
       "subject": "geometry-014",
@@ -1600,7 +1600,7 @@
       "order": null,
       "source_row": 195,
       "kind": "observation",
-      "value": 0.2346803571913597
+      "value": 0.23468035719135963
     },
     {
       "subject": "geometry-015",
@@ -1968,7 +1968,7 @@
       "order": null,
       "source_row": 240,
       "kind": "observation",
-      "value": 1.3846492793444005
+      "value": 1.3846492793444003
     },
     {
       "subject": "geometry-018",
@@ -1976,7 +1976,7 @@
       "order": null,
       "source_row": 241,
       "kind": "observation",
-      "value": 2.0944997611931644
+      "value": 2.094499761193164
     },
     {
       "subject": "geometry-018",
@@ -2114,7 +2114,7 @@
       "order": null,
       "source_row": 258,
       "kind": "observation",
-      "value": 4.1042758469152965
+      "value": 4.104275846915296
     },
     {
       "subject": "geometry-019",
@@ -2122,7 +2122,7 @@
       "order": null,
       "source_row": 259,
       "kind": "observation",
-      "value": 2.533418148376048
+      "value": 2.5334181483760476
     },
     {
       "subject": "geometry-019",
@@ -2130,7 +2130,7 @@
       "order": null,
       "source_row": 260,
       "kind": "observation",
-      "value": 1.2193051310168734
+      "value": 1.219305131016873
     },
     {
       "subject": "geometry-019",
@@ -2138,7 +2138,7 @@
       "order": null,
       "source_row": 261,
       "kind": "observation",
-      "value": 0.22647374189802677
+      "value": 0.22647374189802666
     },
     {
       "subject": "geometry-019",
@@ -2162,7 +2162,7 @@
       "order": null,
       "source_row": 264,
       "kind": "observation",
-      "value": 0.41289720041569916
+      "value": 0.4128972004156992
     },
     {
       "subject": "geometry-019",
@@ -2204,7 +2204,7 @@
       "order": null,
       "source_row": 269,
       "kind": "observation",
-      "value": 3.517179881081049
+      "value": 3.51717988108105
     },
     {
       "subject": "geometry-020",
@@ -2228,7 +2228,7 @@
       "order": null,
       "source_row": 272,
       "kind": "observation",
-      "value": 6.397384732096556
+      "value": 6.397384732096557
     },
     {
       "subject": "geometry-020",
@@ -2236,7 +2236,7 @@
       "order": null,
       "source_row": 273,
       "kind": "observation",
-      "value": 3.410899896598184
+      "value": 3.4108998965981843
     },
     {
       "subject": "geometry-020",
@@ -2244,7 +2244,7 @@
       "order": null,
       "source_row": 274,
       "kind": "observation",
-      "value": 2.080927806215058
+      "value": 2.0809278062150582
     },
     {
       "subject": "geometry-020",
@@ -2252,7 +2252,7 @@
       "order": null,
       "source_row": 275,
       "kind": "observation",
-      "value": 0.3292722558962218
+      "value": 0.32927225589622183
     },
     {
       "subject": "geometry-020",
@@ -2350,7 +2350,7 @@
       "order": null,
       "source_row": 287,
       "kind": "observation",
-      "value": 2.529725892978939
+      "value": 2.5297258929789384
     },
     {
       "subject": "geometry-021",
@@ -2358,7 +2358,7 @@
       "order": null,
       "source_row": 288,
       "kind": "observation",
-      "value": 1.5644373283561495
+      "value": 1.564437328356149
     },
     {
       "subject": "geometry-021",
@@ -2366,7 +2366,7 @@
       "order": null,
       "source_row": 289,
       "kind": "observation",
-      "value": 0.47043415796595345
+      "value": 0.47043415796595334
     },
     {
       "subject": "geometry-021",
@@ -2448,7 +2448,7 @@
       "order": null,
       "source_row": 299,
       "kind": "observation",
-      "value": 3.677655497912907
+      "value": 3.6776554979129066
     },
     {
       "subject": "geometry-022",
@@ -2456,7 +2456,7 @@
       "order": null,
       "source_row": 300,
       "kind": "observation",
-      "value": 3.730561605387417
+      "value": 3.7305616053874164
     },
     {
       "subject": "geometry-022",
@@ -2464,7 +2464,7 @@
       "order": null,
       "source_row": 301,
       "kind": "observation",
-      "value": 3.0298251842998662
+      "value": 3.0298251842998654
     },
     {
       "subject": "geometry-022",
@@ -2480,7 +2480,7 @@
       "order": null,
       "source_row": 303,
       "kind": "observation",
-      "value": 0.6463553915705239
+      "value": 0.646355391570524
     },
     {
       "subject": "geometry-022",
@@ -2488,7 +2488,7 @@
       "order": null,
       "source_row": 304,
       "kind": "observation",
-      "value": 3.555483584729624
+      "value": 3.555483584729623
     },
     {
       "subject": "geometry-022",
@@ -2496,7 +2496,7 @@
       "order": null,
       "source_row": 305,
       "kind": "observation",
-      "value": 3.1759115615743516
+      "value": 3.1759115615743507
     },
     {
       "subject": "geometry-022",
@@ -2610,7 +2610,7 @@
       "order": null,
       "source_row": 319,
       "kind": "observation",
-      "value": 3.0268062544358445
+      "value": 3.0268062544358436
     },
     {
       "subject": "geometry-023",
@@ -2618,7 +2618,7 @@
       "order": null,
       "source_row": 320,
       "kind": "observation",
-      "value": 0.14478093285937746
+      "value": 0.14478093285937738
     },
     {
       "subject": "geometry-023",
@@ -2626,7 +2626,7 @@
       "order": null,
       "source_row": 321,
       "kind": "observation",
-      "value": 0.00843888985085606
+      "value": 0.008438889850856059
     },
     {
       "subject": "geometry-024",
@@ -2684,7 +2684,7 @@
       "order": null,
       "source_row": 328,
       "kind": "observation",
-      "value": 6.671857347298241
+      "value": 6.671857347298239
     },
     {
       "subject": "geometry-024",
@@ -2692,7 +2692,7 @@
       "order": null,
       "source_row": 329,
       "kind": "observation",
-      "value": 3.586376568083295
+      "value": 3.586376568083294
     },
     {
       "subject": "geometry-024",
@@ -2700,7 +2700,7 @@
       "order": null,
       "source_row": 330,
       "kind": "observation",
-      "value": 2.1137262898994496
+      "value": 2.113726289899448
     },
     {
       "subject": "geometry-024",
@@ -2708,7 +2708,7 @@
       "order": null,
       "source_row": 331,
       "kind": "observation",
-      "value": 0.6068924690185385
+      "value": 0.6068924690185383
     },
     {
       "subject": "geometry-024",
@@ -2732,7 +2732,7 @@
       "order": null,
       "source_row": 334,
       "kind": "observation",
-      "value": 0.5316546740492164
+      "value": 0.5316546740492165
     },
     {
       "subject": "geometry-024",
@@ -2740,7 +2740,7 @@
       "order": null,
       "source_row": 335,
       "kind": "observation",
-      "value": 0.0366615967582621
+      "value": 0.036661596758262104
     },
     {
       "subject": "geometry-025",
@@ -2822,7 +2822,7 @@
       "order": null,
       "source_row": 345,
       "kind": "observation",
-      "value": 0.8636051858497927
+      "value": 0.863605185849793
     },
     {
       "subject": "geometry-025",
@@ -2904,7 +2904,7 @@
       "order": null,
       "source_row": 355,
       "kind": "observation",
-      "value": 4.706190744376784
+      "value": 4.706190744376783
     },
     {
       "subject": "geometry-026",
@@ -2912,7 +2912,7 @@
       "order": null,
       "source_row": 356,
       "kind": "observation",
-      "value": 4.945015920832095
+      "value": 4.945015920832094
     },
     {
       "subject": "geometry-026",
@@ -2920,7 +2920,7 @@
       "order": null,
       "source_row": 357,
       "kind": "observation",
-      "value": 2.974901580597383
+      "value": 2.974901580597382
     },
     {
       "subject": "geometry-026",
@@ -2928,7 +2928,7 @@
       "order": null,
       "source_row": 358,
       "kind": "observation",
-      "value": 2.020588163673698
+      "value": 2.0205881636736973
     },
     {
       "subject": "geometry-026",
@@ -2936,7 +2936,7 @@
       "order": null,
       "source_row": 359,
       "kind": "observation",
-      "value": 0.36232668447930844
+      "value": 0.36232668447930816
     },
     {
       "subject": "geometry-026",
@@ -2944,7 +2944,7 @@
       "order": null,
       "source_row": 360,
       "kind": "observation",
-      "value": 3.7731717294148166
+      "value": 3.773171729414816
     },
     {
       "subject": "geometry-026",
@@ -2952,7 +2952,7 @@
       "order": null,
       "source_row": 361,
       "kind": "observation",
-      "value": 4.06659670864449
+      "value": 4.0665967086444885
     },
     {
       "subject": "geometry-026",
@@ -2960,7 +2960,7 @@
       "order": null,
       "source_row": 362,
       "kind": "observation",
-      "value": 0.4815126297144909
+      "value": 0.48151262971449077
     },
     {
       "subject": "geometry-026",
@@ -2968,7 +2968,7 @@
       "order": null,
       "source_row": 363,
       "kind": "observation",
-      "value": 0.017962244836821097
+      "value": 0.017962244836821094
     },
     {
       "subject": "geometry-027",
@@ -3262,7 +3262,7 @@
       "order": null,
       "source_row": 399,
       "kind": "observation",
-      "value": 3.5841545282783733
+      "value": 3.584154528278373
     },
     {
       "subject": "geometry-029",
@@ -3270,7 +3270,7 @@
       "order": null,
       "source_row": 400,
       "kind": "observation",
-      "value": 2.366513086744564
+      "value": 2.366513086744563
     },
     {
       "subject": "geometry-029",
@@ -3278,7 +3278,7 @@
       "order": null,
       "source_row": 401,
       "kind": "observation",
-      "value": 1.097548167495319
+      "value": 1.0975481674953185
     },
     {
       "subject": "geometry-029",
@@ -3400,7 +3400,7 @@
       "order": null,
       "source_row": 416,
       "kind": "observation",
-      "value": 4.164177123546157
+      "value": 4.164177123546155
     },
     {
       "subject": "geometry-030",
@@ -3408,7 +3408,7 @@
       "order": null,
       "source_row": 417,
       "kind": "observation",
-      "value": 3.549389281830905
+      "value": 3.549389281830904
     },
     {
       "subject": "geometry-030",
@@ -3416,7 +3416,7 @@
       "order": null,
       "source_row": 418,
       "kind": "observation",
-      "value": 0.4464959124020023
+      "value": 0.4464959124020022
     },
     {
       "subject": "geometry-030",
@@ -3424,7 +3424,7 @@
       "order": null,
       "source_row": 419,
       "kind": "observation",
-      "value": 0.021011684860315103
+      "value": 0.021011684860315096
     },
     {
       "subject": "geometry-031",
@@ -3490,7 +3490,7 @@
       "order": null,
       "source_row": 427,
       "kind": "observation",
-      "value": 1.9848119244191833
+      "value": 1.9848119244191835
     },
     {
       "subject": "geometry-031",
@@ -3498,7 +3498,7 @@
       "order": null,
       "source_row": 428,
       "kind": "observation",
-      "value": 0.7034597690865053
+      "value": 0.7034597690865055
     },
     {
       "subject": "geometry-031",
@@ -3506,7 +3506,7 @@
       "order": null,
       "source_row": 429,
       "kind": "observation",
-      "value": 0.161595019330286
+      "value": 0.16159501933028603
     },
     {
       "subject": "geometry-031",
@@ -3530,7 +3530,7 @@
       "order": null,
       "source_row": 432,
       "kind": "observation",
-      "value": 0.004702651237989228
+      "value": 0.004702651237989269
     },
     {
       "subject": "geometry-031",
@@ -3538,7 +3538,7 @@
       "order": null,
       "source_row": 433,
       "kind": "observation",
-      "value": 0.0019999351822455836
+      "value": 0.0019999351822455845
     },
     {
       "subject": "geometry-032",
@@ -3588,7 +3588,7 @@
       "order": null,
       "source_row": 439,
       "kind": "observation",
-      "value": 3.248740258099741
+      "value": 3.24874025809974
     },
     {
       "subject": "geometry-032",
@@ -3596,7 +3596,7 @@
       "order": null,
       "source_row": 440,
       "kind": "observation",
-      "value": 3.23707005557935
+      "value": 3.2370700555793492
     },
     {
       "subject": "geometry-032",
@@ -3604,7 +3604,7 @@
       "order": null,
       "source_row": 441,
       "kind": "observation",
-      "value": 1.5062748434265303
+      "value": 1.5062748434265298
     },
     {
       "subject": "geometry-032",
@@ -3612,7 +3612,7 @@
       "order": null,
       "source_row": 442,
       "kind": "observation",
-      "value": 0.8370976165418755
+      "value": 0.8370976165418753
     },
     {
       "subject": "geometry-032",
@@ -3620,7 +3620,7 @@
       "order": null,
       "source_row": 443,
       "kind": "observation",
-      "value": 0.12934498704334166
+      "value": 0.12934498704334163
     },
     {
       "subject": "geometry-032",
@@ -3628,7 +3628,7 @@
       "order": null,
       "source_row": 444,
       "kind": "observation",
-      "value": 3.303847013027027
+      "value": 3.3038470130270263
     },
     {
       "subject": "geometry-032",
@@ -3636,7 +3636,7 @@
       "order": null,
       "source_row": 445,
       "kind": "observation",
-      "value": 2.507276774168828
+      "value": 2.5072767741688278
     },
     {
       "subject": "geometry-032",
@@ -3750,7 +3750,7 @@
       "order": null,
       "source_row": 459,
       "kind": "observation",
-      "value": 3.7814710018207682
+      "value": 3.781471001820768
     },
     {
       "subject": "geometry-033",
@@ -3758,7 +3758,7 @@
       "order": null,
       "source_row": 460,
       "kind": "observation",
-      "value": 0.716888682866603
+      "value": 0.7168886828666029
     },
     {
       "subject": "geometry-033",
@@ -3766,7 +3766,7 @@
       "order": null,
       "source_row": 461,
       "kind": "observation",
-      "value": 0.15235110563800716
+      "value": 0.15235110563800713
     },
     {
       "subject": "geometry-034",
@@ -3930,7 +3930,7 @@
       "order": null,
       "source_row": 481,
       "kind": "observation",
-      "value": 4.597280218859908
+      "value": 4.597280218859907
     },
     {
       "subject": "geometry-035",
@@ -3938,7 +3938,7 @@
       "order": null,
       "source_row": 482,
       "kind": "observation",
-      "value": 3.754746974693582
+      "value": 3.7547469746935818
     },
     {
       "subject": "geometry-035",
@@ -3946,7 +3946,7 @@
       "order": null,
       "source_row": 483,
       "kind": "observation",
-      "value": 1.7154323465841523
+      "value": 1.7154323465841521
     },
     {
       "subject": "geometry-035",
@@ -3954,7 +3954,7 @@
       "order": null,
       "source_row": 484,
       "kind": "observation",
-      "value": 0.8510120247434306
+      "value": 0.8510120247434305
     },
     {
       "subject": "geometry-035",
@@ -3962,7 +3962,7 @@
       "order": null,
       "source_row": 485,
       "kind": "observation",
-      "value": 0.0984747776939035
+      "value": 0.09847477769390349
     },
     {
       "subject": "geometry-035",
@@ -3970,7 +3970,7 @@
       "order": null,
       "source_row": 486,
       "kind": "observation",
-      "value": 3.663506619067414
+      "value": 3.663506619067413
     },
     {
       "subject": "geometry-035",
@@ -3978,7 +3978,7 @@
       "order": null,
       "source_row": 487,
       "kind": "observation",
-      "value": 2.6447776643103196
+      "value": 2.644777664310319
     },
     {
       "subject": "geometry-035",
@@ -4256,7 +4256,7 @@
       "order": null,
       "source_row": 521,
       "kind": "observation",
-      "value": 2.082709321825265
+      "value": 2.0827093218252646
     },
     {
       "subject": "geometry-038",
@@ -4280,7 +4280,7 @@
       "order": null,
       "source_row": 524,
       "kind": "observation",
-      "value": 4.383237740946422
+      "value": 4.383237740946423
     },
     {
       "subject": "geometry-038",
@@ -4288,7 +4288,7 @@
       "order": null,
       "source_row": 525,
       "kind": "observation",
-      "value": 2.7840482945624005
+      "value": 2.784048294562401
     },
     {
       "subject": "geometry-038",
@@ -4296,7 +4296,7 @@
       "order": null,
       "source_row": 526,
       "kind": "observation",
-      "value": 1.7994770586533142
+      "value": 1.7994770586533146
     },
     {
       "subject": "geometry-038",
@@ -4378,7 +4378,7 @@
       "order": null,
       "source_row": 536,
       "kind": "observation",
-      "value": 3.5636027938816834
+      "value": 3.563602793881684
     },
     {
       "subject": "geometry-039",
@@ -4386,7 +4386,7 @@
       "order": null,
       "source_row": 537,
       "kind": "observation",
-      "value": 5.589249368935264
+      "value": 5.589249368935266
     },
     {
       "subject": "geometry-039",
@@ -4394,7 +4394,7 @@
       "order": null,
       "source_row": 538,
       "kind": "observation",
-      "value": 4.307909294572713
+      "value": 4.307909294572714
     },
     {
       "subject": "geometry-039",
@@ -4402,7 +4402,7 @@
       "order": null,
       "source_row": 539,
       "kind": "observation",
-      "value": 2.3984126437491895
+      "value": 2.3984126437491904
     },
     {
       "subject": "geometry-039",
@@ -4410,7 +4410,7 @@
       "order": null,
       "source_row": 540,
       "kind": "observation",
-      "value": 1.3807748133964777
+      "value": 1.380774813396478
     },
     {
       "subject": "geometry-039",
@@ -4418,7 +4418,7 @@
       "order": null,
       "source_row": 541,
       "kind": "observation",
-      "value": 0.2178478510970371
+      "value": 0.21784785109703714
     },
     {
       "subject": "geometry-039",
@@ -4426,7 +4426,7 @@
       "order": null,
       "source_row": 542,
       "kind": "observation",
-      "value": 4.283801336077861
+      "value": 4.283801336077862
     },
     {
       "subject": "geometry-039",
@@ -4614,7 +4614,7 @@
       "order": null,
       "source_row": 565,
       "kind": "observation",
-      "value": 4.521056559452539
+      "value": 4.52105655945254
     },
     {
       "subject": "geometry-041",
@@ -4622,7 +4622,7 @@
       "order": null,
       "source_row": 566,
       "kind": "observation",
-      "value": 4.751590589984124
+      "value": 4.751590589984125
     },
     {
       "subject": "geometry-041",
@@ -4630,7 +4630,7 @@
       "order": null,
       "source_row": 567,
       "kind": "observation",
-      "value": 3.8400236176293485
+      "value": 3.8400236176293494
     },
     {
       "subject": "geometry-041",
@@ -4638,7 +4638,7 @@
       "order": null,
       "source_row": 568,
       "kind": "observation",
-      "value": 3.2358137987355633
+      "value": 3.235813798735564
     },
     {
       "subject": "geometry-041",
@@ -4646,7 +4646,7 @@
       "order": null,
       "source_row": 569,
       "kind": "observation",
-      "value": 1.3168354355123226
+      "value": 1.3168354355123228
     },
     {
       "subject": "geometry-041",
@@ -4654,7 +4654,7 @@
       "order": null,
       "source_row": 570,
       "kind": "observation",
-      "value": 5.269153742611344
+      "value": 5.269153742611345
     },
     {
       "subject": "geometry-041",
@@ -4662,7 +4662,7 @@
       "order": null,
       "source_row": 571,
       "kind": "observation",
-      "value": 5.59716218917623
+      "value": 5.597162189176231
     },
     {
       "subject": "geometry-041",
@@ -4670,7 +4670,7 @@
       "order": null,
       "source_row": 572,
       "kind": "observation",
-      "value": 1.534791062902784
+      "value": 1.5347910629027846
     },
     {
       "subject": "geometry-041",
@@ -4678,7 +4678,7 @@
       "order": null,
       "source_row": 573,
       "kind": "observation",
-      "value": 0.26426766822546055
+      "value": 0.26426766822546066
     },
     {
       "subject": "geometry-042",
@@ -4874,7 +4874,7 @@
       "order": null,
       "source_row": 597,
       "kind": "observation",
-      "value": 1.0309672247602688
+      "value": 1.0309672247602686
     },
     {
       "subject": "geometry-043",
@@ -4972,7 +4972,7 @@
       "order": null,
       "source_row": 609,
       "kind": "observation",
-      "value": 3.629989539204739
+      "value": 3.6299895392047388
     },
     {
       "subject": "geometry-044",
@@ -4988,7 +4988,7 @@
       "order": null,
       "source_row": 611,
       "kind": "observation",
-      "value": 0.579253051667404
+      "value": 0.5792530516674039
     },
     {
       "subject": "geometry-044",
@@ -4996,7 +4996,7 @@
       "order": null,
       "source_row": 612,
       "kind": "observation",
-      "value": 5.212341123682995
+      "value": 5.212341123682997
     },
     {
       "subject": "geometry-044",
@@ -5012,7 +5012,7 @@
       "order": null,
       "source_row": 614,
       "kind": "observation",
-      "value": 0.5709578010381297
+      "value": 0.5709578010381293
     },
     {
       "subject": "geometry-044",
@@ -5086,7 +5086,7 @@
       "order": null,
       "source_row": 623,
       "kind": "observation",
-      "value": 2.581841418588534
+      "value": 2.5818414185885343
     },
     {
       "subject": "geometry-045",
@@ -5094,7 +5094,7 @@
       "order": null,
       "source_row": 624,
       "kind": "observation",
-      "value": 1.957192982293876
+      "value": 1.9571929822938765
     },
     {
       "subject": "geometry-045",
@@ -5102,7 +5102,7 @@
       "order": null,
       "source_row": 625,
       "kind": "observation",
-      "value": 0.5261022955911688
+      "value": 0.526102295591169
     },
     {
       "subject": "geometry-045",
