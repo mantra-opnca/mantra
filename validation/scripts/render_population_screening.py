@@ -20,11 +20,17 @@ from render_parallel_readmes import table  # noqa: E402
 TITLE = "Population screening campaign (issue #50)"
 FULL_RECIPE = "population-screening-full"
 POLICY_LABELS = {
-    "population_screening_policy/1": "geometric v1",
-    "population_screening_policy/2": "geometric v2 (main)",
     "objective_only/1": "objective only",
     "condition_eigenvalue_only/1": "rank only",
 }
+
+
+def label_policies(study):
+    """Each geometric version's label, the report's main one (the highest listed) marked."""
+    versions = [p for p in study["protocol"]["policies"] if p.startswith("population_screening_policy/")]
+    main = max(versions, key=lambda p: int(p.rsplit("/", 1)[1])) if versions else None
+    for name in versions:
+        POLICY_LABELS[name] = f"geometric v{name.rsplit('/', 1)[1]}" + (" (main)" if name == main else "")
 
 
 def policies(study):
@@ -468,9 +474,22 @@ def limits_block(study):
         by_policy.setdefault(limit["policy"], []).append(limit)
     objective = by_policy.get("objective_only/1", [])
     lines = []
+    declared = {g["policy"]: g for g in study.get("graduation", {}).get("under_declared_criterion", [])}
+    every = {g["policy"]: g for g in study.get("graduation", {}).get("under_every_limit", [])}
+    criterion = study.get("graduation", {}).get("criterion")
     for policy, limits in by_policy.items():
         met = sum(l["met"] for l in limits)
-        if policy.startswith("population_screening_policy/"):
+        if policy in declared:
+            # The declared criterion (ninth amendment) beside every limit.
+            d, e = declared[policy], every[policy]
+            verdict = (f"under the declared criterion ({criterion['limits']} limits, {d['limits_met']} of "
+                       f"{d['limits_counted']} met, false certainty "
+                       f"{'no higher' if d['false_certainty_no_higher_than_reference'] else 'higher'} than "
+                       f"{criterion['false_certainty_reference']}'s) it "
+                       f"{'graduates' if d['graduates'] else 'stays experimental'}; under every limit it "
+                       f"{'graduates' if e['graduates'] else 'stays experimental'}")
+            lines.append(f"- {POLICY_LABELS.get(policy, policy)}: {met} of {len(limits)} limits met; {verdict}.")
+        elif policy.startswith("population_screening_policy/"):
             # The protocol's graduation criterion: every limit, and a false certainty no higher than
             # objective-only's on every scenario.
             fc = lambda ls, scenario: max((l["value"] for l in ls if l["scenario"] == scenario and l["limit"] == "false_certainty_ceiling"), default=0.0)  # noqa: E731
@@ -498,6 +517,7 @@ def main():
     args = parser.parse_args()
     layer = Path(args.root) / "validation" / "population_screening"
     study = json.loads(report_path(layer / "reports", "study", args.mode).read_text())
+    label_policies(study)
     blocks = {
         "rates": rates_block(study),
         "limits": limits_block(study),

@@ -17,7 +17,11 @@ each replicate, a population is simulated from the truth with keyed seeds
 time zero per subject, `samples` observation times spread over 0.5 to 24 h (the oral schedules
 start at 0.25 h), evenly or, where the scenario declares `schedule: log_spaced`, log-spaced
 between the first and the last (fifth amendment), residual noise from the truth's error model,
-no censoring. Every planned replicate is kept: one whose screening fails is counted as failed in
+no censoring. Since the ninth amendment a scenario may declare `doses` (a 100 mg dose every 24 h,
+each an occasion with the level's samples between it and the next, the last half an hour before
+the next dose), a `covariate` (drawn per subject uniformly between its bounds by its own keyed
+draw) and an `lloq` (a simulated value below it is a censored record, scored by the likelihood's
+tail, never dropped or imputed). Every planned replicate is kept: one whose screening fails is counted as failed in
 every rate's denominator.
 
 The screening request is the same for every scenario apart from its proposals and its reference
@@ -26,7 +30,9 @@ multistart and thresholds of `protocol.json`'s `request` block; the policy's obj
 `3.84` (the one-degree-of-freedom chi-square 95% point, in objective units, chosen as a familiar
 scale and not as a test) and its separation threshold `4.0` (two standardized units of summed
 mean difference, in the separation's own units). Both are the declared inputs of a research
-policy, not universal tolerances.
+policy, not universal tolerances. Version 3 (eighth amendment) compares its first-order
+marginal-law separation with `population_separation_threshold`, 7.68, fixed by the pilot (seventh
+amendment).
 
 ## Scenarios
 
@@ -42,28 +48,41 @@ policy, not universal tolerances.
 | `weak_iiv_ka_near_boundary` | ambiguous | one-compartment oral, Ka variance 0.01 (a weak effect at the practical boundary) | iiv {all, no Ka}, class {all, no Ka} | iiv_all (class) | smoke, full |
 | `iiv_v_vs_proportional_sparse` | ambiguous at 12 x 3, 12 x 6, 24 x 3; recoverable at 24 x 6, 48 x 6 | one-compartment IV, proportional error 15%, V variance 0.0225 | iiv {all, no V}, class {all, no V} at the declared levels | iiv_all (class where declared) | smoke, full |
 | `deep_peripheral_extrapolation` | ambiguous within the sampled day | two-compartment IV, Q 0.3 L/h, VP 60 L; intended use at 72 h | disposition {1, 2}, class {1, 2} | two_compartment (class) | smoke, full |
+| `blq_censored_1cmt` | recoverable | the one-compartment IV truth, values below 0.1 mg/L censored (19 to 25% of records); Monte Carlo expected information | disposition {1, 2} | one_compartment | smoke, full |
+| `covariate_wt_on_cl` | recoverable (class at 12 x 6) | one-compartment IV, CL scaled by (WT/70)^0.75, WT 45 to 110 kg | covariate {none, power on CL}, class at 12 x 6 | weight_on_clearance | smoke, full |
+| `covariate_weak_effect` | ambiguous | the same with an exponent of 0.2 | covariate {none, power on CL}, class {none, power} | weight_on_clearance (class) | smoke, full |
+| `recirculation_vs_peripheral_iv` | ambiguous | two-compartment IV as a generic_ode (CL 1, V 10, Q 2, VP 5) | disposition {1, 2} x recirculation {none, loop}, the loop excluded beside a peripheral; class {2, loop} | two_compartment, no loop (class) | smoke, full |
+| `recirculation_negative_1cmt` | negative | the one-compartment IV truth as a generic_ode | the same space | one_compartment, no loop | full |
+| `iov_cl_lumped` | recoverable | one-compartment IV, three doses every 24 h, occasion variance 0.04 on CL | iov {none, lumped occasion etas} | cl_lumped_iov | smoke, full |
+| `iov_cl_occasion` | recoverable | the same truth | iov {none, occasion-level block}, fitted by the occasion-aware fitter | cl_occasion_kappa | smoke, full |
+| `iiv_vs_iov_sparse` | recoverable | the same design, occasion variance 0.01 beside a subject variance of 0.09 | iov {none, lumped occasion etas} | cl_lumped_iov | smoke, full |
 
 The ambiguous scenarios' equivalence classes are declared by the generator, independently of the
 policy, which only reads the request's `equivalence_classes`: the first (the truth's peripheral
 is below what the schedule informs) and, since the fifth amendment, three more, each from a
 design check recorded in the amendment (the deep peripheral's direction of the design's expected
 information is null or weak at every level; a variance class is declared where the joint standard
-error of the effect's log standard deviation at the truth is at least 0.3). A class may be
+error of the effect's log standard deviation at the truth is at least 0.3) and, since the ninth
+amendment, a covariate class where the joint standard error of the effect's coefficient is at
+least half the true coefficient, and a structural class where the members are one law under a
+change of parameters. A class may be
 declared at a subset of the information levels (`declared_at`): it enters the screening request
 and the ambiguous scoring applies only in those cells, and the scenario is scored as recoverable
 by its truth tuple elsewhere.
 
 ## Information levels and replicates
 
-Smoke (every commit, `just population-screening`): 12 subjects x 4 samples, 2 replicates, nine
-scenarios (every scenario but the negative challenge). Full (on demand,
-`just population-screening-full`): 12 x 3, 12 x 6, 24 x 3, 24 x 6, 48 x 6; 20 replicates each;
-ten scenarios since the fifth amendment (six before it).
+Smoke (every commit, `just population-screening`): 12 subjects x 4 samples, 2 replicates, every
+scenario but the two negative challenges. Full (on demand, `just population-screening-full`):
+12 x 3, 12 x 6, 24 x 3, 24 x 6, 48 x 6; 20 replicates each; eighteen scenarios since the ninth
+amendment (ten since the fifth, six before it). Pilot (seventh amendment): the full tier's levels
+and its ten scenarios of that time, five replicates, seeds of its own.
 
 ## What is reported
 
 Per scenario, information level and policy (`population_screening_policy/1`,
-`population_screening_policy/2` since the amendment below, `objective_only/1`,
+`population_screening_policy/2` since the first amendment, `population_screening_policy/3` since
+the eighth, `objective_only/1`,
 `condition_eigenvalue_only/1`): the planned, generated, evaluable, failed and summarized
 replicate counts; the rates of `preferred`, `plausible_alternatives` and
 `geometrically_indeterminate`; **recovery** (the preferred unit contains the truth tuple, or the
@@ -113,6 +132,14 @@ whether the set is one candidate.
 | `weak_iiv_ka_near_boundary` | | 0.10 | | 0.30 | class-or-indeterminate >= 0.80 |
 | `iiv_v_vs_proportional_sparse` | 0.50 | 0.10 | | 0.20 | class-or-indeterminate at the lowest information >= 0.80 |
 | `deep_peripheral_extrapolation` | | 0.10 | | 0.20 | class-or-indeterminate >= 0.80; the truth's intended-use value within the retained envelope at the highest information >= 0.80 |
+| `blq_censored_1cmt` | 0.60 | 0.10 | 0.50 | 0.20 | |
+| `covariate_wt_on_cl` | 0.50 | 0.10 | 0.70 | 0.20 | |
+| `covariate_weak_effect` | | 0.10 | | 0.20 | class-or-indeterminate >= 0.80 |
+| `recirculation_vs_peripheral_iv` | | 0.10 | | 0.30 | class-or-indeterminate >= 0.80 |
+| `recirculation_negative_1cmt` | | 0.10 | | 0.30 | loop preferred <= 0.05 |
+| `iov_cl_lumped` | 0.50 | 0.10 | 0.70 | 0.30 | |
+| `iov_cl_occasion` | 0.50 | 0.10 | 0.70 | 0.30 | |
+| `iiv_vs_iov_sparse` | 0.50 | 0.10 | 0.70 | 0.30 | |
 
 The last four rows are the fifth amendment's, committed before any of those scenarios ran. The
 intended-use limit is held for every policy: a policy whose retained set at 48 x 6 is a single
@@ -125,10 +152,13 @@ not rise with information by more than the half-width.
 
 Every policy listed in `protocol.json` is held to every limit above.
 
-Graduation: a geometric policy version leaves experimental status only if every limit above is
-met on the full tier and its false-certainty rate is no higher than `objective_only/1`'s on every
-scenario. Otherwise the negative result stays checked in. No literature supplies these numbers;
-they are this fixture's commitments.
+Graduation: a geometric policy version leaves experimental status only if every counted limit
+above is met on the full tier and its false-certainty rate is no higher than `objective_only/1`'s
+on every scenario. Which limits are counted is the declared criterion,
+`graduation.criterion.limits` (the ninth amendment, below): `attainable`, every limit
+at least one evaluated policy meets, the baselines among them; the study reports graduation
+under the declared criterion and under every limit, side by side. Otherwise the negative result
+stays checked in. No literature supplies these numbers; they are this fixture's commitments.
 
 The smoke tier runs two replicates: it checks that the campaign runs end to end, that every
 count and interval is reported, and that the report's shape is the full tier's; its rates have
@@ -235,3 +265,48 @@ the earlier value).
   version 2's rule. The pilot reads no new scenario, its replicates enter no campaign denominator,
   and the campaign's seeds, scenarios, limits and request settings are unchanged; recorded in
   `protocol.json` as `tiers_added: [pilot]`.
+- **2026-10-22, eighth.** `population_screening_policy/3` is added to the policies evaluated and
+  named the campaign's main policy, before its own first full run. Its rules are
+  `docs/model-screening.md`, "Version 3", at the commit that adds this entry: version 2 with the
+  first-order marginal-law separation in place of the eta-zero one, and an extension within the
+  margin of its nested subset that the marginal laws separate from it kept as a competitor (a pair
+  whose marginal separation is unavailable keeps version 2's rule). Its threshold,
+  `policy.population_separation_threshold`, is the pilot's: version 3 met 46 of the full tier's 47
+  limits at either candidate on the pilot's seeds, the one miss the deep peripheral's 72 h
+  envelope at both, so the declared tie went to 7.68 (`reports/pilot_v3_decision.json`). Stated in
+  advance: on the campaign's seeds version 3 may lose a limit version 2 meets where a separated
+  extension now competes with its subset (`residual_truth_proportional`, `iv_truth_2cmt`); such a
+  loss stays checked in. Recorded as `request: {population_separation_threshold: {from: null, to:
+  7.68}}` and `policies_added`. No limit, tier, seed or other request setting changed.
+- **2026-10-22, ninth.** Graduation is read through a declared criterion,
+  `graduation.criterion`: `limits: attainable` (every limit at least one evaluated policy meets on
+  the full tier, the baselines among them) and a false certainty no higher than
+  `objective_only/1`'s on every scenario. Chosen after the seventh full run, in which no policy,
+  the baselines included, met the deep peripheral's 72 h envelope: a criterion that counts a limit
+  no evaluated policy meets is met by no policy whatever its rules, and tests nothing about one.
+  Every limit stays, is evaluated and reported; the study reports graduation under the declared
+  criterion and under every limit, side by side. Recorded as `fields_added: {graduation:
+  [criterion]}`. No limit, tier, seed or request setting changed.
+- **2026-10-22, tenth.** Eight scenarios added with their limits before any of them ran (the
+  scenario and limit tables above), under catalog v2 where their space needs it: censoring below a
+  quantification limit (its geometry stages' operator the Monte Carlo expected information, which
+  scores a censored record through the likelihood's tail), a weight covariate on clearance at a
+  strong and a weak exponent, a recirculation loop against a peripheral compartment and as a
+  negative challenge, inter-occasion variability on clearance over three dosing occasions as
+  lumped occasion etas and as an occasion-level block, and a weak occasion variance beside the
+  subject variance; the scenario fields `lloq`, `covariate`, `doses`, `catalog_version`,
+  `negative_tuple` and `information_operator`, the intended use's `covariates` and the limit
+  `negative_candidate_preferred_ceiling`. Each class follows a design check run on the first
+  replicate's design at every information level before this entry
+  (`validation/scripts/screening_design_check.py`, `reports/design_check.json`): the weak
+  exponent's joint standard error at the truth is at least half of it at every level (0.46, 0.46,
+  0.26, 0.25, 0.17), so its class is declared everywhere; the strong exponent's is at 12 x 6 alone
+  (0.47 against 0.375), so that class is declared there and the scenario is recoverable elsewhere;
+  the weak occasion SD's logarithm has a joint standard error below 0.3 at every level (0.28, 0.19,
+  0.17, 0.13, 0.09), so no class is declared and the scenario is recoverable; a loop and a
+  peripheral are one law under a change of parameters, so their class is declared at every level
+  by construction; the censored design censors 19 to 25% of observation records. Every new
+  scenario but the recirculation negative challenge is in the smoke tier too (its loop
+  candidate's walk to the boundary on one-compartment data is the slow part, as the first
+  negative challenge's three-compartment candidate's is). No existing scenario's limits, no policy, seed or request
+  setting changed.

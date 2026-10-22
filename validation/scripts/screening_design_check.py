@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The design checks behind the population screening campaign's declared equivalence classes
-(issue #50, the protocol's fifth amendment).
+(issue #50, the protocol's fifth and ninth amendments).
 
 A scenario's equivalence class is declared by the generator from the design's information at the
 truth, before any screening runs, and independently of the policy. This script regenerates those
@@ -20,9 +20,15 @@ the first replicate's design, it records
 and holds each scenario's declaration to its rule: a disposition class where the design's own
 assessment finds the peripheral's direction null or weak, a variance class at the information
 levels where the joint standard error of the effect's log standard deviation is at least
-`VARIANCE_CLASS_LOG_SD_SE` (0.3). No limit, seed or request setting is read or changed.
+`VARIANCE_CLASS_LOG_SD_SE` (0.3), a covariate class at the levels where the joint standard error
+of the effect's coefficient is at least half the true coefficient (`COEFFICIENT_CLASS_SE_RATIO`,
+the effect within two standard errors of none), and a structural class at every level where the
+two members are the same law under a change of parameters (a recirculation loop and a peripheral
+compartment under linear kinetics and intravenous dosing). For a scenario with a quantification
+limit it records the fraction of observation records the design censors. No limit, seed or request
+setting is read or changed.
 
-    python3 validation/scripts/screening_design_check.py [ROOT] [--scratch DIR] [--keep-scratch]
+    python3 validation/scripts/screening_design_check.py [ROOT] [--scratch DIR] [--keep-scratch] [--protocol DRAFT]
 
 Writes `validation/population_screening/reports/design_check.json`, stamped with the revision.
 """
@@ -44,12 +50,22 @@ import evidence_provenance  # noqa: E402
 LAYER = Path("validation") / "population_screening"
 SCHEMA = "mantra.population-screening-design-check/v1"
 VARIANCE_CLASS_LOG_SD_SE = 0.3
+COEFFICIENT_CLASS_SE_RATIO = 0.5
 # The scenario, the coordinate its class is declared on, and the rule.
 TARGETS = {
     "absorption_truth_transit": {"rule": "none", "effect": None},
     "weak_iiv_ka_near_boundary": {"rule": "variance_log_sd_se", "effect": "ETA_KA"},
     "iiv_v_vs_proportional_sparse": {"rule": "variance_log_sd_se", "effect": "ETA_V"},
     "deep_peripheral_extrapolation": {"rule": "fixed_effect_direction", "effect": None},
+    # The ninth amendment's.
+    "blq_censored_1cmt": {"rule": "none", "effect": None},
+    "covariate_wt_on_cl": {"rule": "coefficient_se", "effect": None, "coefficient": "THETA_WT_CL", "truth": 0.75},
+    "covariate_weak_effect": {"rule": "coefficient_se", "effect": None, "coefficient": "THETA_WT_CL", "truth": 0.2},
+    "recirculation_vs_peripheral_iv": {"rule": "structural", "effect": None},
+    "recirculation_negative_1cmt": {"rule": "none", "effect": None},
+    "iov_cl_lumped": {"rule": "none", "effect": None},
+    "iov_cl_occasion": {"rule": "none", "effect": None},
+    "iiv_vs_iov_sparse": {"rule": "variance_log_sd_se", "effect": "CL_IOV_OCC1"},
 }
 WEAK_STATES = ("locally_unidentifiable_under_design", "weakly_informed_under_design")
 
@@ -60,6 +76,7 @@ def parse_args():
     parser.add_argument("--scratch", default=None)
     parser.add_argument("--keep-scratch", action="store_true")
     parser.add_argument("--output", default=None)
+    parser.add_argument("--protocol", default=None, help="a draft protocol in place of the layer's (a design check run before an amendment is written)")
     return parser.parse_args()
 
 
@@ -92,6 +109,16 @@ def log_sd_se(names, matrix, effects):
     return out, float(eigenvalues[0]), float(eigenvalues[-1])
 
 
+def coefficient_se(names, matrix, coefficient):
+    """The standard error of a fixed coefficient (its own coordinate, the identity chart of a
+    real-domain parameter) with every other coordinate of `matrix` free."""
+    inverse = np.linalg.inv(np.array(matrix, dtype=float))
+    for j, name in enumerate(names):
+        if name == coefficient or name.endswith(f"[{coefficient}]") or name.endswith(f"_{coefficient}"):
+            return float(np.sqrt(abs(inverse[j, j]))), name
+    raise SystemExit(f"no coordinate of {coefficient} among {names}")
+
+
 def diagonal_effect(name, effects):
     """The effect whose log standard deviation a coordinate is: `omega_cholesky_log_diag[E]` (the
     identifiability block) or `omega_log_cholesky_i_i` (the fitters' chart) by the block's order."""
@@ -108,7 +135,7 @@ def main():
     args = parse_args()
     root = Path(args.root).resolve()
     layer = root / LAYER
-    protocol = json.loads((layer / "protocol.json").read_text())
+    protocol = json.loads((Path(args.protocol) if args.protocol else layer / "protocol.json").read_text())
     binary = root / "target" / "release" / "examples" / "population_screening_study"
     mantra = root / "target" / "release" / "mantra"
     for path in (binary, mantra):
@@ -133,6 +160,8 @@ def main():
         "rule": {
             "fixed_effect_direction": "the class is declared where the pre-fit eta-zero expected FIM's own state is locally_unidentifiable_under_design or weakly_informed_under_design at the information level",
             "variance_log_sd_se": f"the class is declared at the information levels where the standard error of the effect's log standard deviation, from the Laplace observed Hessian at the truth over every free coordinate on the first replicate's data, is at least {VARIANCE_CLASS_LOG_SD_SE}",
+            "coefficient_se": f"the class is declared at the information levels where the standard error of the covariate effect's coefficient, from the same Hessian, is at least {COEFFICIENT_CLASS_SE_RATIO} of the true coefficient (the effect within two standard errors of none)",
+            "structural": "the class is declared at every information level: its members are one law under a change of parameters, whatever the design",
             "operators": ["identifiability pre_fit_design eta_zero_expected_fim", "information omega_expected_information_log_cholesky",
                           "information population_laplace_nll_observed_hessian"],
         },
@@ -161,6 +190,11 @@ def main():
                 follows = declared_here == (point["state"] in WEAK_STATES)
             elif target["rule"] == "variance_log_sd_se":
                 follows = declared_here == (joint_se[target["effect"]] >= VARIANCE_CLASS_LOG_SD_SE)
+            elif target["rule"] == "coefficient_se":
+                se, _ = coefficient_se(joint["parameters"], joint["values"], target["coefficient"])
+                follows = declared_here == (se >= COEFFICIENT_CLASS_SE_RATIO * abs(target["truth"]))
+            elif target["rule"] == "structural":
+                follows = declared_here
             else:
                 follows = not declared_here
             cells.append({
@@ -178,6 +212,10 @@ def main():
                 "target_effect": target["effect"],
                 "target_joint_log_sd_se": None if target["effect"] is None else joint_se.get(target["effect"]),
                 "target_omega_block_log_sd_se": None if target["effect"] is None else omega_se.get(target["effect"]),
+                "target_coefficient": target.get("coefficient"),
+                "target_coefficient_se": (coefficient_se(joint["parameters"], joint["values"], target["coefficient"])[0]
+                                          if target.get("coefficient") else None),
+                "censored_fraction": censored_fraction(events),
                 "class_declared": declared_here,
                 "declaration_follows_rule": follows,
             })
@@ -197,6 +235,13 @@ def main():
     print(f"wrote {output.relative_to(root) if output.is_relative_to(root) else output}")
     if not args.keep_scratch and not args.scratch:
         shutil.rmtree(scratch, ignore_errors=True)
+
+
+def censored_fraction(events):
+    records = json.loads(Path(events).read_text())["records"]
+    observed = [r for r in records if r["kind"] in ("observation", "censored_observation")]
+    censored = sum(1 for r in observed if r["kind"] == "censored_observation")
+    return censored / len(observed) if observed else None
 
 
 def information_(root, mantra, model, events, kind, out):

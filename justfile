@@ -302,8 +302,8 @@ population-screening-budget-ladder:
     python3 validation/scripts/screening_budget_ladder.py .
     python3 validation/scripts/render_population_screening.py . --mode full
 
-# Issue #50, the design checks behind the fifth amendment's declared equivalence classes (on demand,
-# about a minute): on the first replicate's design at every information level of the full tier, the
+# Issue #50, the design checks behind the fifth and tenth amendments' declared equivalence classes (on
+# demand, about a minute): on the first replicate's design at every information level of the full tier, the
 # pre-fit eta-zero expected FIM's own classification, the Omega expected block and the Laplace observed
 # Hessian at the truth, and whether each declaration follows its recorded rule
 # (validation/population_screening/reports/design_check.json). Commit the code, run on a clean tree,

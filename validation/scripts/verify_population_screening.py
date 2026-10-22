@@ -53,7 +53,10 @@ def main():
             for field, change in amendment.get("request", {}).items():
                 claim(f"the amendment of {amendment['date']} records the request's {field} it changed from",
                       as_of["request"].get(field) == change["to"])
-                as_of["request"][field] = change["from"]
+                if change["from"] is None:
+                    as_of["request"].pop(field, None)
+                else:
+                    as_of["request"][field] = change["from"]
             added = set(amendment.get("scenarios_added", []))
             if added:
                 claim(f"the amendment of {amendment['date']} adds scenarios the protocol declares",
@@ -355,7 +358,7 @@ def main():
         claim("the negative challenge's three-compartment training refit does not converge in 20 to 30 of each cell's 40 subject-fold arms",
               all(20 <= c["fold_arms_with_unconverged_refit"] <= 30 and c["fold_arms"] == 40
                   for key, c in cells.items() if key[0] == "negative_3cmt_on_1cmt"))
-    if args.mode == "full" and len(study["protocol"].get("amendments", [])) >= 6:
+    if args.mode == "full" and len(study["protocol"].get("amendments", [])) == 6:
         # The seventh full run (the third to sixth amendments, after the mammillary kernel's
         # arrowhead decomposition): what the README's findings state. The sixth run, on the old
         # kernel, is kept as study_1f84d892.json.
