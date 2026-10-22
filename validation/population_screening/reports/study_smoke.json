@@ -15,7 +15,8 @@
   },
   "graduation": {
     "criterion": {
-      "false_certainty_reference": "objective_only/1",
+      "false_certainty": "preregistered_ceilings",
+      "false_certainty_reported_against": "objective_only/1",
       "limits": "attainable"
     },
     "under_declared_criterion": [
@@ -65,7 +66,7 @@
       }
     ]
   },
-  "head": "73ea6ad953eb15012064665cf97f20c32d893d51",
+  "head": "3bc9743633ad39704928d643c469f4fe5e10c024",
   "limits": [
     {
       "half_width": 0.0,
@@ -2947,15 +2948,43 @@
           "iov_cl_occasion",
           "iiv_vs_iov_sparse"
         ]
+      },
+      {
+        "after_runs": [
+          "88548415"
+        ],
+        "change": "Graduation's false-certainty condition is every scenario's preregistered false-certainty ceiling, which the counted limits already hold, in place of a false certainty no higher than objective_only/1's on every scenario; the comparison with objective_only/1 stays reported beside it (graduation.criterion.false_certainty: preregistered_ceilings, false_certainty_reported_against). Chosen by the project owner after the eighth full run, and stated so: objective_only/1 has no parsimony rule and never prefers a nested subset, so on a scenario whose extension is weak a policy that may keep the subset was compared with one that cannot make that error, and the relative clause tested the rule set, not the operating characteristic the ceilings bound. Issue #50's done-when reads the campaign's targets through this criterion (the deep peripheral's 72 h envelope, met by no evaluated policy, stays evaluated, reported and missed). No limit, ceiling, tier, seed or request setting changed.",
+        "changed": {
+          "graduation": {
+            "criterion": {
+              "from": {
+                "false_certainty_reference": "objective_only/1",
+                "limits": "attainable"
+              },
+              "to": {
+                "false_certainty": "preregistered_ceilings",
+                "false_certainty_reported_against": "objective_only/1",
+                "limits": "attainable"
+              }
+            },
+            "note": {
+              "from": "The geometric policy leaves experimental status only if, on the full tier, every recoverable scenario meets its limits, every ambiguous scenario meets its false-certainty ceiling, the negative scenario meets its ceiling, and its false-certainty rate is no higher than objective_only's on every scenario. Otherwise the negative result stays checked in and the maturity stays research_fixture.",
+              "to": "A geometric policy version leaves experimental status only if, on the full tier, it meets every limit the declared criterion counts (graduation.criterion.limits: attainable, every limit at least one evaluated policy meets), each scenario's preregistered false-certainty ceiling among them (graduation.criterion.false_certainty: preregistered_ceilings). Its false certainty against objective_only/1's is reported beside it and does not decide graduation (the eleventh amendment). Otherwise the negative result stays checked in and the maturity stays research_fixture."
+            }
+          }
+        },
+        "date": "2026-10-22",
+        "limits_changed": false
       }
     ],
     "graduation": {
       "criterion": {
-        "false_certainty_reference": "objective_only/1",
+        "false_certainty": "preregistered_ceilings",
+        "false_certainty_reported_against": "objective_only/1",
         "limits": "attainable"
       },
       "monte_carlo": "Every proportion carries a Wilson 95% interval; a limit is met when the point estimate meets it, and the interval's half-width is reported beside it.",
-      "note": "The geometric policy leaves experimental status only if, on the full tier, every recoverable scenario meets its limits, every ambiguous scenario meets its false-certainty ceiling, the negative scenario meets its ceiling, and its false-certainty rate is no higher than objective_only's on every scenario. Otherwise the negative result stays checked in and the maturity stays research_fixture."
+      "note": "A geometric policy version leaves experimental status only if, on the full tier, it meets every limit the declared criterion counts (graduation.criterion.limits: attainable, every limit at least one evaluated policy meets), each scenario's preregistered false-certainty ceiling among them (graduation.criterion.false_certainty: preregistered_ceilings). Its false certainty against objective_only/1's is reported beside it and does not decide graduation (the eleventh amendment). Otherwise the negative result stays checked in and the maturity stays research_fixture."
     },
     "note": "Issue #50, Tier-8 campaign. Every limit here was committed before the first full run; a changed limit is a new protocol version beside this one, never an edit. Rates are over planned replicates; a replicate that could not be screened counts in the denominator as failed.",
     "policies": [
@@ -37039,5 +37068,5 @@
       "iiv_vs_iov_sparse"
     ]
   },
-  "working_tree_dirty": false
+  "working_tree_dirty": true
 }

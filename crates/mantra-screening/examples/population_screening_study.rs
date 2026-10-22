@@ -76,6 +76,9 @@ struct Protocol {
     /// or `attainable` (every limit at least one evaluated policy meets, the baselines among
     /// them); `criterion.false_certainty_reference` names the policy whose false certainty a
     /// graduating one may not exceed on any scenario. Absent: `every`, against `objective_only/1`.
+    /// Since the eleventh amendment `criterion.false_certainty: preregistered_ceilings` makes the
+    /// scenarios' false-certainty ceilings (counted limits already) the whole condition, and the
+    /// comparison with `criterion.false_certainty_reported_against` is reported, not required.
     #[serde(default)]
     graduation: Option<Value>,
 }
@@ -91,8 +94,14 @@ struct Graduation {
 }
 
 /// Graduation of every geometric policy under `limits_rule` (`every` or `attainable`): every
-/// counted limit met, and a false certainty no higher than the reference's on every scenario.
-fn graduation(limits: &[LimitOutcome], limits_rule: &str, reference: &str) -> Vec<Graduation> {
+/// counted limit met, and, where `relative`, a false certainty no higher than the reference's on
+/// every scenario (reported either way).
+fn graduation(
+    limits: &[LimitOutcome],
+    limits_rule: &str,
+    reference: &str,
+    relative: bool,
+) -> Vec<Graduation> {
     let attainable = |l: &LimitOutcome| {
         limits
             .iter()
@@ -136,7 +145,7 @@ fn graduation(limits: &[LimitOutcome], limits_rule: &str, reference: &str) -> Ve
                 limits_counted: counted.len(),
                 limits_met: met,
                 false_certainty_no_higher_than_reference: no_higher,
-                graduates: met == counted.len() && no_higher,
+                graduates: met == counted.len() && (no_higher || !relative),
             }
         })
         .collect()
@@ -3303,14 +3312,24 @@ fn main() {
         .cloned()
         .unwrap_or_else(|| json!({}));
     let rule = criterion["limits"].as_str().unwrap_or("every").to_string();
-    let reference = criterion["false_certainty_reference"]
+    // Before the eleventh amendment the reference's false certainty bounded a graduating
+    // policy's; since it, the preregistered ceilings do, and the reference is reported against.
+    let relative = criterion["false_certainty"].as_str() != Some("preregistered_ceilings");
+    let reference = criterion["false_certainty_reported_against"]
         .as_str()
+        .or(criterion["false_certainty_reference"].as_str())
         .unwrap_or("objective_only/1")
         .to_string();
+    let declared = if relative {
+        json!({"limits": rule, "false_certainty_reference": reference})
+    } else {
+        json!({"limits": rule, "false_certainty": "preregistered_ceilings",
+               "false_certainty_reported_against": reference})
+    };
     report["graduation"] = json!({
-        "criterion": {"limits": rule, "false_certainty_reference": reference},
-        "under_declared_criterion": graduation(&limits, &rule, &reference),
-        "under_every_limit": graduation(&limits, "every", &reference),
+        "criterion": declared,
+        "under_declared_criterion": graduation(&limits, &rule, &reference, relative),
+        "under_every_limit": graduation(&limits, "every", &reference, relative),
     });
     std::fs::create_dir_all(output.parent().unwrap()).unwrap();
     let mut bytes = serde_json::to_vec_pretty(&report).unwrap();

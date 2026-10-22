@@ -486,10 +486,14 @@ def limits_block(study):
         if policy in declared:
             # The declared criterion (ninth amendment) beside every limit.
             d, e = declared[policy], every[policy]
+            # Since the eleventh amendment the comparison with the reference is reported, not required.
+            reference = criterion.get("false_certainty_reference") or criterion.get("false_certainty_reported_against")
+            compared = ("false certainty "
+                        f"{'no higher' if d['false_certainty_no_higher_than_reference'] else 'higher'} than {reference}'s")
+            if criterion.get("false_certainty") == "preregistered_ceilings":
+                compared = f"the preregistered false-certainty ceilings deciding; reported: {compared}"
             verdict = (f"under the declared criterion ({criterion['limits']} limits, {d['limits_met']} of "
-                       f"{d['limits_counted']} met, false certainty "
-                       f"{'no higher' if d['false_certainty_no_higher_than_reference'] else 'higher'} than "
-                       f"{criterion['false_certainty_reference']}'s) it "
+                       f"{d['limits_counted']} met, {compared}) it "
                        f"{'graduates' if d['graduates'] else 'stays experimental'}; under every limit it "
                        f"{'graduates' if e['graduates'] else 'stays experimental'}")
             lines.append(f"- {POLICY_LABELS.get(policy, policy)}: {met} of {len(limits)} limits met; {verdict}.")

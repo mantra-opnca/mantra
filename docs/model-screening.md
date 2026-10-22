@@ -300,10 +300,12 @@ typical curves agree: the proportional residual is recovered in 18 of 20 at 48 x
 recovery floor and false-certainty ceiling, the strong weight effect's recovery floor (each held
 by subject-fold stability arms that flip a weakly separated preference on half the subjects) and
 the deep peripheral's envelope, which no policy meets. Graduation is read through a declared
-criterion (`graduation.criterion` in the protocol: the limits some evaluated policy meets, and a
-false certainty no higher than `objective_only/1`'s); version 3 does not graduate under it,
-because on three nested scenarios with a weak extension it keeps the subset where
-`objective_only/1`, which has no parsimony rule, does not. The maturity of a screening report
+criterion (`graduation.criterion` in the protocol: the limits some evaluated policy meets, each
+scenario's preregistered false-certainty ceiling among them). Until the protocol's eleventh
+amendment it also asked for a false certainty no higher than `objective_only/1`'s, which version 3
+exceeds on three nested scenarios with a weak extension, where it keeps the subset and
+`objective_only/1`, which has no parsimony rule, cannot; that comparison is still reported. Under
+either reading version 3 does not graduate on the eighth campaign. The maturity of a screening report
 stays `research_fixture`.
 
 ### Occasion-level candidates

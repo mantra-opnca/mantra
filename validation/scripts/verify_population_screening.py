@@ -40,7 +40,8 @@ def main():
     # entry, changes a request setting it records as `request: {field: {from, to}}`, adds
     # scenarios it records as `scenarios_added` (to the scenario list and to the tiers), or adds
     # reporting fields it records as `fields_added: {block: [field, ...]}` (on every scenario, the
-    # generator or the request), and changes nothing else; so a report is held to the protocol
+    # generator or the request), or changes a declared value it records as `changed: {block: {field:
+    # {from, to}}}`, and changes nothing else; so a report is held to the protocol
     # minus the policies and the amendment list, with every such change of an amendment it does
     # not echo undone.
     strip = lambda p: {k: v for k, v in p.items() if k not in ("policies", "amendments")}  # noqa: E731
@@ -68,6 +69,11 @@ def main():
                 claim(f"the amendment of {amendment['date']} adds a tier the protocol declares",
                       tier_name in as_of["tiers"])
                 as_of["tiers"].pop(tier_name, None)
+            for block, fields in amendment.get("changed", {}).items():
+                for field, change in fields.items():
+                    claim(f"the amendment of {amendment['date']} records the {block} {field} it changed from",
+                          as_of[block].get(field) == change["to"])
+                    as_of[block][field] = change["from"]
             for block, fields in amendment.get("fields_added", {}).items():
                 targets = as_of["scenarios"] if block == "scenarios" else [as_of[block]]
                 for target in targets:
@@ -88,6 +94,22 @@ def main():
     claim("every amendment the report echoes is the protocol's",
           all(a in protocol.get("amendments", []) for a in study["protocol"].get("amendments", [])))
     claim("the scenarios are the tier's", [s["id"] for s in study["scenarios"]] == tier["scenarios"])
+    graduation = study.get("graduation")
+    if graduation:
+        # Graduation follows the criterion the report declares: every counted limit met and, unless
+        # the criterion is the preregistered ceilings (the eleventh amendment), a false certainty no
+        # higher than the reference's; the counted limits are the attainable ones or every one.
+        criterion = graduation["criterion"]
+        relative = criterion.get("false_certainty") != "preregistered_ceilings"
+        attained = {(l["scenario"], l["limit"]) for l in study["limits"] if l["met"]}
+        for key, rule in (("under_declared_criterion", criterion["limits"]), ("under_every_limit", "every")):
+            for g in graduation[key]:
+                counted = [l for l in study["limits"] if l["policy"] == g["policy"]
+                           and (rule == "every" or (l["scenario"], l["limit"]) in attained)]
+                claim(f"{g['policy']} {key}: its counts and graduation follow the declared criterion",
+                      g["limits_counted"] == len(counted) and g["limits_met"] == sum(l["met"] for l in counted)
+                      and g["graduates"] == (g["limits_met"] == g["limits_counted"]
+                                             and (g["false_certainty_no_higher_than_reference"] or not relative)))
     claim("limits apply on the full tier only", study["limits_apply"] == (args.mode == "full"))
     claim("the report is stamped", "head" in study and "working_tree_dirty" in study)
     for scenario in study["scenarios"]:

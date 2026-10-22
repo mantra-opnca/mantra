@@ -170,37 +170,77 @@ The fit-budget ladder is on-demand evidence (`just population-screening-budget-l
 <!-- ladder:end -->
 
 <!-- design_check:start -->
-Design-check report at `59b3a048`; a variance class is declared where the joint standard error of the effect's log standard deviation is at least 0.3.
+Design-check report at `3d9e7302`; a variance class is declared where the joint standard error of the effect's log standard deviation is at least 0.3, a covariate class where the joint standard error of the coefficient is at least half the true coefficient, a structural class at every level.
 
-| Scenario | Subjects x samples | Rule | Effect | Fixed-effect FIM state | Smallest relative eigenvalue | Omega block: SE of log SD | Joint observed Hessian: SE of log SD | Class declared | Follows the rule |
-|---|---|---|---|---|---:|---:|---:|---|---|
-| absorption_truth_transit | 12 x 3 | none | — | locally identified at tested points | 0.0052 | — | — | no | yes |
-| absorption_truth_transit | 12 x 6 | none | — | locally identified at tested points | 0.071 | — | — | no | yes |
-| absorption_truth_transit | 24 x 3 | none | — | locally identified at tested points | 0.0052 | — | — | no | yes |
-| absorption_truth_transit | 24 x 6 | none | — | locally identified at tested points | 0.071 | — | — | no | yes |
-| absorption_truth_transit | 48 x 6 | none | — | locally identified at tested points | 0.071 | — | — | no | yes |
-| weak_iiv_ka_near_boundary | 12 x 3 | variance log sd se | `ETA_KA` | locally identified at tested points | 0.0015 | 5.2 | 0.83 | yes | yes |
-| weak_iiv_ka_near_boundary | 12 x 6 | variance log sd se | `ETA_KA` | locally identified at tested points | 0.028 | 0.95 | 0.76 | yes | yes |
-| weak_iiv_ka_near_boundary | 24 x 3 | variance log sd se | `ETA_KA` | locally identified at tested points | 0.0015 | 3.1 | 1.1 | yes | yes |
-| weak_iiv_ka_near_boundary | 24 x 6 | variance log sd se | `ETA_KA` | locally identified at tested points | 0.028 | 0.65 | 0.67 | yes | yes |
-| weak_iiv_ka_near_boundary | 48 x 6 | variance log sd se | `ETA_KA` | locally identified at tested points | 0.028 | 0.45 | 0.44 | yes | yes |
-| iiv_v_vs_proportional_sparse | 12 x 3 | variance log sd se | `ETA_V` | locally identified at tested points | 0.016 | 0.38 | 0.46 | yes | yes |
-| iiv_v_vs_proportional_sparse | 12 x 6 | variance log sd se | `ETA_V` | locally identified at tested points | 0.015 | 0.31 | 0.37 | yes | yes |
-| iiv_v_vs_proportional_sparse | 24 x 3 | variance log sd se | `ETA_V` | locally identified at tested points | 0.016 | 0.27 | 0.32 | yes | yes |
-| iiv_v_vs_proportional_sparse | 24 x 6 | variance log sd se | `ETA_V` | locally identified at tested points | 0.015 | 0.22 | 0.24 | no | yes |
-| iiv_v_vs_proportional_sparse | 48 x 6 | variance log sd se | `ETA_V` | locally identified at tested points | 0.015 | 0.16 | 0.16 | no | yes |
-| deep_peripheral_extrapolation | 12 x 3 | fixed effect direction | — | locally unidentifiable under design | -1.8e-19 | — | — | yes | yes |
-| deep_peripheral_extrapolation | 12 x 6 | fixed effect direction | — | weakly informed under design | 1.6e-09 | — | — | yes | yes |
-| deep_peripheral_extrapolation | 24 x 3 | fixed effect direction | — | locally unidentifiable under design | 4.6e-19 | — | — | yes | yes |
-| deep_peripheral_extrapolation | 24 x 6 | fixed effect direction | — | weakly informed under design | 1.6e-09 | — | — | yes | yes |
-| deep_peripheral_extrapolation | 48 x 6 | fixed effect direction | — | weakly informed under design | 1.6e-09 | — | — | yes | yes |
+| Scenario | Subjects x samples | Rule | Effect | Fixed-effect FIM state | Smallest relative eigenvalue | Omega block: SE of log SD | Joint observed Hessian: SE of log SD | Joint observed Hessian: SE of the coefficient | Censored records | Class declared | Follows the rule |
+|---|---|---|---|---|---:|---:|---:|---:|---:|---|---|
+| absorption_truth_transit | 12 x 3 | none | — | locally identified at tested points | 0.0052 | — | — | — | — | no | yes |
+| absorption_truth_transit | 12 x 6 | none | — | locally identified at tested points | 0.071 | — | — | — | — | no | yes |
+| absorption_truth_transit | 24 x 3 | none | — | locally identified at tested points | 0.0052 | — | — | — | — | no | yes |
+| absorption_truth_transit | 24 x 6 | none | — | locally identified at tested points | 0.071 | — | — | — | — | no | yes |
+| absorption_truth_transit | 48 x 6 | none | — | locally identified at tested points | 0.071 | — | — | — | — | no | yes |
+| weak_iiv_ka_near_boundary | 12 x 3 | variance log sd se | `ETA_KA` | locally identified at tested points | 0.0015 | 5.2 | 0.83 | — | — | yes | yes |
+| weak_iiv_ka_near_boundary | 12 x 6 | variance log sd se | `ETA_KA` | locally identified at tested points | 0.028 | 0.95 | 0.76 | — | — | yes | yes |
+| weak_iiv_ka_near_boundary | 24 x 3 | variance log sd se | `ETA_KA` | locally identified at tested points | 0.0015 | 3.1 | 1.1 | — | — | yes | yes |
+| weak_iiv_ka_near_boundary | 24 x 6 | variance log sd se | `ETA_KA` | locally identified at tested points | 0.028 | 0.65 | 0.67 | — | — | yes | yes |
+| weak_iiv_ka_near_boundary | 48 x 6 | variance log sd se | `ETA_KA` | locally identified at tested points | 0.028 | 0.45 | 0.44 | — | — | yes | yes |
+| iiv_v_vs_proportional_sparse | 12 x 3 | variance log sd se | `ETA_V` | locally identified at tested points | 0.016 | 0.38 | 0.46 | — | — | yes | yes |
+| iiv_v_vs_proportional_sparse | 12 x 6 | variance log sd se | `ETA_V` | locally identified at tested points | 0.015 | 0.31 | 0.37 | — | — | yes | yes |
+| iiv_v_vs_proportional_sparse | 24 x 3 | variance log sd se | `ETA_V` | locally identified at tested points | 0.016 | 0.27 | 0.32 | — | — | yes | yes |
+| iiv_v_vs_proportional_sparse | 24 x 6 | variance log sd se | `ETA_V` | locally identified at tested points | 0.015 | 0.22 | 0.24 | — | — | no | yes |
+| iiv_v_vs_proportional_sparse | 48 x 6 | variance log sd se | `ETA_V` | locally identified at tested points | 0.015 | 0.16 | 0.16 | — | — | no | yes |
+| deep_peripheral_extrapolation | 12 x 3 | fixed effect direction | — | locally unidentifiable under design | 2.5e-19 | — | — | — | — | yes | yes |
+| deep_peripheral_extrapolation | 12 x 6 | fixed effect direction | — | weakly informed under design | 1.6e-09 | — | — | — | — | yes | yes |
+| deep_peripheral_extrapolation | 24 x 3 | fixed effect direction | — | locally unidentifiable under design | 3.8e-19 | — | — | — | — | yes | yes |
+| deep_peripheral_extrapolation | 24 x 6 | fixed effect direction | — | weakly informed under design | 1.6e-09 | — | — | — | — | yes | yes |
+| deep_peripheral_extrapolation | 48 x 6 | fixed effect direction | — | weakly informed under design | 1.6e-09 | — | — | — | — | yes | yes |
+| blq_censored_1cmt | 12 x 3 | none | — | indeterminate | 0.17 | — | — | — | 25% | no | yes |
+| blq_censored_1cmt | 12 x 6 | none | — | indeterminate | 0.12 | — | — | — | 22% | no | yes |
+| blq_censored_1cmt | 24 x 3 | none | — | indeterminate | 0.17 | — | — | — | 24% | no | yes |
+| blq_censored_1cmt | 24 x 6 | none | — | indeterminate | 0.12 | — | — | — | 19% | no | yes |
+| blq_censored_1cmt | 48 x 6 | none | — | indeterminate | 0.12 | — | — | — | 20% | no | yes |
+| covariate_wt_on_cl | 12 x 3 | coefficient se | — | locally identified at tested points | 0.033 | — | — | 0.25 | — | no | yes |
+| covariate_wt_on_cl | 12 x 6 | coefficient se | — | locally identified at tested points | 0.04 | — | — | 0.47 | — | yes | yes |
+| covariate_wt_on_cl | 24 x 3 | coefficient se | — | locally identified at tested points | 0.043 | — | — | 0.27 | — | no | yes |
+| covariate_wt_on_cl | 24 x 6 | coefficient se | — | locally identified at tested points | 0.052 | — | — | 0.26 | — | no | yes |
+| covariate_wt_on_cl | 48 x 6 | coefficient se | — | locally identified at tested points | 0.053 | — | — | 0.18 | — | no | yes |
+| covariate_weak_effect | 12 x 3 | coefficient se | — | locally identified at tested points | 0.033 | — | — | 0.46 | — | yes | yes |
+| covariate_weak_effect | 12 x 6 | coefficient se | — | locally identified at tested points | 0.037 | — | — | 0.46 | — | yes | yes |
+| covariate_weak_effect | 24 x 3 | coefficient se | — | locally identified at tested points | 0.045 | — | — | 0.26 | — | yes | yes |
+| covariate_weak_effect | 24 x 6 | coefficient se | — | locally identified at tested points | 0.05 | — | — | 0.25 | — | yes | yes |
+| covariate_weak_effect | 48 x 6 | coefficient se | — | locally identified at tested points | 0.052 | — | — | 0.17 | — | yes | yes |
+| recirculation_vs_peripheral_iv | 12 x 3 | structural | — | locally unidentifiable under design | -3.9e-19 | — | — | — | — | yes | yes |
+| recirculation_vs_peripheral_iv | 12 x 6 | structural | — | locally identified at tested points | 0.00045 | — | — | — | — | yes | yes |
+| recirculation_vs_peripheral_iv | 24 x 3 | structural | — | locally unidentifiable under design | 3.5e-19 | — | — | — | — | yes | yes |
+| recirculation_vs_peripheral_iv | 24 x 6 | structural | — | locally identified at tested points | 0.00045 | — | — | — | — | yes | yes |
+| recirculation_vs_peripheral_iv | 48 x 6 | structural | — | locally identified at tested points | 0.00045 | — | — | — | — | yes | yes |
+| recirculation_negative_1cmt | 12 x 3 | none | — | locally identified at tested points | 0.17 | — | — | — | — | no | yes |
+| recirculation_negative_1cmt | 12 x 6 | none | — | locally identified at tested points | 0.12 | — | — | — | — | no | yes |
+| recirculation_negative_1cmt | 24 x 3 | none | — | locally identified at tested points | 0.17 | — | — | — | — | no | yes |
+| recirculation_negative_1cmt | 24 x 6 | none | — | locally identified at tested points | 0.12 | — | — | — | — | no | yes |
+| recirculation_negative_1cmt | 48 x 6 | none | — | locally identified at tested points | 0.12 | — | — | — | — | no | yes |
+| iov_cl_lumped | 12 x 3 | none | — | locally identified at tested points | 0.16 | — | — | — | — | no | yes |
+| iov_cl_lumped | 12 x 6 | none | — | locally identified at tested points | 0.11 | — | — | — | — | no | yes |
+| iov_cl_lumped | 24 x 3 | none | — | locally identified at tested points | 0.16 | — | — | — | — | no | yes |
+| iov_cl_lumped | 24 x 6 | none | — | locally identified at tested points | 0.11 | — | — | — | — | no | yes |
+| iov_cl_lumped | 48 x 6 | none | — | locally identified at tested points | 0.11 | — | — | — | — | no | yes |
+| iov_cl_occasion | 12 x 3 | none | — | locally identified at tested points | 0.16 | — | — | — | — | no | yes |
+| iov_cl_occasion | 12 x 6 | none | — | locally identified at tested points | 0.11 | — | — | — | — | no | yes |
+| iov_cl_occasion | 24 x 3 | none | — | locally identified at tested points | 0.16 | — | — | — | — | no | yes |
+| iov_cl_occasion | 24 x 6 | none | — | locally identified at tested points | 0.11 | — | — | — | — | no | yes |
+| iov_cl_occasion | 48 x 6 | none | — | locally identified at tested points | 0.11 | — | — | — | — | no | yes |
+| iiv_vs_iov_sparse | 12 x 3 | variance log sd se | `CL_IOV_OCC1` | locally identified at tested points | 0.16 | 0.23 | 0.28 | — | — | no | yes |
+| iiv_vs_iov_sparse | 12 x 6 | variance log sd se | `CL_IOV_OCC1` | locally identified at tested points | 0.11 | 0.17 | 0.19 | — | — | no | yes |
+| iiv_vs_iov_sparse | 24 x 3 | variance log sd se | `CL_IOV_OCC1` | locally identified at tested points | 0.16 | 0.16 | 0.17 | — | — | no | yes |
+| iiv_vs_iov_sparse | 24 x 6 | variance log sd se | `CL_IOV_OCC1` | locally identified at tested points | 0.11 | 0.12 | 0.12 | — | — | no | yes |
+| iiv_vs_iov_sparse | 48 x 6 | variance log sd se | `CL_IOV_OCC1` | locally identified at tested points | 0.11 | 0.085 | 0.093 | — | — | no | yes |
 <!-- design_check:end -->
 
 <!-- external:start -->
-External-comparison report at `ec966b53`, commensurate with the campaign at `35d7dce9` (**not this campaign**); the first 2 replicates at 48 x 6 of 9 scenarios (`absorption_truth_transit` excluded: neither FeRx nor nlmixr2 carries a transit-absorption kernel at this port). FeRx `ferx-core` at `4a9510fe`; nlmixr2 7.0.1, rxode2 5.1.6.
+External-comparison report at `dc79357e`, commensurate with the campaign at `88548415` (**not this campaign**); the first 2 replicates at 48 x 6 of 14 scenarios (`absorption_truth_transit` excluded: neither FeRx nor nlmixr2 carries a transit-absorption kernel at this port, `blq_censored_1cmt` excluded: the port writes observed records only, so a censored record would be dropped from the external data while MANTRA scores it through the likelihood's tail, `covariate_wt_on_cl` excluded: the port writes no covariate record, so a weight effect cannot reach either tool, `covariate_weak_effect` excluded: the port writes no covariate record, so a weight effect cannot reach either tool). FeRx `ferx-core` at `4a9510fe`; nlmixr2 7.0.1, rxode2 5.1.6.
 
-- **FeRx, the same objective at the same point:** 36 of 40 evaluated candidates within the fixed-point tolerance (|difference| <= 1e-06 + 1e-05 |value|; largest |difference| 2.47e+05); 0 unsupported by name, 0 evaluation errors; 1884 of 1920 conditional modes converged in FeRx; 24 of 26 candidate pairs with the same ahead-by-3.84 verdict (largest margin difference 2.47e+05).
-- **nlmixr2 FOCEI, a different estimator:** 34 refits converged and 6 failed (a refit that returns its starting values, or whose objective is more than 100 nats from MANTRA's own optimum after nlmixr2's dropped constant, is failed, whatever its message); 14 of 18 replicates have every refit converged, and on those the likelihood-only rule on the campaign's units agrees with `objective_only/1` in 11 and names the same leading unit in 11. Converged refits' objectives are within 22 nats of MANTRA's after nlmixr2's dropped `0.5 n log(2 pi)`.
+- **FeRx, the same objective at the same point:** 42 of 46 evaluated candidates within the fixed-point tolerance (|difference| <= 1e-06 + 1e-05 |value|; largest |difference| 2.47e+05); 18 unsupported by name, 0 evaluation errors; 2172 of 2208 conditional modes converged in FeRx; 24 of 26 candidate pairs with the same ahead-by-3.84 verdict (largest margin difference 2.47e+05).
+- **nlmixr2 FOCEI, a different estimator:** 40 refits converged and 6 failed (a refit that returns its starting values, or whose objective is more than 100 nats from MANTRA's own optimum after nlmixr2's dropped constant, is failed, whatever its message); 14 of 28 replicates have every refit converged, and on those the likelihood-only rule on the campaign's units agrees with `objective_only/1` in 11 and names the same leading unit in 11. Converged refits' objectives are within 22 nats of MANTRA's after nlmixr2's dropped `0.5 n log(2 pi)`.
 
 | Scenario | Replicate | Candidate | MANTRA `LaplaceContinuous` | FeRx `laplace_exact_hessian_n1` + normalization | Difference | Within tolerance |
 |---|---:|---|---:|---:|---:|---|
@@ -244,6 +284,30 @@ External-comparison report at `ec966b53`, commensurate with the campaign at `35d
 | deep_peripheral_extrapolation | 0 | disposition two_compartment | -100.5869 | -100.5869 | -6.1e-09 | yes |
 | deep_peripheral_extrapolation | 1 | disposition one_compartment | -108.7666 | -108.7666 | -1e-09 | yes |
 | deep_peripheral_extrapolation | 1 | disposition two_compartment | -108.7666 | -108.7666 | -1.1e-07 | yes |
+| recirculation_vs_peripheral_iv | 0 | disposition one_compartment, recirculation no_loop | 298.27584 | — | component generic_ode | — |
+| recirculation_vs_peripheral_iv | 0 | disposition one_compartment, recirculation linear_loop | 205.92809 | — | component generic_ode | — |
+| recirculation_vs_peripheral_iv | 0 | disposition two_compartment, recirculation no_loop | 197.57382 | — | component generic_ode | — |
+| recirculation_vs_peripheral_iv | 1 | disposition one_compartment, recirculation no_loop | 324.64351 | — | component generic_ode | — |
+| recirculation_vs_peripheral_iv | 1 | disposition one_compartment, recirculation linear_loop | 198.93927 | — | component generic_ode | — |
+| recirculation_vs_peripheral_iv | 1 | disposition two_compartment, recirculation no_loop | 193.67539 | — | component generic_ode | — |
+| recirculation_negative_1cmt | 0 | disposition one_compartment, recirculation no_loop | -88.028047 | — | component generic_ode | — |
+| recirculation_negative_1cmt | 0 | disposition one_compartment, recirculation linear_loop | -88.028091 | — | component generic_ode | — |
+| recirculation_negative_1cmt | 0 | disposition two_compartment, recirculation no_loop | -58.468756 | — | component generic_ode | — |
+| recirculation_negative_1cmt | 1 | disposition one_compartment, recirculation no_loop | -109.64086 | — | component generic_ode | — |
+| recirculation_negative_1cmt | 1 | disposition one_compartment, recirculation linear_loop | -110.46082 | — | component generic_ode | — |
+| recirculation_negative_1cmt | 1 | disposition two_compartment, recirculation no_loop | -110.08283 | — | component generic_ode | — |
+| iov_cl_lumped | 0 | iov no_iov | -13.13758 | -13.13758 | -4e-10 | yes |
+| iov_cl_lumped | 0 | iov cl_lumped_iov | -313.92696 | — | individual CL_i is not fixed * exp(eta) | — |
+| iov_cl_lumped | 1 | iov no_iov | 21.058174 | 21.058174 | 3.3e-09 | yes |
+| iov_cl_lumped | 1 | iov cl_lumped_iov | -333.79954 | — | individual CL_i is not fixed * exp(eta) | — |
+| iov_cl_occasion | 0 | iov no_iov | 134.35694 | 134.35694 | 1.3e-09 | yes |
+| iov_cl_occasion | 0 | iov cl_occasion_kappa | -289.93282 | — | individual CL_i is not fixed * exp(eta) | — |
+| iov_cl_occasion | 1 | iov no_iov | -21.425888 | -21.425888 | -1e-09 | yes |
+| iov_cl_occasion | 1 | iov cl_occasion_kappa | -326.24606 | — | individual CL_i is not fixed * exp(eta) | — |
+| iiv_vs_iov_sparse | 0 | iov no_iov | -402.43629 | -402.43629 | 7.6e-10 | yes |
+| iiv_vs_iov_sparse | 0 | iov cl_lumped_iov | -503.95851 | — | individual CL_i is not fixed * exp(eta) | — |
+| iiv_vs_iov_sparse | 1 | iov no_iov | -253.22762 | -253.22762 | -1e-07 | yes |
+| iiv_vs_iov_sparse | 1 | iov cl_lumped_iov | -390.6236 | — | individual CL_i is not fixed * exp(eta) | — |
 
 FeRx outside the tolerance, diagnosed:
 
@@ -254,14 +318,24 @@ FeRx outside the tolerance, diagnosed:
 | negative_3cmt_on_1cmt | 1 | disposition three_compartment | 2.47e+05 | 48/48 | 48/48 | 0 | 5.28e+05 |
 | weak_iiv_ka_near_boundary | 0 | iiv iiv_all | 0.0543 | 26/48 | 0/48 | 0 | — |
 
-nlmixr2 replicates not comparable (a refit failed):
+nlmixr2 replicates not comparable (a refit failed, or a candidate the port refuses by name never reached nlmixr2):
 
-| Scenario | Replicate | Failed refits |
+| Scenario | Replicate | Failed or unported candidates |
 |---|---:|---|
 | residual_truth_proportional | 0 | {'residual': 'proportional'}: returned its starting values |
 | residual_truth_proportional | 1 | {'residual': 'proportional'}: objective -3580 nats from MANTRA's optimum: not the same likelihood fitted |
 | iiv_v_vs_proportional_sparse | 0 | {'iiv': 'iiv_all'}: returned its starting values; {'iiv': 'no_iiv_v'}: objective -3788 nats from MANTRA's optimum: not the same likelihood fitted |
 | iiv_v_vs_proportional_sparse | 1 | {'iiv': 'iiv_all'}: objective -1136 nats from MANTRA's optimum: not the same likelihood fitted; {'iiv': 'no_iiv_v'}: objective -2048 nats from MANTRA's optimum: not the same likelihood fitted |
+| recirculation_vs_peripheral_iv | 0 | {'disposition': 'one_compartment', 'recirculation': 'no_loop'}: unsupported by name (component generic_ode); {'disposition': 'one_compartment', 'recirculation': 'linear_loop'}: unsupported by name (component generic_ode); {'disposition': 'two_compartment', 'recirculation': 'no_loop'}: unsupported by name (component generic_ode) |
+| recirculation_vs_peripheral_iv | 1 | {'disposition': 'one_compartment', 'recirculation': 'no_loop'}: unsupported by name (component generic_ode); {'disposition': 'one_compartment', 'recirculation': 'linear_loop'}: unsupported by name (component generic_ode); {'disposition': 'two_compartment', 'recirculation': 'no_loop'}: unsupported by name (component generic_ode) |
+| recirculation_negative_1cmt | 0 | {'disposition': 'one_compartment', 'recirculation': 'no_loop'}: unsupported by name (component generic_ode); {'disposition': 'one_compartment', 'recirculation': 'linear_loop'}: unsupported by name (component generic_ode); {'disposition': 'two_compartment', 'recirculation': 'no_loop'}: unsupported by name (component generic_ode) |
+| recirculation_negative_1cmt | 1 | {'disposition': 'one_compartment', 'recirculation': 'no_loop'}: unsupported by name (component generic_ode); {'disposition': 'one_compartment', 'recirculation': 'linear_loop'}: unsupported by name (component generic_ode); {'disposition': 'two_compartment', 'recirculation': 'no_loop'}: unsupported by name (component generic_ode) |
+| iov_cl_lumped | 0 | {'iov': 'cl_lumped_iov'}: unsupported by name (individual CL_i is not fixed * exp(eta)) |
+| iov_cl_lumped | 1 | {'iov': 'cl_lumped_iov'}: unsupported by name (individual CL_i is not fixed * exp(eta)) |
+| iov_cl_occasion | 0 | {'iov': 'cl_occasion_kappa'}: unsupported by name (individual CL_i is not fixed * exp(eta)) |
+| iov_cl_occasion | 1 | {'iov': 'cl_occasion_kappa'}: unsupported by name (individual CL_i is not fixed * exp(eta)) |
+| iiv_vs_iov_sparse | 0 | {'iov': 'cl_lumped_iov'}: unsupported by name (individual CL_i is not fixed * exp(eta)) |
+| iiv_vs_iov_sparse | 1 | {'iov': 'cl_lumped_iov'}: unsupported by name (individual CL_i is not fixed * exp(eta)) |
 
 nlmixr2 differences:
 

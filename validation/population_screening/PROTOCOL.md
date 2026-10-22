@@ -153,11 +153,14 @@ not rise with information by more than the half-width.
 Every policy listed in `protocol.json` is held to every limit above.
 
 Graduation: a geometric policy version leaves experimental status only if every counted limit
-above is met on the full tier and its false-certainty rate is no higher than `objective_only/1`'s
-on every scenario. Which limits are counted is the declared criterion,
-`graduation.criterion.limits` (the ninth amendment, below): `attainable`, every limit
-at least one evaluated policy meets, the baselines among them; the study reports graduation
-under the declared criterion and under every limit, side by side. Otherwise the negative result
+above is met on the full tier, each scenario's false-certainty ceiling among them. Which limits are
+counted is the declared criterion, `graduation.criterion.limits` (the ninth amendment, below):
+`attainable`, every limit at least one evaluated policy meets, the baselines among them; the study
+reports graduation under the declared criterion and under every limit, side by side. Until the
+eleventh amendment graduation also required a false-certainty rate no higher than
+`objective_only/1`'s on every scenario; that comparison is still reported beside it
+(`graduation.criterion.false_certainty_reported_against`) and no longer decides it. Issue #50's
+done-when reads the campaign's targets through this criterion. Otherwise the negative result
 stays checked in. No literature supplies these numbers; they are this fixture's commitments.
 
 The smoke tier runs two replicates: it checks that the campaign runs end to end, that every
@@ -310,3 +313,17 @@ the earlier value).
   candidate's walk to the boundary on one-compartment data is the slow part, as the first
   negative challenge's three-compartment candidate's is). No existing scenario's limits, no policy, seed or request
   setting changed.
+- **2026-10-22, eleventh.** Graduation's false-certainty condition is every scenario's
+  preregistered false-certainty ceiling, which the counted limits already hold, in place of a
+  false certainty no higher than `objective_only/1`'s on every scenario; that comparison stays
+  reported beside it (`graduation.criterion.false_certainty: preregistered_ceilings`,
+  `false_certainty_reported_against: objective_only/1`). Chosen by the project owner after the
+  eighth full run, and stated so: `objective_only/1` has no parsimony rule and never prefers a
+  nested subset, so on a scenario whose extension is weak the clause compared a policy that may
+  keep the subset with one that cannot make that error, and tested the rule set rather than the
+  operating characteristic the ceilings bound. On the eighth run version 3 would still not
+  graduate under it (it misses the V-variance scenario's recovery floor and false-certainty
+  ceiling and the strong weight effect's recovery floor). Issue #50's done-when reads the
+  campaign's targets through this criterion; the deep peripheral's 72 h envelope, met by no
+  evaluated policy, stays evaluated, reported and missed. Recorded as `changed: {graduation:
+  {criterion, note}}`. No limit, ceiling, tier, seed or request setting changed.
