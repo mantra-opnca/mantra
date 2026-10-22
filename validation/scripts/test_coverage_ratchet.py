@@ -28,6 +28,12 @@ class Ratchet(unittest.TestCase):
         new = ratchet.updated(report(a=93.456, b=95.0, c=91.0), floors)
         self.assertEqual(new["crates"], {"a": 93.45, "b": 97.0, "c": 91.0})
 
+    def test_a_floor_the_report_does_not_measure_is_named_and_kept_by_update(self):
+        floors = {"crates": {"a": 92.0, "gone": 99.0}}
+        self.assertEqual(ratchet.unmeasured(report(a=93.0), floors), ["gone"])
+        new = ratchet.updated(report(a=93.0), floors)
+        self.assertEqual(new["crates"], {"a": 93.0, "gone": 99.0})
+
     def test_the_floor_is_never_below_the_minimum(self):
         new = ratchet.updated(report(a=80.0), {"crates": {}})
         self.assertEqual(new["crates"]["a"], ratchet.MINIMUM)

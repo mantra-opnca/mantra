@@ -24,6 +24,13 @@ MINIMUM = 90.0
 SLACK = 0.1
 
 
+def unmeasured(report, floors):
+    """The crates with a floor the report does not measure: a crate that lost its code, or one the
+    run did not reach. Neither drops its floor quietly; a crate with no executable line left has its
+    floor removed by hand, with the reason in the commit."""
+    return sorted(crate for crate in floors["crates"] if crate not in report["crates"])
+
+
 def check(report, floors):
     """The crates below their floor, as (crate, measured, floor) tuples, and the ones with no floor."""
     below, missing = [], []
@@ -38,7 +45,7 @@ def check(report, floors):
 
 def updated(report, floors):
     """Floors raised to the measurement (rounded down to a hundredth); never lowered, never under MINIMUM."""
-    out = {}
+    out = {crate: floors["crates"][crate] for crate in unmeasured(report, floors)}
     for crate, block in report["crates"].items():
         measured = int(block["lines"]["percent"] * 100) / 100
         out[crate] = max(MINIMUM, floors["crates"].get(crate, 0.0), measured)
@@ -70,7 +77,10 @@ def main():
         print(f"coverage: {crate} has no floor; run `coverage_ratchet.py . --update`")
     for crate in minimum:
         print(f"coverage: {crate} is below the {floors.get('minimum', MINIMUM):g}% minimum")
-    if below or missing or minimum:
+    lost = unmeasured(report, floors)
+    for crate in lost:
+        print(f"coverage: {crate} has a floor but no measured line; remove its floor by hand if it has no code left")
+    if below or missing or minimum or lost:
         sys.exit(1)
     print(f"coverage: every one of {len(report['crates'])} crates holds its floor")
 
