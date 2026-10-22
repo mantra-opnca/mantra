@@ -23,7 +23,7 @@ use crate::policy::{
     decide, Classification, DecisionOutcome, IndeterminacyReason, Ledger, PolicyDecision,
 };
 use crate::report::ScreeningReport;
-use crate::request::{Axis, PolicySpec, StabilitySpec, ThinningSpec};
+use crate::request::{Axis, PolicySpec, StabilityArmRule, StabilitySpec, ThinningSpec};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -294,6 +294,11 @@ pub struct StabilityArm {
     /// converge. An arm that reads no refit (multistart, residual stratum, leave one proposal
     /// out) is `true`.
     pub refits_converged_in_arm: bool,
+    /// The objective margin the arm was decided at, where a version 4 `scaled_margin` rule scaled
+    /// the request's by the fraction of the information the arm keeps; absent where the arm was
+    /// decided at the request's own margin.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub objective_margin: Option<f64>,
 }
 
 /// Whether every fitted candidate's training refit on subject fold `fold` converged: a candidate
@@ -391,6 +396,42 @@ fn arm(
     main: &PolicyDecision,
     refits_converged: bool,
 ) -> StabilityArm {
+    arm_at(
+        label,
+        declared,
+        ledger,
+        policy,
+        main,
+        refits_converged,
+        None,
+    )
+}
+
+/// [`arm`] decided at `information_fraction` of the data where the version 4 rule scales the
+/// margin by it (`StabilityArmRule::ScaledMargin`); any other policy decides it at its own margin.
+fn arm_at(
+    label: String,
+    declared: ArmDeclaration,
+    ledger: &Ledger,
+    policy: &PolicySpec,
+    main: &PolicyDecision,
+    refits_converged: bool,
+    information_fraction: Option<f64>,
+) -> StabilityArm {
+    let scaled = information_fraction
+        .filter(|_| arm_rule(policy).is_some_and(StabilityArmRule::scales_margin))
+        .map(|f| policy.objective_margin * f);
+    let scaled_policy;
+    let policy = match scaled {
+        Some(margin) => {
+            scaled_policy = PolicySpec {
+                objective_margin: margin,
+                ..policy.clone()
+            };
+            &scaled_policy
+        }
+        None => policy,
+    };
     let decision = decide(ledger, policy);
     let summary = summarize(&decision);
     let main_summary = summarize(main);
@@ -432,7 +473,60 @@ fn arm(
         transitions,
         summary,
         decision,
+        objective_margin: scaled,
     }
+}
+
+/// The version 4 arm rule a policy declares; none below version 4.
+pub fn arm_rule(policy: &PolicySpec) -> Option<StabilityArmRule> {
+    policy.stability_arm_rule.filter(|_| policy.version >= 4)
+}
+
+/// The fraction of the subjects a subject fold's training fits keep: the folds partition the
+/// subjects, so every subject is held out by exactly one fold.
+fn training_fraction(report: &ScreeningReport, fold: usize) -> Option<f64> {
+    let folds = report
+        .ledger
+        .iter()
+        .filter_map(|r| r.stages.objective.output.as_ref())
+        .filter_map(|o| o.predictive.held_out_leave_subjects_out.output.as_ref())
+        .find(|h| h.folds.len() > fold)?;
+    let all: usize = folds.folds.iter().map(|f| f.held_out_subjects.len()).sum();
+    let held_out = folds.folds[fold].held_out_subjects.len();
+    (all > 0).then(|| (all - held_out) as f64 / all as f64)
+}
+
+/// The fraction of the observation records time-window thinning keeps.
+fn thinning_fraction(report: &ScreeningReport) -> Option<f64> {
+    report
+        .ledger
+        .iter()
+        .filter_map(|r| r.stages.stability.output.as_ref())
+        .filter_map(|s| s.thinning.as_ref())
+        .map(|t| (t.kept_observation_records, t.dropped_observation_records))
+        .find(|(kept, dropped)| kept + dropped > 0)
+        .map(|(kept, dropped)| kept as f64 / (kept + dropped) as f64)
+}
+
+/// Whether a counted arm contradicts `main` (`StabilityArmRule::ContradictionOnly`): it leads
+/// with another unit, or it retains candidates and none of them is a member of the main leader.
+/// A main decision with no leader is contradicted by any change, as under every other rule.
+pub fn contradicts(arm: &StabilityArm, main: &PolicyDecision) -> bool {
+    let main_summary = summarize(main);
+    let Some(leader) = main_summary.leader.as_ref() else {
+        return arm.leader_changed
+            || arm.retained_set_changed
+            || arm.summary.outcome != main_summary.outcome;
+    };
+    let members: Vec<&String> = main
+        .units
+        .iter()
+        .find(|u| u.id == *leader)
+        .map_or_else(|| vec![leader], |u| u.members.iter().collect());
+    let leads_another = arm.summary.leader.as_ref().is_some_and(|l| l != leader);
+    let drops_leader = !arm.summary.retained.is_empty()
+        && !members.iter().any(|m| arm.summary.retained.contains(m));
+    leads_another || drops_leader
 }
 
 /// Every declared arm of `report`, each re-decided on its own ledger.
@@ -515,7 +609,7 @@ pub fn arms(
                     }
                 }
             }
-            arms.push(arm(
+            arms.push(arm_at(
                 format!("subject fold {fold}"),
                 ArmDeclaration::SubjectFold {
                     fold: fold as u64,
@@ -525,6 +619,7 @@ pub fn arms(
                 policy,
                 main,
                 fold_refits_converged(report, fold as u64),
+                training_fraction(report, fold),
             ));
         }
     }
@@ -627,7 +722,7 @@ pub fn arms(
                 }
             }
         }
-        arms.push(arm(
+        arms.push(arm_at(
             "time-window thinning".into(),
             ArmDeclaration::TimeWindowThinning {
                 keep_every: thinning.keep_every as u64,
@@ -637,6 +732,7 @@ pub fn arms(
             policy,
             main,
             thinning_refits_converged(report),
+            thinning_fraction(report),
         ));
     }
     arms
@@ -651,13 +747,18 @@ pub fn arm_is_counted(arm: &StabilityArm) -> bool {
 /// The arms that moved the leader or the retained set, or left `preferred`. An arm the leading
 /// unit is absent from, or in which a refit did not converge, is never one of them: it is
 /// reported, not counted ([`arm_is_counted`]).
-pub fn any_transition(arms: &[StabilityArm], main: &PolicyDecision) -> Vec<String> {
+pub fn any_transition(
+    arms: &[StabilityArm],
+    main: &PolicyDecision,
+    rule: Option<StabilityArmRule>,
+) -> Vec<String> {
     let main_summary = summarize(main);
     arms.iter()
         .filter(|a| arm_is_counted(a))
         .filter(|a| {
             a.leader_changed || a.retained_set_changed || a.summary.outcome != main_summary.outcome
         })
+        .filter(|a| !rule.is_some_and(StabilityArmRule::contradiction_only) || contradicts(a, main))
         .map(|a| a.label.clone())
         .collect()
 }
@@ -683,8 +784,42 @@ pub fn arms_with_unconverged_refits(arms: &[StabilityArm]) -> Vec<String> {
 /// the reason `stability_transition` and the arms named; any other outcome is kept, with the
 /// moving arms named in the rationale. An arm the leading unit is absent from, or in which a
 /// refit did not converge, is named as reported only.
-pub fn apply_stability(mut main: PolicyDecision, arms: &[StabilityArm]) -> PolicyDecision {
-    let moved = any_transition(arms, &main);
+pub fn apply_stability(
+    mut main: PolicyDecision,
+    arms: &[StabilityArm],
+    rule: Option<StabilityArmRule>,
+) -> PolicyDecision {
+    let moved = any_transition(arms, &main, rule);
+    if rule.is_some_and(StabilityArmRule::contradiction_only) {
+        let weakened: Vec<String> = any_transition(arms, &main, None)
+            .into_iter()
+            .filter(|label| !moved.contains(label))
+            .collect();
+        if !weakened.is_empty() {
+            main.rationale.push(format!(
+                "{} arm(s) weaken the decision without contradicting it and are reported, not \
+                 counted (stability arm rule {}): {}",
+                weakened.len(),
+                rule.map_or("", StabilityArmRule::word),
+                weakened.join(", ")
+            ));
+        }
+    }
+    if let Some(rule) = rule.filter(|r| r.scales_margin()) {
+        let scaled: Vec<String> = arms
+            .iter()
+            .filter_map(|a| a.objective_margin.map(|m| format!("{} at {m:.4}", a.label)))
+            .collect();
+        if !scaled.is_empty() {
+            main.rationale.push(format!(
+                "{} arm(s) decided at the objective margin scaled by the information they keep \
+                 (stability arm rule {}): {}",
+                scaled.len(),
+                rule.word(),
+                scaled.join(", ")
+            ));
+        }
+    }
     let omitted = arms_without_leader(arms);
     if !omitted.is_empty() {
         main.rationale.push(format!(

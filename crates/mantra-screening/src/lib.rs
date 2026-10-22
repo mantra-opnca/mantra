@@ -51,8 +51,9 @@ pub use request::{
     DataBindingIdentity, DataSupport, EquivalenceClass, FitRequest, HeldOutSpec, LocalGeometrySpec,
     Maturity, MultistartSpec, NpdeSpec, ObjectiveSpec, OccasionInner, OccasionObjectiveSpec,
     PolicySpec, PopulationGeometrySpec, PopulationPoint, PredictiveProtocol, Proposal, Proposals,
-    ReferenceChoice, ResourceLimits, RuntimeReference, ScreeningRequest, SearchPlan, StabilitySpec,
-    ThinningSpec, LATEST_POLICY_VERSION, POLICY_ID, POLICY_VERSIONS, SCREENING_REQUEST_SCHEMA,
+    ReferenceChoice, ResourceLimits, RuntimeReference, ScreeningRequest, SearchPlan,
+    StabilityArmRule, StabilitySpec, ThinningSpec, LATEST_POLICY_VERSION, POLICY_ID,
+    POLICY_VERSIONS, SCREENING_REQUEST_SCHEMA,
 };
 pub use resume::Checkpoint;
 pub use separation::{PairSeparation, SeparationDeclaration, SEPARATION_NAME};
@@ -689,6 +690,7 @@ fn placeholder_decision() -> PolicyDecision {
             objective_margin: None,
             separation_threshold: None,
             population_separation_threshold: None,
+            stability_arm_rule: None,
         },
         gates_applied: Vec::new(),
         gates: BTreeMap::new(),

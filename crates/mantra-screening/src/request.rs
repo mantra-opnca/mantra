@@ -29,10 +29,11 @@ pub const POLICY_ID: &str = "population_screening_policy";
 /// The policy versions this build implements: 1 (gates, margin, separation), 2 (the same with
 /// the nested-parsimony, uninformed-extension and whole-class rules) and 3 (version 2 with the
 /// first-order marginal-law separation in place of the eta-zero one, and an extension within the
-/// margin of its subset that the marginal laws separate from it kept as a competitor).
-pub const POLICY_VERSIONS: [u32; 3] = [1, 2, 3];
+/// margin of its subset that the marginal laws separate from it kept as a competitor) and 4
+/// (version 3 with its stability arms read by a declared rule, `StabilityArmRule`).
+pub const POLICY_VERSIONS: [u32; 4] = [1, 2, 3, 4];
 /// The newest implemented version.
-pub const LATEST_POLICY_VERSION: u32 = 3;
+pub const LATEST_POLICY_VERSION: u32 = 4;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -482,6 +483,54 @@ pub struct ThinningSpec {
     pub seed: u64,
 }
 
+/// How a version 4 policy reads its stability arms. Under versions 1 to 3 an arm moves a
+/// `preferred` decision where it changes the leader, the retained set or the outcome, each arm
+/// decided at the request's own margin.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum StabilityArmRule {
+    /// An arm that keeps a fraction `f` of the information (a subject fold its training subjects,
+    /// time-window thinning its observation records) is decided with the objective margin times
+    /// `f`: the objective is a sum over subjects and records, so a difference that clears the
+    /// margin on all of them is expected to clear `f` of it on the fraction. The separations the
+    /// arm reads are the full data's, at their own thresholds.
+    ScaledMargin,
+    /// An arm moves the decision only where it contradicts it: it leads with another unit, or it
+    /// retains candidates and none of them is a member of the main leader. An arm that only
+    /// loses certainty (its leader within the margin of another, or nothing retained) is
+    /// reported, never counted.
+    ContradictionOnly,
+    /// Both.
+    ScaledMarginAndContradictionOnly,
+}
+
+impl StabilityArmRule {
+    pub fn scales_margin(self) -> bool {
+        matches!(
+            self,
+            StabilityArmRule::ScaledMargin | StabilityArmRule::ScaledMarginAndContradictionOnly
+        )
+    }
+
+    pub fn contradiction_only(self) -> bool {
+        matches!(
+            self,
+            StabilityArmRule::ContradictionOnly
+                | StabilityArmRule::ScaledMarginAndContradictionOnly
+        )
+    }
+
+    pub fn word(self) -> &'static str {
+        match self {
+            StabilityArmRule::ScaledMargin => "scaled_margin",
+            StabilityArmRule::ContradictionOnly => "contradiction_only",
+            StabilityArmRule::ScaledMarginAndContradictionOnly => {
+                "scaled_margin_and_contradiction_only"
+            }
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct PolicySpec {
@@ -494,12 +543,17 @@ pub struct PolicySpec {
     /// In the separation's own units: the sum over observed records of squared standardized mean
     /// differences between two candidates' predicted laws at eta = 0. Declared, never defaulted.
     pub separation_threshold: f64,
-    /// Version 3 only, and required by it: in the first-order marginal-law separation's own units
+    /// Versions 3 and 4, and required by them: in the first-order marginal-law separation's own units
     /// (`separation::PopulationSeparationDeclaration`), the threshold its separation is compared
     /// with. A version 1 or 2 request that declares it is refused, so a threshold is never
     /// declared for a quantity the policy does not read.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub population_separation_threshold: Option<f64>,
+    /// Version 4 only, and required by it: how a stability arm moves the decision
+    /// (`docs/model-screening.md`, "Version 4"). A version 1 to 3 request that declares it is
+    /// refused.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stability_arm_rule: Option<StabilityArmRule>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub equivalence_classes: Vec<EquivalenceClass>,
     /// The baselines reported beside the main decision.
@@ -901,21 +955,36 @@ impl ScreeningRequest {
             self.policy.version,
             self.policy.population_separation_threshold,
         ) {
-            (3, None) => {
-                return Err(invalid(
-                    "policy version 3 compares the first-order marginal-law separation with \
-                     policy.population_separation_threshold, which the request must declare",
-                ))
+            (v, None) if v >= 3 => {
+                return Err(invalid(format!(
+                    "policy version {v} compares the first-order marginal-law separation with \
+                     policy.population_separation_threshold, which the request must declare"
+                )))
             }
-            (3, Some(t)) if t < 0.0 || !t.is_finite() => {
+            (v, Some(t)) if v >= 3 && (t < 0.0 || !t.is_finite()) => {
                 return Err(invalid(
                     "policy.population_separation_threshold must be finite and not negative",
                 ))
             }
             (v, Some(_)) if v < 3 => {
                 return Err(invalid(format!(
-                    "policy.population_separation_threshold is read by version 3 only; version \
+                    "policy.population_separation_threshold is read from version 3 on; version \
                      {v} does not read it"
+                )))
+            }
+            _ => {}
+        }
+        match (self.policy.version, self.policy.stability_arm_rule) {
+            (4, None) => {
+                return Err(invalid(
+                    "policy version 4 reads its stability arms by policy.stability_arm_rule, \
+                     which the request must declare",
+                ))
+            }
+            (v, Some(_)) if v < 4 => {
+                return Err(invalid(format!(
+                    "policy.stability_arm_rule is read by version 4 only; version {v} does not \
+                     read it"
                 )))
             }
             _ => {}

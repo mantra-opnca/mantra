@@ -308,6 +308,33 @@ exceeds on three nested scenarios with a weak extension, where it keeps the subs
 either reading version 3 does not graduate on the eighth campaign. The maturity of a screening report
 stays `research_fixture`.
 
+### Version 4
+
+`population_screening_policy/4` is version 3 with its stability arms read by a declared rule,
+`policy.stability_arm_rule`, which a version 4 request must declare (an earlier version that
+declares it is refused). It decides every ledger, the main one and each arm's, as version 3 does,
+and reads `policy.population_separation_threshold` as version 3 does. Under versions 1 to 3 a
+counted arm moves a `preferred` decision where its leader, its retained set or its outcome differs
+from the main one's, each arm decided at the request's margin. A subject fold refits half the
+subjects at the full margin, so a preference the full data hold by a few times the margin falls
+within it on a half by chance (the eighth campaign, `validation/population_screening/README.md`).
+The rule is one of:
+
+- `scaled_margin`: an arm that keeps a fraction `f` of the information is decided at the margin
+  times `f`, a subject fold's `f` its training subjects over all subjects (the folds partition
+  them), time-window thinning's its observation records kept. The objective is a sum over subjects
+  and records, so a difference that clears the margin on all of them is expected to clear `f` of
+  it on the fraction. The separations an arm reads are the full data's, at their own thresholds.
+  The arm records the margin it was decided at (`objective_margin`) and the rationale names it.
+- `contradiction_only`: a counted arm moves the decision only where it contradicts it, by leading
+  with another unit or by retaining candidates none of which is a member of the main leader. An arm
+  that only loses certainty (the same leader within the margin of another, or nothing retained) is
+  reported in the rationale, not counted. A main decision with no leader is moved by any change.
+- `scaled_margin_and_contradiction_only`: both.
+
+The decision records the rule (`thresholds.stability_arm_rule`). Which rule the campaign
+preregisters is fixed by a pilot on seeds of its own, as version 3's threshold was.
+
 ### Occasion-level candidates
 
 Under catalog v2 a request that declares `objective.occasion` (the inner mode-search treatment,

@@ -413,15 +413,20 @@ fn a_preference_an_arm_moves_becomes_indeterminate_with_the_arm_named() {
         retained_set_changed: false,
         leader_in_arm: true,
         refits_converged_in_arm: true,
+        objective_margin: None,
     };
-    let stable = apply_stability(main.clone(), &[arm("same", &main)]);
+    let stable = apply_stability(main.clone(), &[arm("same", &main)], None);
     assert_eq!(stable.outcome, main.outcome);
     assert!(stable
         .rationale
         .last()
         .unwrap()
         .starts_with("stable across 1 arm"));
-    let moved = apply_stability(main.clone(), &[arm("same", &main), arm("flip", &flipped)]);
+    let moved = apply_stability(
+        main.clone(),
+        &[arm("same", &main), arm("flip", &flipped)],
+        None,
+    );
     assert!(matches!(
         moved.outcome,
         DecisionOutcome::GeometricallyIndeterminate { .. }
@@ -446,7 +451,7 @@ fn a_preference_an_arm_moves_becomes_indeterminate_with_the_arm_named() {
         ),
         &policy(),
     );
-    let kept = apply_stability(plausible.clone(), &[arm("flip", &flipped)]);
+    let kept = apply_stability(plausible.clone(), &[arm("flip", &flipped)], None);
     assert_eq!(kept.outcome, plausible.outcome);
     assert!(kept.rationale.last().unwrap().contains("flip"));
     // An arm the leading unit is absent from (its proposal left out) prefers whoever is left; it
@@ -458,7 +463,7 @@ fn a_preference_an_arm_moves_becomes_indeterminate_with_the_arm_named() {
     let mut absent = arm("without leader", &without_leader);
     assert!(absent.leader_changed);
     absent.leader_in_arm = false;
-    let reported = apply_stability(main.clone(), &[arm("same", &main), absent.clone()]);
+    let reported = apply_stability(main.clone(), &[arm("same", &main), absent.clone()], None);
     assert_eq!(reported.outcome, main.outcome);
     assert!(reported.reasons.is_empty());
     assert!(reported
@@ -476,7 +481,7 @@ fn a_preference_an_arm_moves_becomes_indeterminate_with_the_arm_named() {
     );
     // The same arm with the leader present is the transition it looks like.
     absent.leader_in_arm = true;
-    let moved = apply_stability(main.clone(), &[absent]);
+    let moved = apply_stability(main.clone(), &[absent], None);
     assert!(matches!(
         moved.outcome,
         DecisionOutcome::GeometricallyIndeterminate { .. }
@@ -520,15 +525,16 @@ fn a_subject_fold_arm_with_an_unconverged_refit_is_reported_not_counted() {
             retained_set_changed: false,
             leader_in_arm: true,
             refits_converged_in_arm: refits,
+            objective_margin: None,
         };
     // With every refit converged the same arm is the transition it looks like.
     let counted = arm("subject fold 0", &fold, true);
     assert!(arm_is_counted(&counted));
     assert_eq!(
-        any_transition(std::slice::from_ref(&counted), &main),
+        any_transition(std::slice::from_ref(&counted), &main, None),
         vec!["subject fold 0"]
     );
-    let moved = apply_stability(main.clone(), &[counted]);
+    let moved = apply_stability(main.clone(), &[counted], None);
     assert!(matches!(
         moved.outcome,
         DecisionOutcome::GeometricallyIndeterminate { .. }
@@ -540,7 +546,7 @@ fn a_subject_fold_arm_with_an_unconverged_refit_is_reported_not_counted() {
     // With a refit that did not converge the arm is reported, not counted.
     let reported_arm = arm("subject fold 0", &fold, false);
     assert!(!arm_is_counted(&reported_arm));
-    assert!(any_transition(std::slice::from_ref(&reported_arm), &main).is_empty());
+    assert!(any_transition(std::slice::from_ref(&reported_arm), &main, None).is_empty());
     assert_eq!(
         arms_with_unconverged_refits(std::slice::from_ref(&reported_arm)),
         vec!["subject fold 0"]
@@ -548,6 +554,7 @@ fn a_subject_fold_arm_with_an_unconverged_refit_is_reported_not_counted() {
     let kept = apply_stability(
         main.clone(),
         &[arm("same", &main, true), reported_arm.clone()],
+        None,
     );
     assert_eq!(kept.outcome, main.outcome);
     assert!(kept.reasons.is_empty());
@@ -563,7 +570,7 @@ fn a_subject_fold_arm_with_an_unconverged_refit_is_reported_not_counted() {
     // other arm alone.
     let mut both = reported_arm;
     both.leader_in_arm = false;
-    let kept = apply_stability(main.clone(), &[arm("same", &main, true), both]);
+    let kept = apply_stability(main.clone(), &[arm("same", &main, true), both], None);
     assert_eq!(
         kept.rationale.last().unwrap(),
         "stable across 1 arm(s): same"
@@ -1057,5 +1064,217 @@ fn version_three_requires_its_threshold_and_earlier_versions_refuse_it() {
     request.validate(&catalog).unwrap();
     request.policy.version = 2;
     let error = request.validate(&catalog).unwrap_err().to_string();
-    assert!(error.contains("read by version 3 only"), "{error}");
+    assert!(error.contains("read from version 3 on"), "{error}");
+}
+
+fn version_four(rule: mantra_screening::StabilityArmRule) -> mantra_screening::PolicySpec {
+    let mut policy = version_three(7.68);
+    policy.version = 4;
+    policy.stability_arm_rule = Some(rule);
+    policy
+}
+
+#[test]
+fn version_four_requires_its_arm_rule_and_earlier_versions_refuse_it() {
+    use mantra_screening::StabilityArmRule;
+    let catalog = mantra_screening::Catalog::v1();
+    let mut request = small_request();
+    request.policy.version = 4;
+    request.policy.population_separation_threshold = Some(7.68);
+    let error = request.validate(&catalog).unwrap_err().to_string();
+    assert!(
+        error.contains("reads its stability arms by policy.stability_arm_rule"),
+        "{error}"
+    );
+    request.policy.stability_arm_rule = Some(StabilityArmRule::ContradictionOnly);
+    request.validate(&catalog).unwrap();
+    // Version 4 reads version 3's threshold too.
+    request.policy.population_separation_threshold = None;
+    let error = request.validate(&catalog).unwrap_err().to_string();
+    assert!(error.contains("policy version 4 compares"), "{error}");
+    request.policy.population_separation_threshold = Some(7.68);
+    request.policy.version = 3;
+    let error = request.validate(&catalog).unwrap_err().to_string();
+    assert!(error.contains("read by version 4 only"), "{error}");
+    // The rule's words are the request's.
+    for (rule, word) in [
+        (StabilityArmRule::ScaledMargin, "scaled_margin"),
+        (StabilityArmRule::ContradictionOnly, "contradiction_only"),
+        (
+            StabilityArmRule::ScaledMarginAndContradictionOnly,
+            "scaled_margin_and_contradiction_only",
+        ),
+    ] {
+        assert_eq!(rule.word(), word);
+        assert_eq!(serde_json::to_value(rule).unwrap(), serde_json::json!(word));
+    }
+}
+
+/// Under `contradiction_only` an arm moves a preference only where it contradicts it: it leads
+/// with another unit, or it retains candidates and none is the main leader. An arm that only
+/// loses certainty (the same leader within the margin of another) is reported, not counted;
+/// under versions 1 to 3, and under `scaled_margin`, it moves the decision.
+#[test]
+fn version_four_counts_only_an_arm_that_contradicts_the_preference() {
+    use mantra_screening::stages::stability::contradicts;
+    use mantra_screening::StabilityArmRule;
+    let rule = StabilityArmRule::ContradictionOnly;
+    let decided = |a: f64, b: f64| {
+        decide(
+            &with_population(
+                ledger(
+                    vec![("cand:a", good(a)), ("cand:b", good(b))],
+                    vec![separated("cand:a", "cand:b", 20.0)],
+                ),
+                vec![separated("cand:a", "cand:b", 20.0)],
+            ),
+            &version_four(rule),
+        )
+    };
+    let main = decided(100.0, 110.0);
+    assert!(matches!(main.outcome, DecisionOutcome::Preferred { .. }));
+    assert_eq!(main.thresholds.stability_arm_rule, Some(rule));
+    let arm = |label: &str, decision: &mantra_screening::PolicyDecision| {
+        let summary = summarize(decision);
+        StabilityArm {
+            label: label.into(),
+            declared: ArmDeclaration::SubjectFold {
+                fold: 0,
+                held_out_subjects: Vec::new(),
+            },
+            candidates_in_arm: 2,
+            decision: decision.clone(),
+            leader_changed: summary.leader != summarize(&main).leader,
+            retained_set_changed: summary.retained != summarize(&main).retained,
+            summary,
+            transitions: Vec::new(),
+            leader_in_arm: true,
+            refits_converged_in_arm: true,
+            objective_margin: None,
+        }
+    };
+    // The same leader, now within the margin of the other: weakened, not contradicted.
+    let weakened = arm("weakened", &decided(100.0, 101.0));
+    assert!(matches!(
+        weakened.decision.outcome,
+        DecisionOutcome::PlausibleAlternatives { .. }
+    ));
+    assert!(!contradicts(&weakened, &main));
+    // The other leads: contradicted.
+    let flipped = arm("flipped", &decided(110.0, 100.0));
+    assert!(contradicts(&flipped, &main));
+    let both = [weakened.clone(), flipped.clone()];
+    assert_eq!(
+        any_transition(&both, &main, None),
+        vec!["weakened", "flipped"]
+    );
+    assert_eq!(any_transition(&both, &main, Some(rule)), vec!["flipped"]);
+    assert_eq!(
+        any_transition(&both, &main, Some(StabilityArmRule::ScaledMargin)),
+        vec!["weakened", "flipped"]
+    );
+    // Weakened alone keeps the preference and is named as reported.
+    let kept = apply_stability(main.clone(), std::slice::from_ref(&weakened), Some(rule));
+    assert_eq!(kept.outcome, main.outcome);
+    assert!(kept.reasons.is_empty());
+    assert!(kept.rationale.iter().any(|r| r.starts_with(
+        "1 arm(s) weaken the decision without contradicting it and are reported, not counted \
+         (stability arm rule contradiction_only): weakened"
+    )));
+    // Under every other reading the same arm makes the decision indeterminate.
+    for other in [None, Some(StabilityArmRule::ScaledMargin)] {
+        let moved = apply_stability(main.clone(), std::slice::from_ref(&weakened), other);
+        assert!(matches!(
+            moved.outcome,
+            DecisionOutcome::GeometricallyIndeterminate { .. }
+        ));
+        assert_eq!(
+            moved.reasons,
+            vec![IndeterminacyReason::StabilityTransition]
+        );
+    }
+    // A contradicting arm moves it under the rule too.
+    let moved = apply_stability(main.clone(), &both, Some(rule));
+    assert!(matches!(
+        moved.outcome,
+        DecisionOutcome::GeometricallyIndeterminate { .. }
+    ));
+    // An arm that retains nothing has lost certainty; one that retains only the other has
+    // dropped the leader.
+    let mut empty = weakened.clone();
+    empty.summary.retained.clear();
+    empty.summary.leader = None;
+    empty.summary.outcome = "geometrically_indeterminate".into();
+    assert!(!contradicts(&empty, &main));
+    let mut dropped = empty.clone();
+    dropped.summary.retained = vec!["cand:b".into()];
+    assert!(contradicts(&dropped, &main));
+}
+
+/// Under `scaled_margin` a subject-fold arm is decided at the request's margin times the fraction
+/// of the subjects its training fits keep (the folds partition the subjects), and records that
+/// margin; an arm that keeps all of the information, and every arm of an earlier version, is
+/// decided at the request's own margin and records none.
+#[test]
+fn version_four_scales_a_subject_folds_margin_by_the_subjects_it_keeps() {
+    use mantra_screening::StabilityArmRule;
+    let report: mantra_screening::ScreeningReport = serde_json::from_slice(
+        &std::fs::read(root().join("fixtures/screening/simple_small.screening-report.json"))
+            .unwrap(),
+    )
+    .unwrap();
+    let request = small_request();
+    let folds = report
+        .ledger
+        .iter()
+        .find_map(|r| {
+            r.stages
+                .objective
+                .output
+                .as_ref()?
+                .predictive
+                .held_out_leave_subjects_out
+                .output
+                .clone()
+        })
+        .unwrap()
+        .folds;
+    let all: usize = folds.iter().map(|f| f.held_out_subjects.len()).sum();
+    assert!(all > 0 && folds.len() >= 2);
+    let mut spec = request.policy.clone();
+    spec.version = 4;
+    spec.population_separation_threshold = Some(7.68);
+    spec.stability_arm_rule = Some(StabilityArmRule::ScaledMargin);
+    let (decisions, arms) = mantra_screening::decide_all(&report, &spec, &request.stability);
+    let mut scaled = 0;
+    for arm in &arms {
+        match &arm.declared {
+            ArmDeclaration::SubjectFold { fold, .. } => {
+                let kept = all - folds[*fold as usize].held_out_subjects.len();
+                let expected = spec.objective_margin * kept as f64 / all as f64;
+                assert_eq!(arm.objective_margin, Some(expected), "{}", arm.label);
+                assert_eq!(arm.decision.thresholds.objective_margin, Some(expected));
+                scaled += 1;
+            }
+            _ => {
+                assert_eq!(arm.objective_margin, None, "{}", arm.label);
+                assert_eq!(
+                    arm.decision.thresholds.objective_margin,
+                    Some(spec.objective_margin)
+                );
+            }
+        }
+    }
+    assert_eq!(scaled, folds.len());
+    assert_eq!(
+        decisions.main.thresholds.stability_arm_rule,
+        Some(StabilityArmRule::ScaledMargin)
+    );
+    // Version 3 on the same report: every arm at the request's margin.
+    let mut v3 = spec.clone();
+    v3.version = 3;
+    v3.stability_arm_rule = None;
+    let (decisions, arms) = mantra_screening::decide_all(&report, &v3, &request.stability);
+    assert!(arms.iter().all(|a| a.objective_margin.is_none()));
+    assert_eq!(decisions.main.thresholds.stability_arm_rule, None);
 }

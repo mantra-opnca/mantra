@@ -251,6 +251,7 @@ pub fn small_request() -> ScreeningRequest {
             objective_margin: 3.84,
             separation_threshold: 4.0,
             population_separation_threshold: None,
+            stability_arm_rule: None,
             equivalence_classes: vec![],
             baselines: vec![
                 BaselinePolicy::ObjectiveOnly,

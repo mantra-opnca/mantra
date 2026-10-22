@@ -7492,7 +7492,7 @@
           "additionalProperties": {
             "$ref": "#/$defs/PairSeparation"
           },
-          "description": "The first-order marginal-law separations, keyed as `separations`; read by version 3.",
+          "description": "The first-order marginal-law separations, keyed as `separations`; read from version 3 on.",
           "type": "object"
         },
         "reference": {
@@ -12602,6 +12602,14 @@
           "description": "Whether every member of the main decision's leading unit is in the arm. An arm built\nwithout the leader (a proposal left out that the leader carries) cannot test whether the\npreference holds; it is reported and never counted as a transition.",
           "type": "boolean"
         },
+        "objective_margin": {
+          "description": "The objective margin the arm was decided at, where a version 4 `scaled_margin` rule scaled\nthe request's by the fraction of the information the arm keeps; absent where the arm was\ndecided at the request's own margin.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "refits_converged_in_arm": {
           "description": "Whether every refit the arm reads converged. A subject-fold arm reads each fitted\ncandidate's training refit on the fold, a thinning arm its refit on the thinned schedule;\nan arm in which any such refit did not converge within the budget, failed or is absent\nreads a candidate as unconverged where the main decision read a converged fit, which is\nno evidence against the preference. Such an arm is reported and never counted, under\nevery policy version, as `multistart_arm_value` already refuses a start that did not\nconverge. An arm that reads no refit (multistart, residual stratum, leave one proposal\nout) is `true`.",
           "type": "boolean"
@@ -12632,6 +12640,26 @@
         "refits_converged_in_arm"
       ],
       "type": "object"
+    },
+    "StabilityArmRule": {
+      "description": "How a version 4 policy reads its stability arms. Under versions 1 to 3 an arm moves a\n`preferred` decision where it changes the leader, the retained set or the outcome, each arm\ndecided at the request's own margin.",
+      "oneOf": [
+        {
+          "const": "scaled_margin",
+          "description": "An arm that keeps a fraction `f` of the information (a subject fold its training subjects,\ntime-window thinning its observation records) is decided with the objective margin times\n`f`: the objective is a sum over subjects and records, so a difference that clears the\nmargin on all of them is expected to clear `f` of it on the fraction. The separations the\narm reads are the full data's, at their own thresholds.",
+          "type": "string"
+        },
+        {
+          "const": "contradiction_only",
+          "description": "An arm moves the decision only where it contradicts it: it leads with another unit, or it\nretains candidates and none of them is a member of the main leader. An arm that only\nloses certainty (its leader within the margin of another, or nothing retained) is\nreported, never counted.",
+          "type": "string"
+        },
+        {
+          "const": "scaled_margin_and_contradiction_only",
+          "description": "Both.",
+          "type": "string"
+        }
+      ]
     },
     "Stage": {
       "description": "The six evidence stages of the issue's contract, numbered as it numbers them.",
@@ -14476,6 +14504,17 @@
             "number",
             "null"
           ]
+        },
+        "stability_arm_rule": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StabilityArmRule"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Version 4: how its stability arms move the decision (`StabilityArmRule`)."
         }
       },
       "type": "object"

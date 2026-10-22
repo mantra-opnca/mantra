@@ -48,8 +48,8 @@ use mantra_screening::{
     FitRequest, HeldOutSpec, IndeterminacyReason, LocalGeometrySpec, Maturity, MultistartSpec,
     NpdeSpec, ObjectiveSpec, PolicyDecision, PolicySpec, PopulationGeometrySpec, PopulationPoint,
     PredictiveProtocol, Proposal, Proposals, ReferenceChoice, Runtime, ScreeningReport,
-    ScreeningRequest, SearchPlan, StabilitySpec, CATALOG_V1_ID, POLICY_ID, POLICY_VERSIONS,
-    SCREENING_REQUEST_SCHEMA,
+    ScreeningRequest, SearchPlan, StabilityArmRule, StabilitySpec, CATALOG_V1_ID, POLICY_ID,
+    POLICY_VERSIONS, SCREENING_REQUEST_SCHEMA,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -151,25 +151,32 @@ fn graduation(
         .collect()
 }
 
-/// `N` or `N@threshold` (version 3 at a population-separation threshold, the pilot's variants).
+/// `N`, `N@threshold` (version 3 at a population-separation threshold, the version 3 pilot's
+/// variants) or `N@rule` (version 4 at a stability arm rule, the version 4 pilot's variants).
 fn parse_policy_version(word: &str) -> (u32, Option<f64>) {
-    match word.split_once('@') {
-        Some((version, threshold)) => (
-            version
-                .parse()
-                .unwrap_or_else(|_| panic!("policy version {word}")),
-            Some(
-                threshold
-                    .parse()
-                    .unwrap_or_else(|_| panic!("policy threshold {word}")),
-            ),
-        ),
-        None => (
-            word.parse()
-                .unwrap_or_else(|_| panic!("policy version {word}")),
-            None,
-        ),
+    let (version, threshold, _) = parse_policy_variant(word);
+    (version, threshold)
+}
+
+fn parse_policy_variant(word: &str) -> (u32, Option<f64>, Option<StabilityArmRule>) {
+    let (version, setting) = match word.split_once('@') {
+        Some((version, setting)) => (version, Some(setting)),
+        None => (word, None),
+    };
+    let version = version
+        .parse()
+        .unwrap_or_else(|_| panic!("policy version {word}"));
+    match setting {
+        None => (version, None, None),
+        Some(setting) => match setting.parse::<f64>() {
+            Ok(threshold) => (version, Some(threshold), None),
+            Err(_) => (version, None, Some(arm_rule_of(setting))),
+        },
     }
+}
+
+fn arm_rule_of(word: &str) -> StabilityArmRule {
+    serde_json::from_value(json!(word)).unwrap_or_else(|_| panic!("stability arm rule {word}"))
 }
 
 /// The versions of the main policy a protocol lists, parsed from `population_screening_policy/N`.
@@ -231,6 +238,9 @@ struct RequestSettings {
     /// Version 3's threshold on the first-order marginal-law separation (seventh amendment).
     #[serde(default)]
     population_separation_threshold: Option<f64>,
+    /// Version 4's stability arm rule, once the protocol preregisters one.
+    #[serde(default)]
+    stability_arm_rule: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -1535,8 +1545,10 @@ fn tuple(map: &BTreeMap<String, String>) -> BTreeMap<Axis, String> {
 /// package and the events.
 struct RequestIdentity<'a> {
     policy_version: u32,
-    /// Version 3's threshold, where the main policy is version 3.
+    /// Version 3's threshold, where the main policy is version 3 or later.
     population_separation_threshold: Option<f64>,
+    /// Version 4's stability arm rule, where the main policy is version 4.
+    stability_arm_rule: Option<StabilityArmRule>,
     base_hash: &'a str,
     fingerprint: &'a str,
 }
@@ -1552,6 +1564,7 @@ fn request(
     let RequestIdentity {
         policy_version,
         population_separation_threshold,
+        stability_arm_rule,
         base_hash,
         fingerprint,
     } = identity;
@@ -1639,6 +1652,7 @@ fn request(
             separation_threshold: settings.separation_threshold,
             population_separation_threshold: population_separation_threshold
                 .filter(|_| policy_version >= 3),
+            stability_arm_rule: stability_arm_rule.filter(|_| policy_version >= 4),
             equivalence_classes: class_at(scenario, information)
                 .map(|c| EquivalenceClass {
                     id: c.id.clone(),
@@ -2171,6 +2185,19 @@ fn run_replicate(
                             .and_then(|word| parse_policy_version(word).1)
                     })
                 }),
+            // The rule decides from the report, never what the report holds: the request takes the
+            // protocol's, or the first listed variant's, and every other variant is re-decided.
+            stability_arm_rule: protocol
+                .request
+                .stability_arm_rule
+                .as_deref()
+                .map(arm_rule_of)
+                .or_else(|| {
+                    run.policies.iter().find_map(|name| {
+                        name.strip_prefix(&format!("{POLICY_ID}/"))
+                            .and_then(|word| parse_policy_variant(word).2)
+                    })
+                }),
             base_hash: &base_hash,
             fingerprint: &fingerprint,
         },
@@ -2420,10 +2447,11 @@ fn run_replicate(
     for name in run.policies {
         let (decision, arms, transitions): (PolicyDecision, Vec<StabilityArm>, Vec<String>) =
             if let Some(spec_word) = name.strip_prefix(&format!("{POLICY_ID}/")) {
-                let (version, threshold) = parse_policy_version(spec_word);
+                let (version, threshold, rule) = parse_policy_variant(spec_word);
                 if version == request.policy.version
                     && threshold
                         .is_none_or(|t| request.policy.population_separation_threshold == Some(t))
+                    && rule.is_none_or(|r| request.policy.stability_arm_rule == Some(r))
                 {
                     (
                         report.decisions.main.clone(),
@@ -2435,6 +2463,12 @@ fn run_replicate(
                     spec.version = version;
                     if let Some(t) = threshold {
                         spec.population_separation_threshold = Some(t);
+                    }
+                    if let Some(r) = rule {
+                        spec.stability_arm_rule = Some(r);
+                    }
+                    if version < 4 {
+                        spec.stability_arm_rule = None;
                     }
                     let (decisions, arms) =
                         mantra_screening::decide_all(&report, &spec, &request.stability);

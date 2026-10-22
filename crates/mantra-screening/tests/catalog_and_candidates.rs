@@ -576,7 +576,7 @@ fn a_preferred_class_is_summarized_by_its_class_and_no_arm_leaves_the_decision_a
     assert_eq!(summary.outcome, "preferred");
     assert_eq!(summary.leader.as_deref(), Some("class:flat"));
     assert_eq!(summary.retained, vec!["cand:a", "cand:b"]);
-    let applied = apply_stability(decision.clone(), &[]);
+    let applied = apply_stability(decision.clone(), &[], None);
     assert_eq!(applied, decision, "no arm, nothing to add or move");
 }
 

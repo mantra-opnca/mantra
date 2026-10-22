@@ -441,7 +441,9 @@ crates/
                        held-out and in-sample predictive checks, stability arms), the local Fisher-Rao quadratic
                        separation of predicted laws (`separation.rs`), the pure versioned policy (version 1: gates,
                        margin, separation; version 2 adds nested parsimony, uninformed extensions and whole-class
-                       preference over the catalog's declared `nests_in`, `nesting.rs`) and its two baselines
+                       preference over the catalog's declared `nests_in`, `nesting.rs`; version 3 reads the
+                       first-order marginal-law separation and keeps a separated extension competing; version 4
+                       reads its stability arms by a declared `stability_arm_rule`) and its two baselines
                        (`policy.rs`), checkpoints (`resume.rs`) and project recording (`project.rs`);
                        `mantra screen-models`, the one command whose fit settings live in the request
   mantra-api           assembles the supported library surface

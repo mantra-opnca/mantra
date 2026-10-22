@@ -6632,7 +6632,7 @@
           "type": "number"
         },
         "population_separation_threshold": {
-          "description": "Version 3 only, and required by it: in the first-order marginal-law separation's own units\n(`separation::PopulationSeparationDeclaration`), the threshold its separation is compared\nwith. A version 1 or 2 request that declares it is refused, so a threshold is never\ndeclared for a quantity the policy does not read.",
+          "description": "Versions 3 and 4, and required by them: in the first-order marginal-law separation's own units\n(`separation::PopulationSeparationDeclaration`), the threshold its separation is compared\nwith. A version 1 or 2 request that declares it is refused, so a threshold is never\ndeclared for a quantity the policy does not read.",
           "format": "double",
           "type": [
             "number",
@@ -6646,6 +6646,17 @@
           "description": "In the separation's own units: the sum over observed records of squared standardized mean\ndifferences between two candidates' predicted laws at eta = 0. Declared, never defaulted.",
           "format": "double",
           "type": "number"
+        },
+        "stability_arm_rule": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StabilityArmRule"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Version 4 only, and required by it: how a stability arm moves the decision\n(`docs/model-screening.md`, \"Version 4\"). A version 1 to 3 request that declares it is\nrefused."
         },
         "version": {
           "format": "uint32",
@@ -7771,6 +7782,26 @@
         "log"
       ],
       "type": "string"
+    },
+    "StabilityArmRule": {
+      "description": "How a version 4 policy reads its stability arms. Under versions 1 to 3 an arm moves a\n`preferred` decision where it changes the leader, the retained set or the outcome, each arm\ndecided at the request's own margin.",
+      "oneOf": [
+        {
+          "const": "scaled_margin",
+          "description": "An arm that keeps a fraction `f` of the information (a subject fold its training subjects,\ntime-window thinning its observation records) is decided with the objective margin times\n`f`: the objective is a sum over subjects and records, so a difference that clears the\nmargin on all of them is expected to clear `f` of it on the fraction. The separations the\narm reads are the full data's, at their own thresholds.",
+          "type": "string"
+        },
+        {
+          "const": "contradiction_only",
+          "description": "An arm moves the decision only where it contradicts it: it leads with another unit, or it\nretains candidates and none of them is a member of the main leader. An arm that only\nloses certainty (its leader within the margin of another, or nothing retained) is\nreported, never counted.",
+          "type": "string"
+        },
+        {
+          "const": "scaled_margin_and_contradiction_only",
+          "description": "Both.",
+          "type": "string"
+        }
+      ]
     },
     "StabilitySpec": {
       "additionalProperties": false,

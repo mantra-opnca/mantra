@@ -144,7 +144,7 @@ pub struct Ledger {
     /// by version 2; empty where nothing nests.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub nestings: BTreeMap<String, Vec<String>>,
-    /// The first-order marginal-law separations, keyed as `separations`; read by version 3.
+    /// The first-order marginal-law separations, keyed as `separations`; read from version 3 on.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub population_separations: BTreeMap<String, PairSeparation>,
 }
@@ -517,6 +517,9 @@ pub struct Thresholds {
     /// place of `separation_threshold` (which it records but does not read).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub population_separation_threshold: Option<f64>,
+    /// Version 4: how its stability arms move the decision (`StabilityArmRule`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stability_arm_rule: Option<crate::request::StabilityArmRule>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -673,12 +676,14 @@ pub fn decide(ledger: &Ledger, policy: &PolicySpec) -> PolicyDecision {
     let rules = match policy.version {
         1 => RULES_V1,
         2 => RULES_V2,
-        3 => RULES_V3,
+        // Version 4 decides a ledger as version 3 does; it differs in how its stability arms are
+        // read (`stages::stability`).
+        3 | 4 => RULES_V3,
         other => panic!(
             "policy version {other} is not implemented; the request validation names {POLICY_VERSIONS:?}"
         ),
     };
-    decide_with(
+    let mut decision = decide_with(
         ledger,
         PolicyIdentity {
             id: POLICY_ID.into(),
@@ -693,7 +698,9 @@ pub fn decide(ledger: &Ledger, policy: &PolicySpec) -> PolicyDecision {
         policy
             .population_separation_threshold
             .filter(|_| policy.version >= 3),
-    )
+    );
+    decision.thresholds.stability_arm_rule = crate::stages::stability::arm_rule(policy);
+    decision
 }
 
 /// The `objective_only/1` baseline: gates and the margin, no geometry.
@@ -797,6 +804,7 @@ pub fn decide_condition_eigenvalue_only(ledger: &Ledger, _policy: &PolicySpec) -
             objective_margin: None,
             separation_threshold: None,
             population_separation_threshold: None,
+            stability_arm_rule: None,
         },
         gates_applied: RANK_ONLY_GATES.to_vec(),
         gates,
@@ -875,6 +883,7 @@ fn decide_with(
         objective_margin: margin,
         separation_threshold,
         population_separation_threshold,
+        stability_arm_rule: None,
     };
     let gates: BTreeMap<String, Vec<GateEvaluation>> = ledger
         .candidates
@@ -1305,9 +1314,11 @@ pub fn decide_all(
     let main_before_stability = decide(&ledger, policy);
     let arms =
         crate::stages::stability::arms(report, &ledger, policy, stability, &main_before_stability);
+    let rule = crate::stages::stability::arm_rule(policy);
     let stability_transitions =
-        crate::stages::stability::any_transition(&arms, &main_before_stability);
-    let main = crate::stages::stability::apply_stability(main_before_stability.clone(), &arms);
+        crate::stages::stability::any_transition(&arms, &main_before_stability, rule);
+    let main =
+        crate::stages::stability::apply_stability(main_before_stability.clone(), &arms, rule);
     let baselines = policy
         .baselines
         .iter()
