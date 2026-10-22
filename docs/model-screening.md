@@ -11,7 +11,7 @@ its predeclared targets.
 | artifact | schema |
 |---|---|
 | request | `mantra.screening-request/v1alpha1` |
-| mechanism catalog | `mantra.screening-catalog/v1alpha1` (shipped, `crates/mantra-screening/catalog/v1.json`) |
+| mechanism catalog | `mantra.screening-catalog/v1alpha1` (shipped, `crates/mantra-screening/catalog/v1.json` and `v2.json`) |
 | candidate graph (dry run) | `mantra.screening-candidate-graph/v1alpha1` |
 | report | `mantra.screening-report/v1alpha1` |
 
@@ -288,6 +288,23 @@ not read):
   of the pair is not available, version 2's rule applies to the pair and the rationale says so.
 
 The uninformed-extension rule, the chain guard and the class rule are version 2's.
+
+The threshold the campaign preregistered for version 3, 7.68 (twice the objective margin), was
+fixed by a pilot on seeds of its own before the campaign ran
+(`validation/population_screening/reports/pilot_v3_decision.json`). On the eighth full campaign
+version 3 meets 82 of the 86 preregistered limits, against version 2's 81 and `objective_only/1`'s
+77, over eighteen scenarios that now include censoring, weight covariates, recirculation and
+inter-occasion variability. Its gains are where a variance or a residual structure differs and the
+typical curves agree: the proportional residual is recovered in 18 of 20 at 48 x 6 (version 2,
+12), a weak occasion variance in 20 (version 2, 11). Its misses are the V-variance scenario's
+recovery floor and false-certainty ceiling, the strong weight effect's recovery floor (each held
+by subject-fold stability arms that flip a weakly separated preference on half the subjects) and
+the deep peripheral's envelope, which no policy meets. Graduation is read through a declared
+criterion (`graduation.criterion` in the protocol: the limits some evaluated policy meets, and a
+false certainty no higher than `objective_only/1`'s); version 3 does not graduate under it,
+because on three nested scenarios with a weak extension it keeps the subset where
+`objective_only/1`, which has no parsimony rule, does not. The maturity of a screening report
+stays `research_fixture`.
 
 ### Occasion-level candidates
 

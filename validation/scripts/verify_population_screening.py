@@ -526,6 +526,82 @@ def main():
                   [c["information"] for c in scenario["cells"]] == protocol["tiers"]["full"]["information"])
             claim(f"{scenario['id']}: the declaration follows the recorded rule",
                   scenario["declaration_follows_rule"] and all(c["declaration_follows_rule"] for c in scenario["cells"]))
+    if args.mode == "full" and len(study["protocol"].get("amendments", [])) == 10:
+        # The eighth full run (the seventh to tenth amendments): what the README's findings state.
+        # The seventh run is kept as study_35d7dce9.json.
+        v3, v2, v1 = (f"population_screening_policy/{n}" for n in (3, 2, 1))
+        objective = "objective_only/1"
+        rank = "condition_eigenvalue_only/1"
+        cells = {(s["id"], c["information"]["subjects"], c["information"]["samples"]): c
+                 for s in study["scenarios"] for c in s["cells"]}
+        levels = [(i["subjects"], i["samples"]) for i in tier["information"]]
+
+        def counts(scenario, policy, name):
+            return [cells[(scenario, n, k)]["policies"][policy][name]["count"] for n, k in levels]
+        by_policy = {}
+        for l in study["limits"]:
+            by_policy.setdefault(l["policy"], []).append(l)
+        claim("version 3 meets 82 of its 86 limits, version 2 81, version 1 63, objective-only 77, rank-only 69",
+              [sum(l["met"] for l in by_policy[p]) for p in (v3, v2, v1, objective, rank)] == [82, 81, 63, 77, 69]
+              and all(len(by_policy[p]) == 86 for p in (v3, v2, v1, objective, rank)))
+        claim("version 3's four misses: the V-variance scenario's recovery floor and false-certainty ceiling, the strong covariate's recovery floor, the deep peripheral's envelope",
+              sorted((l["scenario"], l["limit"]) for l in by_policy[v3] if not l["met"])
+              == [("covariate_wt_on_cl", "recovery_floor_at_highest_information"),
+                  ("deep_peripheral_extrapolation", "intended_use_truth_within_retained_envelope_floor_at_highest_information"),
+                  ("iiv_v_vs_proportional_sparse", "false_certainty_ceiling"),
+                  ("iiv_v_vs_proportional_sparse", "recovery_floor_at_highest_information")])
+        claim("no policy graduates under the declared criterion or under every limit",
+              study["graduation"]["criterion"] == {"limits": "attainable", "false_certainty_reference": objective}
+              and not any(g["graduates"] for key in ("under_declared_criterion", "under_every_limit") for g in study["graduation"][key]))
+        claim("under the declared criterion the deep peripheral's envelope is the one limit not counted, met by no policy",
+              all(g["limits_counted"] == 85 for g in study["graduation"]["under_declared_criterion"])
+              and not any(l["met"] for l in study["limits"]
+                          if l["scenario"] == "deep_peripheral_extrapolation" and l["limit"].startswith("intended_use")))
+        worst = lambda policy, sid: max(cells[(sid, n, k)]["policies"][policy]["false_certainty"]["rate"] for n, k in levels)  # noqa: E731
+        claim("version 3's false certainty exceeds objective-only's on three nested scenarios, each a weak extension: the V variance, the strong covariate, the weak occasion variance",
+              sorted(s["id"] for s in study["scenarios"] if worst(v3, s["id"]) > worst(objective, s["id"]))
+              == ["covariate_wt_on_cl", "iiv_v_vs_proportional_sparse", "iiv_vs_iov_sparse"])
+        seventh = json.loads((layer / "reports" / "study_35d7dce9.json").read_text())
+        seventh_cells = {(s["id"], c["information"]["subjects"], c["information"]["samples"]): c
+                         for s in seventh["scenarios"] for c in s["cells"]}
+        claim("the archived seventh run is the run before the seventh to tenth amendments",
+              seventh["head"].startswith("35d7dce9") and len(seventh["protocol"].get("amendments", [])) == 6)
+        claim("on the ten earlier scenarios every truth fit and every version 2 decision is the seventh run's",
+              all(ra["truth_cl"] == rb["truth_cl"] and ra["truth_v"] == rb["truth_v"]
+                  and ra["policies"][v2]["outcome"] == rb["policies"][v2]["outcome"]
+                  for key in seventh_cells for ra, rb in zip(seventh_cells[key]["replicates"], cells[key]["replicates"])))
+        claim("version 3 recovers the proportional error in 0, 18, 10, 18, 18 (version 2 4, 11, 8, 9, 12)",
+              counts("residual_truth_proportional", v3, "recovery") == [0, 18, 10, 18, 18]
+              and counts("residual_truth_proportional", v2, "recovery") == [4, 11, 8, 9, 12])
+        claim("the V variance: version 3's plausible alternatives at 24 x 6 and 48 x 6 fall from 8 and 10 to 1 and 0, its stability transitions rise",
+              counts("iiv_v_vs_proportional_sparse", v2, "plausible_alternatives")[3:] == [8, 10]
+              and counts("iiv_v_vs_proportional_sparse", v3, "plausible_alternatives")[3:] == [1, 0]
+              and counts("iiv_v_vs_proportional_sparse", v3, "recovery") == [11, 14, 14, 2, 7]
+              and counts("iiv_v_vs_proportional_sparse", v3, "false_certainty") == [0, 0, 0, 3, 1]
+              and cells[("iiv_v_vs_proportional_sparse", 48, 6)]["policies"][v3]["transitions_by_arm_kind"] == {"subject_fold": 11})
+        claim("inter-occasion variability: version 3 recovers the lumped truth in 16, 20, 20, 20, 20 and the occasion block in every replicate (version 2 5, 18, 17, 17, 19 and 5, 14, 13, 20, 20)",
+              counts("iov_cl_lumped", v3, "recovery") == [16, 20, 20, 20, 20]
+              and counts("iov_cl_occasion", v3, "recovery") == [20] * 5
+              and counts("iov_cl_lumped", v2, "recovery") == [5, 18, 17, 17, 19]
+              and counts("iov_cl_occasion", v2, "recovery") == [5, 14, 13, 20, 20])
+        claim("the weak occasion variance: version 3 7, 19, 11, 20, 20, version 2 1, 8, 1, 11, 11",
+              counts("iiv_vs_iov_sparse", v3, "recovery") == [7, 19, 11, 20, 20]
+              and counts("iiv_vs_iov_sparse", v2, "recovery") == [1, 8, 1, 11, 11])
+        claim("the strong covariate: version 3 0, 20, 1, 2, 7 with every 48 x 6 indeterminacy a subject-fold transition; objective-only 6, 20, 13, 13, 19",
+              counts("covariate_wt_on_cl", v3, "recovery") == [0, 20, 1, 2, 7]
+              and counts("covariate_wt_on_cl", objective, "recovery") == [6, 20, 13, 13, 19]
+              and cells[("covariate_wt_on_cl", 48, 6)]["policies"][v3]["reasons"] == {"StabilityTransition": 12})
+        claim("censoring: version 3 recovers the one-compartment truth in 10, 18, 10, 16, 20 with no false certainty",
+              counts("blq_censored_1cmt", v3, "recovery") == [10, 18, 10, 16, 20]
+              and counts("blq_censored_1cmt", v3, "false_certainty") == [0] * 5)
+        claim("the loop and the peripheral are never one preferred candidate under version 3; objective-only prefers one in 4, 0, 4, 2, 1",
+              counts("recirculation_vs_peripheral_iv", v3, "false_certainty") == [0] * 5
+              and counts("recirculation_vs_peripheral_iv", v3, "class_or_indeterminate") == [20] * 5
+              and counts("recirculation_vs_peripheral_iv", objective, "false_certainty") == [4, 0, 4, 2, 1])
+        claim("the loop is never preferred on one-compartment data by any geometric version",
+              all(c["policies"][p]["negative_candidate_preferred"]["count"] == 0
+                  for (sid, _, _), c in cells.items() if sid == "recirculation_negative_1cmt" for p in (v1, v2, v3)))
+        claim("no replicate failed", all(c["counts"]["failed"] == 0 for c in cells.values()))
     # The external comparison (sixth amendment), where its report is in: stamped, commensurate with
     # this campaign, its counts its own.
     external_path = layer / "reports" / "external_comparison.json"
@@ -560,11 +636,16 @@ def main():
             claim("the nlmixr2 agreement count is its own, over the comparable replicates", n["agreements"] == sum(1 for r in ext["records"] if r["nlmixr2"] and r["nlmixr2"]["agrees"])
                   and len(n["differences"]) == n["comparable"] - n["agreements"]
                   and len(n["not_comparable"]) == n["replicates"] - n["comparable"])
-            if ext["campaign_head"].startswith("35d7dce9"):
+            # The external findings the README states, for the seventh run's comparison and the
+            # eighth's (the same ten earlier scenarios, and the eighth's own refused candidates).
+            expected = {"35d7dce9": {"within": 36, "candidates": 40, "unsupported": 0, "comparable": 14, "replicates": 18},
+                        "88548415": {"within": 42, "candidates": 64, "unsupported": 18, "comparable": 14, "replicates": 28}}.get(ext["campaign_head"][:8])
+            if expected:
                 records = {(r["scenario"], r["replicate"]): r for r in ext["records"]}
-                diagnosed = [(r["scenario"], c) for r in ext["records"] for c in r["candidates"] if not c["ferx"]["within_tolerance"]]
-                claim("the README's external findings: 36 of 40 within tolerance, 24 of 26 pair verdicts, four diagnosed outside",
-                      f["within_tolerance"] == 36 and f["candidates"] == 40 and f["same_margin_verdict"] == 24 and f["pairs"] == 26 and len(diagnosed) == 4)
+                diagnosed = [(r["scenario"], c) for r in ext["records"] for c in r["candidates"] if c["ferx"] and not c["ferx"]["within_tolerance"]]
+                claim(f"the README's external findings: {expected['within']} of {expected['candidates'] - expected['unsupported']} within tolerance, {expected['unsupported']} refused by name, 24 of 26 pair verdicts, four diagnosed outside",
+                      f["within_tolerance"] == expected["within"] and f["candidates"] == expected["candidates"] and f["unsupported"] == expected["unsupported"]
+                      and f["same_margin_verdict"] == 24 and f["pairs"] == 26 and len(diagnosed) == 4)
                 floor = [c for sc, c in diagnosed if sc == "residual_truth_proportional"]
                 claim("two residual candidates differ by two subjects each, every one below FeRx's variance floor",
                       len(floor) == 2 and all(len(c["ferx"]["diagnosis"]["differing_at_the_same_point"]) == 2
@@ -581,8 +662,11 @@ def main():
                       len(failed) == 6 and sum(1 for ref in failed if ref.get("failure") == "returned its starting values") == 2
                       and all(1100 < -ref["objective_gap_to_mantra_after_constant"] < 3800 for ref in failed if ref.get("failure") != "returned its starting values")
                       and all(abs(ref["objective_gap_to_mantra_after_constant"]) < 22 for ref in refits if ref.get("converged")))
-                claim("14 of 18 replicates comparable, 11 agreements, three differences",
-                      n["comparable"] == 14 and n["replicates"] == 18 and n["agreements"] == 11 and len(n["differences"]) == 3)
+                claim(f"{expected['comparable']} of {expected['replicates']} replicates comparable, 11 agreements, three differences",
+                      n["comparable"] == expected["comparable"] and n["replicates"] == expected["replicates"] and n["agreements"] == 11 and len(n["differences"]) == 3)
+                claim("the replicates not comparable are the four with a failed refit and those with a candidate refused by name",
+                      sum(1 for d in n["not_comparable"] if not any("unsupported by name" in x for x in d["failed"])) == 4
+                      and sum(1 for r in ext["records"] if any(c["unsupported_by_name"] for c in r["candidates"])) == expected["replicates"] - expected["comparable"] - 4)
                 swaps = [d for d in n["differences"] if d["campaign"]["outcome"] == d["nlmixr2"]["outcome"] == "plausible_alternatives"
                          and sorted(d["campaign"]["retained"]) == sorted(d["nlmixr2"]["retained"]) and d["campaign"]["leader"] != d["nlmixr2"]["leader"]]
                 claim("two differences are a leader swap within the margin over the same retained set", len(swaps) == 2)

@@ -1,142 +1,167 @@
 # Population screening campaign (issue #50)
 
-The Tier-8 known-truth and deliberately ambiguous campaign of `mantra screen-models`
-(`docs/model-screening.md`): simulated populations from declared truths, screened from a base
-package over a declared candidate space, decided by the geometric research policy
-(`population_screening_policy/1`, and `population_screening_policy/2` since the protocol's
-amendment of 2026-10-21, each with its own stability arms on the same screening report) and its
-two baselines. The protocol and every limit were committed before the first result
-(`PROTOCOL.md`, `protocol.json`); the limits never changed, and version 2 was added by a dated
-amendment before its own first full run; the maturity of every screening report stays
-`research_fixture`.
+The Tier-8 campaign of `mantra screen-models` (`docs/model-screening.md`). Its scenarios are known
+truths and deliberately ambiguous designs: populations are simulated from declared truths,
+screened from a base package over a declared candidate space, and decided by the geometric
+research policy and its two baselines, each policy with its own stability arms on the same
+screening report.
+- `population_screening_policy/1` is the original policy.
+- `population_screening_policy/2` was added by the amendment of 2026-10-21.
+- `population_screening_policy/3`, the campaign's main policy, was added by the eighth amendment
+  of 2026-10-22.
 
-`just population-screening` runs the smoke tier (nine scenarios, 12 subjects x 4 samples, two
-replicates) on every commit and writes `README.smoke.md`; `just population-screening-full` runs
-the full tier on demand (ten scenarios, five information levels, twenty replicates) and rewrites
-this page. The study is `crates/mantra-screening/examples/population_screening_study.rs`; the
-tables are rendered from `reports/study.json` by `validation/scripts/render_population_screening.py`
-and the page is held to the report by `verify_population_screening.py`.
+The protocol and every limit were committed before the first result (`PROTOCOL.md`,
+`protocol.json`). The limits never changed. Each later policy version, and each scenario a later
+amendment added, was preregistered by a dated amendment before its own first full run. The
+maturity of every screening report stays `research_fixture`.
 
-Every proportion below is over the planned replicates (a replicate whose screening failed is in
-the denominator), with its count and the half-width of its Wilson 95% interval; every mean
-carries its Monte Carlo standard error.
+`just population-screening` runs the smoke tier on every commit and writes `README.smoke.md`
+(sixteen scenarios, 12 subjects x 4 samples, two replicates).
+`just population-screening-full` runs the full tier on demand and rewrites this page (eighteen
+scenarios, five information levels, twenty replicates; about four and a half hours, nearly all of
+it the recirculation negative challenge's generic-ODE fits).
+`just population-screening-pilot` runs the seventh amendment's pilot on seeds of its own
+(`reports/pilot_v3.json`, `reports/pilot_v3_decision.json`).
+The study is `crates/mantra-screening/examples/population_screening_study.rs`. The tables are
+rendered from `reports/study.json` by `validation/scripts/render_population_screening.py`, and
+`verify_population_screening.py` holds the page to the report.
 
-`reports/study_b2161dbd.json` is the second full run, kept under its revision as the record of
-the v1 stability treatment before two of its arm rules were corrected (an arm the leading unit
-is absent from is reported, not counted; a multistart arm replaces a fit only by a start that
-converged). `reports/study_947c9691.json` is the third, the run after that correction and the
-last with version 1 alone. `reports/study_cf975acf.json` is the fourth, the first with
-`population_screening_policy/2` beside version 1, at the request's original budget of 40
-iterations. `reports/study_3ebe250f.json` is the fifth, under the second amendment (the budget
-raised to 200 after the fit-budget ladder below), on which version 2 met every one of its 30
-limits. `reports/study_1f84d892.json` is the sixth, under the third to sixth amendments
-(`PROTOCOL.md`, "Amendments"): a stability arm in which a refit did not converge is reported and
-never counted; the reporting below was added; four scenarios were added with their limits behind
-recorded design checks; and the external comparison at the end of the page was added.
-`reports/study.json` is the seventh, under the same amendments, after a defect the external
-comparison found was corrected: the mammillary kernel's three-compartment eigenvalues (below).
-The policies, their thresholds and every earlier limit never changed.
+Every proportion below is over the planned replicates, so a replicate whose screening failed is
+in the denominator. Each proportion is given with its count and the half-width of its Wilson 95%
+interval. Every mean carries its Monte Carlo standard error.
+
+Earlier full runs are kept under their revisions:
+
+| Report | Run | What it records |
+|---|---|---|
+| `reports/study_b2161dbd.json` | second | The v1 stability treatment before two of its arm rules were corrected: an arm that does not contain the leading unit is now reported and not counted, and a multistart arm replaces a fit only with a start that converged. |
+| `reports/study_947c9691.json` | third | The run after that correction, and the last with version 1 alone. |
+| `reports/study_cf975acf.json` | fourth | The first run with version 2 beside version 1, at the request's original budget of 40 iterations. |
+| `reports/study_3ebe250f.json` | fifth | Under the second amendment (the budget raised to 200 after the fit-budget ladder below). Version 2 met all 30 of its limits. |
+| `reports/study_1f84d892.json` | sixth | Under the third to sixth amendments (`PROTOCOL.md`, "Amendments"). |
+| `reports/study_35d7dce9.json` | seventh | The same amendments, after the mammillary kernel's three-compartment eigenvalues were corrected. Version 2 met 44 of 47 limits. |
+
+`reports/study.json` is the eighth run, under the seventh to tenth amendments:
+- the seventh declares the pilot that fixed version 3's one new setting;
+- the eighth adds version 3 with that setting;
+- the ninth declares the graduation criterion;
+- the tenth adds eight scenarios with their limits: censoring below a quantification limit, a
+  weight covariate on clearance at a strong and a weak exponent, a recirculation loop (against a
+  peripheral compartment, and as a negative challenge), and inter-occasion variability on
+  clearance (as lumped occasion effects, as an occasion-level block, and against a weak
+  occasion variance).
+
+The earlier policies, their thresholds and every earlier limit never changed.
 
 ## Findings of the full campaign
 
-On the seventh full run `population_screening_policy/2` meets 44 of its 47 preregistered limits:
-every one of the 30 limits of the six scenarios the fifth run had, and 14 of the 17 limits of the
-four scenarios the fifth amendment added. Version 1 meets 30 of 47, `objective_only/1` 40 and
-`condition_eigenvalue_only/1` 35, 149 of the 188, so the report's `all_limits_met` stays false.
-The three limits version 2 misses are on the new scenarios, and on one of them its false certainty
-exceeds `objective_only/1`'s (0.15 against 0.05), so under the protocol as amended version 2 does
-**not** meet the graduation criterion it met on the fifth run: it stays experimental, with the
-misses recorded below as they fell. The maturity of every screening report stays
-`research_fixture`: the campaign measures a research policy's operating characteristics on
-simulated truths, and the `calibrated_population_screening` gates of issue #50 are not these.
+`population_screening_policy/3` meets 82 of its 86 preregistered limits on the eighth full run:
+- version 2 meets 81 and version 1 63;
+- `objective_only/1` meets 77 and `condition_eigenvalue_only/1` 69;
+- 372 of 430 in all, so the report's `all_limits_met` stays false.
 
-**The fold arm.** The third amendment's rule (a subject-fold or thinning arm in which any fitted
-candidate's refit did not converge is reported, never counted) was first read on the sixth run,
-on the same screenings as the fifth (the truth candidate's main fit byte-identical in every
-replicate of the six earlier scenarios). It released what the fifth run had left to the arm:
-version 2 recovered the one-compartment truth in 6, 19, 10, 20 and 20 of 20 (5, 17, 8, 19, 20
-before), the two-compartment truth in 0, 10, 0, 10 and 13, and the negative challenge's
-one-compartment truth in 3, 12, 5, 8 and 17 (0, 4, 0, 3, 10 before), with 342 of the 2000
-subject-fold arms reported and not counted.
+No policy graduates, under the declared criterion or under every limit. The ninth amendment's
+criterion counts only the limits at least one evaluated policy meets: 85 of the 86, all but the
+deep peripheral's 72 h envelope, which no policy meets. Graduation then also asks for a false
+certainty no higher than `objective_only/1`'s on every scenario. Version 3's false certainty is
+higher than that on three scenarios:
 
-**The kernel, between the sixth and seventh runs.** The external comparison below found the
-negative challenge's three-compartment candidate walking its second exchange clearance to
-`Q2 = 1.8e8 L/h`, where the mammillary kernel's cubic closed form gave both small eigenvalues to
-`1e-3` relative and the fit's objective sat 1.29 nats below its true value: the fit had descended
-the kernel's error. The decomposition is now formed from the compartments' arrowhead structure
-(`validation/mammillary/README.md`), and the seventh run reads every screening again. The truth
-candidate's main fit is the sixth run's in every replicate whose truth has no peripheral and moves
-in its last bits in 298 of the 300 whose truth has one. Version 2 recovers the one-compartment
-truth in 6, 18, 10, 19 and 20, the two-compartment truth in 0, 10, 0, 10 and 13, the proportional
-residual in 4, 11, 8, 9 and 12, the no-IIV-on-Ka truth in 5, 17, 14, 15 and 18, and the negative
-challenge's one-compartment truth in 7, 19, 11, 13 and 18: there the three-compartment candidate's
-training refits now converge, and the subject-fold arms with an unconverged refit fall from 20 to
-30 per cell to 11, 9, 11, 5 and 2. The two one-compartment replicates lost at 12 x 6 and 24 x 6
-are ones whose two-compartment superset now stops unconverged, which blocks by design. 255 of the
-2000 subject-fold arms are reported and not counted for an unconverged refit; the arms that still
-move a preferred decision of version 2 are 28 subject-fold arms and 2 multistart arms, of no other
-kind (the arms table below).
+| Scenario | Version 3, highest cell | `objective_only/1`, highest cell | Version 3's wrong pick |
+|---|---:|---:|---|
+| `iiv_v_vs_proportional_sparse` | 0.15 | 0.05 | no IIV on V |
+| `covariate_wt_on_cl` | 0.10 | 0 | no weight effect |
+| `iiv_vs_iov_sparse` | 0.05 | 0 | no IOV |
 
-**The four scenarios the fifth amendment added**, each decided against the limits and the class
-declaration committed before it ran:
+Each is a nested pair with a weak extension, where version 3 keeps the subset. `objective_only/1`
+has no parsimony rule and never prefers a subset, so it cannot make this error, and the criterion's
+reference does not test it on this side. Version 3 still meets every false-certainty ceiling but
+the V-variance scenario's, and its false certainty there is version 2's. Version 3 stays
+experimental and the maturity stays `research_fixture`: the campaign measures a research policy's
+operating characteristics on simulated truths, and those are not the
+`calibrated_population_screening` gates of issue #50.
 
-- **Transit absorption is recovered at six samples and nothing is decided at three.** Version 2
-  prefers the transit truth in 0, 18, 0, 20 and 20 of 20 (floor 0.50 at 48 x 6 met at 1.00; false
-  indeterminacy 0 against 0.70) with zero false certainty. At three samples per subject no
-  candidate passes the gates in any replicate: the truth's own fit converges in 4 and 1 of 20,
-  and its expected information is not of full rank. `objective_only/1` prefers the truth in 4,
-  20, 1, 20 and 20; `condition_eigenvalue_only/1` prefers the first-order depot, falsely, in 10
-  and 13 of the three-sample replicates.
-- **A Ka variance at the boundary is never called.** The class is declared at every level.
-  Version 2 is class-or-indeterminate in every replicate (the class as a whole in 0, 7, 0, 12 and
-  11; otherwise the uncertainty gate holds the full-IIV member), with zero false certainty;
-  version 1 prefers one member alone in 12, 13, 14, 8 and 9 of 20, `objective_only/1` in 4, 0, 2,
-  0 and 0 (its ceiling of 0.10 missed at 12 x 3), `condition_eigenvalue_only/1` once. The Ka
-  variance of 0.01 is estimated with a bias of -0.0003 and an RMSE of 0.0105 at 48 x 6, collapsed
-  in 6 of 20.
-- **The V variance against proportional error: the class holds where declared, and the recovery
-  floor is missed where it is not.** At 12 x 3, 12 x 6 and 24 x 3, where the class is declared,
-  version 2 prefers the class in 11, 14 and 14 of 20 and is otherwise indeterminate, with zero
-  false certainty. At 24 x 6 and 48 x 6 the scenario is scored by its truth tuple, and the two
-  candidates sit within the margin of each other in 8 and 10 of 20 (plausible alternatives):
-  version 2 recovers the truth in 2 and 5, prefers the no-IIV-on-V candidate alone in 3 and 1
-  (the false-certainty ceiling of 0.10 missed at 0.15, where the fitted V variance is 0.004 to
-  0.006 against 0.0225), and is indeterminate in 7 and 4, mostly by a stability arm. The
-  recovery floor of 0.50 at 48 x 6 is missed at 0.25; `objective_only/1` recovers 15 and 18 of
-  20 there. The design check's rule (a joint standard error of the V standard deviation's
-  logarithm at the truth of at least 0.3) placed the class at the three sparser levels; the
-  campaign finds the decomposition barely separated at the two richer ones as well, which is
-  recorded here and changes no limit.
-- **The deep peripheral is indeterminate at every level, and no policy's retained set holds the
-  72 h truth.** Version 2 is class-or-indeterminate in every replicate at every level with zero
-  false certainty (its two limits met): the two-compartment truth candidate fails the rank gate in
-  every replicate at every level, as the design check declared, so the class cannot be preferred
-  as a whole and the decision is indeterminate with the retained set the one-compartment
-  candidate, sometimes both. The intended-use limit (the truth's typical concentration at 72 h,
-  0.0061 mg/L, within the retained envelope in at least 80% at 48 x 6) is missed by every policy:
-  version 2 in 0 of 20, `objective_only/1`, which prefers the two-compartment candidate in all
-  20, in 6 of 20, version 1 and the rank baseline, which prefer the one-compartment candidate
-  alone in all 20, in 0. `objective_only/1` also prefers a single candidate in 3, 1 and 1 of 20
-  at the first three levels, over its false-certainty ceiling at 12 x 3. The sampled day does not carry the extrapolation: the two-compartment fit
-  walks `Q` and `VP` along its uninformed direction (RMSE `1e18` and `1e24` at 48 x 6), and its
-  own 72 h prediction is below 1e-4 mg/L in 10 of 20 replicates and between 0.0027 and 0.012 in the rest
-  (bias -0.0028, RMSE 0.0048). The limit is kept as missed: a screening that retains the right
-  structure cannot make a design inform what it does not, and the envelope reports that honestly
-  where a nominal winner would not.
+**What version 3 changed.** Version 3 judges a nested extension within the margin by whether the
+first-order marginal laws separate it from its subset; the eta-zero laws cannot see a variance.
+- **Separated extensions win.** An extension the marginal laws separate is kept as a competitor,
+  and where it leads it is preferred:
+  - The proportional residual is recovered in 0, 18, 10, 18 and 18 of 20 (version 2: 4, 11, 8, 9
+    and 12). The additive candidate is no longer a plausible alternative at six samples.
+  - The lumped occasion effects are recovered in 16, 20, 20, 20 and 20 (version 2: 5, 18, 17, 17
+    and 19).
+  - The occasion block is recovered in every replicate at every level (version 2: 5, 14, 13, 20
+    and 20).
+  - The weak occasion variance is recovered in 7, 19, 11, 20 and 20 (version 2: 1, 8, 1, 11 and
+    11).
+- **No earlier scenario moved under version 2.** On the ten scenarios the seventh run had, every
+  truth fit and every version 2 decision is the seventh run's. On those scenarios version 3
+  decides as version 2 does, apart from the proportional residual above, one no-IIV-on-Ka
+  replicate each at 24 x 6 and 48 x 6, and the V-variance scenario.
 
-**The six earlier scenarios decide as on the fifth run**, apart from the fold arm's release:
-the one-compartment truth preferred in every replicate at 48 x 6 with no reason left; the
-two-compartment truth preferred only where admissible (10, 10 and 13 of the six-sample replicates,
-never at three), identically under both versions; the additive candidate a plausible alternative
-to the proportional truth in 12, 7, 6, 9 and 6; the ambiguous scenario never a single candidate
-under version 2 (version 1 prefers the class on one member in 8, 18, 14, 20 and 20, false
-certainty); the three-compartment candidate never preferred by either version
-(`objective_only/1` once, at 24 x 3, within its ceiling). No replicate failed.
+**The binding constraint is now the subject-fold arm.** Where version 3 still falls short, it is
+because half the subjects flip a weakly separated preference:
+- **The V variance against proportional error.** At 24 x 6 and 48 x 6 the plausible alternatives
+  fall from 8 and 10 to 1 and 0. Recovery is still 2 and 7 of 20, because 11 subject-fold arms
+  move the decision at each level.
+  - The recovery floor of 0.50 at 48 x 6 is missed at 0.35.
+  - The false-certainty ceiling of 0.10 is missed at 0.15 (3 of 20 at 24 x 6), as under version 2.
+- **The strong weight effect.** The truth is recovered in 0, 20, 1, 2 and 7 (`objective_only/1`:
+  6, 20, 13, 13 and 19).
+  - Every 48 x 6 indeterminacy is a stability transition: 12 replicates, from 14 subject-fold
+    transitions.
+  - The recovery floor of 0.50 is missed at 0.35.
+  - At 12 x 6, where the class is declared, every policy is class-or-indeterminate in every
+    replicate.
+  - Version 2 prefers the no-weight-effect subset alone in 7, 0, 4, 4 and 1 (its ceiling of 0.10
+    missed at 0.35). Version 3's marginal separation keeps the effect as a competitor and cuts
+    that to 2, 0, 2, 1 and 0, within the ceiling.
 
-The reporting the fourth amendment added (every truth parameter's recovery and collapse, the
-proposal-level confusion, the held-out and NPDE agreement, the intended-use spread over the
-retained set) is in the tables after the limits; the design checks behind the declared classes
-and the external comparison with FeRx and nlmixr2 have their own sections.
+**The eight scenarios the tenth amendment added**, each decided against limits and class
+declarations committed before it ran:
+- **Censoring below the quantification limit.** The one-compartment truth is recovered in 10, 18,
+  10, 16 and 20 under versions 2 and 3, with no false certainty. The geometry stages score a
+  censored record through the Monte Carlo expected information. Every limit is met but version 1's
+  recovery floor and false-indeterminacy ceiling (it prefers nothing).
+- **A weak weight effect.** It is class-or-indeterminate in every replicate under versions 2 and
+  3, its class declared at every level. Version 1 prefers one member alone in 3 of 20 at 12 x 3.
+- **Recirculation against a peripheral compartment.** Version 3 never prefers the loop or the
+  peripheral alone: it is class-or-indeterminate in every replicate, and it prefers the class as a
+  whole in 0, 8, 0, 9 and 12. Version 1 prefers one alone in 3, 3 and 6 of the six-sample
+  replicates. `objective_only/1` prefers one alone in 4, 0, 4, 2 and 1, over its ceiling of 0.10.
+- **The recirculation negative challenge.** No geometric version ever prefers the loop on
+  one-compartment data (`objective_only/1` once, at its ceiling of 0.05). Version 3 recovers the
+  truth in only 6, 4, 5, 7 and 3: a superset whose fit stops unconverged, or whose information is
+  rank-deficient, blocks the decision by design. That is an indeterminacy, which the limits do not
+  bound for this scenario.
+- **Inter-occasion variability.** The three occasion scenarios' gains are listed under "What
+  version 3 changed" above. The occasion scenario runs through the occasion fitter, every stage
+  included, under latent-zero information (named in its geometry stages' warnings). It has no NPDE
+  (named `npde_not_defined_for_occasion_plans`).
+
+**The ten earlier scenarios** decide as on the seventh run (its findings are in
+`reports/study_35d7dce9.json` and in this page's history):
+- The one-compartment truth is preferred in every replicate at 48 x 6.
+- The two-compartment truth is preferred only where it is admissible.
+- Transit absorption is recovered at six samples.
+- A Ka variance at the boundary is never called.
+- The three-compartment candidate is never preferred by a geometric version.
+- The deep peripheral is indeterminate at every level. No geometric version's retained set holds
+  the 72 h truth at 48 x 6; `objective_only/1`'s holds it in 6 of 20.
+
+No replicate failed.
+
+**The external comparison** at the end of the page puts FeRx at MANTRA's own optimum, and puts the
+likelihood-only rule on nlmixr2's FOCEI refits. The scenarios the port cannot carry are excluded
+by name:
+- the transit, censored and covariate scenarios;
+- a generic-ODE recirculation candidate, refused per candidate;
+- an occasion effect, refused per candidate.
+
+A replicate in which a candidate never reached nlmixr2 is not comparable.
+
+The tables after the limits hold the reporting the fourth amendment added: every truth parameter's
+recovery and collapse, the proposal-level confusion, the held-out and NPDE agreement, and the
+intended-use spread over the retained set. The design checks behind the declared classes and the
+external comparison with FeRx and nlmixr2 have their own sections.
 
 ## Outcomes and recovery
 
@@ -4758,14 +4783,19 @@ at every fitted candidate's own optimum on the campaign's own replicates and hel
 fixed-point gate's tolerance for a summed objective, with the pairwise margins the policy reads;
 nlmixr2's FOCEI, a different estimator, refits every candidate from its starting values and the
 likelihood-only rule on its objective is compared with the campaign's `objective_only/1` outcome
-on the same replicate, every difference listed. Neither tool carries a transit-absorption kernel
-at this port, so the transit scenario is excluded by name.
+on the same replicate, every difference listed. A scenario the port cannot carry is excluded by
+name: neither tool carries a transit-absorption kernel at this port, and the port writes neither
+a censored record nor a covariate record. A candidate it cannot carry is refused by name, in the
+denominator: a `generic_ode` component (the recirculation scenarios' candidates) and an
+individual parameter that is not `fixed * exp(eta)` (the occasion effects). A replicate with such
+a candidate is not compared with nlmixr2, since the rule over the rest would name a leader among
+fewer candidates than the campaign compared.
 
 <!-- external:start -->
-External-comparison report at `ec966b53`, commensurate with the campaign at `35d7dce9` (**not this campaign**); the first 2 replicates at 48 x 6 of 9 scenarios (`absorption_truth_transit` excluded: neither FeRx nor nlmixr2 carries a transit-absorption kernel at this port). FeRx `ferx-core` at `4a9510fe`; nlmixr2 7.0.1, rxode2 5.1.6.
+External-comparison report at `dc79357e`, commensurate with the campaign at `88548415`; the first 2 replicates at 48 x 6 of 14 scenarios (`absorption_truth_transit` excluded: neither FeRx nor nlmixr2 carries a transit-absorption kernel at this port, `blq_censored_1cmt` excluded: the port writes observed records only, so a censored record would be dropped from the external data while MANTRA scores it through the likelihood's tail, `covariate_wt_on_cl` excluded: the port writes no covariate record, so a weight effect cannot reach either tool, `covariate_weak_effect` excluded: the port writes no covariate record, so a weight effect cannot reach either tool). FeRx `ferx-core` at `4a9510fe`; nlmixr2 7.0.1, rxode2 5.1.6.
 
-- **FeRx, the same objective at the same point:** 36 of 40 evaluated candidates within the fixed-point tolerance (|difference| <= 1e-06 + 1e-05 |value|; largest |difference| 2.47e+05); 0 unsupported by name, 0 evaluation errors; 1884 of 1920 conditional modes converged in FeRx; 24 of 26 candidate pairs with the same ahead-by-3.84 verdict (largest margin difference 2.47e+05).
-- **nlmixr2 FOCEI, a different estimator:** 34 refits converged and 6 failed (a refit that returns its starting values, or whose objective is more than 100 nats from MANTRA's own optimum after nlmixr2's dropped constant, is failed, whatever its message); 14 of 18 replicates have every refit converged, and on those the likelihood-only rule on the campaign's units agrees with `objective_only/1` in 11 and names the same leading unit in 11. Converged refits' objectives are within 22 nats of MANTRA's after nlmixr2's dropped `0.5 n log(2 pi)`.
+- **FeRx, the same objective at the same point:** 42 of 46 evaluated candidates within the fixed-point tolerance (|difference| <= 1e-06 + 1e-05 |value|; largest |difference| 2.47e+05); 18 unsupported by name, 0 evaluation errors; 2172 of 2208 conditional modes converged in FeRx; 24 of 26 candidate pairs with the same ahead-by-3.84 verdict (largest margin difference 2.47e+05).
+- **nlmixr2 FOCEI, a different estimator:** 40 refits converged and 6 failed (a refit that returns its starting values, or whose objective is more than 100 nats from MANTRA's own optimum after nlmixr2's dropped constant, is failed, whatever its message); 14 of 28 replicates have every refit converged, and on those the likelihood-only rule on the campaign's units agrees with `objective_only/1` in 11 and names the same leading unit in 11. Converged refits' objectives are within 22 nats of MANTRA's after nlmixr2's dropped `0.5 n log(2 pi)`.
 
 | Scenario | Replicate | Candidate | MANTRA `LaplaceContinuous` | FeRx `laplace_exact_hessian_n1` + normalization | Difference | Within tolerance |
 |---|---:|---|---:|---:|---:|---|
@@ -4809,6 +4839,30 @@ External-comparison report at `ec966b53`, commensurate with the campaign at `35d
 | deep_peripheral_extrapolation | 0 | disposition two_compartment | -100.5869 | -100.5869 | -6.1e-09 | yes |
 | deep_peripheral_extrapolation | 1 | disposition one_compartment | -108.7666 | -108.7666 | -1e-09 | yes |
 | deep_peripheral_extrapolation | 1 | disposition two_compartment | -108.7666 | -108.7666 | -1.1e-07 | yes |
+| recirculation_vs_peripheral_iv | 0 | disposition one_compartment, recirculation no_loop | 298.27584 | — | component generic_ode | — |
+| recirculation_vs_peripheral_iv | 0 | disposition one_compartment, recirculation linear_loop | 205.92809 | — | component generic_ode | — |
+| recirculation_vs_peripheral_iv | 0 | disposition two_compartment, recirculation no_loop | 197.57382 | — | component generic_ode | — |
+| recirculation_vs_peripheral_iv | 1 | disposition one_compartment, recirculation no_loop | 324.64351 | — | component generic_ode | — |
+| recirculation_vs_peripheral_iv | 1 | disposition one_compartment, recirculation linear_loop | 198.93927 | — | component generic_ode | — |
+| recirculation_vs_peripheral_iv | 1 | disposition two_compartment, recirculation no_loop | 193.67539 | — | component generic_ode | — |
+| recirculation_negative_1cmt | 0 | disposition one_compartment, recirculation no_loop | -88.028047 | — | component generic_ode | — |
+| recirculation_negative_1cmt | 0 | disposition one_compartment, recirculation linear_loop | -88.028091 | — | component generic_ode | — |
+| recirculation_negative_1cmt | 0 | disposition two_compartment, recirculation no_loop | -58.468756 | — | component generic_ode | — |
+| recirculation_negative_1cmt | 1 | disposition one_compartment, recirculation no_loop | -109.64086 | — | component generic_ode | — |
+| recirculation_negative_1cmt | 1 | disposition one_compartment, recirculation linear_loop | -110.46082 | — | component generic_ode | — |
+| recirculation_negative_1cmt | 1 | disposition two_compartment, recirculation no_loop | -110.08283 | — | component generic_ode | — |
+| iov_cl_lumped | 0 | iov no_iov | -13.13758 | -13.13758 | -4e-10 | yes |
+| iov_cl_lumped | 0 | iov cl_lumped_iov | -313.92696 | — | individual CL_i is not fixed * exp(eta) | — |
+| iov_cl_lumped | 1 | iov no_iov | 21.058174 | 21.058174 | 3.3e-09 | yes |
+| iov_cl_lumped | 1 | iov cl_lumped_iov | -333.79954 | — | individual CL_i is not fixed * exp(eta) | — |
+| iov_cl_occasion | 0 | iov no_iov | 134.35694 | 134.35694 | 1.3e-09 | yes |
+| iov_cl_occasion | 0 | iov cl_occasion_kappa | -289.93282 | — | individual CL_i is not fixed * exp(eta) | — |
+| iov_cl_occasion | 1 | iov no_iov | -21.425888 | -21.425888 | -1e-09 | yes |
+| iov_cl_occasion | 1 | iov cl_occasion_kappa | -326.24606 | — | individual CL_i is not fixed * exp(eta) | — |
+| iiv_vs_iov_sparse | 0 | iov no_iov | -402.43629 | -402.43629 | 7.6e-10 | yes |
+| iiv_vs_iov_sparse | 0 | iov cl_lumped_iov | -503.95851 | — | individual CL_i is not fixed * exp(eta) | — |
+| iiv_vs_iov_sparse | 1 | iov no_iov | -253.22762 | -253.22762 | -1e-07 | yes |
+| iiv_vs_iov_sparse | 1 | iov cl_lumped_iov | -390.6236 | — | individual CL_i is not fixed * exp(eta) | — |
 
 FeRx outside the tolerance, diagnosed:
 
@@ -4827,6 +4881,16 @@ nlmixr2 replicates not comparable (a refit failed, or a candidate the port refus
 | residual_truth_proportional | 1 | {'residual': 'proportional'}: objective -3580 nats from MANTRA's optimum: not the same likelihood fitted |
 | iiv_v_vs_proportional_sparse | 0 | {'iiv': 'iiv_all'}: returned its starting values; {'iiv': 'no_iiv_v'}: objective -3788 nats from MANTRA's optimum: not the same likelihood fitted |
 | iiv_v_vs_proportional_sparse | 1 | {'iiv': 'iiv_all'}: objective -1136 nats from MANTRA's optimum: not the same likelihood fitted; {'iiv': 'no_iiv_v'}: objective -2048 nats from MANTRA's optimum: not the same likelihood fitted |
+| recirculation_vs_peripheral_iv | 0 | {'disposition': 'one_compartment', 'recirculation': 'no_loop'}: unsupported by name (component generic_ode); {'disposition': 'one_compartment', 'recirculation': 'linear_loop'}: unsupported by name (component generic_ode); {'disposition': 'two_compartment', 'recirculation': 'no_loop'}: unsupported by name (component generic_ode) |
+| recirculation_vs_peripheral_iv | 1 | {'disposition': 'one_compartment', 'recirculation': 'no_loop'}: unsupported by name (component generic_ode); {'disposition': 'one_compartment', 'recirculation': 'linear_loop'}: unsupported by name (component generic_ode); {'disposition': 'two_compartment', 'recirculation': 'no_loop'}: unsupported by name (component generic_ode) |
+| recirculation_negative_1cmt | 0 | {'disposition': 'one_compartment', 'recirculation': 'no_loop'}: unsupported by name (component generic_ode); {'disposition': 'one_compartment', 'recirculation': 'linear_loop'}: unsupported by name (component generic_ode); {'disposition': 'two_compartment', 'recirculation': 'no_loop'}: unsupported by name (component generic_ode) |
+| recirculation_negative_1cmt | 1 | {'disposition': 'one_compartment', 'recirculation': 'no_loop'}: unsupported by name (component generic_ode); {'disposition': 'one_compartment', 'recirculation': 'linear_loop'}: unsupported by name (component generic_ode); {'disposition': 'two_compartment', 'recirculation': 'no_loop'}: unsupported by name (component generic_ode) |
+| iov_cl_lumped | 0 | {'iov': 'cl_lumped_iov'}: unsupported by name (individual CL_i is not fixed * exp(eta)) |
+| iov_cl_lumped | 1 | {'iov': 'cl_lumped_iov'}: unsupported by name (individual CL_i is not fixed * exp(eta)) |
+| iov_cl_occasion | 0 | {'iov': 'cl_occasion_kappa'}: unsupported by name (individual CL_i is not fixed * exp(eta)) |
+| iov_cl_occasion | 1 | {'iov': 'cl_occasion_kappa'}: unsupported by name (individual CL_i is not fixed * exp(eta)) |
+| iiv_vs_iov_sparse | 0 | {'iov': 'cl_lumped_iov'}: unsupported by name (individual CL_i is not fixed * exp(eta)) |
+| iiv_vs_iov_sparse | 1 | {'iov': 'cl_lumped_iov'}: unsupported by name (individual CL_i is not fixed * exp(eta)) |
 
 nlmixr2 differences:
 
@@ -4840,8 +4904,10 @@ nlmixr2 differences:
 Reading it:
 
 - **Where both tools compute the same quantity, they agree, and every disagreement has a named
-  cause.** FeRx's objective is within the fixed-point tolerance at 36 of the 40 fitted candidates,
-  and the ahead-by-the-margin verdict is the same on 24 of the 26 pairs. The four outside it:
+  cause.** FeRx's objective is within the fixed-point tolerance at 42 of the 46 fitted candidates
+  it can evaluate (18 more refused by name), and the ahead-by-the-margin verdict is the same on 24
+  of the 26 pairs. The six no-IOV candidates of the occasion scenarios are all within it. The four
+  outside it are the seventh run's four, at the same replicates:
   - **FeRx's variance floor** (the proportional and combined candidates of one residual
     replicate). Two subjects score differently at MANTRA's modes, and each one's smallest
     residual variance is below `1e-12`, where FeRx floors the variance (the floor
@@ -4854,12 +4920,13 @@ Reading it:
     to the exact infinite-exchange limit (`validation/mammillary/README.md`). The first run of
     this comparison found the same disagreement at `Q2 = 1.8e8` and traced it to MANTRA's kernel
     then: the fit had walked into the old cubic closed form's error, 1.29 nats below the true
-    objective. That is the defect the seventh campaign corrects.
+    objective. That is the defect the seventh campaign corrected.
 - **nlmixr2's FOCEI, a different estimator, ranks the same candidates the same way wherever it
   fitted the same likelihood.** It fails all six proportional-only refits: two return their
   starting values with a normal exit, and four sit 1100 to 3800 nats below MANTRA's optimum after
   its dropped constant, where every other refit is within 22 nats. The four replicates holding
-  one are reported, not compared. On the other 14 the likelihood-only rule on the campaign's
+  one are reported, not compared, and so are the ten recirculation and occasion replicates whose
+  candidates did not all reach nlmixr2. On the other 14 the likelihood-only rule on the campaign's
   units agrees with `objective_only/1` in 11. Two of the other three are a leader swap within
   the margin over the same retained set (the IIV scenario, and the negative challenge whose three
   candidates FOCEI puts within 0.06 nats). In the last, every candidate sits at the same
@@ -4867,7 +4934,8 @@ Reading it:
   the two-compartment fit out, which the external rule has no counterpart for.
 - **What this does not test.** Neither tool has a screening layer. The candidates were ported to
   each tool's model language by `validation/scripts/screening_external_comparison.py`, the
-  transit candidates excluded, and only the likelihood-only rule can be applied to their output.
+  transit, censored and covariate scenarios excluded and the generic-ODE and occasion candidates
+  refused, and only the likelihood-only rule can be applied to their output.
   The comparison checks the objective the screening reads and how a different estimator orders
   the same candidates. It cannot reproduce a screening decision.
 

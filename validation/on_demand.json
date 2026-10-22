@@ -561,7 +561,7 @@
    "external": "the FeRx harness (nightly Rust, native nlopt) and R with nlmixr2"
   },
   "population-screening-full": {
-   "class": "core"
+   "class": "heavy"
   },
   "population-screening-pilot": {
    "class": "record"
