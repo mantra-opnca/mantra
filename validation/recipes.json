@@ -991,6 +991,14 @@
    ],
    "seconds": 349.6
   },
+  "population-screening-pilot-v4": {
+   "head": "f7506892a25b65c50f47bd29d878edb2ab1a1f81",
+   "reports": [
+    "validation/population_screening/reports/pilot_v4.json",
+    "validation/population_screening/reports/pilot_v4_decision.json"
+   ],
+   "seconds": 3303.3
+  },
   "project-storage-benchmark": {
    "head": "d56ae6d2024065f70b8fcdaad230fb757d190123",
    "reports": [
