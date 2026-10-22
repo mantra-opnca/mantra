@@ -563,6 +563,9 @@
   "population-screening-full": {
    "class": "core"
   },
+  "population-screening-pilot": {
+   "class": "record"
+  },
   "positive-definiteness": {
    "class": "core"
   },

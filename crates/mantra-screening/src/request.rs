@@ -810,12 +810,16 @@ impl ScreeningRequest {
         }
         if !matches!(
             self.population_geometry.identifiability.operator,
-            OperatorSpec::EtaZeroExpectedFim | OperatorSpec::LatentZeroExpectedFim
+            OperatorSpec::EtaZeroExpectedFim
+                | OperatorSpec::LatentZeroExpectedFim
+                | OperatorSpec::MonteCarloExpectedFim { .. }
         ) {
             return Err(invalid(
                 "population_geometry.identifiability.operator must be an expected-information \
-                 operator (eta_zero_expected_fim or latent_zero_expected_fim): its rank at the \
-                 fitted point is the policy's gate, and an observed Hessian is not expected Fisher \
+                 operator (eta_zero_expected_fim, latent_zero_expected_fim, or \
+                 monte_carlo_expected_fim, which scores censored records through the likelihood's \
+                 tail): its rank at the fitted point is the policy's gate, and an observed Hessian \
+                 is not expected Fisher \
                  geometry",
             ));
         }

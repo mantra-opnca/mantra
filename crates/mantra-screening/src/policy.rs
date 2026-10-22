@@ -688,7 +688,11 @@ pub fn decide(ledger: &Ledger, policy: &PolicySpec) -> PolicyDecision {
         Some(policy.objective_margin),
         Some(policy.separation_threshold),
         rules,
-        policy.population_separation_threshold,
+        // Only version 3 reads it; an earlier version re-decided on a version 3 report records
+        // no threshold it does not read.
+        policy
+            .population_separation_threshold
+            .filter(|_| policy.version >= 3),
     )
 }
 

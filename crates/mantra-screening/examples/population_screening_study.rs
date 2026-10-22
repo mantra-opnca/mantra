@@ -11,10 +11,12 @@
 //! and the full tier's preregistered limits are evaluated and recorded as met or not.
 //!
 //! ```text
-//! cargo run --release -p mantra-screening --example population_screening_study -- --mode smoke|full
+//! cargo run --release -p mantra-screening --example population_screening_study -- --mode smoke|full|pilot
 //! ```
 //!
-//! Writes `validation/population_screening/reports/study{_smoke}.json`.
+//! Writes `validation/population_screening/reports/study{_smoke}.json`, or under `--mode pilot`
+//! (the tier the protocol declares for fixing a version 3 threshold on seeds of its own)
+//! `reports/pilot_v3.json`.
 
 #[path = "../../support/evidence_provenance.rs"]
 mod evidence_provenance;
@@ -70,6 +72,95 @@ struct Protocol {
     seeds: Seeds,
     request: RequestSettings,
     scenarios: Vec<Scenario>,
+    /// The graduation criterion (eighth amendment): `criterion.limits` is `every` (every limit)
+    /// or `attainable` (every limit at least one evaluated policy meets, the baselines among
+    /// them); `criterion.false_certainty_reference` names the policy whose false certainty a
+    /// graduating one may not exceed on any scenario. Absent: `every`, against `objective_only/1`.
+    #[serde(default)]
+    graduation: Option<Value>,
+}
+
+/// One policy's graduation under a criterion.
+#[derive(Debug, Clone, Serialize)]
+struct Graduation {
+    policy: String,
+    limits_counted: usize,
+    limits_met: usize,
+    false_certainty_no_higher_than_reference: bool,
+    graduates: bool,
+}
+
+/// Graduation of every geometric policy under `limits_rule` (`every` or `attainable`): every
+/// counted limit met, and a false certainty no higher than the reference's on every scenario.
+fn graduation(limits: &[LimitOutcome], limits_rule: &str, reference: &str) -> Vec<Graduation> {
+    let attainable = |l: &LimitOutcome| {
+        limits
+            .iter()
+            .any(|o| o.scenario == l.scenario && o.limit == l.limit && o.met)
+    };
+    let worst_false_certainty = |policy: &str, scenario: &str| {
+        limits
+            .iter()
+            .filter(|l| {
+                l.policy == policy && l.scenario == scenario && l.limit == "false_certainty_ceiling"
+            })
+            .map(|l| l.value)
+            .fold(0.0, f64::max)
+    };
+    let mut policies: Vec<&str> = limits
+        .iter()
+        .map(|l| l.policy.as_str())
+        .filter(|p| p.starts_with(POLICY_ID))
+        .collect();
+    policies.dedup();
+    policies.sort();
+    policies.dedup();
+    policies
+        .into_iter()
+        .map(|policy| {
+            let counted: Vec<&LimitOutcome> = limits
+                .iter()
+                .filter(|l| l.policy == policy)
+                .filter(|l| limits_rule == "every" || attainable(l))
+                .collect();
+            let met = counted.iter().filter(|l| l.met).count();
+            let mut scenarios: Vec<&str> = limits.iter().map(|l| l.scenario.as_str()).collect();
+            scenarios.sort();
+            scenarios.dedup();
+            let no_higher = scenarios.iter().all(|scenario| {
+                worst_false_certainty(policy, scenario)
+                    <= worst_false_certainty(reference, scenario)
+            });
+            Graduation {
+                policy: policy.to_string(),
+                limits_counted: counted.len(),
+                limits_met: met,
+                false_certainty_no_higher_than_reference: no_higher,
+                graduates: met == counted.len() && no_higher,
+            }
+        })
+        .collect()
+}
+
+/// `N` or `N@threshold` (version 3 at a population-separation threshold, the pilot's variants).
+fn parse_policy_version(word: &str) -> (u32, Option<f64>) {
+    match word.split_once('@') {
+        Some((version, threshold)) => (
+            version
+                .parse()
+                .unwrap_or_else(|_| panic!("policy version {word}")),
+            Some(
+                threshold
+                    .parse()
+                    .unwrap_or_else(|_| panic!("policy threshold {word}")),
+            ),
+        ),
+        None => (
+            word.parse()
+                .unwrap_or_else(|_| panic!("policy version {word}")),
+            None,
+        ),
+    }
 }
 
 /// The versions of the main policy a protocol lists, parsed from `population_screening_policy/N`.
@@ -79,7 +170,7 @@ fn main_policy_versions(policies: &[String]) -> Vec<u32> {
         .iter()
         .filter_map(|name| name.strip_prefix(&prefix))
         .map(|v| {
-            let version: u32 = v.parse().unwrap_or_else(|_| panic!("policy version {v}"));
+            let version = parse_policy_version(v).0;
             assert!(
                 POLICY_VERSIONS.contains(&version),
                 "protocol lists {POLICY_ID}/{version}, which this build does not implement"
@@ -96,6 +187,13 @@ struct Tier {
     replicates: usize,
     information: Vec<Information>,
     scenarios: Vec<String>,
+    /// A tier with seeds of its own (the version 3 pilot), disjoint from the campaign's.
+    #[serde(default)]
+    seeds: Option<Seeds>,
+    /// A tier that reports other policies than the protocol's (the pilot's thresholds, as
+    /// `population_screening_policy/3@<threshold>`).
+    #[serde(default)]
+    policies: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq)]
@@ -121,6 +219,9 @@ struct RequestSettings {
     multistart_starts: usize,
     multistart_chart_radius: f64,
     max_iterations: usize,
+    /// Version 3's threshold on the first-order marginal-law separation (seventh amendment).
+    #[serde(default)]
+    population_separation_threshold: Option<f64>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -141,6 +242,59 @@ struct Scenario {
     /// or `log_spaced`.
     #[serde(default)]
     schedule: Schedule,
+    /// A lower limit of quantification (ninth amendment): a simulated value below it is a
+    /// censored record (`censored_observation` with `lloq`), never dropped or imputed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    lloq: Option<f64>,
+    /// A time-invariant covariate drawn per subject, uniformly between its bounds, by a keyed
+    /// draw (ninth amendment).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    covariate: Option<CovariateDesign>,
+    /// Doses every 24 h, each an occasion with the information level's samples between it and
+    /// the next (ninth amendment); one dose where absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    doses: Option<usize>,
+    /// The catalog the scenario's requests pin (ninth amendment); version 1 where absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    catalog_version: Option<u32>,
+    /// The candidate a negative challenge must not prefer (ninth amendment), by its tuple.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    negative_tuple: Option<BTreeMap<String, String>>,
+    /// The information operator of the geometry stages' assessments, where the scenario's data
+    /// need another than the eta-zero expected information (ninth amendment): censored records
+    /// are scored exactly only by the Monte Carlo operator, through the likelihood's tail.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    information_operator: Option<OperatorSpec>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+struct CovariateDesign {
+    id: String,
+    unit: String,
+    lower: f64,
+    upper: f64,
+}
+
+/// The data design of a scenario, as the generator reads it.
+#[derive(Debug, Clone, Copy)]
+struct Design<'a> {
+    oral: bool,
+    kind: Schedule,
+    lloq: Option<f64>,
+    covariate: Option<&'a CovariateDesign>,
+    doses: usize,
+}
+
+impl Scenario {
+    fn design(&self, oral: bool) -> Design<'_> {
+        Design {
+            oral,
+            kind: self.schedule,
+            lloq: self.lloq,
+            covariate: self.covariate.as_ref(),
+            doses: self.doses.unwrap_or(1),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, Default, Deserialize, Serialize, PartialEq)]
@@ -193,6 +347,10 @@ struct IntendedUse {
     /// The retained set's envelope is `[minimum / factor, maximum * factor]`.
     #[serde(default = "default_envelope_factor")]
     envelope_factor: f64,
+    /// The typical subject's covariate values, where the scenario has a covariate (ninth
+    /// amendment).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    covariates: BTreeMap<String, f64>,
 }
 
 fn default_envelope_factor() -> f64 {
@@ -230,16 +388,16 @@ fn parse_args() -> (String, PathBuf, PathBuf, Option<PathBuf>) {
         }
     }
     assert!(
-        mode == "smoke" || mode == "full",
-        "--mode expects smoke|full"
+        mode == "smoke" || mode == "full" || mode == "pilot",
+        "--mode expects smoke|full|pilot"
     );
     let output = output.unwrap_or_else(|| {
         root()
             .join("validation/population_screening/reports")
-            .join(if mode == "smoke" {
-                "study_smoke.json"
-            } else {
-                "study.json"
+            .join(match mode.as_str() {
+                "smoke" => "study_smoke.json",
+                "pilot" => "pilot_v3.json",
+                _ => "study.json",
             })
     });
     (mode, output, protocol, generate)
@@ -259,12 +417,11 @@ fn generate_only(dir: &Path, protocol: &Protocol, tier: &Tier) {
         for information in &tier.information {
             let events = generate(
                 &truth,
-                built.oral,
-                scenario.schedule,
+                scenario.design(built.oral),
                 *information,
                 id,
                 0,
-                protocol.seeds.truth,
+                tier.seeds.as_ref().unwrap_or(&protocol.seeds).truth,
             );
             std::fs::write(
                 dir.join(format!(
@@ -449,6 +606,158 @@ fn base_of(id: &str, rationale: &str, base_mechanism: &str) -> Proposal {
 
 fn ops(operations: Vec<TransformOperation>) -> Construct {
     Construct::Operations { operations }
+}
+
+// ---- the ninth amendment's packages -----------------------------------------------------------
+
+/// A `generic_ode` one-compartment intravenous package observed through a concentration output
+/// (`CONC = Central / V_i`), so every candidate built from it by `set_component` reads the same
+/// endpoint and stays commensurate with it.
+fn go_one_compartment(cl: f64, v: f64) -> Vec<u8> {
+    let mut value: Value =
+        serde_json::from_slice(&template("generic_ode_one_compartment")).unwrap();
+    let model = &mut value["scientific_model"];
+    model["interface"] = json!({"outputs": [{
+        "id": "CONC", "unit": {"symbol": "mg/L"},
+        "expression": {"op": "divide", "numerator": {"op": "state", "id": "Central"},
+                       "denominator": {"op": "individual", "id": "V_i"}}
+    }]});
+    model["endpoints"][0]["prediction"] = json!({"output": {"id": "CONC"}});
+    // The template's own CL 4 and V 20 are not set again: a no-op is not a revision.
+    let model = &mut value["scientific_model"];
+    for p in model["parameters"].as_array_mut().unwrap() {
+        match p["id"].as_str() {
+            Some("CL") => p["value"] = json!(cl),
+            Some("V") => p["value"] = json!(v),
+            _ => {}
+        }
+    }
+    let bytes = serde_json::to_vec_pretty(&value).unwrap();
+    load_model_package(&bytes).expect("the generic_ode package loads");
+    bytes
+}
+
+fn go_state(id: &str) -> Value {
+    json!({"op": "state", "id": id})
+}
+
+fn go_rate(numerator: &str, denominator: &str) -> Value {
+    json!({"op": "divide", "numerator": {"op": "individual", "id": numerator},
+           "denominator": {"op": "individual", "id": denominator}})
+}
+
+fn go_individual(id: &str) -> Value {
+    json!({"op": "individual", "id": id})
+}
+
+/// The operations that give a `generic_ode` one-compartment package a second compartment
+/// exchanging with the central one: first-order transfer `out` from Central to `compartment`
+/// and `back` from it, with two new fixed parameters read through individual parameters. The
+/// peripheral's rates are `Q/V` and `Q/VP`; the recirculation loop's are `KB` and `KR` directly.
+fn go_second_compartment(
+    compartment: &str,
+    parameters: [(&str, f64, &str); 2],
+    out: Value,
+    back: Value,
+) -> Vec<TransformOperation> {
+    let mut operations = Vec::new();
+    for (id, value, unit) in parameters {
+        operations.push(TransformOperation::AddParameter {
+            id: id.into(),
+            value,
+            unit: unit.into(),
+            domain: serde_json::from_value(json!("positive")).unwrap(),
+            role: ParameterRole::Structural,
+        });
+        operations.push(TransformOperation::AddIndividual {
+            id: format!("{id}_i"),
+            unit: unit.into(),
+            expression: serde_json::from_value(json!({"op": "fixed", "id": id})).unwrap(),
+        });
+    }
+    let k10 = go_rate("CL_i", "V_i");
+    let central = json!({"op": "subtract",
+        "left": {"op": "negate", "arg": {"op": "multiply", "args": [{"op": "add", "args": [k10, out.clone()]}, go_state("Central")]}},
+        "right": {"op": "negate", "arg": {"op": "multiply", "args": [back.clone(), go_state(compartment)]}}});
+    let second = json!({"op": "subtract",
+        "left": {"op": "multiply", "args": [out, go_state("Central")]},
+        "right": {"op": "multiply", "args": [back, go_state(compartment)]}});
+    operations.push(TransformOperation::SetComponent {
+        component: serde_json::from_value(json!({
+            "kind": "generic_ode", "id": "PK", "compartments": ["Central", compartment],
+            "derivatives": [central, second],
+            "dosing": {"mode": "direct", "dose_compartment": "Central"}
+        }))
+        .unwrap(),
+    });
+    operations
+}
+
+fn go_peripheral(q: f64, vp: f64) -> Vec<TransformOperation> {
+    go_second_compartment(
+        "Peripheral",
+        [("Q", q, "L/h"), ("VP", vp, "L")],
+        go_rate("Q_i", "V_i"),
+        go_rate("Q_i", "VP_i"),
+    )
+}
+
+fn go_loop(kb: f64, kr: f64) -> Vec<TransformOperation> {
+    go_second_compartment(
+        "Loop",
+        [("KB", kb, "1/h"), ("KR", kr, "1/h")],
+        go_individual("KB_i"),
+        go_individual("KR_i"),
+    )
+}
+
+/// `(WT / 70) ^ THETA_WT_CL` on clearance, a real exponent starting at `exponent`.
+fn weight_on_clearance(exponent: f64) -> TransformOperation {
+    TransformOperation::AddCovariateEffect {
+        individual_parameter: "CL_i".into(),
+        covariate: "WT".into(),
+        form: mantra_authoring::CovariateForm::Power,
+        reference: 70.0,
+        coefficient: NewParameter {
+            id: "THETA_WT_CL".into(),
+            value: exponent,
+            unit: "1".into(),
+            domain: "real".into(),
+        },
+    }
+}
+
+/// A new occasion at every dose.
+fn per_dose_rule() -> mantra_model::OccasionRule {
+    serde_json::from_value(json!({
+        "trigger": {"kind": "dose"},
+        "sharing": {"mode": "independent"},
+        "before_first_boundary": "own_occasion"
+    }))
+    .unwrap()
+}
+
+/// Lumped inter-occasion variability on clearance: one eta per dosing occasion of three.
+fn lumped_iov_on_clearance(variance: f64) -> TransformOperation {
+    TransformOperation::AddIovLumped {
+        id: "CL_IOV".into(),
+        individual_parameter: "CL_i".into(),
+        block: "IIV".into(),
+        rule: per_dose_rule(),
+        max_groups: 3,
+        variance,
+    }
+}
+
+/// An occasion-level random effect on clearance, a kappa per dosing occasion.
+fn occasion_effect_on_clearance(variance: f64) -> TransformOperation {
+    TransformOperation::AddOccasionEffect {
+        effect: "KAPPA_CL".into(),
+        block: "IOV".into(),
+        individual_parameter: "CL_i".into(),
+        rule: per_dose_rule(),
+        variance,
+    }
 }
 
 fn build(scenario: &Scenario) -> Built {
@@ -698,6 +1007,121 @@ fn build(scenario: &Scenario) -> Built {
                 ..Proposals::default()
             },
         },
+        "blq_censored_1cmt" => Built {
+            truth: iv.clone(),
+            base: base_iv,
+            truth_cl: 4.0,
+            truth_v: 20.0,
+            oral: false,
+            proposals: disposition_12,
+        },
+        "covariate_wt_on_cl" | "covariate_weak_effect" => {
+            let exponent = if scenario.id == "covariate_wt_on_cl" {
+                0.75
+            } else {
+                0.2
+            };
+            Built {
+                truth: transformed(&iv, &[weight_on_clearance(exponent)]),
+                base: base_iv,
+                truth_cl: 4.0,
+                truth_v: 20.0,
+                oral: false,
+                proposals: Proposals {
+                    covariate: vec![
+                        base_of("no_weight_effect", "no weight effect in the base", "none"),
+                        proposal(
+                            "weight_on_clearance",
+                            "power_effect",
+                            "allometric weight on clearance, the exponent estimated",
+                            ops(vec![weight_on_clearance(0.5)]),
+                        ),
+                    ],
+                    ..Proposals::default()
+                },
+            }
+        }
+        "recirculation_vs_peripheral_iv" | "recirculation_negative_1cmt" => {
+            let base = go_one_compartment(1.2, 12.0);
+            let truth = if scenario.id == "recirculation_vs_peripheral_iv" {
+                transformed(&go_one_compartment(1.0, 10.0), &go_peripheral(2.0, 5.0))
+            } else {
+                go_one_compartment(4.0, 20.0)
+            };
+            let (truth_cl, truth_v) = if scenario.id == "recirculation_vs_peripheral_iv" {
+                (1.0, 10.0)
+            } else {
+                (4.0, 20.0)
+            };
+            Built {
+                truth,
+                base,
+                truth_cl,
+                truth_v,
+                oral: false,
+                proposals: Proposals {
+                    disposition: vec![
+                        base_of("one_compartment", "the base disposition", "one_compartment"),
+                        proposal(
+                            "two_compartment",
+                            "two_compartment",
+                            "a peripheral compartment",
+                            ops(go_peripheral(1.0, 8.0)),
+                        ),
+                    ],
+                    recirculation: vec![
+                        base_of("no_loop", "no recirculation in the base", "none"),
+                        proposal(
+                            "linear_loop",
+                            "linear_loop",
+                            "a first-order loop from the central compartment and back",
+                            ops(go_loop(0.1, 0.2)),
+                        ),
+                    ],
+                    ..Proposals::default()
+                },
+            }
+        }
+        "iov_cl_lumped" | "iov_cl_occasion" | "iiv_vs_iov_sparse" => {
+            let variance = if scenario.id == "iiv_vs_iov_sparse" {
+                0.01
+            } else {
+                0.04
+            };
+            let candidate = if scenario.id == "iov_cl_occasion" {
+                proposal(
+                    "cl_occasion_kappa",
+                    "occasion_kappa",
+                    "clearance varies between dosing occasions, an occasion-level block",
+                    ops(vec![occasion_effect_on_clearance(0.02)]),
+                )
+            } else {
+                proposal(
+                    "cl_lumped_iov",
+                    "iov_lumped_kappa",
+                    "clearance varies between dosing occasions, lumped occasion etas",
+                    ops(vec![lumped_iov_on_clearance(0.02)]),
+                )
+            };
+            Built {
+                truth: transformed(&iv, &[lumped_iov_on_clearance(variance)]),
+                base: base_iv,
+                truth_cl: 4.0,
+                truth_v: 20.0,
+                oral: false,
+                proposals: Proposals {
+                    iov: vec![
+                        base_of(
+                            "no_iov",
+                            "no inter-occasion variability in the base",
+                            "none",
+                        ),
+                        candidate,
+                    ],
+                    ..Proposals::default()
+                },
+            }
+        }
         other => panic!("scenario {other} has no construction"),
     }
 }
@@ -729,9 +1153,15 @@ fn cholesky(matrix: &[Vec<f64>]) -> Vec<Vec<f64>> {
 }
 
 /// The schedule: one 100 mg dose at time zero and `samples` observation times over the day,
-/// evenly spaced or log-spaced between the first and the last.
-fn schedule(kind: Schedule, oral: bool, samples: usize) -> Vec<f64> {
-    let (start, end): (f64, f64) = if oral { (0.25, 24.0) } else { (0.5, 24.0) };
+/// evenly spaced or log-spaced between the first and the last. With several doses the day ends
+/// half an hour before the next dose, so no observation shares a time with one.
+fn schedule(kind: Schedule, oral: bool, samples: usize, doses: usize) -> Vec<f64> {
+    let (start, end): (f64, f64) = match (oral, doses > 1) {
+        (true, false) => (0.25, 24.0),
+        (false, false) => (0.5, 24.0),
+        (true, true) => (0.25, 23.5),
+        (false, true) => (0.5, 23.5),
+    };
     (0..samples)
         .map(|k| {
             if samples == 1 {
@@ -747,12 +1177,15 @@ fn schedule(kind: Schedule, oral: bool, samples: usize) -> Vec<f64> {
         .collect()
 }
 
-/// Simulates a population from the truth: subject effects from the truth's Omega, the mean from
-/// the engine's deterministic prediction, residual noise from the truth's error model.
+/// Simulates a population from the truth: subject effects from the truth's Omega (a lumped
+/// inter-occasion truth's occasion etas among them), the mean from the engine's deterministic
+/// prediction, residual noise from the truth's error model; with the scenario's design, a 100 mg
+/// dose every 24 h for `doses` occasions, a time-invariant covariate per subject drawn uniformly
+/// between its bounds, and every value below the lower limit of quantification recorded as a
+/// censored record.
 fn generate(
     truth: &ModelPackage,
-    oral: bool,
-    kind: Schedule,
+    design: Design<'_>,
     information: Information,
     scenario: &str,
     replicate: usize,
@@ -762,25 +1195,11 @@ fn generate(
     let solver = RuntimePolicy::default().generic_ode_solver;
     let omega = &plan.omega;
     let factor = cholesky(omega);
-    let times = schedule(kind, oral, information.samples);
+    let times = schedule(design.kind, design.oral, information.samples, design.doses);
     let mut records = Vec::new();
     let mut row = 0usize;
     for s in 0..information.subjects {
         let subject = format!("s-{:02}", s + 1);
-        // The template population for this subject: the dose and placeholder observations.
-        let mut template_records = vec![json!({
-            "subject": subject, "time": 0.0, "order": 0, "source_row": row, "kind": "dose",
-            "administration": if oral { "extravascular" } else { "iv" }, "amount": 100.0
-        })];
-        for (k, t) in times.iter().enumerate() {
-            template_records.push(json!({
-                "subject": subject, "time": t, "order": null, "source_row": row + 1 + k,
-                "kind": "observation", "value": 0.0
-            }));
-        }
-        let template_document = document(template_records.clone());
-        let template_population = compile_event_document(&template_document).unwrap();
-        let subject_events = &template_population.subjects[0];
         let mut rng = KeyedRng::new(
             seed,
             Some(scenario),
@@ -788,6 +1207,44 @@ fn generate(
             &subject,
             "screening_study.truth",
         );
+        // The template population for this subject: the doses, placeholder observations and the
+        // covariate.
+        let mut template_records = Vec::new();
+        let first_row = row;
+        for dose in 0..design.doses {
+            let offset = 24.0 * dose as f64;
+            template_records.push(json!({
+                "subject": subject, "time": offset, "order": 0, "source_row": row, "kind": "dose",
+                "administration": if design.oral { "extravascular" } else { "iv" }, "amount": 100.0
+            }));
+            row += 1;
+            for t in &times {
+                template_records.push(json!({
+                    "subject": subject, "time": offset + t, "order": null, "source_row": row,
+                    "kind": "observation", "value": 0.0
+                }));
+                row += 1;
+            }
+        }
+        if let Some(covariate) = design.covariate {
+            let mut draw = KeyedRng::new(
+                seed,
+                Some(scenario),
+                replicate,
+                &subject,
+                "screening_study.covariate",
+            );
+            let value =
+                covariate.lower + (covariate.upper - covariate.lower) * draw.sample_uniform();
+            template_records.push(json!({
+                "subject": subject, "time": 0.0, "order": null, "source_row": row,
+                "kind": "covariate_value", "covariate": covariate.id, "value": value
+            }));
+            row += 1;
+        }
+        let template_document = document_with(template_records.clone(), design.covariate);
+        let template_population = compile_event_document(&template_document).unwrap();
+        let subject_events = &template_population.subjects[0];
         let z = rng.sample_standard_normal_vector(plan.eta_ids.len());
         let eta: Vec<f64> = (0..z.len())
             .map(|i| (0..=i).map(|k| factor[i][k] * z[k]).sum())
@@ -807,21 +1264,41 @@ fn generate(
         for mut record in template_records {
             if record["kind"] == "observation" {
                 let r = record["source_row"].as_u64().unwrap() as usize;
-                record["value"] = json!(by_row[&r]);
+                let value = by_row[&r];
+                match design.lloq {
+                    Some(lloq) if value < lloq => {
+                        let object = record.as_object_mut().unwrap();
+                        object.remove("value");
+                        object.insert("kind".into(), json!("censored_observation"));
+                        object.insert("lloq".into(), json!(lloq));
+                    }
+                    _ => record["value"] = json!(value),
+                }
             }
             records.push(record);
         }
-        row += 1 + times.len();
+        debug_assert!(row > first_row);
     }
-    document(records)
+    document_with(records, design.covariate)
 }
 
-fn document(records: Vec<Value>) -> CanonicalEventDocument {
-    let value = json!({
+fn document_with(
+    records: Vec<Value>,
+    covariate: Option<&CovariateDesign>,
+) -> CanonicalEventDocument {
+    let mut value = json!({
         "schema_version": "mantra.events/v1alpha5",
         "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
         "records": records,
     });
+    if let Some(covariate) = covariate {
+        value["covariates"] = json!([{
+            "id": covariate.id,
+            "value": {"type": "numeric", "unit": covariate.unit, "lower": covariate.lower,
+                      "upper": covariate.upper},
+            "missingness": {"policy": "forbidden"}
+        }]);
+    }
     load_event_document(&serde_json::to_vec(&value).unwrap())
         .unwrap()
         .document
@@ -838,7 +1315,7 @@ fn typical_prediction(package: &[u8], intended: &IntendedUse) -> Option<f64> {
     let package = load_model_package(package).ok()?.package;
     let plan = package.compile().ok()?;
     let solver = RuntimePolicy::default().generic_ode_solver;
-    let records = vec![
+    let mut records = vec![
         json!({
             "subject": "typical", "time": 0.0, "order": 0, "source_row": 0, "kind": "dose",
             "administration": intended.route, "amount": intended.dose_mg
@@ -848,9 +1325,37 @@ fn typical_prediction(package: &[u8], intended: &IntendedUse) -> Option<f64> {
             "kind": "observation", "value": 0.0
         }),
     ];
-    let population = compile_event_document(&document(records)).ok()?;
-    let eta = vec![0.0; plan.eta_ids.len()];
-    let predictions = simulate_subject(&plan, &population.subjects[0], &eta, solver).ok()?;
+    let mut value = json!({
+        "schema_version": "mantra.events/v1alpha5",
+        "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
+        "records": [],
+    });
+    if !intended.covariates.is_empty() {
+        value["covariates"] = json!(intended
+            .covariates
+            .keys()
+            .map(|id| json!({
+                "id": id,
+                "value": {"type": "numeric", "unit": "kg", "lower": 1.0, "upper": 400.0},
+                "missingness": {"policy": "forbidden"}
+            }))
+            .collect::<Vec<_>>());
+        for (k, (id, v)) in intended.covariates.iter().enumerate() {
+            records.push(json!({
+                "subject": "typical", "time": 0.0, "order": null, "source_row": 2 + k,
+                "kind": "covariate_value", "covariate": id, "value": v
+            }));
+        }
+    }
+    value["records"] = json!(records);
+    let typical = load_event_document(&serde_json::to_vec(&value).unwrap())
+        .ok()?
+        .document;
+    let population = compile_event_document(&typical).ok()?;
+    // Every random effect at zero, an occasion-level plan's kappas included.
+    let predictions =
+        mantra_screening::separation::typical_predictions(&plan, &population.subjects[0], solver)
+            .ok()?;
     predictions
         .iter()
         .find(|p| p.record_state == PredictionRecordState::Observed)
@@ -989,6 +1494,15 @@ fn identifiability(mode: AssessmentMode) -> IdentifiabilityRequest {
     request
 }
 
+/// The scenario's assessment: its declared operator, or the eta-zero expected information.
+fn identifiability_for(scenario: &Scenario, mode: AssessmentMode) -> IdentifiabilityRequest {
+    let mut request = identifiability(mode);
+    if let Some(operator) = &scenario.information_operator {
+        request.operator = operator.clone();
+    }
+    request
+}
+
 fn axis(word: &str) -> Axis {
     match word {
         "administration" => Axis::Administration,
@@ -999,6 +1513,7 @@ fn axis(word: &str) -> Axis {
         "residual" => Axis::Residual,
         "iiv" => Axis::Iiv,
         "iov" => Axis::Iov,
+        "covariate" => Axis::Covariate,
         other => panic!("axis {other}"),
     }
 }
@@ -1011,6 +1526,8 @@ fn tuple(map: &BTreeMap<String, String>) -> BTreeMap<Axis, String> {
 /// package and the events.
 struct RequestIdentity<'a> {
     policy_version: u32,
+    /// Version 3's threshold, where the main policy is version 3.
+    population_separation_threshold: Option<f64>,
     base_hash: &'a str,
     fingerprint: &'a str,
 }
@@ -1025,9 +1542,22 @@ fn request(
 ) -> ScreeningRequest {
     let RequestIdentity {
         policy_version,
+        population_separation_threshold,
         base_hash,
         fingerprint,
     } = identity;
+    let catalog_version = scenario.catalog_version.unwrap_or(1);
+    // An occasion-level proposal is fitted by the occasion-aware fitter, declared only where the
+    // scenario's space has one.
+    let occasion = scenario
+        .space
+        .get("iov")
+        .is_some_and(|ids| ids.iter().any(|id| id.contains("occasion")))
+        .then(|| mantra_screening::OccasionObjectiveSpec {
+            inner: mantra_screening::OccasionInner::WarmStartWithPredictor,
+            logdet_finite_difference_step: 1e-4,
+            uncertainty: Default::default(),
+        });
     ScreeningRequest {
         schema_version: SCREENING_REQUEST_SCHEMA.into(),
         base: BaseDeclaration {
@@ -1038,19 +1568,23 @@ fn request(
             },
         },
         catalog: CatalogReference {
-            id: CATALOG_V1_ID.into(),
-            version: 1,
+            id: if catalog_version == 2 {
+                mantra_screening::CATALOG_V2_ID.into()
+            } else {
+                CATALOG_V1_ID.into()
+            },
+            version: catalog_version,
             sha256: None,
         },
         proposals: built.proposals.clone(),
         search: SearchPlan::Cartesian,
         local_geometry: LocalGeometrySpec {
-            identifiability: identifiability(AssessmentMode::PreFitDesign),
+            identifiability: identifiability_for(scenario, AssessmentMode::PreFitDesign),
             finite_difference_step: 1e-5,
         },
         population_geometry: PopulationGeometrySpec {
             evaluation_points: vec![PopulationPoint::Fitted],
-            identifiability: identifiability(AssessmentMode::PostFit),
+            identifiability: identifiability_for(scenario, AssessmentMode::PostFit),
             geometry: GeometryRequest::default(),
         },
         objective: ObjectiveSpec {
@@ -1065,7 +1599,7 @@ fn request(
                 covariance_pivot_floor: None,
             },
             uncertainty: ParameterUncertaintyRequest::default(),
-            occasion: None,
+            occasion,
         },
         predictive: PredictiveProtocol {
             held_out: HeldOutSpec {
@@ -1094,7 +1628,8 @@ fn request(
             reference: ReferenceChoice::Base,
             objective_margin: settings.objective_margin,
             separation_threshold: settings.separation_threshold,
-            population_separation_threshold: None,
+            population_separation_threshold: population_separation_threshold
+                .filter(|_| policy_version >= 3),
             equivalence_classes: class_at(scenario, information)
                 .map(|c| EquivalenceClass {
                     id: c.id.clone(),
@@ -1144,6 +1679,7 @@ struct PolicyOutcome {
     #[serde(skip_serializing_if = "Option::is_none")]
     selected_complexity: Option<f64>,
     three_compartment_preferred: bool,
+    negative_candidate_preferred: bool,
     /// Per axis of the scenario's space, for a preferred decision: whether some preferred tuple
     /// carries the truth's proposal (`tp`), the truth's proposal missed (`fn`, `1 - tp`) and the
     /// distinct proposals other than the truth's the preferred tuples carry (`fp`); zeros where
@@ -1435,6 +1971,13 @@ fn policy_outcome(
         && preferred
             .iter()
             .any(|t| t.get("disposition").map(String::as_str) == Some("three_compartment"));
+    // The candidate a negative challenge must not prefer (ninth amendment).
+    let negative_candidate_preferred = outcome == "preferred"
+        && scenario.negative_tuple.as_ref().is_some_and(|negative| {
+            preferred
+                .iter()
+                .any(|t| negative.iter().all(|(a, id)| t.get(a) == Some(id)))
+        });
     let leader_margin = decision
         .margins
         .iter()
@@ -1530,13 +2073,22 @@ fn policy_outcome(
         leader_separation,
         selected_complexity,
         three_compartment_preferred,
+        negative_candidate_preferred,
     }
+}
+
+/// The seeds and policies a tier runs under: its own where it declares them (the pilot), the
+/// protocol's otherwise.
+struct TierRun<'a> {
+    seeds: &'a Seeds,
+    policies: &'a [String],
 }
 
 fn run_replicate(
     built: &Built,
     scenario: &Scenario,
     protocol: &Protocol,
+    run: &TierRun<'_>,
     information: Information,
     replicate: usize,
 ) -> ReplicateRow {
@@ -1582,26 +2134,34 @@ fn run_replicate(
     let base = load_model_package(&built.base).unwrap().package;
     let events = generate(
         &truth,
-        built.oral,
-        scenario.schedule,
+        scenario.design(built.oral),
         information,
         &scenario.id,
         replicate,
-        protocol.seeds.truth,
+        run.seeds.truth,
     );
     row.generated = true;
     let population: SegmentedPopulation = compile_event_document(&events).unwrap();
     let fingerprint = mantra_data::semantic_fingerprint(&events).unwrap();
-    let versions = main_policy_versions(&protocol.policies);
+    let versions = main_policy_versions(run.policies);
     let base_hash = base.semantic_hash().unwrap();
     let request = request(
         built,
         scenario,
         information,
         &protocol.request,
-        &protocol.seeds,
+        run.seeds,
         RequestIdentity {
             policy_version: *versions.iter().max().unwrap(),
+            population_separation_threshold: protocol
+                .request
+                .population_separation_threshold
+                .or_else(|| {
+                    run.policies.iter().find_map(|name| {
+                        name.strip_prefix(&format!("{POLICY_ID}/"))
+                            .and_then(|word| parse_policy_version(word).1)
+                    })
+                }),
             base_hash: &base_hash,
             fingerprint: &fingerprint,
         },
@@ -1616,6 +2176,10 @@ fn run_replicate(
     ) {
         Ok(screened) => screened,
         Err(error) => {
+            eprintln!(
+                "{} {}x{} replicate {replicate}: the screening failed: {error}",
+                scenario.id, information.subjects, information.samples
+            );
             row.error = Some(error.to_string());
             return row;
         }
@@ -1844,11 +2408,14 @@ fn run_replicate(
     // Every listed policy by name: the request's main version from the report, every other
     // listed version re-decided with its own stability arms on the same report (a pure
     // function of it), the baselines from the report's.
-    for name in &protocol.policies {
+    for name in run.policies {
         let (decision, arms, transitions): (PolicyDecision, Vec<StabilityArm>, Vec<String>) =
-            if let Some(version) = name.strip_prefix(&format!("{POLICY_ID}/")) {
-                let version: u32 = version.parse().unwrap();
-                if version == request.policy.version {
+            if let Some(spec_word) = name.strip_prefix(&format!("{POLICY_ID}/")) {
+                let (version, threshold) = parse_policy_version(spec_word);
+                if version == request.policy.version
+                    && threshold
+                        .is_none_or(|t| request.policy.population_separation_threshold == Some(t))
+                {
                     (
                         report.decisions.main.clone(),
                         report.stability.clone(),
@@ -1857,6 +2424,9 @@ fn run_replicate(
                 } else {
                     let mut spec = request.policy.clone();
                     spec.version = version;
+                    if let Some(t) = threshold {
+                        spec.population_separation_threshold = Some(t);
+                    }
                     let (decisions, arms) =
                         mantra_screening::decide_all(&report, &spec, &request.stability);
                     (decisions.main, arms, decisions.stability_transitions)
@@ -1950,6 +2520,9 @@ struct PolicySummary {
     /// A class or an indeterminate result in an ambiguous scenario.
     class_or_indeterminate: Rate,
     three_compartment_preferred: Rate,
+    /// Where the scenario declares a negative candidate (ninth amendment).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    negative_candidate_preferred: Option<Rate>,
     #[serde(skip_serializing_if = "Option::is_none")]
     mean_leader_margin: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -2267,6 +2840,12 @@ fn summarize(
                     count(&|r| flag(r, &|p| p.three_compartment_preferred)),
                     planned,
                 ),
+                negative_candidate_preferred: scenario.negative_tuple.as_ref().map(|_| {
+                    rate(
+                        count(&|r| flag(r, &|p| p.negative_candidate_preferred)),
+                        planned,
+                    )
+                }),
                 mean_leader_margin: mean(&margins),
                 mean_leader_separation: mean(&separations),
                 mean_selected_complexity: mean(&complexity),
@@ -2561,6 +3140,18 @@ fn evaluate_limits(scenario: &Scenario, cells: &[Cell], policies: &[String]) -> 
                         .unwrap();
                     (worst.rate, worst.half_width, worst.rate <= *threshold)
                 }
+                "negative_candidate_preferred_ceiling" => {
+                    let worst = cells
+                        .iter()
+                        .map(|c| {
+                            at(c)
+                                .negative_candidate_preferred
+                                .expect("a negative scenario declares its negative candidate")
+                        })
+                        .max_by(|a, b| a.rate.total_cmp(&b.rate))
+                        .unwrap();
+                    (worst.rate, worst.half_width, worst.rate <= *threshold)
+                }
                 other => panic!("limit {other}"),
             };
             out.push(LimitOutcome {
@@ -2611,6 +3202,10 @@ fn main() {
         "mantra.population-screening-protocol/v1"
     );
     let tier = &protocol.tiers[&mode];
+    let run = TierRun {
+        seeds: tier.seeds.as_ref().unwrap_or(&protocol.seeds),
+        policies: tier.policies.as_deref().unwrap_or(&protocol.policies),
+    };
     if let Some(dir) = generate {
         generate_only(&dir, &protocol, tier);
         return;
@@ -2645,7 +3240,7 @@ fn main() {
             let started = std::time::Instant::now();
             let rows: Vec<ReplicateRow> = (0..tier.replicates)
                 .map(|replicate| {
-                    run_replicate(&built, scenario, &protocol, *information, replicate)
+                    run_replicate(&built, scenario, &protocol, &run, *information, replicate)
                 })
                 .collect();
             eprintln!(
@@ -2659,11 +3254,11 @@ fn main() {
                 scenario,
                 &built,
                 *information,
-                &protocol.policies,
+                run.policies,
                 rows,
             ));
         }
-        let outcomes = evaluate_limits(scenario, &cells, &protocol.policies);
+        let outcomes = evaluate_limits(scenario, &cells, run.policies);
         let truth_hash = load_model_package(&built.truth)
             .unwrap()
             .package
@@ -2701,6 +3296,22 @@ fn main() {
     report["limits"] = json!(limits);
     report["limits_apply"] = json!(mode == "full");
     report["all_limits_met"] = json!(limits.iter().all(|l| l.met));
+    let criterion = protocol
+        .graduation
+        .as_ref()
+        .and_then(|g| g.get("criterion"))
+        .cloned()
+        .unwrap_or_else(|| json!({}));
+    let rule = criterion["limits"].as_str().unwrap_or("every").to_string();
+    let reference = criterion["false_certainty_reference"]
+        .as_str()
+        .unwrap_or("objective_only/1")
+        .to_string();
+    report["graduation"] = json!({
+        "criterion": {"limits": rule, "false_certainty_reference": reference},
+        "under_declared_criterion": graduation(&limits, &rule, &reference),
+        "under_every_limit": graduation(&limits, "every", &reference),
+    });
     std::fs::create_dir_all(output.parent().unwrap()).unwrap();
     let mut bytes = serde_json::to_vec_pretty(&report).unwrap();
     bytes.push(b'\n');

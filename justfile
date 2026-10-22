@@ -284,6 +284,15 @@ population-screening-full:
     python3 validation/scripts/render_population_screening.py . --mode full
     python3 validation/scripts/verify_population_screening.py . --mode full
 
+# Issue #50, the version 3 pilot (on demand, about ten minutes; the protocol's seventh amendment): the
+# pilot tier's own seeds, five replicates over the full tier's scenarios and levels, version 3 decided at
+# each candidate threshold on the same screenings (validation/population_screening/reports/pilot_v3.json)
+# and the declared rule applied to it (reports/pilot_v3_decision.json). Commit the code, run on a clean
+# tree, commit the reports.
+population-screening-pilot:
+    cargo run -q --release -p mantra-screening --example population_screening_study -- --mode pilot
+    python3 validation/scripts/screening_pilot_decision.py .
+
 # Issue #50, the fit-budget ladder (on demand, about ten minutes): the campaign's scenarios whose truth
 # is a nested subset, at the full tier's highest information level, once per fit budget, and what every
 # extension candidate's fit says at its stop (validation/population_screening/reports/budget_ladder.json).

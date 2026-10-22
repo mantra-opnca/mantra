@@ -222,3 +222,16 @@ the earlier value).
   likelihood-only rule on its objective against `objective_only/1` on the same replicate, an
   agreement rate with every difference listed (a different estimator, labeled; no parity
   claimed). No scenario, limit, policy, tier, seed or request setting changed.
+- **2026-10-22, seventh.** A pilot of `population_screening_policy/3` (`docs/model-screening.md`,
+  "Version 3", at the commit that adds this entry) on seeds of its own, disjoint from the
+  campaign's (`tiers.pilot`: five replicates at the full tier's information levels over its ten
+  scenarios, `reports/pilot_v3.json`, `just population-screening-pilot`), fixes the one setting
+  version 3 adds, `policy.population_separation_threshold`, before version 3 is preregistered for
+  the campaign. Of the two candidates, 4.0 (the eta-zero separation's own threshold) and 7.68
+  (twice the objective margin: the marginal form is about twice the expected log-likelihood gain
+  where the laws are close), the one under which version 3 meets more of the full tier's limits on
+  the pilot's cells, evaluated as on the full tier, is chosen, a tie going to 7.68
+  (`reports/pilot_v3_decision.json`); a nested pair whose marginal separation is unavailable keeps
+  version 2's rule. The pilot reads no new scenario, its replicates enter no campaign denominator,
+  and the campaign's seeds, scenarios, limits and request settings are unchanged; recorded in
+  `protocol.json` as `tiers_added: [pilot]`.

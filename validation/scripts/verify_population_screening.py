@@ -61,6 +61,10 @@ def main():
                 as_of["scenarios"] = [s for s in as_of["scenarios"] if s["id"] not in added]
                 for tier_spec in as_of["tiers"].values():
                     tier_spec["scenarios"] = [s for s in tier_spec["scenarios"] if s not in added]
+            for tier_name in amendment.get("tiers_added", []):
+                claim(f"the amendment of {amendment['date']} adds a tier the protocol declares",
+                      tier_name in as_of["tiers"])
+                as_of["tiers"].pop(tier_name, None)
             for block, fields in amendment.get("fields_added", {}).items():
                 targets = as_of["scenarios"] if block == "scenarios" else [as_of[block]]
                 for target in targets:
