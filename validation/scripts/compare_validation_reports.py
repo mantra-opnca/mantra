@@ -165,9 +165,23 @@ def differing_paths(root):
     return sorted(set(paths))
 
 
+LFS_POINTER = b"version https://git-lfs.github.com/spec/v1"
+
+
+def committed_blob(root, rev, path):
+    """The bytes of `path` at `rev`, or None where it is absent; a file kept in Git LFS is read
+    as its content, never as its pointer (`.gitattributes`)."""
+    completed = subprocess.run(["git", "show", f"{rev}:{path}"], cwd=root, capture_output=True)
+    if completed.returncode:
+        return None
+    if completed.stdout.startswith(LFS_POINTER):
+        return subprocess.run(["git", "lfs", "smudge", "--", path], cwd=root, input=completed.stdout,
+                              capture_output=True, check=True).stdout
+    return completed.stdout
+
+
 def at_head(root, path):
-    completed = subprocess.run(["git", "show", f"HEAD:{path}"], cwd=root, capture_output=True)
-    return completed.stdout if completed.returncode == 0 else None
+    return committed_blob(root, "HEAD", path)
 
 
 def digest(data):
@@ -379,13 +393,12 @@ def read_against(root, rev, path_filter, rtol, show):
     substantive, noise_only, unreadable = [], [], []
     for name in reports:
         path = root / name
-        old_text = subprocess.run(["git", "show", f"{rev}:{name}"], cwd=root,
-                                  capture_output=True, text=True)
-        if old_text.returncode or not path.exists():
+        old_bytes = committed_blob(root, rev, name)
+        if old_bytes is None or not path.exists():
             substantive.append((name, [("(file)", "added" if path.exists() else "removed", "")]))
             continue
         try:
-            moved = moved_leaves(json.loads(old_text.stdout), json.loads(path.read_text()), rtol)
+            moved = moved_leaves(json.loads(old_bytes.decode()), json.loads(path.read_text()), rtol)
         except json.JSONDecodeError:
             unreadable.append(name)
             continue

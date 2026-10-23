@@ -10,3 +10,9 @@
 *.rds binary
 *.gz binary
 *.zip binary
+
+# The screening screen tier's two full reports pass GitHub's 50 MB recommendation; they are kept in Git LFS.
+# A script that reads a committed copy (`git show REV:path`) gets the LFS pointer and must smudge it
+# (`compare_validation_reports.py`'s `committed_blob`).
+validation/population_screening/reports/screen.json filter=lfs diff=lfs merge=lfs -text
+validation/population_screening/reports/screen_v6.json filter=lfs diff=lfs merge=lfs -text
