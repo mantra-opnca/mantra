@@ -566,8 +566,8 @@ def progress_block(layer, study, mode):
                      listed or "none"])
     first = table(["Policy", "Limits met", "Counted limits met", f"Recoveries (of {n:,})",
                    "False certainties", "False indeterminacies", "Limits missed"], ["---", "---:", "---:", "---:", "---:", "---:", "---"], rows)
-    lead = (f"Every policy on the latest full run (`{study['head'][:8]}`), over its {n:,} cell-replicates "
-            f"(each policy decides the same fits):\n\n{first}")
+    run = f"the latest full run (`{study['head'][:8]}`)" if mode == "full" else "this smoke run"
+    lead = f"Every policy on {run}, over its {n:,} cell-replicates (each policy decides the same fits):\n\n{first}"
     if mode != "full":
         return lead
     runs = []

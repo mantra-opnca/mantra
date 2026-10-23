@@ -3,7 +3,7 @@
 > **Smoke slice.** This page is the reduced run of this study at the current tree, rewritten by `just validation`. The full study is [`README.md`](README.md), regenerated on demand by `just population-screening-full`; a smoke run never writes it.
 
 <!-- progress:start -->
-Every policy on the latest full run (`7ca76a7f`), over its 32 cell-replicates (each policy decides the same fits):
+Every policy on this smoke run, over its 32 cell-replicates (each policy decides the same fits):
 
 | Policy | Limits met | Counted limits met | Recoveries (of 32) | False certainties | False indeterminacies | Limits missed |
 |---|---:|---:|---:|---:|---:|---|
