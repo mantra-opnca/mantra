@@ -405,3 +405,31 @@ the earlier value).
   no-IIV-on-Ka fell from 18 to between 14 and 16 of 20 at 48 x 6 (floor 10), and the proportional
   residual from 17 to between 13 and 15. Recorded as `tiers_added: [diagnostic_v5, pilot_v5]`. No
   limit, seed or request setting of the campaign changed.
+- **2026-10-23, fifteenth.** `population_screening_policy/5` added to the policies evaluated, and
+  named the campaign's main policy, before its own first full run: its rules are
+  `docs/model-screening.md`, "Version 5", at the commit that adds this entry. Its band,
+  `policy.nested_extension_band`, is the pilot's, by the fourteenth amendment's rule
+  (`reports/pilot_v5.json`, `pilot_v5_decision.json`). Every candidate met 81 of the 82 counted
+  limits at a false certainty of 4 summed over the pilot's cells, so the tie went to the highest
+  recovery, band 1 (recovery 965, against 957 at 0.75 and 944 at 0.5; version 4 988).
+  - On the pilot the V-variance scenario's false certainty fell from 4 of 20 in its worst cell to
+    0 at every band.
+  - The strong weight effect's stayed at 3 of 20 at 12 x 3 at every band, its one miss.
+
+  Stated in advance:
+  - On the campaign version 5 may miss `covariate_wt_on_cl`'s false-certainty ceiling at 12 x 3, as
+    version 4 did (3 of 20). On the pilot's false certainties there the weight effect's fit gains
+    under 0.2, and in 13 of the 20 replicates no candidate passes every gate, so a parsimony rule
+    keeps the subset whatever its band.
+  - Version 5 loses recovery where the truth is the subset. On the pilot, at 48 x 6, no-IIV-on-Ka
+    fell from 20 to 17 of 20, the censored truth from 20 to 16 and the proportional residual from
+    16 to 14.
+
+  Such results stay checked in.
+
+  A correction to the fourteenth amendment: its counts on the diagnostic tier (version 4 80 of 83,
+  version 5 82 of 83 at bands 0.5 to 1, 81 at 1.5 and 3.84) are over every limit of the tier, the
+  deep peripheral's envelope included, not over the counted limits as it says. Of the 82 counted,
+  version 4 met 80 and version 5 82 at bands 0.5 to 1. Recorded as
+  `request: {nested_extension_band: {from: null, to: 1.0}}` and `policies_added`. No limit, tier,
+  seed or other request setting changed.

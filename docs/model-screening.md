@@ -381,8 +381,13 @@ The rules were shaped after the ninth full campaign, on a diagnostic tier of see
 protocol's fourteenth amendment, `reports/diagnostic_v5.json`). There, version 4's false
 certainties on the V-variance scenario had extension gains of 0.79 to 2.93 and separations of 1.2
 to 4.0, and two of its three on the strong weight effect came through the uninformed-extension rule
-at separations of 13.7 and 212. The band the campaign preregisters is fixed by a pilot on further
-seeds of its own, as versions 3 and 4's settings were.
+at separations of 13.7 and 212. The band the campaign preregisters, 1, was fixed by a pilot on
+further seeds of its own, as versions 3 and 4's settings were
+(`validation/population_screening/reports/pilot_v5_decision.json`). Bands 0.5, 0.75 and 1 each met
+81 of the pilot's 82 counted limits, and band 1 recovered the most. On the pilot's seeds version 5
+removed the V-variance scenario's false certainties (4 of 20 in its worst cell under version 4,
+none at every band). It did not remove the strong weight effect's at 12 x 3 (3 of 20): there the
+extension's fit gains under 0.2, which no parsimony rule tells from a subset truth.
 
 ### Occasion-level candidates
 
