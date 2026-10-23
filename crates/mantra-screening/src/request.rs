@@ -33,10 +33,12 @@ pub const POLICY_ID: &str = "population_screening_policy";
 /// (version 3 with its stability arms read by a declared rule, `StabilityArmRule`) and 5 (version
 /// 4 with an extension ahead of its subset by a declared band, short of the margin, kept as a
 /// competitor, `PolicySpec::nested_extension_band`, and a gated extension separated from its
-/// subset never read as uninformed support).
-pub const POLICY_VERSIONS: [u32; 5] = [1, 2, 3, 4, 5];
+/// subset never read as uninformed support) and 6 (version 5 with a subset preferred over a
+/// nested extension only where the parameters the extension adds are shown negligible,
+/// `PolicySpec::extension_equivalence`).
+pub const POLICY_VERSIONS: [u32; 6] = [1, 2, 3, 4, 5, 6];
 /// The newest implemented version.
-pub const LATEST_POLICY_VERSION: u32 = 5;
+pub const LATEST_POLICY_VERSION: u32 = 6;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -566,10 +568,34 @@ pub struct PolicySpec {
     /// arm that scales the margin scales the band with it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub nested_extension_band: Option<f64>,
+    /// Version 6 only, and required by it: when the parameters a nested extension adds count as
+    /// shown negligible, so that its subset may be preferred over it (`ExtensionEquivalence`). A
+    /// version 1 to 5 request that declares it is refused.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub extension_equivalence: Option<ExtensionEquivalence>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub equivalence_classes: Vec<EquivalenceClass>,
     /// The baselines reported beside the main decision.
     pub baselines: Vec<BaselinePolicy>,
+}
+
+/// Version 6: the margins within which the parameters a nested extension adds are negligible.
+/// A parameter is shown negligible where its two-sided 95% normal interval on the natural scale
+/// (estimate plus or minus 1.96 standard deviations, from the extension's uncertainty report) lies
+/// within its margin. Both margins are in the model's own units, so they are declared, never
+/// defaulted; a parameter of any other kind (a positive or bounded fixed effect, a residual scale,
+/// a covariance) is not tested, and an extension that adds only such parameters is read as
+/// version 5 reads it.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ExtensionEquivalence {
+    /// For a coefficient the extension adds (a fixed effect on the real line, such as a covariate
+    /// exponent): its interval must lie within plus or minus this.
+    pub coefficient_margin: f64,
+    /// For a random-effect variance the extension adds: the square root of its interval's upper
+    /// end must be at most this (a standard deviation; for a log-normal effect, about a
+    /// coefficient of variation).
+    pub standard_deviation_margin: f64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -1020,6 +1046,30 @@ impl ScreeningRequest {
                 return Err(invalid(
                     "policy.nested_extension_band must be finite, not negative and at most \
                      policy.objective_margin",
+                ))
+            }
+            _ => {}
+        }
+        match (self.policy.version, self.policy.extension_equivalence) {
+            (v, None) if v >= 6 => {
+                return Err(invalid(format!(
+                    "policy version {v} reads policy.extension_equivalence, which the request \
+                     must declare"
+                )))
+            }
+            (v, Some(_)) if v < 6 => {
+                return Err(invalid(format!(
+                    "policy.extension_equivalence is read from version 6 on; version {v} does \
+                     not read it"
+                )))
+            }
+            (_, Some(e))
+                if !(e.coefficient_margin.is_finite() && e.coefficient_margin > 0.0)
+                    || !(e.standard_deviation_margin.is_finite()
+                        && e.standard_deviation_margin > 0.0) =>
+            {
+                return Err(invalid(
+                    "policy.extension_equivalence margins must be finite and positive",
                 ))
             }
             _ => {}

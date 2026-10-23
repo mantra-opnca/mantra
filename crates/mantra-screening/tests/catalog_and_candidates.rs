@@ -233,6 +233,7 @@ fn good(objective: f64) -> CandidateEvidence {
         ranking_mismatches: Vec::new(),
         compared: true,
         equivalence_class: None,
+        parameters: Vec::new(),
     }
 }
 
@@ -604,6 +605,7 @@ fn a_stability_refit_the_fitter_refuses_is_a_named_failure_and_no_objective() {
         npde: &request.predictive.in_sample_npde,
         occasion: None,
         occasion_uncertainty: None,
+        record_parameter_intervals: false,
     };
     let spec = StabilitySpec {
         multistart: Some(MultistartSpec {

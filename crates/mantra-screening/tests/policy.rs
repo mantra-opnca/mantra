@@ -38,6 +38,7 @@ fn good(objective: f64) -> CandidateEvidence {
         ranking_mismatches: Vec::new(),
         compared: true,
         equivalence_class: None,
+        parameters: Vec::new(),
     }
 }
 
@@ -1479,4 +1480,214 @@ fn version_five_lets_only_an_unseparated_gated_extension_support_its_subset() {
     let v5 = decide(&close, &version_five(1.0));
     assert_eq!(v5.outcome, preferred_one);
     assert_eq!(v5.nested_pairs[0].role, NestedRole::UninformedExtension);
+}
+
+fn version_six(coefficient: f64, sd: f64) -> mantra_screening::PolicySpec {
+    let mut policy = version_five(1.0);
+    policy.version = 6;
+    policy.extension_equivalence = Some(mantra_screening::ExtensionEquivalence {
+        coefficient_margin: coefficient,
+        standard_deviation_margin: sd,
+    });
+    policy
+}
+
+fn interval(
+    parameter: &str,
+    kind: mantra_screening::stages::objective::ParameterIntervalKind,
+    estimate: f64,
+    sd: f64,
+) -> mantra_screening::stages::objective::ParameterInterval {
+    mantra_screening::stages::objective::ParameterInterval {
+        parameter: parameter.into(),
+        kind,
+        estimate: Some(estimate),
+        standard_deviation: Some(sd),
+    }
+}
+
+/// "two" extends "one" by `added`, within the margin (a gain of 0.3, under version 5's band) and
+/// not separated; both share CL. Version 5 prefers "one".
+fn nested_pair_adding(
+    added: Option<mantra_screening::stages::objective::ParameterInterval>,
+) -> mantra_screening::Ledger {
+    use mantra_screening::stages::objective::ParameterIntervalKind as K;
+    let mut one = good(100.0);
+    one.parameters = vec![interval("CL", K::Other, 5.0, 0.2)];
+    let mut two = good(99.7);
+    two.parameters = vec![interval("CL", K::Other, 5.0, 0.2)];
+    two.parameters.extend(added);
+    let mut l = with_population(
+        ledger(
+            vec![("one", one), ("two", two), ("other", good(130.0))],
+            vec![
+                separated("one", "two", 1.0),
+                separated("one", "other", 25.0),
+                separated("two", "other", 25.0),
+            ],
+        ),
+        vec![
+            separated("one", "two", 1.0),
+            separated("one", "other", 40.0),
+            separated("two", "other", 40.0),
+        ],
+    );
+    nested(&mut l, "one", &["two"]);
+    l
+}
+
+/// Version 6 prefers a subset over a passing extension within the margin only where the
+/// parameters the extension adds are shown negligible: a coefficient's 95% interval within the
+/// coefficient margin, a random-effect variance's upper end within the squared standard-deviation
+/// margin. Otherwise the extension stays a competitor. An extension that adds only untested kinds
+/// is read as version 5 reads it.
+#[test]
+fn version_six_prefers_a_subset_only_over_an_extension_shown_negligible() {
+    use mantra_screening::stages::objective::ParameterIntervalKind as K;
+    let preferred_one = DecisionOutcome::Preferred {
+        candidates: vec!["one".into()],
+        class: None,
+    };
+    let six = version_six(0.2, 0.2);
+    // A covariate exponent of 0.22 +- 0.31: its interval reaches 0.83, so it is not negligible.
+    let wide = nested_pair_adding(Some(interval("THETA_WT_CL", K::Coefficient, 0.22, 0.31)));
+    assert_eq!(decide(&wide, &version_five(1.0)).outcome, preferred_one);
+    let v6 = decide(&wide, &six);
+    assert_eq!(v6.policy.version, 6);
+    assert_eq!(
+        v6.thresholds.extension_equivalence,
+        six.extension_equivalence
+    );
+    assert_eq!(
+        v6.outcome,
+        DecisionOutcome::PlausibleAlternatives {
+            leader: Some("two".into()),
+            alternatives: vec!["one".into()],
+        }
+    );
+    assert!(v6.nested_pairs.iter().any(|p| p.subset == "one"
+        && p.superset == "two"
+        && p.role == NestedRole::NotShownNegligibleExtension));
+    assert!(
+        v6.rationale.iter().any(|r| r.contains("THETA_WT_CL")),
+        "{:?}",
+        v6.rationale
+    );
+    // 0.02 +- 0.05 lies within +-0.2 (0.118 at most): negligible, and the subset is preferred.
+    let tight = nested_pair_adding(Some(interval("THETA_WT_CL", K::Coefficient, 0.02, 0.05)));
+    let v6 = decide(&tight, &six);
+    assert_eq!(v6.outcome, preferred_one);
+    assert_eq!(v6.nested_pairs[0].role, NestedRole::UnsupportedExtension);
+    // The interval is two-sided: -0.15 +- 0.05 reaches -0.248, beyond -0.2.
+    let negative = nested_pair_adding(Some(interval("THETA_WT_CL", K::Coefficient, -0.15, 0.05)));
+    assert!(matches!(
+        decide(&negative, &six).outcome,
+        DecisionOutcome::PlausibleAlternatives { .. }
+    ));
+    // A variance is read through the square root of its interval's upper end: 0.005 + 1.96 *
+    // 0.006 = 0.0168, an SD of 0.13, within 0.2 but not within 0.1.
+    let variance = nested_pair_adding(Some(interval(
+        "omega_variance[ETA_V]",
+        K::RandomEffectVariance,
+        0.005,
+        0.006,
+    )));
+    assert_eq!(decide(&variance, &six).outcome, preferred_one);
+    assert!(matches!(
+        decide(&variance, &version_six(0.2, 0.1)).outcome,
+        DecisionOutcome::PlausibleAlternatives { .. }
+    ));
+    // A tested parameter without a standard deviation is not shown negligible.
+    let mut unknown = interval("THETA_WT_CL", K::Coefficient, 0.0, 0.0);
+    unknown.standard_deviation = None;
+    assert!(matches!(
+        decide(&nested_pair_adding(Some(unknown)), &six).outcome,
+        DecisionOutcome::PlausibleAlternatives { .. }
+    ));
+    // Untested kinds (a peripheral's Q, however wild) and no added parameter at all: version 5's
+    // reading.
+    for added in [Some(interval("Q", K::Other, 1e70, 1e73)), None] {
+        let l = nested_pair_adding(added);
+        assert_eq!(decide(&l, &six), {
+            let mut v5 = decide(&l, &version_five(1.0));
+            v5.policy.version = 6;
+            v5.thresholds.extension_equivalence = six.extension_equivalence;
+            v5
+        });
+    }
+}
+
+/// Version 6 does not let a gated extension whose added parameters are not shown negligible
+/// support its subset as uninformed: its failed gates block, as version 5's separated one's do.
+#[test]
+fn version_six_lets_only_a_negligible_gated_extension_support_its_subset() {
+    use mantra_screening::stages::objective::ParameterIntervalKind as K;
+    let gated = |added: mantra_screening::stages::objective::ParameterInterval| {
+        let mut l = nested_pair_adding(Some(added));
+        let two = l.candidates.get_mut("two").unwrap();
+        two.uncertainty_qualified = false;
+        two.uncertainty_disqualifiers = vec![UncertaintyDisqualifier::BoundaryDiagnostics];
+        l
+    };
+    let wide = gated(interval("THETA_WT_CL", K::Coefficient, 0.69, 0.28));
+    let v5 = decide(&wide, &version_five(1.0));
+    assert_eq!(v5.nested_pairs[0].role, NestedRole::UninformedExtension);
+    let v6 = decide(&wide, &version_six(0.2, 0.2));
+    assert_eq!(
+        reasons_of(&v6),
+        vec![IndeterminacyReason::UncertaintyUnqualified]
+    );
+    assert_eq!(
+        v6.nested_pairs[0].role,
+        NestedRole::NotShownNegligibleExtension
+    );
+    let tight = gated(interval("THETA_WT_CL", K::Coefficient, 0.01, 0.02));
+    let v6 = decide(&tight, &version_six(0.2, 0.2));
+    assert!(matches!(v6.outcome, DecisionOutcome::Preferred { .. }));
+    assert_eq!(v6.nested_pairs[0].role, NestedRole::UninformedExtension);
+}
+
+#[test]
+fn version_six_requires_positive_margins_and_earlier_versions_refuse_them() {
+    use mantra_screening::{ExtensionEquivalence, StabilityArmRule};
+    let catalog = mantra_screening::Catalog::v1();
+    let mut request = small_request();
+    request.policy.version = 6;
+    request.policy.population_separation_threshold = Some(7.68);
+    request.policy.stability_arm_rule = Some(StabilityArmRule::ContradictionOnly);
+    request.policy.nested_extension_band = Some(1.0);
+    let error = request.validate(&catalog).unwrap_err().to_string();
+    assert!(
+        error.contains("reads policy.extension_equivalence"),
+        "{error}"
+    );
+    for (coefficient, sd) in [
+        (0.0, 0.2),
+        (0.2, -0.1),
+        (f64::NAN, 0.2),
+        (0.2, f64::INFINITY),
+    ] {
+        request.policy.extension_equivalence = Some(ExtensionEquivalence {
+            coefficient_margin: coefficient,
+            standard_deviation_margin: sd,
+        });
+        let error = request.validate(&catalog).unwrap_err().to_string();
+        assert!(error.contains("finite and positive"), "{error}");
+    }
+    request.policy.extension_equivalence = Some(ExtensionEquivalence {
+        coefficient_margin: 0.2,
+        standard_deviation_margin: 0.3,
+    });
+    request.validate(&catalog).unwrap();
+    // Version 6 reads version 5's band too.
+    request.policy.nested_extension_band = None;
+    let error = request.validate(&catalog).unwrap_err().to_string();
+    assert!(
+        error.contains("policy version 6 reads policy.nested_extension_band"),
+        "{error}"
+    );
+    request.policy.nested_extension_band = Some(1.0);
+    request.policy.version = 5;
+    let error = request.validate(&catalog).unwrap_err().to_string();
+    assert!(error.contains("read from version 6 on"), "{error}");
 }

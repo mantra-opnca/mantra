@@ -872,6 +872,7 @@ impl Settings {
             npde: &self.npde,
             occasion: None,
             occasion_uncertainty: None,
+            record_parameter_intervals: false,
         }
     }
 }
@@ -1253,6 +1254,7 @@ fn an_occasion_level_fit_with_a_refused_uncertainty_request_keeps_its_fit_and_na
     let fit_settings = FitSettings {
         occasion: Some(&occasion),
         occasion_uncertainty: Some(&uncertainty),
+        record_parameter_intervals: false,
         ..settings.fit_settings()
     };
     let (record, fitted) = objective(

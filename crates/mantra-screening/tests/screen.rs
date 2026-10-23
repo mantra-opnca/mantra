@@ -680,3 +680,80 @@ fn a_version_three_screening_carries_both_separations() {
         serde_json::to_value(&report_v2.decisions.main_before_stability).unwrap()
     );
 }
+
+/// A version 6 screening records every fitted candidate's parameter intervals in its uncertainty
+/// summary, from the candidate's own uncertainty report; a version 5 screening records none, so
+/// its report is what it was, and version 5 re-decided on the version 6 report is its own
+/// decision.
+#[test]
+fn a_version_six_screening_records_parameter_intervals() {
+    let mut request = small_request();
+    request.proposals.iiv.truncate(1);
+    request.policy.version = 6;
+    request.policy.population_separation_threshold = Some(7.68);
+    request.policy.stability_arm_rule = Some(mantra_screening::StabilityArmRule::ContradictionOnly);
+    request.policy.nested_extension_band = Some(1.0);
+    request.policy.extension_equivalence = Some(mantra_screening::ExtensionEquivalence {
+        coefficient_margin: 0.2,
+        standard_deviation_margin: 0.2,
+    });
+    request.objective.fit.max_iterations = 15;
+    request.predictive.in_sample_npde.replicates = 5;
+    request.stability.multistart = None;
+    let bytes = std::fs::read(root().join(BASE_EVENTS)).unwrap();
+    let events = load_event_document(&bytes).unwrap().document;
+    let (_, population) = base_events();
+    let run = |request: &mantra_screening::ScreeningRequest| {
+        screen(
+            &base_model_bytes(),
+            &events,
+            &population,
+            request,
+            &RuntimePolicy::default(),
+            &Runtime::default(),
+        )
+        .unwrap()
+    };
+    let six = run(&request);
+    let summaries: Vec<_> = six
+        .report
+        .ledger
+        .iter()
+        .filter_map(|r| {
+            r.stages
+                .objective
+                .output
+                .as_ref()
+                .and_then(|o| o.uncertainty.output.as_ref())
+        })
+        .collect();
+    assert!(!summaries.is_empty());
+    for summary in &summaries {
+        assert!(!summary.parameters.is_empty());
+        assert!(summary.parameters.iter().any(|p| p.parameter == "CL"
+            && p.kind == mantra_screening::stages::objective::ParameterIntervalKind::Other
+            && p.estimate.is_some_and(|e| e > 0.0)));
+        assert!(summary.parameters.iter().any(|p| p.kind
+            == mantra_screening::stages::objective::ParameterIntervalKind::RandomEffectVariance));
+    }
+    let mut five = request.clone();
+    five.policy.version = 5;
+    five.policy.extension_equivalence = None;
+    let (redecided, _) = mantra_screening::decide_all(&six.report, &five.policy, &five.stability);
+    let report_five = run(&five).report;
+    for record in &report_five.ledger {
+        if let Some(u) = record
+            .stages
+            .objective
+            .output
+            .as_ref()
+            .and_then(|o| o.uncertainty.output.as_ref())
+        {
+            assert!(u.parameters.is_empty());
+        }
+    }
+    assert_eq!(
+        serde_json::to_value(&redecided.main_before_stability).unwrap(),
+        serde_json::to_value(&report_five.decisions.main_before_stability).unwrap()
+    );
+}

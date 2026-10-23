@@ -3027,6 +3027,27 @@
         }
       ]
     },
+    "ExtensionEquivalence": {
+      "additionalProperties": false,
+      "description": "Version 6: the margins within which the parameters a nested extension adds are negligible.\nA parameter is shown negligible where its two-sided 95% normal interval on the natural scale\n(estimate plus or minus 1.96 standard deviations, from the extension's uncertainty report) lies\nwithin its margin. Both margins are in the model's own units, so they are declared, never\ndefaulted; a parameter of any other kind (a positive or bounded fixed effect, a residual scale,\na covariance) is not tested, and an extension that adds only such parameters is read as\nversion 5 reads it.",
+      "properties": {
+        "coefficient_margin": {
+          "description": "For a coefficient the extension adds (a fixed effect on the real line, such as a covariate\nexponent): its interval must lie within plus or minus this.",
+          "format": "double",
+          "type": "number"
+        },
+        "standard_deviation_margin": {
+          "description": "For a random-effect variance the extension adds: the square root of its interval's upper\nend must be at most this (a standard deviation; for a log-normal effect, about a\ncoefficient of variation).",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "coefficient_margin",
+        "standard_deviation_margin"
+      ],
+      "type": "object"
+    },
     "FitRequest": {
       "additionalProperties": false,
       "description": "The analysis-request fields of a `FitConfig`; the numerical ones keep the fitter's defaults.",
@@ -6622,6 +6643,17 @@
             "$ref": "#/$defs/EquivalenceClass"
           },
           "type": "array"
+        },
+        "extension_equivalence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExtensionEquivalence"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Version 6 only, and required by it: when the parameters a nested extension adds count as\nshown negligible, so that its subset may be preferred over it (`ExtensionEquivalence`). A\nversion 1 to 5 request that declares it is refused."
         },
         "id": {
           "type": "string"

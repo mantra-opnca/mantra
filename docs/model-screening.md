@@ -399,6 +399,43 @@ recoveries, all of them of truths that are the subset of a nested pair (no IIV o
 one-compartment truth, the one-compartment truth under the negative challenges),
 and every recovery floor holds.
 
+### Version 6
+
+`population_screening_policy/6` is version 5 with one more condition on nested parsimony: a subset
+is preferred over a nested extension within the margin only where the parameters the extension
+adds are **shown negligible**, not merely not shown to matter. A version 6 request must declare
+`policy.extension_equivalence`, two margins in the model's own units (an earlier version that
+declares it is refused):
+
+- `coefficient_margin`: a coefficient the extension adds (a fixed effect on the real line, such as
+  a covariate exponent) is negligible where its two-sided 95% normal interval, estimate plus or
+  minus 1.96 standard deviations, lies within plus or minus the margin;
+- `standard_deviation_margin`: a random-effect variance it adds (subject or occasion level) is
+  negligible where the square root of its interval's upper end is at most the margin, a standard
+  deviation (about a coefficient of variation for a log-normal effect).
+
+The intervals are the extension's own uncertainty report's natural-scale estimates and standard
+deviations, which a version 6 screening records in each candidate's uncertainty summary
+(`parameters`; absent below version 6, so earlier reports are unchanged). An added parameter of
+any other kind (a positive or bounded fixed effect such as a peripheral's `Q`, a residual scale,
+a covariance) is not tested, and an extension that adds only such parameters is read as version 5
+reads it: a structural extension that collapses onto its subset has no meaningful interval. A
+tested parameter without a finite standard deviation is not shown negligible.
+
+Where an added parameter is not shown negligible (`NestedRole::NotShownNegligibleExtension`), a
+passing extension stays a competitor, so the decision has plausible alternatives, and a gated
+extension failing only informational gates does not support its subset, so its failed gates
+block. Like version 5's rules this only withdraws preferences. The decision records the margins
+(`thresholds.extension_equivalence`); a stability arm that scales the margin does not scale them,
+since they are not in objective units.
+
+The rule was shaped after the tenth full campaign on the screen tier's dumps (the protocol's
+sixteenth amendment, `reports/screen.json`). There, nearly every version 5 false certainty was an
+extension ahead of its subset by 0.06 to 0.62 nats, where a spurious extension also lands by
+chance, so no band tells them apart; on the strong weight effect the exponent the extension adds
+was estimated at 0.1 to 0.7 with a standard deviation of 0.2 to 0.4, an interval holding both no
+effect and the truth.
+
 ### Occasion-level candidates
 
 Under catalog v2 a request that declares `objective.occasion` (the inner mode-search treatment,

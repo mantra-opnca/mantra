@@ -47,11 +47,11 @@ use mantra_project::comparison::block_covariance;
 use mantra_screening::{
     screen, Arm as StabilityArm, ArmDeclaration, Axis, BaseDeclaration, BaselinePolicy,
     CatalogReference, Construct, DataBindingIdentity, DecisionOutcome, EquivalenceClass,
-    FitRequest, HeldOutSpec, IndeterminacyReason, LocalGeometrySpec, Maturity, MultistartSpec,
-    NpdeSpec, ObjectiveSpec, PolicyDecision, PolicySpec, PopulationGeometrySpec, PopulationPoint,
-    PredictiveProtocol, Proposal, Proposals, ReferenceChoice, Runtime, ScreeningReport,
-    ScreeningRequest, SearchPlan, StabilityArmRule, StabilitySpec, CATALOG_V1_ID, POLICY_ID,
-    POLICY_VERSIONS, SCREENING_REQUEST_SCHEMA,
+    ExtensionEquivalence, FitRequest, HeldOutSpec, IndeterminacyReason, LocalGeometrySpec,
+    Maturity, MultistartSpec, NpdeSpec, ObjectiveSpec, PolicyDecision, PolicySpec,
+    PopulationGeometrySpec, PopulationPoint, PredictiveProtocol, Proposal, Proposals,
+    ReferenceChoice, Runtime, ScreeningReport, ScreeningRequest, SearchPlan, StabilityArmRule,
+    StabilitySpec, CATALOG_V1_ID, POLICY_ID, POLICY_VERSIONS, SCREENING_REQUEST_SCHEMA,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -155,7 +155,8 @@ fn graduation(
 
 /// `N`, `N@threshold` (version 3 at a population-separation threshold, the version 3 pilot's
 /// variants), `N@rule` (version 4 at a stability arm rule, the version 4 pilot's variants) or
-/// `N@rule@band` (version 5 at a stability arm rule and a nested extension band).
+/// `N@rule@band` (version 5 at a stability arm rule and a nested extension band) or
+/// `N@rule@band@coefficient@sd` (version 6, with its extension equivalence margins).
 fn parse_policy_version(word: &str) -> (u32, Option<f64>) {
     let variant = parse_policy_variant(word);
     (variant.version, variant.threshold)
@@ -166,6 +167,7 @@ struct PolicyVariant {
     threshold: Option<f64>,
     rule: Option<StabilityArmRule>,
     band: Option<f64>,
+    equivalence: Option<ExtensionEquivalence>,
 }
 
 fn parse_policy_variant(word: &str) -> PolicyVariant {
@@ -180,14 +182,30 @@ fn parse_policy_variant(word: &str) -> PolicyVariant {
         threshold: None,
         rule: None,
         band: None,
+        equivalence: None,
     };
+    let mut numbers = Vec::new();
     for setting in parts {
         match setting.parse::<f64>() {
-            // A number is version 5's band, or an earlier version's separation threshold.
-            Ok(value) if version >= 5 => variant.band = Some(value),
-            Ok(value) => variant.threshold = Some(value),
+            Ok(value) => numbers.push(value),
             Err(_) => variant.rule = Some(arm_rule_of(setting)),
         }
+    }
+    // Numbers in order: version 5's band and version 6's two margins after it, or an earlier
+    // version's separation threshold.
+    match (version, numbers.as_slice()) {
+        (v, []) if v >= 5 => {}
+        (v, [band]) if v >= 5 => variant.band = Some(*band),
+        (v, [band, coefficient, sd]) if v >= 6 => {
+            variant.band = Some(*band);
+            variant.equivalence = Some(ExtensionEquivalence {
+                coefficient_margin: *coefficient,
+                standard_deviation_margin: *sd,
+            });
+        }
+        (v, [threshold]) if v < 5 => variant.threshold = Some(*threshold),
+        (_, []) => {}
+        _ => panic!("policy variant {word}"),
     }
     variant
 }
@@ -261,6 +279,9 @@ struct RequestSettings {
     /// Version 5's nested extension band, once the protocol preregisters one.
     #[serde(default)]
     nested_extension_band: Option<f64>,
+    /// Version 6's extension equivalence margins, once the protocol preregisters them.
+    #[serde(default)]
+    extension_equivalence: Option<ExtensionEquivalence>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -1582,8 +1603,10 @@ struct RequestIdentity<'a> {
     population_separation_threshold: Option<f64>,
     /// Version 4's stability arm rule, where the main policy is version 4 or later.
     stability_arm_rule: Option<StabilityArmRule>,
-    /// Version 5's nested extension band, where the main policy is version 5.
+    /// Version 5's nested extension band, where the main policy is version 5 or later.
     nested_extension_band: Option<f64>,
+    /// Version 6's extension equivalence margins, where the main policy is version 6.
+    extension_equivalence: Option<ExtensionEquivalence>,
     base_hash: &'a str,
     fingerprint: &'a str,
 }
@@ -1601,6 +1624,7 @@ fn request(
         population_separation_threshold,
         stability_arm_rule,
         nested_extension_band,
+        extension_equivalence,
         base_hash,
         fingerprint,
     } = identity;
@@ -1690,6 +1714,7 @@ fn request(
                 .filter(|_| policy_version >= 3),
             stability_arm_rule: stability_arm_rule.filter(|_| policy_version >= 4),
             nested_extension_band: nested_extension_band.filter(|_| policy_version >= 5),
+            extension_equivalence: extension_equivalence.filter(|_| policy_version >= 6),
             equivalence_classes: class_at(scenario, information)
                 .map(|c| EquivalenceClass {
                     id: c.id.clone(),
@@ -2144,6 +2169,73 @@ struct TierRun<'a> {
     policies: &'a [String],
 }
 
+/// A replicate's screening as `MANTRA_SCREENING_STUDY_DUMP` saved it: the report and every
+/// artifact under the directory of its stem. A candidate whose uncertainty summary records no
+/// parameter intervals (a screening below policy version 6) gets them from its saved fit's own
+/// uncertainty report, which is what a version 6 screening of the same fit records.
+fn saved_screening(
+    dir: &Path,
+    stem: &str,
+) -> Result<(BTreeMap<String, Vec<u8>>, ScreeningReport), String> {
+    let path = dir.join(format!("{stem}.json"));
+    let bytes = std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let mut report: ScreeningReport =
+        serde_json::from_slice(&bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+    let mut artifacts = BTreeMap::new();
+    let base = dir.join(stem);
+    let mut pending = vec![base.clone()];
+    while let Some(folder) = pending.pop() {
+        for entry in std::fs::read_dir(&folder).into_iter().flatten().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                pending.push(path);
+            } else {
+                let key = path
+                    .strip_prefix(&base)
+                    .unwrap()
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                let bytes = std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+                artifacts.insert(key, bytes);
+            }
+        }
+    }
+    for record in &mut report.ledger {
+        let fit = artifacts.get(&format!("candidates/{}.fit.json", record.candidate_id));
+        let Some(summary) = record
+            .stages
+            .objective
+            .output
+            .as_mut()
+            .and_then(|o| o.uncertainty.output.as_mut())
+        else {
+            continue;
+        };
+        if !summary.parameters.is_empty() {
+            continue;
+        }
+        let Some(uncertainty) = fit
+            .and_then(|bytes| serde_json::from_slice::<Value>(bytes).ok())
+            .and_then(|value| value.get("uncertainty").cloned())
+        else {
+            continue;
+        };
+        summary.parameters = match serde_json::from_value::<mantra_fit::ParameterUncertaintyReport>(
+            uncertainty.clone(),
+        ) {
+            Ok(population) => {
+                mantra_screening::stages::objective::population_intervals(&population)
+            }
+            Err(_) => serde_json::from_value::<mantra_fit::OccasionParameterUncertaintyReport>(
+                uncertainty,
+            )
+            .map(|occasion| mantra_screening::stages::objective::occasion_intervals(&occasion))
+            .unwrap_or_default(),
+        };
+    }
+    Ok((artifacts, report))
+}
+
 fn run_replicate(
     built: &Built,
     scenario: &Scenario,
@@ -2241,41 +2333,63 @@ fn run_replicate(
                         .and_then(|word| parse_policy_variant(word).band)
                 })
             }),
+            extension_equivalence: protocol.request.extension_equivalence.or_else(|| {
+                run.policies.iter().find_map(|name| {
+                    name.strip_prefix(&format!("{POLICY_ID}/"))
+                        .and_then(|word| parse_policy_variant(word).equivalence)
+                })
+            }),
             base_hash: &base_hash,
             fingerprint: &fingerprint,
         },
     );
-    let screened = match screen(
-        &built.base,
-        &events,
-        &population,
-        &request,
-        &RuntimePolicy::default(),
-        &Runtime::default(),
-    ) {
-        Ok(screened) => screened,
-        Err(error) => {
-            eprintln!(
-                "{} {}x{} replicate {replicate}: the screening failed: {error}",
-                scenario.id, information.subjects, information.samples
-            );
-            row.error = Some(error.to_string());
-            return row;
+    let stem = format!(
+        "{}_{}x{}_{replicate}",
+        scenario.id, information.subjects, information.samples
+    );
+    // `MANTRA_SCREENING_STUDY_REDECIDE=DIR` reads every replicate's screening back from a
+    // directory `MANTRA_SCREENING_STUDY_DUMP` wrote, in place of screening it, and decides it
+    // under the listed policies: a policy that is a pure function of the report is evaluated on
+    // the saved screenings without a fit. Never part of the study's own output.
+    let redecide = std::env::var_os("MANTRA_SCREENING_STUDY_REDECIDE").map(PathBuf::from);
+    let (artifacts, report) = if let Some(dir) = &redecide {
+        match saved_screening(dir, &stem) {
+            Ok(saved) => saved,
+            Err(error) => {
+                eprintln!("the saved screening {stem} cannot be read: {error}");
+                row.error = Some(format!("the saved screening cannot be read: {error}"));
+                return row;
+            }
+        }
+    } else {
+        match screen(
+            &built.base,
+            &events,
+            &population,
+            &request,
+            &RuntimePolicy::default(),
+            &Runtime::default(),
+        ) {
+            Ok(screened) => (screened.artifacts, screened.report),
+            Err(error) => {
+                eprintln!(
+                    "{} {}x{} replicate {replicate}: the screening failed: {error}",
+                    scenario.id, information.subjects, information.samples
+                );
+                row.error = Some(error.to_string());
+                return row;
+            }
         }
     };
-    let artifacts = screened.artifacts;
-    let report = screened.report;
     // `MANTRA_SCREENING_STUDY_DUMP=DIR` writes every replicate's full screening report there,
     // with its generated events and the bundle artifacts (every candidate's package, fit and
     // diagnostics) under a directory of the same stem, for reading a decision's gates or
     // reproducing one fit by hand; never part of the study's own output.
-    if let Some(dir) = std::env::var_os("MANTRA_SCREENING_STUDY_DUMP") {
+    if let Some(dir) =
+        std::env::var_os("MANTRA_SCREENING_STUDY_DUMP").filter(|_| redecide.is_none())
+    {
         let dir = PathBuf::from(dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let stem = format!(
-            "{}_{}x{}_{replicate}",
-            scenario.id, information.subjects, information.samples
-        );
         std::fs::write(
             dir.join(format!("{stem}.json")),
             serde_json::to_vec(&report).unwrap(),
@@ -2495,12 +2609,15 @@ fn run_replicate(
                     threshold,
                     rule,
                     band,
+                    equivalence,
                 } = parse_policy_variant(spec_word);
-                if version == request.policy.version
+                if redecide.is_none()
+                    && version == request.policy.version
                     && threshold
                         .is_none_or(|t| request.policy.population_separation_threshold == Some(t))
                     && rule.is_none_or(|r| request.policy.stability_arm_rule == Some(r))
                     && band.is_none_or(|b| request.policy.nested_extension_band == Some(b))
+                    && equivalence.is_none_or(|e| request.policy.extension_equivalence == Some(e))
                 {
                     (
                         report.decisions.main.clone(),
@@ -2519,11 +2636,17 @@ fn run_replicate(
                     if let Some(b) = band {
                         spec.nested_extension_band = Some(b);
                     }
+                    if let Some(e) = equivalence {
+                        spec.extension_equivalence = Some(e);
+                    }
                     if version < 4 {
                         spec.stability_arm_rule = None;
                     }
                     if version < 5 {
                         spec.nested_extension_band = None;
+                    }
+                    if version < 6 {
+                        spec.extension_equivalence = None;
                     }
                     let (decisions, arms) =
                         mantra_screening::decide_all(&report, &spec, &request.stability);

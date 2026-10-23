@@ -59,6 +59,10 @@ pub struct CandidateEvidence {
     pub compared: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub equivalence_class: Option<String>,
+    /// Version 6: every parameter of the fitted model with its natural-scale interval, where the
+    /// report records them (`stages::objective::UncertaintySummary::parameters`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub parameters: Vec<crate::stages::objective::ParameterInterval>,
 }
 
 /// A condition the uncertainty qualification did not meet (`mantra_fit::UncertaintyQualification`).
@@ -214,6 +218,9 @@ impl Ledger {
                         .unwrap_or_default(),
                     compared: compared.contains(&record.candidate_id),
                     equivalence_class: classes.get(&record.candidate_id).cloned(),
+                    parameters: uncertainty
+                        .map(|u| u.parameters.clone())
+                        .unwrap_or_default(),
                 };
                 (record.candidate_id.clone(), evidence)
             })
@@ -431,6 +438,11 @@ pub enum NestedRole {
     /// `nested_extension_band` but not by the margin, and not separated from it: the data lean
     /// towards the extension without establishing it, so it stays a competitor.
     LeaningExtension,
+    /// Version 6: an extension within the margin of its subset, passing or gated only
+    /// informationally, a parameter of which it adds is not shown negligible by the declared
+    /// `extension_equivalence`: a passing one stays a competitor, a gated one does not support the
+    /// subset and its failed gates block.
+    NotShownNegligibleExtension,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -528,6 +540,9 @@ pub struct Thresholds {
     /// Version 5: the band below the margin an extension must lead its subset by to compete.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub nested_extension_band: Option<f64>,
+    /// Version 6: the margins within which an extension's added parameters are negligible.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub extension_equivalence: Option<crate::request::ExtensionEquivalence>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -658,6 +673,9 @@ struct Rules {
     /// Version 5: a gated extension supports its subset as uninformed only where the separation
     /// does not separate the two; where it does, its failed gates block as any other's.
     uninformed_extensions_read_separation: bool,
+    /// Version 6: an extension within the margin gives way to its subset (unsupported, or
+    /// uninformed support) only where the parameters it adds are shown negligible.
+    extensions_shown_negligible: bool,
 }
 
 const RULES_V1: Rules = Rules {
@@ -666,6 +684,7 @@ const RULES_V1: Rules = Rules {
     separation: SeparationKind::PredictedLaws,
     separated_extensions_compete: false,
     uninformed_extensions_read_separation: false,
+    extensions_shown_negligible: false,
 };
 
 const RULES_V2: Rules = Rules {
@@ -674,6 +693,7 @@ const RULES_V2: Rules = Rules {
     separation: SeparationKind::PredictedLaws,
     separated_extensions_compete: false,
     uninformed_extensions_read_separation: false,
+    extensions_shown_negligible: false,
 };
 
 const RULES_V3: Rules = Rules {
@@ -682,11 +702,17 @@ const RULES_V3: Rules = Rules {
     separation: SeparationKind::FirstOrderMarginalLaws,
     separated_extensions_compete: true,
     uninformed_extensions_read_separation: false,
+    extensions_shown_negligible: false,
 };
 
 const RULES_V5: Rules = Rules {
     uninformed_extensions_read_separation: true,
     ..RULES_V3
+};
+
+const RULES_V6: Rules = Rules {
+    extensions_shown_negligible: true,
+    ..RULES_V5
 };
 
 /// The main policy at the request's version: gates, the objective margin and the separation
@@ -699,6 +725,7 @@ pub fn decide(ledger: &Ledger, policy: &PolicySpec) -> PolicyDecision {
         // read (`stages::stability`).
         3 | 4 => RULES_V3,
         5 => RULES_V5,
+        6 => RULES_V6,
         other => panic!(
             "policy version {other} is not implemented; the request validation names {POLICY_VERSIONS:?}"
         ),
@@ -721,6 +748,7 @@ pub fn decide(ledger: &Ledger, policy: &PolicySpec) -> PolicyDecision {
                 .filter(|_| policy.version >= 3),
             stability_arm_rule: None,
             nested_extension_band: policy.nested_extension_band.filter(|_| policy.version >= 5),
+            extension_equivalence: policy.extension_equivalence.filter(|_| policy.version >= 6),
         },
     );
     decision.thresholds.stability_arm_rule = crate::stages::stability::arm_rule(policy);
@@ -743,6 +771,7 @@ pub fn decide_objective_only(ledger: &Ledger, policy: &PolicySpec) -> PolicyDeci
             population_separation_threshold: None,
             stability_arm_rule: None,
             nested_extension_band: None,
+            extension_equivalence: None,
         },
     )
 }
@@ -834,6 +863,7 @@ pub fn decide_condition_eigenvalue_only(ledger: &Ledger, _policy: &PolicySpec) -
             population_separation_threshold: None,
             stability_arm_rule: None,
             nested_extension_band: None,
+            extension_equivalence: None,
         },
         gates_applied: RANK_ONLY_GATES.to_vec(),
         gates,
@@ -870,6 +900,45 @@ fn informational_only(failed: &[PolicyGate], e: &CandidateEvidence) -> bool {
 
 /// Decides `ledger` under `rules` at `thresholds` (the decision records them as given; the
 /// stability arm rule is set by the caller after).
+/// The two-sided 95% normal quantile version 6 reads an interval at.
+const EQUIVALENCE_Z: f64 = 1.959_963_984_540_054;
+
+/// Version 6: the first parameter `extension` adds over `subset` that the declared margins test
+/// and that is not shown negligible, named; `None` where every tested one is negligible or none
+/// is tested (an extension adding only untested kinds, or a ledger without intervals, is read as
+/// version 5 reads it). A tested parameter without a finite estimate and standard deviation is
+/// not shown negligible.
+fn not_shown_negligible(
+    ledger: &Ledger,
+    subset: &str,
+    extension: &str,
+    margins: &crate::request::ExtensionEquivalence,
+) -> Option<String> {
+    use crate::stages::objective::ParameterIntervalKind as K;
+    let inner = &ledger.candidates.get(subset)?.parameters;
+    let outer = &ledger.candidates.get(extension)?.parameters;
+    outer
+        .iter()
+        .filter(|p| !inner.iter().any(|q| q.parameter == p.parameter))
+        .find_map(|p| {
+            let negligible = match (p.kind, p.estimate, p.standard_deviation) {
+                (K::Other, _, _) => return None,
+                (_, Some(estimate), Some(sd)) => match p.kind {
+                    K::Coefficient => {
+                        estimate.abs() + EQUIVALENCE_Z * sd <= margins.coefficient_margin
+                    }
+                    K::RandomEffectVariance => {
+                        (estimate + EQUIVALENCE_Z * sd).max(0.0).sqrt()
+                            <= margins.standard_deviation_margin
+                    }
+                    K::Other => unreachable!(),
+                },
+                _ => false,
+            };
+            (!negligible).then(|| p.parameter.clone())
+        })
+}
+
 fn decide_with(
     ledger: &Ledger,
     identity: PolicyIdentity,
@@ -882,8 +951,11 @@ fn decide_with(
         separation_threshold,
         population_separation_threshold,
         nested_extension_band,
+        extension_equivalence,
         ..
     } = thresholds.clone();
+    // Version 6: the margins an extension's added parameters are read against.
+    let equivalence = extension_equivalence.filter(|_| rules.extensions_shown_negligible);
     // The threshold the rules' separation is compared with.
     let read_threshold = match rules.separation {
         SeparationKind::PredictedLaws => separation_threshold,
@@ -1023,6 +1095,34 @@ fn decide_with(
                         continue;
                     }
                 }
+                // Version 6: an extension whose added parameters are not shown negligible competes.
+                if difference > -margin_value {
+                    if let Some(margins) = equivalence {
+                        let not_shown = subset.passing.iter().find_map(|inner| {
+                            superset.passing.iter().find_map(|outer| {
+                                ledger
+                                    .nested(inner, outer)
+                                    .then(|| not_shown_negligible(ledger, inner, outer, &margins))
+                                    .flatten()
+                            })
+                        });
+                        if let Some(parameter) = not_shown {
+                            nested_pairs.push(NestedPair {
+                                subset: subset.id.clone(),
+                                superset: superset.id.clone(),
+                                difference,
+                                role: NestedRole::NotShownNegligibleExtension,
+                            });
+                            rationale.push(format!(
+                                "{} extends {} within the margin (difference {difference}), but \
+                                 the {parameter} it adds is not shown negligible: it stays a \
+                                 competitor",
+                                superset.id, subset.id
+                            ));
+                            continue;
+                        }
+                    }
+                }
                 if difference > -margin_value {
                     nested_pairs.push(NestedPair {
                         subset: subset.id.clone(),
@@ -1153,7 +1253,30 @@ fn decide_with(
                      {threshold}): it does not support {subset}"
                 ));
             }
-            if let Some((subset, se)) = subset.filter(|_| separated_from.is_none()) {
+            // Version 6: nor does one whose added parameters are not shown negligible.
+            let not_shown = subset
+                .filter(|_| separated_from.is_none())
+                .and_then(|(subset, se)| {
+                    let margins = equivalence?;
+                    not_shown_negligible(ledger, subset, id, &margins)
+                        .map(|parameter| (subset.clone(), se.objective.unwrap(), parameter))
+                });
+            if let Some((subset, subset_objective, parameter)) = &not_shown {
+                nested_pairs.push(NestedPair {
+                    subset: subset.clone(),
+                    superset: id.clone(),
+                    difference: objective - subset_objective,
+                    role: NestedRole::NotShownNegligibleExtension,
+                });
+                rationale.push(format!(
+                    "{id} extends {subset} within the margin and fails only informational gates, \
+                     but the {parameter} it adds is not shown negligible: it does not support \
+                     {subset}"
+                ));
+            }
+            if let Some((subset, se)) =
+                subset.filter(|_| separated_from.is_none() && not_shown.is_none())
+            {
                 nested_pairs.push(NestedPair {
                     subset: subset.clone(),
                     superset: id.clone(),

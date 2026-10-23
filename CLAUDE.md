@@ -443,7 +443,10 @@ crates/
                        margin, separation; version 2 adds nested parsimony, uninformed extensions and whole-class
                        preference over the catalog's declared `nests_in`, `nesting.rs`; version 3 reads the
                        first-order marginal-law separation and keeps a separated extension competing; version 4
-                       reads its stability arms by a declared `stability_arm_rule`) and its two baselines
+                       reads its stability arms by a declared `stability_arm_rule`; version 5 keeps an
+                       extension ahead by a declared `nested_extension_band` competing; version 6 prefers a
+                       subset only over an extension whose added parameters are shown negligible by the
+                       declared `extension_equivalence`) and its two baselines
                        (`policy.rs`), checkpoints (`resume.rs`) and project recording (`project.rs`);
                        `mantra screen-models`, the one command whose fit settings live in the request
   mantra-api           assembles the supported library surface

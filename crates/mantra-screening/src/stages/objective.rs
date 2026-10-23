@@ -71,6 +71,86 @@ pub struct UncertaintySummary {
     pub metric_spectrum: MetricSpectrum,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub block_evaluations: Option<BlockEvaluationReport>,
+    /// Every parameter of the fitted model with its natural-scale estimate and standard
+    /// deviation, as the uncertainty report gives them. Recorded where the request's policy reads
+    /// them (version 6, the intervals of the parameters an extension adds); absent otherwise, so
+    /// an earlier version's report is the bytes it always was.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub parameters: Vec<ParameterInterval>,
+}
+
+/// One parameter of a fitted model, on its natural scale (`ScaleSummary::natural` of the
+/// uncertainty report).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ParameterInterval {
+    pub parameter: String,
+    pub kind: ParameterIntervalKind,
+    /// Absent where the report's estimate is not finite.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub estimate: Option<f64>,
+    /// Absent where the report gives none, or none that is finite.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub standard_deviation: Option<f64>,
+}
+
+/// What a parameter is, as far as version 6's equivalence margins read it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ParameterIntervalKind {
+    /// A fixed effect on the real line (a covariate coefficient, for instance).
+    Coefficient,
+    /// The variance of a random effect, at subject (Omega) or occasion (Pi) level.
+    RandomEffectVariance,
+    /// Anything else: a positive or bounded fixed effect, a residual scale, a covariance, a
+    /// mixing weight.
+    Other,
+}
+
+fn finite(value: Option<f64>) -> Option<f64> {
+    value.filter(|v| v.is_finite())
+}
+
+/// Every parameter's natural-scale interval from a population fit's uncertainty report.
+pub fn population_intervals(
+    report: &mantra_fit::ParameterUncertaintyReport,
+) -> Vec<ParameterInterval> {
+    use mantra_fit::geometric_uncertainty::NaturalParameterKind as K;
+    report
+        .parameter_summaries
+        .iter()
+        .map(|summary| ParameterInterval {
+            parameter: summary.descriptor.parameter.clone(),
+            kind: match summary.descriptor.kind {
+                K::FixedReal => ParameterIntervalKind::Coefficient,
+                K::OmegaVariance => ParameterIntervalKind::RandomEffectVariance,
+                _ => ParameterIntervalKind::Other,
+            },
+            estimate: finite(Some(summary.natural.estimate)),
+            standard_deviation: finite(summary.natural.standard_deviation),
+        })
+        .collect()
+}
+
+/// Every parameter's natural-scale interval from an occasion-aware fit's uncertainty report.
+pub fn occasion_intervals(
+    report: &mantra_fit::OccasionParameterUncertaintyReport,
+) -> Vec<ParameterInterval> {
+    use mantra_fit::geometric_uncertainty_occasion::OccasionNaturalParameterKind as K;
+    report
+        .parameter_summaries
+        .iter()
+        .map(|summary| ParameterInterval {
+            parameter: summary.descriptor.parameter.clone(),
+            kind: match summary.descriptor.kind {
+                K::FixedReal => ParameterIntervalKind::Coefficient,
+                K::OmegaVariance | K::PiVariance => ParameterIntervalKind::RandomEffectVariance,
+                _ => ParameterIntervalKind::Other,
+            },
+            estimate: finite(Some(summary.natural.estimate)),
+            standard_deviation: finite(summary.natural.standard_deviation),
+        })
+        .collect()
 }
 
 /// An uncertainty report's qualification, by the fitter that wrote it. Serialized as the
@@ -199,6 +279,8 @@ pub struct FitSettings<'a> {
     /// declares one (`objective.occasion`).
     pub occasion: Option<&'a OccasionFitConfig>,
     pub occasion_uncertainty: Option<&'a OccasionParameterUncertaintyRequest>,
+    /// Whether the uncertainty summary records every parameter's interval (policy version 6 on).
+    pub record_parameter_intervals: bool,
 }
 
 /// Fits a candidate with the fitter its plan needs: a plan with an occasion-level block with the
@@ -382,6 +464,11 @@ pub fn run(
                         qualification: Qualification::Population(report.qualification.clone()),
                         metric_spectrum: report.metric_spectrum.clone(),
                         block_evaluations: report.block_evaluations.clone(),
+                        parameters: if settings.record_parameter_intervals {
+                            population_intervals(&report)
+                        } else {
+                            Vec::new()
+                        },
                     };
                     fit.uncertainty = Some(report);
                     StageRecord::completed(summary)
@@ -401,6 +488,11 @@ pub fn run(
                         qualification: Qualification::Occasion(report.qualification.clone()),
                         metric_spectrum: report.metric_spectrum.clone(),
                         block_evaluations: report.block_evaluations.clone(),
+                        parameters: if settings.record_parameter_intervals {
+                            occasion_intervals(&report)
+                        } else {
+                            Vec::new()
+                        },
                     };
                     fit.uncertainty = Some(report);
                     StageRecord::completed(summary)

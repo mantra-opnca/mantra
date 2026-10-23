@@ -985,6 +985,13 @@
             "null"
           ]
         },
+        "parameters": {
+          "description": "Version 6: every parameter of the fitted model with its natural-scale interval, where the\nreport records them (`stages::objective::UncertaintySummary::parameters`).",
+          "items": {
+            "$ref": "#/$defs/ParameterInterval"
+          },
+          "type": "array"
+        },
         "ranking_mismatches": {
           "description": "The ranking-gated rules that do not hold against the reference, by word.",
           "items": {
@@ -5176,6 +5183,27 @@
         }
       ]
     },
+    "ExtensionEquivalence": {
+      "additionalProperties": false,
+      "description": "Version 6: the margins within which the parameters a nested extension adds are negligible.\nA parameter is shown negligible where its two-sided 95% normal interval on the natural scale\n(estimate plus or minus 1.96 standard deviations, from the extension's uncertainty report) lies\nwithin its margin. Both margins are in the model's own units, so they are declared, never\ndefaulted; a parameter of any other kind (a positive or bounded fixed effect, a residual scale,\na covariance) is not tested, and an extension that adds only such parameters is read as\nversion 5 reads it.",
+      "properties": {
+        "coefficient_margin": {
+          "description": "For a coefficient the extension adds (a fixed effect on the real line, such as a covariate\nexponent): its interval must lie within plus or minus this.",
+          "format": "double",
+          "type": "number"
+        },
+        "standard_deviation_margin": {
+          "description": "For a random-effect variance the extension adds: the square root of its interval's upper\nend must be at most this (a standard deviation; for a log-normal effect, about a\ncoefficient of variation).",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "coefficient_margin",
+        "standard_deviation_margin"
+      ],
+      "type": "object"
+    },
     "FailureClass": {
       "description": "The classes the issue requires at least.",
       "enum": [
@@ -8805,6 +8833,11 @@
           "const": "leaning_extension",
           "description": "Version 5: a passing extension ahead of its passing subset by at least the declared\n`nested_extension_band` but not by the margin, and not separated from it: the data lean\ntowards the extension without establishing it, so it stays a competitor.",
           "type": "string"
+        },
+        {
+          "const": "not_shown_negligible_extension",
+          "description": "Version 6: an extension within the margin of its subset, passing or gated only\ninformationally, a parameter of which it adds is not shown negligible by the declared\n`extension_equivalence`: a passing one stays a competitor, a gated one does not support the\nsubset and its failed gates block.",
+          "type": "string"
         }
       ]
     },
@@ -10349,6 +10382,59 @@
         "estimate"
       ],
       "type": "object"
+    },
+    "ParameterInterval": {
+      "additionalProperties": false,
+      "description": "One parameter of a fitted model, on its natural scale (`ScaleSummary::natural` of the\nuncertainty report).",
+      "properties": {
+        "estimate": {
+          "description": "Absent where the report's estimate is not finite.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "kind": {
+          "$ref": "#/$defs/ParameterIntervalKind"
+        },
+        "parameter": {
+          "type": "string"
+        },
+        "standard_deviation": {
+          "description": "Absent where the report gives none, or none that is finite.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "parameter",
+        "kind"
+      ],
+      "type": "object"
+    },
+    "ParameterIntervalKind": {
+      "description": "What a parameter is, as far as version 6's equivalence margins read it.",
+      "oneOf": [
+        {
+          "const": "coefficient",
+          "description": "A fixed effect on the real line (a covariate coefficient, for instance).",
+          "type": "string"
+        },
+        {
+          "const": "random_effect_variance",
+          "description": "The variance of a random effect, at subject (Omega) or occasion (Pi) level.",
+          "type": "string"
+        },
+        {
+          "const": "other",
+          "description": "Anything else: a positive or bounded fixed effect, a residual scale, a covariance, a\nmixing weight.",
+          "type": "string"
+        }
+      ]
     },
     "ParameterLink": {
       "description": "How a family parameter's value is obtained from the endpoint prediction.",
@@ -14488,6 +14574,17 @@
     "Thresholds": {
       "additionalProperties": false,
       "properties": {
+        "extension_equivalence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExtensionEquivalence"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Version 6: the margins within which an extension's added parameters are negligible."
+        },
         "nested_extension_band": {
           "description": "Version 5: the band below the margin an extension must lead its subset by to compete.",
           "format": "double",
@@ -15271,6 +15368,13 @@
         },
         "metric_spectrum": {
           "$ref": "#/$defs/MetricSpectrum"
+        },
+        "parameters": {
+          "description": "Every parameter of the fitted model with its natural-scale estimate and standard\ndeviation, as the uncertainty report gives them. Recorded where the request's policy reads\nthem (version 6, the intervals of the parameters an extension adds); absent otherwise, so\nan earlier version's report is the bytes it always was.",
+          "items": {
+            "$ref": "#/$defs/ParameterInterval"
+          },
+          "type": "array"
         },
         "qualification": {
           "$ref": "#/$defs/Qualification"

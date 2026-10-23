@@ -48,12 +48,12 @@ pub use report::{
 };
 pub use request::{
     Axis, BaseDeclaration, BaselinePolicy, CatalogReference, CompositionPin, Constraint, Construct,
-    DataBindingIdentity, DataSupport, EquivalenceClass, FitRequest, HeldOutSpec, LocalGeometrySpec,
-    Maturity, MultistartSpec, NpdeSpec, ObjectiveSpec, OccasionInner, OccasionObjectiveSpec,
-    PolicySpec, PopulationGeometrySpec, PopulationPoint, PredictiveProtocol, Proposal, Proposals,
-    ReferenceChoice, ResourceLimits, RuntimeReference, ScreeningRequest, SearchPlan,
-    StabilityArmRule, StabilitySpec, ThinningSpec, LATEST_POLICY_VERSION, POLICY_ID,
-    POLICY_VERSIONS, SCREENING_REQUEST_SCHEMA,
+    DataBindingIdentity, DataSupport, EquivalenceClass, ExtensionEquivalence, FitRequest,
+    HeldOutSpec, LocalGeometrySpec, Maturity, MultistartSpec, NpdeSpec, ObjectiveSpec,
+    OccasionInner, OccasionObjectiveSpec, PolicySpec, PopulationGeometrySpec, PopulationPoint,
+    PredictiveProtocol, Proposal, Proposals, ReferenceChoice, ResourceLimits, RuntimeReference,
+    ScreeningRequest, SearchPlan, StabilityArmRule, StabilitySpec, ThinningSpec,
+    LATEST_POLICY_VERSION, POLICY_ID, POLICY_VERSIONS, SCREENING_REQUEST_SCHEMA,
 };
 pub use resume::Checkpoint;
 pub use separation::{PairSeparation, SeparationDeclaration, SEPARATION_NAME};
@@ -202,6 +202,7 @@ pub fn screen(
         npde: &request.predictive.in_sample_npde,
         occasion: occasion_config.as_ref(),
         occasion_uncertainty: request.objective.occasion.as_ref().map(|o| &o.uncertainty),
+        record_parameter_intervals: request.policy.version >= 6,
     };
     let assignment = fold_assignment(
         population,
@@ -692,6 +693,7 @@ fn placeholder_decision() -> PolicyDecision {
             population_separation_threshold: None,
             stability_arm_rule: None,
             nested_extension_band: None,
+            extension_equivalence: None,
         },
         gates_applied: Vec::new(),
         gates: BTreeMap::new(),
