@@ -302,6 +302,24 @@ population-screening-pilot-v4:
     cargo run -q --release -p mantra-screening --example population_screening_study -- --mode pilot_v4
     python3 validation/scripts/screening_pilot_v4_decision.py .
 
+# Issue #50, the version 5 diagnostic (on demand, about twenty-five minutes; the protocol's fourteenth
+# amendment): the diagnostic_v5 tier's own seeds, twenty replicates over the full tier's levels and every
+# scenario but the recirculation negative challenge, version 4 and version 5 at five nested extension bands
+# on the same screenings: the record of what shaped version 5's candidates
+# (validation/population_screening/reports/diagnostic_v5.json). Commit the code, run on a clean tree,
+# commit the report.
+population-screening-diagnostic-v5:
+    cargo run -q --release -p mantra-screening --example population_screening_study -- --mode diagnostic_v5
+
+# Issue #50, the version 5 pilot (on demand, about twenty-five minutes; the protocol's fourteenth
+# amendment): the pilot_v5 tier's own seeds, the diagnostic's scenarios and replicates, version 5 decided
+# at each candidate band on the same screenings (validation/population_screening/reports/pilot_v5.json)
+# and the declared rule applied to it (reports/pilot_v5_decision.json). Commit the code, run on a clean
+# tree, commit the reports.
+population-screening-pilot-v5:
+    cargo run -q --release -p mantra-screening --example population_screening_study -- --mode pilot_v5
+    python3 validation/scripts/screening_pilot_v5_decision.py .
+
 # Issue #50, the fit-budget ladder (on demand, about ten minutes): the campaign's scenarios whose truth
 # is a nested subset, at the full tier's highest information level, once per fit budget, and what every
 # extension candidate's fit says at its stop (validation/population_screening/reports/budget_ladder.json).

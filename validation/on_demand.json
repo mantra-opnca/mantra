@@ -553,6 +553,9 @@
   "population-screening-budget-ladder": {
    "class": "core"
   },
+  "population-screening-diagnostic-v5": {
+   "class": "record"
+  },
   "population-screening-design-check": {
    "class": "record"
   },
@@ -567,6 +570,9 @@
    "class": "record"
   },
   "population-screening-pilot-v4": {
+   "class": "record"
+  },
+  "population-screening-pilot-v5": {
    "class": "record"
   },
   "positive-definiteness": {

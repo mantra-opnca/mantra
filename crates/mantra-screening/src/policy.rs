@@ -418,7 +418,8 @@ pub enum NestedRole {
     /// A passing extension not ahead of its passing subset by the margin: not a competitor.
     UnsupportedExtension,
     /// A gated extension within the margin whose only failed gates say its added structure is
-    /// not informed: it supports its subset and does not block.
+    /// not informed: it supports its subset and does not block. From version 5, only where its
+    /// first-order marginal law is not separated from the subset's.
     UninformedExtension,
     /// An unsupported extension that is nevertheless ahead of the leader by the margin through a
     /// chain of steps none of which is supported: it stays a plausible alternative.
@@ -426,6 +427,10 @@ pub enum NestedRole {
     /// Version 3: a passing extension within the margin of its passing subset whose first-order
     /// marginal law is separated from the subset's: it stays a competitor.
     SeparatedExtension,
+    /// Version 5: a passing extension ahead of its passing subset by at least the declared
+    /// `nested_extension_band` but not by the margin, and not separated from it: the data lean
+    /// towards the extension without establishing it, so it stays a competitor.
+    LeaningExtension,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -520,6 +525,9 @@ pub struct Thresholds {
     /// Version 4: how its stability arms move the decision (`StabilityArmRule`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stability_arm_rule: Option<crate::request::StabilityArmRule>,
+    /// Version 5: the band below the margin an extension must lead its subset by to compete.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nested_extension_band: Option<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -647,6 +655,9 @@ struct Rules {
     /// Version 3: an extension within the margin of its subset is unsupported only where the
     /// separation does not separate the two; where it does, it competes.
     separated_extensions_compete: bool,
+    /// Version 5: a gated extension supports its subset as uninformed only where the separation
+    /// does not separate the two; where it does, its failed gates block as any other's.
+    uninformed_extensions_read_separation: bool,
 }
 
 const RULES_V1: Rules = Rules {
@@ -654,6 +665,7 @@ const RULES_V1: Rules = Rules {
     nested_pairs: false,
     separation: SeparationKind::PredictedLaws,
     separated_extensions_compete: false,
+    uninformed_extensions_read_separation: false,
 };
 
 const RULES_V2: Rules = Rules {
@@ -661,6 +673,7 @@ const RULES_V2: Rules = Rules {
     nested_pairs: true,
     separation: SeparationKind::PredictedLaws,
     separated_extensions_compete: false,
+    uninformed_extensions_read_separation: false,
 };
 
 const RULES_V3: Rules = Rules {
@@ -668,6 +681,12 @@ const RULES_V3: Rules = Rules {
     nested_pairs: true,
     separation: SeparationKind::FirstOrderMarginalLaws,
     separated_extensions_compete: true,
+    uninformed_extensions_read_separation: false,
+};
+
+const RULES_V5: Rules = Rules {
+    uninformed_extensions_read_separation: true,
+    ..RULES_V3
 };
 
 /// The main policy at the request's version: gates, the objective margin and the separation
@@ -679,6 +698,7 @@ pub fn decide(ledger: &Ledger, policy: &PolicySpec) -> PolicyDecision {
         // Version 4 decides a ledger as version 3 does; it differs in how its stability arms are
         // read (`stages::stability`).
         3 | 4 => RULES_V3,
+        5 => RULES_V5,
         other => panic!(
             "policy version {other} is not implemented; the request validation names {POLICY_VERSIONS:?}"
         ),
@@ -690,14 +710,18 @@ pub fn decide(ledger: &Ledger, policy: &PolicySpec) -> PolicyDecision {
             version: policy.version,
         },
         &MAIN_GATES,
-        Some(policy.objective_margin),
-        Some(policy.separation_threshold),
         rules,
-        // Only version 3 reads it; an earlier version re-decided on a version 3 report records
-        // no threshold it does not read.
-        policy
-            .population_separation_threshold
-            .filter(|_| policy.version >= 3),
+        Thresholds {
+            objective_margin: Some(policy.objective_margin),
+            separation_threshold: Some(policy.separation_threshold),
+            // Read from version 3 on; an earlier version re-decided on a version 3 report records
+            // no threshold it does not read, and the band likewise below version 5.
+            population_separation_threshold: policy
+                .population_separation_threshold
+                .filter(|_| policy.version >= 3),
+            stability_arm_rule: None,
+            nested_extension_band: policy.nested_extension_band.filter(|_| policy.version >= 5),
+        },
     );
     decision.thresholds.stability_arm_rule = crate::stages::stability::arm_rule(policy);
     decision
@@ -712,10 +736,14 @@ pub fn decide_objective_only(ledger: &Ledger, policy: &PolicySpec) -> PolicyDeci
             version: 1,
         },
         &OBJECTIVE_ONLY_GATES,
-        Some(policy.objective_margin),
-        None,
         RULES_V1,
-        None,
+        Thresholds {
+            objective_margin: Some(policy.objective_margin),
+            separation_threshold: None,
+            population_separation_threshold: None,
+            stability_arm_rule: None,
+            nested_extension_band: None,
+        },
     )
 }
 
@@ -805,6 +833,7 @@ pub fn decide_condition_eigenvalue_only(ledger: &Ledger, _policy: &PolicySpec) -
             separation_threshold: None,
             population_separation_threshold: None,
             stability_arm_rule: None,
+            nested_extension_band: None,
         },
         gates_applied: RANK_ONLY_GATES.to_vec(),
         gates,
@@ -839,15 +868,22 @@ fn informational_only(failed: &[PolicyGate], e: &CandidateEvidence) -> bool {
     })
 }
 
+/// Decides `ledger` under `rules` at `thresholds` (the decision records them as given; the
+/// stability arm rule is set by the caller after).
 fn decide_with(
     ledger: &Ledger,
     identity: PolicyIdentity,
     applied: &[PolicyGate],
-    margin: Option<f64>,
-    separation_threshold: Option<f64>,
     rules: Rules,
-    population_separation_threshold: Option<f64>,
+    thresholds: Thresholds,
 ) -> PolicyDecision {
+    let Thresholds {
+        objective_margin: margin,
+        separation_threshold,
+        population_separation_threshold,
+        nested_extension_band,
+        ..
+    } = thresholds.clone();
     // The threshold the rules' separation is compared with.
     let read_threshold = match rules.separation {
         SeparationKind::PredictedLaws => separation_threshold,
@@ -878,12 +914,6 @@ fn decide_with(
             }
         }
         (status, minimum)
-    };
-    let thresholds = Thresholds {
-        objective_margin: margin,
-        separation_threshold,
-        population_separation_threshold,
-        stability_arm_rule: None,
     };
     let gates: BTreeMap<String, Vec<GateEvaluation>> = ledger
         .candidates
@@ -973,6 +1003,24 @@ fn decide_with(
                                 superset.id, subset.id
                             ));
                         }
+                    }
+                }
+                // Version 5: an extension ahead by the band, short of the margin, competes.
+                if let Some(band) = nested_extension_band {
+                    if difference > -margin_value && difference <= -band {
+                        nested_pairs.push(NestedPair {
+                            subset: subset.id.clone(),
+                            superset: superset.id.clone(),
+                            difference,
+                            role: NestedRole::LeaningExtension,
+                        });
+                        rationale.push(format!(
+                            "{} extends {} and is ahead of it by at least the band {band} but not \
+                             by {margin_value} (difference {difference}), and their marginal laws \
+                             are not shown separated: it stays a competitor",
+                            superset.id, subset.id
+                        ));
+                        continue;
                     }
                 }
                 if difference > -margin_value {
@@ -1088,7 +1136,24 @@ fn decide_with(
                         .objective
                         .is_some_and(|ot| objective - ot > -margin_value)
             });
-            if let Some((subset, se)) = subset {
+            // Version 5: an extension whose marginal law is separated from its subset's is
+            // informed by the data, whatever its gates say of its own coordinates.
+            let separated_from = subset.and_then(|(subset, _)| {
+                let threshold = read_threshold?;
+                let s = ledger.separation_by(rules.separation, subset, id)?;
+                (rules.uninformed_extensions_read_separation
+                    && s.status == StageStatus::Completed
+                    && s.minimum.is_some_and(|m| m >= threshold))
+                .then(|| (subset.clone(), s.minimum.unwrap(), threshold))
+            });
+            if let Some((subset, minimum, threshold)) = &separated_from {
+                rationale.push(format!(
+                    "{id} extends {subset} within the margin and fails only informational gates, \
+                     but their first-order marginal laws are separated ({minimum} at least \
+                     {threshold}): it does not support {subset}"
+                ));
+            }
+            if let Some((subset, se)) = subset.filter(|_| separated_from.is_none()) {
                 nested_pairs.push(NestedPair {
                     subset: subset.clone(),
                     superset: id.clone(),

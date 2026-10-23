@@ -6626,6 +6626,14 @@
         "id": {
           "type": "string"
         },
+        "nested_extension_band": {
+          "description": "Version 5 only, and required by it: in objective units, at least zero and at most\n`objective_margin`. A passing extension ahead of its passing subset by at least this but\nnot by the margin, and not separated from it, stays a competitor\n(`NestedRole::LeaningExtension`) where versions 2 to 4 call it unsupported and prefer the\nsubset. At `objective_margin` version 5 decides passing extensions as version 4 does (it\nstill reads the separation of a gated one, `NestedRole::UninformedExtension`). A stability\narm that scales the margin scales the band with it.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "objective_margin": {
           "description": "In objective units; a candidate is ahead of another when its objective is lower by at\nleast this. Declared, never defaulted.",
           "format": "double",

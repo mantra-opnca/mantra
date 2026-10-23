@@ -16,7 +16,8 @@
 //!
 //! Writes `validation/population_screening/reports/study{_smoke}.json`, or under `--mode pilot`
 //! (the tier the protocol declares for fixing a version 3 threshold on seeds of its own)
-//! `reports/pilot_v3.json` (`--mode pilot_v4`: `reports/pilot_v4.json`).
+//! `reports/pilot_v3.json` (`--mode pilot_v4`: `reports/pilot_v4.json`; `--mode diagnostic_v5` and
+//! `--mode pilot_v5`: `reports/diagnostic_v5.json` and `reports/pilot_v5.json`).
 
 #[path = "../../support/evidence_provenance.rs"]
 mod evidence_provenance;
@@ -152,27 +153,42 @@ fn graduation(
 }
 
 /// `N`, `N@threshold` (version 3 at a population-separation threshold, the version 3 pilot's
-/// variants) or `N@rule` (version 4 at a stability arm rule, the version 4 pilot's variants).
+/// variants), `N@rule` (version 4 at a stability arm rule, the version 4 pilot's variants) or
+/// `N@rule@band` (version 5 at a stability arm rule and a nested extension band).
 fn parse_policy_version(word: &str) -> (u32, Option<f64>) {
-    let (version, threshold, _) = parse_policy_variant(word);
-    (version, threshold)
+    let variant = parse_policy_variant(word);
+    (variant.version, variant.threshold)
 }
 
-fn parse_policy_variant(word: &str) -> (u32, Option<f64>, Option<StabilityArmRule>) {
-    let (version, setting) = match word.split_once('@') {
-        Some((version, setting)) => (version, Some(setting)),
-        None => (word, None),
-    };
-    let version = version
+struct PolicyVariant {
+    version: u32,
+    threshold: Option<f64>,
+    rule: Option<StabilityArmRule>,
+    band: Option<f64>,
+}
+
+fn parse_policy_variant(word: &str) -> PolicyVariant {
+    let mut parts = word.split('@');
+    let version: u32 = parts
+        .next()
+        .unwrap()
         .parse()
         .unwrap_or_else(|_| panic!("policy version {word}"));
-    match setting {
-        None => (version, None, None),
-        Some(setting) => match setting.parse::<f64>() {
-            Ok(threshold) => (version, Some(threshold), None),
-            Err(_) => (version, None, Some(arm_rule_of(setting))),
-        },
+    let mut variant = PolicyVariant {
+        version,
+        threshold: None,
+        rule: None,
+        band: None,
+    };
+    for setting in parts {
+        match setting.parse::<f64>() {
+            // A number is version 5's band, or an earlier version's separation threshold.
+            Ok(value) if version >= 5 => variant.band = Some(value),
+            Ok(value) => variant.threshold = Some(value),
+            Err(_) => variant.rule = Some(arm_rule_of(setting)),
+        }
     }
+    variant
 }
 
 fn arm_rule_of(word: &str) -> StabilityArmRule {
@@ -241,6 +257,9 @@ struct RequestSettings {
     /// Version 4's stability arm rule, once the protocol preregisters one.
     #[serde(default)]
     stability_arm_rule: Option<String>,
+    /// Version 5's nested extension band, once the protocol preregisters one.
+    #[serde(default)]
+    nested_extension_band: Option<f64>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -407,8 +426,16 @@ fn parse_args() -> (String, PathBuf, PathBuf, Option<PathBuf>) {
         }
     }
     assert!(
-        ["smoke", "full", "pilot", "pilot_v4"].contains(&mode.as_str()),
-        "--mode expects smoke|full|pilot|pilot_v4"
+        [
+            "smoke",
+            "full",
+            "pilot",
+            "pilot_v4",
+            "diagnostic_v5",
+            "pilot_v5"
+        ]
+        .contains(&mode.as_str()),
+        "--mode expects smoke|full|pilot|pilot_v4|diagnostic_v5|pilot_v5"
     );
     let output = output.unwrap_or_else(|| {
         root()
@@ -417,6 +444,8 @@ fn parse_args() -> (String, PathBuf, PathBuf, Option<PathBuf>) {
                 "smoke" => "study_smoke.json",
                 "pilot" => "pilot_v3.json",
                 "pilot_v4" => "pilot_v4.json",
+                "diagnostic_v5" => "diagnostic_v5.json",
+                "pilot_v5" => "pilot_v5.json",
                 _ => "study.json",
             })
     });
@@ -1548,8 +1577,10 @@ struct RequestIdentity<'a> {
     policy_version: u32,
     /// Version 3's threshold, where the main policy is version 3 or later.
     population_separation_threshold: Option<f64>,
-    /// Version 4's stability arm rule, where the main policy is version 4.
+    /// Version 4's stability arm rule, where the main policy is version 4 or later.
     stability_arm_rule: Option<StabilityArmRule>,
+    /// Version 5's nested extension band, where the main policy is version 5.
+    nested_extension_band: Option<f64>,
     base_hash: &'a str,
     fingerprint: &'a str,
 }
@@ -1566,6 +1597,7 @@ fn request(
         policy_version,
         population_separation_threshold,
         stability_arm_rule,
+        nested_extension_band,
         base_hash,
         fingerprint,
     } = identity;
@@ -1654,6 +1686,7 @@ fn request(
             population_separation_threshold: population_separation_threshold
                 .filter(|_| policy_version >= 3),
             stability_arm_rule: stability_arm_rule.filter(|_| policy_version >= 4),
+            nested_extension_band: nested_extension_band.filter(|_| policy_version >= 5),
             equivalence_classes: class_at(scenario, information)
                 .map(|c| EquivalenceClass {
                     id: c.id.clone(),
@@ -2196,9 +2229,15 @@ fn run_replicate(
                 .or_else(|| {
                     run.policies.iter().find_map(|name| {
                         name.strip_prefix(&format!("{POLICY_ID}/"))
-                            .and_then(|word| parse_policy_variant(word).2)
+                            .and_then(|word| parse_policy_variant(word).rule)
                     })
                 }),
+            nested_extension_band: protocol.request.nested_extension_band.or_else(|| {
+                run.policies.iter().find_map(|name| {
+                    name.strip_prefix(&format!("{POLICY_ID}/"))
+                        .and_then(|word| parse_policy_variant(word).band)
+                })
+            }),
             base_hash: &base_hash,
             fingerprint: &fingerprint,
         },
@@ -2448,11 +2487,17 @@ fn run_replicate(
     for name in run.policies {
         let (decision, arms, transitions): (PolicyDecision, Vec<StabilityArm>, Vec<String>) =
             if let Some(spec_word) = name.strip_prefix(&format!("{POLICY_ID}/")) {
-                let (version, threshold, rule) = parse_policy_variant(spec_word);
+                let PolicyVariant {
+                    version,
+                    threshold,
+                    rule,
+                    band,
+                } = parse_policy_variant(spec_word);
                 if version == request.policy.version
                     && threshold
                         .is_none_or(|t| request.policy.population_separation_threshold == Some(t))
                     && rule.is_none_or(|r| request.policy.stability_arm_rule == Some(r))
+                    && band.is_none_or(|b| request.policy.nested_extension_band == Some(b))
                 {
                     (
                         report.decisions.main.clone(),
@@ -2468,8 +2513,14 @@ fn run_replicate(
                     if let Some(r) = rule {
                         spec.stability_arm_rule = Some(r);
                     }
+                    if let Some(b) = band {
+                        spec.nested_extension_band = Some(b);
+                    }
                     if version < 4 {
                         spec.stability_arm_rule = None;
+                    }
+                    if version < 5 {
+                        spec.nested_extension_band = None;
                     }
                     let (decisions, arms) =
                         mantra_screening::decide_all(&report, &spec, &request.stability);

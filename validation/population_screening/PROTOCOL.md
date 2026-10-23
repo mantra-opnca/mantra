@@ -362,3 +362,46 @@ the earlier value).
   already at 0.15 against its ceiling of 0.10); such a result stays checked in. Recorded as
   `request: {stability_arm_rule: {from: null, to: contradiction_only}}` and `policies_added`. No
   limit, tier, seed or other request setting changed.
+- **2026-10-22, fourteenth.** `population_screening_policy/5` (`docs/model-screening.md`,
+  "Version 5", at the commit that adds this entry) is declared, with a pilot on seeds of its own to
+  fix the one setting it adds, `policy.nested_extension_band`, before it is preregistered for the
+  campaign. Version 5 is version 4 with two changes to the nested-parsimony rules, both aimed at
+  the two false-certainty ceilings version 4 missed on the ninth full run
+  (`iiv_v_vs_proportional_sparse` and `covariate_wt_on_cl`, 3 of 20 in one cell each against 2):
+  - a passing extension ahead of its subset by at least the band, but not by the margin, and not
+    separated from it, stays a competitor where version 4 calls it unsupported;
+  - a gated extension whose first-order marginal law is separated from its subset's no longer
+    supports the subset as uninformed.
+
+  Both only withdraw preferences, never create one. The rules were shaped after the ninth run, and
+  this is stated so. A diagnostic on seeds of its own (tier `diagnostic_v5`, 90001 to 90013, twenty
+  replicates over the seventeen scenarios other than `recirculation_negative_1cmt`; the campaign's
+  seeds were not read) dumped every version 4 false certainty on the two scenarios:
+  - its V-variance false certainties had an extension gain of 0.79 to 2.93 and a separation of
+    1.2 to 4.0;
+  - two of its three covariate ones came from the uninformed-extension rule, at separations of
+    13.7 and 212.
+
+  On that tier version 4 met 80 of 83 counted limits with a false certainty of 10 summed over the
+  cells. Version 5 met 82 of 83 at bands 0.5, 0.75 and 1 (false certainty 1, 1 and 2; recovery
+  950, 960 and 964 against version 4's 978), and 81 at 1.5 and at 3.84. The tier is rerun on the
+  clean tree as the record of what shaped the candidates (`reports/diagnostic_v5.json`).
+
+  The pilot (tier `pilot_v5`, seeds 80001 to 80013, disjoint from every other tier's and the
+  campaign's; twenty replicates over the same seventeen scenarios) decides version 5 at bands 0.5,
+  0.75 and 1 on the same screenings. `recirculation_negative_1cmt` is left out of both tiers by
+  name: its limits bound only preferences (the negative candidate's and any false one) and
+  failures, which version 5 cannot raise, and its generic-ODE fits are nearly all of a run's time.
+  The campaign still evaluates it.
+
+  The band is chosen by the declared rule, applied by
+  `validation/scripts/screening_pilot_v5_decision.py` to `reports/pilot_v5.json`: the band under
+  which version 5 meets the most of the full tier's limits on the pilot's cells under the
+  graduation criterion. A tie goes to the lowest false certainty summed over the pilot's cells,
+  then to the highest recovery summed over them, then to the largest band.
+
+  Stated in advance: a band that keeps more extensions competing lowers recovery where the truth
+  is the subset, so it may cost a recovery floor that version 4 meets. On the diagnostic tier,
+  no-IIV-on-Ka fell from 18 to between 14 and 16 of 20 at 48 x 6 (floor 10), and the proportional
+  residual from 17 to between 13 and 15. Recorded as `tiers_added: [diagnostic_v5, pilot_v5]`. No
+  limit, seed or request setting of the campaign changed.

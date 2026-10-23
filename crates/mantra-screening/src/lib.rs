@@ -691,6 +691,7 @@ fn placeholder_decision() -> PolicyDecision {
             separation_threshold: None,
             population_separation_threshold: None,
             stability_arm_rule: None,
+            nested_extension_band: None,
         },
         gates_applied: Vec::new(),
         gates: BTreeMap::new(),

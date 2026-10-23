@@ -716,6 +716,40 @@ def main():
             if name.startswith("population_screening_policy/3") or name.startswith("population_screening_policy/4@"):
                 claim(f"the amendment quotes the pilot's recovery and false indeterminacy of {name}",
                       all(f"{recovery}" in a["change"] and f"{indeterminate}" in a["change"] for a in departure))
+    # The version 5 diagnostic and pilot (fourteenth amendment), and the band preregistered from it.
+    diagnostic_path = layer / "reports" / "diagnostic_v5.json"
+    fourteenth = next((a for a in protocol["amendments"] if "diagnostic_v5" in a.get("tiers_added", [])), None)
+    if diagnostic_path.exists():
+        diagnostic = json.loads(diagnostic_path.read_text())
+        claim("the version 5 diagnostic ran on its own tier's seeds", diagnostic["mode"] == "diagnostic_v5"
+              and diagnostic["protocol"]["tiers"]["diagnostic_v5"]["seeds"] == protocol["tiers"]["diagnostic_v5"]["seeds"])
+        attained = {(l["scenario"], l["limit"]) for l in diagnostic["limits"] if l["met"]}
+        quoted = {}
+        for name in diagnostic["protocol"]["tiers"]["diagnostic_v5"]["policies"]:
+            if not name.startswith("population_screening_policy/"):
+                continue
+            limits = [l for l in diagnostic["limits"] if l["policy"] == name and (l["scenario"], l["limit"]) in attained]
+            quoted[name] = (sum(l["met"] for l in limits), len(limits),
+                            sum(c["policies"][name]["false_certainty"]["count"] for sc in diagnostic["scenarios"] for c in sc["cells"]),
+                            sum(c["policies"][name]["recovery"]["count"] for sc in diagnostic["scenarios"] for c in sc["cells"]))
+        v5 = "population_screening_policy/5@contradiction_only@"
+        claim("the fourteenth amendment quotes the diagnostic's counts: version 4 80 of 83 at a false certainty of 10, version 5 82 of 83 at bands 0.5, 0.75 and 1, 81 at 1.5 and 3.84",
+              quoted["population_screening_policy/4@contradiction_only"] == (80, 83, 10, 978)
+              and [quoted[v5 + b][:3] for b in ("0.5", "0.75", "1")] == [(82, 83, 1), (82, 83, 1), (82, 83, 2)]
+              and [quoted[v5 + b][3] for b in ("0.5", "0.75", "1")] == [950, 960, 964]
+              and [quoted[v5 + b][0] for b in ("1.5", "3.84")] == [81, 81]
+              and fourteenth is not None and all(f"{n}" in fourteenth["change"] for n in (978, 950, 960, 964)))
+    pilot5_path = layer / "reports" / "pilot_v5.json"
+    decision5_path = layer / "reports" / "pilot_v5_decision.json"
+    if pilot5_path.exists() and decision5_path.exists():
+        pilot5 = json.loads(pilot5_path.read_text())
+        decision5 = json.loads(decision5_path.read_text())
+        claim("the version 5 pilot ran on its own tier's seeds", pilot5["mode"] == "pilot_v5"
+              and pilot5["protocol"]["tiers"]["pilot_v5"]["seeds"] == protocol["tiers"]["pilot_v5"]["seeds"])
+        claim("the version 5 pilot decision is the pilot report's", decision5["pilot_head"] == pilot5["head"])
+        preregistered = protocol["request"].get("nested_extension_band")
+        claim("the preregistered nested extension band is the pilot rule's choice",
+              preregistered is None or preregistered == decision5["chosen_nested_extension_band"])
     # The external comparison (sixth amendment), where its report is in: stamped, commensurate with
     # this campaign, its counts its own.
     external_path = layer / "reports" / "external_comparison.json"

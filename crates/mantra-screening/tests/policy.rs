@@ -1095,7 +1095,7 @@ fn version_four_requires_its_arm_rule_and_earlier_versions_refuse_it() {
     request.policy.population_separation_threshold = Some(7.68);
     request.policy.version = 3;
     let error = request.validate(&catalog).unwrap_err().to_string();
-    assert!(error.contains("read by version 4 only"), "{error}");
+    assert!(error.contains("read from version 4 on"), "{error}");
     // The rule's words are the request's.
     for (rule, word) in [
         (StabilityArmRule::ScaledMargin, "scaled_margin"),
@@ -1277,4 +1277,206 @@ fn version_four_scales_a_subject_folds_margin_by_the_subjects_it_keeps() {
     let (decisions, arms) = mantra_screening::decide_all(&report, &v3, &request.stability);
     assert!(arms.iter().all(|a| a.objective_margin.is_none()));
     assert_eq!(decisions.main.thresholds.stability_arm_rule, None);
+}
+
+fn version_five(band: f64) -> mantra_screening::PolicySpec {
+    let mut policy = version_four(mantra_screening::StabilityArmRule::ContradictionOnly);
+    policy.version = 5;
+    policy.nested_extension_band = Some(band);
+    policy
+}
+
+/// Version 5 keeps a passing extension ahead of its subset by at least the band, but not by the
+/// margin and not separated from it, as a competitor where version 4 prefers the subset: the
+/// decision has plausible alternatives led by the extension, and the pair is recorded as a
+/// leaning extension. An extension ahead by less than the band is still unsupported, and at a
+/// band equal to the margin version 5 decides every ledger as version 4 does.
+#[test]
+fn version_five_keeps_an_extension_ahead_by_the_band_as_a_competitor() {
+    // The margin is 2.0: "two" extends "one" and is ahead of it by `gain`, not separated.
+    let base = |gain: f64| {
+        let mut l = with_population(
+            ledger(
+                vec![
+                    ("one", good(100.0)),
+                    ("two", good(100.0 - gain)),
+                    ("other", good(130.0)),
+                ],
+                vec![
+                    separated("one", "two", 1.0),
+                    separated("one", "other", 25.0),
+                    separated("two", "other", 25.0),
+                ],
+            ),
+            vec![
+                separated("one", "two", 1.0),
+                separated("one", "other", 40.0),
+                separated("two", "other", 40.0),
+            ],
+        );
+        nested(&mut l, "one", &["two"]);
+        l
+    };
+    let leaning = base(1.5);
+    let v4 = decide(
+        &leaning,
+        &version_four(mantra_screening::StabilityArmRule::ContradictionOnly),
+    );
+    assert_eq!(
+        v4.outcome,
+        DecisionOutcome::Preferred {
+            candidates: vec!["one".into()],
+            class: None
+        }
+    );
+    let v5 = decide(&leaning, &version_five(1.0));
+    assert_eq!(v5.policy.version, 5);
+    assert_eq!(v5.thresholds.nested_extension_band, Some(1.0));
+    assert_eq!(
+        v5.outcome,
+        DecisionOutcome::PlausibleAlternatives {
+            leader: Some("two".into()),
+            alternatives: vec!["one".into()],
+        }
+    );
+    assert!(v5.nested_pairs.iter().any(|p| p.subset == "one"
+        && p.superset == "two"
+        && p.role == NestedRole::LeaningExtension));
+    // At the band exactly, the extension competes; below it, it is unsupported.
+    assert!(matches!(
+        decide(&base(1.0), &version_five(1.0)).outcome,
+        DecisionOutcome::PlausibleAlternatives { .. }
+    ));
+    let short = decide(&base(0.5), &version_five(1.0));
+    assert_eq!(
+        short.outcome,
+        DecisionOutcome::Preferred {
+            candidates: vec!["one".into()],
+            class: None
+        }
+    );
+    assert!(short
+        .nested_pairs
+        .iter()
+        .any(|p| p.superset == "two" && p.role == NestedRole::UnsupportedExtension));
+    // At the margin, version 5 is version 4 on every ledger here (none has a gated extension),
+    // the margin's edge included.
+    for gain in [0.0, 0.5, 1.0, 1.5, 1.999, 2.0, 3.0] {
+        let l = base(gain);
+        let v4 = decide(
+            &l,
+            &version_four(mantra_screening::StabilityArmRule::ContradictionOnly),
+        );
+        let v5 = decide(&l, &version_five(2.0));
+        assert_eq!(v5.outcome, v4.outcome, "gain {gain}");
+        assert_eq!(v5.nested_pairs, v4.nested_pairs, "gain {gain}");
+    }
+    // An extension ahead by the margin is decided by the margin and separation, as in version 4.
+    let ahead = base(3.0);
+    assert_eq!(
+        decide(&ahead, &version_five(1.0)).outcome,
+        decide(
+            &ahead,
+            &version_four(mantra_screening::StabilityArmRule::ContradictionOnly)
+        )
+        .outcome
+    );
+}
+
+#[test]
+fn version_five_requires_its_band_within_the_margin_and_earlier_versions_refuse_it() {
+    use mantra_screening::StabilityArmRule;
+    let catalog = mantra_screening::Catalog::v1();
+    let mut request = small_request();
+    request.policy.version = 5;
+    request.policy.population_separation_threshold = Some(7.68);
+    request.policy.stability_arm_rule = Some(StabilityArmRule::ContradictionOnly);
+    let error = request.validate(&catalog).unwrap_err().to_string();
+    assert!(
+        error.contains("reads policy.nested_extension_band"),
+        "{error}"
+    );
+    let margin = request.policy.objective_margin;
+    for band in [-0.1, margin + 0.01, f64::NAN, f64::INFINITY] {
+        request.policy.nested_extension_band = Some(band);
+        let error = request.validate(&catalog).unwrap_err().to_string();
+        assert!(error.contains("at most policy.objective_margin"), "{error}");
+    }
+    for band in [0.0, 1.0, margin] {
+        request.policy.nested_extension_band = Some(band);
+        request.validate(&catalog).unwrap();
+    }
+    // Version 5 reads version 4's rule too.
+    request.policy.stability_arm_rule = None;
+    let error = request.validate(&catalog).unwrap_err().to_string();
+    assert!(
+        error.contains("policy version 5 reads its stability arms"),
+        "{error}"
+    );
+    request.policy.stability_arm_rule = Some(StabilityArmRule::ContradictionOnly);
+    request.policy.version = 4;
+    let error = request.validate(&catalog).unwrap_err().to_string();
+    assert!(error.contains("read from version 5 on"), "{error}");
+}
+
+/// Version 5 reads the separation before letting a gated extension support its subset as
+/// uninformed: an extension within the margin that fails only its uncertainty gate, through a
+/// collapsed coordinate, but whose first-order marginal law is separated from its subset's is
+/// informed by the data, so its failed gate blocks the preference as any other's does. Where the
+/// two are not separated, version 5 reads it as support, as versions 2 to 4 do.
+#[test]
+fn version_five_lets_only_an_unseparated_gated_extension_support_its_subset() {
+    let with_population_separation = |population: f64| {
+        let mut boundary = good(99.5);
+        boundary.uncertainty_qualified = false;
+        boundary.uncertainty_disqualifiers = vec![UncertaintyDisqualifier::BoundaryDiagnostics];
+        let mut l = with_population(
+            ledger(
+                vec![
+                    ("one", good(100.0)),
+                    ("two", boundary),
+                    ("other", good(130.0)),
+                ],
+                vec![
+                    separated("one", "two", 1.0),
+                    separated("one", "other", 25.0),
+                    separated("two", "other", 25.0),
+                ],
+            ),
+            vec![
+                separated("one", "two", population),
+                separated("one", "other", 40.0),
+                separated("two", "other", 40.0),
+            ],
+        );
+        nested(&mut l, "one", &["two"]);
+        l
+    };
+    let preferred_one = DecisionOutcome::Preferred {
+        candidates: vec!["one".into()],
+        class: None,
+    };
+    let four = version_four(mantra_screening::StabilityArmRule::ContradictionOnly);
+    let separated_ledger = with_population_separation(20.0);
+    let v4 = decide(&separated_ledger, &four);
+    assert_eq!(v4.outcome, preferred_one);
+    assert_eq!(v4.nested_pairs[0].role, NestedRole::UninformedExtension);
+    let v5 = decide(&separated_ledger, &version_five(1.0));
+    assert_eq!(
+        reasons_of(&v5),
+        vec![IndeterminacyReason::UncertaintyUnqualified]
+    );
+    assert!(v5.nested_pairs.is_empty());
+    assert!(
+        v5.rationale
+            .iter()
+            .any(|r| r.contains("but their first-order marginal laws are separated")),
+        "{:?}",
+        v5.rationale
+    );
+    // Not separated: support, as in version 4.
+    let close = with_population_separation(1.0);
+    let v5 = decide(&close, &version_five(1.0));
+    assert_eq!(v5.outcome, preferred_one);
+    assert_eq!(v5.nested_pairs[0].role, NestedRole::UninformedExtension);
 }

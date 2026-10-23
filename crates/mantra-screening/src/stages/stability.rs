@@ -418,14 +418,16 @@ fn arm_at(
     refits_converged: bool,
     information_fraction: Option<f64>,
 ) -> StabilityArm {
-    let scaled = information_fraction
-        .filter(|_| arm_rule(policy).is_some_and(StabilityArmRule::scales_margin))
-        .map(|f| policy.objective_margin * f);
+    let fraction = information_fraction
+        .filter(|_| arm_rule(policy).is_some_and(StabilityArmRule::scales_margin));
+    let scaled = fraction.map(|f| policy.objective_margin * f);
     let scaled_policy;
-    let policy = match scaled {
-        Some(margin) => {
+    let policy = match fraction {
+        Some(f) => {
             scaled_policy = PolicySpec {
-                objective_margin: margin,
+                objective_margin: policy.objective_margin * f,
+                // The band is in the margin's units; it scales with it.
+                nested_extension_band: policy.nested_extension_band.map(|band| band * f),
                 ..policy.clone()
             };
             &scaled_policy

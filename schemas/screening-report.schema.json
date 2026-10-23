@@ -8788,7 +8788,7 @@
         },
         {
           "const": "uninformed_extension",
-          "description": "A gated extension within the margin whose only failed gates say its added structure is\nnot informed: it supports its subset and does not block.",
+          "description": "A gated extension within the margin whose only failed gates say its added structure is\nnot informed: it supports its subset and does not block. From version 5, only where its\nfirst-order marginal law is not separated from the subset's.",
           "type": "string"
         },
         {
@@ -8799,6 +8799,11 @@
         {
           "const": "separated_extension",
           "description": "Version 3: a passing extension within the margin of its passing subset whose first-order\nmarginal law is separated from the subset's: it stays a competitor.",
+          "type": "string"
+        },
+        {
+          "const": "leaning_extension",
+          "description": "Version 5: a passing extension ahead of its passing subset by at least the declared\n`nested_extension_band` but not by the margin, and not separated from it: the data lean\ntowards the extension without establishing it, so it stays a competitor.",
           "type": "string"
         }
       ]
@@ -14483,6 +14488,14 @@
     "Thresholds": {
       "additionalProperties": false,
       "properties": {
+        "nested_extension_band": {
+          "description": "Version 5: the band below the margin an extension must lead its subset by to compete.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "objective_margin": {
           "format": "double",
           "type": [

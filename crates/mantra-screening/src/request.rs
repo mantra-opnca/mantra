@@ -29,11 +29,14 @@ pub const POLICY_ID: &str = "population_screening_policy";
 /// The policy versions this build implements: 1 (gates, margin, separation), 2 (the same with
 /// the nested-parsimony, uninformed-extension and whole-class rules) and 3 (version 2 with the
 /// first-order marginal-law separation in place of the eta-zero one, and an extension within the
-/// margin of its subset that the marginal laws separate from it kept as a competitor) and 4
-/// (version 3 with its stability arms read by a declared rule, `StabilityArmRule`).
-pub const POLICY_VERSIONS: [u32; 4] = [1, 2, 3, 4];
+/// margin of its subset that the marginal laws separate from it kept as a competitor), 4
+/// (version 3 with its stability arms read by a declared rule, `StabilityArmRule`) and 5 (version
+/// 4 with an extension ahead of its subset by a declared band, short of the margin, kept as a
+/// competitor, `PolicySpec::nested_extension_band`, and a gated extension separated from its
+/// subset never read as uninformed support).
+pub const POLICY_VERSIONS: [u32; 5] = [1, 2, 3, 4, 5];
 /// The newest implemented version.
-pub const LATEST_POLICY_VERSION: u32 = 4;
+pub const LATEST_POLICY_VERSION: u32 = 5;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -554,6 +557,15 @@ pub struct PolicySpec {
     /// refused.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stability_arm_rule: Option<StabilityArmRule>,
+    /// Version 5 only, and required by it: in objective units, at least zero and at most
+    /// `objective_margin`. A passing extension ahead of its passing subset by at least this but
+    /// not by the margin, and not separated from it, stays a competitor
+    /// (`NestedRole::LeaningExtension`) where versions 2 to 4 call it unsupported and prefer the
+    /// subset. At `objective_margin` version 5 decides passing extensions as version 4 does (it
+    /// still reads the separation of a gated one, `NestedRole::UninformedExtension`). A stability
+    /// arm that scales the margin scales the band with it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nested_extension_band: Option<f64>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub equivalence_classes: Vec<EquivalenceClass>,
     /// The baselines reported beside the main decision.
@@ -975,17 +987,40 @@ impl ScreeningRequest {
             _ => {}
         }
         match (self.policy.version, self.policy.stability_arm_rule) {
-            (4, None) => {
-                return Err(invalid(
-                    "policy version 4 reads its stability arms by policy.stability_arm_rule, \
-                     which the request must declare",
-                ))
+            (v, None) if v >= 4 => {
+                return Err(invalid(format!(
+                    "policy version {v} reads its stability arms by policy.stability_arm_rule, \
+                     which the request must declare"
+                )))
             }
             (v, Some(_)) if v < 4 => {
                 return Err(invalid(format!(
-                    "policy.stability_arm_rule is read by version 4 only; version {v} does not \
+                    "policy.stability_arm_rule is read from version 4 on; version {v} does not \
                      read it"
                 )))
+            }
+            _ => {}
+        }
+        match (self.policy.version, self.policy.nested_extension_band) {
+            (v, None) if v >= 5 => {
+                return Err(invalid(format!(
+                    "policy version {v} reads policy.nested_extension_band, which the request \
+                     must declare"
+                )))
+            }
+            (v, Some(_)) if v < 5 => {
+                return Err(invalid(format!(
+                    "policy.nested_extension_band is read from version 5 on; version {v} does \
+                     not read it"
+                )))
+            }
+            (_, Some(band))
+                if !band.is_finite() || band < 0.0 || band > self.policy.objective_margin =>
+            {
+                return Err(invalid(
+                    "policy.nested_extension_band must be finite, not negative and at most \
+                     policy.objective_margin",
+                ))
             }
             _ => {}
         }

@@ -351,6 +351,39 @@ not separated from it. Over every cell it recovers the truth 1,054 times with 12
 certainties (version 3, 959 and 10; `objective_only/1`, 1,094 and 43). Version 4 does not
 graduate on the ninth campaign.
 
+### Version 5
+
+`population_screening_policy/5` is version 4 with two changes to the nested-parsimony rules. A
+version 5 request must declare `policy.nested_extension_band`, in objective units, at least zero
+and at most the objective margin (an earlier version that declares it is refused). It reads
+version 4's stability arm rule and version 3's threshold as they do.
+
+- **A leaning extension competes.** A passing extension ahead of its passing subset by at least the
+  band, but not by the margin, and whose first-order marginal law is not separated from the
+  subset's, stays a competitor (`NestedRole::LeaningExtension`). Version 4 calls it unsupported and
+  prefers the subset. The data lean towards the extension without establishing it, so the decision
+  has plausible alternatives led by the extension. An extension ahead by less than the band is
+  unsupported, as before. A stability arm that scales the margin scales the band with it.
+- **A separated gated extension does not support its subset.** Versions 2 to 4 read a gated
+  extension within the margin, failing only informational gates (rank, metric, an uncertainty
+  report unqualified by boundary diagnostics or the metric), as support for its subset. Version 5
+  does so only where their first-order marginal laws are not separated. A separated one is informed
+  by the data whatever its gates say of its own coordinates, so its failed gates block the
+  preference as any other candidate's do. This is version 3's test for a passing extension, applied
+  to the gated path, which version 3 left as version 2 had it.
+
+Both rules only withdraw preferences: a leaning extension is within the margin of its subset, so it
+is never preferred alone, and a blocking extension makes a decision indeterminate. At a band equal
+to the margin, version 5 decides every passing extension as version 4 does. The decision records
+the band (`thresholds.nested_extension_band`).
+
+The rules were shaped after the ninth full campaign, on a diagnostic tier of seeds of its own (the
+protocol's fourteenth amendment, `reports/diagnostic_v5.json`). There, version 4's false
+certainties on the V-variance scenario had extension gains of 0.79 to 2.93 and separations of 1.2
+to 4.0, and two of its three on the strong weight effect came through the uninformed-extension rule
+at separations of 13.7 and 212. The band the campaign preregisters is fixed by a pilot on further
+seeds of its own, as versions 3 and 4's settings were.
+
 ### Occasion-level candidates
 
 Under catalog v2 a request that declares `objective.occasion` (the inner mode-search treatment,
