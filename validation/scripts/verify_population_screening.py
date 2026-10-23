@@ -920,6 +920,18 @@ def main():
               and [s["id"] for s in screen["scenarios"]] == protocol["tiers"]["screen"]["scenarios"])
         claim("the screen's prediction is its report's", prediction_path.exists()
               and json.loads(prediction_path.read_text())["report_head"] == screen["head"])
+    # The version 6 pilot (seventeenth amendment) and the margins it chose.
+    pilot6_path = layer / "reports" / "pilot_v6.json"
+    decision6_path = layer / "reports" / "pilot_v6_decision.json"
+    if pilot6_path.exists() and decision6_path.exists():
+        pilot6 = json.loads(pilot6_path.read_text())
+        decision6 = json.loads(decision6_path.read_text())
+        claim("the version 6 pilot ran on its own tier's seeds", pilot6["mode"] == "pilot_v6"
+              and pilot6["protocol"]["tiers"]["pilot_v6"]["seeds"] == protocol["tiers"]["pilot_v6"]["seeds"])
+        claim("the version 6 pilot decision is the pilot report's", decision6["pilot_head"] == pilot6["head"])
+        preregistered6 = protocol["request"].get("extension_equivalence")
+        claim("the preregistered extension equivalence margins are the version 6 pilot rule's choice",
+              preregistered6 is None or preregistered6 == decision6["chosen_extension_equivalence"])
     if failures:
         print("\n".join(f"FAIL: {f}" for f in failures))
         raise SystemExit(1)

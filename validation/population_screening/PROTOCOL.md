@@ -457,3 +457,45 @@ the earlier value).
   preregistered by its own amendment before a full run. `recirculation_negative_1cmt` is left out
   by name, as from the pilots, and the prediction does not count its limits. No limit, seed or
   request setting of the campaign changed.
+
+- **2026-10-23, seventeenth.** `population_screening_policy/6` (`docs/model-screening.md`,
+  "Version 6", at the commit that adds this entry) is declared, with a pilot on seeds of its own
+  to fix the one setting it adds, `policy.extension_equivalence` (a coefficient margin and a
+  standard-deviation margin), before it is preregistered for the campaign. Version 6 is version 5
+  with one more condition on nested parsimony: a subset is preferred over a nested extension
+  within the margin only where every coefficient and random-effect variance the extension adds is
+  shown negligible, its 95% interval within the declared margin. Otherwise a passing extension
+  stays a competitor, and a gated one does not support its subset. It only withdraws preferences.
+  A version 6 screening records every fitted candidate's parameter intervals in its report;
+  earlier versions' reports are unchanged.
+
+  Stated so, because the rule was shaped after the tenth full run on the screen tier's saved
+  screenings (sixteenth amendment):
+  - nearly every version 5 false certainty there was an extension ahead of its subset by 0.06 to
+    0.62 nats, with the true model passing every gate;
+  - on the strong weight effect the exponent the extension adds had an interval holding both no
+    effect and the truth;
+  - an offline approximation of the rule on those screenings put the predicted probability of
+    graduating on a fresh twenty-replicate campaign at 0.19 to 0.50 (version 5: 0.11 to 0.38), flat
+    in both margins from 0.2 to 0.3, with the two-compartment truth's recovery floor (met with
+    probability 0.72 at best, set by the truth candidate's own gates, not by the policy) the
+    largest remaining risk.
+
+  The pilot (tier `pilot_v6`, seeds 110001 to 110013, disjoint from every other tier's and the
+  campaign's; twenty replicates over the seventeen scenarios other than
+  `recirculation_negative_1cmt`) decides version 6 at margins (0.2, 0.2), (0.2, 0.3), (0.3, 0.2)
+  and (0.3, 0.3), with version 5 at band 1 beside them, on the same screenings. Chosen by the
+  declared rule, applied by `validation/scripts/screening_pilot_v6_decision.py` to
+  `reports/pilot_v6.json`: the margins under which version 6 meets the most of the full tier's
+  limits on the pilot's cells under the graduation criterion; a tie goes to the lowest false
+  certainty summed over the pilot's cells, then to the highest recovery summed over them, then to
+  the larger coefficient margin and then the larger standard-deviation margin.
+
+  After the pilot, and before any preregistration, version 6 at the chosen margins is re-decided on
+  the screen tier's saved screenings (`MANTRA_SCREENING_STUDY_REDECIDE`, which reproduces the
+  screen's own decisions exactly), and its predicted probability of graduating is reported to the
+  project owner, who decides whether a full run follows.
+
+  Stated in advance: a margin that withdraws more preferences lowers recovery where the truth is
+  the subset, and the two-compartment truth's recovery floor is not something version 6 can
+  change. No limit, seed or request setting of the campaign changed.

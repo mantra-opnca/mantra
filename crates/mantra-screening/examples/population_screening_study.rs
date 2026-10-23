@@ -18,7 +18,8 @@
 //! (the tier the protocol declares for fixing a version 3 threshold on seeds of its own)
 //! `reports/pilot_v3.json` (`--mode pilot_v4`: `reports/pilot_v4.json`; `--mode diagnostic_v5` and
 //! `--mode pilot_v5`: `reports/diagnostic_v5.json` and `reports/pilot_v5.json`; `--mode screen`, the
-//! sixteenth amendment's tier for predicting a campaign before it is run: `reports/screen.json`).
+//! sixteenth amendment's tier for predicting a campaign before it is run: `reports/screen.json`;
+//! `--mode pilot_v6`: `reports/pilot_v6.json`).
 
 #[path = "../../support/evidence_provenance.rs"]
 mod evidence_provenance;
@@ -455,10 +456,11 @@ fn parse_args() -> (String, PathBuf, PathBuf, Option<PathBuf>) {
             "pilot_v4",
             "diagnostic_v5",
             "pilot_v5",
-            "screen"
+            "screen",
+            "pilot_v6"
         ]
         .contains(&mode.as_str()),
-        "--mode expects smoke|full|pilot|pilot_v4|diagnostic_v5|pilot_v5|screen"
+        "--mode expects smoke|full|pilot|pilot_v4|diagnostic_v5|pilot_v5|screen|pilot_v6"
     );
     let output = output.unwrap_or_else(|| {
         root()
@@ -470,6 +472,7 @@ fn parse_args() -> (String, PathBuf, PathBuf, Option<PathBuf>) {
                 "diagnostic_v5" => "diagnostic_v5.json",
                 "pilot_v5" => "pilot_v5.json",
                 "screen" => "screen.json",
+                "pilot_v6" => "pilot_v6.json",
                 _ => "study.json",
             })
     });

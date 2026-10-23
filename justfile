@@ -330,6 +330,15 @@ population-screening-screen:
     cargo run -q --release -p mantra-screening --example population_screening_study -- --mode screen
     python3 validation/scripts/screening_predict.py validation/population_screening/reports/screen.json --output validation/population_screening/reports/screen_prediction.json
 
+# Issue #50, the version 6 pilot (on demand, about twenty-five minutes; the protocol's seventeenth
+# amendment): the pilot_v6 tier's own seeds, the version 5 pilot's scenarios and replicates, version 6
+# decided at each candidate pair of extension equivalence margins on the same screenings
+# (validation/population_screening/reports/pilot_v6.json) and the declared rule applied to it
+# (reports/pilot_v6_decision.json). Commit the code, run on a clean tree, commit the reports.
+population-screening-pilot-v6:
+    cargo run -q --release -p mantra-screening --example population_screening_study -- --mode pilot_v6
+    python3 validation/scripts/screening_pilot_v6_decision.py .
+
 # Issue #50, the fit-budget ladder (on demand, about ten minutes): the campaign's scenarios whose truth
 # is a nested subset, at the full tier's highest information level, once per fit budget, and what every
 # extension candidate's fit says at its stop (validation/population_screening/reports/budget_ladder.json).
