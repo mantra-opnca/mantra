@@ -544,8 +544,13 @@ fn spectrum(
             -positive
                 .iter()
                 .map(|value| {
+                    // A share that underflows to zero contributes its limit, zero, not NaN.
                     let probability = value / positive_sum;
-                    probability * math::ln(probability)
+                    if probability > 0.0 {
+                        probability * math::ln(probability)
+                    } else {
+                        0.0
+                    }
                 })
                 .sum::<f64>(),
         )

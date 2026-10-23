@@ -235,8 +235,14 @@ pub fn analyze_matrix(
                 .iter()
                 .filter(|l| **l > 0.0)
                 .map(|l| {
+                    // A subnormal eigenvalue's share can underflow to zero, where p ln p is
+                    // zero in the limit (0 * ln 0 would be NaN, which a report cannot carry).
                     let p = l / positive_sum;
-                    p * math::ln(p)
+                    if p > 0.0 {
+                        p * math::ln(p)
+                    } else {
+                        0.0
+                    }
                 })
                 .sum::<f64>(),
         )
@@ -407,6 +413,27 @@ mod tests {
 
     fn names(n: usize) -> Vec<String> {
         (0..n).map(|i| format!("p{i}")).collect()
+    }
+
+    /// A subnormal eigenvalue (as a collapsed peripheral's FIM gives, 2.6e-321 beside 4e4) has
+    /// a share of the spectrum that underflows to zero; the entropy effective rank stays finite,
+    /// the rank of the two informed directions, where it was NaN and the screening report that
+    /// carried it could not be read back.
+    #[test]
+    fn a_subnormal_eigenvalue_leaves_the_entropy_effective_rank_finite() {
+        let m = vec![
+            vec![39262.3713682125, 0.0, 0.0, 0.0],
+            vec![0.0, 5691.781763414979, 0.0, 0.0],
+            vec![0.0, 0.0, 3.5039449635433475e-161, 0.0],
+            vec![0.0, 0.0, 0.0, 2.61e-321],
+        ];
+        let analysis =
+            analyze_matrix(&m, &names(4), None, &spec(1e-10, 1e-4), 0.05, 0.0, true).unwrap();
+        let rank = analysis.spectrum.entropy_effective_rank;
+        assert!(rank.is_finite() && (1.0..2.0).contains(&rank), "{rank}");
+        assert!(serde_json::to_string(&analysis.spectrum)
+            .unwrap()
+            .contains("entropy_effective_rank\":1."));
     }
 
     #[test]
