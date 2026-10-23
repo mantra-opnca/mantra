@@ -855,6 +855,18 @@ design-information:
 design-criteria:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/design_criteria_evidence.py .
 
+# Design space constraints (issue #49): windows, spacing, fixed and optional samples, budget and the clinical grid against
+# an independent scipy SLSQP/enumeration oracle; regenerates validation/design_constraints/ (README via
+# render_design_constraints.py). Under a minute.
+design-constraints:
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/design_constraints_evidence.py .
+
+# Subject allocation (issue #49): relaxed weights, rounding, exchange and exhaustive integer search, and the joint
+# times-and-allocation search against an independent multiplicative-algorithm/enumeration/scipy oracle; regenerates
+# validation/design_allocation/ (README via render_design_allocation.py). About 15 s.
+design-allocation:
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/design_allocation_evidence.py .
+
 # Identifiability design screen (issue #61): `mantra identifiability` on oral/amount-readout/flip-flop
 # fixtures and the #46 parent/metabolite cohort (pre-fit and post-fit) against an independent
 # complex-step/SVD oracle, the bounded alternative-solution probe, a seeded point audit and the Monte
@@ -1113,6 +1125,8 @@ validation-serial:
     just design-sampling
     just design-information
     just design-criteria
+    just design-constraints
+    just design-allocation
     just identifiability-design
     just explore
     just decision-uncertainty

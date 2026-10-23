@@ -537,6 +537,7 @@
     ],
     "boundary": {
       "active_gap_fraction": 0.01,
+      "pressing_threshold": 1.4958174707254786e-6,
       "constraints": [
         {
           "label": "horizon_start:slot_1",
@@ -694,6 +695,7 @@
     ],
     "boundary": {
       "active_gap_fraction": 0.01,
+      "pressing_threshold": 1e-6,
       "constraints": [
         {
           "label": "horizon_start:slot_1",
@@ -851,6 +853,7 @@
     ],
     "boundary": {
       "active_gap_fraction": 0.01,
+      "pressing_threshold": 1e-6,
       "constraints": [
         {
           "label": "horizon_start:slot_1",
@@ -24720,7 +24723,7 @@
           }
         ],
         "runtime": {
-          "wall_seconds": 1.6401136250000001,
+          "wall_seconds": 1.887554333,
           "fit_iterations": 5216
         }
       },
@@ -31643,7 +31646,7 @@
           }
         ],
         "runtime": {
-          "wall_seconds": 1.3542135,
+          "wall_seconds": 1.560266292,
           "fit_iterations": 3651
         }
       },
@@ -38566,7 +38569,7 @@
           }
         ],
         "runtime": {
-          "wall_seconds": 1.372222667,
+          "wall_seconds": 1.5802094169999998,
           "fit_iterations": 3651
         }
       }
@@ -38585,10 +38588,10 @@
     "rustc": "rustc 1.98.0"
   },
   "runtime": {
-    "search_wall_seconds": 1.391225459,
-    "comparator_wall_seconds": 1.185090292,
-    "simulation_estimation_wall_seconds": 4.366885,
-    "total_wall_seconds": 5.774721833
+    "search_wall_seconds": 1.35472975,
+    "comparator_wall_seconds": 1.156102166,
+    "simulation_estimation_wall_seconds": 5.028356916,
+    "total_wall_seconds": 6.397362375
   },
   "notes": [
     "Optimality is local per start; agreement across starts, branches and the comparators is the evidence of a global optimum, not a proof.",

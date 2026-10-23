@@ -544,7 +544,10 @@ impl DesignSpace {
                     }
                 }
             }
-            if !(p.size.is_finite() && p.size > 0.0) {
+            // An allocation may leave a group without subjects (its elementary design unused); a
+            // group whose size is fixed has at least one.
+            let empty_allowed = self.allocation.is_some() && g.min_size == 0;
+            if !(p.size.is_finite() && (p.size > 0.0 || (empty_allowed && p.size == 0.0))) {
                 return bad(format!("group {} has size {}", g.id, p.size));
             }
             if self.allocation.is_some() && p.size < g.min_size as f64 {
@@ -577,6 +580,19 @@ impl DesignSpace {
         }
         // Collisions with retained records.
         self.materialize(point).map(|_| ())
+    }
+
+    /// One subject's cost in group `g` at `point` (its subject cost and its taken samples').
+    pub(crate) fn subject_cost(&self, point: &DesignPoint, g: usize) -> f64 {
+        let group = &self.groups[g];
+        group.subject_cost
+            + group
+                .samples
+                .iter()
+                .zip(&point.groups[g].times)
+                .filter(|(_, t)| t.is_some())
+                .map(|(s, _)| s.cost)
+                .sum::<f64>()
     }
 
     /// The design's cost.
@@ -1082,6 +1098,84 @@ impl BranchChart {
             }
         }
         Some(ProductPoint { factors })
+    }
+
+    /// `point` moved into this chart: each windowed run's times clamped in turn into their feasible
+    /// intervals (`1e-3` of each interval inside its ends), each simplex run's slacks floored at `1e-3`
+    /// of its span and rescaled to fill it, each weight floored likewise. A start for a branch whose
+    /// windows the baseline is not in, never a reported design.
+    pub(crate) fn project(&self, point: &DesignPoint) -> Option<ProductPoint> {
+        let mut projected = point.clone();
+        for map in &self.maps {
+            match map {
+                FactorMap::Windowed {
+                    group,
+                    samples,
+                    spec,
+                } => {
+                    let limits = spec.upper_limits();
+                    let mut previous: Option<f64> = None;
+                    for (k, &si) in samples.iter().enumerate() {
+                        let lower = match previous {
+                            None => spec.lower[0],
+                            Some(t) => spec.lower[k].max(t + spec.gaps[k - 1]),
+                        };
+                        let span = limits[k] - lower;
+                        if span.is_nan() || span <= 0.0 {
+                            return None;
+                        }
+                        let t = point.groups[*group].times[si]?;
+                        let t = t.clamp(lower + 1e-3 * span, limits[k] - 1e-3 * span);
+                        projected.groups[*group].times[si] = Some(t);
+                        previous = Some(t);
+                    }
+                }
+                FactorMap::Simplex {
+                    group,
+                    samples,
+                    lower,
+                    floors,
+                    span,
+                } => {
+                    let times: Option<Vec<f64>> = samples
+                        .iter()
+                        .map(|&si| point.groups[*group].times[si])
+                        .collect();
+                    let times = times?;
+                    let k = samples.len();
+                    let mut slack = Vec::with_capacity(k + 1);
+                    let mut at = *lower;
+                    for (i, t) in times.iter().enumerate() {
+                        slack.push((t - at - floors[i]).max(1e-3 * span));
+                        at = *t;
+                    }
+                    let end = *lower + floors.iter().sum::<f64>() + span;
+                    slack.push((end - at - floors[k]).max(1e-3 * span));
+                    let total: f64 = slack.iter().sum();
+                    let mut at = *lower;
+                    for (i, &si) in samples.iter().enumerate() {
+                        at += floors[i] + slack[i] * span / total;
+                        projected.groups[*group].times[si] = Some(at);
+                    }
+                }
+                FactorMap::Allocation {
+                    floors,
+                    scale,
+                    total,
+                } => {
+                    let p: Vec<f64> = floors
+                        .iter()
+                        .enumerate()
+                        .map(|(g, f)| ((point.groups[g].size / total - f) / scale).max(1e-3))
+                        .collect();
+                    let sum: f64 = p.iter().sum();
+                    for (g, f) in floors.iter().enumerate() {
+                        projected.groups[g].size = total * (f + scale * p[g] / sum);
+                    }
+                }
+            }
+        }
+        self.product_point(&projected)
     }
 
     /// The point of each factor's chart origin (equal slack, mid-window fractions, equal weights).

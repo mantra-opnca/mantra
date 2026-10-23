@@ -558,6 +558,7 @@
     ],
     "boundary": {
       "active_gap_fraction": 0.01,
+      "pressing_threshold": 1e-6,
       "constraints": [
         {
           "label": "horizon_start:s1",
@@ -654,10 +655,10 @@
     "rustc": "rustc 1.98.0"
   },
   "runtime": {
-    "search_wall_seconds": 1.875e-6,
+    "search_wall_seconds": 1.416e-6,
     "comparator_wall_seconds": 0.0,
     "simulation_estimation_wall_seconds": 1.25e-7,
-    "total_wall_seconds": 0.002193167
+    "total_wall_seconds": 0.002110209
   },
   "notes": [
     "Optimality is local per start; agreement across starts, branches and the comparators is the evidence of a global optimum, not a proof.",

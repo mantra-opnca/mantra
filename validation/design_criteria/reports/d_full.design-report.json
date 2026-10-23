@@ -593,6 +593,7 @@
     ],
     "boundary": {
       "active_gap_fraction": 0.01,
+      "pressing_threshold": 2.265672631622869e-6,
       "constraints": [
         {
           "label": "horizon_start:s1",
@@ -1048,6 +1049,7 @@
     ],
     "boundary": {
       "active_gap_fraction": 0.01,
+      "pressing_threshold": 1e-6,
       "constraints": [
         {
           "label": "horizon_start:s1",
@@ -1505,6 +1507,7 @@
     ],
     "boundary": {
       "active_gap_fraction": 0.01,
+      "pressing_threshold": 1e-6,
       "constraints": [
         {
           "label": "horizon_start:s1",
@@ -6092,10 +6095,10 @@
     "rustc": "rustc 1.98.0"
   },
   "runtime": {
-    "search_wall_seconds": 0.057415791,
+    "search_wall_seconds": 0.052593084,
     "comparator_wall_seconds": 0.0,
     "simulation_estimation_wall_seconds": 4.2e-8,
-    "total_wall_seconds": 0.082959375
+    "total_wall_seconds": 0.055675042
   },
   "notes": [
     "Optimality is local per start; agreement across starts, branches and the comparators is the evidence of a global optimum, not a proof.",

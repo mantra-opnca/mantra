@@ -197,10 +197,16 @@
             "type": "string"
           },
           "type": "array"
+        },
+        "pressing_threshold": {
+          "description": "A closing derivative above this (`1e-6` of the largest closing derivative, and of one) is a\npress; below it, rounding.",
+          "format": "double",
+          "type": "number"
         }
       },
       "required": [
         "active_gap_fraction",
+        "pressing_threshold",
         "constraints",
         "active",
         "pressing"

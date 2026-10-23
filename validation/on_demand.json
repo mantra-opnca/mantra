@@ -167,6 +167,12 @@
   "design-criteria": {
    "class": "core"
   },
+  "design-constraints": {
+   "class": "core"
+  },
+  "design-allocation": {
+   "class": "core"
+  },
   "design-sampling": {
    "class": "core"
   },

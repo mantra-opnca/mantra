@@ -1,0 +1,171 @@
+{
+ "relaxed": {
+  "relaxed_weights": {
+   "early": 0.30397408497901424,
+   "middle": 0.48898473403636267,
+   "late": 0.20704118098462315
+  },
+  "oracle_weights": {
+   "early": 0.30397408495078815,
+   "middle": 0.4889847350489492,
+   "late": 0.20704118000026261
+  },
+  "max_abs_weight_difference": 1.0125865146370927e-09,
+  "relaxed_value": 39.08806022257046,
+  "oracle_relaxed_value": 39.08806022257045,
+  "relaxed_value_difference": 1.4210854715202004e-14,
+  "weight_gradient": {
+   "early": 11.000000003466338,
+   "middle": 11.000000008016139,
+   "late": 10.999999975978469
+  },
+  "oracle_directional": {
+   "early": 10.999999999999257,
+   "middle": 11.000000000001037,
+   "late": 10.999999999998646
+  },
+  "kkt_spread": 3.2037670294471354e-08,
+  "p": 11,
+  "floors": {},
+  "rounded": {
+   "early": 9,
+   "middle": 15,
+   "late": 6
+  },
+  "exchange_moves": 0,
+  "selected": {
+   "early": 9,
+   "middle": 15,
+   "late": 6
+  },
+  "selected_value": 39.08691840092337,
+  "oracle_exact": {
+   "early": 9,
+   "middle": 15,
+   "late": 6
+  },
+  "oracle_exact_value": 39.086918400923366,
+  "oracle_ties": [
+   [
+    9,
+    15,
+    6
+   ]
+  ],
+  "exhaustive_mantra_best": {
+   "early": 9,
+   "middle": 15,
+   "late": 6
+  },
+  "exhaustive_count": 496,
+  "exchange_reached_best": true,
+  "relaxation_gap": 0.0011418216470886478,
+  "selected_document_subjects": 30
+ },
+ "floored": {
+  "relaxed_weights": {
+   "early": 0.29504872487050926,
+   "middle": 0.4382846084356508,
+   "late": 0.26666666669384004
+  },
+  "oracle_weights": {
+   "early": 0.29504872488372297,
+   "middle": 0.43828460844917727,
+   "late": 0.26666666666709987
+  },
+  "max_abs_weight_difference": 2.6740165637306745e-11,
+  "relaxed_value": 39.036969903786954,
+  "oracle_relaxed_value": 39.03696990383075,
+  "relaxed_value_difference": 4.3797854232252575e-11,
+  "weight_gradient": {
+   "early": 11.436841805775053,
+   "middle": 11.43684180551194,
+   "late": 9.798685034717971
+  },
+  "oracle_directional": {
+   "early": 11.43684180538375,
+   "middle": 11.436841805385141,
+   "late": 9.79868503519506
+  },
+  "kkt_spread": 2.631139750519651e-10,
+  "p": 11,
+  "floors": {
+   "early": 0,
+   "middle": 0,
+   "late": 8
+  },
+  "rounded": {
+   "early": 9,
+   "middle": 13,
+   "late": 8
+  },
+  "exchange_moves": 0,
+  "selected": {
+   "early": 9,
+   "middle": 13,
+   "late": 8
+  },
+  "selected_value": 39.036604137187275,
+  "oracle_exact": {
+   "early": 9,
+   "middle": 13,
+   "late": 8
+  },
+  "oracle_exact_value": 39.03660413718728,
+  "oracle_ties": [
+   [
+    9,
+    13,
+    8
+   ]
+  ],
+  "exhaustive_mantra_best": {
+   "early": 9,
+   "middle": 13,
+   "late": 8
+  },
+  "exhaustive_count": 276,
+  "exchange_reached_best": true,
+  "relaxation_gap": 0.0003657665996783521,
+  "selected_document_subjects": 30
+ },
+ "joint": {
+  "relaxed_times": {
+   "a": [
+    4.035384258548785,
+    4.035384260410273,
+    23.99999999950989
+   ],
+   "b": [
+    0.22406879253062084,
+    3.254555991821322,
+    13.416780545653149
+   ]
+  },
+  "relaxed_weight_a": 0.25506666451063725,
+  "relaxed_value": 43.76869166581196,
+  "oracle_times": {
+   "a": [
+    4.035385863604705,
+    4.0353858636048425,
+    23.99999999999812
+   ],
+   "b": [
+    0.22406879564174875,
+    3.25455598656058,
+    13.416780487458968
+   ]
+  },
+  "oracle_weight_a": 0.25506666646586307,
+  "oracle_value": 43.76869166585747,
+  "value_gap": 4.551026222543442e-11,
+  "pressing": [
+   "horizon_end:a3"
+  ],
+  "exact_sizes": [
+   8,
+   22
+  ],
+  "exact_value": 43.76602665722151
+ }
+}

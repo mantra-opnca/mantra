@@ -75,6 +75,16 @@
   "write": true
  },
  {
+  "script": "render_design_allocation.py",
+  "args": [],
+  "write": true
+ },
+ {
+  "script": "render_design_constraints.py",
+  "args": [],
+  "write": true
+ },
+ {
   "script": "render_design_criteria.py",
   "args": [],
   "write": true

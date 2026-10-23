@@ -459,6 +459,7 @@
     ],
     "boundary": {
       "active_gap_fraction": 0.01,
+      "pressing_threshold": 1e-6,
       "constraints": [
         {
           "label": "horizon_start:s1",
@@ -770,6 +771,7 @@
     ],
     "boundary": {
       "active_gap_fraction": 0.01,
+      "pressing_threshold": 1e-6,
       "constraints": [
         {
           "label": "horizon_start:s1",
@@ -852,9 +854,7 @@
       "active": [
         "spacing:s2..s3"
       ],
-      "pressing": [
-        "spacing:s2..s3"
-      ]
+      "pressing": []
     }
   },
   "selected": {
@@ -1085,6 +1085,7 @@
     ],
     "boundary": {
       "active_gap_fraction": 0.01,
+      "pressing_threshold": 1e-6,
       "constraints": [
         {
           "label": "horizon_start:s1",
@@ -1167,9 +1168,7 @@
       "active": [
         "spacing:s2..s3"
       ],
-      "pressing": [
-        "spacing:s2..s3"
-      ]
+      "pressing": []
     }
   },
   "search": {
@@ -8535,10 +8534,10 @@
     "rustc": "rustc 1.98.0"
   },
   "runtime": {
-    "search_wall_seconds": 0.270767833,
-    "comparator_wall_seconds": 2.92e-7,
-    "simulation_estimation_wall_seconds": 0.0,
-    "total_wall_seconds": 0.2737555
+    "search_wall_seconds": 0.271757167,
+    "comparator_wall_seconds": 1.67e-7,
+    "simulation_estimation_wall_seconds": 2.08e-7,
+    "total_wall_seconds": 0.2748855
   },
   "notes": [
     "Optimality is local per start; agreement across starts, branches and the comparators is the evidence of a global optimum, not a proof.",

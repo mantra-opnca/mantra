@@ -280,3 +280,40 @@ fn the_parameters_are_the_population_closure_layout() {
         ]
     );
 }
+
+/// The FO and Laplace operators are sums over independent subjects: a plan whose subjects share a
+/// group-level random effect is refused by name, never treated as though they did not.
+#[test]
+fn a_plan_with_coupled_subjects_is_refused() {
+    let plan = load_model_package(include_bytes!(
+        "../../../fixtures/one_compartment_iv_bolus_group_only.model.json"
+    ))
+    .unwrap()
+    .package
+    .compile()
+    .unwrap();
+    let (_, population) = lmm();
+    let error = first_order_fisher_rao_information(
+        &plan,
+        &population,
+        FirstOrderInformationVariant::Full,
+        &RuntimePolicy::default(),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("group"), "{error}");
+    let draws = mantra_information::LaplaceDraws {
+        virtual_subjects: 2,
+        seed: 1,
+        run_id: None,
+    };
+    let error = mantra_information::laplace_expected_information(
+        &plan,
+        &population,
+        &draws,
+        &RuntimePolicy::default(),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("group"), "{error}");
+}

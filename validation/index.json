@@ -180,6 +180,18 @@
     "runs": "Tests every commit (`cargo test -p mantra-engine --lib derived_metrics`, `-p mantra-engine --test derived_metrics`, `-p mantra-cli --test metrics_cli`); `just derived-metrics` (about 5 s, run by `just validation`)"
   },
   {
+    "dir": "design_allocation",
+    "evidence": "Subject allocation (issue #49): relaxed D-optimal weights over three elementary designs on the oral FO information match Titterington's multiplicative algorithm, their derivatives meet the Kiefer-Wolfowitz equivalence theorem (and the KKT sign at a binding floor), efficient rounding and the exchange search reach the exhaustive integer optimum, and the joint search over two groups' times and allocation reaches an independent scipy optimum (a degenerate one, reported as a supremum).",
+    "tier": "every commit",
+    "runs": "Tests every commit (`cargo test -p mantra-design --test sampling_allocation`, `-p mantra-design --lib allocation`); `just design-allocation` (about 15 s, run by `just validation`)"
+  },
+  {
+    "dir": "design_constraints",
+    "evidence": "Design space constraints (issue #49): windows (one or a disjoint pair, open), minimum spacing, fixed samples, optional samples under a budget and the clinical grid on the oral FO information; each constrained D-optimum matches an independent scipy SLSQP/enumeration oracle, the pressed constraints are exactly those the oracle's optimum lies on (open windows give a supremum), the grid stage reaches the exhaustive grid optimum, and adversarial feasibility tests hold every boundary open and every emitted design compilable.",
+    "tier": "every commit",
+    "runs": "Tests every commit (`cargo test -p mantra-design --test sampling_constraints`, `-p mantra-manifolds --lib windowed_sequence`); `just design-constraints` (under a minute, run by `just validation`)"
+  },
+  {
     "dir": "design_criteria",
     "evidence": "Design criteria (issue #49): D, Ds (Schur complement), principal block, A, c (explicit and a derived-metric AUC estimand) and the natural chart on the first-order Fisher-Rao information of an oral model; baseline values and exact time gradients match an independent sympy/scipy oracle to rounding, every optimum matches its own scipy search, the D-optimum is chart-invariant (offset 2 ln abs(det J)) while an A-weight must be transformed dually to keep its optimum, and the singularity policies (not evaluable, pseudo-inverse with the oracle's rank, ridge) say what they did.",
     "tier": "every commit",

@@ -197,14 +197,47 @@ impl ManifoldObjective for Objective<'_, '_> {
 /// The starts of a branch: the baseline (when it lies in the branch's chart), the chart's centre,
 /// then keyed random chart coordinates.
 pub(crate) fn starts(
+    space: &DesignSpace,
     chart: &BranchChart,
     baseline: Option<&DesignPoint>,
     spec: &SearchSpec,
     branch: &str,
 ) -> Vec<(String, ProductPoint)> {
     let mut out = Vec::new();
-    if let Some(point) = baseline.and_then(|b| chart.product_point(b)) {
-        out.push(("baseline".into(), point));
+    // Under a budget, the allocation that spends least: every group at its floor and the rest of the
+    // subjects in the cheapest group (the baseline's times, projected into the chart).
+    if let (Some(_), Some(allocation), Some(baseline)) =
+        (&space.budget, &space.allocation, baseline)
+    {
+        let mut point = baseline.clone();
+        let total = allocation.total_subjects as f64;
+        let floors: Vec<f64> = space.groups.iter().map(|g| g.min_size as f64).collect();
+        let cheapest = (0..space.groups.len())
+            .min_by(|&a, &b| {
+                space
+                    .subject_cost(baseline, a)
+                    .partial_cmp(&space.subject_cost(baseline, b))
+                    .unwrap()
+                    .then(a.cmp(&b))
+            })
+            .unwrap_or(0);
+        for (g, group) in point.groups.iter_mut().enumerate() {
+            group.size = floors[g];
+        }
+        point.groups[cheapest].size += total - floors.iter().sum::<f64>();
+        if let Some(start) = chart.project(&point) {
+            out.push(("cheapest_allocation".into(), start));
+        }
+    }
+    if let Some(baseline) = baseline {
+        match chart.product_point(baseline) {
+            Some(point) => out.push(("baseline".into(), point)),
+            None => {
+                if let Some(point) = chart.project(baseline) {
+                    out.push(("projected_baseline".into(), point));
+                }
+            }
+        }
     }
     if let Ok(centre) = chart.centre() {
         out.push(("chart_centre".into(), centre));
@@ -233,6 +266,18 @@ fn natural(manifold: &ProductManifold, point: &ProductPoint) -> Vec<f64> {
         .natural_and_coordinate_jacobian(manifold)
         .map(|(n, _)| n)
         .unwrap_or_default()
+}
+
+/// The criterion at a design the space admits; `None` for an infeasible design (it is never a
+/// branch's best, whatever value its information would give).
+pub(crate) fn feasible_value(
+    problem: &Problem<'_>,
+    space: &DesignSpace,
+    point: &DesignPoint,
+    exact: bool,
+) -> Option<f64> {
+    space.check(point, exact).ok()?;
+    problem.evaluate(point, &[], false).value
 }
 
 /// Searches one branch from every start.
@@ -293,7 +338,7 @@ pub(crate) fn search_branch(
     if chart.manifold.factors.is_empty() {
         // Nothing to search: the branch's design is fixed.
         let point = chart.template.clone();
-        let value = problem.evaluate(&point, &[], false).value;
+        let value = feasible_value(problem, space, &point, exact);
         results.push(StartResult {
             index: 0,
             label: "fixed".into(),
@@ -312,12 +357,12 @@ pub(crate) fn search_branch(
             best = Some((0, v, point));
         }
     } else {
-        for (index, (label, start)) in starts(&chart, baseline, spec, &branch.id)
+        for (index, (label, start)) in starts(space, &chart, baseline, spec, &branch.id)
             .into_iter()
             .enumerate()
         {
             let start_point = chart.point(&natural(&chart.manifold, &start));
-            let start_value = problem.evaluate(&start_point, &[], false).value;
+            let start_value = feasible_value(problem, space, &start_point, exact);
             let mut objective = Objective {
                 problem,
                 hessian_problem,
@@ -332,7 +377,7 @@ pub(crate) fn search_branch(
             let result = match outcome {
                 Ok(result) => {
                     let final_point = chart.point(&result.natural);
-                    let final_value = problem.evaluate(&final_point, &[], false).value;
+                    let final_value = feasible_value(problem, space, &final_point, exact);
                     let converged = result.converged
                         && matches!(
                             result.reason,
@@ -600,7 +645,7 @@ pub(crate) fn euclidean_comparator(
     };
     let mut results = Vec::new();
     let mut best: Option<(usize, f64)> = None;
-    for (index, (label, start)) in starts(&chart, baseline, spec, &branch.id)
+    for (index, (label, start)) in starts(space, &chart, baseline, spec, &branch.id)
         .into_iter()
         .enumerate()
     {
@@ -618,11 +663,11 @@ pub(crate) fn euclidean_comparator(
         let point = ProductPoint {
             factors: vec![ProductPointFactor::Real(x0)],
         };
-        let start_value = problem.evaluate(&start_point, &[], false).value;
+        let start_value = feasible_value(problem, space, &start_point, false);
         match minimize_on_manifold(&manifold, &mut objective, &point, &config) {
             Ok(result) => {
                 let final_point = to_point(&result.natural);
-                let final_value = problem.evaluate(&final_point, &[], false).value;
+                let final_value = feasible_value(problem, space, &final_point, false);
                 if let Some(v) = final_value {
                     if best.is_none_or(|b| v > b.1) {
                         best = Some((index, v));
@@ -703,6 +748,9 @@ pub struct BoundaryConstraint {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct BoundaryDiagnostics {
     pub active_gap_fraction: f64,
+    /// A closing derivative above this (`1e-6` of the largest closing derivative, and of one) is a
+    /// press; below it, rounding.
+    pub pressing_threshold: f64,
     pub constraints: Vec<BoundaryConstraint>,
     pub active: Vec<String>,
     /// Active constraints the criterion presses into: the value is a supremum on the open design
@@ -713,6 +761,9 @@ pub struct BoundaryDiagnostics {
 /// A constraint is reported active when its slack is below this fraction of the horizon; a
 /// recorded definition, not a tolerance on optimality.
 pub const ACTIVE_GAP_FRACTION: f64 = 0.01;
+
+/// A closing derivative presses only above this fraction of the largest one (and of one).
+pub const PRESSING_FRACTION: f64 = 1e-6;
 
 /// The boundary diagnostics of `point` from the gradient `d_times`.
 pub(crate) fn boundary(
@@ -778,15 +829,24 @@ pub(crate) fn boundary(
             }
         }
     }
+    // A closing derivative is a press only above rounding: `1e-6` of the largest one (and of one).
+    let threshold = PRESSING_FRACTION
+        * constraints
+            .iter()
+            .filter_map(|c| c.closing_derivative.map(f64::abs))
+            .fold(1.0_f64, f64::max);
     let labels = |pressing: bool| {
         constraints
             .iter()
-            .filter(|c| c.active && (!pressing || c.closing_derivative.is_some_and(|d| d > 0.0)))
+            .filter(|c| {
+                c.active && (!pressing || c.closing_derivative.is_some_and(|d| d > threshold))
+            })
             .map(|c| c.label.clone())
             .collect()
     };
     BoundaryDiagnostics {
         active_gap_fraction: ACTIVE_GAP_FRACTION,
+        pressing_threshold: threshold,
         active: labels(false),
         pressing: labels(true),
         constraints,
