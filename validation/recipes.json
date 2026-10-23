@@ -1014,6 +1014,14 @@
    ],
    "seconds": 1306.1
   },
+  "population-screening-pilot-v6": {
+   "head": "e21c8bbdedc9b05b745a75d09586cfe587f93676",
+   "reports": [
+    "validation/population_screening/reports/pilot_v6.json",
+    "validation/population_screening/reports/pilot_v6_decision.json"
+   ],
+   "seconds": 1381.1
+  },
   "population-screening-screen": {
    "head": "5c3907cd3a882740aee1198c1e071a74da0ce575",
    "reports": [
