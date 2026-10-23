@@ -1,7 +1,7 @@
 {
   "schema_version": "mantra.screening-report/v1alpha1",
   "maturity": "research_fixture",
-  "request_hash": "55ed213c5a201296fe9f660d1c81f9027e006e3c5a350b88c65f773b60c68477",
+  "request_hash": "d543895ae25201d50a43c76c859d1ccbe314dd48a971ca20ebe111f8677d1b90",
   "catalog": {
     "id": "mantra.screening-catalog/v1",
     "version": 1,
@@ -18,7 +18,7 @@
   },
   "universe": {
     "schema_version": "mantra.screening-candidate-graph/v1alpha1",
-    "request_hash": "55ed213c5a201296fe9f660d1c81f9027e006e3c5a350b88c65f773b60c68477",
+    "request_hash": "d543895ae25201d50a43c76c859d1ccbe314dd48a971ca20ebe111f8677d1b90",
     "catalog_id": "mantra.screening-catalog/v1",
     "catalog_version": 1,
     "catalog_sha256": "601e726e6ef719436712bf0647d8547db1994743b5d876b01ddf6fb4228b8ff0",
@@ -17290,7 +17290,15 @@
       "decision": {
         "policy": {
           "id": "population_screening_policy",
-          "version": 1
+          "preset": "v1",
+          "levers": {
+            "separation_law": "predicted_laws_at_eta_zero",
+            "class_members_block": false,
+            "nested_parsimony": false,
+            "separated_extensions_compete": false,
+            "uninformed_extensions_read_separation": false,
+            "stability_arm_rule": "any_change"
+          }
         },
         "thresholds": {
           "objective_margin": 3.84,
@@ -17488,7 +17496,15 @@
       "decision": {
         "policy": {
           "id": "population_screening_policy",
-          "version": 1
+          "preset": "v1",
+          "levers": {
+            "separation_law": "predicted_laws_at_eta_zero",
+            "class_members_block": false,
+            "nested_parsimony": false,
+            "separated_extensions_compete": false,
+            "uninformed_extensions_read_separation": false,
+            "stability_arm_rule": "any_change"
+          }
         },
         "thresholds": {
           "objective_margin": 3.84,
@@ -17686,7 +17702,15 @@
       "decision": {
         "policy": {
           "id": "population_screening_policy",
-          "version": 1
+          "preset": "v1",
+          "levers": {
+            "separation_law": "predicted_laws_at_eta_zero",
+            "class_members_block": false,
+            "nested_parsimony": false,
+            "separated_extensions_compete": false,
+            "uninformed_extensions_read_separation": false,
+            "stability_arm_rule": "any_change"
+          }
         },
         "thresholds": {
           "objective_margin": 3.84,
@@ -17884,7 +17908,15 @@
       "decision": {
         "policy": {
           "id": "population_screening_policy",
-          "version": 1
+          "preset": "v1",
+          "levers": {
+            "separation_law": "predicted_laws_at_eta_zero",
+            "class_members_block": false,
+            "nested_parsimony": false,
+            "separated_extensions_compete": false,
+            "uninformed_extensions_read_separation": false,
+            "stability_arm_rule": "any_change"
+          }
         },
         "thresholds": {
           "objective_margin": 3.84,
@@ -18082,7 +18114,15 @@
       "decision": {
         "policy": {
           "id": "population_screening_policy",
-          "version": 1
+          "preset": "v1",
+          "levers": {
+            "separation_law": "predicted_laws_at_eta_zero",
+            "class_members_block": false,
+            "nested_parsimony": false,
+            "separated_extensions_compete": false,
+            "uninformed_extensions_read_separation": false,
+            "stability_arm_rule": "any_change"
+          }
         },
         "thresholds": {
           "objective_margin": 3.84,
@@ -18276,7 +18316,15 @@
       "decision": {
         "policy": {
           "id": "population_screening_policy",
-          "version": 1
+          "preset": "v1",
+          "levers": {
+            "separation_law": "predicted_laws_at_eta_zero",
+            "class_members_block": false,
+            "nested_parsimony": false,
+            "separated_extensions_compete": false,
+            "uninformed_extensions_read_separation": false,
+            "stability_arm_rule": "any_change"
+          }
         },
         "thresholds": {
           "objective_margin": 3.84,
@@ -18470,7 +18518,15 @@
       "decision": {
         "policy": {
           "id": "population_screening_policy",
-          "version": 1
+          "preset": "v1",
+          "levers": {
+            "separation_law": "predicted_laws_at_eta_zero",
+            "class_members_block": false,
+            "nested_parsimony": false,
+            "separated_extensions_compete": false,
+            "uninformed_extensions_read_separation": false,
+            "stability_arm_rule": "any_change"
+          }
         },
         "thresholds": {
           "objective_margin": 3.84,
@@ -18522,7 +18578,15 @@
       "decision": {
         "policy": {
           "id": "population_screening_policy",
-          "version": 1
+          "preset": "v1",
+          "levers": {
+            "separation_law": "predicted_laws_at_eta_zero",
+            "class_members_block": false,
+            "nested_parsimony": false,
+            "separated_extensions_compete": false,
+            "uninformed_extensions_read_separation": false,
+            "stability_arm_rule": "any_change"
+          }
         },
         "thresholds": {
           "objective_margin": 3.84,
@@ -18574,7 +18638,15 @@
       "decision": {
         "policy": {
           "id": "population_screening_policy",
-          "version": 1
+          "preset": "v1",
+          "levers": {
+            "separation_law": "predicted_laws_at_eta_zero",
+            "class_members_block": false,
+            "nested_parsimony": false,
+            "separated_extensions_compete": false,
+            "uninformed_extensions_read_separation": false,
+            "stability_arm_rule": "any_change"
+          }
         },
         "thresholds": {
           "objective_margin": 3.84,
@@ -18698,7 +18770,15 @@
       "decision": {
         "policy": {
           "id": "population_screening_policy",
-          "version": 1
+          "preset": "v1",
+          "levers": {
+            "separation_law": "predicted_laws_at_eta_zero",
+            "class_members_block": false,
+            "nested_parsimony": false,
+            "separated_extensions_compete": false,
+            "uninformed_extensions_read_separation": false,
+            "stability_arm_rule": "any_change"
+          }
         },
         "thresholds": {
           "objective_margin": 3.84,
@@ -18824,7 +18904,15 @@
       "decision": {
         "policy": {
           "id": "population_screening_policy",
-          "version": 1
+          "preset": "v1",
+          "levers": {
+            "separation_law": "predicted_laws_at_eta_zero",
+            "class_members_block": false,
+            "nested_parsimony": false,
+            "separated_extensions_compete": false,
+            "uninformed_extensions_read_separation": false,
+            "stability_arm_rule": "any_change"
+          }
         },
         "thresholds": {
           "objective_margin": 3.84,
@@ -19084,7 +19172,15 @@
     "main": {
       "policy": {
         "id": "population_screening_policy",
-        "version": 1
+        "preset": "v1",
+        "levers": {
+          "separation_law": "predicted_laws_at_eta_zero",
+          "class_members_block": false,
+          "nested_parsimony": false,
+          "separated_extensions_compete": false,
+          "uninformed_extensions_read_separation": false,
+          "stability_arm_rule": "any_change"
+        }
       },
       "thresholds": {
         "objective_margin": 3.84,
@@ -19262,7 +19358,15 @@
     "main_before_stability": {
       "policy": {
         "id": "population_screening_policy",
-        "version": 1
+        "preset": "v1",
+        "levers": {
+          "separation_law": "predicted_laws_at_eta_zero",
+          "class_members_block": false,
+          "nested_parsimony": false,
+          "separated_extensions_compete": false,
+          "uninformed_extensions_read_separation": false,
+          "stability_arm_rule": "any_change"
+        }
       },
       "thresholds": {
         "objective_margin": 3.84,
@@ -19714,7 +19818,15 @@
       {
         "policy": {
           "id": "population_screening_policy",
-          "version": 1
+          "preset": "v1",
+          "levers": {
+            "separation_law": "predicted_laws_at_eta_zero",
+            "class_members_block": false,
+            "nested_parsimony": false,
+            "separated_extensions_compete": false,
+            "uninformed_extensions_read_separation": false,
+            "stability_arm_rule": "any_change"
+          }
         },
         "retained": [
           "cand:1cf2752ef0b4c8e8"

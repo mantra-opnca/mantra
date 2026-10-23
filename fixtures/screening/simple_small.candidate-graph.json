@@ -1,6 +1,6 @@
 {
   "schema_version": "mantra.screening-candidate-graph/v1alpha1",
-  "request_hash": "8dce48f2f70302b4c27cd9935e72b3199d87f54ed706e2c6196d8a8b0c9acf8c",
+  "request_hash": "60310b85acf574ca542e352fefd716e5c0beb4833fc8e8ecafef449790385ed4",
   "catalog_id": "mantra.screening-catalog/v1",
   "catalog_version": 1,
   "catalog_sha256": "601e726e6ef719436712bf0647d8547db1994743b5d876b01ddf6fb4228b8ff0",

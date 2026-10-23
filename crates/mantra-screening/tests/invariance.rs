@@ -189,9 +189,9 @@ fn a_request_amendment_on_the_same_data_moves_no_keyed_draw() {
     );
 
     // End to end: two requests differing in the policy version and the budget give the same arms.
-    let screen_with = |version: u32, budget: usize| -> ScreeningReport {
+    let screen_with = |preset: u32, budget: usize| -> ScreeningReport {
         let mut request = lean_request();
-        request.policy.version = version;
+        request.policy.preset = mantra_screening::PolicyPreset::from_number(preset);
         request.objective.fit.max_iterations = budget;
         let policy = RuntimePolicy {
             num_threads: Some(2),

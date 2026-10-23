@@ -622,7 +622,7 @@ fn a_multistart_arm_replaces_a_fit_only_by_a_start_that_converged() {
 
 fn version_two() -> mantra_screening::PolicySpec {
     let mut policy = policy();
-    policy.version = 2;
+    policy.preset = Some(mantra_screening::PolicyPreset::V2);
     policy
 }
 
@@ -657,7 +657,7 @@ fn version_two_prefers_a_class_only_where_every_member_passes() {
     // the gate's own reason, and names the member.
     let one_member = ledger_with(gated.clone());
     let v1 = decide(&one_member, &policy());
-    assert_eq!(v1.policy.version, 1);
+    assert_eq!(v1.policy.preset, Some(mantra_screening::PolicyPreset::V1));
     assert_eq!(
         v1.outcome,
         DecisionOutcome::Preferred {
@@ -666,7 +666,7 @@ fn version_two_prefers_a_class_only_where_every_member_passes() {
         }
     );
     let v2 = decide(&one_member, &version_two());
-    assert_eq!(v2.policy.version, 2);
+    assert_eq!(v2.policy.preset, Some(mantra_screening::PolicyPreset::V2));
     assert_eq!(
         reasons_of(&v2),
         vec![IndeterminacyReason::RankDeficientInformation]
@@ -923,8 +923,8 @@ fn version_two_keeps_a_chain_of_unsupported_extensions_ahead_of_the_leader_plaus
 
 fn version_three(threshold: f64) -> mantra_screening::PolicySpec {
     let mut policy = policy();
-    policy.version = 3;
-    policy.population_separation_threshold = Some(threshold);
+    policy.preset = Some(mantra_screening::PolicyPreset::V3);
+    policy.separation_threshold = threshold;
     policy
 }
 
@@ -974,8 +974,8 @@ fn version_three_keeps_a_separated_extension_within_the_margin_as_a_competitor()
         }
     );
     let v3 = decide(&separated_ledger, &version_three(7.68));
-    assert_eq!(v3.policy.version, 3);
-    assert_eq!(v3.thresholds.population_separation_threshold, Some(7.68));
+    assert_eq!(v3.policy.preset, Some(mantra_screening::PolicyPreset::V3));
+    assert_eq!(v3.thresholds.separation_threshold, Some(7.68));
     assert_eq!(
         v3.outcome,
         DecisionOutcome::PlausibleAlternatives {
@@ -1046,69 +1046,187 @@ fn version_three_reads_the_marginal_separation_and_falls_back_by_name() {
     assert!(
         v3.rationale
             .iter()
-            .any(|r| r.contains("version 2's rule applies to the pair")),
+            .any(|r| r.contains("the pair is read as not separated")),
         "{:?}",
         v3.rationale
     );
 }
 
+/// A preset fills every switch the request leaves undeclared, a declared switch takes its
+/// place, and the decision records both.
 #[test]
-fn version_three_requires_its_threshold_and_earlier_versions_refuse_it() {
+fn a_preset_fills_the_switches_and_a_declared_switch_overrides_it() {
+    use mantra_screening::{PolicyPreset, SeparationLaw, StabilityArmRule};
+    let mut policy = small_request().policy;
+    policy.preset = Some(PolicyPreset::V4);
+    let levers = policy.levers().unwrap();
+    assert_eq!(levers, PolicyPreset::V4.levers());
+    assert_eq!(levers.separation_law, SeparationLaw::FirstOrderMarginalLaws);
+    assert_eq!(
+        levers.stability_arm_rule,
+        StabilityArmRule::ContradictionOnly
+    );
+    assert!(!levers.uninformed_extensions_read_separation);
+    policy.stability_arm_rule = Some(StabilityArmRule::ScaledMargin);
+    policy.uninformed_extensions_read_separation = Some(true);
+    let levers = policy.levers().unwrap();
+    assert_eq!(levers.stability_arm_rule, StabilityArmRule::ScaledMargin);
+    assert!(levers.uninformed_extensions_read_separation);
+    let decision = decide(&ledger(vec![], vec![]), &policy);
+    assert_eq!(decision.policy.preset, Some(PolicyPreset::V4));
+    assert_eq!(decision.policy.levers, Some(levers));
+    assert_eq!(decision.policy.label(), "population_screening_policy/v4");
+    // The presets add one rule at a time.
+    let v = PolicyPreset::ALL.map(PolicyPreset::levers);
+    assert!(!v[0].nested_parsimony && v[1].nested_parsimony && v[1].class_members_block);
+    assert_eq!(v[1].separation_law, SeparationLaw::PredictedLawsAtEtaZero);
+    assert!(!v[1].separated_extensions_compete && v[2].separated_extensions_compete);
+    assert_eq!(v[2].stability_arm_rule, StabilityArmRule::AnyChange);
+    assert_eq!(v[4], v[5]);
+    assert!(PolicyPreset::V6.reads_extension_equivalence());
+    assert!(!PolicyPreset::V5.reads_extension_equivalence());
+}
+
+/// Without a preset every switch is declared, and a request that declares v6's switches and
+/// quantities decides every ledger as preset v6 does.
+#[test]
+fn a_request_without_a_preset_declares_every_switch_and_decides_as_the_preset_it_spells() {
+    use mantra_screening::{PolicyPreset, SeparationLaw, StabilityArmRule};
     let catalog = mantra_screening::Catalog::v1();
     let mut request = small_request();
-    request.policy.version = 3;
+    request.policy.preset = None;
     let error = request.validate(&catalog).unwrap_err().to_string();
-    assert!(error.contains("which the request must declare"), "{error}");
-    request.policy.population_separation_threshold = Some(-1.0);
-    assert!(request.validate(&catalog).is_err());
-    request.policy.population_separation_threshold = Some(7.68);
+    for name in [
+        "policy.separation_law",
+        "policy.class_members_block",
+        "policy.nested_parsimony",
+        "policy.stability_arm_rule",
+    ] {
+        assert!(error.contains(name), "{error}");
+    }
+    // Nested parsimony off: the switches it governs are not read and need not be declared.
+    request.policy.separation_law = Some(SeparationLaw::PredictedLawsAtEtaZero);
+    request.policy.class_members_block = Some(false);
+    request.policy.nested_parsimony = Some(false);
+    request.policy.stability_arm_rule = Some(StabilityArmRule::AnyChange);
     request.validate(&catalog).unwrap();
-    request.policy.version = 2;
+    // On, they are.
+    request.policy.nested_parsimony = Some(true);
     let error = request.validate(&catalog).unwrap_err().to_string();
-    assert!(error.contains("read from version 3 on"), "{error}");
+    assert!(
+        error.contains("policy.separated_extensions_compete"),
+        "{error}"
+    );
+    assert!(
+        error.contains("policy.uninformed_extensions_read_separation"),
+        "{error}"
+    );
+    let mut spelled = version_six(0.3, 0.3);
+    let preset = spelled.clone();
+    let levers = PolicyPreset::V6.levers();
+    spelled.preset = None;
+    spelled.separation_law = Some(levers.separation_law);
+    spelled.class_members_block = Some(levers.class_members_block);
+    spelled.nested_parsimony = Some(levers.nested_parsimony);
+    spelled.separated_extensions_compete = Some(levers.separated_extensions_compete);
+    spelled.uninformed_extensions_read_separation =
+        Some(levers.uninformed_extensions_read_separation);
+    spelled.stability_arm_rule = Some(levers.stability_arm_rule);
+    assert_eq!(spelled.levers().unwrap(), levers);
+    use mantra_screening::stages::objective::ParameterIntervalKind as K;
+    let pair = nested_pair_adding(Some(interval("THETA_WT_CL", K::Coefficient, 0.22, 0.31)));
+    let (a, b) = (decide(&pair, &spelled), decide(&pair, &preset));
+    assert!(!a.nested_pairs.is_empty());
+    assert_eq!(a.policy.preset, None);
+    assert_eq!(a.policy.label(), "population_screening_policy");
+    assert_eq!(a.policy.levers, b.policy.levers);
+    assert_eq!(
+        (&a.thresholds, &a.outcome, &a.classification, &a.rationale),
+        (&b.thresholds, &b.outcome, &b.classification, &b.rationale)
+    );
+    assert_eq!(a.nested_pairs, b.nested_pairs);
+}
+
+/// A lever read only under nested parsimony is refused where nested parsimony is off; a preset
+/// that reads a quantity requires the request to declare it; the quantities are checked.
+#[test]
+fn levers_without_nested_parsimony_and_undeclared_preset_quantities_are_refused_by_name() {
+    use mantra_screening::{ExtensionEquivalence, PolicyPreset};
+    let catalog = mantra_screening::Catalog::v1();
+    let mut request = small_request();
+    request.policy.preset = Some(PolicyPreset::V1);
+    request.policy.nested_extension_band = Some(1.0);
+    let error = request.validate(&catalog).unwrap_err().to_string();
+    assert!(
+        error.contains("policy.nested_extension_band acts on nested pairs"),
+        "{error}"
+    );
+    request.policy.nested_extension_band = None;
+    request.policy.separated_extensions_compete = Some(true);
+    let error = request.validate(&catalog).unwrap_err().to_string();
+    assert!(
+        error.contains("policy.separated_extensions_compete acts on"),
+        "{error}"
+    );
+    // Off is no lever turned on.
+    request.policy.separated_extensions_compete = Some(false);
+    request.validate(&catalog).unwrap();
+    // Preset v5 reads a band; v6 margins as well.
+    let mut request = small_request();
+    request.policy.preset = Some(PolicyPreset::V5);
+    let error = request.validate(&catalog).unwrap_err().to_string();
+    assert!(
+        error.contains("preset v5 reads a nested extension band"),
+        "{error}"
+    );
+    let margin = request.policy.objective_margin;
+    for band in [-0.1, margin + 0.01, f64::NAN, f64::INFINITY] {
+        request.policy.nested_extension_band = Some(band);
+        let error = request.validate(&catalog).unwrap_err().to_string();
+        assert!(error.contains("at most policy.objective_margin"), "{error}");
+    }
+    for band in [0.0, 1.0, margin] {
+        request.policy.nested_extension_band = Some(band);
+        request.validate(&catalog).unwrap();
+    }
+    request.policy.preset = Some(PolicyPreset::V6);
+    let error = request.validate(&catalog).unwrap_err().to_string();
+    assert!(
+        error.contains("preset v6 reads extension equivalence margins"),
+        "{error}"
+    );
+    for (coefficient, sd) in [
+        (0.0, 0.2),
+        (0.2, -0.1),
+        (f64::NAN, 0.2),
+        (0.2, f64::INFINITY),
+    ] {
+        request.policy.extension_equivalence = Some(ExtensionEquivalence {
+            coefficient_margin: coefficient,
+            standard_deviation_margin: sd,
+        });
+        let error = request.validate(&catalog).unwrap_err().to_string();
+        assert!(error.contains("finite and positive"), "{error}");
+    }
+    request.policy.extension_equivalence = Some(ExtensionEquivalence {
+        coefficient_margin: 0.2,
+        standard_deviation_margin: 0.3,
+    });
+    request.validate(&catalog).unwrap();
+    // A preset that does not read the margins takes them as a declared lever.
+    request.policy.preset = Some(PolicyPreset::V4);
+    request.validate(&catalog).unwrap();
+    // Only the one policy id is implemented.
+    request.policy.id = "another_policy".into();
+    let error = request.validate(&catalog).unwrap_err().to_string();
+    assert!(error.contains("is not implemented"), "{error}");
 }
 
 fn version_four(rule: mantra_screening::StabilityArmRule) -> mantra_screening::PolicySpec {
     let mut policy = version_three(7.68);
-    policy.version = 4;
+    policy.preset = Some(mantra_screening::PolicyPreset::V4);
     policy.stability_arm_rule = Some(rule);
     policy
-}
-
-#[test]
-fn version_four_requires_its_arm_rule_and_earlier_versions_refuse_it() {
-    use mantra_screening::StabilityArmRule;
-    let catalog = mantra_screening::Catalog::v1();
-    let mut request = small_request();
-    request.policy.version = 4;
-    request.policy.population_separation_threshold = Some(7.68);
-    let error = request.validate(&catalog).unwrap_err().to_string();
-    assert!(
-        error.contains("reads its stability arms by policy.stability_arm_rule"),
-        "{error}"
-    );
-    request.policy.stability_arm_rule = Some(StabilityArmRule::ContradictionOnly);
-    request.validate(&catalog).unwrap();
-    // Version 4 reads version 3's threshold too.
-    request.policy.population_separation_threshold = None;
-    let error = request.validate(&catalog).unwrap_err().to_string();
-    assert!(error.contains("policy version 4 compares"), "{error}");
-    request.policy.population_separation_threshold = Some(7.68);
-    request.policy.version = 3;
-    let error = request.validate(&catalog).unwrap_err().to_string();
-    assert!(error.contains("read from version 4 on"), "{error}");
-    // The rule's words are the request's.
-    for (rule, word) in [
-        (StabilityArmRule::ScaledMargin, "scaled_margin"),
-        (StabilityArmRule::ContradictionOnly, "contradiction_only"),
-        (
-            StabilityArmRule::ScaledMarginAndContradictionOnly,
-            "scaled_margin_and_contradiction_only",
-        ),
-    ] {
-        assert_eq!(rule.word(), word);
-        assert_eq!(serde_json::to_value(rule).unwrap(), serde_json::json!(word));
-    }
 }
 
 /// Under `contradiction_only` an arm moves a preference only where it contradicts it: it leads
@@ -1134,7 +1252,7 @@ fn version_four_counts_only_an_arm_that_contradicts_the_preference() {
     };
     let main = decided(100.0, 110.0);
     assert!(matches!(main.outcome, DecisionOutcome::Preferred { .. }));
-    assert_eq!(main.thresholds.stability_arm_rule, Some(rule));
+    assert_eq!(main.policy.levers.unwrap().stability_arm_rule, rule);
     let arm = |label: &str, decision: &mantra_screening::PolicyDecision| {
         let summary = summarize(decision);
         StabilityArm {
@@ -1243,8 +1361,8 @@ fn version_four_scales_a_subject_folds_margin_by_the_subjects_it_keeps() {
     let all: usize = folds.iter().map(|f| f.held_out_subjects.len()).sum();
     assert!(all > 0 && folds.len() >= 2);
     let mut spec = request.policy.clone();
-    spec.version = 4;
-    spec.population_separation_threshold = Some(7.68);
+    spec.preset = Some(mantra_screening::PolicyPreset::V4);
+    spec.separation_threshold = 7.68;
     spec.stability_arm_rule = Some(StabilityArmRule::ScaledMargin);
     let (decisions, arms) = mantra_screening::decide_all(&report, &spec, &request.stability);
     let mut scaled = 0;
@@ -1268,21 +1386,24 @@ fn version_four_scales_a_subject_folds_margin_by_the_subjects_it_keeps() {
     }
     assert_eq!(scaled, folds.len());
     assert_eq!(
-        decisions.main.thresholds.stability_arm_rule,
-        Some(StabilityArmRule::ScaledMargin)
+        decisions.main.policy.levers.unwrap().stability_arm_rule,
+        StabilityArmRule::ScaledMargin
     );
     // Version 3 on the same report: every arm at the request's margin.
     let mut v3 = spec.clone();
-    v3.version = 3;
+    v3.preset = Some(mantra_screening::PolicyPreset::V3);
     v3.stability_arm_rule = None;
     let (decisions, arms) = mantra_screening::decide_all(&report, &v3, &request.stability);
     assert!(arms.iter().all(|a| a.objective_margin.is_none()));
-    assert_eq!(decisions.main.thresholds.stability_arm_rule, None);
+    assert_eq!(
+        decisions.main.policy.levers.unwrap().stability_arm_rule,
+        StabilityArmRule::AnyChange
+    );
 }
 
 fn version_five(band: f64) -> mantra_screening::PolicySpec {
     let mut policy = version_four(mantra_screening::StabilityArmRule::ContradictionOnly);
-    policy.version = 5;
+    policy.preset = Some(mantra_screening::PolicyPreset::V5);
     policy.nested_extension_band = Some(band);
     policy
 }
@@ -1331,7 +1452,7 @@ fn version_five_keeps_an_extension_ahead_by_the_band_as_a_competitor() {
         }
     );
     let v5 = decide(&leaning, &version_five(1.0));
-    assert_eq!(v5.policy.version, 5);
+    assert_eq!(v5.policy.preset, Some(mantra_screening::PolicyPreset::V5));
     assert_eq!(v5.thresholds.nested_extension_band, Some(1.0));
     assert_eq!(
         v5.outcome,
@@ -1382,42 +1503,6 @@ fn version_five_keeps_an_extension_ahead_by_the_band_as_a_competitor() {
         )
         .outcome
     );
-}
-
-#[test]
-fn version_five_requires_its_band_within_the_margin_and_earlier_versions_refuse_it() {
-    use mantra_screening::StabilityArmRule;
-    let catalog = mantra_screening::Catalog::v1();
-    let mut request = small_request();
-    request.policy.version = 5;
-    request.policy.population_separation_threshold = Some(7.68);
-    request.policy.stability_arm_rule = Some(StabilityArmRule::ContradictionOnly);
-    let error = request.validate(&catalog).unwrap_err().to_string();
-    assert!(
-        error.contains("reads policy.nested_extension_band"),
-        "{error}"
-    );
-    let margin = request.policy.objective_margin;
-    for band in [-0.1, margin + 0.01, f64::NAN, f64::INFINITY] {
-        request.policy.nested_extension_band = Some(band);
-        let error = request.validate(&catalog).unwrap_err().to_string();
-        assert!(error.contains("at most policy.objective_margin"), "{error}");
-    }
-    for band in [0.0, 1.0, margin] {
-        request.policy.nested_extension_band = Some(band);
-        request.validate(&catalog).unwrap();
-    }
-    // Version 5 reads version 4's rule too.
-    request.policy.stability_arm_rule = None;
-    let error = request.validate(&catalog).unwrap_err().to_string();
-    assert!(
-        error.contains("policy version 5 reads its stability arms"),
-        "{error}"
-    );
-    request.policy.stability_arm_rule = Some(StabilityArmRule::ContradictionOnly);
-    request.policy.version = 4;
-    let error = request.validate(&catalog).unwrap_err().to_string();
-    assert!(error.contains("read from version 5 on"), "{error}");
 }
 
 /// Version 5 reads the separation before letting a gated extension support its subset as
@@ -1484,7 +1569,7 @@ fn version_five_lets_only_an_unseparated_gated_extension_support_its_subset() {
 
 fn version_six(coefficient: f64, sd: f64) -> mantra_screening::PolicySpec {
     let mut policy = version_five(1.0);
-    policy.version = 6;
+    policy.preset = Some(mantra_screening::PolicyPreset::V6);
     policy.extension_equivalence = Some(mantra_screening::ExtensionEquivalence {
         coefficient_margin: coefficient,
         standard_deviation_margin: sd,
@@ -1553,7 +1638,7 @@ fn version_six_prefers_a_subset_only_over_an_extension_shown_negligible() {
     let wide = nested_pair_adding(Some(interval("THETA_WT_CL", K::Coefficient, 0.22, 0.31)));
     assert_eq!(decide(&wide, &version_five(1.0)).outcome, preferred_one);
     let v6 = decide(&wide, &six);
-    assert_eq!(v6.policy.version, 6);
+    assert_eq!(v6.policy.preset, Some(mantra_screening::PolicyPreset::V6));
     assert_eq!(
         v6.thresholds.extension_equivalence,
         six.extension_equivalence
@@ -1610,7 +1695,7 @@ fn version_six_prefers_a_subset_only_over_an_extension_shown_negligible() {
         let l = nested_pair_adding(added);
         assert_eq!(decide(&l, &six), {
             let mut v5 = decide(&l, &version_five(1.0));
-            v5.policy.version = 6;
+            v5.policy.preset = Some(mantra_screening::PolicyPreset::V6);
             v5.thresholds.extension_equivalence = six.extension_equivalence;
             v5
         });
@@ -1645,49 +1730,4 @@ fn version_six_lets_only_a_negligible_gated_extension_support_its_subset() {
     let v6 = decide(&tight, &version_six(0.2, 0.2));
     assert!(matches!(v6.outcome, DecisionOutcome::Preferred { .. }));
     assert_eq!(v6.nested_pairs[0].role, NestedRole::UninformedExtension);
-}
-
-#[test]
-fn version_six_requires_positive_margins_and_earlier_versions_refuse_them() {
-    use mantra_screening::{ExtensionEquivalence, StabilityArmRule};
-    let catalog = mantra_screening::Catalog::v1();
-    let mut request = small_request();
-    request.policy.version = 6;
-    request.policy.population_separation_threshold = Some(7.68);
-    request.policy.stability_arm_rule = Some(StabilityArmRule::ContradictionOnly);
-    request.policy.nested_extension_band = Some(1.0);
-    let error = request.validate(&catalog).unwrap_err().to_string();
-    assert!(
-        error.contains("reads policy.extension_equivalence"),
-        "{error}"
-    );
-    for (coefficient, sd) in [
-        (0.0, 0.2),
-        (0.2, -0.1),
-        (f64::NAN, 0.2),
-        (0.2, f64::INFINITY),
-    ] {
-        request.policy.extension_equivalence = Some(ExtensionEquivalence {
-            coefficient_margin: coefficient,
-            standard_deviation_margin: sd,
-        });
-        let error = request.validate(&catalog).unwrap_err().to_string();
-        assert!(error.contains("finite and positive"), "{error}");
-    }
-    request.policy.extension_equivalence = Some(ExtensionEquivalence {
-        coefficient_margin: 0.2,
-        standard_deviation_margin: 0.3,
-    });
-    request.validate(&catalog).unwrap();
-    // Version 6 reads version 5's band too.
-    request.policy.nested_extension_band = None;
-    let error = request.validate(&catalog).unwrap_err().to_string();
-    assert!(
-        error.contains("policy version 6 reads policy.nested_extension_band"),
-        "{error}"
-    );
-    request.policy.nested_extension_band = Some(1.0);
-    request.policy.version = 5;
-    let error = request.validate(&catalog).unwrap_err().to_string();
-    assert!(error.contains("read from version 6 on"), "{error}");
 }

@@ -393,12 +393,12 @@ fn one_preferred_candidate_is_the_decisions_selected_attempt() {
     );
     assert_eq!(
         decision.rationale,
-        "preferred by population_screening_policy/1: ahead by the margin"
+        "preferred by population_screening_policy/v1: ahead by the margin"
     );
     assert!(decision
         .criteria
         .iter()
-        .any(|c| c == "policy population_screening_policy/1"));
+        .any(|c| c == "policy population_screening_policy/v1"));
 }
 
 #[test]
@@ -458,7 +458,7 @@ fn plausible_alternatives_and_unretained_candidates_are_indeterminate_with_their
     assert_eq!(decision.outcome, Outcome::Indeterminate);
     assert_eq!(
         decision.rationale,
-        "plausible alternatives remain under population_screening_policy/1: within the margin"
+        "plausible alternatives remain under population_screening_policy/v1: within the margin"
     );
     let (report, _) = screened();
     let (reference, other) = reference_and_other(report);

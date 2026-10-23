@@ -73,8 +73,8 @@ pub struct UncertaintySummary {
     pub block_evaluations: Option<BlockEvaluationReport>,
     /// Every parameter of the fitted model with its natural-scale estimate and standard
     /// deviation, as the uncertainty report gives them. Recorded where the request's policy reads
-    /// them (version 6, the intervals of the parameters an extension adds); absent otherwise, so
-    /// an earlier version's report is the bytes it always was.
+    /// them (`extension_equivalence`, which reads the intervals of the parameters an extension
+    /// adds); absent otherwise, so a report without the margins is the bytes it always was.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub parameters: Vec<ParameterInterval>,
 }
@@ -94,7 +94,7 @@ pub struct ParameterInterval {
     pub standard_deviation: Option<f64>,
 }
 
-/// What a parameter is, as far as version 6's equivalence margins read it.
+/// What a parameter is, as far as the extension equivalence margins read it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ParameterIntervalKind {
@@ -279,7 +279,8 @@ pub struct FitSettings<'a> {
     /// declares one (`objective.occasion`).
     pub occasion: Option<&'a OccasionFitConfig>,
     pub occasion_uncertainty: Option<&'a OccasionParameterUncertaintyRequest>,
-    /// Whether the uncertainty summary records every parameter's interval (policy version 6 on).
+    /// Whether the uncertainty summary records every parameter's interval (where the policy
+    /// declares extension equivalence margins).
     pub record_parameter_intervals: bool,
 }
 

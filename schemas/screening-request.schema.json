@@ -3029,7 +3029,7 @@
     },
     "ExtensionEquivalence": {
       "additionalProperties": false,
-      "description": "Version 6: the margins within which the parameters a nested extension adds are negligible.\nA parameter is shown negligible where its two-sided 95% normal interval on the natural scale\n(estimate plus or minus 1.96 standard deviations, from the extension's uncertainty report) lies\nwithin its margin. Both margins are in the model's own units, so they are declared, never\ndefaulted; a parameter of any other kind (a positive or bounded fixed effect, a residual scale,\na covariance) is not tested, and an extension that adds only such parameters is read as\nversion 5 reads it.",
+      "description": "The margins within which the parameters a nested extension adds are negligible.\nA parameter is shown negligible where its two-sided 95% normal interval on the natural scale\n(estimate plus or minus 1.96 standard deviations, from the extension's uncertainty report) lies\nwithin its margin. Both margins are in the model's own units, so they are declared, never\ndefaulted; a parameter of any other kind (a positive or bounded fixed effect, a residual scale,\na covariance) is not tested, and an extension that adds only such parameters is read as it\nwould be without the margins.",
       "properties": {
         "coefficient_margin": {
           "description": "For a coefficient the extension adds (a fixed effect on the real line, such as a covariate\nexponent): its interval must lie within plus or minus this.",
@@ -6628,6 +6628,41 @@
         }
       ]
     },
+    "PolicyPreset": {
+      "description": "A named configuration of the policy's switches: the configurations the screening campaign\nevaluated in turn (issue #50), named after the order it evaluated them in. A preset fills\nevery switch the request leaves undeclared, and a switch the request declares takes its place.\nA preset never supplies a quantity: one whose switches read a quantity (`V5`'s nested\nextension band, `V6`'s extension equivalence margins as well) requires the request to declare\nit.",
+      "oneOf": [
+        {
+          "const": "v1",
+          "description": "Gates, the objective margin and the eta-zero separation of the predicted laws.",
+          "type": "string"
+        },
+        {
+          "const": "v2",
+          "description": "`V1` with nested parsimony and whole-class blocking.",
+          "type": "string"
+        },
+        {
+          "const": "v3",
+          "description": "`V2` reading the first-order marginal-law separation, with a separated extension kept\ncompeting.",
+          "type": "string"
+        },
+        {
+          "const": "v4",
+          "description": "`V3` with its stability arms read by contradiction only.",
+          "type": "string"
+        },
+        {
+          "const": "v5",
+          "description": "`V4` with a gated extension separated from its subset never read as uninformed support,\nand an extension ahead of its subset by the declared `nested_extension_band` competing.",
+          "type": "string"
+        },
+        {
+          "const": "v6",
+          "description": "`V5` with a subset preferred over an extension only where the declared\n`extension_equivalence` shows the extension's added parameters negligible.",
+          "type": "string"
+        }
+      ]
+    },
     "PolicySpec": {
       "additionalProperties": false,
       "properties": {
@@ -6637,6 +6672,13 @@
             "$ref": "#/$defs/BaselinePolicy"
           },
           "type": "array"
+        },
+        "class_members_block": {
+          "description": "Switch: `PolicyLevers::class_members_block`.",
+          "type": [
+            "boolean",
+            "null"
+          ]
         },
         "equivalence_classes": {
           "items": {
@@ -6653,16 +6695,23 @@
               "type": "null"
             }
           ],
-          "description": "Version 6 only, and required by it: when the parameters a nested extension adds count as\nshown negligible, so that its subset may be preferred over it (`ExtensionEquivalence`). A\nversion 1 to 5 request that declares it is refused."
+          "description": "Read under nested parsimony, and on where declared: when the parameters a nested\nextension adds count as shown negligible, so that its subset may be preferred over it\n(`ExtensionEquivalence`). A screening records every candidate's parameter intervals only\nwhere it is declared."
         },
         "id": {
           "type": "string"
         },
         "nested_extension_band": {
-          "description": "Version 5 only, and required by it: in objective units, at least zero and at most\n`objective_margin`. A passing extension ahead of its passing subset by at least this but\nnot by the margin, and not separated from it, stays a competitor\n(`NestedRole::LeaningExtension`) where versions 2 to 4 call it unsupported and prefer the\nsubset. At `objective_margin` version 5 decides passing extensions as version 4 does (it\nstill reads the separation of a gated one, `NestedRole::UninformedExtension`). A stability\narm that scales the margin scales the band with it.",
+          "description": "Read under nested parsimony, and on where declared: in objective units, at least zero and\nat most `objective_margin`. A passing extension ahead of its passing subset by at least\nthis but not by the margin, and not separated from it, stays a competitor\n(`NestedRole::LeaningExtension`) where it would otherwise be unsupported. At\n`objective_margin` it decides as no band does. A stability arm that scales the margin\nscales the band with it.",
           "format": "double",
           "type": [
             "number",
+            "null"
+          ]
+        },
+        "nested_parsimony": {
+          "description": "Switch: `PolicyLevers::nested_parsimony`.",
+          "type": [
+            "boolean",
             "null"
           ]
         },
@@ -6671,19 +6720,40 @@
           "format": "double",
           "type": "number"
         },
-        "population_separation_threshold": {
-          "description": "Versions 3 and 4, and required by them: in the first-order marginal-law separation's own units\n(`separation::PopulationSeparationDeclaration`), the threshold its separation is compared\nwith. A version 1 or 2 request that declares it is refused, so a threshold is never\ndeclared for a quantity the policy does not read.",
-          "format": "double",
-          "type": [
-            "number",
-            "null"
-          ]
+        "preset": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PolicyPreset"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A named configuration of the switches below (`PolicyPreset`). A switch the request\ndeclares takes the preset's place; without a preset the request declares every switch it\nreads."
         },
         "reference": {
           "$ref": "#/$defs/ReferenceChoice"
         },
+        "separated_extensions_compete": {
+          "description": "Switch, read under nested parsimony: `PolicyLevers::separated_extensions_compete`.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "separation_law": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SeparationLaw"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Switch: which separation the threshold is compared with (`PolicyLevers::separation_law`)."
+        },
         "separation_threshold": {
-          "description": "In the separation's own units: the sum over observed records of squared standardized mean\ndifferences between two candidates' predicted laws at eta = 0. Declared, never defaulted.",
+          "description": "In the separation's own units: the threshold the separation `separation_law` selects is\ncompared with. Declared, never defaulted.",
           "format": "double",
           "type": "number"
         },
@@ -6696,17 +6766,18 @@
               "type": "null"
             }
           ],
-          "description": "Version 4 only, and required by it: how a stability arm moves the decision\n(`docs/model-screening.md`, \"Version 4\"). A version 1 to 3 request that declares it is\nrefused."
+          "description": "Switch: how a stability arm moves the decision (`docs/model-screening.md`,\n\"Version 4\")."
         },
-        "version": {
-          "format": "uint32",
-          "minimum": 0,
-          "type": "integer"
+        "uninformed_extensions_read_separation": {
+          "description": "Switch, read under nested parsimony: `PolicyLevers::uninformed_extensions_read_separation`.",
+          "type": [
+            "boolean",
+            "null"
+          ]
         }
       },
       "required": [
         "id",
-        "version",
         "reference",
         "objective_margin",
         "separation_threshold",
@@ -7028,7 +7099,7 @@
       "additionalProperties": false,
       "properties": {
         "base_mechanism": {
-          "description": "On a `base` construct only: the catalog mechanism the base package has on this axis, as\nthe author declares it (`one_compartment`, `combined_normal`). It changes nothing about\nenumeration or materialization; `population_screening_policy/2` reads it to place the\nbase tuple in the declared nesting (`nesting.rs`), since the `base` mechanism itself\nnests in nothing but what the catalog declares against it.",
+          "description": "On a `base` construct only: the catalog mechanism the base package has on this axis, as\nthe author declares it (`one_compartment`, `combined_normal`). It changes nothing about\nenumeration or materialization; the `nested_parsimony` lever reads it to place the\nbase tuple in the declared nesting (`nesting.rs`), since the `base` mechanism itself\nnests in nothing but what the catalog declares against it.",
           "type": [
             "string",
             "null"
@@ -7745,6 +7816,21 @@
         }
       ]
     },
+    "SeparationLaw": {
+      "description": "Which separation of two candidates' predicted laws the policy compares with\n`PolicySpec::separation_threshold`.",
+      "oneOf": [
+        {
+          "const": "predicted_laws_at_eta_zero",
+          "description": "The local Fisher-Rao quadratic form of the predicted laws with every random effect at\nzero (`separation::SeparationDeclaration`); it sees no difference in a variance.",
+          "type": "string"
+        },
+        {
+          "const": "first_order_marginal_laws",
+          "description": "The same form on the first-order marginal laws, whose covariance carries the random\neffects (`separation::PopulationSeparationDeclaration`). A screening computes these\nseparations only where its policy reads them.",
+          "type": "string"
+        }
+      ]
+    },
     "SeriesImputation": {
       "description": "How a series-backed covariate resolves at a query time between (or outside) its own declared\noccurrences (issue #60, Stage 2/3). Declared once per covariate id at the model level\n(`ScientificModel::covariates`), never on the event document's own `SeriesDeclaration`: how to\ninterpolate a time-varying value between its declared occurrences is a modeling assumption, not\na fact about what was measured, so — unlike *whether* a covariate is time-varying at all, which\ngenuinely is a fact about the data (a `CovariateDeclaration` vs. a `SeriesDeclaration` in the\nevent document) — it belongs with the model, exactly like a structural or error-model choice\nwould.\n\n`StepForward` (default) is \"in force from its own record onward\" (LOCF), kept as the default so\nevery model that doesn't declare an id in `covariates` keeps exactly today's behavior. Querying\nbefore the first declared occurrence is a runtime error — there is nothing to carry forward from\nyet.\n\n`StepBackward` (NOCB) is its structural mirror: a declared value is in force *from the previous\nrecord onward* (`StepForward`'s own convention is \"from its own record onward\"), so a leading\ngap before any occurrence is filled by the first known value (well-defined, not an error)\nrather than the trailing gap `StepForward` fills; both extend flat past their own last declared\nrecord, since there is nothing further to carry either direction once the data runs out. Which\nof the two neighboring values applies at an exact shared declared instant is this same kind of\nexplicit, named convention as `StepForward`'s own tie behavior — not a claim that either is\nmore \"correct\" — matching `abs`/`min`/`max`'s documented kink-convention precedent.\n\n`Smooth` interpolates between consecutive declared points along a declared [`SmoothCurve`]\nshape, flat before the first and after the last — an explicit nonsmooth-at-the-declared-points\nconvention, not an approximation of some hidden underlying smoother curve, matching\n`abs`/`min`/`max`'s existing documented kink convention. Only `generic_ode` evaluates it as a\ngenuine continuous function of integration time inside the ODE right-hand side, across every\ndriver including `crates/mantra-engine/src/ode.rs`'s `SecondOrderDual`/`HigherOrderDual`\n(issues #215/#217); `one_compartment_linear`/`mammillary_linear` instead resample it at every event time\nas an explicit approximation (their closed-form solution has no continuously-varying-coefficient\nform), which the CLI surfaces as a warning, never silently.\n\n`Smooth`'s own wire shape is `{\"smooth\": {\"curve\": \"linear\" | \"log\"}}` (`curve` optional,\ndefaulting to `linear`) — not the bare string `\"smooth\"` the unit variants get, because the\ncurve toggle needs somewhere to live; there is no implicit \"smooth means linear\" left\nunstated.",
       "oneOf": [
@@ -7824,8 +7910,13 @@
       "type": "string"
     },
     "StabilityArmRule": {
-      "description": "How a version 4 policy reads its stability arms. Under versions 1 to 3 an arm moves a\n`preferred` decision where it changes the leader, the retained set or the outcome, each arm\ndecided at the request's own margin.",
+      "description": "How the policy reads its stability arms.",
       "oneOf": [
+        {
+          "const": "any_change",
+          "description": "An arm moves a `preferred` decision where it changes the leader, the retained set or the\noutcome, each arm decided at the request's own margin (presets `v1` to `v3`).",
+          "type": "string"
+        },
         {
           "const": "scaled_margin",
           "description": "An arm that keeps a fraction `f` of the information (a subject fold its training subjects,\ntime-window thinning its observation records) is decided with the objective margin times\n`f`: the objective is a sum over subjects and records, so a difference that clears the\nmargin on all of them is expected to clear `f` of it on the fraction. The separations the\narm reads are the full data's, at their own thresholds.",

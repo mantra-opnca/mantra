@@ -233,7 +233,7 @@ pub fn separation(
     pair
 }
 
-/// The name of the first-order marginal-law separation (`population_screening_policy/3`).
+/// The name of the first-order marginal-law separation (`SeparationLaw::FirstOrderMarginalLaws`).
 pub const POPULATION_SEPARATION_NAME: &str =
     "local_fisher_rao_quadratic_form_of_first_order_marginal_laws/v1";
 

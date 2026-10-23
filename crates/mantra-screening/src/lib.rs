@@ -50,10 +50,10 @@ pub use request::{
     Axis, BaseDeclaration, BaselinePolicy, CatalogReference, CompositionPin, Constraint, Construct,
     DataBindingIdentity, DataSupport, EquivalenceClass, ExtensionEquivalence, FitRequest,
     HeldOutSpec, LocalGeometrySpec, Maturity, MultistartSpec, NpdeSpec, ObjectiveSpec,
-    OccasionInner, OccasionObjectiveSpec, PolicySpec, PopulationGeometrySpec, PopulationPoint,
-    PredictiveProtocol, Proposal, Proposals, ReferenceChoice, ResourceLimits, RuntimeReference,
-    ScreeningRequest, SearchPlan, StabilityArmRule, StabilitySpec, ThinningSpec,
-    LATEST_POLICY_VERSION, POLICY_ID, POLICY_VERSIONS, SCREENING_REQUEST_SCHEMA,
+    OccasionInner, OccasionObjectiveSpec, PolicyLevers, PolicyPreset, PolicySpec,
+    PopulationGeometrySpec, PopulationPoint, PredictiveProtocol, Proposal, Proposals,
+    ReferenceChoice, ResourceLimits, RuntimeReference, ScreeningRequest, SearchPlan, SeparationLaw,
+    StabilityArmRule, StabilitySpec, ThinningSpec, POLICY_ID, SCREENING_REQUEST_SCHEMA,
 };
 pub use resume::Checkpoint;
 pub use separation::{PairSeparation, SeparationDeclaration, SEPARATION_NAME};
@@ -202,7 +202,7 @@ pub fn screen(
         npde: &request.predictive.in_sample_npde,
         occasion: occasion_config.as_ref(),
         occasion_uncertainty: request.objective.occasion.as_ref().map(|o| &o.uncertainty),
-        record_parameter_intervals: request.policy.version >= 6,
+        record_parameter_intervals: request.policy.extension_equivalence.is_some(),
     };
     let assignment = fold_assignment(
         population,
@@ -552,24 +552,25 @@ pub fn screen(
         })
     })?;
 
-    // Version 3's first-order marginal-law separations, only where the policy reads them.
-    let population_separations: Vec<PairSeparation> = if request.policy.version >= 3 {
-        mantra_exec::progress::nested(|| {
-            map_outer(ExecAxis::Candidate, policy.num_threads, pairs.len(), |k| {
-                let (a, b) = &pairs[k];
-                separation::population_separation(
-                    a,
-                    b,
-                    &fitted_plans[a],
-                    &fitted_plans[b],
-                    population,
-                    policy.generic_ode_solver,
-                )
-            })
-        })?
-    } else {
-        Vec::new()
-    };
+    // The first-order marginal-law separations, only where the policy reads them.
+    let population_separations: Vec<PairSeparation> =
+        if request.policy.reads_population_separation() {
+            mantra_exec::progress::nested(|| {
+                map_outer(ExecAxis::Candidate, policy.num_threads, pairs.len(), |k| {
+                    let (a, b) = &pairs[k];
+                    separation::population_separation(
+                        a,
+                        b,
+                        &fitted_plans[a],
+                        &fitted_plans[b],
+                        population,
+                        policy.generic_ode_solver,
+                    )
+                })
+            })?
+        } else {
+            Vec::new()
+        };
 
     let denominators = denominators(&graph, &ledger, &pruned, &prepared_by_index);
     let failures = collect_failures(&ledger);
@@ -641,7 +642,9 @@ pub fn screen(
         comparison_unavailable,
         separation: SeparationDeclaration::default(),
         separations,
-        population_separation: (request.policy.version >= 3)
+        population_separation: request
+            .policy
+            .reads_population_separation()
             .then(separation::PopulationSeparationDeclaration::default),
         population_separations,
         decisions: Decisions {
@@ -685,13 +688,13 @@ fn placeholder_decision() -> PolicyDecision {
     PolicyDecision {
         policy: policy::PolicyIdentity {
             id: String::new(),
-            version: 0,
+            version: None,
+            preset: None,
+            levers: None,
         },
         thresholds: policy::Thresholds {
             objective_margin: None,
             separation_threshold: None,
-            population_separation_threshold: None,
-            stability_arm_rule: None,
             nested_extension_band: None,
             extension_equivalence: None,
         },

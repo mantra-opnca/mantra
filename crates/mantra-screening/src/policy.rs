@@ -1,20 +1,21 @@
-//! The decision policies (issue #50): versioned, pure functions of a frozen ledger and declared
+//! The decision policies (issue #50): pure functions of a frozen ledger and declared
 //! thresholds. Every gate, margin and separation the policy used is in its decision, so the
 //! decision can be recomputed from the report alone; nothing reads iteration order (every
 //! collection is a `BTreeMap`, ties break on the candidate id) and nothing collapses likelihood,
 //! uncertainty, prediction and geometry into one unlabeled number.
 //!
-//! `population_screening_policy/1` decides on the objective margin and the local Fisher-Rao
-//! quadratic separation of predicted laws, behind the mandatory gates. Its two baselines,
+//! `population_screening_policy` at preset `v1` decides on the objective margin and the local
+//! Fisher-Rao quadratic separation of predicted laws, behind the mandatory gates. Its two baselines,
 //! `objective_only/1` (gates and margin) and `condition_eigenvalue_only/1` (the rank gate of the
 //! named expected-information operator), are reported beside it so the campaign compares them.
-//! `population_screening_policy/2` keeps every gate, the margin, the separation and the stability
+//! Preset `v2` keeps every gate, the margin, the separation and the stability
 //! treatment and adds three rules over the declared nesting of candidates (`nesting.rs`): a
 //! passing extension not ahead of a passing nested subset by the margin is an unsupported
 //! extension, not a competitor; a gated extension within the margin whose only failed gates say
 //! its added structure is not informed supports its subset instead of blocking; and a class is
-//! preferred only where every member passes. The request's `policy.version` selects the
-//! version and the decision names it.
+//! preferred only where every member passes. Later configurations add further rules. Each rule is
+//! a lever the request declares (`PolicyLevers`, resolved from an optional `PolicyPreset` and the
+//! switches the request declares), and the decision records the preset and every lever.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -24,7 +25,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::report::ScreeningReport;
-use crate::request::{PolicySpec, POLICY_ID, POLICY_VERSIONS};
+use crate::request::{PolicyLevers, PolicyPreset, PolicySpec, SeparationLaw, POLICY_ID};
 use crate::separation::PairSeparation;
 use crate::stages::StageStatus;
 
@@ -42,7 +43,7 @@ pub struct CandidateEvidence {
     pub uncertainty_reported: bool,
     pub uncertainty_qualified: bool,
     /// Why the uncertainty report is not qualified, by condition; empty where it is qualified or
-    /// absent. Version 2 reads it: an extension unqualified only by boundary diagnostics or the
+    /// absent. Nested parsimony reads it: an extension unqualified only by boundary diagnostics or the
     /// metric has structure the data do not inform.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub uncertainty_disqualifiers: Vec<UncertaintyDisqualifier>,
@@ -59,7 +60,7 @@ pub struct CandidateEvidence {
     pub compared: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub equivalence_class: Option<String>,
-    /// Version 6: every parameter of the fitted model with its natural-scale interval, where the
+    /// Every parameter of the fitted model with its natural-scale interval, where the
     /// report records them (`stages::objective::UncertaintySummary::parameters`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub parameters: Vec<crate::stages::objective::ParameterInterval>,
@@ -145,10 +146,11 @@ pub struct Ledger {
     pub separations: BTreeMap<String, PairSeparation>,
     /// Candidate id to the ids of the candidates it is strictly nested in (`nesting::nestings`,
     /// from the catalog's declared `nests_in` and the tuples that reached each candidate). Read
-    /// by version 2; empty where nothing nests.
+    /// under nested parsimony; empty where nothing nests.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub nestings: BTreeMap<String, Vec<String>>,
-    /// The first-order marginal-law separations, keyed as `separations`; read from version 3 on.
+    /// The first-order marginal-law separations, keyed as `separations`; read under the
+    /// `first_order_marginal_laws` separation law.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub population_separations: BTreeMap<String, PairSeparation>,
 }
@@ -254,10 +256,10 @@ impl Ledger {
     }
 
     /// The separation the rules read.
-    fn separation_by(&self, kind: SeparationKind, a: &str, b: &str) -> Option<&PairSeparation> {
+    fn separation_by(&self, kind: SeparationLaw, a: &str, b: &str) -> Option<&PairSeparation> {
         match kind {
-            SeparationKind::PredictedLaws => self.separation(a, b),
-            SeparationKind::FirstOrderMarginalLaws => self.population_separation(a, b),
+            SeparationLaw::PredictedLawsAtEtaZero => self.separation(a, b),
+            SeparationLaw::FirstOrderMarginalLaws => self.population_separation(a, b),
         }
     }
 
@@ -373,7 +375,7 @@ pub enum Classification {
     PlausibleAlternative,
     /// Behind the leader by the margin and separated from it: not retained.
     NotRetained,
-    /// Version 2: a passing extension of the passing unit `of`, not ahead of it by the margin;
+    /// Nested parsimony: a passing extension of the passing unit `of`, not ahead of it by the margin;
     /// the data do not support its added structure, so it does not compete.
     UnsupportedExtension {
         of: String,
@@ -411,12 +413,12 @@ pub enum IndeterminacyReason {
     StabilityTransition,
     /// More than one unit passes the rank gate and nothing else is decided.
     NoUniqueRankPass,
-    /// Version 2: a member of the leading class was not fitted (or did not compile or was
+    /// Class members block: a member of the leading class was not fitted (or did not compile or was
     /// infeasible), so the class cannot be preferred as a whole.
     ClassMemberNotEvaluated,
 }
 
-/// Version 2: what a nested pair the decision used says.
+/// Nested parsimony: what a nested pair the decision used says.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
 )]
@@ -425,20 +427,20 @@ pub enum NestedRole {
     /// A passing extension not ahead of its passing subset by the margin: not a competitor.
     UnsupportedExtension,
     /// A gated extension within the margin whose only failed gates say its added structure is
-    /// not informed: it supports its subset and does not block. From version 5, only where its
-    /// first-order marginal law is not separated from the subset's.
+    /// not informed: it supports its subset and does not block. Where uninformed extensions read
+    /// the separation, only where its law is not separated from the subset's.
     UninformedExtension,
     /// An unsupported extension that is nevertheless ahead of the leader by the margin through a
     /// chain of steps none of which is supported: it stays a plausible alternative.
     ChainAhead,
-    /// Version 3: a passing extension within the margin of its passing subset whose first-order
-    /// marginal law is separated from the subset's: it stays a competitor.
+    /// Separated extensions compete: a passing extension within the margin of its passing subset
+    /// whose law is separated from the subset's: it stays a competitor.
     SeparatedExtension,
-    /// Version 5: a passing extension ahead of its passing subset by at least the declared
+    /// A passing extension ahead of its passing subset by at least the declared
     /// `nested_extension_band` but not by the margin, and not separated from it: the data lean
     /// towards the extension without establishing it, so it stays a competitor.
     LeaningExtension,
-    /// Version 6: an extension within the margin of its subset, passing or gated only
+    /// An extension within the margin of its subset, passing or gated only
     /// informationally, a parameter of which it adds is not shown negligible by the declared
     /// `extension_equivalence`: a passing one stays a competitor, a gated one does not support the
     /// subset and its failed gates block.
@@ -487,7 +489,7 @@ pub struct SeparationUse {
     pub leader: String,
     pub other: String,
     /// The separation read, by name, where it is not the eta-zero separation of the predicted
-    /// laws (version 3).
+    /// laws (the `first_order_marginal_laws` separation law).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub separation: Option<String>,
     pub status: StageStatus,
@@ -520,7 +522,37 @@ pub enum DecisionOutcome {
 #[serde(deny_unknown_fields)]
 pub struct PolicyIdentity {
     pub id: String,
-    pub version: u32,
+    /// A baseline's version (`objective_only/1`, `condition_eigenvalue_only/1`); the main policy
+    /// is named by its preset and levers instead.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<u32>,
+    /// The preset the main policy's request named, if any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preset: Option<PolicyPreset>,
+    /// The main policy's switches, resolved; its quantities are in `Thresholds`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub levers: Option<PolicyLevers>,
+}
+
+impl PolicyIdentity {
+    fn baseline(id: &str) -> Self {
+        PolicyIdentity {
+            id: id.into(),
+            version: Some(1),
+            preset: None,
+            levers: None,
+        }
+    }
+
+    /// The policy's name in a sentence: `objective_only/1`, `population_screening_policy/v6`,
+    /// or the id alone where the request named no preset.
+    pub fn label(&self) -> String {
+        match (self.version, self.preset) {
+            (Some(v), _) => format!("{}/{v}", self.id),
+            (None, Some(p)) => format!("{}/{}", self.id, p.word()),
+            (None, None) => self.id.clone(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -530,17 +562,10 @@ pub struct Thresholds {
     pub objective_margin: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub separation_threshold: Option<f64>,
-    /// Version 3: the threshold its first-order marginal-law separation is compared with, in
-    /// place of `separation_threshold` (which it records but does not read).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub population_separation_threshold: Option<f64>,
-    /// Version 4: how its stability arms move the decision (`StabilityArmRule`).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub stability_arm_rule: Option<crate::request::StabilityArmRule>,
-    /// Version 5: the band below the margin an extension must lead its subset by to compete.
+    /// The band below the margin an extension must lead its subset by to compete.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub nested_extension_band: Option<f64>,
-    /// Version 6: the margins within which an extension's added parameters are negligible.
+    /// The margins within which an extension's added parameters are negligible.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub extension_equivalence: Option<crate::request::ExtensionEquivalence>,
 }
@@ -556,7 +581,7 @@ pub struct PolicyDecision {
     pub units: Vec<Unit>,
     pub margins: Vec<Margin>,
     pub separations_used: Vec<SeparationUse>,
-    /// Version 2: every nested pair the rules acted on.
+    /// Nested parsimony: every nested pair the rules acted on.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub nested_pairs: Vec<NestedPair>,
     pub outcome: DecisionOutcome,
@@ -649,127 +674,80 @@ fn units(ledger: &Ledger, gates: &BTreeMap<String, Vec<GateEvaluation>>) -> Vec<
         .collect()
 }
 
-/// Which separation a decision reads.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum SeparationKind {
-    /// The eta-zero separation of the predicted laws (versions 1 and 2).
-    PredictedLaws,
-    /// The first-order marginal-law separation (version 3).
-    FirstOrderMarginalLaws,
-}
-
-/// Which of the versioned rules a decision applies.
+/// The rules a decision applies: the request's switches, and whether it declared extension
+/// equivalence margins.
 #[derive(Debug, Clone, Copy)]
 struct Rules {
-    /// Version 2: every member of the leading class must pass.
     class_members_block: bool,
-    /// Version 2: unsupported and uninformed extensions over the declared nesting.
     nested_pairs: bool,
-    /// Version 3: the separation read.
-    separation: SeparationKind,
-    /// Version 3: an extension within the margin of its subset is unsupported only where the
-    /// separation does not separate the two; where it does, it competes.
+    separation: SeparationLaw,
     separated_extensions_compete: bool,
-    /// Version 5: a gated extension supports its subset as uninformed only where the separation
-    /// does not separate the two; where it does, its failed gates block as any other's.
     uninformed_extensions_read_separation: bool,
-    /// Version 6: an extension within the margin gives way to its subset (unsupported, or
-    /// uninformed support) only where the parameters it adds are shown negligible.
+    /// An extension within the margin gives way to its subset (unsupported, or uninformed
+    /// support) only where the parameters it adds are shown negligible.
     extensions_shown_negligible: bool,
 }
 
-const RULES_V1: Rules = Rules {
+impl Rules {
+    fn of(levers: PolicyLevers, equivalence_declared: bool) -> Self {
+        Rules {
+            class_members_block: levers.class_members_block,
+            nested_pairs: levers.nested_parsimony,
+            separation: levers.separation_law,
+            separated_extensions_compete: levers.separated_extensions_compete,
+            uninformed_extensions_read_separation: levers.uninformed_extensions_read_separation,
+            extensions_shown_negligible: equivalence_declared && levers.nested_parsimony,
+        }
+    }
+}
+
+/// The rules of the `objective_only/1` baseline: no class blocking, no nested pairs.
+const BASELINE_RULES: Rules = Rules {
     class_members_block: false,
     nested_pairs: false,
-    separation: SeparationKind::PredictedLaws,
+    separation: SeparationLaw::PredictedLawsAtEtaZero,
     separated_extensions_compete: false,
     uninformed_extensions_read_separation: false,
     extensions_shown_negligible: false,
 };
 
-const RULES_V2: Rules = Rules {
-    class_members_block: true,
-    nested_pairs: true,
-    separation: SeparationKind::PredictedLaws,
-    separated_extensions_compete: false,
-    uninformed_extensions_read_separation: false,
-    extensions_shown_negligible: false,
-};
-
-const RULES_V3: Rules = Rules {
-    class_members_block: true,
-    nested_pairs: true,
-    separation: SeparationKind::FirstOrderMarginalLaws,
-    separated_extensions_compete: true,
-    uninformed_extensions_read_separation: false,
-    extensions_shown_negligible: false,
-};
-
-const RULES_V5: Rules = Rules {
-    uninformed_extensions_read_separation: true,
-    ..RULES_V3
-};
-
-const RULES_V6: Rules = Rules {
-    extensions_shown_negligible: true,
-    ..RULES_V5
-};
-
-/// The main policy at the request's version: gates, the objective margin and the separation
-/// (version 1), plus the nesting and whole-class rules (version 2).
+/// The main policy under the request's levers: gates, the objective margin and the separation,
+/// with the rules its switches turn on.
 pub fn decide(ledger: &Ledger, policy: &PolicySpec) -> PolicyDecision {
-    let rules = match policy.version {
-        1 => RULES_V1,
-        2 => RULES_V2,
-        // Version 4 decides a ledger as version 3 does; it differs in how its stability arms are
-        // read (`stages::stability`).
-        3 | 4 => RULES_V3,
-        5 => RULES_V5,
-        6 => RULES_V6,
-        other => panic!(
-            "policy version {other} is not implemented; the request validation names {POLICY_VERSIONS:?}"
-        ),
-    };
-    let mut decision = decide_with(
+    let levers = policy
+        .levers()
+        .unwrap_or_else(|e| panic!("a validated request resolves its levers: {e}"));
+    let nested = levers.nested_parsimony;
+    decide_with(
         ledger,
         PolicyIdentity {
             id: POLICY_ID.into(),
-            version: policy.version,
+            version: None,
+            preset: policy.preset,
+            levers: Some(levers),
         },
         &MAIN_GATES,
-        rules,
+        Rules::of(levers, policy.extension_equivalence.is_some()),
         Thresholds {
             objective_margin: Some(policy.objective_margin),
             separation_threshold: Some(policy.separation_threshold),
-            // Read from version 3 on; an earlier version re-decided on a version 3 report records
-            // no threshold it does not read, and the band likewise below version 5.
-            population_separation_threshold: policy
-                .population_separation_threshold
-                .filter(|_| policy.version >= 3),
-            stability_arm_rule: None,
-            nested_extension_band: policy.nested_extension_band.filter(|_| policy.version >= 5),
-            extension_equivalence: policy.extension_equivalence.filter(|_| policy.version >= 6),
+            // Read under nested parsimony only, which the request validation holds.
+            nested_extension_band: policy.nested_extension_band.filter(|_| nested),
+            extension_equivalence: policy.extension_equivalence.filter(|_| nested),
         },
-    );
-    decision.thresholds.stability_arm_rule = crate::stages::stability::arm_rule(policy);
-    decision
+    )
 }
 
 /// The `objective_only/1` baseline: gates and the margin, no geometry.
 pub fn decide_objective_only(ledger: &Ledger, policy: &PolicySpec) -> PolicyDecision {
     decide_with(
         ledger,
-        PolicyIdentity {
-            id: "objective_only".into(),
-            version: 1,
-        },
+        PolicyIdentity::baseline("objective_only"),
         &OBJECTIVE_ONLY_GATES,
-        RULES_V1,
+        BASELINE_RULES,
         Thresholds {
             objective_margin: Some(policy.objective_margin),
             separation_threshold: None,
-            population_separation_threshold: None,
-            stability_arm_rule: None,
             nested_extension_band: None,
             extension_equivalence: None,
         },
@@ -853,15 +831,10 @@ pub fn decide_condition_eigenvalue_only(ledger: &Ledger, _policy: &PolicySpec) -
         ),
     };
     PolicyDecision {
-        policy: PolicyIdentity {
-            id: "condition_eigenvalue_only".into(),
-            version: 1,
-        },
+        policy: PolicyIdentity::baseline("condition_eigenvalue_only"),
         thresholds: Thresholds {
             objective_margin: None,
             separation_threshold: None,
-            population_separation_threshold: None,
-            stability_arm_rule: None,
             nested_extension_band: None,
             extension_equivalence: None,
         },
@@ -898,15 +871,13 @@ fn informational_only(failed: &[PolicyGate], e: &CandidateEvidence) -> bool {
     })
 }
 
-/// Decides `ledger` under `rules` at `thresholds` (the decision records them as given; the
-/// stability arm rule is set by the caller after).
-/// The two-sided 95% normal quantile version 6 reads an interval at.
+/// The two-sided 95% normal quantile extension equivalence reads an interval at.
 const EQUIVALENCE_Z: f64 = 1.959_963_984_540_054;
 
-/// Version 6: the first parameter `extension` adds over `subset` that the declared margins test
+/// Extension equivalence: the first parameter `extension` adds over `subset` that the declared margins test
 /// and that is not shown negligible, named; `None` where every tested one is negligible or none
 /// is tested (an extension adding only untested kinds, or a ledger without intervals, is read as
-/// version 5 reads it). A tested parameter without a finite estimate and standard deviation is
+/// it is without the margins). A tested parameter without a finite estimate and standard deviation is
 /// not shown negligible.
 fn not_shown_negligible(
     ledger: &Ledger,
@@ -939,6 +910,7 @@ fn not_shown_negligible(
         })
 }
 
+/// Decides `ledger` under `rules` at `thresholds`; the decision records them as given.
 fn decide_with(
     ledger: &Ledger,
     identity: PolicyIdentity,
@@ -949,23 +921,20 @@ fn decide_with(
     let Thresholds {
         objective_margin: margin,
         separation_threshold,
-        population_separation_threshold,
         nested_extension_band,
         extension_equivalence,
-        ..
     } = thresholds.clone();
-    // Version 6: the margins an extension's added parameters are read against.
+    // The margins an extension's added parameters are read against.
     let equivalence = extension_equivalence.filter(|_| rules.extensions_shown_negligible);
-    // The threshold the rules' separation is compared with.
-    let read_threshold = match rules.separation {
-        SeparationKind::PredictedLaws => separation_threshold,
-        SeparationKind::FirstOrderMarginalLaws => {
-            separation_threshold.map(|_| population_separation_threshold.unwrap_or(f64::INFINITY))
-        }
+    let read_threshold = separation_threshold;
+    // The laws the separation compares, in a rationale.
+    let laws = match rules.separation {
+        SeparationLaw::PredictedLawsAtEtaZero => "predicted laws at eta = 0",
+        SeparationLaw::FirstOrderMarginalLaws => "first-order marginal laws",
     };
     let separation_name = match rules.separation {
-        SeparationKind::PredictedLaws => None,
-        SeparationKind::FirstOrderMarginalLaws => {
+        SeparationLaw::PredictedLawsAtEtaZero => None,
+        SeparationLaw::FirstOrderMarginalLaws => {
             Some(crate::separation::POPULATION_SEPARATION_NAME.to_string())
         }
     };
@@ -1027,7 +996,7 @@ fn decide_with(
         .filter(|u| !u.passing.is_empty() && u.objective.is_some())
         .collect();
 
-    // Version 2: a passing unit nested in another (every passing member nested in some passing
+    // Nested parsimony: a passing unit nested in another (every passing member nested in some passing
     // member of the other) and not behind it by the margin makes the other an unsupported
     // extension, which does not compete. Recorded against the lowest subset id.
     let mut nested_pairs: Vec<NestedPair> = Vec::new();
@@ -1060,8 +1029,8 @@ fn decide_with(
                             });
                             rationale.push(format!(
                                 "{} extends {} within the margin (difference {difference}) and \
-                                 their first-order marginal laws are separated ({} at least \
-                                 {threshold}): it stays a competitor",
+                                 their {laws} are separated ({} at least {threshold}): it stays \
+                                 a competitor",
                                 superset.id,
                                 subset.id,
                                 minimum.unwrap()
@@ -1070,14 +1039,14 @@ fn decide_with(
                         }
                         if status != StageStatus::Completed {
                             rationale.push(format!(
-                                "the first-order marginal-law separation of {} and {} is \
-                                 {status:?}: version 2's rule applies to the pair",
+                                "the separation of the {laws} of {} and {} is {status:?}: the \
+                                 pair is read as not separated",
                                 superset.id, subset.id
                             ));
                         }
                     }
                 }
-                // Version 5: an extension ahead by the band, short of the margin, competes.
+                // The band: an extension ahead by the band, short of the margin, competes.
                 if let Some(band) = nested_extension_band {
                     if difference > -margin_value && difference <= -band {
                         nested_pairs.push(NestedPair {
@@ -1095,7 +1064,7 @@ fn decide_with(
                         continue;
                     }
                 }
-                // Version 6: an extension whose added parameters are not shown negligible competes.
+                // Extension equivalence: an extension whose added parameters are not shown negligible competes.
                 if difference > -margin_value {
                     if let Some(margins) = equivalence {
                         let not_shown = subset.passing.iter().find_map(|inner| {
@@ -1236,7 +1205,7 @@ fn decide_with(
                         .objective
                         .is_some_and(|ot| objective - ot > -margin_value)
             });
-            // Version 5: an extension whose marginal law is separated from its subset's is
+            // Uninformed extensions read the separation: an extension whose law is separated from its subset's is
             // informed by the data, whatever its gates say of its own coordinates.
             let separated_from = subset.and_then(|(subset, _)| {
                 let threshold = read_threshold?;
@@ -1249,11 +1218,11 @@ fn decide_with(
             if let Some((subset, minimum, threshold)) = &separated_from {
                 rationale.push(format!(
                     "{id} extends {subset} within the margin and fails only informational gates, \
-                     but their first-order marginal laws are separated ({minimum} at least \
-                     {threshold}): it does not support {subset}"
+                     but their {laws} are separated ({minimum} at least {threshold}): it does \
+                     not support {subset}"
                 ));
             }
-            // Version 6: nor does one whose added parameters are not shown negligible.
+            // Extension equivalence: nor does one whose added parameters are not shown negligible.
             let not_shown = subset
                 .filter(|_| separated_from.is_none())
                 .and_then(|(subset, se)| {
@@ -1313,7 +1282,7 @@ fn decide_with(
     let mut all_ahead = true;
     let mut all_separated = true;
     let mut any_separation_below = false;
-    // Version 2: an unsupported extension is classified so, unless it is ahead of the leader by
+    // Nested parsimony: an unsupported extension is classified so, unless it is ahead of the leader by
     // the margin through a chain of steps none of which is supported: then nothing is preferred
     // over it and it stays a plausible alternative.
     for (superset_id, subset_id) in &unsupported {

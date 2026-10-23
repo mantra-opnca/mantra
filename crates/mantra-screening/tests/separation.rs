@@ -212,7 +212,7 @@ fn reference_form(mean_a: &[f64], s_a: &[Vec<f64>], mean_b: &[f64], s_b: &[Vec<f
     mean_term + 0.5 * trace
 }
 
-/// The first-order marginal-law separation (`population_screening_policy/3`) against an
+/// The first-order marginal-law separation (`SeparationLaw::FirstOrderMarginalLaws`) against an
 /// independent reference: the closed-form oral concentration, its eta Jacobian by finite
 /// differences of the closed form (not the engine's sensitivities) and the quadratic form by
 /// Gaussian elimination (not the production Cholesky), on a pair that differs in V, in the

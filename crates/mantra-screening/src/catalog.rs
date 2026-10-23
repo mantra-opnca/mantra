@@ -65,7 +65,7 @@ pub struct Mechanism {
     /// Mechanisms on the same axis whose parametrization contains this one (a one-compartment
     /// disposition is a two-compartment one with its peripheral removed). Declared only where it
     /// holds by construction; a mechanism not named here is not nested. Read by
-    /// `population_screening_policy/2` through the candidate nesting (`nesting.rs`).
+    /// the `nested_parsimony` lever through the candidate nesting (`nesting.rs`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub nests_in: Vec<String>,
 }

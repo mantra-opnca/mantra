@@ -439,14 +439,14 @@ crates/
                        (`candidates.rs`, deduplicated by semantic hash, every derivation kept, `dry_run`), the
                        evidence stages (`stages/`: feasibility, local and population geometry, fit, uncertainty,
                        held-out and in-sample predictive checks, stability arms), the local Fisher-Rao quadratic
-                       separation of predicted laws (`separation.rs`), the pure versioned policy (version 1: gates,
-                       margin, separation; version 2 adds nested parsimony, uninformed extensions and whole-class
-                       preference over the catalog's declared `nests_in`, `nesting.rs`; version 3 reads the
-                       first-order marginal-law separation and keeps a separated extension competing; version 4
-                       reads its stability arms by a declared `stability_arm_rule`; version 5 keeps an
-                       extension ahead by a declared `nested_extension_band` competing; version 6 prefers a
-                       subset only over an extension whose added parameters are shown negligible by the
-                       declared `extension_equivalence`) and its two baselines
+                       separation of predicted laws (`separation.rs`), the pure policy, whose rules are levers the
+                       request declares (`PolicySpec`, resolved into `PolicyLevers`: separation law, class
+                       blocking, nested parsimony over the catalog's `nests_in` (`nesting.rs`), separated
+                       extensions, uninformed extensions reading the separation, stability arm rule, and the
+                       declared quantities `nested_extension_band` and `extension_equivalence`), each switch filled
+                       where undeclared by an optional named preset `v1`..`v6` (the configurations the
+                       campaign evaluated in turn, once versions), every decision recording the preset and
+                       every lever; and its two baselines
                        (`policy.rs`), checkpoints (`resume.rs`) and project recording (`project.rs`);
                        `mantra screen-models`, the one command whose fit settings live in the request
   mantra-api           assembles the supported library surface

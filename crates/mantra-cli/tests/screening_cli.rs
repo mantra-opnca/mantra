@@ -411,7 +411,7 @@ fn under_record_run_the_candidates_comparison_and_decision_enter_the_project() {
     assert!(decision
         .criteria
         .iter()
-        .any(|c| c == "policy population_screening_policy/1"));
+        .any(|c| c == "policy population_screening_policy/v1"));
     assert!(store.verify().unwrap().valid);
     let _ = fs::remove_dir_all(&dir);
 }

@@ -52,7 +52,7 @@ use mantra_screening::{
     Maturity, MultistartSpec, NpdeSpec, ObjectiveSpec, PolicyDecision, PolicySpec,
     PopulationGeometrySpec, PopulationPoint, PredictiveProtocol, Proposal, Proposals,
     ReferenceChoice, Runtime, ScreeningReport, ScreeningRequest, SearchPlan, StabilityArmRule,
-    StabilitySpec, CATALOG_V1_ID, POLICY_ID, POLICY_VERSIONS, SCREENING_REQUEST_SCHEMA,
+    StabilitySpec, CATALOG_V1_ID, POLICY_ID, SCREENING_REQUEST_SCHEMA,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -224,8 +224,8 @@ fn main_policy_versions(policies: &[String]) -> Vec<u32> {
         .map(|v| {
             let version = parse_policy_version(v).0;
             assert!(
-                POLICY_VERSIONS.contains(&version),
-                "protocol lists {POLICY_ID}/{version}, which this build does not implement"
+                mantra_screening::PolicyPreset::from_number(version).is_some(),
+                "protocol lists {POLICY_ID}/{version}, which names no preset of this build"
             );
             version
         })
@@ -1598,6 +1598,41 @@ fn tuple(map: &BTreeMap<String, String>) -> BTreeMap<Axis, String> {
     map.iter().map(|(a, id)| (axis(a), id.clone())).collect()
 }
 
+/// The levers of a listed variant of the main policy: its preset, the study's threshold for the
+/// separation the preset reads (the eta-zero one below preset v3, the first-order marginal-law
+/// one from it, the variant's own or else `population_threshold`), and each of the variant's
+/// settings only where its preset reads it.
+struct VariantLevers {
+    preset: Option<mantra_screening::PolicyPreset>,
+    separation_threshold: f64,
+    stability_arm_rule: Option<StabilityArmRule>,
+    nested_extension_band: Option<f64>,
+    extension_equivalence: Option<ExtensionEquivalence>,
+}
+
+fn variant_policy(
+    variant: &PolicyVariant,
+    eta_zero_threshold: f64,
+    population_threshold: Option<f64>,
+) -> VariantLevers {
+    let v = variant.version;
+    let preset = mantra_screening::PolicyPreset::from_number(v)
+        .unwrap_or_else(|| panic!("{POLICY_ID}/{v} names no preset of this build"));
+    VariantLevers {
+        preset: Some(preset),
+        separation_threshold: if v >= 3 {
+            variant.threshold.or(population_threshold).unwrap_or_else(|| {
+                panic!("preset v{v} reads the first-order separation, whose threshold is not given")
+            })
+        } else {
+            eta_zero_threshold
+        },
+        stability_arm_rule: variant.rule.filter(|_| v >= 4),
+        nested_extension_band: variant.band.filter(|_| v >= 5),
+        extension_equivalence: variant.equivalence.filter(|_| v >= 6),
+    }
+}
+
 /// What a screening request binds to beyond the protocol: the main policy version, the base
 /// package and the events.
 struct RequestIdentity<'a> {
@@ -1631,6 +1666,17 @@ fn request(
         base_hash,
         fingerprint,
     } = identity;
+    let main_policy = variant_policy(
+        &PolicyVariant {
+            version: policy_version,
+            threshold: population_separation_threshold,
+            rule: stability_arm_rule,
+            band: nested_extension_band,
+            equivalence: extension_equivalence,
+        },
+        settings.separation_threshold,
+        None,
+    );
     let catalog_version = scenario.catalog_version.unwrap_or(1);
     // An occasion-level proposal is fitted by the occasion-aware fitter, declared only where the
     // scenario's space has one.
@@ -1709,15 +1755,18 @@ fn request(
         },
         policy: PolicySpec {
             id: POLICY_ID.into(),
-            version: policy_version,
+            preset: main_policy.preset,
             reference: ReferenceChoice::Base,
             objective_margin: settings.objective_margin,
-            separation_threshold: settings.separation_threshold,
-            population_separation_threshold: population_separation_threshold
-                .filter(|_| policy_version >= 3),
-            stability_arm_rule: stability_arm_rule.filter(|_| policy_version >= 4),
-            nested_extension_band: nested_extension_band.filter(|_| policy_version >= 5),
-            extension_equivalence: extension_equivalence.filter(|_| policy_version >= 6),
+            separation_threshold: main_policy.separation_threshold,
+            separation_law: None,
+            class_members_block: None,
+            nested_parsimony: None,
+            separated_extensions_compete: None,
+            uninformed_extensions_read_separation: None,
+            stability_arm_rule: main_policy.stability_arm_rule,
+            nested_extension_band: main_policy.nested_extension_band,
+            extension_equivalence: main_policy.extension_equivalence,
             equivalence_classes: class_at(scenario, information)
                 .map(|c| EquivalenceClass {
                     id: c.id.clone(),
@@ -2614,43 +2663,34 @@ fn run_replicate(
                     band,
                     equivalence,
                 } = parse_policy_variant(spec_word);
-                if redecide.is_none()
-                    && version == request.policy.version
-                    && threshold
-                        .is_none_or(|t| request.policy.population_separation_threshold == Some(t))
-                    && rule.is_none_or(|r| request.policy.stability_arm_rule == Some(r))
-                    && band.is_none_or(|b| request.policy.nested_extension_band == Some(b))
-                    && equivalence.is_none_or(|e| request.policy.extension_equivalence == Some(e))
-                {
+                // The request's own levers fill what the variant leaves unsaid.
+                let levers = variant_policy(
+                    &PolicyVariant {
+                        version,
+                        threshold,
+                        rule: rule.or(request.policy.stability_arm_rule),
+                        band: band.or(request.policy.nested_extension_band),
+                        equivalence: equivalence.or(request.policy.extension_equivalence),
+                    },
+                    protocol.request.separation_threshold,
+                    request
+                        .policy
+                        .reads_population_separation()
+                        .then_some(request.policy.separation_threshold),
+                );
+                let mut spec = request.policy.clone();
+                spec.preset = levers.preset;
+                spec.separation_threshold = levers.separation_threshold;
+                spec.stability_arm_rule = levers.stability_arm_rule;
+                spec.nested_extension_band = levers.nested_extension_band;
+                spec.extension_equivalence = levers.extension_equivalence;
+                if redecide.is_none() && spec == request.policy {
                     (
                         report.decisions.main.clone(),
                         report.stability.clone(),
                         report.decisions.stability_transitions.clone(),
                     )
                 } else {
-                    let mut spec = request.policy.clone();
-                    spec.version = version;
-                    if let Some(t) = threshold {
-                        spec.population_separation_threshold = Some(t);
-                    }
-                    if let Some(r) = rule {
-                        spec.stability_arm_rule = Some(r);
-                    }
-                    if let Some(b) = band {
-                        spec.nested_extension_band = Some(b);
-                    }
-                    if let Some(e) = equivalence {
-                        spec.extension_equivalence = Some(e);
-                    }
-                    if version < 4 {
-                        spec.stability_arm_rule = None;
-                    }
-                    if version < 5 {
-                        spec.nested_extension_band = None;
-                    }
-                    if version < 6 {
-                        spec.extension_equivalence = None;
-                    }
                     let (decisions, arms) =
                         mantra_screening::decide_all(&report, &spec, &request.stability);
                     (decisions.main, arms, decisions.stability_transitions)
@@ -2661,7 +2701,10 @@ fn run_replicate(
                     .decisions
                     .baselines
                     .iter()
-                    .find(|b| b.policy.id == id && b.policy.version.to_string() == version)
+                    .find(|b| {
+                        b.policy.id == id
+                            && b.policy.version.map(|v| v.to_string()).as_deref() == Some(version)
+                    })
                     .unwrap_or_else(|| panic!("the report carries no baseline {name}"))
                     .clone();
                 (decision, Vec::new(), Vec::new())

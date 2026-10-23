@@ -240,7 +240,7 @@
   },
   "policy": {
     "id": "population_screening_policy",
-    "version": 1,
+    "preset": "v1",
     "reference": {
       "kind": "base"
     },

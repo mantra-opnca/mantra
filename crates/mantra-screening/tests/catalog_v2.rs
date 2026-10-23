@@ -78,8 +78,8 @@ fn v2_request(events: &mantra_data::CanonicalEventDocument) -> mantra_screening:
     request.predictive.in_sample_npde.replicates = 5;
     request.stability.multistart = None;
     // Version 3, so the first-order marginal-law separation runs on a covariate-bearing plan.
-    request.policy.version = 3;
-    request.policy.population_separation_threshold = Some(7.68);
+    request.policy.preset = Some(mantra_screening::PolicyPreset::V3);
+    request.policy.separation_threshold = 7.68;
     request
 }
 
@@ -236,8 +236,8 @@ fn a_lumped_iov_proposal_is_screened_through_every_stage() {
         lumped,
     ];
     request.predictive.held_out.folds = 2;
-    request.policy.version = 3;
-    request.policy.population_separation_threshold = Some(7.68);
+    request.policy.preset = Some(mantra_screening::PolicyPreset::V3);
+    request.policy.separation_threshold = 7.68;
     request.objective.fit.max_iterations = 15;
     request.predictive.in_sample_npde.replicates = 5;
     request.stability.multistart = None;

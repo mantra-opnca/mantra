@@ -5,6 +5,10 @@ truths and deliberately ambiguous designs: populations are simulated from declar
 screened from a base package over a declared candidate space, and decided by the geometric
 research policy and its two baselines, each policy with its own stability arms on the same
 screening report.
+
+The campaign named its policies by version. Since it closed, the policy's rules are levers the
+request declares. Version N here is preset `vN`, with the protocol's declared quantities (the text
+after `@` in a label); `docs/model-screening.md`, "Levers and presets", has the table.
 ## Where the campaign stands
 
 - **Version 6 is the final policy, and no policy graduates.** On the screen's sixty replicates a

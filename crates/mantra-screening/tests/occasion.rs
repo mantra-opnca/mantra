@@ -90,8 +90,8 @@ fn occasion_request(
         });
     }
     request.predictive.held_out.folds = 2;
-    request.policy.version = 3;
-    request.policy.population_separation_threshold = Some(7.68);
+    request.policy.preset = Some(mantra_screening::PolicyPreset::V3);
+    request.policy.separation_threshold = 7.68;
     request.objective.fit.max_iterations = 15;
     request.predictive.in_sample_npde.replicates = 5;
     request.stability.multistart = None;

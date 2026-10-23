@@ -318,10 +318,9 @@ pub fn record_screening(store: &Store, inputs: &RecordingInputs<'_>) -> Result<R
         &reference,
         &candidates,
         Some(format!(
-            "screening {} under {}/{}",
+            "screening {} under {}",
             report.request_hash,
-            report.decisions.main.policy.id,
-            report.decisions.main.policy.version
+            report.decisions.main.policy.label()
         )),
         inputs.recorder,
     )
@@ -372,9 +371,8 @@ pub fn record_screening(store: &Store, inputs: &RecordingInputs<'_>) -> Result<R
             Some(attempt_id) => (
                 Outcome::Selected { attempt_id },
                 format!(
-                    "preferred by {}/{}: {}",
-                    main.policy.id,
-                    main.policy.version,
+                    "preferred by {}: {}",
+                    main.policy.label(),
                     main.rationale.join("; ")
                 ),
             ),
@@ -396,18 +394,16 @@ pub fn record_screening(store: &Store, inputs: &RecordingInputs<'_>) -> Result<R
         DecisionOutcome::PlausibleAlternatives { .. } => (
             Outcome::Indeterminate,
             format!(
-                "plausible alternatives remain under {}/{}: {}",
-                main.policy.id,
-                main.policy.version,
+                "plausible alternatives remain under {}: {}",
+                main.policy.label(),
                 main.rationale.join("; ")
             ),
         ),
         DecisionOutcome::GeometricallyIndeterminate { .. } => (
             Outcome::Indeterminate,
             format!(
-                "geometrically indeterminate under {}/{} ({}): {}",
-                main.policy.id,
-                main.policy.version,
+                "geometrically indeterminate under {} ({}): {}",
+                main.policy.label(),
                 main.reasons
                     .iter()
                     .map(|r| format!("{r:?}"))
@@ -423,7 +419,7 @@ pub fn record_screening(store: &Store, inputs: &RecordingInputs<'_>) -> Result<R
             comparison: comparison.comparison_id.clone(),
             exclusions,
             criteria: vec![
-                format!("policy {}/{}", main.policy.id, main.policy.version),
+                format!("policy {}", main.policy.label()),
                 format!(
                     "objective margin {}",
                     main.thresholds.objective_margin.unwrap_or(0.0)

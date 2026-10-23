@@ -1,4 +1,4 @@
-//! The nesting of candidates (issue #50, `population_screening_policy/2`): which candidate's
+//! The nesting of candidates (issue #50, the `nested_parsimony` lever): which candidate's
 //! parametrization contains which, derived from the catalog's declared `nests_in` on each axis
 //! and the tuples that reached each candidate. A structural fact about the model space, stated
 //! as data before any fit; the policy reads it from the frozen ledger.

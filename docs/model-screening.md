@@ -38,7 +38,7 @@ peripheral compartment; a depot takes an extravascular dose), and which mechanis
 parametrization contains which on the same axis (`nests_in`: one compartment in two in three;
 an additive or proportional error in a combined one, proportional in power; an effect removed
 from the base in the base, the base in an effect added), declared only where it holds by
-construction and read by policy version 2 alone; a proposal may add its own
+construction and read only under the policy's `nested_parsimony` lever; a proposal may add its own
 `requires`/`excludes` constraints and the data support it needs (a route, a subject count,
 observed records per subject, an endpoint, a covariate, no censored record). A `base` proposal
 may declare what the base package is on its axis (`base_mechanism`, a mechanism of the axis
@@ -157,14 +157,47 @@ random effects are held at zero). A pair with a law outside the built-in normal 
 
 ## The policy
 
-`population_screening_policy` is a pure function of the frozen ledger and the request's
-thresholds (`objective_margin` in objective units, `separation_threshold` in the separation's own
-units; neither is defaulted), recomputable from the report alone (`mantra_screening::decide` on
-`decisions.ledger`, `decide_all` on the report). The request's `policy.version` selects version 1,
-2 or 3 (`POLICY_VERSIONS`; any other is refused by name) and every decision names the version it
-was made under, on the main decision and on every stability arm. Every gate, margin, separation
-and nested pair it used is in the decision. Version 1 is the following; version 2 is the same
-with the three rules of the next section.
+`population_screening_policy` is a pure function of the frozen ledger and the request's levers,
+recomputable from the report alone (`mantra_screening::decide` on `decisions.ledger`, `decide_all`
+on the report). Its quantities are declared, never defaulted: `objective_margin` in objective
+units, `separation_threshold` in the separation's own units, and, where they are used, the
+nested extension band and the extension equivalence margins. Its rules are switches
+(`PolicyLevers`). Each switch is declared in the request or filled by a named preset
+(`policy.preset`, `v1` to `v6`). Every decision records the preset, if one was named, and every
+resolved switch (`policy.levers`), on the main decision and on every stability arm. Its
+quantities are in `thresholds`. Every gate, margin, separation and nested pair the policy used
+is in the decision. Preset `v1` is the following; the later presets add one rule at a time,
+each described in its own section below.
+
+#### Levers and presets
+
+| Lever (`policy.*`) | Values | What it does | First preset |
+|---|---|---|---|
+| `objective_margin` | objective units, declared | a unit is ahead of another when its objective is lower by at least this | `v1` |
+| `separation_threshold` | the separation's units, declared | the threshold the selected separation is compared with | `v1` |
+| `separation_law` | `predicted_laws_at_eta_zero`, `first_order_marginal_laws` | which separation is read. The first-order marginal laws carry the random effects. A screening computes them only where the policy reads them | `v3` reads the marginal laws |
+| `class_members_block` | bool | a gated member of the leading class blocks the class's preference | `v2` |
+| `nested_parsimony` | bool | the nested-pair rules over the catalog's `nests_in`: unsupported and uninformed extensions | `v2` |
+| `separated_extensions_compete` | bool, read under nested parsimony | an extension within the margin that is separated from its subset competes | `v3` |
+| `stability_arm_rule` | `any_change`, `scaled_margin`, `contradiction_only`, `scaled_margin_and_contradiction_only` | how a stability arm moves a preferred decision | `v4` reads `contradiction_only` |
+| `uninformed_extensions_read_separation` | bool, read under nested parsimony | a gated extension separated from its subset is no uninformed support | `v5` |
+| `nested_extension_band` | objective units, 0 to the margin; on where declared, under nested parsimony | an extension ahead of its subset by the band, short of the margin, competes | `v5` (declared) |
+| `extension_equivalence` | `{coefficient_margin, standard_deviation_margin}`, model units; on where declared, under nested parsimony | a subset is preferred over an extension only where the parameters the extension adds are shown negligible; the screening records every candidate's parameter intervals | `v6` (declared) |
+
+A preset fills every switch the request leaves undeclared, and a declared switch takes the
+preset's place. Without a preset the request declares every switch it reads, or the request is
+refused, with the missing switches named. A switch read only under nested parsimony is refused
+by name where `nested_parsimony` is off, and so is a declared band or set of equivalence
+margins. A preset never supplies a quantity: `v5` requires the request to declare
+`nested_extension_band`, and `v6` requires `extension_equivalence` as well. The presets are the
+configurations the screening campaign evaluated in turn (`validation/population_screening/`),
+named in the order it evaluated them. The protocol's `population_screening_policy/N` labels are
+the presets `vN`, with the declared quantities after the `@`. A request that spells out a
+preset's switches with no preset decides every ledger as the preset does
+(`a_request_without_a_preset_declares_every_switch_and_decides_as_the_preset_it_spells`). The
+sections below describe each preset's added rule as the campaign first introduced it, as a
+version. A report written before the levers carries `policy.version` instead, and this build
+does not read it.
 
 - **Gates**, per candidate: compiles; feasible; fitted; converged and not stopped at the noise
   floor; no flagged conditional-Hessian block; no stopped-short block evaluation; uncertainty
@@ -201,7 +234,7 @@ Two baselines are decided beside the main policy and reported with it: `objectiv
 with no leader, none is indeterminate). The baselines are version 1's under either main
 version. The campaign compares them with both versions of the main policy.
 
-### Version 2
+### Preset v2 (version 2)
 
 `population_screening_policy/2` keeps every gate, the margin, the separation, the stability
 arms and the baselines of version 1 and reads one more input of the frozen ledger: the
@@ -257,12 +290,12 @@ extrapolation), and on one of those scenarios its false certainty exceeds `objec
 so under the amended protocol it stays experimental. The maturity of a screening report stays
 `research_fixture`.
 
-### Version 3
+### Preset v3 (version 3)
 
-`population_screening_policy/3` is version 2 with two changes, both about the separation, and
-reads `policy.population_separation_threshold`, which the request must declare (a version 1 or 2
-request that declares it is refused, so no threshold is declared for a quantity the policy does
-not read):
+`population_screening_policy/3` (preset `v3`) is version 2 with two changes, both about the
+separation (`separation_law: first_order_marginal_laws`, `separated_extensions_compete`). Its
+`separation_threshold` is the marginal laws' threshold. Before the levers, this was a separate
+`population_separation_threshold`, read beside version 1's:
 
 - **The separation of first-order marginal laws.** Version 1's separation holds the random
   effects at zero, so two candidates that predict the same typical curve with different
@@ -278,8 +311,8 @@ not read):
   is not a distance; it is about twice the Kullback-Leibler divergence only where the covariances
   differ little. A covariance with no Cholesky factor is a failed pair, never damped; censored,
   missing, excluded and aggregate records are counted and skipped; an occasion, period or group
-  block is `unsupported` by name. It is computed only for a version 3 request, so earlier
-  reports are unchanged.
+  block is `unsupported` by name. It is computed only where the request's separation law reads it,
+  so other reports are unchanged.
 - **A separated extension competes.** Version 2 takes a passing extension within the margin of a
   passing nested subset as unsupported. Version 3 does so only where their marginal laws are not
   separated; where they are, the extension is recorded with role `separated_extension` and stays
@@ -308,12 +341,12 @@ exceeds on three nested scenarios with a weak extension, where it keeps the subs
 either reading version 3 does not graduate on the eighth campaign. The maturity of a screening report
 stays `research_fixture`.
 
-### Version 4
+### Preset v4 (version 4)
 
-`population_screening_policy/4` is version 3 with its stability arms read by a declared rule,
-`policy.stability_arm_rule`, which a version 4 request must declare (an earlier version that
-declares it is refused). It decides every ledger, the main one and each arm's, as version 3 does,
-and reads `policy.population_separation_threshold` as version 3 does. Under versions 1 to 3 a
+`population_screening_policy/4` (preset `v4`) is version 3 with its stability arms read by a
+declared rule, `policy.stability_arm_rule`. The preset fills in `contradiction_only`, which the
+campaign preregistered. Version 4 decides every ledger, the main one and each arm's, as version 3
+does. Under versions 1 to 3 (`any_change`) a
 counted arm moves a `preferred` decision where its leader, its retained set or its outcome differs
 from the main one's, each arm decided at the request's margin. A subject fold refits half the
 subjects at the full margin, so a preference the full data hold by a few times the margin falls
@@ -351,12 +384,12 @@ not separated from it. Over every cell it recovers the truth 1,054 times with 12
 certainties (version 3, 959 and 10; `objective_only/1`, 1,094 and 43). Version 4 does not
 graduate on the ninth campaign.
 
-### Version 5
+### Preset v5 (version 5)
 
-`population_screening_policy/5` is version 4 with two changes to the nested-parsimony rules. A
-version 5 request must declare `policy.nested_extension_band`, in objective units, at least zero
-and at most the objective margin (an earlier version that declares it is refused). It reads
-version 4's stability arm rule and version 3's threshold as they do.
+`population_screening_policy/5` (preset `v5`) is version 4 with two changes to the
+nested-parsimony rules (`uninformed_extensions_read_separation`, `nested_extension_band`). A
+preset `v5` request must declare `policy.nested_extension_band`, in objective units, at least
+zero and at most the objective margin.
 
 - **A leaning extension competes.** A passing extension ahead of its passing subset by at least the
   band, but not by the margin, and whose first-order marginal law is not separated from the
@@ -399,13 +432,13 @@ recoveries, all of them of truths that are the subset of a nested pair (no IIV o
 one-compartment truth, the one-compartment truth under the negative challenges),
 and every recovery floor holds.
 
-### Version 6
+### Preset v6 (version 6)
 
-`population_screening_policy/6` is version 5 with one more condition on nested parsimony: a subset
+`population_screening_policy/6` (preset `v6`) is version 5 with one more condition on nested
+parsimony: a subset
 is preferred over a nested extension within the margin only where the parameters the extension
-adds are **shown negligible**, not merely not shown to matter. A version 6 request must declare
-`policy.extension_equivalence`, two margins in the model's own units (an earlier version that
-declares it is refused):
+adds are **shown negligible**, not merely not shown to matter. A preset `v6` request must
+declare `policy.extension_equivalence`, two margins in the model's own units:
 
 - `coefficient_margin`: a coefficient the extension adds (a fixed effect on the real line, such as
   a covariate exponent) is negligible where its two-sided 95% normal interval, estimate plus or
@@ -415,7 +448,7 @@ declares it is refused):
   deviation (about a coefficient of variation for a log-normal effect).
 
 The intervals are the extension's own uncertainty report's natural-scale estimates and standard
-deviations, which a version 6 screening records in each candidate's uncertainty summary
+deviations, which a screening that declares the margins records in each candidate's uncertainty summary
 (`parameters`; absent below version 6, so earlier reports are unchanged). An added parameter of
 any other kind (a positive or bounded fixed effect such as a peripheral's `Q`, a residual scale,
 a covariance) is not tested, and an extension that adds only such parameters is read as version 5

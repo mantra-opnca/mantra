@@ -296,7 +296,10 @@ fn the_small_space_is_screened_end_to_end() {
     // Decisions: the main policy and its two baselines, every candidate classified.
     let decisions = &report.decisions;
     assert_eq!(decisions.main.policy.id, "population_screening_policy");
-    assert_eq!(decisions.main.policy.version, 1);
+    assert_eq!(
+        decisions.main.policy.preset,
+        Some(mantra_screening::PolicyPreset::V1)
+    );
     assert_eq!(decisions.baselines.len(), 2);
     assert_eq!(decisions.baselines[0].policy.id, "objective_only");
     assert_eq!(
@@ -329,14 +332,22 @@ fn the_small_space_is_screened_end_to_end() {
     // the nesting the catalog declares (the one-compartment base nests in the two-compartment
     // proposal on the disposition axis).
     let mut version_two = small_request();
-    version_two.policy.version = 2;
+    version_two.policy.preset = Some(mantra_screening::PolicyPreset::V2);
     let (v2, v2_arms) =
         mantra_screening::decide_all(&report, &version_two.policy, &version_two.stability);
-    assert_eq!(v2.main.policy.version, 2);
-    assert_eq!(v2.main_before_stability.policy.version, 2);
+    assert_eq!(
+        v2.main.policy.preset,
+        Some(mantra_screening::PolicyPreset::V2)
+    );
+    assert_eq!(
+        v2.main_before_stability.policy.preset,
+        Some(mantra_screening::PolicyPreset::V2)
+    );
     assert_eq!(v2.main.gates_applied, decisions.main.gates_applied);
     assert_eq!(v2_arms.len(), arms.len());
-    assert!(v2_arms.iter().all(|a| a.decision.policy.version == 2));
+    assert!(v2_arms
+        .iter()
+        .all(|a| a.decision.policy.preset == Some(mantra_screening::PolicyPreset::V2)));
     assert_eq!(v2.ledger.candidates, decisions.ledger.candidates);
     assert_eq!(v2.baselines, decisions.baselines);
     assert!(
@@ -628,8 +639,8 @@ fn the_intended_use_is_reported_and_read_by_no_decision() {
 fn a_version_three_screening_carries_both_separations() {
     let mut request = small_request();
     request.proposals.iiv.truncate(1);
-    request.policy.version = 3;
-    request.policy.population_separation_threshold = Some(7.68);
+    request.policy.preset = Some(mantra_screening::PolicyPreset::V3);
+    request.policy.separation_threshold = 7.68;
     request.objective.fit.max_iterations = 15;
     request.predictive.in_sample_npde.replicates = 5;
     request.stability.multistart = None;
@@ -667,10 +678,13 @@ fn a_version_three_screening_carries_both_separations() {
         assert_eq!(p.status, StageStatus::Completed, "{p:?}");
         assert_eq!(p.records_summed, e.records_summed);
     }
-    assert_eq!(report.decisions.main.policy.version, 3);
+    assert_eq!(
+        report.decisions.main.policy.preset,
+        Some(mantra_screening::PolicyPreset::V3)
+    );
     let mut v2 = request.clone();
-    v2.policy.version = 2;
-    v2.policy.population_separation_threshold = None;
+    v2.policy.preset = Some(mantra_screening::PolicyPreset::V2);
+    v2.policy.separation_threshold = 4.0;
     let (redecided, _) = mantra_screening::decide_all(&report, &v2.policy, &v2.stability);
     let report_v2 = run(&v2);
     assert!(report_v2.population_separations.is_empty());
@@ -689,8 +703,8 @@ fn a_version_three_screening_carries_both_separations() {
 fn a_version_six_screening_records_parameter_intervals() {
     let mut request = small_request();
     request.proposals.iiv.truncate(1);
-    request.policy.version = 6;
-    request.policy.population_separation_threshold = Some(7.68);
+    request.policy.preset = Some(mantra_screening::PolicyPreset::V6);
+    request.policy.separation_threshold = 7.68;
     request.policy.stability_arm_rule = Some(mantra_screening::StabilityArmRule::ContradictionOnly);
     request.policy.nested_extension_band = Some(1.0);
     request.policy.extension_equivalence = Some(mantra_screening::ExtensionEquivalence {
@@ -737,7 +751,7 @@ fn a_version_six_screening_records_parameter_intervals() {
             == mantra_screening::stages::objective::ParameterIntervalKind::RandomEffectVariance));
     }
     let mut five = request.clone();
-    five.policy.version = 5;
+    five.policy.preset = Some(mantra_screening::PolicyPreset::V5);
     five.policy.extension_equivalence = None;
     let (redecided, _) = mantra_screening::decide_all(&six.report, &five.policy, &five.stability);
     let report_five = run(&five).report;

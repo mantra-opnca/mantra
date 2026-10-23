@@ -142,9 +142,9 @@ pub struct ScreeningReport {
     pub decisions: Decisions,
     pub denominators: Denominators,
     pub failures: Vec<FailureRecord>,
-    /// Version 3's first-order marginal-law separation: what it is, and one per pair of fitted
-    /// candidates. Computed only where the request's policy is version 3 or later, so a report of
-    /// an earlier version is unchanged.
+    /// The first-order marginal-law separation: what it is, and one per pair of fitted
+    /// candidates. Computed only where the request's policy reads it (its separation law), so a
+    /// report of a policy that does not is unchanged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub population_separation: Option<crate::separation::PopulationSeparationDeclaration>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

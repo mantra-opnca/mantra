@@ -290,11 +290,11 @@ pub struct StabilityArm {
     /// an arm in which any such refit did not converge within the budget, failed or is absent
     /// reads a candidate as unconverged where the main decision read a converged fit, which is
     /// no evidence against the preference. Such an arm is reported and never counted, under
-    /// every policy version, as `multistart_arm_value` already refuses a start that did not
+    /// every policy, as `multistart_arm_value` already refuses a start that did not
     /// converge. An arm that reads no refit (multistart, residual stratum, leave one proposal
     /// out) is `true`.
     pub refits_converged_in_arm: bool,
-    /// The objective margin the arm was decided at, where a version 4 `scaled_margin` rule scaled
+    /// The objective margin the arm was decided at, where a `scaled_margin` rule scaled
     /// the request's by the fraction of the information the arm keeps; absent where the arm was
     /// decided at the request's own margin.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -407,7 +407,7 @@ fn arm(
     )
 }
 
-/// [`arm`] decided at `information_fraction` of the data where the version 4 rule scales the
+/// [`arm`] decided at `information_fraction` of the data where the arm rule scales the
 /// margin by it (`StabilityArmRule::ScaledMargin`); any other policy decides it at its own margin.
 fn arm_at(
     label: String,
@@ -479,9 +479,10 @@ fn arm_at(
     }
 }
 
-/// The version 4 arm rule a policy declares; none below version 4.
+/// The arm rule a policy decides under, declared or from its preset (`StabilityArmRule::AnyChange`
+/// decides as no rule does).
 pub fn arm_rule(policy: &PolicySpec) -> Option<StabilityArmRule> {
-    policy.stability_arm_rule.filter(|_| policy.version >= 4)
+    policy.levers().ok().map(|l| l.stability_arm_rule)
 }
 
 /// The fraction of the subjects a subject fold's training fits keep: the folds partition the

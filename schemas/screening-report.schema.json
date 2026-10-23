@@ -986,7 +986,7 @@
           ]
         },
         "parameters": {
-          "description": "Version 6: every parameter of the fitted model with its natural-scale interval, where the\nreport records them (`stages::objective::UncertaintySummary::parameters`).",
+          "description": "Every parameter of the fitted model with its natural-scale interval, where the\nreport records them (`stages::objective::UncertaintySummary::parameters`).",
           "items": {
             "$ref": "#/$defs/ParameterInterval"
           },
@@ -1008,7 +1008,7 @@
           "type": "integer"
         },
         "uncertainty_disqualifiers": {
-          "description": "Why the uncertainty report is not qualified, by condition; empty where it is qualified or\nabsent. Version 2 reads it: an extension unqualified only by boundary diagnostics or the\nmetric has structure the data do not inform.",
+          "description": "Why the uncertainty report is not qualified, by condition; empty where it is qualified or\nabsent. Nested parsimony reads it: an extension unqualified only by boundary diagnostics or the\nmetric has structure the data do not inform.",
           "items": {
             "$ref": "#/$defs/UncertaintyDisqualifier"
           },
@@ -1556,7 +1556,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "Version 2: a passing extension of the passing unit `of`, not ahead of it by the margin;\nthe data do not support its added structure, so it does not compete.",
+          "description": "Nested parsimony: a passing extension of the passing unit `of`, not ahead of it by the margin;\nthe data do not support its added structure, so it does not compete.",
           "properties": {
             "kind": {
               "const": "unsupported_extension",
@@ -5185,7 +5185,7 @@
     },
     "ExtensionEquivalence": {
       "additionalProperties": false,
-      "description": "Version 6: the margins within which the parameters a nested extension adds are negligible.\nA parameter is shown negligible where its two-sided 95% normal interval on the natural scale\n(estimate plus or minus 1.96 standard deviations, from the extension's uncertainty report) lies\nwithin its margin. Both margins are in the model's own units, so they are declared, never\ndefaulted; a parameter of any other kind (a positive or bounded fixed effect, a residual scale,\na covariance) is not tested, and an extension that adds only such parameters is read as\nversion 5 reads it.",
+      "description": "The margins within which the parameters a nested extension adds are negligible.\nA parameter is shown negligible where its two-sided 95% normal interval on the natural scale\n(estimate plus or minus 1.96 standard deviations, from the extension's uncertainty report) lies\nwithin its margin. Both margins are in the model's own units, so they are declared, never\ndefaulted; a parameter of any other kind (a positive or bounded fixed effect, a residual scale,\na covariance) is not tested, and an extension that adds only such parameters is read as it\nwould be without the margins.",
       "properties": {
         "coefficient_margin": {
           "description": "For a coefficient the extension adds (a fixed effect on the real line, such as a covariate\nexponent): its interval must lie within plus or minus this.",
@@ -6913,7 +6913,7 @@
         },
         {
           "const": "class_member_not_evaluated",
-          "description": "Version 2: a member of the leading class was not fitted (or did not compile or was\ninfeasible), so the class cannot be preferred as a whole.",
+          "description": "Class members block: a member of the leading class was not fitted (or did not compile or was\ninfeasible), so the class cannot be preferred as a whole.",
           "type": "string"
         }
       ]
@@ -7513,14 +7513,14 @@
             },
             "type": "array"
           },
-          "description": "Candidate id to the ids of the candidates it is strictly nested in (`nesting::nestings`,\nfrom the catalog's declared `nests_in` and the tuples that reached each candidate). Read\nby version 2; empty where nothing nests.",
+          "description": "Candidate id to the ids of the candidates it is strictly nested in (`nesting::nestings`,\nfrom the catalog's declared `nests_in` and the tuples that reached each candidate). Read\nunder nested parsimony; empty where nothing nests.",
           "type": "object"
         },
         "population_separations": {
           "additionalProperties": {
             "$ref": "#/$defs/PairSeparation"
           },
-          "description": "The first-order marginal-law separations, keyed as `separations`; read from version 3 on.",
+          "description": "The first-order marginal-law separations, keyed as `separations`; read under the\n`first_order_marginal_laws` separation law.",
           "type": "object"
         },
         "reference": {
@@ -8807,7 +8807,7 @@
       "type": "object"
     },
     "NestedRole": {
-      "description": "Version 2: what a nested pair the decision used says.",
+      "description": "Nested parsimony: what a nested pair the decision used says.",
       "oneOf": [
         {
           "const": "unsupported_extension",
@@ -8816,7 +8816,7 @@
         },
         {
           "const": "uninformed_extension",
-          "description": "A gated extension within the margin whose only failed gates say its added structure is\nnot informed: it supports its subset and does not block. From version 5, only where its\nfirst-order marginal law is not separated from the subset's.",
+          "description": "A gated extension within the margin whose only failed gates say its added structure is\nnot informed: it supports its subset and does not block. Where uninformed extensions read\nthe separation, only where its law is not separated from the subset's.",
           "type": "string"
         },
         {
@@ -8826,17 +8826,17 @@
         },
         {
           "const": "separated_extension",
-          "description": "Version 3: a passing extension within the margin of its passing subset whose first-order\nmarginal law is separated from the subset's: it stays a competitor.",
+          "description": "Separated extensions compete: a passing extension within the margin of its passing subset\nwhose law is separated from the subset's: it stays a competitor.",
           "type": "string"
         },
         {
           "const": "leaning_extension",
-          "description": "Version 5: a passing extension ahead of its passing subset by at least the declared\n`nested_extension_band` but not by the margin, and not separated from it: the data lean\ntowards the extension without establishing it, so it stays a competitor.",
+          "description": "A passing extension ahead of its passing subset by at least the declared\n`nested_extension_band` but not by the margin, and not separated from it: the data lean\ntowards the extension without establishing it, so it stays a competitor.",
           "type": "string"
         },
         {
           "const": "not_shown_negligible_extension",
-          "description": "Version 6: an extension within the margin of its subset, passing or gated only\ninformationally, a parameter of which it adds is not shown negligible by the declared\n`extension_equivalence`: a passing one stays a competitor, a gated one does not support the\nsubset and its failed gates block.",
+          "description": "An extension within the margin of its subset, passing or gated only\ninformationally, a parameter of which it adds is not shown negligible by the declared\n`extension_equivalence`: a passing one stays a competitor, a gated one does not support the\nsubset and its failed gates block.",
           "type": "string"
         }
       ]
@@ -10417,7 +10417,7 @@
       "type": "object"
     },
     "ParameterIntervalKind": {
-      "description": "What a parameter is, as far as version 6's equivalence margins read it.",
+      "description": "What a parameter is, as far as the extension equivalence margins read it.",
       "oneOf": [
         {
           "const": "coefficient",
@@ -10723,7 +10723,7 @@
           "type": "array"
         },
         "nested_pairs": {
-          "description": "Version 2: every nested pair the rules acted on.",
+          "description": "Nested parsimony: every nested pair the rules acted on.",
           "items": {
             "$ref": "#/$defs/NestedPair"
           },
@@ -10806,17 +10806,116 @@
         "id": {
           "type": "string"
         },
+        "levers": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PolicyLevers"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The main policy's switches, resolved; its quantities are in `Thresholds`."
+        },
+        "preset": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PolicyPreset"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The preset the main policy's request named, if any."
+        },
         "version": {
+          "description": "A baseline's version (`objective_only/1`, `condition_eigenvalue_only/1`); the main policy\nis named by its preset and levers instead.",
           "format": "uint32",
           "minimum": 0,
-          "type": "integer"
+          "type": [
+            "integer",
+            "null"
+          ]
         }
       },
       "required": [
-        "id",
-        "version"
+        "id"
       ],
       "type": "object"
+    },
+    "PolicyLevers": {
+      "additionalProperties": false,
+      "description": "The policy's switches, resolved from the request's preset and the switches it declares: what\nthe main decision and every stability arm were made under, recorded on each.",
+      "properties": {
+        "class_members_block": {
+          "description": "Every member of the leading equivalence class must pass its gates for the class to be\npreferred; a gated member blocks the preference.",
+          "type": "boolean"
+        },
+        "nested_parsimony": {
+          "description": "The nested-pair rules over the catalog's declared `nests_in`: an extension within the\nmargin of its passing subset is unsupported (the subset is preferred), and a gated one\nwithin the margin is uninformed support for its subset.",
+          "type": "boolean"
+        },
+        "separated_extensions_compete": {
+          "description": "Under nested parsimony: an extension within the margin of its subset that the separation\nseparates from it competes rather than giving way.",
+          "type": "boolean"
+        },
+        "separation_law": {
+          "$ref": "#/$defs/SeparationLaw",
+          "description": "The separation the threshold is compared with."
+        },
+        "stability_arm_rule": {
+          "$ref": "#/$defs/StabilityArmRule",
+          "description": "How a stability arm moves a preferred decision."
+        },
+        "uninformed_extensions_read_separation": {
+          "description": "Under nested parsimony: a gated extension supports its subset as uninformed only where\nthe separation does not separate the two; where it does, its failed gates block.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "separation_law",
+        "class_members_block",
+        "nested_parsimony",
+        "separated_extensions_compete",
+        "uninformed_extensions_read_separation",
+        "stability_arm_rule"
+      ],
+      "type": "object"
+    },
+    "PolicyPreset": {
+      "description": "A named configuration of the policy's switches: the configurations the screening campaign\nevaluated in turn (issue #50), named after the order it evaluated them in. A preset fills\nevery switch the request leaves undeclared, and a switch the request declares takes its place.\nA preset never supplies a quantity: one whose switches read a quantity (`V5`'s nested\nextension band, `V6`'s extension equivalence margins as well) requires the request to declare\nit.",
+      "oneOf": [
+        {
+          "const": "v1",
+          "description": "Gates, the objective margin and the eta-zero separation of the predicted laws.",
+          "type": "string"
+        },
+        {
+          "const": "v2",
+          "description": "`V1` with nested parsimony and whole-class blocking.",
+          "type": "string"
+        },
+        {
+          "const": "v3",
+          "description": "`V2` reading the first-order marginal-law separation, with a separated extension kept\ncompeting.",
+          "type": "string"
+        },
+        {
+          "const": "v4",
+          "description": "`V3` with its stability arms read by contradiction only.",
+          "type": "string"
+        },
+        {
+          "const": "v5",
+          "description": "`V4` with a gated extension separated from its subset never read as uninformed support,\nand an extension ahead of its subset by the declared `nested_extension_band` competing.",
+          "type": "string"
+        },
+        {
+          "const": "v6",
+          "description": "`V5` with a subset preferred over an extension only where the declared\n`extension_equivalence` shows the extension's added parameters negligible.",
+          "type": "string"
+        }
+      ]
     },
     "PopulationGeometryOutput": {
       "additionalProperties": false,
@@ -12265,6 +12364,21 @@
       ],
       "type": "object"
     },
+    "SeparationLaw": {
+      "description": "Which separation of two candidates' predicted laws the policy compares with\n`PolicySpec::separation_threshold`.",
+      "oneOf": [
+        {
+          "const": "predicted_laws_at_eta_zero",
+          "description": "The local Fisher-Rao quadratic form of the predicted laws with every random effect at\nzero (`separation::SeparationDeclaration`); it sees no difference in a variance.",
+          "type": "string"
+        },
+        {
+          "const": "first_order_marginal_laws",
+          "description": "The same form on the first-order marginal laws, whose covariance carries the random\neffects (`separation::PopulationSeparationDeclaration`). A screening computes these\nseparations only where its policy reads them.",
+          "type": "string"
+        }
+      ]
+    },
     "SeparationUse": {
       "additionalProperties": false,
       "properties": {
@@ -12285,7 +12399,7 @@
           "type": "string"
         },
         "separation": {
-          "description": "The separation read, by name, where it is not the eta-zero separation of the predicted\nlaws (version 3).",
+          "description": "The separation read, by name, where it is not the eta-zero separation of the predicted\nlaws (the `first_order_marginal_laws` separation law).",
           "type": [
             "string",
             "null"
@@ -12694,7 +12808,7 @@
           "type": "boolean"
         },
         "objective_margin": {
-          "description": "The objective margin the arm was decided at, where a version 4 `scaled_margin` rule scaled\nthe request's by the fraction of the information the arm keeps; absent where the arm was\ndecided at the request's own margin.",
+          "description": "The objective margin the arm was decided at, where a `scaled_margin` rule scaled\nthe request's by the fraction of the information the arm keeps; absent where the arm was\ndecided at the request's own margin.",
           "format": "double",
           "type": [
             "number",
@@ -12702,7 +12816,7 @@
           ]
         },
         "refits_converged_in_arm": {
-          "description": "Whether every refit the arm reads converged. A subject-fold arm reads each fitted\ncandidate's training refit on the fold, a thinning arm its refit on the thinned schedule;\nan arm in which any such refit did not converge within the budget, failed or is absent\nreads a candidate as unconverged where the main decision read a converged fit, which is\nno evidence against the preference. Such an arm is reported and never counted, under\nevery policy version, as `multistart_arm_value` already refuses a start that did not\nconverge. An arm that reads no refit (multistart, residual stratum, leave one proposal\nout) is `true`.",
+          "description": "Whether every refit the arm reads converged. A subject-fold arm reads each fitted\ncandidate's training refit on the fold, a thinning arm its refit on the thinned schedule;\nan arm in which any such refit did not converge within the budget, failed or is absent\nreads a candidate as unconverged where the main decision read a converged fit, which is\nno evidence against the preference. Such an arm is reported and never counted, under\nevery policy, as `multistart_arm_value` already refuses a start that did not\nconverge. An arm that reads no refit (multistart, residual stratum, leave one proposal\nout) is `true`.",
           "type": "boolean"
         },
         "retained_set_changed": {
@@ -12733,8 +12847,13 @@
       "type": "object"
     },
     "StabilityArmRule": {
-      "description": "How a version 4 policy reads its stability arms. Under versions 1 to 3 an arm moves a\n`preferred` decision where it changes the leader, the retained set or the outcome, each arm\ndecided at the request's own margin.",
+      "description": "How the policy reads its stability arms.",
       "oneOf": [
+        {
+          "const": "any_change",
+          "description": "An arm moves a `preferred` decision where it changes the leader, the retained set or the\noutcome, each arm decided at the request's own margin (presets `v1` to `v3`).",
+          "type": "string"
+        },
         {
           "const": "scaled_margin",
           "description": "An arm that keeps a fraction `f` of the information (a subject fold its training subjects,\ntime-window thinning its observation records) is decided with the objective margin times\n`f`: the objective is a sum over subjects and records, so a difference that clears the\nmargin on all of them is expected to clear `f` of it on the fraction. The separations the\narm reads are the full data's, at their own thresholds.",
@@ -14583,10 +14702,10 @@
               "type": "null"
             }
           ],
-          "description": "Version 6: the margins within which an extension's added parameters are negligible."
+          "description": "The margins within which an extension's added parameters are negligible."
         },
         "nested_extension_band": {
-          "description": "Version 5: the band below the margin an extension must lead its subset by to compete.",
+          "description": "The band below the margin an extension must lead its subset by to compete.",
           "format": "double",
           "type": [
             "number",
@@ -14600,31 +14719,12 @@
             "null"
           ]
         },
-        "population_separation_threshold": {
-          "description": "Version 3: the threshold its first-order marginal-law separation is compared with, in\nplace of `separation_threshold` (which it records but does not read).",
-          "format": "double",
-          "type": [
-            "number",
-            "null"
-          ]
-        },
         "separation_threshold": {
           "format": "double",
           "type": [
             "number",
             "null"
           ]
-        },
-        "stability_arm_rule": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/StabilityArmRule"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Version 4: how its stability arms move the decision (`StabilityArmRule`)."
         }
       },
       "type": "object"
@@ -15370,7 +15470,7 @@
           "$ref": "#/$defs/MetricSpectrum"
         },
         "parameters": {
-          "description": "Every parameter of the fitted model with its natural-scale estimate and standard\ndeviation, as the uncertainty report gives them. Recorded where the request's policy reads\nthem (version 6, the intervals of the parameters an extension adds); absent otherwise, so\nan earlier version's report is the bytes it always was.",
+          "description": "Every parameter of the fitted model with its natural-scale estimate and standard\ndeviation, as the uncertainty report gives them. Recorded where the request's policy reads\nthem (`extension_equivalence`, which reads the intervals of the parameters an extension\nadds); absent otherwise, so a report without the margins is the bytes it always was.",
           "items": {
             "$ref": "#/$defs/ParameterInterval"
           },
@@ -15735,7 +15835,7 @@
           "type": "null"
         }
       ],
-      "description": "Version 3's first-order marginal-law separation: what it is, and one per pair of fitted\ncandidates. Computed only where the request's policy is version 3 or later, so a report of\nan earlier version is unchanged."
+      "description": "The first-order marginal-law separation: what it is, and one per pair of fitted\ncandidates. Computed only where the request's policy reads it (its separation law), so a\nreport of a policy that does not is unchanged."
     },
     "population_separations": {
       "items": {
