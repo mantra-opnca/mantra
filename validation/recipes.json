@@ -970,11 +970,11 @@
    "seconds": 204.7
   },
   "population-screening-external": {
-   "head": "dc79357e1215d7414b94194f45299f1b8a88c450",
+   "head": "94845d4f62a73896e6efbf5248f801ac89274b21",
    "reports": [
     "validation/population_screening/reports/external_comparison.json"
    ],
-   "seconds": 1052.2
+   "seconds": 1056.8
   },
   "population-screening-full": {
    "head": "abefab677dac56413336cbd4103eabc62064107b",
