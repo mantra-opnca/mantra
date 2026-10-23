@@ -1,0 +1,177 @@
+{
+ "schema_version": "mantra.experimental-design-request/v1alpha2",
+ "information": {
+  "operator": {
+   "kind": "first_order_fisher_rao",
+   "variant": "full"
+  },
+  "local_point": {
+   "coordinates": [
+    {
+     "label": "log_CL",
+     "natural_value": 4.0
+    },
+    {
+     "label": "log_V",
+     "natural_value": 20.0
+    },
+    {
+     "label": "log_Ka",
+     "natural_value": 1.2
+    },
+    {
+     "label": "log_SIGMA_ADD",
+     "natural_value": 0.1
+    },
+    {
+     "label": "log_SIGMA_PROP",
+     "natural_value": 0.15
+    },
+    {
+     "label": "omega_log_cholesky_0_0",
+     "natural_value": 0.09
+    },
+    {
+     "label": "omega_log_cholesky_1_0",
+     "natural_value": 0.03
+    },
+    {
+     "label": "omega_log_cholesky_1_1",
+     "natural_value": 0.04
+    },
+    {
+     "label": "omega_log_cholesky_2_0",
+     "natural_value": 0.0
+    },
+    {
+     "label": "omega_log_cholesky_2_1",
+     "natural_value": 0.0
+    },
+    {
+     "label": "omega_log_cholesky_2_2",
+     "natural_value": 0.25
+    }
+   ]
+  },
+  "comparators": [
+   {
+    "kind": "laplace_expected",
+    "form": "score_outer_product",
+    "draws": {
+     "virtual_subjects": 64,
+     "seed": 49,
+     "run_id": "design-simest"
+    }
+   }
+  ]
+ },
+ "design": {
+  "horizon": {
+   "start": 0.0,
+   "end": 24.0
+  },
+  "groups": [
+   {
+    "id": "early",
+    "subjects": [
+     "early"
+    ],
+    "size": 10,
+    "samples": [
+     {
+      "id": "early1",
+      "time": 0.5,
+      "role": "fixed"
+     },
+     {
+      "id": "early2",
+      "time": 1.0,
+      "role": "fixed"
+     },
+     {
+      "id": "early3",
+      "time": 2.0,
+      "role": "fixed"
+     }
+    ]
+   },
+   {
+    "id": "middle",
+    "subjects": [
+     "middle"
+    ],
+    "size": 10,
+    "samples": [
+     {
+      "id": "middle1",
+      "time": 2.0,
+      "role": "fixed"
+     },
+     {
+      "id": "middle2",
+      "time": 6.0,
+      "role": "fixed"
+     },
+     {
+      "id": "middle3",
+      "time": 10.0,
+      "role": "fixed"
+     }
+    ]
+   },
+   {
+    "id": "late",
+    "subjects": [
+     "late"
+    ],
+    "size": 10,
+    "samples": [
+     {
+      "id": "late1",
+      "time": 8.0,
+      "role": "fixed"
+     },
+     {
+      "id": "late2",
+      "time": 16.0,
+      "role": "fixed"
+     },
+     {
+      "id": "late3",
+      "time": 23.0,
+      "role": "fixed"
+     }
+    ]
+   }
+  ],
+  "allocation": {
+   "total_subjects": 30,
+   "rounding": "efficient_rounding",
+   "integer_search": {
+    "exchange": true,
+    "exhaustive_limit": 2000
+   }
+  }
+ },
+ "search": {
+  "starts": 4,
+  "seed": 20261023,
+  "max_iterations": 300,
+  "gradient_tolerance": 1e-09,
+  "start_spread": 1.0,
+  "comparators": {
+   "grid_points": 0,
+   "grid_limit": 1,
+   "euclidean": false
+  }
+ },
+ "simulation_estimation": {
+  "replicates": 6,
+  "seed": 4949,
+  "run_id": "design-simest",
+  "start_multiplier": 1.2,
+  "max_iterations": 300,
+  "level": 0.95,
+  "parameters": "all"
+ }
+}

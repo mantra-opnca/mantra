@@ -167,10 +167,20 @@
   "design-criteria": {
    "class": "core"
   },
+  "design-comparison": {
+   "class": "core",
+   "external": "R with PopED 0.7.0 and PFIM 8.0.1"
+  },
   "design-constraints": {
    "class": "core"
   },
   "design-allocation": {
+   "class": "core"
+  },
+  "design-simest": {
+   "class": "heavy"
+  },
+  "design-simest-smoke": {
    "class": "core"
   },
   "design-worlds": {

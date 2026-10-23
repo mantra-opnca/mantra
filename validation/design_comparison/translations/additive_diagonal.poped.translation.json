@@ -1,0 +1,149 @@
+{
+ "parameters": {
+  "CL": 4.0,
+  "V": 20.0,
+  "KA": 1.2
+ },
+ "omega": [
+  [
+   0.09,
+   0.0,
+   0.0
+  ],
+  [
+   0.0,
+   0.04,
+   0.0
+  ],
+  [
+   0.0,
+   0.0,
+   0.25
+  ]
+ ],
+ "estimate_covariances": false,
+ "residual": {
+  "kind": "additive_normal",
+  "sigma": 0.3
+ },
+ "dose": 100.0,
+ "group_size": 24,
+ "horizon": [
+  0.0,
+  24.0
+ ],
+ "tasks": [
+  {
+   "id": "type_0",
+   "fim_type": 0,
+   "times": [
+    0.5,
+    2.0,
+    6.0,
+    12.0
+   ],
+   "optimize": true,
+   "seed": 20261023
+  },
+  {
+   "id": "type_0_coarse",
+   "fim_type": 0,
+   "times": [
+    0.5,
+    2.0,
+    6.0,
+    12.0
+   ],
+   "optimize": false,
+   "seed": 0,
+   "hm1": 0.0001,
+   "hm2": 0.0001,
+   "hlf": 0.0001,
+   "hlg": 0.0001,
+   "hle": 0.0001,
+   "hgd": 0.0001
+  },
+  {
+   "id": "type_1",
+   "fim_type": 1,
+   "times": [
+    0.5,
+    2.0,
+    6.0,
+    12.0
+   ],
+   "optimize": true,
+   "seed": 20261023
+  },
+  {
+   "id": "type_1_coarse",
+   "fim_type": 1,
+   "times": [
+    0.5,
+    2.0,
+    6.0,
+    12.0
+   ],
+   "optimize": false,
+   "seed": 0,
+   "hm1": 0.0001,
+   "hm2": 0.0001,
+   "hlf": 0.0001,
+   "hlg": 0.0001,
+   "hle": 0.0001,
+   "hgd": 0.0001
+  },
+  {
+   "id": "type_0_hlf_0.001",
+   "fim_type": 0,
+   "times": [
+    0.5,
+    2.0,
+    6.0,
+    12.0
+   ],
+   "optimize": false,
+   "seed": 0,
+   "hlf": 0.001
+  },
+  {
+   "id": "type_0_hlf_0.0001",
+   "fim_type": 0,
+   "times": [
+    0.5,
+    2.0,
+    6.0,
+    12.0
+   ],
+   "optimize": false,
+   "seed": 0,
+   "hlf": 0.0001
+  },
+  {
+   "id": "type_0_hlf_1e-06",
+   "fim_type": 0,
+   "times": [
+    0.5,
+    2.0,
+    6.0,
+    12.0
+   ],
+   "optimize": false,
+   "seed": 0,
+   "hlf": 1e-06
+  },
+  {
+   "id": "type_0_hlf_1e-07",
+   "fim_type": 0,
+   "times": [
+    0.5,
+    2.0,
+    6.0,
+    12.0
+   ],
+   "optimize": false,
+   "seed": 0,
+   "hlf": 1e-07
+  }
+ ]
+}

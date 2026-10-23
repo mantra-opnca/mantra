@@ -777,6 +777,36 @@ pub struct SimulationEstimationSpec {
     /// population coordinate.
     #[serde(default)]
     pub parameters: RecoveryParameters,
+    /// The parameters the replicates are simulated under, where they differ from the local point
+    /// the design was computed at (a misspecified design point). The fits still start from the
+    /// local point; recovery is measured against this truth.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub truth: Option<SimulationTruth>,
+    /// Execution error in the sampling times: each observation is taken at its design time plus a
+    /// keyed uniform draw in `[-half_width, half_width]`, and the fit is given the realized times.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timing: Option<TimingPerturbation>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SimulationTruth {
+    /// What this truth is (for example "CL 30% above the design point").
+    pub id: String,
+    /// Natural values of fixed-effect and residual parameters, by parameter id.
+    #[serde(default)]
+    pub parameters: BTreeMap<String, f64>,
+    /// A full replacement Omega (natural covariance).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub omega: Option<Vec<Vec<f64>>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TimingPerturbation {
+    /// Half the width of the uniform execution error, in the time unit. A realized time outside
+    /// `(first dose, horizon end)` is reflected back inside.
+    pub half_width: f64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]

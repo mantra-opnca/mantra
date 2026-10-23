@@ -1,0 +1,635 @@
+{
+ "schema_version": "mantra.design-comparison-certificate/v1alpha1",
+ "case": "additive_diagonal",
+ "model": {
+  "source": "validation/design_comparison/fixtures/additive_diagonal.model.json",
+  "source_semantic_hash": "c4cf0fa4c35c7dcf7d490e93471f11bd05d29dba27f57e010a4b8cc452f530cf",
+  "translation_sha256": "2b358124a2569721da47a7035479d5476918540731d4f5fe07af7c06f8ebf8c0",
+  "constructs": [
+   {
+    "construct": "component one_compartment_linear, extravascular_first_order",
+    "status": "transformed",
+    "detail": "the closed form D ka / (V (ka - CL/V)) (exp(-CL/V t) - exp(-ka t)), bioavailability one (PopED: the adapter's ff; PFIM: library model Linear1FirstOrderSingleDose_kaClV)"
+   },
+   {
+    "construct": "CL_i = CL exp(ETA_CL)",
+    "status": "supported",
+    "detail": "exponential IIV (PopED: bpop exp(b) in fg; PFIM: LogNormal)"
+   },
+   {
+    "construct": "V_i = V exp(ETA_V)",
+    "status": "supported",
+    "detail": "exponential IIV (PopED: bpop exp(b) in fg; PFIM: LogNormal)"
+   },
+   {
+    "construct": "Ka_i = Ka exp(ETA_KA)",
+    "status": "supported",
+    "detail": "exponential IIV (PopED: bpop exp(b) in fg; PFIM: LogNormal)"
+   },
+   {
+    "construct": "Omega block-diagonal by effect",
+    "status": "supported",
+    "detail": "variances d (PopED), omega^2 (PFIM)"
+   },
+   {
+    "construct": "additive_normal error",
+    "status": "transformed",
+    "detail": "PopED feps.add on the variance sig_add; PFIM Constant on the SD"
+   },
+   {
+    "construct": "dose 100 extravascular at 0, one group of 24",
+    "status": "supported",
+    "detail": "a = DOSE (PopED), Administration (PFIM)"
+   }
+  ]
+ },
+ "point": [
+  {
+   "mantra_coordinate": "log_CL",
+   "mantra_value": 4.0,
+   "tool_parameter": "CL",
+   "tool_value": 4.0,
+   "map": "exp(c)"
+  },
+  {
+   "mantra_coordinate": "log_V",
+   "mantra_value": 20.0,
+   "tool_parameter": "V",
+   "tool_value": 20.0,
+   "map": "exp(c)"
+  },
+  {
+   "mantra_coordinate": "log_Ka",
+   "mantra_value": 1.2,
+   "tool_parameter": "KA",
+   "tool_value": 1.2,
+   "map": "exp(c)"
+  },
+  {
+   "mantra_coordinate": "omega_log_cholesky_0_0",
+   "mantra_value": 0.09,
+   "tool_parameter": "d_CL",
+   "tool_value": 0.09,
+   "map": "Omega cell of L L^T (L_aa = exp(c_aa), L_ab = c_ab)"
+  },
+  {
+   "mantra_coordinate": "omega_log_cholesky_1_1",
+   "mantra_value": 0.04,
+   "tool_parameter": "d_V",
+   "tool_value": 0.04,
+   "map": "Omega cell of L L^T (L_aa = exp(c_aa), L_ab = c_ab)"
+  },
+  {
+   "mantra_coordinate": "omega_log_cholesky_2_2",
+   "mantra_value": 0.25,
+   "tool_parameter": "d_KA",
+   "tool_value": 0.25,
+   "map": "Omega cell of L L^T (L_aa = exp(c_aa), L_ab = c_ab)"
+  },
+  {
+   "mantra_coordinate": "log_SIGMA_ADD",
+   "mantra_value": 0.3,
+   "tool_parameter": "sig_add",
+   "tool_value": 0.09,
+   "map": "exp(2c) (a variance)"
+  }
+ ],
+ "jacobian": {
+  "tool_parameters": [
+   "CL",
+   "V",
+   "KA",
+   "d_CL",
+   "d_V",
+   "d_KA",
+   "sig_add"
+  ],
+  "mantra_coordinates": [
+   "log_CL",
+   "log_V",
+   "log_Ka",
+   "log_SIGMA_ADD",
+   "omega_log_cholesky_0_0",
+   "omega_log_cholesky_1_1",
+   "omega_log_cholesky_2_2"
+  ],
+  "values": [
+   [
+    4.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   [
+    0.0,
+    20.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   [
+    0.0,
+    0.0,
+    1.2,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.18,
+    0.0,
+    0.0
+   ],
+   [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.08000000000000002,
+    0.0
+   ],
+   [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.5
+   ],
+   [
+    0.0,
+    0.0,
+    0.0,
+    0.18,
+    0.0,
+    0.0,
+    0.0
+   ]
+  ]
+ },
+ "information": [
+  {
+   "mantra": "first_order_fisher_rao_full",
+   "tool": "PopED iFIMCalculationType = 0 (full FIM)",
+   "statement": "the FO linearization's Gaussian law N(f(theta, 0), J Omega J^T + R): the full Fisher information, dV/dtheta kept in the fixed-effect block and the fixed-variance cross block"
+  },
+  {
+   "mantra": "first_order_fisher_rao_block_diagonal",
+   "tool": "PopED iFIMCalculationType = 1 (reduced FIM)",
+   "statement": "the same law with the fixed-variance cross block zeroed and dV/dtheta dropped from the fixed-effect block (PopED's reduced FIM)"
+  }
+ ],
+ "design": {
+  "group_size": 24,
+  "horizon": [
+   0.0,
+   24.0
+  ],
+  "dose": 100.0,
+  "baseline_times": [
+   0.5,
+   2.0,
+   6.0,
+   12.0
+  ]
+ },
+ "stages": [
+  {
+   "stage": "fim",
+   "information": 0,
+   "quantity": "PopED iFIMCalculationType = 0 (full FIM) vs J^-T G J^-1 (first_order_fisher_rao_full), every entry",
+   "times": [
+    0.5,
+    2.0,
+    6.0,
+    12.0
+   ],
+   "mantra": [
+    16.248454492511197,
+    0.15756590805061904,
+    3.860894472155415,
+    -17.75704394320408,
+    -40.2206533255948,
+    1.6429337433830327,
+    -12.266424253602812,
+    0.15756590805061904,
+    1.1178635936255705,
+    -3.345004210354929,
+    -5.82880024338332,
+    -5.015239208218977,
+    -3.3325887697000223,
+    -3.4687173768011843,
+    3.860894472155415,
+    -3.345004210354929,
+    102.59161586478231,
+    3.7701144203264545,
+    -107.36416034665157,
+    39.45429153038702,
+    60.00463276203847,
+    -17.75704394320408,
+    -5.82880024338332,
+    3.7701144203264545,
+    1032.8438686708544,
+    15.815891906542618,
+    0.8540258544111403,
+    194.7424519775729,
+    -40.2206533255948,
+    -5.015239208218977,
+    -107.36416034665157,
+    15.81589190654262,
+    2849.9847322858263,
+    60.683516681429985,
+    603.7580667218706,
+    1.6429337433830327,
+    -3.3325887697000223,
+    39.45429153038702,
+    0.8540258544111403,
+    60.683516681429985,
+    110.14326886431982,
+    70.17151571344424,
+    -12.266424253602812,
+    -3.468717376801184,
+    60.00463276203847,
+    194.7424519775729,
+    603.7580667218706,
+    70.17151571344424,
+    1995.6117110796827
+   ],
+   "tool": [
+    16.2484811166739,
+    0.157502445681297,
+    3.86082652056299,
+    -17.7581347623395,
+    -40.2197486265168,
+    1.64316830265305,
+    -12.2671887529472,
+    0.157502445681297,
+    1.11786403280596,
+    -3.34531018585781,
+    -5.82867854163034,
+    -5.00934036078951,
+    -3.33309498620699,
+    -3.46537462388249,
+    3.860826520563,
+    -3.34531018585781,
+    102.59169623618,
+    3.76983776116162,
+    -107.365677132495,
+    39.4542297368777,
+    60.0043440541767,
+    -17.7581347623394,
+    -5.82867854163034,
+    3.76983776116164,
+    1032.84386859576,
+    15.8158919035064,
+    0.854025854665591,
+    194.742452010041,
+    -40.2197486265168,
+    -5.0093403607895,
+    -107.365677132495,
+    15.8158919035068,
+    2849.98473179462,
+    60.6835166880917,
+    603.758066745278,
+    1.64316830265305,
+    -3.333094986207,
+    39.4542297368778,
+    0.854025854665644,
+    60.6835166880918,
+    110.143268868948,
+    70.1715157062918,
+    -12.2671887529472,
+    -3.46537462388249,
+    60.0043440541767,
+    194.742452010041,
+    603.758066745278,
+    70.1715157062919,
+    1995.61171115325
+   ],
+   "difference": 0.00010450844969280674,
+   "measure": "max_ij |F_tool - F_mantra| / sqrt(F_ii F_jj)",
+   "tolerance": 0.00020627367732043111,
+   "agrees": true,
+   "localization": "largest at (d_V, V); the tool's own error estimate (its steps x10) is 1.0e-04"
+  },
+  {
+   "stage": "criterion",
+   "information": 0,
+   "quantity": "ln det FIM in the tool's parameterization",
+   "times": [
+    0.5,
+    2.0,
+    6.0,
+    12.0
+   ],
+   "mantra": [
+    34.10942801350788
+   ],
+   "tool": [
+    34.1094145574614
+   ],
+   "difference": 1.345604648150811e-05,
+   "measure": "absolute",
+   "tolerance": 2.6613277995579665e-05,
+   "agrees": true,
+   "localization": "the tool's own error estimate is 1.3e-05"
+  },
+  {
+   "stage": "gradient",
+   "information": 0,
+   "quantity": "d ln det FIM / d t_k (chart-invariant: the charts' ln det differ by a constant)",
+   "times": [
+    0.5,
+    2.0,
+    6.0,
+    12.0
+   ],
+   "mantra": [
+    -0.29287307410974617,
+    0.4696697011472733,
+    -0.10523940404171994,
+    -0.004637116699256196
+   ],
+   "tool": [
+    0.0378613032517048,
+    1.25517516032763,
+    1.10060134473961,
+    -1.49976836833777
+   ],
+   "difference": 3.183367477157503,
+   "measure": "max_k |g_tool - g_mantra| / max_k |g_mantra|",
+   "tolerance": 6.3652268469514715,
+   "agrees": true,
+   "localization": "mantra: the exact time derivative; PopED: finite differences (hgd) of a finite-difference FIM, own error estimate 3.2e+00; at its steps x10 it is 3.5e-03 from mantra's"
+  },
+  {
+   "stage": "optimum",
+   "information": 0,
+   "quantity": "D-optimal times: PopED poped_optim's design, its D-efficiency relative to mantra's optimum",
+   "times": [
+    0.4532504947715906,
+    2.022527117239587,
+    4.16164764203866,
+    10.369537876404152
+   ],
+   "mantra": [
+    34.25742955990913,
+    0.4532504947715906,
+    2.022527117239587,
+    4.16164764203866,
+    10.369537876404152
+   ],
+   "tool": [
+    34.2574013190913,
+    0.453546242948079,
+    2.01934123901064,
+    4.1421698802016,
+    10.365467826903
+   ],
+   "difference": 2.9427156441608204e-06,
+   "measure": "1 - exp((Phi(tool design) - Phi(mantra design)) / p), on mantra's criterion",
+   "tolerance": 0.0001,
+   "agrees": true,
+   "localization": "mantra's value of the poped_optim design differs from PopED's own by 7.6e-06: the information agrees there, so any difference is the search's"
+  },
+  {
+   "stage": "fim",
+   "information": 1,
+   "quantity": "PopED iFIMCalculationType = 1 (reduced FIM) vs J^-T G J^-1 (first_order_fisher_rao_block_diagonal), every entry",
+   "times": [
+    0.5,
+    2.0,
+    6.0,
+    12.0
+   ],
+   "mantra": [
+    13.91611387477787,
+    0.3444113663906442,
+    1.3338742557014938,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.3444113663906442,
+    0.9246596236917392,
+    -2.248768490408137,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.3338742557014938,
+    -2.248768490408137,
+    50.49368975617237,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1032.8438686708544,
+    15.815891906542618,
+    0.8540258544111403,
+    194.7424519775729,
+    0.0,
+    0.0,
+    0.0,
+    15.81589190654262,
+    2849.9847322858263,
+    60.683516681429985,
+    603.7580667218706,
+    0.0,
+    0.0,
+    0.0,
+    0.8540258544111403,
+    60.683516681429985,
+    110.14326886431982,
+    70.17151571344424,
+    0.0,
+    0.0,
+    0.0,
+    194.7424519775729,
+    603.7580667218706,
+    70.17151571344424,
+    1995.6117110796827
+   ],
+   "tool": [
+    13.9161138739344,
+    0.344411366359293,
+    1.33387425556757,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.344411366359293,
+    0.924659623583511,
+    -2.24876849046603,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.33387425556758,
+    -2.24876849046603,
+    50.493689756117,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1032.84386859576,
+    15.8158919035064,
+    0.854025854665591,
+    194.742452010041,
+    0.0,
+    0.0,
+    0.0,
+    15.8158919035068,
+    2849.98473179462,
+    60.6835166880917,
+    603.758066745278,
+    0.0,
+    0.0,
+    0.0,
+    0.854025854665644,
+    60.6835166880918,
+    110.143268868948,
+    70.1715157062918,
+    0.0,
+    0.0,
+    0.0,
+    194.742452010041,
+    603.758066745278,
+    70.1715157062919,
+    1995.61171115325
+   ],
+   "difference": 1.7235399878339892e-10,
+   "measure": "max_ij |F_tool - F_mantra| / sqrt(F_ii F_jj)",
+   "tolerance": 1e-07,
+   "agrees": true,
+   "localization": "largest at (d_V, d_V); the tool's own error estimate (its steps x10) is 5.1e-09"
+  },
+  {
+   "stage": "criterion",
+   "information": 1,
+   "quantity": "ln det FIM in the tool's parameterization",
+   "times": [
+    0.5,
+    2.0,
+    6.0,
+    12.0
+   ],
+   "mantra": [
+    33.42681857199484
+   ],
+   "tool": [
+    33.4268185716106
+   ],
+   "difference": 3.842401952169894e-10,
+   "measure": "absolute",
+   "tolerance": 1e-07,
+   "agrees": true,
+   "localization": "the tool's own error estimate is 1.3e-08"
+  },
+  {
+   "stage": "gradient",
+   "information": 1,
+   "quantity": "d ln det FIM / d t_k (chart-invariant: the charts' ln det differ by a constant)",
+   "times": [
+    0.5,
+    2.0,
+    6.0,
+    12.0
+   ],
+   "mantra": [
+    -0.013356556958643323,
+    0.6726344318234929,
+    0.007453008039408893,
+    -0.046257304907351325
+   ],
+   "tool": [
+    -0.0133654754421224,
+    0.672716963683978,
+    0.0074575578187597,
+    -0.0462505790055388
+   ],
+   "difference": 0.00012269942866496272,
+   "measure": "max_k |g_tool - g_mantra| / max_k |g_mantra|",
+   "tolerance": 0.0007010701922870718,
+   "agrees": true,
+   "localization": "mantra: the exact time derivative; PopED: finite differences (hgd) of a finite-difference FIM, own error estimate 3.5e-04; at its steps x10 it is 3.6e-04 from mantra's"
+  },
+  {
+   "stage": "optimum",
+   "information": 1,
+   "quantity": "D-optimal times: PopED poped_optim's design, its D-efficiency relative to mantra's optimum",
+   "times": [
+    0.5837818324426495,
+    2.6819736518767066,
+    2.68197376120609,
+    8.943700264364194
+   ],
+   "mantra": [
+    33.81069541988335,
+    0.5837818324426495,
+    2.6819736518767066,
+    2.68197376120609,
+    8.943700264364194
+   ],
+   "tool": [
+    33.8106954197794,
+    0.583781948460079,
+    2.68197031070613,
+    2.68197342321771,
+    8.94371143723742
+   ],
+   "difference": 9.78550573904613e-13,
+   "measure": "1 - exp((Phi(tool design) - Phi(mantra design)) / p), on mantra's criterion",
+   "tolerance": 0.0001,
+   "agrees": true,
+   "localization": "mantra's value of the poped_optim design differs from PopED's own by 9.7e-11: the information agrees there, so any difference is the search's"
+  }
+ ],
+ "tool": {
+  "name": "PopED",
+  "version": "0.7.0",
+  "r_version": "R version 4.6.1 (2026-06-24)",
+  "adapter": "validation/design_comparison/adapters/poped_adapter.R",
+  "adapter_sha256": "b02d1ae0c591ee807390e5a002fb0b4cda6d6f92b17b0c962eda6efbb69b152b",
+  "invocation": [
+   "Rscript",
+   "validation/design_comparison/adapters/poped_adapter.R",
+   "validation/design_comparison/translations/additive_diagonal.poped.translation.json",
+   "validation/design_comparison/tool_outputs/additive_diagonal.poped.json"
+  ],
+  "settings": {
+   "ofv_calc_type": 4,
+   "m1_switch": 1,
+   "m2_switch": 1,
+   "hle_switch": 1,
+   "gradff_switch": 1,
+   "gradfg_switch": 1,
+   "default_steps": {
+    "hm1": 1e-05,
+    "hm2": 1e-05,
+    "hlf": 1e-05,
+    "hlg": 1e-05,
+    "hle": 1e-05,
+    "hgd": 1e-05
+   }
+  }
+ }
+}

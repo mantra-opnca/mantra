@@ -98,18 +98,36 @@ fn the_report_is_bitwise_identical_across_thread_counts() {
     );
 }
 
+const CERTIFICATE: &str =
+    "../../validation/design_comparison/certificates/combined_diagonal.poped.certificate.json";
+
 #[test]
-fn the_run_bundle_carries_request_report_and_selected_events_and_verifies() {
+fn the_run_bundle_carries_request_report_every_exact_design_and_certificates_and_verifies() {
     let directory = temporary_directory("design-sampling-bundle");
     let request = small_request(&directory);
     let bundle = directory.join("bundle");
-    let output = run(&request, &["--bundle", bundle.to_str().unwrap()]);
+    let output = run(
+        &request,
+        &[
+            "--bundle",
+            bundle.to_str().unwrap(),
+            "--certificate",
+            CERTIFICATE,
+        ],
+    );
     assert!(
         output.status.success(),
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    for name in ["request.json", "report.json", "selected.events.json"] {
+    for name in [
+        "request.json",
+        "report.json",
+        "selected.events.json",
+        "design.baseline.events.json",
+        "design.selected.events.json",
+        "certificate.combined_diagonal.poped.json",
+    ] {
         assert!(
             bundle.join(name).exists() || bundle.join("artifacts").join(name).exists(),
             "{name} missing"
@@ -124,6 +142,36 @@ fn the_run_bundle_carries_request_report_and_selected_events_and_verifies() {
         verify.status.success(),
         "{}",
         String::from_utf8_lossy(&verify.stderr)
+    );
+}
+
+/// A certificate that is not a design-comparison certificate is refused, never attached.
+#[test]
+fn a_certificate_of_another_schema_is_refused() {
+    let directory = temporary_directory("design-sampling-certificate");
+    let request = small_request(&directory);
+    let mut certificate: Value = serde_json::from_slice(
+        &fs::read(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(CERTIFICATE)).unwrap(),
+    )
+    .unwrap();
+    certificate["schema_version"] = "mantra.design-comparison-certificate/v0".into();
+    let bad = directory.join("bad.json");
+    fs::write(&bad, serde_json::to_vec(&certificate).unwrap()).unwrap();
+    let bundle = directory.join("bundle");
+    let output = run(
+        &request,
+        &[
+            "--bundle",
+            bundle.to_str().unwrap(),
+            "--certificate",
+            bad.to_str().unwrap(),
+        ],
+    );
+    assert!(!output.status.success());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("is not mantra.design-comparison-certificate/v1alpha1"),
+        "{stderr}"
     );
 }
 

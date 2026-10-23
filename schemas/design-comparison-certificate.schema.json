@@ -1,0 +1,389 @@
+{
+  "$defs": {
+    "ComparedDesign": {
+      "additionalProperties": false,
+      "properties": {
+        "baseline_times": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "dose": {
+          "format": "double",
+          "type": "number"
+        },
+        "group_size": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "horizon": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        }
+      },
+      "required": [
+        "group_size",
+        "horizon",
+        "dose",
+        "baseline_times"
+      ],
+      "type": "object"
+    },
+    "ComparisonJacobian": {
+      "additionalProperties": false,
+      "properties": {
+        "mantra_coordinates": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "tool_parameters": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "values": {
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "tool_parameters",
+        "mantra_coordinates",
+        "values"
+      ],
+      "type": "object"
+    },
+    "ComparisonStage": {
+      "additionalProperties": false,
+      "properties": {
+        "agrees": {
+          "type": "boolean"
+        },
+        "difference": {
+          "description": "The comparison's measure of difference (stated in `measure`), against its tolerance.",
+          "format": "double",
+          "type": "number"
+        },
+        "information": {
+          "description": "Which information correspondence the stage reads (an index into `information`).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "localization": {
+          "description": "Where a difference lives: the entry, parameter or design that carries it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "mantra": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "measure": {
+          "type": "string"
+        },
+        "quantity": {
+          "description": "What is compared, in words.",
+          "type": "string"
+        },
+        "stage": {
+          "$ref": "#/$defs/StageKind"
+        },
+        "times": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "tolerance": {
+          "format": "double",
+          "type": "number"
+        },
+        "tool": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "stage",
+        "information",
+        "quantity",
+        "times",
+        "mantra",
+        "tool",
+        "difference",
+        "measure",
+        "tolerance",
+        "agrees"
+      ],
+      "type": "object"
+    },
+    "ComparisonTool": {
+      "additionalProperties": false,
+      "properties": {
+        "adapter": {
+          "description": "The adapter script and its SHA-256.",
+          "type": "string"
+        },
+        "adapter_sha256": {
+          "type": "string"
+        },
+        "invocation": {
+          "description": "The command line the study ran.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "name": {
+          "type": "string"
+        },
+        "r_version": {
+          "type": "string"
+        },
+        "settings": {
+          "additionalProperties": true,
+          "description": "Every setting of the tool that shapes a number (derivative switches and steps, solver\ntolerances, objective type, optimizer).",
+          "type": "object"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version",
+        "r_version",
+        "adapter",
+        "adapter_sha256",
+        "invocation",
+        "settings"
+      ],
+      "type": "object"
+    },
+    "ConstructTranslation": {
+      "additionalProperties": false,
+      "properties": {
+        "construct": {
+          "type": "string"
+        },
+        "detail": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/TranslationStatus"
+        }
+      },
+      "required": [
+        "construct",
+        "status",
+        "detail"
+      ],
+      "type": "object"
+    },
+    "InformationCorrespondence": {
+      "additionalProperties": false,
+      "properties": {
+        "mantra": {
+          "description": "mantra's operator and variant (for example `first_order_fisher_rao_full`).",
+          "type": "string"
+        },
+        "statement": {
+          "description": "What the two compute, and any difference of convention between them.",
+          "type": "string"
+        },
+        "tool": {
+          "description": "The tool's FIM type (for example PopED `iFIMCalculationType = 0`, PFIM `population`).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "mantra",
+        "tool",
+        "statement"
+      ],
+      "type": "object"
+    },
+    "ModelTranslation": {
+      "additionalProperties": false,
+      "properties": {
+        "constructs": {
+          "description": "Every construct of the source and how the tool received it.",
+          "items": {
+            "$ref": "#/$defs/ConstructTranslation"
+          },
+          "type": "array"
+        },
+        "source": {
+          "description": "The mantra model package and its semantic hash.",
+          "type": "string"
+        },
+        "source_semantic_hash": {
+          "type": "string"
+        },
+        "translation_sha256": {
+          "description": "The SHA-256 of the translation the adapter read (written from the package and request).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "source_semantic_hash",
+        "translation_sha256",
+        "constructs"
+      ],
+      "type": "object"
+    },
+    "ParameterCorrespondence": {
+      "additionalProperties": false,
+      "properties": {
+        "mantra_coordinate": {
+          "type": "string"
+        },
+        "mantra_value": {
+          "format": "double",
+          "type": "number"
+        },
+        "map": {
+          "description": "How the tool's parameter is a function of mantra's coordinates.",
+          "type": "string"
+        },
+        "tool_parameter": {
+          "type": "string"
+        },
+        "tool_value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "mantra_coordinate",
+        "mantra_value",
+        "tool_parameter",
+        "tool_value",
+        "map"
+      ],
+      "type": "object"
+    },
+    "StageKind": {
+      "enum": [
+        "fim",
+        "criterion",
+        "gradient",
+        "optimum"
+      ],
+      "type": "string"
+    },
+    "TranslationStatus": {
+      "oneOf": [
+        {
+          "const": "supported",
+          "description": "Received as it is.",
+          "type": "string"
+        },
+        {
+          "const": "transformed",
+          "description": "Received in another, equivalent form, stated in `detail`.",
+          "type": "string"
+        },
+        {
+          "const": "rejected",
+          "description": "Not receivable by the tool: the case is refused, never approximated.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.design-comparison-certificate/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "case": {
+      "description": "The comparison case (model, residual error, IIV structure).",
+      "type": "string"
+    },
+    "design": {
+      "$ref": "#/$defs/ComparedDesign"
+    },
+    "information": {
+      "description": "The information each side computes, by name: never \"the FIM\".",
+      "items": {
+        "$ref": "#/$defs/InformationCorrespondence"
+      },
+      "type": "array"
+    },
+    "jacobian": {
+      "$ref": "#/$defs/ComparisonJacobian",
+      "description": "`d tool parameter / d mantra coordinate` at the point (rows: the tool's parameters in its\norder; columns: mantra's operator coordinates in its order). The tool's FIM is compared with\n`J^-T G J^-1`, mantra's information `G` carried into the tool's parameterization."
+    },
+    "model": {
+      "$ref": "#/$defs/ModelTranslation"
+    },
+    "point": {
+      "description": "The common point, coordinate by coordinate, in both parameterizations.",
+      "items": {
+        "$ref": "#/$defs/ParameterCorrespondence"
+      },
+      "type": "array"
+    },
+    "refused": {
+      "description": "Why the tool was not run on this case, when a construct could not be translated.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "schema_version": {
+      "const": "mantra.design-comparison-certificate/v1alpha1"
+    },
+    "stages": {
+      "description": "The stages in their order: the FIM at a fixed design, the criterion, its gradient in the\nsampling times where the tool exposes one, the optimized designs.",
+      "items": {
+        "$ref": "#/$defs/ComparisonStage"
+      },
+      "type": "array"
+    },
+    "tool": {
+      "$ref": "#/$defs/ComparisonTool"
+    }
+  },
+  "required": [
+    "schema_version",
+    "case",
+    "tool",
+    "model",
+    "point",
+    "jacobian",
+    "information",
+    "design",
+    "stages"
+  ],
+  "title": "MANTRA certificate of a design-information comparison with an external tool (PopED, PFIM; issue #49)",
+  "type": "object"
+}

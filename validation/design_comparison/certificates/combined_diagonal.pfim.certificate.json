@@ -1,0 +1,482 @@
+{
+ "schema_version": "mantra.design-comparison-certificate/v1alpha1",
+ "case": "combined_diagonal",
+ "model": {
+  "source": "validation/design_comparison/fixtures/combined_diagonal.model.json",
+  "source_semantic_hash": "65b536ea90f88d21060bc825e4ec4e0ee08290fcac014bc67f6f550e7d6a2076",
+  "translation_sha256": "152fdadebc6de204f74f761a8c20dbf94e946ca4272700620bf317687441efa0",
+  "constructs": [
+   {
+    "construct": "component one_compartment_linear, extravascular_first_order",
+    "status": "transformed",
+    "detail": "the closed form D ka / (V (ka - CL/V)) (exp(-CL/V t) - exp(-ka t)), bioavailability one (PopED: the adapter's ff; PFIM: library model Linear1FirstOrderSingleDose_kaClV)"
+   },
+   {
+    "construct": "CL_i = CL exp(ETA_CL)",
+    "status": "supported",
+    "detail": "exponential IIV (PopED: bpop exp(b) in fg; PFIM: LogNormal)"
+   },
+   {
+    "construct": "V_i = V exp(ETA_V)",
+    "status": "supported",
+    "detail": "exponential IIV (PopED: bpop exp(b) in fg; PFIM: LogNormal)"
+   },
+   {
+    "construct": "Ka_i = Ka exp(ETA_KA)",
+    "status": "supported",
+    "detail": "exponential IIV (PopED: bpop exp(b) in fg; PFIM: LogNormal)"
+   },
+   {
+    "construct": "Omega block-diagonal by effect",
+    "status": "supported",
+    "detail": "variances d (PopED), omega^2 (PFIM)"
+   },
+   {
+    "construct": "combined_normal error (Var = sigma_add^2 + sigma_prop^2 f^2)",
+    "status": "transformed",
+    "detail": "PopED feps.add.prop on variances sig_prop, sig_add; PFIM Combined2 on SDs"
+   },
+   {
+    "construct": "dose 100 extravascular at 0, one group of 24",
+    "status": "supported",
+    "detail": "a = DOSE (PopED), Administration (PFIM)"
+   }
+  ]
+ },
+ "point": [
+  {
+   "mantra_coordinate": "log_CL",
+   "mantra_value": 4.0,
+   "tool_parameter": "\u03bc_Cl",
+   "tool_value": 4.0,
+   "map": "exp(c)"
+  },
+  {
+   "mantra_coordinate": "log_V",
+   "mantra_value": 20.0,
+   "tool_parameter": "\u03bc_V",
+   "tool_value": 20.0,
+   "map": "exp(c)"
+  },
+  {
+   "mantra_coordinate": "log_Ka",
+   "mantra_value": 1.2,
+   "tool_parameter": "\u03bc_ka",
+   "tool_value": 1.2,
+   "map": "exp(c)"
+  },
+  {
+   "mantra_coordinate": "omega_log_cholesky_0_0",
+   "mantra_value": 0.09,
+   "tool_parameter": "\u03c9\u00b2_Cl",
+   "tool_value": 0.09,
+   "map": "Omega cell of L L^T (L_aa = exp(c_aa), L_ab = c_ab)"
+  },
+  {
+   "mantra_coordinate": "omega_log_cholesky_1_1",
+   "mantra_value": 0.04,
+   "tool_parameter": "\u03c9\u00b2_V",
+   "tool_value": 0.04,
+   "map": "Omega cell of L L^T (L_aa = exp(c_aa), L_ab = c_ab)"
+  },
+  {
+   "mantra_coordinate": "omega_log_cholesky_2_2",
+   "mantra_value": 0.25,
+   "tool_parameter": "\u03c9\u00b2_ka",
+   "tool_value": 0.25,
+   "map": "Omega cell of L L^T (L_aa = exp(c_aa), L_ab = c_ab)"
+  },
+  {
+   "mantra_coordinate": "log_SIGMA_ADD",
+   "mantra_value": 0.1,
+   "tool_parameter": "\u03c3_inter_RespPK",
+   "tool_value": 0.1,
+   "map": "exp(c) (a standard deviation)"
+  },
+  {
+   "mantra_coordinate": "log_SIGMA_PROP",
+   "mantra_value": 0.15,
+   "tool_parameter": "\u03c3_slope_RespPK",
+   "tool_value": 0.15,
+   "map": "exp(c) (a standard deviation)"
+  }
+ ],
+ "jacobian": {
+  "tool_parameters": [
+   "\u03bc_Cl",
+   "\u03bc_V",
+   "\u03bc_ka",
+   "\u03c9\u00b2_Cl",
+   "\u03c9\u00b2_V",
+   "\u03c9\u00b2_ka",
+   "\u03c3_inter_RespPK",
+   "\u03c3_slope_RespPK"
+  ],
+  "mantra_coordinates": [
+   "log_CL",
+   "log_V",
+   "log_Ka",
+   "log_SIGMA_ADD",
+   "log_SIGMA_PROP",
+   "omega_log_cholesky_0_0",
+   "omega_log_cholesky_1_1",
+   "omega_log_cholesky_2_2"
+  ],
+  "values": [
+   [
+    4.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   [
+    0.0,
+    20.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   [
+    0.0,
+    0.0,
+    1.2,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.18,
+    0.0,
+    0.0
+   ],
+   [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.08000000000000002,
+    0.0
+   ],
+   [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.5
+   ],
+   [
+    0.0,
+    0.0,
+    0.0,
+    0.1,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.15,
+    0.0,
+    0.0,
+    0.0
+   ]
+  ]
+ },
+ "information": [
+  {
+   "mantra": "first_order_fisher_rao_block_diagonal",
+   "tool": "PFIM fimType = population",
+   "statement": "PFIM's population FIM is block-diagonal: fixed effects from dmu only, variance components from dV only, the same convention as mantra's block_diagonal variant"
+  }
+ ],
+ "design": {
+  "group_size": 24,
+  "horizon": [
+   0.0,
+   24.0
+  ],
+  "dose": 100.0,
+  "baseline_times": [
+   0.5,
+   2.0,
+   6.0,
+   12.0
+  ]
+ },
+ "stages": [
+  {
+   "stage": "fim",
+   "information": 0,
+   "quantity": "PFIM fimType = population vs J^-T G J^-1 (first_order_fisher_rao_block_diagonal), every entry",
+   "times": [
+    0.5,
+    2.0,
+    6.0,
+    12.0
+   ],
+   "mantra": [
+    15.211565597414445,
+    -0.23402447772265342,
+    -0.12499614551697846,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    -0.23402447772265342,
+    0.8446904300736933,
+    -2.185081240589288,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    -0.12499614551697846,
+    -2.1850812405892874,
+    49.74718240657984,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1234.0892155970273,
+    7.30232748978122,
+    0.00749953746916702,
+    72.56190083595007,
+    89.36576466436033,
+    0.0,
+    0.0,
+    0.0,
+    7.302327489781221,
+    2378.339742193603,
+    57.294960335702704,
+    228.13667675816365,
+    632.222839081072,
+    0.0,
+    0.0,
+    0.0,
+    0.00749953746916702,
+    57.294960335702704,
+    106.91058919940033,
+    17.805331629897434,
+    78.7677877278959,
+    0.0,
+    0.0,
+    0.0,
+    72.56190083595007,
+    228.13667675816365,
+    17.805331629897434,
+    230.6766379885031,
+    473.38713717696135,
+    0.0,
+    0.0,
+    0.0,
+    89.36576466436033,
+    632.2228390810719,
+    78.7677877278959,
+    473.3871371769613,
+    2173.5838881798572
+   ],
+   "tool": [
+    15.2115655974908,
+    -0.234024477711913,
+    -0.124996145519113,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    -0.234024477711913,
+    0.844690430059563,
+    -2.18508124072852,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    -0.124996145519113,
+    -2.18508124072852,
+    49.7471824061706,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1234.08921560942,
+    7.30232748911115,
+    0.00749953746942471,
+    72.5619008341197,
+    89.365764659211,
+    0.0,
+    0.0,
+    0.0,
+    7.30232748911115,
+    2378.33974211403,
+    57.2949603430045,
+    228.136676751458,
+    632.222839066765,
+    0.0,
+    0.0,
+    0.0,
+    0.00749953746942471,
+    57.2949603430045,
+    106.910589197641,
+    17.8053316297452,
+    78.7677877260377,
+    0.0,
+    0.0,
+    0.0,
+    72.5619008341197,
+    228.136676751458,
+    17.8053316297452,
+    230.676637982766,
+    473.387137179037,
+    0.0,
+    0.0,
+    0.0,
+    89.365764659211,
+    632.222839066765,
+    78.7677877260377,
+    473.387137179037,
+    2173.58388822725
+   ],
+   "difference": 3.3457396473321434e-11,
+   "measure": "max_ij |F_tool - F_mantra| / sqrt(F_ii F_jj)",
+   "tolerance": 1e-07,
+   "agrees": true,
+   "localization": "largest at (\u03c9\u00b2_V, \u03c9\u00b2_V); the tool's own error estimate (its steps x10) is 0.0e+00"
+  },
+  {
+   "stage": "criterion",
+   "information": 0,
+   "quantity": "ln det FIM in the tool's parameterization",
+   "times": [
+    0.5,
+    2.0,
+    6.0,
+    12.0
+   ],
+   "mantra": [
+    38.266813454290485
+   ],
+   "tool": [
+    38.26681345419928
+   ],
+   "difference": 9.120526556216646e-11,
+   "measure": "absolute",
+   "tolerance": 1e-07,
+   "agrees": true,
+   "localization": "the tool's own error estimate is 0.0e+00"
+  },
+  {
+   "stage": "optimum",
+   "information": 0,
+   "quantity": "D-optimal times: PFIM SimplexAlgorithm's design, its D-efficiency relative to mantra's optimum",
+   "times": [
+    0.35477068303418313,
+    2.5709259766406496,
+    12.54050107961566,
+    22.19038898234036
+   ],
+   "mantra": [
+    40.30069584585725,
+    0.35477068303418313,
+    2.5709259766406496,
+    12.54050107961566,
+    22.19038898234036
+   ],
+   "tool": [
+    40.28589041478888,
+    0.314775634269793,
+    2.93198309018319,
+    8.37821207887022,
+    19.9604000171695
+   ],
+   "difference": 0.0018489674346875429,
+   "measure": "1 - exp((Phi(tool design) - Phi(mantra design)) / p), on mantra's criterion",
+   "tolerance": 0.0001,
+   "agrees": false,
+   "localization": "mantra's value of the SimplexAlgorithm design differs from PFIM's own by 1.1e-11: the information agrees there, so any difference is the search's"
+  },
+  {
+   "stage": "optimum",
+   "information": 0,
+   "quantity": "D-optimal times: PFIM PSOAlgorithm's design, its D-efficiency relative to mantra's optimum",
+   "times": [
+    0.35477068303418313,
+    2.5709259766406496,
+    12.54050107961566,
+    22.19038898234036
+   ],
+   "mantra": [
+    40.30069584585725,
+    0.35477068303418313,
+    2.5709259766406496,
+    12.54050107961566,
+    22.19038898234036
+   ],
+   "tool": [
+    40.300695845911584,
+    0.354772681813534,
+    2.57092629056985,
+    12.540498451606,
+    22.190403801125
+   ],
+   "difference": 7.180922523275513e-13,
+   "measure": "1 - exp((Phi(tool design) - Phi(mantra design)) / p), on mantra's criterion",
+   "tolerance": 0.0001,
+   "agrees": true,
+   "localization": "mantra's value of the PSOAlgorithm design differs from PFIM's own by 6.0e-11: the information agrees there, so any difference is the search's"
+  }
+ ],
+ "tool": {
+  "name": "PFIM",
+  "version": "8.0.1",
+  "r_version": "R version 4.6.1 (2026-06-24)",
+  "adapter": "validation/design_comparison/adapters/pfim_adapter.R",
+  "adapter_sha256": "564913c192d13a147b3767b62dd1d73c054d7ea264833719313e92dde224a750",
+  "invocation": [
+   "Rscript",
+   "validation/design_comparison/adapters/pfim_adapter.R",
+   "validation/design_comparison/translations/combined_diagonal.pfim.translation.json",
+   "validation/design_comparison/tool_outputs/combined_diagonal.pfim.json"
+  ],
+  "settings": {
+   "model": "Linear1FirstOrderSingleDose_kaClV",
+   "ode_solver": {
+    "atol": 1e-12,
+    "rtol": 1e-12
+   },
+   "fim_type": "population"
+  }
+ }
+}

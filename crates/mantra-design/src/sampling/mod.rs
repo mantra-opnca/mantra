@@ -14,6 +14,7 @@
 use std::collections::BTreeMap;
 
 mod allocation;
+mod comparison;
 mod criteria;
 mod information;
 mod problem;
@@ -26,6 +27,7 @@ mod time_derivative;
 mod worlds;
 
 pub use allocation::{AllocationCandidate, AllocationReport, ExhaustiveAllocation};
+pub use comparison::*;
 pub use criteria::{CriterionAtInformation, TreatmentKind};
 pub use problem::{LaplaceTotals, TermEvaluation, WorldEvaluation};
 pub use report::*;
@@ -145,6 +147,21 @@ fn check_local_point(
 /// D-type efficiency of `a` relative to `b` in `p` parameters: `exp((Phi_a - Phi_b) / p)`.
 fn efficiency(a: Option<f64>, b: Option<f64>, p: usize) -> Option<f64> {
     Some(math::exp((a? - b?) / p as f64))
+}
+
+/// The event document an exact design of `request` materializes into (every group at its integer
+/// size, each sample at its time, every other template record kept), checked to compile: what a
+/// study would run. A design that is not exact or not feasible is refused by name.
+pub fn materialize_named_design(
+    template: &CanonicalEventDocument,
+    request: &ExperimentalDesignRequest,
+    design: &NamedDesign,
+) -> Result<CanonicalEventDocument> {
+    let space = DesignSpace::new(template, &request.design)?;
+    let point = space.point_of(design)?;
+    let (document, _, _) = space.materialize_exact(&point)?;
+    compile_event_document(&document)?;
+    Ok(document)
 }
 
 /// Runs an experimental-design request against a package and a template event scenario.
@@ -894,6 +911,27 @@ fn run_inner(
     for r in &request.references {
         at_designs.push((r.design.id.clone(), space.point_of(&r.design)?));
     }
+    // The efficient rounding of the relaxed allocation, where the integer search moved from it.
+    let rounded_point = match (&allocation_report, &selected_point) {
+        (Some(a), Some(selected)) if a.rounded.sizes != a.selected.sizes => {
+            let mut p = selected.clone();
+            for (g, size) in p.groups.iter_mut().zip(&a.rounded.sizes) {
+                g.size = *size as f64;
+            }
+            Some(p)
+        }
+        _ => None,
+    };
+    if let Some(p) = &rounded_point {
+        at_designs.push(("rounded".into(), p.clone()));
+    }
+    // Each comparator operator's prediction at each of those designs, for the simulation.
+    let recovery = request
+        .simulation_estimation
+        .as_ref()
+        .map(|s| s.parameters)
+        .unwrap_or_default();
+    let mut comparator_predictions: Vec<(String, simest::Prediction)> = Vec::new();
     let mut operator_comparisons = Vec::new();
     for spec in &request.information.comparators {
         let op = Operator::from_spec(spec)?;
@@ -928,7 +966,13 @@ fn run_inner(
                 cp.problem.robust_references = problem.robust_references.clone();
                 at_designs
                     .iter()
-                    .map(|(id, p)| (id.clone(), cp.problem.evaluate(p, &[], false).value))
+                    .map(|(id, p)| {
+                        let e = cp.problem.evaluate(p, &[], false);
+                        if let Some(pr) = prediction(op.name(), &e, &plans[0], recovery) {
+                            comparator_predictions.push((id.clone(), pr));
+                        }
+                        (id.clone(), e.value)
+                    })
                     .collect()
             }
             Err(e) => vec![(format!("not comparable: {e}"), None)],
@@ -999,31 +1043,66 @@ fn run_inner(
     let simulation_estimation = match &request.simulation_estimation {
         None => None,
         Some(spec) => {
-            let mut designs = vec![("baseline".to_string(), baseline.clone())];
+            // (label, the id the comparators were evaluated under, point)
+            let mut designs = vec![(
+                "baseline".to_string(),
+                "baseline".to_string(),
+                baseline.clone(),
+            )];
+            if let Some(p) = &rounded_point {
+                designs.push(("rounded".into(), "rounded".into(), p.clone()));
+            }
             if let Some(p) = &selected_point {
-                designs.push(("selected".into(), p.clone()));
+                designs.push(("selected".into(), "selected".into(), p.clone()));
             }
             for r in &request.references {
                 designs.push((
                     format!("reference:{}", r.design.id),
+                    r.design.id.clone(),
                     space.point_of(&r.design)?,
                 ));
             }
             let mut to_simulate = Vec::new();
-            for (label, point) in designs {
+            for (label, id, point) in designs {
                 let (document, _, _) = space.materialize_exact(&point)?;
                 let e = problem.evaluate(&point, &[], false);
+                let mut predictions: Vec<simest::Prediction> =
+                    prediction(operator.name(), &e, &plans[0], spec.parameters)
+                        .into_iter()
+                        .collect();
+                predictions.extend(comparator_predictions.iter().filter(|(d, _)| *d == id).map(
+                    |(_, pr)| simest::Prediction {
+                        operator: pr.operator.clone(),
+                        se: pr.se.clone(),
+                        log_det_covariance: pr.log_det_covariance,
+                    },
+                ));
                 to_simulate.push(simest::DesignToSimulate {
                     label,
                     design: space.to_named(&point, "design"),
                     document,
                     criterion: e.value,
-                    predicted_se: predicted_se(&e, &plans[0], spec.parameters),
+                    predictions,
                 });
             }
+            let (truth_plan, truth_source) = match &spec.truth {
+                None => (local_plan.clone(), "local point".to_string()),
+                Some(t) => {
+                    let scenario = WorldScenario {
+                        id: t.id.clone(),
+                        weight: 1.0,
+                        parameters: t.parameters.clone(),
+                        omega: t.omega.clone(),
+                    };
+                    let truth_package = worlds::apply_scenario(package, &scenario)?;
+                    (bind(truth_package.compile()?)?, t.id.clone())
+                }
+            };
             Some(simest::simulate_and_estimate(
                 package,
-                &local_plan,
+                &truth_plan,
+                truth_source,
+                space.horizon.end,
                 &to_simulate,
                 spec,
                 policy,
@@ -1445,11 +1524,12 @@ fn grid_search(
 }
 
 /// `sqrt(diag(G^-1))` on the recovery scale from the local world's information at a design.
-fn predicted_se(
+fn prediction(
+    operator: String,
     evaluation: &problem::Evaluation,
     plan: &ExecutableModelPlan,
     which: RecoveryParameters,
-) -> Option<Vec<f64>> {
+) -> Option<simest::Prediction> {
     let information = evaluation.worlds.first()?.information.as_ref()?;
     let n = information.len();
     let g = nalgebra::DMatrix::from_fn(n, n, |i, j| information[i][j]);
@@ -1458,10 +1538,21 @@ fn predicted_se(
         RecoveryParameters::FixedEffects => plan.free_fixed_coordinates().len(),
         RecoveryParameters::All => n,
     };
-    (count <= n).then(|| {
-        (0..count)
+    if count > n {
+        return None;
+    }
+    let block = inverse.view((0, 0), (count, count)).into_owned();
+    let log_det_covariance = block.cholesky().map(|l| {
+        2.0 * (0..count)
+            .map(|i| mantra_types::math::ln(l.l()[(i, i)]))
+            .sum::<f64>()
+    })?;
+    Some(simest::Prediction {
+        operator,
+        se: (0..count)
             .map(|i| inverse[(i, i)].max(0.0).sqrt())
-            .collect()
+            .collect(),
+        log_det_covariance,
     })
 }
 

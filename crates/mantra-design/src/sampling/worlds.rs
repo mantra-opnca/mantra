@@ -40,7 +40,10 @@ pub struct WorldDescription {
     pub model_hash: String,
 }
 
-fn apply_scenario(package: &ModelPackage, scenario: &WorldScenario) -> Result<ModelPackage> {
+pub(crate) fn apply_scenario(
+    package: &ModelPackage,
+    scenario: &WorldScenario,
+) -> Result<ModelPackage> {
     let mut out = package.clone();
     for (id, value) in &scenario.parameters {
         let parameter = out

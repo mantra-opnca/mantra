@@ -328,8 +328,30 @@ pub struct SimulationEstimationReport {
     pub parameters: Vec<String>,
     /// The truth the data were simulated from (natural scale, in `parameters` order).
     pub truth: Vec<f64>,
+    /// `local point`, or the declared truth's id.
+    pub truth_source: String,
     pub designs: Vec<DesignSimulation>,
+    /// Each design against the baseline: the gain the information predicted and the gain the
+    /// replicates realized.
+    pub gains: Vec<DesignGain>,
     pub notes: Vec<String>,
+}
+
+/// `ln det Cov(baseline) - ln det Cov(design)` over the recovery parameters: what each information
+/// operator predicted (its inverse information's block), and what the converged replicates
+/// realized (their sample covariances). Divided by the parameter count it is the log D-efficiency
+/// of the baseline relative to the design on the recovery parameters.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct DesignGain {
+    pub design: String,
+    pub predicted: Vec<(String, f64)>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub empirical: Option<f64>,
+    /// An approximate standard error of `empirical`, `sqrt(sum_k 2 p / (n_k - 1))` over the two
+    /// designs' converged counts (the log-determinant of a Gaussian sample covariance), treating
+    /// the designs as independent; the shared replicate keys make the difference's error smaller.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub empirical_standard_error: Option<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -342,6 +364,12 @@ pub struct DesignSimulation {
     pub denominators: ReplicateDenominators,
     pub replicates: Vec<ReplicateOutcome>,
     pub summaries: Vec<ParameterRecovery>,
+    /// `ln det` of each operator's predicted covariance of the recovery parameters (the block of
+    /// its inverse information), the request's operator first, then its comparators.
+    pub predicted_log_det_covariance: Vec<(String, f64)>,
+    /// `ln det` of the converged replicates' sample covariance of the recovery parameters.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub empirical_log_det_covariance: Option<f64>,
     pub runtime: RuntimeReport,
 }
 
@@ -360,8 +388,8 @@ pub struct ReplicateDenominators {
     pub simulation_failures: usize,
     pub covariance_succeeded: usize,
     pub covariance_failed: usize,
-    /// Converged fits at a boundary: a variance or residual scale reported collapsed, or a fixed
-    /// effect more than 10 nats of its log from the truth (a runaway).
+    /// Converged fits at a boundary: a fixed effect, a residual scale or an IIV standard deviation
+    /// more than 10 nats of its log from the truth (a runaway, or a variance collapsing to zero).
     pub boundary_or_runaway: usize,
 }
 
@@ -388,6 +416,9 @@ pub struct ReplicateOutcome {
     pub fit_se: Option<Vec<f64>>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub boundary: bool,
+    /// The coordinates that ran away or collapsed.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub boundary_coordinates: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub message: Option<String>,
 }
@@ -413,6 +444,9 @@ pub struct ParameterRecovery {
     /// The design-predicted standard error on the recovery scale (from the declared operator).
     pub predicted_se: Option<f64>,
     pub sd_over_predicted_se: Option<f64>,
+    /// The same from every operator (the request's first, then its comparators): the empirical
+    /// SD over each operator's predicted SE.
+    pub predicted_by_operator: Vec<OperatorPrediction>,
     /// Coverage of the design-predicted Wald interval over all requested replicates (a replicate
     /// with no converged estimate is a miss), with its Monte Carlo error.
     pub coverage_all_requested: Option<f64>,
@@ -424,6 +458,14 @@ pub struct ParameterRecovery {
     pub mean_fit_interval_width: Option<f64>,
     pub fit_coverage_all_requested: Option<f64>,
     pub fit_coverage_given_covariance: Option<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct OperatorPrediction {
+    pub operator: String,
+    pub predicted_se: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sd_over_predicted_se: Option<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]

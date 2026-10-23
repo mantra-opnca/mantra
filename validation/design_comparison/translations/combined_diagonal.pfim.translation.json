@@ -1,0 +1,50 @@
+{
+ "parameters": {
+  "CL": 4.0,
+  "V": 20.0,
+  "KA": 1.2
+ },
+ "omega": [
+  [
+   0.09,
+   0.0,
+   0.0
+  ],
+  [
+   0.0,
+   0.04,
+   0.0
+  ],
+  [
+   0.0,
+   0.0,
+   0.25
+  ]
+ ],
+ "estimate_covariances": false,
+ "residual": {
+  "kind": "combined_normal",
+  "sigma_add": 0.1,
+  "sigma_prop": 0.15
+ },
+ "dose": 100.0,
+ "group_size": 24,
+ "horizon": [
+  0.0,
+  24.0
+ ],
+ "tasks": [
+  {
+   "id": "type_population",
+   "fim_type": "population",
+   "times": [
+    0.5,
+    2.0,
+    6.0,
+    12.0
+   ],
+   "optimize": true,
+   "seed": 20261023
+  }
+ ]
+}

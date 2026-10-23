@@ -149,6 +149,24 @@ nested-group-hub-multi-tier-spike:
 nested-group-hub-joint-map-spike:
     MANTRA_NESTED_GROUP_HUB_REPORT_DIR=$PWD/validation/nested_random_effects/reports cargo test -q --release -p mantra-fit --test nested_group_hub_spike
 
+# On demand (issue #49): simulation-estimation of population designs, the full tier (200 keyed
+# replicates per design over eleven scenarios, the Laplace search included),
+# `validation/design_simest/README.md`. About half an hour. Run it on a clean tree
+# (`just on-demand design-simest`) and commit the reports.
+design-simest:
+    cargo build --release -p mantra-cli
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/design_simest_evidence.py . --mode full
+    python3 validation/scripts/render_design_simest.py . --mode full
+
+# On demand (issue #49): mantra's design information against PopED 0.7.0 and PFIM 8.0.1,
+# `validation/design_comparison/README.md`: the FIM, criterion, time gradient and optimized designs
+# through certified translations. Needs R with both packages; about 15 minutes (PFIM's PSO). Run it on
+# a clean tree (`just on-demand design-comparison`) and commit the reports.
+design-comparison:
+    cargo build --release -p mantra-cli
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/design_comparison_evidence.py .
+    python3 validation/scripts/render_design_comparison.py .
+
 # On demand (issue #43): the R/CLI parity study, `validation/r_cli_parity/README.md`. Every
 # subcommand but `schema`, run through the R package and through the binary with the same
 # arguments, compared byte for byte (reports, written files, run bundles). Needs R; about 5 s once
@@ -873,6 +891,13 @@ design-allocation:
 design-worlds:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/design_worlds_evidence.py .
 
+# Simulation-estimation of population designs (issue #49), the every-commit slice: three
+# scenarios, 6 replicates per design; writes validation/design_simest/README.smoke.md. The full
+# study is `just design-simest` (on demand). About 20 s.
+design-simest-smoke:
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/design_simest_evidence.py . --mode smoke
+    python3 validation/scripts/render_design_simest.py . --mode smoke
+
 # Identifiability design screen (issue #61): `mantra identifiability` on oral/amount-readout/flip-flop
 # fixtures and the #46 parent/metabolite cohort (pre-fit and post-fit) against an independent
 # complex-step/SVD oracle, the bounded alternative-solution probe, a seeded point audit and the Monte
@@ -1134,6 +1159,7 @@ validation-serial:
     just design-constraints
     just design-allocation
     just design-worlds
+    just design-simest-smoke
     just identifiability-design
     just explore
     just decision-uncertainty

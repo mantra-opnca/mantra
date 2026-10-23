@@ -11,9 +11,14 @@
 //! Recovery is reported on each parameter's chart coordinate (the log of a positive parameter, the
 //! log-Cholesky coordinate of an Omega entry), the chart the design's information is stated in, so
 //! the design-predicted standard error `sqrt(diag(G^-1))` and the empirical spread are comparable.
+//! Each operator's prediction is reported (the request's and its comparators'), with the gain over
+//! the baseline each predicts and the gain the replicates realize. A declared truth simulates the
+//! replicates away from the design's local point; a declared timing perturbation takes each sample
+//! at a keyed perturbed time, which the fit is given.
 
 use mantra_data::{compile_event_document, CanonicalEventDocument, EventKind};
 use mantra_engine::simulate::{simulate_subject_stochastic_record_keyed, SimulationConfig};
+use mantra_engine::KeyedRng;
 use mantra_fit::uncertainty::{estimate_parameter_uncertainty, ParameterUncertaintyRequest};
 use mantra_fit::{fit_with_optimizer, FitConfig, OptimizerKind};
 use mantra_manifolds::CovarianceChart;
@@ -21,8 +26,8 @@ use mantra_model::{ExecutableModelPlan, ModelPackage, RuntimePolicy};
 use mantra_types::{MantraError, Result};
 
 use super::report::{
-    CovarianceStatus, DesignSimulation, ParameterRecovery, RecoveryStatistics,
-    ReplicateDenominators, ReplicateOutcome, ReplicateStatus, RuntimeReport,
+    CovarianceStatus, DesignGain, DesignSimulation, OperatorPrediction, ParameterRecovery,
+    RecoveryStatistics, ReplicateDenominators, ReplicateOutcome, ReplicateStatus, RuntimeReport,
     SimulationEstimationReport,
 };
 use super::request::{NamedDesign, RecoveryParameters, SimulationEstimationSpec};
@@ -108,26 +113,133 @@ fn median(mut values: Vec<f64>) -> Option<f64> {
     })
 }
 
-/// A design to simulate: its label, its exact event document, its criterion and the
-/// design-predicted standard errors on the recovery scale (from the declared operator).
+/// One operator's prediction for a design on the recovery parameters: `sqrt(diag)` and `ln det` of
+/// the block of its inverse information.
+pub(crate) struct Prediction {
+    pub operator: String,
+    pub se: Vec<f64>,
+    pub log_det_covariance: f64,
+}
+
+/// A design to simulate: its label, its exact event document, its criterion and each operator's
+/// prediction (the request's operator first).
 pub(crate) struct DesignToSimulate {
     pub label: String,
     pub design: NamedDesign,
     pub document: CanonicalEventDocument,
     pub criterion: Option<f64>,
-    pub predicted_se: Option<Vec<f64>>,
+    pub predictions: Vec<Prediction>,
 }
 
-/// A runaway: a converged fixed-effect estimate more than this far from the truth on its chart.
+/// The realized document of one replicate: each observation moved by a keyed uniform draw in
+/// `[-w, w]`, reflected into `(the subject's first dose, horizon_end)`, the records reordered by
+/// time within their subject (a record keeps its `source_row`, so its residual stream).
+fn perturb_times(
+    document: &CanonicalEventDocument,
+    half_width: f64,
+    horizon_end: f64,
+    spec: &SimulationEstimationSpec,
+    replicate: usize,
+) -> CanonicalEventDocument {
+    let mut out = document.clone();
+    let first_dose = |subject: &mantra_types::SubjectId| {
+        document
+            .records
+            .iter()
+            .filter(|r| &r.subject == subject && matches!(r.event, EventKind::Dose { .. }))
+            .map(|r| r.time)
+            .fold(f64::INFINITY, f64::min)
+    };
+    for record in out.records.iter_mut() {
+        if !matches!(record.event, EventKind::Observation { .. }) {
+            continue;
+        }
+        let mut rng = KeyedRng::new(
+            spec.seed,
+            spec.run_id.as_deref(),
+            replicate,
+            &record.subject.0,
+            &format!("design_timing/row/{}", record.source_row),
+        );
+        let shift = (2.0 * rng.sample_uniform() - 1.0) * half_width;
+        let lower = first_dose(&record.subject).min(record.time);
+        let mut t = record.time + shift;
+        if t <= lower {
+            t = 2.0 * lower - t;
+        }
+        if t >= horizon_end {
+            t = 2.0 * horizon_end - t;
+        }
+        record.time = t.clamp(
+            lower + f64::EPSILON * horizon_end,
+            horizon_end * (1.0 - f64::EPSILON),
+        );
+    }
+    out.records.sort_by(|a, b| {
+        a.subject
+            .0
+            .cmp(&b.subject.0)
+            .then(a.time.partial_cmp(&b.time).unwrap())
+            .then(a.source_row.cmp(&b.source_row))
+    });
+    out
+}
+
+/// `ln det` of the sample covariance of `rows` (each a replicate's estimates), when it has more
+/// rows than columns and is positive definite.
+fn log_det_sample_covariance(rows: &[Vec<f64>]) -> Option<f64> {
+    let n = rows.len();
+    let p = rows.first()?.len();
+    if n <= p {
+        return None;
+    }
+    let mean: Vec<f64> = (0..p)
+        .map(|j| rows.iter().map(|r| r[j]).sum::<f64>() / n as f64)
+        .collect();
+    let c = nalgebra::DMatrix::from_fn(p, p, |i, j| {
+        rows.iter()
+            .map(|r| (r[i] - mean[i]) * (r[j] - mean[j]))
+            .sum::<f64>()
+            / (n - 1) as f64
+    });
+    let l = c.cholesky()?;
+    Some(
+        2.0 * (0..p)
+            .map(|i| mantra_types::math::ln(l.l()[(i, i)]))
+            .sum::<f64>(),
+    )
+}
+
+/// A runaway or a collapse: a converged estimate of a log-scale coordinate more than this many nats
+/// from the truth (a factor of `e^10`, about 22 000).
 const RUNAWAY: f64 = 10.0;
+
+/// A coordinate on a log scale: a fixed effect or residual scale on its log chart, or a diagonal
+/// log-Cholesky coordinate (the log of an IIV standard deviation's factor).
+fn on_log_scale(label: &str) -> bool {
+    if let Some(cell) = label.strip_prefix("omega_log_cholesky_") {
+        let mut parts = cell.split('_');
+        return parts.next() == parts.next();
+    }
+    label.starts_with("log_")
+}
 
 pub(crate) fn simulate_and_estimate(
     package: &ModelPackage,
     truth: &ExecutableModelPlan,
+    truth_source: String,
+    horizon_end: f64,
     designs: &[DesignToSimulate],
     spec: &SimulationEstimationSpec,
     policy: &RuntimePolicy,
 ) -> Result<SimulationEstimationReport> {
+    if let Some(timing) = &spec.timing {
+        if !(timing.half_width.is_finite() && timing.half_width >= 0.0) {
+            return Err(MantraError::Validation(
+                "a timing perturbation's half_width must be finite and nonnegative".into(),
+            ));
+        }
+    }
     if spec.replicates == 0 || !(spec.start_multiplier.is_finite() && spec.start_multiplier > 0.0) {
         return Err(MantraError::Validation(
             "simulation_estimation needs replicates >= 1 and a positive finite start_multiplier"
@@ -137,7 +249,8 @@ pub(crate) fn simulate_and_estimate(
     let z = z_value(spec.level)?;
     let names = labels(truth, spec.parameters);
     let truth_values = coordinates(truth, spec.parameters)?;
-    let fixed_count = truth.free_fixed_coordinates().len();
+    let truth_all = coordinates(truth, RecoveryParameters::All)?;
+    let labels_all = labels(truth, RecoveryParameters::All);
     let start = start_plan(package, spec.start_multiplier)?;
     let config = SimulationConfig {
         seed: spec.seed,
@@ -170,11 +283,33 @@ pub(crate) fn simulate_and_estimate(
                     covariance: CovarianceStatus::NotAttempted,
                     fit_se: None,
                     boundary: false,
+                    boundary_coordinates: Vec::new(),
                     message: Some(message),
                 };
-                // Simulate every subject on its record-keyed streams.
-                let mut data = design.document.clone();
-                for subject in &population.subjects {
+                // Simulate every subject on its record-keyed streams, at the realized times.
+                let (mut data, realized) = match &spec.timing {
+                    None => (design.document.clone(), None),
+                    Some(timing) => {
+                        let d = perturb_times(
+                            &design.document,
+                            timing.half_width,
+                            horizon_end,
+                            spec,
+                            replicate,
+                        );
+                        match compile_event_document(&d) {
+                            Ok(p) => (d, Some(p)),
+                            Err(e) => {
+                                return fail(
+                                    ReplicateStatus::SimulationFailed,
+                                    format!("the realized times do not compile: {e}"),
+                                )
+                            }
+                        }
+                    }
+                };
+                let simulated_population = realized.as_ref().unwrap_or(&population);
+                for subject in &simulated_population.subjects {
                     let records = match simulate_subject_stochastic_record_keyed(
                         truth, subject, replicate, &config,
                     ) {
@@ -228,10 +363,22 @@ pub(crate) fn simulate_and_estimate(
                             Ok(c) => c,
                             Err(e) => return fail(ReplicateStatus::FitError, e.to_string()),
                         };
-                        let runaway = estimates[..fixed_count]
-                            .iter()
-                            .zip(&truth_values)
-                            .any(|(e, t)| (e - t).abs() > RUNAWAY);
+                        // A runaway or a collapse: a coordinate on a log scale (a fixed effect,
+                        // a residual scale, an IIV standard deviation) more than RUNAWAY nats
+                        // from the truth, whichever parameters the recovery reports.
+                        let boundary_coordinates: Vec<String> =
+                            match coordinates(&fitted, RecoveryParameters::All) {
+                                Ok(all) => all
+                                    .iter()
+                                    .zip(&truth_all)
+                                    .zip(&labels_all)
+                                    .filter(|((_, _), label)| on_log_scale(label))
+                                    .filter(|((e, t), _)| (*e - *t).abs() > RUNAWAY)
+                                    .map(|(_, label)| label.clone())
+                                    .collect(),
+                                Err(e) => return fail(ReplicateStatus::FitError, e.to_string()),
+                            };
+                        let runaway = !boundary_coordinates.is_empty();
                         let (covariance, fit_se, note) = if result.converged {
                             match estimate_parameter_uncertainty(
                                 package,
@@ -275,6 +422,11 @@ pub(crate) fn simulate_and_estimate(
                             covariance,
                             fit_se,
                             boundary: result.converged && runaway,
+                            boundary_coordinates: if result.converged {
+                                boundary_coordinates
+                            } else {
+                                Vec::new()
+                            },
                             message: note,
                         }
                     }
@@ -314,7 +466,10 @@ pub(crate) fn simulate_and_estimate(
                 };
                 let converged_only = statistics(&errors(true));
                 let all_returned = statistics(&errors(false));
-                let predicted_se = design.predicted_se.as_ref().and_then(|s| s.get(p).copied());
+                let predicted_se = design
+                    .predictions
+                    .first()
+                    .and_then(|pr| pr.se.get(p).copied());
                 let hits = outcomes
                     .iter()
                     .filter(|o| {
@@ -342,7 +497,20 @@ pub(crate) fn simulate_and_estimate(
                 let mean_fit_se = (!reported.is_empty()).then(|| {
                     reported.iter().map(|(_, se)| se).sum::<f64>() / reported.len() as f64
                 });
+                let predicted_by_operator = design
+                    .predictions
+                    .iter()
+                    .filter_map(|pr| {
+                        let se = *pr.se.get(p)?;
+                        Some(OperatorPrediction {
+                            operator: pr.operator.clone(),
+                            predicted_se: se,
+                            sd_over_predicted_se: converged_only.sd.map(|s| s / se),
+                        })
+                    })
+                    .collect();
                 ParameterRecovery {
+                    predicted_by_operator,
                     parameter: name.clone(),
                     scale: if is_log {
                         "log".into()
@@ -370,7 +538,19 @@ pub(crate) fn simulate_and_estimate(
                 }
             })
             .collect();
+        let converged: Vec<Vec<f64>> = outcomes
+            .iter()
+            .filter(|o| o.status == ReplicateStatus::Converged)
+            .filter_map(|o| o.estimates.clone())
+            .filter(|e| e.iter().all(|v| v.is_finite()))
+            .collect();
         out.push(DesignSimulation {
+            predicted_log_det_covariance: design
+                .predictions
+                .iter()
+                .map(|pr| (pr.operator.clone(), pr.log_det_covariance))
+                .collect(),
+            empirical_log_det_covariance: log_det_sample_covariance(&converged),
             label: design.label.clone(),
             design: design.design.clone(),
             criterion: design.criterion,
@@ -383,15 +563,51 @@ pub(crate) fn simulate_and_estimate(
             summaries,
         });
     }
+    let p = names.len() as f64;
+    let gains = match out.first() {
+        Some(base) => out
+            .iter()
+            .skip(1)
+            .map(|d| {
+                let predicted = d
+                    .predicted_log_det_covariance
+                    .iter()
+                    .filter_map(|(op, v)| {
+                        let b = base
+                            .predicted_log_det_covariance
+                            .iter()
+                            .find(|(o, _)| o == op)?
+                            .1;
+                        Some((op.clone(), b - v))
+                    })
+                    .collect();
+                let empirical = base
+                    .empirical_log_det_covariance
+                    .zip(d.empirical_log_det_covariance)
+                    .map(|(b, v)| b - v);
+                let n = |s: &DesignSimulation| s.denominators.converged as f64;
+                DesignGain {
+                    design: d.label.clone(),
+                    predicted,
+                    empirical,
+                    empirical_standard_error: empirical
+                        .map(|_| (2.0 * p / (n(base) - 1.0) + 2.0 * p / (n(d) - 1.0)).sqrt()),
+                }
+            })
+            .collect(),
+        None => Vec::new(),
+    };
     Ok(SimulationEstimationReport {
         spec: spec.clone(),
         parameters: names,
         truth: truth_values,
+        truth_source,
+        gains,
         designs: out,
         notes: vec![
             "Recovery is on each parameter's chart coordinate (the log of a positive parameter, the log-Cholesky coordinate of an Omega entry): the chart of the design's information.".into(),
-            "predicted_se is sqrt(diag(G^-1)) of the criterion's information at the design and the local point; for the eta-zero operator it ignores the random effects and is expected to be optimistic for a parameter with IIV.".into(),
-            "coverage_all_requested counts every replicate without a converged estimate as a miss; boundary_or_runaway counts converged fits with a fixed effect more than 10 log units from the truth.".into(),
+            "predicted_se is sqrt(diag(G^-1)) of the criterion's information at the design and the local point (predicted_by_operator: of each operator's); for the eta-zero operator it ignores the random effects and is expected to be optimistic for a parameter with IIV.".into(),
+            "coverage_all_requested counts every replicate without a converged estimate as a miss; boundary_or_runaway counts converged fits with a fixed effect, residual scale or IIV standard deviation more than 10 nats of its log from the truth (a runaway or a collapse), named per replicate in boundary_coordinates.".into(),
             "Every design is simulated from the same keyed replicates: the same random effects per subject id and the same residual draw per record where a record is shared.".into(),
         ],
     })

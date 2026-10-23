@@ -2244,6 +2244,28 @@
           "description": "Fits start from the truth times this factor on every fixed effect and residual scale\n(`1.0` would start at the truth, which flatters the optimizer).",
           "format": "double",
           "type": "number"
+        },
+        "timing": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TimingPerturbation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Execution error in the sampling times: each observation is taken at its design time plus a\nkeyed uniform draw in `[-half_width, half_width]`, and the fit is given the realized times."
+        },
+        "truth": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SimulationTruth"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The parameters the replicates are simulated under, where they differ from the local point\nthe design was computed at (a misspecified design point). The fits still start from the\nlocal point; recovery is measured against this truth."
         }
       },
       "required": [
@@ -2252,6 +2274,42 @@
         "start_multiplier",
         "max_iterations",
         "level"
+      ],
+      "type": "object"
+    },
+    "SimulationTruth": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "description": "What this truth is (for example \"CL 30% above the design point\").",
+          "type": "string"
+        },
+        "omega": {
+          "description": "A full replacement Omega (natural covariance).",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "parameters": {
+          "additionalProperties": {
+            "format": "double",
+            "type": "number"
+          },
+          "default": {},
+          "description": "Natural values of fixed-effect and residual parameters, by parameter id.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "id"
       ],
       "type": "object"
     },
@@ -2359,6 +2417,20 @@
           "type": "object"
         }
       ]
+    },
+    "TimingPerturbation": {
+      "additionalProperties": false,
+      "properties": {
+        "half_width": {
+          "description": "Half the width of the uniform execution error, in the time unit. A realized time outside\n`(first dose, horizon end)` is reflected back inside.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "half_width"
+      ],
+      "type": "object"
     },
     "TrajectorySpec": {
       "description": "Every finite window is closed and explicit. At a dose/reset/infusion boundary, `event_side` is\nrequired by validation when the answer can differ; existing source-record ordering remains\nauthoritative — no simultaneous record is dropped or reordered.",

@@ -760,13 +760,19 @@ enum Command {
     /// versioned request (`mantra.experimental-design-request/v1alpha2`) declaring the information
     /// operator, criterion, worlds, design space and search, against the template EVENTS. It is a
     /// design artifact distinct from a `design` decision request. With `--bundle` the request,
-    /// report and selected event document are written as a hash-verified run bundle.
+    /// report, the event document of every exact design the report evaluates (baseline, rounded,
+    /// selected, references) and any `--certificate` are written as a hash-verified run bundle.
     DesignSampling {
         model: PathBuf,
         events: PathBuf,
         request: PathBuf,
         #[arg(long)]
         threads: Option<usize>,
+        /// A design-comparison certificate (`mantra.design-comparison-certificate/v1alpha1`, for
+        /// example the PopED or PFIM comparison a reference design came from) to attach to the
+        /// bundle; repeatable. It is checked against its type, never interpreted.
+        #[arg(long = "certificate")]
+        certificates: Vec<PathBuf>,
         #[arg(long)]
         output: Option<PathBuf>,
         #[arg(long)]
@@ -1712,6 +1718,14 @@ simulation-estimation replicates",
             )?,
         ),
         (
+            "design-comparison-certificate.schema.json",
+            contract_schema::<design::sampling::DesignComparisonCertificate>(
+                design::sampling::DESIGN_COMPARISON_CERTIFICATE_SCHEMA,
+                "MANTRA certificate of a design-information comparison with an external tool (PopED, \
+PFIM; issue #49)",
+            )?,
+        ),
+        (
             "simulation-report.schema.json",
             contract_schema::<engine::SimulationReport>(
                 engine::SIMULATION_REPORT_SCHEMA,
@@ -2080,7 +2094,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 52] = [
+        let cases: [(&str, &[&str]); 53] = [
             (
                 "model-package.schema.json",
                 &[
@@ -2289,6 +2303,17 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
                 ],
             ),
             ("analysis.schema.json", &["validation/project/fixtures/analysis_fit.json"]),
+            (
+                "design-comparison-certificate.schema.json",
+                &[
+                    "validation/design_comparison/certificates/combined_diagonal.poped.certificate.json",
+                    "validation/design_comparison/certificates/combined_diagonal.pfim.certificate.json",
+                    "validation/design_comparison/certificates/additive_diagonal.poped.certificate.json",
+                    "validation/design_comparison/certificates/additive_diagonal.pfim.certificate.json",
+                    "validation/design_comparison/certificates/combined_correlated.poped.certificate.json",
+                    "validation/design_comparison/certificates/combined_correlated.pfim.certificate.json",
+                ],
+            ),
             (
                 "attempt.schema.json",
                 &[
@@ -3668,6 +3693,7 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             events,
             request,
             threads,
+            certificates,
             output,
             bundle,
             overwrite,
@@ -3700,7 +3726,59 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                     bundle::RunBundleStatus::Partial
                 };
                 let not_converged = report.not_converged_starts();
-                let builder = bundle::RunBundleBuilder::new(
+                // Every exact design the report evaluated, by label, as the document a study runs.
+                let mut exact: Vec<(String, &design::sampling::NamedDesign)> =
+                    vec![("baseline".into(), &report.baseline.design)];
+                if let Some(s) = &report.selected {
+                    exact.push(("selected".into(), &s.design));
+                }
+                for r in &report.references {
+                    exact.push((
+                        format!("reference.{}", r.evaluation.design.id),
+                        &r.evaluation.design,
+                    ));
+                }
+                if let Some(sim) = &report.simulation_estimation {
+                    for d in &sim.designs {
+                        if !exact.iter().any(|(l, _)| *l == d.label.replace(':', ".")) {
+                            exact.push((d.label.replace(':', "."), &d.design));
+                        }
+                    }
+                }
+                let mut design_documents = Vec::new();
+                for (label, named) in exact {
+                    let document = design::sampling::materialize_named_design(
+                        &template,
+                        &design_request,
+                        named,
+                    )
+                    .map_err(|e| anyhow::anyhow!("design {label}: {e}"))?;
+                    design_documents.push((label, serde_json::to_vec_pretty(&document)?));
+                }
+                let mut attached = Vec::new();
+                for path in &certificates {
+                    let certificate: design::sampling::DesignComparisonCertificate =
+                        read_json(path)?;
+                    if certificate.schema_version
+                        != design::sampling::DESIGN_COMPARISON_CERTIFICATE_SCHEMA
+                    {
+                        anyhow::bail!(
+                            "{}: schema_version {} is not {}",
+                            path.display(),
+                            certificate.schema_version,
+                            design::sampling::DESIGN_COMPARISON_CERTIFICATE_SCHEMA
+                        );
+                    }
+                    attached.push((
+                        format!(
+                            "{}.{}",
+                            certificate.case,
+                            certificate.tool.name.to_lowercase()
+                        ),
+                        fs::read(path)?,
+                    ));
+                }
+                let mut builder = bundle::RunBundleBuilder::new(
                     format!(
                         "run-{}",
                         bundle::format_utc_rfc3339(std::time::SystemTime::now())
@@ -3734,6 +3812,22 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                     )?,
                 )
                 .with_counts(not_converged, report.not_evaluable_evaluations());
+                for (label, bytes) in design_documents {
+                    builder = builder.with_artifact(
+                        format!("design:{label}"),
+                        format!("design.{label}.events.json"),
+                        "exact_design_event_document",
+                        bytes,
+                    );
+                }
+                for (name, bytes) in attached {
+                    builder = builder.with_artifact(
+                        format!("certificate:{name}"),
+                        format!("certificate.{name}.json"),
+                        "design_comparison_certificate",
+                        bytes,
+                    );
+                }
                 let manifest = ctx.write_bundle(builder, bundle_dir, overwrite)?;
                 if output.is_none() {
                     ctx.frontend

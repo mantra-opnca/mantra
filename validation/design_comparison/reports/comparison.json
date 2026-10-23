@@ -1,0 +1,455 @@
+{
+ "combined_diagonal.poped.full": {
+  "tool": "PopED",
+  "tool_fim": "PopED iFIMCalculationType = 0 (full FIM)",
+  "operator": "first_order_fisher_rao_full",
+  "parameters": 8,
+  "fim": {
+   "difference": 3.087091261017319e-05,
+   "tolerance": 6.130024224224647e-05,
+   "largest_at": "(V, d_KA)",
+   "agrees": true
+  },
+  "criterion": {
+   "difference": 9.428135570033191e-06,
+   "tolerance": 1.8955279998067454e-05,
+   "agrees": true
+  },
+  "gradient": {
+   "difference": 1.3298645621079774,
+   "own": 1.3296632111806421,
+   "coarse_difference": 0.00078251738213564,
+   "tolerance": 2.6593264223612842,
+   "agrees": true
+  },
+  "mantra_optimum_times": [
+   0.2783840313589944,
+   2.219182361121683,
+   7.1135555703802815,
+   20.19280735425772
+  ],
+  "mantra_optimum_value": 46.719446937787595,
+  "optima": {
+   "poped_optim": {
+    "times": [
+     0.277088894735554,
+     2.2171144442566,
+     7.11172264387238,
+     20.1916160491187
+    ],
+    "tool_value": 46.7194687546451,
+    "mantra_value_at": 46.719441396956654,
+    "efficiency": 0.9999993073963713,
+    "agrees": true,
+    "max_abs_time_difference": 0.0020679168650832302
+   }
+  },
+  "hlf_study": [
+   {
+    "hlf": 0.001,
+    "difference": 3.7672388962058226e-07
+   },
+   {
+    "hlf": 0.0001,
+    "difference": 4.6697051147290697e-07
+   },
+   {
+    "hlf": 1e-05,
+    "difference": 3.087091261017319e-05
+   },
+   {
+    "hlf": 1e-06,
+    "difference": 0.007129966124767145
+   },
+   {
+    "hlf": 1e-07,
+    "difference": 0.6437874715814144
+   }
+  ]
+ },
+ "combined_diagonal.poped.block_diagonal": {
+  "tool": "PopED",
+  "tool_fim": "PopED iFIMCalculationType = 1 (reduced FIM)",
+  "operator": "first_order_fisher_rao_block_diagonal",
+  "parameters": 8,
+  "fim": {
+   "difference": 3.1671789139694017e-10,
+   "tolerance": 1e-07,
+   "largest_at": "(sig_add, sig_add)",
+   "agrees": true
+  },
+  "criterion": {
+   "difference": 2.1386625803643255e-10,
+   "tolerance": 1e-07,
+   "agrees": true
+  },
+  "gradient": {
+   "difference": 8.880158027341757e-05,
+   "own": 0.0001278020002609638,
+   "coarse_difference": 8.396175318998493e-05,
+   "tolerance": 0.0002556040005219276,
+   "agrees": true
+  },
+  "mantra_optimum_times": [
+   0.35477068303418313,
+   2.5709259766406496,
+   12.54050107961566,
+   22.19038898234036
+  ],
+  "mantra_optimum_value": 45.92751727937732,
+  "optima": {
+   "poped_optim": {
+    "times": [
+     0.354795366081682,
+     2.57132947991998,
+     12.5400781222587,
+     22.1864166937174
+    ],
+    "tool_value": 45.927517221006,
+    "mantra_value_at": 45.92751722099686,
+    "efficiency": 0.9999999927024428,
+    "agrees": true,
+    "max_abs_time_difference": 0.00397228862295762
+   }
+  }
+ },
+ "combined_diagonal.pfim.block_diagonal": {
+  "tool": "PFIM",
+  "tool_fim": "PFIM fimType = population",
+  "operator": "first_order_fisher_rao_block_diagonal",
+  "parameters": 8,
+  "fim": {
+   "difference": 3.3457396473321434e-11,
+   "tolerance": 1e-07,
+   "largest_at": "(\u03c9\u00b2_V, \u03c9\u00b2_V)",
+   "agrees": true
+  },
+  "criterion": {
+   "difference": 9.120526556216646e-11,
+   "tolerance": 1e-07,
+   "agrees": true
+  },
+  "gradient": null,
+  "mantra_optimum_times": [
+   0.35477068303418313,
+   2.5709259766406496,
+   12.54050107961566,
+   22.19038898234036
+  ],
+  "mantra_optimum_value": 40.30069584585725,
+  "optima": {
+   "SimplexAlgorithm": {
+    "times": [
+     0.314775634269793,
+     2.93198309018319,
+     8.37821207887022,
+     19.9604000171695
+    ],
+    "tool_value": 40.28589041478888,
+    "mantra_value_at": 40.28589041477796,
+    "efficiency": 0.9981510325653125,
+    "agrees": false,
+    "max_abs_time_difference": 4.1622890007454405
+   },
+   "PSOAlgorithm": {
+    "times": [
+     0.354772681813534,
+     2.57092629056985,
+     12.540498451606,
+     22.190403801125
+    ],
+    "tool_value": 40.300695845911584,
+    "mantra_value_at": 40.3006958458515,
+    "efficiency": 0.9999999999992819,
+    "agrees": true,
+    "max_abs_time_difference": 1.4818784642045557e-05
+   }
+  }
+ },
+ "additive_diagonal.poped.full": {
+  "tool": "PopED",
+  "tool_fim": "PopED iFIMCalculationType = 0 (full FIM)",
+  "operator": "first_order_fisher_rao_full",
+  "parameters": 7,
+  "fim": {
+   "difference": 0.00010450844969280674,
+   "tolerance": 0.00020627367732043111,
+   "largest_at": "(d_V, V)",
+   "agrees": true
+  },
+  "criterion": {
+   "difference": 1.345604648150811e-05,
+   "tolerance": 2.6613277995579665e-05,
+   "agrees": true
+  },
+  "gradient": {
+   "difference": 3.183367477157503,
+   "own": 3.1826134234757357,
+   "coarse_difference": 0.0034563456899789026,
+   "tolerance": 6.3652268469514715,
+   "agrees": true
+  },
+  "mantra_optimum_times": [
+   0.4532504947715906,
+   2.022527117239587,
+   4.16164764203866,
+   10.369537876404152
+  ],
+  "mantra_optimum_value": 34.25742955990913,
+  "optima": {
+   "poped_optim": {
+    "times": [
+     0.453546242948079,
+     2.01934123901064,
+     4.1421698802016,
+     10.365467826903
+    ],
+    "tool_value": 34.2574013190913,
+    "mantra_value_at": 34.257408960869306,
+    "efficiency": 0.9999970572843558,
+    "agrees": true,
+    "max_abs_time_difference": 0.019477761837060292
+   }
+  },
+  "hlf_study": [
+   {
+    "hlf": 0.001,
+    "difference": 5.619350177331453e-07
+   },
+   {
+    "hlf": 0.0001,
+    "difference": 1.3716114484347777e-06
+   },
+   {
+    "hlf": 1e-05,
+    "difference": 0.00010450844969280674
+   },
+   {
+    "hlf": 1e-06,
+    "difference": 0.019114234242680838
+   },
+   {
+    "hlf": 1e-07,
+    "difference": 0.7845469583519991
+   }
+  ]
+ },
+ "additive_diagonal.poped.block_diagonal": {
+  "tool": "PopED",
+  "tool_fim": "PopED iFIMCalculationType = 1 (reduced FIM)",
+  "operator": "first_order_fisher_rao_block_diagonal",
+  "parameters": 7,
+  "fim": {
+   "difference": 1.7235399878339892e-10,
+   "tolerance": 1e-07,
+   "largest_at": "(d_V, d_V)",
+   "agrees": true
+  },
+  "criterion": {
+   "difference": 3.842401952169894e-10,
+   "tolerance": 1e-07,
+   "agrees": true
+  },
+  "gradient": {
+   "difference": 0.00012269942866496272,
+   "own": 0.0003505350961435359,
+   "coarse_difference": 0.0003637941311514504,
+   "tolerance": 0.0007010701922870718,
+   "agrees": true
+  },
+  "mantra_optimum_times": [
+   0.5837818324426495,
+   2.6819736518767066,
+   2.68197376120609,
+   8.943700264364194
+  ],
+  "mantra_optimum_value": 33.81069541988335,
+  "optima": {
+   "poped_optim": {
+    "times": [
+     0.583781948460079,
+     2.68197031070613,
+     2.68197342321771,
+     8.94371143723742
+    ],
+    "tool_value": 33.8106954197794,
+    "mantra_value_at": 33.8106954198765,
+    "efficiency": 0.9999999999990214,
+    "agrees": true,
+    "max_abs_time_difference": 1.1172873225717694e-05
+   }
+  }
+ },
+ "additive_diagonal.pfim.block_diagonal": {
+  "tool": "PFIM",
+  "tool_fim": "PFIM fimType = population",
+  "operator": "first_order_fisher_rao_block_diagonal",
+  "parameters": 7,
+  "fim": {
+   "difference": 5.156383901122915e-11,
+   "tolerance": 1e-07,
+   "largest_at": "(\u03c9\u00b2_V, \u03c9\u00b2_V)",
+   "agrees": true
+  },
+  "criterion": {
+   "difference": 9.311662552136113e-11,
+   "tolerance": 1e-07,
+   "agrees": true
+  },
+  "gradient": null,
+  "mantra_optimum_times": [
+   0.5837818324426495,
+   2.6819736518767066,
+   2.68197376120609,
+   8.943700264364194
+  ],
+  "mantra_optimum_value": 32.78904417235137,
+  "optima": {
+   "SimplexAlgorithm": {
+    "times": [
+     0.579989495080024,
+     2.74818651482935,
+     9.71633658960983,
+     9.717345139716
+    ],
+    "tool_value": 32.77306772946867,
+    "mantra_value_at": 32.77306772934954,
+    "efficiency": 0.997720253577845,
+    "agrees": false,
+    "max_abs_time_difference": 7.03436282840374
+   },
+   "PSOAlgorithm": {
+    "times": [
+     0.579997270428186,
+     2.74817838985882,
+     9.71630440410462,
+     9.71730609928493
+    ],
+    "tool_value": 32.77306772961765,
+    "mantra_value_at": 32.77306772943964,
+    "efficiency": 0.9977202535906861,
+    "agrees": false,
+    "max_abs_time_difference": 7.03433064289853
+   }
+  }
+ },
+ "combined_correlated.poped.full": {
+  "tool": "PopED",
+  "tool_fim": "PopED iFIMCalculationType = 0 (full FIM)",
+  "operator": "first_order_fisher_rao_full",
+  "parameters": 11,
+  "fim": {
+   "difference": 4.092942356074635e-05,
+   "tolerance": 8.162265939489017e-05,
+   "largest_at": "(V, D[2,1])",
+   "agrees": true
+  },
+  "criterion": {
+   "difference": 1.0242832402695967e-05,
+   "tolerance": 2.0286687004045234e-05,
+   "agrees": true
+  },
+  "gradient": {
+   "difference": 0.25929193888924384,
+   "own": 0.2591819459452364,
+   "coarse_difference": 0.00020106233857104428,
+   "tolerance": 0.5183638918904728,
+   "agrees": true
+  },
+  "mantra_optimum_times": [
+   0.22404578445969098,
+   2.7562563579918953,
+   7.390734594619309,
+   17.09364158256996
+  ],
+  "mantra_optimum_value": 68.40863857864082,
+  "optima": {
+   "poped_optim": {
+    "times": [
+     0.223958679034037,
+     2.7555687010695,
+     7.39043384891212,
+     17.095385193278
+    ],
+    "tool_value": 68.4086426391297,
+    "mantra_value_at": 68.40863823712954,
+    "efficiency": 0.9999999689535204,
+    "agrees": true,
+    "max_abs_time_difference": 0.0017436107080399665
+   }
+  },
+  "hlf_study": [
+   {
+    "hlf": 0.001,
+    "difference": 4.714030777770793e-07
+   },
+   {
+    "hlf": 0.0001,
+    "difference": 4.671393578980631e-07
+   },
+   {
+    "hlf": 1e-05,
+    "difference": 4.092942356074635e-05
+   },
+   {
+    "hlf": 1e-06,
+    "difference": 0.007122255562656139
+   },
+   {
+    "hlf": 1e-07,
+    "difference": 0.6024722508106689
+   }
+  ]
+ },
+ "combined_correlated.poped.block_diagonal": {
+  "tool": "PopED",
+  "tool_fim": "PopED iFIMCalculationType = 1 (reduced FIM)",
+  "operator": "first_order_fisher_rao_block_diagonal",
+  "parameters": 11,
+  "fim": {
+   "difference": 2.2231659477226425e-10,
+   "tolerance": 1e-07,
+   "largest_at": "(sig_add, sig_add)",
+   "agrees": true
+  },
+  "criterion": {
+   "difference": 2.9615421226480976e-11,
+   "tolerance": 1e-07,
+   "agrees": true
+  },
+  "gradient": {
+   "difference": 7.116974837636009e-05,
+   "own": 9.736148639451068e-05,
+   "coarse_difference": 3.677306389267643e-05,
+   "tolerance": 0.00019472297278902136,
+   "agrees": true
+  },
+  "mantra_optimum_times": [
+   0.23577573831033313,
+   3.117746580296106,
+   7.93058729569888,
+   17.0184092041831
+  ],
+  "mantra_optimum_value": 68.0968067673773,
+  "optima": {
+   "poped_optim": {
+    "times": [
+     0.235786116939331,
+     3.11774151765527,
+     7.93055362309071,
+     17.0182486215247
+    ],
+    "tool_value": 68.0968067660967,
+    "mantra_value_at": 68.09680676561018,
+    "efficiency": 0.9999999998393541,
+    "agrees": true,
+    "max_abs_time_difference": 0.0001605826583990222
+   }
+  }
+ },
+ "combined_correlated.pfim": {
+  "refused": "PFIM declares no IIV covariance for this model; the case is not approximated"
+ },
+ "head": "759ffde5d5cd302e950f8f256997b82d4e053773",
+ "working_tree_dirty": true
+}

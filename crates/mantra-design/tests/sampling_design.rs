@@ -371,12 +371,8 @@ fn the_report_is_deterministic() {
     assert_eq!(unclocked(), unclocked());
 }
 
-fn simulation_report(replicates: usize) -> SimulationEstimationReport {
-    let (package, template) = load("oral");
-    let mut req = oral_request();
-    req.search.starts = 3;
-    req.search.comparators.grid_points = 4;
-    req.simulation_estimation = Some(SimulationEstimationSpec {
+fn simulation_spec(replicates: usize) -> SimulationEstimationSpec {
+    SimulationEstimationSpec {
         replicates,
         seed: 45,
         run_id: Some("design-sampling-v1".into()),
@@ -384,11 +380,108 @@ fn simulation_report(replicates: usize) -> SimulationEstimationReport {
         max_iterations: 200,
         level: 0.95,
         parameters: RecoveryParameters::FixedEffects,
-    });
+        truth: None,
+        timing: None,
+    }
+}
+
+fn simulation_report_with(
+    spec: SimulationEstimationSpec,
+    edit: impl FnOnce(&mut ExperimentalDesignRequest),
+) -> SimulationEstimationReport {
+    let (package, template) = load("oral");
+    let mut req = oral_request();
+    req.search.starts = 3;
+    req.search.comparators.grid_points = 4;
+    req.simulation_estimation = Some(spec);
+    edit(&mut req);
     run_experimental_design(&package, &template, &req, &RuntimePolicy::default())
         .unwrap()
         .simulation_estimation
         .unwrap()
+}
+
+fn simulation_report(replicates: usize) -> SimulationEstimationReport {
+    simulation_report_with(simulation_spec(replicates), |_| {})
+}
+
+fn estimates(r: &SimulationEstimationReport, design: usize) -> Vec<Option<Vec<f64>>> {
+    r.designs[design]
+        .replicates
+        .iter()
+        .map(|o| o.estimates.clone())
+        .collect()
+}
+
+/// A timing perturbation of width zero is no perturbation: the same replicates, the same fits. A
+/// positive width moves the samples (the fits change) and keeps every replicate in its
+/// denominator.
+#[test]
+fn a_timing_perturbation_moves_the_samples_and_width_zero_is_none() {
+    let plain = simulation_report(4);
+    let mut spec = simulation_spec(4);
+    spec.timing = Some(TimingPerturbation { half_width: 0.0 });
+    let zero = simulation_report_with(spec.clone(), |_| {});
+    assert_eq!(estimates(&plain, 0), estimates(&zero, 0));
+    spec.timing = Some(TimingPerturbation { half_width: 0.5 });
+    let moved = simulation_report_with(spec, |_| {});
+    assert_ne!(estimates(&plain, 0), estimates(&moved, 0));
+    assert_eq!(moved.designs[0].replicates.len(), 4);
+}
+
+/// A declared truth is what the replicates are simulated from and what recovery is measured
+/// against; the fits still start from the design's local point.
+#[test]
+fn a_declared_truth_is_simulated_and_recovered_against() {
+    let mut spec = simulation_spec(12);
+    spec.truth = Some(SimulationTruth {
+        id: "CL 30% above the design point".into(),
+        parameters: [("CL".to_string(), 5.2)].into_iter().collect(),
+        omega: None,
+    });
+    let r = simulation_report_with(spec, |_| {});
+    assert_eq!(r.truth_source, "CL 30% above the design point");
+    assert!((r.truth[0] - math::ln(5.2)).abs() < 1e-12, "{:?}", r.truth);
+    // Measured against the declared truth, log CL is recovered; against the local point it would be
+    // off by ln 1.3 = 0.26.
+    let bias = stat(&r.designs[1], "log_CL").converged_only.bias.unwrap();
+    assert!(bias.abs() < 0.1, "{bias}");
+}
+
+/// Every operator's prediction is reported, and the gain over the baseline each predicts sits
+/// beside the gain the replicates realize.
+#[test]
+fn each_operator_predicts_and_the_gains_are_reported() {
+    let r = simulation_report_with(simulation_spec(12), |req| {
+        req.information.comparators = vec![serde_json::from_value(json!({
+            "kind": "individual_expected_fim_at_eta_zero", "step": 1e-4}))
+        .unwrap()];
+    });
+    for d in &r.designs {
+        assert_eq!(
+            d.predicted_log_det_covariance.len(),
+            2,
+            "{:?}",
+            d.predicted_log_det_covariance
+        );
+        for p in &d.summaries {
+            assert_eq!(p.predicted_by_operator.len(), 2);
+            assert_eq!(
+                p.predicted_by_operator[0].predicted_se,
+                p.predicted_se.unwrap()
+            );
+        }
+        assert!(d.empirical_log_det_covariance.is_some());
+    }
+    assert_eq!(r.gains.len(), r.designs.len() - 1);
+    let gain = &r.gains[0];
+    assert_eq!(gain.design, "selected");
+    // The two eta-zero operators (steps 1e-6 and 1e-4) predict the same gain.
+    assert!(
+        (gain.predicted[0].1 - gain.predicted[1].1).abs() < 1e-4,
+        "{gain:?}"
+    );
+    assert!(gain.empirical.is_some() && gain.empirical_standard_error.is_some());
 }
 
 fn stat<'a>(s: &'a DesignSimulation, parameter: &str) -> &'a ParameterRecovery {

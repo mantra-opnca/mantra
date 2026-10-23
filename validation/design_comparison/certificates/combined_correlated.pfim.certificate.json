@@ -1,0 +1,95 @@
+{
+ "schema_version": "mantra.design-comparison-certificate/v1alpha1",
+ "case": "combined_correlated",
+ "model": {
+  "source": "validation/design_comparison/fixtures/combined_correlated.model.json",
+  "source_semantic_hash": "0220dacced9ef16a483500b31457da1119f7af2914e929453e43c1b2fc3b4931",
+  "translation_sha256": "",
+  "constructs": [
+   {
+    "construct": "component one_compartment_linear, extravascular_first_order",
+    "status": "transformed",
+    "detail": "the closed form D ka / (V (ka - CL/V)) (exp(-CL/V t) - exp(-ka t)), bioavailability one (PopED: the adapter's ff; PFIM: library model Linear1FirstOrderSingleDose_kaClV)"
+   },
+   {
+    "construct": "CL_i = CL exp(ETA_CL)",
+    "status": "supported",
+    "detail": "exponential IIV (PopED: bpop exp(b) in fg; PFIM: LogNormal)"
+   },
+   {
+    "construct": "V_i = V exp(ETA_V)",
+    "status": "supported",
+    "detail": "exponential IIV (PopED: bpop exp(b) in fg; PFIM: LogNormal)"
+   },
+   {
+    "construct": "Ka_i = Ka exp(ETA_KA)",
+    "status": "supported",
+    "detail": "exponential IIV (PopED: bpop exp(b) in fg; PFIM: LogNormal)"
+   },
+   {
+    "construct": "Omega one dense block",
+    "status": "transformed",
+    "detail": "every covariance estimated, the zero ones too (PopED: covd with notfixed_covd = 1)"
+   },
+   {
+    "construct": "combined_normal error (Var = sigma_add^2 + sigma_prop^2 f^2)",
+    "status": "transformed",
+    "detail": "PopED feps.add.prop on variances sig_prop, sig_add; PFIM Combined2 on SDs"
+   },
+   {
+    "construct": "dose 100 extravascular at 0, one group of 24",
+    "status": "supported",
+    "detail": "a = DOSE (PopED), Administration (PFIM)"
+   },
+   {
+    "construct": "IIV covariance CL-V",
+    "status": "rejected",
+    "detail": "PFIM 8.0.1's LogNormal model parameters declare no IIV covariance"
+   }
+  ]
+ },
+ "point": [],
+ "jacobian": {
+  "tool_parameters": [],
+  "mantra_coordinates": [
+   "log_CL",
+   "log_V",
+   "log_Ka",
+   "log_SIGMA_ADD",
+   "log_SIGMA_PROP",
+   "omega_log_cholesky_0_0",
+   "omega_log_cholesky_1_0",
+   "omega_log_cholesky_1_1",
+   "omega_log_cholesky_2_0",
+   "omega_log_cholesky_2_1",
+   "omega_log_cholesky_2_2"
+  ],
+  "values": []
+ },
+ "information": [],
+ "design": {
+  "group_size": 24,
+  "horizon": [
+   0.0,
+   24.0
+  ],
+  "dose": 100.0,
+  "baseline_times": [
+   0.5,
+   2.0,
+   6.0,
+   12.0
+  ]
+ },
+ "stages": [],
+ "refused": "PFIM declares no IIV covariance for this model; the case is not approximated",
+ "tool": {
+  "name": "PFIM",
+  "version": "8.0.1",
+  "r_version": "",
+  "adapter": "validation/design_comparison/adapters/pfim_adapter.R",
+  "adapter_sha256": "564913c192d13a147b3767b62dd1d73c054d7ea264833719313e92dde224a750",
+  "invocation": [],
+  "settings": {}
+ }
+}

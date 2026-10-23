@@ -723,6 +723,51 @@
       ],
       "type": "object"
     },
+    "DesignGain": {
+      "description": "`ln det Cov(baseline) - ln det Cov(design)` over the recovery parameters: what each information\noperator predicted (its inverse information's block), and what the converged replicates\nrealized (their sample covariances). Divided by the parameter count it is the log D-efficiency\nof the baseline relative to the design on the recovery parameters.",
+      "properties": {
+        "design": {
+          "type": "string"
+        },
+        "empirical": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "empirical_standard_error": {
+          "description": "An approximate standard error of `empirical`, `sqrt(sum_k 2 p / (n_k - 1))` over the two\ndesigns' converged counts (the log-determinant of a Gaussian sample covariance), treating\nthe designs as independent; the shared replicate keys make the difference's error smaller.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "predicted": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "format": "double",
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "design",
+        "predicted"
+      ],
+      "type": "object"
+    },
     "DesignRuntime": {
       "properties": {
         "comparator_wall_seconds": {
@@ -766,8 +811,34 @@
         "design": {
           "$ref": "#/$defs/NamedDesign"
         },
+        "empirical_log_det_covariance": {
+          "description": "`ln det` of the converged replicates' sample covariance of the recovery parameters.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "label": {
           "type": "string"
+        },
+        "predicted_log_det_covariance": {
+          "description": "`ln det` of each operator's predicted covariance of the recovery parameters (the block of\nits inverse information), the request's operator first, then its comparators.",
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "format": "double",
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "type": "array"
         },
         "replicates": {
           "items": {
@@ -791,6 +862,7 @@
         "denominators",
         "replicates",
         "summaries",
+        "predicted_log_det_covariance",
         "runtime"
       ],
       "type": "object"
@@ -1800,6 +1872,29 @@
       ],
       "type": "object"
     },
+    "OperatorPrediction": {
+      "properties": {
+        "operator": {
+          "type": "string"
+        },
+        "predicted_se": {
+          "format": "double",
+          "type": "number"
+        },
+        "sd_over_predicted_se": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "operator",
+        "predicted_se"
+      ],
+      "type": "object"
+    },
     "ParameterRecovery": {
       "description": "Recovery of one parameter on its recovery scale (the log of a positive parameter, the identity\nof a real one, the covariance cell of an Omega coordinate).",
       "properties": {
@@ -1864,6 +1959,13 @@
         "parameter": {
           "type": "string"
         },
+        "predicted_by_operator": {
+          "description": "The same from every operator (the request's first, then its comparators): the empirical\nSD over each operator's predicted SE.",
+          "items": {
+            "$ref": "#/$defs/OperatorPrediction"
+          },
+          "type": "array"
+        },
         "predicted_se": {
           "description": "The design-predicted standard error on the recovery scale (from the declared operator).",
           "format": "double",
@@ -1901,7 +2003,8 @@
         "parameter",
         "scale",
         "converged_only",
-        "all_returned"
+        "all_returned",
+        "predicted_by_operator"
       ],
       "type": "object"
     },
@@ -2111,7 +2214,7 @@
     "ReplicateDenominators": {
       "properties": {
         "boundary_or_runaway": {
-          "description": "Converged fits at a boundary: a variance or residual scale reported collapsed, or a fixed\neffect more than 10 nats of its log from the truth (a runaway).",
+          "description": "Converged fits at a boundary: a fixed effect, a residual scale or an IIV standard deviation\nmore than 10 nats of its log from the truth (a runaway, or a variance collapsing to zero).",
           "format": "uint",
           "minimum": 0,
           "type": "integer"
@@ -2168,6 +2271,13 @@
       "properties": {
         "boundary": {
           "type": "boolean"
+        },
+        "boundary_coordinates": {
+          "description": "The coordinates that ran away or collapsed.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         },
         "covariance": {
           "$ref": "#/$defs/CovarianceStatus"
@@ -2555,6 +2665,13 @@
           },
           "type": "array"
         },
+        "gains": {
+          "description": "Each design against the baseline: the gain the information predicted and the gain the\nreplicates realized.",
+          "items": {
+            "$ref": "#/$defs/DesignGain"
+          },
+          "type": "array"
+        },
         "notes": {
           "items": {
             "type": "string"
@@ -2577,13 +2694,19 @@
             "type": "number"
           },
           "type": "array"
+        },
+        "truth_source": {
+          "description": "`local point`, or the declared truth's id.",
+          "type": "string"
         }
       },
       "required": [
         "spec",
         "parameters",
         "truth",
+        "truth_source",
         "designs",
+        "gains",
         "notes"
       ],
       "type": "object"
@@ -2626,6 +2749,28 @@
           "description": "Fits start from the truth times this factor on every fixed effect and residual scale\n(`1.0` would start at the truth, which flatters the optimizer).",
           "format": "double",
           "type": "number"
+        },
+        "timing": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TimingPerturbation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Execution error in the sampling times: each observation is taken at its design time plus a\nkeyed uniform draw in `[-half_width, half_width]`, and the fit is given the realized times."
+        },
+        "truth": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SimulationTruth"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The parameters the replicates are simulated under, where they differ from the local point\nthe design was computed at (a misspecified design point). The fits still start from the\nlocal point; recovery is measured against this truth."
         }
       },
       "required": [
@@ -2634,6 +2779,42 @@
         "start_multiplier",
         "max_iterations",
         "level"
+      ],
+      "type": "object"
+    },
+    "SimulationTruth": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "description": "What this truth is (for example \"CL 30% above the design point\").",
+          "type": "string"
+        },
+        "omega": {
+          "description": "A full replacement Omega (natural covariance).",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "parameters": {
+          "additionalProperties": {
+            "format": "double",
+            "type": "number"
+          },
+          "default": {},
+          "description": "Natural values of fixed-effect and residual parameters, by parameter id.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "id"
       ],
       "type": "object"
     },
@@ -3015,6 +3196,20 @@
           "type": "object"
         }
       ]
+    },
+    "TimingPerturbation": {
+      "additionalProperties": false,
+      "properties": {
+        "half_width": {
+          "description": "Half the width of the uniform execution error, in the time unit. A realized time outside\n`(first dose, horizon end)` is reflected back inside.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "half_width"
+      ],
+      "type": "object"
     },
     "TreatmentKind": {
       "enum": [

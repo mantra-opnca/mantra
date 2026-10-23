@@ -186,6 +186,12 @@
     "runs": "Tests every commit (`cargo test -p mantra-design --test sampling_allocation`, `-p mantra-design --lib allocation`); `just design-allocation` (about 15 s, run by `just validation`)"
   },
   {
+    "dir": "design_comparison",
+    "evidence": "mantra's first-order Fisher-Rao design information against PopED 0.7.0 and PFIM 8.0.1 (issue #49): certified translations of the model package (constructs, semantic hash, Jacobian between parameterizations, tool settings), compared in order at a fixed design (FIM, ln det, time gradient) and at the optimized designs; PopED's reduced FIM and PFIM's population FIM match mantra's block-diagonal variant to rounding, PopED's full FIM matches mantra's full within PopED's own finite-difference error (localized to its `hlf` step), every tool design scored by mantra too, and a construct PFIM cannot take is refused by name.",
+    "tier": "on demand",
+    "runs": "`just design-comparison` (needs R with PopED and PFIM; about 15 minutes; revision-stamped); `just render` checks the README against the report"
+  },
+  {
     "dir": "design_constraints",
     "evidence": "Design space constraints (issue #49): windows (one or a disjoint pair, open), minimum spacing, fixed samples, optional samples under a budget and the clinical grid on the oral FO information; each constrained D-optimum matches an independent scipy SLSQP/enumeration oracle, the pressed constraints are exactly those the oracle's optimum lies on (open windows give a supremum), the grid stage reaches the exhaustive grid optimum, and adversarial feasibility tests hold every boundary open and every emitted design compilable.",
     "tier": "every commit",
@@ -208,6 +214,12 @@
     "evidence": "Sampling-design (observation-time) D-optimization (issues #45, #49): `mantra design-sampling` on the v1alpha2 contract selects times matching an independent sympy/scipy optimum, an exhaustive grid comparator cannot beat them, 8 of 8 starts agree, the exact criterion time gradient equals an independent analytic gradient (central differences converge to it), 400 keyed simulation-estimation replicates keep every failure in the denominator, and the IV-bolus boundary supremum is approached, not exceeded.",
     "tier": "every commit",
     "runs": "Tests every commit (`cargo test -p mantra-design --test sampling_design`, `-p mantra-cli --test design_sampling_cli`); `just design-sampling` (under a minute, run by `just validation`)"
+  },
+  {
+    "dir": "design_simest",
+    "evidence": "Simulation-estimation of population designs (issue #49): keyed replicates simulated and fitted for the baseline, rounded, selected and reference designs of eleven scenarios (sparse/rich, low/high variability, allocation, unequal groups, two endpoints, timing error, a misspecified design point with prior-width references, the Laplace search); every replicate in its denominator, bias conditional and unconditional, RMSE, empirical SD against each information operator's predicted SE, coverage with Monte Carlo error, and predicted against realized gains.",
+    "tier": "on demand",
+    "runs": "Tests every commit (`cargo test -p mantra-design --test sampling_design`); the smoke tier (`README.smoke.md`) in `just validation` (`just design-simest-smoke`); the full study (`README.md`) on demand (`just design-simest`, about half an hour, revision-stamped)"
   },
   {
     "dir": "design_worlds",
