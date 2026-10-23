@@ -723,17 +723,23 @@ def main():
         diagnostic = json.loads(diagnostic_path.read_text())
         claim("the version 5 diagnostic ran on its own tier's seeds", diagnostic["mode"] == "diagnostic_v5"
               and diagnostic["protocol"]["tiers"]["diagnostic_v5"]["seeds"] == protocol["tiers"]["diagnostic_v5"]["seeds"])
+        # The fourteenth amendment's "of 83" is every limit of the tier, the deep peripheral's
+        # envelope (met by no policy) included; of the 82 the criterion counts, version 4 met 80 and
+        # version 5 82 at bands 0.5 to 1 (the fifteenth amendment corrects the word).
         attained = {(l["scenario"], l["limit"]) for l in diagnostic["limits"] if l["met"]}
+        claim("the diagnostic's criterion counts 82 of its 83 limits, all but the deep peripheral's envelope",
+              len(attained) == 82 and {(s, l) for _, s, l in {(x["policy"], x["scenario"], x["limit"]) for x in diagnostic["limits"]}} - attained
+              == {("deep_peripheral_extrapolation", "intended_use_truth_within_retained_envelope_floor_at_highest_information")})
         quoted = {}
         for name in diagnostic["protocol"]["tiers"]["diagnostic_v5"]["policies"]:
             if not name.startswith("population_screening_policy/"):
                 continue
-            limits = [l for l in diagnostic["limits"] if l["policy"] == name and (l["scenario"], l["limit"]) in attained]
+            limits = [l for l in diagnostic["limits"] if l["policy"] == name]
             quoted[name] = (sum(l["met"] for l in limits), len(limits),
                             sum(c["policies"][name]["false_certainty"]["count"] for sc in diagnostic["scenarios"] for c in sc["cells"]),
                             sum(c["policies"][name]["recovery"]["count"] for sc in diagnostic["scenarios"] for c in sc["cells"]))
         v5 = "population_screening_policy/5@contradiction_only@"
-        claim("the fourteenth amendment quotes the diagnostic's counts: version 4 80 of 83 at a false certainty of 10, version 5 82 of 83 at bands 0.5, 0.75 and 1, 81 at 1.5 and 3.84",
+        claim("the fourteenth amendment quotes the diagnostic's counts over every limit: version 4 80 of 83 at a false certainty of 10, version 5 82 of 83 at bands 0.5, 0.75 and 1, 81 at 1.5 and 3.84",
               quoted["population_screening_policy/4@contradiction_only"] == (80, 83, 10, 978)
               and [quoted[v5 + b][:3] for b in ("0.5", "0.75", "1")] == [(82, 83, 1), (82, 83, 1), (82, 83, 2)]
               and [quoted[v5 + b][3] for b in ("0.5", "0.75", "1")] == [950, 960, 964]

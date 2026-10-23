@@ -969,6 +969,13 @@
    ],
    "seconds": 204.7
   },
+  "population-screening-diagnostic-v5": {
+   "head": "50d889005ce84398a553103ae9ad24320384911c",
+   "reports": [
+    "validation/population_screening/reports/diagnostic_v5.json"
+   ],
+   "seconds": 1514.2
+  },
   "population-screening-external": {
    "head": "94845d4f62a73896e6efbf5248f801ac89274b21",
    "reports": [
@@ -998,6 +1005,14 @@
     "validation/population_screening/reports/pilot_v4_decision.json"
    ],
    "seconds": 3303.3
+  },
+  "population-screening-pilot-v5": {
+   "head": "50d889005ce84398a553103ae9ad24320384911c",
+   "reports": [
+    "validation/population_screening/reports/pilot_v5.json",
+    "validation/population_screening/reports/pilot_v5_decision.json"
+   ],
+   "seconds": 1306.1
   },
   "project-storage-benchmark": {
    "head": "d56ae6d2024065f70b8fcdaad230fb757d190123",

@@ -1,0 +1,75 @@
+{
+  "schema_version": "mantra.population-screening-pilot-decision/v1",
+  "rule": "the nested extension band under which population_screening_policy/5 meets the most of the full tier's limits on the pilot's cells under the graduation criterion (limits some policy evaluated on the pilot meets); a tie to the lowest false certainty summed over the cells, then the highest recovery summed over them, then the largest band",
+  "pilot_head": "50d889005ce84398a553103ae9ad24320384911c",
+  "counts": {
+    "0.5": {
+      "met": 81,
+      "of": 82,
+      "not_met": [
+        [
+          "covariate_wt_on_cl",
+          "false_certainty_ceiling",
+          0.15,
+          0.1
+        ]
+      ],
+      "not_counted": [
+        [
+          "deep_peripheral_extrapolation",
+          "intended_use_truth_within_retained_envelope_floor_at_highest_information"
+        ]
+      ],
+      "false_certainty_summed": 4,
+      "recovery_summed": 944,
+      "false_indeterminacy_summed": 347
+    },
+    "0.75": {
+      "met": 81,
+      "of": 82,
+      "not_met": [
+        [
+          "covariate_wt_on_cl",
+          "false_certainty_ceiling",
+          0.15,
+          0.1
+        ]
+      ],
+      "not_counted": [
+        [
+          "deep_peripheral_extrapolation",
+          "intended_use_truth_within_retained_envelope_floor_at_highest_information"
+        ]
+      ],
+      "false_certainty_summed": 4,
+      "recovery_summed": 957,
+      "false_indeterminacy_summed": 342
+    },
+    "1": {
+      "met": 81,
+      "of": 82,
+      "not_met": [
+        [
+          "covariate_wt_on_cl",
+          "false_certainty_ceiling",
+          0.15,
+          0.1
+        ]
+      ],
+      "not_counted": [
+        [
+          "deep_peripheral_extrapolation",
+          "intended_use_truth_within_retained_envelope_floor_at_highest_information"
+        ]
+      ],
+      "false_certainty_summed": 4,
+      "recovery_summed": 965,
+      "false_indeterminacy_summed": 335
+    }
+  },
+  "chosen_nested_extension_band": 1.0,
+  "tie_on_limits": true,
+  "tie_on_false_certainty": true,
+  "head": "50d889005ce84398a553103ae9ad24320384911c",
+  "working_tree_dirty": false
+}
