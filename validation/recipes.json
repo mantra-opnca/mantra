@@ -984,11 +984,11 @@
    "seconds": 1056.8
   },
   "population-screening-full": {
-   "head": "abefab677dac56413336cbd4103eabc62064107b",
+   "head": "396bb6c593d78adab32f249fde959b7e9dd466ad",
    "reports": [
     "validation/population_screening/reports/study.json"
    ],
-   "seconds": 15304.9
+   "seconds": 15789.2
   },
   "population-screening-pilot": {
    "head": "8f31a702cf553ec972735616d6380cc84e25f179",
