@@ -91,6 +91,12 @@ pub enum OperatorSpec {
         /// optimism is the difference). Absent: no fresh-draw re-evaluation, said in the report.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         fresh_draws: Option<LaplaceDraws>,
+        /// A draw whose prior-whitened conditional Hessian has its smallest eigenvalue below this
+        /// is a failed draw, and its candidate not evaluable (issue #271's audit and default, 0.3):
+        /// its mode is near a fold, where one draw's score can dominate the sample average and a
+        /// search would steer the design there. `0` audits nothing.
+        #[serde(default = "default_conditional_hessian_flag_below")]
+        conditional_hessian_flag_below: f64,
     },
     /// The Fisher-Rao information of each subject's first-order Gaussian marginal law.
     FirstOrderFisherRao {
@@ -299,6 +305,10 @@ pub enum SingularityPolicy {
     /// for A and c, the Moore-Penrose inverse on the same eigenvalues; the rank is reported. A
     /// c-contrast outside the range of `G` is not estimable and the design not evaluable.
     PseudoInverse { rank_tolerance: f64 },
+}
+
+fn default_conditional_hessian_flag_below() -> f64 {
+    mantra_fit::PRIOR_WHITENED_EIGENVALUE_FLAG_BELOW
 }
 
 fn default_condition_floor() -> f64 {

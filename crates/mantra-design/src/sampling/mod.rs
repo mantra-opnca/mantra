@@ -987,6 +987,7 @@ fn run_inner(
             OperatorSpec::LaplaceExpected {
                 fresh_draws: Some(fresh),
                 form,
+                conditional_hessian_flag_below,
                 ..
             },
             Some(point),
@@ -994,6 +995,7 @@ fn run_inner(
             let op = Operator::Laplace {
                 form: *form,
                 draws: fresh.clone(),
+                flag_below: *conditional_hessian_flag_below,
             };
             let fresh_source = InformationSource::new(
                 &space,
@@ -1225,9 +1227,13 @@ fn information_identity(
             None,
             Some(*v),
         ),
-        Operator::Laplace { form, draws } => (
+        Operator::Laplace {
+            form,
+            draws,
+            flag_below,
+        } => (
             format!(
-                "Monte Carlo over {} virtual subjects per template subject with record-keyed draws (seed {}): E[s s^T] and E[H] of the exact laplace_nll score and observed Hessian",
+                "Monte Carlo over {} virtual subjects per template subject with record-keyed draws (seed {}): E[s s^T] and E[H] of the exact laplace_nll score and observed Hessian; a draw whose prior-whitened conditional Hessian has its smallest eigenvalue below {flag_below} is a failed draw (issue #271's audit)",
                 draws.virtual_subjects, draws.seed
             ),
             "marginalized via the Laplace approximation per virtual subject; conditional mode differentiated exactly (implicit function theorem)".to_string(),

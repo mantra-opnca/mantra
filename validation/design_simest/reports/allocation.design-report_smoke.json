@@ -1,7 +1,7 @@
 {
   "schema_version": "mantra.experimental-design-report/v1alpha2",
   "model_hash": "ac36485605586b58e4d1c71d54e40905f929b90f15cd73fd8fcaa6ddfe66ac97",
-  "request_hash": "4cc5f5c7e7b69c6819110e1c1d10de35c15f48e0c33082301de5f9d6cde07f92",
+  "request_hash": "f9bc5969cfd9eea2427c8f4de1c13eb7e8f92f54c772cb5e4d8bb3ebe289deee",
   "template_fingerprint": "99c2d0fdaf6f30494fd88477999d6cc26fa37c9e8e3179277c7827ed29c0e03f",
   "information": {
     "operator": "first_order_fisher_rao/full",
@@ -4109,7 +4109,7 @@
           "simulation_failures": 0,
           "covariance_succeeded": 4,
           "covariance_failed": 0,
-          "boundary_or_runaway": 0
+          "boundary_or_runaway": 1
         },
         "replicates": [
           {
@@ -4196,6 +4196,10 @@
               0.22463233794949278,
               0.13500250024563157,
               999.9918127668849
+            ],
+            "boundary": true,
+            "boundary_coordinates": [
+              "omega_log_cholesky_2_2"
             ]
           },
           {
@@ -4354,8 +4358,8 @@
               },
               {
                 "operator": "laplace_expected_information/score_outer_product",
-                "predicted_se": 0.08792655631506906,
-                "sd_over_predicted_se": 0.9826236351037027
+                "predicted_se": 0.08792655631506904,
+                "sd_over_predicted_se": 0.9826236351037029
               }
             ],
             "coverage_all_requested": 0.5,
@@ -4518,8 +4522,8 @@
               },
               {
                 "operator": "laplace_expected_information/score_outer_product",
-                "predicted_se": 0.20144047597121165,
-                "sd_over_predicted_se": 0.957488991299617
+                "predicted_se": 0.20144047597121167,
+                "sd_over_predicted_se": 0.9574889912996168
               }
             ],
             "coverage_all_requested": 0.6666666666666666,
@@ -4600,8 +4604,8 @@
               },
               {
                 "operator": "laplace_expected_information/score_outer_product",
-                "predicted_se": 0.6758295688716727,
-                "sd_over_predicted_se": 0.9627270924517588
+                "predicted_se": 0.6758295688716728,
+                "sd_over_predicted_se": 0.9627270924517586
               }
             ],
             "coverage_all_requested": 0.6666666666666666,
@@ -4723,8 +4727,8 @@
               },
               {
                 "operator": "laplace_expected_information/score_outer_product",
-                "predicted_se": 0.6278038337289759,
-                "sd_over_predicted_se": 3.963350519147904
+                "predicted_se": 0.6278038337289756,
+                "sd_over_predicted_se": 3.9633505191479053
               }
             ],
             "coverage_all_requested": 0.0,
@@ -4745,11 +4749,11 @@
           ],
           [
             "laplace_expected_information/score_outer_product",
-            -37.745515353563
+            -37.74551535356299
           ]
         ],
         "runtime": {
-          "wall_seconds": 2.087062625,
+          "wall_seconds": 2.073744917,
           "fit_iterations": 688
         }
       },
@@ -4796,7 +4800,7 @@
           "simulation_failures": 0,
           "covariance_succeeded": 3,
           "covariance_failed": 0,
-          "boundary_or_runaway": 0
+          "boundary_or_runaway": 2
         },
         "replicates": [
           {
@@ -4850,6 +4854,10 @@
               0.14827171036690057,
               0.12434915629077785,
               998.9146788945935
+            ],
+            "boundary": true,
+            "boundary_coordinates": [
+              "omega_log_cholesky_2_2"
             ]
           },
           {
@@ -4903,6 +4911,10 @@
               0.34112948435648843,
               0.450160991020529,
               999.8793266992183
+            ],
+            "boundary": true,
+            "boundary_coordinates": [
+              "omega_log_cholesky_2_2"
             ]
           },
           {
@@ -5028,8 +5040,8 @@
               },
               {
                 "operator": "laplace_expected_information/score_outer_product",
-                "predicted_se": 0.09093245671052312,
-                "sd_over_predicted_se": 0.7736321916169318
+                "predicted_se": 0.09093245671052308,
+                "sd_over_predicted_se": 0.7736321916169322
               }
             ],
             "coverage_all_requested": 0.5,
@@ -5069,8 +5081,8 @@
               },
               {
                 "operator": "laplace_expected_information/score_outer_product",
-                "predicted_se": 0.19787435173700058,
-                "sd_over_predicted_se": 1.293342631238018
+                "predicted_se": 0.19787435173700055,
+                "sd_over_predicted_se": 1.2933426312380183
               }
             ],
             "coverage_all_requested": 0.5,
@@ -5151,7 +5163,7 @@
               },
               {
                 "operator": "laplace_expected_information/score_outer_product",
-                "predicted_se": 0.19782709023741524,
+                "predicted_se": 0.1978270902374152,
                 "sd_over_predicted_se": 0.5799676463508762
               }
             ],
@@ -5233,8 +5245,8 @@
               },
               {
                 "operator": "laplace_expected_information/score_outer_product",
-                "predicted_se": 0.08249727747192022,
-                "sd_over_predicted_se": 1.718528454986761
+                "predicted_se": 0.08249727747192019,
+                "sd_over_predicted_se": 1.7185284549867617
               }
             ],
             "coverage_all_requested": 0.3333333333333333,
@@ -5274,8 +5286,8 @@
               },
               {
                 "operator": "laplace_expected_information/score_outer_product",
-                "predicted_se": 0.6503874394626882,
-                "sd_over_predicted_se": 0.5897479126663899
+                "predicted_se": 0.650387439462688,
+                "sd_over_predicted_se": 0.5897479126663902
               }
             ],
             "coverage_all_requested": 0.5,
@@ -5315,8 +5327,8 @@
               },
               {
                 "operator": "laplace_expected_information/score_outer_product",
-                "predicted_se": 0.33116339540465195,
-                "sd_over_predicted_se": 0.24107604800288238
+                "predicted_se": 0.3311633954046518,
+                "sd_over_predicted_se": 0.2410760480028825
               }
             ],
             "coverage_all_requested": 0.5,
@@ -5356,8 +5368,8 @@
               },
               {
                 "operator": "laplace_expected_information/score_outer_product",
-                "predicted_se": 0.6363960131632264,
-                "sd_over_predicted_se": 0.4786555528135641
+                "predicted_se": 0.6363960131632256,
+                "sd_over_predicted_se": 0.4786555528135647
               }
             ],
             "coverage_all_requested": 0.5,
@@ -5397,8 +5409,8 @@
               },
               {
                 "operator": "laplace_expected_information/score_outer_product",
-                "predicted_se": 0.6426126866254994,
-                "sd_over_predicted_se": 9.142766984541833
+                "predicted_se": 0.6426126866254989,
+                "sd_over_predicted_se": 9.142766984541842
               }
             ],
             "coverage_all_requested": 0.16666666666666666,
@@ -5419,11 +5431,11 @@
           ],
           [
             "laplace_expected_information/score_outer_product",
-            -38.360185388300714
+            -38.36018538830071
           ]
         ],
         "runtime": {
-          "wall_seconds": 1.920456042,
+          "wall_seconds": 1.934184958,
           "fit_iterations": 961
         }
       },
@@ -5470,7 +5482,7 @@
           "simulation_failures": 0,
           "covariance_succeeded": 5,
           "covariance_failed": 0,
-          "boundary_or_runaway": 0
+          "boundary_or_runaway": 3
         },
         "replicates": [
           {
@@ -5504,6 +5516,10 @@
               0.20634674185995522,
               0.17235981887616236,
               1000.0056709502223
+            ],
+            "boundary": true,
+            "boundary_coordinates": [
+              "omega_log_cholesky_1_1"
             ]
           },
           {
@@ -5537,6 +5553,10 @@
               0.2292027664268174,
               0.176025599167693,
               999.0546003806252
+            ],
+            "boundary": true,
+            "boundary_coordinates": [
+              "omega_log_cholesky_2_2"
             ]
           },
           {
@@ -5570,6 +5590,10 @@
               0.30512982383864484,
               0.1651709616046853,
               999.744150406755
+            ],
+            "boundary": true,
+            "boundary_coordinates": [
+              "omega_log_cholesky_2_2"
             ]
           },
           {
@@ -5728,8 +5752,8 @@
               },
               {
                 "operator": "laplace_expected_information/score_outer_product",
-                "predicted_se": 0.09234098777152025,
-                "sd_over_predicted_se": 0.604902963543803
+                "predicted_se": 0.0923409877715203,
+                "sd_over_predicted_se": 0.6049029635438027
               }
             ],
             "coverage_all_requested": 0.8333333333333334,
@@ -5769,8 +5793,8 @@
               },
               {
                 "operator": "laplace_expected_information/score_outer_product",
-                "predicted_se": 0.19845729435588286,
-                "sd_over_predicted_se": 0.9552211693393713
+                "predicted_se": 0.19845729435588289,
+                "sd_over_predicted_se": 0.9552211693393711
               }
             ],
             "coverage_all_requested": 0.8333333333333334,
@@ -5851,8 +5875,8 @@
               },
               {
                 "operator": "laplace_expected_information/score_outer_product",
-                "predicted_se": 0.19648535468269346,
-                "sd_over_predicted_se": 0.5784241967012999
+                "predicted_se": 0.19648535468269357,
+                "sd_over_predicted_se": 0.5784241967012996
               }
             ],
             "coverage_all_requested": 0.8333333333333334,
@@ -5892,8 +5916,8 @@
               },
               {
                 "operator": "laplace_expected_information/score_outer_product",
-                "predicted_se": 0.17726687973960695,
-                "sd_over_predicted_se": 1.4597193864407694
+                "predicted_se": 0.17726687973960698,
+                "sd_over_predicted_se": 1.4597193864407692
               }
             ],
             "coverage_all_requested": 0.6666666666666666,
@@ -5933,8 +5957,8 @@
               },
               {
                 "operator": "laplace_expected_information/score_outer_product",
-                "predicted_se": 0.08189073812144175,
-                "sd_over_predicted_se": 1.368449503306881
+                "predicted_se": 0.08189073812144176,
+                "sd_over_predicted_se": 1.3684495033068809
               }
             ],
             "coverage_all_requested": 0.6666666666666666,
@@ -5974,8 +5998,8 @@
               },
               {
                 "operator": "laplace_expected_information/score_outer_product",
-                "predicted_se": 0.6487235005874555,
-                "sd_over_predicted_se": 7.918213054003896
+                "predicted_se": 0.6487235005874563,
+                "sd_over_predicted_se": 7.918213054003886
               }
             ],
             "coverage_all_requested": 0.6666666666666666,
@@ -6015,8 +6039,8 @@
               },
               {
                 "operator": "laplace_expected_information/score_outer_product",
-                "predicted_se": 0.3266583123775447,
-                "sd_over_predicted_se": 0.24735744941870394
+                "predicted_se": 0.326658312377545,
+                "sd_over_predicted_se": 0.24735744941870372
               }
             ],
             "coverage_all_requested": 0.8333333333333334,
@@ -6056,8 +6080,8 @@
               },
               {
                 "operator": "laplace_expected_information/score_outer_product",
-                "predicted_se": 0.6427260994150783,
-                "sd_over_predicted_se": 0.6376378962529121
+                "predicted_se": 0.6427260994150801,
+                "sd_over_predicted_se": 0.6376378962529105
               }
             ],
             "coverage_all_requested": 0.8333333333333334,
@@ -6097,8 +6121,8 @@
               },
               {
                 "operator": "laplace_expected_information/score_outer_product",
-                "predicted_se": 0.6463440473249216,
-                "sd_over_predicted_se": 6.497038785768899
+                "predicted_se": 0.646344047324923,
+                "sd_over_predicted_se": 6.497038785768884
               }
             ],
             "coverage_all_requested": 0.16666666666666666,
@@ -6119,11 +6143,11 @@
           ],
           [
             "laplace_expected_information/score_outer_product",
-            -38.434185500115206
+            -38.43418550011519
           ]
         ],
         "runtime": {
-          "wall_seconds": 2.6591495419999998,
+          "wall_seconds": 2.668927417,
           "fit_iterations": 416
         }
       }
@@ -6151,7 +6175,7 @@
           ],
           [
             "laplace_expected_information/score_outer_product",
-            0.6886701465522052
+            0.688670146552198
           ]
         ]
       }
@@ -6159,7 +6183,7 @@
     "notes": [
       "Recovery is on each parameter's chart coordinate (the log of a positive parameter, the log-Cholesky coordinate of an Omega entry): the chart of the design's information.",
       "predicted_se is sqrt(diag(G^-1)) of the criterion's information at the design and the local point (predicted_by_operator: of each operator's); for the eta-zero operator it ignores the random effects and is expected to be optimistic for a parameter with IIV.",
-      "coverage_all_requested counts every replicate without a converged estimate as a miss; boundary_or_runaway counts converged fits with a fixed effect more than 10 log units from the truth.",
+      "coverage_all_requested counts every replicate without a converged estimate as a miss; boundary_or_runaway counts converged fits with a fixed effect, residual scale or IIV standard deviation more than 10 nats of its log from the truth (a runaway or a collapse), named per replicate in boundary_coordinates.",
       "Every design is simulated from the same keyed replicates: the same random effects per subject id and the same residual draw per record where a record is shared."
     ]
   },
@@ -6170,10 +6194,10 @@
     "rustc": "rustc 1.98.0"
   },
   "runtime": {
-    "search_wall_seconds": 0.005659875,
-    "comparator_wall_seconds": 3.34e-7,
-    "simulation_estimation_wall_seconds": 6.666939708,
-    "total_wall_seconds": 6.692943041
+    "search_wall_seconds": 0.006032542,
+    "comparator_wall_seconds": 2.5e-7,
+    "simulation_estimation_wall_seconds": 6.67717825,
+    "total_wall_seconds": 6.704654583
   },
   "notes": [
     "Optimality is local per start; agreement across starts, branches and the comparators is the evidence of a global optimum, not a proof.",

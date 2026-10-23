@@ -42,6 +42,10 @@ LABELS = {
     "d_full_natural": "D, natural chart",
     "a_fixed_natural_identity": "A, natural chart, identity weight",
     "a_fixed_natural_transformed": "A, natural chart, transformed weight",
+    "c_sum_operator": "c, log CL + log Ka (Schur)",
+    "c_sum_natural_identity": "c, natural chart, the same contrast untransformed (CL + Ka)",
+    "c_sum_natural_transformed": "c, natural chart, the contrast transformed (J^-T c)",
+    "c_auc_natural": "c, typical AUC, natural chart (estimand)",
 }
 
 
@@ -54,7 +58,7 @@ def main():
     c = json.loads((layer / "reports" / "comparison.json").read_text())
     rows = []
     for name, e in c["cases"].items():
-        bound = 1e-5 if name == "c_auc" else 1e-10
+        bound = 1e-5 if name.startswith("c_auc") else 1e-10
         scale = max(1.0, abs(e["oracle_baseline_value"]))
         if e["baseline_value_difference"] > bound * scale or e["baseline_gradient_max_relative_difference"] > bound:
             fail(f"{name} baseline differs: value {e['baseline_value_difference']:.2e}, gradient {e['baseline_gradient_max_relative_difference']:.2e}")
@@ -80,6 +84,11 @@ def main():
         fail("the D-optimum is not chart-invariant")
     if ci["a_times_operator_vs_natural_transformed"] > 1e-5 or ci["a_times_operator_vs_natural_identity"] < 0.1:
         fail("the A-criterion's chart behaviour is not as stated")
+    if (ci["c_times_operator_vs_natural_transformed"] > 1e-5 or ci["c_times_operator_vs_natural_identity"] < 0.1
+            or ci["c_auc_times_operator_vs_natural"] > 1e-4):
+        fail("the c-criterion's chart behaviour is not as stated")
+    if c["cases"]["c_auc_natural"]["contrast_max_relative_difference"] > 1e-5:
+        fail("the natural-chart AUC contrast differs from the oracle's chain rule")
     charts = table(["comparison", "value"], ["---", "---:"], [
         ["D-optimal times, operator vs natural chart: max abs. difference (h)", sci(ci["d_times_operator_vs_natural"])],
         ["D value, natural minus operator chart, at the optimum", f"{ci['d_value_offset']:.12f}"],
@@ -87,6 +96,9 @@ def main():
         ["`2 ln abs(det J)` (oracle)", f"{ci['two_log_abs_det_jacobian']:.12f}"],
         ["A-optimal times, operator chart vs natural chart with the transformed weight (h)", sci(ci["a_times_operator_vs_natural_transformed"])],
         ["A-optimal times, operator chart vs natural chart with the identity weight (h)", f"{ci['a_times_operator_vs_natural_identity']:.3f}"],
+        ["c-optimal times (log CL + log Ka), operator chart vs natural chart with the contrast transformed (h)", sci(ci["c_times_operator_vs_natural_transformed"])],
+        ["c-optimal times (log CL + log Ka), operator chart vs natural chart with the contrast untransformed (h)", f"{ci['c_times_operator_vs_natural_identity']:.3f}"],
+        ["c-optimal times for the AUC estimand, operator vs natural chart (h)", sci(ci["c_auc_times_operator_vs_natural"])],
     ])
     s = c["singularity"]
     if s["non_evaluable"]["status"] != "not_evaluable" or s["pseudo_inverse"]["rank"] != s["oracle_rank"] or s["ridge"]["status"] != "evaluable":

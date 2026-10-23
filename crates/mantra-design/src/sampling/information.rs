@@ -112,6 +112,7 @@ pub(crate) enum Operator {
     Laplace {
         form: LaplaceFormSpec,
         draws: LaplaceDraws,
+        flag_below: f64,
     },
     FirstOrder(FirstOrderInformationVariant),
     EtaZero {
@@ -122,7 +123,12 @@ pub(crate) enum Operator {
 impl Operator {
     pub fn from_spec(spec: &OperatorSpec) -> Result<Self> {
         Ok(match spec {
-            OperatorSpec::LaplaceExpected { form, draws, .. } => {
+            OperatorSpec::LaplaceExpected {
+                form,
+                draws,
+                conditional_hessian_flag_below,
+                ..
+            } => {
                 if draws.virtual_subjects < 2 {
                     return Err(MantraError::Validation(
                         "laplace_expected needs at least two virtual subjects".into(),
@@ -131,6 +137,7 @@ impl Operator {
                 Self::Laplace {
                     form: *form,
                     draws: draws.clone(),
+                    flag_below: *conditional_hessian_flag_below,
                 }
             }
             OperatorSpec::FirstOrderFisherRao { variant } => Self::FirstOrder(*variant),
@@ -304,12 +311,23 @@ impl<'a> InformationSource<'a> {
                     Vec::new(),
                 )
             }
-            Operator::Laplace { draws, .. } => {
-                let info = laplace_expected_information(plan, &population, draws, self.policy)?;
+            Operator::Laplace {
+                draws, flag_below, ..
+            } => {
+                let info = laplace_expected_information(
+                    plan,
+                    &population,
+                    draws,
+                    *flag_below,
+                    self.policy,
+                )?;
                 let failures: Vec<String> = info
                     .failures
                     .iter()
-                    .map(|f| format!("{} draw {}: {}", f.subject.0, f.draw, f.status))
+                    .map(|f| match &f.detail {
+                        Some(d) => format!("{} draw {}: {} ({d})", f.subject.0, f.draw, f.status),
+                        None => format!("{} draw {}: {}", f.subject.0, f.draw, f.status),
+                    })
                     .collect();
                 match (
                     info.score,

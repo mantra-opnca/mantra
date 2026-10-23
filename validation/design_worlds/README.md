@@ -36,14 +36,17 @@ nuisance coordinates), each against its own optimum.
 | `local` | D at the local point | 1 | 1.4e-14 | 5.3e-15 | 0.2240, 2.7563, 7.3907, 17.0936 | 44.745942 | -7.1e-15 |  | 3.3e-9 |
 | `bayesian_expected_utility` | mean of D over 9 Gauss-Hermite worlds | 9 | 1.4e-14 | 9.8e-15 | 0.1723, 2.6068, 7.0323, 16.5321 | 42.830184 | 2.1e-14 |  | 8.8e-9 |
 | `bayesian_criterion_of_expected_information` | D of the mean information over the same 9 worlds (evaluated as one) | 1 | 0 | 6.2e-15 | 0.1667, 2.1938, 4.8373, 15.2793 | 44.862225 | 7.1e-15 |  | 1.4e-8 |
-| `robust_minimax_efficiency` | worst D-efficiency over 3 Ka scenarios | 3 | 0 |  | 0.2755, 3.0776, 8.3561, 17.7455 | 0.929779 | 1.3e-4 | 1.1e-3 | 2.1e-3 |
-| `robust_cvar` | CVaR of D, worst 25% of the 9 worlds | 9 | 3.6e-14 |  | 0.1498, 2.7455, 6.4640, 15.3243 | 39.505751 | 1.4e-4 | 2.8e-3 | 1.7e-3 |
+| `robust_minimax_efficiency` | worst D-efficiency over 3 Ka scenarios | 3 | 0 | 2.5e-15 | 0.2755, 3.0776, 8.3561, 17.7455 | 0.929779 | 1.3e-4 | 1.1e-3 | 2.1e-3 |
+| `robust_cvar` | CVaR of D, worst 25% of the 9 worlds | 9 | 3.6e-14 | 3.0e-14 | 0.1498, 2.7455, 6.4640, 15.3243 | 39.505751 | 1.4e-4 | 2.8e-3 | 1.7e-3 |
 | `compound` | 0.5 ln Eff_D + 0.5 ln Eff_c(log CL) | 1 | 3.2e-16 | 2.6e-16 | 0.2389, 3.0045, 7.9055, 17.1240 | -0.011446 | 1.6e-15 |  | 8.4e-10 |
 <!-- rules:end -->
 
 ![optima under each rule](assets/world_optima.png)
 
-Minimax and CVaR are compared within their surrogates' bounds: mantra's design maximizes the
+For minimax and CVaR the baseline gradient column is the search surrogate's (the value the search
+climbs), against the oracle's own surrogate: scipy's `logsumexp` for the soft minimum, and Brent's
+method for the smoothed tail's maximizing `eta` with the envelope-theorem gradient. Their optima are
+compared within their surrogates' bounds: mantra's design maximizes the
 surrogate, whose optimum's exact value may fall short of the oracle's exact optimum by at most the
 bound. The references the minimax and compound criteria are relative to are optima themselves, found
 by mantra's search and compared with the oracle's:

@@ -127,7 +127,7 @@ def times_of(design):
 comparison = {"cases": {}}
 for name, case in oracle["cases"].items():
     spec = dict(case["spec"])
-    if name == "c_auc":
+    if name in ("c_auc", "c_auc_natural"):
         spec["estimand"] = {"kind": "derived_metric", "request": AUC, "metric": "auc", "subject": "subject-1",
                             "unit": "mg.h/L", "step": 1e-4}
     optimum = case.get("optimum")
@@ -159,6 +159,9 @@ for name, case in oracle["cases"].items():
             "converged": report["search"]["branches"][0]["starts"][report["search"]["branches"][0]["best_start"]]["converged"],
         })
     comparison["cases"][name] = entry
+    if name == "c_auc_natural":
+        entry["oracle_contrast"] = case["spec"]["contrast"]
+        entry["contrast_max_relative_difference"] = max(abs(a - b) / max(1e-12, abs(b)) for a, b in zip(entry["contrast"], case["spec"]["contrast"]))
     if name == "c_auc":
         oracle_c = oracle["auc_0_24"]["gradient_log_fixed"]
         entry["oracle_contrast"] = oracle_c
@@ -176,6 +179,12 @@ comparison["chart_invariance"] = {
     "a_times_operator_vs_natural_transformed": max(abs(a - b) for a, b in zip(a_op["selected_times"], a_tr["selected_times"])),
     "a_times_operator_vs_natural_identity": max(abs(a - b) for a, b in zip(a_op["selected_times"], a_id["selected_times"])),
 }
+cases = comparison["cases"]
+comparison["chart_invariance"].update({
+    "c_times_operator_vs_natural_transformed": max(abs(a - b) for a, b in zip(cases["c_sum_operator"]["selected_times"], cases["c_sum_natural_transformed"]["selected_times"])),
+    "c_times_operator_vs_natural_identity": max(abs(a - b) for a, b in zip(cases["c_sum_operator"]["selected_times"], cases["c_sum_natural_identity"]["selected_times"])),
+    "c_auc_times_operator_vs_natural": max(abs(a - b) for a, b in zip(cases["c_auc"]["selected_times"], cases["c_auc_natural"]["selected_times"])),
+})
 
 # Singularity: two samples for eleven coordinates.
 d_full = oracle["cases"]["d_full"]["spec"]

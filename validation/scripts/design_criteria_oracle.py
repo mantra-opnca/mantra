@@ -157,6 +157,15 @@ def cases():
         "a_fixed_natural_identity": {"chart": "natural", "treatment": "schur", "interest": ["CL", "V", "Ka"], "base": "a", "weight": W_fixed.tolist()},
         "a_fixed_natural_transformed": {"chart": "natural", "treatment": "schur", "interest": ["CL", "V", "Ka"], "base": "a",
                                          "weight": (J_fixed_inverse.T @ W_fixed @ J_fixed_inverse).tolist()},
+        # A contrast is a covector on the inverse information: c^T G^-1 c is chart-free when c
+        # transforms as a gradient does, c_natural = J^-T c. log CL + log Ka (the log of CL Ka)
+        # untransformed in the natural chart is CL + Ka, a different estimand.
+        "c_sum_operator": {"chart": "operator", "treatment": "schur", "interest": FIXED, "base": "c",
+                           "contrast": [1.0, 0.0, 1.0]},
+        "c_sum_natural_identity": {"chart": "natural", "treatment": "schur", "interest": ["CL", "V", "Ka"], "base": "c",
+                                   "contrast": [1.0, 0.0, 1.0]},
+        "c_sum_natural_transformed": {"chart": "natural", "treatment": "schur", "interest": ["CL", "V", "Ka"], "base": "c",
+                                      "contrast": (J_fixed_inverse.T @ np.array([1.0, 0.0, 1.0])).tolist()},
     }
 
 
@@ -181,11 +190,15 @@ def main():
     out["auc_0_24"] = {"value": auc, "gradient_log_fixed": auc_gradient}
     specs = cases()
     specs["c_auc"] = {"chart": "operator", "treatment": "schur", "interest": FIXED, "base": "c", "contrast": auc_gradient}
+    # The AUC's gradient in the natural fixed effects, by the oracle's own chain rule.
+    specs["c_auc_natural"] = {"chart": "natural", "treatment": "schur", "interest": ["CL", "V", "Ka"], "base": "c",
+                              "contrast": (np.linalg.inv(J_NATURAL[:3, :3]).T @ np.array(auc_gradient)).tolist()}
     for name, spec in specs.items():
         value, gradient = criterion(spec, F, dFs)
         out["cases"][name] = {"spec": spec, "baseline_value": value, "baseline_gradient": gradient}
     for name in ["d_full", "ds_fixed", "a_fixed", "c_log_cl", "c_auc", "d_full_natural",
-                 "a_fixed_natural_identity", "a_fixed_natural_transformed"]:
+                 "a_fixed_natural_identity", "a_fixed_natural_transformed", "c_sum_operator",
+                 "c_sum_natural_identity", "c_sum_natural_transformed", "c_auc_natural"]:
         out["cases"][name]["optimum"] = optimum(specs[name])
     # Two samples for eleven coordinates: the information has rank at most 2 * (...) < 11 per subject?
     F2, _ = information([2.0, 8.0])

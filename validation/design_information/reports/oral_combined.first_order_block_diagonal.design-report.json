@@ -1234,10 +1234,10 @@
     "rustc": "rustc 1.98.0"
   },
   "runtime": {
-    "search_wall_seconds": 2.375e-6,
+    "search_wall_seconds": 1.458e-6,
     "comparator_wall_seconds": 0.0,
-    "simulation_estimation_wall_seconds": 2.5e-7,
-    "total_wall_seconds": 0.00523675
+    "simulation_estimation_wall_seconds": 0.0,
+    "total_wall_seconds": 0.005026166
   },
   "notes": [
     "Optimality is local per start; agreement across starts, branches and the comparators is the evidence of a global optimum, not a proof.",

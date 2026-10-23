@@ -114,6 +114,13 @@ for name, case in CASES.items():
         "value_gap": o["optimum"]["value"] - selected["value"],
         "max_abs_time_difference": max(abs(a - b) for a, b in zip(times, o["optimum"]["times"])),
     }
+    if "baseline_surrogate" in o:
+        # The search climbs the surrogate: its value and time gradient at the baseline.
+        su = o["baseline_surrogate"]
+        # The report omits the surrogate where it equals the exact value.
+        entry["surrogate_value_difference"] = abs(baseline.get("search_value", baseline["value"]) - su["value"])
+        entry["max_abs_gradient_difference"] = max(abs(a - b) for a, b in zip(gradient, su["gradient"]))
+        entry["max_abs_gradient"] = max(abs(b) for b in su["gradient"])
     if "baseline_gradient" in o:
         entry["max_abs_gradient_difference"] = max(abs(a - b) for a, b in zip(gradient, o["baseline_gradient"]))
         entry["max_abs_gradient"] = max(abs(b) for b in o["baseline_gradient"])

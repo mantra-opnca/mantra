@@ -26,7 +26,8 @@ import sys
 
 import numpy as np
 from numpy.polynomial.hermite_e import hermegauss
-from scipy.optimize import minimize
+from scipy.optimize import brentq, minimize
+from scipy.special import expit, logsumexp
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -200,6 +201,24 @@ def epigraph(worlds, kind, alpha=None, references=None, starts=16, seed=13, seed
     return best
 
 
+def soft_minimum(values, gradients, tau):
+    """`-tau ln sum exp(-x/tau)` (scipy's logsumexp) and its gradient, the softmax-weighted gradients."""
+    value = -tau * logsumexp(-values / tau)
+    weights = np.exp(-(values - values.min()) / tau)
+    weights /= weights.sum()
+    return float(value), (weights @ gradients).tolist()
+
+
+def smoothed_tail(values, gradients, weights, alpha, tau):
+    """Rockafellar-Uryasev with the hinge replaced by `tau ln(1 + e^(z/tau))`: the maximizing eta by
+    Brent's method on `sum w sigma((eta - x)/tau) = alpha`, then the envelope-theorem gradient."""
+    mass = lambda eta: weights @ expit((eta - values) / tau) - alpha
+    eta = brentq(mass, values.min() - 60 * tau, values.max() + 60 * tau, xtol=1e-15, rtol=1e-15, maxiter=500)
+    value = eta - weights @ (tau * np.logaddexp(0.0, (eta - values) / tau)) / alpha
+    coefficients = weights * expit((eta - values) / tau) / alpha
+    return float(value), (coefficients @ gradients).tolist()
+
+
 def cvar(values, weights, alpha):
     """Rockafellar-Uryasev: max over eta of eta - (1/alpha) sum w (eta - v)_+, attained at a world's value."""
     return float(max(eta - weights @ np.maximum(0.0, eta - values) / alpha for eta in values))
@@ -236,10 +255,12 @@ def main():
         refs.append(o)
     references = np.array([r["value"] for r in refs])
     out["minimax_references"] = refs
-    v, _ = world_criteria(scen, BASELINE)
+    v, g = world_criteria(scen, BASELINE)
     eff = np.exp((v - references) / P)
+    sv, sg = soft_minimum(eff, eff[:, None] * g / P, 0.001)
     out["cases"]["robust_minimax_efficiency"] = {
         "baseline_value": float(eff.min()), "baseline_efficiencies": eff.tolist(),
+        "baseline_surrogate": {"value": sv, "gradient": sg, "temperature": 0.001},
         "optimum": epigraph(scen, "minimax", references=references,
                             seeds=[r["times"] for r in refs])}
     opt = out["cases"]["robust_minimax_efficiency"]["optimum"]
@@ -248,10 +269,13 @@ def main():
 
     alpha = 0.25
     weights = np.array([w["weight"] for w in quad])
-    v, _ = world_criteria(quad, BASELINE)
+    v, g = world_criteria(quad, BASELINE)
+    surrogate_value, surrogate_gradient = smoothed_tail(v, g, weights, alpha, 0.001)
     seeds = [out["cases"][k]["optimum"]["times"] for k in
              ("local", "bayesian_expected_utility", "bayesian_criterion_of_expected_information")]
     out["cases"]["robust_cvar"] = {"alpha": alpha, "baseline_value": cvar(v, weights, alpha),
+                                   "baseline_surrogate": {"value": surrogate_value, "gradient": surrogate_gradient,
+                                                          "temperature": 0.001},
                                    "baseline_world_values": v.tolist(),
                                    "optimum": epigraph(quad, "cvar", alpha=alpha, seeds=seeds)}
 

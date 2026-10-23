@@ -311,6 +311,7 @@ fn a_plan_with_coupled_subjects_is_refused() {
         &plan,
         &population,
         &draws,
+        0.3,
         &RuntimePolicy::default(),
     )
     .unwrap_err()

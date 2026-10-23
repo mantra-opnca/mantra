@@ -171,8 +171,12 @@ def scenarios():
         {"kind": "laplace_expected", "form": "score_outer_product",
          "draws": {"virtual_subjects": 64 if SMOKE else 256, "seed": 49, "run_id": "design-simest"}},
         {"kind": "individual_expected_fim_at_eta_zero", "step": 1e-6}]))
-    out["sparse"] = (oral_path, template(FIX / "one_group_two.events.json", {"g": [1.0, 8.0]}),
-                     request(oral, [group("g", [1.0, 8.0], 48)]))
+    # Two samples per subject: one schedule gives each subject's law five statistics (two means, three
+    # covariance cells) for eleven coordinates, a singular information, so a sparse design is several
+    # groups on different schedules.
+    sparse = {"a": [0.5, 4.0], "b": [1.0, 8.0], "c": [2.0, 12.0]}
+    out["sparse"] = (oral_path, template(FIX / "three_groups_two.events.json", sparse),
+                     request(oral, [group(g, t, 16) for g, t in sparse.items()]))
     out["rich"] = (oral_path, template(FIX / "one_group_six.events.json", {"g": [0.5, 1.0, 2.0, 4.0, 8.0, 12.0]}),
                    request(oral, [group("g", [0.5, 1.0, 2.0, 4.0, 8.0, 12.0], 16)]))
     low_path, low = oral_variant("low_variability", 0.25, 0.5)

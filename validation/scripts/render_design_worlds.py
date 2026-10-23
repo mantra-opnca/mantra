@@ -57,6 +57,8 @@ def main():
                 fail(f"{name}: optimum gap {e['value_gap']:.2e}, times {e['max_abs_time_difference']:.2e}")
         elif not (-1e-9 <= e["value_gap"] <= bound):
             fail(f"{name}: gap {e['value_gap']:.2e} outside [0, {bound:.2e}]")
+        if "surrogate_value_difference" in e and e["surrogate_value_difference"] > 1e-9:
+            fail(f"{name}: the surrogate's baseline value differs by {e['surrogate_value_difference']:.2e}")
         if name == "robust_cvar" and e["selected_value_difference"] > 1e-9:
             fail("the oracle's CVaR of mantra's design differs from mantra's")
         times = ", ".join(f"{t:.4f}" for t in e["selected_times"])

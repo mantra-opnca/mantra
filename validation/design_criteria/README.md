@@ -41,7 +41,11 @@ times (ten starts).
 | D, natural chart | 7.1e-15 | 4.5e-15 | 0.2240, 2.7563, 7.3907, 17.0936 | 3.9e-9 | 7.1e-15 | 5 of 8 |
 | A, natural chart, identity weight | 8.9e-16 | 4.1e-15 | 1.9645, 3.8182, 3.8182, 14.2604 | 4.4e-4 | 7.2e-9 | 2 of 8 |
 | A, natural chart, transformed weight | 6.9e-18 | 1.0e-14 | 0.1761, 1.6259, 5.3904, 15.1289 | 8.4e-8 | 0 | 6 of 8 |
+| c, log CL + log Ka (Schur) | 3.5e-18 | 7.4e-15 | 0.1510, 1.5470, 5.4373, 14.8683 | 1.7e-7 | 3.5e-18 | 2 of 8 |
+| c, natural chart, the same contrast untransformed (CL + Ka) | 4.2e-17 | 3.8e-14 | 0.1635, 1.5784, 5.3728, 10.0213 | 1.8e-10 | 1.4e-17 | 5 of 8 |
+| c, natural chart, the contrast transformed (J^-T c) | 1.7e-18 | 5.4e-15 | 0.1510, 1.5470, 5.4373, 14.8683 | 7.3e-8 | 6.9e-18 | 3 of 8 |
 | c, typical AUC over [0, 24] (estimand) | 6.2e-9 | 2.2e-7 | 1.3839, 4.4846, 9.3846, 20.0689 | 6.6e-8 | 4.4e-9 | 3 of 8 |
+| c, typical AUC, natural chart (estimand) | 6.2e-9 | 2.2e-7 | 1.3839, 4.4846, 9.3846, 20.0689 | 6.2e-8 | 4.4e-9 | 4 of 8 |
 <!-- criteria:end -->
 
 ![optima](assets/optima.png)
@@ -66,7 +70,12 @@ The D-criterion is coordinate-free up to a constant: its optimal design is the s
 chart and in the natural chart, and the two values differ by `2 ln |det J|`. The A-criterion is not:
 its weight is a statement in one chart, and the identity weight declared in the natural chart is a
 different criterion with a different optimum; the operator chart's identity weight transformed to the
-natural chart (`J^-T W J^-1`, dual to a covariance) gives back the operator chart's optimum.
+natural chart (`J^-T W J^-1`, dual to a covariance) gives back the operator chart's optimum. A
+c-contrast is a covector on the same inverse: `log CL + log Ka` declared unchanged in the natural chart
+is `CL + Ka`, another estimand with another optimum, while the contrast transformed as a gradient
+(`J^-T c`) gives back the operator chart's optimum. An estimand's contrast is a gradient, so the AUC
+estimand read in the natural chart is that transformation already, and its optimum is the operator
+chart's.
 
 <!-- charts:start -->
 | comparison | value |
@@ -77,6 +86,9 @@ natural chart (`J^-T W J^-1`, dual to a covariance) gives back the operator char
 | `2 ln abs(det J)` (oracle) | 18.035875538272 |
 | A-optimal times, operator chart vs natural chart with the transformed weight (h) | 4.6e-8 |
 | A-optimal times, operator chart vs natural chart with the identity weight (h) | 2.192 |
+| c-optimal times (log CL + log Ka), operator chart vs natural chart with the contrast transformed (h) | 1.7e-7 |
+| c-optimal times (log CL + log Ka), operator chart vs natural chart with the contrast untransformed (h) | 4.847 |
+| c-optimal times for the AUC estimand, operator vs natural chart (h) | 1.3e-9 |
 <!-- charts:end -->
 
 ## Singularity

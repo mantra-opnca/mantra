@@ -23,8 +23,13 @@
 //! the Laplace objective is an approximation of the marginal likelihood; neither is reported as the
 //! other.
 //!
-//! A virtual subject whose evaluation failed or whose conditional-mode search stopped short is listed
-//! by name; it is never dropped from an average. A template subject with any such draw has no
+//! A virtual subject whose evaluation failed, whose conditional-mode search stopped short, or whose
+//! conditional Hessian is nearly singular against its prior is listed by name; it is never dropped
+//! from an average. The last is issue #271's audit, the smallest eigenvalue of the prior-whitened
+//! conditional Hessian at the mode, below a declared threshold: there the mode is near a fold, the
+//! Laplace term's log-determinant falls without bound while the marginal stays bounded, and one such
+//! draw's score can dominate the average. A design search over a sample-average criterion finds
+//! designs that put a draw there (issue #49, `validation/design_simest`), so the draw fails. A template subject with any such draw has no
 //! expected information here (`subjects[i].score` is `None`), and the totals are `None` while any
 //! template subject has none: the caller decides what a candidate with a failed draw is.
 
@@ -116,6 +121,13 @@ pub struct LaplaceExpectedInformation {
     pub subjects: Vec<LaplaceSubjectInformation>,
     /// Every virtual subject with no score and Hessian in the average, in template and draw order.
     pub failures: Vec<LaplaceDrawFailure>,
+    /// A draw whose prior-whitened conditional Hessian has its smallest eigenvalue below this is a
+    /// failed draw (`nearly_singular_conditional_hessian`): its mode is near a fold, where the Laplace
+    /// term and its derivatives are not the marginal's (issue #271's audit; `0` audits nothing).
+    pub conditional_hessian_flag_below: f64,
+    /// The smallest prior-whitened eigenvalue over the audited draws.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub smallest_prior_whitened_eigenvalue: Option<f64>,
     /// What the information is, stated beside its values.
     pub expectation: String,
     pub random_effect_treatment: String,
@@ -239,9 +251,15 @@ pub fn laplace_expected_information(
     model: &ExecutableModelPlan,
     template: &SegmentedPopulation,
     draws: &LaplaceDraws,
+    conditional_hessian_flag_below: f64,
     policy: &RuntimePolicy,
 ) -> Result<LaplaceExpectedInformation> {
     require_laplace_expected_information(model)?;
+    if !(conditional_hessian_flag_below.is_finite() && conditional_hessian_flag_below >= 0.0) {
+        return Err(MantraError::Validation(format!(
+            "conditional_hessian_flag_below must be finite and nonnegative, not {conditional_hessian_flag_below}"
+        )));
+    }
     if draws.virtual_subjects < 2 {
         return Err(MantraError::Validation(
             "a Laplace expected information needs at least two virtual subjects per template \
@@ -295,6 +313,48 @@ pub fn laplace_expected_information(
     let mut scores: Vec<Option<Vec<f64>>> = vec![None; population.subjects.len()];
     let mut hessians: Vec<Option<Vec<Vec<f64>>>> = vec![None; population.subjects.len()];
     let mut unconverged = std::collections::BTreeSet::new();
+    // Each draw's mode and the audit of its conditional Hessian there (issue #271); the modes seed
+    // the closure's own searches, which start where they end.
+    let mut nearly_singular: std::collections::BTreeMap<SubjectId, String> = Default::default();
+    let mut smallest_prior_whitened_eigenvalue: Option<f64> = None;
+    let mut cache = mantra_engine::SubjectModeCache::new();
+    if !population.subjects.is_empty() && conditional_hessian_flag_below > 0.0 {
+        let evaluation = mantra_engine::evaluate_population(model, &population, &capturing)?;
+        cache.record_from_population(&evaluation);
+        for block in mantra_engine::prior_whitened_curvature::single_level_block_curvatures(
+            model,
+            &population,
+            &capturing,
+            &evaluation,
+        ) {
+            let subject = SubjectId(block.block.clone());
+            match &block.outcome {
+                Ok(curvature) => {
+                    let smallest = curvature
+                        .curvature
+                        .eigenvalues
+                        .first()
+                        .copied()
+                        .unwrap_or(f64::NAN);
+                    smallest_prior_whitened_eigenvalue = Some(
+                        smallest_prior_whitened_eigenvalue
+                            .map_or(smallest, |m: f64| m.min(smallest)),
+                    );
+                    if smallest.is_nan() || smallest < conditional_hessian_flag_below {
+                        nearly_singular.insert(
+                            subject,
+                            format!(
+                                "smallest prior-whitened eigenvalue {smallest:.3e} below {conditional_hessian_flag_below}"
+                            ),
+                        );
+                    }
+                }
+                Err(reason) => {
+                    nearly_singular.insert(subject, format!("not audited: {reason}"));
+                }
+            }
+        }
+    }
     if !population.subjects.is_empty() {
         let position: std::collections::BTreeMap<SubjectId, usize> = population
             .subjects
@@ -306,7 +366,7 @@ pub fn laplace_expected_information(
             model,
             &population,
             &capturing,
-            None,
+            Some(&cache),
         ) {
             Ok((gradient, hessian, _, stopped_short, _)) => {
                 for contribution in gradient.subjects {
@@ -325,19 +385,24 @@ pub fn laplace_expected_information(
     for (i, subject) in population.subjects.iter().enumerate() {
         let (index, draw) = origin[i];
         let template_id = template.subjects[index].subject.clone();
-        let status = if scores[i].is_none() || hessians[i].is_none() {
-            Some("evaluation_failed")
+        let (status, detail) = if scores[i].is_none() || hessians[i].is_none() {
+            (Some("evaluation_failed"), None)
         } else if unconverged.contains(&subject.subject) {
-            Some("mode_search_stopped_short")
+            (Some("mode_search_stopped_short"), None)
+        } else if let Some(detail) = nearly_singular.get(&subject.subject) {
+            (
+                Some("nearly_singular_conditional_hessian"),
+                Some(detail.clone()),
+            )
         } else {
-            None
+            (None, None)
         };
         if let Some(status) = status {
             failures.push(LaplaceDrawFailure {
                 subject: template_id,
                 draw,
                 status: status.into(),
-                detail: None,
+                detail,
             });
         }
     }
@@ -440,6 +505,8 @@ pub fn laplace_expected_information(
         mean_score,
         subjects,
         failures,
+        conditional_hessian_flag_below,
+        smallest_prior_whitened_eigenvalue,
         expectation: format!(
             "Monte Carlo expectation over {} virtual subjects per template subject simulated from \
              the model with record-keyed draws (seed {}): E[s s^T] and E[H] of the exact \

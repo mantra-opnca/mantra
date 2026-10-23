@@ -25,7 +25,7 @@ over the baseline sits beside the realized one (`ln det` of the recovery paramet
 | scenario | what varies |
 |---|---|
 | `base` | one group of 24, four movable samples in `(0, 24)` h; FO information with the Laplace and eta-zero operators as comparators |
-| `sparse`, `rich` | two samples for 48 subjects; six for 16 |
+| `sparse`, `rich` | three groups of 16 with two samples each (one schedule of two samples cannot inform eleven coordinates, and mantra refuses it as rank deficient); one group of 16 with six samples |
 | `low_variability`, `high_variability` | Omega x 0.25 and residual SDs x 0.5; Omega x 4 and residual SDs x 2 |
 | `allocation` | 30 subjects over three fixed elementary schedules: relaxed, rounded and exchanged allocations |
 | `unbalanced` | two groups of 24 and 6, three movable samples each |

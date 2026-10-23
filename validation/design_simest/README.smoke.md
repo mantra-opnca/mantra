@@ -5,14 +5,14 @@
 <!-- denominators:start -->
 | scenario | design | groups: size, times (h) | criterion | converged | covariance | boundary or runaway | failed |
 |---|---|---|---:|---:|---:|---:|---:|
-| `base` | baseline | g n=24: 0.50, 2.00, 6.00, 12.00 | 42.640 | 6/6 | 6 | 0 | 0 |
+| `base` | baseline | g n=24: 0.50, 2.00, 6.00, 12.00 | 42.640 | 6/6 | 6 | 1 | 0 |
 | `base` | selected | g n=24: 0.22, 2.76, 7.39, 17.09 | 44.746 | 5/6 | 5 | 0 | 0 |
-| `allocation` | baseline | early n=10: 0.50, 1.00, 2.00; middle n=10: 2.00, 6.00, 10.00; late n=10: 8.00, 16.00, 23.00 | 38.869 | 4/6 | 4 | 0 | 0 |
-| `allocation` | rounded | early n=9: 0.50, 1.00, 2.00; middle n=14: 2.00, 6.00, 10.00; late n=7: 8.00, 16.00, 23.00 | 39.096 | 3/6 | 3 | 0 | 0 |
-| `allocation` | selected | early n=9: 0.50, 1.00, 2.00; middle n=15: 2.00, 6.00, 10.00; late n=6: 8.00, 16.00, 23.00 | 39.101 | 5/6 | 5 | 0 | 0 |
-| `misspecified` | baseline | g n=24: 0.50, 2.00, 6.00, 12.00 | 42.640 | 5/6 | 5 | 0 | 0 |
-| `misspecified` | selected | g n=24: 0.22, 2.76, 7.39, 17.09 | 44.746 | 5/6 | 5 | 0 | 0 |
-| `misspecified` | reference:bayesian_narrow | g n=24: 0.23, 2.80, 7.51, 17.02 | 44.744 | 5/6 | 5 | 0 | 0 |
+| `allocation` | baseline | early n=10: 0.50, 1.00, 2.00; middle n=10: 2.00, 6.00, 10.00; late n=10: 8.00, 16.00, 23.00 | 38.869 | 4/6 | 4 | 1 | 0 |
+| `allocation` | rounded | early n=9: 0.50, 1.00, 2.00; middle n=14: 2.00, 6.00, 10.00; late n=7: 8.00, 16.00, 23.00 | 39.096 | 3/6 | 3 | 2 | 0 |
+| `allocation` | selected | early n=9: 0.50, 1.00, 2.00; middle n=15: 2.00, 6.00, 10.00; late n=6: 8.00, 16.00, 23.00 | 39.101 | 5/6 | 5 | 3 | 0 |
+| `misspecified` | baseline | g n=24: 0.50, 2.00, 6.00, 12.00 | 42.640 | 5/6 | 5 | 3 | 0 |
+| `misspecified` | selected | g n=24: 0.22, 2.76, 7.39, 17.09 | 44.746 | 5/6 | 5 | 1 | 0 |
+| `misspecified` | reference:bayesian_narrow | g n=24: 0.23, 2.80, 7.51, 17.02 | 44.744 | 5/6 | 5 | 3 | 0 |
 | `misspecified` | reference:bayesian_wide | g n=24: 0.15, 2.35, 6.41, 16.09 | 44.513 | 5/6 | 5 | 0 | 0 |
 <!-- denominators:end -->
 

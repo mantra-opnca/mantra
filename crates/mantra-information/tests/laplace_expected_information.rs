@@ -48,7 +48,8 @@ fn on_a_linear_mixed_model_both_forms_are_the_exact_fisher_information() {
         seed: 49,
         run_id: None,
     };
-    let information = laplace_expected_information(&plan, &population, &draws, &policy).unwrap();
+    let information =
+        laplace_expected_information(&plan, &population, &draws, 0.3, &policy).unwrap();
     assert!(
         information.failures.is_empty(),
         "{:?}",
@@ -142,7 +143,7 @@ fn a_failed_draw_is_listed_and_leaves_no_total() {
         run_id: None,
     };
     let information =
-        laplace_expected_information(&plan, &population, &draws, &RuntimePolicy::default())
+        laplace_expected_information(&plan, &population, &draws, 0.3, &RuntimePolicy::default())
             .unwrap();
     assert_eq!(information.failures.len(), 3);
     assert!(information
@@ -152,4 +153,78 @@ fn a_failed_draw_is_listed_and_leaves_no_total() {
     assert!(information.score.is_none() && information.hessian.is_none());
     assert!(information.subjects[0].score.is_some());
     assert!(information.subjects[1].score.is_none());
+}
+
+/// A draw whose conditional mode is near a fold (issue #271's audit: the smallest eigenvalue of the
+/// prior-whitened conditional Hessian below its threshold) is a failed draw, never averaged. This
+/// is the draw a Laplace design search steered a sample time onto (`validation/design_simest`):
+/// draw 138 of these keys, at the oral model's first sample 0.0287 h, has eigenvalue 0.016 and a
+/// score that alone outweighs the other 138 draws' by orders of magnitude.
+#[test]
+fn a_draw_near_a_fold_of_its_conditional_mode_is_a_failed_draw() {
+    let plan = load_model_package(include_bytes!(
+        "../../../validation/design_information/fixtures/oral_combined.model.json"
+    ))
+    .unwrap()
+    .package
+    .compile()
+    .unwrap();
+    let times = [
+        0.028699442021010997,
+        1.7578377476477556,
+        2.2925353044553747,
+        15.774660473588447,
+    ];
+    let mut records = vec![serde_json::json!({"subject": "g", "time": 0.0, "order": 0,
+        "source_row": 0, "kind": "dose", "administration": "extravascular", "amount": 100.0})];
+    for (i, t) in times.iter().enumerate() {
+        records.push(serde_json::json!({"subject": "g", "time": t, "order": null,
+            "source_row": i + 1, "kind": "observation", "value": 1.0}));
+    }
+    let document: mantra_data::CanonicalEventDocument = serde_json::from_value(serde_json::json!({
+        "schema_version": "mantra.events/v1alpha5",
+        "units": {"time": "h", "amount": "mg", "concentration": "mg/L"}, "records": records}))
+    .unwrap();
+    let population = compile_events(&document.records).unwrap();
+    let draws = LaplaceDraws {
+        virtual_subjects: 139,
+        seed: 49,
+        run_id: Some("design-simest".into()),
+    };
+    let policy = RuntimePolicy::default();
+    let audited = laplace_expected_information(&plan, &population, &draws, 0.3, &policy).unwrap();
+    // Draw 138 (eigenvalue 0.016) fails, and draw 10 (0.299, just under the threshold) with it.
+    assert!(audited
+        .failures
+        .iter()
+        .all(|f| f.status == "nearly_singular_conditional_hessian"));
+    assert!(
+        audited.failures.iter().any(|f| f.draw == 138),
+        "{:?}",
+        audited.failures
+    );
+    assert!(audited.score.is_none() && audited.hessian.is_none());
+    assert!(audited.smallest_prior_whitened_eigenvalue.unwrap() < 0.05);
+    // Unaudited, the one draw dominates: the 139-draw average is far above the 138-draw one.
+    let unaudited = laplace_expected_information(&plan, &population, &draws, 0.0, &policy).unwrap();
+    let without = laplace_expected_information(
+        &plan,
+        &population,
+        &LaplaceDraws {
+            virtual_subjects: 138,
+            ..draws.clone()
+        },
+        0.0,
+        &policy,
+    )
+    .unwrap();
+    let trace = |m: &Vec<Vec<f64>>| (0..m.len()).map(|i| m[i][i]).sum::<f64>();
+    let (with_draw, without_draw) = (
+        trace(unaudited.score.as_ref().unwrap()),
+        trace(without.score.as_ref().unwrap()),
+    );
+    assert!(
+        with_draw > 100.0 * without_draw,
+        "{with_draw} vs {without_draw}"
+    );
 }

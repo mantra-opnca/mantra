@@ -1407,6 +1407,12 @@
           "additionalProperties": false,
           "description": "The expected information of the Laplace objective a fit minimizes, by Monte Carlo over\nvirtual subjects with record-keyed draws, common to every candidate design.",
           "properties": {
+            "conditional_hessian_flag_below": {
+              "default": 0.3,
+              "description": "A draw whose prior-whitened conditional Hessian has its smallest eigenvalue below this\nis a failed draw, and its candidate not evaluable (issue #271's audit and default, 0.3):\nits mode is near a fold, where one draw's score can dominate the sample average and a\nsearch would steer the design there. `0` audits nothing.",
+              "format": "double",
+              "type": "number"
+            },
             "draws": {
               "$ref": "#/$defs/LaplaceDraws"
             },

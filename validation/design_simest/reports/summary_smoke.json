@@ -28,7 +28,7 @@
       "simulation_failures": 0,
       "covariance_succeeded": 6,
       "covariance_failed": 0,
-      "boundary_or_runaway": 0
+      "boundary_or_runaway": 1
      },
      "parameters": {
       "log_CL": {
@@ -93,8 +93,8 @@
          "sd_over_se": 0.7782265723257359
         },
         "laplace_expected_information/score_outer_product": {
-         "se": 0.14119107375664922,
-         "sd_over_se": 0.5573585789637997
+         "se": 0.1411910737566492,
+         "sd_over_se": 0.5573585789637998
         },
         "individual_expected_fim_at_eta_zero": {
          "se": 0.07177509921685277,
@@ -160,8 +160,8 @@
          "sd_over_se": 1.2173048699133067
         },
         "laplace_expected_information/score_outer_product": {
-         "se": 0.19519444013131879,
-         "sd_over_se": 1.0548492239241427
+         "se": 0.19519444013131876,
+         "sd_over_se": 1.054849223924143
         }
        },
        "coverage": 0.8333333333333334,
@@ -181,8 +181,8 @@
          "sd_over_se": 1.1111756723592316
         },
         "laplace_expected_information/score_outer_product": {
-         "se": 0.09231502381879078,
-         "sd_over_se": 0.7739205499272304
+         "se": 0.09231502381879075,
+         "sd_over_se": 0.7739205499272306
         }
        },
        "coverage": 1.0,
@@ -282,7 +282,7 @@
       ],
       [
        "laplace_expected_information/score_outer_product",
-       -40.66895538839404
+       -40.668955388394046
       ],
       [
        "individual_expected_fim_at_eta_zero",
@@ -469,8 +469,8 @@
          "sd_over_se": 1.1806319621759653
         },
         "laplace_expected_information/score_outer_product": {
-         "se": 0.1025954345942912,
-         "sd_over_se": 0.7229069939827704
+         "se": 0.10259543459429123,
+         "sd_over_se": 0.7229069939827701
         }
        },
        "coverage": 0.8333333333333334,
@@ -511,8 +511,8 @@
          "sd_over_se": 0.3794254881283414
         },
         "laplace_expected_information/score_outer_product": {
-         "se": 0.17440629213477982,
-         "sd_over_se": 0.2832972642730834
+         "se": 0.17440629213477987,
+         "sd_over_se": 0.28329726427308327
         }
        },
        "coverage": 0.8333333333333334,
@@ -605,7 +605,7 @@
       ],
       [
        "laplace_expected_information/score_outer_product",
-       0.7386567446125198
+       0.7386567446125127
       ],
       [
        "individual_expected_fim_at_eta_zero",
@@ -643,7 +643,7 @@
       "simulation_failures": 0,
       "covariance_succeeded": 4,
       "covariance_failed": 0,
-      "boundary_or_runaway": 0
+      "boundary_or_runaway": 1
      },
      "parameters": {
       "log_CL": {
@@ -679,8 +679,8 @@
          "sd_over_se": 1.324931056665865
         },
         "laplace_expected_information/score_outer_product": {
-         "se": 0.08792655631506906,
-         "sd_over_se": 0.9826236351037027
+         "se": 0.08792655631506904,
+         "sd_over_se": 0.9826236351037029
         }
        },
        "coverage": 0.5,
@@ -763,8 +763,8 @@
          "sd_over_se": 0.9366710184820028
         },
         "laplace_expected_information/score_outer_product": {
-         "se": 0.20144047597121165,
-         "sd_over_se": 0.957488991299617
+         "se": 0.20144047597121167,
+         "sd_over_se": 0.9574889912996168
         }
        },
        "coverage": 0.6666666666666666,
@@ -805,8 +805,8 @@
          "sd_over_se": 0.9666557629066779
         },
         "laplace_expected_information/score_outer_product": {
-         "se": 0.6758295688716727,
-         "sd_over_se": 0.9627270924517588
+         "se": 0.6758295688716728,
+         "sd_over_se": 0.9627270924517586
         }
        },
        "coverage": 0.6666666666666666,
@@ -868,8 +868,8 @@
          "sd_over_se": 4.85573834222645
         },
         "laplace_expected_information/score_outer_product": {
-         "se": 0.6278038337289759,
-         "sd_over_se": 3.963350519147904
+         "se": 0.6278038337289756,
+         "sd_over_se": 3.9633505191479053
         }
        },
        "coverage": 0.0,
@@ -885,7 +885,7 @@
       ],
       [
        "laplace_expected_information/score_outer_product",
-       -37.745515353563
+       -37.74551535356299
       ]
      ],
      "empirical_log_det_covariance": null,
@@ -932,7 +932,7 @@
       "simulation_failures": 0,
       "covariance_succeeded": 3,
       "covariance_failed": 0,
-      "boundary_or_runaway": 0
+      "boundary_or_runaway": 2
      },
      "parameters": {
       "log_CL": {
@@ -968,8 +968,8 @@
          "sd_over_se": 1.1110630750685393
         },
         "laplace_expected_information/score_outer_product": {
-         "se": 0.09093245671052312,
-         "sd_over_se": 0.7736321916169318
+         "se": 0.09093245671052308,
+         "sd_over_se": 0.7736321916169322
         }
        },
        "coverage": 0.5,
@@ -989,8 +989,8 @@
          "sd_over_se": 1.700741611413567
         },
         "laplace_expected_information/score_outer_product": {
-         "se": 0.19787435173700058,
-         "sd_over_se": 1.293342631238018
+         "se": 0.19787435173700055,
+         "sd_over_se": 1.2933426312380183
         }
        },
        "coverage": 0.5,
@@ -1031,7 +1031,7 @@
          "sd_over_se": 0.5667075160707578
         },
         "laplace_expected_information/score_outer_product": {
-         "se": 0.19782709023741524,
+         "se": 0.1978270902374152,
          "sd_over_se": 0.5799676463508762
         }
        },
@@ -1073,8 +1073,8 @@
          "sd_over_se": 1.702276810785623
         },
         "laplace_expected_information/score_outer_product": {
-         "se": 0.08249727747192022,
-         "sd_over_se": 1.718528454986761
+         "se": 0.08249727747192019,
+         "sd_over_se": 1.7185284549867617
         }
        },
        "coverage": 0.3333333333333333,
@@ -1094,8 +1094,8 @@
          "sd_over_se": 0.5748256469283518
         },
         "laplace_expected_information/score_outer_product": {
-         "se": 0.6503874394626882,
-         "sd_over_se": 0.5897479126663899
+         "se": 0.650387439462688,
+         "sd_over_se": 0.5897479126663902
         }
        },
        "coverage": 0.5,
@@ -1115,8 +1115,8 @@
          "sd_over_se": 0.273797037204019
         },
         "laplace_expected_information/score_outer_product": {
-         "se": 0.33116339540465195,
-         "sd_over_se": 0.24107604800288238
+         "se": 0.3311633954046518,
+         "sd_over_se": 0.2410760480028825
         }
        },
        "coverage": 0.5,
@@ -1136,8 +1136,8 @@
          "sd_over_se": 0.5157975918010774
         },
         "laplace_expected_information/score_outer_product": {
-         "se": 0.6363960131632264,
-         "sd_over_se": 0.4786555528135641
+         "se": 0.6363960131632256,
+         "sd_over_se": 0.4786555528135647
         }
        },
        "coverage": 0.5,
@@ -1157,8 +1157,8 @@
          "sd_over_se": 10.999675430766887
         },
         "laplace_expected_information/score_outer_product": {
-         "se": 0.6426126866254994,
-         "sd_over_se": 9.142766984541833
+         "se": 0.6426126866254989,
+         "sd_over_se": 9.142766984541842
         }
        },
        "coverage": 0.16666666666666666,
@@ -1174,7 +1174,7 @@
       ],
       [
        "laplace_expected_information/score_outer_product",
-       -38.360185388300714
+       -38.36018538830071
       ]
      ],
      "empirical_log_det_covariance": null,
@@ -1221,7 +1221,7 @@
       "simulation_failures": 0,
       "covariance_succeeded": 5,
       "covariance_failed": 0,
-      "boundary_or_runaway": 0
+      "boundary_or_runaway": 3
      },
      "parameters": {
       "log_CL": {
@@ -1257,8 +1257,8 @@
          "sd_over_se": 0.8881350437742366
         },
         "laplace_expected_information/score_outer_product": {
-         "se": 0.09234098777152025,
-         "sd_over_se": 0.604902963543803
+         "se": 0.0923409877715203,
+         "sd_over_se": 0.6049029635438027
         }
        },
        "coverage": 0.8333333333333334,
@@ -1278,8 +1278,8 @@
          "sd_over_se": 1.2623917560024298
         },
         "laplace_expected_information/score_outer_product": {
-         "se": 0.19845729435588286,
-         "sd_over_se": 0.9552211693393713
+         "se": 0.19845729435588289,
+         "sd_over_se": 0.9552211693393711
         }
        },
        "coverage": 0.8333333333333334,
@@ -1320,8 +1320,8 @@
          "sd_over_se": 0.5656611147893522
         },
         "laplace_expected_information/score_outer_product": {
-         "se": 0.19648535468269346,
-         "sd_over_se": 0.5784241967012999
+         "se": 0.19648535468269357,
+         "sd_over_se": 0.5784241967012996
         }
        },
        "coverage": 0.8333333333333334,
@@ -1341,8 +1341,8 @@
          "sd_over_se": 1.3461538076336745
         },
         "laplace_expected_information/score_outer_product": {
-         "se": 0.17726687973960695,
-         "sd_over_se": 1.4597193864407694
+         "se": 0.17726687973960698,
+         "sd_over_se": 1.4597193864407692
         }
        },
        "coverage": 0.6666666666666666,
@@ -1362,8 +1362,8 @@
          "sd_over_se": 1.3535310327293562
         },
         "laplace_expected_information/score_outer_product": {
-         "se": 0.08189073812144175,
-         "sd_over_se": 1.368449503306881
+         "se": 0.08189073812144176,
+         "sd_over_se": 1.3684495033068809
         }
        },
        "coverage": 0.6666666666666666,
@@ -1383,8 +1383,8 @@
          "sd_over_se": 7.677902775509919
         },
         "laplace_expected_information/score_outer_product": {
-         "se": 0.6487235005874555,
-         "sd_over_se": 7.918213054003896
+         "se": 0.6487235005874563,
+         "sd_over_se": 7.918213054003886
         }
        },
        "coverage": 0.6666666666666666,
@@ -1404,8 +1404,8 @@
          "sd_over_se": 0.28000634917669776
         },
         "laplace_expected_information/score_outer_product": {
-         "se": 0.3266583123775447,
-         "sd_over_se": 0.24735744941870394
+         "se": 0.326658312377545,
+         "sd_over_se": 0.24735744941870372
         }
        },
        "coverage": 0.8333333333333334,
@@ -1425,8 +1425,8 @@
          "sd_over_se": 0.6905160048308139
         },
         "laplace_expected_information/score_outer_product": {
-         "se": 0.6427260994150783,
-         "sd_over_se": 0.6376378962529121
+         "se": 0.6427260994150801,
+         "sd_over_se": 0.6376378962529105
         }
        },
        "coverage": 0.8333333333333334,
@@ -1446,8 +1446,8 @@
          "sd_over_se": 7.826763161729946
         },
         "laplace_expected_information/score_outer_product": {
-         "se": 0.6463440473249216,
-         "sd_over_se": 6.497038785768899
+         "se": 0.646344047324923,
+         "sd_over_se": 6.497038785768884
         }
        },
        "coverage": 0.16666666666666666,
@@ -1463,7 +1463,7 @@
       ],
       [
        "laplace_expected_information/score_outer_product",
-       -38.434185500115206
+       -38.43418550011519
       ]
      ],
      "empirical_log_det_covariance": null,
@@ -1524,7 +1524,7 @@
       ],
       [
        "laplace_expected_information/score_outer_product",
-       0.6886701465522052
+       0.688670146552198
       ]
      ]
     }
@@ -1576,7 +1576,7 @@
       "simulation_failures": 0,
       "covariance_succeeded": 5,
       "covariance_failed": 0,
-      "boundary_or_runaway": 0
+      "boundary_or_runaway": 3
      },
      "parameters": {
       "log_CL": {
@@ -1633,8 +1633,8 @@
          "sd_over_se": 1.4535917227722555
         },
         "laplace_expected_information/score_outer_product": {
-         "se": 0.14119107375664922,
-         "sd_over_se": 1.0410487714094385
+         "se": 0.1411910737566492,
+         "sd_over_se": 1.0410487714094387
         }
        },
        "coverage": 0.6666666666666666,
@@ -1696,7 +1696,7 @@
          "sd_over_se": 1.3465252402526782
         },
         "laplace_expected_information/score_outer_product": {
-         "se": 0.19519444013131879,
+         "se": 0.19519444013131876,
          "sd_over_se": 1.1668244659006115
         }
        },
@@ -1717,8 +1717,8 @@
          "sd_over_se": 1.892205719442756
         },
         "laplace_expected_information/score_outer_product": {
-         "se": 0.09231502381879078,
-         "sd_over_se": 1.3178986252078035
+         "se": 0.09231502381879075,
+         "sd_over_se": 1.3178986252078038
         }
        },
        "coverage": 0.5,
@@ -1818,7 +1818,7 @@
       ],
       [
        "laplace_expected_information/score_outer_product",
-       -40.66895538839404
+       -40.668955388394046
       ]
      ],
      "empirical_log_det_covariance": null,
@@ -1848,7 +1848,7 @@
       "simulation_failures": 0,
       "covariance_succeeded": 5,
       "covariance_failed": 0,
-      "boundary_or_runaway": 0
+      "boundary_or_runaway": 1
      },
      "parameters": {
       "log_CL": {
@@ -1989,8 +1989,8 @@
          "sd_over_se": 2.1297024543312566
         },
         "laplace_expected_information/score_outer_product": {
-         "se": 0.1025954345942912,
-         "sd_over_se": 1.3040277145307992
+         "se": 0.10259543459429123,
+         "sd_over_se": 1.3040277145307988
         }
        },
        "coverage": 0.16666666666666666,
@@ -2031,8 +2031,8 @@
          "sd_over_se": 0.649257896885761
         },
         "laplace_expected_information/score_outer_product": {
-         "se": 0.17440629213477982,
-         "sd_over_se": 0.4847670800998378
+         "se": 0.17440629213477987,
+         "sd_over_se": 0.48476708009983766
         }
        },
        "coverage": 0.8333333333333334,
@@ -2120,7 +2120,7 @@
       "simulation_failures": 0,
       "covariance_succeeded": 5,
       "covariance_failed": 0,
-      "boundary_or_runaway": 0
+      "boundary_or_runaway": 3
      },
      "parameters": {
       "log_CL": {
@@ -2135,8 +2135,8 @@
          "sd_over_se": 0.40855200586814683
         },
         "laplace_expected_information/score_outer_product": {
-         "se": 0.07604177534778003,
-         "sd_over_se": 0.3447000907282319
+         "se": 0.07604177534778005,
+         "sd_over_se": 0.3447000907282318
         }
        },
        "coverage": 0.8333333333333334,
@@ -2303,8 +2303,8 @@
          "sd_over_se": 0.6469737775466836
         },
         "laplace_expected_information/score_outer_product": {
-         "se": 0.17467010839930058,
-         "sd_over_se": 0.4818797227819458
+         "se": 0.17467010839930064,
+         "sd_over_se": 0.48187972278194563
         }
        },
        "coverage": 0.8333333333333334,
@@ -2407,8 +2407,8 @@
          "sd_over_se": 0.39829439701415564
         },
         "laplace_expected_information/score_outer_product": {
-         "se": 0.07748211935970431,
-         "sd_over_se": 0.33244176079779636
+         "se": 0.0774821193597043,
+         "sd_over_se": 0.3324417607977964
         }
        },
        "coverage": 0.8333333333333334,
@@ -2596,8 +2596,8 @@
          "sd_over_se": 2.208830829090153
         },
         "laplace_expected_information/score_outer_product": {
-         "se": 0.34147790948591955,
-         "sd_over_se": 1.2920723607749625
+         "se": 0.3414779094859195,
+         "sd_over_se": 1.2920723607749627
         }
        },
        "coverage": 0.5,
@@ -2665,7 +2665,7 @@
       ],
       [
        "laplace_expected_information/score_outer_product",
-       0.7386567446125198
+       0.7386567446125127
       ]
      ]
     },
@@ -2678,7 +2678,7 @@
       ],
       [
        "laplace_expected_information/score_outer_product",
-       0.7462130146398351
+       0.746213014639828
       ]
      ]
     },
@@ -2691,7 +2691,7 @@
       ],
       [
        "laplace_expected_information/score_outer_product",
-       0.5563137404254519
+       0.5563137404254448
       ]
      ]
     }
@@ -2700,6 +2700,6 @@
    "baseline_value": 42.6404842856962
   }
  },
- "head": "759ffde5d5cd302e950f8f256997b82d4e053773",
+ "head": "22d7eb56265c1f1c2afa55e64800da4f6299da0b",
  "working_tree_dirty": true
 }
