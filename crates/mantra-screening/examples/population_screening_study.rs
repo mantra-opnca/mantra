@@ -17,7 +17,8 @@
 //! Writes `validation/population_screening/reports/study{_smoke}.json`, or under `--mode pilot`
 //! (the tier the protocol declares for fixing a version 3 threshold on seeds of its own)
 //! `reports/pilot_v3.json` (`--mode pilot_v4`: `reports/pilot_v4.json`; `--mode diagnostic_v5` and
-//! `--mode pilot_v5`: `reports/diagnostic_v5.json` and `reports/pilot_v5.json`).
+//! `--mode pilot_v5`: `reports/diagnostic_v5.json` and `reports/pilot_v5.json`; `--mode screen`, the
+//! sixteenth amendment's tier for predicting a campaign before it is run: `reports/screen.json`).
 
 #[path = "../../support/evidence_provenance.rs"]
 mod evidence_provenance;
@@ -432,10 +433,11 @@ fn parse_args() -> (String, PathBuf, PathBuf, Option<PathBuf>) {
             "pilot",
             "pilot_v4",
             "diagnostic_v5",
-            "pilot_v5"
+            "pilot_v5",
+            "screen"
         ]
         .contains(&mode.as_str()),
-        "--mode expects smoke|full|pilot|pilot_v4|diagnostic_v5|pilot_v5"
+        "--mode expects smoke|full|pilot|pilot_v4|diagnostic_v5|pilot_v5|screen"
     );
     let output = output.unwrap_or_else(|| {
         root()
@@ -446,6 +448,7 @@ fn parse_args() -> (String, PathBuf, PathBuf, Option<PathBuf>) {
                 "pilot_v4" => "pilot_v4.json",
                 "diagnostic_v5" => "diagnostic_v5.json",
                 "pilot_v5" => "pilot_v5.json",
+                "screen" => "screen.json",
                 _ => "study.json",
             })
     });

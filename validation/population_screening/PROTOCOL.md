@@ -433,3 +433,27 @@ the earlier value).
   version 4 met 80 and version 5 82 at bands 0.5 to 1. Recorded as
   `request: {nested_extension_band: {from: null, to: 1.0}}` and `policies_added`. No limit, tier,
   seed or other request setting changed.
+
+- **2026-10-23, sixteenth.** A screen tier, added after the tenth full run to predict a campaign
+  before one is run (tier `screen`, seeds 100001 to 100013, disjoint from every other tier's and
+  the campaign's; sixty replicates over the seventeen scenarios other than
+  `recirculation_negative_1cmt`, at the full tier's five levels). It decides version 4 and version 5
+  at bands 0.5, 0.75 and 1 on the same screenings (`reports/screen.json`).
+  `validation/scripts/screening_predict.py` draws campaigns of twenty replicates a cell from it and
+  scores them with the study's own limits and graduation rule, ported and first held to the
+  report's own limit outcomes (`reports/screen_prediction.json`). Each policy's probability of
+  graduating and of meeting each limit is given between two bounds:
+  - an optimistic one, resampling whole replicates, in which an outcome the screen never saw never
+    happens;
+  - a pessimistic one, drawing every count from its Jeffreys posterior.
+
+  Stated so, because it was added after the tenth run: the same prediction read from the tenth
+  run's own twenty replicates gives version 5 at most a 0.16 probability of graduating on a fresh
+  campaign (version 4 0.05). Its V-variance and strong-weight-effect false-certainty ceilings are
+  met with probability 0.41 and 0.58 at best, so the tenth run's one counted miss is the policy's
+  operating characteristic, not one unlucky replicate.
+
+  A screen chooses nothing for the campaign by itself: a policy or setting it informs is
+  preregistered by its own amendment before a full run. `recirculation_negative_1cmt` is left out
+  by name, as from the pilots, and the prediction does not count its limits. No limit, seed or
+  request setting of the campaign changed.

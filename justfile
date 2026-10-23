@@ -320,6 +320,16 @@ population-screening-pilot-v5:
     cargo run -q --release -p mantra-screening --example population_screening_study -- --mode pilot_v5
     python3 validation/scripts/screening_pilot_v5_decision.py .
 
+# Issue #50, the screen (on demand, about an hour and a quarter; the protocol's sixteenth amendment):
+# the screen tier's own seeds, sixty replicates over the pilots' seventeen scenarios, version 4 and
+# version 5 at three bands on the same screenings (validation/population_screening/reports/screen.json),
+# and from it each policy's predicted probability of meeting every limit of a twenty-replicate campaign
+# (reports/screen_prediction.json). A screen chooses nothing: a setting it informs is preregistered by
+# its own amendment. Commit the code, run on a clean tree, commit the reports.
+population-screening-screen:
+    cargo run -q --release -p mantra-screening --example population_screening_study -- --mode screen
+    python3 validation/scripts/screening_predict.py validation/population_screening/reports/screen.json --output validation/population_screening/reports/screen_prediction.json
+
 # Issue #50, the fit-budget ladder (on demand, about ten minutes): the campaign's scenarios whose truth
 # is a nested subset, at the full tier's highest information level, once per fit budget, and what every
 # extension candidate's fit says at its stop (validation/population_screening/reports/budget_ladder.json).

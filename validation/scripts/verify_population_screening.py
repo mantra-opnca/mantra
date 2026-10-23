@@ -900,6 +900,26 @@ def main():
                   all(not ref.get("converged") for r in ext["records"] for ref in r["nlmixr2"]["refits"].values() if ref.get("failure") == "returned its starting values")
                   and all(abs(ref["objective_gap_to_mantra_after_constant"]) <= ext["commensurate_gap_nats"]
                           for r in ext["records"] for ref in r["nlmixr2"]["refits"].values() if ref.get("converged")))
+    # The screen (sixteenth amendment) and the figures it quotes from the tenth run's prediction.
+    sixteenth = next((a for a in protocol["amendments"] if "screen" in a.get("tiers_added", [])), None)
+    if sixteenth and args.mode == "full" and len(study["protocol"].get("amendments", [])) == 15:
+        import screening_predict as sp
+        tenth = sp.predict(study, 4000, 20, 50, "resample")
+        v5, v4 = "population_screening_policy/5", "population_screening_policy/4"
+        at = {x["scenario"]: x["probability_met"] for x in tenth[v5]["limits_at_risk"] if x["limit"] == "false_certainty_ceiling"}
+        claim("the sixteenth amendment quotes the tenth run's resampled prediction: version 5 graduates in 0.16, version 4 in 0.05, the two ceilings met in 0.41 and 0.58",
+              f"{tenth[v5]['probability_graduates']:.2f}" == "0.16" and f"{tenth[v4]['probability_graduates']:.2f}" == "0.05"
+              and f"{at['iiv_v_vs_proportional_sparse']:.2f}" == "0.41" and f"{at['covariate_wt_on_cl']:.2f}" == "0.58"
+              and all(x in sixteenth["change"] for x in ("0.16", "0.05", "0.41", "0.58")))
+    screen_path = layer / "reports" / "screen.json"
+    prediction_path = layer / "reports" / "screen_prediction.json"
+    if sixteenth and screen_path.exists():
+        screen = json.loads(screen_path.read_text())
+        claim("the screen ran on its own tier's seeds and scenarios", screen["mode"] == "screen"
+              and screen["protocol"]["tiers"]["screen"] == protocol["tiers"]["screen"]
+              and [s["id"] for s in screen["scenarios"]] == protocol["tiers"]["screen"]["scenarios"])
+        claim("the screen's prediction is its report's", prediction_path.exists()
+              and json.loads(prediction_path.read_text())["report_head"] == screen["head"])
     if failures:
         print("\n".join(f"FAIL: {f}" for f in failures))
         raise SystemExit(1)

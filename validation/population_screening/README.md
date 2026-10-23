@@ -17,10 +17,16 @@ screening report.
   certainties.
 - **One limit no policy meets** (the deep peripheral's 72 h envelope), so the declared criterion
   counts 85 of the 86.
-- **The next step is a cheap screen before any further campaign.** Nearly all of a full run's
-  four and a half hours is one scenario, and a 20-replicate ceiling is a noisy test (3 of 20 is
-  within Monte Carlo error of 2), so a powered tier on fresh seeds should first estimate how
-  likely a candidate policy is to meet every limit.
+- **The miss is version 5's operating characteristic, not one unlucky replicate.** Drawing fresh
+  20-replicate campaigns by resampling this run's replicates (`validation/scripts/screening_predict.py`,
+  the study's own limits ported and held to this report), version 5 graduates in at most 0.16 of
+  them and version 4 in 0.05. Version 5's V-variance and strong-weight-effect false-certainty
+  ceilings are met in at most 0.41 and 0.58 of them.
+- **The next step is a cheap screen before any further campaign** (the sixteenth amendment). Nearly
+  all of a full run's four and a half hours is one scenario; the screen runs the other seventeen at
+  sixty replicates on seeds of its own in about an hour and a quarter, and predicts each policy's
+  probability of meeting every limit before a campaign is spent on it
+  (`just population-screening-screen`, `reports/screen.json`, `reports/screen_prediction.json`).
 
 <!-- progress:start -->
 Every policy on this run, over its 1,800 cell-replicates (each policy decides the same fits):
