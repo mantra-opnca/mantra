@@ -515,9 +515,10 @@ pub enum UncertaintySpec {
         worlds: WorldSource,
         rule: RobustRule,
         /// The smooth surrogate the search climbs (a search device: the reported criterion is the
-        /// exact rule).
-        #[serde(default)]
-        surrogate: RobustSurrogate,
+        /// exact rule). Each rule has its own: `soft_minimum` for minimax efficiency and
+        /// `smoothed_tail` for CVaR, both at temperature 0.01 when not declared.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        surrogate: Option<RobustSurrogate>,
     },
 }
 
@@ -556,16 +557,16 @@ pub enum RobustReferences {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case", tag = "kind", deny_unknown_fields)]
 pub enum RobustSurrogate {
-    /// `-tau ln sum_s exp(-x_s / tau)` over the worlds' efficiencies `x_s` (the worlds are not
-    /// weighed), at most `tau ln S` below the minimum.
+    /// Minimax efficiency: `-tau ln sum_s exp(-x_s / tau)` over the worlds' efficiencies `x_s` (the
+    /// worlds are not weighed), at most `tau ln S` below the minimum.
     SoftMinimum { temperature: f64 },
+    /// CVaR: the Rockafellar-Uryasev representation `max_eta eta - (1/alpha) sum_s w_s (eta - x_s)_+`
+    /// with the hinge replaced by `tau ln(1 + exp(./tau))`, at most `tau ln 2 / alpha` below the CVaR.
+    SmoothedTail { temperature: f64 },
 }
 
-impl Default for RobustSurrogate {
-    fn default() -> Self {
-        Self::SoftMinimum { temperature: 0.01 }
-    }
-}
+/// The temperature of a surrogate the request does not declare.
+pub const DEFAULT_SURROGATE_TEMPERATURE: f64 = 0.01;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case", tag = "source", deny_unknown_fields)]

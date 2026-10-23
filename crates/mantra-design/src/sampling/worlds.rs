@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 
 use super::request::{
     BayesianFormulation, RobustRule, RobustSurrogate, UncertaintySpec, WorldScenario, WorldSource,
+    DEFAULT_SURROGATE_TEMPERATURE,
 };
 
 /// One world.
@@ -298,7 +299,7 @@ pub(crate) enum Rule {
     /// `min_s Eff_s`, searched through the soft minimum at `temperature`.
     Minimax { temperature: f64 },
     /// The weighted mean of the worst `alpha` share.
-    Cvar { alpha: f64 },
+    Cvar { alpha: f64, temperature: f64 },
 }
 
 impl Rule {
@@ -313,27 +314,53 @@ impl Rule {
             },
             UncertaintySpec::Robust {
                 rule, surrogate, ..
-            } => match rule {
-                RobustRule::MinimaxEfficiency { .. } => {
-                    let RobustSurrogate::SoftMinimum { temperature } = surrogate;
-                    if !(temperature.is_finite() && *temperature > 0.0) {
-                        return Err(MantraError::Validation(
-                            "the soft-minimum temperature must be positive".into(),
-                        ));
+            } => {
+                let temperature = |t: f64| -> Result<f64> {
+                    if t.is_finite() && t > 0.0 {
+                        Ok(t)
+                    } else {
+                        Err(MantraError::Validation(
+                            "a surrogate's temperature must be positive".into(),
+                        ))
                     }
-                    Self::Minimax {
-                        temperature: *temperature,
+                };
+                match (rule, surrogate) {
+                    (RobustRule::MinimaxEfficiency { .. }, None) => Self::Minimax {
+                        temperature: DEFAULT_SURROGATE_TEMPERATURE,
+                    },
+                    (
+                        RobustRule::MinimaxEfficiency { .. },
+                        Some(RobustSurrogate::SoftMinimum { temperature: t }),
+                    ) => Self::Minimax {
+                        temperature: temperature(*t)?,
+                    },
+                    (RobustRule::Cvar { alpha }, surrogate) => {
+                        if !(*alpha > 0.0 && *alpha <= 1.0) {
+                            return Err(MantraError::Validation(
+                                "CVaR alpha must be in (0, 1]".into(),
+                            ));
+                        }
+                        let t = match surrogate {
+                            None => DEFAULT_SURROGATE_TEMPERATURE,
+                            Some(RobustSurrogate::SmoothedTail { temperature: t }) => temperature(*t)?,
+                            Some(other) => {
+                                return Err(MantraError::Validation(format!(
+                                    "the CVaR rule's surrogate is `smoothed_tail`, not {other:?}"
+                                )))
+                            }
+                        };
+                        Self::Cvar {
+                            alpha: *alpha,
+                            temperature: t,
+                        }
+                    }
+                    (RobustRule::MinimaxEfficiency { .. }, Some(other)) => {
+                        return Err(MantraError::Validation(format!(
+                            "the minimax-efficiency rule's surrogate is `soft_minimum`, not {other:?}"
+                        )))
                     }
                 }
-                RobustRule::Cvar { alpha } => {
-                    if !(*alpha > 0.0 && *alpha <= 1.0) {
-                        return Err(MantraError::Validation(
-                            "CVaR alpha must be in (0, 1]".into(),
-                        ));
-                    }
-                    Self::Cvar { alpha: *alpha }
-                }
-            },
+            }
         })
     }
 
@@ -345,7 +372,7 @@ impl Rule {
                 "bayesian_criterion_of_expected_information".into()
             }
             Self::Minimax { .. } => "robust_minimax_efficiency".into(),
-            Self::Cvar { alpha } => format!("robust_cvar_{alpha}"),
+            Self::Cvar { alpha, .. } => format!("robust_cvar_{alpha}"),
         }
     }
 }
@@ -399,13 +426,13 @@ pub(crate) fn aggregate(rule: &Rule, weights: &[f64], values: &[f64]) -> Aggrega
                 members,
             }
         }
-        Rule::Cvar { alpha } => {
+        Rule::Cvar { alpha, temperature } => {
             let mut order: Vec<usize> = (0..n).collect();
             order.sort_by(|&a, &b| values[a].partial_cmp(&values[b]).unwrap().then(a.cmp(&b)));
             let mut remaining = *alpha;
-            let mut coefficients = vec![0.0; n];
             let mut members = Vec::new();
             let mut tie = false;
+            let mut value = 0.0;
             for &i in &order {
                 if remaining <= 0.0 {
                     if members
@@ -417,20 +444,78 @@ pub(crate) fn aggregate(rule: &Rule, weights: &[f64], values: &[f64]) -> Aggrega
                     break;
                 }
                 let take = weights[i].min(remaining);
-                coefficients[i] = take / alpha;
+                value += take / alpha * values[i];
                 remaining -= take;
                 members.push(i);
             }
-            let value = coefficients.iter().zip(values).map(|(c, v)| c * v).sum();
+            let (search_value, coefficients) = smoothed_tail(*alpha, *temperature, weights, values);
             Aggregate {
                 value,
-                search_value: value,
+                search_value,
                 coefficients,
                 members,
                 tie,
             }
         }
     }
+}
+
+/// The smoothed CVaR the search climbs: `max_eta eta - (1/alpha) sum_s w_s tau sp((eta - x_s)/tau)`
+/// with `sp(z) = ln(1 + e^z)`, and its derivative in each world's value,
+/// `w_s sigma((eta* - x_s)/tau) / alpha` (the envelope theorem at the maximizing `eta*`, where those
+/// coefficients sum to one). Since `max(0, z) <= tau sp(z/tau) <= max(0, z) + tau ln 2`, it is at most
+/// `tau ln 2 / alpha` below the CVaR. At `alpha = 1` the supremum is the weighted mean.
+fn smoothed_tail(alpha: f64, tau: f64, weights: &[f64], values: &[f64]) -> (f64, Vec<f64>) {
+    let sigma = |z: f64| {
+        if z >= 0.0 {
+            1.0 / (1.0 + math::exp(-z))
+        } else {
+            let e = math::exp(z);
+            e / (1.0 + e)
+        }
+    };
+    let softplus = |z: f64| z.max(0.0) + math::ln_1p(math::exp(-z.abs()));
+    let mass = |eta: f64| -> f64 {
+        weights
+            .iter()
+            .zip(values)
+            .map(|(w, x)| w * sigma((eta - x) / tau))
+            .sum()
+    };
+    let lo = values.iter().copied().fold(f64::INFINITY, f64::min) - 60.0 * tau;
+    let hi = values.iter().copied().fold(f64::NEG_INFINITY, f64::max) + 60.0 * tau;
+    // `mass` rises from about 0 to about the total weight (one): no finite maximizer where alpha
+    // reaches it.
+    if alpha >= mass(hi) {
+        let mean = weights.iter().zip(values).map(|(w, x)| w * x).sum();
+        return (mean, weights.to_vec());
+    }
+    let (mut a, mut b) = (lo, hi);
+    for _ in 0..200 {
+        let m = 0.5 * (a + b);
+        if m <= a || m >= b {
+            break;
+        }
+        if mass(m) < alpha {
+            a = m;
+        } else {
+            b = m;
+        }
+    }
+    let eta = 0.5 * (a + b);
+    let value = eta
+        - weights
+            .iter()
+            .zip(values)
+            .map(|(w, x)| w * tau * softplus((eta - x) / tau))
+            .sum::<f64>()
+            / alpha;
+    let coefficients = weights
+        .iter()
+        .zip(values)
+        .map(|(w, x)| w * sigma((eta - x) / tau) / alpha)
+        .collect();
+    (value, coefficients)
 }
 
 #[cfg(test)]
@@ -452,7 +537,18 @@ mod tests {
     fn weighted_cvar_takes_a_fractional_boundary_weight() {
         let values = [3.0, 1.0, 2.0, 4.0];
         let weights = [0.1, 0.2, 0.3, 0.4];
-        let a = aggregate(&Rule::Cvar { alpha: 0.35 }, &weights, &values);
+        let a = aggregate(
+            &Rule::Cvar {
+                alpha: 0.35,
+                temperature: 1e-3,
+            },
+            &weights,
+            &values,
+        );
+        // The surrogate is below the CVaR by at most tau ln 2 / alpha.
+        assert!(a.search_value <= a.value + 1e-15);
+        assert!(a.search_value >= a.value - 1e-3 * math::ln(2.0) / 0.35);
+        assert!((a.coefficients.iter().sum::<f64>() - 1.0).abs() < 1e-9);
         // Worst first: 1.0 (0.2), then 2.0 (0.15 of its 0.3).
         assert!((a.value - (0.2 * 1.0 + 0.15 * 2.0) / 0.35).abs() < 1e-14);
         // A count-based tail (the worst ceil(0.35 * 4) = 2 worlds equally) would give 1.5.

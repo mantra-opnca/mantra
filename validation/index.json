@@ -210,6 +210,12 @@
     "runs": "Tests every commit (`cargo test -p mantra-design --test sampling_design`, `-p mantra-cli --test design_sampling_cli`); `just design-sampling` (under a minute, run by `just validation`)"
   },
   {
+    "dir": "design_worlds",
+    "evidence": "Design criteria over worlds (issue #49): Bayesian expected utility and the criterion of the expected information over a Gauss-Hermite rule, robust minimax efficiency with computed references, CVaR with a fractional tail weight, and a compound of D and c on the oral FO information match an independent oracle at the baseline (values and exact gradients to ~1e-14) and at their optima (smooth rules to ~1e-14; minimax and CVaR within their search surrogates' stated bounds, the CVaR re-evaluated by the oracle's Rockafellar-Uryasev form); a failed world keeps the aggregate not evaluable and weights are never renormalized.",
+    "tier": "every commit",
+    "runs": "Tests every commit (`cargo test -p mantra-design --test sampling_criteria`, `-p mantra-design --lib worlds`); `just design-worlds` (about 50 s, run by `just validation`)"
+  },
+  {
     "dir": "diagnostics",
     "evidence": "Empirical Bayes shrinkage, exact CWRES linearization, decorrelated simulation NPDE, and Fisher-Rao geometry against an independent oracle; generalized residuals.",
     "tier": "every commit",

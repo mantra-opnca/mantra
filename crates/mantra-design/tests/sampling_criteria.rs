@@ -200,3 +200,71 @@ fn a_minimax_rule_needs_a_single_base_criterion() {
         "{error}"
     );
 }
+
+fn with_worlds(uncertainty: Value) -> ExperimentalDesignRequest {
+    let mut req = request(json!({"kind": "d"}), json!({}), None);
+    req.uncertainty = serde_json::from_value(uncertainty).unwrap();
+    req
+}
+
+fn two_scenarios(b: Value, weight_b: f64) -> Value {
+    json!({"source": "scenarios", "scenarios": [
+        {"id": "a", "weight": 0.5, "parameters": {"CL": 3.0}},
+        {"id": "b", "weight": weight_b, "parameters": b}]})
+}
+
+/// A world whose information is not evaluable makes the aggregate not evaluable: it stays in the
+/// denominator, never averaged away over the worlds that evaluated.
+#[test]
+fn a_failed_world_makes_the_aggregate_not_evaluable() {
+    // At Ka = 1e6 /h absorption is over before the first sample: nothing informs log Ka.
+    let req =
+        with_worlds(json!({"kind": "bayesian", "worlds": two_scenarios(json!({"Ka": 1e6}), 0.5)}));
+    let report = run(&req).unwrap();
+    let baseline = &report.baseline;
+    assert!(baseline.value.is_none(), "{baseline:?}");
+    assert_eq!(baseline.status, EvaluationStatus::NotEvaluable);
+    let message = baseline.message.as_deref().unwrap();
+    assert!(message.contains('b'), "{message}");
+    assert!(baseline.worlds[0].value.is_some());
+    assert!(baseline.worlds[1].value.is_none());
+}
+
+#[test]
+fn world_weights_are_never_renormalized() {
+    let req =
+        with_worlds(json!({"kind": "bayesian", "worlds": two_scenarios(json!({"CL": 5.0}), 0.4)}));
+    let error = run(&req).unwrap_err();
+    assert!(error.contains("never renormalized"), "{error}");
+}
+
+/// The expected utility is the weighted mean of the worlds' criteria; the criterion of the expected
+/// information is a different quantity (log det is concave, so it is the larger by Jensen); CVaR at
+/// `alpha = 1` is the mean and at the smallest weight the worst world.
+#[test]
+fn the_bayesian_formulations_and_cvar_are_what_they_say() {
+    let worlds = two_scenarios(json!({"CL": 5.0, "Ka": 2.0}), 0.5);
+    let expected = run(&with_worlds(json!({"kind": "bayesian", "worlds": worlds}))).unwrap();
+    let per_world: Vec<f64> = expected
+        .baseline
+        .worlds
+        .iter()
+        .map(|w| w.terms[0].at.as_ref().unwrap().value)
+        .collect();
+    let mean = 0.5 * per_world[0] + 0.5 * per_world[1];
+    assert!((expected.baseline.value.unwrap() - mean).abs() < 1e-12);
+    let of_mean = value(&with_worlds(json!({"kind": "bayesian", "worlds": worlds,
+        "formulation": "criterion_of_expected_information"})));
+    assert!(of_mean > mean + 1e-6, "{of_mean} vs {mean}");
+    let cvar = |alpha: f64| {
+        value(&with_worlds(json!({"kind": "robust", "worlds": worlds,
+            "rule": {"rule": "cvar", "alpha": alpha}})))
+    };
+    assert!((cvar(1.0) - mean).abs() < 1e-12);
+    let worst = per_world[0].min(per_world[1]);
+    assert!((cvar(0.5) - worst).abs() < 1e-12);
+    assert!((cvar(0.1) - worst).abs() < 1e-12);
+    // Three quarters: all of the worst world and half of the other.
+    let best = per_world[0].max(per_world[1]);
+    assert!((cvar(0.75) - (0.5 * worst + 0.25 * best) / 0.75).abs() < 1e-12);
+}

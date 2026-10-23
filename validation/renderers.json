@@ -95,6 +95,11 @@
   "write": true
  },
  {
+  "script": "render_design_worlds.py",
+  "args": [],
+  "write": true
+ },
+ {
   "script": "render_diagnostics.py",
   "args": [],
   "write": true

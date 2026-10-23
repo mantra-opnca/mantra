@@ -173,6 +173,9 @@
   "design-allocation": {
    "class": "core"
   },
+  "design-worlds": {
+   "class": "core"
+  },
   "design-sampling": {
    "class": "core"
   },

@@ -867,6 +867,12 @@ design-constraints:
 design-allocation:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/design_allocation_evidence.py .
 
+# Design criteria over worlds (issue #49): Bayesian, robust minimax/CVaR and compound rules against an independent
+# Gauss-Hermite/BFGS/SLSQP-epigraph oracle; regenerates validation/design_worlds/ (README via render_design_worlds.py).
+# About 50 s.
+design-worlds:
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/design_worlds_evidence.py .
+
 # Identifiability design screen (issue #61): `mantra identifiability` on oral/amount-readout/flip-flop
 # fixtures and the #46 parent/metabolite cohort (pre-fit and post-fit) against an independent
 # complex-step/SVD oracle, the bounded alternative-solution probe, a seeded point audit and the Monte
@@ -1127,6 +1133,7 @@ validation-serial:
     just design-criteria
     just design-constraints
     just design-allocation
+    just design-worlds
     just identifiability-design
     just explore
     just decision-uncertainty

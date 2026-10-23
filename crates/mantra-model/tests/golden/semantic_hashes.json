@@ -103,6 +103,7 @@
   "validation/design_information/fixtures/oral_proportional.model.json": "2154ba4464bd97c3c1e962737bfe88b712f503a6ba79d9f58cef29bd22ef5865",
   "validation/design_sampling/fixtures/iv_bolus.model.json": "182343e4440f23f0fd14bab85865674ab239572858f74f2e649522d81fdce9f0",
   "validation/design_sampling/fixtures/oral.model.json": "9050dd6407224d4e9d10981f7a65b545879d97f7cf9772ea14a0ec3e94ed1ea2",
+  "validation/design_worlds/fixtures/oral_combined.model.json": "032ed7c33d1c4c965342b6104ec927cc55da24a6b05dcf7fccd05ef2c9a942db",
   "validation/error-handling/fixtures/oral_1eta_lognormal.model.json": "6163dc450112554e723a4a7690276a2839f7a80dbd8d3a5c46912bf31e20217e",
   "validation/error-handling/fixtures/oral_lognormal.model.json": "0556bf80ea9637362b4008a26de89e6706a17d71587de35d18409cdd77a1e22c",
   "validation/execution/fixtures/stiff_binding.model.json": "f05ff86eb4af9b3437c075addfc450cc81a27538ebc5dab08bc932513cddc93b",

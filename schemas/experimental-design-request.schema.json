@@ -1950,10 +1950,29 @@
       "oneOf": [
         {
           "additionalProperties": false,
-          "description": "`-tau ln sum_s exp(-x_s / tau)` over the worlds' efficiencies `x_s` (the worlds are not\nweighed), at most `tau ln S` below the minimum.",
+          "description": "Minimax efficiency: `-tau ln sum_s exp(-x_s / tau)` over the worlds' efficiencies `x_s` (the\nworlds are not weighed), at most `tau ln S` below the minimum.",
           "properties": {
             "kind": {
               "const": "soft_minimum",
+              "type": "string"
+            },
+            "temperature": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "temperature"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "CVaR: the Rockafellar-Uryasev representation `max_eta eta - (1/alpha) sum_s w_s (eta - x_s)_+`\nwith the hinge replaced by `tau ln(1 + exp(./tau))`, at most `tau ln 2 / alpha` below the CVaR.",
+          "properties": {
+            "kind": {
+              "const": "smoothed_tail",
               "type": "string"
             },
             "temperature": {
@@ -2534,12 +2553,15 @@
               "$ref": "#/$defs/RobustRule"
             },
             "surrogate": {
-              "$ref": "#/$defs/RobustSurrogate",
-              "default": {
-                "kind": "soft_minimum",
-                "temperature": 0.01
-              },
-              "description": "The smooth surrogate the search climbs (a search device: the reported criterion is the\nexact rule)."
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/RobustSurrogate"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The smooth surrogate the search climbs (a search device: the reported criterion is the\nexact rule). Each rule has its own: `soft_minimum` for minimax efficiency and\n`smoothed_tail` for CVaR, both at temperature 0.01 when not declared."
             },
             "worlds": {
               "$ref": "#/$defs/WorldSource"

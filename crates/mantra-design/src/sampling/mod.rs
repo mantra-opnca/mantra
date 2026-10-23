@@ -1069,6 +1069,7 @@ fn run_inner(
             aggregation: rule.name(),
             surrogate: match &rule {
                 Rule::Minimax { temperature } => Some(format!("soft minimum at temperature {temperature} (a search device; the reported value is the exact minimum)")),
+                Rule::Cvar { alpha, temperature } => Some(format!("smoothed tail at temperature {temperature}, at most {} below (a search device; the reported value is the exact CVaR)", temperature * mantra_types::math::ln(2.0) / alpha)),
                 _ => None,
             },
         },
