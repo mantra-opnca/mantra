@@ -628,6 +628,68 @@ def main():
               all(c["policies"][p]["negative_candidate_preferred"]["count"] == 0
                   for (sid, _, _), c in cells.items() if sid == "recirculation_negative_1cmt" for p in (v1, v2, v3)))
         claim("no replicate failed", all(c["counts"]["failed"] == 0 for c in cells.values()))
+    if args.mode == "full" and len(study["protocol"].get("amendments", [])) == 13:
+        # The ninth full run (version 4 at contradiction_only, the thirteenth amendment): what the
+        # README's findings state. The eighth run is kept as study_88548415.json.
+        v4, v3, v2, v1 = (f"population_screening_policy/{n}" for n in (4, 3, 2, 1))
+        objective = "objective_only/1"
+        rank = "condition_eigenvalue_only/1"
+        cells = {(s["id"], c["information"]["subjects"], c["information"]["samples"]): c
+                 for s in study["scenarios"] for c in s["cells"]}
+        levels = [(i["subjects"], i["samples"]) for i in tier["information"]]
+
+        def counts(scenario, policy, name):
+            return [cells[(scenario, n, k)]["policies"][policy][name]["count"] for n, k in levels]
+
+        def total(policy, name):
+            return sum(c["policies"][policy][name]["count"] for c in cells.values())
+        by_policy = {}
+        for l in study["limits"]:
+            by_policy.setdefault(l["policy"], []).append(l)
+        claim("version 4 meets 83 of its 86 limits, version 3 82, version 2 81, version 1 63, objective-only 77, rank-only 69",
+              [sum(l["met"] for l in by_policy[p]) for p in (v4, v3, v2, v1, objective, rank)] == [83, 82, 81, 63, 77, 69]
+              and all(len(by_policy[p]) == 86 for p in (v4, v3, v2, v1, objective, rank)))
+        claim("version 4's three misses: the false-certainty ceilings of the V variance and the strong covariate, and the deep peripheral's envelope",
+              sorted((l["scenario"], l["limit"]) for l in by_policy[v4] if not l["met"])
+              == [("covariate_wt_on_cl", "false_certainty_ceiling"),
+                  ("deep_peripheral_extrapolation", "intended_use_truth_within_retained_envelope_floor_at_highest_information"),
+                  ("iiv_v_vs_proportional_sparse", "false_certainty_ceiling")])
+        claim("under the declared criterion version 4 meets 83 of the 85 counted limits and no policy graduates",
+              study["graduation"]["criterion"] == {"limits": "attainable", "false_certainty": "preregistered_ceilings",
+                                                   "false_certainty_reported_against": objective}
+              and {g["policy"]: (g["limits_met"], g["limits_counted"]) for g in study["graduation"]["under_declared_criterion"]}[v4] == (83, 85)
+              and not any(g["graduates"] for key in ("under_declared_criterion", "under_every_limit") for g in study["graduation"][key]))
+        claim("each of version 4's two counted misses is 3 of 20 in one cell against a ceiling of 2",
+              max(counts("iiv_v_vs_proportional_sparse", v4, "false_certainty")) == 3
+              and max(counts("covariate_wt_on_cl", v4, "false_certainty")) == 3)
+        claim("version 4 recovers the V variance in 11, 14, 14, 12, 18 (version 3 11, 14, 14, 2, 7) with the same false certainties, 0, 0, 0, 3, 1",
+              counts("iiv_v_vs_proportional_sparse", v4, "recovery") == [11, 14, 14, 12, 18]
+              and counts("iiv_v_vs_proportional_sparse", v3, "recovery") == [11, 14, 14, 2, 7]
+              and counts("iiv_v_vs_proportional_sparse", v4, "false_certainty") == counts("iiv_v_vs_proportional_sparse", v3, "false_certainty") == [0, 0, 0, 3, 1])
+        claim("version 4 recovers the strong covariate in 2, 20, 10, 13, 19 (version 3 0, 20, 1, 2, 7; objective-only 6, 20, 13, 13, 19), one more false certainty at 12 x 3",
+              counts("covariate_wt_on_cl", v4, "recovery") == [2, 20, 10, 13, 19]
+              and counts("covariate_wt_on_cl", v3, "recovery") == [0, 20, 1, 2, 7]
+              and counts("covariate_wt_on_cl", objective, "recovery") == [6, 20, 13, 13, 19]
+              and counts("covariate_wt_on_cl", v4, "false_certainty") == [3, 0, 2, 1, 0]
+              and counts("covariate_wt_on_cl", v3, "false_certainty") == [2, 0, 2, 1, 0])
+        claim("the weak occasion variance: version 4 14, 19, 20, 20, 20 against version 3's 7, 19, 11, 20, 20",
+              counts("iiv_vs_iov_sparse", v4, "recovery") == [14, 19, 20, 20, 20]
+              and counts("iiv_vs_iov_sparse", v3, "recovery") == [7, 19, 11, 20, 20])
+        claim("over every cell version 4 recovers the truth 1054 times with 12 false certainties and 316 false indeterminacies (version 3 959, 10, 413; objective-only 1094, 43, 159)",
+              [(total(p, "recovery"), total(p, "false_certainty"), total(p, "false_indeterminacy")) for p in (v4, v3, objective)]
+              == [(1054, 12, 316), (959, 10, 413), (1094, 43, 159)])
+        eighth = json.loads((layer / "reports" / "study_88548415.json").read_text())
+        eighth_cells = {(s["id"], c["information"]["subjects"], c["information"]["samples"]): c
+                        for s in eighth["scenarios"] for c in s["cells"]}
+        claim("the archived eighth run is the run before the eleventh to thirteenth amendments",
+              eighth["head"].startswith("88548415") and len(eighth["protocol"].get("amendments", [])) == 10)
+        claim("every policy but version 4 decides every replicate as in the eighth run",
+              all(ra["policies"][p] == rb["policies"][p] for p in (v3, v2, v1, objective, rank)
+                  for key in eighth_cells for ra, rb in zip(eighth_cells[key]["replicates"], cells[key]["replicates"])))
+        claim("versions 3 and 4 decide 97 replicates differently",
+              sum(1 for c in cells.values() for r in c["replicates"]
+                  if (r["policies"][v4]["outcome"], r["policies"][v4]["retained"]) != (r["policies"][v3]["outcome"], r["policies"][v3]["retained"])) == 97)
+        claim("no replicate failed", all(c["counts"]["failed"] == 0 for c in cells.values()))
     # The version 4 pilot (twelfth amendment) and the rule the thirteenth preregistered from it.
     pilot_path = layer / "reports" / "pilot_v4.json"
     decision_path = layer / "reports" / "pilot_v4_decision.json"
@@ -688,10 +750,12 @@ def main():
             claim("the nlmixr2 agreement count is its own, over the comparable replicates", n["agreements"] == sum(1 for r in ext["records"] if r["nlmixr2"] and r["nlmixr2"]["agrees"])
                   and len(n["differences"]) == n["comparable"] - n["agreements"]
                   and len(n["not_comparable"]) == n["replicates"] - n["comparable"])
-            # The external findings the README states, for the seventh run's comparison and the
-            # eighth's (the same ten earlier scenarios, and the eighth's own refused candidates).
+            # The external findings the README states, for the seventh run's comparison, the
+            # eighth's (the same ten earlier scenarios, and the eighth's own refused candidates)
+            # and the ninth's (the eighth's, unchanged: the comparison reads the fits, not the policy).
             expected = {"35d7dce9": {"within": 36, "candidates": 40, "unsupported": 0, "comparable": 14, "replicates": 18},
-                        "88548415": {"within": 42, "candidates": 64, "unsupported": 18, "comparable": 14, "replicates": 28}}.get(ext["campaign_head"][:8])
+                        "88548415": {"within": 42, "candidates": 64, "unsupported": 18, "comparable": 14, "replicates": 28},
+                        "abefab67": {"within": 42, "candidates": 64, "unsupported": 18, "comparable": 14, "replicates": 28}}.get(ext["campaign_head"][:8])
             if expected:
                 records = {(r["scenario"], r["replicate"]): r for r in ext["records"]}
                 diagnosed = [(r["scenario"], c) for r in ext["records"] for c in r["candidates"] if c["ferx"] and not c["ferx"]["within_tolerance"]]

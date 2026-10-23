@@ -332,8 +332,24 @@ The rule is one of:
   reported in the rationale, not counted. A main decision with no leader is moved by any change.
 - `scaled_margin_and_contradiction_only`: both.
 
-The decision records the rule (`thresholds.stability_arm_rule`). Which rule the campaign
-preregisters is fixed by a pilot on seeds of its own, as version 3's threshold was.
+The decision records the rule (`thresholds.stability_arm_rule`). A pilot on seeds of its own
+decided the three rules on the same screenings
+(`validation/population_screening/reports/pilot_v4_decision.json`): each met 84 of the 85 counted
+limits at the same false certainty, so the declared rule's tie order chose `scaled_margin`. The
+project owner preregistered `contradiction_only` instead (the protocol's thirteenth amendment,
+which records the departure), after reading the pilot's counts: it recovered the truth in 265 of
+the pilot's cell-replicates against `scaled_margin`'s 235 and version 3's 243.
+
+On the ninth full campaign version 4 meets 83 of the 86 preregistered limits (83 of the 85 the
+criterion counts), against version 3's 82, and every other policy decides every replicate as on
+the eighth. It meets the two recovery floors version 3 missed: the V variance is recovered in 18
+of 20 at 48 x 6 (version 3, 7), the strong weight effect in 19 (version 3, 7). Its two counted
+misses are false-certainty ceilings, each 3 of 20 in one cell against a ceiling of 2: the V
+variance at 24 x 6 (as under version 3) and the strong weight effect at 12 x 3 (version 3, 2).
+In each the policy keeps the subset of a nested pair whose extension is within the margin and
+not separated from it. Over every cell it recovers the truth 1,054 times with 12 false
+certainties (version 3, 959 and 10; `objective_only/1`, 1,094 and 43). Version 4 does not
+graduate on the ninth campaign.
 
 ### Occasion-level candidates
 
