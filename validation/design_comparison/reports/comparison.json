@@ -450,6 +450,6 @@
  "combined_correlated.pfim": {
   "refused": "PFIM declares no IIV covariance for this model; the case is not approximated"
  },
- "head": "759ffde5d5cd302e950f8f256997b82d4e053773",
- "working_tree_dirty": true
+ "head": "95be69fd6a06d67137928395295bc62b978bed8e",
+ "working_tree_dirty": false
 }

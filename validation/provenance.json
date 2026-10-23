@@ -384,6 +384,198 @@
    "recipe": "closure-step-size-grids-full",
    "working_tree_dirty": false
   },
+  "validation/design_comparison/certificates/additive_diagonal.pfim.certificate.json": {
+   "finished": "2026-10-23T23:09:35Z",
+   "head": "95be69fd6a06d67137928395295bc62b978bed8e",
+   "recipe": "design-comparison",
+   "working_tree_dirty": false
+  },
+  "validation/design_comparison/certificates/additive_diagonal.poped.certificate.json": {
+   "finished": "2026-10-23T23:09:35Z",
+   "head": "95be69fd6a06d67137928395295bc62b978bed8e",
+   "recipe": "design-comparison",
+   "working_tree_dirty": false
+  },
+  "validation/design_comparison/certificates/combined_correlated.pfim.certificate.json": {
+   "finished": "2026-10-23T23:09:35Z",
+   "head": "95be69fd6a06d67137928395295bc62b978bed8e",
+   "recipe": "design-comparison",
+   "working_tree_dirty": false
+  },
+  "validation/design_comparison/certificates/combined_correlated.poped.certificate.json": {
+   "finished": "2026-10-23T23:09:35Z",
+   "head": "95be69fd6a06d67137928395295bc62b978bed8e",
+   "recipe": "design-comparison",
+   "working_tree_dirty": false
+  },
+  "validation/design_comparison/certificates/combined_diagonal.pfim.certificate.json": {
+   "finished": "2026-10-23T23:09:35Z",
+   "head": "95be69fd6a06d67137928395295bc62b978bed8e",
+   "recipe": "design-comparison",
+   "working_tree_dirty": false
+  },
+  "validation/design_comparison/certificates/combined_diagonal.poped.certificate.json": {
+   "finished": "2026-10-23T23:09:35Z",
+   "head": "95be69fd6a06d67137928395295bc62b978bed8e",
+   "recipe": "design-comparison",
+   "working_tree_dirty": false
+  },
+  "validation/design_comparison/reports/additive_diagonal.pfim.block_diagonal.design-report.json": {
+   "finished": "2026-10-23T23:09:35Z",
+   "head": "95be69fd6a06d67137928395295bc62b978bed8e",
+   "recipe": "design-comparison",
+   "working_tree_dirty": false
+  },
+  "validation/design_comparison/reports/additive_diagonal.poped.block_diagonal.design-report.json": {
+   "finished": "2026-10-23T23:09:35Z",
+   "head": "95be69fd6a06d67137928395295bc62b978bed8e",
+   "recipe": "design-comparison",
+   "working_tree_dirty": false
+  },
+  "validation/design_comparison/reports/additive_diagonal.poped.full.design-report.json": {
+   "finished": "2026-10-23T23:09:35Z",
+   "head": "95be69fd6a06d67137928395295bc62b978bed8e",
+   "recipe": "design-comparison",
+   "working_tree_dirty": false
+  },
+  "validation/design_comparison/reports/combined_correlated.poped.block_diagonal.design-report.json": {
+   "finished": "2026-10-23T23:09:35Z",
+   "head": "95be69fd6a06d67137928395295bc62b978bed8e",
+   "recipe": "design-comparison",
+   "working_tree_dirty": false
+  },
+  "validation/design_comparison/reports/combined_correlated.poped.full.design-report.json": {
+   "finished": "2026-10-23T23:09:35Z",
+   "head": "95be69fd6a06d67137928395295bc62b978bed8e",
+   "recipe": "design-comparison",
+   "working_tree_dirty": false
+  },
+  "validation/design_comparison/reports/combined_diagonal.pfim.block_diagonal.design-report.json": {
+   "finished": "2026-10-23T23:09:35Z",
+   "head": "95be69fd6a06d67137928395295bc62b978bed8e",
+   "recipe": "design-comparison",
+   "working_tree_dirty": false
+  },
+  "validation/design_comparison/reports/combined_diagonal.poped.block_diagonal.design-report.json": {
+   "finished": "2026-10-23T23:09:35Z",
+   "head": "95be69fd6a06d67137928395295bc62b978bed8e",
+   "recipe": "design-comparison",
+   "working_tree_dirty": false
+  },
+  "validation/design_comparison/reports/combined_diagonal.poped.full.design-report.json": {
+   "finished": "2026-10-23T23:09:35Z",
+   "head": "95be69fd6a06d67137928395295bc62b978bed8e",
+   "recipe": "design-comparison",
+   "working_tree_dirty": false
+  },
+  "validation/design_comparison/requests/additive_diagonal.pfim.block_diagonal.design-request.json": {
+   "finished": "2026-10-23T23:09:35Z",
+   "head": "95be69fd6a06d67137928395295bc62b978bed8e",
+   "recipe": "design-comparison",
+   "working_tree_dirty": false
+  },
+  "validation/design_comparison/requests/additive_diagonal.poped.block_diagonal.design-request.json": {
+   "finished": "2026-10-23T23:09:35Z",
+   "head": "95be69fd6a06d67137928395295bc62b978bed8e",
+   "recipe": "design-comparison",
+   "working_tree_dirty": false
+  },
+  "validation/design_comparison/requests/additive_diagonal.poped.full.design-request.json": {
+   "finished": "2026-10-23T23:09:35Z",
+   "head": "95be69fd6a06d67137928395295bc62b978bed8e",
+   "recipe": "design-comparison",
+   "working_tree_dirty": false
+  },
+  "validation/design_comparison/requests/combined_correlated.poped.block_diagonal.design-request.json": {
+   "finished": "2026-10-23T23:09:35Z",
+   "head": "95be69fd6a06d67137928395295bc62b978bed8e",
+   "recipe": "design-comparison",
+   "working_tree_dirty": false
+  },
+  "validation/design_comparison/requests/combined_correlated.poped.full.design-request.json": {
+   "finished": "2026-10-23T23:09:35Z",
+   "head": "95be69fd6a06d67137928395295bc62b978bed8e",
+   "recipe": "design-comparison",
+   "working_tree_dirty": false
+  },
+  "validation/design_comparison/requests/combined_diagonal.pfim.block_diagonal.design-request.json": {
+   "finished": "2026-10-23T23:09:35Z",
+   "head": "95be69fd6a06d67137928395295bc62b978bed8e",
+   "recipe": "design-comparison",
+   "working_tree_dirty": false
+  },
+  "validation/design_comparison/requests/combined_diagonal.poped.block_diagonal.design-request.json": {
+   "finished": "2026-10-23T23:09:35Z",
+   "head": "95be69fd6a06d67137928395295bc62b978bed8e",
+   "recipe": "design-comparison",
+   "working_tree_dirty": false
+  },
+  "validation/design_comparison/requests/combined_diagonal.poped.full.design-request.json": {
+   "finished": "2026-10-23T23:09:35Z",
+   "head": "95be69fd6a06d67137928395295bc62b978bed8e",
+   "recipe": "design-comparison",
+   "working_tree_dirty": false
+  },
+  "validation/design_comparison/tool_outputs/additive_diagonal.pfim.json": {
+   "finished": "2026-10-23T23:09:35Z",
+   "head": "95be69fd6a06d67137928395295bc62b978bed8e",
+   "recipe": "design-comparison",
+   "working_tree_dirty": false
+  },
+  "validation/design_comparison/tool_outputs/additive_diagonal.poped.json": {
+   "finished": "2026-10-23T23:09:35Z",
+   "head": "95be69fd6a06d67137928395295bc62b978bed8e",
+   "recipe": "design-comparison",
+   "working_tree_dirty": false
+  },
+  "validation/design_comparison/tool_outputs/combined_correlated.poped.json": {
+   "finished": "2026-10-23T23:09:35Z",
+   "head": "95be69fd6a06d67137928395295bc62b978bed8e",
+   "recipe": "design-comparison",
+   "working_tree_dirty": false
+  },
+  "validation/design_comparison/tool_outputs/combined_diagonal.pfim.json": {
+   "finished": "2026-10-23T23:09:35Z",
+   "head": "95be69fd6a06d67137928395295bc62b978bed8e",
+   "recipe": "design-comparison",
+   "working_tree_dirty": false
+  },
+  "validation/design_comparison/tool_outputs/combined_diagonal.poped.json": {
+   "finished": "2026-10-23T23:09:35Z",
+   "head": "95be69fd6a06d67137928395295bc62b978bed8e",
+   "recipe": "design-comparison",
+   "working_tree_dirty": false
+  },
+  "validation/design_comparison/translations/additive_diagonal.pfim.translation.json": {
+   "finished": "2026-10-23T23:09:35Z",
+   "head": "95be69fd6a06d67137928395295bc62b978bed8e",
+   "recipe": "design-comparison",
+   "working_tree_dirty": false
+  },
+  "validation/design_comparison/translations/additive_diagonal.poped.translation.json": {
+   "finished": "2026-10-23T23:09:35Z",
+   "head": "95be69fd6a06d67137928395295bc62b978bed8e",
+   "recipe": "design-comparison",
+   "working_tree_dirty": false
+  },
+  "validation/design_comparison/translations/combined_correlated.poped.translation.json": {
+   "finished": "2026-10-23T23:09:35Z",
+   "head": "95be69fd6a06d67137928395295bc62b978bed8e",
+   "recipe": "design-comparison",
+   "working_tree_dirty": false
+  },
+  "validation/design_comparison/translations/combined_diagonal.pfim.translation.json": {
+   "finished": "2026-10-23T23:09:35Z",
+   "head": "95be69fd6a06d67137928395295bc62b978bed8e",
+   "recipe": "design-comparison",
+   "working_tree_dirty": false
+  },
+  "validation/design_comparison/translations/combined_diagonal.poped.translation.json": {
+   "finished": "2026-10-23T23:09:35Z",
+   "head": "95be69fd6a06d67137928395295bc62b978bed8e",
+   "recipe": "design-comparison",
+   "working_tree_dirty": false
+  },
   "validation/directional_sensitivity_spike/reports/directional_sensitivity_batched_k_benchmark.json": {
    "finished": "2026-10-17T08:11:34Z",
    "head": "dfb8ffab270688b08336d26b9bfd3e6546644297",
