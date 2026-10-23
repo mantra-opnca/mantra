@@ -7,29 +7,45 @@ research policy and its two baselines, each policy with its own stability arms o
 screening report.
 ## Where the campaign stands
 
-- **No policy graduates yet.** The main policy, version 5, meets 84 of the 85 counted limits. Its
-  one counted miss is the V variance against proportional error, falsely certain in 3 of 20
-  replicates at 24 x 6 against a ceiling of 2.
-- **The versions have cut false certainty about thirtyfold on the same fits.** Over the 1,800
-  cell-replicates, version 1 makes 246 false certainties, version 2 22, version 3 10, version 4 12
-  and version 5 8. Recoveries rose from 492 to 1,039 (version 4 traded two false certainties for
-  95 recoveries over version 3). `objective_only/1` recovers a little more, 1,094, at 43 false
-  certainties.
+- **Version 6 is the final policy, and no policy graduates.** On the screen's sixty replicates a
+  fresh twenty-replicate campaign would graduate version 6 (at the pilot's margins, 0.3 and 0.3)
+  in 0.20 to 0.49 of draws, version 5 in 0.13 to 0.38 and version 4 in 0.01 to 0.03 (the table
+  below). The project owner chose not to run a full campaign of version 6 on that prediction; the
+  tenth run, of version 5, is the last full run.
+- **What still stands in the way is not the policy.** Version 6 removes the strong weight
+  effect's false certainty entirely and halves the false certainties over the screen's cells (20
+  to 10, at 2,901 recoveries against 2,947). Its largest remaining risk is the two-compartment
+  truth's recovery floor (met in 0.72 of draws), and there the true model fails its own gates in
+  22 of 60 replicates at 48 x 6: its additive residual collapses to zero, which the data do not
+  inform (14), or its peripheral is weakly informed at a fitted Q of 3 to 6 (8). Next come the V
+  variance's false-certainty ceiling (0.86) and the proportional residual's paired-indeterminacy
+  limit (0.88).
+- **The versions have cut false certainty about thirtyfold on the same fits.** On the tenth full
+  run's 1,800 cell-replicates, version 1 makes 246 false certainties, version 2 22, version 3 10,
+  version 4 12 and version 5 8, while recoveries rose from 492 to 1,039. `objective_only/1`
+  recovers a little more, 1,094, at 43 false certainties.
 - **One limit no policy meets** (the deep peripheral's 72 h envelope), so the declared criterion
-  counts 85 of the 86.
-- **The miss is version 5's operating characteristic, not one unlucky replicate.** Drawing fresh
-  20-replicate campaigns by resampling this run's replicates (`validation/scripts/screening_predict.py`,
-  the study's own limits ported and held to this report), version 5 graduates in at most 0.16 of
-  them and version 4 in 0.05. Version 5's V-variance and strong-weight-effect false-certainty
-  ceilings are met in at most 0.41 and 0.58 of them.
-- **The next step is a cheap screen before any further campaign** (the sixteenth amendment). Nearly
-  all of a full run's four and a half hours is one scenario; the screen runs the other seventeen at
-  sixty replicates on seeds of its own in about an hour and a quarter, and predicts each policy's
-  probability of meeting every limit before a campaign is spent on it
-  (`just population-screening-screen`, `reports/screen.json`, `reports/screen_prediction.json`).
+  counts 85 of the 86. On the tenth run version 5 met 84 of the 85.
+- **How the prediction is made.** `validation/scripts/screening_predict.py` draws twenty-replicate
+  campaigns from a report and scores them with the study's own limits, ported and held to that
+  report's limit outcomes. The optimistic bound resamples whole replicates, so an outcome the
+  report never saw never happens; the pessimistic bound draws every count from its Jeffreys
+  posterior. Version 6 was decided on the screen's saved screenings
+  (`MANTRA_SCREENING_STUDY_REDECIDE`, `reports/screen_v6.json`), which reproduces every decision
+  the screen itself made of them.
+
+<!-- screen:start -->
+| Policy | Probability of graduating | Expected counted misses | Counted limits most at risk (probability met) |
+|---|---:|---:|---|
+| population_screening_policy/4@contradiction_only | 0.01 to 0.03 | 2.25 to 2.95 | `iiv_v_vs_proportional_sparse` false-certainty ceiling (0.21); `covariate_wt_on_cl` false-certainty ceiling (0.38); `iiv_vs_iov_sparse` false-certainty ceiling (0.57) |
+| population_screening_policy/5@contradiction_only@0.5 | 0.12 to 0.40 | 0.96 to 1.89 | `iv_truth_2cmt` recovery floor (0.72); `covariate_wt_on_cl` false-certainty ceiling (0.80); `residual_truth_proportional` indeterminacy rises with information (0.82) |
+| population_screening_policy/5@contradiction_only@0.75 | 0.11 to 0.37 | 1.01 to 1.96 | `iv_truth_2cmt` recovery floor (0.72); `covariate_wt_on_cl` false-certainty ceiling (0.76); `residual_truth_proportional` indeterminacy rises with information (0.85) |
+| population_screening_policy/5@contradiction_only@1 | 0.13 to 0.38 | 0.96 to 1.85 | `iv_truth_2cmt` recovery floor (0.72); `covariate_wt_on_cl` false-certainty ceiling (0.76); `iiv_v_vs_proportional_sparse` false-certainty ceiling (0.86) |
+| population_screening_policy/6@contradiction_only@1@0.3@0.3 | 0.20 to 0.49 | 0.72 to 1.49 | `iv_truth_2cmt` recovery floor (0.72); `iiv_v_vs_proportional_sparse` false-certainty ceiling (0.86); `residual_truth_proportional` indeterminacy rises with information (0.88) |
+<!-- screen:end -->
 
 <!-- progress:start -->
-Every policy on this run, over its 1,800 cell-replicates (each policy decides the same fits):
+Every policy on the latest full run (`396bb6c5`), over its 1,800 cell-replicates (each policy decides the same fits):
 
 | Policy | Limits met | Counted limits met | Recoveries (of 1,800) | False certainties | False indeterminacies | Limits missed |
 |---|---:|---:|---:|---:|---:|---|

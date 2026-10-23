@@ -3,7 +3,7 @@
 > **Smoke slice.** This page is the reduced run of this study at the current tree, rewritten by `just validation`. The full study is [`README.md`](README.md), regenerated on demand by `just population-screening-full`; a smoke run never writes it.
 
 <!-- progress:start -->
-Every policy on this run, over its 32 cell-replicates (each policy decides the same fits):
+Every policy on the latest full run (`7ca76a7f`), over its 32 cell-replicates (each policy decides the same fits):
 
 | Policy | Limits met | Counted limits met | Recoveries (of 32) | False certainties | False indeterminacies | Limits missed |
 |---|---:|---:|---:|---:|---:|---|
@@ -15,6 +15,10 @@ Every policy on this run, over its 32 cell-replicates (each policy decides the s
 | objective only | 55 of 60 | — | 21 | 0 | 2 | `iv_truth_1cmt` (recovery floor); `residual_truth_proportional` (recovery floor); `iiv_truth_no_ka` (recovery floor); `iiv_v_vs_proportional_sparse` (class-or-indeterminate floor); `blq_censored_1cmt` (recovery floor) |
 | rank only | 41 of 60 | — | 7 | 6 | 0 | 19 limits |
 <!-- progress:end -->
+
+<!-- screen:start -->
+The screen is an on-demand tier; its prediction is on the full page.
+<!-- screen:end -->
 
 <!-- rates:start -->
 | Scenario | Subjects x samples | Policy | Preferred | Plausible alternatives | Indeterminate | Recovery | False certainty | Mean leader margin | Mean leader separation |

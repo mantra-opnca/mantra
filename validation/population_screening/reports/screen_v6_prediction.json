@@ -1,0 +1,295 @@
+{
+ "report": "validation/population_screening/reports/screen_v6.json",
+ "report_head": "fe79697c3d4e361afc35e93185d84164ecf01503",
+ "mode": "screen",
+ "replicates_per_cell": 60,
+ "scenarios": [
+  "iv_truth_1cmt",
+  "iv_truth_2cmt",
+  "residual_truth_proportional",
+  "iiv_truth_no_ka",
+  "tiny_peripheral_sparse",
+  "negative_3cmt_on_1cmt",
+  "absorption_truth_transit",
+  "weak_iiv_ka_near_boundary",
+  "iiv_v_vs_proportional_sparse",
+  "deep_peripheral_extrapolation",
+  "blq_censored_1cmt",
+  "covariate_wt_on_cl",
+  "covariate_weak_effect",
+  "recirculation_vs_peripheral_iv",
+  "iov_cl_lumped",
+  "iov_cl_occasion",
+  "iiv_vs_iov_sparse"
+ ],
+ "draws": 4000,
+ "campaign_replicates": 20,
+ "seed": 50,
+ "methods": {
+  "resample": {
+   "population_screening_policy/4@contradiction_only": {
+    "probability_graduates": 0.0325,
+    "expected_counted_misses": 2.2515,
+    "limits_at_risk": [
+     {
+      "scenario": "deep_peripheral_extrapolation",
+      "limit": "intended_use_truth_within_retained_envelope_floor_at_highest_information",
+      "probability_met": 0.0
+     },
+     {
+      "scenario": "iiv_v_vs_proportional_sparse",
+      "limit": "false_certainty_ceiling",
+      "probability_met": 0.20825
+     },
+     {
+      "scenario": "covariate_wt_on_cl",
+      "limit": "false_certainty_ceiling",
+      "probability_met": 0.37625
+     },
+     {
+      "scenario": "iiv_vs_iov_sparse",
+      "limit": "false_certainty_ceiling",
+      "probability_met": 0.57275
+     },
+     {
+      "scenario": "iv_truth_2cmt",
+      "limit": "recovery_floor_at_highest_information",
+      "probability_met": 0.7185
+     },
+     {
+      "scenario": "iv_truth_2cmt",
+      "limit": "false_indeterminacy_ceiling_at_highest_information",
+      "probability_met": 0.934
+     }
+    ]
+   },
+   "population_screening_policy/5@contradiction_only@1": {
+    "probability_graduates": 0.38275,
+    "expected_counted_misses": 0.9555,
+    "limits_at_risk": [
+     {
+      "scenario": "deep_peripheral_extrapolation",
+      "limit": "intended_use_truth_within_retained_envelope_floor_at_highest_information",
+      "probability_met": 0.0
+     },
+     {
+      "scenario": "iv_truth_2cmt",
+      "limit": "recovery_floor_at_highest_information",
+      "probability_met": 0.7185
+     },
+     {
+      "scenario": "covariate_wt_on_cl",
+      "limit": "false_certainty_ceiling",
+      "probability_met": 0.76325
+     },
+     {
+      "scenario": "iiv_v_vs_proportional_sparse",
+      "limit": "false_certainty_ceiling",
+      "probability_met": 0.86125
+     },
+     {
+      "scenario": "residual_truth_proportional",
+      "limit": "paired_information_indeterminacy_does_not_rise",
+      "probability_met": 0.88025
+     },
+     {
+      "scenario": "iiv_vs_iov_sparse",
+      "limit": "false_certainty_ceiling",
+      "probability_met": 0.92475
+     },
+     {
+      "scenario": "iv_truth_2cmt",
+      "limit": "false_indeterminacy_ceiling_at_highest_information",
+      "probability_met": 0.934
+     }
+    ]
+   },
+   "population_screening_policy/6@contradiction_only@1@0.3@0.3": {
+    "probability_graduates": 0.493,
+    "expected_counted_misses": 0.71875,
+    "limits_at_risk": [
+     {
+      "scenario": "deep_peripheral_extrapolation",
+      "limit": "intended_use_truth_within_retained_envelope_floor_at_highest_information",
+      "probability_met": 0.0
+     },
+     {
+      "scenario": "iv_truth_2cmt",
+      "limit": "recovery_floor_at_highest_information",
+      "probability_met": 0.7185
+     },
+     {
+      "scenario": "iiv_v_vs_proportional_sparse",
+      "limit": "false_certainty_ceiling",
+      "probability_met": 0.86125
+     },
+     {
+      "scenario": "residual_truth_proportional",
+      "limit": "paired_information_indeterminacy_does_not_rise",
+      "probability_met": 0.88025
+     },
+     {
+      "scenario": "iiv_vs_iov_sparse",
+      "limit": "false_certainty_ceiling",
+      "probability_met": 0.92475
+     },
+     {
+      "scenario": "iv_truth_2cmt",
+      "limit": "false_indeterminacy_ceiling_at_highest_information",
+      "probability_met": 0.934
+     }
+    ]
+   }
+  },
+  "jeffreys": {
+   "population_screening_policy/4@contradiction_only": {
+    "probability_graduates": 0.0125,
+    "expected_counted_misses": 2.95,
+    "limits_at_risk": [
+     {
+      "scenario": "deep_peripheral_extrapolation",
+      "limit": "intended_use_truth_within_retained_envelope_floor_at_highest_information",
+      "probability_met": 0.0
+     },
+     {
+      "scenario": "iiv_v_vs_proportional_sparse",
+      "limit": "false_certainty_ceiling",
+      "probability_met": 0.2305
+     },
+     {
+      "scenario": "covariate_wt_on_cl",
+      "limit": "false_certainty_ceiling",
+      "probability_met": 0.33025
+     },
+     {
+      "scenario": "iiv_vs_iov_sparse",
+      "limit": "false_certainty_ceiling",
+      "probability_met": 0.5425
+     },
+     {
+      "scenario": "iv_truth_2cmt",
+      "limit": "recovery_floor_at_highest_information",
+      "probability_met": 0.672
+     },
+     {
+      "scenario": "negative_3cmt_on_1cmt",
+      "limit": "three_compartment_preferred_ceiling",
+      "probability_met": 0.88625
+     },
+     {
+      "scenario": "iv_truth_2cmt",
+      "limit": "false_indeterminacy_ceiling_at_highest_information",
+      "probability_met": 0.89025
+     },
+     {
+      "scenario": "iiv_truth_no_ka",
+      "limit": "false_certainty_ceiling",
+      "probability_met": 0.899
+     },
+     {
+      "scenario": "residual_truth_proportional",
+      "limit": "paired_information_indeterminacy_does_not_rise",
+      "probability_met": 0.9175
+     }
+    ]
+   },
+   "population_screening_policy/5@contradiction_only@1": {
+    "probability_graduates": 0.12525,
+    "expected_counted_misses": 1.851,
+    "limits_at_risk": [
+     {
+      "scenario": "deep_peripheral_extrapolation",
+      "limit": "intended_use_truth_within_retained_envelope_floor_at_highest_information",
+      "probability_met": 0.0
+     },
+     {
+      "scenario": "covariate_wt_on_cl",
+      "limit": "false_certainty_ceiling",
+      "probability_met": 0.62925
+     },
+     {
+      "scenario": "iv_truth_2cmt",
+      "limit": "recovery_floor_at_highest_information",
+      "probability_met": 0.6815
+     },
+     {
+      "scenario": "iiv_v_vs_proportional_sparse",
+      "limit": "false_certainty_ceiling",
+      "probability_met": 0.792
+     },
+     {
+      "scenario": "residual_truth_proportional",
+      "limit": "paired_information_indeterminacy_does_not_rise",
+      "probability_met": 0.8525
+     },
+     {
+      "scenario": "iiv_vs_iov_sparse",
+      "limit": "false_certainty_ceiling",
+      "probability_met": 0.86375
+     },
+     {
+      "scenario": "negative_3cmt_on_1cmt",
+      "limit": "three_compartment_preferred_ceiling",
+      "probability_met": 0.875
+     },
+     {
+      "scenario": "iv_truth_2cmt",
+      "limit": "false_indeterminacy_ceiling_at_highest_information",
+      "probability_met": 0.89275
+     },
+     {
+      "scenario": "iiv_truth_no_ka",
+      "limit": "false_certainty_ceiling",
+      "probability_met": 0.903
+     }
+    ]
+   },
+   "population_screening_policy/6@contradiction_only@1@0.3@0.3": {
+    "probability_graduates": 0.197,
+    "expected_counted_misses": 1.494,
+    "limits_at_risk": [
+     {
+      "scenario": "deep_peripheral_extrapolation",
+      "limit": "intended_use_truth_within_retained_envelope_floor_at_highest_information",
+      "probability_met": 0.0
+     },
+     {
+      "scenario": "iv_truth_2cmt",
+      "limit": "recovery_floor_at_highest_information",
+      "probability_met": 0.68775
+     },
+     {
+      "scenario": "iiv_v_vs_proportional_sparse",
+      "limit": "false_certainty_ceiling",
+      "probability_met": 0.78475
+     },
+     {
+      "scenario": "residual_truth_proportional",
+      "limit": "paired_information_indeterminacy_does_not_rise",
+      "probability_met": 0.8515
+     },
+     {
+      "scenario": "iiv_vs_iov_sparse",
+      "limit": "false_certainty_ceiling",
+      "probability_met": 0.87
+     },
+     {
+      "scenario": "negative_3cmt_on_1cmt",
+      "limit": "three_compartment_preferred_ceiling",
+      "probability_met": 0.88275
+     },
+     {
+      "scenario": "iv_truth_2cmt",
+      "limit": "false_indeterminacy_ceiling_at_highest_information",
+      "probability_met": 0.891
+     },
+     {
+      "scenario": "iiv_truth_no_ka",
+      "limit": "false_certainty_ceiling",
+      "probability_met": 0.91675
+     }
+    ]
+   }
+  }
+ }
+}

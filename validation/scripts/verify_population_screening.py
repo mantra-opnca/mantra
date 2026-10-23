@@ -932,6 +932,54 @@ def main():
         preregistered6 = protocol["request"].get("extension_equivalence")
         claim("the preregistered extension equivalence margins are the version 6 pilot rule's choice",
               preregistered6 is None or preregistered6 == decision6["chosen_extension_equivalence"])
+    # Version 6 at the pilot's margins, re-decided on the screen's saved screenings (seventeenth
+    # amendment): the same screenings, so every other policy's decisions are the screen's own.
+    screen_v6_path = layer / "reports" / "screen_v6.json"
+    if screen_v6_path.exists() and screen_path.exists() and decision6_path.exists():
+        screen_v6 = json.loads(screen_v6_path.read_text())
+        screen = json.loads(screen_path.read_text())
+        chosen6 = json.loads(decision6_path.read_text())["chosen_extension_equivalence"]
+        v6_name = (f"population_screening_policy/6@contradiction_only@1@"
+                   f"{chosen6['coefficient_margin']:g}@{chosen6['standard_deviation_margin']:g}")
+        tier6 = screen_v6["protocol"]["tiers"]["screen"]
+        claim("the version 6 re-decision is of the screen tier's scenarios and seeds, at the pilot's margins",
+              screen_v6["mode"] == "screen" and tier6["seeds"] == protocol["tiers"]["screen"]["seeds"]
+              and tier6["scenarios"] == protocol["tiers"]["screen"]["scenarios"] and tier6["policies"][0] == v6_name)
+        shared = [p for p in tier6["policies"] if p in screen["protocol"]["tiers"]["screen"]["policies"]]
+        claim("the re-decision reproduces every decision the screen made of the same screenings",
+              len(shared) >= 3 and all(
+                  ra["policies"][p] == rb["policies"][p]
+                  for sa, sb in zip(screen["scenarios"], screen_v6["scenarios"])
+                  for ca, cb in zip(sa["cells"], sb["cells"])
+                  for ra, rb in zip(ca["replicates"], cb["replicates"]) for p in shared))
+        def screen_totals(report, policy):
+            cells = [c for sc in report["scenarios"] for c in sc["cells"]]
+            return (sum(c["policies"][policy]["recovery"]["count"] for c in cells),
+                    sum(c["policies"][policy]["false_certainty"]["count"] for c in cells))
+        claim("the page's screen totals: version 6 2,901 recoveries and 10 false certainties, version 5 2,947 and 20",
+              screen_totals(screen_v6, v6_name) == (2901, 10)
+              and screen_totals(screen_v6, "population_screening_policy/5@contradiction_only@1") == (2947, 20))
+        two = next(sc for sc in screen["scenarios"] if sc["id"] == "iv_truth_2cmt")
+        top = next(c for c in two["cells"] if (c["information"]["subjects"], c["information"]["samples"]) == (48, 6))
+        failed = [r["truth_failed_gates"] for r in top["replicates"] if r["truth_failed_gates"]]
+        claim("the two-compartment truth fails its own gates in 22 of 60 at 48 x 6: uncertainty in 14, the rank gate in 8",
+              len(failed) == 22 and sum("uncertainty_qualified" in g for g in failed) == 14
+              and sum(g == ["expected_information_full_rank"] for g in failed) == 8)
+        prediction6_path = layer / "reports" / "screen_v6_prediction.json"
+        claim("the version 6 prediction is the re-decision's", prediction6_path.exists()
+              and json.loads(prediction6_path.read_text())["report_head"] == screen_v6["head"])
+        p6 = json.loads(prediction6_path.read_text())["methods"]
+        p5 = json.loads((layer / "reports" / "screen_prediction.json").read_text())["methods"]
+        bounds = lambda m, p: (f"{m['jeffreys'][p]['probability_graduates']:.2f}",  # noqa: E731
+                               f"{m['resample'][p]['probability_graduates']:.2f}")
+        risk = {x["scenario"] + ":" + x["limit"]: f"{x['probability_met']:.2f}" for x in p6["resample"][v6_name]["limits_at_risk"]}
+        claim("the page's predictions: version 6 0.20 to 0.49, version 5 0.13 to 0.38, version 4 0.01 to 0.03; risks 0.72, 0.86, 0.88",
+              bounds(p6, v6_name) == ("0.20", "0.49")
+              and bounds(p5, "population_screening_policy/5@contradiction_only@1") == ("0.13", "0.38")
+              and bounds(p5, "population_screening_policy/4@contradiction_only") == ("0.01", "0.03")
+              and risk.get("iv_truth_2cmt:recovery_floor_at_highest_information") == "0.72"
+              and risk.get("iiv_v_vs_proportional_sparse:false_certainty_ceiling") == "0.86"
+              and risk.get("residual_truth_proportional:paired_information_indeterminacy_does_not_rise") == "0.88")
     if failures:
         print("\n".join(f"FAIL: {f}" for f in failures))
         raise SystemExit(1)

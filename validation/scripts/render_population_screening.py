@@ -566,7 +566,8 @@ def progress_block(layer, study, mode):
                      listed or "none"])
     first = table(["Policy", "Limits met", "Counted limits met", f"Recoveries (of {n:,})",
                    "False certainties", "False indeterminacies", "Limits missed"], ["---", "---:", "---:", "---:", "---:", "---:", "---"], rows)
-    lead = f"Every policy on this run, over its {n:,} cell-replicates (each policy decides the same fits):\n\n{first}"
+    lead = (f"Every policy on the latest full run (`{study['head'][:8]}`), over its {n:,} cell-replicates "
+            f"(each policy decides the same fits):\n\n{first}")
     if mode != "full":
         return lead
     runs = []
@@ -585,6 +586,35 @@ def progress_block(layer, study, mode):
             f"so a later row is a harder test, not the same one:\n\n{second}")
 
 
+def screen_block(layer, mode):
+    """The screen's prediction of a twenty-replicate campaign, per policy (sixteenth and seventeenth
+    amendments): the probability of graduating between its two bounds, and the counted limits most
+    at risk under the optimistic one."""
+    if mode != "full":
+        return "The screen is an on-demand tier; its prediction is on the full page."
+    rows = []
+    for stem in ("screen_prediction", "screen_v6_prediction"):
+        path = layer / "reports" / f"{stem}.json"
+        if not path.exists():
+            continue
+        prediction = json.loads(path.read_text())
+        for policy, high in prediction["methods"]["resample"].items():
+            if any(r[0] == policy for r in rows):
+                continue
+            low = prediction["methods"]["jeffreys"][policy]
+            risks = [x for x in high["limits_at_risk"] if x["probability_met"] > 0][:3]
+            rows.append([policy, f"{low['probability_graduates']:.2f} to {high['probability_graduates']:.2f}",
+                         f"{high['expected_counted_misses']:.2f} to {low['expected_counted_misses']:.2f}",
+                         "; ".join(f"`{x['scenario']}` {SHORT_LIMIT.get(x['limit'], x['limit'])} "
+                                   f"({x['probability_met']:.2f})" for x in risks) or "none"])
+    if not rows:
+        return "No screen has been run."
+    rows.sort(key=lambda r: r[0])
+    return table(["Policy", "Probability of graduating", "Expected counted misses",
+                  "Counted limits most at risk (probability met)"],
+                 ["---", "---:", "---:", "---"], rows)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("root", nargs="?", default=".")
@@ -596,6 +626,7 @@ def main():
     label_policies(study)
     blocks = {
         "progress": progress_block(layer, study, args.mode),
+        "screen": screen_block(layer, args.mode),
         "rates": rates_block(study),
         "limits": limits_block(study),
         "counts": counts_block(study),

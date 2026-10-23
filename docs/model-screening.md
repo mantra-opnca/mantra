@@ -436,6 +436,17 @@ chance, so no band tells them apart; on the strong weight effect the exponent th
 was estimated at 0.1 to 0.7 with a standard deviation of 0.2 to 0.4, an interval holding both no
 effect and the truth.
 
+Its margins, 0.3 and 0.3, were fixed by a pilot on seeds of its own (the seventeenth amendment,
+`reports/pilot_v6_decision.json`): every candidate pair met 81 of the pilot's 82 counted limits at a
+false certainty of 2 summed over its cells (version 5 at band 1: 4), and 0.3 recovered the most.
+Re-decided on the screen's saved screenings (`reports/screen_v6.json`), version 6 makes 10 false
+certainties at 2,901 recoveries where version 5 makes 20 at 2,947, and none on the strong weight
+effect; a fresh twenty-replicate campaign would graduate it in 0.20 to 0.49 of draws (version 5:
+0.13 to 0.38). The largest remaining risk, the two-compartment truth's recovery floor, is set by
+that truth's own gates, not by the policy. On that prediction the project owner did not run a
+full campaign of version 6, and decided that it is the last version: the policy's settings are to
+be exposed as levers in their own right, with named presets, rather than added to by version.
+
 ### Occasion-level candidates
 
 Under catalog v2 a request that declares `objective.occasion` (the inner mode-search treatment,
