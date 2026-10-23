@@ -27,11 +27,13 @@ pub use curvature::{
 pub use eigen::{symmetric_eigen, symmetric_eigenvalues, EigenSystem};
 pub use operator::MatrixFreeOperator;
 pub use ordered_simplex::OrderedSimplexPoint;
+pub mod windowed_sequence;
 pub use probability_simplex::ProbabilitySimplexPoint;
 pub use product::{ManifoldFactor, ProductManifold, ProductPoint, ProductPointFactor};
 pub use transport::{
     isometric_vector_transport, riemannian_inner_product, transport_coordinate_tangent,
 };
+pub use windowed_sequence::{WindowedSequencePoint, WindowedSequenceSpec};
 
 use std::sync::Arc;
 

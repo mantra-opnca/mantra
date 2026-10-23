@@ -1,180 +1,863 @@
 {
   "$defs": {
-    "ComparatorSpec": {
+    "AllocationSpec": {
       "additionalProperties": false,
       "properties": {
-        "grid_points": {
-          "description": "Exhaustive search over all `K`-subsets of this many equally spaced interior times.",
+        "integer_search": {
+          "$ref": "#/$defs/IntegerSearchSpec",
+          "default": {
+            "exchange": true,
+            "exhaustive_limit": 2000
+          },
+          "description": "Integer search after rounding."
+        },
+        "rounding": {
+          "$ref": "#/$defs/RoundingPolicy",
+          "default": "efficient_rounding"
+        },
+        "total_subjects": {
+          "description": "`N`: subjects across all groups.",
           "format": "uint",
           "minimum": 0,
           "type": "integer"
         }
       },
       "required": [
-        "grid_points"
+        "total_subjects"
       ],
       "type": "object"
     },
-    "DesignCriterion": {
+    "BaseCriterionSpec": {
       "oneOf": [
-        {
-          "const": "log_det",
-          "description": "`Phi_D = log det G(xi, Theta)`, maximized.",
-          "type": "string"
-        }
-      ]
-    },
-    "GridFactor": {
-      "description": "Which factor `A` with `A A^T = H^-1` scales the adaptive grid, `eta_k = eta_hat + sqrt(2) A x_k`.\n\nA tensor Gauss-Hermite grid is not rotation-invariant, so two factors of the same `H^-1` give\ndifferent finite-`n` objectives (they agree at `n = 1` and in the limit). Both depend on the\norder of the random effects. The choice is part of the analysis request and of every number's\ndeclaration: compare values, likelihood-ratio statistics and differences of objective values only\nat the same `(n, grid factor, eta order)`.",
-      "oneOf": [
-        {
-          "const": "lower_cholesky_of_inverse",
-          "description": "`A` is the lower Cholesky factor of `H^-1` (MANTRA's default; lower triangular).",
-          "type": "string"
-        },
-        {
-          "const": "inverse_transpose_cholesky",
-          "description": "`A = L_H^-T` with `H = L_H L_H^T` the lower Cholesky factor of `H` (upper triangular): the\nconvention of FeRx's `ferx-core`.",
-          "type": "string"
-        }
-      ]
-    },
-    "InformationKind": {
-      "oneOf": [
-        {
-          "enum": [
-            "individual_expected_fim_at_eta_zero",
-            "conditional_gauss_newton",
-            "population_observed_hessian",
-            "subject_score_outer_product",
-            "omega_expected_information_log_cholesky",
-            "residual_expected_information_log_positive"
-          ],
-          "type": "string"
-        },
         {
           "additionalProperties": false,
-          "description": "Exact realized-data observed negative Hessian of the adaptive Gauss-Hermite population\nobjective (issue #252): the second derivative of the same finite-`n` tensor-grid\napproximation the value path evaluates, through the conditional mode, the Hessian scale\nand every node. Named by its node count so a curvature is never confused with the\n`PopulationLaplaceNllObservedHessian` (the `n = 1` case of the same operator), with an\nexpected information, a score outer product or a Riemannian metric.",
           "properties": {
-            "population_agq_nll_observed_hessian": {
-              "properties": {
-                "grid_factor": {
-                  "$ref": "#/$defs/GridFactor",
-                  "description": "The grid factor the node count is paired with; the curvature of one factor is not the\ncurvature of the other at a finite `n`."
-                },
-                "nodes_per_dimension": {
-                  "format": "uint",
-                  "minimum": 1,
-                  "type": "integer"
-                }
-              },
-              "required": [
-                "nodes_per_dimension"
-              ],
-              "type": "object"
+            "kind": {
+              "const": "d",
+              "type": "string"
             }
           },
           "required": [
-            "population_agq_nll_observed_hessian"
+            "kind"
           ],
           "type": "object"
         },
         {
-          "const": "population_conditional_nll_observed_hessian",
-          "description": "Exact `conditional_nll`-only curvature via the implicit function theorem (issue #25,\nPhase 1) — *not* a drop-in replacement for `PopulationObservedHessian`: it deliberately\nexcludes the Laplace log-determinant's `theta`-sensitivity (see\n`population_conditional_nll_closure`'s module doc). Its `random_effect_treatment` states\nthis exclusion explicitly on every value this crate produces.",
-          "type": "string"
-        },
-        {
-          "const": "population_laplace_nll_observed_hessian",
-          "description": "Exact **full** `laplace_nll` curvature (`conditional_nll` plus the log-determinant term)\nvia the implicit function theorem (issue #27) — the exact closed-form replacement for\n`PopulationObservedHessian`'s finite-difference implementation, produced by\n`population_laplace_nll_implicit_function_theorem_closure`.",
-          "type": "string"
-        },
-        {
-          "const": "monte_carlo_expected_fim",
-          "description": "Monte Carlo expected Fisher Information Matrix (Spec §6.2, §7.2, AGENTS.md G0 items 4 and 8),\nevaluating E_{Y ~ p(Y|theta)} [ score(Y; theta) score(Y; theta)^T ] over stochastic population\nreplicates drawn with deterministic keyed RNG streams.",
-          "type": "string"
-        },
-        {
-          "const": "population_mixture_laplace_nll_observed_hessian",
-          "description": "Exact class-marginalized `laplace_nll` curvature for a `population_mixture`-bearing plan\n(issue #175): each class's own exact implicit-function-theorem closure combined via the\nposterior-weighted finite-mixture Hessian identity (`mixture_information` module). Only\n`MixtureWeights::Fixed` is supported; `Fit` weights are rejected (no simplex chart wired\ninto the fitting coordinates yet).",
-          "type": "string"
-        },
-        {
           "additionalProperties": false,
-          "description": "The exact observed negative Hessian of the class-marginalized adaptive Gauss-Hermite\nobjective of a `population_mixture` plan (issue #252), `n` nodes per dimension inside each\nclass marginal. Reduces to `PopulationMixtureLaplaceNllObservedHessian` at `n = 1`; never\nreported as Laplace.",
           "properties": {
-            "population_mixture_agq_nll_observed_hessian": {
-              "properties": {
-                "grid_factor": {
-                  "$ref": "#/$defs/GridFactor"
-                },
-                "nodes_per_dimension": {
-                  "format": "uint",
-                  "minimum": 1,
-                  "type": "integer"
-                }
-              },
-              "required": [
-                "nodes_per_dimension"
-              ],
-              "type": "object"
+            "kind": {
+              "const": "a",
+              "type": "string"
+            },
+            "weight": {
+              "$ref": "#/$defs/LabelledMatrix"
             }
           },
           "required": [
-            "population_mixture_agq_nll_observed_hessian"
+            "kind",
+            "weight"
           ],
           "type": "object"
         },
         {
-          "const": "fixed_effect_expected_fim_at_latent_zero",
-          "description": "Occasion/group generalization of [`InformationKind::IndividualExpectedFimAtEtaZero`]\n(issue #81 axis 1 item C, phase C-xiv): the fixed-effect-only Gauss-Newton block at\n`latent = 0` (every eta/kappa_occasion/kappa_period/kappa_group at `0`), self-dispatching\non the compiled plan's own occasion/group shape — occasion/period-only, a single\nunparented group tier, a connected `group_chain` of any depth, or the group+occasion\ncombination. Rejected for a plan with neither an occasion nor a group block; use\n`IndividualExpectedFimAtEtaZero` there instead. `accumulate_fixed_information`'s own\nper-record Gauss-Newton sum stays additive even when its evaluation point came from a\ncross-subject joint mode search, so subject/record attribution is populated for every\nfamily (unlike the variance-component sandwich, see\n`VarianceComponentExpectedInformationLogCholesky`'s own doc).",
+          "additionalProperties": false,
+          "properties": {
+            "contrast": {
+              "$ref": "#/$defs/ContrastSpec"
+            },
+            "kind": {
+              "const": "c",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "contrast"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "BayesianFormulation": {
+      "oneOf": [
+        {
+          "const": "expected_utility",
+          "description": "`E_pi[Phi]`.",
           "type": "string"
         },
         {
-          "const": "fixed_effect_conditional_gauss_newton_latent_modes",
-          "description": "[`InformationKind::FixedEffectExpectedFimAtLatentZero`] at each unit's own joint\nconditional mode instead of `latent = 0` — the occasion/group generalization of\n[`InformationKind::ConditionalGaussNewton`] (issues #190/#191's rank-deficiency fallback).\n\"Unit\" is one subject for occasion-only, one group for every group-bearing family (the\njoint mode is solved across the whole group, but the resulting Gauss-Newton sum stays\nrecord-additive).",
-          "type": "string"
-        },
-        {
-          "const": "variance_component_expected_information_log_cholesky",
-          "description": "Occasion/group generalization of\n[`InformationKind::OmegaExpectedInformationLogCholesky`] (issue #81 axis 1 item C, phase\nC-xiv): the dense Omega/Pi/Rho/Sigma_group/residual expected-information sandwich plus\nevery pairwise cross term, at each unit's own conditional mode, self-dispatching on the\ncompiled plan's own shape exactly like `FixedEffectExpectedFimAtLatentZero`. Unlike that\nkind, this is **not** additive per subject once a group block couples multiple subjects\nthrough a shared `Sigma_group` hub — `subjects`/`records` are left empty for every\ngroup-bearing family, with the reason (\"no such split exists\") stated in\n`random_effect_treatment`, mirroring `MonteCarloExpectedFim`'s own empty-attribution\nprecedent. For occasion-only (no cross-subject coupling, so mathematically well-defined\nper subject) `subjects`/`records` are *also* currently left empty, but for a different,\nstated reason: `occasion_expected_information_blocks_cached` does not yet expose that\nper-subject split before summing it away — a real follow-up, not attempted this pass.",
+          "const": "criterion_of_expected_information",
+          "description": "`Phi(E_pi[G])`: the criterion of the averaged information, a distinct formulation, named.",
           "type": "string"
         }
       ]
     },
-    "InformationSpec": {
+    "BranchPolicy": {
       "additionalProperties": false,
       "properties": {
-        "kind": {
-          "$ref": "#/$defs/InformationKind",
-          "description": "Only the individual expected FIM at `eta = 0` has a declared expected-information contract\nover observation times today; any other kind is an explicit error, not a fallback."
-        },
-        "local_point": {
-          "$ref": "#/$defs/LocalPoint",
-          "description": "The local parameter point the criterion is evaluated at, declared by the request. It must\nequal the point the model package compiles to (chart, ordered coordinate labels and\nvalues); a disagreement is an explicit error, never a silent override of either side."
-        },
-        "step": {
-          "description": "The information operator's finite-difference step for sensitivities it does not get exactly.",
+        "max_branches": {
+          "description": "Enumerate every branch when there are at most this many; beyond, a greedy exchange over\noptional samples from the all-included branch.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "max_branches"
+      ],
+      "type": "object"
+    },
+    "BudgetSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "total": {
           "format": "double",
           "type": "number"
         }
       },
       "required": [
-        "kind",
-        "step",
+        "total"
+      ],
+      "type": "object"
+    },
+    "ComparatorSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "euclidean": {
+          "description": "A Euclidean search in the natural times (projected nothing: infeasible trials are refused),\nfrom the same starts.",
+          "type": "boolean"
+        },
+        "grid_limit": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "grid_points": {
+          "description": "Exhaustive search over every ordered selection of this many equally spaced interior times of\neach segment (0: none). Run when the selection count is at most `grid_limit`.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "grid_points",
+        "grid_limit",
+        "euclidean"
+      ],
+      "type": "object"
+    },
+    "ComponentReference": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The baseline design.",
+          "properties": {
+            "kind": {
+              "const": "baseline",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The component's own optimum, found by the same search on that component alone and stored\nwith its trace.",
+          "properties": {
+            "kind": {
+              "const": "own_optimum",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A declared reference value of the base criterion, with where it came from.",
+          "properties": {
+            "kind": {
+              "const": "declared",
+              "type": "string"
+            },
+            "source": {
+              "type": "string"
+            },
+            "value": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "value",
+            "source"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "CompoundComponent": {
+      "additionalProperties": false,
+      "properties": {
+        "criterion": {
+          "$ref": "#/$defs/BaseCriterionSpec"
+        },
+        "id": {
+          "type": "string"
+        },
+        "reference": {
+          "$ref": "#/$defs/ComponentReference",
+          "description": "What the component's efficiency is relative to."
+        },
+        "treatment": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ParameterTreatment"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The component's own parameter treatment (default: the request's)."
+        },
+        "weight": {
+          "description": "A nonnegative weight; the weights need not sum to one (the report says what they sum to).",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "criterion",
+        "weight",
+        "reference"
+      ],
+      "type": "object"
+    },
+    "ContrastSpec": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "An explicit contrast in the criterion chart.",
+          "properties": {
+            "labels": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "source": {
+              "const": "explicit",
+              "type": "string"
+            },
+            "values": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "source",
+            "labels",
+            "values"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The gradient, in the criterion chart, of a named scalar estimand at the local point.",
+          "properties": {
+            "estimand": {
+              "$ref": "#/$defs/EstimandSpec"
+            },
+            "source": {
+              "const": "estimand",
+              "type": "string"
+            }
+          },
+          "required": [
+            "source",
+            "estimand"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "CountLimits": {
+      "additionalProperties": false,
+      "properties": {
+        "max": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "min": {
+          "default": 0,
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "max"
+      ],
+      "type": "object"
+    },
+    "CriterionChart": {
+      "oneOf": [
+        {
+          "const": "operator",
+          "description": "The operator's own coordinates (log fixed effects and residual scales, log-Cholesky Omega).",
+          "type": "string"
+        },
+        {
+          "const": "natural",
+          "description": "The natural parameters: fixed effects and residual parameters on their own scale, Omega by\nits covariance cells `Omega[a][b]`, `a >= b`. The information is transformed by the exact\nchart Jacobian, `G_natural = J^-T G J^-1`; an A-criterion's weight and a c-criterion's\ncontrast are declared in this chart.",
+          "type": "string"
+        }
+      ]
+    },
+    "CriterionSpec": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`Phi = log det G`, maximized.",
+          "properties": {
+            "kind": {
+              "const": "d",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`Phi = -tr(W G^-1)`, maximized. `W` is declared positive semidefinite in the criterion chart.",
+          "properties": {
+            "kind": {
+              "const": "a",
+              "type": "string"
+            },
+            "weight": {
+              "$ref": "#/$defs/LabelledMatrix"
+            }
+          },
+          "required": [
+            "kind",
+            "weight"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`Phi = -c^T G^-1 c`, maximized.",
+          "properties": {
+            "contrast": {
+              "$ref": "#/$defs/ContrastSpec"
+            },
+            "kind": {
+              "const": "c",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "contrast"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`Phi = sum_k lambda_k ln Eff_k`: named, normalized base criteria with declared nonnegative\nweights. Every component's value and efficiency is reported.",
+          "properties": {
+            "components": {
+              "items": {
+                "$ref": "#/$defs/CompoundComponent"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "compound",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "components"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "DesignSpaceSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "allocation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AllocationSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Relaxed and exact subject allocation across groups. Absent: each group's size is fixed."
+        },
+        "budget": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BudgetSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A cost budget over samples and subjects: `sum_g n_g (subject_cost_g + sum of its included\nsamples' costs) <= total`."
+        },
+        "grid": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GridSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A clinical sampling grid: when declared, the exact design's times are grid points, searched\nas a discrete decision around the continuous optimum and re-evaluated, never rounded."
+        },
+        "groups": {
+          "items": {
+            "$ref": "#/$defs/GroupSpec"
+          },
+          "type": "array"
+        },
+        "horizon": {
+          "$ref": "#/$defs/Horizon",
+          "description": "Every movable sample lives in the open interval `(start, end)`."
+        },
+        "min_spacing": {
+          "default": 0.0,
+          "description": "The strict minimum spacing between consecutive samples of one endpoint of one subject\n(movable or fixed), in time units; a group may override it.",
+          "format": "double",
+          "type": "number"
+        },
+        "tie_orders": {
+          "additionalProperties": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "description": "Explicit order of a movable sample that lands exactly on another record's time, keyed by the\nsample id. Without one, a coincidence is rejected (simultaneous records are ordered states).",
+          "type": "object"
+        }
+      },
+      "required": [
+        "horizon",
+        "groups"
+      ],
+      "type": "object"
+    },
+    "EstimandSpec": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A fixed effect itself (or its log, in the operator chart): `c` is the unit vector.",
+          "properties": {
+            "kind": {
+              "const": "parameter",
+              "type": "string"
+            },
+            "label": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "label"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A typical-subject derived metric (#64): the named metric of `subject`'s template scenario at\nzero random effects, whose gradient in the fixed effects comes from the derived-metric\nsensitivities (exact where they are, a declared central difference otherwise).",
+          "properties": {
+            "kind": {
+              "const": "derived_metric",
+              "type": "string"
+            },
+            "metric": {
+              "description": "The `mantra.derived-metrics-request` metric object, verbatim."
+            },
+            "subject": {
+              "description": "The template subject whose scenario the metric is read on.",
+              "type": "string"
+            },
+            "unit": {
+              "description": "The metric's unit, echoed.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "metric",
+            "subject",
+            "unit"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "FirstOrderInformationVariant": {
+      "description": "Which terms of the FO Fisher-Rao information are kept.",
+      "oneOf": [
+        {
+          "const": "full",
+          "description": "Every term of the Gaussian law's Fisher information.",
+          "type": "string"
+        },
+        {
+          "const": "block_diagonal",
+          "description": "The fixed-effect block without the dependence of `V` on the fixed effects, and no\nfixed-effect/variance cross block (the population-design literature's \"reduced\" FIM).",
+          "type": "string"
+        }
+      ]
+    },
+    "GridSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "neighbours": {
+          "default": 1,
+          "description": "Grid points on each side of a sample's continuous time that the discrete search considers.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "times": {
+          "description": "The admissible clinical times, ascending.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "times"
+      ],
+      "type": "object"
+    },
+    "GroupDesign": {
+      "additionalProperties": false,
+      "properties": {
+        "group": {
+          "type": "string"
+        },
+        "size": {
+          "description": "The group's size; absent keeps the request's.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "times": {
+          "additionalProperties": {
+            "format": "double",
+            "type": "number"
+          },
+          "description": "Times of the included samples, by sample id.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "group",
+        "times"
+      ],
+      "type": "object"
+    },
+    "GroupSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "min_size": {
+          "default": 0,
+          "description": "The smallest size an allocation may give this group.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "min_spacing": {
+          "description": "Overrides the design's `min_spacing` for this group.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "sample_count": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CountLimits"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Limits on the number of included samples per subject (optional samples make it vary)."
+        },
+        "samples": {
+          "description": "The elementary design's samples. Each subject's ordinary observations must be exactly these\nsamples (same endpoint and time, in time order per endpoint); every other observation-like\nrecord is a distinct state and is refused, never moved or dropped.",
+          "items": {
+            "$ref": "#/$defs/SampleSpec"
+          },
+          "type": "array"
+        },
+        "size": {
+          "description": "The group's size `n_g` when the allocation is not optimized (default: its template\nsubjects' count).",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "subject_cost": {
+          "default": 0.0,
+          "description": "The cost of one subject in this group, before its samples' costs.",
+          "format": "double",
+          "type": "number"
+        },
+        "subjects": {
+          "description": "The template subjects that share this group's elementary design. A group's information per\nsubject is the mean over them; its total is that mean times the group's size.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "subjects",
+        "samples"
+      ],
+      "type": "object"
+    },
+    "HessianModel": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Central differences of the criterion's gradient in time (exact or not, as the time\nderivative is) at `step_fraction` of the horizon.",
+          "properties": {
+            "kind": {
+              "const": "gradient_difference",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The Hessian of the same criterion on the first-order Fisher-Rao information of the declared\nvariant (a model of the curvature only; the steps are accepted on the declared criterion).",
+          "properties": {
+            "kind": {
+              "const": "first_order_criterion",
+              "type": "string"
+            },
+            "variant": {
+              "$ref": "#/$defs/FirstOrderInformationVariant"
+            }
+          },
+          "required": [
+            "kind",
+            "variant"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The identity (steepest descent in the chart).",
+          "properties": {
+            "kind": {
+              "const": "identity",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Horizon": {
+      "additionalProperties": false,
+      "properties": {
+        "end": {
+          "format": "double",
+          "type": "number"
+        },
+        "start": {
+          "default": 0.0,
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "end"
+      ],
+      "type": "object"
+    },
+    "InformationSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "comparators": {
+          "description": "Further operators evaluated at the baseline, selected and reference designs for comparison;\nthey never steer the search.",
+          "items": {
+            "$ref": "#/$defs/OperatorSpec"
+          },
+          "type": "array"
+        },
+        "local_point": {
+          "$ref": "#/$defs/LocalPoint",
+          "description": "The parameter point the information is evaluated at, declared by the request. It must equal\nthe point the model package compiles to (labels in the operator's order and natural values);\na disagreement is an explicit error, never a silent override of either side. A Bayesian or\nrobust criterion's worlds are declared relative to it."
+        },
+        "operator": {
+          "$ref": "#/$defs/OperatorSpec",
+          "description": "The operator the criterion reads."
+        },
+        "time_derivative": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TimeDerivativeSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How the information's derivative in the design's times is computed. Absent: exact where the\noperator has an exact time derivative (`first_order_fisher_rao`,\n`individual_expected_fim_at_eta_zero`), a central difference for `laplace_expected` (whose\nexact time derivative would need fourth-order jets through the conditional mode). The\nresolved choice is in the report."
+        }
+      },
+      "required": [
+        "operator",
         "local_point"
       ],
       "type": "object"
+    },
+    "IntegerSearchSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "exchange": {
+          "default": true,
+          "description": "Move one subject between groups while that improves the criterion.",
+          "type": "boolean"
+        },
+        "exhaustive_limit": {
+          "default": 2000,
+          "description": "Enumerate every feasible integer allocation when there are at most this many (a comparator).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "LabelledMatrix": {
+      "additionalProperties": false,
+      "properties": {
+        "labels": {
+          "description": "Row and column labels, the criterion chart's coordinate labels, in any order.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "values": {
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "labels",
+        "values"
+      ],
+      "type": "object"
+    },
+    "LaplaceDraws": {
+      "additionalProperties": false,
+      "description": "The virtual subjects behind a Laplace expected information.",
+      "properties": {
+        "run_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "seed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "virtual_subjects": {
+          "description": "Virtual subjects per template subject (`R`).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "virtual_subjects",
+        "seed"
+      ],
+      "type": "object"
+    },
+    "LaplaceFormSpec": {
+      "description": "Which form of the Laplace expected information the criterion reads. All three are reported at\nthe baseline, the selected and the reference designs.",
+      "oneOf": [
+        {
+          "const": "score_outer_product",
+          "description": "`E[s s^T]`.",
+          "type": "string"
+        },
+        {
+          "const": "expected_observed_hessian",
+          "description": "`E[H]`.",
+          "type": "string"
+        },
+        {
+          "const": "sandwich",
+          "description": "The criterion reads the inverse of the sandwich covariance `E[H]^-1 E[s s^T] E[H]^-1`, the\nasymptotic covariance of the Laplace estimator under the model.",
+          "type": "string"
+        }
+      ]
     },
     "LocalCoordinate": {
       "additionalProperties": false,
       "properties": {
         "label": {
-          "description": "The chart coordinate's label, e.g. `log_CL`.",
           "type": "string"
         },
         "natural_value": {
-          "description": "The parameter's natural-scale value at the local point.",
           "format": "double",
           "type": "number"
         }
@@ -188,12 +871,8 @@
     "LocalPoint": {
       "additionalProperties": false,
       "properties": {
-        "chart": {
-          "description": "The information chart's name, as the information object reports it (`log-positive`).",
-          "type": "string"
-        },
         "coordinates": {
-          "description": "The information coordinates in matrix order.",
+          "description": "The coordinates in the operator's order: their labels (`log_CL`, `log_SIGMA_ADD`,\n`omega_log_cholesky_1_0`, ...) and the natural value each stands for (the parameter value,\nor for an Omega coordinate the covariance cell `Omega[a][b]` of its row and column).",
           "items": {
             "$ref": "#/$defs/LocalCoordinate"
           },
@@ -201,97 +880,208 @@
         }
       },
       "required": [
-        "chart",
         "coordinates"
       ],
       "type": "object"
     },
-    "ObservationTimeSpec": {
+    "NamedDesign": {
       "additionalProperties": false,
+      "description": "A complete design: every group's sample times (an optional sample left out is absent) and,\nwhere the allocation is part of the design, its size.",
       "properties": {
-        "baseline": {
-          "description": "The template's own schedule, which must equal the k-th ordinary observation of every\nsubject. It is the baseline the optimized schedule is compared against.",
+        "groups": {
           "items": {
-            "format": "double",
-            "type": "number"
+            "$ref": "#/$defs/GroupDesign"
           },
           "type": "array"
         },
-        "endpoint": {
-          "description": "Restricts the movable observations to one endpoint; required for a multi-endpoint model.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "max_time": {
-          "description": "The horizon `T_max`: movable times live in the open interval `(0, T_max)`.",
-          "format": "double",
-          "type": "number"
-        },
-        "slots": {
-          "description": "Stable semantic identities of the `K` movable slots, in baseline order. A slot is the same\nscientific observation opportunity for every subject; its identity is this id (with each\nsubject's `source_row` lineage reported beside it), not its position in a schedule.\nDefaults to `slot_1 ... slot_K`.",
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
+        "id": {
+          "type": "string"
         }
       },
       "required": [
-        "max_time",
-        "baseline"
+        "id",
+        "groups"
       ],
       "type": "object"
     },
-    "OptimizerSpec": {
+    "OperatorSpec": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The expected information of the Laplace objective a fit minimizes, by Monte Carlo over\nvirtual subjects with record-keyed draws, common to every candidate design.",
+          "properties": {
+            "draws": {
+              "$ref": "#/$defs/LaplaceDraws"
+            },
+            "form": {
+              "$ref": "#/$defs/LaplaceFormSpec",
+              "default": "score_outer_product"
+            },
+            "fresh_draws": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/LaplaceDraws"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Independent draws the selected design is re-evaluated on (the sample-average criterion's\noptimism is the difference). Absent: no fresh-draw re-evaluation, said in the report."
+            },
+            "kind": {
+              "const": "laplace_expected",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "draws"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The Fisher-Rao information of each subject's first-order Gaussian marginal law.",
+          "properties": {
+            "kind": {
+              "const": "first_order_fisher_rao",
+              "type": "string"
+            },
+            "variant": {
+              "$ref": "#/$defs/FirstOrderInformationVariant"
+            }
+          },
+          "required": [
+            "kind",
+            "variant"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The individual expected FIM at `eta = 0` over the free fixed effects (issue #45): a\nconditional design approximation that does not marginalize the random effects.",
+          "properties": {
+            "kind": {
+              "const": "individual_expected_fim_at_eta_zero",
+              "type": "string"
+            },
+            "step": {
+              "description": "The operator's finite-difference step for sensitivities it does not get exactly.",
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "step"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ParameterSpec": {
       "additionalProperties": false,
       "properties": {
-        "gradient_step": {
-          "description": "Central-difference step of the criterion gradient in *time*, as a fraction of `max_time`\n(shrunk where neighbouring times are closer than four steps). A named approximation.",
+        "chart": {
+          "$ref": "#/$defs/CriterionChart",
+          "default": "operator",
+          "description": "The chart the criterion is evaluated in."
+        },
+        "treatment": {
+          "$ref": "#/$defs/ParameterTreatment",
+          "default": {
+            "treatment": "full"
+          },
+          "description": "Which parameters the criterion is about and how the rest are handled."
+        }
+      },
+      "type": "object"
+    },
+    "ParameterTreatment": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The full information over every coordinate.",
+          "properties": {
+            "treatment": {
+              "const": "full",
+              "type": "string"
+            }
+          },
+          "required": [
+            "treatment"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The principal submatrix of the parameters of interest: information about them *with the\nothers known*. A different scientific question from the Schur complement.",
+          "properties": {
+            "interest": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "treatment": {
+              "const": "principal_block",
+              "type": "string"
+            }
+          },
+          "required": [
+            "treatment",
+            "interest"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The Schur complement `G_II - G_IN G_NN^-1 G_NI`: information about the parameters of\ninterest with the nuisance parameters unknown. Its D-criterion is Ds-optimality.",
+          "properties": {
+            "interest": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "treatment": {
+              "const": "schur_complement",
+              "type": "string"
+            }
+          },
+          "required": [
+            "treatment",
+            "interest"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "QuadratureCoordinate": {
+      "additionalProperties": false,
+      "properties": {
+        "parameter": {
+          "description": "A fixed-effect or residual parameter id; the prior is normal on its chart coordinate (the log\nof a positive parameter), centred on the local point.",
+          "type": "string"
+        },
+        "sd": {
+          "description": "The prior standard deviation on the chart coordinate.",
           "format": "double",
           "type": "number"
-        },
-        "gradient_tolerance": {
-          "format": "double",
-          "type": "number"
-        },
-        "hessian_step": {
-          "description": "Step of the second-difference Hessian model, same units.",
-          "format": "double",
-          "type": "number"
-        },
-        "max_iterations": {
-          "format": "uint",
-          "minimum": 0,
-          "type": "integer"
-        },
-        "seed": {
-          "format": "uint64",
-          "minimum": 0,
-          "type": "integer"
-        },
-        "start_spread": {
-          "description": "Standard deviation of the additive-log-ratio coordinates of the random starts.",
-          "format": "double",
-          "type": "number"
-        },
-        "starts": {
-          "description": "Number of starts: the baseline, the equal-spacing schedule, then keyed random starts.",
-          "format": "uint",
-          "minimum": 0,
-          "type": "integer"
         }
       },
       "required": [
-        "starts",
-        "seed",
-        "max_iterations",
-        "gradient_tolerance",
-        "gradient_step",
-        "hessian_step",
-        "start_spread"
+        "parameter",
+        "sd"
       ],
       "type": "object"
+    },
+    "RecoveryParameters": {
+      "enum": [
+        "fixed_effects",
+        "all"
+      ],
+      "type": "string"
     },
     "ReferenceKind": {
       "oneOf": [
@@ -312,34 +1102,322 @@
     "ReferenceSpec": {
       "additionalProperties": false,
       "properties": {
-        "kind": {
-          "$ref": "#/$defs/ReferenceKind"
-        },
-        "log_det": {
-          "description": "The reference's own declared criterion value, if it reports one; compared with the value\nmantra computes at the same times.",
+        "criterion_value": {
+          "description": "The reference's own criterion value, when it reports one in this request's convention.",
           "format": "double",
           "type": [
             "number",
             "null"
           ]
         },
-        "source": {
-          "description": "Where the reference came from (script path, package version, derivation note).",
-          "type": "string"
+        "design": {
+          "$ref": "#/$defs/NamedDesign"
         },
-        "times": {
-          "description": "The reference optimum's times.",
-          "items": {
-            "format": "double",
-            "type": "number"
-          },
-          "type": "array"
+        "kind": {
+          "$ref": "#/$defs/ReferenceKind"
+        },
+        "source": {
+          "description": "Where the reference came from (script, package version and invocation, derivation note).",
+          "type": "string"
         }
       },
       "required": [
         "kind",
         "source",
-        "times"
+        "design"
+      ],
+      "type": "object"
+    },
+    "RobustReferences": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Each world's own optimum, found by the same search and stored with its trace.",
+          "properties": {
+            "kind": {
+              "const": "computed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Declared per world: the base criterion's reference value and where it came from.",
+          "properties": {
+            "kind": {
+              "const": "declared",
+              "type": "string"
+            },
+            "source": {
+              "type": "string"
+            },
+            "values": {
+              "additionalProperties": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "kind",
+            "values",
+            "source"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "RobustRule": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`max_xi min_s Eff_s(xi)`, each world's efficiency relative to its own reference optimum.",
+          "properties": {
+            "references": {
+              "$ref": "#/$defs/RobustReferences"
+            },
+            "rule": {
+              "const": "minimax_efficiency",
+              "type": "string"
+            }
+          },
+          "required": [
+            "rule",
+            "references"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The weighted mean of the worst `alpha` share of the worlds' base criterion (Rockafellar and\nUryasev, with a fractional boundary weight).",
+          "properties": {
+            "alpha": {
+              "format": "double",
+              "type": "number"
+            },
+            "rule": {
+              "const": "cvar",
+              "type": "string"
+            }
+          },
+          "required": [
+            "rule",
+            "alpha"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "RobustSurrogate": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`-tau ln sum_s exp(-x_s / tau)` over the worlds' efficiencies `x_s` (the worlds are not\nweighed), at most `tau ln S` below the minimum.",
+          "properties": {
+            "kind": {
+              "const": "soft_minimum",
+              "type": "string"
+            },
+            "temperature": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "temperature"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "RoundingPolicy": {
+      "oneOf": [
+        {
+          "const": "efficient_rounding",
+          "description": "Pukelsheim and Rieder's efficient rounding: `ceil((N - m/2) w_g)` then unit adjustments\ntoward the largest `n_g / w_g` (removal) or smallest `(n_g - 1) / w_g` (addition).",
+          "type": "string"
+        },
+        {
+          "const": "largest_remainder",
+          "description": "`floor(N w_g)` then the largest remainders.",
+          "type": "string"
+        }
+      ]
+    },
+    "SampleRole": {
+      "oneOf": [
+        {
+          "const": "movable",
+          "description": "Moves; always taken.",
+          "type": "string"
+        },
+        {
+          "const": "fixed",
+          "description": "Stays at its time; always taken.",
+          "type": "string"
+        },
+        {
+          "const": "optional",
+          "description": "Moves and may be left out (a discrete decision, never inferred from a missing value); the\nbaseline takes it.",
+          "type": "string"
+        }
+      ]
+    },
+    "SampleSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "cost": {
+          "default": 0.0,
+          "format": "double",
+          "type": "number"
+        },
+        "endpoint": {
+          "description": "The endpoint it observes; required for a multi-endpoint model.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "The sample's identity: a declared observation opportunity, the same for every subject of the\ngroup, reported with each subject's source-row lineage.",
+          "type": "string"
+        },
+        "role": {
+          "$ref": "#/$defs/SampleRole",
+          "default": "movable"
+        },
+        "time": {
+          "description": "The template's (baseline) time of this sample.",
+          "format": "double",
+          "type": "number"
+        },
+        "windows": {
+          "description": "Open feasibility windows; empty is the horizon. More than one is a disjoint union, a discrete\nchoice searched as outer branches.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "time"
+      ],
+      "type": "object"
+    },
+    "SearchMode": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "optimize",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Evaluate the named designs (and the baseline) only: the fixed-design comparisons.",
+          "properties": {
+            "designs": {
+              "items": {
+                "$ref": "#/$defs/NamedDesign"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "evaluate_only",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "designs"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SearchSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "branches": {
+          "$ref": "#/$defs/BranchPolicy",
+          "default": {
+            "max_branches": 64
+          },
+          "description": "Outer discrete branches (optional samples, disjoint windows)."
+        },
+        "comparators": {
+          "$ref": "#/$defs/ComparatorSpec",
+          "default": {
+            "euclidean": false,
+            "grid_limit": 20000,
+            "grid_points": 30
+          }
+        },
+        "gradient_tolerance": {
+          "format": "double",
+          "type": "number"
+        },
+        "hessian_model": {
+          "$ref": "#/$defs/HessianModel",
+          "default": {
+            "kind": "gradient_difference"
+          },
+          "description": "The trust region's Hessian model."
+        },
+        "max_iterations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "mode": {
+          "$ref": "#/$defs/SearchMode",
+          "default": {
+            "kind": "optimize"
+          }
+        },
+        "seed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "start_spread": {
+          "description": "Standard deviation of the random starts' chart coordinates.",
+          "format": "double",
+          "type": "number"
+        },
+        "starts": {
+          "description": "Starts per branch: the baseline, equal spacing, then keyed random starts.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "starts",
+        "seed",
+        "max_iterations",
+        "gradient_tolerance",
+        "start_spread"
       ],
       "type": "object"
     },
@@ -347,7 +1425,7 @@
       "additionalProperties": false,
       "properties": {
         "level": {
-          "description": "Confidence level of the design-predicted Wald interval whose coverage is reported.",
+          "description": "Confidence level of the Wald intervals whose coverage is reported.",
           "format": "double",
           "type": "number"
         },
@@ -355,6 +1433,11 @@
           "format": "uint",
           "minimum": 0,
           "type": "integer"
+        },
+        "parameters": {
+          "$ref": "#/$defs/RecoveryParameters",
+          "default": "fixed_effects",
+          "description": "Which parameters the recovery is reported for: the fixed effects (default) or every\npopulation coordinate."
         },
         "replicates": {
           "format": "uint",
@@ -390,7 +1473,8 @@
     "SingularityPolicy": {
       "oneOf": [
         {
-          "description": "A schedule whose information matrix is not positive definite, or whose reciprocal\ncondition number `lambda_min / lambda_max` is below the floor (a rank-deficient matrix can\npass a Cholesky factorization on roundoff), is *not evaluable*; it is counted and reported,\nnever scored `-inf` or silently ridged.",
+          "additionalProperties": false,
+          "description": "A design whose (reduced) information is not positive definite, or whose reciprocal condition\nnumber is below the floor, is *not evaluable*: counted and reported, never `-inf`.",
           "properties": {
             "policy": {
               "const": "non_evaluable",
@@ -408,7 +1492,8 @@
           "type": "object"
         },
         {
-          "description": "`log det (G + ridge I)`: an explicit, named regularization, echoed on every value it touches.",
+          "additionalProperties": false,
+          "description": "`G + ridge I` before the criterion: a named regularization echoed on every value.",
           "properties": {
             "policy": {
               "const": "ridge",
@@ -424,51 +1509,318 @@
             "ridge"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The pseudo-determinant (product of the eigenvalues above `rank_tolerance * lambda_max`) and,\nfor A and c, the Moore-Penrose inverse on the same eigenvalues; the rank is reported. A\nc-contrast outside the range of `G` is not estimable and the design not evaluable.",
+          "properties": {
+            "policy": {
+              "const": "pseudo_inverse",
+              "type": "string"
+            },
+            "rank_tolerance": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "policy",
+            "rank_tolerance"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "TimeDerivativeSpec": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The exact chain rule: the observed quantity's time derivative from the system's right-hand\nside on the state's jets, and forward-mode differentiation of the information formula.",
+          "properties": {
+            "method": {
+              "const": "exact",
+              "type": "string"
+            }
+          },
+          "required": [
+            "method"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Central differences of the information over materialized documents, the step a fraction of\nthe horizon (shrunk near close times). A named approximation, with a step study reported.",
+          "properties": {
+            "method": {
+              "const": "central_difference",
+              "type": "string"
+            },
+            "step_fraction": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "method",
+            "step_fraction"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "UncertaintySpec": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The criterion at the local point.",
+          "properties": {
+            "kind": {
+              "const": "local",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The weighted mean of the base criterion over the worlds, `E_pi[Phi(xi, Theta)]`.",
+          "properties": {
+            "formulation": {
+              "$ref": "#/$defs/BayesianFormulation",
+              "default": "expected_utility"
+            },
+            "kind": {
+              "const": "bayesian",
+              "type": "string"
+            },
+            "worlds": {
+              "$ref": "#/$defs/WorldSource"
+            }
+          },
+          "required": [
+            "kind",
+            "worlds"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Protection against the worst worlds.",
+          "properties": {
+            "kind": {
+              "const": "robust",
+              "type": "string"
+            },
+            "rule": {
+              "$ref": "#/$defs/RobustRule"
+            },
+            "surrogate": {
+              "$ref": "#/$defs/RobustSurrogate",
+              "default": {
+                "kind": "soft_minimum",
+                "temperature": 0.01
+              },
+              "description": "The smooth surrogate the search climbs (a search device: the reported criterion is the\nexact rule)."
+            },
+            "worlds": {
+              "$ref": "#/$defs/WorldSource"
+            }
+          },
+          "required": [
+            "kind",
+            "worlds",
+            "rule"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "WorldScenario": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "omega": {
+          "description": "A full replacement Omega (natural covariance), when the scenario changes it.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "parameters": {
+          "additionalProperties": {
+            "format": "double",
+            "type": "number"
+          },
+          "default": {},
+          "description": "Natural values of fixed-effect and residual parameters, by parameter id; every parameter not\nnamed keeps the local point's value.",
+          "type": "object"
+        },
+        "weight": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "weight"
+      ],
+      "type": "object"
+    },
+    "WorldSource": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Named parameter scenarios with weights.",
+          "properties": {
+            "scenarios": {
+              "items": {
+                "$ref": "#/$defs/WorldScenario"
+              },
+              "type": "array"
+            },
+            "source": {
+              "const": "scenarios",
+              "type": "string"
+            }
+          },
+          "required": [
+            "source",
+            "scenarios"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A tensor Gauss-Hermite rule on a declared independent normal prior over chart coordinates,\ncentred on the local point.",
+          "properties": {
+            "coordinates": {
+              "items": {
+                "$ref": "#/$defs/QuadratureCoordinate"
+              },
+              "type": "array"
+            },
+            "nodes_per_dimension": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "source": {
+              "const": "quadrature",
+              "type": "string"
+            }
+          },
+          "required": [
+            "source",
+            "coordinates",
+            "nodes_per_dimension"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A versioned weighted draw set (for example the draws of a #24 parameter-uncertainty\nreport), each draw a scenario.",
+          "properties": {
+            "draws": {
+              "items": {
+                "$ref": "#/$defs/WorldScenario"
+              },
+              "type": "array"
+            },
+            "provenance": {
+              "type": "string"
+            },
+            "source": {
+              "const": "draw_set",
+              "type": "string"
+            },
+            "version": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "source",
+            "version",
+            "provenance",
+            "draws"
+          ],
+          "type": "object"
         }
       ]
     }
   },
-  "$id": "mantra.experimental-design-request/v1alpha1",
+  "$id": "mantra.experimental-design-request/v1alpha2",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
-    "comparator": {
-      "$ref": "#/$defs/ComparatorSpec",
-      "default": {
-        "grid_points": 30
-      },
-      "description": "The independent comparator search, run on the same criterion."
-    },
     "criterion": {
-      "$ref": "#/$defs/DesignCriterion",
-      "default": "log_det"
+      "$ref": "#/$defs/CriterionSpec",
+      "default": {
+        "kind": "d"
+      }
+    },
+    "design": {
+      "$ref": "#/$defs/DesignSpaceSpec",
+      "description": "Groups, samples, windows, spacing, allocation and budget."
     },
     "information": {
       "$ref": "#/$defs/InformationSpec",
-      "description": "The fully declared expected-information object the criterion reads."
+      "description": "The fully declared information operator the criterion reads."
     },
-    "observation_times": {
-      "$ref": "#/$defs/ObservationTimeSpec",
-      "description": "Which observations move, and the horizon they move inside."
-    },
-    "optimizer": {
-      "$ref": "#/$defs/OptimizerSpec",
+    "parameters": {
+      "$ref": "#/$defs/ParameterSpec",
       "default": {
-        "gradient_step": 0.00001,
+        "chart": "operator",
+        "treatment": {
+          "treatment": "full"
+        }
+      },
+      "description": "The chart the criterion is stated in and the parameters it is about."
+    },
+    "references": {
+      "description": "Independent references (an analytical optimum, a PopED or PFIM result), each compared with\nthe value MANTRA computes at the same design.",
+      "items": {
+        "$ref": "#/$defs/ReferenceSpec"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "mantra.experimental-design-request/v1alpha2"
+    },
+    "search": {
+      "$ref": "#/$defs/SearchSpec",
+      "default": {
+        "branches": {
+          "max_branches": 64
+        },
+        "comparators": {
+          "euclidean": false,
+          "grid_limit": 20000,
+          "grid_points": 30
+        },
         "gradient_tolerance": 1e-6,
-        "hessian_step": 0.001,
+        "hessian_model": {
+          "kind": "gradient_difference"
+        },
         "max_iterations": 100,
+        "mode": {
+          "kind": "optimize"
+        },
         "seed": 20260929,
         "start_spread": 1.0,
         "starts": 8
       }
-    },
-    "reference": {
-      "$ref": "#/$defs/ReferenceSpec",
-      "description": "Exactly one independent reference (analytical optimum, or an external PopED/PFIM result)."
-    },
-    "schema_version": {
-      "const": "mantra.experimental-design-request/v1alpha1"
     },
     "simulation_estimation": {
       "anyOf": [
@@ -479,7 +1831,7 @@
           "type": "null"
         }
       ],
-      "description": "Simulation-estimation of the baseline, selected and reference schedules."
+      "description": "Simulation-estimation of the baseline, the selected (relaxed and exact) and the reference\ndesigns."
     },
     "singularity": {
       "$ref": "#/$defs/SingularityPolicy",
@@ -487,13 +1839,19 @@
         "policy": "non_evaluable",
         "reciprocal_condition_floor": 1e-12
       }
+    },
+    "uncertainty": {
+      "$ref": "#/$defs/UncertaintySpec",
+      "default": {
+        "kind": "local"
+      },
+      "description": "Local, Bayesian or robust: the worlds the criterion is evaluated in and how they combine."
     }
   },
   "required": [
     "schema_version",
     "information",
-    "observation_times",
-    "reference"
+    "design"
   ],
   "title": "MANTRA experimental-design request: D-optimal observation times (issue #45)",
   "type": "object"

@@ -135,23 +135,34 @@ p.parent.mkdir(parents=True, exist_ok=True)
 p.write_bytes((json.dumps(out, indent=2) + "\n").encode())
 print(json.dumps({k: out[k] for k in ("oral_k3", "iv_bolus_k2")}, indent=1)[:2500])
 
-# The design request that declares this oracle's optimum as its independent reference.
+# The design request that declares this oracle's optimum as its independent reference
+# (`mantra.experimental-design-request/v1alpha2`, issue #49).
+SUBJECTS = [f"subject-{i}" for i in range(1, N + 1)]
+
+
+def slots(times):
+    return {f"slot_{i + 1}": t for i, t in enumerate(times)}
+
+
 request = {
-    "schema_version": "mantra.experimental-design-request/v1alpha1",
-    "information": {"kind": "individual_expected_fim_at_eta_zero", "step": 1e-6,
-                    "local_point": {"chart": "log-positive", "coordinates": [
+    "schema_version": "mantra.experimental-design-request/v1alpha2",
+    "information": {"operator": {"kind": "individual_expected_fim_at_eta_zero", "step": 1e-6},
+                    "local_point": {"coordinates": [
                         {"label": "log_CL", "natural_value": 4.0},
                         {"label": "log_V", "natural_value": 20.0},
                         {"label": "log_Ka", "natural_value": 1.2}]}},
-    "observation_times": {"max_time": T_MAX, "baseline": baseline["oral"]},
-    "criterion": "log_det",
+    "criterion": {"kind": "d"},
     "singularity": {"policy": "non_evaluable", "reciprocal_condition_floor": 1e-12},
-    "optimizer": {"starts": 8, "seed": 20260929, "max_iterations": 100, "gradient_tolerance": 1e-6,
-                  "gradient_step": 1e-5, "hessian_step": 1e-3, "start_spread": 1.0},
-    "comparator": {"grid_points": 30},
-    "reference": {"kind": "analytical",
-                  "source": "validation/scripts/design_sampling_oracle.py (sympy sensitivities, scipy BFGS over softmax-ordered times)",
-                  "times": out["oral_k3"]["optimum_times"], "log_det": out["oral_k3"]["optimum_log_det"]},
+    "design": {"horizon": {"start": 0.0, "end": T_MAX},
+               "groups": [{"id": "all", "subjects": SUBJECTS,
+                           "samples": [{"id": k, "time": t} for k, t in slots(baseline["oral"]).items()]}]},
+    "search": {"starts": 8, "seed": 20260929, "max_iterations": 100, "gradient_tolerance": 1e-6,
+               "start_spread": 1.0, "comparators": {"grid_points": 30, "grid_limit": 20000, "euclidean": True}},
+    "references": [{"kind": "analytical",
+                    "source": "validation/scripts/design_sampling_oracle.py (sympy sensitivities, scipy BFGS over softmax-ordered times)",
+                    "design": {"id": "analytical_optimum",
+                               "groups": [{"group": "all", "times": slots(out["oral_k3"]["optimum_times"])}]},
+                    "criterion_value": out["oral_k3"]["optimum_log_det"]}],
     "simulation_estimation": {"replicates": 400, "seed": 45, "run_id": "design-sampling-v1",
                               "start_multiplier": 1.3, "max_iterations": 200, "level": 0.95},
 }

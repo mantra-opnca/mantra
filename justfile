@@ -841,6 +841,14 @@ decision-sensitivity:
 design-sampling:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/design_sampling_evidence.py .
 
+# Design information operators (issue #49): the first-order Fisher-Rao information (both variants) and
+# its exact observation-time derivative against an independent sympy oracle on oral and linear-mixed
+# fixtures, and the Laplace expected information against the exact Fisher information of the linear
+# mixed model; regenerates validation/design_information/ (README via render_design_information.py).
+# About 15 s with the release build.
+design-information:
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/design_information_evidence.py .
+
 # Identifiability design screen (issue #61): `mantra identifiability` on oral/amount-readout/flip-flop
 # fixtures and the #46 parent/metabolite cohort (pre-fit and post-fit) against an independent
 # complex-step/SVD oracle, the bounded alternative-solution probe, a seeded point audit and the Monte
@@ -1097,6 +1105,7 @@ validation-serial:
     just decision-sensitivity
     just decision-optimize
     just design-sampling
+    just design-information
     just identifiability-design
     just explore
     just decision-uncertainty

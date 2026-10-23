@@ -180,6 +180,12 @@
     "runs": "Tests every commit (`cargo test -p mantra-engine --lib derived_metrics`, `-p mantra-engine --test derived_metrics`, `-p mantra-cli --test metrics_cli`); `just derived-metrics` (about 5 s, run by `just validation`)"
   },
   {
+    "dir": "design_information",
+    "evidence": "Design information operators (issue #49): the first-order Fisher-Rao information (full and block-diagonal) matches an independent sympy oracle to rounding on three oral residual models and a linear mixed model, its exact observation-time derivative matches the oracle's closed-form matrix differentials, the FO information of the linear mixed model is its exact Fisher information, and both forms of the Laplace expected information (score outer product, expected observed Hessian) reach it within their Monte Carlo error.",
+    "tier": "every commit",
+    "runs": "Tests every commit (`cargo test -p mantra-information --test first_order_fisher_rao --test observation_time_derivatives --test laplace_expected_information`); `just design-information` (about 15 s, run by `just validation`)"
+  },
+  {
     "dir": "design_sampling",
     "evidence": "Sampling-design (observation-time) D-optimization (issue #45): `mantra design-sampling` selected times match an independent sympy/scipy optimum, an exhaustive 4060-schedule grid cannot beat them, 8 of 8 starts agree, the finite-difference criterion gradient equals an independent analytic gradient, 400 keyed simulation-estimation replicates keep every failure in the denominator, and the IV-bolus boundary supremum is approached, not exceeded.",
     "tier": "every commit",

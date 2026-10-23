@@ -211,8 +211,9 @@ fn cases(directory: &Path) -> Vec<Case> {
             .unwrap(),
     )
     .unwrap();
-    request["comparator"]["grid_points"] = 8.into();
-    request["optimizer"]["starts"] = 4.into();
+    request["search"]["comparators"]["grid_points"] = 8.into();
+    request["search"]["comparators"]["euclidean"] = false.into();
+    request["search"]["starts"] = 4.into();
     request["simulation_estimation"]["replicates"] = 16.into();
     let design_request = directory.join("design-request.json");
     fs::write(

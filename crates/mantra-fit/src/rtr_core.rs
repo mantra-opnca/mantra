@@ -64,6 +64,17 @@ pub struct ObjectiveEvaluation {
 pub trait ManifoldObjective {
     /// Evaluates at natural coordinates `x` (the concatenation of the factors' natural values).
     fn evaluate(&mut self, natural: &[f64]) -> Result<ObjectiveEvaluation>;
+
+    /// A Hessian model of the objective in the chart coordinates at `point` (the chart's curvature
+    /// included), used in place of the pulled-back natural Hessian of [`Self::evaluate`]. Asked
+    /// once per iteration, at the accepted point only. `None` (the default) keeps the pull-back.
+    fn chart_hessian(
+        &mut self,
+        _manifold: &ProductManifold,
+        _point: &ProductPoint,
+    ) -> Result<Option<Vec<Vec<f64>>>> {
+        Ok(None)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -181,10 +192,13 @@ fn supported_charts(manifold: &ProductManifold) -> Result<()> {
                 | ManifoldFactor::LogPositive { .. }
                 | ManifoldFactor::Bounded { .. }
                 | ManifoldFactor::OrderedSimplex { .. }
+                | ManifoldFactor::ProbabilitySimplex { .. }
+                | ManifoldFactor::WindowedSequence { .. }
         ) {
             return Err(MantraError::Unsupported(format!(
-                "the objective-generic RTR core supports real, log-positive, bounded and \
-ordered-simplex factors (exact chart curvature); {factor:?} is not implemented"
+                "the objective-generic RTR core supports real, log-positive, bounded, \
+ordered-simplex, probability-simplex and windowed-sequence factors (exact chart curvature); \
+{factor:?} is not implemented"
             )));
         }
     }
@@ -202,39 +216,93 @@ fn add_chart_curvature(
     gradient: &[f64],
     hessian_z: &mut [Vec<f64>],
 ) -> Result<()> {
-    let mut offset = 0;
+    // A factor's natural values and its chart coordinates can differ in number (a probability
+    // simplex has one natural value more), so the two are tracked apart.
+    let (mut at, mut column) = (0, 0);
+    // `sum_i g_i d2 x_i / dz_j dz_l` over one factor's block of `count` coordinates.
+    fn dense(
+        hessian_z: &mut [Vec<f64>],
+        gradient: &[f64],
+        second: &[Vec<Vec<f64>>],
+        at: usize,
+        column: usize,
+        count: usize,
+    ) {
+        for (row, block) in second.iter().enumerate() {
+            let g = gradient[at + row];
+            for j in 0..count {
+                for l in 0..count {
+                    hessian_z[column + j][column + l] += g * block[j][l];
+                }
+            }
+        }
+    }
     for (factor, point_factor) in manifold.factors.iter().zip(&point.factors) {
         match (factor, point_factor) {
-            (ManifoldFactor::Real { dimension }, _) => offset += dimension,
+            (ManifoldFactor::Real { dimension }, _) => {
+                at += dimension;
+                column += dimension;
+            }
             (ManifoldFactor::LogPositive { dimension }, _) => {
-                for j in offset..offset + dimension {
-                    hessian_z[j][j] += gradient[j] * natural[j];
+                for j in 0..*dimension {
+                    hessian_z[column + j][column + j] += gradient[at + j] * natural[at + j];
                 }
-                offset += dimension;
+                at += dimension;
+                column += dimension;
             }
             (ManifoldFactor::Bounded { bounds }, _) => {
                 for (k, (l, u)) in bounds.iter().enumerate() {
-                    let j = offset + k;
-                    let s = (natural[j] - l) / (u - l);
+                    let s = (natural[at + k] - l) / (u - l);
                     let curvature = (u - l) * s * (1.0 - s) * (1.0 - 2.0 * s);
-                    hessian_z[j][j] += gradient[j] * curvature;
+                    hessian_z[column + k][column + k] += gradient[at + k] * curvature;
                 }
-                offset += bounds.len();
+                at += bounds.len();
+                column += bounds.len();
             }
             (
                 ManifoldFactor::OrderedSimplex { count, .. },
                 ProductPointFactor::OrderedSimplex(pt),
             ) => {
-                let second = pt.second_coordinate_derivatives()?;
-                for (row, block) in second.iter().enumerate() {
-                    let g = gradient[offset + row];
-                    for j in 0..*count {
-                        for l in 0..*count {
-                            hessian_z[offset + j][offset + l] += g * block[j][l];
-                        }
-                    }
-                }
-                offset += count;
+                dense(
+                    hessian_z,
+                    gradient,
+                    &pt.second_coordinate_derivatives()?,
+                    at,
+                    column,
+                    *count,
+                );
+                at += count;
+                column += count;
+            }
+            (
+                ManifoldFactor::ProbabilitySimplex { count },
+                ProductPointFactor::ProbabilitySimplex(pt),
+            ) => {
+                dense(
+                    hessian_z,
+                    gradient,
+                    &pt.second_coordinate_derivatives()?,
+                    at,
+                    column,
+                    count - 1,
+                );
+                at += count;
+                column += count - 1;
+            }
+            (
+                ManifoldFactor::WindowedSequence { spec },
+                ProductPointFactor::WindowedSequence(pt),
+            ) => {
+                dense(
+                    hessian_z,
+                    gradient,
+                    &pt.second_coordinate_derivatives()?,
+                    at,
+                    column,
+                    spec.count(),
+                );
+                at += spec.count();
+                column += spec.count();
             }
             _ => {
                 return Err(MantraError::Unsupported(
@@ -263,7 +331,8 @@ fn unit_free_coordinates(manifold: &ProductManifold) -> Vec<bool> {
             ManifoldFactor::LogPositive { .. }
             | ManifoldFactor::Bounded { .. }
             | ManifoldFactor::OrderedSimplex { .. }
-            | ManifoldFactor::ProbabilitySimplex { .. } => {
+            | ManifoldFactor::ProbabilitySimplex { .. }
+            | ManifoldFactor::WindowedSequence { .. } => {
                 unit_free.extend(vec![true; factor.coordinate_dimension()])
             }
         }
@@ -497,7 +566,16 @@ pub fn minimize_on_manifold(
             detail = evaluation.note.clone();
             break;
         }
-        let pulled = pull_back(manifold, &point, &evaluation, config)?;
+        let mut pulled = pull_back(manifold, &point, &evaluation, config)?;
+        if let Some(hessian) = objective.chart_hessian(manifold, &point)? {
+            let d = pulled.grad_z.len();
+            if hessian.len() != d || hessian.iter().any(|row| row.len() != d) {
+                return Err(MantraError::Numerical(
+                    "the objective's chart Hessian model has the wrong dimension".into(),
+                ));
+            }
+            pulled.hessian_z = hessian;
+        }
         let riemann_gradient = solve_lower(&pulled.lower, &pulled.grad_z);
         let grad_norm_sq: f64 = pulled
             .grad_z

@@ -1,123 +1,295 @@
-//! The `mantra.experimental-design-request/v1alpha1` contract (issue #45): D-optimal observation
-//! times for one group of identical-design subjects under one compiled model.
+//! The `mantra.experimental-design-request/v1alpha2` contract (issues #45, #49).
 //!
 //! An experimental-design request is a detachable analysis artifact, distinct from a #66 decision
 //! request: a decision picks an intervention against exposure targets, a design picks *when to
-//! observe* against an information criterion. Neither is ever a model parameter, so the scientific
-//! model's hash is unchanged by this request.
+//! observe and how many subjects to give each elementary design* against a declared information
+//! criterion. Neither is ever a model parameter, so the scientific model's hash is unchanged by this
+//! request, and the design applies to a canonical event template.
+//!
+//! Every quantity the criterion reads is declared here: the information operator and every
+//! treatment it encodes, the chart, the parameters of interest and how nuisance parameters are
+//! handled, the criterion with its weights or contrast and singularity policy, the worlds a
+//! Bayesian or robust criterion aggregates over, the design space with its constraints, budgets and
+//! discrete choices, and the search policy with its tolerances. Nothing is defaulted silently: every
+//! default is echoed, resolved, in the report.
 
-use mantra_information::InformationKind;
+use std::collections::BTreeMap;
+
+use mantra_information::{FirstOrderInformationVariant, LaplaceDraws};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-pub const EXPERIMENTAL_DESIGN_REQUEST_SCHEMA: &str = "mantra.experimental-design-request/v1alpha1";
+pub const EXPERIMENTAL_DESIGN_REQUEST_SCHEMA: &str = "mantra.experimental-design-request/v1alpha2";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ExperimentalDesignRequest {
     pub schema_version: String,
-    /// The fully declared expected-information object the criterion reads.
+    /// The fully declared information operator the criterion reads.
     pub information: InformationSpec,
-    /// Which observations move, and the horizon they move inside.
-    pub observation_times: ObservationTimeSpec,
+    /// The chart the criterion is stated in and the parameters it is about.
     #[serde(default)]
-    pub criterion: DesignCriterion,
+    pub parameters: ParameterSpec,
+    #[serde(default)]
+    pub criterion: CriterionSpec,
     #[serde(default)]
     pub singularity: SingularityPolicy,
+    /// Groups, samples, windows, spacing, allocation and budget.
+    pub design: DesignSpaceSpec,
+    /// Local, Bayesian or robust: the worlds the criterion is evaluated in and how they combine.
     #[serde(default)]
-    pub optimizer: OptimizerSpec,
-    /// The independent comparator search, run on the same criterion.
+    pub uncertainty: UncertaintySpec,
     #[serde(default)]
-    pub comparator: ComparatorSpec,
-    /// Exactly one independent reference (analytical optimum, or an external PopED/PFIM result).
-    pub reference: ReferenceSpec,
-    /// Simulation-estimation of the baseline, selected and reference schedules.
+    pub search: SearchSpec,
+    /// Independent references (an analytical optimum, a PopED or PFIM result), each compared with
+    /// the value MANTRA computes at the same design.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub references: Vec<ReferenceSpec>,
+    /// Simulation-estimation of the baseline, the selected (relaxed and exact) and the reference
+    /// designs.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub simulation_estimation: Option<SimulationEstimationSpec>,
 }
 
+// ---------------------------------------------------------------------------------------------
+// Information
+// ---------------------------------------------------------------------------------------------
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct InformationSpec {
-    /// Only the individual expected FIM at `eta = 0` has a declared expected-information contract
-    /// over observation times today; any other kind is an explicit error, not a fallback.
-    pub kind: InformationKind,
-    /// The information operator's finite-difference step for sensitivities it does not get exactly.
-    pub step: f64,
-    /// The local parameter point the criterion is evaluated at, declared by the request. It must
-    /// equal the point the model package compiles to (chart, ordered coordinate labels and
-    /// values); a disagreement is an explicit error, never a silent override of either side.
+    /// The operator the criterion reads.
+    pub operator: OperatorSpec,
+    /// Further operators evaluated at the baseline, selected and reference designs for comparison;
+    /// they never steer the search.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub comparators: Vec<OperatorSpec>,
+    /// The parameter point the information is evaluated at, declared by the request. It must equal
+    /// the point the model package compiles to (labels in the operator's order and natural values);
+    /// a disagreement is an explicit error, never a silent override of either side. A Bayesian or
+    /// robust criterion's worlds are declared relative to it.
     pub local_point: LocalPoint,
+    /// How the information's derivative in the design's times is computed. Absent: exact where the
+    /// operator has an exact time derivative (`first_order_fisher_rao`,
+    /// `individual_expected_fim_at_eta_zero`), a central difference for `laplace_expected` (whose
+    /// exact time derivative would need fourth-order jets through the conditional mode). The
+    /// resolved choice is in the report.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub time_derivative: Option<TimeDerivativeSpec>,
 }
 
-impl InformationSpec {
-    pub fn eta_zero_fim(step: f64, local_point: LocalPoint) -> Self {
-        Self {
-            kind: InformationKind::IndividualExpectedFimAtEtaZero,
-            step,
-            local_point,
-        }
-    }
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case", tag = "kind", deny_unknown_fields)]
+pub enum OperatorSpec {
+    /// The expected information of the Laplace objective a fit minimizes, by Monte Carlo over
+    /// virtual subjects with record-keyed draws, common to every candidate design.
+    LaplaceExpected {
+        #[serde(default)]
+        form: LaplaceFormSpec,
+        draws: LaplaceDraws,
+        /// Independent draws the selected design is re-evaluated on (the sample-average criterion's
+        /// optimism is the difference). Absent: no fresh-draw re-evaluation, said in the report.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        fresh_draws: Option<LaplaceDraws>,
+    },
+    /// The Fisher-Rao information of each subject's first-order Gaussian marginal law.
+    FirstOrderFisherRao {
+        variant: FirstOrderInformationVariant,
+    },
+    /// The individual expected FIM at `eta = 0` over the free fixed effects (issue #45): a
+    /// conditional design approximation that does not marginalize the random effects.
+    IndividualExpectedFimAtEtaZero {
+        /// The operator's finite-difference step for sensitivities it does not get exactly.
+        step: f64,
+    },
+}
+
+/// Which form of the Laplace expected information the criterion reads. All three are reported at
+/// the baseline, the selected and the reference designs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum LaplaceFormSpec {
+    /// `E[s s^T]`.
+    #[default]
+    ScoreOuterProduct,
+    /// `E[H]`.
+    ExpectedObservedHessian,
+    /// The criterion reads the inverse of the sandwich covariance `E[H]^-1 E[s s^T] E[H]^-1`, the
+    /// asymptotic covariance of the Laplace estimator under the model.
+    Sandwich,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case", tag = "method", deny_unknown_fields)]
+pub enum TimeDerivativeSpec {
+    /// The exact chain rule: the observed quantity's time derivative from the system's right-hand
+    /// side on the state's jets, and forward-mode differentiation of the information formula.
+    Exact,
+    /// Central differences of the information over materialized documents, the step a fraction of
+    /// the horizon (shrunk near close times). A named approximation, with a step study reported.
+    CentralDifference { step_fraction: f64 },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct LocalPoint {
-    /// The information chart's name, as the information object reports it (`log-positive`).
-    pub chart: String,
-    /// The information coordinates in matrix order.
+    /// The coordinates in the operator's order: their labels (`log_CL`, `log_SIGMA_ADD`,
+    /// `omega_log_cholesky_1_0`, ...) and the natural value each stands for (the parameter value,
+    /// or for an Omega coordinate the covariance cell `Omega[a][b]` of its row and column).
     pub coordinates: Vec<LocalCoordinate>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct LocalCoordinate {
-    /// The chart coordinate's label, e.g. `log_CL`.
     pub label: String,
-    /// The parameter's natural-scale value at the local point.
     pub natural_value: f64,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+// ---------------------------------------------------------------------------------------------
+// Parameters and criterion
+// ---------------------------------------------------------------------------------------------
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-pub struct ObservationTimeSpec {
-    /// The horizon `T_max`: movable times live in the open interval `(0, T_max)`.
-    pub max_time: f64,
-    /// The template's own schedule, which must equal the k-th ordinary observation of every
-    /// subject. It is the baseline the optimized schedule is compared against.
-    pub baseline: Vec<f64>,
-    /// Stable semantic identities of the `K` movable slots, in baseline order. A slot is the same
-    /// scientific observation opportunity for every subject; its identity is this id (with each
-    /// subject's `source_row` lineage reported beside it), not its position in a schedule.
-    /// Defaults to `slot_1 ... slot_K`.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub slots: Vec<String>,
-    /// Restricts the movable observations to one endpoint; required for a multi-endpoint model.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub endpoint: Option<String>,
+pub struct ParameterSpec {
+    /// The chart the criterion is evaluated in.
+    #[serde(default)]
+    pub chart: CriterionChart,
+    /// Which parameters the criterion is about and how the rest are handled.
+    #[serde(default)]
+    pub treatment: ParameterTreatment,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
-pub enum DesignCriterion {
-    /// `Phi_D = log det G(xi, Theta)`, maximized.
+pub enum CriterionChart {
+    /// The operator's own coordinates (log fixed effects and residual scales, log-Cholesky Omega).
     #[default]
-    LogDet,
+    Operator,
+    /// The natural parameters: fixed effects and residual parameters on their own scale, Omega by
+    /// its covariance cells `Omega[a][b]`, `a >= b`. The information is transformed by the exact
+    /// chart Jacobian, `G_natural = J^-T G J^-1`; an A-criterion's weight and a c-criterion's
+    /// contrast are declared in this chart.
+    Natural,
+}
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case", tag = "treatment", deny_unknown_fields)]
+pub enum ParameterTreatment {
+    /// The full information over every coordinate.
+    #[default]
+    Full,
+    /// The principal submatrix of the parameters of interest: information about them *with the
+    /// others known*. A different scientific question from the Schur complement.
+    PrincipalBlock { interest: Vec<String> },
+    /// The Schur complement `G_II - G_IN G_NN^-1 G_NI`: information about the parameters of
+    /// interest with the nuisance parameters unknown. Its D-criterion is Ds-optimality.
+    SchurComplement { interest: Vec<String> },
+}
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case", tag = "kind", deny_unknown_fields)]
+pub enum CriterionSpec {
+    /// `Phi = log det G`, maximized.
+    #[default]
+    D,
+    /// `Phi = -tr(W G^-1)`, maximized. `W` is declared positive semidefinite in the criterion chart.
+    A { weight: LabelledMatrix },
+    /// `Phi = -c^T G^-1 c`, maximized.
+    C { contrast: ContrastSpec },
+    /// `Phi = sum_k lambda_k ln Eff_k`: named, normalized base criteria with declared nonnegative
+    /// weights. Every component's value and efficiency is reported.
+    Compound { components: Vec<CompoundComponent> },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "snake_case", tag = "policy")]
+#[serde(deny_unknown_fields)]
+pub struct LabelledMatrix {
+    /// Row and column labels, the criterion chart's coordinate labels, in any order.
+    pub labels: Vec<String>,
+    pub values: Vec<Vec<f64>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case", tag = "source", deny_unknown_fields)]
+pub enum ContrastSpec {
+    /// An explicit contrast in the criterion chart.
+    Explicit {
+        labels: Vec<String>,
+        values: Vec<f64>,
+    },
+    /// The gradient, in the criterion chart, of a named scalar estimand at the local point.
+    Estimand { estimand: EstimandSpec },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case", tag = "kind", deny_unknown_fields)]
+pub enum EstimandSpec {
+    /// A fixed effect itself (or its log, in the operator chart): `c` is the unit vector.
+    Parameter { label: String },
+    /// A typical-subject derived metric (#64): the named metric of `subject`'s template scenario at
+    /// zero random effects, whose gradient in the fixed effects comes from the derived-metric
+    /// sensitivities (exact where they are, a declared central difference otherwise).
+    DerivedMetric {
+        /// The `mantra.derived-metrics-request` metric object, verbatim.
+        metric: serde_json::Value,
+        /// The template subject whose scenario the metric is read on.
+        subject: String,
+        /// The metric's unit, echoed.
+        unit: String,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CompoundComponent {
+    pub id: String,
+    pub criterion: BaseCriterionSpec,
+    /// A nonnegative weight; the weights need not sum to one (the report says what they sum to).
+    pub weight: f64,
+    /// What the component's efficiency is relative to.
+    pub reference: ComponentReference,
+    /// The component's own parameter treatment (default: the request's).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub treatment: Option<ParameterTreatment>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case", tag = "kind", deny_unknown_fields)]
+pub enum BaseCriterionSpec {
+    D,
+    A { weight: LabelledMatrix },
+    C { contrast: ContrastSpec },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case", tag = "kind", deny_unknown_fields)]
+pub enum ComponentReference {
+    /// The baseline design.
+    Baseline,
+    /// The component's own optimum, found by the same search on that component alone and stored
+    /// with its trace.
+    OwnOptimum,
+    /// A declared reference value of the base criterion, with where it came from.
+    Declared { value: f64, source: String },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case", tag = "policy", deny_unknown_fields)]
 pub enum SingularityPolicy {
-    /// A schedule whose information matrix is not positive definite, or whose reciprocal
-    /// condition number `lambda_min / lambda_max` is below the floor (a rank-deficient matrix can
-    /// pass a Cholesky factorization on roundoff), is *not evaluable*; it is counted and reported,
-    /// never scored `-inf` or silently ridged.
+    /// A design whose (reduced) information is not positive definite, or whose reciprocal condition
+    /// number is below the floor, is *not evaluable*: counted and reported, never `-inf`.
     NonEvaluable {
         #[serde(default = "default_condition_floor")]
         reciprocal_condition_floor: f64,
     },
-    /// `log det (G + ridge I)`: an explicit, named regularization, echoed on every value it touches.
+    /// `G + ridge I` before the criterion: a named regularization echoed on every value.
     Ridge { ridge: f64 },
+    /// The pseudo-determinant (product of the eigenvalues above `rank_tolerance * lambda_max`) and,
+    /// for A and c, the Moore-Penrose inverse on the same eigenvalues; the rank is reported. A
+    /// c-contrast outside the range of `G` is not estimable and the design not evaluable.
+    PseudoInverse { rank_tolerance: f64 },
 }
 
 fn default_condition_floor() -> f64 {
@@ -132,49 +304,430 @@ impl Default for SingularityPolicy {
     }
 }
 
+// ---------------------------------------------------------------------------------------------
+// Design space
+// ---------------------------------------------------------------------------------------------
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-pub struct OptimizerSpec {
-    /// Number of starts: the baseline, the equal-spacing schedule, then keyed random starts.
+pub struct DesignSpaceSpec {
+    /// Every movable sample lives in the open interval `(start, end)`.
+    pub horizon: Horizon,
+    pub groups: Vec<GroupSpec>,
+    /// The strict minimum spacing between consecutive samples of one endpoint of one subject
+    /// (movable or fixed), in time units; a group may override it.
+    #[serde(default)]
+    pub min_spacing: f64,
+    /// Relaxed and exact subject allocation across groups. Absent: each group's size is fixed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allocation: Option<AllocationSpec>,
+    /// A cost budget over samples and subjects: `sum_g n_g (subject_cost_g + sum of its included
+    /// samples' costs) <= total`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub budget: Option<BudgetSpec>,
+    /// A clinical sampling grid: when declared, the exact design's times are grid points, searched
+    /// as a discrete decision around the continuous optimum and re-evaluated, never rounded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grid: Option<GridSpec>,
+    /// Explicit order of a movable sample that lands exactly on another record's time, keyed by the
+    /// sample id. Without one, a coincidence is rejected (simultaneous records are ordered states).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub tie_orders: BTreeMap<String, i32>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Horizon {
+    #[serde(default)]
+    pub start: f64,
+    pub end: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GroupSpec {
+    pub id: String,
+    /// The template subjects that share this group's elementary design. A group's information per
+    /// subject is the mean over them; its total is that mean times the group's size.
+    pub subjects: Vec<String>,
+    /// The group's size `n_g` when the allocation is not optimized (default: its template
+    /// subjects' count).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size: Option<usize>,
+    /// The elementary design's samples. Each subject's ordinary observations must be exactly these
+    /// samples (same endpoint and time, in time order per endpoint); every other observation-like
+    /// record is a distinct state and is refused, never moved or dropped.
+    pub samples: Vec<SampleSpec>,
+    /// Overrides the design's `min_spacing` for this group.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min_spacing: Option<f64>,
+    /// Limits on the number of included samples per subject (optional samples make it vary).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sample_count: Option<CountLimits>,
+    /// The cost of one subject in this group, before its samples' costs.
+    #[serde(default)]
+    pub subject_cost: f64,
+    /// The smallest size an allocation may give this group.
+    #[serde(default)]
+    pub min_size: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SampleSpec {
+    /// The sample's identity: a declared observation opportunity, the same for every subject of the
+    /// group, reported with each subject's source-row lineage.
+    pub id: String,
+    /// The endpoint it observes; required for a multi-endpoint model.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub endpoint: Option<String>,
+    /// The template's (baseline) time of this sample.
+    pub time: f64,
+    #[serde(default)]
+    pub role: SampleRole,
+    /// Open feasibility windows; empty is the horizon. More than one is a disjoint union, a discrete
+    /// choice searched as outer branches.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub windows: Vec<[f64; 2]>,
+    #[serde(default)]
+    pub cost: f64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SampleRole {
+    /// Moves; always taken.
+    #[default]
+    Movable,
+    /// Stays at its time; always taken.
+    Fixed,
+    /// Moves and may be left out (a discrete decision, never inferred from a missing value); the
+    /// baseline takes it.
+    Optional,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CountLimits {
+    #[serde(default)]
+    pub min: usize,
+    pub max: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AllocationSpec {
+    /// `N`: subjects across all groups.
+    pub total_subjects: usize,
+    #[serde(default)]
+    pub rounding: RoundingPolicy,
+    /// Integer search after rounding.
+    #[serde(default)]
+    pub integer_search: IntegerSearchSpec,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum RoundingPolicy {
+    /// Pukelsheim and Rieder's efficient rounding: `ceil((N - m/2) w_g)` then unit adjustments
+    /// toward the largest `n_g / w_g` (removal) or smallest `(n_g - 1) / w_g` (addition).
+    #[default]
+    EfficientRounding,
+    /// `floor(N w_g)` then the largest remainders.
+    LargestRemainder,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct IntegerSearchSpec {
+    /// Move one subject between groups while that improves the criterion.
+    #[serde(default = "default_true")]
+    pub exchange: bool,
+    /// Enumerate every feasible integer allocation when there are at most this many (a comparator).
+    #[serde(default = "default_exhaustive_limit")]
+    pub exhaustive_limit: usize,
+}
+
+fn default_true() -> bool {
+    true
+}
+
+fn default_exhaustive_limit() -> usize {
+    2000
+}
+
+impl Default for IntegerSearchSpec {
+    fn default() -> Self {
+        Self {
+            exchange: true,
+            exhaustive_limit: default_exhaustive_limit(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct BudgetSpec {
+    pub total: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GridSpec {
+    /// The admissible clinical times, ascending.
+    pub times: Vec<f64>,
+    /// Grid points on each side of a sample's continuous time that the discrete search considers.
+    #[serde(default = "default_grid_neighbours")]
+    pub neighbours: usize,
+}
+
+fn default_grid_neighbours() -> usize {
+    1
+}
+
+// ---------------------------------------------------------------------------------------------
+// Uncertainty
+// ---------------------------------------------------------------------------------------------
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case", tag = "kind", deny_unknown_fields)]
+pub enum UncertaintySpec {
+    /// The criterion at the local point.
+    #[default]
+    Local,
+    /// The weighted mean of the base criterion over the worlds, `E_pi[Phi(xi, Theta)]`.
+    Bayesian {
+        worlds: WorldSource,
+        #[serde(default)]
+        formulation: BayesianFormulation,
+    },
+    /// Protection against the worst worlds.
+    Robust {
+        worlds: WorldSource,
+        rule: RobustRule,
+        /// The smooth surrogate the search climbs (a search device: the reported criterion is the
+        /// exact rule).
+        #[serde(default)]
+        surrogate: RobustSurrogate,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum BayesianFormulation {
+    /// `E_pi[Phi]`.
+    #[default]
+    ExpectedUtility,
+    /// `Phi(E_pi[G])`: the criterion of the averaged information, a distinct formulation, named.
+    CriterionOfExpectedInformation,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case", tag = "rule", deny_unknown_fields)]
+pub enum RobustRule {
+    /// `max_xi min_s Eff_s(xi)`, each world's efficiency relative to its own reference optimum.
+    MinimaxEfficiency { references: RobustReferences },
+    /// The weighted mean of the worst `alpha` share of the worlds' base criterion (Rockafellar and
+    /// Uryasev, with a fractional boundary weight).
+    Cvar { alpha: f64 },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case", tag = "kind", deny_unknown_fields)]
+pub enum RobustReferences {
+    /// Each world's own optimum, found by the same search and stored with its trace.
+    Computed,
+    /// Declared per world: the base criterion's reference value and where it came from.
+    Declared {
+        values: BTreeMap<String, f64>,
+        source: String,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case", tag = "kind", deny_unknown_fields)]
+pub enum RobustSurrogate {
+    /// `-tau ln sum_s exp(-x_s / tau)` over the worlds' efficiencies `x_s` (the worlds are not
+    /// weighed), at most `tau ln S` below the minimum.
+    SoftMinimum { temperature: f64 },
+}
+
+impl Default for RobustSurrogate {
+    fn default() -> Self {
+        Self::SoftMinimum { temperature: 0.01 }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case", tag = "source", deny_unknown_fields)]
+pub enum WorldSource {
+    /// Named parameter scenarios with weights.
+    Scenarios { scenarios: Vec<WorldScenario> },
+    /// A tensor Gauss-Hermite rule on a declared independent normal prior over chart coordinates,
+    /// centred on the local point.
+    Quadrature {
+        coordinates: Vec<QuadratureCoordinate>,
+        nodes_per_dimension: usize,
+    },
+    /// A versioned weighted draw set (for example the draws of a #24 parameter-uncertainty
+    /// report), each draw a scenario.
+    DrawSet {
+        version: String,
+        provenance: String,
+        draws: Vec<WorldScenario>,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct WorldScenario {
+    pub id: String,
+    pub weight: f64,
+    /// Natural values of fixed-effect and residual parameters, by parameter id; every parameter not
+    /// named keeps the local point's value.
+    #[serde(default)]
+    pub parameters: BTreeMap<String, f64>,
+    /// A full replacement Omega (natural covariance), when the scenario changes it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub omega: Option<Vec<Vec<f64>>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct QuadratureCoordinate {
+    /// A fixed-effect or residual parameter id; the prior is normal on its chart coordinate (the log
+    /// of a positive parameter), centred on the local point.
+    pub parameter: String,
+    /// The prior standard deviation on the chart coordinate.
+    pub sd: f64,
+}
+
+// ---------------------------------------------------------------------------------------------
+// Search
+// ---------------------------------------------------------------------------------------------
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SearchSpec {
+    #[serde(default)]
+    pub mode: SearchMode,
+    /// Starts per branch: the baseline, equal spacing, then keyed random starts.
     pub starts: usize,
     pub seed: u64,
     pub max_iterations: usize,
     pub gradient_tolerance: f64,
-    /// Central-difference step of the criterion gradient in *time*, as a fraction of `max_time`
-    /// (shrunk where neighbouring times are closer than four steps). A named approximation.
-    pub gradient_step: f64,
-    /// Step of the second-difference Hessian model, same units.
-    pub hessian_step: f64,
-    /// Standard deviation of the additive-log-ratio coordinates of the random starts.
+    /// Standard deviation of the random starts' chart coordinates.
     pub start_spread: f64,
+    /// The trust region's Hessian model.
+    #[serde(default)]
+    pub hessian_model: HessianModel,
+    #[serde(default)]
+    pub comparators: ComparatorSpec,
+    /// Outer discrete branches (optional samples, disjoint windows).
+    #[serde(default)]
+    pub branches: BranchPolicy,
 }
 
-impl Default for OptimizerSpec {
+impl Default for SearchSpec {
     fn default() -> Self {
         Self {
+            mode: SearchMode::Optimize,
             starts: 8,
             seed: 20260929,
             max_iterations: 100,
             gradient_tolerance: 1e-6,
-            gradient_step: 1e-5,
-            hessian_step: 1e-3,
             start_spread: 1.0,
+            hessian_model: HessianModel::default(),
+            comparators: ComparatorSpec::default(),
+            branches: BranchPolicy::default(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case", tag = "kind", deny_unknown_fields)]
+pub enum SearchMode {
+    #[default]
+    Optimize,
+    /// Evaluate the named designs (and the baseline) only: the fixed-design comparisons.
+    EvaluateOnly { designs: Vec<NamedDesign> },
+}
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case", tag = "kind", deny_unknown_fields)]
+pub enum HessianModel {
+    /// Central differences of the criterion's gradient in time (exact or not, as the time
+    /// derivative is) at `step_fraction` of the horizon.
+    #[default]
+    GradientDifference,
+    /// The Hessian of the same criterion on the first-order Fisher-Rao information of the declared
+    /// variant (a model of the curvature only; the steps are accepted on the declared criterion).
+    FirstOrderCriterion {
+        variant: FirstOrderInformationVariant,
+    },
+    /// The identity (steepest descent in the chart).
+    Identity,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ComparatorSpec {
+    /// Exhaustive search over every ordered selection of this many equally spaced interior times of
+    /// each segment (0: none). Run when the selection count is at most `grid_limit`.
+    pub grid_points: usize,
+    pub grid_limit: usize,
+    /// A Euclidean search in the natural times (projected nothing: infeasible trials are refused),
+    /// from the same starts.
+    pub euclidean: bool,
+}
+
+impl Default for ComparatorSpec {
+    fn default() -> Self {
+        Self {
+            grid_points: 30,
+            grid_limit: 20_000,
+            euclidean: false,
         }
     }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-pub struct ComparatorSpec {
-    /// Exhaustive search over all `K`-subsets of this many equally spaced interior times.
-    pub grid_points: usize,
+pub struct BranchPolicy {
+    /// Enumerate every branch when there are at most this many; beyond, a greedy exchange over
+    /// optional samples from the all-included branch.
+    pub max_branches: usize,
 }
 
-impl Default for ComparatorSpec {
+impl Default for BranchPolicy {
     fn default() -> Self {
-        Self { grid_points: 30 }
+        Self { max_branches: 64 }
     }
 }
+
+/// A complete design: every group's sample times (an optional sample left out is absent) and,
+/// where the allocation is part of the design, its size.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct NamedDesign {
+    pub id: String,
+    pub groups: Vec<GroupDesign>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GroupDesign {
+    pub group: String,
+    /// Times of the included samples, by sample id.
+    pub times: BTreeMap<String, f64>,
+    /// The group's size; absent keeps the request's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size: Option<usize>,
+}
+
+// ---------------------------------------------------------------------------------------------
+// References and simulation-estimation
+// ---------------------------------------------------------------------------------------------
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -189,14 +742,12 @@ pub enum ReferenceKind {
 #[serde(deny_unknown_fields)]
 pub struct ReferenceSpec {
     pub kind: ReferenceKind,
-    /// Where the reference came from (script path, package version, derivation note).
+    /// Where the reference came from (script, package version and invocation, derivation note).
     pub source: String,
-    /// The reference optimum's times.
-    pub times: Vec<f64>,
-    /// The reference's own declared criterion value, if it reports one; compared with the value
-    /// mantra computes at the same times.
+    pub design: NamedDesign,
+    /// The reference's own criterion value, when it reports one in this request's convention.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub log_det: Option<f64>,
+    pub criterion_value: Option<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -210,6 +761,18 @@ pub struct SimulationEstimationSpec {
     /// (`1.0` would start at the truth, which flatters the optimizer).
     pub start_multiplier: f64,
     pub max_iterations: usize,
-    /// Confidence level of the design-predicted Wald interval whose coverage is reported.
+    /// Confidence level of the Wald intervals whose coverage is reported.
     pub level: f64,
+    /// Which parameters the recovery is reported for: the fixed effects (default) or every
+    /// population coordinate.
+    #[serde(default)]
+    pub parameters: RecoveryParameters,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum RecoveryParameters {
+    #[default]
+    FixedEffects,
+    All,
 }

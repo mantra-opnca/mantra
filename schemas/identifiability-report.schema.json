@@ -552,6 +552,21 @@
       ],
       "type": "object"
     },
+    "FirstOrderInformationVariant": {
+      "description": "Which terms of the FO Fisher-Rao information are kept.",
+      "oneOf": [
+        {
+          "const": "full",
+          "description": "Every term of the Gaussian law's Fisher information.",
+          "type": "string"
+        },
+        {
+          "const": "block_diagonal",
+          "description": "The fixed-effect block without the dependence of `V` on the fixed effects, and no\nfixed-effect/variance cross block (the population-design literature's \"reduced\" FIM).",
+          "type": "string"
+        }
+      ]
+    },
     "FixedEffectMembership": {
       "additionalProperties": false,
       "properties": {
@@ -714,6 +729,27 @@
           "const": "variance_component_expected_information_log_cholesky",
           "description": "Occasion/group generalization of\n[`InformationKind::OmegaExpectedInformationLogCholesky`] (issue #81 axis 1 item C, phase\nC-xiv): the dense Omega/Pi/Rho/Sigma_group/residual expected-information sandwich plus\nevery pairwise cross term, at each unit's own conditional mode, self-dispatching on the\ncompiled plan's own shape exactly like `FixedEffectExpectedFimAtLatentZero`. Unlike that\nkind, this is **not** additive per subject once a group block couples multiple subjects\nthrough a shared `Sigma_group` hub — `subjects`/`records` are left empty for every\ngroup-bearing family, with the reason (\"no such split exists\") stated in\n`random_effect_treatment`, mirroring `MonteCarloExpectedFim`'s own empty-attribution\nprecedent. For occasion-only (no cross-subject coupling, so mathematically well-defined\nper subject) `subjects`/`records` are *also* currently left empty, but for a different,\nstated reason: `occasion_expected_information_blocks_cached` does not yet expose that\nper-subject split before summing it away — a real follow-up, not attempted this pass.",
           "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The Fisher-Rao information of each subject's first-order Gaussian marginal law of its\nobserved records (issue #49, `first_order_marginal`): linearized in eta at zero, over the\npopulation closures' `[fixed; residual; omega_log_cholesky]` layout, exact in theta. The\nvariant names which terms are kept; the two are distinct quantities.",
+          "properties": {
+            "first_order_fisher_rao": {
+              "properties": {
+                "variant": {
+                  "$ref": "#/$defs/FirstOrderInformationVariant"
+                }
+              },
+              "required": [
+                "variant"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "first_order_fisher_rao"
+          ],
+          "type": "object"
         }
       ]
     },

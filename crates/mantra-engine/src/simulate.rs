@@ -465,6 +465,7 @@ pub fn simulate_subject_stochastic(
         &eta,
         &[],
         mixture_class.as_ref(),
+        ResidualStreams::PerSubject,
     )
 }
 
@@ -539,6 +540,7 @@ fn simulate_subject_stochastic_with_group(
         &eta,
         &group,
         mixture_class.as_ref(),
+        ResidualStreams::PerSubject,
     )
 }
 
@@ -617,7 +619,20 @@ fn add_residual_noise(
     eta: &[f64],
     group: &[f64],
     mixture_class: Option<&SemanticId>,
+    residual_streams: ResidualStreams,
 ) -> Result<Vec<SimulatedRecord>> {
+    let per_record = residual_streams == ResidualStreams::PerRecord;
+    if per_record && config.with_residual_noise {
+        for endpoint in 0..model.endpoint_count() {
+            if crate::hidden_markov::chain(model.endpoint_residual(endpoint)).is_some() {
+                return Err(MantraError::Unsupported(
+                    "record-keyed residual draws: a hidden-Markov endpoint draws one latent path \
+                     across its records, which has no per-record stream"
+                        .into(),
+                ));
+            }
+        }
+    }
     let mut residual_rng = if config.with_residual_noise {
         Some(KeyedRng::new(
             config.seed,
@@ -648,6 +663,15 @@ fn add_residual_noise(
     let mut records = Vec::with_capacity(predictions.len());
     for mut pred in predictions {
         let mut hidden_state = None;
+        if per_record && config.with_residual_noise {
+            residual_rng = Some(KeyedRng::new(
+                config.seed,
+                config.run_id.as_deref(),
+                replicate,
+                &subject.subject.0,
+                &format!("residual_error/row/{}", pred.source_row),
+            ));
+        }
         if uses_lag {
             pred.lag = chain[pred.endpoint].map(|(value, time)| ObservedLag {
                 value,
@@ -744,6 +768,64 @@ fn add_residual_noise(
     }
 
     Ok(records)
+}
+
+/// How a subject's residual draws are keyed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ResidualStreams {
+    /// One stream per subject, consumed in record order (every simulator's default).
+    PerSubject,
+    /// One stream per record, keyed by its source row (issue #49): a record's draw does not depend
+    /// on which other records the subject has, so two designs that share a record share its draw.
+    PerRecord,
+}
+
+/// [`simulate_subject_stochastic`] with every residual draw on its own record-keyed stream
+/// (issue #49): `residual_error/row/<source_row>` under the subject's id and `replicate`, so a
+/// record's draw is the same whatever other records the design gives the subject, and whatever
+/// time it is moved to. The random effects are drawn on the same `random_effects` stream as
+/// [`simulate_subject_stochastic`]. This is what an experimental design's common random numbers
+/// are built on; a hidden-Markov endpoint (one latent path across records) is refused by name.
+pub fn simulate_subject_stochastic_record_keyed(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    replicate: usize,
+    config: &SimulationConfig,
+) -> Result<Vec<SimulatedRecord>> {
+    crate::reject_occasion_level_random_effects(model, "simulate_subject_stochastic_record_keyed")?;
+    crate::reject_group_level_random_effects(model, "simulate_subject_stochastic_record_keyed")?;
+    if model.population_mixture.is_some() {
+        return Err(MantraError::Unsupported(
+            "simulate_subject_stochastic_record_keyed: a population mixture draws its class per \
+             subject; record-keyed design draws are defined for single-class plans"
+                .into(),
+        ));
+    }
+    let eta = if config.with_random_effects && model.eta_dimension() > 0 {
+        let mut eta_rng = KeyedRng::new(
+            config.seed,
+            config.run_id.as_deref(),
+            replicate,
+            &subject.subject.0,
+            "random_effects",
+        );
+        sample_eta(model.omega_lower()?, &mut eta_rng)
+    } else {
+        vec![0.0; model.eta_dimension()]
+    };
+    let predictions =
+        simulate_subject_predictions(model, subject, &eta, config.generic_ode_solver)?;
+    add_residual_noise(
+        model,
+        subject,
+        replicate,
+        config,
+        predictions,
+        &eta,
+        &[],
+        None,
+        ResidualStreams::PerRecord,
+    )
 }
 
 /// One subject's occasion-aware stochastic simulation (issue #52 Stage 2): the latent vector drawn
@@ -889,6 +971,7 @@ model has no period-level block"
         &latent[..q],
         &[],
         None,
+        ResidualStreams::PerSubject,
     )?;
     Ok(OccasionAwareSimulatedSubject { latent, records })
 }
@@ -1025,6 +1108,7 @@ schedule but the model has no period-level block"
         &latent[..q],
         &group,
         None,
+        ResidualStreams::PerSubject,
     )?;
     Ok(OccasionAwareSimulatedSubject { latent, records })
 }

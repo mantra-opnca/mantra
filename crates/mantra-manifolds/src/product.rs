@@ -9,6 +9,7 @@
 use crate::boundary::{BoundaryDiagnostics, FactorBoundaryStatus};
 use crate::ordered_simplex::OrderedSimplexPoint;
 use crate::probability_simplex::ProbabilitySimplexPoint;
+use crate::windowed_sequence::{WindowedSequencePoint, WindowedSequenceSpec};
 use crate::{
     bounded_coordinate_jacobian, log_positive_coordinate_jacobian, symmetric_eigenvalues, SpdPoint,
 };
@@ -33,6 +34,8 @@ pub enum ManifoldFactor {
     ProbabilitySimplex { count: usize },
     /// Symmetric positive-definite matrices `\mathcal{S}_{++}^p` via log-Cholesky.
     SpdCholesky { dimension: usize },
+    /// Ordered times in per-time windows with a minimum spacing, by the sequential logit chart.
+    WindowedSequence { spec: WindowedSequenceSpec },
 }
 
 impl ManifoldFactor {
@@ -45,6 +48,7 @@ impl ManifoldFactor {
             Self::OrderedSimplex { count, .. } => *count,
             Self::ProbabilitySimplex { count } => count.saturating_sub(1),
             Self::SpdCholesky { dimension } => dimension * (dimension + 1) / 2,
+            Self::WindowedSequence { spec } => spec.count(),
         }
     }
 
@@ -57,6 +61,7 @@ impl ManifoldFactor {
             Self::OrderedSimplex { count, .. } => *count,
             Self::ProbabilitySimplex { count } => *count,
             Self::SpdCholesky { dimension } => dimension * (dimension + 1) / 2,
+            Self::WindowedSequence { spec } => spec.count(),
         }
     }
 }
@@ -94,6 +99,7 @@ pub enum ProductPointFactor {
     OrderedSimplex(OrderedSimplexPoint),
     ProbabilitySimplex(ProbabilitySimplexPoint),
     SpdCholesky(SpdPoint),
+    WindowedSequence(WindowedSequencePoint),
 }
 
 /// A composite point on a product manifold.
@@ -133,6 +139,9 @@ impl ProductPoint {
                     all_coords.extend(pt.coordinates()?);
                 }
                 ProductPointFactor::SpdCholesky(pt) => {
+                    all_coords.extend(pt.coordinates()?);
+                }
+                ProductPointFactor::WindowedSequence(pt) => {
                     all_coords.extend(pt.coordinates()?);
                 }
             }
@@ -203,6 +212,12 @@ impl ProductPoint {
                 (ProductPointFactor::SpdCholesky(pt), ManifoldFactor::SpdCholesky { .. }) => {
                     all_coords.extend(pt.coordinates()?);
                 }
+                (
+                    ProductPointFactor::WindowedSequence(pt),
+                    ManifoldFactor::WindowedSequence { .. },
+                ) => {
+                    all_coords.extend(pt.coordinates()?);
+                }
                 _ => return Err(MantraError::Validation("factor type mismatch".into())),
             }
         }
@@ -260,6 +275,9 @@ impl ProductPoint {
                     let pt = SpdPoint::from_coordinates(*dimension, slice)?;
                     ProductPointFactor::SpdCholesky(pt)
                 }
+                ManifoldFactor::WindowedSequence { spec } => ProductPointFactor::WindowedSequence(
+                    WindowedSequencePoint::from_coordinates(spec, slice)?,
+                ),
             };
             factors.push(pt_factor);
         }
@@ -354,6 +372,21 @@ impl ProductPoint {
                     }
                     row_offset += coord_dim;
                     col_offset += coord_dim;
+                }
+                (
+                    ProductPointFactor::WindowedSequence(pt),
+                    ManifoldFactor::WindowedSequence { spec },
+                ) => {
+                    let block = pt.coordinate_jacobian()?;
+                    let count = spec.count();
+                    for (i, &t) in pt.times.iter().enumerate() {
+                        natural_values.push(t);
+                        for j in 0..count {
+                            jacobian[row_offset + i][col_offset + j] = block[i][j];
+                        }
+                    }
+                    row_offset += count;
+                    col_offset += count;
                 }
                 _ => return Err(MantraError::Validation("factor type mismatch".into())),
             }
@@ -484,6 +517,22 @@ impl ProductPoint {
                         cond_margin,
                         Some(&format!(
                             "min_eval = {min_ev:.2e}, max_eval = {max_ev:.2e}, ratio = {cond_margin:.2e}"
+                        )),
+                    )
+                }
+                (
+                    ProductPointFactor::WindowedSequence(pt),
+                    ManifoldFactor::WindowedSequence { .. },
+                ) => {
+                    let slack = pt.min_slack();
+                    let kink = pt.kink_margin();
+                    FactorBoundaryStatus::new(
+                        label,
+                        "windowed_sequence",
+                        slack,
+                        slack.clamp(0.0, 1.0),
+                        Some(&format!(
+                            "min slack = {slack:.2e}, kink margin = {kink:.2e}"
                         )),
                     )
                 }

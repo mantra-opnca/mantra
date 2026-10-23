@@ -1,0 +1,453 @@
+//! The expected information of the Laplace objective, by Monte Carlo over virtual subjects with
+//! record-keyed draws (issue #49).
+//!
+//! For each template subject `s` of a design, `R` virtual subjects are simulated from the model: the
+//! `r`-th draws its random effects on the `random_effects` stream of replicate `r` and each record's
+//! residual on that record's own stream (`mantra_engine::simulate::simulate_subject_stochastic_record_keyed`),
+//! so a record keeps its draw whatever time a design moves it to and whatever other records the design
+//! gives the subject: candidates of one design search share their draws (common random numbers), and the
+//! criterion is a sample-average approximation, smooth in the observation times.
+//!
+//! Each virtual subject is scored by the exact implicit-function-theorem closure of `laplace_nll`
+//! (the objective a fit minimizes), giving its score `s` and observed Hessian `H` over
+//! `theta = [fixed; residual; omega_log_cholesky]`. Per template subject the operator returns
+//!
+//! ```text
+//! S_s = (1/R) sum_r s s^T   (the score outer product)
+//! H_s = (1/R) sum_r H       (the expected observed Hessian)
+//! ```
+//!
+//! and their sums over the template subjects, with entry-wise Monte Carlo standard errors and the mean
+//! score (zero in expectation for an exact likelihood; for the Laplace approximation it is a
+//! diagnostic of the approximation, not of the draws). The two forms are different quantities because
+//! the Laplace objective is an approximation of the marginal likelihood; neither is reported as the
+//! other.
+//!
+//! A virtual subject whose evaluation failed or whose conditional-mode search stopped short is listed
+//! by name; it is never dropped from an average. A template subject with any such draw has no
+//! expected information here (`subjects[i].score` is `None`), and the totals are `None` while any
+//! template subject has none: the caller decides what a candidate with a failed draw is.
+
+use mantra_data::{EventKind, SegmentedPopulation, SubjectEvents};
+use mantra_engine::simulate::{simulate_subject_stochastic_record_keyed, SimulationConfig};
+use mantra_engine::PredictionRecordState;
+use mantra_model::{ExecutableModelPlan, RuntimePolicy};
+use mantra_types::{MantraError, Result, SubjectId};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use crate::population_conditional_nll_closure::{
+    population_laplace_nll_implicit_function_theorem_closure_subject_level_cached,
+    theta_parameter_names,
+};
+use crate::zero_matrix;
+
+/// Which expected information of the Laplace objective.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum LaplaceInformationForm {
+    /// `E[s s^T]`, `s` the exact Laplace score of a virtual subject.
+    ScoreOuterProduct,
+    /// `E[H]`, `H` the exact observed Laplace Hessian of a virtual subject.
+    ExpectedObservedHessian,
+}
+
+impl LaplaceInformationForm {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::ScoreOuterProduct => "score_outer_product",
+            Self::ExpectedObservedHessian => "expected_observed_hessian",
+        }
+    }
+}
+
+/// The virtual subjects behind a Laplace expected information.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct LaplaceDraws {
+    /// Virtual subjects per template subject (`R`).
+    pub virtual_subjects: usize,
+    pub seed: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub run_id: Option<String>,
+}
+
+/// A virtual subject that has no score and Hessian in the average.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct LaplaceDrawFailure {
+    pub subject: SubjectId,
+    /// The virtual subject's index `r`.
+    pub draw: usize,
+    /// `simulation_failed`, `evaluation_failed` or `mode_search_stopped_short`.
+    pub status: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
+}
+
+/// One template subject's Laplace expected information.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct LaplaceSubjectInformation {
+    pub subject: SubjectId,
+    /// `(1/R) sum_r s s^T`; `None` when any of its draws failed.
+    pub score: Option<Vec<Vec<f64>>>,
+    /// `(1/R) sum_r H`; `None` when any of its draws failed.
+    pub hessian: Option<Vec<Vec<f64>>>,
+}
+
+/// The Laplace expected information of a design (see the module doc).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct LaplaceExpectedInformation {
+    pub parameters: Vec<String>,
+    pub draws: LaplaceDraws,
+    /// Sum over template subjects of their score outer products; `None` while any draw failed.
+    pub score: Option<Vec<Vec<f64>>>,
+    /// Sum over template subjects of their expected observed Hessians; `None` while any draw failed.
+    pub hessian: Option<Vec<Vec<f64>>>,
+    /// Entry-wise Monte Carlo standard error of `score` (`None` with it).
+    pub score_standard_error: Option<Vec<Vec<f64>>>,
+    /// Entry-wise Monte Carlo standard error of `hessian` (`None` with it).
+    pub hessian_standard_error: Option<Vec<Vec<f64>>>,
+    /// Sum over template subjects of the mean score (`None` with the totals), and its standard error.
+    pub mean_score: Option<Vec<f64>>,
+    pub mean_score_standard_error: Option<Vec<f64>>,
+    pub subjects: Vec<LaplaceSubjectInformation>,
+    /// Every virtual subject with no score and Hessian in the average, in template and draw order.
+    pub failures: Vec<LaplaceDrawFailure>,
+    /// What the information is, stated beside its values.
+    pub expectation: String,
+    pub random_effect_treatment: String,
+}
+
+impl LaplaceExpectedInformation {
+    /// The total of `form`, `None` while any draw failed.
+    pub fn values(&self, form: LaplaceInformationForm) -> Option<&Vec<Vec<f64>>> {
+        match form {
+            LaplaceInformationForm::ScoreOuterProduct => self.score.as_ref(),
+            LaplaceInformationForm::ExpectedObservedHessian => self.hessian.as_ref(),
+        }
+    }
+
+    /// The Monte Carlo standard error of `form`'s total, entry-wise.
+    pub fn standard_error(&self, form: LaplaceInformationForm) -> Option<&Vec<Vec<f64>>> {
+        match form {
+            LaplaceInformationForm::ScoreOuterProduct => self.score_standard_error.as_ref(),
+            LaplaceInformationForm::ExpectedObservedHessian => self.hessian_standard_error.as_ref(),
+        }
+    }
+}
+
+/// The plan shapes this operator is defined on: the single-level Laplace closure's.
+fn require_laplace_expected_information(model: &ExecutableModelPlan) -> Result<()> {
+    let entry = "laplace_expected_information";
+    mantra_engine::reject_population_mixture_for_laplace_derivatives(model, entry)?;
+    mantra_engine::reject_occasion_level_random_effects(model, entry)?;
+    mantra_engine::reject_group_level_random_effects(model, entry)?;
+    mantra_engine::reject_non_subject_residual_effect_bindings(model, entry)?;
+    Ok(())
+}
+
+/// The name a virtual subject is scored under: unique across a design's template subjects.
+fn virtual_id(subject: &SubjectId, draw: usize) -> SubjectId {
+    SubjectId(format!("{}#v{draw}", subject.0))
+}
+
+/// `subject` with each observed or censored record's value replaced by its simulated one.
+fn virtual_subject(
+    template: &SubjectEvents,
+    draw: usize,
+    records: &[mantra_engine::simulate::SimulatedRecord],
+) -> Result<SubjectEvents> {
+    let mut events = Vec::with_capacity(template.events.len());
+    for record in &template.events {
+        let mut record = record.clone();
+        if matches!(
+            record.event,
+            EventKind::Observation { .. } | EventKind::CensoredObservation { .. }
+        ) {
+            let simulated = records
+                .iter()
+                .find(|r| r.source_row == record.source_row)
+                .ok_or_else(|| {
+                    MantraError::Numerical(format!(
+                        "no simulated value for row {} of {}",
+                        record.source_row, template.subject.0
+                    ))
+                })?;
+            record.event = match (simulated.record_state, simulated.simulated_observation) {
+                (PredictionRecordState::Observed, Some(value)) => EventKind::Observation { value },
+                (PredictionRecordState::Censored, Some(_)) => {
+                    let direction = simulated.censoring().direction().ok_or_else(|| {
+                        MantraError::Numerical(format!(
+                            "row {} of {} was simulated censored without a limit",
+                            record.source_row, template.subject.0
+                        ))
+                    })?;
+                    EventKind::CensoredObservation {
+                        direction,
+                        lloq: simulated.lloq,
+                        uloq: simulated.uloq,
+                    }
+                }
+                (state, _) => {
+                    return Err(MantraError::Numerical(format!(
+                        "row {} of {} was simulated {state:?}",
+                        record.source_row, template.subject.0
+                    )))
+                }
+            };
+        }
+        record.subject = virtual_id(&template.subject, draw);
+        events.push(record);
+    }
+    Ok(SubjectEvents {
+        subject: virtual_id(&template.subject, draw),
+        events,
+    })
+}
+
+fn outer(s: &[f64]) -> Vec<Vec<f64>> {
+    s.iter()
+        .map(|a| s.iter().map(|b| a * b).collect())
+        .collect()
+}
+
+/// Mean and entry-wise standard error of the mean of `samples` (all the same shape).
+fn mean_and_error(samples: &[Vec<Vec<f64>>]) -> (Vec<Vec<f64>>, Vec<Vec<f64>>) {
+    let n = samples.len() as f64;
+    let d = samples[0].len();
+    let mut mean = zero_matrix(d);
+    let mut error = zero_matrix(d);
+    for a in 0..d {
+        for b in 0..d {
+            let m = samples.iter().map(|x| x[a][b]).sum::<f64>() / n;
+            mean[a][b] = m;
+            if samples.len() > 1 {
+                let v = samples.iter().map(|x| (x[a][b] - m).powi(2)).sum::<f64>() / (n - 1.0);
+                error[a][b] = (v / n).sqrt();
+            }
+        }
+    }
+    (mean, error)
+}
+
+/// The Laplace expected information of `template`'s design (see the module doc).
+#[allow(clippy::needless_range_loop)]
+pub fn laplace_expected_information(
+    model: &ExecutableModelPlan,
+    template: &SegmentedPopulation,
+    draws: &LaplaceDraws,
+    policy: &RuntimePolicy,
+) -> Result<LaplaceExpectedInformation> {
+    require_laplace_expected_information(model)?;
+    if draws.virtual_subjects < 2 {
+        return Err(MantraError::Validation(
+            "a Laplace expected information needs at least two virtual subjects per template \
+             subject (its Monte Carlo error is reported)"
+                .into(),
+        ));
+    }
+    let parameters = theta_parameter_names(model);
+    let d = parameters.len();
+    let config = SimulationConfig {
+        seed: draws.seed,
+        replicates: draws.virtual_subjects,
+        with_random_effects: true,
+        with_residual_noise: true,
+        run_id: draws.run_id.clone(),
+        capture_failures: false,
+        generic_ode_solver: policy.generic_ode_solver,
+    };
+    let mut failures = Vec::new();
+    let mut virtual_subjects = Vec::new();
+    // (template index, draw) of each virtual subject, in `virtual_subjects` order.
+    let mut origin = Vec::new();
+    for (index, subject) in template.subjects.iter().enumerate() {
+        for draw in 0..draws.virtual_subjects {
+            let simulated = simulate_subject_stochastic_record_keyed(model, subject, draw, &config)
+                .and_then(|records| virtual_subject(subject, draw, &records));
+            match simulated {
+                Ok(virtual_subject) => {
+                    virtual_subjects.push(virtual_subject);
+                    origin.push((index, draw));
+                }
+                Err(error) => failures.push(LaplaceDrawFailure {
+                    subject: subject.subject.clone(),
+                    draw,
+                    status: "simulation_failed".into(),
+                    detail: Some(error.to_string()),
+                }),
+            }
+        }
+    }
+    let total_records = virtual_subjects.iter().map(|s| s.events.len()).sum();
+    let population = SegmentedPopulation {
+        subjects: virtual_subjects,
+        total_records,
+        declarations: template.declarations.clone(),
+    };
+    let capturing = RuntimePolicy {
+        capture_subject_failures: true,
+        ..policy.clone()
+    };
+    let mut scores: Vec<Option<Vec<f64>>> = vec![None; population.subjects.len()];
+    let mut hessians: Vec<Option<Vec<Vec<f64>>>> = vec![None; population.subjects.len()];
+    let mut unconverged = std::collections::BTreeSet::new();
+    if !population.subjects.is_empty() {
+        let position: std::collections::BTreeMap<SubjectId, usize> = population
+            .subjects
+            .iter()
+            .enumerate()
+            .map(|(i, s)| (s.subject.clone(), i))
+            .collect();
+        match population_laplace_nll_implicit_function_theorem_closure_subject_level_cached(
+            model,
+            &population,
+            &capturing,
+            None,
+        ) {
+            Ok((gradient, hessian, _, stopped_short, _)) => {
+                for contribution in gradient.subjects {
+                    scores[position[&contribution.subject]] = Some(contribution.values);
+                }
+                for contribution in hessian.subjects {
+                    hessians[position[&contribution.subject]] = Some(contribution.values);
+                }
+                unconverged.extend(stopped_short);
+            }
+            // Every virtual subject failed: each is listed below with no score.
+            Err(MantraError::Numerical(_)) | Err(MantraError::Unsupported(_)) => {}
+            Err(other) => return Err(other),
+        }
+    }
+    for (i, subject) in population.subjects.iter().enumerate() {
+        let (index, draw) = origin[i];
+        let template_id = template.subjects[index].subject.clone();
+        let status = if scores[i].is_none() || hessians[i].is_none() {
+            Some("evaluation_failed")
+        } else if unconverged.contains(&subject.subject) {
+            Some("mode_search_stopped_short")
+        } else {
+            None
+        };
+        if let Some(status) = status {
+            failures.push(LaplaceDrawFailure {
+                subject: template_id,
+                draw,
+                status: status.into(),
+                detail: None,
+            });
+        }
+    }
+    failures.sort_by(|a, b| {
+        let ia = template
+            .subjects
+            .iter()
+            .position(|s| s.subject == a.subject);
+        let ib = template
+            .subjects
+            .iter()
+            .position(|s| s.subject == b.subject);
+        (ia, a.draw).cmp(&(ib, b.draw))
+    });
+    let failed: std::collections::BTreeSet<(SubjectId, usize)> = failures
+        .iter()
+        .map(|f| (f.subject.clone(), f.draw))
+        .collect();
+    let mut subjects = Vec::with_capacity(template.subjects.len());
+    let mut score_total = Some(zero_matrix(d));
+    let mut hessian_total = Some(zero_matrix(d));
+    let mut score_variance = zero_matrix(d);
+    let mut hessian_variance = zero_matrix(d);
+    let mut mean_score = Some(vec![0.0; d]);
+    let mut mean_score_variance = vec![0.0; d];
+    for (index, subject) in template.subjects.iter().enumerate() {
+        let complete = (0..draws.virtual_subjects)
+            .all(|draw| !failed.contains(&(subject.subject.clone(), draw)));
+        if !complete {
+            subjects.push(LaplaceSubjectInformation {
+                subject: subject.subject.clone(),
+                score: None,
+                hessian: None,
+            });
+            score_total = None;
+            hessian_total = None;
+            mean_score = None;
+            continue;
+        }
+        let rows: Vec<usize> = origin
+            .iter()
+            .enumerate()
+            .filter(|(_, (i, _))| *i == index)
+            .map(|(row, _)| row)
+            .collect();
+        let outer_products: Vec<Vec<Vec<f64>>> = rows
+            .iter()
+            .map(|&r| outer(scores[r].as_ref().expect("complete")))
+            .collect();
+        let hessian_samples: Vec<Vec<Vec<f64>>> = rows
+            .iter()
+            .map(|&r| hessians[r].clone().expect("complete"))
+            .collect();
+        let (score_mean, score_error) = mean_and_error(&outer_products);
+        let (hessian_mean, hessian_error) = mean_and_error(&hessian_samples);
+        let n = rows.len() as f64;
+        for a in 0..d {
+            let values: Vec<f64> = rows
+                .iter()
+                .map(|&r| scores[r].as_ref().unwrap()[a])
+                .collect();
+            let m = values.iter().sum::<f64>() / n;
+            let v = values.iter().map(|x| (x - m).powi(2)).sum::<f64>() / (n - 1.0);
+            if let Some(total) = mean_score.as_mut() {
+                total[a] += m;
+            }
+            mean_score_variance[a] += v / n;
+            for b in 0..d {
+                if let Some(total) = score_total.as_mut() {
+                    total[a][b] += score_mean[a][b];
+                }
+                if let Some(total) = hessian_total.as_mut() {
+                    total[a][b] += hessian_mean[a][b];
+                }
+                score_variance[a][b] += score_error[a][b].powi(2);
+                hessian_variance[a][b] += hessian_error[a][b].powi(2);
+            }
+        }
+        subjects.push(LaplaceSubjectInformation {
+            subject: subject.subject.clone(),
+            score: Some(score_mean),
+            hessian: Some(hessian_mean),
+        });
+    }
+    let sqrt = |m: Vec<Vec<f64>>| -> Vec<Vec<f64>> {
+        m.into_iter()
+            .map(|row| row.into_iter().map(f64::sqrt).collect())
+            .collect()
+    };
+    let complete = score_total.is_some();
+    Ok(LaplaceExpectedInformation {
+        parameters,
+        draws: draws.clone(),
+        score_standard_error: complete.then(|| sqrt(score_variance)),
+        hessian_standard_error: complete.then(|| sqrt(hessian_variance)),
+        mean_score_standard_error: complete
+            .then(|| mean_score_variance.into_iter().map(f64::sqrt).collect()),
+        score: score_total,
+        hessian: hessian_total,
+        mean_score,
+        subjects,
+        failures,
+        expectation: format!(
+            "Monte Carlo expectation over {} virtual subjects per template subject simulated from \
+             the model with record-keyed draws (seed {}): E[s s^T] and E[H] of the exact \
+             laplace_nll score and observed Hessian",
+            draws.virtual_subjects, draws.seed
+        ),
+        random_effect_treatment: "marginalized via the Laplace approximation per virtual subject; \
+             conditional mode differentiated exactly through the implicit function theorem"
+            .into(),
+    })
+}

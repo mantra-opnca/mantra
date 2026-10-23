@@ -150,7 +150,19 @@ pub use laplace_hessian_vector::{
     SubjectLaplaceHessianVectorOperator, SubjectLaplaceHessianVectorProductWithLogdetTrace,
 };
 
+pub mod first_order_marginal;
+pub mod laplace_expected;
 pub mod monte_carlo;
+pub use first_order_marginal::{
+    expected_fim_eta_zero_time_derivatives, first_order_fisher_rao_information,
+    first_order_fisher_rao_time_derivatives, first_order_marginal_law, observation_rate_package,
+    FirstOrderInformationVariant, FirstOrderLawError, FirstOrderMarginalLaw,
+    FirstOrderSkippedRecords, RecordTimeDerivative,
+};
+pub use laplace_expected::{
+    laplace_expected_information, LaplaceDrawFailure, LaplaceDraws, LaplaceExpectedInformation,
+    LaplaceInformationForm, LaplaceSubjectInformation,
+};
 pub use monte_carlo::{
     construct_replicate_population, monte_carlo_expected_fim, monte_carlo_expected_fim_with_scores,
     monte_carlo_group_chain_score_information, monte_carlo_group_occasion_score_information,
@@ -281,6 +293,13 @@ pub enum InformationKind {
     /// stated reason: `occasion_expected_information_blocks_cached` does not yet expose that
     /// per-subject split before summing it away — a real follow-up, not attempted this pass.
     VarianceComponentExpectedInformationLogCholesky,
+    /// The Fisher-Rao information of each subject's first-order Gaussian marginal law of its
+    /// observed records (issue #49, `first_order_marginal`): linearized in eta at zero, over the
+    /// population closures' `[fixed; residual; omega_log_cholesky]` layout, exact in theta. The
+    /// variant names which terms are kept; the two are distinct quantities.
+    FirstOrderFisherRao {
+        variant: first_order_marginal::FirstOrderInformationVariant,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -1330,6 +1349,35 @@ fn omega_coordinate_names(eta_ids: &[SemanticId], entries: &[(usize, usize)]) ->
     names
 }
 
+/// `dOmega/dc_a` for every free log-Cholesky coordinate `c_a` of Omega, each a full `q x q`
+/// matrix (a replica's rows and columns filled from its source, issues #98/#186): the exact
+/// log-Cholesky-to-natural-scale Jacobian, one slice per coordinate in
+/// `omega_free_coordinate_entries` order. Shared by every operator that differentiates a
+/// marginal covariance `J Omega J^T` with respect to Omega's chart.
+#[allow(clippy::needless_range_loop)]
+pub(crate) fn omega_log_cholesky_natural_derivatives(
+    model: &ExecutableModelPlan,
+) -> Result<Vec<Vec<Vec<f64>>>> {
+    let free_q = model.omega_free_dimension();
+    let point = model.free_omega_chart_point()?;
+    let dimension = model.omega_coordinate_dimension();
+    let (_, natural_jacobian) = point.natural_lower_triangle_and_coordinate_jacobian()?;
+    let mut omega_derivatives = Vec::with_capacity(dimension);
+    for a in 0..dimension {
+        let mut derivative = vec![vec![0.0; free_q]; free_q];
+        let mut row = 0;
+        for i in 0..free_q {
+            for j in 0..=i {
+                derivative[i][j] = natural_jacobian[row][a];
+                derivative[j][i] = natural_jacobian[row][a];
+                row += 1;
+            }
+        }
+        omega_derivatives.push(model.expand_omega_derivative_like(&derivative));
+    }
+    Ok(omega_derivatives)
+}
+
 /// Per-subject linearization shared by the Omega and residual-error expected-information
 /// operators below: at the given `eta`, the marginal covariance of a subject's *included*
 /// (observed/censored) predictions is approximated as `V = J * Omega * J^T + R`, where `J` is
@@ -1604,23 +1652,8 @@ fn expected_information_omega_log_cholesky_decomposition_impl(
     // expanded back to the full q×q shape (via `expand_omega_like`) before it enters the
     // `J * dOmega * J^T` sandwich below, whose Jacobian `linearization.jacobian` is indexed over
     // all q etas regardless of how many of Omega's coordinates are free.
-    let free_q = model.omega_free_dimension();
-    let point = model.free_omega_chart_point()?;
     let dimension = model.omega_coordinate_dimension();
-    let (_, natural_jacobian) = point.natural_lower_triangle_and_coordinate_jacobian()?;
-    let mut omega_derivatives = Vec::with_capacity(dimension);
-    for a in 0..dimension {
-        let mut derivative = vec![vec![0.0; free_q]; free_q];
-        let mut row = 0;
-        for i in 0..free_q {
-            for j in 0..=i {
-                derivative[i][j] = natural_jacobian[row][a];
-                derivative[j][i] = natural_jacobian[row][a];
-                row += 1;
-            }
-        }
-        omega_derivatives.push(model.expand_omega_derivative_like(&derivative));
-    }
+    let omega_derivatives = omega_log_cholesky_natural_derivatives(model)?;
     let mut values = zero_matrix(dimension);
     let (subject_results, failed_subjects) = subject_axis::map_subjects(
         population,
@@ -2597,6 +2630,12 @@ fn information_decomposition_in_region(
             // `step` is unused (no finite-difference step involved), accepted only to keep this
             // dispatcher's uniform signature for `mantra-geometry`/`mantra-cli` callers.
             fixed_effect_expected_fim_decomposition(model, population, policy, false)
+        }
+        InformationKind::FirstOrderFisherRao { variant } => {
+            // Exact; `step` only keeps the dispatcher's uniform signature.
+            first_order_marginal::first_order_fisher_rao_decomposition(
+                model, population, variant, policy,
+            )
         }
         InformationKind::FixedEffectConditionalGaussNewtonLatentModes => {
             fixed_effect_expected_fim_decomposition(model, population, policy, true)

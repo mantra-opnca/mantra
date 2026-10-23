@@ -1,33 +1,53 @@
-//! Experimental design over observation times (issue #45): the smallest vertical slice.
+//! Experimental design over observation times and subject allocation (issues #45, #49).
 //!
-//! One compiled model, one group with a fixed subject count, `K` movable observation times
-//! `0 < t_1 < ... < t_K < T_max`, and a D-optimality criterion `Phi_D = log det G(xi, Theta)` over
-//! a fully declared expected-information object. The selection is checked against an independent
-//! reference, a separate comparator search, and by simulation-estimation against a baseline
-//! schedule. Multi-group allocation, robust/Bayesian criteria, clinical windows and the PopED/PFIM
-//! adapters are #49.
+//! A request declares the information operator (the Laplace expected information by Monte Carlo,
+//! the first-order Fisher-Rao information, or the eta-zero individual FIM), the chart and the
+//! parameters the criterion is about, the criterion (D, A, c, or a compound of them), the worlds
+//! (local, Bayesian or robust), the design space (groups of template subjects, fixed, movable and
+//! optional samples, windows, spacing, allocation, budget, a clinical grid) and the search. The
+//! result is the relaxed and the exact design with every branch, start, trace and comparator, and
+//! optionally a simulation-estimation of the designs.
 //!
-//! This is a design artifact, distinct from #66 decisions: the time schedule is a property of the
-//! event scenario, never of the scientific model.
+//! This is a design artifact, distinct from #66 decisions: a design is a property of the event
+//! scenario, never of the scientific model, whose hash it never changes.
 
-use mantra_types::math;
+use std::collections::BTreeMap;
+
+mod allocation;
+mod criteria;
+mod information;
+mod problem;
 mod report;
 mod request;
-mod schedule;
 mod search;
 mod simest;
+mod space;
+mod time_derivative;
+mod worlds;
 
+pub use allocation::{AllocationCandidate, AllocationReport, ExhaustiveAllocation};
+pub use criteria::{CriterionAtInformation, TreatmentKind};
+pub use problem::{LaplaceTotals, TermEvaluation, WorldEvaluation};
 pub use report::*;
 pub use request::*;
-pub use schedule::Materializer;
+pub use search::{
+    BoundaryConstraint, BoundaryDiagnostics, BranchResult, GridComparison, StartResult,
+};
+pub use space::{Branch, DesignSpace, RecordLineage, RemovedRecord};
+pub use worlds::WorldDescription;
 
 use mantra_data::{
     canonical_hash, compile_event_document, scenario_fingerprint, CanonicalEventDocument,
 };
-use mantra_model::{ModelPackage, RuntimePolicy};
+use mantra_model::{ExecutableModelPlan, ModelPackage, RuntimePolicy};
+use mantra_types::math;
 use mantra_types::{MantraError, Result};
 
-use schedule::Evaluator;
+use criteria::{Base, ResolvedContrast, Treatment};
+use information::{InformationSource, Operator};
+use problem::{natural_charts, Problem, Term};
+use space::DesignPoint;
+use worlds::Rule;
 
 fn validate(request: &ExperimentalDesignRequest) -> Result<()> {
     let bad = |m: &str| Err(MantraError::Validation(m.into()));
@@ -36,77 +56,101 @@ fn validate(request: &ExperimentalDesignRequest) -> Result<()> {
             "schema_version must be {EXPERIMENTAL_DESIGN_REQUEST_SCHEMA}"
         ));
     }
-    Evaluator::check_supported(&request.information)?;
-    let (o, c) = (&request.optimizer, &request.comparator);
-    if !(request.information.step.is_finite() && request.information.step > 0.0)
-        || o.starts == 0
-        || o.max_iterations == 0
-        || o.gradient_tolerance <= 0.0
-        || !(o.gradient_step > 0.0 && o.hessian_step > 0.0)
-        || !(o.start_spread.is_finite() && o.start_spread > 0.0)
+    let s = &request.search;
+    if s.starts == 0
+        || s.max_iterations == 0
+        || s.gradient_tolerance.is_nan()
+        || s.gradient_tolerance <= 0.0
+        || !(s.start_spread.is_finite() && s.start_spread > 0.0)
+        || s.branches.max_branches == 0
     {
-        return bad("optimizer and information settings must be positive and finite");
+        return bad("search settings must be positive and finite");
     }
-    if c.grid_points < request.observation_times.baseline.len() {
-        return bad("comparator.grid_points must be at least K");
-    }
-    if let SingularityPolicy::Ridge { ridge } = request.singularity {
-        if !(ridge.is_finite() && ridge > 0.0) {
-            return bad("singularity ridge must be positive and finite");
+    match request.singularity {
+        SingularityPolicy::Ridge { ridge } if !(ridge.is_finite() && ridge > 0.0) => {
+            return bad("singularity ridge must be positive and finite")
         }
+        SingularityPolicy::PseudoInverse { rank_tolerance }
+            if !(rank_tolerance > 0.0 && rank_tolerance < 1.0) =>
+        {
+            return bad("pseudo_inverse rank_tolerance must be in (0, 1)")
+        }
+        SingularityPolicy::NonEvaluable {
+            reciprocal_condition_floor,
+        } if !(reciprocal_condition_floor > 0.0 && reciprocal_condition_floor < 1.0) => {
+            return bad("non_evaluable reciprocal_condition_floor must be in (0, 1)")
+        }
+        _ => {}
     }
-    if request.reference.times.len() != request.observation_times.baseline.len() {
-        return bad("reference.times must have K entries");
-    }
-    if request.reference.source.trim().is_empty() {
-        return bad("reference.source must say where the reference came from");
+    for reference in &request.references {
+        if reference.source.trim().is_empty() {
+            return bad("a reference must say where it came from (source)");
+        }
     }
     Ok(())
 }
 
 /// The declared local point must be the compiled model's point, coordinate for coordinate.
-fn check_local_point(point: &LocalPoint, plan: &mantra_model::ExecutableModelPlan) -> Result<()> {
+fn check_local_point(
+    point: &LocalPoint,
+    plan: &ExecutableModelPlan,
+    labels: &[String],
+) -> Result<()> {
     let bad = |m: String| {
         Err(MantraError::Validation(format!(
             "information.local_point: {m}"
         )))
     };
-    let labels = plan.free_fixed_coordinate_labels();
     let declared: Vec<&str> = point.coordinates.iter().map(|c| c.label.as_str()).collect();
     if declared != labels.iter().map(String::as_str).collect::<Vec<_>>() {
         return bad(format!(
-            "coordinates {declared:?} are not the model's ordered coordinates {labels:?}"
+            "coordinates {declared:?} are not the operator's ordered coordinates {labels:?}"
         ));
     }
-    let values: std::collections::BTreeMap<String, f64> =
-        plan.fixed_parameter_values().into_iter().collect();
-    for c in &point.coordinates {
-        let id = c.label.trim_start_matches("log_");
-        let Some(&model) = values.get(id) else {
-            return bad(format!("{} has no compiled parameter {id}", c.label));
-        };
+    // The natural value each label stands for.
+    let mut natural: Vec<f64> = Vec::with_capacity(labels.len());
+    let fixed: BTreeMap<String, f64> = plan.fixed_parameter_values().into_iter().collect();
+    for id in plan.free_fixed_parameter_ids() {
+        natural.push(fixed[&id.0]);
+    }
+    if labels.len() > natural.len() {
+        for id in plan.free_residual_parameter_ids() {
+            let value = plan
+                .model
+                .parameters
+                .iter()
+                .find(|p| p.id == id)
+                .map(|p| p.value)
+                .unwrap_or(f64::NAN);
+            natural.push(value);
+        }
+        let free = plan.omega_free_indices();
+        for (a, b) in plan.omega_free_coordinate_entries() {
+            natural.push(plan.omega[free[a]][free[b]]);
+        }
+    }
+    for (c, model) in point.coordinates.iter().zip(&natural) {
         if !c.natural_value.is_finite()
             || (c.natural_value - model).abs() > 1e-12 * model.abs().max(1.0)
         {
             return bad(format!(
-                "{id} is declared as {} but the model package compiles to {model}",
-                c.natural_value
+                "{} is declared as {} but the model package compiles to {model}",
+                c.label, c.natural_value
             ));
         }
     }
     Ok(())
 }
 
-/// Efficiency of `a` relative to `b` in `p` parameters: `exp((Phi_a - Phi_b) / p)`.
+/// D-type efficiency of `a` relative to `b` in `p` parameters: `exp((Phi_a - Phi_b) / p)`.
 fn efficiency(a: Option<f64>, b: Option<f64>, p: usize) -> Option<f64> {
     Some(math::exp((a? - b?) / p as f64))
 }
 
 /// Runs an experimental-design request against a package and a template event scenario.
 ///
-/// `policy.num_threads` bounds the worker pool of every parallel stage (information solves and
-/// replicate fits). Every parallel stage reduces in a fixed order, so the report is bitwise
-/// independent of the thread count.
+/// `policy.num_threads` bounds the worker pool of every parallel stage. Every parallel stage
+/// reduces in a fixed order, so the report is bitwise independent of the thread count.
 pub fn run_experimental_design(
     package: &ModelPackage,
     template: &CanonicalEventDocument,
@@ -118,6 +162,163 @@ pub fn run_experimental_design(
     })?
 }
 
+/// The terms of the objective and their descriptions.
+fn resolve_terms(
+    request: &ExperimentalDesignRequest,
+    chart_labels: &[String],
+    estimand: &dyn Fn(&EstimandSpec, &[String]) -> Result<ResolvedContrast>,
+) -> Result<(Vec<Term>, Vec<TermDescription>, bool)> {
+    let mut terms = Vec::new();
+    let mut descriptions = Vec::new();
+    let mut add = |id: &str,
+                   spec: &BaseCriterionSpec,
+                   treatment: &ParameterTreatment,
+                   weight: f64,
+                   compound: bool|
+     -> Result<()> {
+        let treatment = Treatment::resolve(treatment, chart_labels)?;
+        let reduced: Vec<String> = treatment
+            .interest
+            .iter()
+            .map(|&i| chart_labels[i].clone())
+            .collect();
+        let (base, provenance) = Base::resolve(spec, &reduced, &|e| estimand(e, &reduced))?;
+        descriptions.push(TermDescription {
+            id: id.into(),
+            criterion: base.name().into(),
+            formula: base.formula().into(),
+            weight,
+            treatment: treatment.kind,
+            interest: reduced.clone(),
+            references: None,
+            reference_kind: None,
+            contrast: match &base {
+                Base::C(c) => Some(c.iter().copied().collect()),
+                _ => None,
+            },
+            contrast_provenance: provenance,
+            weight_matrix: match &base {
+                Base::A(w) => Some(
+                    (0..w.nrows())
+                        .map(|i| (0..w.ncols()).map(|j| w[(i, j)]).collect())
+                        .collect(),
+                ),
+                _ => None,
+            },
+        });
+        terms.push(Term {
+            id: id.into(),
+            base,
+            treatment,
+            references: compound.then(Vec::new),
+            weight,
+        });
+        Ok(())
+    };
+    let treatment = &request.parameters.treatment;
+    let compound = match &request.criterion {
+        CriterionSpec::D => {
+            add("criterion", &BaseCriterionSpec::D, treatment, 1.0, false)?;
+            false
+        }
+        CriterionSpec::A { weight } => {
+            add(
+                "criterion",
+                &BaseCriterionSpec::A {
+                    weight: weight.clone(),
+                },
+                treatment,
+                1.0,
+                false,
+            )?;
+            false
+        }
+        CriterionSpec::C { contrast } => {
+            add(
+                "criterion",
+                &BaseCriterionSpec::C {
+                    contrast: contrast.clone(),
+                },
+                treatment,
+                1.0,
+                false,
+            )?;
+            false
+        }
+        CriterionSpec::Compound { components } => {
+            if components.is_empty() {
+                return Err(MantraError::Validation(
+                    "a compound criterion needs components".into(),
+                ));
+            }
+            let mut ids = std::collections::BTreeSet::new();
+            for c in components {
+                if !ids.insert(c.id.clone()) {
+                    return Err(MantraError::Validation(format!(
+                        "compound component {} is repeated",
+                        c.id
+                    )));
+                }
+                if !(c.weight.is_finite() && c.weight >= 0.0) {
+                    return Err(MantraError::Validation(format!(
+                        "compound component {} has weight {}",
+                        c.id, c.weight
+                    )));
+                }
+                add(
+                    &c.id,
+                    &c.criterion,
+                    c.treatment.as_ref().unwrap_or(treatment),
+                    c.weight,
+                    true,
+                )?;
+            }
+            true
+        }
+    };
+    Ok((terms, descriptions, compound))
+}
+
+struct Built<'a> {
+    labels: Vec<String>,
+    chart_labels: Vec<String>,
+    problem: Problem<'a>,
+}
+
+#[allow(clippy::too_many_arguments)]
+fn build_problem<'a>(
+    source: &'a InformationSource<'a>,
+    request: &ExperimentalDesignRequest,
+    world_ids: &[String],
+    weights: &[f64],
+    terms: Vec<Term>,
+    rule: Rule,
+) -> Result<Built<'a>> {
+    let labels = source.operator.labels(&source.plans[0]);
+    let natural = natural_charts(request.parameters.chart, source, &labels)?;
+    let chart_labels = match request.parameters.chart {
+        CriterionChart::Operator => labels.clone(),
+        CriterionChart::Natural => natural[0].as_ref().unwrap().0.clone(),
+    };
+    Ok(Built {
+        labels: labels.clone(),
+        chart_labels,
+        problem: Problem {
+            source,
+            labels,
+            chart: request.parameters.chart,
+            natural_charts: natural,
+            terms,
+            singularity: request.singularity.clone(),
+            rule,
+            weights: weights.to_vec(),
+            world_ids: world_ids.to_vec(),
+            world_indices: (0..weights.len()).collect(),
+            robust_references: None,
+        },
+    })
+}
+
 fn run_inner(
     package: &ModelPackage,
     template: &CanonicalEventDocument,
@@ -125,192 +326,1184 @@ fn run_inner(
     policy: &RuntimePolicy,
 ) -> Result<ExperimentalDesignReport> {
     validate(request)?;
+    let started = std::time::Instant::now();
     let model_hash = package.semantic_hash()?;
-    let baseline_population = compile_event_document(template)?;
-    let plan = mantra_engine::covariates::bind_series_backed_covariates(
-        package.compile()?,
-        &baseline_population.declarations,
-    )?;
-    check_local_point(&request.information.local_point, &plan)?;
-    let materializer = Materializer::new(template, &request.observation_times)?;
-    let (k, max_time) = (materializer.count(), materializer.max_time());
-    let eval = Evaluator {
-        plan: &plan,
-        materializer: &materializer,
-        policy,
-        information: &request.information,
-        singularity: &request.singularity,
+    let template_population = compile_event_document(template)?;
+    let declarations = template_population.declarations.clone();
+    let bind = |plan: ExecutableModelPlan| {
+        mantra_engine::covariates::bind_series_backed_covariates(plan, &declarations)
     };
+    let space = DesignSpace::new(template, &request.design)?;
+    let operator = Operator::from_spec(&request.information.operator)?;
+    let time_derivative =
+        operator.resolve_time_derivative(request.information.time_derivative.as_ref())?;
+    let worlds = worlds::worlds(package, &request.uncertainty, &bind)?;
+    let plans: Vec<ExecutableModelPlan> = worlds.iter().map(|w| w.plan.clone()).collect();
+    let rate_plans: Option<Vec<ExecutableModelPlan>> = match time_derivative {
+        TimeDerivativeSpec::Exact => Some(
+            worlds
+                .iter()
+                .map(|w| {
+                    mantra_information::observation_rate_package(&w.package)
+                        .and_then(|p| bind(p.compile()?))
+                })
+                .collect::<Result<_>>()?,
+        ),
+        TimeDerivativeSpec::CentralDifference { .. } => None,
+    };
+    let local_plan = bind(package.compile()?)?;
+    let labels = operator.labels(&local_plan);
+    check_local_point(&request.information.local_point, &local_plan, &labels)?;
+    let source = InformationSource::new(
+        &space,
+        &plans,
+        rate_plans.as_deref(),
+        operator.clone(),
+        time_derivative.clone(),
+        policy,
+    );
+    let world_ids: Vec<String> = worlds.iter().map(|w| w.id.clone()).collect();
+    let weights: Vec<f64> = worlds.iter().map(|w| w.weight).collect();
+    let rule = Rule::of(&request.uncertainty)?;
 
-    let baseline = eval.evaluate(&request.observation_times.baseline);
-    if let Some(info) = &baseline.information {
-        let point = &request.information.local_point;
-        if info.chart != point.chart {
-            return Err(MantraError::Validation(format!(
-                "information.local_point: chart {:?} is not the information object's {:?}",
-                point.chart, info.chart
-            )));
+    // Chart labels, for resolving the terms.
+    let natural0 = natural_charts(request.parameters.chart, &source, &labels)?;
+    let chart_labels = match request.parameters.chart {
+        CriterionChart::Operator => labels.clone(),
+        CriterionChart::Natural => natural0[0].as_ref().unwrap().0.clone(),
+    };
+    let estimand = |e: &EstimandSpec, reduced: &[String]| -> Result<ResolvedContrast> {
+        estimand_contrast(e, reduced, &local_plan, template, &request.parameters.chart)
+    };
+    let (mut terms, mut term_descriptions, compound) =
+        resolve_terms(request, &chart_labels, &estimand)?;
+    if compound && matches!(rule, Rule::Minimax { .. }) {
+        return Err(MantraError::Unsupported(
+            "a minimax-efficiency rule needs one base criterion; aggregate a compound criterion with \
+             the Bayesian rule or CVaR"
+                .into(),
+        ));
+    }
+    let hessian_source = match &request.search.hessian_model {
+        HessianModel::FirstOrderCriterion { variant } => {
+            if matches!(operator, Operator::EtaZero { .. }) {
+                return Err(MantraError::Unsupported(
+                    "a first-order criterion Hessian model needs an operator on the population \
+                     coordinates; the eta-zero FIM has the fixed effects only"
+                        .into(),
+                ));
+            }
+            let fo_rates: Option<Vec<ExecutableModelPlan>> = worlds
+                .iter()
+                .map(|w| {
+                    mantra_information::observation_rate_package(&w.package)
+                        .and_then(|p| bind(p.compile()?))
+                        .ok()
+                })
+                .collect();
+            let derivative = if fo_rates.is_some() {
+                TimeDerivativeSpec::Exact
+            } else {
+                TimeDerivativeSpec::CentralDifference {
+                    step_fraction: 1e-4,
+                }
+            };
+            Some((fo_rates, Operator::FirstOrder(*variant), derivative))
+        }
+        _ => None,
+    };
+    let hessian_rates = hessian_source.as_ref().and_then(|h| h.0.clone());
+    let hessian_info = hessian_source.as_ref().map(|(_, op, d)| {
+        InformationSource::new(
+            &space,
+            &plans,
+            hessian_rates.as_deref(),
+            op.clone(),
+            d.clone(),
+            policy,
+        )
+    });
+    let baseline = space.baseline();
+    let mut reference_optima = Vec::new();
+    let search_spec = &request.search;
+
+    // Compound references.
+    if compound {
+        let CriterionSpec::Compound { components } = &request.criterion else {
+            unreachable!()
+        };
+        for (k, component) in components.iter().enumerate() {
+            let mut values = Vec::with_capacity(worlds.len());
+            for (w, world) in worlds.iter().enumerate() {
+                let single = Term {
+                    references: None,
+                    weight: 1.0,
+                    ..terms[k].clone()
+                };
+                let mut built = build_problem(
+                    &source,
+                    request,
+                    std::slice::from_ref(&world.id),
+                    &[1.0],
+                    vec![single],
+                    Rule::Local,
+                )?;
+                built.problem.world_indices = vec![w];
+                let (value, design, how) = match &component.reference {
+                    ComponentReference::Baseline => (
+                        built.problem.evaluate(&baseline, &[], false).value,
+                        None,
+                        "baseline",
+                    ),
+                    ComponentReference::Declared { value, .. } => (Some(*value), None, "declared"),
+                    ComponentReference::OwnOptimum => {
+                        let (best, point) = best_over_branches(
+                            &built.problem,
+                            None,
+                            &space,
+                            &baseline,
+                            search_spec,
+                        );
+                        (
+                            best,
+                            point.map(|p| space.to_named(&p, &format!("{}_optimum", component.id))),
+                            "own_optimum",
+                        )
+                    }
+                };
+                let value = value.ok_or_else(|| {
+                    MantraError::Numerical(format!(
+                        "compound component {}: its {how} reference is not evaluable at world {}",
+                        component.id, world.id
+                    ))
+                })?;
+                values.push(value);
+                reference_optima.push(ReferenceOptimum {
+                    of: component.id.clone(),
+                    world: world.id.clone(),
+                    value,
+                    source: match &component.reference {
+                        ComponentReference::Declared { source, .. } => source.clone(),
+                        _ => how.into(),
+                    },
+                    design,
+                });
+            }
+            terms[k].references = Some(values.clone());
+            term_descriptions[k].references = Some(values);
+            term_descriptions[k].reference_kind =
+                Some(format!("{:?}", component.reference).to_lowercase());
         }
     }
-    let parameters = baseline
-        .information
-        .as_ref()
-        .map_or(0, |i| i.parameters.len());
-    let started = std::time::Instant::now();
-    let optimization = search::optimize(
-        &eval,
-        &request.observation_times.baseline,
-        &request.optimizer,
+    let mut built = build_problem(
+        &source,
+        request,
+        &world_ids,
+        &weights,
+        terms.clone(),
+        rule.clone(),
     )?;
-
-    // The selected start: the best final value among converged starts; if none converged, the best
-    // iterate overall, reported as not converged.
-    let best = |only_converged: bool| {
-        optimization
-            .starts
-            .iter()
-            .filter(|s| !only_converged || s.converged)
-            .filter(|s| s.final_log_det.is_some())
-            .max_by(|a, b| a.final_log_det.partial_cmp(&b.final_log_det).unwrap())
-    };
-    let chosen = best(true).or_else(|| best(false)).ok_or_else(|| {
-        MantraError::Numerical(format!(
-            "no start produced an evaluable schedule ({} starts; baseline: {:?}{})",
-            optimization.starts.len(),
-            baseline.status,
-            baseline
-                .message
-                .as_ref()
-                .map_or(String::new(), |m| format!(": {m}"))
-        ))
-    })?;
-    let selected_eval = eval.evaluate(&chosen.final_times);
-    let selected_value = selected_eval.log_det;
-    let gradient_step = schedule::safe_step(
-        &chosen.final_times,
-        max_time,
-        request.optimizer.gradient_step,
-    );
-    let agreeing = optimization
-        .starts
-        .iter()
-        .filter(|s| {
-            s.final_log_det
-                .zip(selected_value)
-                .is_some_and(|(a, b)| (a - b).abs() <= 1e-6 * (1.0 + b.abs()))
+    // Robust minimax references.
+    if let UncertaintySpec::Robust {
+        rule: RobustRule::MinimaxEfficiency { references },
+        ..
+    } = &request.uncertainty
+    {
+        let mut values = Vec::with_capacity(worlds.len());
+        for (w, world) in worlds.iter().enumerate() {
+            let value = match references {
+                RobustReferences::Declared {
+                    values: declared,
+                    source: s,
+                } => {
+                    let v = *declared.get(&world.id).ok_or_else(|| {
+                        MantraError::Validation(format!(
+                            "robust references declare no value for world {}",
+                            world.id
+                        ))
+                    })?;
+                    reference_optima.push(ReferenceOptimum {
+                        of: world.id.clone(),
+                        world: world.id.clone(),
+                        value: v,
+                        source: s.clone(),
+                        design: None,
+                    });
+                    v
+                }
+                RobustReferences::Computed => {
+                    let mut single = build_problem(
+                        &source,
+                        request,
+                        std::slice::from_ref(&world.id),
+                        &[1.0],
+                        terms.clone(),
+                        Rule::Local,
+                    )?;
+                    single.problem.world_indices = vec![w];
+                    let hessian = hessian_info.as_ref().map(|h| {
+                        let mut p = build_problem(
+                            h,
+                            request,
+                            std::slice::from_ref(&world.id),
+                            &[1.0],
+                            terms.clone(),
+                            Rule::Local,
+                        )
+                        .ok()?
+                        .problem;
+                        p.world_indices = vec![w];
+                        Some(p)
+                    });
+                    let hessian = hessian.flatten();
+                    let (best, point) = best_over_branches(
+                        &single.problem,
+                        hessian.as_ref(),
+                        &space,
+                        &baseline,
+                        search_spec,
+                    );
+                    let v = best.ok_or_else(|| {
+                        MantraError::Numerical(format!(
+                            "the robust reference optimum of world {} is not evaluable",
+                            world.id
+                        ))
+                    })?;
+                    reference_optima.push(ReferenceOptimum {
+                        of: world.id.clone(),
+                        world: world.id.clone(),
+                        value: v,
+                        source: "computed: the same search on this world alone".into(),
+                        design: point.map(|p| space.to_named(&p, &format!("{}_optimum", world.id))),
+                    });
+                    v
+                }
+            };
+            values.push(value);
+        }
+        built.problem.robust_references = Some(values);
+    }
+    let problem = &built.problem;
+    let hessian_problem = hessian_info
+        .as_ref()
+        .map(|h| {
+            build_problem(
+                h,
+                request,
+                &world_ids,
+                &weights,
+                terms.clone(),
+                rule.clone(),
+            )
+            .map(|mut b| {
+                b.problem.robust_references = problem.robust_references.clone();
+                b.problem
+            })
         })
-        .count();
-    let selected = SelectedSchedule {
-        gradient: schedule::fd_gradient(&eval, &chosen.final_times, gradient_step),
-        gradient_step,
-        schedule: selected_eval.clone(),
-        start_index: chosen.index,
-        converged: chosen.converged,
-        agreeing_starts: agreeing,
-        boundary_margin: chosen.boundary_margin,
-        boundary: schedule::boundary_diagnostics(&eval, &chosen.final_times, gradient_step),
-    };
+        .transpose()?;
 
-    let search_wall_seconds = started.elapsed().as_secs_f64();
-    let comparator_started = std::time::Instant::now();
-    let mut comparator = search::grid_comparator(&eval, &request.comparator);
-    comparator.selected_minus_best = selected_value
-        .zip(comparator.best_log_det)
-        .map(|(s, g)| s - g);
+    // The baseline.
+    let default_branch = space.default_branch();
+    let searched_baseline = space
+        .chart(&default_branch)
+        .map(|c| c.searched_times())
+        .unwrap_or_default();
+    let baseline_eval = describe(
+        problem,
+        &space,
+        &baseline,
+        "baseline",
+        &searched_baseline,
+        true,
+    );
+    let time_derivative_check =
+        derivative_check(problem, &space, &baseline, &searched_baseline, "baseline");
 
-    let comparator_wall_seconds = comparator_started.elapsed().as_secs_f64();
-    let reference_eval = eval.evaluate(&request.reference.times);
-    let reference = ReferenceComparison {
-        kind: request.reference.kind,
-        source: request.reference.source.clone(),
-        declared_log_det: request.reference.log_det,
-        log_det_gap_to_declared: reference_eval
-            .log_det
-            .zip(request.reference.log_det)
-            .map(|(m, d)| m - d),
-        selected_minus_reference: selected_value
-            .zip(reference_eval.log_det)
-            .map(|(s, r)| s - r),
-        max_abs_time_difference: Some(
-            chosen
-                .final_times
+    let mut report_search = None;
+    let mut allocation_report = None;
+    let mut grid_stage = None;
+    let mut relaxed_eval = None;
+    let mut selected_eval = None;
+    let mut selected_point: Option<DesignPoint> = None;
+    let mut evaluated = Vec::new();
+    let branch_enumeration;
+    let search_started = std::time::Instant::now();
+    let mut comparator_seconds = 0.0;
+    match &search_spec.mode {
+        SearchMode::EvaluateOnly { designs } => {
+            branch_enumeration = "evaluate_only".into();
+            for d in designs {
+                let point = space.point_of(d)?;
+                evaluated.push(describe(problem, &space, &point, &d.id, &[], false));
+            }
+        }
+        SearchMode::Optimize => {
+            let (branches, enumeration) = match space.branches(search_spec.branches.max_branches) {
+                Some(b) => {
+                    let n = b.len();
+                    (b, format!("exhaustive: {n} admissible branches"))
+                }
+                None => (
+                    Vec::new(),
+                    format!(
+                        "greedy exchange over optional samples: more than {} branches",
+                        search_spec.branches.max_branches
+                    ),
+                ),
+            };
+            branch_enumeration = enumeration;
+            let mut results = Vec::new();
+            let mut best: Option<(f64, DesignPoint, String)> = None;
+            let mut consider =
+                |result: search::BranchResult,
+                 point: Option<DesignPoint>,
+                 results: &mut Vec<search::BranchResult>| {
+                    if let (Some(v), Some(p)) = (result.best_value, point) {
+                        if best.as_ref().is_none_or(|b| v > b.0) {
+                            best = Some((v, p, result.branch.id.clone()));
+                        }
+                    }
+                    results.push(result);
+                };
+            if branches.is_empty() {
+                // Greedy: from every optional sample taken, drop the one whose removal improves
+                // the criterion most, while any does.
+                let mut current = default_branch.clone();
+                let (r, p) = search::search_branch(
+                    problem,
+                    hessian_problem.as_ref(),
+                    &space,
+                    &current,
+                    Some(&baseline),
+                    search_spec,
+                    false,
+                    None,
+                );
+                let mut current_value = r.best_value;
+                consider(r, p, &mut results);
+                loop {
+                    let mut improved: Option<(space::Branch, f64)> = None;
+                    for (gi, g) in space.groups.iter().enumerate() {
+                        for (si, s) in g.samples.iter().enumerate() {
+                            if s.role != SampleRole::Optional || !current.included[gi][si] {
+                                continue;
+                            }
+                            let mut next = current.clone();
+                            next.included[gi][si] = false;
+                            if !space.branch_admissible(&next) {
+                                continue;
+                            }
+                            next.id = space.branch_id(&next);
+                            let (r, p) = search::search_branch(
+                                problem,
+                                hessian_problem.as_ref(),
+                                &space,
+                                &next,
+                                Some(&baseline),
+                                search_spec,
+                                false,
+                                None,
+                            );
+                            let v = r.best_value;
+                            consider(r, p, &mut results);
+                            if let Some(v) = v {
+                                if current_value.is_none_or(|c| v > c)
+                                    && improved.as_ref().is_none_or(|i| v > i.1)
+                                {
+                                    improved = Some((next, v));
+                                }
+                            }
+                        }
+                    }
+                    match improved {
+                        Some((next, v)) => {
+                            current = next;
+                            current_value = Some(v);
+                        }
+                        None => break,
+                    }
+                }
+            } else {
+                for branch in &branches {
+                    let (r, p) = search::search_branch(
+                        problem,
+                        hessian_problem.as_ref(),
+                        &space,
+                        branch,
+                        Some(&baseline),
+                        search_spec,
+                        false,
+                        None,
+                    );
+                    consider(r, p, &mut results);
+                }
+            }
+            let not_evaluable = results
                 .iter()
-                .zip(&request.reference.times)
-                .map(|(a, b)| (a - b).abs())
-                .fold(0.0, f64::max),
-        ),
-        schedule: reference_eval.clone(),
+                .flat_map(|r| &r.starts)
+                .flat_map(|s| &s.trace)
+                .filter(|i| i.note.is_some() && i.rho.is_none())
+                .count();
+            let Some((_, relaxed, branch_id)) = best else {
+                return Err(MantraError::Numerical(format!(
+                    "no branch produced an evaluable design ({} branches; baseline: {:?})",
+                    results.len(),
+                    baseline_eval.message
+                )));
+            };
+            let branch = results
+                .iter()
+                .find(|r| r.branch.id == branch_id)
+                .unwrap()
+                .branch
+                .clone();
+            let chart = space.chart(&branch)?;
+            relaxed_eval = Some(describe(
+                problem,
+                &space,
+                &relaxed,
+                "relaxed",
+                &chart.searched_times(),
+                true,
+            ));
+            // The exact design.
+            let mut exact = relaxed.clone();
+            let mut exact_times = None;
+            if let Some(spec) = &space.allocation {
+                let report = allocation::exact_allocation(problem, &space, spec, &relaxed);
+                for (g, s) in exact.groups.iter_mut().zip(&report.selected.sizes) {
+                    g.size = *s as f64;
+                }
+                // Re-search the times at the exact sizes, from the relaxed times.
+                let (r, p) = search::search_branch(
+                    problem,
+                    hessian_problem.as_ref(),
+                    &space,
+                    &branch,
+                    Some(&exact),
+                    search_spec,
+                    true,
+                    Some(&exact),
+                );
+                if let (Some(p), Some(v)) = (p, r.best_value) {
+                    if problem
+                        .evaluate(&exact, &[], false)
+                        .value
+                        .is_none_or(|e| v > e)
+                    {
+                        exact = p;
+                    }
+                }
+                exact_times = Some(r);
+                allocation_report = Some(report);
+            }
+            if let Some(grid) = &space.grid {
+                let (stage, point) = grid_search(problem, &space, &branch, &exact, grid);
+                grid_stage = Some(stage);
+                exact = point;
+            }
+            let comparator_started = std::time::Instant::now();
+            let euclidean = search_spec
+                .comparators
+                .euclidean
+                .then(|| {
+                    search::euclidean_comparator(
+                        problem,
+                        &space,
+                        &branch,
+                        Some(&baseline),
+                        search_spec,
+                    )
+                })
+                .flatten();
+            let mut grid_comparator = (search_spec.comparators.grid_points > 0).then(|| {
+                search::grid_comparator(
+                    problem,
+                    &space,
+                    &branch,
+                    &exact,
+                    search_spec.comparators.grid_points,
+                    search_spec.comparators.grid_limit,
+                )
+            });
+            comparator_seconds = comparator_started.elapsed().as_secs_f64();
+            let exact_value = problem.evaluate(&exact, &[], false).value;
+            if let Some(g) = grid_comparator.as_mut() {
+                g.selected_minus_best = exact_value.zip(g.best_value).map(|(s, b)| s - b);
+            }
+            let exact_searched = space
+                .chart(&branch)
+                .map(|c| c.searched_times())
+                .unwrap_or_default();
+            selected_eval = Some(describe(
+                problem,
+                &space,
+                &exact,
+                "selected",
+                &exact_searched,
+                true,
+            ));
+            selected_point = Some(exact);
+            report_search = Some(SearchReport {
+                branches: results,
+                selected_branch: branch_id,
+                euclidean,
+                grid_comparator,
+                exact_times,
+                not_evaluable_evaluations: not_evaluable,
+            });
+        }
+    }
+    let search_seconds = search_started.elapsed().as_secs_f64();
+
+    // References, comparator operators, fresh draws.
+    let selected_value = selected_eval.as_ref().and_then(|e| e.value);
+    let mut references = Vec::new();
+    for reference in &request.references {
+        let point = space.point_of(&reference.design)?;
+        let evaluation = describe(problem, &space, &point, &reference.design.id, &[], false);
+        let max_abs = selected_point.as_ref().map(|s| {
+            s.groups
+                .iter()
+                .zip(&point.groups)
+                .flat_map(|(a, b)| {
+                    a.times
+                        .iter()
+                        .zip(&b.times)
+                        .filter_map(|(x, y)| Some((x.as_ref()? - y.as_ref()?).abs()))
+                })
+                .fold(0.0, f64::max)
+        });
+        references.push(ReferenceComparison {
+            kind: reference.kind,
+            source: reference.source.clone(),
+            declared_value: reference.criterion_value,
+            gap_to_declared: evaluation
+                .value
+                .zip(reference.criterion_value)
+                .map(|(m, d)| m - d),
+            selected_minus_reference: selected_value.zip(evaluation.value).map(|(s, r)| s - r),
+            max_abs_time_difference: max_abs,
+            evaluation,
+        });
+    }
+    let mut at_designs: Vec<(String, DesignPoint)> = vec![("baseline".into(), baseline.clone())];
+    if let Some(p) = &selected_point {
+        at_designs.push(("selected".into(), p.clone()));
+    }
+    for r in &request.references {
+        at_designs.push((r.design.id.clone(), space.point_of(&r.design)?));
+    }
+    let mut operator_comparisons = Vec::new();
+    for spec in &request.information.comparators {
+        let op = Operator::from_spec(spec)?;
+        let comparator_source = InformationSource::new(
+            &space,
+            &plans,
+            None,
+            op.clone(),
+            TimeDerivativeSpec::CentralDifference {
+                step_fraction: 1e-4,
+            },
+            policy,
+        );
+        let comparator_labels = op.labels(&plans[0]);
+        let comparator_chart_labels = match request.parameters.chart {
+            CriterionChart::Operator => comparator_labels.clone(),
+            CriterionChart::Natural => criteria::natural_chart(&plans[0], &comparator_labels)?.0,
+        };
+        let at = match resolve_terms(request, &comparator_chart_labels, &estimand) {
+            Ok((mut cterms, _, _)) => {
+                for (c, t) in cterms.iter_mut().zip(&terms) {
+                    c.references = t.references.clone();
+                }
+                let mut cp = build_problem(
+                    &comparator_source,
+                    request,
+                    &world_ids,
+                    &weights,
+                    cterms,
+                    rule.clone(),
+                )?;
+                cp.problem.robust_references = problem.robust_references.clone();
+                at_designs
+                    .iter()
+                    .map(|(id, p)| (id.clone(), cp.problem.evaluate(p, &[], false).value))
+                    .collect()
+            }
+            Err(e) => vec![(format!("not comparable: {e}"), None)],
+        };
+        operator_comparisons.push(OperatorComparison {
+            operator: op.name(),
+            at,
+        });
+    }
+    let fresh_draws = match (&request.information.operator, &selected_point) {
+        (
+            OperatorSpec::LaplaceExpected {
+                fresh_draws: Some(fresh),
+                form,
+                ..
+            },
+            Some(point),
+        ) => {
+            let op = Operator::Laplace {
+                form: *form,
+                draws: fresh.clone(),
+            };
+            let fresh_source = InformationSource::new(
+                &space,
+                &plans,
+                None,
+                op,
+                TimeDerivativeSpec::CentralDifference {
+                    step_fraction: 1e-4,
+                },
+                policy,
+            );
+            let mut fp = build_problem(
+                &fresh_source,
+                request,
+                &world_ids,
+                &weights,
+                terms.clone(),
+                rule.clone(),
+            )?;
+            fp.problem.robust_references = problem.robust_references.clone();
+            Some(FreshDrawEvaluation {
+                draws: fresh.clone(),
+                search_draws_value: selected_value,
+                fresh_draws_value: fp.problem.evaluate(point, &[], false).value,
+                baseline_fresh_draws_value: fp.problem.evaluate(&baseline, &[], false).value,
+            })
+        }
+        _ => None,
     };
 
-    let gradient_step_study = vec![
-        search::gradient_step_study(&eval, "baseline", &request.observation_times.baseline),
-        search::gradient_step_study(&eval, "selected", &chosen.final_times),
-    ];
-    let selected_document = materializer.materialize(&chosen.final_times)?;
+    // The exact design's document.
+    let selected_events = match &selected_point {
+        Some(point) => {
+            let (document, lineage, removed) = space.materialize_exact(point)?;
+            compile_event_document(&document)?;
+            Some(SelectedEvents {
+                document,
+                lineage,
+                removed,
+            })
+        }
+        None => None,
+    };
+
+    // Simulation-estimation.
     let simest_started = std::time::Instant::now();
     let simulation_estimation = match &request.simulation_estimation {
         None => None,
-        Some(spec) => Some(simest::simulate_and_estimate(
-            package,
-            &plan,
-            &materializer,
-            &[
-                ("baseline", &baseline),
-                ("selected", &selected_eval),
-                ("reference", &reference_eval),
-            ],
-            spec,
-            policy,
-            &model_hash,
-        )?),
+        Some(spec) => {
+            let mut designs = vec![("baseline".to_string(), baseline.clone())];
+            if let Some(p) = &selected_point {
+                designs.push(("selected".into(), p.clone()));
+            }
+            for r in &request.references {
+                designs.push((
+                    format!("reference:{}", r.design.id),
+                    space.point_of(&r.design)?,
+                ));
+            }
+            let mut to_simulate = Vec::new();
+            for (label, point) in designs {
+                let (document, _, _) = space.materialize_exact(&point)?;
+                let e = problem.evaluate(&point, &[], false);
+                to_simulate.push(simest::DesignToSimulate {
+                    label,
+                    design: space.to_named(&point, "design"),
+                    document,
+                    criterion: e.value,
+                    predicted_se: predicted_se(&e, &plans[0], spec.parameters),
+                });
+            }
+            Some(simest::simulate_and_estimate(
+                package,
+                &local_plan,
+                &to_simulate,
+                spec,
+                policy,
+            )?)
+        }
     };
+    let simulation_seconds = simest_started.elapsed().as_secs_f64();
 
-    let simulation_estimation_wall_seconds = simest_started.elapsed().as_secs_f64();
-
+    let parameters = labels.len();
+    let d_type = !compound && matches!(terms[0].base, Base::D);
+    let baseline_efficiency = d_type
+        .then(|| {
+            let k = term_descriptions[0].interest.len();
+            efficiency(baseline_eval.value, selected_value, k.max(1))
+        })
+        .flatten();
+    let _ = parameters;
+    let first = &terms[0];
+    let identity = information_identity(
+        &operator,
+        &local_plan,
+        &template_population,
+        &request.information,
+        &time_derivative,
+        *source.evaluations.borrow(),
+    );
     Ok(ExperimentalDesignReport {
         schema_version: EXPERIMENTAL_DESIGN_REPORT_SCHEMA.into(),
         model_hash,
         request_hash: canonical_hash(request)?,
-        template_fingerprint: scenario_fingerprint(&baseline_population)?,
-        subjects: materializer.subjects(),
-        observation_count: k,
-        max_time,
-        slots: materializer.slot_identities(),
+        template_fingerprint: scenario_fingerprint(&template_population)?,
+        information: identity,
         criterion: CriterionDescription {
-            name: "d_optimality".into(),
+            name: if compound { "compound".into() } else { first.base.name().into() },
             direction: "maximize".into(),
-            formula: "Phi_D = log det G(xi, Theta)".into(),
+            chart: request.parameters.chart,
+            chart_labels: built.chart_labels.clone(),
+            treatment: first.treatment.kind,
+            interest: first.treatment.interest.iter().map(|&i| built.chart_labels[i].clone()).collect(),
+            nuisance: first.treatment.nuisance.iter().map(|&i| built.chart_labels[i].clone()).collect(),
             singularity: request.singularity.clone(),
-            local_point: request.information.local_point.clone(),
+            terms: term_descriptions,
+            aggregation: rule.name(),
+            surrogate: match &rule {
+                Rule::Minimax { temperature } => Some(format!("soft minimum at temperature {temperature} (a search device; the reported value is the exact minimum)")),
+                _ => None,
+            },
         },
-        efficiencies: Efficiencies {
-            baseline_relative_to_selected: efficiency(baseline.log_det, selected_value, parameters),
-            reference_relative_to_selected: efficiency(
-                reference_eval.log_det,
-                selected_value,
-                parameters,
-            ),
-            parameters,
+        worlds: WorldsDescription {
+            kind: rule.name(),
+            worlds: worlds::describe(package, &worlds)?,
+            reference_optima,
         },
-        baseline,
-        selected,
-        reference,
-        comparator_search: comparator,
-        optimization,
-        gradient_step_study,
-        selected_events: selected_document,
+        design_space: describe_space(&space, branch_enumeration),
+        baseline: baseline_eval,
+        relaxed: relaxed_eval,
+        selected: selected_eval,
+        search: report_search,
+        allocation: allocation_report,
+        grid: grid_stage,
+        evaluated,
+        references,
+        operator_comparisons,
+        fresh_draws,
+        time_derivative_check,
+        baseline_efficiency,
+        selected_events,
         simulation_estimation,
         provenance: ReportProvenance::capture(),
         runtime: DesignRuntime {
-            search_wall_seconds,
-            comparator_wall_seconds,
-            simulation_estimation_wall_seconds,
+            search_wall_seconds: search_seconds,
+            comparator_wall_seconds: comparator_seconds,
+            simulation_estimation_wall_seconds: simulation_seconds,
             total_wall_seconds: started.elapsed().as_secs_f64(),
         },
-        notes: vec![
-            "The criterion is the log-determinant of the individual expected FIM at eta = 0, summed over the group's identical-design subjects, in the log fixed-effect chart; it is a conditional design approximation that does not marginalize random effects.".into(),
-            "The criterion gradient and Hessian model are central finite differences in time over materialized event documents (a named approximation, see gradient_step_study); the ordered-simplex chart Jacobian and curvature are exact.".into(),
-            "Optimality is local per start; agreement across starts and the comparator search are the evidence of a global optimum, not a proof.".into(),
-        ],
+        notes: notes(&operator, &time_derivative, &built.labels),
     })
+}
+
+fn notes(operator: &Operator, derivative: &TimeDerivativeSpec, _labels: &[String]) -> Vec<String> {
+    let mut out = vec![
+        "Optimality is local per start; agreement across starts, branches and the comparators is the evidence of a global optimum, not a proof.".to_string(),
+        "A pressing active constraint (boundary diagnostics) means the value is a supremum on the open design space, approached but not attained.".to_string(),
+    ];
+    match operator {
+        Operator::EtaZero { .. } => out.push("The eta-zero individual FIM does not marginalize the random effects: a conditional design approximation.".into()),
+        Operator::FirstOrder(_) => out.push("The first-order Fisher-Rao information is the Fisher information of the FO-linearized Gaussian marginal law, a named approximation of the Laplace marginal a fit uses.".into()),
+        Operator::Laplace { .. } => out.push("The Laplace expected information is a sample-average over virtual subjects on draws common to every candidate; its Monte Carlo standard errors are reported with every total, and a fresh-draw re-evaluation (when declared) estimates the search's optimism.".into()),
+    }
+    match derivative {
+        TimeDerivativeSpec::Exact => out.push("Time derivatives are exact: the observed quantity's derivative from the system's right-hand side on its jets, and the information formula on dual numbers; the criterion's matrix calculus is exact.".into()),
+        TimeDerivativeSpec::CentralDifference { step_fraction } => out.push(format!("Time derivatives are central differences of the information over moved designs at {step_fraction} of the horizon (a named approximation; time_derivative_check holds the step ladder).")),
+    }
+    out
+}
+
+fn information_identity(
+    operator: &Operator,
+    plan: &ExecutableModelPlan,
+    _population: &mantra_data::SegmentedPopulation,
+    spec: &InformationSpec,
+    derivative: &TimeDerivativeSpec,
+    evaluations: usize,
+) -> InformationIdentity {
+    let (expectation, random, censoring, form, draws, variant) = match operator {
+        Operator::EtaZero { .. } => (
+            "continuous observation model at eta = 0".to_string(),
+            "conditional point eta = 0; no marginalization".to_string(),
+            "uncensored design records only".to_string(),
+            None,
+            None,
+            None,
+        ),
+        Operator::FirstOrder(v) => (
+            format!("Fisher information of each subject's first-order Gaussian marginal law ({} variant)", v.name()),
+            "marginalized to first order: linearized in eta at eta = 0, V = J Omega J^T + diag(Var(y | mu))".to_string(),
+            "censored records refused (no Gaussian-law treatment)".to_string(),
+            None,
+            None,
+            Some(*v),
+        ),
+        Operator::Laplace { form, draws } => (
+            format!(
+                "Monte Carlo over {} virtual subjects per template subject with record-keyed draws (seed {}): E[s s^T] and E[H] of the exact laplace_nll score and observed Hessian",
+                draws.virtual_subjects, draws.seed
+            ),
+            "marginalized via the Laplace approximation per virtual subject; conditional mode differentiated exactly (implicit function theorem)".to_string(),
+            "uncensored design records only".to_string(),
+            Some(*form),
+            Some(draws.clone()),
+            None,
+        ),
+    };
+    let provenance = match derivative {
+        TimeDerivativeSpec::Exact => "exact: observation-rate plan (the readout with its state replaced by the right-hand side, mantra_information::observation_rate_package) and forward-mode dual numbers through the information formula".to_string(),
+        TimeDerivativeSpec::CentralDifference { step_fraction } => format!("central difference in each time at {step_fraction} of the horizon, shrunk to a quarter of the nearest constraint"),
+    };
+    InformationIdentity {
+        operator: operator.name(),
+        parameters: operator.labels(plan),
+        chart: match operator {
+            Operator::EtaZero { .. } => plan.free_fixed_chart_description(),
+            _ => format!("{}; residual: {}; omega: log-cholesky", plan.free_fixed_chart_description(), plan.free_residual_coordinate_labels().join(", ")),
+        },
+        expectation,
+        random_effect_treatment: random,
+        observation_model: plan.model.endpoints.iter().map(|e| format!("{}: {}", e.id.0, serde_json::to_value(&e.likelihood).ok().and_then(|v| v.get("kind").and_then(|k| k.as_str().map(str::to_string))).unwrap_or_default())).collect::<Vec<_>>().join(", "),
+        censoring_treatment: censoring,
+        missing_treatment: "a left-out optional sample's record is removed (listed); missing and excluded template records are refused as design samples".into(),
+        laplace_form: form,
+        draws,
+        first_order_variant: variant,
+        time_derivative: derivative.clone(),
+        time_derivative_provenance: provenance,
+        local_point: spec.local_point.clone(),
+        evaluations,
+    }
+}
+
+fn describe_space(space: &DesignSpace, branch_enumeration: String) -> DesignSpaceDescription {
+    DesignSpaceDescription {
+        horizon: [space.horizon.start, space.horizon.end],
+        groups: space
+            .groups
+            .iter()
+            .map(|g| GroupDescription {
+                id: g.id.clone(),
+                subjects: g.subjects.iter().map(|s| s.0.clone()).collect(),
+                size: g.size,
+                min_spacing: g.min_spacing,
+                samples: g
+                    .samples
+                    .iter()
+                    .enumerate()
+                    .map(|(si, s)| SampleDescription {
+                        id: s.id.clone(),
+                        endpoint: s.endpoint.clone(),
+                        role: format!("{:?}", s.role).to_lowercase(),
+                        baseline: s.baseline,
+                        windows: s.windows.iter().map(|w| [w.0, w.1]).collect(),
+                        cost: s.cost,
+                        lineage: g
+                            .subjects
+                            .iter()
+                            .zip(&g.rows)
+                            .map(|(subject, rows)| {
+                                (
+                                    subject.0.clone(),
+                                    space.template.records[rows[si]].source_row,
+                                )
+                            })
+                            .collect(),
+                    })
+                    .collect(),
+            })
+            .collect(),
+        budget: space.budget.map(|b| b.total),
+        grid: space.grid.as_ref().map(|g| g.times.clone()),
+        branch_enumeration,
+    }
+}
+
+/// A design's full evaluation, as reported.
+fn describe(
+    problem: &Problem<'_>,
+    space: &DesignSpace,
+    point: &DesignPoint,
+    id: &str,
+    searched: &[(usize, usize)],
+    gradient: bool,
+) -> DesignEvaluation {
+    let design = space.to_named(point, id);
+    if let Err(e) = space.check(point, false) {
+        return DesignEvaluation {
+            design,
+            status: EvaluationStatus::Infeasible,
+            message: Some(e.to_string()),
+            value: None,
+            search_value: None,
+            cost: None,
+            fingerprint: None,
+            worlds: Vec::new(),
+            gradient: Vec::new(),
+            boundary: None,
+        };
+    }
+    let e = problem.evaluate(point, searched, gradient);
+    let fingerprint = space
+        .materialize(point)
+        .ok()
+        .and_then(|d| compile_event_document(&d).ok())
+        .and_then(|p| scenario_fingerprint(&p).ok());
+    let mut gradient_list = Vec::new();
+    if e.has_gradient {
+        for &(g, s) in searched {
+            gradient_list.push((
+                format!("{}:{}", space.groups[g].id, space.groups[g].samples[s].id),
+                e.d_times[g][s],
+            ));
+        }
+        if space.allocation.is_some() {
+            for (g, d) in e.d_sizes.iter().enumerate() {
+                gradient_list.push((format!("{}:size", space.groups[g].id), *d));
+            }
+        }
+    }
+    let boundary = (e.has_gradient && !searched.is_empty())
+        .then(|| search::boundary(space, point, Some(&e.d_times)));
+    DesignEvaluation {
+        design,
+        status: if e.value.is_some() {
+            EvaluationStatus::Evaluable
+        } else {
+            EvaluationStatus::NotEvaluable
+        },
+        message: e.message.clone(),
+        value: e.value,
+        search_value: e.search_value.filter(|s| Some(*s) != e.value),
+        cost: Some(space.cost(point)),
+        fingerprint,
+        worlds: e.worlds,
+        gradient: gradient_list,
+        boundary,
+    }
+}
+
+/// The declared derivative of the criterion in each searched time against central differences of
+/// the criterion itself.
+fn derivative_check(
+    problem: &Problem<'_>,
+    space: &DesignSpace,
+    point: &DesignPoint,
+    searched: &[(usize, usize)],
+    at: &str,
+) -> Vec<TimeDerivativeCheck> {
+    let e = problem.evaluate(point, searched, true);
+    let span = space.horizon.end - space.horizon.start;
+    searched
+        .iter()
+        .map(|&(g, s)| {
+            let declared = e.has_gradient.then(|| e.d_times[g][s]);
+            let central = [1e-2, 1e-3, 1e-4, 1e-5]
+                .iter()
+                .map(|&fraction| {
+                    let h = fraction * span;
+                    let shifted = |dt: f64| {
+                        let mut p = point.clone();
+                        p.groups[g].times[s] = p.groups[g].times[s].map(|t| t + dt);
+                        space.check(&p, false).ok()?;
+                        problem.evaluate(&p, &[], false).search_value
+                    };
+                    (
+                        fraction,
+                        shifted(h)
+                            .zip(shifted(-h))
+                            .map(|(a, b)| (a - b) / (2.0 * h)),
+                    )
+                })
+                .collect();
+            TimeDerivativeCheck {
+                at: at.into(),
+                coordinate: format!("{}:{}", space.groups[g].id, space.groups[g].samples[s].id),
+                declared,
+                central_differences: central,
+            }
+        })
+        .collect()
+}
+
+/// The best design over every branch for a sub-problem (a reference optimum).
+fn best_over_branches(
+    problem: &Problem<'_>,
+    hessian: Option<&Problem<'_>>,
+    space: &DesignSpace,
+    baseline: &DesignPoint,
+    spec: &SearchSpec,
+) -> (Option<f64>, Option<DesignPoint>) {
+    let branches = space
+        .branches(spec.branches.max_branches)
+        .unwrap_or_else(|| vec![space.default_branch()]);
+    let mut best: Option<(f64, DesignPoint)> = None;
+    for branch in &branches {
+        let (r, p) = search::search_branch(
+            problem,
+            hessian,
+            space,
+            branch,
+            Some(baseline),
+            spec,
+            false,
+            None,
+        );
+        if let (Some(v), Some(p)) = (r.best_value, p) {
+            if best.as_ref().is_none_or(|b| v > b.0) {
+                best = Some((v, p));
+            }
+        }
+    }
+    match best {
+        Some((v, p)) => (Some(v), Some(p)),
+        None => (None, None),
+    }
+}
+
+/// The discrete grid stage: the nearest grid design, then a coordinate-wise search over each
+/// searched time's neighbouring grid points while the criterion improves.
+fn grid_search(
+    problem: &Problem<'_>,
+    space: &DesignSpace,
+    branch: &Branch,
+    continuous: &DesignPoint,
+    grid: &GridSpec,
+) -> (GridStage, DesignPoint) {
+    let searched = space
+        .chart(branch)
+        .map(|c| c.searched_times())
+        .unwrap_or_default();
+    let nearest_index = |t: f64| {
+        grid.times
+            .iter()
+            .enumerate()
+            .min_by(|a, b| (a.1 - t).abs().partial_cmp(&(b.1 - t).abs()).unwrap())
+            .map(|(i, _)| i)
+            .unwrap()
+    };
+    let mut nearest = continuous.clone();
+    for &(g, s) in &searched {
+        let t = continuous.groups[g].times[s].unwrap();
+        nearest.groups[g].times[s] = Some(grid.times[nearest_index(t)]);
+    }
+    let mut evaluations = 0;
+    let mut value_of = |p: &DesignPoint| -> Option<f64> {
+        evaluations += 1;
+        space.check(p, true).ok()?;
+        problem.evaluate(p, &[], false).value
+    };
+    let continuous_value = problem.evaluate(continuous, &[], false).value;
+    let nearest_value = value_of(&nearest);
+    let mut current = nearest.clone();
+    let mut current_value = nearest_value;
+    loop {
+        let mut improved = false;
+        for &(g, s) in &searched {
+            let i = nearest_index(current.groups[g].times[s].unwrap());
+            let lo = i.saturating_sub(grid.neighbours);
+            let hi = (i + grid.neighbours).min(grid.times.len() - 1);
+            for j in lo..=hi {
+                if j == i {
+                    continue;
+                }
+                let mut candidate = current.clone();
+                candidate.groups[g].times[s] = Some(grid.times[j]);
+                if let Some(v) = value_of(&candidate) {
+                    if current_value.is_none_or(|c| v > c + 1e-12 * (1.0 + c.abs())) {
+                        current = candidate;
+                        current_value = Some(v);
+                        improved = true;
+                    }
+                }
+            }
+        }
+        if !improved {
+            break;
+        }
+    }
+    (
+        GridStage {
+            continuous: space.to_named(continuous, "continuous"),
+            continuous_value,
+            nearest: space.to_named(&nearest, "nearest_grid"),
+            nearest_value,
+            selected: space.to_named(&current, "grid_selected"),
+            selected_value: current_value,
+            evaluations,
+        },
+        current,
+    )
+}
+
+/// `sqrt(diag(G^-1))` on the recovery scale from the local world's information at a design.
+fn predicted_se(
+    evaluation: &problem::Evaluation,
+    plan: &ExecutableModelPlan,
+    which: RecoveryParameters,
+) -> Option<Vec<f64>> {
+    let information = evaluation.worlds.first()?.information.as_ref()?;
+    let n = information.len();
+    let g = nalgebra::DMatrix::from_fn(n, n, |i, j| information[i][j]);
+    let inverse = g.cholesky()?.inverse();
+    let count = match which {
+        RecoveryParameters::FixedEffects => plan.free_fixed_coordinates().len(),
+        RecoveryParameters::All => n,
+    };
+    (count <= n).then(|| {
+        (0..count)
+            .map(|i| inverse[(i, i)].max(0.0).sqrt())
+            .collect()
+    })
+}
+
+/// A c-criterion's contrast from a named estimand, in the criterion chart.
+fn estimand_contrast(
+    estimand: &EstimandSpec,
+    reduced: &[String],
+    plan: &ExecutableModelPlan,
+    template: &CanonicalEventDocument,
+    chart: &CriterionChart,
+) -> Result<ResolvedContrast> {
+    match estimand {
+        EstimandSpec::Parameter { label } => {
+            let i = reduced.iter().position(|l| l == label).ok_or_else(|| {
+                MantraError::Validation(format!(
+                    "estimand parameter {label} is not a parameter of interest {reduced:?}"
+                ))
+            })?;
+            let mut values = vec![0.0; reduced.len()];
+            values[i] = 1.0;
+            Ok(ResolvedContrast {
+                values,
+                provenance: format!("the unit contrast of {label} in the {chart:?} chart"),
+            })
+        }
+        EstimandSpec::DerivedMetric {
+            metric,
+            subject,
+            unit,
+        } => derived_metric_contrast(metric, subject, unit, reduced, plan, template, chart),
+    }
+}
+
+fn derived_metric_contrast(
+    _metric: &serde_json::Value,
+    _subject: &str,
+    _unit: &str,
+    _reduced: &[String],
+    _plan: &ExecutableModelPlan,
+    _template: &CanonicalEventDocument,
+    _chart: &CriterionChart,
+) -> Result<ResolvedContrast> {
+    Err(MantraError::Unsupported(
+        "a derived-metric estimand contrast is not implemented yet".into(),
+    ))
 }

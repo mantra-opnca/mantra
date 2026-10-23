@@ -75,6 +75,11 @@
   "write": true
  },
  {
+  "script": "render_design_information.py",
+  "args": [],
+  "write": true
+ },
+ {
   "script": "render_diagnostics.py",
   "args": [],
   "write": true

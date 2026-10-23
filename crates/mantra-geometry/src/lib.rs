@@ -458,6 +458,9 @@ fn information_kind_label(kind: InformationKind) -> String {
             factor_suffix(grid_factor)
         );
     }
+    if let InformationKind::FirstOrderFisherRao { variant } = kind {
+        return format!("first_order_fisher_rao_{}", variant.name());
+    }
     let label: &'static str = match kind {
         InformationKind::IndividualExpectedFimAtEtaZero => "individual_expected_fim_at_eta_zero",
         InformationKind::ConditionalGaussNewton => "conditional_gauss_newton",
@@ -489,7 +492,8 @@ fn information_kind_label(kind: InformationKind) -> String {
             "variance_component_expected_information_log_cholesky"
         }
         InformationKind::PopulationAgqNllObservedHessian { .. }
-        | InformationKind::PopulationMixtureAgqNllObservedHessian { .. } => {
+        | InformationKind::PopulationMixtureAgqNllObservedHessian { .. }
+        | InformationKind::FirstOrderFisherRao { .. } => {
             unreachable!("handled above")
         }
     };
@@ -745,6 +749,12 @@ fn geometry_chart_for(kind: InformationKind) -> Result<GeometryChart> {
             "analyze_geometry does not consume PopulationMixtureAgqNllObservedHessian: the \
              per-class attribution and class-weight probes it would need are only validated \
              for the Laplace mixture (issue #252)"
+                .into(),
+        )),
+        FirstOrderFisherRao { .. } => Err(MantraError::Unsupported(
+            "analyze_geometry does not consume FirstOrderFisherRao: its probes score the Laplace \
+             objective, which is not the first-order marginal law this information belongs to \
+             (issue #49)"
                 .into(),
         )),
         VarianceComponentExpectedInformationLogCholesky => Err(MantraError::Unsupported(

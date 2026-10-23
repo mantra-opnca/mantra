@@ -1,4 +1,4 @@
-//! Issue #45: the `design-sampling` command gives the library's report content, its run bundle
+//! Issues #45 and #49: the `design-sampling` command gives the library's report content, its run bundle
 //! verifies, and the report is bitwise independent of the thread count.
 
 use serde_json::Value;
@@ -21,8 +21,9 @@ fn small_request(directory: &Path) -> PathBuf {
     let mut request: Value =
         serde_json::from_slice(&fs::read(format!("{FIXTURES}/oral.design-request.json")).unwrap())
             .unwrap();
-    request["comparator"]["grid_points"] = 8.into();
-    request["optimizer"]["starts"] = 4.into();
+    request["search"]["comparators"]["grid_points"] = 8.into();
+    request["search"]["comparators"]["euclidean"] = false.into();
+    request["search"]["starts"] = 4.into();
     request["simulation_estimation"]["replicates"] = 16.into();
     let path = directory.join("request.json");
     fs::write(&path, serde_json::to_vec_pretty(&request).unwrap()).unwrap();
@@ -70,7 +71,7 @@ fn the_report_is_bitwise_identical_across_thread_counts() {
         ] {
             report["runtime"][key] = 0.into();
         }
-        for schedule in report["simulation_estimation"]["schedules"]
+        for schedule in report["simulation_estimation"]["designs"]
             .as_array_mut()
             .unwrap()
         {
@@ -86,9 +87,15 @@ fn the_report_is_bitwise_identical_across_thread_counts() {
     let report: Value = serde_json::from_slice(&one.stdout).unwrap();
     assert_eq!(
         report["schema_version"],
-        "mantra.experimental-design-report/v1alpha1"
+        "mantra.experimental-design-report/v1alpha2"
     );
-    assert_eq!(report["observation_count"], 3);
+    assert_eq!(
+        report["design_space"]["groups"][0]["samples"]
+            .as_array()
+            .unwrap()
+            .len(),
+        3
+    );
 }
 
 #[test]
@@ -129,23 +136,19 @@ fn the_cli_report_reaches_the_reference_optimum() {
     let output = run(&request, &[]);
     let report: Value = serde_json::from_slice(&output.stdout).unwrap();
     let requested: Value = serde_json::from_slice(&fs::read(&request).unwrap()).unwrap();
-    let want = requested["reference"]["times"].as_array().unwrap();
-    for (got, want) in report["selected"]["times"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .zip(want)
-    {
-        assert!((got.as_f64().unwrap() - want.as_f64().unwrap()).abs() < 2e-3);
+    let want = &requested["references"][0]["design"]["groups"][0]["times"];
+    let got = &report["selected"]["design"]["groups"][0]["times"];
+    for slot in ["slot_1", "slot_2", "slot_3"] {
+        assert!((got[slot].as_f64().unwrap() - want[slot].as_f64().unwrap()).abs() < 2e-3);
     }
     assert!(
-        report["reference"]["selected_minus_reference"]
+        report["references"][0]["selected_minus_reference"]
             .as_f64()
             .unwrap()
             > -1e-7
     );
     assert_eq!(
-        report["simulation_estimation"]["schedules"]
+        report["simulation_estimation"]["designs"]
             .as_array()
             .unwrap()
             .len(),

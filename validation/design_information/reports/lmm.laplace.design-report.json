@@ -1,0 +1,941 @@
+{
+  "schema_version": "mantra.experimental-design-report/v1alpha2",
+  "model_hash": "9bdb3826bd658aa49d1921a56a78c30efc93d4a1eadd9763df6e352117a1fd7a",
+  "request_hash": "6ac6cba43963b25e398c4ecd76af01463af4c4c3037e227fc6743125e363b750",
+  "template_fingerprint": "30112dbb63dac089c38b7941e6e0e9567d57a494d36149aaef3f8efdd0ea2ad7",
+  "information": {
+    "operator": "laplace_expected_information/score_outer_product",
+    "parameters": [
+      "A",
+      "B",
+      "log_SIGMA_ADD",
+      "omega_log_cholesky_0_0",
+      "omega_log_cholesky_1_0",
+      "omega_log_cholesky_1_1"
+    ],
+    "chart": "per-parameter domain charts: A=identity_euclidean, B=identity_euclidean; residual: log_SIGMA_ADD; omega: log-cholesky",
+    "expectation": "Monte Carlo over 400 virtual subjects per template subject with record-keyed draws (seed 49): E[s s^T] and E[H] of the exact laplace_nll score and observed Hessian",
+    "random_effect_treatment": "marginalized via the Laplace approximation per virtual subject; conditional mode differentiated exactly (implicit function theorem)",
+    "observation_model": "DV: additive_normal",
+    "censoring_treatment": "uncensored design records only",
+    "missing_treatment": "a left-out optional sample's record is removed (listed); missing and excluded template records are refused as design samples",
+    "laplace_form": "score_outer_product",
+    "draws": {
+      "virtual_subjects": 400,
+      "seed": 49
+    },
+    "time_derivative": {
+      "method": "central_difference",
+      "step_fraction": 0.0001
+    },
+    "time_derivative_provenance": "central difference in each time at 0.0001 of the horizon, shrunk to a quarter of the nearest constraint",
+    "local_point": {
+      "coordinates": [
+        {
+          "label": "A",
+          "natural_value": 10.0
+        },
+        {
+          "label": "B",
+          "natural_value": 0.5
+        },
+        {
+          "label": "log_SIGMA_ADD",
+          "natural_value": 0.3
+        },
+        {
+          "label": "omega_log_cholesky_0_0",
+          "natural_value": 1.0
+        },
+        {
+          "label": "omega_log_cholesky_1_0",
+          "natural_value": 0.05
+        },
+        {
+          "label": "omega_log_cholesky_1_1",
+          "natural_value": 0.04
+        }
+      ]
+    },
+    "evaluations": 50
+  },
+  "criterion": {
+    "name": "d_optimality",
+    "direction": "maximize",
+    "chart": "operator",
+    "chart_labels": [
+      "A",
+      "B",
+      "log_SIGMA_ADD",
+      "omega_log_cholesky_0_0",
+      "omega_log_cholesky_1_0",
+      "omega_log_cholesky_1_1"
+    ],
+    "treatment": "full",
+    "interest": [
+      "A",
+      "B",
+      "log_SIGMA_ADD",
+      "omega_log_cholesky_0_0",
+      "omega_log_cholesky_1_0",
+      "omega_log_cholesky_1_1"
+    ],
+    "nuisance": [],
+    "singularity": {
+      "policy": "non_evaluable",
+      "reciprocal_condition_floor": 1e-12
+    },
+    "terms": [
+      {
+        "id": "criterion",
+        "criterion": "d_optimality",
+        "formula": "Phi = ln det R",
+        "weight": 1.0,
+        "treatment": "full",
+        "interest": [
+          "A",
+          "B",
+          "log_SIGMA_ADD",
+          "omega_log_cholesky_0_0",
+          "omega_log_cholesky_1_0",
+          "omega_log_cholesky_1_1"
+        ]
+      }
+    ],
+    "aggregation": "local"
+  },
+  "worlds": {
+    "kind": "local",
+    "worlds": [
+      {
+        "id": "local",
+        "weight": 1.0,
+        "parameters": {},
+        "model_hash": "9bdb3826bd658aa49d1921a56a78c30efc93d4a1eadd9763df6e352117a1fd7a"
+      }
+    ]
+  },
+  "design_space": {
+    "horizon": [
+      0.0,
+      30.0
+    ],
+    "groups": [
+      {
+        "id": "subject-1",
+        "subjects": [
+          "subject-1"
+        ],
+        "size": 1,
+        "min_spacing": 0.0,
+        "samples": [
+          {
+            "id": "subject-1/1",
+            "role": "movable",
+            "baseline": 0.5,
+            "windows": [],
+            "cost": 0.0,
+            "lineage": [
+              [
+                "subject-1",
+                0
+              ]
+            ]
+          },
+          {
+            "id": "subject-1/2",
+            "role": "movable",
+            "baseline": 2.0,
+            "windows": [],
+            "cost": 0.0,
+            "lineage": [
+              [
+                "subject-1",
+                1
+              ]
+            ]
+          },
+          {
+            "id": "subject-1/3",
+            "role": "movable",
+            "baseline": 4.0,
+            "windows": [],
+            "cost": 0.0,
+            "lineage": [
+              [
+                "subject-1",
+                2
+              ]
+            ]
+          },
+          {
+            "id": "subject-1/4",
+            "role": "movable",
+            "baseline": 8.0,
+            "windows": [],
+            "cost": 0.0,
+            "lineage": [
+              [
+                "subject-1",
+                3
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "id": "subject-2",
+        "subjects": [
+          "subject-2"
+        ],
+        "size": 1,
+        "min_spacing": 0.0,
+        "samples": [
+          {
+            "id": "subject-2/1",
+            "role": "movable",
+            "baseline": 1.0,
+            "windows": [],
+            "cost": 0.0,
+            "lineage": [
+              [
+                "subject-2",
+                4
+              ]
+            ]
+          },
+          {
+            "id": "subject-2/2",
+            "role": "movable",
+            "baseline": 10.0,
+            "windows": [],
+            "cost": 0.0,
+            "lineage": [
+              [
+                "subject-2",
+                5
+              ]
+            ]
+          }
+        ]
+      }
+    ],
+    "branch_enumeration": "evaluate_only"
+  },
+  "baseline": {
+    "design": {
+      "id": "baseline",
+      "groups": [
+        {
+          "group": "subject-1",
+          "times": {
+            "subject-1/1": 0.5,
+            "subject-1/2": 2.0,
+            "subject-1/3": 4.0,
+            "subject-1/4": 8.0
+          },
+          "size": 1
+        },
+        {
+          "group": "subject-2",
+          "times": {
+            "subject-2/1": 1.0,
+            "subject-2/2": 10.0
+          },
+          "size": 1
+        }
+      ]
+    },
+    "status": "evaluable",
+    "value": 12.228891063308353,
+    "cost": 0.0,
+    "fingerprint": "30112dbb63dac089c38b7941e6e0e9567d57a494d36149aaef3f8efdd0ea2ad7",
+    "worlds": [
+      {
+        "world": "local",
+        "value": 12.228891063308353,
+        "terms": [
+          {
+            "id": "criterion",
+            "criterion": "d_optimality",
+            "at": {
+              "value": 12.228891063308353,
+              "rank": 6,
+              "reduced_labels": [
+                "A",
+                "B",
+                "log_SIGMA_ADD",
+                "omega_log_cholesky_0_0",
+                "omega_log_cholesky_1_0",
+                "omega_log_cholesky_1_1"
+              ],
+              "reduced": [
+                [
+                  1.8675355699578913,
+                  -1.4801755853669456,
+                  -0.07452774929579656,
+                  -0.2791636736342804,
+                  -0.022488105528441132,
+                  -0.0126860638500923
+                ],
+                [
+                  -1.4801755853669456,
+                  46.181315677563504,
+                  -0.12134145589035518,
+                  0.18632777326930433,
+                  -1.2533533919524613,
+                  1.0893254396715293
+                ],
+                [
+                  -0.07452774929579656,
+                  -0.12134145589035518,
+                  4.379285992172841,
+                  0.1494576323772917,
+                  -0.8296817236242217,
+                  0.13883055232339772
+                ],
+                [
+                  -0.2791636736342804,
+                  0.18632777326930433,
+                  0.1494576323772917,
+                  3.4327884278794563,
+                  0.6035070233283156,
+                  0.1433444398903937
+                ],
+                [
+                  -0.022488105528441132,
+                  -1.2533533919524613,
+                  -0.8296817236242217,
+                  0.6035070233283156,
+                  49.38517864931405,
+                  2.6889746841970985
+                ],
+                [
+                  -0.0126860638500923,
+                  1.0893254396715293,
+                  0.13883055232339772,
+                  0.1433444398903937,
+                  2.6889746841970985,
+                  3.534604357441652
+                ]
+              ],
+              "predicted_se": [
+                0.7459953663460912,
+                0.1497895107444343,
+                0.47974708007245986,
+                0.5442862753747065,
+                0.1459312283419362,
+                0.5465623826953396
+              ]
+            }
+          }
+        ],
+        "information": [
+          [
+            1.8675355699578913,
+            -1.4801755853669456,
+            -0.07452774929579656,
+            -0.2791636736342804,
+            -0.022488105528441132,
+            -0.0126860638500923
+          ],
+          [
+            -1.4801755853669456,
+            46.181315677563504,
+            -0.12134145589035518,
+            0.18632777326930433,
+            -1.2533533919524613,
+            1.0893254396715293
+          ],
+          [
+            -0.07452774929579656,
+            -0.12134145589035518,
+            4.379285992172841,
+            0.1494576323772917,
+            -0.8296817236242217,
+            0.13883055232339772
+          ],
+          [
+            -0.2791636736342804,
+            0.18632777326930433,
+            0.1494576323772917,
+            3.4327884278794563,
+            0.6035070233283156,
+            0.1433444398903937
+          ],
+          [
+            -0.022488105528441132,
+            -1.2533533919524613,
+            -0.8296817236242217,
+            0.6035070233283156,
+            49.38517864931405,
+            2.6889746841970985
+          ],
+          [
+            -0.0126860638500923,
+            1.0893254396715293,
+            0.13883055232339772,
+            0.1433444398903937,
+            2.6889746841970985,
+            3.534604357441652
+          ]
+        ],
+        "laplace": {
+          "score_outer_product": [
+            [
+              1.8675355699578913,
+              -1.4801755853669456,
+              -0.07452774929579656,
+              -0.2791636736342804,
+              -0.022488105528441132,
+              -0.0126860638500923
+            ],
+            [
+              -1.4801755853669456,
+              46.181315677563504,
+              -0.12134145589035518,
+              0.18632777326930433,
+              -1.2533533919524613,
+              1.0893254396715293
+            ],
+            [
+              -0.07452774929579656,
+              -0.12134145589035518,
+              4.379285992172841,
+              0.1494576323772917,
+              -0.8296817236242217,
+              0.13883055232339772
+            ],
+            [
+              -0.2791636736342804,
+              0.18632777326930433,
+              0.1494576323772917,
+              3.4327884278794563,
+              0.6035070233283156,
+              0.1433444398903937
+            ],
+            [
+              -0.022488105528441132,
+              -1.2533533919524613,
+              -0.8296817236242217,
+              0.6035070233283156,
+              49.38517864931405,
+              2.6889746841970985
+            ],
+            [
+              -0.0126860638500923,
+              1.0893254396715293,
+              0.13883055232339772,
+              0.1433444398903937,
+              2.6889746841970985,
+              3.534604357441652
+            ]
+          ],
+          "score_outer_product_standard_error": [
+            [
+              0.09381085309990221,
+              0.34851810687206,
+              0.09118814981530045,
+              0.19932003516004348,
+              0.6002872506624598,
+              0.0988143368665642
+            ],
+            [
+              0.34851810687206,
+              2.5080727912606915,
+              0.49366659463170437,
+              0.4980031340296429,
+              3.2433055512977655,
+              1.0727140913350641
+            ],
+            [
+              0.09118814981530045,
+              0.49366659463170437,
+              0.5653394264467398,
+              0.10795815216893938,
+              0.4817315339996664,
+              0.13054246507775444
+            ],
+            [
+              0.19932003516004348,
+              0.4980031340296429,
+              0.10795815216893938,
+              0.42690121996228375,
+              1.1440795346727235,
+              0.14040195358405952
+            ],
+            [
+              0.6002872506624598,
+              3.2433055512977655,
+              0.4817315339996664,
+              1.1440795346727235,
+              5.961240147689594,
+              1.115881699512127
+            ],
+            [
+              0.0988143368665642,
+              1.0727140913350641,
+              0.13054246507775444,
+              0.14040195358405952,
+              1.115881699512127,
+              0.479377891219615
+            ]
+          ],
+          "expected_observed_hessian": [
+            [
+              1.904774951395853,
+              -1.735609528162325,
+              -0.009487766280832317,
+              -0.17600533705340052,
+              -0.152036564926371,
+              0.017187865045171002
+            ],
+            [
+              -1.735609528162325,
+              48.60870893258192,
+              0.023790579841684638,
+              0.056779313871373055,
+              -2.5478825545141848,
+              -0.479050010155061
+            ],
+            [
+              -0.009487766280832317,
+              0.023790579841684638,
+              4.30778569495653,
+              0.29590808394190626,
+              -1.046590909580917,
+              0.2637269511980592
+            ],
+            [
+              -0.17600533705340052,
+              0.056779313871373055,
+              0.29590808394190626,
+              3.3812107420696855,
+              -0.8699015606303055,
+              -0.04657016660096437
+            ],
+            [
+              -0.152036564926371,
+              -2.5478825545141848,
+              -1.046590909580917,
+              -0.8699015606303055,
+              45.1006240768784,
+              1.4533059434342022
+            ],
+            [
+              0.017187865045171002,
+              -0.479050010155061,
+              0.2637269511980592,
+              -0.04657016660096437,
+              1.4533059434342022,
+              3.173776594048464
+            ]
+          ],
+          "expected_observed_hessian_standard_error": [
+            [
+              4.0021942375933077e-16,
+              2.1583628274817838e-16,
+              0.016611275286409658,
+              0.12568141953460754,
+              0.3094536124056173,
+              0.022125990677499232
+            ],
+            [
+              2.1583628274817838e-16,
+              1.4795403288228726e-14,
+              0.07328392491880613,
+              0.036661384042367434,
+              1.661044186717298,
+              0.6200118063049528
+            ],
+            [
+              0.016611275286409658,
+              0.07328392491880613,
+              0.2106880307452589,
+              0.035356862523642875,
+              0.12575319736197854,
+              0.03458141778174145
+            ],
+            [
+              0.12568141953460754,
+              0.036661384042367434,
+              0.035356862523642875,
+              0.1595752363210596,
+              0.28311453799414443,
+              0.014851859292597
+            ],
+            [
+              0.3094536124056173,
+              1.661044186717298,
+              0.12575319736197854,
+              0.28311453799414443,
+              2.3728109359869247,
+              0.6583589209867309
+            ],
+            [
+              0.022125990677499232,
+              0.6200118063049528,
+              0.03458141778174145,
+              0.014851859292597,
+              0.6583589209867309,
+              0.15491052099442298
+            ]
+          ],
+          "sandwich_covariance": [
+            [
+              0.5372033078561761,
+              0.02157820926858099,
+              -0.008538962567936686,
+              0.016077103541721448,
+              0.006333191601817627,
+              0.005933559288755474
+            ],
+            [
+              0.021578209268580974,
+              0.020718700601066693,
+              -0.0017201176046386386,
+              0.002457765633459954,
+              0.0017002675226321163,
+              0.013606802913110751
+            ],
+            [
+              -0.008538962567936683,
+              -0.0017201176046386386,
+              0.24340507022304098,
+              -0.02978119670875816,
+              0.006498456022800392,
+              -0.034617473078560515
+            ],
+            [
+              0.016077103541721455,
+              0.0024577656334599544,
+              -0.02978119670875817,
+              0.3104980278151964,
+              0.015228644353226654,
+              0.02180901001951251
+            ],
+            [
+              0.006333191601817625,
+              0.0017002675226321152,
+              0.00649845602280039,
+              0.015228644353226654,
+              0.024962606087426814,
+              -0.003193534818375256
+            ],
+            [
+              0.005933559288755471,
+              0.013606802913110755,
+              -0.03461747307856052,
+              0.02180901001951251,
+              -0.003193534818375258,
+              0.35662808884666647
+            ]
+          ]
+        }
+      }
+    ],
+    "gradient": [
+      [
+        "subject-1:subject-1/1",
+        -0.07728462834146758
+      ],
+      [
+        "subject-1:subject-1/2",
+        -0.049561656079537705
+      ],
+      [
+        "subject-1:subject-1/3",
+        0.030108054161644558
+      ],
+      [
+        "subject-1:subject-1/4",
+        0.040935235131357356
+      ],
+      [
+        "subject-2:subject-2/1",
+        -0.09245021107821541
+      ],
+      [
+        "subject-2:subject-2/2",
+        0.033369564407689366
+      ]
+    ],
+    "boundary": {
+      "active_gap_fraction": 0.01,
+      "constraints": [
+        {
+          "label": "horizon_start:subject-1/1",
+          "gap": 0.5,
+          "gap_fraction_of_horizon": 0.016666666666666666,
+          "active": false,
+          "closing_derivative": 0.07728462834146758
+        },
+        {
+          "label": "horizon_end:subject-1/1",
+          "gap": 29.5,
+          "gap_fraction_of_horizon": 0.9833333333333333,
+          "active": false,
+          "closing_derivative": -0.07728462834146758
+        },
+        {
+          "label": "horizon_start:subject-1/2",
+          "gap": 2.0,
+          "gap_fraction_of_horizon": 0.06666666666666667,
+          "active": false,
+          "closing_derivative": 0.049561656079537705
+        },
+        {
+          "label": "horizon_end:subject-1/2",
+          "gap": 28.0,
+          "gap_fraction_of_horizon": 0.9333333333333333,
+          "active": false,
+          "closing_derivative": -0.049561656079537705
+        },
+        {
+          "label": "horizon_start:subject-1/3",
+          "gap": 4.0,
+          "gap_fraction_of_horizon": 0.13333333333333333,
+          "active": false,
+          "closing_derivative": -0.030108054161644558
+        },
+        {
+          "label": "horizon_end:subject-1/3",
+          "gap": 26.0,
+          "gap_fraction_of_horizon": 0.8666666666666667,
+          "active": false,
+          "closing_derivative": 0.030108054161644558
+        },
+        {
+          "label": "horizon_start:subject-1/4",
+          "gap": 8.0,
+          "gap_fraction_of_horizon": 0.26666666666666666,
+          "active": false,
+          "closing_derivative": -0.040935235131357356
+        },
+        {
+          "label": "horizon_end:subject-1/4",
+          "gap": 22.0,
+          "gap_fraction_of_horizon": 0.7333333333333333,
+          "active": false,
+          "closing_derivative": 0.040935235131357356
+        },
+        {
+          "label": "spacing:subject-1/1..subject-1/2",
+          "gap": 1.5,
+          "gap_fraction_of_horizon": 0.05,
+          "active": false,
+          "closing_derivative": -0.01386148613096494
+        },
+        {
+          "label": "spacing:subject-1/2..subject-1/3",
+          "gap": 2.0,
+          "gap_fraction_of_horizon": 0.06666666666666667,
+          "active": false,
+          "closing_derivative": -0.03983485512059113
+        },
+        {
+          "label": "spacing:subject-1/3..subject-1/4",
+          "gap": 4.0,
+          "gap_fraction_of_horizon": 0.13333333333333333,
+          "active": false,
+          "closing_derivative": -0.005413590484856399
+        },
+        {
+          "label": "horizon_start:subject-2/1",
+          "gap": 1.0,
+          "gap_fraction_of_horizon": 0.03333333333333333,
+          "active": false,
+          "closing_derivative": 0.09245021107821541
+        },
+        {
+          "label": "horizon_end:subject-2/1",
+          "gap": 29.0,
+          "gap_fraction_of_horizon": 0.9666666666666667,
+          "active": false,
+          "closing_derivative": -0.09245021107821541
+        },
+        {
+          "label": "horizon_start:subject-2/2",
+          "gap": 10.0,
+          "gap_fraction_of_horizon": 0.3333333333333333,
+          "active": false,
+          "closing_derivative": -0.033369564407689366
+        },
+        {
+          "label": "horizon_end:subject-2/2",
+          "gap": 20.0,
+          "gap_fraction_of_horizon": 0.6666666666666666,
+          "active": false,
+          "closing_derivative": 0.033369564407689366
+        },
+        {
+          "label": "spacing:subject-2/1..subject-2/2",
+          "gap": 9.0,
+          "gap_fraction_of_horizon": 0.3,
+          "active": false,
+          "closing_derivative": -0.06290988774295239
+        }
+      ],
+      "active": [],
+      "pressing": []
+    }
+  },
+  "time_derivative_check": [
+    {
+      "at": "baseline",
+      "coordinate": "subject-1:subject-1/1",
+      "declared": -0.07728462834146758,
+      "central_differences": [
+        [
+          0.01,
+          -0.07721080845614736
+        ],
+        [
+          0.001,
+          -0.0772839022210666
+        ],
+        [
+          0.0001,
+          -0.07728463100420413
+        ],
+        [
+          0.00001,
+          -0.07728463827720114
+        ]
+      ]
+    },
+    {
+      "at": "baseline",
+      "coordinate": "subject-1:subject-1/2",
+      "declared": -0.049561656079537705,
+      "central_differences": [
+        [
+          0.01,
+          -0.049456542552463276
+        ],
+        [
+          0.001,
+          -0.04956061260574056
+        ],
+        [
+          0.0001,
+          -0.04956165607872265
+        ],
+        [
+          0.00001,
+          -0.0495616665248851
+        ]
+      ]
+    },
+    {
+      "at": "baseline",
+      "coordinate": "subject-1:subject-1/3",
+      "declared": 0.030108054161644558,
+      "central_differences": [
+        [
+          0.01,
+          0.02996120960850964
+        ],
+        [
+          0.001,
+          0.030106597705614746
+        ],
+        [
+          0.0001,
+          0.03010805555684707
+        ],
+        [
+          0.00001,
+          0.03010807018218505
+        ]
+      ]
+    },
+    {
+      "at": "baseline",
+      "coordinate": "subject-1:subject-1/4",
+      "declared": 0.040935235131357356,
+      "central_differences": [
+        [
+          0.01,
+          0.04103600436860274
+        ],
+        [
+          0.001,
+          0.040936234293761
+        ],
+        [
+          0.0001,
+          0.04093523736011425
+        ],
+        [
+          0.00001,
+          0.04093522736485037
+        ]
+      ]
+    },
+    {
+      "at": "baseline",
+      "coordinate": "subject-2:subject-2/1",
+      "declared": -0.09245021107821541,
+      "central_differences": [
+        [
+          0.01,
+          -0.09257249662630271
+        ],
+        [
+          0.001,
+          -0.0924514273124603
+        ],
+        [
+          0.0001,
+          -0.0924502162282792
+        ],
+        [
+          0.00001,
+          -0.09245020411441372
+        ]
+      ]
+    },
+    {
+      "at": "baseline",
+      "coordinate": "subject-2:subject-2/2",
+      "declared": 0.033369564407689366,
+      "central_differences": [
+        [
+          0.01,
+          0.03342348296609288
+        ],
+        [
+          0.001,
+          0.033370098493830845
+        ],
+        [
+          0.0001,
+          0.03336956523606697
+        ],
+        [
+          0.00001,
+          0.03336955989752255
+        ]
+      ]
+    }
+  ],
+  "provenance": {
+    "engine_version": "0.1.0",
+    "os": "macos",
+    "arch": "aarch64",
+    "rustc": "rustc 1.98.0"
+  },
+  "runtime": {
+    "search_wall_seconds": 2.92e-7,
+    "comparator_wall_seconds": 0.0,
+    "simulation_estimation_wall_seconds": 2.08e-7,
+    "total_wall_seconds": 1.25666325
+  },
+  "notes": [
+    "Optimality is local per start; agreement across starts, branches and the comparators is the evidence of a global optimum, not a proof.",
+    "A pressing active constraint (boundary diagnostics) means the value is a supremum on the open design space, approached but not attained.",
+    "The Laplace expected information is a sample-average over virtual subjects on draws common to every candidate; its Monte Carlo standard errors are reported with every total, and a fresh-draw re-evaluation (when declared) estimates the search's optimism.",
+    "Time derivatives are central differences of the information over moved designs at 0.0001 of the horizon (a named approximation; time_derivative_check holds the step ladder)."
+  ]
+}

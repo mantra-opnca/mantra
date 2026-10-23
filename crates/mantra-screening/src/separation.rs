@@ -317,18 +317,14 @@ fn whitened_frobenius(lower: &[Vec<f64>], d: &[Vec<f64>]) -> f64 {
     total
 }
 
-/// One record's prediction at the zero latent vector and its Jacobian with respect to it.
-type LatentRow = (Prediction, Vec<f64>);
-
 /// One law's observed rows of one subject: keyed by row and endpoint, the mean and the marginal
-/// covariance in that order.
+/// covariance in that order. Built by `mantra-information`'s one FO law builder.
 struct SubjectLaw {
     keys: Vec<(usize, usize)>,
     mean: Vec<f64>,
     covariance: Vec<Vec<f64>>,
 }
 
-#[allow(clippy::needless_range_loop)]
 fn subject_law(
     plan: &ExecutableModelPlan,
     subject: &mantra_data::SubjectEvents,
@@ -336,120 +332,18 @@ fn subject_law(
     skipped: &mut SkippedRecords,
     count_skipped: bool,
 ) -> std::result::Result<SubjectLaw, String> {
-    let bound = mantra_engine::covariates::bind_subject_covariates(plan, subject)
-        .map_err(|e| format!("covariate_binding_failed: {e}"))?;
-    let plan = bound.as_ref().unwrap_or(plan);
-    // The latent vector at zero, its prior covariance and each record's Jacobian with respect to
-    // it: `eta` with Omega, and on an occasion-level plan `[eta; kappa_group_0; ...]` with Omega
-    // and Pi once per occasion group of the subject's schedule.
-    let q = plan.eta_ids.len();
-    let (rows, prior): (Vec<LatentRow>, Vec<Vec<f64>>) = match &plan.occasion_block {
-        Some(block) => {
-            let schedule = mantra_engine::occasions::build_subject_schedule(&block.rule, subject)
-                .map_err(|e| format!("occasion_schedule_failed: {e}"))?;
-            let r = block.kappa_ids.len();
-            let groups = schedule.groups.len();
-            let latent = vec![0.0; q + r * groups];
-            let joint =
-                mantra_engine::occasion_execution::simulate_subject_occasion_aware_with_joint_sensitivities(
-                    plan, subject, &schedule, &latent, solver,
-                )
-                .map_err(|e| format!("subject_simulation_failed: {e}"))?;
-            let n = q + r * groups;
-            let mut prior = vec![vec![0.0; n]; n];
-            for a in 0..q {
-                for b in 0..q {
-                    prior[a][b] = plan.omega[a][b];
-                }
-            }
-            for g in 0..groups {
-                let base = q + r * g;
-                for a in 0..r {
-                    for b in 0..r {
-                        prior[base + a][base + b] = block.pi[a][b];
-                    }
-                }
-            }
-            (
-                joint
-                    .into_iter()
-                    .map(|j| (j.prediction, j.latent_gradient))
-                    .collect(),
-                prior,
-            )
-        }
-        None => {
-            let eta = vec![0.0; q];
-            let sensitivities =
-                mantra_engine::eta_first_order_sensitivities(plan, subject, &eta, solver)
-                    .map_err(|e| format!("subject_simulation_failed: {e}"))?;
-            (
-                sensitivities
-                    .into_iter()
-                    .map(|s| (s.prediction, s.eta_derivatives))
-                    .collect(),
-                plan.omega.clone(),
-            )
-        }
-    };
-    let mut keys = Vec::new();
-    let mut mean = Vec::new();
-    let mut jacobian: Vec<Vec<f64>> = Vec::new();
-    let mut variance = Vec::new();
-    for (p, gradient) in &rows {
-        match p.record_state {
-            PredictionRecordState::Observed => {}
-            other => {
-                if count_skipped {
-                    match other {
-                        PredictionRecordState::Censored => skipped.censored += 1,
-                        PredictionRecordState::Missing => skipped.missing += 1,
-                        PredictionRecordState::Excluded => skipped.excluded += 1,
-                        PredictionRecordState::Aggregate => skipped.aggregate += 1,
-                        PredictionRecordState::Observed => {}
-                    }
-                }
-                continue;
-            }
-        }
-        let v = plan
-            .endpoint_residual(p.endpoint)
-            .variance(p.prediction, p.lag);
-        if !(v > 0.0 && v.is_finite() && p.prediction.is_finite()) {
-            return Err(format!(
-                "zero_or_nonfinite_variance: row {} of {}",
-                p.source_row, subject.subject.0
-            ));
-        }
-        keys.push((p.source_row, p.endpoint));
-        mean.push(p.prediction);
-        jacobian.push(gradient.clone());
-        variance.push(v);
-    }
-    let n = mean.len();
-    let q = prior.len();
-    let omega = &prior;
-    let mut covariance = vec![vec![0.0; n]; n];
-    for i in 0..n {
-        for j in 0..=i {
-            let mut value = 0.0;
-            for a in 0..q {
-                if jacobian[i][a] == 0.0 {
-                    continue;
-                }
-                for b in 0..q {
-                    value += jacobian[i][a] * omega[a][b] * jacobian[j][b];
-                }
-            }
-            covariance[i][j] = value;
-            covariance[j][i] = value;
-        }
-        covariance[i][i] += variance[i];
+    let law = mantra_information::first_order_marginal_law(plan, subject, solver)
+        .map_err(|e| e.to_string())?;
+    if count_skipped {
+        skipped.censored += law.skipped.censored;
+        skipped.missing += law.skipped.missing;
+        skipped.excluded += law.skipped.excluded;
+        skipped.aggregate += law.skipped.aggregate;
     }
     Ok(SubjectLaw {
-        keys,
-        mean,
-        covariance,
+        keys: law.keys,
+        mean: law.mean,
+        covariance: law.covariance,
     })
 }
 

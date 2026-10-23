@@ -1,0 +1,1329 @@
+//! The first-order (FO) marginal law of a subject's observations and its Fisher-Rao information
+//! (issue #49).
+//!
+//! Linearizing the observation model in the random effects at `eta = 0` gives, per subject, the
+//! Gaussian law of the observed records
+//!
+//! ```text
+//! y ~ N(mu, V),  mu = f(theta, 0),  V = J Omega J^T + diag(Var(y | mu)),  J = d f / d eta at 0
+//! ```
+//!
+//! (on the log scale of the observation for a log-normal residual, `mu = ln f`, `J = (d f / d eta) / f`,
+//! where the law is the FO law of `ln y`; a Fisher information does not depend on a fixed
+//! transform of the observation). The FO law is a named approximation of the marginal law, not the
+//! Laplace marginal a fit's objective uses.
+//!
+//! The Fisher-Rao information of that law over `theta = [fixed; residual; omega_log_cholesky]`
+//! (the population closures' own layout and labels) is
+//!
+//! ```text
+//! F_ab = d_a mu^T V^-1 d_b mu + 1/2 tr(V^-1 d_a V V^-1 d_b V)
+//! ```
+//!
+//! summed over subjects. `full` keeps every term, including the dependence of `V` on the fixed
+//! effects through `J` and through the residual variance of the mean; `block_diagonal` drops that
+//! dependence from the fixed-effect block and zeroes the fixed-effect/variance cross block — the
+//! "reduced" FIM of the population-design literature, a distinct quantity, never a silent
+//! simplification of the full one. Every derivative is exact (forward-mode second-order
+//! sensitivities and closed-form residual variances); nothing is differenced.
+//!
+//! The residual term of `V` is the observation's variance `Var(y | mu)`. The Omega and residual
+//! expected-information blocks a fit's metric uses (`subject_linearization` in this crate) put
+//! `1 / fisher_weight` there instead, a working variance that differs from `Var(y | mu)` wherever the
+//! variance depends on the mean (proportional, combined, power, combined-SD error); the two are
+//! different quantities and neither is read for the other.
+//!
+//! [`first_order_marginal_law`] is the law alone (mean and covariance, no derivatives), on every
+//! plan whose random effects are subject- or occasion-level; it is the one builder of the FO law
+//! in the workspace (model screening's marginal-law separation reads it too).
+
+use mantra_data::{SegmentedPopulation, SubjectEvents};
+use mantra_engine::PredictionRecordState;
+use mantra_model::{ExecutableModelPlan, GenericOdeSolverPolicy, ResidualError, RuntimePolicy};
+use mantra_types::{math, MantraError, Result, SubjectId};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use crate::{
+    add_matrix, factorization_status, observation_model_label, subject_axis, zero_matrix,
+    InformationDecomposition, InformationKind, InformationMatrix, SubjectInformationContribution,
+    SubjectLevelInformation,
+};
+
+/// Which terms of the FO Fisher-Rao information are kept.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum FirstOrderInformationVariant {
+    /// Every term of the Gaussian law's Fisher information.
+    Full,
+    /// The fixed-effect block without the dependence of `V` on the fixed effects, and no
+    /// fixed-effect/variance cross block (the population-design literature's "reduced" FIM).
+    BlockDiagonal,
+}
+
+impl FirstOrderInformationVariant {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Full => "full",
+            Self::BlockDiagonal => "block_diagonal",
+        }
+    }
+}
+
+/// Records of a subject the FO law leaves out, by state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct FirstOrderSkippedRecords {
+    pub censored: u64,
+    pub missing: u64,
+    pub excluded: u64,
+    pub aggregate: u64,
+}
+
+/// One subject's FO marginal law over its observed records.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FirstOrderMarginalLaw {
+    /// `(source_row, endpoint)` of each observed record, in record order.
+    pub keys: Vec<(usize, usize)>,
+    pub mean: Vec<f64>,
+    pub covariance: Vec<Vec<f64>>,
+    pub skipped: FirstOrderSkippedRecords,
+}
+
+/// Why a subject has no FO law. The `code` of each is stable (a report reads it).
+#[derive(Debug, Clone, PartialEq)]
+pub enum FirstOrderLawError {
+    CovariateBinding(String),
+    OccasionSchedule(String),
+    SubjectSimulation(String),
+    ZeroOrNonfiniteVariance { row: usize, subject: SubjectId },
+}
+
+impl std::fmt::Display for FirstOrderLawError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::CovariateBinding(e) => write!(f, "covariate_binding_failed: {e}"),
+            Self::OccasionSchedule(e) => write!(f, "occasion_schedule_failed: {e}"),
+            Self::SubjectSimulation(e) => write!(f, "subject_simulation_failed: {e}"),
+            Self::ZeroOrNonfiniteVariance { row, subject } => {
+                write!(f, "zero_or_nonfinite_variance: row {row} of {}", subject.0)
+            }
+        }
+    }
+}
+
+/// The scale an endpoint's FO law is stated on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum LawScale {
+    /// The observation itself (the built-in normal family).
+    Natural,
+    /// The log of the observation (a log-normal residual).
+    Log,
+}
+
+fn law_scale(residual: &ResidualError) -> Option<LawScale> {
+    match residual {
+        ResidualError::Additive { .. }
+        | ResidualError::Proportional { .. }
+        | ResidualError::Combined { .. }
+        | ResidualError::Power { .. }
+        | ResidualError::CombinedSd { .. } => Some(LawScale::Natural),
+        ResidualError::LogNormal { .. } => Some(LawScale::Log),
+        ResidualError::Custom(_) => None,
+    }
+}
+
+/// `J P J^T + diag(variance)`, symmetric by construction.
+#[allow(clippy::needless_range_loop)]
+fn marginal_covariance(
+    jacobian: &[Vec<f64>],
+    prior: &[Vec<f64>],
+    variance: &[f64],
+) -> Vec<Vec<f64>> {
+    let n = variance.len();
+    let q = prior.len();
+    let mut covariance = vec![vec![0.0; n]; n];
+    for i in 0..n {
+        for j in 0..=i {
+            let mut value = 0.0;
+            for a in 0..q {
+                if jacobian[i][a] == 0.0 {
+                    continue;
+                }
+                for b in 0..q {
+                    value += jacobian[i][a] * prior[a][b] * jacobian[j][b];
+                }
+            }
+            covariance[i][j] = value;
+            covariance[j][i] = value;
+        }
+        covariance[i][i] += variance[i];
+    }
+    covariance
+}
+
+/// The FO marginal law of `subject`'s observed records under `plan`: the mean at the zero latent
+/// vector, and `J P J^T + diag(Var(y | mu))` with `J` the latent Jacobian at zero and `P` its prior
+/// covariance (`Omega`, and on an occasion-level plan `Omega` and `Pi` once per occasion group of
+/// the subject's schedule). Records whose residual is a log-normal one are stated on the log scale.
+/// Censored, missing, excluded and aggregate records are left out and counted. The caller decides
+/// which residual families and plan levels it accepts; a `custom` likelihood record is never given
+/// a law (its variance is not a Gaussian one) and is reported as a simulation failure naming it.
+#[allow(clippy::needless_range_loop)]
+pub fn first_order_marginal_law(
+    plan: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    solver: GenericOdeSolverPolicy,
+) -> std::result::Result<FirstOrderMarginalLaw, FirstOrderLawError> {
+    let bound = mantra_engine::covariates::bind_subject_covariates(plan, subject)
+        .map_err(|e| FirstOrderLawError::CovariateBinding(e.to_string()))?;
+    let plan = bound.as_ref().unwrap_or(plan);
+    let q = plan.eta_ids.len();
+    let (rows, prior): (Vec<(mantra_engine::Prediction, Vec<f64>)>, Vec<Vec<f64>>) = match &plan
+        .occasion_block
+    {
+        Some(block) => {
+            let schedule = mantra_engine::occasions::build_subject_schedule(&block.rule, subject)
+                .map_err(|e| FirstOrderLawError::OccasionSchedule(e.to_string()))?;
+            let r = block.kappa_ids.len();
+            let groups = schedule.groups.len();
+            let latent = vec![0.0; q + r * groups];
+            let joint =
+                    mantra_engine::occasion_execution::simulate_subject_occasion_aware_with_joint_sensitivities(
+                        plan, subject, &schedule, &latent, solver,
+                    )
+                    .map_err(|e| FirstOrderLawError::SubjectSimulation(e.to_string()))?;
+            let n = q + r * groups;
+            let mut prior = vec![vec![0.0; n]; n];
+            for a in 0..q {
+                for b in 0..q {
+                    prior[a][b] = plan.omega[a][b];
+                }
+            }
+            for g in 0..groups {
+                let base = q + r * g;
+                for a in 0..r {
+                    for b in 0..r {
+                        prior[base + a][base + b] = block.pi[a][b];
+                    }
+                }
+            }
+            (
+                joint
+                    .into_iter()
+                    .map(|j| (j.prediction, j.latent_gradient))
+                    .collect(),
+                prior,
+            )
+        }
+        None => {
+            let eta = vec![0.0; q];
+            let sensitivities =
+                mantra_engine::eta_first_order_sensitivities(plan, subject, &eta, solver)
+                    .map_err(|e| FirstOrderLawError::SubjectSimulation(e.to_string()))?;
+            (
+                sensitivities
+                    .into_iter()
+                    .map(|s| (s.prediction, s.eta_derivatives))
+                    .collect(),
+                plan.omega.clone(),
+            )
+        }
+    };
+    let mut skipped = FirstOrderSkippedRecords::default();
+    let mut keys = Vec::new();
+    let mut mean = Vec::new();
+    let mut jacobian: Vec<Vec<f64>> = Vec::new();
+    let mut variance = Vec::new();
+    for (p, gradient) in &rows {
+        match p.record_state {
+            PredictionRecordState::Observed => {}
+            PredictionRecordState::Censored => {
+                skipped.censored += 1;
+                continue;
+            }
+            PredictionRecordState::Missing => {
+                skipped.missing += 1;
+                continue;
+            }
+            PredictionRecordState::Excluded => {
+                skipped.excluded += 1;
+                continue;
+            }
+            PredictionRecordState::Aggregate => {
+                skipped.aggregate += 1;
+                continue;
+            }
+        }
+        let residual = plan.endpoint_residual(p.endpoint);
+        let scale = law_scale(residual).ok_or_else(|| {
+            FirstOrderLawError::SubjectSimulation(format!(
+                "row {} of {} has a custom likelihood, which has no first-order Gaussian law",
+                p.source_row, subject.subject.0
+            ))
+        })?;
+        let (m, row, v) = match scale {
+            LawScale::Natural => (
+                p.prediction,
+                gradient.clone(),
+                residual.variance(p.prediction, p.lag),
+            ),
+            LawScale::Log => {
+                let f = p.prediction;
+                if !(f > 0.0 && f.is_finite()) {
+                    return Err(FirstOrderLawError::ZeroOrNonfiniteVariance {
+                        row: p.source_row,
+                        subject: subject.subject.clone(),
+                    });
+                }
+                (
+                    math::ln(f),
+                    gradient.iter().map(|g| g / f).collect(),
+                    residual.variance(f, p.lag),
+                )
+            }
+        };
+        if !(v > 0.0 && v.is_finite() && m.is_finite()) {
+            return Err(FirstOrderLawError::ZeroOrNonfiniteVariance {
+                row: p.source_row,
+                subject: subject.subject.clone(),
+            });
+        }
+        keys.push((p.source_row, p.endpoint));
+        mean.push(m);
+        jacobian.push(row);
+        variance.push(v);
+    }
+    let covariance = marginal_covariance(&jacobian, &prior, &variance);
+    Ok(FirstOrderMarginalLaw {
+        keys,
+        mean,
+        covariance,
+        skipped,
+    })
+}
+
+// ---------------------------------------------------------------------------------------------
+// The information, generic over a scalar so that its derivative in one record's time is the same
+// code run on a dual number.
+// ---------------------------------------------------------------------------------------------
+
+/// The arithmetic the FO information is written in: `f64`, and [`Tangent`] for its directional
+/// derivative.
+pub(crate) trait Real:
+    Copy
+    + std::ops::Add<Output = Self>
+    + std::ops::Sub<Output = Self>
+    + std::ops::Mul<Output = Self>
+    + std::ops::Div<Output = Self>
+    + std::ops::Neg<Output = Self>
+{
+    fn constant(value: f64) -> Self;
+    fn value(self) -> f64;
+    fn sqrt(self) -> Self;
+    fn ln(self) -> Self;
+    fn exp(self) -> Self;
+    fn abs(self) -> Self {
+        if self.value() < 0.0 {
+            -self
+        } else {
+            self
+        }
+    }
+    fn signum(self) -> f64 {
+        self.value().signum()
+    }
+}
+
+impl Real for f64 {
+    fn constant(value: f64) -> Self {
+        value
+    }
+    fn value(self) -> f64 {
+        self
+    }
+    fn sqrt(self) -> Self {
+        f64::sqrt(self)
+    }
+    fn ln(self) -> Self {
+        math::ln(self)
+    }
+    fn exp(self) -> Self {
+        math::exp(self)
+    }
+}
+
+/// A value and its derivative along one direction.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Tangent {
+    pub v: f64,
+    pub d: f64,
+}
+
+impl std::ops::Add for Tangent {
+    type Output = Self;
+    fn add(self, o: Self) -> Self {
+        Self {
+            v: self.v + o.v,
+            d: self.d + o.d,
+        }
+    }
+}
+impl std::ops::Sub for Tangent {
+    type Output = Self;
+    fn sub(self, o: Self) -> Self {
+        Self {
+            v: self.v - o.v,
+            d: self.d - o.d,
+        }
+    }
+}
+impl std::ops::Mul for Tangent {
+    type Output = Self;
+    fn mul(self, o: Self) -> Self {
+        Self {
+            v: self.v * o.v,
+            d: self.d * o.v + self.v * o.d,
+        }
+    }
+}
+impl std::ops::Div for Tangent {
+    type Output = Self;
+    fn div(self, o: Self) -> Self {
+        Self {
+            v: self.v / o.v,
+            d: (self.d * o.v - self.v * o.d) / (o.v * o.v),
+        }
+    }
+}
+impl std::ops::Neg for Tangent {
+    type Output = Self;
+    fn neg(self) -> Self {
+        Self {
+            v: -self.v,
+            d: -self.d,
+        }
+    }
+}
+impl Real for Tangent {
+    fn constant(value: f64) -> Self {
+        Self { v: value, d: 0.0 }
+    }
+    fn value(self) -> f64 {
+        self.v
+    }
+    fn sqrt(self) -> Self {
+        let s = self.v.sqrt();
+        Self {
+            v: s,
+            d: self.d / (2.0 * s),
+        }
+    }
+    fn ln(self) -> Self {
+        Self {
+            v: math::ln(self.v),
+            d: self.d / self.v,
+        }
+    }
+    fn exp(self) -> Self {
+        let e = math::exp(self.v);
+        Self {
+            v: e,
+            d: self.d * e,
+        }
+    }
+}
+
+/// `(Var, d Var / d prediction, [d Var / d scale_s])` of a natural-scale residual at `f`, scales in
+/// the residual's own declared order (`ResidualError::scale_value`'s indices).
+fn natural_variance<S: Real>(residual: &ResidualError, f: S) -> (S, S, Vec<S>) {
+    let c = S::constant;
+    match *residual {
+        ResidualError::Additive { sigma_add } => {
+            (c(sigma_add * sigma_add), c(0.0), vec![c(2.0 * sigma_add)])
+        }
+        ResidualError::Proportional { sigma_prop } => (
+            c(sigma_prop * sigma_prop) * f * f,
+            c(2.0 * sigma_prop * sigma_prop) * f,
+            vec![c(2.0 * sigma_prop) * f * f],
+        ),
+        ResidualError::Combined {
+            sigma_add,
+            sigma_prop,
+        } => (
+            c(sigma_add * sigma_add) + c(sigma_prop * sigma_prop) * f * f,
+            c(2.0 * sigma_prop * sigma_prop) * f,
+            vec![c(2.0 * sigma_add), c(2.0 * sigma_prop) * f * f],
+        ),
+        ResidualError::Power { sigma_prop, power } => {
+            let ln_a = f.abs().ln();
+            let a2k = (c(2.0 * power) * ln_a).exp();
+            let var = c(sigma_prop * sigma_prop) * a2k;
+            (
+                var,
+                c(2.0 * power) * var / f,
+                vec![c(2.0 * sigma_prop) * a2k, c(2.0) * ln_a * var],
+            )
+        }
+        ResidualError::CombinedSd {
+            sigma_add,
+            sigma_prop,
+        } => {
+            let sd = c(sigma_add) + c(sigma_prop) * f.abs();
+            (
+                sd * sd,
+                c(2.0 * sigma_prop * f.signum()) * sd,
+                vec![c(2.0) * sd, c(2.0) * sd * f.abs()],
+            )
+        }
+        ResidualError::LogNormal { sigma_log } => {
+            (c(sigma_log * sigma_log), c(0.0), vec![c(2.0 * sigma_log)])
+        }
+        ResidualError::Custom(_) => unreachable!("a custom likelihood has no first-order law"),
+    }
+}
+
+/// The plan shapes the FO Fisher-Rao information is defined on, refused by name otherwise.
+pub(crate) fn require_first_order_information(
+    model: &ExecutableModelPlan,
+    entry_point: &str,
+) -> Result<()> {
+    mantra_engine::reject_population_mixture_for_information(model, entry_point)?;
+    mantra_engine::reject_occasion_level_random_effects(model, entry_point)?;
+    mantra_engine::reject_group_level_random_effects(model, entry_point)?;
+    mantra_engine::reject_residual_effect_bindings(model, entry_point)?;
+    mantra_engine::reject_iov_lumped(model, entry_point)?;
+    if model.uses_observed_lag() {
+        return Err(MantraError::Unsupported(format!(
+            "{entry_point}: an observed-lag likelihood conditions each record on the previous \
+             observation, which the first-order Gaussian law of the records does not"
+        )));
+    }
+    for endpoint in 0..model.endpoint_count() {
+        if law_scale(model.endpoint_residual(endpoint)).is_none() {
+            return Err(MantraError::Unsupported(format!(
+                "{entry_point}: endpoint {} has a custom likelihood; the first-order Fisher-Rao \
+                 information is defined for the built-in normal family and the log-normal \
+                 residual only",
+                model.model.endpoints[endpoint].id.0
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// One observed record's prediction jets at `eta = 0` over the joint `[fixed (every declared);
+/// eta]` coordinate, and its endpoint.
+#[derive(Debug, Clone)]
+struct RecordJets<S> {
+    source_row: usize,
+    endpoint: usize,
+    value: S,
+    gradient: Vec<S>,
+    /// Only the `fixed x eta` block is read.
+    hessian: Vec<Vec<S>>,
+}
+
+/// One record's contribution to the FO law and its derivatives over `[fixed; residual; omega]`.
+struct RecordTerms<S> {
+    /// `d mu / d theta_a` (nonzero on the fixed effects only).
+    dmu: Vec<S>,
+    j: Vec<S>,
+    /// `d J / d theta_a` over the free fixed effects (`p x q`).
+    dj: Vec<Vec<S>>,
+    var: S,
+    /// `d Var / d theta_a` over every coordinate.
+    dvar: Vec<S>,
+}
+
+/// The coordinate layout of the FO information on one plan.
+struct Layout {
+    p_full: usize,
+    q: usize,
+    free_fixed: Vec<usize>,
+    free_residual: Vec<usize>,
+    chart: Vec<(f64, f64, f64, f64)>,
+    omega: Vec<Vec<f64>>,
+    omega_derivatives: Vec<Vec<Vec<f64>>>,
+    dimension: usize,
+}
+
+impl Layout {
+    fn of(plan: &ExecutableModelPlan) -> Result<Self> {
+        let free_fixed = plan.free_fixed_indices();
+        let free_residual = plan.free_residual_indices();
+        let omega_derivatives = crate::omega_log_cholesky_natural_derivatives(plan)?;
+        let dimension = free_fixed.len() + free_residual.len() + omega_derivatives.len();
+        Ok(Self {
+            p_full: plan.fixed_parameter_ids.len(),
+            q: plan.eta_dimension(),
+            free_fixed,
+            free_residual,
+            chart: plan.residual_chart_derivatives(),
+            omega: plan.omega.clone(),
+            omega_derivatives,
+            dimension,
+        })
+    }
+
+    fn p(&self) -> usize {
+        self.free_fixed.len()
+    }
+}
+
+#[allow(clippy::needless_range_loop)]
+fn record_terms<S: Real>(
+    plan: &ExecutableModelPlan,
+    layout: &Layout,
+    jets: &RecordJets<S>,
+    subject: &SubjectId,
+) -> Result<RecordTerms<S>> {
+    let (p, q, p_full) = (layout.p(), layout.q, layout.p_full);
+    let endpoint = &plan.endpoints[jets.endpoint];
+    let residual = &endpoint.residual;
+    let scale = law_scale(residual).expect("checked by require_first_order_information");
+    let f = jets.value;
+    let fixed_gradient: Vec<S> = layout
+        .free_fixed
+        .iter()
+        .map(|&i| jets.gradient[i])
+        .collect();
+    let eta_gradient: Vec<S> = (0..q).map(|k| jets.gradient[p_full + k]).collect();
+    let cross: Vec<Vec<S>> = layout
+        .free_fixed
+        .iter()
+        .map(|&i| (0..q).map(|k| jets.hessian[i][p_full + k]).collect())
+        .collect();
+    let (dmu, j, dj) = match scale {
+        LawScale::Natural => (fixed_gradient.clone(), eta_gradient.clone(), cross),
+        LawScale::Log => {
+            if !(f.value() > 0.0 && f.value().is_finite()) {
+                return Err(MantraError::Numerical(format!(
+                    "first-order Fisher-Rao information: row {} of {} predicts {}, which a \
+                     log-normal law cannot take",
+                    jets.source_row,
+                    subject.0,
+                    f.value()
+                )));
+            }
+            let dmu: Vec<S> = fixed_gradient.iter().map(|&v| v / f).collect();
+            let j: Vec<S> = eta_gradient.iter().map(|&v| v / f).collect();
+            let dj: Vec<Vec<S>> = (0..p)
+                .map(|a| {
+                    (0..q)
+                        .map(|k| cross[a][k] / f - fixed_gradient[a] * eta_gradient[k] / (f * f))
+                        .collect()
+                })
+                .collect();
+            (dmu, j, dj)
+        }
+    };
+    let (var, dvar_df, dvar_dscale) = natural_variance(residual, f);
+    if !(var.value() > 0.0 && var.value().is_finite()) {
+        return Err(MantraError::Numerical(format!(
+            "first-order Fisher-Rao information: row {} of {} has residual variance {}",
+            jets.source_row,
+            subject.0,
+            var.value()
+        )));
+    }
+    let zero = S::constant(0.0);
+    let mut dvar = vec![zero; layout.dimension];
+    if scale == LawScale::Natural {
+        for a in 0..p {
+            dvar[a] = dvar_df * fixed_gradient[a];
+        }
+    }
+    for (c, &ri) in layout.free_residual.iter().enumerate() {
+        if endpoint.residual_range.contains(&ri) {
+            let s = ri - endpoint.residual_range.start;
+            dvar[p + c] = dvar_dscale[s] * S::constant(layout.chart[ri].0);
+        }
+    }
+    let mut mean_row = vec![zero; layout.dimension];
+    mean_row[..p].copy_from_slice(&dmu);
+    Ok(RecordTerms {
+        dmu: mean_row,
+        j,
+        dj,
+        var,
+        dvar,
+    })
+}
+
+/// Lower Cholesky factor, `None` when the matrix is not positive definite.
+#[allow(clippy::needless_range_loop)]
+fn cholesky_of<S: Real>(m: &[Vec<S>]) -> Option<Vec<Vec<S>>> {
+    // The factorization's acceptance is the plain f64 one, so a value and its tangent agree on it.
+    let values: Vec<Vec<f64>> = m
+        .iter()
+        .map(|r| r.iter().map(|v| v.value()).collect())
+        .collect();
+    mantra_model::cholesky(&values).ok()?;
+    let n = m.len();
+    let zero = S::constant(0.0);
+    let mut l = vec![vec![zero; n]; n];
+    for i in 0..n {
+        for j in 0..=i {
+            let mut sum = m[i][j];
+            for k in 0..j {
+                sum = sum - l[i][k] * l[j][k];
+            }
+            if i == j {
+                l[i][i] = sum.sqrt();
+            } else {
+                l[i][j] = sum / l[j][j];
+            }
+        }
+    }
+    Some(l)
+}
+
+/// `V^-1 b` from `V`'s lower factor.
+fn solve<S: Real>(lower: &[Vec<S>], b: &[S]) -> Vec<S> {
+    let n = b.len();
+    let zero = S::constant(0.0);
+    let mut y = vec![zero; n];
+    for i in 0..n {
+        let mut v = b[i];
+        for k in 0..i {
+            v = v - lower[i][k] * y[k];
+        }
+        y[i] = v / lower[i][i];
+    }
+    let mut x = vec![zero; n];
+    for i in (0..n).rev() {
+        let mut v = y[i];
+        for k in i + 1..n {
+            v = v - lower[k][i] * x[k];
+        }
+        x[i] = v / lower[i][i];
+    }
+    x
+}
+
+/// One subject's FO Fisher-Rao information from its records' terms.
+#[allow(clippy::needless_range_loop)]
+fn subject_information<S: Real>(
+    layout: &Layout,
+    terms: &[RecordTerms<S>],
+    variant: FirstOrderInformationVariant,
+    subject: &SubjectId,
+) -> Result<Vec<Vec<S>>> {
+    let (p, q, d) = (layout.p(), layout.q, layout.dimension);
+    let r = layout.free_residual.len();
+    let n = terms.len();
+    let zero = S::constant(0.0);
+    let mut information = vec![vec![zero; d]; d];
+    if n == 0 {
+        return Ok(information);
+    }
+    let omega = |a: usize, b: usize| S::constant(layout.omega[a][b]);
+    // V = J Omega J^T + diag(Var), and J Omega.
+    let j_omega: Vec<Vec<S>> = (0..n)
+        .map(|i| {
+            (0..q)
+                .map(|b| (0..q).fold(zero, |acc, a| acc + terms[i].j[a] * omega(a, b)))
+                .collect()
+        })
+        .collect();
+    let mut covariance = vec![vec![zero; n]; n];
+    for i in 0..n {
+        for k in 0..n {
+            covariance[i][k] = (0..q).fold(zero, |acc, b| acc + j_omega[i][b] * terms[k].j[b]);
+        }
+        covariance[i][i] = covariance[i][i] + terms[i].var;
+    }
+    let lower = cholesky_of(&covariance).ok_or_else(|| {
+        MantraError::Numerical(format!(
+            "first_order_marginal_covariance_not_positive_definite: {}",
+            subject.0
+        ))
+    })?;
+    // d V / d theta_a.
+    let mut derivatives = Vec::with_capacity(d);
+    for a in 0..d {
+        let mut dv = vec![vec![zero; n]; n];
+        if a < p {
+            for i in 0..n {
+                for k in 0..n {
+                    dv[i][k] = (0..q).fold(zero, |acc, b| {
+                        acc + terms[i].dj[a][b] * j_omega[k][b] + j_omega[i][b] * terms[k].dj[a][b]
+                    });
+                }
+            }
+        } else if a >= p + r {
+            let domega = &layout.omega_derivatives[a - p - r];
+            for i in 0..n {
+                for k in 0..n {
+                    let mut value = zero;
+                    for x in 0..q {
+                        for y in 0..q {
+                            if domega[x][y] != 0.0 {
+                                value = value
+                                    + terms[i].j[x] * S::constant(domega[x][y]) * terms[k].j[y];
+                            }
+                        }
+                    }
+                    dv[i][k] = value;
+                }
+            }
+        }
+        for i in 0..n {
+            dv[i][i] = dv[i][i] + terms[i].dvar[a];
+        }
+        derivatives.push(dv);
+    }
+    // V^-1 dV_a, column by column.
+    let scored: Vec<Vec<Vec<S>>> = derivatives
+        .iter()
+        .map(|dv| {
+            let mut scored = vec![vec![zero; n]; n];
+            for column in 0..n {
+                let rhs: Vec<S> = (0..n).map(|row| dv[row][column]).collect();
+                let solved = solve(&lower, &rhs);
+                for row in 0..n {
+                    scored[row][column] = solved[row];
+                }
+            }
+            scored
+        })
+        .collect();
+    let dmu_columns: Vec<Vec<S>> = (0..d)
+        .map(|a| (0..n).map(|i| terms[i].dmu[a]).collect())
+        .collect();
+    let solved_dmu: Vec<Vec<S>> = dmu_columns.iter().map(|c| solve(&lower, c)).collect();
+    let fixed = |a: usize| a < p;
+    for a in 0..d {
+        for b in 0..=a {
+            if variant == FirstOrderInformationVariant::BlockDiagonal && fixed(a) != fixed(b) {
+                continue;
+            }
+            let mean_term = (0..n).fold(zero, |acc, i| acc + dmu_columns[a][i] * solved_dmu[b][i]);
+            let drop_trace =
+                variant == FirstOrderInformationVariant::BlockDiagonal && fixed(a) && fixed(b);
+            let mut trace = zero;
+            if !drop_trace {
+                for i in 0..n {
+                    for k in 0..n {
+                        trace = trace + scored[a][i][k] * scored[b][k][i];
+                    }
+                }
+            }
+            let value = mean_term + S::constant(0.5) * trace;
+            information[a][b] = value;
+            information[b][a] = value;
+        }
+    }
+    Ok(information)
+}
+
+/// The observed records' jets of `subject` at `eta = 0` under `plan` (covariates bound), in record
+/// order; missing and excluded records left out, censored and aggregate ones refused.
+fn subject_jets(
+    plan: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    solver: GenericOdeSolverPolicy,
+    what: &str,
+) -> Result<Vec<RecordJets<f64>>> {
+    let bound = mantra_engine::covariates::bind_subject_covariates(plan, subject)?;
+    let plan = bound.as_ref().unwrap_or(plan);
+    let passes = mantra_engine::simulate_subject_with_joint_second_order_sensitivities(
+        plan,
+        subject,
+        &vec![0.0; plan.eta_dimension()],
+        solver,
+    )?;
+    let mut out = Vec::new();
+    for pass in passes {
+        let prediction = &pass.prediction;
+        match prediction.record_state {
+            PredictionRecordState::Observed => {}
+            PredictionRecordState::Missing | PredictionRecordState::Excluded => continue,
+            PredictionRecordState::Censored => {
+                return Err(MantraError::Unsupported(format!(
+                    "{what}: row {} of {} is censored; the Gaussian law of the records has no \
+                     censored-record treatment",
+                    prediction.source_row, subject.subject.0
+                )))
+            }
+            PredictionRecordState::Aggregate => {
+                return Err(MantraError::Unsupported(format!(
+                    "{what}: row {} of {} is an aggregate record, whose law is not a single \
+                     observation's",
+                    prediction.source_row, subject.subject.0
+                )))
+            }
+        }
+        out.push(RecordJets {
+            source_row: prediction.source_row,
+            endpoint: prediction.endpoint,
+            value: prediction.prediction,
+            gradient: pass.gradient,
+            hessian: pass.hessian,
+        });
+    }
+    Ok(out)
+}
+
+fn real_jets(jets: &RecordJets<f64>) -> RecordJets<f64> {
+    jets.clone()
+}
+
+/// `jets` with the tangent `rate` (the record's own time derivative jets) on it.
+fn tangent_jets(jets: &RecordJets<f64>, rate: Option<&RecordJets<f64>>) -> RecordJets<Tangent> {
+    let t = |v: f64, d: f64| Tangent { v, d };
+    match rate {
+        None => RecordJets {
+            source_row: jets.source_row,
+            endpoint: jets.endpoint,
+            value: t(jets.value, 0.0),
+            gradient: jets.gradient.iter().map(|&v| t(v, 0.0)).collect(),
+            hessian: jets
+                .hessian
+                .iter()
+                .map(|r| r.iter().map(|&v| t(v, 0.0)).collect())
+                .collect(),
+        },
+        Some(rate) => RecordJets {
+            source_row: jets.source_row,
+            endpoint: jets.endpoint,
+            value: t(jets.value, rate.value),
+            gradient: jets
+                .gradient
+                .iter()
+                .zip(&rate.gradient)
+                .map(|(&v, &d)| t(v, d))
+                .collect(),
+            hessian: jets
+                .hessian
+                .iter()
+                .zip(&rate.hessian)
+                .map(|(r, rd)| r.iter().zip(rd).map(|(&v, &d)| t(v, d)).collect())
+                .collect(),
+        },
+    }
+}
+
+/// The record treatment stated beside a subject-level FO report.
+pub(crate) const FIRST_ORDER_RECORD_TREATMENT: &str =
+    "first-order Fisher-Rao information stops at subject granularity; record-level attribution is \
+     not defined for the trace term of a marginal covariance";
+
+/// The FO Fisher-Rao information over `population`, subject by subject (see the module doc).
+pub fn first_order_fisher_rao_information(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    variant: FirstOrderInformationVariant,
+    policy: &RuntimePolicy,
+) -> Result<SubjectLevelInformation> {
+    require_first_order_information(model, "first_order_fisher_rao_information")?;
+    let parameters = crate::population_conditional_nll_closure::theta_parameter_names(model);
+    let dimension = parameters.len();
+    let (results, failed_subjects) = subject_axis::map_subjects(
+        population,
+        policy,
+        "first-order Fisher-Rao information",
+        |subject| {
+            let bound = mantra_engine::covariates::bind_subject_covariates(model, subject)?;
+            let plan = bound.as_ref().unwrap_or(model);
+            let layout = Layout::of(plan)?;
+            let jets = subject_jets(
+                plan,
+                subject,
+                policy.generic_ode_solver,
+                "first-order Fisher-Rao information",
+            )?;
+            let terms: Vec<RecordTerms<f64>> = jets
+                .iter()
+                .map(|j| record_terms(plan, &layout, &real_jets(j), &subject.subject))
+                .collect::<Result<_>>()?;
+            subject_information(&layout, &terms, variant, &subject.subject)
+        },
+    )?;
+    let mut values = zero_matrix(dimension);
+    let mut subjects = Vec::with_capacity(results.len());
+    for (subject, contribution) in results {
+        add_matrix(&mut values, &contribution);
+        subjects.push(SubjectInformationContribution {
+            subject: subject.subject.clone(),
+            values: contribution,
+            damping: 0.0,
+        });
+    }
+    let chart = format!(
+        "{}; residual: {}; omega: log-cholesky",
+        model.free_fixed_chart_description(),
+        model.free_residual_coordinate_labels().join(", ")
+    );
+    Ok(SubjectLevelInformation {
+        information: InformationMatrix {
+            kind: InformationKind::FirstOrderFisherRao { variant },
+            parameters,
+            chart,
+            expectation: format!(
+                "Fisher information of each subject's first-order Gaussian marginal law of its \
+                 observed records ({} variant), exact in theta",
+                variant.name()
+            ),
+            random_effect_treatment: "marginalized to first order: linearized in eta at eta = 0, \
+                 V = J Omega J^T + diag(Var(y | mu)); not the Laplace marginal"
+                .into(),
+            observation_model: observation_model_label(model),
+            censoring_treatment: "censored records refused (no Gaussian-law treatment)".into(),
+            missing_treatment: "missing and excluded records contribute nothing".into(),
+            regularization: 0.0,
+            factorization_status: factorization_status(&values),
+            values,
+        },
+        subjects,
+        failed_subjects,
+    })
+}
+
+/// [`first_order_fisher_rao_information`] with its per-record entries, for the dispatcher.
+pub(crate) fn first_order_fisher_rao_decomposition(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    variant: FirstOrderInformationVariant,
+    policy: &RuntimePolicy,
+) -> Result<InformationDecomposition> {
+    Ok(
+        first_order_fisher_rao_information(model, population, variant, policy)?
+            .with_record_entries(population, FIRST_ORDER_RECORD_TREATMENT),
+    )
+}
+
+// ---------------------------------------------------------------------------------------------
+// Exact derivatives in observation times
+// ---------------------------------------------------------------------------------------------
+
+/// The derivative of one subject's information in the time of one of its observed records.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RecordTimeDerivative {
+    pub subject: SubjectId,
+    pub source_row: usize,
+    pub values: Vec<Vec<f64>>,
+}
+
+/// The time derivative of a linear readout of one state: the expression with the state replaced by
+/// its right-hand side. `None` where the readout is not of that form (then no exact time
+/// derivative is defined here).
+fn rate_of(
+    expression: &mantra_model::Expression,
+    rhs: &std::collections::BTreeMap<String, mantra_model::Expression>,
+) -> Option<mantra_model::Expression> {
+    use mantra_model::Expression as E;
+    fn mentions_state(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(map) => {
+                map.get("op").and_then(|o| o.as_str()) == Some("state")
+                    || map.values().any(mentions_state)
+            }
+            serde_json::Value::Array(items) => items.iter().any(mentions_state),
+            _ => false,
+        }
+    }
+    let reads_state = |e: &E| serde_json::to_value(e).is_ok_and(|value| mentions_state(&value));
+    match expression {
+        E::State { id } => rhs.get(&id.0).cloned(),
+        E::Divide {
+            numerator,
+            denominator,
+        } if !reads_state(denominator) => Some(E::Divide {
+            numerator: Box::new(rate_of(numerator, rhs)?),
+            denominator: denominator.clone(),
+        }),
+        E::Multiply { args } => {
+            let reading: Vec<usize> = (0..args.len()).filter(|&i| reads_state(&args[i])).collect();
+            if reading.len() != 1 {
+                return None;
+            }
+            let mut args = args.clone();
+            args[reading[0]] = rate_of(&args[reading[0]], rhs)?;
+            Some(E::Multiply { args })
+        }
+        E::Add { args } => {
+            let rates: Option<Vec<E>> = args
+                .iter()
+                .filter(|a| reads_state(a))
+                .map(|a| rate_of(a, rhs))
+                .collect();
+            let rates = rates?;
+            (args.iter().all(reads_state) || !rates.is_empty()).then_some(E::Add { args: rates })
+        }
+        E::Negate { arg } => Some(E::Negate {
+            arg: Box::new(rate_of(arg, rhs)?),
+        }),
+        _ => None,
+    }
+}
+
+/// The package whose endpoints observe the time derivative of what `package`'s endpoints observe
+/// (issue #49): the component written as the `generic_ode` it solves
+/// (`mantra_model::composition::lower::lower_package`), and each endpoint moved to an output port
+/// whose expression is its readout with the observed state replaced by that state's right-hand
+/// side. Its predictions, at every derivative order the engine carries, are the exact time
+/// derivatives of the original's at the same records (the right-hand side evaluated on the state's
+/// jets). Refused by name where that is not so: a readout that is not linear in one state, a model
+/// with covariates (a time-varying covariate moves an individual parameter between records), a
+/// component that does not lower.
+pub fn observation_rate_package(
+    package: &mantra_model::ModelPackage,
+) -> Result<mantra_model::ModelPackage> {
+    use mantra_model::{OutputPort, PredictionSource, StructuralComponent};
+    let refuse = |m: String| {
+        Err(MantraError::Unsupported(format!(
+            "exact observation-time derivative: {m}; declare time_derivative central_difference"
+        )))
+    };
+    if !package.scientific_model.covariates.is_empty() {
+        return refuse(
+            "the model reads covariates, whose values can change between records".into(),
+        );
+    }
+    let lowered = mantra_model::composition::lower::lower_package(package)?.package;
+    let mut rate = lowered.clone();
+    let model = &mut rate.scientific_model;
+    let [StructuralComponent::GenericOde {
+        compartments,
+        derivatives,
+        dosing,
+        ..
+    }] = model.components.as_slice()
+    else {
+        return refuse("the lowered model has no single generic_ode component".into());
+    };
+    if matches!(dosing, mantra_model::GenericOdeDosing::Transit { .. }) {
+        return refuse("transit dosing feeds a compartment through a forcing term the right-hand side does not hold".into());
+    }
+    let rhs: std::collections::BTreeMap<String, mantra_model::Expression> = compartments
+        .iter()
+        .zip(derivatives)
+        .map(|(c, d)| (c.0.clone(), d.clone()))
+        .collect();
+    let outputs = model
+        .interface
+        .as_ref()
+        .map(|i| i.outputs.clone())
+        .unwrap_or_default();
+    let mut new_outputs = outputs.clone();
+    for endpoint in &mut model.endpoints {
+        let readout = match &endpoint.prediction {
+            PredictionSource::Compartment { id } => {
+                mantra_model::Expression::State { id: id.clone() }
+            }
+            PredictionSource::Output { id } => match outputs.iter().find(|o| &o.id == id) {
+                Some(o) => o.expression.clone(),
+                None => {
+                    return refuse(format!(
+                        "endpoint {} reads an unknown output {}",
+                        endpoint.id.0, id.0
+                    ))
+                }
+            },
+            PredictionSource::CentralConcentration => {
+                return refuse("a lowered endpoint still reads central_concentration".into())
+            }
+        };
+        let Some(expression) = rate_of(&readout, &rhs) else {
+            return refuse(format!(
+                "endpoint {}'s readout is not a linear function of one state",
+                endpoint.id.0
+            ));
+        };
+        let id = mantra_types::SemanticId(format!("__observation_rate_{}", endpoint.id.0));
+        new_outputs.push(OutputPort {
+            id: id.clone(),
+            unit: None,
+            expression,
+        });
+        endpoint.prediction = PredictionSource::Output { id };
+        endpoint.unit = None;
+    }
+    let interface = model.interface.get_or_insert_with(Default::default);
+    interface.outputs = new_outputs;
+    Ok(rate)
+}
+
+/// Whether `rate` can stand for `model`'s time derivative: the same coordinates in the same order.
+fn require_rate_plan(model: &ExecutableModelPlan, rate: &ExecutableModelPlan) -> Result<()> {
+    if model.fixed_parameter_ids != rate.fixed_parameter_ids
+        || model.eta_ids != rate.eta_ids
+        || model.residual_parameter_ids() != rate.residual_parameter_ids()
+        || model.endpoint_count() != rate.endpoint_count()
+    {
+        return Err(MantraError::Validation(
+            "the observation-rate plan does not share the model's coordinates".into(),
+        ));
+    }
+    Ok(())
+}
+
+/// An infusion runs over `time`: then the observed compartment's rate has an input term the
+/// right-hand side does not hold, and no exact derivative is claimed.
+fn infusion_runs_at(subject: &SubjectEvents, time: f64) -> bool {
+    subject.events.iter().any(|r| match &r.event {
+        mantra_data::EventKind::Dose {
+            amount,
+            rate,
+            duration,
+            ..
+        } => {
+            let length = duration.or_else(|| match (amount, rate) {
+                (Some(a), Some(r)) if *r > 0.0 => Some(a / r),
+                _ => None,
+            });
+            length.is_some_and(|d| d > 0.0 && time > r.time && time < r.time + d)
+        }
+        _ => false,
+    })
+}
+
+/// Each subject's observed records' time-derivative jets, by source row.
+fn rate_jets(
+    model: &ExecutableModelPlan,
+    rate: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    solver: GenericOdeSolverPolicy,
+    what: &str,
+) -> Result<(
+    Vec<RecordJets<f64>>,
+    std::collections::BTreeMap<usize, RecordJets<f64>>,
+)> {
+    require_rate_plan(model, rate)?;
+    for record in &subject.events {
+        if record.event.is_observation() && infusion_runs_at(subject, record.time) {
+            return Err(MantraError::Unsupported(format!(
+                "exact observation-time derivative: row {} of {} is observed while an infusion \
+                 runs, an input the right-hand side does not hold; declare time_derivative \
+                 central_difference",
+                record.source_row, subject.subject.0
+            )));
+        }
+    }
+    let jets = subject_jets(model, subject, solver, what)?;
+    let rates = subject_jets(rate, subject, solver, what)?;
+    let mut by_row = std::collections::BTreeMap::new();
+    for r in rates {
+        by_row.insert(r.source_row, r);
+    }
+    for j in &jets {
+        if !by_row.contains_key(&j.source_row) {
+            return Err(MantraError::Numerical(format!(
+                "the observation-rate plan has no record {} of {}",
+                j.source_row, subject.subject.0
+            )));
+        }
+    }
+    Ok((jets, by_row))
+}
+
+/// The exact derivative of each subject's FO Fisher-Rao information in the time of each of its
+/// observed records: the information formula run on dual numbers whose tangent is the record's
+/// own time-derivative jets from `rate` (the plan of [`observation_rate_package`]).
+pub fn first_order_fisher_rao_time_derivatives(
+    model: &ExecutableModelPlan,
+    rate: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    variant: FirstOrderInformationVariant,
+    policy: &RuntimePolicy,
+) -> Result<Vec<RecordTimeDerivative>> {
+    let what = "first-order Fisher-Rao time derivative";
+    require_first_order_information(model, what)?;
+    let (results, _) = subject_axis::map_subjects(population, policy, what, |subject| {
+        let layout = Layout::of(model)?;
+        let (jets, rates) = rate_jets(model, rate, subject, policy.generic_ode_solver, what)?;
+        let mut out = Vec::with_capacity(jets.len());
+        for (index, record) in jets.iter().enumerate() {
+            let terms: Vec<RecordTerms<Tangent>> = jets
+                .iter()
+                .enumerate()
+                .map(|(i, j)| {
+                    let tangent = (i == index).then(|| &rates[&record.source_row]);
+                    record_terms(model, &layout, &tangent_jets(j, tangent), &subject.subject)
+                })
+                .collect::<Result<_>>()?;
+            let information = subject_information(&layout, &terms, variant, &subject.subject)?;
+            out.push(RecordTimeDerivative {
+                subject: subject.subject.clone(),
+                source_row: record.source_row,
+                values: information
+                    .iter()
+                    .map(|r| r.iter().map(|v| v.d).collect())
+                    .collect(),
+            });
+        }
+        Ok(out)
+    })?;
+    Ok(results.into_iter().flat_map(|(_, v)| v).collect())
+}
+
+/// The Fisher weight of a record's observation about its prediction, `1/V + (V'/V)^2 / 2` for the
+/// normal family and `1 / (sigma^2 f^2)` for the log-normal one (`ResidualError::fisher_weight`'s
+/// closed forms), on any scalar.
+fn fisher_weight_of<S: Real>(residual: &ResidualError, f: S) -> S {
+    if let ResidualError::LogNormal { sigma_log } = residual {
+        return S::constant(1.0) / (S::constant(sigma_log * sigma_log) * f * f);
+    }
+    let (var, dvar, _) = natural_variance(residual, f);
+    let ratio = dvar / var;
+    S::constant(1.0) / var + S::constant(0.5) * ratio * ratio
+}
+
+/// The exact derivative of each subject's individual expected FIM at `eta = 0` (the
+/// `IndividualExpectedFimAtEtaZero` operator, `sum_r w(f_r) grad f_r grad f_r^T` over the free
+/// fixed effects) in the time of each of its observed records.
+pub fn expected_fim_eta_zero_time_derivatives(
+    model: &ExecutableModelPlan,
+    rate: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+) -> Result<Vec<RecordTimeDerivative>> {
+    let what = "eta-zero expected FIM time derivative";
+    mantra_engine::reject_population_mixture_for_information(model, what)?;
+    mantra_engine::reject_occasion_level_random_effects(model, what)?;
+    mantra_engine::reject_group_level_random_effects(model, what)?;
+    mantra_engine::reject_residual_effect_bindings(model, what)?;
+    for endpoint in 0..model.endpoint_count() {
+        if law_scale(model.endpoint_residual(endpoint)).is_none() {
+            return Err(MantraError::Unsupported(format!(
+                "{what}: endpoint {} has a custom likelihood, whose Fisher weight has no closed-form \
+                 derivative here",
+                model.model.endpoints[endpoint].id.0
+            )));
+        }
+    }
+    let free = model.free_fixed_indices();
+    let (results, _) = subject_axis::map_subjects(population, policy, what, |subject| {
+        let (jets, rates) = rate_jets(model, rate, subject, policy.generic_ode_solver, what)?;
+        let mut out = Vec::with_capacity(jets.len());
+        for record in &jets {
+            let r = &rates[&record.source_row];
+            let residual = &model.endpoints[record.endpoint].residual;
+            let f = Tangent {
+                v: record.value,
+                d: r.value,
+            };
+            let w = fisher_weight_of(residual, f);
+            let g: Vec<Tangent> = free
+                .iter()
+                .map(|&i| Tangent {
+                    v: record.gradient[i],
+                    d: r.gradient[i],
+                })
+                .collect();
+            let values = g
+                .iter()
+                .map(|a| g.iter().map(|b| (w * *a * *b).d).collect())
+                .collect();
+            out.push(RecordTimeDerivative {
+                subject: subject.subject.clone(),
+                source_row: record.source_row,
+                values,
+            });
+        }
+        Ok(out)
+    })?;
+    Ok(results.into_iter().flat_map(|(_, v)| v).collect())
+}

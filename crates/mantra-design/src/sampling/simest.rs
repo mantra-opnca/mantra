@@ -1,28 +1,31 @@
-//! Simulation-estimation of observation schedules (issue #45).
+//! Simulation-estimation of designs (issues #45, #49).
 //!
-//! For each schedule the same keyed replicates are simulated from the truth model (the same seed,
-//! run id and subject keys, so the same random effects and the same standardized residual draws
-//! per subject and observation ordinal across schedules of equal `K`), each replicate is fitted
-//! with the default `Rtr` optimizer from a start away from the truth, and every replicate stays
-//! in its denominator: a failed simulation, a fit error and a non-converged fit are counted and
-//! reported, never filtered.
+//! Each design is materialized as the exact event document a study would run (every group at its
+//! size). The same keyed replicates are simulated from the truth for every design (the same seed
+//! and run id: the same random effects for the same subject ids, and each record's residual on its
+//! own record-keyed stream where the record exists in both designs), each replicate is fitted with
+//! the default `Rtr` from a start away from the truth, and every replicate stays in its
+//! denominator: a failed simulation, a fit error, a non-converged fit, a failed covariance and a
+//! boundary or runaway fit are counted and reported, never filtered.
+//!
+//! Recovery is reported on each parameter's chart coordinate (the log of a positive parameter, the
+//! log-Cholesky coordinate of an Omega entry), the chart the design's information is stated in, so
+//! the design-predicted standard error `sqrt(diag(G^-1))` and the empirical spread are comparable.
 
 use mantra_data::{compile_event_document, CanonicalEventDocument, EventKind};
-use mantra_engine::simulate::{simulate_population_stochastic, SimulationConfig};
+use mantra_engine::simulate::{simulate_subject_stochastic_record_keyed, SimulationConfig};
 use mantra_fit::uncertainty::{estimate_parameter_uncertainty, ParameterUncertaintyRequest};
 use mantra_fit::{fit_with_optimizer, FitConfig, OptimizerKind};
+use mantra_manifolds::CovarianceChart;
 use mantra_model::{ExecutableModelPlan, ModelPackage, RuntimePolicy};
-use mantra_types::math;
 use mantra_types::{MantraError, Result};
-use std::collections::BTreeMap;
 
 use super::report::{
-    CovarianceStatus, ParameterRecovery, RecoveryStatistics, ReplicateDenominators,
-    ReplicateOutcome, ReplicateStatus, RuntimeReport, ScheduleEvaluation, ScheduleSimulation,
+    CovarianceStatus, DesignSimulation, ParameterRecovery, RecoveryStatistics,
+    ReplicateDenominators, ReplicateOutcome, ReplicateStatus, RuntimeReport,
     SimulationEstimationReport,
 };
-use super::request::SimulationEstimationSpec;
-use super::schedule::Materializer;
+use super::request::{NamedDesign, RecoveryParameters, SimulationEstimationSpec};
 
 fn z_value(level: f64) -> Result<f64> {
     [
@@ -46,8 +49,29 @@ fn start_plan(package: &ModelPackage, multiplier: f64) -> Result<ExecutableModel
     start.compile()
 }
 
-fn statistics(values: &[f64], truth_log: f64) -> RecoveryStatistics {
-    let n = values.len();
+/// A plan's coordinates on the recovery scale, in the report's parameter order.
+fn coordinates(plan: &ExecutableModelPlan, which: RecoveryParameters) -> Result<Vec<f64>> {
+    let mut out = plan.free_fixed_coordinates();
+    if which == RecoveryParameters::All {
+        out.extend(plan.free_residual_log_coordinates());
+        out.extend(plan.free_omega_chart_point()?.coordinates()?);
+    }
+    Ok(out)
+}
+
+fn labels(plan: &ExecutableModelPlan, which: RecoveryParameters) -> Vec<String> {
+    let mut out = plan.free_fixed_coordinate_labels();
+    if which == RecoveryParameters::All {
+        out.extend(plan.free_residual_coordinate_labels());
+        for (a, b) in plan.omega_free_coordinate_entries() {
+            out.push(format!("omega_log_cholesky_{a}_{b}"));
+        }
+    }
+    out
+}
+
+fn statistics(errors: &[f64]) -> RecoveryStatistics {
+    let n = errors.len();
     if n == 0 {
         return RecoveryStatistics {
             count: 0,
@@ -57,7 +81,6 @@ fn statistics(values: &[f64], truth_log: f64) -> RecoveryStatistics {
             sd: None,
         };
     }
-    let errors: Vec<f64> = values.iter().map(|v| math::ln(*v) - truth_log).collect();
     let mean = errors.iter().sum::<f64>() / n as f64;
     let rmse = (errors.iter().map(|e| e * e).sum::<f64>() / n as f64).sqrt();
     let sd = (n > 1).then(|| {
@@ -72,15 +95,38 @@ fn statistics(values: &[f64], truth_log: f64) -> RecoveryStatistics {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-pub fn simulate_and_estimate(
+fn median(mut values: Vec<f64>) -> Option<f64> {
+    if values.is_empty() {
+        return None;
+    }
+    values.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    let m = values.len() / 2;
+    Some(if values.len() % 2 == 1 {
+        values[m]
+    } else {
+        0.5 * (values[m - 1] + values[m])
+    })
+}
+
+/// A design to simulate: its label, its exact event document, its criterion and the
+/// design-predicted standard errors on the recovery scale (from the declared operator).
+pub(crate) struct DesignToSimulate {
+    pub label: String,
+    pub design: NamedDesign,
+    pub document: CanonicalEventDocument,
+    pub criterion: Option<f64>,
+    pub predicted_se: Option<Vec<f64>>,
+}
+
+/// A runaway: a converged fixed-effect estimate more than this far from the truth on its chart.
+const RUNAWAY: f64 = 10.0;
+
+pub(crate) fn simulate_and_estimate(
     package: &ModelPackage,
-    plan: &ExecutableModelPlan,
-    materializer: &Materializer,
-    schedules: &[(&str, &ScheduleEvaluation)],
+    truth: &ExecutableModelPlan,
+    designs: &[DesignToSimulate],
     spec: &SimulationEstimationSpec,
     policy: &RuntimePolicy,
-    model_hash: &str,
 ) -> Result<SimulationEstimationReport> {
     if spec.replicates == 0 || !(spec.start_multiplier.is_finite() && spec.start_multiplier > 0.0) {
         return Err(MantraError::Validation(
@@ -89,21 +135,9 @@ pub fn simulate_and_estimate(
         ));
     }
     let z = z_value(spec.level)?;
-    let truth: Vec<(String, f64)> = plan
-        .free_fixed_coordinate_labels()
-        .iter()
-        .map(|label| {
-            let id = label.trim_start_matches("log_").to_string();
-            let value = plan
-                .fixed_parameter_values()
-                .into_iter()
-                .find(|(name, _)| *name == id)
-                .map(|(_, v)| v)
-                .unwrap_or(f64::NAN);
-            (id, value)
-        })
-        .collect();
-    let names: Vec<String> = truth.iter().map(|(n, _)| n.clone()).collect();
+    let names = labels(truth, spec.parameters);
+    let truth_values = coordinates(truth, spec.parameters)?;
+    let fixed_count = truth.free_fixed_coordinates().len();
     let start = start_plan(package, spec.start_multiplier)?;
     let config = SimulationConfig {
         seed: spec.seed,
@@ -118,29 +152,10 @@ pub fn simulate_and_estimate(
         max_iterations: spec.max_iterations,
         ..FitConfig::default()
     };
-
     let mut out = Vec::new();
-    for (label, schedule) in schedules {
+    for design in designs {
         let started = std::time::Instant::now();
-        let document = materializer.materialize(&schedule.times)?;
-        let population = compile_event_document(&document)?;
-        let report =
-            simulate_population_stochastic(plan, &population, &config, policy, model_hash)?;
-        // (replicate) -> (subject, source_row) -> simulated observation
-        let mut draws: Vec<BTreeMap<(String, usize), f64>> = vec![BTreeMap::new(); spec.replicates];
-        for record in &report.records {
-            if let (Some(y), Some(map)) = (
-                record.simulated_observation,
-                draws.get_mut(record.replicate),
-            ) {
-                map.insert((record.subject.0.clone(), record.source_row), y);
-            }
-        }
-        let failed_replicates: std::collections::BTreeSet<usize> =
-            report.failures.iter().map(|f| f.replicate).collect();
-        // Replicates are the outer axis, and every replicate fit is a parallel region of its own,
-        // so they run on independent workers rather than as tasks of one pool (see `mantra_exec`).
-        // A fit is bitwise independent of its thread count, so the split changes no result.
+        let population = compile_event_document(&design.document)?;
         let outcomes: Vec<ReplicateOutcome> = mantra_exec::map_outer(
             mantra_exec::Axis::Replicate,
             policy.num_threads,
@@ -153,21 +168,41 @@ pub fn simulate_and_estimate(
                     objective: None,
                     iterations: 0,
                     covariance: CovarianceStatus::NotAttempted,
-                    fit_se_log: None,
+                    fit_se: None,
+                    boundary: false,
                     message: Some(message),
                 };
-                if failed_replicates.contains(&replicate) {
-                    return fail(
-                        ReplicateStatus::SimulationFailed,
-                        "the replicate's simulation failed".into(),
-                    );
+                // Simulate every subject on its record-keyed streams.
+                let mut data = design.document.clone();
+                for subject in &population.subjects {
+                    let records = match simulate_subject_stochastic_record_keyed(
+                        truth, subject, replicate, &config,
+                    ) {
+                        Ok(r) => r,
+                        Err(e) => return fail(ReplicateStatus::SimulationFailed, e.to_string()),
+                    };
+                    for record in data
+                        .records
+                        .iter_mut()
+                        .filter(|r| r.subject == subject.subject)
+                    {
+                        if let EventKind::Observation { value } = &mut record.event {
+                            match records
+                                .iter()
+                                .find(|s| s.source_row == record.source_row)
+                                .and_then(|s| s.simulated_observation)
+                            {
+                                Some(y) => *value = y,
+                                None => {
+                                    return fail(
+                                        ReplicateStatus::SimulationFailed,
+                                        "an observation was not simulated".into(),
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
-                let Some(data) = replicate_document(&document, &draws[replicate]) else {
-                    return fail(
-                        ReplicateStatus::SimulationFailed,
-                        "an observation was not simulated".into(),
-                    );
-                };
                 let population = match compile_event_document(&data) {
                     Ok(p) => p,
                     Err(e) => return fail(ReplicateStatus::FitError, e.to_string()),
@@ -180,12 +215,8 @@ pub fn simulate_and_estimate(
                     &fit_config,
                 ) {
                     Ok(result) => {
-                        // A fit whose reported model cannot be compiled has no estimates to
-                        // report: that is a failed fit in the denominators, not a converged
-                        // replicate without numbers (issue #278; a result carries its covariance
-                        // factors, so this is a defect of the result and never of the point).
                         let fitted = match result.model.compile() {
-                            Ok(fitted) => fitted,
+                            Ok(f) => f,
                             Err(e) => {
                                 return fail(
                                     ReplicateStatus::FitError,
@@ -193,17 +224,15 @@ pub fn simulate_and_estimate(
                                 )
                             }
                         };
-                        let values: BTreeMap<String, f64> =
-                            fitted.fixed_parameter_values().into_iter().collect();
-                        let estimates = Some(
-                            names
-                                .iter()
-                                .map(|n| values.get(n).copied().unwrap_or(f64::NAN))
-                                .collect::<Vec<_>>(),
-                        );
-                        // Fit-reported SEs: only a converged fit is asked, and a failure is
-                        // recorded (never turned into a hit or dropped).
-                        let (covariance, fit_se_log, note) = if result.converged {
+                        let estimates = match coordinates(&fitted, spec.parameters) {
+                            Ok(c) => c,
+                            Err(e) => return fail(ReplicateStatus::FitError, e.to_string()),
+                        };
+                        let runaway = estimates[..fixed_count]
+                            .iter()
+                            .zip(&truth_values)
+                            .any(|(e, t)| (e - t).abs() > RUNAWAY);
+                        let (covariance, fit_se, note) = if result.converged {
                             match estimate_parameter_uncertainty(
                                 package,
                                 &result,
@@ -212,30 +241,20 @@ pub fn simulate_and_estimate(
                                 &ParameterUncertaintyRequest::default(),
                             ) {
                                 Ok(report) => {
-                                    let se: Vec<Option<f64>> = names
-                                        .iter()
-                                        .map(|n| {
-                                            report
-                                                .parameter_summaries
-                                                .iter()
-                                                .find(|s| &s.descriptor.parameter == n)
-                                                .and_then(|s| s.coordinate.as_ref())
-                                                .and_then(|c| c.standard_deviation)
-                                                .filter(|v| v.is_finite() && *v > 0.0)
-                                        })
-                                        .collect();
-                                    if se.iter().all(Option::is_some) {
-                                        (
-                                            CovarianceStatus::Succeeded,
-                                            Some(se.into_iter().flatten().collect()),
-                                            None,
-                                        )
-                                    } else {
-                                        (
-                                            CovarianceStatus::Failed,
-                                            None,
-                                            Some("the covariance report has no finite SE for a parameter".to_string()),
-                                        )
+                                    let summary = &report.coordinate_matrix_summary;
+                                    let se: Option<Vec<f64>> =
+                                        summary.covariance.as_ref().and_then(|c| {
+                                            // The fit's coordinates are the population closures'
+                                            // layout; the recovery parameters are its leading ones.
+                                            (c.len() >= names.len()).then(|| {
+                                                (0..names.len())
+                                                    .map(|i| c[i][i].max(0.0).sqrt())
+                                                    .collect::<Vec<f64>>()
+                                            })
+                                        });
+                                    match se.filter(|s| s.iter().all(|v| v.is_finite() && *v > 0.0)) {
+                                        Some(se) => (CovarianceStatus::Succeeded, Some(se), None),
+                                        None => (CovarianceStatus::Failed, None, Some("the covariance has no finite positive SE for a recovery parameter".to_string())),
                                     }
                                 }
                                 Err(e) => (CovarianceStatus::Failed, None, Some(e.to_string())),
@@ -250,11 +269,12 @@ pub fn simulate_and_estimate(
                             } else {
                                 ReplicateStatus::NotConverged
                             },
-                            estimates,
+                            estimates: Some(estimates),
                             objective: Some(result.objective),
                             iterations: result.iterations.len(),
                             covariance,
-                            fit_se_log,
+                            fit_se,
+                            boundary: result.converged && runaway,
                             message: note,
                         }
                     }
@@ -262,7 +282,6 @@ pub fn simulate_and_estimate(
                 }
             },
         )?;
-
         let count = |s: ReplicateStatus| outcomes.iter().filter(|o| o.status == s).count();
         let denominators = ReplicateDenominators {
             requested: spec.replicates,
@@ -278,92 +297,83 @@ pub fn simulate_and_estimate(
                 .iter()
                 .filter(|o| o.covariance == CovarianceStatus::Failed)
                 .count(),
+            boundary_or_runaway: outcomes.iter().filter(|o| o.boundary).count(),
         };
-        let summaries = truth
+        let summaries = names
             .iter()
             .enumerate()
-            .map(|(p, (name, value))| {
-                let pick = |only_converged: bool| -> Vec<f64> {
+            .map(|(p, name)| {
+                let t = truth_values[p];
+                let errors = |only_converged: bool| -> Vec<f64> {
                     outcomes
                         .iter()
                         .filter(|o| !only_converged || o.status == ReplicateStatus::Converged)
-                        .filter_map(|o| o.estimates.as_ref().map(|e| e[p]))
-                        .filter(|v| v.is_finite() && *v > 0.0)
+                        .filter_map(|o| o.estimates.as_ref().map(|e| e[p] - t))
+                        .filter(|v| v.is_finite())
                         .collect()
                 };
-                let truth_log = math::ln(*value);
-                let converged_only = statistics(&pick(true), truth_log);
-                let all_returned = statistics(&pick(false), truth_log);
-                let predicted_se = schedule.predicted_se.as_ref().map(|s| s[p]);
+                let converged_only = statistics(&errors(true));
+                let all_returned = statistics(&errors(false));
+                let predicted_se = design.predicted_se.as_ref().and_then(|s| s.get(p).copied());
                 let hits = outcomes
                     .iter()
                     .filter(|o| {
                         o.status == ReplicateStatus::Converged
                             && o.estimates.as_ref().is_some_and(|e| {
-                                predicted_se
-                                    .is_some_and(|se| (math::ln(e[p]) - truth_log).abs() <= z * se)
+                                predicted_se.is_some_and(|se| (e[p] - t).abs() <= z * se)
                             })
                     })
                     .count();
                 let coverage = predicted_se.map(|_| hits as f64 / spec.replicates as f64);
-                let converged_estimates: Vec<f64> = pick(true);
-                let relative_bias = (!converged_estimates.is_empty()).then(|| {
-                    converged_estimates
-                        .iter()
-                        .map(|v| v / value - 1.0)
-                        .sum::<f64>()
-                        / converged_estimates.len() as f64
-                });
-                let median_relative_bias = (!converged_estimates.is_empty()).then(|| {
-                    let mut e: Vec<f64> = converged_estimates
-                        .iter()
-                        .map(|v| v / value - 1.0)
-                        .collect();
-                    e.sort_by(|a, b| a.partial_cmp(b).unwrap());
-                    let m = e.len() / 2;
-                    if e.len() % 2 == 1 {
-                        e[m]
-                    } else {
-                        0.5 * (e[m - 1] + e[m])
-                    }
-                });
-                // replicates whose fit-reported SE exists: (log error, se)
+                // Relative bias on the natural scale of a log coordinate.
+                let natural: Vec<f64> = errors(true)
+                    .iter()
+                    .map(|e| mantra_types::math::exp(*e) - 1.0)
+                    .collect();
+                let is_log = name.starts_with("log_");
+                let relative_bias = (is_log && !natural.is_empty())
+                    .then(|| natural.iter().sum::<f64>() / natural.len() as f64);
+                let median_relative_bias = if is_log { median(natural) } else { None };
                 let reported: Vec<(f64, f64)> = outcomes
                     .iter()
-                    .filter_map(|o| {
-                        let e = o.estimates.as_ref()?[p];
-                        let se = o.fit_se_log.as_ref()?[p];
-                        (e.is_finite() && e > 0.0).then(|| (math::ln(e) - truth_log, se))
-                    })
+                    .filter_map(|o| Some((o.estimates.as_ref()?[p] - t, o.fit_se.as_ref()?[p])))
                     .collect();
                 let fit_hits = reported.iter().filter(|(e, se)| e.abs() <= z * se).count();
                 let mean_fit_se = (!reported.is_empty()).then(|| {
                     reported.iter().map(|(_, se)| se).sum::<f64>() / reported.len() as f64
                 });
                 ParameterRecovery {
+                    parameter: name.clone(),
+                    scale: if is_log {
+                        "log".into()
+                    } else if name.starts_with("omega_log_cholesky") {
+                        "log_cholesky".into()
+                    } else {
+                        "chart".into()
+                    },
+                    sd_over_predicted_se: converged_only.sd.zip(predicted_se).map(|(s, p)| s / p),
+                    coverage_mc_error: coverage
+                        .map(|c| (c * (1.0 - c) / spec.replicates as f64).sqrt()),
+                    coverage_all_requested: coverage,
                     relative_bias,
                     median_relative_bias,
-                    mean_fit_se,
                     sd_over_mean_fit_se: converged_only.sd.zip(mean_fit_se).map(|(a, b)| a / b),
                     mean_fit_interval_width: mean_fit_se.map(|se| 2.0 * z * se),
                     fit_coverage_all_requested: mean_fit_se
                         .map(|_| fit_hits as f64 / spec.replicates as f64),
                     fit_coverage_given_covariance: mean_fit_se
                         .map(|_| fit_hits as f64 / reported.len() as f64),
-                    parameter: name.clone(),
-                    sd_over_predicted_se: converged_only.sd.zip(predicted_se).map(|(s, p)| s / p),
-                    coverage_mc_error: coverage
-                        .map(|c| (c * (1.0 - c) / spec.replicates as f64).sqrt()),
-                    coverage_all_requested: coverage,
+                    mean_fit_se,
                     predicted_se,
                     converged_only,
                     all_returned,
                 }
             })
             .collect();
-        out.push(ScheduleSimulation {
-            label: label.to_string(),
-            times: schedule.times.clone(),
+        out.push(DesignSimulation {
+            label: design.label.clone(),
+            design: design.design.clone(),
+            criterion: design.criterion,
             denominators,
             runtime: RuntimeReport {
                 wall_seconds: started.elapsed().as_secs_f64(),
@@ -376,27 +386,13 @@ pub fn simulate_and_estimate(
     Ok(SimulationEstimationReport {
         spec: spec.clone(),
         parameters: names,
-        truth: truth.iter().map(|(_, v)| *v).collect(),
-        schedules: out,
+        truth: truth_values,
+        designs: out,
         notes: vec![
-            "Estimates are compared on the log scale, the chart of the information object.".into(),
-            "predicted_se is sqrt(diag(G^-1)) of the individual expected FIM at eta=0; it does not marginalize the random effects, so it is expected to be optimistic when IIV is present.".into(),
-            "coverage_all_requested counts every replicate without a converged estimate as a miss.".into(),
+            "Recovery is on each parameter's chart coordinate (the log of a positive parameter, the log-Cholesky coordinate of an Omega entry): the chart of the design's information.".into(),
+            "predicted_se is sqrt(diag(G^-1)) of the criterion's information at the design and the local point; for the eta-zero operator it ignores the random effects and is expected to be optimistic for a parameter with IIV.".into(),
+            "coverage_all_requested counts every replicate without a converged estimate as a miss; boundary_or_runaway counts converged fits with a fixed effect more than 10 log units from the truth.".into(),
+            "Every design is simulated from the same keyed replicates: the same random effects per subject id and the same residual draw per record where a record is shared.".into(),
         ],
     })
-}
-
-/// The materialized document with each ordinary observation's value replaced by the replicate's
-/// simulated one; `None` if any is missing.
-fn replicate_document(
-    document: &CanonicalEventDocument,
-    draws: &BTreeMap<(String, usize), f64>,
-) -> Option<CanonicalEventDocument> {
-    let mut data = document.clone();
-    for record in &mut data.records {
-        if let EventKind::Observation { value } = &mut record.event {
-            *value = *draws.get(&(record.subject.0.clone(), record.source_row))?;
-        }
-    }
-    Some(data)
 }

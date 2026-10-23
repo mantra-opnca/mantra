@@ -161,6 +161,9 @@
   "derived-metrics": {
    "class": "core"
   },
+  "design-information": {
+   "class": "core"
+  },
   "design-sampling": {
    "class": "core"
   },

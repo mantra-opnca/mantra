@@ -756,11 +756,11 @@ enum Command {
         #[arg(long)]
         output: Option<PathBuf>,
     },
-    /// D-optimal observation times for one group under one model (issue #45): a versioned
-    /// experimental-design request (`mantra.experimental-design-request/v1alpha1`) against the
-    /// template EVENTS. It is a design artifact distinct from a `design` decision request. With
-    /// `--bundle` the request, report and selected event document are written as a hash-verified
-    /// run bundle.
+    /// Experimental design over observation times and subject allocation (issues #45, #49): a
+    /// versioned request (`mantra.experimental-design-request/v1alpha2`) declaring the information
+    /// operator, criterion, worlds, design space and search, against the template EVENTS. It is a
+    /// design artifact distinct from a `design` decision request. With `--bundle` the request,
+    /// report and selected event document are written as a hash-verified run bundle.
     DesignSampling {
         model: PathBuf,
         events: PathBuf,
@@ -3690,21 +3690,16 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             .map_err(anyhow::Error::msg)?;
             ctx.progress.failures(
                 "not_evaluable_evaluations",
-                report.optimization.not_evaluable_evaluations,
+                report.not_evaluable_evaluations(),
             );
             if let Some(bundle_dir) = &bundle {
-                let selected_converged = report.selected.converged;
+                let selected_converged = report.selected_converged();
                 let status = if selected_converged {
                     bundle::RunBundleStatus::Success
                 } else {
                     bundle::RunBundleStatus::Partial
                 };
-                let not_converged = report
-                    .optimization
-                    .starts
-                    .iter()
-                    .filter(|start| !start.converged)
-                    .count();
+                let not_converged = report.not_converged_starts();
                 let builder = bundle::RunBundleBuilder::new(
                     format!(
                         "run-{}",
@@ -3734,9 +3729,11 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
                     "selected_events",
                     "selected.events.json",
                     "selected_event_document",
-                    serde_json::to_vec_pretty(&report.selected_events)?,
+                    serde_json::to_vec_pretty(
+                        &report.selected_events.as_ref().map(|s| &s.document),
+                    )?,
                 )
-                .with_counts(not_converged, report.optimization.not_evaluable_evaluations);
+                .with_counts(not_converged, report.not_evaluable_evaluations());
                 let manifest = ctx.write_bundle(builder, bundle_dir, overwrite)?;
                 if output.is_none() {
                     ctx.frontend

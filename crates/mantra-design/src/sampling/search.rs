@@ -1,284 +1,794 @@
-//! Multi-start Riemannian optimization of the D-criterion over the ordered-simplex chart, the
-//! independent grid comparator, and the gradient step study (issue #45).
+//! The search over designs (issues #45, #49): per branch, a multi-start Riemannian trust region on
+//! the branch's chart (`rtr_core`, the chart's Jacobian and curvature exact), the criterion's
+//! gradient from the problem, and a Hessian model in the chart coordinates; the comparators (an
+//! exhaustive grid over the searched times and a Euclidean search in the natural times); and the
+//! boundary diagnostics of a design.
 
-use std::cell::Cell;
+use std::cell::RefCell;
 
 use mantra_engine::rng::KeyedRng;
 use mantra_fit::rtr_core::{
     minimize_on_manifold, ManifoldObjective, MetricFrame, ObjectiveEvaluation, RtrCoreConfig,
-    RtrCoreReason,
+    RtrCoreIteration, RtrCoreReason,
 };
-use mantra_manifolds::{
-    ManifoldFactor, OrderedSimplexPoint, ProductManifold, ProductPoint, ProductPointFactor,
-};
+use mantra_manifolds::{ManifoldFactor, ProductManifold, ProductPoint, ProductPointFactor};
 use mantra_types::Result;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
 
-use super::report::{
-    ComparatorSearch, GradientAtStep, GradientStepStudy, OptimizationReport, StartResult,
-};
-use super::request::{ComparatorSpec, OptimizerSpec};
-use super::schedule::{boundary_diagnostics, fd_gradient, fd_hessian, safe_step, Evaluator};
+use super::problem::{Evaluation, Problem};
+use super::request::{HessianModel, NamedDesign, SearchSpec};
+use super::space::{Branch, BranchChart, DesignPoint, DesignSpace};
 
-/// `-Phi_D` over schedule times, with a finite-difference gradient and Hessian model. The
-/// chart's exact Jacobian and curvature are applied by the trust-region core, not here.
-struct Objective<'a, 'b> {
-    eval: &'a Evaluator<'b>,
-    spec: &'a OptimizerSpec,
-    evaluations: Cell<usize>,
-    failures: Cell<usize>,
+/// One start of one branch.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct StartResult {
+    pub index: usize,
+    pub label: String,
+    pub start: NamedDesign,
+    pub start_value: Option<f64>,
+    pub final_design: NamedDesign,
+    pub final_value: Option<f64>,
+    pub converged: bool,
+    pub reason: String,
+    pub gradient_norm: f64,
+    pub optimizer_evaluations: usize,
+    pub trace: Vec<RtrCoreIteration>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub failure: Option<String>,
+}
+
+/// One branch's search.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct BranchResult {
+    pub branch: Branch,
+    /// The searched coordinates, in natural order.
+    pub coordinates: Vec<String>,
+    pub starts: Vec<StartResult>,
+    /// The start the branch's best design came from, when any start was evaluable.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub best_start: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub best_value: Option<f64>,
+    /// Starts whose final value is within `1e-6 (1 + |best|)` of the best.
+    pub agreeing_starts: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub failure: Option<String>,
+}
+
+/// The trust-region objective: minus the search value over the chart's natural coordinates.
+pub(crate) struct Objective<'a, 'b> {
+    pub problem: &'a Problem<'b>,
+    pub hessian_problem: Option<&'a Problem<'b>>,
+    pub space: &'a DesignSpace,
+    pub chart: &'a BranchChart,
+    pub hessian_model: &'a HessianModel,
+    pub evaluations: RefCell<usize>,
+    pub failures: RefCell<usize>,
+    /// Exact designs only (integer sizes).
+    pub exact: bool,
+}
+
+impl Objective<'_, '_> {
+    fn natural_gradient(&self, problem: &Problem<'_>, point: &DesignPoint) -> Option<Vec<f64>> {
+        let e = problem.evaluate(point, &self.chart.searched_times(), true);
+        e.search_value?;
+        Some(
+            self.chart
+                .natural_gradient(&e.d_times, &e.d_sizes)
+                .into_iter()
+                .map(|v| -v)
+                .collect(),
+        )
+    }
+
+    fn feasible(&self, point: &DesignPoint) -> std::result::Result<(), String> {
+        self.space
+            .check(point, self.exact)
+            .map_err(|e| e.to_string())
+    }
+
+    /// The chart gradient `J^T g` at a chart coordinate vector.
+    fn chart_gradient(&self, problem: &Problem<'_>, z: &[f64]) -> Option<Vec<f64>> {
+        let point = ProductPoint::from_coordinates(&self.chart.manifold, z).ok()?;
+        let (natural, jacobian) = point
+            .natural_and_coordinate_jacobian(&self.chart.manifold)
+            .ok()?;
+        let design = self.chart.point(&natural);
+        self.feasible(&design).ok()?;
+        let g = self.natural_gradient(problem, &design)?;
+        let d = z.len();
+        Some(
+            (0..d)
+                .map(|j| (0..g.len()).map(|i| jacobian[i][j] * g[i]).sum())
+                .collect(),
+        )
+    }
 }
 
 impl ManifoldObjective for Objective<'_, '_> {
-    fn evaluate(&mut self, times: &[f64]) -> Result<ObjectiveEvaluation> {
-        let max_time = self.eval.materializer.max_time();
-        let count = |n: usize| self.evaluations.set(self.evaluations.get() + n);
-        let k = times.len();
-        let center = self.eval.evaluate(times);
-        count(1);
-        let Some(value) = center.log_det else {
-            self.failures.set(self.failures.get() + 1);
+    fn evaluate(&mut self, natural: &[f64]) -> Result<ObjectiveEvaluation> {
+        let point = self.chart.point(natural);
+        *self.evaluations.borrow_mut() += 1;
+        if let Err(note) = self.feasible(&point) {
+            return Ok(ObjectiveEvaluation {
+                value: None,
+                feasible: false,
+                gradient: Vec::new(),
+                hessian: None,
+                metric: None,
+                note: Some(note),
+            });
+        }
+        let e: Evaluation = self
+            .problem
+            .evaluate(&point, &self.chart.searched_times(), true);
+        let Some(value) = e.search_value else {
+            *self.failures.borrow_mut() += 1;
             return Ok(ObjectiveEvaluation {
                 value: None,
                 feasible: true,
                 gradient: Vec::new(),
                 hessian: None,
                 metric: None,
-                note: center.message,
+                note: e.message,
             });
         };
-        let g_step = safe_step(times, max_time, self.spec.gradient_step);
-        let h_step = safe_step(times, max_time, self.spec.hessian_step);
-        count(2 * k);
-        let gradient = fd_gradient(self.eval, times, g_step);
-        count(2 * k * k + 2 * k);
-        let hessian = fd_hessian(self.eval, times, h_step, value);
-        match (gradient, hessian) {
-            (Some(g), Some(h)) => Ok(ObjectiveEvaluation {
-                value: Some(-value),
-                feasible: true,
-                gradient: g.iter().map(|v| -v).collect(),
-                hessian: Some(h.iter().map(|r| r.iter().map(|v| -v).collect()).collect()),
-                metric: None,
-                note: None,
-            }),
-            _ => Ok(ObjectiveEvaluation {
-                value: Some(-value),
-                feasible: true,
-                gradient: Vec::new(),
-                hessian: None,
-                metric: None,
-                note: Some("a finite-difference stencil point is not evaluable".into()),
-            }),
+        let gradient = self
+            .chart
+            .natural_gradient(&e.d_times, &e.d_sizes)
+            .into_iter()
+            .map(|v| -v)
+            .collect();
+        Ok(ObjectiveEvaluation {
+            value: Some(-value),
+            feasible: true,
+            gradient,
+            hessian: None,
+            metric: None,
+            note: e
+                .tie
+                .then(|| "a tie between worlds at the aggregate".into()),
+        })
+    }
+
+    fn chart_hessian(
+        &mut self,
+        manifold: &ProductManifold,
+        point: &ProductPoint,
+    ) -> Result<Option<Vec<Vec<f64>>>> {
+        let problem = match self.hessian_model {
+            HessianModel::Identity => return Ok(None),
+            HessianModel::GradientDifference => self.problem,
+            HessianModel::FirstOrderCriterion { .. } => self
+                .hessian_problem
+                .expect("built with its first-order problem"),
+        };
+        let z = point.to_coordinates(manifold)?;
+        let d = z.len();
+        let h = 1e-4;
+        let mut hessian = vec![vec![0.0; d]; d];
+        for j in 0..d {
+            let mut up = z.clone();
+            up[j] += h;
+            let mut down = z.clone();
+            down[j] -= h;
+            let (Some(gu), Some(gd)) = (
+                self.chart_gradient(problem, &up),
+                self.chart_gradient(problem, &down),
+            ) else {
+                return Ok(None);
+            };
+            for (i, row) in hessian.iter_mut().enumerate() {
+                row[j] = (gu[i] - gd[i]) / (2.0 * h);
+            }
         }
+        let symmetric = (0..d)
+            .map(|i| {
+                (0..d)
+                    .map(|j| 0.5 * (hessian[i][j] + hessian[j][i]))
+                    .collect()
+            })
+            .collect();
+        Ok(Some(symmetric))
     }
 }
 
-fn manifold(k: usize, max_time: f64) -> ProductManifold {
-    ProductManifold::new(vec![ManifoldFactor::OrderedSimplex { max_time, count: k }])
-}
-
-fn start_schedules(
-    k: usize,
-    max_time: f64,
-    baseline: &[f64],
-    spec: &OptimizerSpec,
-) -> Vec<(String, Vec<f64>)> {
-    let mut starts = vec![("baseline".to_string(), baseline.to_vec())];
-    starts.push((
-        "equal_spacing".to_string(),
-        (1..=k)
-            .map(|j| max_time * j as f64 / (k + 1) as f64)
-            .collect(),
-    ));
-    for i in 2..spec.starts.max(2) {
-        let mut rng = KeyedRng::new(spec.seed, None, i, "design", "start");
-        let xi: Vec<f64> = (0..k)
+/// The starts of a branch: the baseline (when it lies in the branch's chart), the chart's centre,
+/// then keyed random chart coordinates.
+pub(crate) fn starts(
+    chart: &BranchChart,
+    baseline: Option<&DesignPoint>,
+    spec: &SearchSpec,
+    branch: &str,
+) -> Vec<(String, ProductPoint)> {
+    let mut out = Vec::new();
+    if let Some(point) = baseline.and_then(|b| chart.product_point(b)) {
+        out.push(("baseline".into(), point));
+    }
+    if let Ok(centre) = chart.centre() {
+        out.push(("chart_centre".into(), centre));
+    }
+    let d = chart.manifold.total_coordinate_dimension();
+    let mut i = 0;
+    while out.len() < spec.starts.max(1) {
+        i += 1;
+        let mut rng = KeyedRng::new(spec.seed, Some(branch), i, "design", "start");
+        let z: Vec<f64> = (0..d)
             .map(|_| spec.start_spread * rng.sample_standard_normal())
             .collect();
-        let times = OrderedSimplexPoint::from_coordinates(k, max_time, &xi)
-            .map(|p| p.times)
-            .unwrap_or_else(|_| baseline.to_vec());
-        starts.push((format!("random_{}", i - 1), times));
+        if let Ok(point) = ProductPoint::from_coordinates(&chart.manifold, &z) {
+            out.push((format!("random_{i}"), point));
+        }
+        if i > 10 * spec.starts.max(1) {
+            break;
+        }
     }
-    starts.truncate(spec.starts.max(1));
-    starts
+    out.truncate(spec.starts.max(1));
+    out
 }
 
-pub fn optimize(
-    eval: &Evaluator<'_>,
-    baseline: &[f64],
-    spec: &OptimizerSpec,
-) -> Result<OptimizationReport> {
-    let max_time = eval.materializer.max_time();
-    let k = eval.materializer.count();
-    let manifold = manifold(k, max_time);
+fn natural(manifold: &ProductManifold, point: &ProductPoint) -> Vec<f64> {
+    point
+        .natural_and_coordinate_jacobian(manifold)
+        .map(|(n, _)| n)
+        .unwrap_or_default()
+}
+
+/// Searches one branch from every start.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn search_branch(
+    problem: &Problem<'_>,
+    hessian_problem: Option<&Problem<'_>>,
+    space: &DesignSpace,
+    branch: &Branch,
+    baseline: Option<&DesignPoint>,
+    spec: &SearchSpec,
+    exact: bool,
+    template: Option<&DesignPoint>,
+) -> (BranchResult, Option<DesignPoint>) {
+    let mut chart = match space.chart(branch) {
+        Ok(chart) => chart,
+        Err(e) => {
+            return (
+                BranchResult {
+                    branch: branch.clone(),
+                    coordinates: Vec::new(),
+                    starts: Vec::new(),
+                    best_start: None,
+                    best_value: None,
+                    agreeing_starts: 0,
+                    failure: Some(e.to_string()),
+                },
+                None,
+            )
+        }
+    };
+    if exact {
+        // An exact design holds its sizes: drop the allocation factor, keep the template's sizes.
+        let keep: Vec<usize> = (0..chart.maps.len())
+            .filter(|&i| !matches!(chart.maps[i], super::space::FactorMap::Allocation { .. }))
+            .collect();
+        chart.manifold = ProductManifold::new(
+            keep.iter()
+                .map(|&i| chart.manifold.factors[i].clone())
+                .collect(),
+        );
+        chart.maps = keep.iter().map(|&i| chart.maps[i].clone()).collect();
+        chart.labels.retain(|l| !l.ends_with(":weight"));
+    }
+    if let Some(template) = template {
+        for (g, t) in chart.template.groups.iter_mut().zip(&template.groups) {
+            g.size = t.size;
+        }
+    }
     let config = RtrCoreConfig {
         max_iterations: spec.max_iterations,
         gradient_tolerance: spec.gradient_tolerance,
         metric_frame: MetricFrame::Chart,
         ..RtrCoreConfig::default()
     };
-    let mut starts = Vec::new();
-    let (mut total, mut failed) = (0, 0);
-    for (index, (label, start_times)) in start_schedules(k, max_time, baseline, spec)
-        .into_iter()
-        .enumerate()
-    {
-        let start_value = eval.value(&start_times);
-        let point = ProductPoint {
-            factors: vec![ProductPointFactor::OrderedSimplex(
-                OrderedSimplexPoint::new(start_times.clone(), max_time)?,
-            )],
-        };
-        let mut objective = Objective {
-            eval,
-            spec,
-            evaluations: Cell::new(0),
-            failures: Cell::new(0),
-        };
-        let outcome = minimize_on_manifold(&manifold, &mut objective, &point, &config);
-        total += objective.evaluations.get();
-        failed += objective.failures.get();
-        starts.push(match outcome {
-            Ok(result) => {
-                let final_times = result.natural.clone();
-                StartResult {
-                    index,
-                    label,
-                    start_fingerprint: eval.fingerprint(&start_times),
-                    start_times,
-                    start_log_det: start_value,
-                    final_log_det: eval.value(&final_times),
-                    final_fingerprint: eval.fingerprint(&final_times),
-                    boundary_margin: OrderedSimplexPoint::new(final_times.clone(), max_time)
-                        .map(|p| p.boundary_margin())
-                        .unwrap_or(f64::NAN),
-                    boundary: boundary_diagnostics(
-                        eval,
-                        &final_times,
-                        safe_step(&final_times, max_time, spec.gradient_step),
-                    ),
-                    final_times,
-                    converged: result.converged
+    let mut results = Vec::new();
+    let mut best: Option<(usize, f64, DesignPoint)> = None;
+    if chart.manifold.factors.is_empty() {
+        // Nothing to search: the branch's design is fixed.
+        let point = chart.template.clone();
+        let value = problem.evaluate(&point, &[], false).value;
+        results.push(StartResult {
+            index: 0,
+            label: "fixed".into(),
+            start: space.to_named(&point, "fixed"),
+            start_value: value,
+            final_design: space.to_named(&point, "fixed"),
+            final_value: value,
+            converged: value.is_some(),
+            reason: "nothing_to_search".into(),
+            gradient_norm: 0.0,
+            optimizer_evaluations: 1,
+            trace: Vec::new(),
+            failure: None,
+        });
+        if let Some(v) = value {
+            best = Some((0, v, point));
+        }
+    } else {
+        for (index, (label, start)) in starts(&chart, baseline, spec, &branch.id)
+            .into_iter()
+            .enumerate()
+        {
+            let start_point = chart.point(&natural(&chart.manifold, &start));
+            let start_value = problem.evaluate(&start_point, &[], false).value;
+            let mut objective = Objective {
+                problem,
+                hessian_problem,
+                space,
+                chart: &chart,
+                hessian_model: &spec.hessian_model,
+                evaluations: RefCell::new(0),
+                failures: RefCell::new(0),
+                exact,
+            };
+            let outcome = minimize_on_manifold(&chart.manifold, &mut objective, &start, &config);
+            let result = match outcome {
+                Ok(result) => {
+                    let final_point = chart.point(&result.natural);
+                    let final_value = problem.evaluate(&final_point, &[], false).value;
+                    let converged = result.converged
                         && matches!(
                             result.reason,
                             RtrCoreReason::GradientTolerance | RtrCoreReason::ObjectivePlateau
-                        ),
+                        );
+                    if let Some(v) = final_value {
+                        if best.as_ref().is_none_or(|b| v > b.1) {
+                            best = Some((index, v, final_point.clone()));
+                        }
+                    }
+                    StartResult {
+                        index,
+                        label,
+                        start: space.to_named(&start_point, "start"),
+                        start_value,
+                        final_design: space.to_named(&final_point, "final"),
+                        final_value,
+                        converged,
+                        reason: format!("{:?}", result.reason),
+                        gradient_norm: result.gradient_norm,
+                        optimizer_evaluations: result.evaluations,
+                        trace: result.iterations,
+                        failure: result.detail,
+                    }
+                }
+                Err(error) => StartResult {
+                    index,
+                    label,
+                    start: space.to_named(&start_point, "start"),
+                    start_value,
+                    final_design: space.to_named(&start_point, "final"),
+                    final_value: start_value,
+                    converged: false,
+                    reason: "error".into(),
+                    gradient_norm: f64::NAN,
+                    optimizer_evaluations: *objective.evaluations.borrow(),
+                    trace: Vec::new(),
+                    failure: Some(error.to_string()),
+                },
+            };
+            results.push(result);
+        }
+    }
+    let agreeing = best.as_ref().map_or(0, |(_, b, _)| {
+        results
+            .iter()
+            .filter(|s| {
+                s.final_value
+                    .is_some_and(|v| (v - b).abs() <= 1e-6 * (1.0 + b.abs()))
+            })
+            .count()
+    });
+    let coordinates = chart.labels.clone();
+    (
+        BranchResult {
+            branch: branch.clone(),
+            coordinates,
+            starts: results,
+            best_start: best.as_ref().map(|b| b.0),
+            best_value: best.as_ref().map(|b| b.1),
+            agreeing_starts: agreeing,
+            failure: None,
+        },
+        best.map(|b| b.2),
+    )
+}
+
+/// The grid comparator's result.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct GridComparison {
+    pub grid_points: usize,
+    pub combinations: usize,
+    pub evaluated: usize,
+    pub not_evaluable: usize,
+    pub infeasible: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub best: Option<NamedDesign>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub best_value: Option<f64>,
+    /// `Phi(selected) - Phi(best grid design)`: `>= 0` up to tolerance.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub selected_minus_best: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub skipped: Option<String>,
+}
+
+/// Exhaustive search over `grid_points` equally spaced interior times of the horizon for every
+/// searched time of `branch` (sizes as in `sizes`), each combination checked for feasibility.
+pub(crate) fn grid_comparator(
+    problem: &Problem<'_>,
+    space: &DesignSpace,
+    branch: &Branch,
+    sizes: &DesignPoint,
+    grid_points: usize,
+    limit: usize,
+) -> GridComparison {
+    let mut out = GridComparison {
+        grid_points,
+        combinations: 0,
+        evaluated: 0,
+        not_evaluable: 0,
+        infeasible: 0,
+        best: None,
+        best_value: None,
+        selected_minus_best: None,
+        skipped: None,
+    };
+    let Ok(chart) = space.chart(branch) else {
+        out.skipped = Some("the branch has no chart".into());
+        return out;
+    };
+    let searched = chart.searched_times();
+    if searched.is_empty() || grid_points == 0 {
+        out.skipped = Some("nothing to search on a grid".into());
+        return out;
+    }
+    let h = space.horizon;
+    let axis: Vec<f64> = (1..=grid_points)
+        .map(|i| h.start + (h.end - h.start) * i as f64 / (grid_points + 1) as f64)
+        .collect();
+    // Times within one endpoint sequence are increasing: count ordered selections per run.
+    let total = (axis.len() as f64).powi(searched.len() as i32);
+    if total > limit as f64 * 1e3 {
+        out.skipped = Some(format!(
+            "{} searched times on {grid_points} grid points is beyond the comparator's limit",
+            searched.len()
+        ));
+        return out;
+    }
+    let mut template = chart.template.clone();
+    for (g, s) in template.groups.iter_mut().zip(&sizes.groups) {
+        g.size = s.size;
+    }
+    let mut best: Option<(f64, DesignPoint)> = None;
+    let mut index = vec![0usize; searched.len()];
+    let n = axis.len();
+    loop {
+        // Only strictly increasing selections within a group's endpoint sequence are candidates.
+        let mut point = template.clone();
+        for (k, &(g, s)) in searched.iter().enumerate() {
+            point.groups[g].times[s] = Some(axis[index[k]]);
+        }
+        let ordered = searched.windows(2).enumerate().all(|(k, w)| {
+            let same_sequence = w[0].0 == w[1].0
+                && space.groups[w[0].0]
+                    .sequences
+                    .iter()
+                    .any(|seq| seq.contains(&w[0].1) && seq.contains(&w[1].1));
+            !same_sequence || index[k] < index[k + 1]
+        });
+        if ordered {
+            out.combinations += 1;
+            if out.combinations > limit {
+                out.skipped = Some(format!("more than {limit} ordered combinations"));
+                out.best = None;
+                out.best_value = None;
+                return out;
+            }
+            if space.check(&point, false).is_err() {
+                out.infeasible += 1;
+            } else {
+                out.evaluated += 1;
+                match problem.evaluate(&point, &[], false).value {
+                    Some(v) if best.as_ref().is_none_or(|b| v > b.0) => best = Some((v, point)),
+                    Some(_) => {}
+                    None => out.not_evaluable += 1,
+                }
+            }
+        }
+        // Next index (odometer).
+        let mut k = searched.len();
+        loop {
+            if k == 0 {
+                if let Some((v, p)) = best {
+                    out.best_value = Some(v);
+                    out.best = Some(space.to_named(&p, "grid_best"));
+                }
+                return out;
+            }
+            k -= 1;
+            index[k] += 1;
+            if index[k] < n {
+                break;
+            }
+            index[k] = 0;
+        }
+    }
+}
+
+/// The Euclidean comparator: the trust region on the identity chart of the searched natural
+/// times (a trial outside the feasible set is refused, never projected), from the same starts.
+pub(crate) fn euclidean_comparator(
+    problem: &Problem<'_>,
+    space: &DesignSpace,
+    branch: &Branch,
+    baseline: Option<&DesignPoint>,
+    spec: &SearchSpec,
+) -> Option<BranchResult> {
+    let chart = space.chart(branch).ok()?;
+    let searched = chart.searched_times();
+    if searched.is_empty() {
+        return None;
+    }
+    let to_point = |natural: &[f64]| {
+        let mut point = chart.template.clone();
+        for (k, &(g, s)) in searched.iter().enumerate() {
+            point.groups[g].times[s] = Some(natural[k]);
+        }
+        point
+    };
+    struct Flat<'a, 'b, F: Fn(&[f64]) -> DesignPoint> {
+        problem: &'a Problem<'b>,
+        space: &'a DesignSpace,
+        to_point: F,
+        searched: Vec<(usize, usize)>,
+    }
+    impl<F: Fn(&[f64]) -> DesignPoint> ManifoldObjective for Flat<'_, '_, F> {
+        fn evaluate(&mut self, natural: &[f64]) -> Result<ObjectiveEvaluation> {
+            let point = (self.to_point)(natural);
+            if let Err(e) = self.space.check(&point, false) {
+                return Ok(ObjectiveEvaluation {
+                    value: None,
+                    feasible: false,
+                    gradient: Vec::new(),
+                    hessian: None,
+                    metric: None,
+                    note: Some(e.to_string()),
+                });
+            }
+            let e = self.problem.evaluate(&point, &self.searched, true);
+            let Some(value) = e.search_value else {
+                return Ok(ObjectiveEvaluation {
+                    value: None,
+                    feasible: true,
+                    gradient: Vec::new(),
+                    hessian: None,
+                    metric: None,
+                    note: e.message,
+                });
+            };
+            Ok(ObjectiveEvaluation {
+                value: Some(-value),
+                feasible: true,
+                gradient: self
+                    .searched
+                    .iter()
+                    .map(|&(g, s)| -e.d_times[g][s])
+                    .collect(),
+                hessian: None,
+                metric: None,
+                note: None,
+            })
+        }
+    }
+    let manifold = ProductManifold::new(vec![ManifoldFactor::Real {
+        dimension: searched.len(),
+    }]);
+    let config = RtrCoreConfig {
+        max_iterations: spec.max_iterations,
+        gradient_tolerance: spec.gradient_tolerance,
+        metric_frame: MetricFrame::Chart,
+        initial_radius: 0.1 * (space.horizon.end - space.horizon.start)
+            / (searched.len() as f64).sqrt(),
+        ..RtrCoreConfig::default()
+    };
+    let mut results = Vec::new();
+    let mut best: Option<(usize, f64)> = None;
+    for (index, (label, start)) in starts(&chart, baseline, spec, &branch.id)
+        .into_iter()
+        .enumerate()
+    {
+        let start_point = chart.point(&natural(&chart.manifold, &start));
+        let x0: Vec<f64> = searched
+            .iter()
+            .map(|&(g, s)| start_point.groups[g].times[s].unwrap())
+            .collect();
+        let mut objective = Flat {
+            problem,
+            space,
+            to_point,
+            searched: searched.clone(),
+        };
+        let point = ProductPoint {
+            factors: vec![ProductPointFactor::Real(x0)],
+        };
+        let start_value = problem.evaluate(&start_point, &[], false).value;
+        match minimize_on_manifold(&manifold, &mut objective, &point, &config) {
+            Ok(result) => {
+                let final_point = to_point(&result.natural);
+                let final_value = problem.evaluate(&final_point, &[], false).value;
+                if let Some(v) = final_value {
+                    if best.is_none_or(|b| v > b.1) {
+                        best = Some((index, v));
+                    }
+                }
+                results.push(StartResult {
+                    index,
+                    label,
+                    start: space.to_named(&start_point, "start"),
+                    start_value,
+                    final_design: space.to_named(&final_point, "final"),
+                    final_value,
+                    converged: result.converged,
                     reason: format!("{:?}", result.reason),
                     gradient_norm: result.gradient_norm,
                     optimizer_evaluations: result.evaluations,
-                    criterion_evaluations: objective.evaluations.get(),
                     trace: result.iterations,
                     failure: result.detail,
-                }
+                });
             }
-            Err(error) => StartResult {
+            Err(e) => results.push(StartResult {
                 index,
                 label,
-                start_times: start_times.clone(),
-                start_log_det: start_value,
-                start_fingerprint: eval.fingerprint(&start_times),
-                final_fingerprint: eval.fingerprint(&start_times),
-                final_times: start_times,
-                final_log_det: start_value,
+                start: space.to_named(&start_point, "start"),
+                start_value,
+                final_design: space.to_named(&start_point, "final"),
+                final_value: start_value,
                 converged: false,
                 reason: "error".into(),
                 gradient_norm: f64::NAN,
                 optimizer_evaluations: 0,
-                criterion_evaluations: objective.evaluations.get(),
-                boundary_margin: f64::NAN,
-                boundary: None,
                 trace: Vec::new(),
-                failure: Some(error.to_string()),
-            },
-        });
+                failure: Some(e.to_string()),
+            }),
+        }
     }
-    Ok(OptimizationReport {
-        starts,
-        criterion_evaluations: total,
-        not_evaluable_evaluations: failed,
+    let agreeing = best.map_or(0, |(_, b)| {
+        results
+            .iter()
+            .filter(|s| {
+                s.final_value
+                    .is_some_and(|v| (v - b).abs() <= 1e-6 * (1.0 + b.abs()))
+            })
+            .count()
+    });
+    Some(BranchResult {
+        branch: branch.clone(),
+        coordinates: chart
+            .labels
+            .iter()
+            .filter(|l| !l.ends_with(":weight"))
+            .cloned()
+            .collect(),
+        starts: results,
+        best_start: best.map(|b| b.0),
+        best_value: best.map(|b| b.1),
+        agreeing_starts: agreeing,
+        failure: None,
     })
 }
 
-/// Exhaustive search over all `K`-subsets of `grid_points` equally spaced interior times.
-pub fn grid_comparator(eval: &Evaluator<'_>, spec: &ComparatorSpec) -> ComparatorSearch {
-    let max_time = eval.materializer.max_time();
-    let k = eval.materializer.count();
-    let n = spec.grid_points;
-    let axis: Vec<f64> = (1..=n)
-        .map(|i| max_time * i as f64 / (n + 1) as f64)
-        .collect();
-    let (mut evaluations, mut bad) = (0, 0);
-    let mut best: (Option<f64>, Vec<f64>) = (None, Vec::new());
-    let mut chosen = Vec::with_capacity(k);
-    fn walk(
-        axis: &[f64],
-        start: usize,
-        k: usize,
-        chosen: &mut Vec<usize>,
-        visit: &mut dyn FnMut(&[usize]),
-    ) {
-        if chosen.len() == k {
-            visit(chosen);
-            return;
-        }
-        for i in start..axis.len() {
-            chosen.push(i);
-            walk(axis, i + 1, k, chosen, visit);
-            chosen.pop();
-        }
-    }
-    walk(&axis, 0, k, &mut chosen, &mut |indices| {
-        let times: Vec<f64> = indices.iter().map(|&i| axis[i]).collect();
-        evaluations += 1;
-        match eval.value(&times) {
-            Some(v) if best.0.is_none_or(|b| v > b) => best = (Some(v), times),
-            Some(_) => {}
-            None => bad += 1,
-        }
-    });
-    ComparatorSearch {
-        grid_points: n,
-        grid_times: axis,
-        evaluations,
-        not_evaluable: bad,
-        best_fingerprint: eval.fingerprint(&best.1),
-        best_times: best.1,
-        best_log_det: best.0,
-        selected_minus_best: None,
-    }
+/// One constraint of a design at its searched times.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct BoundaryConstraint {
+    /// `horizon_start:<sample>`, `horizon_end:<sample>`, `window_start:<sample>`,
+    /// `window_end:<sample>` or `spacing:<sample>..<sample>`.
+    pub label: String,
+    /// The slack: the distance to the constraint (minus the spacing, for a spacing constraint).
+    pub gap: f64,
+    pub gap_fraction_of_horizon: f64,
+    pub active: bool,
+    /// `dPhi / d(closing the gap)`; positive means the criterion still increases into the
+    /// constraint, so an active constraint with a positive derivative is a boundary supremum.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub closing_derivative: Option<f64>,
 }
 
-/// The finite-difference gradient at a schedule over a ladder of step fractions.
-pub fn gradient_step_study(eval: &Evaluator<'_>, at: &str, times: &[f64]) -> GradientStepStudy {
-    let max_time = eval.materializer.max_time();
-    let fractions = [1e-2, 1e-3, 1e-4, 1e-5, 1e-6, 1e-7];
-    let steps: Vec<GradientAtStep> = fractions
-        .iter()
-        .map(|&fraction| {
-            let step_used = safe_step(times, max_time, fraction);
-            GradientAtStep {
-                fraction,
-                step_used,
-                gradient: fd_gradient(eval, times, step_used),
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct BoundaryDiagnostics {
+    pub active_gap_fraction: f64,
+    pub constraints: Vec<BoundaryConstraint>,
+    pub active: Vec<String>,
+    /// Active constraints the criterion presses into: the value is a supremum on the open design
+    /// space, not an interior optimum.
+    pub pressing: Vec<String>,
+}
+
+/// A constraint is reported active when its slack is below this fraction of the horizon; a
+/// recorded definition, not a tolerance on optimality.
+pub const ACTIVE_GAP_FRACTION: f64 = 0.01;
+
+/// The boundary diagnostics of `point` from the gradient `d_times`.
+pub(crate) fn boundary(
+    space: &DesignSpace,
+    point: &DesignPoint,
+    d_times: Option<&[Vec<f64>]>,
+) -> BoundaryDiagnostics {
+    let h = space.horizon;
+    let span = h.end - h.start;
+    let mut constraints = Vec::new();
+    let mut push = |label: String, gap: f64, closing: Option<f64>| {
+        let fraction = gap / span;
+        constraints.push(BoundaryConstraint {
+            label,
+            gap,
+            gap_fraction_of_horizon: fraction,
+            active: fraction < ACTIVE_GAP_FRACTION,
+            closing_derivative: closing,
+        });
+    };
+    for (gi, (g, p)) in space.groups.iter().zip(&point.groups).enumerate() {
+        let d = |s: usize| d_times.map(|d| d[gi][s]);
+        for (si, s) in g.samples.iter().enumerate() {
+            let Some(t) = p.times[si] else { continue };
+            if s.role == super::request::SampleRole::Fixed {
+                continue;
             }
-        })
-        .collect();
-    let plateau: Vec<&Vec<f64>> = steps
-        .iter()
-        .filter(|s| s.fraction <= 1e-3)
-        .filter_map(|s| s.gradient.as_ref())
-        .collect();
-    let plateau_max_difference = (plateau.len() > 1).then(|| {
-        plateau
-            .windows(2)
-            .flat_map(|w| w[0].iter().zip(w[1].iter()).map(|(a, b)| (a - b).abs()))
-            .fold(0.0, f64::max)
-    });
-    GradientStepStudy {
-        at: at.to_string(),
-        times: times.to_vec(),
-        steps,
-        plateau_max_difference,
+            push(
+                format!("horizon_start:{}", s.id),
+                t - h.start,
+                d(si).map(|v| -v),
+            );
+            push(format!("horizon_end:{}", s.id), h.end - t, d(si));
+            if let Some(w) = s.windows.iter().find(|w| t > w.0 && t < w.1) {
+                push(format!("window_start:{}", s.id), t - w.0, d(si).map(|v| -v));
+                push(format!("window_end:{}", s.id), w.1 - t, d(si));
+            }
+        }
+        for seq in &g.sequences {
+            let included: Vec<usize> = seq
+                .iter()
+                .copied()
+                .filter(|&i| p.times[i].is_some())
+                .collect();
+            for w in included.windows(2) {
+                let (a, b) = (w[0], w[1]);
+                let fixed = |i: usize| g.samples[i].role == super::request::SampleRole::Fixed;
+                if fixed(a) && fixed(b) {
+                    continue;
+                }
+                let gap = p.times[b].unwrap() - p.times[a].unwrap() - g.min_spacing;
+                let closing = d_times.map(|_| {
+                    let da = if fixed(a) { 0.0 } else { d(a).unwrap() };
+                    let db = if fixed(b) { 0.0 } else { d(b).unwrap() };
+                    let movers = (!fixed(a)) as u8 + (!fixed(b)) as u8;
+                    (da - db) / movers.max(1) as f64
+                });
+                push(
+                    format!("spacing:{}..{}", g.samples[a].id, g.samples[b].id),
+                    gap,
+                    closing,
+                );
+            }
+        }
+    }
+    let labels = |pressing: bool| {
+        constraints
+            .iter()
+            .filter(|c| c.active && (!pressing || c.closing_derivative.is_some_and(|d| d > 0.0)))
+            .map(|c| c.label.clone())
+            .collect()
+    };
+    BoundaryDiagnostics {
+        active_gap_fraction: ACTIVE_GAP_FRACTION,
+        active: labels(false),
+        pressing: labels(true),
+        constraints,
     }
 }

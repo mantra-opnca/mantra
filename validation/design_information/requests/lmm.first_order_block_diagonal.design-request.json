@@ -1,0 +1,96 @@
+{
+ "schema_version": "mantra.experimental-design-request/v1alpha2",
+ "information": {
+  "operator": {
+   "kind": "first_order_fisher_rao",
+   "variant": "block_diagonal"
+  },
+  "local_point": {
+   "coordinates": [
+    {
+     "label": "A",
+     "natural_value": 10.0
+    },
+    {
+     "label": "B",
+     "natural_value": 0.5
+    },
+    {
+     "label": "log_SIGMA_ADD",
+     "natural_value": 0.3
+    },
+    {
+     "label": "omega_log_cholesky_0_0",
+     "natural_value": 1.0
+    },
+    {
+     "label": "omega_log_cholesky_1_0",
+     "natural_value": 0.05
+    },
+    {
+     "label": "omega_log_cholesky_1_1",
+     "natural_value": 0.04
+    }
+   ]
+  }
+ },
+ "design": {
+  "horizon": {
+   "start": 0.0,
+   "end": 30.0
+  },
+  "groups": [
+   {
+    "id": "subject-1",
+    "subjects": [
+     "subject-1"
+    ],
+    "samples": [
+     {
+      "id": "subject-1/1",
+      "time": 0.5
+     },
+     {
+      "id": "subject-1/2",
+      "time": 2.0
+     },
+     {
+      "id": "subject-1/3",
+      "time": 4.0
+     },
+     {
+      "id": "subject-1/4",
+      "time": 8.0
+     }
+    ]
+   },
+   {
+    "id": "subject-2",
+    "subjects": [
+     "subject-2"
+    ],
+    "samples": [
+     {
+      "id": "subject-2/1",
+      "time": 1.0
+     },
+     {
+      "id": "subject-2/2",
+      "time": 10.0
+     }
+    ]
+   }
+  ]
+ },
+ "search": {
+  "mode": {
+   "kind": "evaluate_only",
+   "designs": []
+  },
+  "starts": 1,
+  "seed": 1,
+  "max_iterations": 1,
+  "gradient_tolerance": 1e-06,
+  "start_spread": 1.0
+ }
+}
