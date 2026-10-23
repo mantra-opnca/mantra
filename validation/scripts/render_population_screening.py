@@ -517,6 +517,74 @@ def limits_block(study):
     )
 
 
+ARCHIVED_RUNS = ["b2161dbd", "947c9691", "cf975acf", "3ebe250f", "1f84d892", "35d7dce9", "88548415", "abefab67"]
+SHORT_LIMIT = {
+    "false_certainty_ceiling": "false-certainty ceiling",
+    "recovery_floor_at_highest_information": "recovery floor",
+    "intended_use_truth_within_retained_envelope_floor_at_highest_information": "72 h envelope",
+    "false_indeterminacy_ceiling_at_highest_information": "false-indeterminacy ceiling",
+    "class_or_indeterminate_floor_at_lowest_information": "class-or-indeterminate floor",
+    "paired_information_recovery_does_not_fall": "recovery falls with information",
+    "paired_information_indeterminacy_does_not_rise": "indeterminacy rises with information",
+    "failure_fraction_ceiling": "failure ceiling",
+}
+
+
+def main_policy(study):
+    versions = [p for p in study["protocol"]["policies"] if p.startswith("population_screening_policy/")]
+    return max(versions, key=lambda p: int(p.rsplit("/", 1)[1]))
+
+
+def totals(study, policy):
+    cells = [c for s in study["scenarios"] for c in s["cells"]]
+    return {name: sum(c["policies"][policy][name]["count"] for c in cells)
+            for name in ("recovery", "false_certainty", "false_indeterminacy")}, \
+        sum(c["policies"][policy]["recovery"]["denominator"] for c in cells)
+
+
+def progress_block(layer, study, mode):
+    """The condensed view: every policy on this run, then the main policy run by run."""
+    counted = {g["policy"]: (g["limits_met"], g["limits_counted"])
+               for g in study.get("graduation", {}).get("under_declared_criterion", [])}
+    by_policy = {}
+    for limit in study["limits"]:
+        by_policy.setdefault(limit["policy"], []).append(limit)
+    rows = []
+    for name, label in policies(study).items():
+        limits = by_policy.get(name, [])
+        sums, n = totals(study, name)
+        misses = [l for l in limits if not l["met"]]
+        grouped = {}
+        for l in misses:
+            grouped.setdefault(l["scenario"], []).append(SHORT_LIMIT.get(l["limit"], l["limit"]))
+        listed = "; ".join(f"`{scenario}` ({', '.join(names)})" for scenario, names in grouped.items()) \
+            if len(misses) <= 5 else f"{len(misses)} limits"
+        met = counted.get(name)
+        rows.append([label, f"{sum(l['met'] for l in limits)} of {len(limits)}",
+                     f"{met[0]} of {met[1]}" if met else "—",
+                     f"{sums['recovery']:,}", f"{sums['false_certainty']:,}", f"{sums['false_indeterminacy']:,}",
+                     listed or "none"])
+    first = table(["Policy", "Limits met", "Counted limits met", f"Recoveries (of {n:,})",
+                   "False certainties", "False indeterminacies", "Limits missed"], ["---", "---:", "---:", "---:", "---:", "---:", "---"], rows)
+    lead = f"Every policy on this run, over its {n:,} cell-replicates (each policy decides the same fits):\n\n{first}"
+    if mode != "full":
+        return lead
+    runs = []
+    reports = [(rev, json.loads((layer / "reports" / f"study_{rev}.json").read_text())) for rev in ARCHIVED_RUNS
+               if (layer / "reports" / f"study_{rev}.json").exists()] + [(study["head"][:8], study)]
+    for ordinal, (rev, report) in enumerate(reports, start=2):  # the first kept report is the second run
+        policy = main_policy(report)
+        limits = [l for l in report["limits"] if l.get("policy", policy) == policy]
+        sums, n = totals(report, policy)
+        runs.append([str(ordinal), f"`{rev}`", f"v{policy.rsplit('/', 1)[1]}", str(len(report["scenarios"])),
+                     f"{sum(l['met'] for l in limits)} of {len(limits)}",
+                     f"{sums['recovery']:,} of {n:,}", str(sums["false_certainty"])])
+    second = table(["Run", "Revision", "Main policy", "Scenarios", "Its limits met", "Recoveries",
+                    "False certainties"], ["---:", "---", "---", "---:", "---:", "---:", "---:"], runs)
+    return (f"{lead}\n\nThe main policy on each full run. The scenario set and its limits grew over the runs, "
+            f"so a later row is a harder test, not the same one:\n\n{second}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("root", nargs="?", default=".")
@@ -527,6 +595,7 @@ def main():
     study = json.loads(report_path(layer / "reports", "study", args.mode).read_text())
     label_policies(study)
     blocks = {
+        "progress": progress_block(layer, study, args.mode),
         "rates": rates_block(study),
         "limits": limits_block(study),
         "counts": counts_block(study),

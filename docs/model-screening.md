@@ -389,6 +389,16 @@ removed the V-variance scenario's false certainties (4 of 20 in its worst cell u
 none at every band). It did not remove the strong weight effect's at 12 x 3 (3 of 20): there the
 extension's fit gains under 0.2, which no parsimony rule tells from a subset truth.
 
+On the tenth full campaign (`validation/population_screening/README.md`), the first at band 1,
+version 5 meets 84 of the 85 counted limits (version 4: 83). The strong weight effect's false
+certainty at 12 x 3 falls to its ceiling, 2 of 20, at version 4's recovery. The V-variance
+scenario's falls only at 48 x 6, from 1 to 0. At 24 x 6 it stays 3 of 20, one over the ceiling:
+there the truth leads its subset by 0.38 to 0.94, under the band. Versions 4 and 5 decide 27 of
+1,800 cell-replicates differently. Version 5 withdraws four false certainties and fifteen
+recoveries, all of them of truths that are the subset of a nested pair (no IIV on Ka, the censored
+one-compartment truth, the one-compartment truth under the negative challenges),
+and every recovery floor holds.
+
 ### Occasion-level candidates
 
 Under catalog v2 a request that declares `objective.occasion` (the inner mode-search treatment,

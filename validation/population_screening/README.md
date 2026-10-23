@@ -5,11 +5,66 @@ truths and deliberately ambiguous designs: populations are simulated from declar
 screened from a base package over a declared candidate space, and decided by the geometric
 research policy and its two baselines, each policy with its own stability arms on the same
 screening report.
+## Where the campaign stands
+
+- **No policy graduates yet.** The main policy, version 5, meets 84 of the 85 counted limits. Its
+  one counted miss is the V variance against proportional error, falsely certain in 3 of 20
+  replicates at 24 x 6 against a ceiling of 2.
+- **The versions have cut false certainty about thirtyfold on the same fits.** Over the 1,800
+  cell-replicates, version 1 makes 246 false certainties, version 2 22, version 3 10, version 4 12
+  and version 5 8. Recoveries rose from 492 to 1,039 (version 4 traded two false certainties for
+  95 recoveries over version 3). `objective_only/1` recovers a little more, 1,094, at 43 false
+  certainties.
+- **One limit no policy meets** (the deep peripheral's 72 h envelope), so the declared criterion
+  counts 85 of the 86.
+- **The next step is a cheap screen before any further campaign.** Nearly all of a full run's
+  four and a half hours is one scenario, and a 20-replicate ceiling is a noisy test (3 of 20 is
+  within Monte Carlo error of 2), so a powered tier on fresh seeds should first estimate how
+  likely a candidate policy is to meet every limit.
+
+<!-- progress:start -->
+Every policy on this run, over its 1,800 cell-replicates (each policy decides the same fits):
+
+| Policy | Limits met | Counted limits met | Recoveries (of 1,800) | False certainties | False indeterminacies | Limits missed |
+|---|---:|---:|---:|---:|---:|---|
+| geometric v1 | 63 of 86 | 63 of 85 | 492 | 246 | 747 | 23 limits |
+| geometric v2 | 81 of 86 | 81 of 85 | 845 | 22 | 391 | `iiv_v_vs_proportional_sparse` (false-certainty ceiling, recovery floor); `deep_peripheral_extrapolation` (72 h envelope); `covariate_wt_on_cl` (false-certainty ceiling, recovery floor) |
+| geometric v3 | 82 of 86 | 82 of 85 | 959 | 10 | 413 | `iiv_v_vs_proportional_sparse` (false-certainty ceiling, recovery floor); `deep_peripheral_extrapolation` (72 h envelope); `covariate_wt_on_cl` (recovery floor) |
+| geometric v4 | 83 of 86 | 83 of 85 | 1,054 | 12 | 316 | `iiv_v_vs_proportional_sparse` (false-certainty ceiling); `deep_peripheral_extrapolation` (72 h envelope); `covariate_wt_on_cl` (false-certainty ceiling) |
+| geometric v5 (main) | 84 of 86 | 84 of 85 | 1,039 | 8 | 335 | `iiv_v_vs_proportional_sparse` (false-certainty ceiling); `deep_peripheral_extrapolation` (72 h envelope) |
+| objective only | 77 of 86 | — | 1,094 | 43 | 159 | 9 limits |
+| rank only | 69 of 86 | — | 682 | 321 | 12 | 17 limits |
+
+The main policy on each full run. The scenario set and its limits grew over the runs, so a later row is a harder test, not the same one:
+
+| Run | Revision | Main policy | Scenarios | Its limits met | Recoveries | False certainties |
+|---:|---|---|---:|---:|---:|---:|
+| 2 | `b2161dbd` | v1 | 6 | 21 of 30 | 0 of 600 | 0 |
+| 3 | `947c9691` | v1 | 6 | 21 of 30 | 27 of 600 | 73 |
+| 4 | `cf975acf` | v2 | 6 | 27 of 30 | 133 of 600 | 0 |
+| 5 | `3ebe250f` | v2 | 6 | 30 of 30 | 224 of 600 | 0 |
+| 6 | `1f84d892` | v2 | 10 | 44 of 47 | 401 of 1,000 | 4 |
+| 7 | `35d7dce9` | v2 | 10 | 44 of 47 | 422 of 1,000 | 4 |
+| 8 | `88548415` | v3 | 18 | 82 of 86 | 959 of 1,800 | 10 |
+| 9 | `abefab67` | v4 | 18 | 83 of 86 | 1,054 of 1,800 | 12 |
+| 10 | `396bb6c5` | v5 | 18 | 84 of 86 | 1,039 of 1,800 | 8 |
+<!-- progress:end -->
+
+![progress](assets/population-screening-progress.png)
+
+The left panel counts each policy's missed limits on this run, the middle one plots its
+recoveries against its false certainties over every cell (the arrows run from version 1 to
+version 5), and the right one names each scenario where some geometric version misses a limit.
+
+## About the campaign
+
 - `population_screening_policy/1` is the original policy.
 - `population_screening_policy/2` was added by the amendment of 2026-10-21.
 - `population_screening_policy/3` was added by the eighth amendment of 2026-10-22.
-- `population_screening_policy/4`, the campaign's main policy, was added by the thirteenth
-  amendment of 2026-10-22, at the stability arm rule `contradiction_only`.
+- `population_screening_policy/4` was added by the thirteenth amendment of 2026-10-22, at the
+  stability arm rule `contradiction_only`.
+- `population_screening_policy/5`, the campaign's main policy, was added by the fifteenth
+  amendment of 2026-10-23, at the nested extension band 1.
 
 The protocol and every limit were committed before the first result (`PROTOCOL.md`,
 `protocol.json`). The limits never changed. Each later policy version, and each scenario a later
@@ -19,11 +74,13 @@ maturity of every screening report stays `research_fixture`.
 `just population-screening` runs the smoke tier on every commit and writes `README.smoke.md`
 (sixteen scenarios, 12 subjects x 4 samples, two replicates).
 `just population-screening-full` runs the full tier on demand and rewrites this page (eighteen
-scenarios, five information levels, twenty replicates; about four and a quarter hours, nearly all
+scenarios, five information levels, twenty replicates; about four and a half hours, nearly all
 of it the recirculation negative challenge's generic-ODE fits).
-`just population-screening-pilot` and `just population-screening-pilot-v4` run the seventh and
-twelfth amendments' pilots on seeds of their own (`reports/pilot_v3.json`, `reports/pilot_v4.json`
-and their `_decision.json`).
+`just population-screening-pilot`, `just population-screening-pilot-v4` and
+`just population-screening-pilot-v5` run the seventh, twelfth and fourteenth amendments' pilots
+on seeds of their own (`reports/pilot_v3.json`, `reports/pilot_v4.json`, `reports/pilot_v5.json`
+and their `_decision.json`); `just population-screening-diagnostic-v5` runs the fourteenth
+amendment's diagnostic (`reports/diagnostic_v5.json`), also on seeds of its own.
 The study is `crates/mantra-screening/examples/population_screening_study.rs`. The tables are
 rendered from `reports/study.json` by `validation/scripts/render_population_screening.py`, and
 `verify_population_screening.py` holds the page to the report.
@@ -43,68 +100,75 @@ Earlier full runs are kept under their revisions:
 | `reports/study_1f84d892.json` | sixth | Under the third to sixth amendments (`PROTOCOL.md`, "Amendments"). |
 | `reports/study_35d7dce9.json` | seventh | The same amendments, after the mammillary kernel's three-compartment eigenvalues were corrected. Version 2 met 44 of 47 limits. |
 | `reports/study_88548415.json` | eighth | Under the seventh to tenth amendments: version 3, the graduation criterion and the eight scenarios the tenth added. Version 3 met 82 of 86 limits. |
+| `reports/study_abefab67.json` | ninth | Under the eleventh to thirteenth amendments: version 4 at `contradiction_only`. Version 4 met 83 of 86 limits, 83 of the 85 counted. |
 
-`reports/study.json` is the ninth run, under the eleventh to thirteenth amendments:
-- the eleventh reads graduation's false-certainty condition as the preregistered ceilings, with
-  the comparison against `objective_only/1` reported beside it;
-- the twelfth declares the pilot of version 4's one new setting, its stability arm rule;
-- the thirteenth adds version 4 at `contradiction_only`, the project owner's choice after the
-  pilot, which departs from the pilot rule's tie order (it chose `scaled_margin`).
+`reports/study.json` is the tenth run, under the fourteenth and fifteenth amendments:
+- the fourteenth declares version 5, the diagnostic that shaped its two rules and the pilot that
+  fixes its one new setting, the nested extension band, each on seeds of its own;
+- the fifteenth adds version 5 at the band the pilot rule chose, 1, and states before the run the
+  risks it carries: the strong weight effect's false certainty at 12 x 3 and the subset truths'
+  recovery.
 
 The earlier policies, their thresholds and every earlier limit never changed.
 
 ## Findings of the full campaign
 
-`population_screening_policy/4` meets 83 of its 86 preregistered limits on the ninth full run:
-- version 3 meets 82, version 2 81 and version 1 63;
+`population_screening_policy/5` meets 84 of its 86 preregistered limits on the tenth full run:
+- version 4 meets 83, version 3 82, version 2 81 and version 1 63;
 - `objective_only/1` meets 77 and `condition_eigenvalue_only/1` 69;
-- every policy but version 4 decides every replicate exactly as on the eighth run.
+- every policy but version 5 decides every replicate exactly as on the ninth run.
 
 No policy graduates, under the declared criterion or under every limit. The criterion counts the
 limits at least one evaluated policy meets: 85 of the 86, all but the deep peripheral's 72 h
-envelope, which no policy meets. Version 4 meets 83 of those 85. Its two counted misses are
-false-certainty ceilings, each by one replicate in one cell:
+envelope, which no policy meets. Version 5 meets 84 of those 85. Its one counted miss is a
+false-certainty ceiling, by one replicate in one cell:
 
-| Scenario | Version 4, highest cell | Ceiling | Version 3 | `objective_only/1` | Version 4's wrong pick |
+| Scenario | Version 5, highest cell | Ceiling | Version 4 | `objective_only/1` | Version 5's wrong pick |
 |---|---:|---:|---:|---:|---|
 | `iiv_v_vs_proportional_sparse` | 0.15 (3 of 20, 24 x 6) | 0.10 | 0.15 | 0.05 | no IIV on V |
-| `covariate_wt_on_cl` | 0.15 (3 of 20, 12 x 3) | 0.10 | 0.10 | 0 | no weight effect |
 
 With 20 replicates a cell, 3 of 20 against 2 is within Monte Carlo error (the Wilson half-width is
-about 0.15), but the ceilings are the preregistered test and the result is a miss. Both are a
-nested pair with a weak extension in which the policy keeps the subset: the extension is within
-the margin of it and their first-order marginal laws are not separated, so the extension is
-unsupported (or, gated only by its uncertainty, read as uninformed support). `objective_only/1`
-has no parsimony rule, so it cannot make this error. Version 4 stays experimental and the maturity
-stays `research_fixture`: the campaign measures a research policy's operating characteristics on
-simulated truths, and those are not the `calibrated_population_screening` gates of issue #50.
+about 0.15), but the ceiling is the preregistered test and the result is a miss. The three
+replicates are a nested pair in which the truth leads the no-IIV-on-V subset by 0.93, 0.38 and
+0.94 nats, all under the band of 1, and their first-order marginal laws are not separated, so
+version 5 reads the truth as an unsupported extension, as version 4 does. (The gains are from a
+rerun of this one scenario with `MANTRA_SCREENING_STUDY_DUMP` set, which reproduces the
+campaign's decisions; the report records the decisions, not the nested pairs.) On the pilot's
+seeds, bands 0.5, 0.75 and 1 met the same limits at the same false certainty, and the pilot rule
+chose 1 for its recovery; the band was not revisited on the campaign's seeds. Version 5 stays
+experimental and the maturity stays `research_fixture`: the campaign measures a research
+policy's operating characteristics on simulated truths, and those are not the
+`calibrated_population_screening` gates of issue #50.
 
-**What version 4 changed.** Version 4 decides a ledger as version 3 does and counts a stability
-arm only where it contradicts the preference: a fold that leads with another unit, or retains
-candidates none of which is the leader. A fold that only loses certainty is reported, not counted.
-Versions 3 and 4 decide 97 of the 1,800 cell-replicates differently.
-- **The two recovery floors version 3 missed are met.**
-  - The V variance against proportional error is recovered in 11, 14, 14, 12 and 18 of 20
-    (version 3: 11, 14, 14, 2 and 7), with the same false certainties, 0, 0, 0, 3 and 1, in the
-    same replicates.
-  - The strong weight effect is recovered in 2, 20, 10, 13 and 19 (version 3: 0, 20, 1, 2 and 7;
-    `objective_only/1`: 6, 20, 13, 13 and 19). Its false certainty rises by one replicate at
-    12 x 3 (2, 0, 2, 1, 0 to 3, 0, 2, 1, 0), which is the second miss above.
-- **Recovery rises elsewhere at no counted cost.** The weak occasion variance is recovered in 14,
-  19, 20, 20 and 20 (version 3: 7, 19, 11, 20, 20); the no-IIV-on-Ka truth, the three-compartment
-  negative challenge, the censored one-compartment truth and the recirculation negative challenge
-  each gain a few replicates. One no-IIV-on-Ka replicate at 24 x 6 becomes a false certainty,
-  within its ceiling.
-- **Over every cell** version 4 recovers the truth 1,054 times, with 12 false certainties and 316
-  false indeterminacies. Version 3 has 959, 10 and 413, and `objective_only/1` 1,094, 43 and 159.
+**What version 5 changed.** Version 5 decides a ledger as version 4 does, with two rules that
+only withdraw a preference: an extension ahead of its subset by at least the band (and by less
+than the margin, without separated marginal laws) stays a competitor, and an extension that
+fails only informational gates no longer supports its subset where their first-order marginal
+laws are separated. Versions 4 and 5 decide 27 of the 1,800 cell-replicates differently, and in
+none of them does version 5 recover a truth version 4 missed.
+- **The strong weight effect's ceiling is met.** Its false certainty is 2, 0, 1, 1 and 0 of 20
+  (version 4: 3, 0, 2, 1, 0) at the same recovery, 2, 20, 10, 13 and 19. The 12 x 3 cell the
+  fifteenth amendment named as a risk is at its ceiling, 2 of 20.
+- **The V variance's false certainty falls only at 48 x 6.** It is 0, 0, 0, 3 and 0 (version 4:
+  0, 0, 0, 3, 1) at the same recovery, 11, 14, 14, 12 and 18. The miss above is the 24 x 6 cell.
+- **The cost is on the subset truths, as the amendment stated.** Version 5 withdraws four false
+  certainties (two weight-effect, one V-variance, one weak occasion variance) and fifteen
+  recoveries, each to an indeterminate result. The no-IIV-on-Ka truth is recovered in 7, 14, 15,
+  16 and 17 (version 4: 8, 18, 15, 16, 18), the censored one-compartment truth in 12, 17, 12, 18
+  and 18 (12, 19, 12, 18, 20), and the three-compartment negative challenge, the
+  one-compartment truth and the recirculation negative challenge each lose one or two. Every
+  recovery floor still holds.
+- **Over every cell** version 5 recovers the truth 1,039 times, with 8 false certainties and 335
+  false indeterminacies. Version 4 has 1,054, 12 and 316, and `objective_only/1` 1,094, 43 and
+  159.
 
-**The scenarios** decide under version 4 as under version 3 apart from the above (the eighth run's
-findings for each are in `reports/study_88548415.json` and this page's history):
-- The one-compartment truth is preferred in every replicate at 48 x 6, the two-compartment truth
-  only where it is admissible, and transit absorption at six samples.
+**The scenarios** decide under version 5 as under version 4 apart from the above (the ninth run's
+findings for each are in `reports/study_abefab67.json` and this page's history):
+- The one-compartment truth is preferred in all but one replicate at 48 x 6, the two-compartment
+  truth only where it is admissible, and transit absorption at six samples.
 - A Ka variance at the boundary is never called, and the three-compartment candidate is never
   preferred by a geometric version.
-- The proportional residual and both occasion scenarios are recovered as under version 3, the
+- The proportional residual and both occasion scenarios are recovered as under version 4, the
   occasion block in every replicate at every level.
 - Censoring below the quantification limit costs no false certainty, and the weak weight effect is
   class-or-indeterminate in every replicate.
@@ -116,8 +180,8 @@ findings for each are in `reports/study_88548415.json` and this page's history):
 No replicate failed.
 
 **The external comparison** at the end of the page puts FeRx at MANTRA's own optimum, and puts the
-likelihood-only rule on nlmixr2's FOCEI refits. It reads the fits, not the policy, so at the ninth
-run's revision its counts are the eighth's. The scenarios the port cannot carry are excluded by
+likelihood-only rule on nlmixr2's FOCEI refits. It reads the fits, not the policy, so at the tenth
+run's revision its counts are the ninth's. The scenarios the port cannot carry are excluded by
 name:
 - the transit, censored and covariate scenarios;
 - a generic-ODE recirculation candidate, refused per candidate;
@@ -773,6 +837,8 @@ the smallest quadratic separation of predicted laws between the leader and anoth
 <!-- rates:end -->
 
 ![rates](assets/population-screening.png)
+
+The main policy (blue) beside the previous main policy (grey) and `objective_only/1` (orange), per scenario: recovery solid, false certainty dashed, the scenario's preregistered recovery floor and false-certainty ceiling dotted. The information levels are in the order the protocol lists them; 12 x 6 carries more information than 24 x 3, which is why many lines zigzag.
 
 ## Preregistered limits
 

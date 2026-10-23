@@ -2,6 +2,20 @@
 
 > **Smoke slice.** This page is the reduced run of this study at the current tree, rewritten by `just validation`. The full study is [`README.md`](README.md), regenerated on demand by `just population-screening-full`; a smoke run never writes it.
 
+<!-- progress:start -->
+Every policy on this run, over its 32 cell-replicates (each policy decides the same fits):
+
+| Policy | Limits met | Counted limits met | Recoveries (of 32) | False certainties | False indeterminacies | Limits missed |
+|---|---:|---:|---:|---:|---:|---|
+| geometric v1 | 39 of 60 | 39 of 59 | 7 | 4 | 13 | 21 limits |
+| geometric v2 | 50 of 60 | 50 of 59 | 14 | 1 | 7 | 10 limits |
+| geometric v3 | 51 of 60 | 51 of 59 | 14 | 0 | 8 | 9 limits |
+| geometric v4 | 53 of 60 | 53 of 59 | 16 | 0 | 6 | 7 limits |
+| geometric v5 (main) | 53 of 60 | 53 of 59 | 16 | 0 | 6 | 7 limits |
+| objective only | 55 of 60 | — | 21 | 0 | 2 | `iv_truth_1cmt` (recovery floor); `residual_truth_proportional` (recovery floor); `iiv_truth_no_ka` (recovery floor); `iiv_v_vs_proportional_sparse` (class-or-indeterminate floor); `blq_censored_1cmt` (recovery floor) |
+| rank only | 41 of 60 | — | 7 | 6 | 0 | 19 limits |
+<!-- progress:end -->
+
 <!-- rates:start -->
 | Scenario | Subjects x samples | Policy | Preferred | Plausible alternatives | Indeterminate | Recovery | False certainty | Mean leader margin | Mean leader separation |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|
@@ -301,7 +315,7 @@ Design-check report at `3d9e7302`; a variance class is declared where the joint 
 <!-- design_check:end -->
 
 <!-- external:start -->
-External-comparison report at `94845d4f`, commensurate with the campaign at `abefab67` (**not this campaign**); the first 2 replicates at 48 x 6 of 14 scenarios (`absorption_truth_transit` excluded: neither FeRx nor nlmixr2 carries a transit-absorption kernel at this port, `blq_censored_1cmt` excluded: the port writes observed records only, so a censored record would be dropped from the external data while MANTRA scores it through the likelihood's tail, `covariate_wt_on_cl` excluded: the port writes no covariate record, so a weight effect cannot reach either tool, `covariate_weak_effect` excluded: the port writes no covariate record, so a weight effect cannot reach either tool). FeRx `ferx-core` at `4a9510fe`; nlmixr2 7.0.1, rxode2 5.1.6.
+External-comparison report at `ff456e06`, commensurate with the campaign at `396bb6c5` (**not this campaign**); the first 2 replicates at 48 x 6 of 14 scenarios (`absorption_truth_transit` excluded: neither FeRx nor nlmixr2 carries a transit-absorption kernel at this port, `blq_censored_1cmt` excluded: the port writes observed records only, so a censored record would be dropped from the external data while MANTRA scores it through the likelihood's tail, `covariate_wt_on_cl` excluded: the port writes no covariate record, so a weight effect cannot reach either tool, `covariate_weak_effect` excluded: the port writes no covariate record, so a weight effect cannot reach either tool). FeRx `ferx-core` at `4a9510fe`; nlmixr2 7.0.1, rxode2 5.1.6.
 
 - **FeRx, the same objective at the same point:** 42 of 46 evaluated candidates within the fixed-point tolerance (|difference| <= 1e-06 + 1e-05 |value|; largest |difference| 2.47e+05); 18 unsupported by name, 0 evaluation errors; 2172 of 2208 conditional modes converged in FeRx; 24 of 26 candidate pairs with the same ahead-by-3.84 verdict (largest margin difference 2.47e+05).
 - **nlmixr2 FOCEI, a different estimator:** 40 refits converged and 6 failed (a refit that returns its starting values, or whose objective is more than 100 nats from MANTRA's own optimum after nlmixr2's dropped constant, is failed, whatever its message); 14 of 28 replicates have every refit converged, and on those the likelihood-only rule on the campaign's units agrees with `objective_only/1` in 11 and names the same leading unit in 11. Converged refits' objectives are within 22 nats of MANTRA's after nlmixr2's dropped `0.5 n log(2 pi)`.
