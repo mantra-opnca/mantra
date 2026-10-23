@@ -1,0 +1,130 @@
+{
+ "schema_version": "mantra.experimental-design-request/v1alpha2",
+ "information": {
+  "operator": {
+   "kind": "first_order_fisher_rao",
+   "variant": "full"
+  },
+  "local_point": {
+   "coordinates": [
+    {
+     "label": "log_KEL",
+     "natural_value": 0.2
+    },
+    {
+     "label": "log_KIN",
+     "natural_value": 10.0
+    },
+    {
+     "label": "log_KOUT",
+     "natural_value": 0.5
+    },
+    {
+     "label": "log_IMAX",
+     "natural_value": 0.9
+    },
+    {
+     "label": "log_IC50",
+     "natural_value": 30.0
+    },
+    {
+     "label": "log_SIGMA_CONC",
+     "natural_value": 1.0
+    },
+    {
+     "label": "log_SIGMA_RESP",
+     "natural_value": 0.5
+    },
+    {
+     "label": "omega_log_cholesky_0_0",
+     "natural_value": 0.09
+    }
+   ]
+  },
+  "comparators": [
+   {
+    "kind": "laplace_expected",
+    "form": "score_outer_product",
+    "draws": {
+     "virtual_subjects": 256,
+     "seed": 49,
+     "run_id": "design-simest"
+    }
+   }
+  ]
+ },
+ "design": {
+  "horizon": {
+   "start": 0.0,
+   "end": 48.0
+  },
+  "groups": [
+   {
+    "id": "g",
+    "subjects": [
+     "g"
+    ],
+    "size": 24,
+    "samples": [
+     {
+      "id": "g1",
+      "time": 0.5,
+      "role": "movable",
+      "endpoint": "CONC"
+     },
+     {
+      "id": "g2",
+      "time": 2.0,
+      "role": "movable",
+      "endpoint": "RESP"
+     },
+     {
+      "id": "g3",
+      "time": 4.0,
+      "role": "movable",
+      "endpoint": "CONC"
+     },
+     {
+      "id": "g4",
+      "time": 8.0,
+      "role": "movable",
+      "endpoint": "RESP"
+     },
+     {
+      "id": "g5",
+      "time": 12.0,
+      "role": "movable",
+      "endpoint": "CONC"
+     },
+     {
+      "id": "g6",
+      "time": 24.0,
+      "role": "movable",
+      "endpoint": "RESP"
+     }
+    ]
+   }
+  ]
+ },
+ "search": {
+  "starts": 4,
+  "seed": 20261023,
+  "max_iterations": 300,
+  "gradient_tolerance": 1e-09,
+  "start_spread": 1.0,
+  "comparators": {
+   "grid_points": 0,
+   "grid_limit": 1,
+   "euclidean": false
+  }
+ },
+ "simulation_estimation": {
+  "replicates": 200,
+  "seed": 4949,
+  "run_id": "design-simest",
+  "start_multiplier": 1.2,
+  "max_iterations": 300,
+  "level": 0.95,
+  "parameters": "all"
+ }
+}

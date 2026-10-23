@@ -576,6 +576,162 @@
    "recipe": "design-comparison",
    "working_tree_dirty": false
   },
+  "validation/design_simest/reports/allocation.design-report.json": {
+   "finished": "2026-10-23T23:56:45Z",
+   "head": "3909f7b7314553418ce387c6b7379865484b9cb3",
+   "recipe": "design-simest",
+   "working_tree_dirty": false
+  },
+  "validation/design_simest/reports/base.design-report.json": {
+   "finished": "2026-10-23T23:56:45Z",
+   "head": "3909f7b7314553418ce387c6b7379865484b9cb3",
+   "recipe": "design-simest",
+   "working_tree_dirty": false
+  },
+  "validation/design_simest/reports/high_variability.design-report.json": {
+   "finished": "2026-10-23T23:56:45Z",
+   "head": "3909f7b7314553418ce387c6b7379865484b9cb3",
+   "recipe": "design-simest",
+   "working_tree_dirty": false
+  },
+  "validation/design_simest/reports/laplace.design-report.json": {
+   "finished": "2026-10-23T23:56:45Z",
+   "head": "3909f7b7314553418ce387c6b7379865484b9cb3",
+   "recipe": "design-simest",
+   "working_tree_dirty": false
+  },
+  "validation/design_simest/reports/low_variability.design-report.json": {
+   "finished": "2026-10-23T23:56:45Z",
+   "head": "3909f7b7314553418ce387c6b7379865484b9cb3",
+   "recipe": "design-simest",
+   "working_tree_dirty": false
+  },
+  "validation/design_simest/reports/misspecified.design-report.json": {
+   "finished": "2026-10-23T23:56:45Z",
+   "head": "3909f7b7314553418ce387c6b7379865484b9cb3",
+   "recipe": "design-simest",
+   "working_tree_dirty": false
+  },
+  "validation/design_simest/reports/misspecified_bayesian_narrow.design-report.json": {
+   "finished": "2026-10-23T23:56:45Z",
+   "head": "3909f7b7314553418ce387c6b7379865484b9cb3",
+   "recipe": "design-simest",
+   "working_tree_dirty": false
+  },
+  "validation/design_simest/reports/misspecified_bayesian_wide.design-report.json": {
+   "finished": "2026-10-23T23:56:45Z",
+   "head": "3909f7b7314553418ce387c6b7379865484b9cb3",
+   "recipe": "design-simest",
+   "working_tree_dirty": false
+  },
+  "validation/design_simest/reports/rich.design-report.json": {
+   "finished": "2026-10-23T23:56:45Z",
+   "head": "3909f7b7314553418ce387c6b7379865484b9cb3",
+   "recipe": "design-simest",
+   "working_tree_dirty": false
+  },
+  "validation/design_simest/reports/sparse.design-report.json": {
+   "finished": "2026-10-23T23:56:45Z",
+   "head": "3909f7b7314553418ce387c6b7379865484b9cb3",
+   "recipe": "design-simest",
+   "working_tree_dirty": false
+  },
+  "validation/design_simest/reports/timing.design-report.json": {
+   "finished": "2026-10-23T23:56:45Z",
+   "head": "3909f7b7314553418ce387c6b7379865484b9cb3",
+   "recipe": "design-simest",
+   "working_tree_dirty": false
+  },
+  "validation/design_simest/reports/two_endpoint.design-report.json": {
+   "finished": "2026-10-23T23:56:45Z",
+   "head": "3909f7b7314553418ce387c6b7379865484b9cb3",
+   "recipe": "design-simest",
+   "working_tree_dirty": false
+  },
+  "validation/design_simest/reports/unbalanced.design-report.json": {
+   "finished": "2026-10-23T23:56:45Z",
+   "head": "3909f7b7314553418ce387c6b7379865484b9cb3",
+   "recipe": "design-simest",
+   "working_tree_dirty": false
+  },
+  "validation/design_simest/requests/allocation.design-request.json": {
+   "finished": "2026-10-23T23:56:45Z",
+   "head": "3909f7b7314553418ce387c6b7379865484b9cb3",
+   "recipe": "design-simest",
+   "working_tree_dirty": false
+  },
+  "validation/design_simest/requests/base.design-request.json": {
+   "finished": "2026-10-23T23:56:45Z",
+   "head": "3909f7b7314553418ce387c6b7379865484b9cb3",
+   "recipe": "design-simest",
+   "working_tree_dirty": false
+  },
+  "validation/design_simest/requests/high_variability.design-request.json": {
+   "finished": "2026-10-23T23:56:45Z",
+   "head": "3909f7b7314553418ce387c6b7379865484b9cb3",
+   "recipe": "design-simest",
+   "working_tree_dirty": false
+  },
+  "validation/design_simest/requests/laplace.design-request.json": {
+   "finished": "2026-10-23T23:56:45Z",
+   "head": "3909f7b7314553418ce387c6b7379865484b9cb3",
+   "recipe": "design-simest",
+   "working_tree_dirty": false
+  },
+  "validation/design_simest/requests/low_variability.design-request.json": {
+   "finished": "2026-10-23T23:56:45Z",
+   "head": "3909f7b7314553418ce387c6b7379865484b9cb3",
+   "recipe": "design-simest",
+   "working_tree_dirty": false
+  },
+  "validation/design_simest/requests/misspecified.design-request.json": {
+   "finished": "2026-10-23T23:56:45Z",
+   "head": "3909f7b7314553418ce387c6b7379865484b9cb3",
+   "recipe": "design-simest",
+   "working_tree_dirty": false
+  },
+  "validation/design_simest/requests/misspecified_bayesian_narrow.design-request.json": {
+   "finished": "2026-10-23T23:56:45Z",
+   "head": "3909f7b7314553418ce387c6b7379865484b9cb3",
+   "recipe": "design-simest",
+   "working_tree_dirty": false
+  },
+  "validation/design_simest/requests/misspecified_bayesian_wide.design-request.json": {
+   "finished": "2026-10-23T23:56:45Z",
+   "head": "3909f7b7314553418ce387c6b7379865484b9cb3",
+   "recipe": "design-simest",
+   "working_tree_dirty": false
+  },
+  "validation/design_simest/requests/rich.design-request.json": {
+   "finished": "2026-10-23T23:56:45Z",
+   "head": "3909f7b7314553418ce387c6b7379865484b9cb3",
+   "recipe": "design-simest",
+   "working_tree_dirty": false
+  },
+  "validation/design_simest/requests/sparse.design-request.json": {
+   "finished": "2026-10-23T23:56:45Z",
+   "head": "3909f7b7314553418ce387c6b7379865484b9cb3",
+   "recipe": "design-simest",
+   "working_tree_dirty": false
+  },
+  "validation/design_simest/requests/timing.design-request.json": {
+   "finished": "2026-10-23T23:56:45Z",
+   "head": "3909f7b7314553418ce387c6b7379865484b9cb3",
+   "recipe": "design-simest",
+   "working_tree_dirty": false
+  },
+  "validation/design_simest/requests/two_endpoint.design-request.json": {
+   "finished": "2026-10-23T23:56:45Z",
+   "head": "3909f7b7314553418ce387c6b7379865484b9cb3",
+   "recipe": "design-simest",
+   "working_tree_dirty": false
+  },
+  "validation/design_simest/requests/unbalanced.design-request.json": {
+   "finished": "2026-10-23T23:56:45Z",
+   "head": "3909f7b7314553418ce387c6b7379865484b9cb3",
+   "recipe": "design-simest",
+   "working_tree_dirty": false
+  },
   "validation/directional_sensitivity_spike/reports/directional_sensitivity_batched_k_benchmark.json": {
    "finished": "2026-10-17T08:11:34Z",
    "head": "dfb8ffab270688b08336d26b9bfd3e6546644297",

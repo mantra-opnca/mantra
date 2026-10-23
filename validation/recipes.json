@@ -475,6 +475,39 @@
    ],
    "seconds": 140.8
   },
+  "design-simest": {
+   "head": "3909f7b7314553418ce387c6b7379865484b9cb3",
+   "reports": [
+    "validation/design_simest/reports/allocation.design-report.json",
+    "validation/design_simest/reports/base.design-report.json",
+    "validation/design_simest/reports/high_variability.design-report.json",
+    "validation/design_simest/reports/laplace.design-report.json",
+    "validation/design_simest/reports/low_variability.design-report.json",
+    "validation/design_simest/reports/misspecified.design-report.json",
+    "validation/design_simest/reports/misspecified_bayesian_narrow.design-report.json",
+    "validation/design_simest/reports/misspecified_bayesian_wide.design-report.json",
+    "validation/design_simest/reports/rich.design-report.json",
+    "validation/design_simest/reports/sparse.design-report.json",
+    "validation/design_simest/reports/summary.json",
+    "validation/design_simest/reports/timing.design-report.json",
+    "validation/design_simest/reports/two_endpoint.design-report.json",
+    "validation/design_simest/reports/unbalanced.design-report.json",
+    "validation/design_simest/requests/allocation.design-request.json",
+    "validation/design_simest/requests/base.design-request.json",
+    "validation/design_simest/requests/high_variability.design-request.json",
+    "validation/design_simest/requests/laplace.design-request.json",
+    "validation/design_simest/requests/low_variability.design-request.json",
+    "validation/design_simest/requests/misspecified.design-request.json",
+    "validation/design_simest/requests/misspecified_bayesian_narrow.design-request.json",
+    "validation/design_simest/requests/misspecified_bayesian_wide.design-request.json",
+    "validation/design_simest/requests/rich.design-request.json",
+    "validation/design_simest/requests/sparse.design-request.json",
+    "validation/design_simest/requests/timing.design-request.json",
+    "validation/design_simest/requests/two_endpoint.design-request.json",
+    "validation/design_simest/requests/unbalanced.design-request.json"
+   ],
+   "seconds": 589.7
+  },
   "directional-sensitivity-spike": {
    "head": "dfb8ffab270688b08336d26b9bfd3e6546644297",
    "reports": [

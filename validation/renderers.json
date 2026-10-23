@@ -103,7 +103,7 @@
   "script": "render_design_simest.py",
   "args": [
    "--mode",
-   "smoke"
+   "full"
   ],
   "write": true
  },

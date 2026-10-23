@@ -1,0 +1,154 @@
+{
+ "schema_version": "mantra.experimental-design-request/v1alpha2",
+ "information": {
+  "operator": {
+   "kind": "first_order_fisher_rao",
+   "variant": "full"
+  },
+  "local_point": {
+   "coordinates": [
+    {
+     "label": "log_CL",
+     "natural_value": 4.0
+    },
+    {
+     "label": "log_V",
+     "natural_value": 20.0
+    },
+    {
+     "label": "log_Ka",
+     "natural_value": 1.2
+    },
+    {
+     "label": "log_SIGMA_ADD",
+     "natural_value": 0.1
+    },
+    {
+     "label": "log_SIGMA_PROP",
+     "natural_value": 0.15
+    },
+    {
+     "label": "omega_log_cholesky_0_0",
+     "natural_value": 0.09
+    },
+    {
+     "label": "omega_log_cholesky_1_0",
+     "natural_value": 0.03
+    },
+    {
+     "label": "omega_log_cholesky_1_1",
+     "natural_value": 0.04
+    },
+    {
+     "label": "omega_log_cholesky_2_0",
+     "natural_value": 0.0
+    },
+    {
+     "label": "omega_log_cholesky_2_1",
+     "natural_value": 0.0
+    },
+    {
+     "label": "omega_log_cholesky_2_2",
+     "natural_value": 0.25
+    }
+   ]
+  },
+  "comparators": [
+   {
+    "kind": "laplace_expected",
+    "form": "score_outer_product",
+    "draws": {
+     "virtual_subjects": 256,
+     "seed": 49,
+     "run_id": "design-simest"
+    }
+   }
+  ]
+ },
+ "design": {
+  "horizon": {
+   "start": 0.0,
+   "end": 24.0
+  },
+  "groups": [
+   {
+    "id": "a",
+    "subjects": [
+     "a"
+    ],
+    "size": 16,
+    "samples": [
+     {
+      "id": "a1",
+      "time": 0.5,
+      "role": "movable"
+     },
+     {
+      "id": "a2",
+      "time": 4.0,
+      "role": "movable"
+     }
+    ]
+   },
+   {
+    "id": "b",
+    "subjects": [
+     "b"
+    ],
+    "size": 16,
+    "samples": [
+     {
+      "id": "b1",
+      "time": 1.0,
+      "role": "movable"
+     },
+     {
+      "id": "b2",
+      "time": 8.0,
+      "role": "movable"
+     }
+    ]
+   },
+   {
+    "id": "c",
+    "subjects": [
+     "c"
+    ],
+    "size": 16,
+    "samples": [
+     {
+      "id": "c1",
+      "time": 2.0,
+      "role": "movable"
+     },
+     {
+      "id": "c2",
+      "time": 12.0,
+      "role": "movable"
+     }
+    ]
+   }
+  ]
+ },
+ "search": {
+  "starts": 4,
+  "seed": 20261023,
+  "max_iterations": 300,
+  "gradient_tolerance": 1e-09,
+  "start_spread": 1.0,
+  "comparators": {
+   "grid_points": 0,
+   "grid_limit": 1,
+   "euclidean": false
+  }
+ },
+ "simulation_estimation": {
+  "replicates": 200,
+  "seed": 4949,
+  "run_id": "design-simest",
+  "start_multiplier": 1.2,
+  "max_iterations": 300,
+  "level": 0.95,
+  "parameters": "all"
+ }
+}
