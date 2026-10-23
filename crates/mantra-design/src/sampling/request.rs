@@ -228,17 +228,26 @@ pub enum ContrastSpec {
 pub enum EstimandSpec {
     /// A fixed effect itself (or its log, in the operator chart): `c` is the unit vector.
     Parameter { label: String },
-    /// A typical-subject derived metric (#64): the named metric of `subject`'s template scenario at
-    /// zero random effects, whose gradient in the fixed effects comes from the derived-metric
-    /// sensitivities (exact where they are, a declared central difference otherwise).
+    /// A typical-subject derived metric (#64): the named metric of a derived-metric request,
+    /// evaluated on one template subject's scenario at zero random effects. Its gradient in the
+    /// fixed effects is a central difference in each fixed-effect chart coordinate at `step` (a
+    /// named approximation: the derived-metric sensitivities are exact in decision coordinates
+    /// only); it does not depend on the residual or Omega coordinates, whose entries are zero.
     DerivedMetric {
-        /// The `mantra.derived-metrics-request` metric object, verbatim.
-        metric: serde_json::Value,
+        request: Box<mantra_engine::derived_metrics::DerivedMetricRequest>,
+        /// The request's metric id (its value, or its time for a time-valued metric).
+        metric: String,
         /// The template subject whose scenario the metric is read on.
         subject: String,
         /// The metric's unit, echoed.
         unit: String,
+        #[serde(default = "default_estimand_step")]
+        step: f64,
     },
+}
+
+fn default_estimand_step() -> f64 {
+    1e-4
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]

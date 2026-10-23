@@ -1,0 +1,668 @@
+{
+  "schema_version": "mantra.experimental-design-report/v1alpha2",
+  "model_hash": "032ed7c33d1c4c965342b6104ec927cc55da24a6b05dcf7fccd05ef2c9a942db",
+  "request_hash": "186955af9e546e81dd1260c4c74e794c99482c6e833cd2825437a4e43daf4a4d",
+  "template_fingerprint": "e848349e0be0b95c19033cf502c2e0a60d1bcd3dbb6f489818371f7b3e7bacb8",
+  "information": {
+    "operator": "first_order_fisher_rao/full",
+    "parameters": [
+      "log_CL",
+      "log_V",
+      "log_Ka",
+      "log_SIGMA_ADD",
+      "log_SIGMA_PROP",
+      "omega_log_cholesky_0_0",
+      "omega_log_cholesky_1_0",
+      "omega_log_cholesky_1_1",
+      "omega_log_cholesky_2_0",
+      "omega_log_cholesky_2_1",
+      "omega_log_cholesky_2_2"
+    ],
+    "chart": "log-positive; residual: log_SIGMA_ADD, log_SIGMA_PROP; omega: log-cholesky",
+    "expectation": "Fisher information of each subject's first-order Gaussian marginal law (full variant)",
+    "random_effect_treatment": "marginalized to first order: linearized in eta at eta = 0, V = J Omega J^T + diag(Var(y | mu))",
+    "observation_model": "DV: combined_normal",
+    "censoring_treatment": "censored records refused (no Gaussian-law treatment)",
+    "missing_treatment": "a left-out optional sample's record is removed (listed); missing and excluded template records are refused as design samples",
+    "first_order_variant": "full",
+    "time_derivative": {
+      "method": "exact"
+    },
+    "time_derivative_provenance": "exact: observation-rate plan (the readout with its state replaced by the right-hand side, mantra_information::observation_rate_package) and forward-mode dual numbers through the information formula",
+    "local_point": {
+      "coordinates": [
+        {
+          "label": "log_CL",
+          "natural_value": 4.0
+        },
+        {
+          "label": "log_V",
+          "natural_value": 20.0
+        },
+        {
+          "label": "log_Ka",
+          "natural_value": 1.2
+        },
+        {
+          "label": "log_SIGMA_ADD",
+          "natural_value": 0.1
+        },
+        {
+          "label": "log_SIGMA_PROP",
+          "natural_value": 0.15
+        },
+        {
+          "label": "omega_log_cholesky_0_0",
+          "natural_value": 0.09
+        },
+        {
+          "label": "omega_log_cholesky_1_0",
+          "natural_value": 0.03
+        },
+        {
+          "label": "omega_log_cholesky_1_1",
+          "natural_value": 0.04
+        },
+        {
+          "label": "omega_log_cholesky_2_0",
+          "natural_value": 0.0
+        },
+        {
+          "label": "omega_log_cholesky_2_1",
+          "natural_value": 0.0
+        },
+        {
+          "label": "omega_log_cholesky_2_2",
+          "natural_value": 0.25
+        }
+      ]
+    },
+    "evaluations": 17
+  },
+  "criterion": {
+    "name": "d_optimality",
+    "direction": "maximize",
+    "chart": "operator",
+    "chart_labels": [
+      "log_CL",
+      "log_V",
+      "log_Ka",
+      "log_SIGMA_ADD",
+      "log_SIGMA_PROP",
+      "omega_log_cholesky_0_0",
+      "omega_log_cholesky_1_0",
+      "omega_log_cholesky_1_1",
+      "omega_log_cholesky_2_0",
+      "omega_log_cholesky_2_1",
+      "omega_log_cholesky_2_2"
+    ],
+    "treatment": "full",
+    "interest": [
+      "log_CL",
+      "log_V",
+      "log_Ka",
+      "log_SIGMA_ADD",
+      "log_SIGMA_PROP",
+      "omega_log_cholesky_0_0",
+      "omega_log_cholesky_1_0",
+      "omega_log_cholesky_1_1",
+      "omega_log_cholesky_2_0",
+      "omega_log_cholesky_2_1",
+      "omega_log_cholesky_2_2"
+    ],
+    "nuisance": [],
+    "singularity": {
+      "policy": "ridge",
+      "ridge": 1e-6
+    },
+    "terms": [
+      {
+        "id": "criterion",
+        "criterion": "d_optimality",
+        "formula": "Phi = ln det R",
+        "weight": 1.0,
+        "treatment": "full",
+        "interest": [
+          "log_CL",
+          "log_V",
+          "log_Ka",
+          "log_SIGMA_ADD",
+          "log_SIGMA_PROP",
+          "omega_log_cholesky_0_0",
+          "omega_log_cholesky_1_0",
+          "omega_log_cholesky_1_1",
+          "omega_log_cholesky_2_0",
+          "omega_log_cholesky_2_1",
+          "omega_log_cholesky_2_2"
+        ]
+      }
+    ],
+    "aggregation": "local"
+  },
+  "worlds": {
+    "kind": "local",
+    "worlds": [
+      {
+        "id": "local",
+        "weight": 1.0,
+        "parameters": {},
+        "model_hash": "032ed7c33d1c4c965342b6104ec927cc55da24a6b05dcf7fccd05ef2c9a942db"
+      }
+    ]
+  },
+  "design_space": {
+    "horizon": [
+      0.0,
+      24.0
+    ],
+    "groups": [
+      {
+        "id": "g",
+        "subjects": [
+          "subject-1"
+        ],
+        "size": 24,
+        "min_spacing": 0.0,
+        "samples": [
+          {
+            "id": "s1",
+            "role": "movable",
+            "baseline": 2.0,
+            "windows": [],
+            "cost": 0.0,
+            "lineage": [
+              [
+                "subject-1",
+                1
+              ]
+            ]
+          },
+          {
+            "id": "s2",
+            "role": "movable",
+            "baseline": 8.0,
+            "windows": [],
+            "cost": 0.0,
+            "lineage": [
+              [
+                "subject-1",
+                2
+              ]
+            ]
+          }
+        ]
+      }
+    ],
+    "branch_enumeration": "evaluate_only"
+  },
+  "baseline": {
+    "design": {
+      "id": "baseline",
+      "groups": [
+        {
+          "group": "g",
+          "times": {
+            "s1": 2.0,
+            "s2": 8.0
+          },
+          "size": 24
+        }
+      ]
+    },
+    "status": "evaluable",
+    "value": -58.8302894994923,
+    "cost": 0.0,
+    "fingerprint": "e848349e0be0b95c19033cf502c2e0a60d1bcd3dbb6f489818371f7b3e7bacb8",
+    "worlds": [
+      {
+        "world": "local",
+        "value": -58.8302894994923,
+        "terms": [
+          {
+            "id": "criterion",
+            "criterion": "d_optimality",
+            "at": {
+              "value": -58.8302894994923,
+              "rank": 11,
+              "reduced_labels": [
+                "log_CL",
+                "log_V",
+                "log_Ka",
+                "log_SIGMA_ADD",
+                "log_SIGMA_PROP",
+                "omega_log_cholesky_0_0",
+                "omega_log_cholesky_1_0",
+                "omega_log_cholesky_1_1",
+                "omega_log_cholesky_2_0",
+                "omega_log_cholesky_2_1",
+                "omega_log_cholesky_2_2"
+              ],
+              "reduced": [
+                [
+                  274.4975956765939,
+                  -65.39829623333208,
+                  46.83166382109791,
+                  -1.4346356093282855,
+                  -8.701143932364607,
+                  -25.7530058513791,
+                  20.610425547203825,
+                  -5.369643477698463,
+                  -11.030584498093877,
+                  9.570195738964754,
+                  -4.519733300889178
+                ],
+                [
+                  -65.39829623333208,
+                  313.50709140993325,
+                  -70.59215555429867,
+                  -1.0920229824250953,
+                  -14.681060952926163,
+                  -13.01672028377034,
+                  -29.30051870507949,
+                  -11.17426056719909,
+                  4.814395568541989,
+                  17.17766749102803,
+                  -6.765130834538752
+                ],
+                [
+                  46.83166382109791,
+                  -70.59215555429867,
+                  31.87800324186686,
+                  -0.7425256824908413,
+                  -6.194639034914367,
+                  -2.835361222656277,
+                  22.465278312423678,
+                  -5.983747695065044,
+                  -6.497510888045442,
+                  10.645650226737096,
+                  -4.711631075334397
+                ],
+                [
+                  -1.4346356093282855,
+                  -1.0920229824250953,
+                  -0.7425256824908413,
+                  0.09697529993998398,
+                  0.6026738175663435,
+                  1.3096237519449665,
+                  -2.2895235199346464,
+                  0.4547517795005956,
+                  0.8856808636926053,
+                  -0.8311275929440144,
+                  0.3885615947349409
+                ],
+                [
+                  -8.701143932364607,
+                  -14.681060952926163,
+                  -6.194639034914367,
+                  0.6026738175663435,
+                  7.816159432975835,
+                  4.118982253160062,
+                  6.883312877990545,
+                  6.5369560805234475,
+                  -0.8986589350744156,
+                  -10.437991108977654,
+                  4.221776830832383
+                ],
+                [
+                  -25.7530058513791,
+                  -13.01672028377034,
+                  -2.835361222656277,
+                  1.3096237519449665,
+                  4.118982253160062,
+                  35.8648339441458,
+                  -18.64679728068542,
+                  -0.20106436010085593,
+                  12.73111132785303,
+                  -0.3781298781270308,
+                  0.8516550260129756
+                ],
+                [
+                  20.610425547203825,
+                  -29.30051870507949,
+                  22.465278312423678,
+                  -2.2895235199346464,
+                  6.883312877990545,
+                  -18.64679728068542,
+                  240.76534863284644,
+                  2.2666891740719115,
+                  -67.06446212995566,
+                  5.421551335230172,
+                  -5.889646376786052
+                ],
+                [
+                  -5.369643477698463,
+                  -11.17426056719909,
+                  -5.983747695065044,
+                  0.4547517795005956,
+                  6.5369560805234475,
+                  -0.20106436010085593,
+                  2.2666891740719115,
+                  6.019882246590527,
+                  -0.6369661997462912,
+                  -9.766786937152876,
+                  3.961462160477253
+                ],
+                [
+                  -11.030584498093877,
+                  4.814395568541989,
+                  -6.497510888045442,
+                  0.8856808636926053,
+                  -0.8986589350744156,
+                  12.73111132785303,
+                  -67.06446212995566,
+                  -0.6369661997462912,
+                  20.331005595424237,
+                  -1.5010129240840702,
+                  1.7271489495151409
+                ],
+                [
+                  9.570195738964754,
+                  17.17766749102803,
+                  10.645650226737096,
+                  -0.8311275929440144,
+                  -10.437991108977654,
+                  -0.3781298781270308,
+                  5.421551335230172,
+                  -9.766786937152876,
+                  -1.5010129240840702,
+                  16.190948082567523,
+                  -6.707110439258255
+                ],
+                [
+                  -4.519733300889178,
+                  -6.765130834538752,
+                  -4.711631075334397,
+                  0.3885615947349409,
+                  4.221776830832383,
+                  0.8516550260129756,
+                  -5.889646376786052,
+                  3.961462160477253,
+                  1.7271489495151409,
+                  -6.707110439258255,
+                  2.838935755783929
+                ]
+              ],
+              "predicted_se": [
+                54.11818115772474,
+                215.50369245102212,
+                823.8280704441916,
+                999.1389315667751,
+                910.3307945667378,
+                242.86134454752872,
+                255.63111283178665,
+                927.5202380519884,
+                946.777165262805,
+                791.4036525865822,
+                968.3111931411726
+              ],
+              "regularization": "ridge 1e-6 added to every diagonal entry"
+            }
+          }
+        ],
+        "information": [
+          [
+            274.4975946765939,
+            -65.39829623333208,
+            46.83166382109791,
+            -1.4346356093282855,
+            -8.701143932364607,
+            -25.7530058513791,
+            20.610425547203825,
+            -5.369643477698463,
+            -11.030584498093877,
+            9.570195738964754,
+            -4.519733300889178
+          ],
+          [
+            -65.39829623333208,
+            313.50709040993326,
+            -70.59215555429867,
+            -1.0920229824250953,
+            -14.681060952926163,
+            -13.01672028377034,
+            -29.30051870507949,
+            -11.17426056719909,
+            4.814395568541989,
+            17.17766749102803,
+            -6.765130834538752
+          ],
+          [
+            46.83166382109791,
+            -70.59215555429867,
+            31.87800224186686,
+            -0.7425256824908413,
+            -6.194639034914367,
+            -2.835361222656277,
+            22.465278312423678,
+            -5.983747695065044,
+            -6.497510888045442,
+            10.645650226737096,
+            -4.711631075334397
+          ],
+          [
+            -1.4346356093282855,
+            -1.0920229824250953,
+            -0.7425256824908413,
+            0.09697429993998398,
+            0.6026738175663435,
+            1.3096237519449665,
+            -2.2895235199346464,
+            0.4547517795005956,
+            0.8856808636926053,
+            -0.8311275929440144,
+            0.3885615947349409
+          ],
+          [
+            -8.701143932364607,
+            -14.681060952926163,
+            -6.194639034914367,
+            0.6026738175663435,
+            7.8161584329758345,
+            4.118982253160062,
+            6.883312877990545,
+            6.5369560805234475,
+            -0.8986589350744156,
+            -10.437991108977654,
+            4.221776830832383
+          ],
+          [
+            -25.7530058513791,
+            -13.01672028377034,
+            -2.835361222656277,
+            1.3096237519449665,
+            4.118982253160062,
+            35.8648329441458,
+            -18.64679728068542,
+            -0.20106436010085593,
+            12.73111132785303,
+            -0.3781298781270308,
+            0.8516550260129756
+          ],
+          [
+            20.610425547203825,
+            -29.30051870507949,
+            22.465278312423678,
+            -2.2895235199346464,
+            6.883312877990545,
+            -18.64679728068542,
+            240.76534763284644,
+            2.2666891740719115,
+            -67.06446212995566,
+            5.421551335230172,
+            -5.889646376786052
+          ],
+          [
+            -5.369643477698463,
+            -11.17426056719909,
+            -5.983747695065044,
+            0.4547517795005956,
+            6.5369560805234475,
+            -0.20106436010085593,
+            2.2666891740719115,
+            6.0198812465905265,
+            -0.6369661997462912,
+            -9.766786937152876,
+            3.961462160477253
+          ],
+          [
+            -11.030584498093877,
+            4.814395568541989,
+            -6.497510888045442,
+            0.8856808636926053,
+            -0.8986589350744156,
+            12.73111132785303,
+            -67.06446212995566,
+            -0.6369661997462912,
+            20.331004595424236,
+            -1.5010129240840702,
+            1.7271489495151409
+          ],
+          [
+            9.570195738964754,
+            17.17766749102803,
+            10.645650226737096,
+            -0.8311275929440144,
+            -10.437991108977654,
+            -0.3781298781270308,
+            5.421551335230172,
+            -9.766786937152876,
+            -1.5010129240840702,
+            16.190947082567522,
+            -6.707110439258255
+          ],
+          [
+            -4.519733300889178,
+            -6.765130834538752,
+            -4.711631075334397,
+            0.3885615947349409,
+            4.221776830832383,
+            0.8516550260129756,
+            -5.889646376786052,
+            3.961462160477253,
+            1.7271489495151409,
+            -6.707110439258255,
+            2.838934755783929
+          ]
+        ]
+      }
+    ],
+    "gradient": [
+      [
+        "g:s1",
+        -0.33228774229064584
+      ],
+      [
+        "g:s2",
+        0.20407495979452506
+      ]
+    ],
+    "boundary": {
+      "active_gap_fraction": 0.01,
+      "constraints": [
+        {
+          "label": "horizon_start:s1",
+          "gap": 2.0,
+          "gap_fraction_of_horizon": 0.08333333333333333,
+          "active": false,
+          "closing_derivative": 0.33228774229064584
+        },
+        {
+          "label": "horizon_end:s1",
+          "gap": 22.0,
+          "gap_fraction_of_horizon": 0.9166666666666666,
+          "active": false,
+          "closing_derivative": -0.33228774229064584
+        },
+        {
+          "label": "horizon_start:s2",
+          "gap": 8.0,
+          "gap_fraction_of_horizon": 0.3333333333333333,
+          "active": false,
+          "closing_derivative": -0.20407495979452506
+        },
+        {
+          "label": "horizon_end:s2",
+          "gap": 16.0,
+          "gap_fraction_of_horizon": 0.6666666666666666,
+          "active": false,
+          "closing_derivative": 0.20407495979452506
+        },
+        {
+          "label": "spacing:s1..s2",
+          "gap": 6.0,
+          "gap_fraction_of_horizon": 0.25,
+          "active": false,
+          "closing_derivative": -0.26818135104258545
+        }
+      ],
+      "active": [],
+      "pressing": []
+    }
+  },
+  "time_derivative_check": [
+    {
+      "at": "baseline",
+      "coordinate": "g:s1",
+      "declared": -0.33228774229064584,
+      "central_differences": [
+        [
+          0.01,
+          -0.32130468016213776
+        ],
+        [
+          0.001,
+          -0.3321764012936453
+        ],
+        [
+          0.0001,
+          -0.33228916268039177
+        ],
+        [
+          0.00001,
+          -0.332316237742584
+        ]
+      ]
+    },
+    {
+      "at": "baseline",
+      "coordinate": "g:s2",
+      "declared": 0.20407495979452506,
+      "central_differences": [
+        [
+          0.01,
+          0.20428783360872949
+        ],
+        [
+          0.001,
+          0.20407682416164383
+        ],
+        [
+          0.0001,
+          0.20407292925147164
+        ],
+        [
+          0.00001,
+          0.2040758925255422
+        ]
+      ]
+    }
+  ],
+  "provenance": {
+    "engine_version": "0.1.0",
+    "os": "macos",
+    "arch": "aarch64",
+    "rustc": "rustc 1.98.0"
+  },
+  "runtime": {
+    "search_wall_seconds": 1.583e-6,
+    "comparator_wall_seconds": 0.0,
+    "simulation_estimation_wall_seconds": 1.25e-7,
+    "total_wall_seconds": 0.002188583
+  },
+  "notes": [
+    "Optimality is local per start; agreement across starts, branches and the comparators is the evidence of a global optimum, not a proof.",
+    "A pressing active constraint (boundary diagnostics) means the value is a supremum on the open design space, approached but not attained.",
+    "The first-order Fisher-Rao information is the Fisher information of the FO-linearized Gaussian marginal law, a named approximation of the Laplace marginal a fit uses.",
+    "Time derivatives are exact: the observed quantity's derivative from the system's right-hand side on its jets, and the information formula on dual numbers; the criterion's matrix calculus is exact."
+  ]
+}

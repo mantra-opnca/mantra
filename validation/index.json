@@ -180,6 +180,12 @@
     "runs": "Tests every commit (`cargo test -p mantra-engine --lib derived_metrics`, `-p mantra-engine --test derived_metrics`, `-p mantra-cli --test metrics_cli`); `just derived-metrics` (about 5 s, run by `just validation`)"
   },
   {
+    "dir": "design_criteria",
+    "evidence": "Design criteria (issue #49): D, Ds (Schur complement), principal block, A, c (explicit and a derived-metric AUC estimand) and the natural chart on the first-order Fisher-Rao information of an oral model; baseline values and exact time gradients match an independent sympy/scipy oracle to rounding, every optimum matches its own scipy search, the D-optimum is chart-invariant (offset 2 ln abs(det J)) while an A-weight must be transformed dually to keep its optimum, and the singularity policies (not evaluable, pseudo-inverse with the oracle's rank, ridge) say what they did.",
+    "tier": "every commit",
+    "runs": "Tests every commit (`cargo test -p mantra-design --test sampling_criteria`); `just design-criteria` (under a minute, run by `just validation`)"
+  },
+  {
     "dir": "design_information",
     "evidence": "Design information operators (issue #49): the first-order Fisher-Rao information (full and block-diagonal) matches an independent sympy oracle to rounding on three oral residual models and a linear mixed model, its exact observation-time derivative matches the oracle's closed-form matrix differentials, the FO information of the linear mixed model is its exact Fisher information, and both forms of the Laplace expected information (score outer product, expected observed Hessian) reach it within their Monte Carlo error.",
     "tier": "every commit",
@@ -187,7 +193,7 @@
   },
   {
     "dir": "design_sampling",
-    "evidence": "Sampling-design (observation-time) D-optimization (issue #45): `mantra design-sampling` selected times match an independent sympy/scipy optimum, an exhaustive 4060-schedule grid cannot beat them, 8 of 8 starts agree, the finite-difference criterion gradient equals an independent analytic gradient, 400 keyed simulation-estimation replicates keep every failure in the denominator, and the IV-bolus boundary supremum is approached, not exceeded.",
+    "evidence": "Sampling-design (observation-time) D-optimization (issues #45, #49): `mantra design-sampling` on the v1alpha2 contract selects times matching an independent sympy/scipy optimum, an exhaustive grid comparator cannot beat them, 8 of 8 starts agree, the exact criterion time gradient equals an independent analytic gradient (central differences converge to it), 400 keyed simulation-estimation replicates keep every failure in the denominator, and the IV-bolus boundary supremum is approached, not exceeded.",
     "tier": "every commit",
     "runs": "Tests every commit (`cargo test -p mantra-design --test sampling_design`, `-p mantra-cli --test design_sampling_cli`); `just design-sampling` (under a minute, run by `just validation`)"
   },

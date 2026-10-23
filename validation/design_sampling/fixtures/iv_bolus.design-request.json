@@ -1,10 +1,11 @@
 {
-  "schema_version": "mantra.experimental-design-request/v1alpha1",
+  "schema_version": "mantra.experimental-design-request/v1alpha2",
   "information": {
-    "kind": "individual_expected_fim_at_eta_zero",
-    "step": 1e-06,
+    "operator": {
+      "kind": "individual_expected_fim_at_eta_zero",
+      "step": 1e-06
+    },
     "local_point": {
-      "chart": "log-positive",
       "coordinates": [
         {
           "label": "log_CL",
@@ -17,31 +18,81 @@
       ]
     }
   },
-  "observation_times": {
-    "max_time": 24.0,
-    "baseline": [
-      1.0,
-      6.0
+  "design": {
+    "horizon": {
+      "start": 0.0,
+      "end": 24.0
+    },
+    "groups": [
+      {
+        "id": "all",
+        "subjects": [
+          "subject-1",
+          "subject-2",
+          "subject-3",
+          "subject-4",
+          "subject-5",
+          "subject-6",
+          "subject-7",
+          "subject-8",
+          "subject-9",
+          "subject-10",
+          "subject-11",
+          "subject-12",
+          "subject-13",
+          "subject-14",
+          "subject-15",
+          "subject-16",
+          "subject-17",
+          "subject-18",
+          "subject-19",
+          "subject-20",
+          "subject-21",
+          "subject-22",
+          "subject-23",
+          "subject-24"
+        ],
+        "samples": [
+          {
+            "id": "slot_1",
+            "time": 1.0
+          },
+          {
+            "id": "slot_2",
+            "time": 6.0
+          }
+        ]
+      }
     ]
   },
-  "optimizer": {
+  "search": {
     "starts": 6,
     "seed": 20260929,
     "max_iterations": 300,
     "gradient_tolerance": 1e-06,
-    "gradient_step": 1e-05,
-    "hessian_step": 0.001,
-    "start_spread": 1.0
+    "start_spread": 1.0,
+    "comparators": {
+      "grid_points": 30,
+      "grid_limit": 20000,
+      "euclidean": false
+    }
   },
-  "comparator": {
-    "grid_points": 30
-  },
-  "reference": {
-    "kind": "analytical",
-    "source": "closed form: det G ~ e^{-2k(t1+t2)} (t2-t1)^2, supremum at t1 -> 0, t2 = V/CL",
-    "times": [
-      0.001,
-      5.0
-    ]
-  }
+  "references": [
+    {
+      "kind": "analytical",
+      "source": "closed form: det G ~ e^{-2k(t1+t2)} (t2-t1)^2, supremum at t1 -> 0, t2 = V/CL",
+      "design": {
+        "id": "supremum",
+        "groups": [
+          {
+            "group": "all",
+            "times": {
+              "slot_1": 0.001,
+              "slot_2": 5.0
+            }
+          }
+        ]
+      }
+    }
+  ]
 }

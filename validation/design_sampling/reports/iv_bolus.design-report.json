@@ -1,225 +1,25 @@
 {
-  "schema_version": "mantra.experimental-design-report/v1alpha1",
+  "schema_version": "mantra.experimental-design-report/v1alpha2",
   "model_hash": "182343e4440f23f0fd14bab85865674ab239572858f74f2e649522d81fdce9f0",
-  "request_hash": "48eabb52383bec29aa4d813d7374f965b912b89ee0175fe3fe27cdc66030da0e",
+  "request_hash": "842fd15bfec12d7664469605edd31a3c08b63a6cea9b907e9496379f70458301",
   "template_fingerprint": "5e839d44ede5e4743d02ca545502c5f4028c5c18ee97d7ca6d1b083b34d305c9",
-  "subjects": 24,
-  "observation_count": 2,
-  "max_time": 24.0,
-  "slots": [
-    {
-      "id": "slot_1",
-      "lineage": [
-        {
-          "subject": "subject-1",
-          "source_row": 1
-        },
-        {
-          "subject": "subject-2",
-          "source_row": 4
-        },
-        {
-          "subject": "subject-3",
-          "source_row": 7
-        },
-        {
-          "subject": "subject-4",
-          "source_row": 10
-        },
-        {
-          "subject": "subject-5",
-          "source_row": 13
-        },
-        {
-          "subject": "subject-6",
-          "source_row": 16
-        },
-        {
-          "subject": "subject-7",
-          "source_row": 19
-        },
-        {
-          "subject": "subject-8",
-          "source_row": 22
-        },
-        {
-          "subject": "subject-9",
-          "source_row": 25
-        },
-        {
-          "subject": "subject-10",
-          "source_row": 28
-        },
-        {
-          "subject": "subject-11",
-          "source_row": 31
-        },
-        {
-          "subject": "subject-12",
-          "source_row": 34
-        },
-        {
-          "subject": "subject-13",
-          "source_row": 37
-        },
-        {
-          "subject": "subject-14",
-          "source_row": 40
-        },
-        {
-          "subject": "subject-15",
-          "source_row": 43
-        },
-        {
-          "subject": "subject-16",
-          "source_row": 46
-        },
-        {
-          "subject": "subject-17",
-          "source_row": 49
-        },
-        {
-          "subject": "subject-18",
-          "source_row": 52
-        },
-        {
-          "subject": "subject-19",
-          "source_row": 55
-        },
-        {
-          "subject": "subject-20",
-          "source_row": 58
-        },
-        {
-          "subject": "subject-21",
-          "source_row": 61
-        },
-        {
-          "subject": "subject-22",
-          "source_row": 64
-        },
-        {
-          "subject": "subject-23",
-          "source_row": 67
-        },
-        {
-          "subject": "subject-24",
-          "source_row": 70
-        }
-      ]
+  "information": {
+    "operator": "individual_expected_fim_at_eta_zero",
+    "parameters": [
+      "log_CL",
+      "log_V"
+    ],
+    "chart": "log-positive",
+    "expectation": "continuous observation model at eta = 0",
+    "random_effect_treatment": "conditional point eta = 0; no marginalization",
+    "observation_model": "DV: additive_normal",
+    "censoring_treatment": "uncensored design records only",
+    "missing_treatment": "a left-out optional sample's record is removed (listed); missing and excluded template records are refused as design samples",
+    "time_derivative": {
+      "method": "exact"
     },
-    {
-      "id": "slot_2",
-      "lineage": [
-        {
-          "subject": "subject-1",
-          "source_row": 2
-        },
-        {
-          "subject": "subject-2",
-          "source_row": 5
-        },
-        {
-          "subject": "subject-3",
-          "source_row": 8
-        },
-        {
-          "subject": "subject-4",
-          "source_row": 11
-        },
-        {
-          "subject": "subject-5",
-          "source_row": 14
-        },
-        {
-          "subject": "subject-6",
-          "source_row": 17
-        },
-        {
-          "subject": "subject-7",
-          "source_row": 20
-        },
-        {
-          "subject": "subject-8",
-          "source_row": 23
-        },
-        {
-          "subject": "subject-9",
-          "source_row": 26
-        },
-        {
-          "subject": "subject-10",
-          "source_row": 29
-        },
-        {
-          "subject": "subject-11",
-          "source_row": 32
-        },
-        {
-          "subject": "subject-12",
-          "source_row": 35
-        },
-        {
-          "subject": "subject-13",
-          "source_row": 38
-        },
-        {
-          "subject": "subject-14",
-          "source_row": 41
-        },
-        {
-          "subject": "subject-15",
-          "source_row": 44
-        },
-        {
-          "subject": "subject-16",
-          "source_row": 47
-        },
-        {
-          "subject": "subject-17",
-          "source_row": 50
-        },
-        {
-          "subject": "subject-18",
-          "source_row": 53
-        },
-        {
-          "subject": "subject-19",
-          "source_row": 56
-        },
-        {
-          "subject": "subject-20",
-          "source_row": 59
-        },
-        {
-          "subject": "subject-21",
-          "source_row": 62
-        },
-        {
-          "subject": "subject-22",
-          "source_row": 65
-        },
-        {
-          "subject": "subject-23",
-          "source_row": 68
-        },
-        {
-          "subject": "subject-24",
-          "source_row": 71
-        }
-      ]
-    }
-  ],
-  "criterion": {
-    "name": "d_optimality",
-    "direction": "maximize",
-    "formula": "Phi_D = log det G(xi, Theta)",
-    "singularity": {
-      "policy": "non_evaluable",
-      "reciprocal_condition_floor": 1e-12
-    },
+    "time_derivative_provenance": "exact: observation-rate plan (the readout with its state replaced by the right-hand side, mantra_information::observation_rate_package) and forward-mode dual numbers through the information formula",
     "local_point": {
-      "chart": "log-positive",
       "coordinates": [
         {
           "label": "log_CL",
@@ -230,2745 +30,3594 @@
           "natural_value": 20.0
         }
       ]
-    }
-  },
-  "baseline": {
-    "times": [
-      1.0,
-      6.0
-    ],
-    "status": "evaluable",
-    "log_det": 15.539036754911857,
-    "fingerprint": "5e839d44ede5e4743d02ca545502c5f4028c5c18ee97d7ca6d1b083b34d305c9",
-    "information": {
-      "kind": "individual_expected_fim_at_eta_zero",
-      "parameters": [
-        "log_CL",
-        "log_V"
-      ],
-      "chart": "log-positive",
-      "expectation": "continuous observation model at eta=0",
-      "random_effect_treatment": "conditional point eta=0; no marginalization",
-      "observation_model": "continuous_additive_normal",
-      "censoring_treatment": "sampling time retained; LLOQ ignored under uncensored continuous-outcome design approximation",
-      "missing_treatment": "excluded with explicit zero contribution",
-      "regularization": 0.0,
-      "factorization_status": "spd_cholesky",
-      "values": [
-        [
-          1511.487883950525,
-          820.597426331936
-        ],
-        [
-          820.597426331936,
-          4153.282056906103
-        ]
-      ]
     },
-    "predicted_se": [
-      0.027223048352752088,
-      0.016422655273499384
+    "evaluations": 947
+  },
+  "criterion": {
+    "name": "d_optimality",
+    "direction": "maximize",
+    "chart": "operator",
+    "chart_labels": [
+      "log_CL",
+      "log_V"
+    ],
+    "treatment": "full",
+    "interest": [
+      "log_CL",
+      "log_V"
+    ],
+    "nuisance": [],
+    "singularity": {
+      "policy": "non_evaluable",
+      "reciprocal_condition_floor": 1e-12
+    },
+    "terms": [
+      {
+        "id": "criterion",
+        "criterion": "d_optimality",
+        "formula": "Phi = ln det R",
+        "weight": 1.0,
+        "treatment": "full",
+        "interest": [
+          "log_CL",
+          "log_V"
+        ]
+      }
+    ],
+    "aggregation": "local"
+  },
+  "worlds": {
+    "kind": "local",
+    "worlds": [
+      {
+        "id": "local",
+        "weight": 1.0,
+        "parameters": {},
+        "model_hash": "182343e4440f23f0fd14bab85865674ab239572858f74f2e649522d81fdce9f0"
+      }
     ]
   },
-  "selected": {
-    "times": [
-      4.877881071262582e-7,
-      5.000000103855094
+  "design_space": {
+    "horizon": [
+      0.0,
+      24.0
     ],
-    "status": "evaluable",
-    "log_det": 16.339036364681363,
-    "fingerprint": "5424005e945cc1944db56b25e0fc041f3982bef2e7dce9b1cb2c27c3c078aacc",
-    "information": {
-      "kind": "individual_expected_fim_at_eta_zero",
-      "parameters": [
-        "log_CL",
-        "log_V"
-      ],
-      "chart": "log-positive",
-      "expectation": "continuous observation model at eta=0",
-      "random_effect_treatment": "conditional point eta=0; no marginalization",
-      "observation_model": "continuous_additive_normal",
-      "censoring_treatment": "sampling time retained; LLOQ ignored under uncensored continuous-outcome design approximation",
-      "missing_treatment": "excluded with explicit zero contribution",
-      "regularization": 0.0,
-      "factorization_status": "spd_cholesky",
-      "values": [
-        [
-          1299.2187190715727,
-          0.0009095667950679856
+    "groups": [
+      {
+        "id": "all",
+        "subjects": [
+          "subject-1",
+          "subject-2",
+          "subject-3",
+          "subject-4",
+          "subject-5",
+          "subject-6",
+          "subject-7",
+          "subject-8",
+          "subject-9",
+          "subject-10",
+          "subject-11",
+          "subject-12",
+          "subject-13",
+          "subject-14",
+          "subject-15",
+          "subject-16",
+          "subject-17",
+          "subject-18",
+          "subject-19",
+          "subject-20",
+          "subject-21",
+          "subject-22",
+          "subject-23",
+          "subject-24"
         ],
-        [
-          0.0009095667950679856,
-          9599.996253787978
+        "size": 24,
+        "min_spacing": 0.0,
+        "samples": [
+          {
+            "id": "slot_1",
+            "role": "movable",
+            "baseline": 1.0,
+            "windows": [],
+            "cost": 0.0,
+            "lineage": [
+              [
+                "subject-1",
+                1
+              ],
+              [
+                "subject-2",
+                4
+              ],
+              [
+                "subject-3",
+                7
+              ],
+              [
+                "subject-4",
+                10
+              ],
+              [
+                "subject-5",
+                13
+              ],
+              [
+                "subject-6",
+                16
+              ],
+              [
+                "subject-7",
+                19
+              ],
+              [
+                "subject-8",
+                22
+              ],
+              [
+                "subject-9",
+                25
+              ],
+              [
+                "subject-10",
+                28
+              ],
+              [
+                "subject-11",
+                31
+              ],
+              [
+                "subject-12",
+                34
+              ],
+              [
+                "subject-13",
+                37
+              ],
+              [
+                "subject-14",
+                40
+              ],
+              [
+                "subject-15",
+                43
+              ],
+              [
+                "subject-16",
+                46
+              ],
+              [
+                "subject-17",
+                49
+              ],
+              [
+                "subject-18",
+                52
+              ],
+              [
+                "subject-19",
+                55
+              ],
+              [
+                "subject-20",
+                58
+              ],
+              [
+                "subject-21",
+                61
+              ],
+              [
+                "subject-22",
+                64
+              ],
+              [
+                "subject-23",
+                67
+              ],
+              [
+                "subject-24",
+                70
+              ]
+            ]
+          },
+          {
+            "id": "slot_2",
+            "role": "movable",
+            "baseline": 6.0,
+            "windows": [],
+            "cost": 0.0,
+            "lineage": [
+              [
+                "subject-1",
+                2
+              ],
+              [
+                "subject-2",
+                5
+              ],
+              [
+                "subject-3",
+                8
+              ],
+              [
+                "subject-4",
+                11
+              ],
+              [
+                "subject-5",
+                14
+              ],
+              [
+                "subject-6",
+                17
+              ],
+              [
+                "subject-7",
+                20
+              ],
+              [
+                "subject-8",
+                23
+              ],
+              [
+                "subject-9",
+                26
+              ],
+              [
+                "subject-10",
+                29
+              ],
+              [
+                "subject-11",
+                32
+              ],
+              [
+                "subject-12",
+                35
+              ],
+              [
+                "subject-13",
+                38
+              ],
+              [
+                "subject-14",
+                41
+              ],
+              [
+                "subject-15",
+                44
+              ],
+              [
+                "subject-16",
+                47
+              ],
+              [
+                "subject-17",
+                50
+              ],
+              [
+                "subject-18",
+                53
+              ],
+              [
+                "subject-19",
+                56
+              ],
+              [
+                "subject-20",
+                59
+              ],
+              [
+                "subject-21",
+                62
+              ],
+              [
+                "subject-22",
+                65
+              ],
+              [
+                "subject-23",
+                68
+              ],
+              [
+                "subject-24",
+                71
+              ]
+            ]
+          }
         ]
+      }
+    ],
+    "branch_enumeration": "exhaustive: 1 admissible branches"
+  },
+  "baseline": {
+    "design": {
+      "id": "baseline",
+      "groups": [
+        {
+          "group": "all",
+          "times": {
+            "slot_1": 1.0,
+            "slot_2": 6.0
+          },
+          "size": 24
+        }
       ]
     },
-    "predicted_se": [
-      0.027743347736684673,
-      0.010206209252983763
+    "status": "evaluable",
+    "value": 15.539036754911857,
+    "cost": 0.0,
+    "fingerprint": "5e839d44ede5e4743d02ca545502c5f4028c5c18ee97d7ca6d1b083b34d305c9",
+    "worlds": [
+      {
+        "world": "local",
+        "value": 15.539036754911857,
+        "terms": [
+          {
+            "id": "criterion",
+            "criterion": "d_optimality",
+            "at": {
+              "value": 15.539036754911857,
+              "rank": 2,
+              "reduced_labels": [
+                "log_CL",
+                "log_V"
+              ],
+              "reduced": [
+                [
+                  1511.487883950525,
+                  820.597426331936
+                ],
+                [
+                  820.597426331936,
+                  4153.282056906103
+                ]
+              ],
+              "predicted_se": [
+                0.027223048352752088,
+                0.016422655273499384
+              ]
+            }
+          }
+        ],
+        "information": [
+          [
+            1511.487883950525,
+            820.597426331936
+          ],
+          [
+            820.597426331936,
+            4153.282056906103
+          ]
+        ]
+      }
     ],
-    "start_index": 2,
-    "converged": true,
     "gradient": [
-      -0.8000000227641506,
-      2.91332537788251e-8
+      [
+        "all:slot_1",
+        -0.7999999999999995
+      ],
+      [
+        "all:slot_2",
+        1.951563910473908e-16
+      ]
     ],
-    "gradient_step": 1.2194702678156454e-7,
-    "agreeing_starts": 6,
-    "boundary_margin": 6.097351339078227e-8,
     "boundary": {
       "active_gap_fraction": 0.01,
       "constraints": [
         {
-          "label": "lower_bound",
-          "gap": 4.877881071262582e-7,
-          "gap_fraction_of_max_time": 2.032450446359409e-8,
-          "active": true,
-          "closing_derivative": 0.8000000227641506
+          "label": "horizon_start:slot_1",
+          "gap": 1.0,
+          "gap_fraction_of_horizon": 0.041666666666666664,
+          "active": false,
+          "closing_derivative": 0.7999999999999995
+        },
+        {
+          "label": "horizon_end:slot_1",
+          "gap": 23.0,
+          "gap_fraction_of_horizon": 0.9583333333333334,
+          "active": false,
+          "closing_derivative": -0.7999999999999995
+        },
+        {
+          "label": "horizon_start:slot_2",
+          "gap": 6.0,
+          "gap_fraction_of_horizon": 0.25,
+          "active": false,
+          "closing_derivative": -1.951563910473908e-16
+        },
+        {
+          "label": "horizon_end:slot_2",
+          "gap": 18.0,
+          "gap_fraction_of_horizon": 0.75,
+          "active": false,
+          "closing_derivative": 1.951563910473908e-16
         },
         {
           "label": "spacing:slot_1..slot_2",
-          "gap": 4.9999996160669875,
-          "gap_fraction_of_max_time": 0.20833331733612448,
+          "gap": 5.0,
+          "gap_fraction_of_horizon": 0.20833333333333334,
           "active": false,
-          "closing_derivative": -0.4000000259487022
+          "closing_derivative": -0.39999999999999986
+        }
+      ],
+      "active": [],
+      "pressing": []
+    }
+  },
+  "relaxed": {
+    "design": {
+      "id": "relaxed",
+      "groups": [
+        {
+          "group": "all",
+          "times": {
+            "slot_1": 6.317443295528648e-7,
+            "slot_2": 5.000000500133132
+          },
+          "size": 24
+        }
+      ]
+    },
+    "status": "evaluable",
+    "value": 16.33903624951639,
+    "cost": 0.0,
+    "fingerprint": "67b81c69a5f634bc218b9149e4abcba6278adb58f818d6abde8df9ce8b289e06",
+    "worlds": [
+      {
+        "world": "local",
+        "value": 16.33903624951639,
+        "terms": [
+          {
+            "id": "criterion",
+            "criterion": "d_optimality",
+            "at": {
+              "value": 16.33903624951639,
+              "rank": 2,
+              "reduced_labels": [
+                "log_CL",
+                "log_V"
+              ],
+              "reduced": [
+                [
+                  1299.2187190716215,
+                  0.0010829922005878318
+                ],
+                [
+                  0.0010829922005878318,
+                  9599.995148204633
+                ]
+              ],
+              "predicted_se": [
+                0.027743347736684534,
+                0.010206209840682882
+              ]
+            }
+          }
+        ],
+        "information": [
+          [
+            1299.2187190716215,
+            0.0010829922005878318
+          ],
+          [
+            0.0010829922005878318,
+            9599.995148204633
+          ]
+        ]
+      }
+    ],
+    "gradient": [
+      [
+        "all:slot_1",
+        -0.8000000105288965
+      ],
+      [
+        "all:slot_2",
+        1.0528896371013452e-8
+      ]
+    ],
+    "boundary": {
+      "active_gap_fraction": 0.01,
+      "constraints": [
+        {
+          "label": "horizon_start:slot_1",
+          "gap": 6.317443295528648e-7,
+          "gap_fraction_of_horizon": 2.6322680398036033e-8,
+          "active": true,
+          "closing_derivative": 0.8000000105288965
         },
         {
-          "label": "upper_bound",
-          "gap": 18.999999896144907,
-          "gap_fraction_of_max_time": 0.7916666623393711,
+          "label": "horizon_end:slot_1",
+          "gap": 23.999999368255672,
+          "gap_fraction_of_horizon": 0.9999999736773196,
           "active": false,
-          "closing_derivative": 2.91332537788251e-8
+          "closing_derivative": -0.8000000105288965
+        },
+        {
+          "label": "horizon_start:slot_2",
+          "gap": 5.000000500133132,
+          "gap_fraction_of_horizon": 0.20833335417221385,
+          "active": false,
+          "closing_derivative": -1.0528896371013452e-8
+        },
+        {
+          "label": "horizon_end:slot_2",
+          "gap": 18.999999499866867,
+          "gap_fraction_of_horizon": 0.7916666458277861,
+          "active": false,
+          "closing_derivative": 1.0528896371013452e-8
+        },
+        {
+          "label": "spacing:slot_1..slot_2",
+          "gap": 4.9999998683888025,
+          "gap_fraction_of_horizon": 0.20833332784953343,
+          "active": false,
+          "closing_derivative": -0.40000001052889644
         }
       ],
       "active": [
-        "lower_bound"
+        "horizon_start:slot_1"
       ],
       "pressing": [
-        "lower_bound"
+        "horizon_start:slot_1"
       ]
     }
   },
-  "reference": {
-    "kind": "analytical",
-    "source": "closed form: det G ~ e^{-2k(t1+t2)} (t2-t1)^2, supremum at t1 -> 0, t2 = V/CL",
-    "declared_log_det": null,
-    "schedule": {
-      "times": [
-        0.001,
-        5.0
-      ],
-      "status": "evaluable",
-      "log_det": 16.33823671490652,
-      "fingerprint": "90ea5714002d3cda367ceb3045135228ed0072dd12e1c3cc0bc05e0ce1c5b0e4",
-      "information": {
-        "kind": "individual_expected_fim_at_eta_zero",
-        "parameters": [
-          "log_CL",
-          "log_V"
-        ],
-        "chart": "log-positive",
-        "expectation": "continuous observation model at eta=0",
-        "random_effect_treatment": "conditional point eta=0; no marginalization",
-        "observation_model": "continuous_additive_normal",
-        "censoring_treatment": "sampling time retained; LLOQ ignored under uncensored continuous-outcome design approximation",
-        "missing_treatment": "excluded with explicit zero contribution",
-        "regularization": 0.0,
-        "factorization_status": "spd_cholesky",
-        "values": [
-          [
-            1299.2191029179135,
-            1.9188483071486055
-          ],
-          [
-            1.9188483071486055,
-            9592.322687436883
-          ]
-        ]
-      },
-      "predicted_se": [
-        0.02774334773668471,
-        0.010210292273624395
+  "selected": {
+    "design": {
+      "id": "selected",
+      "groups": [
+        {
+          "group": "all",
+          "times": {
+            "slot_1": 6.317443295528648e-7,
+            "slot_2": 5.000000500133132
+          },
+          "size": 24
+        }
       ]
     },
-    "log_det_gap_to_declared": null,
-    "selected_minus_reference": 0.000799649774840816,
-    "max_abs_time_difference": 0.0009995122118928738
-  },
-  "comparator_search": {
-    "grid_points": 30,
-    "grid_times": [
-      0.7741935483870968,
-      1.5483870967741935,
-      2.3225806451612905,
-      3.096774193548387,
-      3.870967741935484,
-      4.645161290322581,
-      5.419354838709677,
-      6.193548387096774,
-      6.967741935483871,
-      7.741935483870968,
-      8.516129032258064,
-      9.290322580645162,
-      10.064516129032258,
-      10.838709677419354,
-      11.612903225806452,
-      12.387096774193548,
-      13.161290322580646,
-      13.935483870967742,
-      14.709677419354838,
-      15.483870967741936,
-      16.258064516129032,
-      17.032258064516128,
-      17.806451612903224,
-      18.580645161290324,
-      19.35483870967742,
-      20.129032258064516,
-      20.903225806451612,
-      21.677419354838708,
-      22.451612903225808,
-      23.225806451612904
-    ],
-    "evaluations": 435,
-    "not_evaluable": 0,
-    "best_times": [
-      0.7741935483870968,
-      5.419354838709677
-    ],
-    "best_fingerprint": "4499023e6fed997dfecf72e684318258ae436735fe83d211f5ecd22b43a9d2ef",
-    "best_log_det": 15.714393765386655,
-    "selected_minus_best": 0.6246425992947078
-  },
-  "optimization": {
-    "starts": [
+    "status": "evaluable",
+    "value": 16.33903624951639,
+    "cost": 0.0,
+    "fingerprint": "67b81c69a5f634bc218b9149e4abcba6278adb58f818d6abde8df9ce8b289e06",
+    "worlds": [
       {
-        "index": 0,
-        "label": "baseline",
-        "start_times": [
-          1.0,
-          6.0
-        ],
-        "start_log_det": 15.539036754911857,
-        "start_fingerprint": "5e839d44ede5e4743d02ca545502c5f4028c5c18ee97d7ca6d1b083b34d305c9",
-        "final_times": [
-          7.969975595657863e-7,
-          5.000000474076063
-        ],
-        "final_log_det": 16.339036117313803,
-        "final_fingerprint": "38e2fbfbaa81dca06c0c124fccc1ffa645b299f1b2998104723699667187cd50",
-        "converged": true,
-        "reason": "GradientTolerance",
-        "gradient_norm": 6.808154108556284e-7,
-        "optimizer_evaluations": 15,
-        "criterion_evaluations": 255,
-        "boundary_margin": 9.96246949457233e-8,
-        "boundary": {
-          "active_gap_fraction": 0.01,
-          "constraints": [
-            {
-              "label": "lower_bound",
-              "gap": 7.969975595657863e-7,
-              "gap_fraction_of_max_time": 3.320823164857443e-8,
-              "active": true,
-              "closing_derivative": 0.8000000284673378
-            },
-            {
-              "label": "spacing:slot_1..slot_2",
-              "gap": 4.999999677078503,
-              "gap_fraction_of_max_time": 0.20833331987827097,
-              "active": false,
-              "closing_derivative": -0.4000000276065342
-            },
-            {
-              "label": "upper_bound",
-              "gap": 18.999999525923936,
-              "gap_fraction_of_max_time": 0.7916666469134973,
-              "active": false,
-              "closing_derivative": 2.6745730670011545e-8
+        "world": "local",
+        "value": 16.33903624951639,
+        "terms": [
+          {
+            "id": "criterion",
+            "criterion": "d_optimality",
+            "at": {
+              "value": 16.33903624951639,
+              "rank": 2,
+              "reduced_labels": [
+                "log_CL",
+                "log_V"
+              ],
+              "reduced": [
+                [
+                  1299.2187190716215,
+                  0.0010829922005878318
+                ],
+                [
+                  0.0010829922005878318,
+                  9599.995148204633
+                ]
+              ],
+              "predicted_se": [
+                0.027743347736684534,
+                0.010206209840682882
+              ]
             }
-          ],
-          "active": [
-            "lower_bound"
-          ],
-          "pressing": [
-            "lower_bound"
-          ]
-        },
-        "trace": [
-          {
-            "iteration": 0,
-            "value": -15.539036754911857,
-            "gradient_norm": 0.7845734866744923,
-            "radius": 1.0,
-            "step_norm": 1.0,
-            "rho": 1.224896893761637,
-            "accepted": true,
-            "hit_boundary": true,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.3706380108797295,
-              5.985123260660701
-            ]
-          },
-          {
-            "iteration": 1,
-            "value": -16.028556241151087,
-            "gradient_norm": 0.31171488546047327,
-            "radius": 2.0,
-            "step_norm": 1.1036585353950303,
-            "rho": 1.2267497133458072,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.1310527014140316,
-              5.069209873800013
-            ]
-          },
-          {
-            "iteration": 2,
-            "value": -16.234040339108468,
-            "gradient_norm": 0.11224695450460975,
-            "radius": 2.0,
-            "step_norm": 1.00791118367656,
-            "rho": 1.2626356105573915,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.04791127541213587,
-              5.038461333567591
-            ]
-          },
-          {
-            "iteration": 3,
-            "value": -16.30070415801896,
-            "gradient_norm": 0.039800034314985216,
-            "radius": 2.0,
-            "step_norm": 1.0038395301150245,
-            "rho": 1.2637506109643082,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.017580776214764,
-              5.0138960574771065
-            ]
-          },
-          {
-            "iteration": 4,
-            "value": -16.324971590586994,
-            "gradient_norm": 0.014639789608406478,
-            "radius": 2.0,
-            "step_norm": 1.001389196051355,
-            "rho": 1.2640617713608346,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.006461615361158694,
-              5.005113070029561
-            ]
-          },
-          {
-            "iteration": 5,
-            "value": -16.333867389866867,
-            "gradient_norm": 0.005382365638199133,
-            "radius": 2.0,
-            "step_norm": 1.0005105257489706,
-            "rho": 1.2641752771607622,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.002376286468814713,
-              5.0018809067686805
-            ]
-          },
-          {
-            "iteration": 6,
-            "value": -16.337135715920112,
-            "gradient_norm": 0.0019796342332096166,
-            "radius": 2.0,
-            "step_norm": 1.0001877239406047,
-            "rho": 1.2642169146851587,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.0008740775472407963,
-              5.00069193815838
-            ]
-          },
-          {
-            "iteration": 7,
-            "value": -16.33833749154704,
-            "gradient_norm": 0.0007282087989475847,
-            "radius": 2.0,
-            "step_norm": 1.0000690480264973,
-            "rho": 1.2642322163164692,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.00032154035974988194,
-              5.000254549958004
-            ]
-          },
-          {
-            "iteration": 8,
-            "value": -16.338779522444543,
-            "gradient_norm": 0.0002678850083685221,
-            "radius": 2.0,
-            "step_norm": 1.0000254005375082,
-            "rho": 1.2642378431454742,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.00011828608507573901,
-              5.000093641522319
-            ]
-          },
-          {
-            "iteration": 9,
-            "value": -16.3389421260195,
-            "gradient_norm": 0.00009854852938779181,
-            "radius": 2.0,
-            "step_norm": 1.000009343445002,
-            "rho": 1.2642399133779596,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.00004351474786224344,
-              5.000034450563164
-            ]
-          },
-          {
-            "iteration": 10,
-            "value": -16.33900194311028,
-            "gradient_norm": 0.00003625368764698075,
-            "radius": 2.0,
-            "step_norm": 1.000003436572414,
-            "rho": 1.2642406750002475,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.000016008144458687566,
-              5.000012677225251
-            ]
-          },
-          {
-            "iteration": 11,
-            "value": -16.339023948395845,
-            "gradient_norm": 0.000013336959110172226,
-            "radius": 2.0,
-            "step_norm": 1.000001252641596,
-            "rho": 1.2642409600519737,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              5.889062334895801e-6,
-              5.0000046958481885
-            ]
-          },
-          {
-            "iteration": 12,
-            "value": -16.33903204366193,
-            "gradient_norm": 4.903286921674985e-6,
-            "radius": 2.0,
-            "step_norm": 1.0000004611009075,
-            "rho": 1.2642410587530546,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              2.166464299113369e-6,
-              5.00000173877602
-            ]
-          },
-          {
-            "iteration": 13,
-            "value": -16.339035021740408,
-            "gradient_norm": 1.8013510859531968e-6,
-            "radius": 2.0,
-            "step_norm": 1.00000021229731,
-            "rho": 1.2642410768340993,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              7.969975595657863e-7,
-              5.000000474076063
-            ]
           }
-        ]
-      },
-      {
-        "index": 1,
-        "label": "equal_spacing",
-        "start_times": [
-          8.0,
-          16.0
         ],
-        "start_log_det": 9.679044013403306,
-        "start_fingerprint": "6aa17983616eef1ef847cad38963714f3ae95f2e1e199c648f288253a92daeed",
-        "final_times": [
-          9.82097617178174e-7,
-          5.000000530769214
-        ],
-        "final_log_det": 16.339035969233755,
-        "final_fingerprint": "b73f496ebed6ce4b96cf9003261ce2d351374a13856a63a1b6807a664daf5264",
-        "converged": true,
-        "reason": "GradientTolerance",
-        "gradient_norm": 8.434821128301261e-7,
-        "optimizer_evaluations": 16,
-        "criterion_evaluations": 272,
-        "boundary_margin": 1.2276220214727175e-7,
-        "boundary": {
-          "active_gap_fraction": 0.01,
-          "constraints": [
-            {
-              "label": "lower_bound",
-              "gap": 9.82097617178174e-7,
-              "gap_fraction_of_max_time": 4.092073404909058e-8,
-              "active": true,
-              "closing_derivative": 0.8000000392920963
-            },
-            {
-              "label": "spacing:slot_1..slot_2",
-              "gap": 4.999999548671597,
-              "gap_fraction_of_max_time": 0.2083333145279832,
-              "active": false,
-              "closing_derivative": -0.4000000377334237
-            },
-            {
-              "label": "upper_bound",
-              "gap": 18.999999469230787,
-              "gap_fraction_of_max_time": 0.7916666445512828,
-              "active": false,
-              "closing_derivative": 3.617475102941789e-8
-            }
+        "information": [
+          [
+            1299.2187190716215,
+            0.0010829922005878318
           ],
-          "active": [
-            "lower_bound"
-          ],
-          "pressing": [
-            "lower_bound"
+          [
+            0.0010829922005878318,
+            9599.995148204633
           ]
-        },
-        "trace": [
-          {
-            "iteration": 0,
-            "value": -9.679044013403306,
-            "gradient_norm": 4.090096440114826,
-            "radius": 1.0,
-            "step_norm": 1.0,
-            "rho": 0.9768915817554491,
-            "accepted": true,
-            "hit_boundary": true,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              3.3615870739877676,
-              15.348037382004737
-            ]
-          },
-          {
-            "iteration": 1,
-            "value": -12.603864889305534,
-            "gradient_norm": 1.9219768183934927,
-            "radius": 2.0,
-            "step_norm": 2.0,
-            "rho": 1.0682061035392572,
-            "accepted": true,
-            "hit_boundary": true,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.7879846311769039,
-              10.54440311563444
-            ]
-          },
-          {
-            "iteration": 2,
-            "value": -15.143056580358227,
-            "gradient_norm": 1.0302273009564904,
-            "radius": 4.0,
-            "step_norm": 2.6230560077002885,
-            "rho": 0.620628402511496,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.1639782899589613,
-              3.002520076493892
-            ]
-          },
-          {
-            "iteration": 3,
-            "value": -15.940142513191073,
-            "gradient_norm": 0.7896752638898517,
-            "radius": 4.0,
-            "step_norm": 1.1808748552348418,
-            "rho": 0.9334182945415759,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.0598241054001205,
-              5.547526216425465
-            ]
-          },
-          {
-            "iteration": 4,
-            "value": -16.2822400190922,
-            "gradient_norm": 0.14731587425820095,
-            "radius": 4.0,
-            "step_norm": 1.0510227571045208,
-            "rho": 1.1879134483908116,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.021670720784530525,
-              5.01596952988316
-            ]
-          },
-          {
-            "iteration": 5,
-            "value": -16.321698877151963,
-            "gradient_norm": 0.01814917735667925,
-            "radius": 4.0,
-            "step_norm": 1.0016274830680758,
-            "rho": 1.26401824675517,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.007963301199902698,
-              5.00630422312123
-            ]
-          },
-          {
-            "iteration": 6,
-            "value": -16.33266600382597,
-            "gradient_norm": 0.006632614969273551,
-            "radius": 4.0,
-            "step_norm": 1.0006294634580148,
-            "rho": 1.264159963147321,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.0029283058161936005,
-              5.002317750109948
-            ]
-          },
-          {
-            "iteration": 7,
-            "value": -16.336694095346555,
-            "gradient_norm": 0.0024394693301563308,
-            "radius": 4.0,
-            "step_norm": 1.0002313364731006,
-            "rho": 1.2642112905788692,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.0010770973856653058,
-              5.000852639274753
-            ]
-          },
-          {
-            "iteration": 8,
-            "value": -16.33817507498801,
-            "gradient_norm": 0.0008973426203252539,
-            "radius": 4.0,
-            "step_norm": 1.00008508578059,
-            "rho": 1.2642301487095826,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.0003962195108893555,
-              5.0003136699377295
-            ]
-          },
-          {
-            "iteration": 9,
-            "value": -16.338719779030562,
-            "gradient_norm": 0.00033010162123260075,
-            "radius": 4.0,
-            "step_norm": 1.0000312996391822,
-            "rho": 1.2642370827809088,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.00014575797116499062,
-              5.000115390269177
-            ]
-          },
-          {
-            "iteration": 10,
-            "value": -16.338920148498033,
-            "gradient_norm": 0.00012143618817273834,
-            "radius": 4.0,
-            "step_norm": 1.000011515047567,
-            "rho": 1.2642396331162866,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.00005362094939715238,
-              5.0000424444168425
-            ]
-          },
-          {
-            "iteration": 11,
-            "value": -16.33899385814734,
-            "gradient_norm": 0.000044674186047489026,
-            "radius": 4.0,
-            "step_norm": 1.0000042367472286,
-            "rho": 1.2642405712612854,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.000019725989183894922,
-              5.000015612013683
-            ]
-          },
-          {
-            "iteration": 12,
-            "value": -16.33902097411983,
-            "gradient_norm": 0.000016434992746344327,
-            "radius": 4.0,
-            "step_norm": 1.000001561022336,
-            "rho": 1.2642409151169856,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              7.256778312135623e-6,
-              5.000005761553356
-            ]
-          },
-          {
-            "iteration": 13,
-            "value": -16.339030949489118,
-            "gradient_norm": 6.04425940523869e-6,
-            "radius": 4.0,
-            "step_norm": 1.0000005704322898,
-            "rho": 1.2642410454517023,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              2.6696185434600073e-6,
-              5.000002089191628
-            ]
-          },
-          {
-            "iteration": 14,
-            "value": -16.339034619217006,
-            "gradient_norm": 2.224998054149591e-6,
-            "radius": 4.0,
-            "step_norm": 1.000000245732958,
-            "rho": 1.264241081225044,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              9.82097617178174e-7,
-              5.000000530769214
-            ]
-          }
-        ]
-      },
-      {
-        "index": 2,
-        "label": "random_1",
-        "start_times": [
-          1.5525682652304733,
-          20.16287447823432
-        ],
-        "start_log_det": 12.281414882132053,
-        "start_fingerprint": "25b1e3f0e2f9039228817611bf095d81b8f922e6ae3c7c540e85e3aeda67c0de",
-        "final_times": [
-          4.877881071262582e-7,
-          5.000000103855094
-        ],
-        "final_log_det": 16.339036364681363,
-        "final_fingerprint": "5424005e945cc1944db56b25e0fc041f3982bef2e7dce9b1cb2c27c3c078aacc",
-        "converged": true,
-        "reason": "GradientTolerance",
-        "gradient_norm": 4.369646702219114e-7,
-        "optimizer_evaluations": 17,
-        "criterion_evaluations": 289,
-        "boundary_margin": 6.097351339078227e-8,
-        "boundary": {
-          "active_gap_fraction": 0.01,
-          "constraints": [
-            {
-              "label": "lower_bound",
-              "gap": 4.877881071262582e-7,
-              "gap_fraction_of_max_time": 2.032450446359409e-8,
-              "active": true,
-              "closing_derivative": 0.8000000227641506
-            },
-            {
-              "label": "spacing:slot_1..slot_2",
-              "gap": 4.9999996160669875,
-              "gap_fraction_of_max_time": 0.20833331733612448,
-              "active": false,
-              "closing_derivative": -0.4000000259487022
-            },
-            {
-              "label": "upper_bound",
-              "gap": 18.999999896144907,
-              "gap_fraction_of_max_time": 0.7916666623393711,
-              "active": false,
-              "closing_derivative": 2.91332537788251e-8
-            }
-          ],
-          "active": [
-            "lower_bound"
-          ],
-          "pressing": [
-            "lower_bound"
-          ]
-        },
-        "trace": [
-          {
-            "iteration": 0,
-            "value": -12.281414882132053,
-            "gradient_norm": 0.8500881693379374,
-            "radius": 1.0,
-            "step_norm": 0.9999999999999998,
-            "rho": 1.0310131433405152,
-            "accepted": true,
-            "hit_boundary": true,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.7921075644207478,
-              18.926470337875656
-            ]
-          },
-          {
-            "iteration": 1,
-            "value": -13.028347037479767,
-            "gradient_norm": 0.9172867940886931,
-            "radius": 2.0,
-            "step_norm": 1.9999999999999998,
-            "rho": 0.8179339977939031,
-            "accepted": true,
-            "hit_boundary": true,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.8569714354459751,
-              9.693253549812935
-            ]
-          },
-          {
-            "iteration": 2,
-            "value": -15.257803361710293,
-            "gradient_norm": 0.939079823258956,
-            "radius": 4.0,
-            "step_norm": 2.114287345262981,
-            "rho": 0.8437565191093104,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.2174201035952052,
-              3.8336468582596757
-            ]
-          },
-          {
-            "iteration": 3,
-            "value": -16.070596443832258,
-            "gradient_norm": 0.5270598019546573,
-            "radius": 4.0,
-            "step_norm": 1.0177943342839695,
-            "rho": 1.0907219210410835,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.08018725691544291,
-              5.212861823725268
-            ]
-          },
-          {
-            "iteration": 4,
-            "value": -16.27419506053814,
-            "gradient_norm": 0.06963592841469424,
-            "radius": 4.0,
-            "step_norm": 1.0183982151514344,
-            "rho": 1.256152104914681,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.02927647241192724,
-              5.021840995478305
-            ]
-          },
-          {
-            "iteration": 5,
-            "value": -16.315613363334748,
-            "gradient_norm": 0.024487194842030727,
-            "radius": 4.0,
-            "step_norm": 1.0022196959609444,
-            "rho": 1.263940501407625,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.010753880214344376,
-              5.008512234972916
-            ]
-          },
-          {
-            "iteration": 6,
-            "value": -16.330433449681347,
-            "gradient_norm": 0.00895607315237982,
-            "radius": 4.0,
-            "step_norm": 1.0008501601411794,
-            "rho": 1.2641314924859128,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.00395388990618937,
-              5.003129262218184
-            ]
-          },
-          {
-            "iteration": 7,
-            "value": -16.33587361578348,
-            "gradient_norm": 0.00329374510636044,
-            "radius": 4.0,
-            "step_norm": 1.000312367452475,
-            "rho": 1.2642008399707043,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.0014542519364732689,
-              5.001151165162697
-            ]
-          },
-          {
-            "iteration": 8,
-            "value": -16.337873349688067,
-            "gradient_norm": 0.0012115406618693114,
-            "radius": 4.0,
-            "step_norm": 1.0001148808238873,
-            "rho": 1.264226307226965,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.0005349484215564121,
-              5.000423489034362
-            ]
-          },
-          {
-            "iteration": 9,
-            "value": -16.338608795677676,
-            "gradient_norm": 0.00044567891916915656,
-            "radius": 4.0,
-            "step_norm": 1.0000422582091144,
-            "rho": 1.264235670104137,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.00019679098296958823,
-              5.000155791837027
-            ]
-          },
-          {
-            "iteration": 10,
-            "value": -16.33887932205824,
-            "gradient_norm": 0.00016395321413255142,
-            "radius": 4.0,
-            "step_norm": 1.0000155463598925,
-            "rho": 1.2642391134409496,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.00007239460662087765,
-              5.000057307495654
-            ]
-          },
-          {
-            "iteration": 11,
-            "value": -16.338978839217454,
-            "gradient_norm": 0.00006031512026375881,
-            "radius": 4.0,
-            "step_norm": 1.0000057189036782,
-            "rho": 1.2642403804387787,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.0000266323858976622,
-              5.000021082347332
-            ]
-          },
-          {
-            "iteration": 12,
-            "value": -16.339015449001906,
-            "gradient_norm": 0.000022188545701856968,
-            "radius": 4.0,
-            "step_norm": 1.0000021025694503,
-            "rho": 1.2642408468293223,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              9.797493516451754e-6,
-              5.000007750277196
-            ]
-          },
-          {
-            "iteration": 13,
-            "value": -16.339028916916874,
-            "gradient_norm": 8.162545380032196e-6,
-            "radius": 4.0,
-            "step_norm": 1.0000007812668124,
-            "rho": 1.2642410130788488,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              3.6042945540654052e-6,
-              5.000002847328091
-            ]
-          },
-          {
-            "iteration": 14,
-            "value": -16.33903387147619,
-            "gradient_norm": 3.001852423780998e-6,
-            "radius": 4.0,
-            "step_norm": 1.0000002652927817,
-            "rho": 1.264241088310345,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              1.3259456405429522e-6,
-              5.000001043635227
-            ]
-          },
-          {
-            "iteration": 15,
-            "value": -16.33903569415534,
-            "gradient_norm": 1.1039660950767478e-6,
-            "radius": 4.0,
-            "step_norm": 1.000000119502325,
-            "rho": 1.2642411039626227,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              4.877881071262582e-7,
-              5.000000103855094
-            ]
-          }
-        ]
-      },
-      {
-        "index": 3,
-        "label": "random_2",
-        "start_times": [
-          2.0306040471042155,
-          16.760848799448414
-        ],
-        "start_log_det": 12.98338548391422,
-        "start_fingerprint": "6b6ea4fd66109532c88f1d55f1d1d49d406a38389cd907ccdee47d295aa9fac9",
-        "final_times": [
-          5.271477588252353e-7,
-          4.999999849329266
-        ],
-        "final_log_det": 16.33903633319363,
-        "final_fingerprint": "ac4e9192c73fca173ed1b737e67a13f674117ca9027afc3b314e33388ff4b827",
-        "converged": true,
-        "reason": "GradientTolerance",
-        "gradient_norm": 5.182790563659873e-7,
-        "optimizer_evaluations": 17,
-        "criterion_evaluations": 289,
-        "boundary_margin": 6.589346985315442e-8,
-        "boundary": {
-          "active_gap_fraction": 0.01,
-          "constraints": [
-            {
-              "label": "lower_bound",
-              "gap": 5.271477588252353e-7,
-              "gap_fraction_of_max_time": 2.1964489951051473e-8,
-              "active": true,
-              "closing_derivative": 0.800000063952986
-            },
-            {
-              "label": "spacing:slot_1..slot_2",
-              "gap": 4.999999322181507,
-              "gap_fraction_of_max_time": 0.20833330509089612,
-              "active": false,
-              "closing_derivative": -0.4000000589345033
-            },
-            {
-              "label": "upper_bound",
-              "gap": 19.000000150670733,
-              "gap_fraction_of_max_time": 0.7916666729446139,
-              "active": false,
-              "closing_derivative": 5.391602061202469e-8
-            }
-          ],
-          "active": [
-            "lower_bound"
-          ],
-          "pressing": [
-            "lower_bound"
-          ]
-        },
-        "trace": [
-          {
-            "iteration": 0,
-            "value": -12.98338548391422,
-            "gradient_norm": 1.2635766414236889,
-            "radius": 1.0,
-            "step_norm": 0.9999999999999999,
-            "rho": 1.0027323792659943,
-            "accepted": true,
-            "hit_boundary": true,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              1.0879388630857978,
-              14.30421799386968
-            ]
-          },
-          {
-            "iteration": 1,
-            "value": -14.12619686171402,
-            "gradient_norm": 1.2082437237284867,
-            "radius": 2.0,
-            "step_norm": 2.0,
-            "rho": 0.6790936242112215,
-            "accepted": true,
-            "hit_boundary": true,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.6711235210773767,
-              5.507259991046013
-            ]
-          },
-          {
-            "iteration": 2,
-            "value": -15.801039829096045,
-            "gradient_norm": 0.5477674864800293,
-            "radius": 2.0,
-            "step_norm": 1.0541966631478983,
-            "rho": 1.2568897727494084,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.23792420891520777,
-              5.186823294216538
-            ]
-          },
-          {
-            "iteration": 3,
-            "value": -16.148592218460276,
-            "gradient_norm": 0.1966421311707127,
-            "radius": 2.0,
-            "step_norm": 1.0190628464437541,
-            "rho": 1.261757017691973,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.08641711242532134,
-              5.067995247691268
-            ]
-          },
-          {
-            "iteration": 4,
-            "value": -16.269889456932574,
-            "gradient_norm": 0.07180782192890697,
-            "radius": 2.0,
-            "step_norm": 1.0068457110991096,
-            "rho": 1.2633530362860814,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.031645901947960124,
-              5.02499639732734
-            ]
-          },
-          {
-            "iteration": 5,
-            "value": -16.31371826314738,
-            "gradient_norm": 0.026340013633140827,
-            "radius": 2.0,
-            "step_norm": 1.0025023270260338,
-            "rho": 1.2639178126932376,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.011622452861619809,
-              5.009193399344851
-            ]
-          },
-          {
-            "iteration": 6,
-            "value": -16.329738556534053,
-            "gradient_norm": 0.009679695830220672,
-            "radius": 2.0,
-            "step_norm": 1.0009184256508967,
-            "rho": 1.2641226275229527,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.004273043637390628,
-              5.003381783498779
-            ]
-          },
-          {
-            "iteration": 7,
-            "value": -16.33561828822438,
-            "gradient_norm": 0.0035595773016831355,
-            "radius": 2.0,
-            "step_norm": 1.0003375853843803,
-            "rho": 1.2641975873806792,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.0015716111594827305,
-              5.001244054295963
-            ]
-          },
-          {
-            "iteration": 8,
-            "value": -16.337779461692342,
-            "gradient_norm": 0.0013093082119936482,
-            "radius": 2.0,
-            "step_norm": 1.0001241524080666,
-            "rho": 1.2642251117801622,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.000578115587508303,
-              5.000457659525738
-            ]
-          },
-          {
-            "iteration": 9,
-            "value": -16.338574261861453,
-            "gradient_norm": 0.0004816420351703962,
-            "radius": 2.0,
-            "step_norm": 1.0000456681684373,
-            "rho": 1.2642352305086462,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.0002126703651144572,
-              5.000168362752646
-            ]
-          },
-          {
-            "iteration": 10,
-            "value": -16.338866618541235,
-            "gradient_norm": 0.00017718276356649227,
-            "radius": 2.0,
-            "step_norm": 1.0000168004678238,
-            "rho": 1.264238951822541,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.0000782361789100426,
-              5.000061934058859
-            ]
-          },
-          {
-            "iteration": 11,
-            "value": -16.338974165958096,
-            "gradient_norm": 0.00006518170081021109,
-            "radius": 2.0,
-            "step_norm": 1.0000061795597008,
-            "rho": 1.264240321309267,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.00002878136322706436,
-              5.000022783849089
-            ]
-          },
-          {
-            "iteration": 12,
-            "value": -16.339013729819836,
-            "gradient_norm": 0.00002397911737632292,
-            "radius": 2.0,
-            "step_norm": 1.0000022723748963,
-            "rho": 1.2642408253310236,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.000010588055789231661,
-              5.000008376700795
-            ]
-          },
-          {
-            "iteration": 13,
-            "value": -16.339028284467027,
-            "gradient_norm": 8.822091584224546e-6,
-            "radius": 2.0,
-            "step_norm": 1.0000008484309262,
-            "rho": 1.2642410074953274,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              3.895125845918504e-6,
-              5.000002993290972
-            ]
-          },
-          {
-            "iteration": 14,
-            "value": -16.339033638811145,
-            "gradient_norm": 3.2521472478749767e-6,
-            "radius": 2.0,
-            "step_norm": 1.0000003042168506,
-            "rho": 1.2642410790834164,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              1.432936430643867e-6,
-              5.00000104405771
-            ]
-          },
-          {
-            "iteration": 15,
-            "value": -16.339035608562703,
-            "gradient_norm": 1.2005303383767074e-6,
-            "radius": 2.0,
-            "step_norm": 1.000000242224059,
-            "rho": 1.2642410315629218,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              5.271477588252353e-7,
-              4.999999849329266
-            ]
-          }
-        ]
-      },
-      {
-        "index": 4,
-        "label": "random_3",
-        "start_times": [
-          1.717718561830917,
-          20.28720158968463
-        ],
-        "start_log_det": 12.161231941185243,
-        "start_fingerprint": "5e7ac9a4ce73b31d4b5b6037055377132e44debbd8b1833a79a9d1ce070ac494",
-        "final_times": [
-          9.637578329076207e-7,
-          5.000000798494666
-        ],
-        "final_log_det": 16.33903598390559,
-        "final_fingerprint": "6dc4606cc3237f46d4c3f46c0c1710b970d1c88f2742c9d16c969f81b1e51e34",
-        "converged": true,
-        "reason": "GradientTolerance",
-        "gradient_norm": 8.015039106174073e-7,
-        "optimizer_evaluations": 16,
-        "criterion_evaluations": 272,
-        "boundary_margin": 1.204697291134526e-7,
-        "boundary": {
-          "active_gap_fraction": 0.01,
-          "constraints": [
-            {
-              "label": "lower_bound",
-              "gap": 9.637578329076207e-7,
-              "gap_fraction_of_max_time": 4.015657637115086e-8,
-              "active": true,
-              "closing_derivative": 0.8000000115827371
-            },
-            {
-              "label": "spacing:slot_1..slot_2",
-              "gap": 4.999999834736833,
-              "gap_fraction_of_max_time": 0.20833332644736804,
-              "active": false,
-              "closing_derivative": -0.4000000131639959
-            },
-            {
-              "label": "upper_bound",
-              "gap": 18.999999201505332,
-              "gap_fraction_of_max_time": 0.7916666333960555,
-              "active": false,
-              "closing_derivative": 1.4745254699853797e-8
-            }
-          ],
-          "active": [
-            "lower_bound"
-          ],
-          "pressing": [
-            "lower_bound"
-          ]
-        },
-        "trace": [
-          {
-            "iteration": 0,
-            "value": -12.161231941185243,
-            "gradient_norm": 0.9025421950957722,
-            "radius": 1.0,
-            "step_norm": 1.0,
-            "rho": 1.067213924604473,
-            "accepted": true,
-            "hit_boundary": true,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.7780263024490253,
-              19.505034378637486
-            ]
-          },
-          {
-            "iteration": 1,
-            "value": -12.866870185683727,
-            "gradient_norm": 0.8362990428200756,
-            "radius": 2.0,
-            "step_norm": 1.9999999999999998,
-            "rho": 0.8625492364100404,
-            "accepted": true,
-            "hit_boundary": true,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.8338814962519714,
-              10.711967188384586
-            ]
-          },
-          {
-            "iteration": 2,
-            "value": -15.082458930448354,
-            "gradient_norm": 1.0464386623968576,
-            "radius": 4.0,
-            "step_norm": 2.7612172392688645,
-            "rho": 0.5654683183086392,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.16338773235410323,
-              2.7828483605571304
-            ]
-          },
-          {
-            "iteration": 3,
-            "value": -15.86760335184193,
-            "gradient_norm": 0.8732562487685185,
-            "radius": 4.0,
-            "step_norm": 1.268036032684984,
-            "rho": 0.8890925966965462,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.059037232152673445,
-              5.741496527754088
-            ]
-          },
-          {
-            "iteration": 4,
-            "value": -16.274715653289604,
-            "gradient_norm": 0.2025628568111179,
-            "radius": 4.0,
-            "step_norm": 1.0733423229513654,
-            "rho": 1.1485101722940825,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.021265203269215754,
-              5.015388252704043
-            ]
-          },
-          {
-            "iteration": 5,
-            "value": -16.32202320967104,
-            "gradient_norm": 0.01783674924371823,
-            "radius": 4.0,
-            "step_norm": 1.0015761663550415,
-            "rho": 1.2640215065076448,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.007814496424763038,
-              5.006187283060176
-            ]
-          },
-          {
-            "iteration": 6,
-            "value": -16.332785051836126,
-            "gradient_norm": 0.006508634847299877,
-            "radius": 4.0,
-            "step_norm": 1.000617756824149,
-            "rho": 1.2641614808324082,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.002873609059042421,
-              5.00227446589026
-            ]
-          },
-          {
-            "iteration": 7,
-            "value": -16.336737853304573,
-            "gradient_norm": 0.002393907431715371,
-            "radius": 4.0,
-            "step_norm": 1.0002270149472396,
-            "rho": 1.2642118478869595,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.0010569817214898763,
-              5.0008367170189425
-            ]
-          },
-          {
-            "iteration": 8,
-            "value": -16.338191167593944,
-            "gradient_norm": 0.0008805845449677073,
-            "radius": 4.0,
-            "step_norm": 1.000083497095216,
-            "rho": 1.2642303534405108,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.0003888202030649933,
-              5.000307811027336
-            ]
-          },
-          {
-            "iteration": 9,
-            "value": -16.3387256984869,
-            "gradient_norm": 0.0003239372229152689,
-            "radius": 4.0,
-            "step_norm": 1.000030714547663,
-            "rho": 1.2642371583076364,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.00014303603052144302,
-              5.000113236900874
-            ]
-          },
-          {
-            "iteration": 10,
-            "value": -16.338922326051918,
-            "gradient_norm": 0.00011916828772643667,
-            "radius": 4.0,
-            "step_norm": 1.0000112993195074,
-            "rho": 1.2642396610472777,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.00005261961865160742,
-              5.000041656018044
-            ]
-          },
-          {
-            "iteration": 11,
-            "value": -16.338994659212126,
-            "gradient_norm": 0.00004383943461772507,
-            "radius": 4.0,
-            "step_norm": 1.0000041545060072,
-            "rho": 1.2642405827294345,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.00001935762230839012,
-              5.000015326982483
-            ]
-          },
-          {
-            "iteration": 12,
-            "value": -16.33902126881336,
-            "gradient_norm": 0.000016127197369242626,
-            "radius": 4.0,
-            "step_norm": 1.0000015114444485,
-            "rho": 1.2642409272306625,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              7.121264123266978e-6,
-              5.000005697695579
-            ]
-          },
-          {
-            "iteration": 13,
-            "value": -16.339031057900478,
-            "gradient_norm": 5.927570622330974e-6,
-            "radius": 4.0,
-            "step_norm": 1.000000532827193,
-            "rho": 1.2642410538386595,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              2.6197657440279577e-6,
-              5.0000022623206695
-            ]
-          },
-          {
-            "iteration": 14,
-            "value": -16.339034659099255,
-            "gradient_norm": 2.1652601294626053e-6,
-            "radius": 4.0,
-            "step_norm": 1.0000002067997813,
-            "rho": 1.2642410927812038,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              9.637578329076207e-7,
-              5.000000798494666
-            ]
-          }
-        ]
-      },
-      {
-        "index": 5,
-        "label": "random_4",
-        "start_times": [
-          4.068540125577544,
-          14.747283317981836
-        ],
-        "start_log_det": 12.330341848606995,
-        "start_fingerprint": "0ae537d817f522ada9edec03bc58716f15b2e399afa50c85d4c994161bc6b134",
-        "final_times": [
-          1.1556980665590885e-6,
-          5.000000862371789
-        ],
-        "final_log_det": 16.339035830353396,
-        "final_fingerprint": "7aaae81859a1d221807c3034f4f197c856447ee615904cb6c755d92f9297b5a8",
-        "converged": true,
-        "reason": "GradientTolerance",
-        "gradient_norm": 9.689615134130662e-7,
-        "optimizer_evaluations": 16,
-        "criterion_evaluations": 272,
-        "boundary_margin": 1.4446225831988607e-7,
-        "boundary": {
-          "active_gap_fraction": 0.01,
-          "constraints": [
-            {
-              "label": "lower_bound",
-              "gap": 1.1556980665590885e-6,
-              "gap_fraction_of_max_time": 4.8154086106628686e-8,
-              "active": true,
-              "closing_derivative": 0.8000000212252766
-            },
-            {
-              "label": "spacing:slot_1..slot_2",
-              "gap": 4.999999706673723,
-              "gap_fraction_of_max_time": 0.20833332111140512,
-              "active": false,
-              "closing_derivative": -0.40000002290897685
-            },
-            {
-              "label": "upper_bound",
-              "gap": 18.999999137628212,
-              "gap_fraction_of_max_time": 0.7916666307345088,
-              "active": false,
-              "closing_derivative": 2.4592677147090183e-8
-            }
-          ],
-          "active": [
-            "lower_bound"
-          ],
-          "pressing": [
-            "lower_bound"
-          ]
-        },
-        "trace": [
-          {
-            "iteration": 0,
-            "value": -12.330341848606995,
-            "gradient_norm": 2.325560216724069,
-            "radius": 1.0,
-            "step_norm": 1.0,
-            "rho": 1.0873420206036537,
-            "accepted": true,
-            "hit_boundary": true,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              1.6139566080405903,
-              14.055013758278852
-            ]
-          },
-          {
-            "iteration": 1,
-            "value": -13.894576910762147,
-            "gradient_norm": 1.261894242107853,
-            "radius": 2.0,
-            "step_norm": 2.0,
-            "rho": 0.8322152665060261,
-            "accepted": true,
-            "hit_boundary": true,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.5641935843057277,
-              6.925908804990372
-            ]
-          },
-          {
-            "iteration": 2,
-            "value": -15.824716033884096,
-            "gradient_norm": 0.5117663938847422,
-            "radius": 4.0,
-            "step_norm": 1.2516785767500582,
-            "rho": 1.167686758115404,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.19059828998796446,
-              5.011900614737369
-            ]
-          },
-          {
-            "iteration": 3,
-            "value": -16.185249535001493,
-            "gradient_norm": 0.17536874054552343,
-            "radius": 4.0,
-            "step_norm": 1.0055038907838698,
-            "rho": 1.2593117689190891,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.06960579307285827,
-              5.059108784100934
-            ]
-          },
-          {
-            "iteration": 4,
-            "value": -16.283347706787218,
-            "gradient_norm": 0.057500048153689455,
-            "radius": 4.0,
-            "step_norm": 1.0058300955322494,
-            "rho": 1.2635205241763505,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.02551010715343164,
-              5.020116784803991
-            ]
-          },
-          {
-            "iteration": 5,
-            "value": -16.318627504834698,
-            "gradient_norm": 0.021240672355200472,
-            "radius": 4.0,
-            "step_norm": 1.0020136602251677,
-            "rho": 1.2639806622736631,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.00937203345425312,
-              5.007414659570177
-            ]
-          },
-          {
-            "iteration": 6,
-            "value": -16.331538974855942,
-            "gradient_norm": 0.007805968200582088,
-            "radius": 4.0,
-            "step_norm": 1.0007405523607569,
-            "rho": 1.2641455927040353,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.0034460763644050016,
-              5.00272746639922
-            ]
-          },
-          {
-            "iteration": 7,
-            "value": -16.33627987316234,
-            "gradient_norm": 0.002870760274966691,
-            "radius": 4.0,
-            "step_norm": 1.0002722451328643,
-            "rho": 1.2642060148050227,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.001267510581252091,
-              5.001003357272429
-            ]
-          },
-          {
-            "iteration": 8,
-            "value": -16.338022743655678,
-            "gradient_norm": 0.0010559720130610733,
-            "radius": 4.0,
-            "step_norm": 1.0001001284127538,
-            "rho": 1.2642282092541066,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.00046625996231422994,
-              5.000369114050192
-            ]
-          },
-          {
-            "iteration": 9,
-            "value": -16.338663746564507,
-            "gradient_norm": 0.00038845363072617553,
-            "radius": 4.0,
-            "step_norm": 1.0000368322116586,
-            "rho": 1.264236369594839,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.00017152324314247645,
-              5.0001357878688735
-            ]
-          },
-          {
-            "iteration": 10,
-            "value": -16.33889953626626,
-            "gradient_norm": 0.0001429019589961802,
-            "radius": 4.0,
-            "step_norm": 1.0000135495336613,
-            "rho": 1.2642393709463122,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.00006309930493236197,
-              5.000049952277727
-            ]
-          },
-          {
-            "iteration": 11,
-            "value": -16.338986275460996,
-            "gradient_norm": 0.00005257048235930221,
-            "radius": 4.0,
-            "step_norm": 1.0000049831525237,
-            "rho": 1.2642404756681989,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              0.000023212859936090724,
-              5.0000183811423025
-            ]
-          },
-          {
-            "iteration": 12,
-            "value": -16.339018184622972,
-            "gradient_norm": 0.00001933887994266891,
-            "radius": 4.0,
-            "step_norm": 1.0000018359034235,
-            "rho": 1.2642408805803675,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              8.539523490669278e-6,
-              5.0000067519914415
-            ]
-          },
-          {
-            "iteration": 13,
-            "value": -16.339029923292934,
-            "gradient_norm": 7.115482444162047e-6,
-            "radius": 4.0,
-            "step_norm": 1.0000006926816856,
-            "rho": 1.2642410241196311,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              3.1415136706678014e-6,
-              5.000002415776319
-            ]
-          },
-          {
-            "iteration": 14,
-            "value": -16.339034241700897,
-            "gradient_norm": 2.624558912277664e-6,
-            "radius": 4.0,
-            "step_norm": 1.0000002782596304,
-            "rho": 1.264241066555991,
-            "accepted": true,
-            "hit_boundary": false,
-            "subproblem": "tcg",
-            "note": null,
-            "trial_natural": [
-              1.1556980665590885e-6,
-              5.000000862371789
-            ]
-          }
         ]
       }
     ],
-    "criterion_evaluations": 1649,
+    "gradient": [
+      [
+        "all:slot_1",
+        -0.8000000105288965
+      ],
+      [
+        "all:slot_2",
+        1.0528896371013452e-8
+      ]
+    ],
+    "boundary": {
+      "active_gap_fraction": 0.01,
+      "constraints": [
+        {
+          "label": "horizon_start:slot_1",
+          "gap": 6.317443295528648e-7,
+          "gap_fraction_of_horizon": 2.6322680398036033e-8,
+          "active": true,
+          "closing_derivative": 0.8000000105288965
+        },
+        {
+          "label": "horizon_end:slot_1",
+          "gap": 23.999999368255672,
+          "gap_fraction_of_horizon": 0.9999999736773196,
+          "active": false,
+          "closing_derivative": -0.8000000105288965
+        },
+        {
+          "label": "horizon_start:slot_2",
+          "gap": 5.000000500133132,
+          "gap_fraction_of_horizon": 0.20833335417221385,
+          "active": false,
+          "closing_derivative": -1.0528896371013452e-8
+        },
+        {
+          "label": "horizon_end:slot_2",
+          "gap": 18.999999499866867,
+          "gap_fraction_of_horizon": 0.7916666458277861,
+          "active": false,
+          "closing_derivative": 1.0528896371013452e-8
+        },
+        {
+          "label": "spacing:slot_1..slot_2",
+          "gap": 4.9999998683888025,
+          "gap_fraction_of_horizon": 0.20833332784953343,
+          "active": false,
+          "closing_derivative": -0.40000001052889644
+        }
+      ],
+      "active": [
+        "horizon_start:slot_1"
+      ],
+      "pressing": [
+        "horizon_start:slot_1"
+      ]
+    }
+  },
+  "search": {
+    "branches": [
+      {
+        "branch": {
+          "id": "all",
+          "included": [
+            [
+              true,
+              true
+            ]
+          ],
+          "window": [
+            [
+              0,
+              0
+            ]
+          ]
+        },
+        "coordinates": [
+          "all:slot_1",
+          "all:slot_2"
+        ],
+        "starts": [
+          {
+            "index": 0,
+            "label": "baseline",
+            "start": {
+              "id": "start",
+              "groups": [
+                {
+                  "group": "all",
+                  "times": {
+                    "slot_1": 1.0,
+                    "slot_2": 6.0
+                  },
+                  "size": 24
+                }
+              ]
+            },
+            "start_value": 15.539036754911857,
+            "final_design": {
+              "id": "final",
+              "groups": [
+                {
+                  "group": "all",
+                  "times": {
+                    "slot_1": 7.970006779670492e-7,
+                    "slot_2": 5.000000630960704
+                  },
+                  "size": 24
+                }
+              ]
+            },
+            "final_value": 16.339036117311313,
+            "converged": true,
+            "reason": "GradientTolerance",
+            "gradient_norm": 6.640122906220807e-7,
+            "optimizer_evaluations": 15,
+            "trace": [
+              {
+                "iteration": 0,
+                "value": -15.539036754911857,
+                "gradient_norm": 0.7845734863567588,
+                "radius": 1.0,
+                "step_norm": 0.9999999999999999,
+                "rho": 1.2248988464015809,
+                "accepted": true,
+                "hit_boundary": true,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.37063801573985017,
+                  5.985122796119987
+                ]
+              },
+              {
+                "iteration": 1,
+                "value": -16.028556257812678,
+                "gradient_norm": 0.3117148407394376,
+                "radius": 2.0,
+                "step_norm": 1.1036548327611952,
+                "rho": 1.2267519851409947,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.13105313564542487,
+                  5.0692143390716495
+                ]
+              },
+              {
+                "iteration": 2,
+                "value": -16.23404001191572,
+                "gradient_norm": 0.11224682675995201,
+                "radius": 2.0,
+                "step_norm": 1.0079104978007285,
+                "rho": 1.2626358054728017,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.047911464181172425,
+                  5.038466988720431
+                ]
+              },
+              {
+                "iteration": 3,
+                "value": -16.30070401114292,
+                "gradient_norm": 0.039799708160170685,
+                "radius": 2.0,
+                "step_norm": 1.0038398535445971,
+                "rho": 1.2637506418719537,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.017580844617747744,
+                  5.013896516614396
+                ]
+              },
+              {
+                "iteration": 4,
+                "value": -16.324971535979863,
+                "gradient_norm": 0.014639810244268471,
+                "radius": 2.0,
+                "step_norm": 1.0013892251266518,
+                "rho": 1.264061773345996,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.00646164045773418,
+                  5.0051131069236305
+                ]
+              },
+              {
+                "iteration": 5,
+                "value": -16.33386736979088,
+                "gradient_norm": 0.005382384687053833,
+                "radius": 2.0,
+                "step_norm": 1.0005105274112698,
+                "rho": 1.2641752779421003,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.0023762956983060203,
+                  5.001880911135648
+                ]
+              },
+              {
+                "iteration": 6,
+                "value": -16.337135708536326,
+                "gradient_norm": 0.0019796418371156427,
+                "radius": 2.0,
+                "step_norm": 1.0001877230585887,
+                "rho": 1.2642169155836604,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.0008740809431848821,
+                  5.00069193691978
+                ]
+              },
+              {
+                "iteration": 7,
+                "value": -16.338337488830216,
+                "gradient_norm": 0.0007282117005932367,
+                "radius": 2.0,
+                "step_norm": 1.0000690465723756,
+                "rho": 1.2642322172629157,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.00032154160947274945,
+                  5.000254547845187
+                ]
+              },
+              {
+                "iteration": 8,
+                "value": -16.33877952144475,
+                "gradient_norm": 0.0002678862851753617,
+                "radius": 2.0,
+                "step_norm": 1.0000253981903509,
+                "rho": 1.264237844289433,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.00011828654507240542,
+                  5.000093642708206
+                ]
+              },
+              {
+                "iteration": 9,
+                "value": -16.338942125651506,
+                "gradient_norm": 0.0000985487981108087,
+                "radius": 2.0,
+                "step_norm": 1.000009342238107,
+                "rho": 1.2642399140068419,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.00004351491714285462,
+                  5.00003444920325
+                ]
+              },
+              {
+                "iteration": 10,
+                "value": -16.339001942974853,
+                "gradient_norm": 0.000036253933126446236,
+                "radius": 2.0,
+                "step_norm": 1.0000034357697911,
+                "rho": 1.2642406753905597,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.00001600820674853786,
+                  5.000012673150052
+                ]
+              },
+              {
+                "iteration": 11,
+                "value": -16.33902394834601,
+                "gradient_norm": 0.000013337057264614115,
+                "radius": 2.0,
+                "step_norm": 1.000001262914554,
+                "rho": 1.2642409553467309,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  5.889085198702958e-6,
+                  5.000004662190211
+                ]
+              },
+              {
+                "iteration": 12,
+                "value": -16.339032043643634,
+                "gradient_norm": 4.9064266131632885e-6,
+                "radius": 2.0,
+                "step_norm": 1.0000004635814568,
+                "rho": 1.2642410602053875,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  2.166472703721421e-6,
+                  5.0000017151153004
+                ]
+              },
+              {
+                "iteration": 13,
+                "value": -16.339035021733686,
+                "gradient_norm": 1.804973885463562e-6,
+                "radius": 2.0,
+                "step_norm": 1.000000169521173,
+                "rho": 1.2642410955439465,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  7.970006779670492e-7,
+                  5.000000630960704
+                ]
+              }
+            ]
+          },
+          {
+            "index": 1,
+            "label": "chart_centre",
+            "start": {
+              "id": "start",
+              "groups": [
+                {
+                  "group": "all",
+                  "times": {
+                    "slot_1": 8.0,
+                    "slot_2": 16.0
+                  },
+                  "size": 24
+                }
+              ]
+            },
+            "start_value": 9.679044013403306,
+            "final_design": {
+              "id": "final",
+              "groups": [
+                {
+                  "group": "all",
+                  "times": {
+                    "slot_1": 9.820372239816232e-7,
+                    "slot_2": 5.000000777449887
+                  },
+                  "size": 24
+                }
+              ]
+            },
+            "final_value": 16.339035969282076,
+            "converged": true,
+            "reason": "GradientTolerance",
+            "gradient_norm": 8.181733028287988e-7,
+            "optimizer_evaluations": 16,
+            "trace": [
+              {
+                "iteration": 0,
+                "value": -9.679044013403306,
+                "gradient_norm": 4.09009643984302,
+                "radius": 1.0,
+                "step_norm": 1.0,
+                "rho": 0.9768925096301334,
+                "accepted": true,
+                "hit_boundary": true,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  3.3615870740320455,
+                  15.3480373816971
+                ]
+              },
+              {
+                "iteration": 1,
+                "value": -12.60386488935216,
+                "gradient_norm": 1.9219768183904242,
+                "radius": 2.0,
+                "step_norm": 2.0,
+                "rho": 1.0682063429552544,
+                "accepted": true,
+                "hit_boundary": true,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.7879852722158269,
+                  10.544397247820072
+                ]
+              },
+              {
+                "iteration": 2,
+                "value": -15.143057336796925,
+                "gradient_norm": 1.0302266703230314,
+                "radius": 4.0,
+                "step_norm": 2.623052137646663,
+                "rho": 0.6206281013398914,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.16397906034134854,
+                  3.0025201405824835
+                ]
+              },
+              {
+                "iteration": 3,
+                "value": -15.940141681757105,
+                "gradient_norm": 0.7896757081317177,
+                "radius": 4.0,
+                "step_norm": 1.1809483927894284,
+                "rho": 0.9333384828216345,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.059820772528413405,
+                  5.547764445573797
+                ]
+              },
+              {
+                "iteration": 4,
+                "value": -16.282234096228773,
+                "gradient_norm": 0.14738381128787678,
+                "radius": 4.0,
+                "step_norm": 1.051048271453292,
+                "rho": 1.1878593601258418,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.021669384327445508,
+                  5.015967562353879
+                ]
+              },
+              {
+                "iteration": 5,
+                "value": -16.321699946029458,
+                "gradient_norm": 0.018148151579679722,
+                "radius": 4.0,
+                "step_norm": 1.0016272998768647,
+                "rho": 1.264018261475983,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.007962810873969816,
+                  5.006303875919075
+                ]
+              },
+              {
+                "iteration": 6,
+                "value": -16.33266639610572,
+                "gradient_norm": 0.006632202730347098,
+                "radius": 4.0,
+                "step_norm": 1.0006294258778772,
+                "rho": 1.2641599692787147,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.0029281255898226553,
+                  5.0023176055999
+                ]
+              },
+              {
+                "iteration": 7,
+                "value": -16.336694239529397,
+                "gradient_norm": 0.002439319028581814,
+                "radius": 4.0,
+                "step_norm": 1.000231320697934,
+                "rho": 1.26421129340823,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.0010770311062934306,
+                  5.000852583127202
+                ]
+              },
+              {
+                "iteration": 8,
+                "value": -16.338175128011684,
+                "gradient_norm": 0.0008972873913513888,
+                "radius": 4.0,
+                "step_norm": 1.0000850791879636,
+                "rho": 1.2642301502727369,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.0003961951314054001,
+                  5.0003136454651305
+                ]
+              },
+              {
+                "iteration": 9,
+                "value": -16.33871979853415,
+                "gradient_norm": 0.0003300817007588475,
+                "radius": 4.0,
+                "step_norm": 1.0000312954327324,
+                "rho": 1.2642370840389625,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.00014574900311911052,
+                  5.000115383414618
+                ]
+              },
+              {
+                "iteration": 10,
+                "value": -16.338920155672476,
+                "gradient_norm": 0.00012142866262883416,
+                "radius": 4.0,
+                "step_norm": 1.0000115115969939,
+                "rho": 1.264239634413307,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.00005361765042072883,
+                  5.000042447148315
+                ]
+              },
+              {
+                "iteration": 11,
+                "value": -16.338993860786527,
+                "gradient_norm": 0.00004467089056493366,
+                "radius": 4.0,
+                "step_norm": 1.0000042338178277,
+                "rho": 1.26424057252926,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.000019724775618800505,
+                  5.000015615420299
+                ]
+              },
+              {
+                "iteration": 12,
+                "value": -16.339020975090683,
+                "gradient_norm": 0.000016433473464558998,
+                "radius": 4.0,
+                "step_norm": 1.0000015565048006,
+                "rho": 1.2642409176856837,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  7.256331907509082e-6,
+                  5.000005744599168
+                ]
+              },
+              {
+                "iteration": 13,
+                "value": -16.339030949846236,
+                "gradient_norm": 6.0455323651656936e-6,
+                "radius": 4.0,
+                "step_norm": 1.0000005715837461,
+                "rho": 1.2642410448483765,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  2.669454311591018e-6,
+                  5.0000021133243315
+                ]
+              },
+              {
+                "iteration": 14,
+                "value": -16.339034619348393,
+                "gradient_norm": 2.224026134406761e-6,
+                "radius": 4.0,
+                "step_norm": 1.0000002092532783,
+                "rho": 1.2642410934852757,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  9.820372239816232e-7,
+                  5.000000777449887
+                ]
+              }
+            ]
+          },
+          {
+            "index": 2,
+            "label": "random_1",
+            "start": {
+              "id": "start",
+              "groups": [
+                {
+                  "group": "all",
+                  "times": {
+                    "slot_1": 12.49848004809904,
+                    "slot_2": 15.773706202349437
+                  },
+                  "size": 24
+                }
+              ]
+            },
+            "start_value": 6.184060272736198,
+            "final_design": {
+              "id": "final",
+              "groups": [
+                {
+                  "group": "all",
+                  "times": {
+                    "slot_1": 8.118563331962915e-7,
+                    "slot_2": 5.000000642724154
+                  },
+                  "size": 24
+                }
+              ]
+            },
+            "final_value": 16.33903610542679,
+            "converged": true,
+            "reason": "GradientTolerance",
+            "gradient_norm": 6.763888772230008e-7,
+            "optimizer_evaluations": 17,
+            "trace": [
+              {
+                "iteration": 0,
+                "value": -6.184060272736198,
+                "gradient_norm": 5.511395225805885,
+                "radius": 1.0,
+                "step_norm": 0.9999999999999999,
+                "rho": 0.9293703958215036,
+                "accepted": true,
+                "hit_boundary": true,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  6.614991965250327,
+                  12.914073006354663
+                ]
+              },
+              {
+                "iteration": 1,
+                "value": -10.989342453934784,
+                "gradient_norm": 3.824755167411546,
+                "radius": 2.0,
+                "step_norm": 1.9999999999999998,
+                "rho": 1.0528784183798623,
+                "accepted": true,
+                "hit_boundary": true,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  1.2575093664151764,
+                  8.559088140437165
+                ]
+              },
+              {
+                "iteration": 2,
+                "value": -15.169703117673203,
+                "gradient_norm": 0.9648896690316665,
+                "radius": 4.0,
+                "step_norm": 1.6648544586901934,
+                "rho": 1.062838305303128,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.36644563571760586,
+                  4.536420420373455
+                ]
+              },
+              {
+                "iteration": 3,
+                "value": -16.014834485501844,
+                "gradient_norm": 0.43827221876138656,
+                "radius": 4.0,
+                "step_norm": 0.999294449907907,
+                "rho": 1.2116376801976065,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.13380658337742368,
+                  5.169915267081377
+                ]
+              },
+              {
+                "iteration": 4,
+                "value": -16.231939584468655,
+                "gradient_norm": 0.10694030092725551,
+                "radius": 4.0,
+                "step_norm": 1.0156851608353685,
+                "rho": 1.2620003409449085,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.048806302738166454,
+                  5.037354513747228
+                ]
+              },
+              {
+                "iteration": 5,
+                "value": -16.299986458958948,
+                "gradient_norm": 0.04070597820387796,
+                "radius": 4.0,
+                "step_norm": 1.0037760780601683,
+                "rho": 1.2637407795274174,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.01790903660314487,
+                  5.014168171125242
+                ]
+              },
+              {
+                "iteration": 6,
+                "value": -16.324708965587003,
+                "gradient_norm": 0.014911835941830013,
+                "radius": 4.0,
+                "step_norm": 1.001416100214655,
+                "rho": 1.2640584195672564,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.006582147971719807,
+                  5.005208388816254
+                ]
+              },
+              {
+                "iteration": 7,
+                "value": -16.33377096103208,
+                "gradient_norm": 0.005482747029331466,
+                "radius": 4.0,
+                "step_norm": 1.000520048306689,
+                "rho": 1.2641740492026141,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.002420597476738588,
+                  5.001915971276641
+                ]
+              },
+              {
+                "iteration": 8,
+                "value": -16.337100266743874,
+                "gradient_norm": 0.0020165459913349774,
+                "radius": 4.0,
+                "step_norm": 1.00019122312391,
+                "rho": 1.2642164642449636,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.0008903745396445304,
+                  5.0007048343697145
+                ]
+              },
+              {
+                "iteration": 9,
+                "value": -16.3383244539031,
+                "gradient_norm": 0.0007417858051928866,
+                "radius": 4.0,
+                "step_norm": 1.0000703337163526,
+                "rho": 1.2642320513312542,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.0003275351317247788,
+                  5.00025929249073
+                ]
+              },
+              {
+                "iteration": 10,
+                "value": -16.338774726620194,
+                "gradient_norm": 0.00027287962494549565,
+                "radius": 4.0,
+                "step_norm": 1.0000258716461141,
+                "rho": 1.2642377832253737,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.00012049136333483049,
+                  5.000095388161228
+                ]
+              },
+              {
+                "iteration": 11,
+                "value": -16.33894036179598,
+                "gradient_norm": 0.00010038570501136128,
+                "radius": 4.0,
+                "step_norm": 1.0000095164006682,
+                "rho": 1.2642398915778041,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.000044326014256720006,
+                  5.00003509131184
+                ]
+              },
+              {
+                "iteration": 12,
+                "value": -16.339001294097038,
+                "gradient_norm": 0.000036929688605170814,
+                "radius": 4.0,
+                "step_norm": 1.0000034998359455,
+                "rho": 1.2642406672534385,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.000016306591321983725,
+                  5.000012909373169
+                ]
+              },
+              {
+                "iteration": 13,
+                "value": -16.339023709638337,
+                "gradient_norm": 0.000013585652666433837,
+                "radius": 4.0,
+                "step_norm": 1.000001286495651,
+                "rho": 1.2642409525567921,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  5.998854562181524e-6,
+                  5.000004749087299
+                ]
+              },
+              {
+                "iteration": 14,
+                "value": -16.339031955828144,
+                "gradient_norm": 4.997880051811114e-6,
+                "radius": 4.0,
+                "step_norm": 1.0000004722501092,
+                "rho": 1.2642410564800073,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  2.2068545706085057e-6,
+                  5.000001747101015
+                ]
+              },
+              {
+                "iteration": 15,
+                "value": -16.33903498942819,
+                "gradient_norm": 1.838616114561441e-6,
+                "radius": 4.0,
+                "step_norm": 1.0000001727099022,
+                "rho": 1.2642410994171505,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  8.118563331962915e-7,
+                  5.000000642724154
+                ]
+              }
+            ]
+          },
+          {
+            "index": 3,
+            "label": "random_2",
+            "start": {
+              "id": "start",
+              "groups": [
+                {
+                  "group": "all",
+                  "times": {
+                    "slot_1": 7.73378917130092,
+                    "slot_2": 9.292528351801959
+                  },
+                  "size": 24
+                }
+              ]
+            },
+            "start_value": 9.197388474502445,
+            "final_design": {
+              "id": "final",
+              "groups": [
+                {
+                  "group": "all",
+                  "times": {
+                    "slot_1": 7.058861073254487e-7,
+                    "slot_2": 5.000000558837238
+                  },
+                  "size": 24
+                }
+              ]
+            },
+            "final_value": 16.339036190202968,
+            "converged": true,
+            "reason": "GradientTolerance",
+            "gradient_norm": 5.881003910433821e-7,
+            "optimizer_evaluations": 17,
+            "trace": [
+              {
+                "iteration": 0,
+                "value": -9.197388474502445,
+                "gradient_norm": 4.934893336080762,
+                "radius": 1.0,
+                "step_norm": 0.9999999999999999,
+                "rho": 0.9783692050588573,
+                "accepted": true,
+                "hit_boundary": true,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  3.6403837676522195,
+                  6.28419714567994
+                ]
+              },
+              {
+                "iteration": 1,
+                "value": -13.094773237313891,
+                "gradient_norm": 2.8591682533633924,
+                "radius": 2.0,
+                "step_norm": 1.5776505029403152,
+                "rho": 1.0802237723683514,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  1.0132756204735207,
+                  7.830673592048069
+                ]
+              },
+              {
+                "iteration": 2,
+                "value": -15.421536984954994,
+                "gradient_norm": 0.800180601216161,
+                "radius": 2.0,
+                "step_norm": 1.448600450420122,
+                "rho": 1.127529813621524,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.3184514106781372,
+                  4.83946296949335
+                ]
+              },
+              {
+                "iteration": 3,
+                "value": -16.074466707982182,
+                "gradient_norm": 0.32540251842841195,
+                "radius": 2.0,
+                "step_norm": 1.0014188175257583,
+                "rho": 1.2441466892001003,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.11606684464885045,
+                  5.115927442254582
+                ]
+              },
+              {
+                "iteration": 4,
+                "value": -16.24618327841544,
+                "gradient_norm": 0.09441676369462909,
+                "radius": 2.0,
+                "step_norm": 1.0110906854540325,
+                "rho": 1.262903512537969,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.04241372589294129,
+                  5.033084386572838
+                ]
+              },
+              {
+                "iteration": 5,
+                "value": -16.30510228839791,
+                "gradient_norm": 0.03532595092682204,
+                "radius": 2.0,
+                "step_norm": 1.003325863181416,
+                "rho": 1.2638072047288007,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.015568360386958616,
+                  5.012313801812575
+                ]
+              },
+              {
+                "iteration": 6,
+                "value": -16.326581642732283,
+                "gradient_norm": 0.01296422796349705,
+                "radius": 2.0,
+                "step_norm": 1.0012305828664327,
+                "rho": 1.2640823362803184,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.005722581560991244,
+                  5.004528510841598
+                ]
+              },
+              {
+                "iteration": 7,
+                "value": -16.334458632621786,
+                "gradient_norm": 0.004766876043275876,
+                "radius": 2.0,
+                "step_norm": 1.000452123197469,
+                "rho": 1.2641828129942192,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.0021045856181981567,
+                  5.001665876835357
+                ]
+              },
+              {
+                "iteration": 8,
+                "value": -16.33735307871823,
+                "gradient_norm": 0.0017533004056108686,
+                "radius": 2.0,
+                "step_norm": 1.0001662568644203,
+                "rho": 1.264219683594781,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.0007741479774532902,
+                  5.000612832766392
+                ]
+              },
+              {
+                "iteration": 9,
+                "value": -16.338417435488967,
+                "gradient_norm": 0.0006449578076283745,
+                "radius": 2.0,
+                "step_norm": 1.0000611521671545,
+                "rho": 1.264233235010476,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.0002847815165545301,
+                  5.000225447381019
+                ]
+              },
+              {
+                "iteration": 10,
+                "value": -16.33880892955779,
+                "gradient_norm": 0.0002372605773653978,
+                "radius": 2.0,
+                "step_norm": 1.000022494347246,
+                "rho": 1.2642382185982417,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.00010476369435820188,
+                  5.000082937308577
+                ]
+              },
+              {
+                "iteration": 11,
+                "value": -16.33895294393731,
+                "gradient_norm": 0.00008728245656528453,
+                "radius": 2.0,
+                "step_norm": 1.00000827401869,
+                "rho": 1.2642400517894241,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.00003854019679826307,
+                  5.000030510905818
+                ]
+              },
+              {
+                "iteration": 12,
+                "value": -16.339005922751838,
+                "gradient_norm": 0.000032109309213224836,
+                "radius": 2.0,
+                "step_norm": 1.000003042793137,
+                "rho": 1.2642407260114317,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.000014178117312361657,
+                  5.000011224334371
+                ]
+              },
+              {
+                "iteration": 13,
+                "value": -16.339025412417655,
+                "gradient_norm": 0.000011812339324109409,
+                "radius": 2.0,
+                "step_norm": 1.000001118361051,
+                "rho": 1.2642409742807894,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  5.215833988548394e-6,
+                  5.000004129200078
+                ]
+              },
+              {
+                "iteration": 14,
+                "value": -16.339032582244617,
+                "gradient_norm": 4.345514859555046e-6,
+                "radius": 2.0,
+                "step_norm": 1.0000004103971654,
+                "rho": 1.2642410654588645,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  1.9187975691739214e-6,
+                  5.000001519054442
+                ]
+              },
+              {
+                "iteration": 15,
+                "value": -16.339035219873793,
+                "gradient_norm": 1.5986247119085362e-6,
+                "radius": 2.0,
+                "step_norm": 1.0000001499570006,
+                "rho": 1.2642410992927267,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  7.058861073254487e-7,
+                  5.000000558837238
+                ]
+              }
+            ]
+          },
+          {
+            "index": 4,
+            "label": "random_3",
+            "start": {
+              "id": "start",
+              "groups": [
+                {
+                  "group": "all",
+                  "times": {
+                    "slot_1": 5.8984759801009705,
+                    "slot_2": 18.353069113686644
+                  },
+                  "size": 24
+                }
+              ]
+            },
+            "start_value": 10.46372185506167,
+            "final_design": {
+              "id": "final",
+              "groups": [
+                {
+                  "group": "all",
+                  "times": {
+                    "slot_1": 8.058310802631946e-7,
+                    "slot_2": 5.000000637941151
+                  },
+                  "size": 24
+                }
+              ]
+            },
+            "final_value": 16.33903611024699,
+            "converged": true,
+            "reason": "GradientTolerance",
+            "gradient_norm": 6.713701537599433e-7,
+            "optimizer_evaluations": 18,
+            "trace": [
+              {
+                "iteration": 0,
+                "value": -10.46372185506167,
+                "gradient_norm": 3.0027125596294306,
+                "radius": 1.0,
+                "step_norm": 1.0000000000000002,
+                "rho": 1.057332398689413,
+                "accepted": true,
+                "hit_boundary": true,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  2.1737864068246484,
+                  18.665982310556522
+                ]
+              },
+              {
+                "iteration": 1,
+                "value": -12.39002803006503,
+                "gradient_norm": 1.190228126500145,
+                "radius": 2.0,
+                "step_norm": 2.0,
+                "rho": 1.2864670469630688,
+                "accepted": true,
+                "hit_boundary": true,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.4435228843821249,
+                  16.290128211763
+                ]
+              },
+              {
+                "iteration": 2,
+                "value": -13.95261109649743,
+                "gradient_norm": 1.2683222397704548,
+                "radius": 4.0,
+                "step_norm": 4.0,
+                "rho": 0.028987960468537192,
+                "accepted": true,
+                "hit_boundary": true,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.5561319818474959,
+                  1.483928162953105
+                ]
+              },
+              {
+                "iteration": 3,
+                "value": -14.154250466627474,
+                "gradient_norm": 1.6520735170113654,
+                "radius": 1.0,
+                "step_norm": 0.9999999999999998,
+                "rho": 0.9599701267547935,
+                "accepted": true,
+                "hit_boundary": true,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.3955439260596535,
+                  2.685374894647372
+                ]
+              },
+              {
+                "iteration": 4,
+                "value": -15.544749405756953,
+                "gradient_norm": 1.0630481359649409,
+                "radius": 2.0,
+                "step_norm": 1.4700359141280053,
+                "rho": 0.8522742099848725,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.13769402983840595,
+                  6.354246570969448
+                ]
+              },
+              {
+                "iteration": 5,
+                "value": -16.17781568823691,
+                "gradient_norm": 0.3487744660109735,
+                "radius": 2.0,
+                "step_norm": 1.15725514454521,
+                "rho": 1.1221589025629,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.048419982543385906,
+                  5.014587544098948
+                ]
+              },
+              {
+                "iteration": 6,
+                "value": -16.300254775930284,
+                "gradient_norm": 0.04298872256020641,
+                "radius": 2.0,
+                "step_norm": 1.0021012665557345,
+                "rho": 1.2634309016203655,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.01777598766410591,
+                  5.014228996455607
+                ]
+              },
+              {
+                "iteration": 7,
+                "value": -16.324815461296577,
+                "gradient_norm": 0.014786487891727167,
+                "radius": 2.0,
+                "step_norm": 1.001417810157718,
+                "rho": 1.2640597398304836,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.006533271403200102,
+                  5.005169316845018
+                ]
+              },
+              {
+                "iteration": 8,
+                "value": -16.33381006336088,
+                "gradient_norm": 0.005442079006231783,
+                "radius": 2.0,
+                "step_norm": 1.0005161553183082,
+                "rho": 1.2641745475670791,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.0024026292349350734,
+                  5.001901751742298
+                ]
+              },
+              {
+                "iteration": 9,
+                "value": -16.337114641488107,
+                "gradient_norm": 0.002001578110065366,
+                "radius": 2.0,
+                "step_norm": 1.0001898035653762,
+                "rho": 1.2642166473045109,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.0008837660718717675,
+                  5.000699603340644
+                ]
+              },
+              {
+                "iteration": 10,
+                "value": -16.338329740697688,
+                "gradient_norm": 0.0007362803288155124,
+                "radius": 2.0,
+                "step_norm": 1.00006981167591,
+                "rho": 1.2642321186204835,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.00032510423940550594,
+                  5.000257368121219
+                ]
+              },
+              {
+                "iteration": 11,
+                "value": -16.338776671336802,
+                "gradient_norm": 0.0002708543939318851,
+                "radius": 2.0,
+                "step_norm": 1.0000256796230378,
+                "rho": 1.2642378080126229,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.00011959711875676016,
+                  5.000094680232671
+                ]
+              },
+              {
+                "iteration": 12,
+                "value": -16.33894107719202,
+                "gradient_norm": 0.00009964068003525619,
+                "radius": 2.0,
+                "step_norm": 1.0000094457575683,
+                "rho": 1.2642399006341531,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.000043997044219519016,
+                  5.0000348308842
+                ]
+              },
+              {
+                "iteration": 13,
+                "value": -16.339001557273118,
+                "gradient_norm": 0.00003665561105294062,
+                "radius": 2.0,
+                "step_norm": 1.0000034738433925,
+                "rho": 1.2642406705541642,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.00001618557057126937,
+                  5.000012813559482
+                ]
+              },
+              {
+                "iteration": 14,
+                "value": -16.339023806454943,
+                "gradient_norm": 0.000013484826154435625,
+                "radius": 2.0,
+                "step_norm": 1.0000012769322422,
+                "rho": 1.2642409537089365,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  5.954333592152174e-6,
+                  5.000004713846532
+                ]
+              },
+              {
+                "iteration": 15,
+                "value": -16.33903199144492,
+                "gradient_norm": 4.960787462316801e-6,
+                "radius": 2.0,
+                "step_norm": 1.0000004687440196,
+                "rho": 1.2642410588378188,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  2.190476231293241e-6,
+                  5.000001734122287
+                ]
+              },
+              {
+                "iteration": 16,
+                "value": -16.339035002530863,
+                "gradient_norm": 1.8249717900750038e-6,
+                "radius": 2.0,
+                "step_norm": 1.000000171420529,
+                "rho": 1.2642410948585647,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  8.058310802631946e-7,
+                  5.000000637941151
+                ]
+              }
+            ]
+          },
+          {
+            "index": 5,
+            "label": "random_4",
+            "start": {
+              "id": "start",
+              "groups": [
+                {
+                  "group": "all",
+                  "times": {
+                    "slot_1": 15.430851273669674,
+                    "slot_2": 17.627895994047545
+                  },
+                  "size": 24
+                }
+              ]
+            },
+            "start_value": 3.4708883197515705,
+            "final_design": {
+              "id": "final",
+              "groups": [
+                {
+                  "group": "all",
+                  "times": {
+                    "slot_1": 6.317443295528648e-7,
+                    "slot_2": 5.000000500133132
+                  },
+                  "size": 24
+                }
+              ]
+            },
+            "final_value": 16.33903624951639,
+            "converged": true,
+            "reason": "GradientTolerance",
+            "gradient_norm": 5.263307305235614e-7,
+            "optimizer_evaluations": 16,
+            "trace": [
+              {
+                "iteration": 0,
+                "value": -3.4708883197515705,
+                "gradient_norm": 5.560410958712939,
+                "radius": 1.0,
+                "step_norm": 1.0,
+                "rho": 0.936597809896595,
+                "accepted": true,
+                "hit_boundary": true,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  9.354415039841532,
+                  14.284381588391748
+                ]
+              },
+              {
+                "iteration": 1,
+                "value": -8.85530668424564,
+                "gradient_norm": 4.835966076212827,
+                "radius": 2.0,
+                "step_norm": 1.9999999999999998,
+                "rho": 0.8783472162736156,
+                "accepted": true,
+                "hit_boundary": true,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  1.6476155988811152,
+                  12.636918411834158
+                ]
+              },
+              {
+                "iteration": 2,
+                "value": -14.200191981940364,
+                "gradient_norm": 1.2702674158975216,
+                "radius": 4.0,
+                "step_norm": 4.0,
+                "rho": 0.5687175461242486,
+                "accepted": true,
+                "hit_boundary": true,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.10990021096634878,
+                  2.444838126416709
+                ]
+              },
+              {
+                "iteration": 3,
+                "value": -15.794236199280736,
+                "gradient_norm": 0.9752529139507591,
+                "radius": 4.0,
+                "step_norm": 1.4160762771219055,
+                "rho": 0.8088141516489865,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.039064503314723976,
+                  6.066519317229868
+                ]
+              },
+              {
+                "iteration": 4,
+                "value": -16.270577070607043,
+                "gradient_norm": 0.3014677209418982,
+                "radius": 4.0,
+                "step_norm": 1.1156389050723057,
+                "rho": 1.0739859582639626,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.013930782703190678,
+                  5.0093858220435665
+                ]
+              },
+              {
+                "iteration": 5,
+                "value": -16.327891301981552,
+                "gradient_norm": 0.011756451623247278,
+                "radius": 4.0,
+                "step_norm": 1.0009808089456889,
+                "rho": 1.2640939312467931,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.005121261847428003,
+                  5.004056093391967
+                ]
+              },
+              {
+                "iteration": 6,
+                "value": -16.334939700044114,
+                "gradient_norm": 0.004265770412232278,
+                "radius": 4.0,
+                "step_norm": 1.0004048465000202,
+                "rho": 1.2641889428637139,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.0018834986790521664,
+                  5.001490897688853
+                ]
+              },
+              {
+                "iteration": 7,
+                "value": -16.33752994980287,
+                "gradient_norm": 0.0015691267857564767,
+                "radius": 4.0,
+                "step_norm": 1.0001487901874262,
+                "rho": 1.2642219357775226,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.0006928317190795586,
+                  5.000548464237922
+                ]
+              },
+              {
+                "iteration": 8,
+                "value": -16.338482488702898,
+                "gradient_norm": 0.0005772130712813309,
+                "radius": 4.0,
+                "step_norm": 1.0000547284571282,
+                "rho": 1.264234063150364,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.0002548692476211236,
+                  5.000201767745234
+                ]
+              },
+              {
+                "iteration": 9,
+                "value": -16.338832859400966,
+                "gradient_norm": 0.00021233990526586488,
+                "radius": 4.0,
+                "step_norm": 1.00002013143865,
+                "rho": 1.264238523234298,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.00009375989824967315,
+                  5.0000742260844175
+                ]
+              },
+              {
+                "iteration": 10,
+                "value": -16.338961746977994,
+                "gradient_norm": 0.00007811481948128336,
+                "radius": 4.0,
+                "step_norm": 1.000007404796872,
+                "rho": 1.2642401637372578,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.000034492168743658404,
+                  5.000027306224678
+                ]
+              },
+              {
+                "iteration": 11,
+                "value": -16.339009161174793,
+                "gradient_norm": 0.000028736746844526212,
+                "radius": 4.0,
+                "step_norm": 1.0000027230350828,
+                "rho": 1.264240767427044,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  0.000012688936737863624,
+                  5.000010045396311
+                ]
+              },
+              {
+                "iteration": 12,
+                "value": -16.339026603762186,
+                "gradient_norm": 0.000010571646198631821,
+                "radius": 4.0,
+                "step_norm": 1.000001000726379,
+                "rho": 1.2642409894512348,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  4.6679958450998585e-6,
+                  5.000003695497632
+                ]
+              },
+              {
+                "iteration": 13,
+                "value": -16.339033020515142,
+                "gradient_norm": 3.889089372678745e-6,
+                "radius": 4.0,
+                "step_norm": 1.000000367120458,
+                "rho": 1.2642410707498228,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  1.7172592836632586e-6,
+                  5.000001359497933
+                ]
+              },
+              {
+                "iteration": 14,
+                "value": -16.339035381104424,
+                "gradient_norm": 1.430715771516459e-6,
+                "radius": 4.0,
+                "step_norm": 1.000000134030258,
+                "rho": 1.2642410990478772,
+                "accepted": true,
+                "hit_boundary": false,
+                "subproblem": "tcg",
+                "note": null,
+                "trial_natural": [
+                  6.317443295528648e-7,
+                  5.000000500133132
+                ]
+              }
+            ]
+          }
+        ],
+        "best_start": 5,
+        "best_value": 16.33903624951639,
+        "agreeing_starts": 6
+      }
+    ],
+    "selected_branch": "all",
+    "grid_comparator": {
+      "grid_points": 30,
+      "combinations": 435,
+      "evaluated": 435,
+      "not_evaluable": 0,
+      "infeasible": 0,
+      "best": {
+        "id": "grid_best",
+        "groups": [
+          {
+            "group": "all",
+            "times": {
+              "slot_1": 0.7741935483870968,
+              "slot_2": 5.419354838709677
+            },
+            "size": 24
+          }
+        ]
+      },
+      "best_value": 15.714393765386655,
+      "selected_minus_best": 0.6246424841297351
+    },
     "not_evaluable_evaluations": 0
   },
-  "gradient_step_study": [
+  "references": [
     {
-      "at": "baseline",
-      "times": [
-        1.0,
-        6.0
-      ],
-      "steps": [
-        {
-          "fraction": 0.01,
-          "step_used": 0.24,
-          "gradient": [
-            -0.8003076253734273,
-            0.00030762537342650853
+      "kind": "analytical",
+      "source": "closed form: det G ~ e^{-2k(t1+t2)} (t2-t1)^2, supremum at t1 -> 0, t2 = V/CL",
+      "evaluation": {
+        "design": {
+          "id": "supremum",
+          "groups": [
+            {
+              "group": "all",
+              "times": {
+                "slot_1": 0.001,
+                "slot_2": 5.0
+              },
+              "size": 24
+            }
           ]
         },
-        {
-          "fraction": 0.001,
-          "step_used": 0.024,
-          "gradient": [
-            -0.8000030720424581,
-            3.072042509266737e-6
-          ]
-        },
-        {
-          "fraction": 0.0001,
-          "step_used": 0.0024000000000000002,
-          "gradient": [
-            -0.800000030719931,
-            3.072061124006116e-8
-          ]
-        },
-        {
-          "fraction": 0.00001,
-          "step_used": 0.00024000000000000003,
-          "gradient": [
-            -0.8000000003042609,
-            3.034609600642094e-10
-          ]
-        },
-        {
-          "fraction": 1e-6,
-          "step_used": 0.000024,
-          "gradient": [
-            -0.8000000000230045,
-            0.0
-          ]
-        },
-        {
-          "fraction": 1e-7,
-          "step_used": 2.4e-6,
-          "gradient": [
-            -0.7999999995789153,
-            -3.7007434154171886e-10
-          ]
-        }
-      ],
-      "plateau_max_difference": 3.0413225271530564e-6
-    },
-    {
-      "at": "selected",
-      "times": [
-        4.877881071262582e-7,
-        5.000000103855094
-      ],
-      "steps": [
-        {
-          "fraction": 0.01,
-          "step_used": 1.2194702678156454e-7,
-          "gradient": [
-            -0.8000000227641506,
-            2.91332537788251e-8
-          ]
-        },
-        {
-          "fraction": 0.001,
-          "step_used": 1.2194702678156454e-7,
-          "gradient": [
-            -0.8000000227641506,
-            2.91332537788251e-8
-          ]
-        },
-        {
-          "fraction": 0.0001,
-          "step_used": 1.2194702678156454e-7,
-          "gradient": [
-            -0.8000000227641506,
-            2.91332537788251e-8
-          ]
-        },
-        {
-          "fraction": 0.00001,
-          "step_used": 1.2194702678156454e-7,
-          "gradient": [
-            -0.8000000227641506,
-            2.91332537788251e-8
-          ]
-        },
-        {
-          "fraction": 1e-6,
-          "step_used": 1.2194702678156454e-7,
-          "gradient": [
-            -0.8000000227641506,
-            2.91332537788251e-8
-          ]
-        },
-        {
-          "fraction": 1e-7,
-          "step_used": 1.2194702678156454e-7,
-          "gradient": [
-            -0.8000000227641506,
-            2.91332537788251e-8
-          ]
-        }
-      ],
-      "plateau_max_difference": 0.0
+        "status": "evaluable",
+        "value": 16.33823671490652,
+        "cost": 0.0,
+        "fingerprint": "90ea5714002d3cda367ceb3045135228ed0072dd12e1c3cc0bc05e0ce1c5b0e4",
+        "worlds": [
+          {
+            "world": "local",
+            "value": 16.33823671490652,
+            "terms": [
+              {
+                "id": "criterion",
+                "criterion": "d_optimality",
+                "at": {
+                  "value": 16.33823671490652,
+                  "rank": 2,
+                  "reduced_labels": [
+                    "log_CL",
+                    "log_V"
+                  ],
+                  "reduced": [
+                    [
+                      1299.2191029179135,
+                      1.9188483071486053
+                    ],
+                    [
+                      1.9188483071486053,
+                      9592.322687436883
+                    ]
+                  ],
+                  "predicted_se": [
+                    0.02774334773668471,
+                    0.010210292273624395
+                  ]
+                }
+              }
+            ],
+            "information": [
+              [
+                1299.2191029179135,
+                1.9188483071486053
+              ],
+              [
+                1.9188483071486053,
+                9592.322687436883
+              ]
+            ]
+          }
+        ]
+      },
+      "selected_minus_reference": 0.0007995346098681466,
+      "max_abs_time_difference": 0.000999368255670447
     }
   ],
-  "efficiencies": {
-    "baseline_relative_to_selected": 0.6703201768253135,
-    "reference_relative_to_selected": 0.9996002550318983,
-    "parameters": 2
-  },
-  "selected_events": {
-    "schema_version": "mantra.events/v1alpha5",
-    "units": {
-      "time": "h",
-      "amount": "mg",
-      "concentration": "mg/L"
+  "time_derivative_check": [
+    {
+      "at": "baseline",
+      "coordinate": "all:slot_1",
+      "declared": -0.7999999999999995,
+      "central_differences": [
+        [
+          0.01,
+          -0.8003076253734273
+        ],
+        [
+          0.001,
+          -0.8000030720424581
+        ],
+        [
+          0.0001,
+          -0.800000030720301
+        ],
+        [
+          0.00001,
+          -0.8000000003042609
+        ]
+      ]
     },
-    "records": [
+    {
+      "at": "baseline",
+      "coordinate": "all:slot_2",
+      "declared": 1.951563910473908e-16,
+      "central_differences": [
+        [
+          0.01,
+          0.00030762537342650853
+        ],
+        [
+          0.001,
+          3.072042509266737e-6
+        ],
+        [
+          0.0001,
+          3.072061124006116e-8
+        ],
+        [
+          0.00001,
+          3.034609600642094e-10
+        ]
+      ]
+    }
+  ],
+  "baseline_efficiency": 0.6703202154240171,
+  "selected_events": {
+    "document": {
+      "schema_version": "mantra.events/v1alpha5",
+      "units": {
+        "time": "h",
+        "amount": "mg",
+        "concentration": "mg/L"
+      },
+      "records": [
+        {
+          "subject": "subject-1",
+          "time": 0.0,
+          "order": 0,
+          "source_row": 0,
+          "kind": "dose",
+          "administration": "iv",
+          "amount": 100.0
+        },
+        {
+          "subject": "subject-1",
+          "time": 6.317443295528648e-7,
+          "order": null,
+          "source_row": 1,
+          "kind": "observation",
+          "value": 4.093654
+        },
+        {
+          "subject": "subject-1",
+          "time": 5.000000500133132,
+          "order": null,
+          "source_row": 2,
+          "kind": "observation",
+          "value": 1.505971
+        },
+        {
+          "subject": "subject-2",
+          "time": 0.0,
+          "order": 0,
+          "source_row": 3,
+          "kind": "dose",
+          "administration": "iv",
+          "amount": 100.0
+        },
+        {
+          "subject": "subject-2",
+          "time": 6.317443295528648e-7,
+          "order": null,
+          "source_row": 4,
+          "kind": "observation",
+          "value": 4.093654
+        },
+        {
+          "subject": "subject-2",
+          "time": 5.000000500133132,
+          "order": null,
+          "source_row": 5,
+          "kind": "observation",
+          "value": 1.505971
+        },
+        {
+          "subject": "subject-3",
+          "time": 0.0,
+          "order": 0,
+          "source_row": 6,
+          "kind": "dose",
+          "administration": "iv",
+          "amount": 100.0
+        },
+        {
+          "subject": "subject-3",
+          "time": 6.317443295528648e-7,
+          "order": null,
+          "source_row": 7,
+          "kind": "observation",
+          "value": 4.093654
+        },
+        {
+          "subject": "subject-3",
+          "time": 5.000000500133132,
+          "order": null,
+          "source_row": 8,
+          "kind": "observation",
+          "value": 1.505971
+        },
+        {
+          "subject": "subject-4",
+          "time": 0.0,
+          "order": 0,
+          "source_row": 9,
+          "kind": "dose",
+          "administration": "iv",
+          "amount": 100.0
+        },
+        {
+          "subject": "subject-4",
+          "time": 6.317443295528648e-7,
+          "order": null,
+          "source_row": 10,
+          "kind": "observation",
+          "value": 4.093654
+        },
+        {
+          "subject": "subject-4",
+          "time": 5.000000500133132,
+          "order": null,
+          "source_row": 11,
+          "kind": "observation",
+          "value": 1.505971
+        },
+        {
+          "subject": "subject-5",
+          "time": 0.0,
+          "order": 0,
+          "source_row": 12,
+          "kind": "dose",
+          "administration": "iv",
+          "amount": 100.0
+        },
+        {
+          "subject": "subject-5",
+          "time": 6.317443295528648e-7,
+          "order": null,
+          "source_row": 13,
+          "kind": "observation",
+          "value": 4.093654
+        },
+        {
+          "subject": "subject-5",
+          "time": 5.000000500133132,
+          "order": null,
+          "source_row": 14,
+          "kind": "observation",
+          "value": 1.505971
+        },
+        {
+          "subject": "subject-6",
+          "time": 0.0,
+          "order": 0,
+          "source_row": 15,
+          "kind": "dose",
+          "administration": "iv",
+          "amount": 100.0
+        },
+        {
+          "subject": "subject-6",
+          "time": 6.317443295528648e-7,
+          "order": null,
+          "source_row": 16,
+          "kind": "observation",
+          "value": 4.093654
+        },
+        {
+          "subject": "subject-6",
+          "time": 5.000000500133132,
+          "order": null,
+          "source_row": 17,
+          "kind": "observation",
+          "value": 1.505971
+        },
+        {
+          "subject": "subject-7",
+          "time": 0.0,
+          "order": 0,
+          "source_row": 18,
+          "kind": "dose",
+          "administration": "iv",
+          "amount": 100.0
+        },
+        {
+          "subject": "subject-7",
+          "time": 6.317443295528648e-7,
+          "order": null,
+          "source_row": 19,
+          "kind": "observation",
+          "value": 4.093654
+        },
+        {
+          "subject": "subject-7",
+          "time": 5.000000500133132,
+          "order": null,
+          "source_row": 20,
+          "kind": "observation",
+          "value": 1.505971
+        },
+        {
+          "subject": "subject-8",
+          "time": 0.0,
+          "order": 0,
+          "source_row": 21,
+          "kind": "dose",
+          "administration": "iv",
+          "amount": 100.0
+        },
+        {
+          "subject": "subject-8",
+          "time": 6.317443295528648e-7,
+          "order": null,
+          "source_row": 22,
+          "kind": "observation",
+          "value": 4.093654
+        },
+        {
+          "subject": "subject-8",
+          "time": 5.000000500133132,
+          "order": null,
+          "source_row": 23,
+          "kind": "observation",
+          "value": 1.505971
+        },
+        {
+          "subject": "subject-9",
+          "time": 0.0,
+          "order": 0,
+          "source_row": 24,
+          "kind": "dose",
+          "administration": "iv",
+          "amount": 100.0
+        },
+        {
+          "subject": "subject-9",
+          "time": 6.317443295528648e-7,
+          "order": null,
+          "source_row": 25,
+          "kind": "observation",
+          "value": 4.093654
+        },
+        {
+          "subject": "subject-9",
+          "time": 5.000000500133132,
+          "order": null,
+          "source_row": 26,
+          "kind": "observation",
+          "value": 1.505971
+        },
+        {
+          "subject": "subject-10",
+          "time": 0.0,
+          "order": 0,
+          "source_row": 27,
+          "kind": "dose",
+          "administration": "iv",
+          "amount": 100.0
+        },
+        {
+          "subject": "subject-10",
+          "time": 6.317443295528648e-7,
+          "order": null,
+          "source_row": 28,
+          "kind": "observation",
+          "value": 4.093654
+        },
+        {
+          "subject": "subject-10",
+          "time": 5.000000500133132,
+          "order": null,
+          "source_row": 29,
+          "kind": "observation",
+          "value": 1.505971
+        },
+        {
+          "subject": "subject-11",
+          "time": 0.0,
+          "order": 0,
+          "source_row": 30,
+          "kind": "dose",
+          "administration": "iv",
+          "amount": 100.0
+        },
+        {
+          "subject": "subject-11",
+          "time": 6.317443295528648e-7,
+          "order": null,
+          "source_row": 31,
+          "kind": "observation",
+          "value": 4.093654
+        },
+        {
+          "subject": "subject-11",
+          "time": 5.000000500133132,
+          "order": null,
+          "source_row": 32,
+          "kind": "observation",
+          "value": 1.505971
+        },
+        {
+          "subject": "subject-12",
+          "time": 0.0,
+          "order": 0,
+          "source_row": 33,
+          "kind": "dose",
+          "administration": "iv",
+          "amount": 100.0
+        },
+        {
+          "subject": "subject-12",
+          "time": 6.317443295528648e-7,
+          "order": null,
+          "source_row": 34,
+          "kind": "observation",
+          "value": 4.093654
+        },
+        {
+          "subject": "subject-12",
+          "time": 5.000000500133132,
+          "order": null,
+          "source_row": 35,
+          "kind": "observation",
+          "value": 1.505971
+        },
+        {
+          "subject": "subject-13",
+          "time": 0.0,
+          "order": 0,
+          "source_row": 36,
+          "kind": "dose",
+          "administration": "iv",
+          "amount": 100.0
+        },
+        {
+          "subject": "subject-13",
+          "time": 6.317443295528648e-7,
+          "order": null,
+          "source_row": 37,
+          "kind": "observation",
+          "value": 4.093654
+        },
+        {
+          "subject": "subject-13",
+          "time": 5.000000500133132,
+          "order": null,
+          "source_row": 38,
+          "kind": "observation",
+          "value": 1.505971
+        },
+        {
+          "subject": "subject-14",
+          "time": 0.0,
+          "order": 0,
+          "source_row": 39,
+          "kind": "dose",
+          "administration": "iv",
+          "amount": 100.0
+        },
+        {
+          "subject": "subject-14",
+          "time": 6.317443295528648e-7,
+          "order": null,
+          "source_row": 40,
+          "kind": "observation",
+          "value": 4.093654
+        },
+        {
+          "subject": "subject-14",
+          "time": 5.000000500133132,
+          "order": null,
+          "source_row": 41,
+          "kind": "observation",
+          "value": 1.505971
+        },
+        {
+          "subject": "subject-15",
+          "time": 0.0,
+          "order": 0,
+          "source_row": 42,
+          "kind": "dose",
+          "administration": "iv",
+          "amount": 100.0
+        },
+        {
+          "subject": "subject-15",
+          "time": 6.317443295528648e-7,
+          "order": null,
+          "source_row": 43,
+          "kind": "observation",
+          "value": 4.093654
+        },
+        {
+          "subject": "subject-15",
+          "time": 5.000000500133132,
+          "order": null,
+          "source_row": 44,
+          "kind": "observation",
+          "value": 1.505971
+        },
+        {
+          "subject": "subject-16",
+          "time": 0.0,
+          "order": 0,
+          "source_row": 45,
+          "kind": "dose",
+          "administration": "iv",
+          "amount": 100.0
+        },
+        {
+          "subject": "subject-16",
+          "time": 6.317443295528648e-7,
+          "order": null,
+          "source_row": 46,
+          "kind": "observation",
+          "value": 4.093654
+        },
+        {
+          "subject": "subject-16",
+          "time": 5.000000500133132,
+          "order": null,
+          "source_row": 47,
+          "kind": "observation",
+          "value": 1.505971
+        },
+        {
+          "subject": "subject-17",
+          "time": 0.0,
+          "order": 0,
+          "source_row": 48,
+          "kind": "dose",
+          "administration": "iv",
+          "amount": 100.0
+        },
+        {
+          "subject": "subject-17",
+          "time": 6.317443295528648e-7,
+          "order": null,
+          "source_row": 49,
+          "kind": "observation",
+          "value": 4.093654
+        },
+        {
+          "subject": "subject-17",
+          "time": 5.000000500133132,
+          "order": null,
+          "source_row": 50,
+          "kind": "observation",
+          "value": 1.505971
+        },
+        {
+          "subject": "subject-18",
+          "time": 0.0,
+          "order": 0,
+          "source_row": 51,
+          "kind": "dose",
+          "administration": "iv",
+          "amount": 100.0
+        },
+        {
+          "subject": "subject-18",
+          "time": 6.317443295528648e-7,
+          "order": null,
+          "source_row": 52,
+          "kind": "observation",
+          "value": 4.093654
+        },
+        {
+          "subject": "subject-18",
+          "time": 5.000000500133132,
+          "order": null,
+          "source_row": 53,
+          "kind": "observation",
+          "value": 1.505971
+        },
+        {
+          "subject": "subject-19",
+          "time": 0.0,
+          "order": 0,
+          "source_row": 54,
+          "kind": "dose",
+          "administration": "iv",
+          "amount": 100.0
+        },
+        {
+          "subject": "subject-19",
+          "time": 6.317443295528648e-7,
+          "order": null,
+          "source_row": 55,
+          "kind": "observation",
+          "value": 4.093654
+        },
+        {
+          "subject": "subject-19",
+          "time": 5.000000500133132,
+          "order": null,
+          "source_row": 56,
+          "kind": "observation",
+          "value": 1.505971
+        },
+        {
+          "subject": "subject-20",
+          "time": 0.0,
+          "order": 0,
+          "source_row": 57,
+          "kind": "dose",
+          "administration": "iv",
+          "amount": 100.0
+        },
+        {
+          "subject": "subject-20",
+          "time": 6.317443295528648e-7,
+          "order": null,
+          "source_row": 58,
+          "kind": "observation",
+          "value": 4.093654
+        },
+        {
+          "subject": "subject-20",
+          "time": 5.000000500133132,
+          "order": null,
+          "source_row": 59,
+          "kind": "observation",
+          "value": 1.505971
+        },
+        {
+          "subject": "subject-21",
+          "time": 0.0,
+          "order": 0,
+          "source_row": 60,
+          "kind": "dose",
+          "administration": "iv",
+          "amount": 100.0
+        },
+        {
+          "subject": "subject-21",
+          "time": 6.317443295528648e-7,
+          "order": null,
+          "source_row": 61,
+          "kind": "observation",
+          "value": 4.093654
+        },
+        {
+          "subject": "subject-21",
+          "time": 5.000000500133132,
+          "order": null,
+          "source_row": 62,
+          "kind": "observation",
+          "value": 1.505971
+        },
+        {
+          "subject": "subject-22",
+          "time": 0.0,
+          "order": 0,
+          "source_row": 63,
+          "kind": "dose",
+          "administration": "iv",
+          "amount": 100.0
+        },
+        {
+          "subject": "subject-22",
+          "time": 6.317443295528648e-7,
+          "order": null,
+          "source_row": 64,
+          "kind": "observation",
+          "value": 4.093654
+        },
+        {
+          "subject": "subject-22",
+          "time": 5.000000500133132,
+          "order": null,
+          "source_row": 65,
+          "kind": "observation",
+          "value": 1.505971
+        },
+        {
+          "subject": "subject-23",
+          "time": 0.0,
+          "order": 0,
+          "source_row": 66,
+          "kind": "dose",
+          "administration": "iv",
+          "amount": 100.0
+        },
+        {
+          "subject": "subject-23",
+          "time": 6.317443295528648e-7,
+          "order": null,
+          "source_row": 67,
+          "kind": "observation",
+          "value": 4.093654
+        },
+        {
+          "subject": "subject-23",
+          "time": 5.000000500133132,
+          "order": null,
+          "source_row": 68,
+          "kind": "observation",
+          "value": 1.505971
+        },
+        {
+          "subject": "subject-24",
+          "time": 0.0,
+          "order": 0,
+          "source_row": 69,
+          "kind": "dose",
+          "administration": "iv",
+          "amount": 100.0
+        },
+        {
+          "subject": "subject-24",
+          "time": 6.317443295528648e-7,
+          "order": null,
+          "source_row": 70,
+          "kind": "observation",
+          "value": 4.093654
+        },
+        {
+          "subject": "subject-24",
+          "time": 5.000000500133132,
+          "order": null,
+          "source_row": 71,
+          "kind": "observation",
+          "value": 1.505971
+        }
+      ]
+    },
+    "lineage": [
       {
         "subject": "subject-1",
-        "time": 0.0,
-        "order": 0,
         "source_row": 0,
-        "kind": "dose",
-        "administration": "iv",
-        "amount": 100.0
+        "template_subject": "subject-1",
+        "template_source_row": 0
       },
       {
         "subject": "subject-1",
-        "time": 4.877881071262582e-7,
-        "order": null,
         "source_row": 1,
-        "kind": "observation",
-        "value": 4.093654
+        "template_subject": "subject-1",
+        "template_source_row": 1
       },
       {
         "subject": "subject-1",
-        "time": 5.000000103855094,
-        "order": null,
         "source_row": 2,
-        "kind": "observation",
-        "value": 1.505971
+        "template_subject": "subject-1",
+        "template_source_row": 2
       },
       {
         "subject": "subject-2",
-        "time": 0.0,
-        "order": 0,
         "source_row": 3,
-        "kind": "dose",
-        "administration": "iv",
-        "amount": 100.0
+        "template_subject": "subject-2",
+        "template_source_row": 3
       },
       {
         "subject": "subject-2",
-        "time": 4.877881071262582e-7,
-        "order": null,
         "source_row": 4,
-        "kind": "observation",
-        "value": 4.093654
+        "template_subject": "subject-2",
+        "template_source_row": 4
       },
       {
         "subject": "subject-2",
-        "time": 5.000000103855094,
-        "order": null,
         "source_row": 5,
-        "kind": "observation",
-        "value": 1.505971
+        "template_subject": "subject-2",
+        "template_source_row": 5
       },
       {
         "subject": "subject-3",
-        "time": 0.0,
-        "order": 0,
         "source_row": 6,
-        "kind": "dose",
-        "administration": "iv",
-        "amount": 100.0
+        "template_subject": "subject-3",
+        "template_source_row": 6
       },
       {
         "subject": "subject-3",
-        "time": 4.877881071262582e-7,
-        "order": null,
         "source_row": 7,
-        "kind": "observation",
-        "value": 4.093654
+        "template_subject": "subject-3",
+        "template_source_row": 7
       },
       {
         "subject": "subject-3",
-        "time": 5.000000103855094,
-        "order": null,
         "source_row": 8,
-        "kind": "observation",
-        "value": 1.505971
+        "template_subject": "subject-3",
+        "template_source_row": 8
       },
       {
         "subject": "subject-4",
-        "time": 0.0,
-        "order": 0,
         "source_row": 9,
-        "kind": "dose",
-        "administration": "iv",
-        "amount": 100.0
+        "template_subject": "subject-4",
+        "template_source_row": 9
       },
       {
         "subject": "subject-4",
-        "time": 4.877881071262582e-7,
-        "order": null,
         "source_row": 10,
-        "kind": "observation",
-        "value": 4.093654
+        "template_subject": "subject-4",
+        "template_source_row": 10
       },
       {
         "subject": "subject-4",
-        "time": 5.000000103855094,
-        "order": null,
         "source_row": 11,
-        "kind": "observation",
-        "value": 1.505971
+        "template_subject": "subject-4",
+        "template_source_row": 11
       },
       {
         "subject": "subject-5",
-        "time": 0.0,
-        "order": 0,
         "source_row": 12,
-        "kind": "dose",
-        "administration": "iv",
-        "amount": 100.0
+        "template_subject": "subject-5",
+        "template_source_row": 12
       },
       {
         "subject": "subject-5",
-        "time": 4.877881071262582e-7,
-        "order": null,
         "source_row": 13,
-        "kind": "observation",
-        "value": 4.093654
+        "template_subject": "subject-5",
+        "template_source_row": 13
       },
       {
         "subject": "subject-5",
-        "time": 5.000000103855094,
-        "order": null,
         "source_row": 14,
-        "kind": "observation",
-        "value": 1.505971
+        "template_subject": "subject-5",
+        "template_source_row": 14
       },
       {
         "subject": "subject-6",
-        "time": 0.0,
-        "order": 0,
         "source_row": 15,
-        "kind": "dose",
-        "administration": "iv",
-        "amount": 100.0
+        "template_subject": "subject-6",
+        "template_source_row": 15
       },
       {
         "subject": "subject-6",
-        "time": 4.877881071262582e-7,
-        "order": null,
         "source_row": 16,
-        "kind": "observation",
-        "value": 4.093654
+        "template_subject": "subject-6",
+        "template_source_row": 16
       },
       {
         "subject": "subject-6",
-        "time": 5.000000103855094,
-        "order": null,
         "source_row": 17,
-        "kind": "observation",
-        "value": 1.505971
+        "template_subject": "subject-6",
+        "template_source_row": 17
       },
       {
         "subject": "subject-7",
-        "time": 0.0,
-        "order": 0,
         "source_row": 18,
-        "kind": "dose",
-        "administration": "iv",
-        "amount": 100.0
+        "template_subject": "subject-7",
+        "template_source_row": 18
       },
       {
         "subject": "subject-7",
-        "time": 4.877881071262582e-7,
-        "order": null,
         "source_row": 19,
-        "kind": "observation",
-        "value": 4.093654
+        "template_subject": "subject-7",
+        "template_source_row": 19
       },
       {
         "subject": "subject-7",
-        "time": 5.000000103855094,
-        "order": null,
         "source_row": 20,
-        "kind": "observation",
-        "value": 1.505971
+        "template_subject": "subject-7",
+        "template_source_row": 20
       },
       {
         "subject": "subject-8",
-        "time": 0.0,
-        "order": 0,
         "source_row": 21,
-        "kind": "dose",
-        "administration": "iv",
-        "amount": 100.0
+        "template_subject": "subject-8",
+        "template_source_row": 21
       },
       {
         "subject": "subject-8",
-        "time": 4.877881071262582e-7,
-        "order": null,
         "source_row": 22,
-        "kind": "observation",
-        "value": 4.093654
+        "template_subject": "subject-8",
+        "template_source_row": 22
       },
       {
         "subject": "subject-8",
-        "time": 5.000000103855094,
-        "order": null,
         "source_row": 23,
-        "kind": "observation",
-        "value": 1.505971
+        "template_subject": "subject-8",
+        "template_source_row": 23
       },
       {
         "subject": "subject-9",
-        "time": 0.0,
-        "order": 0,
         "source_row": 24,
-        "kind": "dose",
-        "administration": "iv",
-        "amount": 100.0
+        "template_subject": "subject-9",
+        "template_source_row": 24
       },
       {
         "subject": "subject-9",
-        "time": 4.877881071262582e-7,
-        "order": null,
         "source_row": 25,
-        "kind": "observation",
-        "value": 4.093654
+        "template_subject": "subject-9",
+        "template_source_row": 25
       },
       {
         "subject": "subject-9",
-        "time": 5.000000103855094,
-        "order": null,
         "source_row": 26,
-        "kind": "observation",
-        "value": 1.505971
+        "template_subject": "subject-9",
+        "template_source_row": 26
       },
       {
         "subject": "subject-10",
-        "time": 0.0,
-        "order": 0,
         "source_row": 27,
-        "kind": "dose",
-        "administration": "iv",
-        "amount": 100.0
+        "template_subject": "subject-10",
+        "template_source_row": 27
       },
       {
         "subject": "subject-10",
-        "time": 4.877881071262582e-7,
-        "order": null,
         "source_row": 28,
-        "kind": "observation",
-        "value": 4.093654
+        "template_subject": "subject-10",
+        "template_source_row": 28
       },
       {
         "subject": "subject-10",
-        "time": 5.000000103855094,
-        "order": null,
         "source_row": 29,
-        "kind": "observation",
-        "value": 1.505971
+        "template_subject": "subject-10",
+        "template_source_row": 29
       },
       {
         "subject": "subject-11",
-        "time": 0.0,
-        "order": 0,
         "source_row": 30,
-        "kind": "dose",
-        "administration": "iv",
-        "amount": 100.0
+        "template_subject": "subject-11",
+        "template_source_row": 30
       },
       {
         "subject": "subject-11",
-        "time": 4.877881071262582e-7,
-        "order": null,
         "source_row": 31,
-        "kind": "observation",
-        "value": 4.093654
+        "template_subject": "subject-11",
+        "template_source_row": 31
       },
       {
         "subject": "subject-11",
-        "time": 5.000000103855094,
-        "order": null,
         "source_row": 32,
-        "kind": "observation",
-        "value": 1.505971
+        "template_subject": "subject-11",
+        "template_source_row": 32
       },
       {
         "subject": "subject-12",
-        "time": 0.0,
-        "order": 0,
         "source_row": 33,
-        "kind": "dose",
-        "administration": "iv",
-        "amount": 100.0
+        "template_subject": "subject-12",
+        "template_source_row": 33
       },
       {
         "subject": "subject-12",
-        "time": 4.877881071262582e-7,
-        "order": null,
         "source_row": 34,
-        "kind": "observation",
-        "value": 4.093654
+        "template_subject": "subject-12",
+        "template_source_row": 34
       },
       {
         "subject": "subject-12",
-        "time": 5.000000103855094,
-        "order": null,
         "source_row": 35,
-        "kind": "observation",
-        "value": 1.505971
+        "template_subject": "subject-12",
+        "template_source_row": 35
       },
       {
         "subject": "subject-13",
-        "time": 0.0,
-        "order": 0,
         "source_row": 36,
-        "kind": "dose",
-        "administration": "iv",
-        "amount": 100.0
+        "template_subject": "subject-13",
+        "template_source_row": 36
       },
       {
         "subject": "subject-13",
-        "time": 4.877881071262582e-7,
-        "order": null,
         "source_row": 37,
-        "kind": "observation",
-        "value": 4.093654
+        "template_subject": "subject-13",
+        "template_source_row": 37
       },
       {
         "subject": "subject-13",
-        "time": 5.000000103855094,
-        "order": null,
         "source_row": 38,
-        "kind": "observation",
-        "value": 1.505971
+        "template_subject": "subject-13",
+        "template_source_row": 38
       },
       {
         "subject": "subject-14",
-        "time": 0.0,
-        "order": 0,
         "source_row": 39,
-        "kind": "dose",
-        "administration": "iv",
-        "amount": 100.0
+        "template_subject": "subject-14",
+        "template_source_row": 39
       },
       {
         "subject": "subject-14",
-        "time": 4.877881071262582e-7,
-        "order": null,
         "source_row": 40,
-        "kind": "observation",
-        "value": 4.093654
+        "template_subject": "subject-14",
+        "template_source_row": 40
       },
       {
         "subject": "subject-14",
-        "time": 5.000000103855094,
-        "order": null,
         "source_row": 41,
-        "kind": "observation",
-        "value": 1.505971
+        "template_subject": "subject-14",
+        "template_source_row": 41
       },
       {
         "subject": "subject-15",
-        "time": 0.0,
-        "order": 0,
         "source_row": 42,
-        "kind": "dose",
-        "administration": "iv",
-        "amount": 100.0
+        "template_subject": "subject-15",
+        "template_source_row": 42
       },
       {
         "subject": "subject-15",
-        "time": 4.877881071262582e-7,
-        "order": null,
         "source_row": 43,
-        "kind": "observation",
-        "value": 4.093654
+        "template_subject": "subject-15",
+        "template_source_row": 43
       },
       {
         "subject": "subject-15",
-        "time": 5.000000103855094,
-        "order": null,
         "source_row": 44,
-        "kind": "observation",
-        "value": 1.505971
+        "template_subject": "subject-15",
+        "template_source_row": 44
       },
       {
         "subject": "subject-16",
-        "time": 0.0,
-        "order": 0,
         "source_row": 45,
-        "kind": "dose",
-        "administration": "iv",
-        "amount": 100.0
+        "template_subject": "subject-16",
+        "template_source_row": 45
       },
       {
         "subject": "subject-16",
-        "time": 4.877881071262582e-7,
-        "order": null,
         "source_row": 46,
-        "kind": "observation",
-        "value": 4.093654
+        "template_subject": "subject-16",
+        "template_source_row": 46
       },
       {
         "subject": "subject-16",
-        "time": 5.000000103855094,
-        "order": null,
         "source_row": 47,
-        "kind": "observation",
-        "value": 1.505971
+        "template_subject": "subject-16",
+        "template_source_row": 47
       },
       {
         "subject": "subject-17",
-        "time": 0.0,
-        "order": 0,
         "source_row": 48,
-        "kind": "dose",
-        "administration": "iv",
-        "amount": 100.0
+        "template_subject": "subject-17",
+        "template_source_row": 48
       },
       {
         "subject": "subject-17",
-        "time": 4.877881071262582e-7,
-        "order": null,
         "source_row": 49,
-        "kind": "observation",
-        "value": 4.093654
+        "template_subject": "subject-17",
+        "template_source_row": 49
       },
       {
         "subject": "subject-17",
-        "time": 5.000000103855094,
-        "order": null,
         "source_row": 50,
-        "kind": "observation",
-        "value": 1.505971
+        "template_subject": "subject-17",
+        "template_source_row": 50
       },
       {
         "subject": "subject-18",
-        "time": 0.0,
-        "order": 0,
         "source_row": 51,
-        "kind": "dose",
-        "administration": "iv",
-        "amount": 100.0
+        "template_subject": "subject-18",
+        "template_source_row": 51
       },
       {
         "subject": "subject-18",
-        "time": 4.877881071262582e-7,
-        "order": null,
         "source_row": 52,
-        "kind": "observation",
-        "value": 4.093654
+        "template_subject": "subject-18",
+        "template_source_row": 52
       },
       {
         "subject": "subject-18",
-        "time": 5.000000103855094,
-        "order": null,
         "source_row": 53,
-        "kind": "observation",
-        "value": 1.505971
+        "template_subject": "subject-18",
+        "template_source_row": 53
       },
       {
         "subject": "subject-19",
-        "time": 0.0,
-        "order": 0,
         "source_row": 54,
-        "kind": "dose",
-        "administration": "iv",
-        "amount": 100.0
+        "template_subject": "subject-19",
+        "template_source_row": 54
       },
       {
         "subject": "subject-19",
-        "time": 4.877881071262582e-7,
-        "order": null,
         "source_row": 55,
-        "kind": "observation",
-        "value": 4.093654
+        "template_subject": "subject-19",
+        "template_source_row": 55
       },
       {
         "subject": "subject-19",
-        "time": 5.000000103855094,
-        "order": null,
         "source_row": 56,
-        "kind": "observation",
-        "value": 1.505971
+        "template_subject": "subject-19",
+        "template_source_row": 56
       },
       {
         "subject": "subject-20",
-        "time": 0.0,
-        "order": 0,
         "source_row": 57,
-        "kind": "dose",
-        "administration": "iv",
-        "amount": 100.0
+        "template_subject": "subject-20",
+        "template_source_row": 57
       },
       {
         "subject": "subject-20",
-        "time": 4.877881071262582e-7,
-        "order": null,
         "source_row": 58,
-        "kind": "observation",
-        "value": 4.093654
+        "template_subject": "subject-20",
+        "template_source_row": 58
       },
       {
         "subject": "subject-20",
-        "time": 5.000000103855094,
-        "order": null,
         "source_row": 59,
-        "kind": "observation",
-        "value": 1.505971
+        "template_subject": "subject-20",
+        "template_source_row": 59
       },
       {
         "subject": "subject-21",
-        "time": 0.0,
-        "order": 0,
         "source_row": 60,
-        "kind": "dose",
-        "administration": "iv",
-        "amount": 100.0
+        "template_subject": "subject-21",
+        "template_source_row": 60
       },
       {
         "subject": "subject-21",
-        "time": 4.877881071262582e-7,
-        "order": null,
         "source_row": 61,
-        "kind": "observation",
-        "value": 4.093654
+        "template_subject": "subject-21",
+        "template_source_row": 61
       },
       {
         "subject": "subject-21",
-        "time": 5.000000103855094,
-        "order": null,
         "source_row": 62,
-        "kind": "observation",
-        "value": 1.505971
+        "template_subject": "subject-21",
+        "template_source_row": 62
       },
       {
         "subject": "subject-22",
-        "time": 0.0,
-        "order": 0,
         "source_row": 63,
-        "kind": "dose",
-        "administration": "iv",
-        "amount": 100.0
+        "template_subject": "subject-22",
+        "template_source_row": 63
       },
       {
         "subject": "subject-22",
-        "time": 4.877881071262582e-7,
-        "order": null,
         "source_row": 64,
-        "kind": "observation",
-        "value": 4.093654
+        "template_subject": "subject-22",
+        "template_source_row": 64
       },
       {
         "subject": "subject-22",
-        "time": 5.000000103855094,
-        "order": null,
         "source_row": 65,
-        "kind": "observation",
-        "value": 1.505971
+        "template_subject": "subject-22",
+        "template_source_row": 65
       },
       {
         "subject": "subject-23",
-        "time": 0.0,
-        "order": 0,
         "source_row": 66,
-        "kind": "dose",
-        "administration": "iv",
-        "amount": 100.0
+        "template_subject": "subject-23",
+        "template_source_row": 66
       },
       {
         "subject": "subject-23",
-        "time": 4.877881071262582e-7,
-        "order": null,
         "source_row": 67,
-        "kind": "observation",
-        "value": 4.093654
+        "template_subject": "subject-23",
+        "template_source_row": 67
       },
       {
         "subject": "subject-23",
-        "time": 5.000000103855094,
-        "order": null,
         "source_row": 68,
-        "kind": "observation",
-        "value": 1.505971
+        "template_subject": "subject-23",
+        "template_source_row": 68
       },
       {
         "subject": "subject-24",
-        "time": 0.0,
-        "order": 0,
         "source_row": 69,
-        "kind": "dose",
-        "administration": "iv",
-        "amount": 100.0
+        "template_subject": "subject-24",
+        "template_source_row": 69
       },
       {
         "subject": "subject-24",
-        "time": 4.877881071262582e-7,
-        "order": null,
         "source_row": 70,
-        "kind": "observation",
-        "value": 4.093654
+        "template_subject": "subject-24",
+        "template_source_row": 70
       },
       {
         "subject": "subject-24",
-        "time": 5.000000103855094,
-        "order": null,
         "source_row": 71,
-        "kind": "observation",
-        "value": 1.505971
+        "template_subject": "subject-24",
+        "template_source_row": 71
       }
-    ]
+    ],
+    "removed": []
   },
   "provenance": {
     "engine_version": "0.1.0",
@@ -2977,14 +3626,15 @@
     "rustc": "rustc 1.98.0"
   },
   "runtime": {
-    "search_wall_seconds": 0.458161666,
-    "comparator_wall_seconds": 0.15541525,
-    "simulation_estimation_wall_seconds": 8.3e-8,
-    "total_wall_seconds": 0.631031791
+    "search_wall_seconds": 0.221399125,
+    "comparator_wall_seconds": 0.0655425,
+    "simulation_estimation_wall_seconds": 4.2e-8,
+    "total_wall_seconds": 0.22964425
   },
   "notes": [
-    "The criterion is the log-determinant of the individual expected FIM at eta = 0, summed over the group's identical-design subjects, in the log fixed-effect chart; it is a conditional design approximation that does not marginalize random effects.",
-    "The criterion gradient and Hessian model are central finite differences in time over materialized event documents (a named approximation, see gradient_step_study); the ordered-simplex chart Jacobian and curvature are exact.",
-    "Optimality is local per start; agreement across starts and the comparator search are the evidence of a global optimum, not a proof."
+    "Optimality is local per start; agreement across starts, branches and the comparators is the evidence of a global optimum, not a proof.",
+    "A pressing active constraint (boundary diagnostics) means the value is a supremum on the open design space, approached but not attained.",
+    "The eta-zero individual FIM does not marginalize the random effects: a conditional design approximation.",
+    "Time derivatives are exact: the observed quantity's derivative from the system's right-hand side on its jets, and the information formula on dual numbers; the criterion's matrix calculus is exact."
   ]
 }

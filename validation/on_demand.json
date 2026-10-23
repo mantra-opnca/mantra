@@ -164,6 +164,9 @@
   "design-information": {
    "class": "core"
   },
+  "design-criteria": {
+   "class": "core"
+  },
   "design-sampling": {
    "class": "core"
   },

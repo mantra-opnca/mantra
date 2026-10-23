@@ -4,22 +4,22 @@
       "bias": -0.007230419422667112,
       "converged": 200,
       "independent_sd": 0.057301613196126484,
-      "mantra_simulated_sd": 0.05697746576824803,
-      "ratio": 1.005689046073002
+      "mantra_simulated_sd": 0.055338380500835074,
+      "ratio": 1.0354768729681525
     },
     "Ka": {
       "bias": 0.5692989755165629,
       "converged": 200,
       "independent_sd": 3.121914736314611,
-      "mantra_simulated_sd": 4.118500175786892,
-      "ratio": 0.758022241851217
+      "mantra_simulated_sd": 3.2234527777775677,
+      "ratio": 0.9685002236846904
     },
     "V": {
       "bias": -0.00933622485364124,
       "converged": 200,
       "independent_sd": 0.05482980018877296,
-      "mantra_simulated_sd": 0.053583862173826095,
-      "ratio": 1.0232521129385008
+      "mantra_simulated_sd": 0.05795300725437585,
+      "ratio": 0.9461079379039978
     }
   },
   "optimum": {
@@ -27,22 +27,22 @@
       "bias": 0.004703434018341054,
       "converged": 200,
       "independent_sd": 0.04732888473356919,
-      "mantra_simulated_sd": 0.0489882135937863,
-      "ratio": 0.9661279981757167
+      "mantra_simulated_sd": 0.04895843682595946,
+      "ratio": 0.9667156020895213
     },
     "Ka": {
       "bias": -0.007991121246779795,
       "converged": 200,
       "independent_sd": 0.05651551002501316,
-      "mantra_simulated_sd": 0.05458382059234071,
-      "ratio": 1.0353894141470836
+      "mantra_simulated_sd": 0.05605901587439547,
+      "ratio": 1.0081430996155998
     },
     "V": {
       "bias": -0.005233004498497522,
       "converged": 200,
       "independent_sd": 0.03003872632874519,
-      "mantra_simulated_sd": 0.0299342317006409,
-      "ratio": 1.0034908070849886
+      "mantra_simulated_sd": 0.03264500861701139,
+      "ratio": 0.9201629162104721
     }
   }
 }

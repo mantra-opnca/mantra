@@ -1,0 +1,174 @@
+{
+ "schema_version": "mantra.experimental-design-request/v1alpha2",
+ "information": {
+  "operator": {
+   "kind": "first_order_fisher_rao",
+   "variant": "full"
+  },
+  "local_point": {
+   "coordinates": [
+    {
+     "label": "log_CL",
+     "natural_value": 4.0
+    },
+    {
+     "label": "log_V",
+     "natural_value": 20.0
+    },
+    {
+     "label": "log_Ka",
+     "natural_value": 1.2
+    },
+    {
+     "label": "log_SIGMA_ADD",
+     "natural_value": 0.1
+    },
+    {
+     "label": "log_SIGMA_PROP",
+     "natural_value": 0.15
+    },
+    {
+     "label": "omega_log_cholesky_0_0",
+     "natural_value": 0.09
+    },
+    {
+     "label": "omega_log_cholesky_1_0",
+     "natural_value": 0.03
+    },
+    {
+     "label": "omega_log_cholesky_1_1",
+     "natural_value": 0.04
+    },
+    {
+     "label": "omega_log_cholesky_2_0",
+     "natural_value": 0.0
+    },
+    {
+     "label": "omega_log_cholesky_2_1",
+     "natural_value": 0.0
+    },
+    {
+     "label": "omega_log_cholesky_2_2",
+     "natural_value": 0.25
+    }
+   ]
+  }
+ },
+ "parameters": {
+  "chart": "operator",
+  "treatment": {
+   "treatment": "schur_complement",
+   "interest": [
+    "log_CL",
+    "log_V",
+    "log_Ka"
+   ]
+  }
+ },
+ "criterion": {
+  "kind": "c",
+  "contrast": {
+   "source": "estimand",
+   "estimand": {
+    "kind": "derived_metric",
+    "request": {
+     "schema_version": "mantra.derived-metric-request/v1alpha1",
+     "target": {
+      "endpoint": "DV"
+     },
+     "trajectory": {
+      "kind": "continuous_prediction",
+      "window": {
+       "start": 0.0,
+       "end": 24.0
+      },
+      "event_side": "after",
+      "end_event_side": "before"
+     },
+     "metrics": [
+      {
+       "id": "auc",
+       "kind": "integral"
+      }
+     ],
+     "population": {
+      "kind": "typical"
+     }
+    },
+    "metric": "auc",
+    "subject": "subject-1",
+    "unit": "mg.h/L",
+    "step": 0.0001
+   }
+  }
+ },
+ "design": {
+  "horizon": {
+   "start": 0.0,
+   "end": 24.0
+  },
+  "groups": [
+   {
+    "id": "g",
+    "subjects": [
+     "subject-1"
+    ],
+    "size": 24,
+    "samples": [
+     {
+      "id": "s1",
+      "time": 0.5
+     },
+     {
+      "id": "s2",
+      "time": 2.0
+     },
+     {
+      "id": "s3",
+      "time": 6.0
+     },
+     {
+      "id": "s4",
+      "time": 12.0
+     }
+    ]
+   }
+  ]
+ },
+ "search": {
+  "mode": {
+   "kind": "optimize"
+  },
+  "starts": 8,
+  "seed": 20261023,
+  "max_iterations": 200,
+  "gradient_tolerance": 1e-09,
+  "start_spread": 1.0,
+  "comparators": {
+   "grid_points": 0,
+   "grid_limit": 1,
+   "euclidean": false
+  }
+ },
+ "references": [
+  {
+   "kind": "analytical",
+   "source": "validation/scripts/design_criteria_oracle.py (sympy, scipy BFGS)",
+   "design": {
+    "id": "oracle_optimum",
+    "groups": [
+     {
+      "group": "g",
+      "times": {
+       "s1": 1.3839115500893002,
+       "s2": 4.484627895174718,
+       "s3": 9.38455968913577,
+       "s4": 20.068863093524804
+      }
+     }
+    ]
+   },
+   "criterion_value": -2.324173972182961
+  }
+ ]
+}

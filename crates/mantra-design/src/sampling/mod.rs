@@ -1487,23 +1487,123 @@ fn estimand_contrast(
             })
         }
         EstimandSpec::DerivedMetric {
+            request,
             metric,
             subject,
             unit,
-        } => derived_metric_contrast(metric, subject, unit, reduced, plan, template, chart),
+            step,
+        } => derived_metric_contrast(
+            request, metric, subject, unit, *step, reduced, plan, template, chart,
+        ),
     }
 }
 
+/// The metric's value (or time) of a typical trajectory under `plan`.
+fn metric_value(
+    plan: &ExecutableModelPlan,
+    population: &mantra_data::SegmentedPopulation,
+    request: &mantra_engine::derived_metrics::DerivedMetricRequest,
+    metric: &str,
+) -> Result<f64> {
+    let report = mantra_engine::derived_metrics::compute_derived_metrics(
+        plan,
+        population,
+        request,
+        &RuntimePolicy::default(),
+        "design-estimand",
+    )?;
+    let result = report
+        .results
+        .first()
+        .and_then(|r| r.metrics.iter().find(|m| m.id == metric))
+        .ok_or_else(|| {
+            MantraError::Validation(format!("the derived-metric request has no metric {metric}"))
+        })?;
+    result
+        .time
+        .or(result.value)
+        .filter(|v| v.is_finite())
+        .ok_or_else(|| {
+            MantraError::Numerical(format!(
+                "the estimand metric {metric} has no value ({:?})",
+                result.status
+            ))
+        })
+}
+
+#[allow(clippy::too_many_arguments)]
 fn derived_metric_contrast(
-    _metric: &serde_json::Value,
-    _subject: &str,
-    _unit: &str,
-    _reduced: &[String],
-    _plan: &ExecutableModelPlan,
-    _template: &CanonicalEventDocument,
-    _chart: &CriterionChart,
+    request: &mantra_engine::derived_metrics::DerivedMetricRequest,
+    metric: &str,
+    subject: &str,
+    unit: &str,
+    step: f64,
+    reduced: &[String],
+    plan: &ExecutableModelPlan,
+    template: &CanonicalEventDocument,
+    chart: &CriterionChart,
 ) -> Result<ResolvedContrast> {
-    Err(MantraError::Unsupported(
-        "a derived-metric estimand contrast is not implemented yet".into(),
-    ))
+    if !(step.is_finite() && step > 0.0) {
+        return Err(MantraError::Validation(
+            "an estimand's step must be positive".into(),
+        ));
+    }
+    if !matches!(
+        request.population,
+        mantra_engine::derived_metrics::PopulationSpec::Typical
+    ) {
+        return Err(MantraError::Validation(
+            "an estimand is a typical-subject metric: its request's population must be `typical`"
+                .into(),
+        ));
+    }
+    let mut document = template.clone();
+    document.records.retain(|r| r.subject.0 == subject);
+    if document.records.is_empty() {
+        return Err(MantraError::Validation(format!(
+            "the estimand's subject {subject} is not in the template"
+        )));
+    }
+    let population = compile_event_document(&document)?;
+    let value = metric_value(plan, &population, request, metric)?;
+    let coordinates = plan.free_fixed_coordinates();
+    let labels = plan.free_fixed_coordinate_labels();
+    let natural = match chart {
+        CriterionChart::Operator => None,
+        CriterionChart::Natural => Some(criteria::natural_chart(plan, &labels)?),
+    };
+    let names: Vec<String> = match &natural {
+        None => labels.clone(),
+        Some((names, _)) => names.clone(),
+    };
+    let mut values = vec![0.0; reduced.len()];
+    for (i, name) in names.iter().enumerate() {
+        let Some(position) = reduced.iter().position(|l| l == name) else {
+            continue;
+        };
+        let at = |delta: f64| -> Result<f64> {
+            let mut c = coordinates.clone();
+            c[i] += delta;
+            metric_value(
+                &plan.with_free_fixed_coordinates(&c)?,
+                &population,
+                request,
+                metric,
+            )
+        };
+        let derivative = (at(step)? - at(-step)?) / (2.0 * step);
+        // In the natural chart the contrast is d m / d natural = (d m / d c) / (d natural / d c).
+        values[position] = match &natural {
+            None => derivative,
+            Some((_, jacobian)) => derivative / jacobian[i][i],
+        };
+    }
+    Ok(ResolvedContrast {
+        values,
+        provenance: format!(
+            "gradient of {metric} ({unit}) of subject {subject}'s typical trajectory, value \
+             {value} at the local point: central difference in each fixed-effect chart coordinate \
+             at step {step}"
+        ),
+    })
 }

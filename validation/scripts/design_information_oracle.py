@@ -60,25 +60,44 @@ def lmm_symbols():
     return c, e, f
 
 
-def jets(c, e, f, values, times):
-    """mu, dmu/dc, J, dJ/dc and their time derivatives at eta = 0 for each time."""
-    p, q = len(c), len(e)
-    at = {**dict(zip(c, values)), **{x: 0 for x in e}}
-    f_c = [sp.diff(f, ci) for ci in c]
-    f_e = [sp.diff(f, ei) for ei in e]
-    f_ce = [[sp.diff(f, ci, ei) for ei in e] for ci in c]
+_LAMBDIFIED = {}
+
+
+def _lambdified(c, e, f, module="mpmath"):
+    key = (tuple(c), tuple(e), f, module)
+    if key not in _LAMBDIFIED:
+        args = list(c) + list(e) + [t]
+        f_c = [sp.diff(f, ci) for ci in c]
+        f_e = [sp.diff(f, ei) for ei in e]
+        f_ce = [[sp.diff(f, ci, ei) for ei in e] for ci in c]
+        exprs = {
+            "f": f, "f_t": sp.diff(f, t),
+            "f_c": f_c, "f_c_t": [sp.diff(x, t) for x in f_c],
+            "f_e": f_e, "f_e_t": [sp.diff(x, t) for x in f_e],
+            "f_ce": f_ce, "f_ce_t": [[sp.diff(x, t) for x in row] for row in f_ce],
+        }
+        _LAMBDIFIED[key] = {k: sp.lambdify(args, v, module) for k, v in exprs.items()}
+    return _LAMBDIFIED[key]
+
+
+def jets(c, e, f, values, times, fast=False):
+    """mu, dmu/dc, J, dJ/dc and their time derivatives at eta = 0 for each time (sympy-exact
+    expressions, evaluated in 30-digit arithmetic, or in double precision when `fast`)."""
+    import mpmath
+
+    mpmath.mp.dps = 30
+    fns = _lambdified(c, e, f, "numpy" if fast else "mpmath")
     out = []
     for tt in times:
-        sub = {**at, t: tt}
-        ev = lambda expr: float(expr.subs(sub).evalf(30))
-        dt = lambda expr: float(sp.diff(expr, t).subs(sub).evalf(30))
-        out.append({
-            "f": ev(f), "f_t": dt(f),
-            "f_c": [ev(x) for x in f_c], "f_c_t": [dt(x) for x in f_c],
-            "f_e": [ev(x) for x in f_e], "f_e_t": [dt(x) for x in f_e],
-            "f_ce": [[ev(x) for x in row] for row in f_ce],
-            "f_ce_t": [[dt(x) for x in row] for row in f_ce],
-        })
+        args = list(values) + [0.0] * len(e) + [tt]
+        row = {}
+        for k, fn in fns.items():
+            v = fn(*args)
+            if isinstance(v, list):
+                row[k] = [[float(x) for x in r] if isinstance(r, list) else float(r) for r in v]
+            else:
+                row[k] = float(v)
+        out.append(row)
     return out
 
 
@@ -240,49 +259,54 @@ def schedules(events):
     return out
 
 
-report = {"fixtures": {}}
-for name, model_file, events_file, symbols, fixed_ids in [
-    ("oral_combined", "oral_combined.model.json", "oral.events.json", oral_symbols, ["CL", "V", "Ka"]),
-    ("oral_proportional", "oral_proportional.model.json", "oral.events.json", oral_symbols, ["CL", "V", "Ka"]),
-    ("oral_lognormal", "oral_lognormal.model.json", "oral.events.json", oral_symbols, ["CL", "V", "Ka"]),
-    ("lmm", "lmm.model.json", "lmm.events.json", lmm_symbols, ["A", "B"]),
-]:
-    model = load(model_file)
-    events = load(events_file)
-    values, kind, sig, omega = model_parts(model)
-    c, e, f = symbols()
-    log_chart = name != "lmm"
-    point = [np.log(values[i]) if log_chart else values[i] for i in fixed_ids]
-    entry = {"kind": kind, "variants": {}}
-    for variant in ["full", "block_diagonal"]:
-        total = None
-        per_record = []
-        for subject, rows in schedules(events).items():
-            js = jets(c, e, f, point, [tt for _, tt in rows])
-            F, dFs = subject_terms(js, kind, sig, omega, kind == "log_normal", variant)
-            total = F if total is None else total + F
-            for (row, tt), dF in zip(rows, dFs):
-                per_record.append({"subject": subject, "source_row": row, "time": tt, "values": dF.tolist()})
-        entry["variants"][variant] = {"information": total.tolist(), "time_derivatives": per_record}
-    if name == "lmm":
-        # The exact marginal law: y_i ~ N(X beta, Z Omega Z' + s^2 I), X = Z = [1, t]; its Fisher
-        # information in (A, B, log s, log-Cholesky Omega), in closed form.
-        s = sig["SIGMA_ADD"]
-        _, domega = log_cholesky(omega)
-        total = np.zeros((2 + 1 + len(domega),) * 2)
-        for subject, rows in schedules(events).items():
-            X = np.array([[1.0, tt] for _, tt in rows])
-            V = X @ np.array(omega) @ X.T + s * s * np.eye(len(rows))
-            Vi = np.linalg.inv(V)
-            dV = [None, None, 2 * s * s * np.eye(len(rows))] + [X @ W @ X.T for W in domega]
-            for a in range(total.shape[0]):
-                for b in range(total.shape[0]):
-                    if a < 2 and b < 2:
-                        total[a, b] += X[:, a] @ Vi @ X[:, b]
-                    elif a >= 2 and b >= 2:
-                        total[a, b] += 0.5 * np.trace(Vi @ dV[a] @ Vi @ dV[b])
-        entry["exact_marginal_information"] = total.tolist()
-    report["fixtures"][name] = entry
+def main():
+    report = {"fixtures": {}}
+    for name, model_file, events_file, symbols, fixed_ids in [
+        ("oral_combined", "oral_combined.model.json", "oral.events.json", oral_symbols, ["CL", "V", "Ka"]),
+        ("oral_proportional", "oral_proportional.model.json", "oral.events.json", oral_symbols, ["CL", "V", "Ka"]),
+        ("oral_lognormal", "oral_lognormal.model.json", "oral.events.json", oral_symbols, ["CL", "V", "Ka"]),
+        ("lmm", "lmm.model.json", "lmm.events.json", lmm_symbols, ["A", "B"]),
+    ]:
+        model = load(model_file)
+        events = load(events_file)
+        values, kind, sig, omega = model_parts(model)
+        c, e, f = symbols()
+        log_chart = name != "lmm"
+        point = [np.log(values[i]) if log_chart else values[i] for i in fixed_ids]
+        entry = {"kind": kind, "variants": {}}
+        for variant in ["full", "block_diagonal"]:
+            total = None
+            per_record = []
+            for subject, rows in schedules(events).items():
+                js = jets(c, e, f, point, [tt for _, tt in rows])
+                F, dFs = subject_terms(js, kind, sig, omega, kind == "log_normal", variant)
+                total = F if total is None else total + F
+                for (row, tt), dF in zip(rows, dFs):
+                    per_record.append({"subject": subject, "source_row": row, "time": tt, "values": dF.tolist()})
+            entry["variants"][variant] = {"information": total.tolist(), "time_derivatives": per_record}
+        if name == "lmm":
+            # The exact marginal law: y_i ~ N(X beta, Z Omega Z' + s^2 I), X = Z = [1, t]; its Fisher
+            # information in (A, B, log s, log-Cholesky Omega), in closed form.
+            s = sig["SIGMA_ADD"]
+            _, domega = log_cholesky(omega)
+            total = np.zeros((2 + 1 + len(domega),) * 2)
+            for subject, rows in schedules(events).items():
+                X = np.array([[1.0, tt] for _, tt in rows])
+                V = X @ np.array(omega) @ X.T + s * s * np.eye(len(rows))
+                Vi = np.linalg.inv(V)
+                dV = [None, None, 2 * s * s * np.eye(len(rows))] + [X @ W @ X.T for W in domega]
+                for a in range(total.shape[0]):
+                    for b in range(total.shape[0]):
+                        if a < 2 and b < 2:
+                            total[a, b] += X[:, a] @ Vi @ X[:, b]
+                        elif a >= 2 and b >= 2:
+                            total[a, b] += 0.5 * np.trace(Vi @ dV[a] @ Vi @ dV[b])
+            entry["exact_marginal_information"] = total.tolist()
+        report["fixtures"][name] = entry
 
-(OUT / "oracle.json").write_bytes((json.dumps(report, indent=1) + "\n").encode())
-print("wrote", OUT / "oracle.json")
+    (OUT / "oracle.json").write_bytes((json.dumps(report, indent=1) + "\n").encode())
+    print("wrote", OUT / "oracle.json")
+
+
+if __name__ == "__main__":
+    main()

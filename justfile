@@ -849,6 +849,12 @@ design-sampling:
 design-information:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/design_information_evidence.py .
 
+# Design criteria (issue #49): D, Ds, principal block, A, c (explicit and a derived-metric estimand) and the natural chart
+# against an independent sympy/scipy oracle (values, exact time gradients, optima), chart invariance and the singularity
+# policies; regenerates validation/design_criteria/ (README via render_design_criteria.py). Under a minute.
+design-criteria:
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/design_criteria_evidence.py .
+
 # Identifiability design screen (issue #61): `mantra identifiability` on oral/amount-readout/flip-flop
 # fixtures and the #46 parent/metabolite cohort (pre-fit and post-fit) against an independent
 # complex-step/SVD oracle, the bounded alternative-solution probe, a seeded point audit and the Monte
@@ -1106,6 +1112,7 @@ validation-serial:
     just decision-optimize
     just design-sampling
     just design-information
+    just design-criteria
     just identifiability-design
     just explore
     just decision-uncertainty

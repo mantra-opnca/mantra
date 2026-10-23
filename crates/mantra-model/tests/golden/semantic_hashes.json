@@ -94,6 +94,7 @@
   "validation/damped_newton_high_omega_spike/fixtures/sweep.model.json": "f3b1e1e8b889b32dc76252fd33535c71fdf6b7f6700b280fce873f9f4dcd240b",
   "validation/decision/fixtures/decision_oral.model.json": "d8389ffee826e991cf435759c36e9e94cc5ade9aa9fe782eb4cf576283e30431",
   "validation/derived_metrics/fixtures/indirect_response.model.json": "b13212f41b82bf93b55f8fcedbd3df49a1ae5a089cea731516f21265add3cbcc",
+  "validation/design_criteria/fixtures/oral_combined.model.json": "032ed7c33d1c4c965342b6104ec927cc55da24a6b05dcf7fccd05ef2c9a942db",
   "validation/design_information/fixtures/lmm.model.json": "9bdb3826bd658aa49d1921a56a78c30efc93d4a1eadd9763df6e352117a1fd7a",
   "validation/design_information/fixtures/oral_combined.model.json": "032ed7c33d1c4c965342b6104ec927cc55da24a6b05dcf7fccd05ef2c9a942db",
   "validation/design_information/fixtures/oral_lognormal.model.json": "779b431f400a5747b885316f8029030a2ffb4981e6ff73e00aca9ca40949b97d",
