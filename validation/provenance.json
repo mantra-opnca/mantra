@@ -1110,6 +1110,12 @@
    "recipe": "validation-large-scale",
    "working_tree_dirty": false
   },
+  "validation/population_screening/reports/screen_prediction.json": {
+   "finished": "2026-10-23T14:30:23Z",
+   "head": "5c3907cd3a882740aee1198c1e071a74da0ce575",
+   "recipe": "population-screening-screen",
+   "working_tree_dirty": false
+  },
   "validation/tui/reports/terminal_rows.json": {
    "finished": "2026-10-17T23:45:44Z",
    "head": "249ebbd5b6f3bfb97c867351e4f89413e3d3cc90",
