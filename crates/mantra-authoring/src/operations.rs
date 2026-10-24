@@ -116,6 +116,11 @@ pub enum EffectEntry {
     Multiplicative,
     /// The linear predictor is added to the parameter.
     Additive,
+    /// The linear predictor is added on the chart of a parameter whose variability a
+    /// `bounded_variability` declaration owns (issue #299), beside its random effects:
+    /// `chart^-1(chart(P) + sum theta_k f_k + sum eta)`. Refused for any other parameter, and the
+    /// only entry such a parameter accepts.
+    Chart,
 }
 
 /// One transformation of a model package.

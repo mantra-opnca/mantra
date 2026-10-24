@@ -23,7 +23,8 @@ pub struct Refusal {
     /// `covariate_not_declared`, `covariate_admits_missing`, `form_does_not_fit_covariate`,
     /// `covariate_outside_chart_domain`, `covariate_constant`, `knots_not_distinct`,
     /// `fewer_than_two_observed_levels`, `default_needs_time_invariant_covariate`,
-    /// `individual_parameter_not_declared`, `coefficient_id_collision`, `compile_failed`.
+    /// `individual_parameter_not_declared`, `entry_does_not_fit_parameter`,
+    /// `coefficient_id_collision`, `compile_failed`.
     pub code: String,
     pub message: String,
     /// Subjects the refusal is about, where it is about some.
@@ -461,6 +462,7 @@ pub fn expand(
     specs: &[CandidateSpec],
     population: &SegmentedPopulation,
     individual_parameters: &BTreeSet<String>,
+    bounded_parameters: &BTreeSet<String>,
     declared_ids: &BTreeSet<String>,
 ) -> Vec<Candidate> {
     let mut out = Vec::new();
@@ -498,6 +500,7 @@ pub fn expand(
                 &chart,
                 facts.as_ref(),
                 individual_parameters,
+                bounded_parameters,
                 &mut resolved,
             );
             let mut candidate = Candidate {
@@ -562,6 +565,7 @@ fn resolve(
     chart: &CovariateChart,
     facts: Option<&CovariateFacts>,
     individual_parameters: &BTreeSet<String>,
+    bounded_parameters: &BTreeSet<String>,
     resolved: &mut ResolvedForm,
 ) -> Result<CovariateTerm, Refusal> {
     if !individual_parameters.contains(&spec.individual_parameter) {
@@ -571,6 +575,25 @@ fn resolve(
                 "the model has no individual parameter `{}`",
                 spec.individual_parameter
             ),
+        ));
+    }
+    let bounded = bounded_parameters.contains(&spec.individual_parameter);
+    if bounded != (spec.entry == EffectEntry::Chart) {
+        return Err(Refusal::new(
+            "entry_does_not_fit_parameter",
+            if bounded {
+                format!(
+                    "`{}`'s variability is declared by bounded_variability: a term enters on its \
+                     chart (`entry: chart`)",
+                    spec.individual_parameter
+                )
+            } else {
+                format!(
+                    "`{}` has no bounded_variability declaration: the `chart` entry has no chart \
+                     to enter",
+                    spec.individual_parameter
+                )
+            },
         ));
     }
     let facts = facts.ok_or_else(|| {

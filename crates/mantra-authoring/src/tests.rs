@@ -1974,3 +1974,59 @@ fn a_covariate_term_outside_its_domain_is_refused() {
         assert!(refused.message.contains(words), "{refused}");
     }
 }
+
+/// Issue #299: a term enters a bounded-variability parameter on its chart, through the
+/// declaration, and the parameter's expression stays `fixed(population)`; every other pairing of
+/// entry and parameter is refused by name.
+#[test]
+fn a_covariate_term_enters_a_bounded_parameter_on_its_chart() {
+    let bounded = std::fs::read(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../fixtures/one_compartment_oral_bounded_iiv.model.json"
+    ))
+    .unwrap();
+    let term = |entry| TransformOperation::AddCovariateTerm {
+        individual_parameter: "Ka_i".into(),
+        covariate: "WT".into(),
+        term: CovariateTerm::Linear {
+            chart: CovariateChart::Log,
+            reference: 70.0,
+        },
+        entry,
+        coefficients: vec![coefficient("THETA_WT_KA")],
+    };
+    let out = apply_operations(&bounded, &[term(EffectEntry::Chart)]).unwrap();
+    let package: Value = serde_json::from_slice(&out.bytes).unwrap();
+    let model = &package["scientific_model"];
+    let ka = model["individual_parameters"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["id"] == "Ka_i")
+        .unwrap();
+    assert_eq!(ka["expression"], json!({"op": "fixed", "id": "Ka"}));
+    let declaration = model["bounded_variability"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|d| d["parameter"] == "Ka_i")
+        .unwrap();
+    assert_eq!(declaration["chart_terms"].as_array().unwrap().len(), 1);
+    let refused = apply_operations(&bounded, &[term(EffectEntry::Multiplicative)]).unwrap_err();
+    assert!(refused.message.contains("entry: chart"), "{refused}");
+    let plain = apply_operations(
+        &oral(),
+        &[TransformOperation::AddCovariateTerm {
+            individual_parameter: "CL_i".into(),
+            covariate: "WT".into(),
+            term: CovariateTerm::Linear {
+                chart: CovariateChart::Log,
+                reference: 70.0,
+            },
+            entry: EffectEntry::Chart,
+            coefficients: vec![coefficient("THETA_WT_CL")],
+        }],
+    )
+    .unwrap_err();
+    assert!(plain.message.contains("no bounded_variability"), "{plain}");
+}

@@ -1411,13 +1411,17 @@ of a population parameter, so the individual value stays inside the parameter's 
 while the effects remain real-valued and Gaussian (which is what keeps the SHASH assessment of the
 EBEs valid). This is the model-level counterpart of the reporting in issues #69/#70, whose
 `P = L + (U-L)·expit(logit((θ-L)/(U-L)) + η + κ)` convention no model could previously request.
-A declaration is `{id, parameter, effects, form}`: `parameter` is an individual parameter whose
-authored expression is exactly `fixed(population)` (the declaration owns how the effects enter, so
-covariates or other structure around the typical value are an explicit `Unsupported` error rather
-than a silent composition), `effects` are subject-level etas and/or occasion-level kappas (each
-claimed by at most one declaration, summed onto one chart coordinate `S`), and `form` is required
-and never defaulted, since several placements are defensible per domain and it must match the
-population parameter's domain:
+A declaration is `{id, parameter, effects, form, chart_terms?}`: `parameter` is an individual
+parameter whose authored expression is exactly `fixed(population)` (the declaration owns how the
+effects enter, so structure written around the typical value is an explicit `Unsupported` error
+rather than a silent composition), `effects` are subject-level etas and/or occasion-level kappas
+(each claimed by at most one declaration, summed onto one chart coordinate `S`), and `form` is
+required and never defaulted, since several placements are defensible per domain and it must match
+the population parameter's domain. `chart_terms` (issue #299, optional) are expressions added to the
+same chart coordinate beside the effects, `S = sum chart_terms + sum effects`: a covariate effect on
+a bounded parameter is `chart^-1(chart(θ) + θ_k f_k(c) + η)`, so it keeps the parameter inside its
+domain as the effects do. A chart term reads no random effect, individual parameter or state
+(refused by name); `add_covariate_term` with `entry: chart` writes one:
 
 | `form` | domain | individual value |
 |---|---|---|

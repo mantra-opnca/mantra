@@ -2593,6 +2593,13 @@ pub struct BoundedVariabilityDeclaration {
     /// declaration.
     pub effects: Vec<SemanticId>,
     pub form: BoundedVariabilityForm,
+    /// Further terms added onto the same chart coordinate beside the effects (issue #299): a
+    /// covariate term `theta_k f_k(c)` enters a bounded parameter as
+    /// `chart^-1(chart(P) + sum terms + sum effects)`, where the domain keeps it. A term reads no
+    /// random effect, individual parameter or state; it is written by `add_covariate_term` with
+    /// the `chart` entry.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub chart_terms: Vec<Expression>,
 }
 
 /// Where the summed effects `S` enter (issue #109); each form is valid for one domain.
@@ -17994,6 +18001,26 @@ effect {}",
                     )));
                 }
                 sum.push(Expression::RandomEffect { id: effect.clone() });
+            }
+            for term in &declaration.chart_terms {
+                let written = serde_json::to_string(term).map_err(|e| {
+                    MantraError::Validation(format!("bounded_variability declaration {name}: {e}"))
+                })?;
+                for op in [
+                    "\"op\":\"random_effect\"",
+                    "\"op\":\"transformed_random_effect\"",
+                    "\"op\":\"individual\"",
+                    "\"op\":\"state\"",
+                ] {
+                    if written.contains(op) {
+                        return Err(MantraError::Validation(format!(
+                            "bounded_variability declaration {name}: a chart term reads {}; a chart \
+term is a function of population parameters and covariates only",
+                            &op[6..op.len() - 1]
+                        )));
+                    }
+                }
+                sum.push(term.clone());
             }
             let target = desugared
                 .individual_parameters
@@ -36276,6 +36303,7 @@ but the order-{} entry is {}",
             parameter: SemanticId("V_i".into()),
             effects: vec![SemanticId("ETA_V".into())],
             form,
+            chart_terms: Vec::new(),
         }];
         model
     }
@@ -36310,6 +36338,54 @@ but the order-{} entry is {}",
         }
         // The multiplicative-on-bounded form this replaces breaches the bound.
         assert!(v * math::exp(2.0_f64) > u);
+    }
+
+    /// Issue #299: a chart term is added to the chart coordinate beside the effects, for every
+    /// form, so the parameter stays inside its domain; a term that reads a random effect is refused.
+    #[test]
+    fn bounded_variability_chart_terms_enter_beside_the_effects() {
+        let (l, u, v) = (10.0_f64, 40.0_f64, 20.0_f64);
+        let shift = 0.35;
+        for (domain, form) in [
+            (
+                ParameterDomain::Bounded { lower: l, upper: u },
+                BoundedVariabilityForm::InverseLogit,
+            ),
+            (
+                ParameterDomain::Positive,
+                BoundedVariabilityForm::Exponential,
+            ),
+        ] {
+            let mut model = bv_model(domain, v, form);
+            model.bounded_variability[0].chart_terms = vec![Expression::Constant { value: shift }];
+            for eta in [-1.0, 0.0, 0.7] {
+                let expected = match form {
+                    BoundedVariabilityForm::InverseLogit => {
+                        let z = math::ln((v - l) / (u - v)) + shift + eta;
+                        l + (u - l) / (1.0 + math::exp(-z))
+                    }
+                    _ => v * math::exp(shift + eta),
+                };
+                let got = bv_volume(&model, eta);
+                assert!(
+                    (got - expected).abs() < 1e-10,
+                    "{form:?} eta {eta}: {got} vs {expected}"
+                );
+            }
+        }
+        let mut model = bv_model(
+            ParameterDomain::Positive,
+            v,
+            BoundedVariabilityForm::Exponential,
+        );
+        model.bounded_variability[0].chart_terms = vec![Expression::RandomEffect {
+            id: SemanticId("ETA_V".into()),
+        }];
+        let message = model.compile().unwrap_err().to_string();
+        assert!(
+            message.contains("chart term reads random_effect"),
+            "{message}"
+        );
     }
 
     #[test]

@@ -1044,6 +1044,11 @@
           "const": "additive",
           "description": "The linear predictor is added to the parameter.",
           "type": "string"
+        },
+        {
+          "const": "chart",
+          "description": "The linear predictor is added on the chart of a parameter whose variability a\n`bounded_variability` declaration owns (issue #299), beside its random effects:\n`chart^-1(chart(P) + sum theta_k f_k + sum eta)`. Refused for any other parameter, and the\nonly entry such a parameter accepts.",
+          "type": "string"
         }
       ]
     },

@@ -429,7 +429,7 @@ fn add_iov_lumped(
 
 // ---- helpers over the package document --------------------------------------------------------
 
-fn model_mut(document: &mut Value) -> Step<&mut Map<String, Value>> {
+pub(crate) fn model_mut(document: &mut Value) -> Step<&mut Map<String, Value>> {
     document
         .get_mut("scientific_model")
         .and_then(Value::as_object_mut)

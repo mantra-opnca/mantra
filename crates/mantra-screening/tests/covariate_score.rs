@@ -463,3 +463,80 @@ fn the_written_terms_evaluate_to_their_functions_at_every_subject() {
         }
     }
 }
+
+/// Issue #299: a covariate term on a bounded-variability parameter enters on its chart, and the
+/// screen scores it there. With the exponential form, `CL exp(theta f + eta)` is the model the
+/// multiplicative entry writes on the plain parameter, `CL exp(eta) exp(theta f)`, so at the same
+/// null the two statistics agree.
+#[test]
+fn a_term_on_a_bounded_parameter_is_scored_on_its_chart() {
+    let plain = package("validation/covariates/fixtures/initial_naive.model.json");
+    let population = population("validation/covariates/fixtures/population.events.json");
+    let fit = null_fit(&plain, &population);
+    let bounded_model = |model: &mantra_model::ScientificModel| {
+        let mut value = serde_json::to_value(model).unwrap();
+        let cl = value["individual_parameters"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .find(|p| p["id"] == "CL_i")
+            .unwrap();
+        cl["expression"] = serde_json::json!({"op": "fixed", "id": "CL"});
+        value["bounded_variability"] = serde_json::json!([
+            {"id": "BV_CL", "parameter": "CL_i", "effects": ["ETA_CL"], "form": "exponential"}
+        ]);
+        serde_json::from_value::<mantra_model::ScientificModel>(value).unwrap()
+    };
+    let mut bounded = plain.clone();
+    bounded.scientific_model = bounded_model(&plain.scientific_model);
+    let mut bounded_fit = fit.clone();
+    bounded_fit.model = bounded_model(&fit.model);
+    let spec = |entry| CandidateSpec {
+        individual_parameter: "CL_i".into(),
+        covariate: "WT".into(),
+        entry,
+        chart: None,
+        forms: vec![FormSpec::Linear {
+            reference: Some(70.0),
+        }],
+    };
+    let run = |package: &ModelPackage, fit: &FitResult, entry| {
+        screen_covariates(
+            package,
+            fit,
+            &population,
+            &RuntimePolicy::default(),
+            &request(vec![spec(entry)], Evaluation::PerCandidate),
+        )
+        .unwrap()
+        .report
+    };
+    let on_chart = run(&bounded, &bounded_fit, EffectEntry::Chart);
+    let multiplied = run(&plain, &fit, EffectEntry::Multiplicative);
+    let (a, b) = (
+        on_chart.candidates[0].score.as_ref().unwrap(),
+        multiplied.candidates[0].score.as_ref().unwrap(),
+    );
+    assert!(
+        on_chart.candidates[0].qualified,
+        "{:?}",
+        on_chart.candidates[0].unqualified_because
+    );
+    assert!(
+        relative(a.statistic.unwrap(), b.statistic.unwrap()) < 1e-8,
+        "{:?} {:?}",
+        a.statistic,
+        b.statistic
+    );
+    // The wrong entry for either parameter is refused by name.
+    let refused = run(&bounded, &bounded_fit, EffectEntry::Multiplicative);
+    assert_eq!(
+        refused.candidates[0].refusal.as_ref().unwrap().code,
+        "entry_does_not_fit_parameter"
+    );
+    let refused = run(&plain, &fit, EffectEntry::Chart);
+    assert_eq!(
+        refused.candidates[0].refusal.as_ref().unwrap().code,
+        "entry_does_not_fit_parameter"
+    );
+}

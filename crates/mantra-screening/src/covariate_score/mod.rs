@@ -240,10 +240,17 @@ pub fn screen_covariates(
         .collect();
     let mut declared_ids: BTreeSet<String> = individual_parameters.clone();
     declared_ids.extend(fit.model.parameters.iter().map(|p| p.id.0.clone()));
+    let bounded_parameters: BTreeSet<String> = fit
+        .model
+        .bounded_variability
+        .iter()
+        .map(|d| d.parameter.0.clone())
+        .collect();
     let mut expanded = candidates::expand(
         &request.candidates,
         population,
         &individual_parameters,
+        &bounded_parameters,
         &declared_ids,
     );
 

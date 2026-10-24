@@ -292,6 +292,13 @@
       "additionalProperties": false,
       "description": "Declares that the random effects `effects` (subject-level etas and/or occasion-level kappas)\nact *additively on the chart* of `parameter`'s population value, so the individual value stays\ninside the parameter's declared domain while the effects remain real-valued and Gaussian\n(issue #109; the model-level counterpart of the reporting in issues #69/#70). `parameter` must\nname an individual parameter whose authored expression is exactly `fixed(population)` for a\nstructural population parameter; the declaration then owns the parameter's expression. With\n`S = sum(effects)`, `form` selects the placement and must match the population parameter's\ndomain — there is deliberately no default, since several placements are defensible per domain.",
       "properties": {
+        "chart_terms": {
+          "description": "Further terms added onto the same chart coordinate beside the effects (issue #299): a\ncovariate term `theta_k f_k(c)` enters a bounded parameter as\n`chart^-1(chart(P) + sum terms + sum effects)`, where the domain keeps it. A term reads no\nrandom effect, individual parameter or state; it is written by `add_covariate_term` with\nthe `chart` entry.",
+          "items": {
+            "$ref": "#/$defs/Expression"
+          },
+          "type": "array"
+        },
         "effects": {
           "description": "Random effects summed onto the chart coordinate. Each effect belongs to at most one\ndeclaration.",
           "items": {

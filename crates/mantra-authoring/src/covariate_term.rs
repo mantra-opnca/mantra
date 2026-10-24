@@ -356,6 +356,18 @@ fn term_expressions(term: &CovariateTerm, covariate: &str) -> Vec<Value> {
     }
 }
 
+/// The id of the `bounded_variability` declaration that owns `individual`, if one does.
+fn bounded_declaration(document: &Value, individual: &str) -> Step<Option<String>> {
+    Ok(document["scientific_model"]["bounded_variability"]
+        .as_array()
+        .and_then(|declarations| {
+            declarations
+                .iter()
+                .find(|d| d["parameter"].as_str() == Some(individual))
+        })
+        .and_then(|d| d["id"].as_str().map(str::to_string)))
+}
+
 pub(crate) fn add_covariate_term(
     document: &mut Value,
     individual: &str,
@@ -387,7 +399,44 @@ pub(crate) fn add_covariate_term(
     } else {
         json!({"op": "add", "args": products})
     };
+    let declaration = bounded_declaration(document, individual)?;
+    match (entry, declaration) {
+        (EffectEntry::Chart, None) => {
+            return Err(format!(
+                "`{individual}` has no bounded_variability declaration, so it has no chart to \
+                 enter a term on; use the multiplicative or additive entry"
+            ))
+        }
+        (EffectEntry::Multiplicative | EffectEntry::Additive, Some(id)) => {
+            return Err(format!(
+                "`{individual}`'s variability is owned by the bounded_variability declaration \
+                 `{id}`, whose expression must stay fixed(population); enter the term on its \
+                 chart (`entry: chart`)"
+            ))
+        }
+        _ => {}
+    }
     match entry {
+        EffectEntry::Chart => {
+            let model = crate::apply::model_mut(document)?;
+            let declarations = model
+                .get_mut("bounded_variability")
+                .and_then(Value::as_array_mut)
+                .ok_or_else(|| "the model has no bounded_variability declarations".to_string())?;
+            let target = declarations
+                .iter_mut()
+                .find(|d| d["parameter"].as_str() == Some(individual))
+                .expect("found above");
+            let object = target
+                .as_object_mut()
+                .ok_or_else(|| "a bounded_variability declaration is not an object".to_string())?;
+            object
+                .entry("chart_terms")
+                .or_insert_with(|| json!([]))
+                .as_array_mut()
+                .ok_or_else(|| "chart_terms is not a list".to_string())?
+                .push(predictor);
+        }
         EffectEntry::Multiplicative => combine_individual(
             document,
             individual,

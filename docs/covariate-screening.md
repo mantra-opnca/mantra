@@ -39,7 +39,11 @@ reference through those factors' own maps (`mantra_authoring::chart_coordinate`,
 and the expressions the package carries are held to them at every subject's value
 (`mantra-screening`'s `covariate_score` tests).
 
-**The entry** (`multiplicative` or `additive`) is declared, never inferred from the expression.
+**The entry** (`multiplicative`, `additive` or `chart`) is declared, never inferred from the
+expression. A parameter whose variability a `bounded_variability` declaration owns (issue #109)
+takes the `chart` entry, and only that one: the term joins the declaration's `chart_terms` and
+enters on the parameter's chart beside its random effects (issue #299). A mismatch is refused as
+`entry_does_not_fit_parameter`.
 
 ## The statistic
 
@@ -83,7 +87,8 @@ A candidate is **refused** before evaluation, by name: `covariate_not_declared`,
 `covariate_admits_missing` (a model cannot read a covariate a subject may lack),
 `form_does_not_fit_covariate`, `covariate_outside_chart_domain`, `covariate_constant`,
 `knots_not_distinct`, `fewer_than_two_observed_levels`, `default_needs_time_invariant_covariate`,
-`individual_parameter_not_declared`, `coefficient_id_collision`, `compile_failed`. Its
+`individual_parameter_not_declared`, `entry_does_not_fit_parameter`, `coefficient_id_collision`,
+`compile_failed`. Its
 **evaluation fails** when the closure errs or any subject fails at the null point (named; a
 statistic is never summed over the rest). An evaluated candidate is **qualified** only where:
 
