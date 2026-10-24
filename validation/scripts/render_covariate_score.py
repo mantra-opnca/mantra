@@ -54,6 +54,37 @@ def fmt(value, spec=".2f"):
     return "" if value is None else format(value, spec)
 
 
+def check_claims(study):
+    """What the full page's prose states, held to the report."""
+    by = {sc["scenario"]: sc for sc in study["scenarios"]}
+
+    def size(scenario, stat):
+        return by[scenario]["rejection_at_alpha"]["unassociated"][stat]
+
+    for scenario in ("null", "null_sparse"):
+        observed, expected = size(scenario, "observed"), size(scenario, "laplace_expected")
+        if observed["rate"] - 2 * observed["monte_carlo_se"] <= 0.05:
+            fail(f"{scenario}: the observed statistic's size is no longer above 0.05 by two Monte Carlo SEs")
+        if abs(expected["rate"] - 0.05) > 3 * max(expected["monte_carlo_se"], 0.007):
+            fail(f"{scenario}: the Laplace expected statistic's size is no longer within three SEs of 0.05")
+        if size(scenario, "first_order")["rate"] > 0.01:
+            fail(f"{scenario}: the full first-order statistic now rejects more than 1%")
+    ratios = [by[s]["true_candidate_ratio"]["observed"]["median_ratio_to_lrt"]
+              for s in ("power_025", "power_050", "power_075")]
+    if not ratios == sorted(ratios) or ratios[-1] < 1.5:
+        fail(f"the observed statistic's ratio to 2 dNLL no longer grows with the weight effect: {ratios}")
+    for sc in study["scenarios"]:
+        ratio = sc["true_candidate_ratio"]["laplace_expected"]["median_ratio_to_lrt"]
+        if ratio is not None and not 0.8 <= ratio <= 1.05:
+            fail(f"{sc['scenario']}: the Laplace expected ratio to 2 dNLL {ratio} left [0.8, 1.05]")
+    if by["rare_genotype"]["true_candidate_ratio"]["robust"]["median_ratio_to_lrt"] > 0.7:
+        fail("the robust statistic no longer falls short of 2 dNLL for the rare genotype")
+    step = by["step"]["attribution"]["residual_rejects"]["rate"]
+    null = by["null"]["attribution"]["residual_rejects"]["rate"]
+    if step < 0.5 or null > 0.15:
+        fail(f"the spline residual's rates moved: step {step}, null {null}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("root", nargs="?", default=".")
@@ -104,8 +135,11 @@ def main():
         if sc.get("cost"):
             c = sc["cost"]
             cost_rows.append([f"`{name}`", fmt(c["median_screen_seconds"]),
+                              fmt(c["median_laplace_expected_screen_seconds"]),
                               fmt(c["median_screen_and_fit_all_seconds"]), fmt(c["median_cost_ratio"], ".1f")])
 
+    if args.mode == "full":
+        check_claims(study)
     blocks = {
         "denominators": table(
             ["scenario", "subjects", "samples", "effect on CL (log scale)", "null fits converged",
@@ -124,7 +158,8 @@ def main():
         ]),
     }
     if cost_rows:
-        blocks["cost"] = table(["scenario", "screen (s)", "screen and fit every candidate (s)", "ratio"],
+        blocks["cost"] = table(["scenario", "screen, observed (s)", "screen, Laplace expected (s)",
+                                "observed screen and fit every candidate (s)", "ratio to the observed screen"],
                                cost_rows, left=1)
     if args.check:
         check_readme_blocks(layer, args.mode, blocks, TITLE, FULL_RECIPE, "render_covariate_score.py")

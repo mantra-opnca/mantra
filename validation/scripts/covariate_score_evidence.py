@@ -407,13 +407,15 @@ def summarize(scenario, outcomes):
     attribution["aic_picks_spline"] = rate(attribution["aic_picks_spline"])
     cost = {}
     if not SMOKE:
-        pairs = [(o["screens"]["observed"]["seconds"], o["screens"]["confirm"]["seconds"])
-                 for o in outcomes if o.get("screens", {}).get("confirm", {}).get("status") == "ok"
-                 and o["screens"].get("observed", {}).get("status") == "ok"]
-        if pairs:
-            cost = {"median_screen_seconds": float(np.median([p[0] for p in pairs])),
-                    "median_screen_and_fit_all_seconds": float(np.median([p[1] for p in pairs])),
-                    "median_cost_ratio": float(np.median([p[1] / p[0] for p in pairs]))}
+        triples = [(o["screens"]["observed"]["seconds"], o["screens"]["laplace_expected"]["seconds"],
+                    o["screens"]["confirm"]["seconds"])
+                   for o in outcomes if all(o.get("screens", {}).get(k, {}).get("status") == "ok"
+                                            for k in ("observed", "laplace_expected", "confirm"))]
+        if triples:
+            cost = {"median_screen_seconds": float(np.median([t[0] for t in triples])),
+                    "median_laplace_expected_screen_seconds": float(np.median([t[1] for t in triples])),
+                    "median_screen_and_fit_all_seconds": float(np.median([t[2] for t in triples])),
+                    "median_cost_ratio": float(np.median([t[2] / t[0] for t in triples]))}
     true_rows = [{"replicate": i, **{k: r[k] for k in ("id", *SCORES, "lrt", "df")}}
                  for i, r in evaluated if classify(scenario, r["id"]) == "true"]
     return {"scenario": scenario, "simulation": {k: v for k, v in SCENARIOS[scenario].items()},

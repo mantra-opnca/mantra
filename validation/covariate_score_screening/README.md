@@ -37,6 +37,65 @@ runs in `just validation`. The unit and integration tests that hold the score te
 independent oracle run every commit (`cargo test -p mantra-information --test score_test`, `-p
 mantra-screening --test covariate_score`).
 
+## Findings
+
+The renderer fails if any statement below stops holding for the report it renders.
+
+1. **The information a score test is read against decides whether its size is right.** Under the
+   null scenarios the exact Laplace expected information (Monte Carlo over virtual subjects
+   simulated at the null) rejects at the nominal rate, rich and sparse. The exact observed Hessian,
+   the command's current default, rejects above it, more so on the sparse design. So does the robust
+   statistic, which estimates the variance of the efficient score from as many subject scores as
+   there are subjects. The block-diagonal first-order information sits at or slightly under
+   nominal, and the full first-order information almost never rejects at all.
+2. **The full first-order information over-informs a covariate coefficient.** Its statistic is a
+   fifth of `2 dNLL`. The first-order law lets the coefficient move the marginal variance through
+   `J Omega J'`, and that term carries information the data do not. This is why the reduced
+   (block-diagonal) FIM exists in PopED and PFIM. The test
+   `the_first_order_form_is_the_exact_expected_information_of_a_linear_gaussian_marginal` shows the
+   full variant is still the exact expected information of the first-order law: what fails here is
+   the law, not the code.
+3. **The observed statistic grows faster than `2 dNLL` as the effect grows.** Its median ratio to
+   the likelihood ratio rises from about one at a small weight effect to about two at the large one.
+   At a null that misfits a strong effect, the observed Hessian's cross terms carry the residuals'
+   pattern. On a small subgroup (the rare genotype) the observed efficient information can even be
+   indefinite: those candidates are unqualified and counted, never ridged. The expected forms stay
+   between 0.8 and 1.05 of `2 dNLL` in every scenario.
+4. **The robust statistic is not robust where few subjects carry the signal.** For the rare
+   genotype it falls well short of `2 dNLL`: about six subjects carry the effect, and their scores
+   dominate `V`.
+5. **The spline's residual finds a non-power shape without fitting it.** Under the step truth the
+   spline's residual against the power term rejects in most replicates, about as often as AIC over
+   the three fitted forms picks the spline. Under the null it rejects somewhat above nominal,
+   because it is read against the observed information (finding 1), and it rises with the size of a
+   true power effect for the same reason.
+6. **Cost.** On this cheap one-compartment model, the observed screen of ten candidates costs a
+   small fraction of fitting them. The Laplace expected screen costs several times the observed one,
+   because it simulates and evaluates twenty virtual subjects per subject. The ratio to fitting
+   grows with a model's fit cost, which the screen does not pay.
+
+## Decision gates (owner)
+
+- **G1, the default information.** The default is still the exact observed Hessian, as decided
+  before this evidence. Findings 1 and 3 favour the exact Laplace expected information, at its
+  Monte Carlo cost and with its draws declared. The block-diagonal first-order information is the
+  cheap alternative with nearly the same behaviour, but it is first-order.
+- **G2, the default gate.** The gate's statistic, alpha and multiplicity are still declared, with
+  no default.
+- **G3, the attribution's information.** Attribution reads the request's information. Under an
+  expected information it inherits that information's calibration (finding 5).
+
+## Research questions recorded here
+
+- The score's Laplace bias at the true null, and the reference distribution and critical values
+  beyond the first-order chi-square, belong to issue #195. A score test against the expected
+  information is the natural input there.
+- Size inflation from picking the best fractional-polynomial power (only `p = 0.5` was screened
+  here).
+- A null that misfits for another reason (an omitted correlated covariate) changes what
+  "unassociated" means. The decoy rows show how often body surface area rides on weight.
+- The minimum number of subjects per categorical level for the robust statistic (finding 4).
+
 ## Denominators
 
 Every replicate and candidate is counted: null fits that failed or did not converge, refused
@@ -85,8 +144,8 @@ forms picks the spline.
 
 ## Cost
 
-The wall time of the screen against the screen with every candidate fitted, per replicate, one
-thread per process.
+Per replicate and one thread per process, the wall time of the observed screen and of the Laplace
+expected screen, against the observed screen with every candidate fitted.
 
 <!-- cost:start -->
 <!-- cost:end -->
