@@ -597,10 +597,10 @@
       "oneOf": [
         {
           "additionalProperties": false,
-          "description": "The exact observed Hessian of the Laplace objective at the null point, from the same\nclosure as the score.",
+          "description": "The exact observed Hessian of the null's own objective at the null point, from the same\nclosure as the score (single-level and mixture nulls, under either objective).",
           "properties": {
             "kind": {
-              "const": "observed_laplace_hessian",
+              "const": "observed_hessian",
               "type": "string"
             }
           },

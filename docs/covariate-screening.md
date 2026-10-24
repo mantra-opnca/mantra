@@ -71,7 +71,7 @@ virtual subjects per subject simulated at the null, seed 85, issue #271's audit 
 subject's score comes from one implicit adjoint solve, with no observed Hessian. The report writes
 the default out. The alternatives are the Laplace expected Hessian (`form:
 expected_observed_hessian`), the exact observed Hessian of `LaplaceContinuous`
-(`observed_laplace_hessian`), and the first-order Fisher-Rao information (`first_order_fisher_rao`,
+(`observed_hessian`), and the first-order Fisher-Rao information (`first_order_fisher_rao`,
 `full` or `block_diagonal`). Every candidate's report states the objective, the information's kind,
 expectation, chart and random-effect treatment, the nuisance treatment and the reference.
 
@@ -101,10 +101,25 @@ statistic is never summed over the rest). An evaluated candidate is **qualified*
   full rank by the same rule (`withheld` says why not); for a gate on the robust statistic, `V`
   factors.
 
-Every plan shape outside the single-level closure is refused by name for the whole run: a
-population mixture, occasion- or group-level random effects, a residual effect bound away from the
-subject, a policy that excludes the log-determinant's Hessian or projects random effects, and a null
-fitted under `AdaptiveGaussHermiteContinuous`.
+**The null's shape and objective (issue #300).** The fit result may come from `mantra fit`
+(under `LaplaceContinuous` or `AdaptiveGaussHermiteContinuous`), `fit-occasion`, `fit-group` or
+`fit-group-occasion`, and every candidate is scored under the null's own objective, named in the
+report. Each shape uses its own score and only the information it has:
+
+| null | score | observed Hessian | score outer product (default) | Laplace expected Hessian, first-order |
+|---|---|---|---|---|
+| single level, `LaplaceContinuous` | exact closure | yes | per-subject virtual draws, adjoint scores | yes |
+| single level, AGQ | exact AGQ closure | yes (the AGQ objective's own) | refused | refused |
+| population mixture | exact class-marginalized closure, weights among the nuisance coordinates | yes, weights included | population replicates (`LaplaceContinuous`, fixed weights) | refused |
+| occasion level | occasion closure; log-determinant gradient as the fitter's declared treatment | refused (its closure has no log-determinant curvature) | population replicates | refused |
+| group, group-occasion, group chain | group closures; log-determinant gradient by central differences with the mode re-solved | refused | population replicates | refused |
+
+A refusal names the pairing and the information that shape has; nothing is substituted. The null is
+qualified by its observed Hessian where its shape has one, by the request's information otherwise.
+A residual effect bound away from the subject, a policy that excludes the log-determinant's Hessian
+under an observed form, or one that projects random effects is refused by name. Confirmation fits
+use the fitter of the null's shape (the occasion, group, group-occasion and group-chain fitters with
+their default treatments).
 
 ## The gate
 

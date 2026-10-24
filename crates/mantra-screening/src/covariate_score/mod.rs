@@ -18,6 +18,7 @@
 
 pub mod attribution;
 pub mod candidates;
+pub mod null;
 pub mod report;
 pub mod request;
 
@@ -27,19 +28,18 @@ use mantra_authoring::{apply_operations, CovariateTerm, Gate, TransformOperation
 use mantra_data::SegmentedPopulation;
 use mantra_exec::Axis;
 use mantra_fit::chart_units::{laplace_closure_chart_units, ChartUnit};
-use mantra_fit::uncertainty::{compile_fitted_plan, compile_with_held};
-use mantra_fit::{fit_with_optimizer, spectrum_without_ridge, FitResult, MetricOutcome};
+use mantra_fit::uncertainty::{compile_with_held, validate_fit_structure};
+use mantra_fit::{fit_with_optimizer, spectrum_without_ridge, MetricOutcome};
+use mantra_information::score_shapes::{score_inputs, NullShape, GROUP_LOGDET_STEP};
 use mantra_information::score_test::{
-    laplace_score_inputs, LaplaceScoreInputs, ScoreInformationForm, ScoreTestPartition,
-    SCORE_TEST_OBJECTIVE, SCORE_TEST_REFERENCE_DISTRIBUTION,
+    ScoreInformationForm, ScoreInputs, ScoreTestPartition, SCORE_TEST_REFERENCE_DISTRIBUTION,
 };
-use mantra_model::{
-    load_model_package, ExecutableModelPlan, MarginalApproximation, ModelPackage, RuntimePolicy,
-};
+use mantra_model::{load_model_package, ExecutableModelPlan, ModelPackage, RuntimePolicy};
 use mantra_types::{MantraError, Result};
 
 pub use attribution::{Attribution, FormAttribution, ProjectionRelation};
 pub use candidates::{declared_chart, ChartSource, CovariateFacts, Refusal, ResolvedForm};
+pub use null::NullFit;
 pub use report::{
     CandidateGate, CandidateOutcome, CandidateReport, ConfirmCounts, ConfirmOutcome, ConfirmRecord,
     Counts, CovariateScreeningReport, GateDecision, NullRecord, COVARIATE_SCREENING_REPORT_SCHEMA,
@@ -69,7 +69,7 @@ struct Built {
 /// The evaluation of a candidate.
 enum Scored {
     Failed(String),
-    Evaluated(Box<mantra_information::score_test::LaplaceScoreTestEvaluation>),
+    Evaluated(Box<mantra_information::score_test::ScoreTestEvaluation>),
 }
 
 fn quadratic_through_factor(matrix: &[Vec<f64>], vector: &[f64]) -> Option<f64> {
@@ -80,9 +80,10 @@ fn quadratic_through_factor(matrix: &[Vec<f64>], vector: &[f64]) -> Option<f64> 
 
 /// The null's record from its own evaluation.
 fn null_record(
-    fit: &FitResult,
+    fit: &NullFit,
     plan: &ExecutableModelPlan,
-    evaluation: &LaplaceScoreInputs,
+    evaluation: &ScoreInputs,
+    operator: &str,
 ) -> Result<NullRecord> {
     let mut unqualified_because = Vec::new();
     if !fit.converged {
@@ -107,24 +108,33 @@ fn null_record(
     }
     let (coordinates, stationarity, metric_spectrum) = match &evaluation.inputs {
         Some(inputs) => {
-            let units = laplace_closure_chart_units(plan)?;
-            let spectrum = spectrum_without_ridge(
-                "observed Laplace Hessian at the null",
-                inputs.parameters.clone(),
-                &inputs.information,
-                &units,
-            )?;
-            if spectrum.outcome != MetricOutcome::PositiveDefinite {
-                unqualified_because.push(format!(
-                    "the observed Hessian at the null is not positive definite with full rank \
-                     ({:?})",
-                    spectrum.outcome
-                ));
-            }
+            let spectrum = laplace_closure_chart_units(plan).and_then(|units| {
+                spectrum_without_ridge(
+                    operator,
+                    inputs.parameters.clone(),
+                    &inputs.information,
+                    &units,
+                )
+            });
+            let spectrum = match spectrum {
+                Ok(spectrum) => {
+                    if spectrum.outcome != MetricOutcome::PositiveDefinite {
+                        unqualified_because.push(format!(
+                            "the {operator} is not positive definite with full rank ({:?})",
+                            spectrum.outcome
+                        ));
+                    }
+                    Some(spectrum)
+                }
+                Err(error) => {
+                    unqualified_because.push(format!("the {operator} has no spectrum: {error}"));
+                    None
+                }
+            };
             (
                 inputs.parameters.clone(),
                 quadratic_through_factor(&inputs.information, &inputs.score),
-                Some(spectrum),
+                spectrum,
             )
         }
         None => (Vec::new(), None, None),
@@ -148,7 +158,7 @@ fn null_record(
 fn build(
     source: &[u8],
     operations: &[TransformOperation],
-    fit: &FitResult,
+    fit: &NullFit,
     population: &SegmentedPopulation,
 ) -> std::result::Result<Built, String> {
     let transformed =
@@ -165,6 +175,89 @@ fn build(
         hash: package.semantic_hash().map_err(|e| e.to_string())?,
         bytes: transformed.bytes,
         plan,
+    })
+}
+
+/// What a confirmation fit reports, from whichever fitter the null's shape needs.
+struct ConfirmedFit {
+    objective: f64,
+    converged: bool,
+    model: mantra_model::ScientificModel,
+    conditional_hessian_audit: Option<mantra_fit::ConditionalHessianAudit>,
+}
+
+/// Fits a candidate with the fitter of its shape: `mantra fit`'s optimizer for a single-level or
+/// mixture plan (under the null's own objective, carried in `config`), and the occasion, group,
+/// group-occasion and group-chain fitters with their own log-determinant treatments otherwise.
+fn confirm_fit(
+    shape: NullShape,
+    optimizer: mantra_fit::OptimizerKind,
+    plan: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    config: &mantra_fit::FitConfig,
+) -> Result<ConfirmedFit> {
+    macro_rules! confirmed {
+        ($result:expr) => {{
+            let result = $result;
+            ConfirmedFit {
+                objective: result.objective,
+                converged: result.converged,
+                model: result.model,
+                conditional_hessian_audit: result.conditional_hessian_audit,
+            }
+        }};
+    }
+    Ok(match shape {
+        NullShape::SingleLevel | NullShape::Mixture => {
+            confirmed!(fit_with_optimizer(
+                optimizer, plan, population, policy, config
+            )?)
+        }
+        NullShape::Occasion => confirmed!(
+            mantra_fit::occasion_fit::fit_trust_region_occasion_experimental(
+                plan,
+                population,
+                policy,
+                &mantra_fit::occasion_fit::OccasionFitConfig {
+                    fit: config.clone(),
+                    inner: mantra_fit::occasion_fit::OccasionInnerTreatment::WarmStartWithPredictor,
+                    logdet_gradient: mantra_information::OccasionClosureSettings::default()
+                        .logdet_gradient,
+                },
+            )?
+        ),
+        NullShape::Group => confirmed!(mantra_fit::group_fit::fit_trust_region_group_experimental(
+            plan,
+            population,
+            policy,
+            &mantra_fit::group_fit::GroupFitConfig {
+                fit: config.clone(),
+                logdet_step: GROUP_LOGDET_STEP,
+            },
+        )?),
+        NullShape::GroupOccasion => confirmed!(
+            mantra_fit::group_occasion_fit::fit_trust_region_group_occasion_experimental(
+                plan,
+                population,
+                policy,
+                &mantra_fit::group_occasion_fit::GroupOccasionFitConfig {
+                    fit: config.clone(),
+                    logdet_step: GROUP_LOGDET_STEP,
+                },
+            )?
+        ),
+        NullShape::GroupChain => confirmed!(
+            mantra_fit::group_chain_fit::fit_trust_region_group_chain_experimental(
+                plan,
+                population,
+                policy,
+                &mantra_fit::group_chain_fit::GroupChainFitConfig {
+                    fit: config.clone(),
+                    logdet_step: GROUP_LOGDET_STEP,
+                },
+            )?
+        ),
     })
 }
 
@@ -201,35 +294,43 @@ fn adjust(
 /// Scores the request's candidates at the fitted null `fit` of `package` (see the module doc).
 pub fn screen_covariates(
     package: &ModelPackage,
-    fit: &FitResult,
+    fit: &NullFit,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
     request: &CovariateScreeningRequest,
 ) -> Result<CovariateScreen> {
     request.validate()?;
-    if fit.marginal_approximation.is_some() {
-        return Err(MantraError::Validation(format!(
-            "screen-covariates: the null was fitted under {}, and the score test is a test under \
-             {SCORE_TEST_OBJECTIVE}; refit the null under {SCORE_TEST_OBJECTIVE}",
-            fit.marginal_approximation
-                .as_ref()
-                .map(|m| m.objective_name.clone())
-                .unwrap_or_default()
-        )));
-    }
-    let (source_model_hash, fitted_model_hash, null_plan) =
-        compile_fitted_plan(package, fit, population)?;
-    let null_inputs = laplace_score_inputs(
+    package.validate()?;
+    validate_fit_structure(&package.scientific_model, &fit.model, fit.held.as_ref())?;
+    let source_model_hash = package.semantic_hash()?;
+    let mut fitted_package = package.clone();
+    fitted_package.scientific_model = fit.model.clone();
+    let fitted_model_hash = fitted_package.semantic_hash()?;
+    let null_plan = compile_with_held(&fitted_package, fit.held.as_ref(), population)?;
+    let shape = NullShape::of(&null_plan);
+    // The null is qualified by its observed Hessian where its shape has one, by the request's
+    // information otherwise.
+    let (null_form, operator) = if shape.has_observed_hessian() {
+        (
+            ScoreInformationForm::ObservedHessian,
+            "observed Hessian at the null".to_string(),
+        )
+    } else {
+        (
+            request.information.clone(),
+            "declared information at the null".to_string(),
+        )
+    };
+    let null_inputs = score_inputs(
         &null_plan,
         population,
         policy,
-        &ScoreInformationForm::ObservedLaplaceHessian,
+        &null_form,
+        &fit.approximation,
         None,
     )?;
-    let null = null_record(fit, &null_plan, &null_inputs)?;
+    let null = null_record(fit, &null_plan, &null_inputs, &operator)?;
 
-    let mut fitted_package = package.clone();
-    fitted_package.scientific_model = fit.model.clone();
     let source = serde_json::to_vec_pretty(&fitted_package)
         .map_err(|e| MantraError::Numerical(e.to_string()))?;
     let individual_parameters: BTreeSet<String> = fit
@@ -291,11 +392,12 @@ pub fn screen_covariates(
             |index| {
                 let built = built[index].as_ref()?;
                 Some(
-                    match laplace_score_inputs(
+                    match score_inputs(
                         &built.plan,
                         population,
                         policy,
                         &request.information,
+                        &fit.approximation,
                         None,
                     )
                     .and_then(|inputs| inputs.test(&partition_of(index, Vec::new())))
@@ -315,8 +417,15 @@ pub fn screen_covariates(
                 .filter_map(|&i| expanded[i].operation.clone())
                 .collect();
             let envelope = build(&source, &operations, fit, population).and_then(|built| {
-                laplace_score_inputs(&built.plan, population, policy, &request.information, None)
-                    .map_err(|e| e.to_string())
+                score_inputs(
+                    &built.plan,
+                    population,
+                    policy,
+                    &request.information,
+                    &fit.approximation,
+                    None,
+                )
+                .map_err(|e| e.to_string())
             });
             (0..expanded.len())
                 .map(|index| {
@@ -538,7 +647,7 @@ pub fn screen_covariates(
                 ranked.into_iter().take(count).map(|(i, _)| i).collect()
             }
         };
-        let config = confirm.fit.config(MarginalApproximation::default());
+        let config = confirm.fit.config(fit.approximation);
         let records: Vec<ConfirmRecord> = mantra_exec::map_outer(
             Axis::Candidate,
             policy.num_threads,
@@ -546,7 +655,7 @@ pub fn screen_covariates(
             |position| {
                 let index = selected[position];
                 let plan = &built[index].as_ref().expect("evaluated").plan;
-                match fit_with_optimizer(confirm.optimizer, plan, population, policy, &config) {
+                match confirm_fit(shape, confirm.optimizer, plan, population, policy, &config) {
                     Err(error) => ConfirmRecord {
                         selection: "post_selection_exploratory".into(),
                         outcome: ConfirmOutcome::Failed,
@@ -578,7 +687,7 @@ pub fn screen_covariates(
                             objective: Some(result.objective),
                             two_delta_nll: Some(two_delta_nll),
                             estimates,
-                            conditional_hessian_audit: result.conditional_hessian_audit.clone(),
+                            conditional_hessian_audit: result.conditional_hessian_audit,
                             error: None,
                         }
                     }
@@ -643,7 +752,7 @@ pub fn screen_covariates(
     Ok(CovariateScreen {
         report: CovariateScreeningReport {
             schema_version: COVARIATE_SCREENING_REPORT_SCHEMA.into(),
-            objective: SCORE_TEST_OBJECTIVE.into(),
+            objective: fit.objective_name(),
             source_model_hash,
             fitted_model_hash,
             request: request.clone(),

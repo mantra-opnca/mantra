@@ -17,7 +17,7 @@ use mantra_model::{load_model_package, ModelPackage, RuntimePolicy};
 use mantra_screening::covariate_score::{
     screen_covariates, CandidateOutcome, CandidateSpec, ConfirmSelect, ConfirmSpec,
     CovariateScreeningRequest, Evaluation, FormSpec, GateDecision, GateRule, GateStatistic,
-    KnotSpec, Multiplicity, ProjectionRelation, COVARIATE_SCREENING_REQUEST_SCHEMA,
+    KnotSpec, Multiplicity, NullFit, ProjectionRelation, COVARIATE_SCREENING_REQUEST_SCHEMA,
 };
 use mantra_screening::FitRequest;
 
@@ -125,7 +125,14 @@ fn the_simulated_weight_effect_passes_and_its_projection_and_envelope_agree() {
             covariance_pivot_floor: None,
         },
     });
-    let screen = screen_covariates(&package, &fit, &population, &policy, &per_candidate).unwrap();
+    let screen = screen_covariates(
+        &package,
+        &NullFit::from(&fit),
+        &population,
+        &policy,
+        &per_candidate,
+    )
+    .unwrap();
     let report = &screen.report;
     assert!(
         report.null.qualified,
@@ -189,7 +196,7 @@ fn the_simulated_weight_effect_passes_and_its_projection_and_envelope_agree() {
     // The envelope reads every candidate from one evaluation and agrees.
     let envelope = screen_covariates(
         &package,
-        &fit,
+        &NullFit::from(&fit),
         &population,
         &policy,
         &request(weight_candidates(), Evaluation::Envelope),
@@ -226,7 +233,7 @@ fn contrasts_of_a_two_level_covariate_do_not_depend_on_the_reference_level() {
     let run = |reference: &str| {
         screen_covariates(
             &package,
-            &fit,
+            &NullFit::from(&fit),
             &population,
             &RuntimePolicy::default(),
             &request(vec![candidate(reference)], Evaluation::PerCandidate),
@@ -301,7 +308,7 @@ fn what_cannot_be_screened_is_refused_by_name_and_counted() {
     ];
     let report = screen_covariates(
         &package,
-        &fit,
+        &NullFit::from(&fit),
         &population,
         &RuntimePolicy::default(),
         &request(candidates, Evaluation::PerCandidate),
@@ -503,7 +510,7 @@ fn a_term_on_a_bounded_parameter_is_scored_on_its_chart() {
     let run = |package: &ModelPackage, fit: &FitResult, entry| {
         screen_covariates(
             package,
-            fit,
+            &NullFit::from(fit),
             &population,
             &RuntimePolicy::default(),
             &request(vec![spec(entry)], Evaluation::PerCandidate),

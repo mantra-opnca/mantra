@@ -458,7 +458,10 @@ crates/
                        `mantra screen-models`, the one command whose fit settings live in the request;
                        and (#85) covariate screening by a score test at a fitted null (`covariate_score/`,
                        `mantra screen-covariates`, docs/covariate-screening.md): candidate terms written by
-                       `add_covariate_term` with coefficients at zero, scored against a declared information
+                       `add_covariate_term` with coefficients at zero (a `bounded_variability` parameter's on
+                       its chart, #299), scored at a null of any shape (single level under Laplace or AGQ,
+                       mixture, occasion, group; `score_shapes.rs`, #300) against a declared information
+                       (default the Laplace expected score outer product, adjoint path)
                        by `mantra-information`'s `score_test.rs` (efficient score, Schur complement from
                        `efficient_information.rs`, robust statistic, chi-square from `mantra_model::chi_square`),
                        refused/failed/unqualified candidates counted, a declared gate over the family, spline

@@ -441,7 +441,7 @@ pub struct ParameterUncertaintyReport {
     pub block_evaluations: Option<mantra_information::BlockEvaluationReport>,
 }
 
-pub(crate) fn validate_fit_structure(
+pub fn validate_fit_structure(
     base: &ScientificModel,
     fitted: &ScientificModel,
     held: Option<&mantra_model::held::HeldParameterRequest>,

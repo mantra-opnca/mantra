@@ -16,9 +16,31 @@
 
 use mantra_data::{load_event_document, SegmentedPopulation};
 use mantra_information::score_test::{
-    laplace_score_test, ScoreInformationForm, ScoreTestPartition, SCORE_TEST_OBJECTIVE,
-    SCORE_TEST_REFERENCE_DISTRIBUTION,
+    score_test, ScoreInformationForm, ScoreTestPartition, SCORE_TEST_REFERENCE_DISTRIBUTION,
 };
+use mantra_model::MarginalApproximation;
+
+const SCORE_TEST_OBJECTIVE: &str = "LaplaceContinuous";
+
+/// The single-level `LaplaceContinuous` score test.
+fn laplace_score_test(
+    model: &mantra_model::ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    partition: &ScoreTestPartition,
+    form: &ScoreInformationForm,
+    cache: Option<&mantra_engine::SubjectModeCache>,
+) -> mantra_types::Result<mantra_information::score_test::ScoreTestEvaluation> {
+    score_test(
+        model,
+        population,
+        policy,
+        partition,
+        form,
+        &MarginalApproximation::LaplaceContinuous,
+        cache,
+    )
+}
 use mantra_model::{load_model_package, ExecutableModelPlan, LogDetHessianModel, RuntimePolicy};
 use mantra_reference::jet::Jet3;
 use mantra_reference::score_test::{
@@ -80,7 +102,19 @@ fn subjects() -> Vec<(&'static str, f64, Observations)> {
 }
 
 fn model(reference: f64, at: Point) -> ExecutableModelPlan {
-    let document = json!({
+    compile_document(document(reference, at))
+}
+
+fn compile_document(document: Value) -> ExecutableModelPlan {
+    load_model_package(&serde_json::to_vec(&document).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap()
+}
+
+fn document(reference: f64, at: Point) -> Value {
+    json!({
         "schema_version": "mantra.model-package/v1alpha5",
         "scientific_model": {
             "id": "score-test-linear-gaussian",
@@ -109,12 +143,7 @@ fn model(reference: f64, at: Point) -> ExecutableModelPlan {
                 "likelihood": {"kind": "additive_normal", "sigma_add": "SIG"}}]
         },
         "data_bindings": [], "capability_requirements": [], "extensions": {}
-    });
-    load_model_package(&serde_json::to_vec(&document).unwrap())
-        .unwrap()
-        .package
-        .compile()
-        .unwrap()
+    })
 }
 
 fn population() -> SegmentedPopulation {
@@ -249,7 +278,7 @@ fn the_score_test_matches_the_independent_oracle_away_from_the_fitted_null() {
         &population(),
         &policy(),
         &tested(),
-        &ScoreInformationForm::ObservedLaplaceHessian,
+        &ScoreInformationForm::ObservedHessian,
         None,
     )
     .unwrap();
@@ -312,7 +341,7 @@ fn the_efficient_statistic_does_not_depend_on_the_covariates_reference_value() {
             &population(),
             &policy(),
             &tested(),
-            &ScoreInformationForm::ObservedLaplaceHessian,
+            &ScoreInformationForm::ObservedHessian,
             None,
         )
         .unwrap()
@@ -347,7 +376,7 @@ fn the_robust_statistic_is_built_from_the_subjects_efficient_scores() {
         &population(),
         &policy(),
         &tested(),
-        &ScoreInformationForm::ObservedLaplaceHessian,
+        &ScoreInformationForm::ObservedHessian,
         None,
     )
     .unwrap()
@@ -388,7 +417,7 @@ fn every_declared_information_names_itself() {
         &population,
         &policy(),
         &tested(),
-        &ScoreInformationForm::ObservedLaplaceHessian,
+        &ScoreInformationForm::ObservedHessian,
         None,
     )
     .unwrap()
@@ -413,7 +442,7 @@ fn shapes_and_policies_outside_the_closure_are_refused_by_name() {
         &population,
         &excluded,
         &tested(),
-        &ScoreInformationForm::ObservedLaplaceHessian,
+        &ScoreInformationForm::ObservedHessian,
         None,
     )
     .unwrap_err()
@@ -428,7 +457,7 @@ fn shapes_and_policies_outside_the_closure_are_refused_by_name() {
         &population,
         &policy(),
         &unknown,
-        &ScoreInformationForm::ObservedLaplaceHessian,
+        &ScoreInformationForm::ObservedHessian,
         None,
     )
     .unwrap_err()
@@ -451,7 +480,7 @@ fn shapes_and_policies_outside_the_closure_are_refused_by_name() {
         &population,
         &policy(),
         &tested(),
-        &ScoreInformationForm::ObservedLaplaceHessian,
+        &ScoreInformationForm::ObservedHessian,
         None,
     )
     .unwrap_err()
@@ -616,4 +645,119 @@ fn the_score_only_expected_information_equals_the_full_closures_score_outer_prod
         .information_expectation
         .contains("adjoint"));
     assert!(result.statistic.unwrap().is_finite());
+}
+
+fn bound(plan: ExecutableModelPlan) -> ExecutableModelPlan {
+    mantra_engine::covariates::bind_series_backed_covariates(plan, &population().declarations)
+        .unwrap()
+}
+
+/// Issue #300: on a model linear in its random effect, adaptive Gauss-Hermite quadrature is the
+/// exact marginal as Laplace is, at every node count, so its score test (under its own objective's
+/// name, against its own observed Hessian) is Laplace's.
+#[test]
+fn the_adaptive_gauss_hermite_score_test_is_laplaces_where_both_are_exact() {
+    let plan = plan_for(70.0);
+    let laplace = laplace_score_test(
+        &plan,
+        &population(),
+        &policy(),
+        &tested(),
+        &ScoreInformationForm::ObservedHessian,
+        None,
+    )
+    .unwrap()
+    .result
+    .unwrap();
+    let agq = score_test(
+        &plan,
+        &population(),
+        &policy(),
+        &tested(),
+        &ScoreInformationForm::ObservedHessian,
+        &MarginalApproximation::from_nodes(3).unwrap(),
+        None,
+    )
+    .unwrap()
+    .result
+    .unwrap();
+    assert!(agq
+        .declaration
+        .objective
+        .starts_with("AdaptiveGaussHermiteContinuous"));
+    assert!(relative(agq.statistic.unwrap(), laplace.statistic.unwrap()) < 1e-7);
+    // AGQ has no expected information here: refused by name, never substituted.
+    let message = score_test(
+        &plan,
+        &population(),
+        &policy(),
+        &tested(),
+        &mantra_screening_default_form(),
+        &MarginalApproximation::from_nodes(3).unwrap(),
+        None,
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(
+        message.contains("AdaptiveGaussHermiteContinuous"),
+        "{message}"
+    );
+}
+
+fn mantra_screening_default_form() -> ScoreInformationForm {
+    ScoreInformationForm::LaplaceExpected {
+        form: mantra_information::laplace_expected::LaplaceInformationForm::ScoreOuterProduct,
+        draws: mantra_information::laplace_expected::LaplaceDraws {
+            virtual_subjects: 4,
+            seed: 85,
+            run_id: None,
+        },
+        conditional_hessian_flag_below: 0.0,
+    }
+}
+
+/// Issue #300: a population mixture of two identical classes at fixed weights is the
+/// single-level model, so its score test (through the class-marginalized closure) is the
+/// single-level one, under either information it has.
+#[test]
+fn an_identical_class_mixture_scores_as_the_single_level_model() {
+    let reference = 70.0;
+    let at = null_point(reference);
+    let mut mixed = document(reference, at);
+    mixed["scientific_model"]["population_mixture"] = json!({
+        "id": "COHORT",
+        "classes": [{"id": "CLASS_A"}, {"id": "CLASS_B"}],
+        "weights": {"kind": "fixed", "values": [0.3, 0.7]}
+    });
+    let mixture = bound(compile_document(mixed));
+    let single = plan_at(reference, at);
+    for form in [
+        ScoreInformationForm::ObservedHessian,
+        mantra_screening_default_form(),
+    ] {
+        let a = laplace_score_test(&mixture, &population(), &policy(), &tested(), &form, None)
+            .unwrap()
+            .result
+            .unwrap();
+        let b = laplace_score_test(&single, &population(), &policy(), &tested(), &form, None)
+            .unwrap()
+            .result
+            .unwrap();
+        // The score is the same closure's; the efficient score and statistic read the information.
+        assert!(
+            relative(a.score[0], b.score[0]) < 1e-10,
+            "{:?} {:?}",
+            a.score,
+            b.score
+        );
+        if let ScoreInformationForm::ObservedHessian = form {
+            assert!(relative(a.efficient_score[0], b.efficient_score[0]) < 1e-8);
+            assert!(relative(a.statistic.unwrap(), b.statistic.unwrap()) < 1e-8);
+        } else {
+            // A different Monte Carlo operator over the same law (population replicates against
+            // per-subject virtual draws): finite, not the same draws.
+            assert!(a.statistic.unwrap().is_finite());
+            assert!(a.declaration.information_kind.contains("monte_carlo"));
+        }
+    }
 }

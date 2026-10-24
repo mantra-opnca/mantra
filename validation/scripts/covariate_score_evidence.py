@@ -245,7 +245,7 @@ def replicate(task):
     out["null_fit"] = {"status": "converged" if fitted["converged"] else "not_converged",
                        "objective": fitted["objective"]}
     screens = {}
-    observed = {"kind": "observed_laplace_hessian"}
+    observed = {"kind": "observed_hessian"}
     for label, document in (("observed", request(False, observed)),
                             ("first_order", request(False, {"kind": "first_order_fisher_rao",
                                                             "variant": "full"})),
@@ -446,7 +446,7 @@ def main():
     path = evidence_tier.report_path(REP, "study", MODE)
     write_json(path, report)
     write_json(FIX / "null.model.json", null_model())
-    write_json(FIX / "screen.request.json", request(True, {"kind": "observed_laplace_hessian"}))
+    write_json(FIX / "screen.request.json", request(True, {"kind": "observed_hessian"}))
     plot(summary)
     print("wrote", path)
 

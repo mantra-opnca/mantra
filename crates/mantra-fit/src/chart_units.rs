@@ -130,18 +130,20 @@ pub fn omega_chart_units(plan: &ExecutableModelPlan) -> Vec<ChartUnit> {
         .collect()
 }
 
-/// The units of the single-level Laplace closure's coordinates, in the order of its gradient and
-/// Hessian: `[fixed; residual; omega]`, then a fitted mixture's weights.
+/// The units of a Laplace closure's coordinates, in the order of its gradient and Hessian:
+/// `[fixed; residual; omega; pi; rho; sigma_group per tier]`, then a fitted mixture's weights. For
+/// a single-level plan the occasion and group blocks are empty.
 pub fn laplace_closure_chart_units(plan: &ExecutableModelPlan) -> Result<Vec<ChartUnit>> {
-    chart_units_in(
-        plan,
-        &[
-            ChartBlock::Fixed,
-            ChartBlock::Residual,
-            ChartBlock::Omega,
-            ChartBlock::MixtureWeights,
-        ],
-    )
+    let mut blocks = vec![
+        ChartBlock::Fixed,
+        ChartBlock::Residual,
+        ChartBlock::Omega,
+        ChartBlock::Pi,
+        ChartBlock::Rho,
+    ];
+    blocks.extend((0..plan.group_chain.len()).map(|tier| ChartBlock::GroupSigma { tier }));
+    blocks.push(ChartBlock::MixtureWeights);
+    chart_units_in(plan, &blocks)
 }
 
 /// One block of a chart, for [`chart_units_in`].

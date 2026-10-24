@@ -17,7 +17,8 @@
 //! `V = sum_i u_i u_i^T` (uncentered: under the null their mean is zero), which does not trust the
 //! information's model of that variance.
 //!
-//! What it is, it states: the objective (`LaplaceContinuous`; the closure behind it has no other),
+//! What it is, it states: the objective (`LaplaceContinuous`, or `AdaptiveGaussHermiteContinuous`
+//! with its grid, whichever the null was fitted under),
 //! the information's kind, expectation, chart and random-effect treatment, the nuisance treatment
 //! and the reference distribution, which is the first-order asymptotic chi-square with `k` degrees
 //! of freedom. Whether that reference is accurate at a given design is not claimed here (issue
@@ -25,35 +26,19 @@
 //! that has not fitted the nuisance coordinates gets the efficient score at the point it gave.
 //!
 //! The pure core ([`score_test_from`]) takes any score and information over the same labelled
-//! coordinates; [`laplace_score_test`] evaluates them from the exact single-level Laplace closure.
+//! coordinates; [`score_test`] evaluates them at a null of any shape `crate::score_shapes` reads,
+//! under its own objective.
 
 use crate::efficient_information::{efficient_information, EfficientInformation};
-use crate::first_order_marginal::{
-    first_order_fisher_rao_information, FirstOrderInformationVariant,
-};
-use crate::laplace_expected::{
-    laplace_expected_information, laplace_expected_score_information, LaplaceDraws,
-    LaplaceInformationForm,
-};
-use crate::population_conditional_nll_closure::{
-    population_laplace_nll_implicit_function_theorem_closure_subject_level_cached,
-    require_single_level_laplace_closure, theta_parameter_names,
-};
-use crate::{
-    BlockEvaluation, BlockEvaluationReport, BlockEvaluations, BlockKind, BlockReader,
-    InformationKind,
-};
+use crate::first_order_marginal::FirstOrderInformationVariant;
+use crate::laplace_expected::{LaplaceDraws, LaplaceInformationForm};
+use crate::BlockEvaluationReport;
 use mantra_data::SegmentedPopulation;
 use mantra_engine::SubjectModeCache;
-use mantra_model::{
-    chi_square, ExecutableModelPlan, LogDetHessianModel, RuntimePolicy, UnidentifiableEtaPolicy,
-};
+use mantra_model::{chi_square, ExecutableModelPlan, MarginalApproximation, RuntimePolicy};
 use mantra_types::{MantraError, Result};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-
-/// The population objective every score test here is a test under.
-pub const SCORE_TEST_OBJECTIVE: &str = "LaplaceContinuous";
 
 /// The reference distribution the p-values are read from.
 pub const SCORE_TEST_REFERENCE_DISTRIBUTION: &str = "chi_square_first_order_asymptotic";
@@ -61,8 +46,6 @@ pub const SCORE_TEST_REFERENCE_DISTRIBUTION: &str = "chi_square_first_order_asym
 /// How the nuisance coordinates are treated.
 pub const SCORE_TEST_NUISANCE_TREATMENT: &str = "efficient score and Schur complement of the \
     declared information against every free coordinate of the plan that is not tested";
-
-const ENTRY: &str = "score_test";
 
 /// Which coordinates are tested; every other free coordinate of the plan is a nuisance coordinate.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -93,9 +76,9 @@ impl ScoreTestPartition {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ScoreInformationForm {
-    /// The exact observed Hessian of the Laplace objective at the null point, from the same
-    /// closure as the score.
-    ObservedLaplaceHessian,
+    /// The exact observed Hessian of the null's own objective at the null point, from the same
+    /// closure as the score (single-level and mixture nulls, under either objective).
+    ObservedHessian,
     /// The Laplace expected information of the population's design, by Monte Carlo over virtual
     /// subjects simulated at the null point (`laplace_expected_information`; the score outer
     /// product alone through `laplace_expected_score_information`).
@@ -402,10 +385,10 @@ pub fn score_test_from(
     })
 }
 
-/// A Laplace score test as evaluated: its result, or the subjects that kept it from having one.
+/// A score test as evaluated: its result, or the subjects that kept it from having one.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-pub struct LaplaceScoreTestEvaluation {
+pub struct ScoreTestEvaluation {
     /// Absent while any subject failed: a statistic is never summed over the survivors.
     pub result: Option<ScoreTestResult>,
     pub subjects: usize,
@@ -417,25 +400,11 @@ pub struct LaplaceScoreTestEvaluation {
     pub block_evaluations: Option<BlockEvaluationReport>,
 }
 
-fn kind_name(kind: &InformationKind) -> String {
-    serde_json::to_value(kind)
-        .ok()
-        .and_then(|value| match value {
-            serde_json::Value::String(name) => Some(name),
-            other => other
-                .as_object()
-                .and_then(|o| o.keys().next().cloned())
-                .map(|key| key.to_string()),
-        })
-        .unwrap_or_else(|| format!("{kind:?}"))
-}
-
-/// The score and information of the plan's every free coordinate at its own parameter values,
-/// under the exact single-level `LaplaceContinuous` closure: one evaluation that any number of
-/// partitions read (`score_test_from`). Subject failures are captured and named (the policy's
-/// capture setting is overridden for this evaluation): while there is one, there are no inputs.
+/// The score and information of every free coordinate of a null at its own parameter values (see
+/// [`crate::score_shapes::score_inputs`]): one evaluation that any number of partitions read.
+/// Subject failures are captured and named: while there is one, there are no inputs.
 #[derive(Debug, Clone, PartialEq)]
-pub struct LaplaceScoreInputs {
+pub struct ScoreInputs {
     /// Absent while any subject failed.
     pub inputs: Option<ScoreTestInputs>,
     pub subjects: usize,
@@ -443,10 +412,36 @@ pub struct LaplaceScoreInputs {
     pub block_evaluations: Option<BlockEvaluationReport>,
 }
 
-impl LaplaceScoreInputs {
+impl ScoreInputs {
+    pub(crate) fn evaluated(
+        inputs: ScoreTestInputs,
+        subjects: usize,
+        block_evaluations: Option<BlockEvaluationReport>,
+    ) -> Self {
+        Self {
+            inputs: Some(inputs),
+            subjects,
+            failed_subjects: Vec::new(),
+            block_evaluations,
+        }
+    }
+
+    pub(crate) fn failed(
+        subjects: usize,
+        failed_subjects: Vec<String>,
+        block_evaluations: Option<BlockEvaluationReport>,
+    ) -> Self {
+        Self {
+            inputs: None,
+            subjects,
+            failed_subjects,
+            block_evaluations,
+        }
+    }
+
     /// The score test of `partition` from these inputs.
-    pub fn test(&self, partition: &ScoreTestPartition) -> Result<LaplaceScoreTestEvaluation> {
-        Ok(LaplaceScoreTestEvaluation {
+    pub fn test(&self, partition: &ScoreTestPartition) -> Result<ScoreTestEvaluation> {
+        Ok(ScoreTestEvaluation {
             result: match &self.inputs {
                 Some(inputs) => Some(score_test_from(inputs, partition)?),
                 None => None,
@@ -458,198 +453,19 @@ impl LaplaceScoreInputs {
     }
 }
 
-/// See [`LaplaceScoreInputs`].
-pub fn laplace_score_inputs(
-    model: &ExecutableModelPlan,
-    population: &SegmentedPopulation,
-    policy: &RuntimePolicy,
-    form: &ScoreInformationForm,
-    cache: Option<&SubjectModeCache>,
-) -> Result<LaplaceScoreInputs> {
-    require_single_level_laplace_closure(model, ENTRY)?;
-    if policy.logdet_hessian != LogDetHessianModel::Exact {
-        return Err(MantraError::Validation(format!(
-            "{ENTRY}: the runtime policy excludes the Laplace log-determinant's Hessian \
-             (`logdet_hessian: excluded`), so the closure's curvature is not the observed \
-             information of {SCORE_TEST_OBJECTIVE}; rerun with the exact log-determinant Hessian"
-        )));
-    }
-    if policy.unidentifiable_eta_policy != UnidentifiableEtaPolicy::Ignore {
-        return Err(MantraError::Validation(format!(
-            "{ENTRY}: an unidentifiable-eta policy other than `ignore` projects random effects \
-             away from their conditional modes, so the closure's score is not the score of \
-             {SCORE_TEST_OBJECTIVE}"
-        )));
-    }
-    let names = theta_parameter_names(model);
-    let mut capturing = policy.clone();
-    capturing.capture_subject_failures = true;
-    let (gradient, hessian, _sensitivities, unconverged, damped) =
-        population_laplace_nll_implicit_function_theorem_closure_subject_level_cached(
-            model, population, &capturing, cache,
-        )?;
-    let mut collector = BlockEvaluations::default();
-    let blocks: Vec<BlockEvaluation> = hessian
-        .subjects
-        .iter()
-        .map(|subject| BlockEvaluation {
-            block: subject.subject.0.clone(),
-            damping: if damped.contains(&subject.subject) {
-                subject.damping
-            } else {
-                0.0
-            },
-            unconverged: unconverged.contains(&subject.subject),
-        })
-        .collect();
-    collector.record(blocks.clone());
-    let block_evaluations = crate::block_evaluations::report(
-        &collector,
-        BlockKind::Subject,
-        population.subjects.len(),
-        &blocks,
-        BlockReader::ScoreTest,
-    );
-    let failed_subjects: Vec<String> = hessian
-        .failed_subjects
-        .iter()
-        .map(|subject| subject.0.clone())
-        .collect();
-    let subjects = population.subjects.len();
-    if !failed_subjects.is_empty() {
-        return Ok(LaplaceScoreInputs {
-            inputs: None,
-            subjects,
-            failed_subjects,
-            block_evaluations,
-        });
-    }
-    if gradient.gradient.parameters != names || hessian.information.parameters != names {
-        return Err(MantraError::Numerical(format!(
-            "{ENTRY}: the closure's coordinates differ from the plan's"
-        )));
-    }
-    let score: Vec<f64> = gradient.gradient.values.iter().map(|g| -g).collect();
-    let subject_scores: Vec<Vec<f64>> = gradient
-        .subjects
-        .iter()
-        .map(|subject| subject.values.iter().map(|g| -g).collect())
-        .collect();
-    let declare = |information_kind: String,
-                   expectation: String,
-                   chart: String,
-                   random_effect_treatment: String| ScoreTestDeclaration {
-        objective: SCORE_TEST_OBJECTIVE.into(),
-        score: gradient.gradient.random_effect_treatment.clone(),
-        information_kind,
-        information_expectation: expectation,
-        chart,
-        random_effect_treatment,
-        nuisance_treatment: SCORE_TEST_NUISANCE_TREATMENT.into(),
-        reference_distribution: SCORE_TEST_REFERENCE_DISTRIBUTION.into(),
-    };
-    let (information, declaration) = match form {
-        ScoreInformationForm::ObservedLaplaceHessian => {
-            let matrix = &hessian.information;
-            (
-                matrix.values.clone(),
-                declare(
-                    kind_name(&matrix.kind),
-                    matrix.expectation.clone(),
-                    matrix.chart.clone(),
-                    matrix.random_effect_treatment.clone(),
-                ),
-            )
-        }
-        ScoreInformationForm::LaplaceExpected {
-            form,
-            draws,
-            conditional_hessian_flag_below,
-        } => {
-            // The score outer product needs only each virtual subject's score: the adjoint path.
-            let operator = match form {
-                LaplaceInformationForm::ScoreOuterProduct => laplace_expected_score_information,
-                LaplaceInformationForm::ExpectedObservedHessian => laplace_expected_information,
-            };
-            let expected = operator(
-                model,
-                population,
-                draws,
-                *conditional_hessian_flag_below,
-                policy,
-            )?;
-            if expected.parameters != names {
-                return Err(MantraError::Numerical(format!(
-                    "{ENTRY}: the Laplace expected information's coordinates differ from the plan's"
-                )));
-            }
-            let values = expected.values(*form).cloned().ok_or_else(|| {
-                MantraError::Numerical(format!(
-                    "{ENTRY}: the Laplace expected information has no total: {} of its virtual \
-                     subjects failed",
-                    expected.failures.len()
-                ))
-            })?;
-            (
-                values,
-                declare(
-                    format!("laplace_expected_{}", form.name()),
-                    expected.expectation.clone(),
-                    hessian.information.chart.clone(),
-                    expected.random_effect_treatment.clone(),
-                ),
-            )
-        }
-        ScoreInformationForm::FirstOrderFisherRao { variant } => {
-            let first_order =
-                first_order_fisher_rao_information(model, population, *variant, policy)?;
-            let matrix = &first_order.information;
-            if matrix.parameters != names {
-                return Err(MantraError::Numerical(format!(
-                    "{ENTRY}: the first-order information's coordinates differ from the plan's"
-                )));
-            }
-            (
-                matrix.values.clone(),
-                declare(
-                    kind_name(&matrix.kind),
-                    matrix.expectation.clone(),
-                    matrix.chart.clone(),
-                    matrix.random_effect_treatment.clone(),
-                ),
-            )
-        }
-    };
-    Ok(LaplaceScoreInputs {
-        inputs: Some(ScoreTestInputs {
-            parameters: names,
-            score,
-            subject_scores,
-            information,
-            declaration,
-        }),
-        subjects,
-        failed_subjects,
-        block_evaluations,
-    })
-}
-
-/// The score test of `partition` at the plan's own parameter values (see
-/// [`laplace_score_inputs`]).
-pub fn laplace_score_test(
+/// The score test of `partition` at the plan's own parameter values, under `approximation`, of
+/// whichever plan shape the null is (see [`crate::score_shapes`]).
+pub fn score_test(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
     partition: &ScoreTestPartition,
     form: &ScoreInformationForm,
+    approximation: &MarginalApproximation,
     cache: Option<&SubjectModeCache>,
-) -> Result<LaplaceScoreTestEvaluation> {
-    // Fail fast on a plan outside the closure, then on an unknown label, before any subject is
-    // evaluated.
-    require_single_level_laplace_closure(model, ENTRY)?;
-    let names = theta_parameter_names(model);
-    tested_indices(&names, partition)?;
-    laplace_score_inputs(model, population, policy, form, cache)?.test(partition)
+) -> Result<ScoreTestEvaluation> {
+    crate::score_shapes::score_inputs(model, population, policy, form, approximation, cache)?
+        .test(partition)
 }
 
 #[cfg(test)]
@@ -658,7 +474,7 @@ mod tests {
 
     fn declaration() -> ScoreTestDeclaration {
         ScoreTestDeclaration {
-            objective: SCORE_TEST_OBJECTIVE.into(),
+            objective: "LaplaceContinuous".into(),
             score: "test".into(),
             information_kind: "test".into(),
             information_expectation: "test".into(),

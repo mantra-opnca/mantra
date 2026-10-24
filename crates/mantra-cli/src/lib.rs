@@ -1132,7 +1132,9 @@ enum Command {
     ScreenCovariates {
         model: PathBuf,
         events: PathBuf,
-        /// The fitted null (`mantra fit --output`): the point every candidate is scored at.
+        /// The fitted null: the result of `mantra fit` (under `LaplaceContinuous` or
+        /// `AdaptiveGaussHermiteContinuous`), `fit-occasion`, `fit-group` or `fit-group-occasion`,
+        /// read as whichever it is. Every candidate is scored at it, under its own objective.
         #[arg(long)]
         fit_result: PathBuf,
         #[arg(long)]
@@ -5238,7 +5240,10 @@ fn run(cli: Cli, frontend: &dyn Frontend, reporter: &progress::Reporter) -> Resu
             request_document.validate().map_err(anyhow::Error::msg)?;
             let (package, population) = ctx.load(&source, &events)?;
             let _plan = ctx.compile_checked(&package, &population)?;
-            let fitted: fit::FitResult = read_json(&fit_result)?;
+            let fitted = screening::covariate_score::NullFit::from_json(
+                &fs::read(&fit_result).with_context(|| format!("read {}", fit_result.display()))?,
+            )
+            .map_err(anyhow::Error::msg)?;
             let policy = runtime.policy(
                 generic_ode_solver,
                 model::DEFAULT_MAX_QUADRATURE_POINTS_PER_SUBJECT,
