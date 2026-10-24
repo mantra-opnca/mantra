@@ -5,7 +5,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use mantra_authoring::{
-    chart_coordinate, CovariateChart, CovariateTerm, EffectEntry, NewParameter, TransformOperation,
+    chart_coordinate, chart_value, CovariateChart, CovariateTerm, EffectEntry, NewParameter,
+    TransformOperation,
 };
 use mantra_data::{
     DeclaredValueType, EventKind, MissingnessDeclaration, SegmentedPopulation, SeriesValue,
@@ -202,17 +203,6 @@ fn median(values: &[f64]) -> f64 {
     quantile(&sorted, 0.5)
 }
 
-fn inverse_chart(chart: &CovariateChart, z: f64) -> f64 {
-    match *chart {
-        CovariateChart::Identity => z,
-        CovariateChart::Log => mantra_types::math::exp(z),
-        CovariateChart::Logit { lower, upper } => {
-            let e = mantra_types::math::exp(z);
-            (lower + upper * e) / (1.0 + e)
-        }
-    }
-}
-
 fn form_kind(form: &FormSpec) -> &'static str {
     match form {
         FormSpec::Linear { .. } => "linear",
@@ -379,7 +369,7 @@ fn numeric_term(
                         ));
                     }
                     resolved.knots_in_covariate_units =
-                        Some(knots_z.iter().map(|&z| inverse_chart(chart, z)).collect());
+                        knots_z.iter().map(|&z| chart_value(chart, z)).collect();
                     Ok(CovariateTerm::RestrictedCubicSpline {
                         chart: *chart,
                         knots: knots_z,

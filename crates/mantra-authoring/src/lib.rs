@@ -25,7 +25,7 @@ mod typed;
 pub use apply::{
     apply_operations, package_document, Gate, TransformError, Transformed, NO_OP_MESSAGE_PREFIX,
 };
-pub use covariate_term::{chart_coordinate, term_functions, TermValue};
+pub use covariate_term::{chart_coordinate, chart_factor, chart_value, term_functions, TermValue};
 pub use diff::{diff, ChangeKind, DiffEntry, ModelDiff};
 pub use operations::{
     CovariateChart, CovariateForm, CovariateTerm, DoseSlot, EffectEntry, IdClass, NewParameter,

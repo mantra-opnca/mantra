@@ -11,6 +11,7 @@ use serde_json::{json, Value};
 
 use crate::apply::{add_parameter, combine_individual, replace_capability, Step};
 use crate::operations::{CovariateChart, CovariateTerm, EffectEntry, NewParameter};
+use mantra_manifolds::{ManifoldFactor, ProductManifold, ProductPoint, ProductPointFactor};
 use mantra_types::math;
 
 fn constant(value: f64) -> Value {
@@ -29,14 +30,53 @@ fn ln(arg: Value) -> Value {
     json!({"op": "log", "arg": arg})
 }
 
-/// The chart coordinate of a covariate value; `None` outside the chart's domain.
-pub fn chart_coordinate(chart: &CovariateChart, value: f64) -> Option<f64> {
+/// The manifold factor of a chart: the covariate's domain as `mantra-manifolds` describes it
+/// (`Real`, `LogPositive`, `Bounded`), whose own coordinate maps are the chart's.
+pub fn chart_factor(
+    chart: &CovariateChart,
+) -> (ProductManifold, fn(Vec<f64>) -> ProductPointFactor) {
     match *chart {
-        CovariateChart::Identity => value.is_finite().then_some(value),
-        CovariateChart::Log => (value > 0.0 && value.is_finite()).then(|| math::ln(value)),
-        CovariateChart::Logit { lower, upper } => {
-            (value > lower && value < upper).then(|| math::ln((value - lower) / (upper - value)))
-        }
+        CovariateChart::Identity => (
+            ProductManifold::new(vec![ManifoldFactor::Real { dimension: 1 }]),
+            ProductPointFactor::Real,
+        ),
+        CovariateChart::Log => (
+            ProductManifold::new(vec![ManifoldFactor::LogPositive { dimension: 1 }]),
+            ProductPointFactor::LogPositive,
+        ),
+        CovariateChart::Logit { lower, upper } => (
+            ProductManifold::new(vec![ManifoldFactor::Bounded {
+                bounds: vec![(lower, upper)],
+            }]),
+            ProductPointFactor::Bounded,
+        ),
+    }
+}
+
+/// The chart coordinate of a covariate value, by the chart's manifold factor; `None` outside the
+/// chart's domain.
+pub fn chart_coordinate(chart: &CovariateChart, value: f64) -> Option<f64> {
+    if !value.is_finite() {
+        return None;
+    }
+    let (manifold, point) = chart_factor(chart);
+    ProductPoint {
+        factors: vec![point(vec![value])],
+    }
+    .to_coordinates(&manifold)
+    .ok()
+    .and_then(|coordinates| coordinates.first().copied())
+}
+
+/// The covariate value at a chart coordinate, by the chart's manifold factor.
+pub fn chart_value(chart: &CovariateChart, coordinate: f64) -> Option<f64> {
+    let (manifold, _) = chart_factor(chart);
+    let point = ProductPoint::from_coordinates(&manifold, &[coordinate]).ok()?;
+    match point.factors.first()? {
+        ProductPointFactor::Real(v)
+        | ProductPointFactor::LogPositive(v)
+        | ProductPointFactor::Bounded(v) => v.first().copied(),
+        _ => None,
     }
 }
 
