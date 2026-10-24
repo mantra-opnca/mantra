@@ -1380,11 +1380,12 @@ fn group_and_period_levels_are_read_with_their_own_identities() {
         ]
     });
     let (cl0, v0) = (4.0_f64, 20.0_f64);
-    // The covariate record precedes the first dose, so under `before_first_boundary:
-    // own_occasion` it forms occasion group 0 by itself; the doses open groups 1 and 2 — the same
-    // schedule ordinary execution builds from the same records.
-    let (eta, kappa, site) = (0.1_f64, [0.9_f64, 0.3, -0.2], 0.25_f64);
-    let cl: Vec<f64> = kappa[1..]
+    // The covariate record precedes the first dose, but a covariate value carries no state action
+    // or likelihood term, so it needs no occasion of its own and joins the first one even under
+    // `before_first_boundary: own_occasion`; the doses open groups 0 and 1 — the same schedule
+    // ordinary execution builds from the same records.
+    let (eta, kappa, site) = (0.1_f64, [0.3_f64, -0.2], 0.25_f64);
+    let cl: Vec<f64> = kappa
         .iter()
         .map(|k| cl0 * math::exp(eta + k + site))
         .collect();
@@ -1394,7 +1395,6 @@ fn group_and_period_levels_are_read_with_their_own_identities() {
             latent("subject", "ETA_CL", eta, None),
             latent("occasion", "KAPPA_CL", kappa[0], Some(0)),
             latent("occasion", "KAPPA_CL", kappa[1], Some(1)),
-            latent("occasion", "KAPPA_CL", kappa[2], Some(2)),
             latent("group", "KAPPA_SITE", site, None)]}]},
         "schedule": {"kind": "times", "values": [6.0, 18.0], "event_side": "after"},
         "row_quantities": [
@@ -1408,13 +1408,13 @@ fn group_and_period_levels_are_read_with_their_own_identities() {
         &req,
     )
     .unwrap();
-    for (row, (t, g)) in [(6.0, 1usize), (18.0, 2)].into_iter().enumerate() {
+    for (row, (t, g)) in [(6.0, 0usize), (18.0, 1)].into_iter().enumerate() {
         let amount = bolus_amount(t, &[0.0, 12.0], &cl, v0, true);
         assert!(
             (value(&report, row, "conc") - amount / v0).abs() < 1e-10,
             "t = {t}"
         );
-        assert!((value(&report, row, "cl") - cl[g - 1]).abs() < 1e-12);
+        assert!((value(&report, row, "cl") - cl[g]).abs() < 1e-12);
         assert_eq!(value(&report, row, "site"), site);
         assert_eq!(report.rows[row].occasion_group, Some(g));
     }

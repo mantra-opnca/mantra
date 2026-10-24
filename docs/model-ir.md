@@ -900,7 +900,9 @@ by an **event-triggered rule**, never by a running dataset occasion column:
   subject). The key must be read from the trigger's own source (`series_value` of the trigger
   series, `dose_tag` of the `tag_change` tag, or `administration` with `administration_change`);
   ordinal dose triggers cannot pool.
-- `before_first_boundary` — required: `reject`, `own_occasion`, or `join_first`.
+- `before_first_boundary` — required: `reject`, `own_occasion`, or `join_first`. It governs the
+  doses and observations ordered before the first boundary; a series event or a time-invariant
+  covariate value there carries no state action or likelihood term and joins the first occasion.
 - `missing_value` — `reject` or `as_level`, only for rules reading a series value or dose tag;
   required whenever the bound declaration admits missing states.
 
