@@ -477,11 +477,17 @@ pub fn build_subject_schedule(
     }
 
     // Pass 2: occasions, including the explicit pre-boundary policy. Only doses and observations
-    // need an occasion: a series event before the first boundary carries no state action or
-    // likelihood term, so it joins the first occasion without invoking the policy.
+    // need an occasion: a series event or a time-invariant covariate value before the first
+    // boundary carries no state action or likelihood term, so it joins the first occasion without
+    // invoking the policy (a covariate value was once counted, which refused a `reject` model whose
+    // covariate records were ordered before the first dose; found under issue #300).
     let first_trigger = triggers.first().map(|(index, _)| *index);
-    let needs_occasion =
-        |record: &mantra_data::EventRecord| !matches!(record.event, EventKind::SeriesEvent { .. });
+    let needs_occasion = |record: &mantra_data::EventRecord| {
+        !matches!(
+            record.event,
+            EventKind::SeriesEvent { .. } | EventKind::CovariateValue { .. }
+        )
+    };
     let pre_boundary_rows: Vec<usize> = subject
         .events
         .iter()
@@ -2108,6 +2114,32 @@ mod tests {
         .unwrap();
         assert_eq!(schedule.record_group, [0, 0, 0]);
         assert_eq!(schedule.unconsumed_series["period"], 1);
+
+        // So does a time-invariant covariate value.
+        let covariate_first = subject(vec![
+            record(
+                0,
+                0.0,
+                Some(0),
+                EventKind::CovariateValue {
+                    covariate: "WT".into(),
+                    value: Some(mantra_data::SeriesValue::Number(70.0)),
+                    missing: None,
+                },
+            ),
+            record(1, 0.0, Some(1), dose(Iv, None)),
+            record(2, 1.0, None, observed()),
+        ]);
+        let schedule = build_subject_schedule(
+            &rule(
+                every_dose(),
+                OccasionSharing::Independent,
+                PreBoundaryPolicy::Reject,
+            ),
+            &covariate_first,
+        )
+        .unwrap();
+        assert_eq!(schedule.record_group, [0, 0, 0]);
 
         let no_trigger = subject(vec![record(0, 0.0, None, observed())]);
         let without = |policy| {
