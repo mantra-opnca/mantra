@@ -4,9 +4,10 @@
 `python3 validation/scripts/covariate_score_evidence.py . --mode smoke|full` simulates populations
 with numpy (closed-form one-compartment IV bolus; nothing of the engine generates data), fits the
 null model with `mantra fit` (the default `Rtr`), and runs `mantra screen-covariates` on ten
-declared candidates four ways: against the exact observed `LaplaceContinuous` Hessian (with the
-robust statistic beside it), against the first-order Fisher-Rao information in its full and
-block-diagonal variants, and once more with
+declared candidates five ways: against the exact observed `LaplaceContinuous` Hessian (with the
+robust statistic beside it), against the Laplace expected information by Monte Carlo (the score
+outer product over virtual subjects simulated at the null), against the first-order Fisher-Rao
+information in its full and block-diagonal variants, and once more with
 every candidate fitted (`confirm`) for the conventional control, a likelihood-ratio test per
 candidate (an SCM forward step). Two further candidates are refused by name every time (a covariate
 whose declaration admits missing states, a constant one), so failure visibility is counted too.
@@ -56,6 +57,7 @@ for d in (FIX, REP, ASSETS, WORK):
 MANTRA = ROOT / "target/release/mantra"
 REPLICATES = 3 if SMOKE else 100
 ALPHA = 0.05
+LAPLACE_DRAWS = 5 if SMOKE else 20
 
 TRUTH = {"CL": 4.0, "V": 20.0, "omega_cl": 0.09, "omega_v": 0.04, "sigma_add": 0.05, "sigma_prop": 0.1}
 DOSE = 100.0
@@ -248,6 +250,11 @@ def replicate(task):
                                                             "variant": "full"})),
                             ("first_order_block", request(False, {"kind": "first_order_fisher_rao",
                                                                   "variant": "block_diagonal"})),
+                            ("laplace_expected", request(False, {
+                                "kind": "laplace_expected", "form": "score_outer_product",
+                                "draws": {"virtual_subjects": LAPLACE_DRAWS,
+                                          "seed": SEED[scenario] + index},
+                                "conditional_hessian_flag_below": 0.3})),
                             ("confirm", request(True))):
         req, report = work / f"{label}.request.json", work / f"{label}.report.json"
         write_json(req, document)
@@ -269,12 +276,14 @@ def candidate_rows(outcome):
     observed = screens["observed"]["report"]
     first = {c["id"]: c for c in screens["first_order"]["report"]["candidates"]}
     block = {c["id"]: c for c in screens["first_order_block"]["report"]["candidates"]}
+    expected = {c["id"]: c for c in screens["laplace_expected"]["report"]["candidates"]}
     confirm = {c["id"]: c for c in screens["confirm"]["report"]["candidates"]}
     rows = []
     for c in observed["candidates"]:
         score = c.get("score") or {}
         fo = (first[c["id"]].get("score") or {})
         fob = (block[c["id"]].get("score") or {})
+        le = (expected[c["id"]].get("score") or {})
         fitted = confirm[c["id"]].get("confirm") or {}
         df = score.get("degrees_of_freedom")
         lrt = fitted.get("two_delta_nll")
@@ -293,6 +302,8 @@ def candidate_rows(outcome):
             "first_order_p": fo.get("p_value"),
             "first_order_block": fob.get("statistic"),
             "first_order_block_p": fob.get("p_value"),
+            "laplace_expected": le.get("statistic"),
+            "laplace_expected_p": le.get("p_value"),
             "lrt": lrt,
             "lrt_p": float(chi2.sf(max(lrt, 0.0), df)) if lrt is not None and df else None,
             "confirm_outcome": fitted.get("outcome"),
@@ -320,9 +331,10 @@ def rate(flags):
     return {"rate": p, "count": len(flags), "monte_carlo_se": float(np.sqrt(p * (1 - p) / len(flags)))}
 
 
-STATISTICS = ["observed", "robust", "first_order", "first_order_block", "lrt"]
+STATISTICS = ["observed", "robust", "laplace_expected", "first_order", "first_order_block", "lrt"]
 SCORES = STATISTICS[:-1]
-SCREENS = ("observed", "first_order", "first_order_block", "confirm")
+SCREENS = ("observed", "first_order", "first_order_block", "laplace_expected", "confirm")
+PALETTE = style.SERIES + [style.TEXT_LIGHT]
 
 
 def summarize(scenario, outcomes):
@@ -439,19 +451,20 @@ def main():
 def plot(summary):
     style.use()
     labels = {"observed": "score, observed", "robust": "score, robust",
+              "laplace_expected": "score, Laplace expected (MC)",
               "first_order": "score, first-order full", "first_order_block": "score, first-order block",
               "lrt": "LRT (fitted)"}
     groups = [(sc["scenario"], cls) for sc in summary for cls in ("true", "unassociated")
               if cls in sc["rejection_at_alpha"]]
     fig, ax = plt.subplots(figsize=(9, 0.32 * len(groups) * 4 + 1.2))
     for k, stat in enumerate(STATISTICS):
-        ys = np.arange(len(groups)) + (k - 2) * 0.15
+        ys = np.arange(len(groups)) + (k - 2.5) * 0.13
         values, errors = [], []
         for name, cls in groups:
             entry = next(sc for sc in summary if sc["scenario"] == name)["rejection_at_alpha"][cls][stat]
             values.append(np.nan if entry["rate"] is None else entry["rate"])
             errors.append(0.0 if entry["monte_carlo_se"] is None else 1.96 * entry["monte_carlo_se"])
-        ax.errorbar(values, ys, xerr=errors, fmt="o", ms=4, capsize=2, color=style.SERIES[k],
+        ax.errorbar(values, ys, xerr=errors, fmt="o", ms=4, capsize=2, color=PALETTE[k],
                     label=labels[stat])
     ax.axvline(ALPHA, lw=0.8, color=style.TEXT_MUTED, ls="--")
     ax.set_yticks(range(len(groups)), [f"{n}: {c}" for n, c in groups], fontsize=7)
@@ -472,7 +485,7 @@ def plot(summary):
                     xs.append(max(row["lrt"], 1e-3))
                     ys.append(max(row[stat], 1e-3))
         if xs:
-            ax.scatter(xs, ys, s=10, alpha=0.6, color=style.SERIES[k], label=labels[stat])
+            ax.scatter(xs, ys, s=10, alpha=0.6, color=PALETTE[k], label=labels[stat])
             top = max(top, max(xs), max(ys))
     ax.plot([1e-3, top], [1e-3, top], lw=0.8, color=style.TEXT_MUTED)
     ax.set_xscale("log")

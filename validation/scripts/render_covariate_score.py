@@ -29,7 +29,7 @@ from readme_blocks import table as aligned_table  # noqa: E402
 TITLE = "Covariate screening by a score test at a fitted null (issue #85)"
 FULL_RECIPE = "covariate-score-screening"
 STATISTICS = [("observed", "score, observed"), ("robust", "score, robust"),
-              ("first_order", "score, FO full"), ("first_order_block", "score, FO block-diagonal"),
+              ("laplace_expected", "score, Laplace expected"), ("first_order", "score, FO full"), ("first_order_block", "score, FO block-diagonal"),
               ("lrt", "LRT (fitted)")]
 SCORES = STATISTICS[:-1]
 CLASSES = {"true": "true effect", "decoy": "correlated decoy", "unassociated": "unassociated"}

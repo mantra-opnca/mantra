@@ -84,6 +84,12 @@
     "runs": "`just covariance-replication`"
   },
   {
+    "dir": "covariate_score_screening",
+    "evidence": "Covariate screening by a score test at a fitted null (issue #85): populations simulated by numpy with weight, age, a correlated body-surface-area decoy, sex and a rare genotype; the null fitted with `Rtr`; ten candidates screened against the exact observed Laplace Hessian (with the robust statistic), the full and block-diagonal first-order information, and fitted for the likelihood-ratio control; size, power, agreement with the LRT gate, the score statistic against `2 dNLL`, form attribution against AIC, refusals and failures in the denominators, and the cost of the screen against fitting every candidate.",
+    "tier": "on demand",
+    "runs": "Tests every commit (`cargo test -p mantra-information --test score_test`, `-p mantra-screening --test covariate_score`); the smoke tier (`README.smoke.md`) in `just validation` (`just covariate-score-screening-smoke`); the full study (`README.md`) on demand (`just covariate-score-screening`, revision-stamped)"
+  },
+  {
     "dir": "covariate_series_breakpoint_spike",
     "evidence": "Research spike (issue #60 stage 2): a series-change breakpoint as a pure coefficient-recompute boundary; two `ForwardValue` closed-form segment solves checked for value and gradient against independent computations across six parameter cases.",
     "tier": "on demand",
