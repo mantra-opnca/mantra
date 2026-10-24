@@ -122,6 +122,12 @@
   "covariance-replication": {
    "class": "core"
   },
+  "covariate-score-screening": {
+   "class": "default"
+  },
+  "covariate-score-screening-smoke": {
+   "class": "core"
+  },
   "covariate-series-breakpoint-spike": {
    "class": "record"
   },

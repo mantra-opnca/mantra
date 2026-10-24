@@ -1,0 +1,137 @@
+{
+ "schema_version": "mantra.covariate-screening-request/v1alpha1",
+ "gate": {
+  "statistic": "information",
+  "alpha": 0.05,
+  "multiplicity": "none"
+ },
+ "candidates": [
+  {
+   "individual_parameter": "CL_i",
+   "covariate": "WT",
+   "entry": "multiplicative",
+   "forms": [
+    {
+     "kind": "linear",
+     "reference": 70.0
+    },
+    {
+     "kind": "fractional_polynomial",
+     "powers": [
+      0.5
+     ],
+     "reference": 70.0
+    },
+    {
+     "kind": "restricted_cubic_spline",
+     "knots": {
+      "kind": "quantiles",
+      "quantiles": [
+       0.1,
+       0.5,
+       0.9
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "individual_parameter": "CL_i",
+   "covariate": "AGE",
+   "entry": "multiplicative",
+   "forms": [
+    {
+     "kind": "linear",
+     "reference": 50.0
+    },
+    {
+     "kind": "restricted_cubic_spline",
+     "knots": {
+      "kind": "quantiles",
+      "quantiles": [
+       0.1,
+       0.5,
+       0.9
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "individual_parameter": "CL_i",
+   "covariate": "BSA",
+   "entry": "multiplicative",
+   "forms": [
+    {
+     "kind": "linear",
+     "reference": 1.8
+    }
+   ]
+  },
+  {
+   "individual_parameter": "CL_i",
+   "covariate": "SEX",
+   "entry": "multiplicative",
+   "forms": [
+    {
+     "kind": "treatment_contrasts",
+     "reference_level": "F"
+    }
+   ]
+  },
+  {
+   "individual_parameter": "CL_i",
+   "covariate": "GENO",
+   "entry": "multiplicative",
+   "forms": [
+    {
+     "kind": "treatment_contrasts",
+     "reference_level": "EM"
+    }
+   ]
+  },
+  {
+   "individual_parameter": "V_i",
+   "covariate": "WT",
+   "entry": "multiplicative",
+   "forms": [
+    {
+     "kind": "linear",
+     "reference": 70.0
+    }
+   ]
+  },
+  {
+   "individual_parameter": "CL_i",
+   "covariate": "HT",
+   "entry": "multiplicative",
+   "forms": [
+    {
+     "kind": "linear",
+     "reference": 170.0
+    }
+   ]
+  },
+  {
+   "individual_parameter": "CL_i",
+   "covariate": "SITE",
+   "entry": "multiplicative",
+   "forms": [
+    {
+     "kind": "linear",
+     "reference": 1.0
+    }
+   ]
+  }
+ ],
+ "confirm": {
+  "select": {
+   "kind": "top",
+   "count": 12
+  },
+  "optimizer": "rtr",
+  "fit": {
+   "max_iterations": 300
+  }
+ }
+}

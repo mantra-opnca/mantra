@@ -959,6 +959,11 @@
    "after": []
   },
   {
+   "command": "just covariate-score-screening-smoke",
+   "seconds": 5.0,
+   "after": []
+  },
+  {
    "command": "just identifiability-design",
    "seconds": 9.6,
    "after": []

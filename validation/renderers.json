@@ -108,6 +108,14 @@
   "write": true
  },
  {
+  "script": "render_covariate_score.py",
+  "args": [
+   "--mode",
+   "full"
+  ],
+  "write": true
+ },
+ {
   "script": "render_design_worlds.py",
   "args": [],
   "write": true

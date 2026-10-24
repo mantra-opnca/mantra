@@ -887,9 +887,25 @@ design-allocation:
 
 # Design criteria over worlds (issue #49): Bayesian, robust minimax/CVaR and compound rules against an independent
 # Gauss-Hermite/BFGS/SLSQP-epigraph oracle; regenerates validation/design_worlds/ (README via render_design_worlds.py).
+# On demand (issue #85): covariate screening by a score test at a fitted null, the full tier (100
+# replicates over eight scenarios: null rich and sparse, a weight power effect at three sizes, a weight
+# step, sex, a rare genotype), `validation/covariate_score_screening/README.md`. A few minutes on many
+# cores. Run it on a clean tree (`just on-demand covariate-score-screening`) and commit the reports.
+covariate-score-screening:
+    cargo build --release -p mantra-cli
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/covariate_score_evidence.py . --mode full
+    python3 validation/scripts/render_covariate_score.py . --mode full
+
 # About 50 s.
 design-worlds:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/design_worlds_evidence.py .
+
+# Covariate screening by a score test (issue #85), the every-commit slice: three scenarios, three
+# replicates; writes validation/covariate_score_screening/README.smoke.md. The full study is
+# `just covariate-score-screening` (on demand). About 5 s.
+covariate-score-screening-smoke:
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/covariate_score_evidence.py . --mode smoke
+    python3 validation/scripts/render_covariate_score.py . --mode smoke
 
 # Simulation-estimation of population designs (issue #49), the every-commit slice: three
 # scenarios, 6 replicates per design; writes validation/design_simest/README.smoke.md. The full
@@ -1160,6 +1176,7 @@ validation-serial:
     just design-allocation
     just design-worlds
     just design-simest-smoke
+    just covariate-score-screening-smoke
     just identifiability-design
     just explore
     just decision-uncertainty
