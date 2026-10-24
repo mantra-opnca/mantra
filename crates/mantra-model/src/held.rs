@@ -450,6 +450,10 @@ impl ExecutableModelPlan {
         // Which FREM means a request holds (issue #212) is an annotation like the groups above.
         if let (Some(old), Some(new)) = (&self.frem, &mut recompiled.frem) {
             new.held_means.clone_from(&old.held_means);
+            // As are the recorded-unit scales a population's declarations gave.
+            for (new, old) in new.covariates.iter_mut().zip(&old.covariates) {
+                new.recorded_scale = old.recorded_scale;
+            }
         }
         // The execution backend a plan was set to (`with_mammillary_backend`,
         // `with_generic_ode_backend`) outlives a value update too: a fresh `compile()` resolves the

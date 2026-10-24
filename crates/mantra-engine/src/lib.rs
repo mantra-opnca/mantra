@@ -18,6 +18,7 @@ pub mod eval_counts;
 #[cfg(test)]
 #[path = "../../support/evidence_provenance.rs"]
 mod evidence_provenance;
+pub mod frem;
 pub mod prepared;
 #[cfg(test)]
 mod step_test_support;
@@ -412,6 +413,12 @@ pub struct SubjectEvaluation {
     #[serde(skip)]
     #[schemars(skip)]
     pub eta_whitened: Option<Vec<f64>>,
+    /// On a FREM plan (issue #212), the part of `laplace_nll` that does not depend on the
+    /// response data: the observed covariates' marginal density `-ln phi(z_O; mu_O, Omega_OO)`
+    /// minus the transform's log-Jacobian in recorded units. `laplace_nll` minus it is the
+    /// subject's response objective given its observed covariates. Absent for every other plan.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub covariate_density_nll: Option<f64>,
 }
 
 /// A subject's evaluation under a `population_mixture` (issue #175): every declared class's own
@@ -474,6 +481,10 @@ pub struct PopulationEvaluation {
     /// evaluation from a different model or scenario.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<EvaluationSource>,
+    /// Present on a FREM plan (issue #212): `objective` is the joint observed-data objective
+    /// over the responses and the observed baseline covariates, not a response-only one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frem: Option<Box<mantra_model::frem::FremObjectiveDeclaration>>,
 }
 
 /// Semantic hash of the model package and event fingerprint behind an evaluation artifact.
@@ -757,6 +768,20 @@ pub fn reject_leaf_reads_without_derivative_support(
 /// `occasion_execution` and the latent-treatment modules built on it understand occasions; every
 /// other kernel, Laplace, information and fit entry point would otherwise fail later on an
 /// unresolved kappa, or worse, on a path that never reads the individual parameters.
+/// Refuses a FREM plan (issue #212) at an entry point that does not score its covariates: its
+/// value would be the response-only objective, which is plausible and wrong. Every consumer that
+/// is not taught the joint objective calls this; the ones that are say so in `docs/frem.md`.
+pub fn reject_frem_covariate_density(model: &ExecutableModelPlan, entry_point: &str) -> Result<()> {
+    if model.frem().is_some() {
+        return Err(MantraError::Unsupported(format!(
+            "{entry_point} does not support FREM covariates: it would evaluate the response \
+             model without the joint covariate density (issue #212; docs/frem.md lists what \
+             does)"
+        )));
+    }
+    Ok(())
+}
+
 pub fn reject_occasion_level_random_effects(
     model: &ExecutableModelPlan,
     entry_point: &str,
@@ -7894,6 +7919,10 @@ pub(crate) struct EtaSearchBasis {
     /// plus the lift of `L_A (w - w_0)`, so the seed itself is what is evaluated at `w_0`
     /// ([`prior_whitening::WhitenedStart`]).
     start: Option<(Vec<f64>, prior_whitening::WhitenedStart)>,
+    /// A FREM subject's covariate term in the whitened coordinates `z` (issue #212): added to
+    /// the objective, its gradient and its curvature exactly where the prior's are, through
+    /// `z = C u`.
+    frem: Option<std::sync::Arc<mantra_model::frem::FremSubjectTerm>>,
 }
 
 impl EtaSearchBasis {
@@ -7911,11 +7940,29 @@ impl EtaSearchBasis {
         let (free_lower, free) = model.omega_reduced_lower()?;
         let prior_constant =
             0.5 * logdet_from_cholesky(free_lower) + 0.5 * free.len() as f64 * math::ln(2.0 * PI);
+        let frem = match model.frem_subject_term()? {
+            Some(term) => {
+                // The term is a function of `z = Lee^-1 eta` over every response effect; a search
+                // over a subset of them (held-zero effects, `ShrinkToPriorMean`) is not in that
+                // basis.
+                if !rest.is_empty() || searched.len() != model.eta_dimension() {
+                    return Err(MantraError::Unsupported(
+                        "a FREM plan searches every response effect: held-zero random effects \
+                         and the ShrinkToPriorMean policy are not supported with FREM (issue \
+                         #212)"
+                            .into(),
+                    ));
+                }
+                Some(std::sync::Arc::new(term))
+            }
+            None => None,
+        };
         Ok(Self {
             projection: std::sync::Arc::new(SubspaceProjection::new(model, searched, rest)?),
             whitening,
             prior_constant,
             start: None,
+            frem,
         })
     }
 
@@ -7983,7 +8030,11 @@ impl EtaSearchBasis {
 
     /// The conditional objective at `w`, from the observation NLL at `eta(w)`.
     fn objective(&self, w: &[f64], observation_nll: f64) -> f64 {
-        observation_nll + self.whitening.prior_quadratic(w) + self.prior_constant
+        let covariates = self
+            .frem
+            .as_ref()
+            .map_or(0.0, |term| term.value(&self.whitening.whitened(w)));
+        observation_nll + self.whitening.prior_quadratic(w) + self.prior_constant + covariates
     }
 
     /// Its gradient in `w`, from the observation term's gradient in eta.
@@ -7992,6 +8043,17 @@ impl EtaSearchBasis {
             .whitening
             .covector(&self.projection.project_gradient(observation_gradient));
         self.whitening.add_prior_gradient(w, &mut gradient);
+        if let Some(term) = &self.frem {
+            // `dg/du = C dg/dz`.
+            let covariates = term.gradient(&self.whitening.whitened(w));
+            for ((g, c), value) in gradient
+                .iter_mut()
+                .zip(self.whitening.scale())
+                .zip(covariates)
+            {
+                *g += c * value;
+            }
+        }
         gradient
     }
 
@@ -8013,7 +8075,22 @@ impl EtaSearchBasis {
             .whitening
             .curvature(&self.projection.project_curvature(observation_curvature));
         self.whitening.add_prior_hessian(&mut curvature);
+        if let Some(term) = &self.frem {
+            // `C M'M C`.
+            let scale = self.whitening.scale();
+            let covariates = term.hessian(scale.len());
+            for (i, row) in curvature.iter_mut().enumerate() {
+                for (j, value) in row.iter_mut().enumerate() {
+                    *value += scale[i] * covariates[i][j] * scale[j];
+                }
+            }
+        }
         curvature
+    }
+
+    /// The FREM subject term this basis carries (issue #212).
+    pub(crate) fn frem_term(&self) -> Option<&mantra_model::frem::FremSubjectTerm> {
+        self.frem.as_deref()
     }
 }
 
@@ -8220,6 +8297,34 @@ fn evaluate_subject_detailed_inner(
     let held_zero = model.held_zero_omega_indices();
     let free: Vec<usize> = (0..q).filter(|k| !held_zero.contains(k)).collect();
     let held: Vec<usize> = held_zero.iter().copied().collect();
+    if model.frem().is_some() && policy.unidentifiable_eta_policy != UnidentifiableEtaPolicy::Ignore
+    {
+        let error = MantraError::Unsupported(
+            "a FREM plan needs unidentifiable_eta_policy 'ignore': the identifiability screen \
+             reads the response data alone, while a FREM subject's covariates inform its random \
+             effects through the joint block (issue #212)"
+                .into(),
+        );
+        return Err(SubjectFailure {
+            subject: subject.subject.clone(),
+            stage: EvaluationStage::IdentifiabilityCheck,
+            error_kind: classify_subject_error(&error),
+            message: error.to_string(),
+            partial_state: None,
+        });
+    }
+    let covariate_density_nll = match model.frem_covariate_density_nll() {
+        Ok(value) => value,
+        Err(err) => {
+            return Err(SubjectFailure {
+                subject: subject.subject.clone(),
+                stage: EvaluationStage::Predictions,
+                error_kind: classify_subject_error(&err),
+                message: err.to_string(),
+                partial_state: None,
+            })
+        }
+    };
 
     let (identified, unidentifiable) = if policy.unidentifiable_eta_policy
         != UnidentifiableEtaPolicy::Ignore
@@ -8568,6 +8673,7 @@ fn evaluate_subject_detailed_inner(
         identified_dimensions,
         clamped_etas,
         mixture: None,
+        covariate_density_nll,
     })
 }
 
@@ -9105,6 +9211,26 @@ pub fn evaluate_population_with_predicted_seed(
     target_theta: Option<&[f64]>,
     mixture_cache: Option<&MixtureModeCache>,
 ) -> Result<PopulationEvaluation> {
+    let mut evaluation = evaluate_population_with_predicted_seed_inner(
+        model,
+        population,
+        policy,
+        cache,
+        target_theta,
+        mixture_cache,
+    )?;
+    frem::declare_frem_objective(model, &mut evaluation);
+    Ok(evaluation)
+}
+
+fn evaluate_population_with_predicted_seed_inner(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    cache: Option<&SubjectModeCache>,
+    target_theta: Option<&[f64]>,
+    mixture_cache: Option<&MixtureModeCache>,
+) -> Result<PopulationEvaluation> {
     eval_counts::bump_objective();
     reject_occasion_level_random_effects(model, "evaluate_population_with_predicted_seed")?;
     reject_group_level_random_effects(model, "evaluate_population_with_predicted_seed")?;
@@ -9127,6 +9253,7 @@ pub fn evaluate_population_with_predicted_seed(
     if total_subjects == 0 {
         if policy.capture_subject_failures {
             return Ok(PopulationEvaluation {
+                frem: None,
                 marginal_approximation: None,
                 objective_name: "LaplaceContinuous".into(),
                 status: PopulationStatus::Failed,
@@ -9194,6 +9321,7 @@ pub fn evaluate_population_with_predicted_seed(
         };
 
         return Ok(PopulationEvaluation {
+            frem: None,
             marginal_approximation: None,
             objective_name: "LaplaceContinuous".into(),
             status,
@@ -9242,6 +9370,7 @@ pub fn evaluate_population_with_predicted_seed(
 
     if evaluated_subjects == 0 {
         return Ok(PopulationEvaluation {
+            frem: None,
             marginal_approximation: None,
             objective_name: "LaplaceContinuous".into(),
             status: PopulationStatus::Failed,
@@ -9267,6 +9396,7 @@ pub fn evaluate_population_with_predicted_seed(
     };
 
     Ok(PopulationEvaluation {
+        frem: None,
         marginal_approximation: None,
         objective_name: "LaplaceContinuous".into(),
         status,

@@ -122,6 +122,10 @@ pub struct CompiledFremCovariate {
     pub transform: FremTransform,
     pub unit: Unit,
     pub mean: SemanticId,
+    /// The scale of the unit the event document records the covariate in, in `unit`
+    /// (`c_declared = scale * c_recorded`): `None` until the plan is checked against a
+    /// population's declarations, which a subject cannot be bound before.
+    pub recorded_scale: Option<f64>,
 }
 
 /// The covariate rows of a FREM plan's joint factor, and the covariate means (see the module
@@ -525,6 +529,7 @@ impl ScientificModel {
                     transform: c.transform,
                     unit: c.unit.clone(),
                     mean: c.mean.clone(),
+                    recorded_scale: None,
                 })
                 .collect(),
             response_dimension: q,
@@ -781,6 +786,303 @@ pub(crate) fn response_view(
         blocks.retain(|group| !group.is_empty());
     }
     view
+}
+
+/// What a FREM plan's population objective is (issue #212), attached to its evaluations and
+/// fits so that the number is never read as a response-only objective: the two are not
+/// comparable, and a FREM objective minus `covariate_density_nll` is the response objective
+/// given the observed covariates.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FremObjectiveDeclaration {
+    /// `"joint_observed_data"`: `-sum_i ln p(y_i, c_iO)`, the response integral by the declared
+    /// marginal approximation.
+    pub objective: String,
+    pub covariates: Vec<FremCovariateDeclaration>,
+    /// How a missing covariate enters: marginalized out of the joint Gaussian, valid under
+    /// missingness that is ignorable (MCAR or MAR) for this model, never imputed.
+    pub missing_covariates: String,
+    /// The density's unit convention: of each value as recorded, the transform's and the unit
+    /// conversion's Jacobians included.
+    pub density: String,
+    /// The sum over evaluated subjects of their covariate marginal density terms.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub covariate_density_nll: Option<f64>,
+}
+
+/// One covariate of a [`FremObjectiveDeclaration`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FremCovariateDeclaration {
+    pub covariate: SemanticId,
+    pub effect: SemanticId,
+    pub transform: FremTransform,
+    pub unit: Unit,
+    pub mean: SemanticId,
+}
+
+impl CompiledFremBlock {
+    /// The declaration of the objective a plan with this block evaluates.
+    pub fn objective_declaration(&self) -> FremObjectiveDeclaration {
+        FremObjectiveDeclaration {
+            objective: "joint_observed_data".into(),
+            covariates: self
+                .covariates
+                .iter()
+                .map(|c| FremCovariateDeclaration {
+                    covariate: c.covariate.clone(),
+                    effect: c.effect.clone(),
+                    transform: c.transform,
+                    unit: c.unit.clone(),
+                    mean: c.mean.clone(),
+                })
+                .collect(),
+            missing_covariates: "marginalized out of the joint Gaussian; valid where \
+                 missingness is ignorable (MCAR or MAR), never imputed"
+                .into(),
+            density: "of each covariate value as recorded, with the transform's and the unit \
+                 conversion's Jacobians"
+                .into(),
+            covariate_density_nll: None,
+        }
+    }
+}
+
+/// One subject's FREM covariates (issue #212), bound once per subject by the engine from the
+/// subject's `covariate_value` records: which covariates were observed, their coordinates
+/// `z_k = h(c_k)` with each value converted from its recorded unit to the declared one, and the
+/// log-Jacobian of the recorded values, `sum_k ln |dz_k / dc_k|` in recorded units.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct SubjectFremBinding {
+    pub observed: Vec<usize>,
+    pub coordinates: Vec<f64>,
+    pub log_jacobian: f64,
+}
+
+/// A bound subject's covariate term in the response effects' whitened coordinates
+/// `z = Lee^-1 eta` (see the module documentation): with `T` the factor of the observed block of
+/// `S = Lzz Lzz'`, `M = T^-1 Lze_O` and `b = T^-1 (z_O - mu_O)`,
+///
+/// ```text
+/// g(z) = 0.5 |b - M z|^2 + sum_k ln T_kk + |O|/2 ln 2 pi - log_jacobian,
+/// ```
+///
+/// the negative log-density of the observed covariate values given the response effects.
+/// Everything here is formed by triangular solves, never an inverse.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FremSubjectTerm {
+    pub observed: Vec<usize>,
+    /// `M`, `|O| x q`.
+    pub m: Vec<Vec<f64>>,
+    /// `b`, `|O|`.
+    pub b: Vec<f64>,
+    /// `sum_k ln T_kk + |O|/2 ln 2 pi - log_jacobian`.
+    pub constant: f64,
+}
+
+impl FremSubjectTerm {
+    pub fn is_empty(&self) -> bool {
+        self.observed.is_empty()
+    }
+
+    /// `b - M z`.
+    pub fn residual(&self, z: &[f64]) -> Vec<f64> {
+        self.m
+            .iter()
+            .zip(&self.b)
+            .map(|(row, b)| b - row.iter().zip(z).map(|(m, z)| m * z).sum::<f64>())
+            .collect()
+    }
+
+    /// `g(z)`.
+    pub fn value(&self, z: &[f64]) -> f64 {
+        0.5 * self.residual(z).iter().map(|e| e * e).sum::<f64>() + self.constant
+    }
+
+    /// `dg/dz = -M' (b - M z)`.
+    pub fn gradient(&self, z: &[f64]) -> Vec<f64> {
+        let residual = self.residual(z);
+        let q = z.len();
+        (0..q)
+            .map(|j| {
+                -self
+                    .m
+                    .iter()
+                    .zip(&residual)
+                    .map(|(row, e)| row[j] * e)
+                    .sum::<f64>()
+            })
+            .collect()
+    }
+
+    /// `d^2 g / dz dz' = M' M`, constant.
+    pub fn hessian(&self, q: usize) -> Vec<Vec<f64>> {
+        (0..q)
+            .map(|i| {
+                (0..q)
+                    .map(|j| self.m.iter().map(|row| row[i] * row[j]).sum())
+                    .collect()
+            })
+            .collect()
+    }
+}
+
+/// `x` with `T x = y`, `T` lower triangular.
+fn forward_solve(lower: &[Vec<f64>], y: &[f64]) -> Vec<f64> {
+    let mut x = vec![0.0; y.len()];
+    for i in 0..y.len() {
+        let partial: f64 = (0..i).map(|k| lower[i][k] * x[k]).sum();
+        x[i] = (y[i] - partial) / lower[i][i];
+    }
+    x
+}
+
+impl CompiledFremBlock {
+    /// The factor of the observed block of the conditional covariance `S = Lzz Lzz'` on
+    /// `observed`, from `Lzz` itself.
+    pub fn conditional_factor(&self, observed: &[usize]) -> Result<Vec<Vec<f64>>> {
+        crate::principal_sub_block_factor(&self.covariate_factor(), observed)
+    }
+
+    /// The factor of the observed block of the covariate coordinates' marginal covariance
+    /// `Omega_ZZ = Lze Lze' + Lzz Lzz'`, from the joint factor's covariate rows.
+    pub fn marginal_factor(&self, observed: &[usize]) -> Result<Vec<Vec<f64>>> {
+        let q = self.response_dimension;
+        let n = q + self.dimension();
+        // The covariate rows of the joint factor, completed with zero response rows: the
+        // principal sub-block on the covariate positions depends on those rows alone.
+        let mut joint = vec![vec![0.0; n]; n];
+        for (i, row) in joint.iter_mut().enumerate().take(q) {
+            row[i] = 1.0;
+        }
+        for (k, row) in self.rows.iter().enumerate() {
+            joint[q + k].clone_from(row);
+        }
+        let positions: Vec<usize> = observed.iter().map(|k| q + k).collect();
+        crate::principal_sub_block_factor(&joint, &positions)
+    }
+}
+
+impl ExecutableModelPlan {
+    /// This plan with the recorded-unit scale of each FREM covariate (see
+    /// [`CompiledFremCovariate::recorded_scale`]), as a population's declarations give them.
+    pub fn with_frem_recorded_scales(&self, scales: Vec<f64>) -> Result<Self> {
+        let mut plan = self.clone();
+        let block = plan
+            .frem
+            .as_mut()
+            .ok_or_else(|| invalid("the plan has no FREM block".into()))?;
+        if scales.len() != block.covariates.len()
+            || scales
+                .iter()
+                .any(|scale| !(scale.is_finite() && *scale > 0.0))
+        {
+            return Err(invalid(
+                "a FREM covariate's recorded-unit scale must be one finite positive number per \
+                 covariate"
+                    .into(),
+            ));
+        }
+        for (covariate, scale) in block.covariates.iter_mut().zip(scales) {
+            covariate.recorded_scale = Some(scale);
+        }
+        Ok(plan)
+    }
+
+    /// This plan bound to one subject's FREM covariates.
+    pub fn with_frem_binding(&self, binding: SubjectFremBinding) -> Self {
+        let mut plan = self.clone();
+        plan.binding.frem = Some(binding);
+        plan
+    }
+
+    pub fn frem_binding(&self) -> Option<&SubjectFremBinding> {
+        self.binding.frem.as_ref()
+    }
+
+    /// The bound subject's covariate term (`None` on a plan without FREM). A FREM plan that was
+    /// never bound to a subject's covariates has no term to give, and fails by name rather than
+    /// score the response alone.
+    pub fn frem_subject_term(&self) -> Result<Option<FremSubjectTerm>> {
+        let Some(block) = self.frem() else {
+            return Ok(None);
+        };
+        let binding = self.frem_binding().ok_or_else(|| {
+            MantraError::Validation(
+                "a FREM plan was evaluated without its subject's covariates bound; the joint \
+                 objective needs them (issue #212)"
+                    .into(),
+            )
+        })?;
+        if binding.observed.is_empty() {
+            return Ok(Some(FremSubjectTerm {
+                observed: Vec::new(),
+                m: Vec::new(),
+                b: Vec::new(),
+                constant: -binding.log_jacobian,
+            }));
+        }
+        let lower = block.conditional_factor(&binding.observed)?;
+        let q = block.response_dimension;
+        let cross = block.cross_factor();
+        let centred: Vec<f64> = binding
+            .observed
+            .iter()
+            .zip(&binding.coordinates)
+            .map(|(&k, z)| z - block.means[k])
+            .collect();
+        let b = forward_solve(&lower, &centred);
+        let mut m = vec![vec![0.0; q]; binding.observed.len()];
+        for j in 0..q {
+            let column: Vec<f64> = binding.observed.iter().map(|&k| cross[k][j]).collect();
+            for (row, value) in m.iter_mut().zip(forward_solve(&lower, &column)) {
+                row[j] = value;
+            }
+        }
+        let log_determinant: f64 = (0..lower.len()).map(|i| math::ln(lower[i][i])).sum();
+        Ok(Some(FremSubjectTerm {
+            observed: binding.observed.clone(),
+            m,
+            b,
+            constant: log_determinant
+                + 0.5 * binding.observed.len() as f64 * math::ln(2.0 * std::f64::consts::PI)
+                - binding.log_jacobian,
+        }))
+    }
+
+    /// The bound subject's covariate marginal density, `-ln phi(z_O; mu_O, Omega_OO)` minus the
+    /// log-Jacobian: the part of the joint objective that does not depend on the response data.
+    /// The rest of a subject's joint objective is its response objective given its observed
+    /// covariates. `None` on a plan without FREM.
+    pub fn frem_covariate_density_nll(&self) -> Result<Option<f64>> {
+        let Some(block) = self.frem() else {
+            return Ok(None);
+        };
+        let binding = self.frem_binding().ok_or_else(|| {
+            MantraError::Validation(
+                "a FREM plan was evaluated without its subject's covariates bound (issue #212)"
+                    .into(),
+            )
+        })?;
+        if binding.observed.is_empty() {
+            return Ok(Some(-binding.log_jacobian));
+        }
+        let lower = block.marginal_factor(&binding.observed)?;
+        let centred: Vec<f64> = binding
+            .observed
+            .iter()
+            .zip(&binding.coordinates)
+            .map(|(&k, z)| z - block.means[k])
+            .collect();
+        let whitened = forward_solve(&lower, &centred);
+        let log_determinant: f64 = (0..lower.len()).map(|i| math::ln(lower[i][i])).sum();
+        Ok(Some(
+            0.5 * whitened.iter().map(|v| v * v).sum::<f64>()
+                + log_determinant
+                + 0.5 * binding.observed.len() as f64 * math::ln(2.0 * std::f64::consts::PI)
+                - binding.log_jacobian,
+        ))
+    }
 }
 
 #[cfg(test)]

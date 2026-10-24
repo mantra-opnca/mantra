@@ -1,0 +1,449 @@
+//! Issue #212, value path: the FREM joint objective against independent oracles.
+//!
+//! - **Exact identity** (linear-Gaussian): a `generic_ode` ramp linear in the response effects
+//!   with additive-normal residuals makes `p(y_i, c_iO)` exactly Gaussian in the stacked vector
+//!   `(y_i, z_iO)`, so `LaplaceContinuous` must equal `mantra-reference`'s dense elimination of
+//!   that vector (no Schur complement, no Laplace term) for complete, partially observed and
+//!   all-missing subjects, and for a covariate recorded in another unit.
+//! - **Translation identity** (nonlinear one-compartment): a complete subject's joint term
+//!   minus its covariate density is the response-only Laplace term with the prior `N(0, V)` and
+//!   each response effect shifted by `B (z - mu)` (the conditional moments computed by the
+//!   oracle's sweep), since the two integrands are one affine change of variable apart.
+//! - Refusals: an unbound plan, an undeclared covariate, a categorical covariate, a series.
+
+use mantra_data::{compile_event_document, load_event_document, SegmentedPopulation};
+use mantra_engine::covariates::bind_series_backed_covariates;
+use mantra_engine::{evaluate_population, evaluate_subject};
+use mantra_model::{load_model_package, ExecutableModelPlan, RuntimePolicy};
+use mantra_reference::frem::{
+    reference_frem_conditional_moments, reference_frem_subject_loglik, ReferenceCovariateTransform,
+    ReferenceFremSubject,
+};
+use mantra_types::math::ln;
+use serde_json::{json, Value};
+
+fn compile(document: &Value) -> ExecutableModelPlan {
+    load_model_package(&serde_json::to_vec(document).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap()
+}
+
+fn population(document: &Value) -> SegmentedPopulation {
+    let loaded = load_event_document(&serde_json::to_vec(document).unwrap()).unwrap();
+    compile_event_document(&loaded.document).unwrap()
+}
+
+fn policy() -> RuntimePolicy {
+    RuntimePolicy {
+        eta_tolerance: 1e-11,
+        eta_max_iterations: 400,
+        ..RuntimePolicy::default()
+    }
+}
+
+const DOSE: f64 = 10.0;
+const R1: f64 = 0.8;
+const R2: f64 = -0.4;
+const SIG1: f64 = 0.9;
+const SIG2: f64 = 0.6;
+const MU: [f64; 2] = [0.05, 3.0];
+/// Joint over (ETA1, ETA2, Z_WT, Z_AGE).
+const OMEGA: [[f64; 4]; 4] = [
+    [0.30, 0.12, 0.06, -1.1],
+    [0.12, 0.20, 0.02, 0.4],
+    [0.06, 0.02, 0.05, 0.5],
+    [-1.1, 0.4, 0.5, 90.0],
+];
+
+fn linear_frem_plan() -> ExecutableModelPlan {
+    compile(&json!({
+        "schema_version": "mantra.model-package/v1alpha5",
+        "scientific_model": {
+            "id": "frem-exact-gaussian",
+            "parameters": [
+                {"id": "R1", "value": R1, "unit": {"symbol": "1"}, "domain": "real", "role": "structural"},
+                {"id": "R2", "value": R2, "unit": {"symbol": "1"}, "domain": "real", "role": "structural"},
+                {"id": "SIG1", "value": SIG1, "unit": {"symbol": "1"}, "domain": "nonnegative", "role": "residual"},
+                {"id": "SIG2", "value": SIG2, "unit": {"symbol": "1"}, "domain": "nonnegative", "role": "residual"},
+                {"id": "MU_WT", "value": MU[0], "unit": {"symbol": "1"}, "domain": "real", "role": "covariate_mean"},
+                {"id": "MU_AGE", "value": MU[1], "unit": {"symbol": "a"}, "domain": "real", "role": "covariate_mean"}
+            ],
+            "random_effects": [
+                {"id": "IIV", "effects": ["ETA1", "ETA2", "Z_WT", "Z_AGE"],
+                 "covariance": OMEGA.iter().map(|row| row.to_vec()).collect::<Vec<_>>()}
+            ],
+            "individual_parameters": [
+                {"id": "r1_i", "unit": {"symbol": "1"}, "expression": {"op": "add", "args": [
+                    {"op": "fixed", "id": "R1"}, {"op": "random_effect", "id": "ETA1"}]}},
+                {"id": "r2_i", "unit": {"symbol": "1"}, "expression": {"op": "add", "args": [
+                    {"op": "fixed", "id": "R2"}, {"op": "random_effect", "id": "ETA2"}]}}
+            ],
+            "components": [{
+                "kind": "generic_ode", "id": "PK", "compartments": ["Central", "Periph"],
+                "derivatives": [{"op": "individual", "id": "r1_i"}, {"op": "individual", "id": "r2_i"}],
+                "dosing": {"mode": "direct", "dose_compartment": "Central"}
+            }],
+            "endpoints": [
+                {"id": "DV1", "component": "PK", "prediction": {"compartment": {"id": "Central"}},
+                 "likelihood": {"kind": "additive_normal", "sigma_add": "SIG1"}},
+                {"id": "DV2", "component": "PK", "prediction": {"compartment": {"id": "Periph"}},
+                 "likelihood": {"kind": "additive_normal", "sigma_add": "SIG2"}}
+            ],
+            "frem": {"covariates": [
+                {"effect": "Z_WT", "covariate": "WT", "transform": {"kind": "log", "reference": 70.0},
+                 "unit": {"symbol": "kg"}, "mean": "MU_WT"},
+                {"effect": "Z_AGE", "covariate": "AGE", "transform": {"kind": "identity", "reference": 40.0},
+                 "unit": {"symbol": "a"}, "mean": "MU_AGE"}
+            ]}
+        },
+        "data_bindings": [], "capability_requirements": [], "extensions": {}
+    }))
+}
+
+struct LinearSubject {
+    name: &'static str,
+    observations: Vec<(f64, usize, f64)>,
+    covariates: [Option<f64>; 2],
+}
+
+fn linear_subjects() -> Vec<LinearSubject> {
+    vec![
+        LinearSubject {
+            name: "s1",
+            observations: vec![
+                (1.0, 0, 18.4),
+                (3.0, 0, 11.5),
+                (1.0, 1, -0.2),
+                (6.0, 1, -1.5),
+            ],
+            covariates: [Some(82.0), Some(35.0)],
+        },
+        LinearSubject {
+            name: "s2",
+            observations: vec![(2.0, 0, 13.1), (5.0, 0, 15.2), (5.0, 1, -3.0)],
+            covariates: [Some(61.0), None],
+        },
+        LinearSubject {
+            name: "s3",
+            observations: vec![(1.5, 0, 9.9), (4.0, 1, 0.7)],
+            covariates: [None, Some(57.0)],
+        },
+        LinearSubject {
+            name: "s4",
+            observations: vec![(1.0, 0, 11.0), (2.0, 1, -1.0), (7.0, 1, -0.1)],
+            covariates: [None, None],
+        },
+    ]
+}
+
+/// The events document, with WT recorded in `wt_unit` (`wt_scale` of it per kg).
+fn linear_events(wt_unit: &str, wt_per_kg: f64) -> Value {
+    let mut records = Vec::new();
+    for subject in linear_subjects() {
+        let mut row = 0;
+        for (id, value, scale) in [
+            ("WT", subject.covariates[0], wt_per_kg),
+            ("AGE", subject.covariates[1], 1.0),
+        ] {
+            let mut record = json!({"subject": subject.name, "time": 0.0, "order": null,
+                "source_row": row, "kind": "covariate_value", "covariate": id});
+            match value {
+                Some(value) => record["value"] = json!(value * scale),
+                None => record["missing"] = json!("not_recorded"),
+            }
+            records.push(record);
+            row += 1;
+        }
+        records.push(json!({"subject": subject.name, "time": 0.0, "order": null,
+            "source_row": row, "kind": "dose", "administration": "iv", "amount": DOSE}));
+        row += 1;
+        for (time, endpoint, value) in subject.observations {
+            let endpoint = ["DV1", "DV2"][endpoint];
+            records.push(json!({"subject": subject.name, "time": time, "order": null,
+                "source_row": row, "kind": "observation", "value": value,
+                "endpoint": endpoint}));
+            row += 1;
+        }
+    }
+    json!({
+        "schema_version": "mantra.events/v1alpha5",
+        "units": {"time": "h", "amount": "1", "concentration": "1"},
+        "covariates": [
+            {"id": "WT", "value": {"type": "numeric", "unit": wt_unit, "lower": 0.001},
+             "missingness": {"policy": "explicit_states", "states": ["not_recorded"]}},
+            {"id": "AGE", "value": {"type": "numeric", "unit": "a", "lower": 0.0},
+             "missingness": {"policy": "explicit_states", "states": ["not_recorded"]}}
+        ],
+        "records": records
+    })
+}
+
+fn linear_oracle_nll(subject: &LinearSubject, recorded_per_kg: f64) -> f64 {
+    let y: Vec<f64> = subject.observations.iter().map(|o| o.2).collect();
+    let mean: Vec<f64> = subject
+        .observations
+        .iter()
+        .map(|&(t, e, _)| if e == 0 { DOSE + R1 * t } else { R2 * t })
+        .collect();
+    let residual: Vec<f64> = subject
+        .observations
+        .iter()
+        .map(|&(_, e, _)| if e == 0 { SIG1 * SIG1 } else { SIG2 * SIG2 })
+        .collect();
+    let loading: Vec<Vec<f64>> = subject
+        .observations
+        .iter()
+        .map(|&(t, e, _)| if e == 0 { vec![t, 0.0] } else { vec![0.0, t] })
+        .collect();
+    let covariates = [
+        subject.covariates[0].map(|wt| wt * recorded_per_kg),
+        subject.covariates[1],
+    ];
+    -reference_frem_subject_loglik(
+        &ReferenceFremSubject {
+            y: &y,
+            mean: &mean,
+            residual_variance: &residual,
+            loading: &loading,
+            covariates: &covariates,
+            unit_scale: &[1.0 / recorded_per_kg, 1.0],
+        },
+        &OMEGA.iter().map(|row| row.to_vec()).collect::<Vec<_>>(),
+        &MU,
+        &[
+            ReferenceCovariateTransform::Log { reference: 70.0 },
+            ReferenceCovariateTransform::Identity { reference: 40.0 },
+        ],
+    )
+}
+
+fn evaluate_linear(wt_unit: &str, wt_per_kg: f64) {
+    let population = population(&linear_events(wt_unit, wt_per_kg));
+    let plan = bind_series_backed_covariates(linear_frem_plan(), &population.declarations).unwrap();
+    let evaluation = evaluate_population(&plan, &population, &policy()).unwrap();
+    assert_eq!(evaluation.failed_subjects, 0);
+    let mut total = 0.0;
+    for (subject, evaluated) in linear_subjects().iter().zip(&evaluation.subjects) {
+        let exact = linear_oracle_nll(subject, wt_per_kg);
+        assert!(
+            (evaluated.laplace_nll - exact).abs() < 1e-9 * exact.abs().max(1.0),
+            "{} ({wt_unit}): Laplace {} vs exact {exact}",
+            subject.name,
+            evaluated.laplace_nll
+        );
+        total += exact;
+    }
+    let objective = evaluation.objective.unwrap();
+    assert!((objective - total).abs() < 1e-9 * total.abs());
+    let declaration = evaluation
+        .frem
+        .as_ref()
+        .expect("a FREM objective is declared");
+    assert_eq!(declaration.objective, "joint_observed_data");
+    assert_eq!(declaration.covariates.len(), 2);
+}
+
+#[test]
+fn the_joint_objective_is_the_exact_stacked_gaussian_for_every_missingness_pattern() {
+    evaluate_linear("kg", 1.0);
+}
+
+#[test]
+fn a_covariate_recorded_in_another_unit_is_converted_and_its_density_is_per_recorded_unit() {
+    evaluate_linear("g", 1000.0);
+    // The density of a value recorded in grams is the per-kilogram density over 1000: the two
+    // objectives differ by ln(1000) for each observed weight and by nothing else.
+    let kg = population(&linear_events("kg", 1.0));
+    let g = population(&linear_events("g", 1000.0));
+    let in_kg = evaluate_population(
+        &bind_series_backed_covariates(linear_frem_plan(), &kg.declarations).unwrap(),
+        &kg,
+        &policy(),
+    )
+    .unwrap();
+    let in_g = evaluate_population(
+        &bind_series_backed_covariates(linear_frem_plan(), &g.declarations).unwrap(),
+        &g,
+        &policy(),
+    )
+    .unwrap();
+    let observed_weights = linear_subjects()
+        .iter()
+        .filter(|s| s.covariates[0].is_some())
+        .count() as f64;
+    let shift = in_g.objective.unwrap() - in_kg.objective.unwrap();
+    assert!(
+        (shift - observed_weights * ln(1000.0)).abs() < 1e-8,
+        "{shift}"
+    );
+    for (a, b) in in_kg.subjects.iter().zip(&in_g.subjects) {
+        for (x, y) in a.eta.iter().zip(&b.eta) {
+            assert!((x - y).abs() < 1e-9);
+        }
+    }
+}
+
+#[test]
+fn an_all_missing_subject_is_its_response_marginal_and_covariates_never_count_per_row() {
+    let population = population(&linear_events("kg", 1.0));
+    let plan = bind_series_backed_covariates(linear_frem_plan(), &population.declarations).unwrap();
+    let evaluation = evaluate_population(&plan, &population, &policy()).unwrap();
+    let s4 = &evaluation.subjects[3];
+    assert_eq!(s4.covariate_density_nll, Some(0.0));
+    // Subject s1 has four response rows and two covariates; its covariate density is the
+    // closed-form marginal of its two coordinates, once.
+    let s1 = &evaluation.subjects[0];
+    let z = [ln(82.0 / 70.0) - MU[0], (35.0 - 40.0) - MU[1]];
+    let (a, b, d) = (OMEGA[2][2], OMEGA[2][3], OMEGA[3][3]);
+    let det = a * d - b * b;
+    let quadratic = (d * z[0] * z[0] - 2.0 * b * z[0] * z[1] + a * z[1] * z[1]) / det;
+    let expected = 0.5 * quadratic + 0.5 * ln(det) + ln(2.0 * std::f64::consts::PI) + ln(82.0);
+    assert!((s1.covariate_density_nll.unwrap() - expected).abs() < 1e-12);
+}
+
+#[test]
+fn a_frem_plan_never_scores_the_response_alone() {
+    let events_population = population(&linear_events("kg", 1.0));
+    // Not checked against the population's declarations: no subject can be bound.
+    let error = evaluate_population(&linear_frem_plan(), &events_population, &policy())
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("not checked against the event document"),
+        "{error}"
+    );
+    // A FREM covariate the events do not declare.
+    let mut events = linear_events("kg", 1.0);
+    events["covariates"].as_array_mut().unwrap().remove(1);
+    for record in events["records"].as_array_mut().unwrap() {
+        if record["covariate"] == "AGE" {
+            *record = json!(null);
+        }
+    }
+    events["records"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|record| !record.is_null());
+    let error =
+        bind_series_backed_covariates(linear_frem_plan(), &population(&events).declarations)
+            .unwrap_err()
+            .to_string();
+    assert!(error.contains("declares no such covariate"), "{error}");
+}
+
+// ---- nonlinear: the translation identity --------------------------------------------------------
+
+const FIXTURE: &str = include_str!("../../../fixtures/frem/one_compartment_oral_frem.model.json");
+const EVENTS: &str = include_str!("../../../fixtures/frem/one_compartment_oral_frem.events.json");
+
+#[test]
+fn a_complete_subjects_response_term_is_the_translated_conditional_model() {
+    let document: Value = serde_json::from_str(FIXTURE).unwrap();
+    let plan = compile(&document);
+    let population =
+        compile_event_document(&load_event_document(EVENTS.as_bytes()).unwrap().document).unwrap();
+    let plan = bind_series_backed_covariates(plan, &population.declarations).unwrap();
+    let joint: Vec<Vec<f64>> = serde_json::from_value(
+        document["scientific_model"]["random_effects"][0]["covariance"].clone(),
+    )
+    .unwrap();
+    // Subjects S01, S02 and S06 have both covariates.
+    let (b, v) = reference_frem_conditional_moments(&joint, 3, &[0, 1]);
+    for (subject, wt, age) in [
+        ("S01", 82.0f64, 35.0),
+        ("S02", 61.5, 52.0),
+        ("S06", 95.0, 61.0),
+    ] {
+        let events = population
+            .subjects
+            .iter()
+            .find(|s| s.subject.0 == subject)
+            .unwrap();
+        let joint_term = evaluate_subject(&plan, events, &policy()).unwrap();
+        let z = [ln(wt / 70.0) - 0.02, (age - 40.0) - 2.0];
+        let shift: Vec<f64> = (0..3).map(|r| b[r][0] * z[0] + b[r][1] * z[1]).collect();
+        let mut conditional = document.clone();
+        let model = &mut conditional["scientific_model"];
+        model["frem"] = Value::Null;
+        model.as_object_mut().unwrap().remove("frem");
+        let parameters = model["parameters"].as_array_mut().unwrap();
+        parameters.retain(|p| p["role"] != "covariate_mean");
+        model["random_effects"][0] = json!({"id": "IIV", "effects": ["ETA_CL", "ETA_V", "ETA_KA"],
+            "covariance": v});
+        for (index, name) in ["ETA_CL", "ETA_V", "ETA_KA"].iter().enumerate() {
+            model["individual_parameters"][index]["expression"]["args"][1]["arg"] = json!({
+                "op": "add", "args": [{"op": "random_effect", "id": name},
+                                      {"op": "constant", "value": shift[index]}]});
+        }
+        let conditional = compile(&conditional);
+        let mut stripped = events.clone();
+        stripped.events.retain(|record| {
+            !matches!(record.event, mantra_data::EventKind::CovariateValue { .. })
+        });
+        let response = evaluate_subject(&conditional, &stripped, &policy()).unwrap();
+        let difference = joint_term.laplace_nll
+            - joint_term.covariate_density_nll.unwrap()
+            - response.laplace_nll;
+        assert!(difference.abs() < 1e-8, "{subject}: {difference}");
+        for (eta, (e, s)) in joint_term.eta.iter().zip(response.eta.iter().zip(&shift)) {
+            assert!(
+                (eta - (e + s)).abs() < 1e-6,
+                "{subject}: mode {eta} vs {}",
+                e + s
+            );
+        }
+    }
+}
+
+#[test]
+fn the_audit_whitens_against_the_conditional_prior() {
+    use mantra_engine::prior_whitened_curvature::subject_mode_curvature;
+    let population = population(&linear_events("kg", 1.0));
+    let plan = bind_series_backed_covariates(linear_frem_plan(), &population.declarations).unwrap();
+    // A subject whose covariates are observed but whose responses are not: beyond the
+    // covariates the data say nothing, so every audited eigenvalue is one. Whitened against the
+    // marginal prior instead, the covariates' information would lift them above one.
+    let mut silent = population.subjects[0].clone();
+    silent
+        .events
+        .retain(|record| !matches!(record.event, mantra_data::EventKind::Observation { .. }));
+    let curvature = subject_mode_curvature(&plan, &silent, &[0.0, 0.0], &policy())
+        .unwrap()
+        .unwrap();
+    for eigenvalue in &curvature.curvature.eigenvalues {
+        assert!((eigenvalue - 1.0).abs() < 1e-12, "{eigenvalue}");
+    }
+    // With responses, the log-determinant is the evaluation's own.
+    let evaluation = evaluate_subject(&plan, &population.subjects[0], &policy()).unwrap();
+    let curvature =
+        subject_mode_curvature(&plan, &population.subjects[0], &evaluation.eta, &policy())
+            .unwrap()
+            .unwrap();
+    assert!(
+        (curvature.hessian_log_determinant.unwrap() - evaluation.hessian_log_determinant).abs()
+            < 1e-9
+    );
+    assert!(curvature.curvature.smallest() > 1.0);
+}
+
+#[test]
+fn adaptive_quadrature_refuses_a_frem_plan_by_name() {
+    let population = population(&linear_events("kg", 1.0));
+    let plan = bind_series_backed_covariates(linear_frem_plan(), &population.declarations).unwrap();
+    let error = mantra_engine::evaluate_population_with_approximation(
+        &plan,
+        &population,
+        &policy(),
+        mantra_model::MarginalApproximation::from_nodes(3).unwrap(),
+        None,
+        None,
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(
+        error.contains("does not support FREM covariates"),
+        "{error}"
+    );
+}

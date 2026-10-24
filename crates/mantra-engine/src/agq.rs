@@ -67,6 +67,7 @@ pub fn reject_adaptive_quadrature_scope(
     reject_occasion_level_random_effects(model, entry_point)?;
     reject_group_level_random_effects(model, entry_point)?;
     reject_non_subject_residual_effect_bindings(model, entry_point)?;
+    crate::reject_frem_covariate_density(model, entry_point)?;
     if !model.held_zero_omega_indices().is_empty() {
         return Err(MantraError::Unsupported(format!(
             "{entry_point}: AdaptiveGaussHermiteContinuous does not support held-zero random-effect \
@@ -501,6 +502,7 @@ pub fn evaluate_population_with_approximation_and_mixture_cache(
     if total_subjects == 0 {
         if policy.capture_subject_failures {
             return Ok(PopulationEvaluation {
+                frem: None,
                 objective_name,
                 status: PopulationStatus::Failed,
                 objective: None,
@@ -583,6 +585,7 @@ pub fn evaluate_population_with_approximation_and_mixture_cache(
     let failed_subjects = unconverged + failures.len();
     if evaluated_subjects == 0 {
         return Ok(PopulationEvaluation {
+            frem: None,
             objective_name,
             status: PopulationStatus::Failed,
             objective: None,
@@ -606,6 +609,7 @@ pub fn evaluate_population_with_approximation_and_mixture_cache(
         PopulationStatus::Converged
     };
     Ok(PopulationEvaluation {
+        frem: None,
         objective_name,
         status,
         objective: Some(objective.finish()),

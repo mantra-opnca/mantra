@@ -328,11 +328,76 @@ pub fn subject_mode_curvature(
         eta,
         policy.generic_ode_solver,
     )?;
+    let whitened = basis.curvature(&observation.hessian);
+    if let Some(term) = basis.frem_term() {
+        return Ok(Some(conditional_prior_mode_curvature(
+            whitened,
+            &basis.whitening,
+            term,
+            coordinates,
+        )?));
+    }
     Ok(Some(whitened_mode_curvature(
-        basis.curvature(&observation.hessian),
+        whitened,
         &basis.whitening,
         coordinates,
     )?))
+}
+
+/// The audit of a FREM subject's block (issue #212) against its conditional prior: the
+/// covariate term `g` is Gaussian in the response effects, so with it the prior is
+/// `N(m_i, V_i)`, `V_i = L (I + M'M)^-1 L'`, and the audited matrix is `Lv' H Lv` for `Lv` the
+/// lower factor of `V_i`. Its eigenvalues are `1` where the response data say nothing beyond
+/// the covariates, as without FREM; `ln|H|` is the evaluation's, whatever the prior's factor.
+fn conditional_prior_mode_curvature(
+    whitened_hessian: Vec<Vec<f64>>,
+    whitening: &PriorWhitening,
+    term: &mantra_model::frem::FremSubjectTerm,
+    coordinates: Vec<usize>,
+) -> Result<ModeCurvature> {
+    let [block] = whitening.blocks() else {
+        return Err(MantraError::Validation(
+            "a FREM block's audit needs the single response prior".into(),
+        ));
+    };
+    let lower = &block.covariance_lower;
+    let q = lower.len();
+    // `I + M'M = U U'`.
+    let mut precision = term.hessian(q);
+    for (i, row) in precision.iter_mut().enumerate() {
+        row[i] += 1.0;
+    }
+    let u = cholesky(&precision)?;
+    // `G = U^-T` is a square root of `(I + M'M)^-1`; `Lv` is the lower factor of
+    // `(L G)(L G)'`, from a QR of `(L G)' = U^-1 L'`.
+    let u = DMatrix::from_fn(q, q, |i, j| u[i][j]);
+    let l = DMatrix::from_fn(q, q, |i, j| lower[i][j]);
+    let transposed = u
+        .solve_lower_triangular(&l.transpose())
+        .ok_or_else(|| MantraError::Numerical("FREM conditional prior: U is singular".into()))?;
+    let r = transposed.qr().r();
+    let mut conditional = vec![vec![0.0; q]; q];
+    for b in 0..q {
+        let sign = if r[(b, b)] < 0.0 { -1.0 } else { 1.0 };
+        for a in b..q {
+            conditional[a][b] = sign * r[(b, a)];
+        }
+    }
+    // `G' W G` with `G = L^-1 Lv`.
+    let lv = DMatrix::from_fn(q, q, |i, j| conditional[i][j]);
+    let g = l
+        .solve_lower_triangular(&lv)
+        .ok_or_else(|| MantraError::Numerical("FREM conditional prior: L is singular".into()))?;
+    let w = DMatrix::from_fn(q, q, |i, j| whitened_hessian[i][j]);
+    let audited = g.transpose() * w * &g;
+    let audited: Vec<Vec<f64>> = (0..q)
+        .map(|i| {
+            (0..q)
+                .map(|j| 0.5 * (audited[(i, j)] + audited[(j, i)]))
+                .collect()
+        })
+        .collect();
+    whitened_mode_curvature(audited, &PriorWhitening::single(conditional)?, coordinates)
 }
 
 /// `ModeCurvature` of a block whose Hessian is `whitened_hessian` in the basis where its prior

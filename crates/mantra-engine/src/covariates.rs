@@ -137,6 +137,7 @@ pub fn bind_subject_covariates(
     if !model.uses_covariates()
         && !model.uses_categorical_covariates()
         && !model.uses_has_covariate_occurred()
+        && model.frem().is_none()
     {
         return Ok(None);
     }
@@ -158,6 +159,10 @@ pub fn bind_subject_covariates(
     if model.uses_categorical_covariates() {
         bound =
             bound.with_categorical_covariates(&resolve_subject_categorical_covariates(subject))?;
+    }
+    // A FREM plan's covariates are scored, not read (issue #212).
+    if let Some(binding) = crate::frem::subject_frem_binding(model, subject)? {
+        bound = bound.with_frem_binding(binding);
     }
     Ok(Some(bound))
 }
@@ -1176,7 +1181,10 @@ pub fn bind_series_backed_covariates(
     plan.series_scoped_categorical_parameters_for(
         &categorical_series_backed.keys().cloned().collect(),
     )?;
-    plan.with_series_backed_categorical_covariates(&categorical_series_backed)
+    let plan = plan.with_series_backed_categorical_covariates(&categorical_series_backed)?;
+    // A FREM plan's covariates (issue #212) are checked here too, and their recorded units
+    // resolved, before any subject is bound.
+    crate::frem::bind_frem_declarations(plan, declarations)
 }
 
 #[cfg(test)]

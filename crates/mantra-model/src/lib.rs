@@ -4899,6 +4899,9 @@ pub struct SubjectBinding {
     /// evaluation pass within the same subject, and `with_covariates` *replaces* its map wholesale
     /// — reusing it here would silently wipe a subject's already-bound covariate values).
     pub resolved_mixture_class: BTreeMap<SemanticId, f64>,
+    /// A subject's FREM covariates (issue #212), bound once per subject; `None` for every plan
+    /// without a `frem` section.
+    pub frem: Option<frem::SubjectFremBinding>,
 }
 
 /// A piece of plan work a counter outside this crate may want to see (issue #174).
