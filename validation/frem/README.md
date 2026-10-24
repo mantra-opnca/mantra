@@ -61,15 +61,31 @@ likelihood method does.
 Tolerances missed: sparse_mcar CL, sparse_mcar V, sparse_mcar B[ETA_V,WT], sparse_mcar V[ETA_CL], rich_complete B[ETA_V,WT].
 <!-- verdicts:end -->
 
+What the misses are:
+
+- **`sparse_mcar`.** With three samples per subject, the Wald intervals of the fixed effects and of
+  the variance-derived quantities undercover. Each estimand is unbiased within its tolerance; the
+  delta-method standard errors are smaller than the replicates' spread, by about a quarter for
+  `V[ETA_CL]` and `B[ETA_V,WT]`. That is the usual small-information behaviour of a Wald interval,
+  and the report names it rather than widens it. The unconverged sparse fits are the design's:
+  each is a subject whose conditional Hessian is nearly singular, named by the #271 audit, and the
+  counts table sets them beside the base model without covariates fitted to the same replicates.
+- **`rich_complete`'s `B[ETA_V,WT]`** covered in 84 of 100 replicates. A follow-up at 300
+  replicates, labelled post hoc below, separates an undercoverage from Monte Carlo noise.
+
+<!-- follow_up:start -->
+Not run.
+<!-- follow_up:end -->
+
 <!-- counts:start -->
-| scenario | replicates | failed | unconverged | stress |
-|---|---:|---:|---:|---:|
-| rich_mcar | 100 | 0 | 0 |  |
-| sparse_mcar | 100 | 0 | 9 |  |
-| rich_mar | 100 | 0 | 0 |  |
-| rich_complete | 100 | 0 | 0 |  |
-| stress_mnar | 100 | 0 | 0 | yes |
-| stress_skewed_age | 100 | 0 | 0 | yes |
+| scenario | replicates | failed | unconverged | base model unconverged | stress |
+|---|---:|---:|---:|---:|---:|
+| rich_mcar | 100 | 0 | 0 | 0 |  |
+| sparse_mcar | 100 | 0 | 9 | 27 |  |
+| rich_mar | 100 | 0 | 0 | 0 |  |
+| rich_complete | 100 | 0 | 0 | 0 |  |
+| stress_mnar | 100 | 0 | 0 | 0 | yes |
+| stress_skewed_age | 100 | 0 | 0 | 0 | yes |
 <!-- counts:end -->
 
 ## Recovery
@@ -251,12 +267,12 @@ the base model, for the same data.
 <!-- runtime:start -->
 | scenario | FREM fit (s, median) | base fit (s, median) | FREM peak RSS (MB) | base peak RSS (MB) |
 |---|---:|---:|---:|---:|
-| rich_mcar | 2.23 | 1.18 | 37 | 30 |
-| sparse_mcar | 1.82 | 1.75 | 36 | 29 |
-| rich_mar | 1.62 | 0.993 | 38 | 30 |
-| rich_complete | 1.91 | 1.1 | 37 | 30 |
-| stress_mnar | 2.1 | 1.25 | 37 | 30 |
-| stress_skewed_age | 2.1 | 1.23 | 37 | 30 |
+| rich_mcar | 2.25 | 1.15 | 37 | 30 |
+| sparse_mcar | 1.82 | 1.6 | 35 | 29 |
+| rich_mar | 1.65 | 0.932 | 38 | 31 |
+| rich_complete | 1.94 | 1.11 | 37 | 30 |
+| stress_mnar | 2.09 | 1.25 | 37 | 30 |
+| stress_skewed_age | 2.13 | 1.27 | 37 | 30 |
 <!-- runtime:end -->
 
 ## What is not here
