@@ -47,7 +47,9 @@ group held at its floor (its KKT sign):
 
 ## Times and allocation together
 
-Two groups of three movable samples each, and their allocation, searched on one product chart:
+Two groups of three movable samples each, and their allocation, searched on one product chart. The
+groups share a template and a window, so the optimum is attained twice, once under each labelling;
+the oracle reports it with group a the smaller share.
 
 <!-- joint:start -->
 |  | mantra (relaxed) | oracle |

@@ -131,6 +131,11 @@ def joint():
     ta, _ = times_of(best.x[:3])
     tb, _ = times_of(best.x[3:6])
     w = 1.0 / (1.0 + np.exp(-best.x[6]))
+    # The two groups share a template and a window, so swapping their labels is the same design and
+    # the optimum is attained twice; which one a start reaches is a matter of its last bits. Report it
+    # with group a the smaller share.
+    if w > 0.5:
+        ta, tb, w = tb, ta, 1.0 - w
     return {"group_a": ta.tolist(), "group_b": tb.tolist(), "weight_a": float(w), "value": float(-best.fun)}
 
 

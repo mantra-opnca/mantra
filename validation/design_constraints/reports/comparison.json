@@ -9,7 +9,7 @@
   "selected_value": 44.136919936140885,
   "oracle_times": {
    "s1": 0.4,
-   "s2": 2.837076018105861,
+   "s2": 2.837076138289268,
    "s3": 7.0,
    "s4": 14.0
   },
@@ -32,7 +32,7 @@
   "branch_enumeration": "exhaustive: 1 admissible branches",
   "removed_records": [],
   "cost": 0.0,
-  "max_abs_time_difference": 9.773056142137193e-09
+  "max_abs_time_difference": 1.2386589975932338e-07
  },
  "spacing": {
   "selected_times": {
@@ -43,13 +43,13 @@
   },
   "selected_value": 44.245006809442344,
   "oracle_times": {
-   "s1": 0.20372863572781413,
-   "s2": 4.203728635727814,
-   "s3": 8.652939399345545,
-   "s4": 17.03707507426442
+   "s1": 0.20372863558207985,
+   "s2": 4.203728635582079,
+   "s3": 8.65293924032196,
+   "s4": 17.037074924647467
   },
-  "oracle_value": 44.2450068136075,
-  "value_gap": 4.165158884461562e-09,
+  "oracle_value": 44.24500681360751,
+  "value_gap": 4.165165989888919e-09,
   "feasibility_problems": [],
   "pressing": [
    "spacing:s1..s2"
@@ -65,7 +65,7 @@
   "branch_enumeration": "exhaustive: 1 admissible branches",
   "removed_records": [],
   "cost": 0.0,
-  "max_abs_time_difference": 1.619654099727086e-08
+  "max_abs_time_difference": 1.6340339215048516e-07
  },
  "fixed": {
   "selected_times": {
@@ -76,13 +76,13 @@
   },
   "selected_value": 44.48911635322001,
   "oracle_times": {
-   "s1": 0.21426154497567057,
+   "s1": 0.214261542840868,
    "s2": 2.0,
-   "s3": 6.761928204549788,
-   "s4": 17.10107886904715
+   "s3": 6.761928188964177,
+   "s4": 17.101078837098648
   },
-  "oracle_value": 44.489116353220005,
-  "value_gap": -7.105427357601002e-15,
+  "oracle_value": 44.48911635322,
+  "value_gap": -1.4210854715202004e-14,
   "feasibility_problems": [],
   "pressing": [],
   "selected_branch": "all",
@@ -96,7 +96,7 @@
   "branch_enumeration": "exhaustive: 1 admissible branches",
   "removed_records": [],
   "cost": 0.0,
-  "max_abs_time_difference": 6.143774378131184e-09
+  "max_abs_time_difference": 2.6859833468506622e-08
  },
  "optional_over_budget": {
   "selected_times": {
@@ -107,13 +107,13 @@
   },
   "selected_value": 44.74594160684901,
   "oracle_times": {
-   "s1": 0.22404578371899397,
-   "s2": 2.7562563552757293,
-   "s3": 7.390734512931981,
-   "s4": 17.09364150810909
+   "s1": 0.22404578397061914,
+   "s2": 2.7562563573650736,
+   "s3": 7.390734705731041,
+   "s4": 17.093641609773147
   },
-  "oracle_value": 44.745941606848994,
-  "value_gap": -1.4210854715202004e-14,
+  "oracle_value": 44.745941606849,
+  "value_gap": -7.105427357601002e-15,
   "feasibility_problems": [],
   "pressing": [],
   "selected_branch": "-s5",
@@ -139,7 +139,7 @@
    }
   ],
   "cost": 96.0,
-  "max_abs_time_difference": 7.979635352484138e-08
+  "max_abs_time_difference": 1.1300270674752255e-07
  },
  "optional_within_budget": {
   "selected_times": {
@@ -151,11 +151,11 @@
   },
   "selected_value": 47.992410987705085,
   "oracle_times": {
-   "s1": 0.22205369830501492,
-   "s2": 2.374361327085845,
-   "s3": 4.263234210060282,
-   "s4": 14.383402223696528,
-   "s5": 17.572998143590333
+   "s1": 0.22205369830501503,
+   "s2": 2.3743613270858464,
+   "s3": 4.263234210060278,
+   "s4": 14.383402223696525,
+   "s5": 17.572998143590354
   },
   "oracle_value": 47.992410987705085,
   "value_gap": 0.0,
@@ -177,7 +177,7 @@
   "branch_enumeration": "exhaustive: 2 admissible branches",
   "removed_records": [],
   "cost": 120.0,
-  "max_abs_time_difference": 1.5294404676069462e-07
+  "max_abs_time_difference": 1.5294402544441255e-07
  },
  "disjoint_windows": {
   "selected_times": {
@@ -188,13 +188,13 @@
   },
   "selected_value": 44.40350131351965,
   "oracle_times": {
-   "s1": 0.2222127553225145,
-   "s2": 2.818318434431897,
-   "s3": 7.811666176152088,
+   "s1": 0.2222127528810543,
+   "s2": 2.8183184261220835,
+   "s3": 7.811666067851107,
    "s4": 20.0
   },
-  "oracle_value": 44.4035013173561,
-  "value_gap": 3.836454709471582e-09,
+  "oracle_value": 44.40350131735609,
+  "value_gap": 3.8364404986168665e-09,
   "feasibility_problems": [],
   "pressing": [
    "window_start:s4"
@@ -215,7 +215,7 @@
   "branch_enumeration": "exhaustive: 2 admissible branches",
   "removed_records": [],
   "cost": 0.0,
-  "max_abs_time_difference": 1.7879354885508292e-08
+  "max_abs_time_difference": 1.0823842799823069e-07
  },
  "grid": {
   "selected_times": {

@@ -33,12 +33,12 @@ times (ten starts).
 <!-- criteria:start -->
 | criterion | baseline value: abs. difference | baseline time gradient: max rel. difference | selected times (h) | times: max abs. difference to the oracle | value: mantra - oracle | starts agreeing |
 |---|---:|---:|---|---:|---:|---:|
-| D, full | 7.1e-15 | 4.1e-15 | 0.2240, 2.7563, 7.3907, 17.0936 | 2.6e-9 | 7.1e-15 | 5 of 8 |
+| D, full | 7.1e-15 | 3.6e-15 | 0.2240, 2.7563, 7.3907, 17.0936 | 1.6e-8 | 7.1e-15 | 5 of 8 |
 | Ds (Schur over the variances) | 0 | 9.4e-15 | 0.1812, 1.6999, 5.1760, 14.2686 | 1.7e-8 | 0 | 8 of 8 |
 | D, principal fixed-effect block | 0 | 7.6e-15 | (evaluated only) | - | - | - |
 | A, identity weight (Schur) | 3.5e-18 | 1.5e-14 | 0.1761, 1.6259, 5.3904, 15.1289 | 8.3e-10 | -3.5e-18 | 5 of 8 |
 | c, log CL (Schur) | 0 | 2.4e-14 | 1.3050, 4.7207, 9.5367, 20.0560 | 1.2e-7 | 8.7e-19 | 4 of 8 |
-| D, natural chart | 7.1e-15 | 4.5e-15 | 0.2240, 2.7563, 7.3907, 17.0936 | 3.9e-9 | 7.1e-15 | 5 of 8 |
+| D, natural chart | 7.1e-15 | 4.5e-15 | 0.2240, 2.7563, 7.3907, 17.0936 | 1.9e-8 | 1.4e-14 | 5 of 8 |
 | A, natural chart, identity weight | 8.9e-16 | 4.1e-15 | 1.9645, 3.8182, 3.8182, 14.2604 | 4.4e-4 | 7.2e-9 | 2 of 8 |
 | A, natural chart, transformed weight | 6.9e-18 | 1.0e-14 | 0.1761, 1.6259, 5.3904, 15.1289 | 8.4e-8 | 0 | 6 of 8 |
 | c, log CL + log Ka (Schur) | 3.5e-18 | 7.4e-15 | 0.1510, 1.5470, 5.4373, 14.8683 | 1.7e-7 | 3.5e-18 | 2 of 8 |

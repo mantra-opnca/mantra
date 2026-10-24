@@ -56,17 +56,17 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 | verdict | packages |
 |:--|--:|
 | affine | 13 |
-| affine, with constant input | 15 |
-| not affine | 39 |
+| affine, with constant input | 16 |
+| not affine | 40 |
 | does not compile | 2 |
-| **total** | 69 |
+| **total** | 71 |
 <!-- generated:affine-survey-summary:end -->
 
 <!-- generated:affine-survey-reasons:begin -->
 | reason (a package may have several) | packages |
 |:--|--:|
 | product of state-reading factors | 8 |
-| state in a denominator | 21 |
+| state in a denominator | 22 |
 | coefficient reads a smooth covariate | 4 |
 | transit input | 9 |
 <!-- generated:affine-survey-reasons:end -->
@@ -101,6 +101,8 @@ Every checked-in package with a `generic_ode` component, compiled by `mantra ins
 | `validation/covariates_time_varying/fixtures/truth_generic_ode_smooth.model.json` | 1 | not affine | coefficient reads a smooth covariate (`CL_i`) in dCentral/dt |
 | `validation/curvature_geometry/fixtures/pkpd_irm.model.json` | 2 | not affine | state in a denominator in dResponse/dt |
 | `validation/derived_metrics/fixtures/indirect_response.model.json` | 2 | not affine | state in a denominator in dResponse/dt |
+| `validation/design_information/fixtures/lmm.model.json` | 1 | affine, with constant input | 0 rates, 1 constant terms |
+| `validation/design_simest/fixtures/pkpd.model.json` | 2 | not affine | state in a denominator in dResponse/dt |
 | `validation/execution/fixtures/stiff_binding.model.json` | 3 | not affine | product of state-reading factors in dLigand/dt; product of state-reading factors in dReceptor/dt; product of state-reading factors in dComplex/dt |
 | `validation/execution/fixtures/stiff_binding_64x.model.json` | 3 | not affine | product of state-reading factors in dLigand/dt; product of state-reading factors in dReceptor/dt; product of state-reading factors in dComplex/dt |
 | `validation/execution/fixtures/stiff_binding_64x_start.model.json` | 3 | not affine | product of state-reading factors in dLigand/dt; product of state-reading factors in dReceptor/dt; product of state-reading factors in dComplex/dt |

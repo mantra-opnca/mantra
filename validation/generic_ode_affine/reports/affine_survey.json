@@ -284,6 +284,30 @@
       ]
     },
     {
+      "path": "validation/design_information/fixtures/lmm.model.json",
+      "model": "design-information-lmm",
+      "compartments": 1,
+      "compiles": true,
+      "affine": true,
+      "nonzero_rates": 0,
+      "constant_terms": 1
+    },
+    {
+      "path": "validation/design_simest/fixtures/pkpd.model.json",
+      "model": "indirect-response-amount-scale",
+      "compartments": 2,
+      "compiles": true,
+      "affine": false,
+      "reasons": [
+        {
+          "compartment": "Response",
+          "reason": {
+            "kind": "state_in_denominator"
+          }
+        }
+      ]
+    },
+    {
       "path": "validation/execution/fixtures/stiff_binding.model.json",
       "model": "stiff-binding",
       "compartments": 3,
