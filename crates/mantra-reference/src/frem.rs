@@ -1,0 +1,420 @@
+//! Independent oracles for the full random-effects model (FREM, issue #212).
+//!
+//! Production scores a subject's observed baseline covariates as a Gaussian term given the
+//! response random effects, read off the joint factor's covariate rows, and finds the conditional
+//! effects and remaining variability of a covariate subset from that factor. Nothing here does
+//! either: the joint likelihood is the density of the stacked vector `(y_i, z_iO)` with its whole
+//! covariance formed and eliminated by [`reference_gaussian_marginal_loglik`] (no Schur
+//! complement, no Laplace term), and a subset's coefficients come from Goodnight's sweep operator
+//! on the joint covariance, never a factor of it.
+
+use mantra_types::math;
+
+use crate::marginal_likelihood::reference_gaussian_marginal_loglik;
+
+/// The fixed transform a covariate enters its Gaussian coordinates through:
+/// `z = c - reference` or `z = ln(c / reference)`, for `c` in the model's declared unit.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum ReferenceCovariateTransform {
+    Identity { reference: f64 },
+    Log { reference: f64 },
+}
+
+impl ReferenceCovariateTransform {
+    pub fn coordinate(self, value: f64) -> f64 {
+        match self {
+            Self::Identity { reference } => value - reference,
+            Self::Log { reference } => math::ln(value / reference),
+        }
+    }
+
+    pub fn value(self, coordinate: f64) -> f64 {
+        match self {
+            Self::Identity { reference } => coordinate + reference,
+            Self::Log { reference } => reference * math::exp(coordinate),
+        }
+    }
+
+    /// `ln |dz/dc|` at `c`.
+    pub fn log_jacobian(self, value: f64) -> f64 {
+        match self {
+            Self::Identity { .. } => 0.0,
+            Self::Log { .. } => -math::ln(value),
+        }
+    }
+}
+
+/// One subject of a model whose responses are linear in the response random effects:
+/// `y = mean + loading eta + eps`, `eps ~ N(0, diag(residual_variance))`, with the subject's
+/// covariate values `covariates[k]` (`None` where missing) in the model's declared unit, each
+/// recorded in a unit `unit_scale[k]` times the declared one (`c_declared = scale * c_recorded`).
+pub struct ReferenceFremSubject<'a> {
+    pub y: &'a [f64],
+    pub mean: &'a [f64],
+    pub residual_variance: &'a [f64],
+    /// `loading[i][j] = d y_i / d eta_j`, over the response random effects only.
+    pub loading: &'a [Vec<f64>],
+    pub covariates: &'a [Option<f64>],
+    pub unit_scale: &'a [f64],
+}
+
+/// The exact joint log-density `ln p(y_i, c_iO)` of a linear-Gaussian FREM subject, with the
+/// joint covariance `omega` over `(eta, z)` (response effects first, then one coordinate per
+/// covariate) and covariate means `mu`: the stacked vector `(y, z_O)` is Gaussian with mean
+/// `(mean, mu_O)` and covariance `Z G Z'` plus the residual variance on the response rows (the
+/// covariate rows load their own coordinate with zero residual), and the density of the recorded
+/// covariate values adds each one's transform Jacobian and unit scale.
+pub fn reference_frem_subject_loglik(
+    subject: &ReferenceFremSubject<'_>,
+    omega: &[Vec<f64>],
+    mu: &[f64],
+    transforms: &[ReferenceCovariateTransform],
+) -> f64 {
+    let covariates = mu.len();
+    let latent = omega.len();
+    let responses = latent - covariates;
+    assert!(transforms.len() == covariates && subject.covariates.len() == covariates);
+    let mut y = subject.y.to_vec();
+    let mut mean = subject.mean.to_vec();
+    let mut residual = subject.residual_variance.to_vec();
+    let mut loading: Vec<Vec<f64>> = subject
+        .loading
+        .iter()
+        .map(|row| {
+            assert_eq!(row.len(), responses);
+            let mut row = row.clone();
+            row.resize(latent, 0.0);
+            row
+        })
+        .collect();
+    let mut log_jacobian = 0.0;
+    for (k, value) in subject.covariates.iter().enumerate() {
+        let Some(recorded) = value else { continue };
+        let declared = subject.unit_scale[k] * recorded;
+        y.push(transforms[k].coordinate(declared));
+        mean.push(mu[k]);
+        residual.push(0.0);
+        let mut row = vec![0.0; latent];
+        row[responses + k] = 1.0;
+        loading.push(row);
+        // `dz/dc_recorded = dz/dc_declared * scale`.
+        log_jacobian += transforms[k].log_jacobian(declared) + math::ln(subject.unit_scale[k]);
+    }
+    if y.is_empty() {
+        return 0.0;
+    }
+    reference_gaussian_marginal_loglik(&y, &mean, &residual, &loading, omega) + log_jacobian
+}
+
+/// Goodnight's sweep of a symmetric matrix on pivot `k`.
+fn sweep(matrix: &mut [Vec<f64>], k: usize) {
+    let n = matrix.len();
+    let pivot = matrix[k][k];
+    assert!(pivot != 0.0, "sweep on a zero pivot");
+    for i in 0..n {
+        for j in 0..n {
+            if i != k && j != k {
+                matrix[i][j] -= matrix[i][k] * matrix[k][j] / pivot;
+            }
+        }
+    }
+    for (i, row) in matrix.iter_mut().enumerate() {
+        if i != k {
+            row[k] /= pivot;
+        }
+    }
+    for (i, value) in matrix[k].iter_mut().enumerate() {
+        if i != k {
+            *value /= pivot;
+        }
+    }
+    matrix[k][k] = -1.0 / pivot;
+}
+
+/// The conditional coefficients `B_S = Omega_eta,S Omega_SS^-1` and remaining covariance
+/// `V_S = Omega_eta,eta - Omega_eta,S Omega_SS^-1 Omega_S,eta` of the response effects (the first
+/// `responses` rows of `omega`) given the covariate coordinates `subset` (indices into the
+/// covariates, `0..omega.len() - responses`), by sweeping the joint covariance on the subset's
+/// pivots. Sweeping a symmetric matrix on `S` leaves `Omega_RR - Omega_RS Omega_SS^-1 Omega_SR`
+/// in the unswept block and `Omega_RS Omega_SS^-1` in the cross block.
+pub fn reference_frem_conditional_moments(
+    omega: &[Vec<f64>],
+    responses: usize,
+    subset: &[usize],
+) -> (Vec<Vec<f64>>, Vec<Vec<f64>>) {
+    let mut swept = omega.to_vec();
+    for &k in subset {
+        sweep(&mut swept, responses + k);
+    }
+    let coefficients = (0..responses)
+        .map(|r| subset.iter().map(|&k| swept[r][responses + k]).collect())
+        .collect();
+    let remaining = (0..responses)
+        .map(|r| (0..responses).map(|c| swept[r][c]).collect())
+        .collect();
+    (coefficients, remaining)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn joint() -> Vec<Vec<f64>> {
+        // (eta_CL, eta_V, z_WT, z_AGE), positive definite.
+        vec![
+            vec![0.09, 0.03, 0.020, -0.4],
+            vec![0.03, 0.04, 0.012, 0.1],
+            vec![0.020, 0.012, 0.04, 0.6],
+            vec![-0.4, 0.1, 0.6, 25.0],
+        ]
+    }
+
+    fn invert(matrix: &[Vec<f64>]) -> Vec<Vec<f64>> {
+        // Gauss-Jordan, only for checking the sweep in tests.
+        let n = matrix.len();
+        let mut a: Vec<Vec<f64>> = matrix
+            .iter()
+            .enumerate()
+            .map(|(i, row)| {
+                let mut row = row.clone();
+                row.extend((0..n).map(|j| if i == j { 1.0 } else { 0.0 }));
+                row
+            })
+            .collect();
+        for c in 0..n {
+            let p = (c..n)
+                .max_by(|&x, &y| a[x][c].abs().total_cmp(&a[y][c].abs()))
+                .unwrap();
+            a.swap(c, p);
+            let d = a[c][c];
+            for v in a[c].iter_mut() {
+                *v /= d;
+            }
+            for r in 0..n {
+                if r != c {
+                    let f = a[r][c];
+                    let pivot_row = a[c].clone();
+                    for (v, s) in a[r].iter_mut().zip(&pivot_row) {
+                        *v -= f * s;
+                    }
+                }
+            }
+        }
+        a.into_iter().map(|row| row[n..].to_vec()).collect()
+    }
+
+    #[test]
+    fn sweep_matches_the_closed_form_regression_for_each_subset() {
+        let omega = joint();
+        for subset in [vec![], vec![0], vec![1], vec![0, 1], vec![1, 0]] {
+            let (b, v) = reference_frem_conditional_moments(&omega, 2, &subset);
+            let s: Vec<Vec<f64>> = subset
+                .iter()
+                .map(|&a| subset.iter().map(|&c| omega[2 + a][2 + c]).collect())
+                .collect();
+            let s_inverse = invert(&s);
+            for r in 0..2 {
+                let expected: Vec<f64> = (0..subset.len())
+                    .map(|j| {
+                        (0..subset.len())
+                            .map(|a| omega[r][2 + subset[a]] * s_inverse[a][j])
+                            .sum()
+                    })
+                    .collect();
+                for (got, want) in b[r].iter().zip(&expected) {
+                    assert!((got - want).abs() < 1e-14, "{subset:?} {got} {want}");
+                }
+                for c in 0..2 {
+                    let reduction: f64 = (0..subset.len())
+                        .map(|j| expected[j] * omega[2 + subset[j]][c])
+                        .sum();
+                    let want = omega[r][c] - reduction;
+                    assert!((v[r][c] - want).abs() < 1e-14, "{subset:?} V {r}{c}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn sweep_matches_a_monte_carlo_regression_within_its_standard_error() {
+        // Draw (eta, z) from the joint by a Cholesky written out here, regress eta_CL on (z_WT,
+        // z_AGE) by least squares, and compare with the sweep's coefficients.
+        let omega = joint();
+        let n = omega.len();
+        let mut lower = vec![vec![0.0; n]; n];
+        for i in 0..n {
+            for j in 0..=i {
+                let s: f64 = (0..j).map(|k| lower[i][k] * lower[j][k]).sum();
+                lower[i][j] = if i == j {
+                    (omega[i][i] - s).sqrt()
+                } else {
+                    (omega[i][j] - s) / lower[j][j]
+                };
+            }
+        }
+        let mut state = 0x2545_f491_4f6c_dd1du64;
+        let mut uniform = || {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            (state >> 11) as f64 / (1u64 << 53) as f64
+        };
+        let mut normal = || {
+            let (a, b) = (uniform().max(1e-300), uniform());
+            (-2.0 * math::ln(a)).sqrt() * math::cos(2.0 * std::f64::consts::PI * b)
+        };
+        let draws = 400_000;
+        let (mut xtx, mut xty) = ([[0.0; 2]; 2], [0.0; 2]);
+        let mut residual_sq = 0.0;
+        let mut samples = Vec::with_capacity(draws);
+        for _ in 0..draws {
+            let u: Vec<f64> = (0..n).map(|_| normal()).collect();
+            let x: Vec<f64> = (0..n)
+                .map(|i| (0..=i).map(|j| lower[i][j] * u[j]).sum())
+                .collect();
+            for a in 0..2 {
+                xty[a] += x[2 + a] * x[0];
+                for c in 0..2 {
+                    xtx[a][c] += x[2 + a] * x[2 + c];
+                }
+            }
+            samples.push(x);
+        }
+        let det = xtx[0][0] * xtx[1][1] - xtx[0][1] * xtx[1][0];
+        let beta = [
+            (xtx[1][1] * xty[0] - xtx[0][1] * xty[1]) / det,
+            (xtx[0][0] * xty[1] - xtx[1][0] * xty[0]) / det,
+        ];
+        for x in &samples {
+            let fitted = beta[0] * x[2] + beta[1] * x[3];
+            residual_sq += (x[0] - fitted).powi(2);
+        }
+        let (b, v) = reference_frem_conditional_moments(&omega, 2, &[0, 1]);
+        let sigma_sq = residual_sq / draws as f64;
+        assert!((sigma_sq - v[0][0]).abs() < 4.0 * v[0][0] * (2.0 / draws as f64).sqrt());
+        let inverse_diagonal = [xtx[1][1] / det, xtx[0][0] / det];
+        for a in 0..2 {
+            let standard_error = (sigma_sq * inverse_diagonal[a]).sqrt();
+            assert!(
+                (beta[a] - b[0][a]).abs() < 4.0 * standard_error,
+                "coefficient {a}: {} vs {} (se {standard_error})",
+                beta[a],
+                b[0][a]
+            );
+        }
+    }
+
+    /// Composite Simpson over `[a, b]`.
+    fn simpson<F: Fn(f64) -> f64>(f: F, a: f64, b: f64, n: usize) -> f64 {
+        let h = (b - a) / n as f64;
+        let mut sum = f(a) + f(b);
+        for i in 1..n {
+            sum += f(a + i as f64 * h) * if i % 2 == 1 { 4.0 } else { 2.0 };
+        }
+        sum * h / 3.0
+    }
+
+    #[test]
+    fn a_covariate_only_subject_density_integrates_to_one_under_both_transforms() {
+        // No responses: the subject's density is the covariate's own, in the recorded unit.
+        let omega = vec![vec![0.04]];
+        for (transform, scale, lo, hi) in [
+            (
+                ReferenceCovariateTransform::Identity { reference: 70.0 },
+                1.0,
+                68.4,
+                71.8,
+            ),
+            (
+                ReferenceCovariateTransform::Log { reference: 70.0 },
+                1.0,
+                20.0,
+                250.0,
+            ),
+            // Recorded in grams: the density is per gram.
+            (
+                ReferenceCovariateTransform::Log { reference: 70.0 },
+                1e-3,
+                2.0e4,
+                2.5e5,
+            ),
+        ] {
+            let mu = [match transform {
+                ReferenceCovariateTransform::Identity { .. } => 0.1,
+                ReferenceCovariateTransform::Log { .. } => 0.05,
+            }];
+            let density = |c: f64| {
+                let covariates = [Some(c)];
+                let subject = ReferenceFremSubject {
+                    y: &[],
+                    mean: &[],
+                    residual_variance: &[],
+                    loading: &[],
+                    covariates: &covariates,
+                    unit_scale: &[scale],
+                };
+                math::exp(reference_frem_subject_loglik(
+                    &subject,
+                    &omega,
+                    &mu,
+                    &[transform],
+                ))
+            };
+            let mass = simpson(density, lo, hi, 20_000);
+            assert!(
+                (mass - 1.0).abs() < 1e-6,
+                "{transform:?} scale {scale}: {mass}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_all_missing_subject_is_its_response_marginal_and_a_missing_covariate_is_marginalized() {
+        let omega = joint();
+        let mu = [0.0, 40.0];
+        let transforms = [
+            ReferenceCovariateTransform::Log { reference: 70.0 },
+            ReferenceCovariateTransform::Identity { reference: 0.0 },
+        ];
+        let y = [1.2, 0.7];
+        let mean = [1.0, 0.9];
+        let residual = [0.01, 0.02];
+        let loading = vec![vec![1.0, 0.0], vec![0.5, 1.0]];
+        let subject = |covariates: &[Option<f64>]| {
+            reference_frem_subject_loglik(
+                &ReferenceFremSubject {
+                    y: &y,
+                    mean: &mean,
+                    residual_variance: &residual,
+                    loading: &loading,
+                    covariates,
+                    unit_scale: &[1.0, 1.0],
+                },
+                &omega,
+                &mu,
+                &transforms,
+            )
+        };
+        let response_only = reference_gaussian_marginal_loglik(
+            &y,
+            &mean,
+            &residual,
+            &loading,
+            &[omega[0][..2].to_vec(), omega[1][..2].to_vec()],
+        );
+        assert!((subject(&[None, None]) - response_only).abs() < 1e-13);
+        // Integrating the observed AGE out of the two-covariate density recovers the WT-only one.
+        let wt_only = subject(&[Some(80.0), None]);
+        let marginal = simpson(
+            |age| math::exp(subject(&[Some(80.0), Some(age)])),
+            40.0 - 12.0 * 5.0,
+            40.0 + 12.0 * 5.0,
+            4_000,
+        );
+        assert!(
+            (math::ln(marginal) - wt_only).abs() < 1e-8,
+            "{} {wt_only}",
+            math::ln(marginal)
+        );
+    }
+}
