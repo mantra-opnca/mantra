@@ -1906,6 +1906,32 @@
         "depot"
       ],
       "concentration_output": "central_concentration",
+      "fixture": "validation/frem/fixtures/base.model.json",
+      "kind": "one_compartment_linear",
+      "laplace_objective": {
+        "closed_form": -1.154523709251543,
+        "generic_ode": -1.1545237092514986,
+        "relative_gap": 2.061194350951627e-14
+      },
+      "max_relative_gap": {
+        "conditional_nll": 4.657122200977804e-15,
+        "gradient": 5.566953460153708e-15,
+        "hessian": 1.1782050556634986e-14,
+        "prediction": 5.390667835745824e-16
+      },
+      "smallest_prediction_at_modes": 0.22983061583121753,
+      "status": "lowered",
+      "subjects": 2
+    },
+    {
+      "accepted_shapes": [
+        "extravascular instantaneous"
+      ],
+      "compartments": [
+        "central",
+        "depot"
+      ],
+      "concentration_output": "central_concentration",
       "fixture": "validation/geometric_uncertainty/fixtures/mixed_domain_initial.model.json",
       "kind": "one_compartment_linear",
       "laplace_objective": {
