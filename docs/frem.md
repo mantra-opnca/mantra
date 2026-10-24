@@ -209,7 +209,7 @@ Simulation names its experiment; neither is a default.
 
 ## What it is not
 
-FREM here is not a claim of NONMEM or PsN compatibility. Categorical covariates, censored
+FREM here is not a claim of NONMEM or PsN compatibility. Categorical covariates (issue #302 proposes a general location model for binary and nominal levels and a latent threshold for ordinal ones), censored
 covariates, occasion-level FREM, fitted transforms and MNAR mechanisms are out of scope, and a
 Gaussian surrogate for a binary covariate is not accepted. `validation/frem/README.md` is the
 evidence: the oracle, the adversarial checks, the fixed-effect identity, the small-residual limit,
