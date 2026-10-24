@@ -400,8 +400,15 @@ crates/
                        probe; never an unqualified "identifiable"
   mantra-design        decision analysis (#66): choose dose/interval/banded policy against criteria;
                        decisions bind into event scenarios, never into model parameters
-                       and experimental design (#45, `sampling`): D-optimal observation times over the
-                       declared eta-zero expected FIM; a separate artifact from decisions
+                       and experimental design (#45, #49, `sampling`, docs/experimental-design.md): a
+                       separate artifact from decisions. Declared population information (default: the
+                       exact Laplace expected information by Monte Carlo on draws common to every
+                       candidate, a draw whose conditional mode is near a fold (#271's audit) failing; or
+                       `mantra-information`'s reusable FO Fisher-Rao law, `first_order_marginal.rs`),
+                       D/A/c/Ds/compound criteria with chart and nuisance treatments, Bayesian/robust
+                       worlds, windows/spacing/fixed/optional samples and budgets as product charts on
+                       `rtr_core`, groups and allocation (relaxed, rounded, exchanged), PopED/PFIM
+                       certificates and simulation-estimation; `validation/design_*` is the evidence
   mantra-fit           Euclidean, Fisher, natural-gradient and Riemannian optimizers;
                        uncertainty simulation. One catalog, run context, line search,
                        trust-region controller, coordinate layout and uncertainty pipeline
