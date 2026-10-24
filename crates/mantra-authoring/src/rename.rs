@@ -171,6 +171,16 @@ fn position(keys: &[&str], sibling_source: Option<&str>) -> Position {
         ["scientific_model", "endpoints", "id"] => return Position::Id(IdClass::Endpoint),
         ["scientific_model", "endpoints", "component"] => return Position::Id(IdClass::Component),
         ["scientific_model", "covariates", "id"] => return Position::Id(IdClass::Covariate),
+        // A FREM section (issue #212): its covariate, the row that is its coordinate, its mean.
+        ["scientific_model", "frem", "covariates", "covariate"] => {
+            return Position::Id(IdClass::Covariate)
+        }
+        ["scientific_model", "frem", "covariates", "effect"] => {
+            return Position::Id(IdClass::RandomEffect)
+        }
+        ["scientific_model", "frem", "covariates", "mean"] => {
+            return Position::Id(IdClass::Parameter)
+        }
         _ => {}
     }
     if last == "id" {

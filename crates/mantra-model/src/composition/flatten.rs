@@ -131,6 +131,9 @@ fn check_supported(namespace: &str, model: &ScientificModel) -> Result<()> {
     if model.gauss_hermite_cohort.is_some() {
         return Err(refuse(namespace, "a gauss_hermite_cohort"));
     }
+    if model.frem.is_some() {
+        return Err(refuse(namespace, "a frem section"));
+    }
     if model.random_effects.len() != 1 || !model.random_effects[0].level.is_subject() {
         return Err(refuse(
             namespace,
@@ -1180,6 +1183,7 @@ pub fn flatten(
         gauss_hermite_cohort: None,
         residual_effects: Vec::new(),
         bounded_variability: Vec::new(),
+        frem: None,
         interface: (!outputs.is_empty() || !inputs.is_empty())
             .then_some(ModelInterface { inputs, outputs }),
     };

@@ -165,6 +165,7 @@ fn group_model(
         random_effect_transforms: Vec::new(),
         residual_effects: Vec::new(),
         bounded_variability: Vec::new(),
+        frem: None,
         dose_values: None,
         population_mixture: None,
         gauss_hermite_cohort: None,

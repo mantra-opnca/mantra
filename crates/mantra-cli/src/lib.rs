@@ -2148,6 +2148,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
                     "fixtures/one_compartment_oral_shash.model.json",
                     "fixtures/one_compartment_oral_tukey_gh.model.json",
                     "fixtures/one_compartment_oral_heavy_tail_t_dist.model.json",
+                    "fixtures/frem/one_compartment_oral_frem.model.json",
                     "validation/basic/fixtures/simple_initial.model.json",
                     "validation/basic/fixtures/simple_truth.model.json",
                 ],
@@ -2157,6 +2158,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
                 &[
                     "fixtures/one_compartment_oral.events.json",
                     "fixtures/one_compartment_oral_iov.events.json",
+                    "fixtures/frem/one_compartment_oral_frem.events.json",
                     "validation/basic/fixtures/simple_population.events.json",
                 ],
             ),

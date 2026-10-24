@@ -408,7 +408,8 @@ fn parse_role(text: &str) -> Result<ParameterRole> {
     Ok(match text {
         "structural" => ParameterRole::Structural,
         "residual" => ParameterRole::Residual,
-        other => bail!("`{other}` is not a role: structural or residual"),
+        "covariate-mean" | "covariate_mean" => ParameterRole::CovariateMean,
+        other => bail!("`{other}` is not a role: structural, residual or covariate-mean"),
     })
 }
 
@@ -1048,7 +1049,7 @@ mod tests {
             parse_role("residual"),
             Ok(ParameterRole::Residual)
         ));
-        assert!(refusal(parse_role("noise")).contains("structural or residual"));
+        assert!(refusal(parse_role("noise")).contains("structural, residual or covariate-mean"));
         assert!(refusal(parse_class("thing")).contains("is not an id class: parameter"));
         assert!(matches!(parse_slot("lag"), Ok(DoseSlot::Lag)));
         assert!(refusal(parse_slot("volume")).contains("is not a dose-value slot: amount"));

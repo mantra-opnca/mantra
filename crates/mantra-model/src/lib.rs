@@ -10,6 +10,7 @@ pub mod chi_square;
 pub mod distributions;
 mod fixed_jet;
 mod flat_square;
+pub mod frem;
 pub mod gauss_hermite;
 pub mod held;
 mod higher_order_dual;
@@ -361,6 +362,10 @@ impl ParameterDomain {
 pub enum ParameterRole {
     Structural,
     Residual,
+    /// The mean of a FREM covariate coordinate (issue #212): read by the `frem` section alone,
+    /// never by an expression, and a coordinate of the FREM block's chart, not of the structural
+    /// or residual one.
+    CovariateMean,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -2532,6 +2537,11 @@ pub struct ScientificModel {
     /// semantic hash are unchanged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub interface: Option<ModelInterface>,
+    /// The covariates the subject block models jointly with the response random effects (FREM,
+    /// issue #212; [`frem`]). Omitted by every package without one, whose canonical form and
+    /// semantic hash are unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frem: Option<frem::FremDeclaration>,
 }
 
 /// A model package's interface (issue #34): what a composition (`mantra.model-composition`) may
@@ -4856,6 +4866,11 @@ pub struct PlanBody {
     /// 0-to-1 flip at the first occurrence) — there is no per-id choice to carry the way
     /// `covariate_imputations` does for a numeric series-backed covariate.
     pub has_covariate_occurred_series: BTreeMap<SemanticId, String>,
+    /// The covariate rows of a FREM plan's joint factor and the covariate means (issue #212;
+    /// [`frem::CompiledFremBlock`]). `None` for every plan without a `frem` section, whose
+    /// `omega` is then the whole subject block as before; on a FREM plan `omega` is the response
+    /// block alone.
+    pub frem: Option<frem::CompiledFremBlock>,
 }
 
 /// What one subject, or one evaluation pass within a subject, binds on a compiled plan: values
@@ -5925,6 +5940,11 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
             .iter_mut()
             .find(|block| block.level.is_subject())
             .ok_or_else(|| MantraError::Validation("model has no subject-level block".into()))?;
+        if self.frem.is_some() {
+            // The plan's Omega is the response block of the joint one (issue #212).
+            frem::replace_response_factor(subject, &cholesky(matrix)?, Some(matrix))?;
+            return Ok(self.carry_held_into(model.compile()?));
+        }
         subject.covariance = matrix.iter().map(|row| row.to_vec()).collect();
         subject.covariance_cholesky = None;
         Ok(self.carry_held_into(model.compile()?))
@@ -6068,6 +6088,11 @@ block"
             .find(|block| select(block))
             .ok_or_else(|| MantraError::Validation(format!("model has no block for {name}")))?;
         validate_covariance_factor(lower, dimension, block.level.is_subject())?;
+        if block.level.is_subject() && self.frem.is_some() {
+            // The plan's Omega is the response block of the joint one (issue #212).
+            frem::replace_response_factor(block, lower, covariance.as_deref())?;
+            return Ok(self.carry_held_into(model.compile()?));
+        }
         block.covariance = covariance.unwrap_or_else(|| covariance_from_lower(lower));
         block.covariance_cholesky = Some(lower.iter().map(|row| row.to_vec()).collect());
         Ok(self.carry_held_into(model.compile()?))
@@ -15391,9 +15416,12 @@ model-sourced {name} would make event times depend on them (issue #99)"
         // `omega`/`sigma` leaves (issue #97) are checked against the authored model before `sigma`
         // desugars away.
         validate_omega_sigma_leaves(self)?;
+        // The FREM split (issue #212) reduces the subject block to the response effects before
+        // any other pass sees it: nothing downstream reads a covariate coordinate as an effect.
+        let (frem_split, frem_block) = self.desugar_frem()?;
         // `gauss_hermite_cohort` desugars into `population_mixture` first, since it emits
         // `MixtureSelect` nodes the very next pass eliminates (issue #175).
-        let desugared_gauss_hermite_cohort = self.desugar_gauss_hermite_cohort()?;
+        let desugared_gauss_hermite_cohort = frem_split.desugar_gauss_hermite_cohort()?;
         // `condition` sugar (and `MixtureSelect`/`MixtureCondition`, folded into the same pass)
         // can appear at arbitrary depth in any expression tree (individual parameters,
         // `generic_ode` derivatives, or likelihood expressions), unlike the likelihood-kind
@@ -15416,6 +15444,7 @@ model-sourced {name} would make event times depend on them (issue #99)"
         // sugar's precedent — e.g. `iov_lumped`/`same` are likewise stored un-expanded) and
         // resolve reporting indices against it (issue #110).
         plan.model = self.clone();
+        plan.frem = frem_block;
         plan.sigma_leaf_reads = sigma_leaf_reads_of(self);
         plan.random_effect_transforms = resolve_random_effect_transform_reporting(
             self,
@@ -17169,6 +17198,8 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
             series_backed_categorical_covariates: BTreeMap::new(),
             covariate_imputations,
             has_covariate_occurred_series: BTreeMap::new(),
+            // Set by `compile()` from the authored model's FREM split.
+            frem: None,
         });
         // Self-check by evaluating once at eta=0 (and, for a generic_ode component, state=0) to
         // fail fast on domain errors baked into the model, mirroring the analytical kernel's own
@@ -25276,6 +25307,7 @@ fn migrate_legacy(legacy: LegacyModelPackage) -> Result<ModelPackage> {
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
             bounded_variability: Vec::new(),
+            frem: None,
             dose_values: None,
             population_mixture: None,
             gauss_hermite_cohort: None,
@@ -27979,6 +28011,7 @@ got {a1}"
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
             bounded_variability: Vec::new(),
+            frem: None,
             dose_values: None,
             population_mixture: None,
             gauss_hermite_cohort: None,
@@ -28160,6 +28193,7 @@ got {a1}"
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
             bounded_variability: Vec::new(),
+            frem: None,
             dose_values: None,
             population_mixture: None,
             gauss_hermite_cohort: None,
@@ -29056,6 +29090,7 @@ got {a1}"
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
             bounded_variability: Vec::new(),
+            frem: None,
             dose_values: None,
             population_mixture: None,
             gauss_hermite_cohort: None,
@@ -29283,6 +29318,7 @@ got {a1}"
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
             bounded_variability: Vec::new(),
+            frem: None,
             dose_values: None,
             population_mixture: None,
             gauss_hermite_cohort: None,
@@ -31881,6 +31917,7 @@ got {a1}"
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
             bounded_variability: Vec::new(),
+            frem: None,
             dose_values: None,
             population_mixture: None,
             gauss_hermite_cohort: None,
@@ -35746,6 +35783,7 @@ but the order-{} entry is {}",
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
             bounded_variability: Vec::new(),
+            frem: None,
             dose_values: None,
             population_mixture: None,
             gauss_hermite_cohort: None,
@@ -36607,6 +36645,7 @@ but the order-{} entry is {}",
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
             bounded_variability: Vec::new(),
+            frem: None,
             dose_values: None,
             population_mixture: None,
             gauss_hermite_cohort: None,

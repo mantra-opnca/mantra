@@ -1132,9 +1132,12 @@ pub fn parameter_estimates(fit: &LoadedFit) -> Vec<ParameterEstimate> {
             kind: match p.role {
                 ParameterRole::Structural => "fixed".into(),
                 ParameterRole::Residual => "residual".into(),
+                ParameterRole::CovariateMean => "covariate_mean".into(),
             },
             chart: match p.role {
-                ParameterRole::Structural => p.domain.chart_name().to_string(),
+                ParameterRole::Structural | ParameterRole::CovariateMean => {
+                    p.domain.chart_name().to_string()
+                }
                 ParameterRole::Residual => residual_chart(&p.domain).to_string(),
             },
             estimate: p.value,

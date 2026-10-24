@@ -1457,6 +1457,7 @@ fn truth_values(package: &ModelPackage) -> BTreeMap<String, Estimate> {
         let kind = match p.role {
             ParameterRole::Structural => "fixed",
             ParameterRole::Residual => "residual",
+            ParameterRole::CovariateMean => "covariate_mean",
         };
         out.insert(
             p.id.0.clone(),

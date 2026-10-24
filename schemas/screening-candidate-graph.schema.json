@@ -5039,11 +5039,20 @@
       ]
     },
     "ParameterRole": {
-      "enum": [
-        "structural",
-        "residual"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "structural",
+            "residual"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "covariate_mean",
+          "description": "The mean of a FREM covariate coordinate (issue #212): read by the `frem` section alone,\nnever by an expression, and a coordinate of the FREM block's chart, not of the structural\nor residual one.",
+          "type": "string"
+        }
+      ]
     },
     "PeripheralCompartment": {
       "additionalProperties": false,

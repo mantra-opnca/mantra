@@ -122,6 +122,8 @@ pub struct HeldParameters {
     pub pi: Vec<CompiledHeldGroup>,
     /// Period-level (Rho) held groups (issue #81 Stage 2a phase 5e).
     pub rho: Vec<CompiledHeldGroup>,
+    /// Held FREM covariate means (issue #212): their chart coordinates are not free.
+    pub covariate_mean: BTreeSet<SemanticId>,
 }
 
 /// Resolves a [`HeldParameterRequest`] against a [`ScientificModel`], validating every target and
@@ -150,6 +152,12 @@ pub fn resolve_held_parameters(
         .filter(|p| p.role == ParameterRole::Residual)
         .map(|p| &p.id)
         .collect();
+    let covariate_mean_ids: BTreeSet<&SemanticId> = model
+        .parameters
+        .iter()
+        .filter(|p| p.role == ParameterRole::CovariateMean)
+        .map(|p| &p.id)
+        .collect();
 
     let mut resolved = HeldParameters::default();
     let mut claimed_scalar: BTreeSet<SemanticId> = BTreeSet::new();
@@ -168,6 +176,8 @@ pub fn resolve_held_parameters(
                     resolved.structural.insert(id.clone());
                 } else if residual_ids.contains(id) {
                     resolved.residual.insert(id.clone());
+                } else if covariate_mean_ids.contains(id) {
+                    resolved.covariate_mean.insert(id.clone());
                 } else {
                     return Err(MantraError::Validation(format!(
                         "held-parameter request names {}, which is not a structural or residual parameter of this model",
@@ -186,7 +196,28 @@ pub fn resolve_held_parameters(
                             block.0
                         ))
                     })?;
-                let group = resolve_held_group(random_effect_block, effects, &mut claimed_effect)?;
+                // A FREM block's Omega is its response block (issue #212): a held group is
+                // resolved against that, and a covariate coordinate is no Omega effect to hold.
+                let response_view = match (&model.frem, random_effect_block.level.is_subject()) {
+                    (Some(frem), true) => {
+                        if let Some(effect) = effects
+                            .iter()
+                            .find(|effect| frem.covariates.iter().any(|c| c.effect == **effect))
+                        {
+                            return Err(MantraError::Unsupported(format!(
+                                "held random-effect group names FREM covariate coordinate {};                                  the FREM block's covariate rows are not Omega cells and cannot                                  be held yet — hold the covariate's mean parameter, or the                                  response effects' groups, instead",
+                                effect.0
+                            )));
+                        }
+                        Some(crate::frem::response_view(random_effect_block, frem))
+                    }
+                    _ => None,
+                };
+                let group = resolve_held_group(
+                    response_view.as_ref().unwrap_or(random_effect_block),
+                    effects,
+                    &mut claimed_effect,
+                )?;
                 match &random_effect_block.level {
                     RandomEffectLevel::Subject => resolved.omega.push(group),
                     RandomEffectLevel::Occasion(_) => resolved.pi.push(group),
@@ -352,6 +383,14 @@ impl ExecutableModelPlan {
         plan.omega_held = held.omega.clone();
         plan.pi_held = held.pi.clone();
         plan.rho_held = held.rho.clone();
+        if !held.covariate_mean.is_empty() {
+            if plan.frem.is_none() {
+                return Err(MantraError::Validation(
+                    "held covariate means need a FREM plan".into(),
+                ));
+            }
+            plan.hold_frem_means(&held.covariate_mean);
+        }
         Ok(plan)
     }
 
@@ -408,6 +447,10 @@ impl ExecutableModelPlan {
         recompiled.series_backed_categorical_covariates =
             self.series_backed_categorical_covariates.clone();
         recompiled.has_covariate_occurred_series = self.has_covariate_occurred_series.clone();
+        // Which FREM means a request holds (issue #212) is an annotation like the groups above.
+        if let (Some(old), Some(new)) = (&self.frem, &mut recompiled.frem) {
+            new.held_means.clone_from(&old.held_means);
+        }
         // The execution backend a plan was set to (`with_mammillary_backend`,
         // `with_generic_ode_backend`) outlives a value update too: a fresh `compile()` resolves the
         // default one again, and a fit of a plan forced onto the other backend silently ran the
@@ -660,6 +703,13 @@ impl ExecutableModelPlan {
         for id in &self.held_residual_parameter_ids {
             held.push(HeldTarget::Parameter { id: id.clone() });
         }
+        if let Some(frem) = &self.frem {
+            for &k in &frem.held_means {
+                held.push(HeldTarget::Parameter {
+                    id: frem.covariates[k].mean.clone(),
+                });
+            }
+        }
         if !self.omega_held.is_empty() {
             let block_id = self
                 .model
@@ -713,6 +763,10 @@ impl ExecutableModelPlan {
             || !self.omega_held.is_empty()
             || !self.pi_held.is_empty()
             || !self.rho_held.is_empty()
+            || self
+                .frem
+                .as_ref()
+                .is_some_and(|frem| !frem.held_means.is_empty())
     }
 
     /// Rejects a plan with *any* held parameter — structural, residual, or Omega/Pi, zero or
@@ -771,6 +825,7 @@ mod tests {
             random_effect_transforms: Vec::new(),
             residual_effects: Vec::new(),
             bounded_variability: Vec::new(),
+            frem: None,
             dose_values: None,
             population_mixture: None,
             gauss_hermite_cohort: None,

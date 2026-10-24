@@ -955,6 +955,7 @@ mod tests {
             random_effect_transforms,
             residual_effects: Vec::new(),
             bounded_variability: Vec::new(),
+            frem: None,
             dose_values: None,
             population_mixture: None,
             gauss_hermite_cohort: None,

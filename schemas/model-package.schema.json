@@ -2283,6 +2283,98 @@
         }
       ]
     },
+    "FremCovariate": {
+      "additionalProperties": false,
+      "description": "One modelled covariate.",
+      "properties": {
+        "covariate": {
+          "description": "The time-invariant declared covariate it models (the event document's id).",
+          "type": "string"
+        },
+        "effect": {
+          "description": "The subject block's row that is this covariate's Gaussian coordinate.",
+          "type": "string"
+        },
+        "mean": {
+          "description": "The `covariate_mean` parameter that is the coordinate's mean: in `unit` for an identity\ntransform, dimensionless for a log transform.",
+          "type": "string"
+        },
+        "transform": {
+          "$ref": "#/$defs/FremTransform"
+        },
+        "unit": {
+          "$ref": "#/$defs/Unit",
+          "description": "The unit `c` is read in, and `reference` given in. A value recorded in another unit of\nthe same dimension is converted, and its density is in the recorded unit."
+        }
+      },
+      "required": [
+        "effect",
+        "covariate",
+        "transform",
+        "unit",
+        "mean"
+      ],
+      "type": "object"
+    },
+    "FremDeclaration": {
+      "additionalProperties": false,
+      "description": "A model's FREM declaration: the covariates its subject block models jointly with the\nresponse random effects, in the order of the block's trailing rows.",
+      "properties": {
+        "covariates": {
+          "items": {
+            "$ref": "#/$defs/FremCovariate"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "covariates"
+      ],
+      "type": "object"
+    },
+    "FremTransform": {
+      "description": "The fixed map from a covariate value to its Gaussian coordinate. Never fitted.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`z = c - reference`.",
+          "properties": {
+            "kind": {
+              "const": "identity",
+              "type": "string"
+            },
+            "reference": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "reference"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`z = ln(c / reference)`; requires `c > 0`.",
+          "properties": {
+            "kind": {
+              "const": "log",
+              "type": "string"
+            },
+            "reference": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "reference"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "GapTerm": {
       "additionalProperties": false,
       "description": "A term `coefficient * g(dt)` added to a transition logit, where `dt` is the time from the previous\nscored record of the chain to this one and `g` is `identity`, `log` or `log1p`.",
@@ -4573,11 +4665,20 @@
       ]
     },
     "ParameterRole": {
-      "enum": [
-        "structural",
-        "residual"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "structural",
+            "residual"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "covariate_mean",
+          "description": "The mean of a FREM covariate coordinate (issue #212): read by the `frem` section alone,\nnever by an expression, and a coordinate of the FREM block's chart, not of the structural\nor residual one.",
+          "type": "string"
+        }
+      ]
     },
     "PeripheralCompartment": {
       "additionalProperties": false,
@@ -5087,6 +5188,17 @@
             "$ref": "#/$defs/Endpoint"
           },
           "type": "array"
+        },
+        "frem": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FremDeclaration"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The covariates the subject block models jointly with the response random effects (FREM,\nissue #212; [`frem`]). Omitted by every package without one, whose canonical form and\nsemantic hash are unchanged."
         },
         "gauss_hermite_cohort": {
           "anyOf": [

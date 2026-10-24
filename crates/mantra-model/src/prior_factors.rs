@@ -37,6 +37,8 @@ pub(crate) struct PriorFactorCache {
     rho: OnceLock<Result<Factor>>,
     free_rho: OnceLock<Result<Factor>>,
     sigma_group: OnceLock<Vec<Result<Factor>>>,
+    /// The response block of a FREM plan's declared joint factor (issue #212).
+    frem_response: OnceLock<Option<Factor>>,
 }
 
 fn not_positive_definite() -> MantraError {
@@ -136,6 +138,28 @@ impl ExecutableModelPlan {
     }
 
     fn declared_omega(&self) -> Option<&Factor> {
+        if self.frem.is_some() {
+            // The model's subject block is the joint one (issue #212); Omega is its response
+            // block, whose factor is the joint factor's leading block, to the bit.
+            return self
+                .cache()
+                .frem_response
+                .get_or_init(|| {
+                    let joint = self
+                        .model
+                        .random_effects
+                        .iter()
+                        .find(|block| block.level.is_subject())?
+                        .covariance_cholesky
+                        .as_ref()?;
+                    let q = self.omega.len();
+                    let lower: Factor = joint.iter().take(q).map(|row| row[..q].to_vec()).collect();
+                    crate::covariance_disagrees_with_factor(&self.omega, &lower)
+                        .is_none()
+                        .then_some(lower)
+                })
+                .as_ref();
+        }
         self.declared_factor(|block| block.level.is_subject(), &self.omega)
     }
 
