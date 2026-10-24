@@ -15,7 +15,7 @@
         "epsilon": 0.0
       },
       "transform": "shash",
-      "transformed_value": -2.0,
+      "transformed_value": -1.9999999999999998,
       "z": -2.0
     },
     {
@@ -42,7 +42,7 @@
         "epsilon": 0.0
       },
       "transform": "shash",
-      "transformed_value": -0.10000000000000002,
+      "transformed_value": -0.1,
       "z": -0.1
     },
     {
@@ -78,7 +78,7 @@
         "epsilon": 0.0
       },
       "transform": "shash",
-      "transformed_value": 0.10000000000000002,
+      "transformed_value": 0.1,
       "z": 0.1
     },
     {
@@ -105,7 +105,7 @@
         "epsilon": 0.0
       },
       "transform": "shash",
-      "transformed_value": 2.0,
+      "transformed_value": 1.9999999999999998,
       "z": 2.0
     },
     {
@@ -132,7 +132,7 @@
         "epsilon": 0.5
       },
       "transform": "shash",
-      "transformed_value": -0.8699492594748369,
+      "transformed_value": -0.869949259474837,
       "z": -2.0
     },
     {
@@ -159,7 +159,7 @@
         "epsilon": 0.5
       },
       "transform": "shash",
-      "transformed_value": 0.3396865810079594,
+      "transformed_value": 0.33968658100795934,
       "z": -0.1
     },
     {
@@ -177,7 +177,7 @@
         "epsilon": 0.5
       },
       "transform": "shash",
-      "transformed_value": 0.42882808309388487,
+      "transformed_value": 0.4288280830938848,
       "z": 0.0
     },
     {
@@ -186,7 +186,7 @@
         "epsilon": 0.5
       },
       "transform": "shash",
-      "transformed_value": 0.42891875697559956,
+      "transformed_value": 0.4289187569755996,
       "z": 0.0001
     },
     {
@@ -222,7 +222,7 @@
         "epsilon": 0.5
       },
       "transform": "shash",
-      "transformed_value": 2.4267983724697078,
+      "transformed_value": 2.4267983724697073,
       "z": 2.0
     },
     {
@@ -240,7 +240,7 @@
         "epsilon": -0.5
       },
       "transform": "shash",
-      "transformed_value": -9.041878297866923,
+      "transformed_value": -9.041878297866925,
       "z": -3.0
     },
     {
@@ -276,7 +276,7 @@
         "epsilon": -0.5
       },
       "transform": "shash",
-      "transformed_value": -0.8220482305253042,
+      "transformed_value": -0.8220482305253043,
       "z": -0.1
     },
     {
@@ -285,7 +285,7 @@
         "epsilon": -0.5
       },
       "transform": "shash",
-      "transformed_value": -0.6666424888753496,
+      "transformed_value": -0.6666424888753497,
       "z": -0.0001
     },
     {
@@ -294,7 +294,7 @@
         "epsilon": -0.5
       },
       "transform": "shash",
-      "transformed_value": -0.6664922644566161,
+      "transformed_value": -0.666492264456616,
       "z": 0.0
     },
     {
@@ -303,7 +303,7 @@
         "epsilon": -0.5
       },
       "transform": "shash",
-      "transformed_value": -0.666342050451824,
+      "transformed_value": -0.6663420504518239,
       "z": 0.0001
     },
     {
@@ -339,7 +339,7 @@
         "epsilon": -0.5
       },
       "transform": "shash",
-      "transformed_value": 1.4727364407734391,
+      "transformed_value": 1.4727364407734393,
       "z": 2.0
     },
     {
@@ -364,7 +364,7 @@
         "lambda": -0.5
       },
       "transform": "box_cox",
-      "transformed_value": -3.43656365691809,
+      "transformed_value": -3.436563656918091,
       "z": -2.0
     },
     {
@@ -860,7 +860,7 @@
         "lambda": 0.5
       },
       "transform": "box_cox",
-      "transformed_value": 3.43656365691809,
+      "transformed_value": 3.436563656918091,
       "z": 2.0
     },
     {
@@ -956,7 +956,7 @@
         "lambda": 1.0
       },
       "transform": "box_cox",
-      "transformed_value": 1.718281828459045,
+      "transformed_value": 1.7182818284590455,
       "z": 1.0
     },
     {
@@ -1304,7 +1304,7 @@
         "s": 1.0
       },
       "transform": "tukey_gh",
-      "transformed_value": -1.503961213019912,
+      "transformed_value": -1.5039612130199118,
       "z": -2.0
     },
     {
@@ -1564,7 +1564,7 @@
         "s": 1.0
       },
       "transform": "tukey_gh",
-      "transformed_value": -2.2436464818776285,
+      "transformed_value": -2.243646481877628,
       "z": -2.0
     },
     {
@@ -1794,7 +1794,7 @@
         "s": 1.0
       },
       "transform": "tukey_gh",
-      "transformed_value": 2.2436464818776285,
+      "transformed_value": 2.243646481877628,
       "z": 2.0
     },
     {

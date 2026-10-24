@@ -62,7 +62,7 @@ Over the grid's 208 rows:
 
 | Transform | Max \|oracle − production\| |
 |---|---|
-| `shash` | `1.8e-15` |
+| `shash` | `0.0` |
 | `box_cox` | `1.1e-12` |
 | `heavy_tail_t_dist` | `0.0` |
 | `tukey_gh` | `1.8e-15` |
@@ -73,7 +73,7 @@ All four are at or below double-precision noise.
 The script also runs three further checks:
 <!-- oracle-checks:start -->
 - **Identity checks:** `shash` at `epsilon=0, delta=1`, `box_cox` at `lambda=0`, and `tukey_gh` at
-  `g=0, h=0` each reduce to `z` to within `2.2e-16`.
+  `g=0, h=0` each reduce to `z` to within `1.4e-17`.
 - **Continuity:** `box_cox`'s derivative is continuous across its switch boundary. The
   central-difference probe's max adjacent difference is `1.0e-2` over a `10x` span in `lambda`,
   i.e. smooth, not a discontinuity.

@@ -16,6 +16,7 @@ validation/bounded_variability/reports/declared_recovery.json
 validation/bounded_variability/reports/scipy_oracle_comparison.json
 validation/commutability/reports/commutability_report.json
 validation/conditional_mode_resolution/reports/evidence.json
+validation/covariate_score_screening/reports/study_smoke.json
 validation/curvature_geometry/reports/analytic_fixtures.json
 validation/curvature_geometry/reports/mm_curvature_report.json
 validation/curvature_geometry/reports/oral_curvature_report.json

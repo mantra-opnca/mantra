@@ -2,7 +2,7 @@
   "schema_version": "mantra.validation.random-effect-transforms-scipy-oracle/v1alpha1",
   "grid_rows_checked": 208,
   "max_abs_error_by_transform": {
-    "shash": 1.7763568394002505e-15,
+    "shash": 0.0,
     "box_cox": 1.1077470998864872e-12,
     "heavy_tail_t_dist": 0.0,
     "tukey_gh": 1.7763568394002505e-15
@@ -11,11 +11,11 @@
     "shash": {
       "z": -3.0,
       "parameters": {
-        "delta": 0.8,
-        "epsilon": -0.5
+        "delta": 1.0,
+        "epsilon": 0.0
       },
-      "rust_value": -9.041878297866925,
-      "oracle_value": -9.041878297866923
+      "rust_value": -3.0,
+      "oracle_value": -3.0
     },
     "box_cox": {
       "z": -0.0001,
@@ -44,7 +44,7 @@
       "oracle_value": 11.966814510853322
     }
   },
-  "max_identity_check_error": 2.220446049250313e-16,
+  "max_identity_check_error": 1.3877787807814457e-17,
   "box_cox_switch_probe_derivatives": {
     "0.005": 0.5016697981474749,
     "0.009": 0.5030101438707746,

@@ -1128,6 +1128,31 @@
         "central"
       ],
       "concentration_output": "central_concentration",
+      "fixture": "validation/covariate_score_screening/fixtures/null.model.json",
+      "kind": "one_compartment_linear",
+      "laplace_objective": {
+        "closed_form": 12.867225964661472,
+        "generic_ode": 12.867225964661476,
+        "relative_gap": 2.5619498000927175e-16
+      },
+      "max_relative_gap": {
+        "conditional_nll": 5.724401819910637e-16,
+        "gradient": 8.849471579532528e-15,
+        "hessian": 2.1256603280625003e-15,
+        "prediction": 2.588577718324284e-16
+      },
+      "smallest_prediction_at_modes": 1.1697058636235746,
+      "status": "lowered",
+      "subjects": 2
+    },
+    {
+      "accepted_shapes": [
+        "intravenous bolus"
+      ],
+      "compartments": [
+        "central"
+      ],
+      "concentration_output": "central_concentration",
       "fixture": "validation/covariates/fixtures/initial_covariate.model.json",
       "kind": "one_compartment_linear",
       "reason": "validation error: unresolved fixed parameter or covariate WT",
