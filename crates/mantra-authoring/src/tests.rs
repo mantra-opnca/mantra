@@ -1804,3 +1804,173 @@ fn add_occasion_effect_declares_an_occasion_block_that_compiles() {
         "{error}"
     );
 }
+
+fn coefficient(id: &str) -> NewParameter {
+    NewParameter {
+        id: id.into(),
+        value: 0.0,
+        unit: "1".into(),
+        domain: "real".into(),
+    }
+}
+
+fn add_term(
+    term: CovariateTerm,
+    entry: EffectEntry,
+    ids: &[&str],
+) -> Result<Transformed, TransformError> {
+    apply_operations(
+        &oral(),
+        &[TransformOperation::AddCovariateTerm {
+            individual_parameter: "CL_i".into(),
+            covariate: "WT".into(),
+            term,
+            entry,
+            coefficients: ids.iter().map(|id| coefficient(id)).collect(),
+        }],
+    )
+}
+
+/// Issue #85: each term compiles with its coefficients, enters as declared, and carries exactly
+/// the coefficients its functions need.
+#[test]
+fn a_covariate_term_adds_its_coefficients_and_enters_as_declared() {
+    let spline = CovariateTerm::RestrictedCubicSpline {
+        chart: CovariateChart::Log,
+        knots: vec![3.9, 4.25, 4.6],
+        reference: 70.0,
+    };
+    let out = add_term(spline.clone(), EffectEntry::Multiplicative, &["S1", "S2"]).unwrap();
+    assert!(out.compile_error.is_none(), "{:?}", out.compile_error);
+    let package: Value = serde_json::from_slice(&out.bytes).unwrap();
+    let args = package["scientific_model"]["individual_parameters"][0]["expression"]["args"]
+        .as_array()
+        .unwrap();
+    let factor = args.last().unwrap();
+    assert_eq!(factor["op"], "exp");
+    assert_eq!(factor["arg"]["op"], "add");
+    assert_eq!(factor["arg"]["args"].as_array().unwrap().len(), 2);
+    for id in ["S1", "S2"] {
+        let parameter = package["scientific_model"]["parameters"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|p| p["id"] == id)
+            .unwrap();
+        assert_eq!(parameter["value"], 0.0);
+        assert_eq!(parameter["domain"], "real");
+    }
+    let refused = add_term(spline, EffectEntry::Multiplicative, &["S1"]).unwrap_err();
+    assert!(refused.message.contains("2 coefficient"), "{refused}");
+
+    let additive = add_term(
+        CovariateTerm::Linear {
+            chart: CovariateChart::Identity,
+            reference: 70.0,
+        },
+        EffectEntry::Additive,
+        &["B"],
+    )
+    .unwrap();
+    let package: Value = serde_json::from_slice(&additive.bytes).unwrap();
+    assert_eq!(
+        package["scientific_model"]["individual_parameters"][0]["expression"]["op"],
+        "add"
+    );
+}
+
+/// The term's numbers vanish at the reference, the spline is linear beyond its boundary knots,
+/// and repeated fractional-polynomial powers take a further `ln x`.
+#[test]
+fn a_terms_functions_vanish_at_the_reference_and_the_spline_is_natural() {
+    let spline = CovariateTerm::RestrictedCubicSpline {
+        chart: CovariateChart::Identity,
+        knots: vec![1.0, 2.0, 4.0, 7.0],
+        reference: 3.0,
+    };
+    let at = |term: &CovariateTerm, c: f64| term_functions(term, &TermValue::Numeric(c)).unwrap();
+    assert!(at(&spline, 3.0).iter().all(|v| v.abs() < 1e-15));
+    // Beyond the last knot every function is linear: equal second differences of zero.
+    for k in 0..3 {
+        let second = at(&spline, 9.0)[k] - 2.0 * at(&spline, 10.0)[k] + at(&spline, 11.0)[k];
+        assert!(second.abs() < 1e-10, "function {k}: {second}");
+        let before = at(&spline, -3.0)[k] - 2.0 * at(&spline, -2.0)[k] + at(&spline, -1.0)[k];
+        assert!(before.abs() < 1e-12, "function {k}: {before}");
+    }
+    let fp = CovariateTerm::FractionalPolynomial {
+        powers: vec![0.5, 0.5],
+        reference: 70.0,
+    };
+    let values = at(&fp, 140.0);
+    let x = 2.0_f64;
+    assert!((values[0] - (x.sqrt() - 1.0)).abs() < 1e-14);
+    assert!((values[1] - x.sqrt() * mantra_types::math::ln(x)).abs() < 1e-14);
+    assert!(at(&fp, 70.0).iter().all(|v| v.abs() < 1e-15));
+    assert!(term_functions(&fp, &TermValue::Numeric(-1.0)).is_none());
+    let logit = CovariateTerm::Linear {
+        chart: CovariateChart::Logit {
+            lower: 0.0,
+            upper: 100.0,
+        },
+        reference: 50.0,
+    };
+    assert!(at(&logit, 50.0)[0].abs() < 1e-15);
+    assert!(term_functions(&logit, &TermValue::Numeric(100.0)).is_none());
+    let contrasts = CovariateTerm::TreatmentContrasts {
+        levels: vec!["a".into(), "b".into(), "c".into()],
+        reference_level: "b".into(),
+    };
+    assert_eq!(contrasts.coefficient_count(), 2);
+    assert_eq!(
+        term_functions(&contrasts, &TermValue::Level("c".into())).unwrap(),
+        vec![0.0, 1.0]
+    );
+    assert_eq!(
+        term_functions(&contrasts, &TermValue::Level("b".into())).unwrap(),
+        vec![0.0, 0.0]
+    );
+}
+
+/// What a term cannot express is refused by name, before anything is added.
+#[test]
+fn a_covariate_term_outside_its_domain_is_refused() {
+    let cases = [
+        (
+            CovariateTerm::Linear {
+                chart: CovariateChart::Log,
+                reference: 0.0,
+            },
+            "outside the domain",
+        ),
+        (
+            CovariateTerm::RestrictedCubicSpline {
+                chart: CovariateChart::Identity,
+                knots: vec![1.0, 1.0, 2.0],
+                reference: 1.5,
+            },
+            "increasing",
+        ),
+        (
+            CovariateTerm::FractionalPolynomial {
+                powers: vec![1.0],
+                reference: -2.0,
+            },
+            "divides by its reference",
+        ),
+        (
+            CovariateTerm::TreatmentContrasts {
+                levels: vec!["a".into(), "b".into()],
+                reference_level: "z".into(),
+            },
+            "not one of",
+        ),
+    ];
+    for (term, words) in cases {
+        let ids: Vec<String> = (0..term.coefficient_count().max(1))
+            .map(|i| format!("K{i}"))
+            .collect();
+        let ids: Vec<&str> = ids.iter().map(String::as_str).collect();
+        let refused = add_term(term, EffectEntry::Multiplicative, &ids).unwrap_err();
+        assert!(refused.message.contains(words), "{refused}");
+    }
+}

@@ -47,6 +47,77 @@ pub enum CovariateForm {
     Exponential,
 }
 
+/// The chart a numeric covariate's effect is written on: the coordinate `z(c)` its terms are
+/// functions of (issue #85).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum CovariateChart {
+    /// `z = c`.
+    Identity,
+    /// `z = ln c`, for a covariate that is positive.
+    Log,
+    /// `z = ln((c - lower) / (upper - c))`, for a covariate inside `(lower, upper)`.
+    Logit { lower: f64, upper: f64 },
+}
+
+/// The functions of a covariate a term adds, one coefficient each (issue #85). Every function is
+/// zero at the reference value, so a term whose coefficients are all zero is no effect.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum CovariateTerm {
+    /// `z(c) - z(reference)`: one coefficient. On the log chart under a multiplicative entry this
+    /// is the power effect `(c / reference)^theta`; on the identity chart, the exponential effect.
+    Linear {
+        chart: CovariateChart,
+        reference: f64,
+    },
+    /// Fractional polynomial terms of `x = c / reference` (a positive covariate): `x^p - 1` for
+    /// `p != 0` and `ln x` for `p = 0`, a repeated power multiplied by `ln x` once more each time
+    /// it repeats. One coefficient per power.
+    FractionalPolynomial { powers: Vec<f64>, reference: f64 },
+    /// A restricted (natural) cubic spline in `z(c)` with `knots` (at least three, increasing, in
+    /// chart coordinates): the linear function and one truncated-cubic function per interior
+    /// knot, linear beyond the boundary knots, each minus its value at the reference. `knots.len()
+    /// - 1` coefficients.
+    RestrictedCubicSpline {
+        chart: CovariateChart,
+        knots: Vec<f64>,
+        reference: f64,
+    },
+    /// Treatment contrasts of a categorical covariate: the indicator of each level but
+    /// `reference_level`. One coefficient per other level, in the order given.
+    TreatmentContrasts {
+        levels: Vec<String>,
+        reference_level: String,
+    },
+}
+
+impl CovariateTerm {
+    /// How many coefficients the term carries.
+    pub fn coefficient_count(&self) -> usize {
+        match self {
+            Self::Linear { .. } => 1,
+            Self::FractionalPolynomial { powers, .. } => powers.len(),
+            Self::RestrictedCubicSpline { knots, .. } => knots.len().saturating_sub(1),
+            Self::TreatmentContrasts {
+                levels,
+                reference_level,
+            } => levels.iter().filter(|l| *l != reference_level).count(),
+        }
+    }
+}
+
+/// How a term's linear predictor `sum_k theta_k f_k(c)` enters an individual parameter: declared,
+/// never inferred from the expression.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum EffectEntry {
+    /// The parameter is multiplied by `exp` of the linear predictor (additive on its log chart).
+    Multiplicative,
+    /// The linear predictor is added to the parameter.
+    Additive,
+}
+
 /// One transformation of a model package.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
@@ -84,6 +155,16 @@ pub enum TransformOperation {
         form: CovariateForm,
         reference: f64,
         coefficient: NewParameter,
+    },
+    /// Adds a covariate term to an individual parameter with new coefficients (issue #85): a
+    /// linear, fractional-polynomial or restricted-cubic-spline function of a numeric covariate on
+    /// a declared chart, or treatment contrasts of a categorical one, entering as declared.
+    AddCovariateTerm {
+        individual_parameter: String,
+        covariate: String,
+        term: CovariateTerm,
+        entry: EffectEntry,
+        coefficients: Vec<NewParameter>,
     },
     /// Any RFC 6902 patch of the package document, recorded as such.
     JsonPatch { patch: Vec<Value> },
@@ -184,6 +265,7 @@ impl TransformOperation {
             Self::AddPeripheral { .. } => "add_peripheral",
             Self::SetResidualError { .. } => "set_residual_error",
             Self::AddCovariateEffect { .. } => "add_covariate_effect",
+            Self::AddCovariateTerm { .. } => "add_covariate_term",
             Self::JsonPatch { .. } => "json_patch",
             Self::AddParameter { .. } => "add_parameter",
             Self::SetParameter { .. } => "set_parameter",

@@ -7,7 +7,7 @@ use std::fmt;
 use crate::diff::{diff, ModelDiff};
 use crate::operations::{CovariateForm, NewParameter, TransformOperation};
 use crate::patch::json_patch;
-use crate::{rename, typed};
+use crate::{covariate_term, rename, typed};
 
 /// Why a transformation was refused.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -183,6 +183,20 @@ fn apply(document: &mut Value, operation: &TransformOperation) -> Step<()> {
             *form,
             *reference,
             coefficient,
+        ),
+        TransformOperation::AddCovariateTerm {
+            individual_parameter,
+            covariate,
+            term,
+            entry,
+            coefficients,
+        } => covariate_term::add_covariate_term(
+            document,
+            individual_parameter,
+            covariate,
+            term,
+            *entry,
+            coefficients,
         ),
         TransformOperation::JsonPatch { patch } => json_patch(document, patch),
         TransformOperation::AddParameter {
@@ -468,7 +482,11 @@ pub(crate) fn declared_ids(document: &Value) -> BTreeSet<String> {
     ids
 }
 
-fn add_parameter(document: &mut Value, parameter: &NewParameter, role: &str) -> Step<()> {
+pub(crate) fn add_parameter(
+    document: &mut Value,
+    parameter: &NewParameter,
+    role: &str,
+) -> Step<()> {
     if declared_ids(document).contains(&parameter.id) {
         return Err(format!(
             "`{}` is already declared in the model",
@@ -507,7 +525,7 @@ fn capabilities_mut(document: &mut Value) -> Step<&mut Vec<Value>> {
     Ok(array_mut(object, "capability_requirements"))
 }
 
-fn replace_capability(document: &mut Value, remove: &[&str], add: &[&str]) -> Step<()> {
+pub(crate) fn replace_capability(document: &mut Value, remove: &[&str], add: &[&str]) -> Step<()> {
     let capabilities = capabilities_mut(document)?;
     capabilities.retain(|c| !remove.iter().any(|r| c.as_str() == Some(r)));
     for word in add {
@@ -773,6 +791,20 @@ fn add_covariate_effect(
             "arg": {"op": "multiply", "args": [theta, {"op": "subtract", "left": cov, "right": reference}]},
         }),
     };
+    combine_individual(document, individual, factor, "multiply")?;
+    replace_capability(document, &[], &["covariate.time_invariant"])
+}
+
+/// Combines an individual parameter's expression with `term` under `op` (`multiply` or `add`):
+/// appended to a top-level node of that op, or the expression wrapped in a new one. The one
+/// place a covariate effect is attached to a parameter (`add_covariate_effect`,
+/// `add_covariate_term`).
+pub(crate) fn combine_individual(
+    document: &mut Value,
+    individual: &str,
+    term: Value,
+    op: &str,
+) -> Step<()> {
     let model = model_mut(document)?;
     let entry = array_mut(model, "individual_parameters")
         .iter_mut()
@@ -781,14 +813,14 @@ fn add_covariate_effect(
     let expression = entry
         .get_mut("expression")
         .ok_or_else(|| format!("`{individual}` has no expression"))?;
-    if expression["op"].as_str() == Some("multiply") && expression["args"].is_array() {
+    if expression["op"].as_str() == Some(op) && expression["args"].is_array() {
         expression["args"]
             .as_array_mut()
             .expect("an array")
-            .push(factor);
+            .push(term);
     } else {
         let inner = expression.take();
-        *expression = json!({"op": "multiply", "args": [inner, factor]});
+        *expression = json!({"op": op, "args": [inner, term]});
     }
-    replace_capability(document, &[], &["covariate.time_invariant"])
+    Ok(())
 }

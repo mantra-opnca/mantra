@@ -12,6 +12,7 @@
 
 mod apply;
 pub mod capabilities;
+mod covariate_term;
 mod diff;
 pub mod expression_text;
 mod operations;
@@ -24,8 +25,12 @@ mod typed;
 pub use apply::{
     apply_operations, package_document, Gate, TransformError, Transformed, NO_OP_MESSAGE_PREFIX,
 };
+pub use covariate_term::{chart_coordinate, term_functions, TermValue};
 pub use diff::{diff, ChangeKind, DiffEntry, ModelDiff};
-pub use operations::{CovariateForm, DoseSlot, IdClass, NewParameter, TransformOperation};
+pub use operations::{
+    CovariateChart, CovariateForm, CovariateTerm, DoseSlot, EffectEntry, IdClass, NewParameter,
+    TransformOperation,
+};
 
 #[cfg(test)]
 mod test_support;

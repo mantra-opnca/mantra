@@ -1468,6 +1468,68 @@ mod tests {
         assert!(roots >= 400, "only {roots} expressions seen");
     }
 
+    /// Issue #85: every expression `add_covariate_term` writes prints and parses back exactly.
+    #[test]
+    fn every_covariate_term_round_trips_exactly() {
+        use crate::{CovariateChart, CovariateTerm, EffectEntry, NewParameter, TransformOperation};
+        let source = std::fs::read(
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../fixtures/one_compartment_oral.model.json"),
+        )
+        .unwrap();
+        let terms = [
+            CovariateTerm::Linear {
+                chart: CovariateChart::Logit {
+                    lower: 0.0,
+                    upper: 200.0,
+                },
+                reference: 70.0,
+            },
+            CovariateTerm::FractionalPolynomial {
+                powers: vec![-0.5, 0.0, 0.0],
+                reference: 70.0,
+            },
+            CovariateTerm::RestrictedCubicSpline {
+                chart: CovariateChart::Log,
+                knots: vec![3.9, 4.1, 4.3, 4.6],
+                reference: 70.0,
+            },
+            CovariateTerm::TreatmentContrasts {
+                levels: vec!["a".into(), "b".into(), "c".into()],
+                reference_level: "a".into(),
+            },
+        ];
+        for (index, term) in terms.into_iter().enumerate() {
+            let coefficients = (0..term.coefficient_count())
+                .map(|k| NewParameter {
+                    id: format!("T{index}_{k}"),
+                    value: 0.0,
+                    unit: "1".into(),
+                    domain: "real".into(),
+                })
+                .collect();
+            let out = crate::apply_operations(
+                &source,
+                &[TransformOperation::AddCovariateTerm {
+                    individual_parameter: "CL_i".into(),
+                    covariate: "WT".into(),
+                    term,
+                    entry: EffectEntry::Multiplicative,
+                    coefficients,
+                }],
+                crate::Gate::Load,
+            )
+            .unwrap();
+            let package: Value = serde_json::from_slice(&out.bytes).unwrap();
+            let model = &package["scientific_model"];
+            let d = Declarations::of_value(model);
+            let expression = &model["individual_parameters"][0]["expression"];
+            let text = print_value(expression, &d);
+            let back = parse_value(&text, &d).unwrap_or_else(|e| panic!("`{text}`: {e}"));
+            assert_eq!(back, strip_nulls(expression), "`{text}`");
+        }
+    }
+
     #[test]
     fn numbers_print_as_serde_json_writes_them() {
         for x in [
