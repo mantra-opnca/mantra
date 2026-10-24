@@ -17,7 +17,7 @@ the same draw mean computed here and beside the value at the estimate (the diffe
 draws' Jensen gap).
 
 <!-- pharmpy:start -->
-Revision `3075d4b1ed33`. pharmpy-core 2.2.0, 200 subjects, 500 draws, fit converged: True.
+Revision `01ba1c810b96`. pharmpy-core 2.2.0, 200 subjects, 500 draws, fit converged: True.
 
 Coefficients (`each`: the covariate alone; `all`: mutually adjusted) and unexplained variability (SD):
 

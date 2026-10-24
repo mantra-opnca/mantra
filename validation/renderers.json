@@ -563,5 +563,29 @@
    "smoke"
   ],
   "write": true
+ },
+ {
+  "script": "render_frem.py",
+  "args": [
+   "--page",
+   "recovery",
+   "--mode",
+   "full"
+  ],
+  "write": true,
+  "needs": [
+   "validation/frem/reports/recovery.json"
+  ]
+ },
+ {
+  "script": "render_frem.py",
+  "args": [
+   "--page",
+   "pharmpy"
+  ],
+  "write": true,
+  "needs": [
+   "validation/frem/pharmpy/reports/comparison.json"
+  ]
  }
 ]

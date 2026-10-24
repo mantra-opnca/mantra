@@ -71,10 +71,24 @@ What the misses are:
   each is a subject whose conditional Hessian is nearly singular, named by the #271 audit, and the
   counts table sets them beside the base model without covariates fitted to the same replicates.
 - **`rich_complete`'s `B[ETA_V,WT]`** covered in 84 of 100 replicates. A follow-up at 300
-  replicates, labelled post hoc below, separates an undercoverage from Monte Carlo noise.
+  replicates, run after the miss and labelled post hoc below, shows a mild undercoverage, not
+  Monte Carlo noise: 90.7% for `B[ETA_V,WT]` and 91.3% for `V[ETA_CL]`, each about three Monte
+  Carlo standard errors (1.3 points) below 95%, with relative bias under 3.5%. The delta-method
+  standard error of a ratio of covariance entries at 100 subjects is smaller than the replicates'
+  spread; the follow-up changes no verdict of the main run, and draw quantiles from `mantra
+  uncertainty` are the report's alternative where a Wald interval is not trusted.
 
 <!-- follow_up:start -->
-Not run.
+Post hoc: `rich_complete` at 300 replicates (the first 100 are the main run's), revision `01ba1c810b96`, 0 failed, 0 unconverged.
+
+| estimand | truth | relative bias | 95% coverage | replicates |
+|---|---:|---:|---:|---:|
+| CL | 4 | 0.004 | 0.943 | 300 |
+| V | 20 | 0.000 | 0.957 | 300 |
+| B[ETA_CL,WT] | 1.137 | -0.004 | 0.927 | 300 |
+| B[ETA_CL,AGE] | -0.01582 | 0.002 | 0.950 | 300 |
+| B[ETA_V,WT] | 0.6868 | 0.028 | 0.907 | 300 |
+| V[ETA_CL] | 0.03481 | -0.032 | 0.913 | 300 |
 <!-- follow_up:end -->
 
 <!-- counts:start -->
@@ -267,12 +281,12 @@ the base model, for the same data.
 <!-- runtime:start -->
 | scenario | FREM fit (s, median) | base fit (s, median) | FREM peak RSS (MB) | base peak RSS (MB) |
 |---|---:|---:|---:|---:|
-| rich_mcar | 2.25 | 1.15 | 37 | 30 |
-| sparse_mcar | 1.82 | 1.6 | 35 | 29 |
-| rich_mar | 1.65 | 0.932 | 38 | 31 |
-| rich_complete | 1.94 | 1.11 | 37 | 30 |
-| stress_mnar | 2.09 | 1.25 | 37 | 30 |
-| stress_skewed_age | 2.13 | 1.27 | 37 | 30 |
+| rich_mcar | 2.34 | 1.19 | 37 | 30 |
+| sparse_mcar | 1.83 | 1.65 | 36 | 29 |
+| rich_mar | 1.62 | 0.982 | 38 | 31 |
+| rich_complete | 1.95 | 1.13 | 37 | 30 |
+| stress_mnar | 2.17 | 1.28 | 37 | 30 |
+| stress_skewed_age | 2.13 | 1.21 | 37 | 30 |
 <!-- runtime:end -->
 
 ## What is not here

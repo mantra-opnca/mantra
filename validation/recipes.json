@@ -670,19 +670,26 @@
    "reports": [],
    "seconds": 22.1
   },
+  "frem-coverage-follow-up": {
+   "head": "01ba1c810b9695795ce51bde9cb2de9d19b5fc0d",
+   "reports": [
+    "validation/frem/reports/follow_up_rich_complete.json"
+   ],
+   "seconds": 152.3
+  },
   "frem-pharmpy": {
-   "head": "3075d4b1ed33010699dbadbe73fd34a8508fe68f",
+   "head": "01ba1c810b9695795ce51bde9cb2de9d19b5fc0d",
    "reports": [
     "validation/frem/pharmpy/reports/comparison.json"
    ],
    "seconds": 4.2
   },
   "frem-recovery": {
-   "head": "3075d4b1ed33010699dbadbe73fd34a8508fe68f",
+   "head": "01ba1c810b9695795ce51bde9cb2de9d19b5fc0d",
    "reports": [
     "validation/frem/reports/recovery.json"
    ],
-   "seconds": 240.9
+   "seconds": 244.3
   },
   "generate-hidden-markov-grid": {
    "head": "15f349af55f9f8e7624ef962a6d1aead7bf3c2fb",
