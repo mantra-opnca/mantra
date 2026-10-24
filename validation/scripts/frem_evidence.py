@@ -252,7 +252,7 @@ def replicate(scenario, index):
     outcome = {"replicate": index, "status": "ok"}
     built, _, _ = run([str(MANTRA), "frem", "construct", str(FIX / "base.model.json"),
                        str(work / "events.json"), "--request", str(FIX / "construction.request.json"),
-                       "--output", str(work / "frem.model.json"), "--overwrite"])
+                       "--package", str(work / "frem.model.json"), "--overwrite"])
     if built.returncode != 0:
         return {**outcome, "status": "construct_failed", "error": built.stderr[-400:]}
     fit, seconds, rss = run([str(MANTRA), "fit", str(work / "frem.model.json"), str(work / "events.json"),

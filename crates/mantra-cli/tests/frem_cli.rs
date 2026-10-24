@@ -48,7 +48,7 @@ fn construct_fit_report_and_simulate_run_end_to_end() {
         EVENTS,
         "--request",
         REQUEST,
-        "--output",
+        "--package",
         package,
         "--overwrite",
     ]));

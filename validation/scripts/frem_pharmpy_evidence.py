@@ -153,7 +153,7 @@ def main():
     events, df = simulate()
     (WORK / "events.json").write_bytes(json.dumps(events).encode())
     run([MANTRA, "frem", "construct", DIR / "fixtures/base.model.json", WORK / "events.json",
-         "--request", DIR / "fixtures/construction.identity.request.json", "--output", WORK / "frem.model.json",
+         "--request", DIR / "fixtures/construction.identity.request.json", "--package", WORK / "frem.model.json",
          "--overwrite"])
     run([MANTRA, "fit", WORK / "frem.model.json", WORK / "events.json", "--output", WORK / "fit.json"])
     run([MANTRA, "uncertainty", WORK / "frem.model.json", WORK / "events.json", "--fit-result", WORK / "fit.json",

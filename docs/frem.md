@@ -102,7 +102,7 @@ A FREM package is an ordinary package with a `frem` section:
 ## The workflow
 
 ```sh
-mantra frem construct base.model.json events.json --request construction.json --output frem.model.json
+mantra frem construct base.model.json events.json --request construction.json --package frem.model.json
 mantra fit frem.model.json events.json > fit.json
 mantra frem report frem.model.json events.json --fit-result fit.json --request report.json
 mantra frem simulate frem.model.json events.json --experiment joint --fit-result fit.json

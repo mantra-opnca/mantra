@@ -19,10 +19,11 @@ pub enum FremCommand {
     /// Construct a FREM package from a base model and declared baseline covariates
     /// (`mantra.frem-construction-request/v1alpha1`): the base model's subject block becomes the
     /// joint block over its response effects and one Gaussian coordinate per covariate, and each
-    /// covariate gets a `covariate_mean` parameter. Writes the package at `--output`, a held
-    /// request at `--held-output` where the request holds anything, and prints the construction
-    /// record (what the data held: counts, missing states, patterns, pairwise co-observation,
-    /// initial values, diagnostics) with the package's diff. Fit the package with `mantra fit`.
+    /// covariate gets a `covariate_mean` parameter. Writes the package at `--package`, a held
+    /// request at `--held-output` where the request holds anything, and the construction report
+    /// at `--output` (stdout without): the record of what the data held (counts, missing states,
+    /// patterns, pairwise co-observation, initial values, diagnostics) with the package's diff.
+    /// Fit the package with `mantra fit`.
     Construct {
         /// The base model package (no `frem` section).
         model: PathBuf,
@@ -31,14 +32,14 @@ pub enum FremCommand {
         request: PathBuf,
         /// Where the FREM package is written.
         #[arg(long)]
-        output: PathBuf,
+        package: PathBuf,
         /// Where the held-parameter request is written, when the request holds anything.
         #[arg(long)]
         held_output: Option<PathBuf>,
-        /// Where the construction record is written; stdout without one.
+        /// Where the construction report is written; stdout without one.
         #[arg(long)]
-        record_output: Option<PathBuf>,
-        /// Replace existing files at the output paths.
+        output: Option<PathBuf>,
+        /// Replace an existing package or held request.
         #[arg(long)]
         overwrite: bool,
     },
@@ -116,9 +117,9 @@ pub(crate) fn run(ctx: &Ctx<'_>, action: FremCommand) -> Result<Exit> {
             model: source,
             events,
             request,
-            output,
+            package,
             held_output,
-            record_output,
+            output,
             overwrite,
         } => {
             let (_, population) = ctx.load(&source, &events)?;
@@ -128,8 +129,8 @@ pub(crate) fn run(ctx: &Ctx<'_>, action: FremCommand) -> Result<Exit> {
                 let _phase = ctx.progress.phase("construct");
                 frem::construct(&bytes, &population, &request).map_err(anyhow::Error::msg)?
             };
-            write_new(&output, &built.package, overwrite)?;
-            ctx.progress.artifact(&output);
+            write_new(&package, &built.package, overwrite)?;
+            ctx.progress.artifact(&package);
             match (&built.held_request, &held_output) {
                 (Some(held), Some(path)) => {
                     write_new(path, &serde_json::to_vec_pretty(held)?, overwrite)?;
@@ -143,14 +144,14 @@ pub(crate) fn run(ctx: &Ctx<'_>, action: FremCommand) -> Result<Exit> {
             }
             let report = frem::FremConstructionReport {
                 schema_version: frem::FREM_CONSTRUCTION_REPORT_SCHEMA.into(),
-                package: output.display().to_string(),
+                package: package.display().to_string(),
                 held_request: held_output
                     .filter(|_| built.held_request.is_some())
                     .map(|path| path.display().to_string()),
                 diff: built.diff,
                 record: built.record,
             };
-            ctx.write_json(&report, record_output.as_deref())?;
+            ctx.write_json(&report, output.as_deref())?;
         }
         FremCommand::Report {
             model: source,
