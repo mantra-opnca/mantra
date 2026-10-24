@@ -61,9 +61,13 @@ scores (uncentered: their mean is zero under the null). Both are read against th
 many degrees of freedom as coefficients, the first-order asymptotic reference; whether that
 reference holds at a design is issue #195's question.
 
-The information is declared in the request (`information`): the exact observed Hessian of
-`LaplaceContinuous` (`observed_laplace_hessian`, the default), the Laplace expected information by
-Monte Carlo (`laplace_expected`), or the first-order Fisher-Rao information (`first_order_fisher_rao`,
+The information is declared in the request (`information`). The default is the Laplace expected
+information's score outer product (`laplace_expected` with `form: score_outer_product`): twenty
+virtual subjects per subject simulated at the null, seed 85, issue #271's audit at 0.3. Each virtual
+subject's score comes from one implicit adjoint solve, with no observed Hessian. The report writes
+the default out. The alternatives are the Laplace expected Hessian (`form:
+expected_observed_hessian`), the exact observed Hessian of `LaplaceContinuous`
+(`observed_laplace_hessian`), and the first-order Fisher-Rao information (`first_order_fisher_rao`,
 `full` or `block_diagonal`). Every candidate's report states the objective, the information's kind,
 expectation, chart and random-effect treatment, the nuisance treatment and the reference.
 
@@ -129,11 +133,13 @@ and exploratory: the candidates were fitted because the screen chose them.
 ## Evidence
 
 `validation/covariate_score_screening/README.md` is the study the defaults rest on, and it lists the
-decision gates it informs. In short: the Laplace expected information gives a statistic of nominal
-size. The observed Hessian (the current default) and the robust statistic reject above nominal,
+decision gates it informs. In short: the Laplace expected information (the default) gives a statistic of
+nominal size, rich and sparse. The observed Hessian and the robust statistic reject above nominal,
 and the observed statistic outgrows `2 dNLL` as the effect grows. The full first-order information
 over-informs a covariate coefficient and almost never rejects. The block-diagonal first-order
-information behaves close to the Laplace expected one at a fraction of its cost. The independent
+information behaves close to the Laplace expected one at a fraction of its cost. The expected
+screen costs about as much as fitting the candidates on a cheap model, and less as fits get dearer;
+`evaluation: envelope` shares its virtual population across candidates. The independent
 oracle (`mantra-reference`'s `score_test.rs`: dense jets of the exact Gaussian marginal, Gauss-Jordan
 quadratic forms) holds the operator to the efficient score, the efficient information and the
 statistic on a model where Laplace is exact, and holds the first-order form to the exact expected

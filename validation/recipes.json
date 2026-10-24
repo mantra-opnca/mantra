@@ -217,11 +217,11 @@
    "seconds": 7.5
   },
   "covariate-score-screening": {
-   "head": "1de6d1b3f7ca0f0df1054d3aba463c3eaf911af1",
+   "head": "559156b642e2c2be3943a254c5df8b7e47074816",
    "reports": [
     "validation/covariate_score_screening/reports/study.json"
    ],
-   "seconds": 437.7
+   "seconds": 545.0
   },
   "covariate-series-breakpoint-spike": {
    "head": "481abee47e03ce715093116454c278642b030291",

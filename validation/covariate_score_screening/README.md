@@ -1,6 +1,6 @@
 # Covariate screening by a score test at a fitted null (issue #85)
 
-`mantra screen-covariates` decides which candidate covariate–parameter terms are worth fitting
+`mantra screen-covariates` decides which candidate covariate-parameter terms are worth fitting
 before any candidate is fitted. Each candidate is the fitted null package with one
 `add_covariate_term` whose coefficients are zero, so its model is the null; it is scored there by
 `mantra-information`'s score test: the efficient score `u = s_psi - I_psi,lambda I_lambda,lambda^-1
@@ -13,9 +13,10 @@ request's `confirm` asks, and then only after the gate, labelled post-selection.
 
 This page is the study that informs the screen's defaults. It simulates populations with numpy (a
 closed-form one-compartment IV bolus; nothing of the engine generates data), fits the null with the
-default `Rtr`, and screens ten candidates four ways: against the exact observed `LaplaceContinuous`
-Hessian (the command's default) with the robust statistic beside it, against the first-order
-Fisher-Rao information in its full and block-diagonal variants, and once with every candidate
+default `Rtr`, and screens ten candidates five ways: against the exact observed `LaplaceContinuous`
+Hessian with the robust statistic beside it; against the Laplace expected information's score outer
+product over twenty virtual subjects per subject (the command's default since G1 below); against the
+first-order Fisher-Rao information in its full and block-diagonal variants; and once with every candidate
 fitted (`confirm`) for the conventional control, a likelihood-ratio test of each candidate at its
 own fit (one forward step of stepwise covariate modelling). Two further candidates are refused by
 name in every replicate (a covariate whose declaration admits missing states, and a constant
@@ -71,25 +72,26 @@ The renderer fails if any statement below stops holding for the report it render
    true power effect for the same reason.
 6. **Cost.** On this cheap one-compartment model, the observed screen of ten candidates costs a
    small fraction of fitting them. The Laplace expected screen, with twenty virtual subjects per
-   subject, costs *more* than fitting all ten candidates here. Its cost scales with draws times
-   subjects times candidates, not with a fit's iterations, so the comparison turns in its favour as
-   a model's fits get dearer, but not on this model. Writing every candidate into one package
-   (`evaluation: envelope`) gives bit-identical statistics, but is no faster for this form: each
-   draw's closure grows with the coordinate count. The Monte Carlo operator also evaluates the full
-   Hessian closure per virtual subject when the score outer product needs only scores. A score-only
-   path is the lever for making it rapid, and it is not built.
+   subject, costs about as much as fitting all ten. It reads each virtual subject's score from the
+   implicit adjoint gradient alone (`laplace_expected_score_information`: one adjoint solve per
+   subject, no observed Hessian), which more than halved it against the full closure. Its cost
+   scales with draws times subjects times candidates, not with a fit's iterations, so it gains on
+   models whose fits are dearer. Writing every candidate into one package (`evaluation: envelope`)
+   gives the same statistics. It simulates and audits the virtual population once instead of once
+   per candidate, which makes it the faster evaluation for this form. Per-candidate evaluation
+   stays the default because it keeps one candidate's failure from touching the others.
 
 ## Decision gates (owner)
 
-- **G1, the default information.** The default is still the exact observed Hessian, as decided
-  before this evidence. Findings 1 and 3 favour the exact Laplace expected information, with its
-  draws declared, at the Monte Carlo cost of finding 6 (and its score-only path unbuilt). The
-  block-diagonal first-order information is the cheap alternative with nearly the same behaviour,
-  but it is first-order.
-- **G2, the default gate.** The gate's statistic, alpha and multiplicity are still declared, with
-  no default.
-- **G3, the attribution's information.** Attribution reads the request's information. Under an
-  expected information it inherits that information's calibration (finding 5).
+- **G1, the default information: decided (2026-10-24).** The owner chose the Laplace expected
+  information's score outer product (findings 1 and 3) as the screen's default: twenty virtual
+  subjects per subject, seed 85, issue #271's audit at 0.3, each written into the report. The
+  owner also asked for the score-only path (finding 6). The observed Hessian, the robust statistic
+  and both first-order forms stay available, each declared.
+- **G2, the gate.** The gate's statistic, alpha and multiplicity stay declared, with no default.
+- **G3, the attribution's information.** Attribution reads the request's information, so under
+  the default it is read against the expected information (finding 5's observed-information
+  inflation does not apply to it).
 
 ## Research questions recorded here
 
@@ -249,14 +251,14 @@ expected screen, against the observed screen with every candidate fitted.
 <!-- cost:start -->
 | scenario | screen, observed (s) | screen, Laplace expected (s) | observed screen and fit every candidate (s) | ratio to the observed screen |
 |---|---:|---:|---:|---:|
-| `null` | 0.23 | 4.17 | 1.50 | 6.6 |
-| `null_sparse` | 0.11 | 3.21 | 1.07 | 9.3 |
-| `power_025` | 0.24 | 4.38 | 1.82 | 7.6 |
-| `power_050` | 0.22 | 4.03 | 1.70 | 7.5 |
-| `power_075` | 0.22 | 3.95 | 1.74 | 7.8 |
-| `step` | 0.21 | 3.90 | 1.64 | 7.7 |
-| `sex` | 0.22 | 3.87 | 1.49 | 6.8 |
-| `rare_genotype` | 0.22 | 3.90 | 1.48 | 6.8 |
+| `null` | 0.22 | 1.71 | 1.41 | 6.6 |
+| `null_sparse` | 0.10 | 0.67 | 0.59 | 5.9 |
+| `power_025` | 0.22 | 1.70 | 1.53 | 7.1 |
+| `power_050` | 0.21 | 1.71 | 1.63 | 7.6 |
+| `power_075` | 0.22 | 1.71 | 1.72 | 7.9 |
+| `step` | 0.21 | 1.69 | 1.65 | 7.8 |
+| `sex` | 0.26 | 3.33 | 2.96 | 9.6 |
+| `rare_genotype` | 0.24 | 1.81 | 1.63 | 6.8 |
 <!-- cost:end -->
 
 <!-- evidence-tier: full -->
