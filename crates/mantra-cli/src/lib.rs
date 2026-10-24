@@ -2774,7 +2774,12 @@ impl Ctx<'_> {
     /// Issue #212: a command not taught a FREM model's joint objective refuses one by name
     /// rather than run its response model without the covariate density ([`FREM_COMMANDS`]).
     fn refuse_unsupported_frem(&self, model: &model::ScientificModel) -> Result<()> {
-        if model.frem.is_some()
+        // Baseline covariates add the joint covariate density, which only these commands are
+        // taught; a trajectory's measurements are ordinary observations of its endpoint.
+        if model
+            .frem
+            .as_ref()
+            .is_some_and(|frem| !frem.covariates.is_empty())
             && !FREM_COMMANDS
                 .iter()
                 .any(|command| self.command == *command || self.command.starts_with("frem-"))

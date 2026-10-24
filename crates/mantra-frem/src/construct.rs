@@ -419,6 +419,7 @@ pub fn construct(
         new_block["structure"] = structure;
     }
     let frem = FremDeclaration {
+        trajectories: Vec::new(),
         covariates: request
             .covariates
             .iter()

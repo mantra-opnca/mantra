@@ -38,7 +38,12 @@ use crate::{
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct FremDeclaration {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub covariates: Vec<FremCovariate>,
+    /// Covariate processes measured with error over time (issue #212, Stage 2;
+    /// [`crate::frem_trajectory`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub trajectories: Vec<crate::frem_trajectory::FremTrajectory>,
 }
 
 /// One modelled covariate.
@@ -248,7 +253,7 @@ pub(crate) fn joint_factor(block: &RandomEffectBlock) -> Result<Vec<Vec<f64>>> {
 
 /// The group of each effect of `block` under its `block_diagonal` structure; one group when it
 /// has none.
-fn effect_groups(block: &RandomEffectBlock) -> Vec<usize> {
+pub(crate) fn effect_groups(block: &RandomEffectBlock) -> Vec<usize> {
     match &block.structure {
         None => vec![0; block.effects.len()],
         Some(CovarianceStructure::BlockDiagonal { blocks }) => block
@@ -273,7 +278,10 @@ fn invalid(message: String) -> MantraError {
 }
 
 /// Every `op` object in a JSON tree, with the name of the field the reference is under.
-fn collect_reads<'a>(value: &'a serde_json::Value, out: &mut Vec<(&'a str, &'a str, &'a str)>) {
+pub(crate) fn collect_reads<'a>(
+    value: &'a serde_json::Value,
+    out: &mut Vec<(&'a str, &'a str, &'a str)>,
+) {
     match value {
         serde_json::Value::Object(object) => {
             if let Some(op) = object.get("op").and_then(serde_json::Value::as_str) {
@@ -319,9 +327,9 @@ impl ScientificModel {
             return Ok((std::borrow::Cow::Borrowed(self), None));
         };
         let k = frem.covariates.len();
-        if k == 0 {
+        if k == 0 && frem.trajectories.is_empty() {
             return Err(invalid(
-                "a `frem` section must name at least one covariate".into(),
+                "a `frem` section must name at least one covariate or trajectory".into(),
             ));
         }
         if self.population_mixture.is_some() || self.gauss_hermite_cohort.is_some() {
@@ -348,6 +356,13 @@ impl ScientificModel {
                  group blocks are out of scope"
                     .into(),
             ));
+        }
+        if k == 0 {
+            // Trajectories only: the subject block is the response block as it stands, and the
+            // trajectories compile against the plan (`crate::frem_trajectory`).
+            let mut model = self.clone();
+            model.frem = None;
+            return Ok((std::borrow::Cow::Owned(model), None));
         }
         let subject: Vec<&RandomEffectBlock> = self
             .random_effects

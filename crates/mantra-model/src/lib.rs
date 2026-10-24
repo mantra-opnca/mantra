@@ -11,6 +11,7 @@ pub mod distributions;
 mod fixed_jet;
 mod flat_square;
 pub mod frem;
+pub mod frem_trajectory;
 pub mod gauss_hermite;
 pub mod held;
 mod higher_order_dual;
@@ -4871,6 +4872,8 @@ pub struct PlanBody {
     /// `omega` is then the whole subject block as before; on a FREM plan `omega` is the response
     /// block alone.
     pub frem: Option<frem::CompiledFremBlock>,
+    /// A FREM plan's compiled trajectories (issue #212, Stage 2); empty for every other plan.
+    pub frem_trajectories: Vec<frem_trajectory::CompiledFremTrajectory>,
 }
 
 /// What one subject, or one evaluation pass within a subject, binds on a compiled plan: values
@@ -5230,6 +5233,14 @@ was supplied to resolve it against",
                 .endpoints
                 .iter()
                 .position(|endpoint| endpoint.id == *id)
+                // A covariate measurement names its measured covariate (issue #212); the
+                // covariate's trajectory names the endpoint that observes it.
+                .or_else(|| {
+                    self.frem_trajectories
+                        .iter()
+                        .find(|trajectory| trajectory.covariate == *id)
+                        .map(|trajectory| trajectory.endpoint)
+                })
                 .ok_or_else(|| {
                     MantraError::Validation(format!(
                         "observation record names endpoint {}, which the model does not declare",
@@ -15447,7 +15458,25 @@ model-sourced {name} would make event times depend on them (issue #99)"
         // sugar's precedent — e.g. `iov_lumped`/`same` are likewise stored un-expanded) and
         // resolve reporting indices against it (issue #110).
         plan.model = self.clone();
+        let baseline: BTreeSet<SemanticId> = frem_block
+            .as_ref()
+            .map(|block| {
+                block
+                    .covariates
+                    .iter()
+                    .map(|c| c.covariate.clone())
+                    .collect()
+            })
+            .unwrap_or_default();
         plan.frem = frem_block;
+        if let Some(declaration) = &self.frem {
+            plan.frem_trajectories = frem_trajectory::compile_frem_trajectories(
+                &desugared,
+                &plan,
+                &declaration.trajectories,
+                &baseline,
+            )?;
+        }
         plan.sigma_leaf_reads = sigma_leaf_reads_of(self);
         plan.random_effect_transforms = resolve_random_effect_transform_reporting(
             self,
@@ -17203,6 +17232,7 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
             has_covariate_occurred_series: BTreeMap::new(),
             // Set by `compile()` from the authored model's FREM split.
             frem: None,
+            frem_trajectories: Vec::new(),
         });
         // Self-check by evaluating once at eta=0 (and, for a generic_ode component, state=0) to
         // fail fast on domain errors baked into the model, mirroring the analytical kernel's own

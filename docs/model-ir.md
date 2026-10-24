@@ -1771,6 +1771,23 @@ covariate rows of the joint factor are the plan's FREM block, which the engine s
 Gaussian term given the response effects. A model reading a FREM covariate or its coordinate
 directly is refused. `docs/frem.md` is the contract and the workflow.
 
+The same section's `trajectories` (Stage 2) declare covariate processes measured with error. Each
+entry gives:
+- `covariate`: a measured covariate of the event document;
+- `state`: the `generic_ode` state that is its latent trajectory;
+- `endpoint`: the endpoint that observes the state with the declared measurement `scale`
+  (`identity`: `additive_normal`, `log`: `log_normal`);
+- `domain`;
+- `effects`: the trajectory's own random effects;
+- the response effects it is associated with (`associated_effects`, which must be exactly the free
+  Omega cells between them);
+- whether the response reads the state (`structural`), and through which population parameters (`structural_parameters`);
+- the time origin and the observation window.
+
+A covariate measurement names its covariate, and `ExecutableModelPlan::endpoint_index` resolves
+that id to the trajectory's endpoint. Compilation refuses an undeclared pathway, feedback into the
+trajectory, a dose into it, and a model reading the measured covariate as data.
+
 ## Linear algebra (issue #68)
 
 `{"op": "linear_algebra", "function": ..., "n": N, "matrix": [...], ...}` computes one **scalar**

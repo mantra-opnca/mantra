@@ -27,6 +27,7 @@ pub fn bind_frem_declarations(
     plan: ExecutableModelPlan,
     declarations: &EventDeclarations,
 ) -> Result<ExecutableModelPlan> {
+    bind_trajectory_declarations(&plan, declarations)?;
     let Some(block) = plan.frem() else {
         return Ok(plan);
     };
@@ -88,6 +89,108 @@ pub fn bind_frem_declarations(
         scales.push(recorded.scale() / declared.scale());
     }
     plan.with_frem_recorded_scales(scales)
+}
+
+/// A plan's FREM trajectories against the event document's declarations (issue #212, Stage 2):
+/// each trajectory's covariate is a declared measured covariate in the endpoint's unit, and every
+/// measured covariate the document declares has a trajectory that observes it.
+fn bind_trajectory_declarations(
+    plan: &ExecutableModelPlan,
+    declarations: &EventDeclarations,
+) -> Result<()> {
+    for trajectory in plan.frem_trajectories() {
+        let name = &trajectory.covariate.0;
+        let declaration = declarations.measured_covariate(name).ok_or_else(|| {
+            MantraError::Validation(format!(
+                "the model describes measured covariate {name} by a trajectory, but the event \
+                 document declares no measured covariate {name} (`measured_covariates`)"
+            ))
+        })?;
+        let DeclaredValueType::Numeric { unit, lower, .. } = &declaration.value else {
+            unreachable!("a measured covariate is declared numeric");
+        };
+        if trajectory.domain == mantra_model::frem_trajectory::FremTrajectoryDomain::Positive
+            && !lower.is_some_and(|lower| lower >= 0.0)
+        {
+            return Err(MantraError::Validation(format!(
+                "measured covariate {name}'s trajectory is positive, so its declaration must bound \
+                 it below by zero or more (`lower`)"
+            )));
+        }
+        if let Some(endpoint_unit) = &plan.model.endpoints[trajectory.endpoint].unit {
+            let recorded = Unit {
+                symbol: unit.clone(),
+            }
+            .signature()
+            .map_err(|error| {
+                MantraError::Validation(format!("measured covariate {name}'s unit {unit}: {error}"))
+            })?;
+            let modelled = endpoint_unit.signature()?;
+            if recorded.dimension() != modelled.dimension() || recorded.scale() != modelled.scale()
+            {
+                return Err(MantraError::Validation(format!(
+                    "measured covariate {name} is recorded in {unit}, but its trajectory's \
+                     endpoint {} is in {}; record the measurements in the endpoint's unit",
+                    trajectory.endpoint_id.0, endpoint_unit.symbol
+                )));
+            }
+        }
+    }
+    for declaration in &declarations.measured_covariates {
+        if plan.frem_trajectory(&declaration.id).is_none() {
+            return Err(MantraError::Validation(format!(
+                "the event document measures covariate {}, but the model declares no FREM \
+                 trajectory for it; a measurement is an observation of a modelled trajectory",
+                declaration.id
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// One subject's covariate measurements against their trajectories' declarations (issue #212,
+/// Stage 2): each lies in its observation window, and a positive trajectory's values are
+/// positive.
+pub fn check_trajectory_measurements(
+    plan: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+) -> Result<()> {
+    if plan.frem_trajectories().is_empty() {
+        return Ok(());
+    }
+    for record in &subject.events {
+        let Some(endpoint) = &record.endpoint else {
+            continue;
+        };
+        let Some(trajectory) = plan.frem_trajectory(&endpoint.0) else {
+            continue;
+        };
+        let window = trajectory.window;
+        if record.time < window.start || record.time > window.end {
+            return Err(MantraError::Validation(format!(
+                "subject {} source row {}: a measurement of {} at time {} lies outside its \
+                 trajectory's observation window [{}, {}]",
+                subject.subject.0,
+                record.source_row,
+                trajectory.covariate.0,
+                record.time,
+                window.start,
+                window.end
+            )));
+        }
+        if let EventKind::Observation { value } = record.event {
+            if trajectory.domain == mantra_model::frem_trajectory::FremTrajectoryDomain::Positive
+                && value <= 0.0
+            {
+                return Err(MantraError::Validation(format!(
+                    "subject {} source row {}: measurement {value} of {} is not positive, but its \
+                     trajectory's domain is",
+                    subject.subject.0, record.source_row, trajectory.covariate.0
+                )));
+            }
+        }
+    }
+    Ok(())
 }
 
 /// One subject's FREM binding from its `covariate_value` records: one record per FREM covariate

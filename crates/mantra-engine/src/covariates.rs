@@ -134,6 +134,7 @@ pub fn bind_subject_covariates(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
 ) -> Result<Option<ExecutableModelPlan>> {
+    crate::frem::check_trajectory_measurements(model, subject)?;
     if !model.uses_covariates()
         && !model.uses_categorical_covariates()
         && !model.uses_has_covariate_occurred()

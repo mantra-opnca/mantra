@@ -2325,12 +2325,127 @@
             "$ref": "#/$defs/FremCovariate"
           },
           "type": "array"
+        },
+        "trajectories": {
+          "description": "Covariate processes measured with error over time (issue #212, Stage 2;\n[`crate::frem_trajectory`]).",
+          "items": {
+            "$ref": "#/$defs/FremTrajectory"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "FremMeasurementScale": {
+      "description": "The scale the measurement error is Gaussian on.",
+      "oneOf": [
+        {
+          "const": "identity",
+          "description": "`c = q(t) + delta`: an `additive_normal` endpoint.",
+          "type": "string"
+        },
+        {
+          "const": "log",
+          "description": "`ln c = ln q(t) + delta`: a `log_normal` endpoint, for a positive trajectory.",
+          "type": "string"
+        }
+      ]
+    },
+    "FremObservationWindow": {
+      "additionalProperties": false,
+      "properties": {
+        "end": {
+          "format": "double",
+          "type": "number"
+        },
+        "start": {
+          "format": "double",
+          "type": "number"
         }
       },
       "required": [
-        "covariates"
+        "start",
+        "end"
       ],
       "type": "object"
+    },
+    "FremTrajectory": {
+      "additionalProperties": false,
+      "description": "One covariate process the model describes by a trajectory measured with error.",
+      "properties": {
+        "associated_effects": {
+          "description": "The response effects whose covariance with `effects` is estimated. Every other cell\nbetween a trajectory effect and a response effect must be a structural zero.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "covariate": {
+          "description": "The event document's measured covariate (`measured_covariates`).",
+          "type": "string"
+        },
+        "domain": {
+          "$ref": "#/$defs/FremTrajectoryDomain"
+        },
+        "effects": {
+          "description": "The trajectory's subject-level random effects `b_i`: exactly the effects its dynamics and\ninitial value read.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "endpoint": {
+          "description": "The endpoint the measurements are observations of: its prediction is `state`, and its\nlikelihood is the measurement error on `scale`.",
+          "type": "string"
+        },
+        "scale": {
+          "$ref": "#/$defs/FremMeasurementScale"
+        },
+        "state": {
+          "description": "The `generic_ode` state that is the latent trajectory `q(t)`, in the measured\ncovariate's unit.",
+          "type": "string"
+        },
+        "structural": {
+          "description": "Whether the response reads the trajectory state.",
+          "type": "boolean"
+        },
+        "structural_parameters": {
+          "description": "The population parameters through which the response reads the state (an exponent on\nweight, a slope): the structural coefficients the overlap check tests. Required with\n`structural`, empty without it; each must be a parameter the response reads.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "time_origin": {
+          "description": "The time the trajectory starts from, in the event time unit; the subject's time zero,\nwhere a `generic_ode` takes its declared `initial_state`.",
+          "format": "double",
+          "type": "number"
+        },
+        "window": {
+          "$ref": "#/$defs/FremObservationWindow",
+          "description": "The interval the measurements may lie in; a measurement outside it is refused."
+        }
+      },
+      "required": [
+        "covariate",
+        "state",
+        "endpoint",
+        "scale",
+        "domain",
+        "effects",
+        "structural",
+        "time_origin",
+        "window"
+      ],
+      "type": "object"
+    },
+    "FremTrajectoryDomain": {
+      "description": "The values the trajectory may take.",
+      "enum": [
+        "real",
+        "positive"
+      ],
+      "type": "string"
     },
     "FremTransform": {
       "description": "The fixed map from a covariate value to its Gaussian coordinate. Never fitted.",

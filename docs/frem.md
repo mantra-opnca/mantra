@@ -7,8 +7,9 @@ calculations give each covariate subset's coefficients and the variability it le
 associations the model is conditioned on, not causal effects, and the subset each number is
 conditional on is always named.
 
-This page covers the baseline stage. The longitudinal stage (covariate trajectories measured with
-error) is its own section of the issue and of `validation/frem/README.md`.
+The baseline stage is most of this page. The longitudinal stage (covariate trajectories measured
+with error) is [its own section](#longitudinal-frem-trajectories-measured-with-error), with its
+evidence in `validation/frem/longitudinal/`.
 
 ## The model
 
@@ -206,6 +207,75 @@ Simulation names its experiment; neither is a default.
 - the PharmPy export, since no PharmPy model holds the exact covariate density.
 
 `crates/mantra-cli/tests/frem_cli.rs` runs the matrix.
+
+## Longitudinal FREM: trajectories measured with error
+
+A covariate that changes over time and is measured with error, such as a neonate's weight, is a
+**trajectory**. It is a `generic_ode` state `q(t) = g(t; alpha, b_i)` whose dynamics and initial
+value carry the trajectory's own subject-level random effects `b_i`. Its measurements are the
+event document's `covariate_measurement` records (`docs/data-binding.md`). Each one is scored by
+the endpoint the trajectory names, with additive Gaussian error on a fixed identity
+(`additive_normal`) or log (`log_normal`) scale. That error is distinct from the
+between-subject variability of the trajectory.
+
+```json
+"frem": {"trajectories": [{
+  "covariate": "WT", "state": "W", "endpoint": "WT_OBS",
+  "scale": "identity", "domain": "positive",
+  "effects": ["ETA_B0", "ETA_B1"],
+  "associated_effects": ["ETA_CL"],
+  "structural": true, "structural_parameters": ["BWCL"],
+  "time_origin": 0.0, "window": {"start": 0.0, "end": 672.0}
+}]}
+```
+
+**The objective.** `LaplaceContinuous` integrates the response effects and the trajectory
+effects together, under the joint Omega:
+
+`L_i = ∫ p(y_i | eta_i, q_i(.)) Π_{k in O_i} p(c_ik | q_i(t_ik)) phi((eta_i, b_i); 0, Omega)`.
+
+- **One solve.** The trajectory is a state of the same solve as the response, so it is evaluated
+  at every time the response solver needs it, with its derivatives through `alpha` and `b_i`. No
+  trajectory is fitted alone, frozen at its empirical Bayes prediction and plugged in.
+- **Exact only where proven.** Laplace is exact only where the model is linear-Gaussian in
+  `(eta, b)`, as the linear oracle is. For nonlinear trajectories it is the declared
+  approximation, and no observed value is treated as an exact latent coordinate.
+- **Every record counts once.** A named missing measurement adds no density. A response time
+  without a measurement reads the model's `q(t)`.
+- **Repeats stay separate.** Equal repeated measurements are separate observations.
+
+**Two pathways, both declared.** The response may depend on the trajectory in two ways, and
+compilation holds the model to its declaration:
+
+- **Structural dependence:** the response's dynamics or predictions read the trajectory state
+  (`structural: true`), as clearance reading `W(t)` does.
+- **Covariance-mediated association:** the response effects named in `associated_effects` share
+  free Omega cells with the trajectory effects. Every other cell between a trajectory effect and a
+  response effect must be a structural zero (`block_diagonal`).
+
+A trajectory that declares both overlaps, and its fit checks that the two are identifiable apart
+(`pathway_overlap`). The response may never read a trajectory effect directly, which would count
+the covariate's effect twice.
+
+**What compilation refuses, by name:**
+- Dynamics that read another state (response-to-covariate feedback).
+- A dose into the trajectory (a treatment-driven covariate).
+- A model that reads the measured covariate as known data.
+- `effects` that are not exactly what the trajectory reads.
+- An endpoint that does not predict the state itself.
+- A likelihood that is not the declared scale's.
+- A missing `initial_state`.
+- A time origin other than the subject's time zero.
+- A trajectory that is also a baseline FREM covariate.
+
+**What binding refuses.** The event document must declare the trajectory's covariate under
+`measured_covariates`, in the endpoint's unit, and every measured covariate it declares must
+have a trajectory. Each measurement must lie inside the declared observation `window`, and a
+`positive` trajectory's values must be positive.
+
+**Commands.** A model whose `frem` section declares only trajectories has no covariate density
+beyond its endpoints, so every command that supports its other features supports it. Baseline
+covariates in the same section bring the baseline stage's rules.
 
 ## What it is not
 

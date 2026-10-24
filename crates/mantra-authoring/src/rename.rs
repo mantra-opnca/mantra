@@ -181,6 +181,23 @@ fn position(keys: &[&str], sibling_source: Option<&str>) -> Position {
         ["scientific_model", "frem", "covariates", "mean"] => {
             return Position::Id(IdClass::Parameter)
         }
+        // A FREM trajectory (issue #212, Stage 2): the measured covariate, its state, the
+        // endpoint that observes it, its effects and the response effects it is associated with.
+        ["scientific_model", "frem", "trajectories", "covariate"] => {
+            return Position::Id(IdClass::Covariate)
+        }
+        ["scientific_model", "frem", "trajectories", "state"] => {
+            return Position::Id(IdClass::State)
+        }
+        ["scientific_model", "frem", "trajectories", "endpoint"] => {
+            return Position::Id(IdClass::Endpoint)
+        }
+        ["scientific_model", "frem", "trajectories", "effects" | "associated_effects"] => {
+            return Position::Id(IdClass::RandomEffect)
+        }
+        ["scientific_model", "frem", "trajectories", "structural_parameters"] => {
+            return Position::Id(IdClass::Parameter)
+        }
         _ => {}
     }
     if last == "id" {

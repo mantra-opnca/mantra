@@ -302,7 +302,7 @@ pub fn render(package: &ModelPackage) -> String {
         ("residual_effects", "residual effects"),
         ("bounded_variability", "bounded variability"),
         ("interface", "interface"),
-        ("frem", "FREM covariates"),
+        ("frem", "FREM covariates and trajectories"),
     ] {
         let value = &model[key];
         let empty = value.is_null()
