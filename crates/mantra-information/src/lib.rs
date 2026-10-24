@@ -8,6 +8,7 @@ pub use agq_closure::{
     subject_agq_closure_cached, PopulationAgqGradient, SubjectAgqClosure,
 };
 pub mod block_evaluations;
+pub mod efficient_information;
 pub use block_evaluations::{
     BlockEvaluation, BlockEvaluationReport, BlockEvaluations, BlockKind, BlockReader,
     EvaluatedBlock, ObjectiveEvaluation,

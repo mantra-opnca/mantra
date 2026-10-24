@@ -3059,6 +3059,22 @@ pub fn population_laplace_nll_implicit_function_theorem_closure_cached_with_unco
     Ok((gradient, hessian, unconverged_subjects, damped_subjects))
 }
 
+/// The plan shapes the single-level Laplace closure's quantities are defined on, refused by name
+/// for `entry`: a population mixture, occasion- or group-level random effects, and a residual
+/// effect bound at anything but the subject. Every consumer of the closure's exact observed
+/// information and its scores outside an optimizer (the Laplace expected information, the score
+/// tests) checks this one list.
+pub(crate) fn require_single_level_laplace_closure(
+    model: &ExecutableModelPlan,
+    entry: &str,
+) -> Result<()> {
+    mantra_engine::reject_population_mixture_for_laplace_derivatives(model, entry)?;
+    mantra_engine::reject_occasion_level_random_effects(model, entry)?;
+    mantra_engine::reject_group_level_random_effects(model, entry)?;
+    mantra_engine::reject_non_subject_residual_effect_bindings(model, entry)?;
+    Ok(())
+}
+
 /// What [`population_laplace_nll_implicit_function_theorem_closure_subject_level_cached`]
 /// returns: the gradient, the Hessian with its per-subject contributions, each subject's
 /// `d(eta_hat)/d(theta)`, the subjects whose mode search did not converge and the subjects whose

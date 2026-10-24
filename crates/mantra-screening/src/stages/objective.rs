@@ -326,13 +326,7 @@ pub fn compile_fitted(
             let mut fitted = package.clone();
             fitted.scientific_model = result.model.clone();
             let hash = fitted.semantic_hash()?;
-            let plan = super::feasibility::compile_against(&fitted, population)?;
-            if let Some(block) = plan.occasion_block.as_ref() {
-                mantra_engine::occasions::validate_rule_against_declarations(
-                    &block.rule,
-                    &population.declarations,
-                )?;
-            }
+            let plan = mantra_fit::uncertainty::compile_with_held(&fitted, None, population)?;
             Ok((hash, plan))
         }
     }

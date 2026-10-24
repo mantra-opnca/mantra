@@ -593,6 +593,38 @@ pub(crate) struct RegularizedMatrix {
     pub(crate) spectrum: MetricSpectrum,
 }
 
+/// The unit-scaled spectrum of `values` and its outcome with no ridge ever applied: what a
+/// consumer that only reads a metric (the efficient information of a score test) records, by the
+/// same inertia and rank tolerance as an uncertainty provider (issue #106). The outcome is
+/// `PositiveDefinite` only where the metric factors as it is and has full numerical rank; otherwise
+/// it names what a ridge would have had to repair, and no ridge is taken.
+pub fn spectrum_without_ridge(
+    operator: &str,
+    parameters: Vec<String>,
+    values: &[Vec<f64>],
+    units: &[ChartUnit],
+) -> Result<MetricSpectrum> {
+    let mut spectrum = spectrum_of(operator, parameters, values, units, None)?;
+    spectrum.attempts = 1;
+    spectrum.factors_unregularized = match MetricTensor::new(values.to_vec()) {
+        Ok(_) => true,
+        Err(MantraError::Numerical(_)) => false,
+        Err(error) => return Err(error),
+    };
+    spectrum.outcome = if spectrum.negative > 0 {
+        MetricOutcome::RegularizedIndefinite
+    } else if spectrum.indeterminate > 0 {
+        MetricOutcome::RegularizedIndeterminate
+    } else if spectrum.numerically_zero > 0 {
+        MetricOutcome::RegularizedRankDeficient
+    } else if !spectrum.factors_unregularized {
+        MetricOutcome::RegularizedIllConditioned
+    } else {
+        MetricOutcome::PositiveDefinite
+    };
+    Ok(spectrum)
+}
+
 /// Factors `values` unregularized, then at `initial`, `initial * multiplier`, ... for `attempts`
 /// ridged attempts, each applied to the unregularized matrix with the floors of `units`
 /// (`metric_assembly::add_relative_ridge`). Only a factorization that fails as not positive
@@ -693,6 +725,34 @@ mod tests {
             14,
         )
         .unwrap()
+    }
+
+    /// The no-ridge reading names a null without repairing it, and agrees with the escalation on a
+    /// metric that factors.
+    #[test]
+    fn the_no_ridge_spectrum_names_a_null_and_takes_no_ridge() {
+        let singular = vec![vec![1.0, 1.0], vec![1.0, 1.0]];
+        let spectrum = spectrum_without_ridge(
+            "test metric",
+            names(2),
+            &singular,
+            &[ChartUnit::OwnEntry; 2],
+        )
+        .unwrap();
+        assert_eq!(spectrum.outcome, MetricOutcome::RegularizedRankDeficient);
+        assert_eq!(spectrum.effective_relative_ridge, 0.0);
+        assert_eq!(spectrum.numerical_rank, 1);
+        let fine = vec![vec![2.0, 0.5], vec![0.5, 1.0]];
+        let spectrum =
+            spectrum_without_ridge("test metric", names(2), &fine, &[ChartUnit::OwnEntry; 2])
+                .unwrap();
+        assert_eq!(spectrum.outcome, MetricOutcome::PositiveDefinite);
+        assert_eq!(spectrum.outcome, run(fine).spectrum.outcome);
+        let indefinite = vec![vec![1.0, 2.0], vec![2.0, 1.0]];
+        let spectrum =
+            spectrum_without_ridge("test metric", names(2), &indefinite, &[ChartUnit::ONE; 2])
+                .unwrap();
+        assert_eq!(spectrum.outcome, MetricOutcome::RegularizedIndefinite);
     }
 
     /// A metric that factors is read with no ridge, and says so.

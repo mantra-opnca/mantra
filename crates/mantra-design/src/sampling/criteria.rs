@@ -230,17 +230,24 @@ impl Treatment {
                 if self.nuisance.is_empty() {
                     return Ok((Self::block(g, &self.interest, &self.interest), None));
                 }
-                let gii = Self::block(g, &self.interest, &self.interest);
-                let gin = Self::block(g, &self.interest, &self.nuisance);
-                let gnn = Self::block(g, &self.nuisance, &self.nuisance);
-                let factor = gnn.clone().cholesky().ok_or_else(|| {
-                    "the nuisance block G_NN is not positive definite, so the Schur complement is \
-                     not defined"
+                let full: Vec<Vec<f64>> = (0..g.nrows())
+                    .map(|i| (0..g.ncols()).map(|j| g[(i, j)]).collect())
+                    .collect();
+                let reduced = mantra_information::efficient_information::efficient_information(
+                    &full,
+                    &self.interest,
+                )
+                .map_err(|_| {
+                    "the nuisance block G_NN is not positive definite, so the Schur complement \
+                         is not defined"
                         .to_string()
                 })?;
+                debug_assert_eq!(reduced.nuisance, self.nuisance);
+                let k = self.interest.len();
+                let schur = DMatrix::from_fn(k, k, |i, j| reduced.schur[i][j]);
                 // B = G_IN G_NN^-1.
-                let b = factor.solve(&gin.transpose()).transpose();
-                Ok((&gii - &b * gin.transpose(), Some(b)))
+                let b = DMatrix::from_fn(k, self.nuisance.len(), |i, j| reduced.projection[i][j]);
+                Ok((schur, Some(b)))
             }
         }
     }

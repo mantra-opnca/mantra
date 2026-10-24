@@ -963,28 +963,6 @@ fn dofv_diagnostic(
     }
 }
 
-/// Smallest `x` with `chi_square_cdf(x, df) >= p`, by bisection. Used for the reported chi-square
-/// reference quantiles only.
-pub fn chi_square_quantile(probability: f64, degrees_of_freedom: usize) -> f64 {
-    let mut lower = 0.0;
-    let mut upper = degrees_of_freedom.max(1) as f64;
-    while chi_square_cdf(upper, degrees_of_freedom) < probability {
-        upper *= 2.0;
-        if upper > 1e12 {
-            break;
-        }
-    }
-    for _ in 0..200 {
-        let mid = 0.5 * (lower + upper);
-        if chi_square_cdf(mid, degrees_of_freedom) < probability {
-            lower = mid;
-        } else {
-            upper = mid;
-        }
-    }
-    0.5 * (lower + upper)
-}
-
 pub fn estimate_sir_uncertainty(
     package: &ModelPackage,
     fit: &FitResult,

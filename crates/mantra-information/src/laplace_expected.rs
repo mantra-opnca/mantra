@@ -151,16 +151,6 @@ impl LaplaceExpectedInformation {
     }
 }
 
-/// The plan shapes this operator is defined on: the single-level Laplace closure's.
-fn require_laplace_expected_information(model: &ExecutableModelPlan) -> Result<()> {
-    let entry = "laplace_expected_information";
-    mantra_engine::reject_population_mixture_for_laplace_derivatives(model, entry)?;
-    mantra_engine::reject_occasion_level_random_effects(model, entry)?;
-    mantra_engine::reject_group_level_random_effects(model, entry)?;
-    mantra_engine::reject_non_subject_residual_effect_bindings(model, entry)?;
-    Ok(())
-}
-
 /// The name a virtual subject is scored under: unique across a design's template subjects.
 fn virtual_id(subject: &SubjectId, draw: usize) -> SubjectId {
     SubjectId(format!("{}#v{draw}", subject.0))
@@ -254,7 +244,10 @@ pub fn laplace_expected_information(
     conditional_hessian_flag_below: f64,
     policy: &RuntimePolicy,
 ) -> Result<LaplaceExpectedInformation> {
-    require_laplace_expected_information(model)?;
+    crate::population_conditional_nll_closure::require_single_level_laplace_closure(
+        model,
+        "laplace_expected_information",
+    )?;
     if !(conditional_hessian_flag_below.is_finite() && conditional_hessian_flag_below >= 0.0) {
         return Err(MantraError::Validation(format!(
             "conditional_hessian_flag_below must be finite and nonnegative, not {conditional_hessian_flag_below}"

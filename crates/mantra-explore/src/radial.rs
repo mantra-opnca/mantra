@@ -57,20 +57,17 @@ fn restricted(
     if !profiled {
         return Ok((block.clone(), block));
     }
-    let n = full.len();
-    let rest: Vec<usize> = (0..n).filter(|i| !idx.contains(i)).collect();
-    if rest.is_empty() {
+    if idx.len() == full.len() {
         return Ok((block.clone(), block));
     }
-    let g_bb = sub_block(full, &rest)?;
-    let g_ab = DMatrix::from_fn(idx.len(), rest.len(), |a, b| {
-        0.5 * (full[idx[a]][rest[b]] + full[rest[b]][idx[a]])
-    });
-    let chol = g_bb
-        .cholesky()
-        .ok_or("the nuisance block of the metric is not positive definite; no Schur complement")?;
-    let schur = &block - &g_ab * chol.solve(&g_ab.transpose());
-    Ok((0.5 * (&schur + schur.transpose()), block))
+    let reduced = mantra_information::efficient_information::efficient_information(full, idx)
+        .map_err(|_| {
+            "the nuisance block of the metric is not positive definite; no Schur complement"
+                .to_string()
+        })?;
+    let k = idx.len();
+    let schur = DMatrix::from_fn(k, k, |a, b| reduced.schur[a][b]);
+    Ok((schur, block))
 }
 
 fn directions(

@@ -816,81 +816,8 @@ pub(crate) fn delta_covariance(jacobian: &[Vec<f64>], coordinate: &[Vec<f64>]) -
     result
 }
 
-// Numerical Recipes-style regularized lower incomplete gamma. The independent validation oracle
-// uses SciPy and therefore does not share this production implementation.
-fn ln_gamma(value: f64) -> f64 {
-    const COEFFICIENTS: [f64; 9] = [
-        0.999_999_999_999_809_9,
-        676.520_368_121_885_1,
-        -1_259.139_216_722_402_8,
-        771.323_428_777_653_1,
-        -176.615_029_162_140_6,
-        12.507_343_278_686_905,
-        -0.138_571_095_265_720_12,
-        9.984_369_578_019_572e-6,
-        1.505_632_735_149_311_6e-7,
-    ];
-    let z = value - 1.0;
-    let mut x = COEFFICIENTS[0];
-    for (index, coefficient) in COEFFICIENTS.iter().enumerate().skip(1) {
-        x += coefficient / (z + index as f64);
-    }
-    let t = z + 7.5;
-    0.5 * math::ln(2.0 * std::f64::consts::PI) + (z + 0.5) * math::ln(t) - t + math::ln(x)
-}
-
-fn regularized_gamma_p(shape: f64, x: f64) -> f64 {
-    if x <= 0.0 {
-        return 0.0;
-    }
-    let log_gamma = ln_gamma(shape);
-    if x < shape + 1.0 {
-        let mut term = 1.0 / shape;
-        let mut sum = term;
-        let mut adjusted_shape = shape;
-        for _ in 0..10_000 {
-            adjusted_shape += 1.0;
-            term *= x / adjusted_shape;
-            sum += term;
-            if term.abs() <= sum.abs() * 1e-15 {
-                break;
-            }
-        }
-        (sum * math::exp(-x + shape * math::ln(x) - log_gamma)).clamp(0.0, 1.0)
-    } else {
-        let mut b = x + 1.0 - shape;
-        let mut c = 1.0 / f64::MIN_POSITIVE.sqrt();
-        let mut d = 1.0 / b;
-        let mut h = d;
-        for index in 1..10_000 {
-            let i = index as f64;
-            let an = -i * (i - shape);
-            b += 2.0;
-            d = an * d + b;
-            if d.abs() < f64::MIN_POSITIVE.sqrt() {
-                d = f64::MIN_POSITIVE.sqrt();
-            }
-            c = b + an / c;
-            if c.abs() < f64::MIN_POSITIVE.sqrt() {
-                c = f64::MIN_POSITIVE.sqrt();
-            }
-            d = 1.0 / d;
-            let delta = d * c;
-            h *= delta;
-            if (delta - 1.0).abs() <= 1e-15 {
-                break;
-            }
-        }
-        (1.0 - math::exp(-x + shape * math::ln(x) - log_gamma) * h).clamp(0.0, 1.0)
-    }
-}
-
 pub(crate) fn chi_square_cdf(value: f64, degrees_of_freedom: usize) -> f64 {
-    if value <= 0.0 {
-        0.0
-    } else {
-        regularized_gamma_p(degrees_of_freedom as f64 / 2.0, value / 2.0)
-    }
+    mantra_model::chi_square::cdf(value, degrees_of_freedom)
 }
 
 pub(crate) fn d_ofv_qualification(
@@ -945,7 +872,21 @@ pub fn compile_fitted_plan(
     let mut fitted_package = package.clone();
     fitted_package.scientific_model = fit.model.clone();
     let fitted_model_hash = fitted_package.semantic_hash()?;
-    let model = fitted_package.compile()?;
+    let model = compile_with_held(&fitted_package, fit.held.as_ref(), population)?;
+    Ok((source_model_hash, fitted_model_hash, model))
+}
+
+/// Compiles a package against a population as every fitted-point consumer needs it: the occasion
+/// rule checked against the event declarations (issue #211), series-backed covariates classified
+/// and bound (issue #60), and a held-parameter request re-resolved and applied (issue #199). The
+/// one place a plan is rebuilt outside `mantra_cli`'s `compile_checked`; `compile_fitted_plan` and
+/// the covariate screen's candidate plans go through it.
+pub fn compile_with_held(
+    package: &ModelPackage,
+    held: Option<&mantra_model::held::HeldParameterRequest>,
+    population: &SegmentedPopulation,
+) -> Result<mantra_model::ExecutableModelPlan> {
+    let model = package.compile()?;
     // Issue #211: `compile()` never checks an occasion rule's series/tag references against the
     // event document's declarations either (same reasoning as the covariate check below) — this
     // recompiled plan bypasses `mantra_cli`'s `compile_checked` chokepoint entirely, so a
@@ -957,28 +898,22 @@ pub fn compile_fitted_plan(
         )?;
     }
     // Issue #60, Stage 2: `compile()` alone never classifies/binds a series-backed covariate
-    // (model and data are separate artifacts) — this recompiled plan needs the same
-    // classify-then-bind pass `mantra_cli`'s own `compile_checked` already runs, or every
-    // series-backed-covariate-aware evaluator below fails with "unresolved fixed parameter or
-    // covariate" the moment this function's regenerated plan — not the original fitted one — is
-    // evaluated. A provable no-op for every model that reads no covariate.
+    // (model and data are separate artifacts) — a recompiled plan needs the same
+    // classify-then-bind pass `mantra_cli`'s own `compile_checked` already runs. A provable no-op
+    // for every model that reads no covariate.
     let model =
         mantra_engine::covariates::bind_series_backed_covariates(model, &population.declarations)?;
     // Issue #199: `compile()` never carries a held annotation (holding lives outside
-    // `ScientificModel` entirely) — re-resolve and re-apply whatever this fit held, so
-    // `natural_parameter_descriptors()`/`coordinates()` below see the identical held set the fit
-    // itself used, rather than treating every parameter as independently estimated.
-    let model = match &fit.held {
+    // `ScientificModel` entirely) — re-resolve and re-apply the held set, so
+    // `natural_parameter_descriptors()`/`coordinates()` see the identical held set the fit used.
+    match held {
         Some(request) => {
-            let held = mantra_model::held::resolve_held_parameters(
-                &fitted_package.scientific_model,
-                request,
-            )?;
-            model.with_held_parameters(&held)?
+            let held =
+                mantra_model::held::resolve_held_parameters(&package.scientific_model, request)?;
+            model.with_held_parameters(&held)
         }
-        None => model,
-    };
-    Ok((source_model_hash, fitted_model_hash, model))
+        None => Ok(model),
+    }
 }
 
 /// Issue #100: the output-trace report of a finished plain population fit, evaluated on the

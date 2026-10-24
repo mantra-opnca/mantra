@@ -82,7 +82,8 @@ pub use group_uncertainty::{
 pub use intrinsic_hessian::fit_rtr_intrinsic_experimental;
 pub use mantra_information::block_evaluations::{BlockEvaluationReport, EvaluatedBlock};
 pub use metric_spectrum::{
-    EigenvalueSign, MetricOutcome, MetricSpectrum, SpectralDirection, SpectrumUnit,
+    spectrum_without_ridge, EigenvalueSign, MetricOutcome, MetricSpectrum, SpectralDirection,
+    SpectrumUnit,
 };
 pub use occasion_uncertainty::{
     estimate_occasion_parameter_uncertainty, OccasionFitQualification, OccasionParameterSummary,

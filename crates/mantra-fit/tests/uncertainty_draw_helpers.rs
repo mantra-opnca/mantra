@@ -9,7 +9,6 @@ use mantra_fit::geometric_uncertainty::{
     summarize_parameter_draws, BoxCoxTransform, NaturalParameterDescriptor, NaturalParameterKind,
     ParameterDerivation, ParameterPoint,
 };
-use mantra_fit::sir::chi_square_quantile;
 use mantra_manifolds::{LeviCivitaConnection, MetricTensor};
 use mantra_types::math;
 use mantra_types::MantraError;
@@ -559,6 +558,8 @@ fn standard_normal_draws_are_reproducible_per_seed_and_independent_across_replic
 /// the squares of the normal's 97.5th and 99.5th.
 #[test]
 fn the_chi_square_quantile_inverts_the_cdf_at_closed_forms_and_known_percentiles() {
+    let chi_square_quantile =
+        |p: f64, df: usize| mantra_model::chi_square::quantile(p, df).unwrap();
     for p in [0.025, 0.5, 0.9, 0.975, 0.999] {
         let expected = -2.0 * math::ln(1.0_f64 - p);
         assert!(

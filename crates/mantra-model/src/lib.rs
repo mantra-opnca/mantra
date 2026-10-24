@@ -6,6 +6,7 @@ pub use affine_state::{
     AffineStateAnalysis, AffineStateForm, AffineStateSummary, NotAffine, NotAffineReason,
 };
 pub mod aggregate;
+pub mod chi_square;
 pub mod distributions;
 mod fixed_jet;
 mod flat_square;
