@@ -107,7 +107,7 @@ pub fn reference_frem_subject_loglik(
 }
 
 /// Goodnight's sweep of a symmetric matrix on pivot `k`.
-fn sweep(matrix: &mut [Vec<f64>], k: usize) {
+pub(crate) fn sweep(matrix: &mut [Vec<f64>], k: usize) {
     let n = matrix.len();
     let pivot = matrix[k][k];
     assert!(pivot != 0.0, "sweep on a zero pivot");

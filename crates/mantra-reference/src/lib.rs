@@ -5,6 +5,7 @@ pub mod agq;
 pub mod diagnostics;
 pub mod distributions;
 pub mod frem;
+pub mod frem_trajectory;
 pub mod generic_ode_transit;
 pub mod jet;
 pub mod likelihood;
