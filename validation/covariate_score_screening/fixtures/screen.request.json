@@ -125,7 +125,7 @@
   }
  ],
  "information": {
-  "kind": "observed_laplace_hessian"
+  "kind": "observed_hessian"
  },
  "confirm": {
   "select": {
