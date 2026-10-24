@@ -134,7 +134,7 @@ fixture at three levels. Dose amounts and observed values are lane data at every
 part of a signature.
 
 <!-- generated:census-summary:begin -->
-185 event fixtures found, 0 of them unreadable by design or by a load error (listed in the report), 93 with at least 8 subjects. Over those 93, the share of subjects that fill whole lane groups inside their bucket, pooled over fixtures:
+186 event fixtures found, 0 of them unreadable by design or by a load error (listed in the report), 93 with at least 8 subjects. Over those 93, the share of subjects that fill whole lane groups inside their bucket, pooled over fixtures:
 
 | Level | Subjects agree on | 2 lanes | 4 lanes | 8 lanes | Fixtures at least 99% laned at 2 lanes |
 |---|---|---:|---:|---:|---:|
@@ -1740,12 +1740,12 @@ already the stream, read them where they are.
   reads the subject the same way, where it used to copy the records for the pass.
 
 <!-- generated:streams-in-place:begin -->
-The subjects of the 185 checked-in event fixtures that load, as compiled from their documents: how many are a stream as they stand, and so are read where they are with no copy kept.
+The subjects of the 186 checked-in event fixtures that load, as compiled from their documents: how many are a stream as they stand, and so are read where they are with no copy kept.
 
 | Stream | Asked for by | Subjects that are it as they stand | Their records | Fixtures where every subject is |
 |---|---|---:|---:|---:|
-| every dose lowered | every kernel but those below | 127 of 4,562 | 2,347 of 99,107 | 5 of 185 |
-| doses kept whole | a model that resolves doses at execution; an absorption history | 3,294 of 4,562 | 89,682 of 99,107 | 162 of 185 |
+| every dose lowered | every kernel but those below | 127 of 4,568 | 2,347 of 99,161 | 5 of 186 |
+| doses kept whole | a model that resolves doses at execution; an absorption history | 3,294 of 4,568 | 89,682 of 99,161 | 162 of 186 |
 <!-- generated:streams-in-place:end -->
 
 How to read it:
@@ -1964,11 +1964,11 @@ shared routine. They also return how many passes a lane pass computed, so a call
 what a request for lanes amounted to.
 
 <!-- generated:lane-capabilities:begin -->
-The table `lane_passes::LANE_CAPABILITIES`, which the dispatch reads, with the 294 checked-in models that compile (15 of 309 are invalid on purpose) placed in their rows: 221 of them (75%) are plans of a kernel with a lane form.
+The table `lane_passes::LANE_CAPABILITIES`, which the dispatch reads, with the 297 checked-in models that compile (15 of 312 are invalid on purpose) placed in their rows: 224 of them (75%) are plans of a kernel with a lane form.
 
 | Kernel | Plans | Lane passes | Dose records a lane pass executes | Checked-in models |
 |---|---|---|---|---:|
-| `one_compartment_linear` | all | runs on the lane loop | `bolus_dose`, `extravascular_dose`, `infusion_start`, `infusion_stop` | 195 |
+| `one_compartment_linear` | all | runs on the lane loop | `bolus_dose`, `extravascular_dose`, `infusion_start`, `infusion_stop` | 198 |
 | `mammillary_linear` | central dosing, depots, and route sets of those | runs on the lane loop | `bolus_dose`, `extravascular_dose`, `infusion_start`, `infusion_stop`, `extravascular_infusion_start`, `extravascular_infusion_stop` | 14 |
 | `mammillary_linear` | an absorption model | no lane form: each read-out sums over a dose history | none | 4 |
 | `mammillary_linear` | more peripherals than the analytical kernel solves (the matrix-exponential backend) | no lane form: a backend compilation infers (the matrix exponential past three peripherals, issue #92, or for a generic_ode proved affine, issue #139) runs the scalar loop | none | 1 |
