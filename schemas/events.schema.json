@@ -453,6 +453,36 @@
             "reason"
           ],
           "type": "object"
+        },
+        {
+          "description": "A measurement of a declared covariate process (issue #212, Stage 2): one observed value of\na covariate that the model describes by a trajectory measured with error, or an explicit\ndeclared missing state for a scheduled measurement that was not taken. It is distinct from\na [`Self::SeriesEvent`] (a known value change, which the model reads as data) and from a\n[`Self::CovariateValue`] (a value declared once): each record is its own observation, so\nequal-valued repeats stay separate and nothing is inferred from a change or from time.\n\nA document carries it; a compiled population never does. [`compile_event_document`] lowers\neach one to an observation-class record of the endpoint named by its covariate id — an\n`Observation` for a value, a `MissingObservation` for a declared missing state — which the\nmodel's FREM trajectory maps to its measurement endpoint, and the source row keeps the record's\nprovenance. The record names no endpoint itself.",
+          "properties": {
+            "covariate": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "covariate_measurement",
+              "type": "string"
+            },
+            "missing": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "value": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "covariate"
+          ],
+          "type": "object"
         }
       ],
       "properties": {
@@ -491,6 +521,27 @@
       ],
       "type": "object",
       "unevaluatedProperties": false
+    },
+    "MeasuredCovariateDeclaration": {
+      "additionalProperties": false,
+      "description": "A declared covariate measured with error (issue #212, Stage 2): a covariate process the model\ndescribes by a trajectory, each of whose\n[`EventKind::CovariateMeasurement`](crate::EventKind::CovariateMeasurement) records is one\nobservation of it (or an explicit declared missing state for a scheduled measurement). It is\nnever read as known data: the same id may not also be a series, a covariate or a summary\nstatistic, and a model that reads it through a `covariate` leaf is refused by name. `value`\nmust be [`DeclaredValueType::Numeric`]: the issue's measurement model is Gaussian on an\nidentity or log scale.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "missingness": {
+          "$ref": "#/$defs/MissingnessDeclaration"
+        },
+        "value": {
+          "$ref": "#/$defs/DeclaredValueType"
+        }
+      },
+      "required": [
+        "id",
+        "value",
+        "missingness"
+      ],
+      "type": "object"
     },
     "MissingnessDeclaration": {
       "description": "How a missing value is represented. There is no default: a declaration must say whether\nmissingness is impossible or which explicit missing states records may carry.",
@@ -620,6 +671,13 @@
       "description": "Declared categorical dose tags (issue #52).",
       "items": {
         "$ref": "#/$defs/DoseTagDeclaration"
+      },
+      "type": "array"
+    },
+    "measured_covariates": {
+      "description": "Declared covariates measured with error (issue #212, Stage 2).",
+      "items": {
+        "$ref": "#/$defs/MeasuredCovariateDeclaration"
       },
       "type": "array"
     },

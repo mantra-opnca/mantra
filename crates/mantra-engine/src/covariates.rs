@@ -1372,6 +1372,7 @@ mod tests {
             dose_tags: Vec::new(),
             summary_statistics: Vec::new(),
             covariates: vec![declaration("WT", MissingnessDeclaration::Forbidden)],
+            measured_covariates: Vec::new(),
         };
         assert!(validate_plan_against_declarations(&plan, &declarations).is_ok());
     }
@@ -1399,6 +1400,7 @@ mod tests {
                     states: vec!["not_measured".into()],
                 },
             )],
+            measured_covariates: Vec::new(),
         };
         let error = validate_plan_against_declarations(&plan, &declarations)
             .unwrap_err()
@@ -1433,6 +1435,7 @@ mod tests {
             dose_tags: Vec::new(),
             summary_statistics: Vec::new(),
             covariates: Vec::new(),
+            measured_covariates: Vec::new(),
         };
         assert!(validate_plan_against_declarations(&plan, &declarations).is_ok());
         let classification = classify_plan_covariates(&plan, &declarations).unwrap();
@@ -1459,6 +1462,7 @@ mod tests {
             dose_tags: Vec::new(),
             summary_statistics: Vec::new(),
             covariates: Vec::new(),
+            measured_covariates: Vec::new(),
         };
         let classification = classify_plan_covariates(&plan, &declarations).unwrap();
         assert_eq!(
@@ -1482,6 +1486,7 @@ mod tests {
             dose_tags: Vec::new(),
             summary_statistics: Vec::new(),
             covariates: Vec::new(),
+            measured_covariates: Vec::new(),
         };
         let error = validate_plan_against_declarations(&plan, &declarations)
             .unwrap_err()
@@ -1503,6 +1508,7 @@ mod tests {
             dose_tags: Vec::new(),
             summary_statistics: Vec::new(),
             covariates: Vec::new(),
+            measured_covariates: Vec::new(),
         };
         let error = validate_plan_against_declarations(&plan, &declarations)
             .unwrap_err()
@@ -1523,6 +1529,7 @@ mod tests {
             dose_tags: Vec::new(),
             summary_statistics: Vec::new(),
             covariates: Vec::new(),
+            measured_covariates: Vec::new(),
         };
         let error = validate_plan_against_declarations(&plan, &declarations)
             .unwrap_err()
@@ -2192,6 +2199,7 @@ mod tests {
             series: vec![categorical_series("FORM", &["iv", "oral"])],
             dose_tags: Vec::new(),
             summary_statistics: Vec::new(),
+            measured_covariates: Vec::new(),
         };
         let classification = classify_plan_categorical_covariates(&plan, &declarations).unwrap();
         assert_eq!(
@@ -2217,6 +2225,7 @@ mod tests {
             series: vec![categorical_series("FORM", &["iv", "oral"])],
             dose_tags: Vec::new(),
             summary_statistics: Vec::new(),
+            measured_covariates: Vec::new(),
         };
         let error = classify_plan_categorical_covariates(&plan, &declarations)
             .unwrap_err()
@@ -2267,6 +2276,7 @@ mod tests {
             series: vec![categorical_series("FORM", &["iv", "oral"])],
             dose_tags: Vec::new(),
             summary_statistics: Vec::new(),
+            measured_covariates: Vec::new(),
         };
         let plan = bind_series_backed_covariates(plan, &declarations).unwrap();
         assert_eq!(
@@ -2427,6 +2437,7 @@ mod tests {
             series: vec![marker_series("ADA")],
             dose_tags: Vec::new(),
             summary_statistics: Vec::new(),
+            measured_covariates: Vec::new(),
         };
         let classification = classify_plan_has_covariate_occurred(&plan, &declarations).unwrap();
         assert_eq!(
@@ -2443,6 +2454,7 @@ mod tests {
             series: vec![numeric_series("ADA", MissingnessDeclaration::Forbidden)],
             dose_tags: Vec::new(),
             summary_statistics: Vec::new(),
+            measured_covariates: Vec::new(),
         };
         let error = classify_plan_has_covariate_occurred(&plan, &declarations)
             .unwrap_err()
@@ -2458,6 +2470,7 @@ mod tests {
             series: Vec::new(),
             dose_tags: Vec::new(),
             summary_statistics: Vec::new(),
+            measured_covariates: Vec::new(),
         };
         let error = classify_plan_has_covariate_occurred(&plan, &declarations)
             .unwrap_err()
@@ -2473,6 +2486,7 @@ mod tests {
             series: vec![marker_series("ADA")],
             dose_tags: Vec::new(),
             summary_statistics: Vec::new(),
+            measured_covariates: Vec::new(),
         };
         let plan = bind_series_backed_covariates(plan, &declarations).unwrap();
         let subject = SubjectEvents {
@@ -2502,6 +2516,7 @@ mod tests {
             series: vec![marker_series("ADA")],
             dose_tags: Vec::new(),
             summary_statistics: Vec::new(),
+            measured_covariates: Vec::new(),
         };
         let plan = bind_series_backed_covariates(plan, &declarations).unwrap();
         assert_eq!(

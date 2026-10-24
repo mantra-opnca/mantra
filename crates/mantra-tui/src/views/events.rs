@@ -34,6 +34,16 @@ pub fn record_state(record: &EventRecord) -> (&'static str, SeriesRole, StateKin
         EventKind::Reset { .. } => ("reset", SeriesRole::Reset, StateKind::Neutral),
         EventKind::SeriesEvent { .. } => ("series", SeriesRole::Event, StateKind::Neutral),
         EventKind::CovariateValue { .. } => ("covariate", SeriesRole::Event, StateKind::Neutral),
+        EventKind::CovariateMeasurement { value: Some(_), .. } => (
+            "measured",
+            SeriesRole::CovariateMeasurement,
+            StateKind::Neutral,
+        ),
+        EventKind::CovariateMeasurement { value: None, .. } => (
+            "measurement missing",
+            SeriesRole::CovariateMeasurement,
+            StateKind::Running,
+        ),
         EventKind::OccasionSwitch { .. } | EventKind::AnalysisProbe { .. } => {
             ("runtime", SeriesRole::Event, StateKind::Neutral)
         }
@@ -80,6 +90,15 @@ fn value_text(record: &EventRecord) -> String {
             text
         }
         EventKind::MissingObservation => String::new(),
+        EventKind::CovariateMeasurement {
+            covariate,
+            value,
+            missing,
+        } => match (value, missing) {
+            (Some(value), _) => format!("{covariate} {}", fmt_num(*value)),
+            (None, Some(state)) => format!("{covariate} missing: {state}"),
+            (None, None) => covariate.clone(),
+        },
         EventKind::ExcludedObservation { value, reason } => {
             format!("{} {reason}", value.map(fmt_num).unwrap_or_default())
                 .trim()

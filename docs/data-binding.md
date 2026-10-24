@@ -198,6 +198,50 @@ time-invariant numeric `covariates` declaration with one `covariate_value` recor
 log-transformed one must declare a positive lower bound. A value recorded in another unit of the
 same dimension is converted, and its density is per recorded unit. `docs/frem.md`.
 
+## Covariates measured with error (issue #212, Stage 2)
+
+A covariate whose value changes over time and is *measured with error*, such as a neonate's
+weight, is neither a series nor a covariate value. A series is a known value change the model
+reads as data. A covariate value is declared once. A measured covariate is an observation of a
+process the model describes by a trajectory. The document declares it under `measured_covariates`
+(numeric only, with a unit, bounds and a missingness policy, like the other declarations). Each
+measurement is a `covariate_measurement` record:
+
+```json
+{"subject": "s1", "time": 7.0, "order": null, "source_row": 12,
+ "kind": "covariate_measurement", "covariate": "WT", "value": 3.2}
+{"subject": "s1", "time": 14.0, "order": null, "source_row": 13,
+ "kind": "covariate_measurement", "covariate": "WT", "missing": "not_weighed"}
+```
+
+The rules:
+
+- **Every record is an observation.** Equal values, at one time or at several, are separate
+  records with their own source rows. Nothing is inferred from a change or from time, and a
+  measurement at the time of a state action needs an explicit `order` like any other observation.
+- **A missing scheduled measurement is a declared state, never a blank.** It is kept as a named
+  missing record and adds no density.
+- **The record names no endpoint.** The model's FREM `trajectories` map the covariate to the
+  endpoint that observes its trajectory. Compiling the document lowers each record to an
+  `observation`, or a `missing_observation`, of the endpoint named by the covariate's id, and the
+  source row keeps its provenance. A response record that names a measured covariate as its
+  endpoint is refused.
+- **One id has one meaning.** A measured covariate's id cannot also be a series, a covariate or a
+  summary statistic, and a model that reads it through a `covariate` leaf is refused.
+
+CSV binding uses `measurement_columns`. Each entry has the column, the declaration, a
+multiplicative `unit_conversion`, optional `missing_codes`, and an optional `scheduled` mapping
+`{column, mapping}` that marks which rows carry a measurement. Every row that carries one emits
+one record, with no change detection. Which rows carry one:
+
+- **Without a schedule:** a non-blank cell is a measurement and a blank is the absence of one.
+  Declaring the blank (`""`) a missing state is then refused.
+- **With a schedule:** each scheduled row's cell must be a number or a declared missing code (a
+  blank only if `""` is declared), and a value on an unscheduled row is an error.
+
+A measurement takes its row's order and sorts before the row's own records, so a value read on a
+dosing row was taken before the dose.
+
 ## Units are executable (issue #71)
 
 `source_unit` and `canonical_unit` are UCUM codes. Each conversion must be commensurable and its

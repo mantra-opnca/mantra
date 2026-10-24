@@ -74,6 +74,8 @@ pub enum SeriesRole {
     Reset,
     /// A series event or covariate value: no state action.
     Event,
+    /// A measurement of a covariate process (issue #212), observed or a named missing one.
+    CovariateMeasurement,
     Iteration,
     /// An iteration whose step was rejected.
     RejectedIteration,
@@ -212,6 +214,7 @@ impl SeriesRole {
             Self::Dose => "↑",
             Self::Reset => "↺",
             Self::Event => "·",
+            Self::CovariateMeasurement => "◎",
             Self::Iteration => "•",
             Self::RejectedIteration => "✕",
             Self::Eigenvalue => "•",
@@ -234,6 +237,7 @@ impl SeriesRole {
             Self::Dose => "|",
             Self::Reset => "@",
             Self::Event => ".",
+            Self::CovariateMeasurement => "%",
             Self::Iteration => "*",
             Self::RejectedIteration => "x",
             Self::Eigenvalue => "*",
@@ -256,6 +260,7 @@ impl SeriesRole {
             Self::Dose => "dose",
             Self::Reset => "reset",
             Self::Event => "event",
+            Self::CovariateMeasurement => "covariate measurement",
             Self::Iteration => "iteration",
             Self::RejectedIteration => "rejected step",
             Self::Eigenvalue => "eigenvalue",

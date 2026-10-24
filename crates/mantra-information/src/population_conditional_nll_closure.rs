@@ -3771,6 +3771,7 @@ mod tests {
             row += 1;
         }
         let document = CanonicalEventDocument {
+            measured_covariates: Vec::new(),
             schema_version: mantra_data::EVENTS_SCHEMA.into(),
             units: None,
             series: Vec::new(),

@@ -44,6 +44,9 @@ pub enum RecordKind {
     /// depot and not to the compartment an intravenous infusion enters.
     ExtravascularInfusionStart,
     ExtravascularInfusionStop,
+    /// A covariate measurement a document carries (issue #212); a compiled population holds its
+    /// lowered observation instead, so a stream never contains one.
+    CovariateMeasurement,
 }
 
 impl RecordKind {
@@ -74,6 +77,7 @@ impl RecordKind {
             EventKind::AggregateObservation { .. } => Self::AggregateObservation,
             EventKind::MissingObservation => Self::MissingObservation,
             EventKind::ExcludedObservation { .. } => Self::ExcludedObservation,
+            EventKind::CovariateMeasurement { .. } => Self::CovariateMeasurement,
         }
     }
 
@@ -98,6 +102,7 @@ impl RecordKind {
             Self::ExcludedObservation => "excluded_observation",
             Self::ExtravascularInfusionStart => "extravascular_infusion_start",
             Self::ExtravascularInfusionStop => "extravascular_infusion_stop",
+            Self::CovariateMeasurement => "covariate_measurement",
         }
     }
 }
@@ -118,7 +123,8 @@ fn numbers(event: &EventKind) -> (f64, f64, f64) {
         EventKind::AggregateObservation {
             value, lloq, uloq, ..
         } => (or_nan(value), or_nan(lloq), or_nan(uloq)),
-        EventKind::ExcludedObservation { value, .. } => (or_nan(value), f64::NAN, f64::NAN),
+        EventKind::ExcludedObservation { value, .. }
+        | EventKind::CovariateMeasurement { value, .. } => (or_nan(value), f64::NAN, f64::NAN),
         EventKind::Dose { amount, .. } => (or_nan(amount), f64::NAN, f64::NAN),
         EventKind::SeriesEvent { .. }
         | EventKind::CovariateValue { .. }

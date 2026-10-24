@@ -422,6 +422,7 @@ fn validate_three_compartment() -> FixtureReport {
             EventKind::Dose { .. }
             | EventKind::SeriesEvent { .. }
             | EventKind::CovariateValue { .. }
+            | EventKind::CovariateMeasurement { .. }
             | EventKind::OccasionSwitch { .. } => {
                 unreachable!(
                     "doses, series/covariate events, and occasion switches are lowered above"
@@ -709,6 +710,7 @@ fn oracle_depot_state_trajectory(
             EventKind::Dose { .. }
             | EventKind::SeriesEvent { .. }
             | EventKind::CovariateValue { .. }
+            | EventKind::CovariateMeasurement { .. }
             | EventKind::OccasionSwitch { .. } => {
                 unreachable!(
                     "doses, series/covariate events, and occasion switches are lowered above"

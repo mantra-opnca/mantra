@@ -615,6 +615,8 @@ pub fn classify_record_state(event: &EventKind) -> (&'static str, bool) {
         EventKind::InfusionStop { .. } => ("infusion_stop", false),
         EventKind::SeriesEvent { .. } => ("series_event", false),
         EventKind::CovariateValue { .. } => ("covariate_value", false),
+        // Lowered to an observation of its covariate before any information is formed.
+        EventKind::CovariateMeasurement { value, .. } => ("covariate_measurement", value.is_some()),
         EventKind::Reset { .. } => ("reset", false),
         EventKind::OccasionSwitch { .. } => ("occasion_switch", false),
         EventKind::AnalysisProbe { .. } => ("analysis_probe", false),

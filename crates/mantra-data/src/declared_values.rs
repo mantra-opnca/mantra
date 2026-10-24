@@ -108,6 +108,22 @@ pub struct CovariateDeclaration {
     pub missingness: MissingnessDeclaration,
 }
 
+/// A declared covariate measured with error (issue #212, Stage 2): a covariate process the model
+/// describes by a trajectory, each of whose
+/// [`EventKind::CovariateMeasurement`](crate::EventKind::CovariateMeasurement) records is one
+/// observation of it (or an explicit declared missing state for a scheduled measurement). It is
+/// never read as known data: the same id may not also be a series, a covariate or a summary
+/// statistic, and a model that reads it through a `covariate` leaf is refused by name. `value`
+/// must be [`DeclaredValueType::Numeric`]: the issue's measurement model is Gaussian on an
+/// identity or log scale.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MeasuredCovariateDeclaration {
+    pub id: String,
+    pub value: DeclaredValueType,
+    pub missingness: MissingnessDeclaration,
+}
+
 /// A declared summary statistic reported by aggregate observations (issue #206): the further
 /// numbers an MBMA-style record carries about the underlying sample it summarizes — the sample
 /// size `n`, a reported SD or SE, a count of underlying observations below a reporting threshold,
@@ -158,6 +174,9 @@ pub struct EventDeclarations {
     /// Declared time-invariant covariates (issue #60, Stage 1).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub covariates: Vec<CovariateDeclaration>,
+    /// Declared covariates measured with error (issue #212, Stage 2).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub measured_covariates: Vec<MeasuredCovariateDeclaration>,
 }
 
 /// A series record's value as written on the wire: a level (string) or a number.
@@ -250,6 +269,13 @@ impl EventDeclarations {
             && self.dose_tags.is_empty()
             && self.summary_statistics.is_empty()
             && self.covariates.is_empty()
+            && self.measured_covariates.is_empty()
+    }
+
+    pub fn measured_covariate(&self, id: &str) -> Option<&MeasuredCovariateDeclaration> {
+        self.measured_covariates
+            .iter()
+            .find(|declaration| declaration.id == id)
     }
 
     pub fn series(&self, id: &str) -> Option<&SeriesDeclaration> {
@@ -393,7 +419,74 @@ missing-covariate branching for this)"
                 }
             }
         }
+        let mut measured_ids = BTreeSet::new();
+        for declaration in &self.measured_covariates {
+            let id = declaration.id.as_str();
+            if id.trim().is_empty() || !measured_ids.insert(id) {
+                return Err(MantraError::Validation(format!(
+                    "measured covariate id '{id}' must be nonempty and unique"
+                )));
+            }
+            let context = format!("measured covariate '{id}'");
+            if ids.contains(id) || covariate_ids.contains(id) || statistic_ids.contains(id) {
+                return Err(MantraError::Validation(format!(
+                    "{context} is also declared as a series, covariate or summary statistic: a \
+covariate measured with error is observed, never known data, so one id has one meaning"
+                )));
+            }
+            match &declaration.value {
+                DeclaredValueType::Numeric { unit, lower, upper } => {
+                    validate_numeric_declaration(unit, *lower, *upper, &context)?;
+                }
+                DeclaredValueType::Marker | DeclaredValueType::Categorical { .. } => {
+                    return Err(MantraError::Validation(format!(
+                        "{context} must be numeric: its measurement model is Gaussian on an \
+identity or log scale (issue #212)"
+                    )))
+                }
+            }
+            declaration.missingness.validate(&context)?;
+        }
         Ok(())
+    }
+
+    /// Validates one covariate measurement against its declaration: a finite number inside its
+    /// declared bounds, or an explicit declared missing state.
+    pub fn validate_measurement_record(
+        &self,
+        id: &str,
+        value: Option<f64>,
+        missing: Option<&str>,
+    ) -> Result<()> {
+        let declaration = self.measured_covariate(id).ok_or_else(|| {
+            MantraError::Validation(format!(
+                "covariate measurement references undeclared measured covariate '{id}'"
+            ))
+        })?;
+        let context = format!("measurement of covariate '{id}'");
+        match (value, missing) {
+            (Some(x), None) => {
+                let DeclaredValueType::Numeric { lower, upper, .. } = &declaration.value else {
+                    unreachable!("validate admits only numeric measured covariates");
+                };
+                if !x.is_finite() {
+                    return Err(MantraError::Validation(format!("{context} must be finite")));
+                }
+                if lower.is_some_and(|lower| x < lower) || upper.is_some_and(|upper| x > upper) {
+                    return Err(MantraError::Validation(format!(
+                        "{context} {x} lies outside its declared bounds"
+                    )));
+                }
+                Ok(())
+            }
+            (None, Some(state)) if declaration.missingness.admits(state) => Ok(()),
+            (None, Some(state)) => Err(MantraError::Validation(format!(
+                "{context} has undeclared missing state '{state}'"
+            ))),
+            _ => Err(MantraError::Validation(format!(
+                "{context} carries exactly one of a value or a declared missing state"
+            ))),
+        }
     }
 
     /// Validates one covariate record's payload against its declaration: a finite number inside
@@ -828,8 +921,14 @@ mod tests {
                 missingness: MissingnessDeclaration::Forbidden,
             }],
             covariates: vec![categorical_covariate()],
+            measured_covariates: vec![MeasuredCovariateDeclaration {
+                id: "WT".into(),
+                value: numeric("kg", Some(0.0), None),
+                missingness: MissingnessDeclaration::Forbidden,
+            }],
         };
         assert!(!declarations.is_empty());
+        assert!(declarations.measured_covariate("WT").is_some());
         assert!(declarations.series("meal").is_some() && declarations.series("form").is_none());
         assert!(declarations.dose_tag("form").is_some() && declarations.dose_tag("meal").is_none());
         assert!(

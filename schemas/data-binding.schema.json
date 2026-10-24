@@ -425,6 +425,65 @@
       },
       "type": "object"
     },
+    "MeasuredCovariateDeclaration": {
+      "additionalProperties": false,
+      "description": "A declared covariate measured with error (issue #212, Stage 2): a covariate process the model\ndescribes by a trajectory, each of whose\n[`EventKind::CovariateMeasurement`](crate::EventKind::CovariateMeasurement) records is one\nobservation of it (or an explicit declared missing state for a scheduled measurement). It is\nnever read as known data: the same id may not also be a series, a covariate or a summary\nstatistic, and a model that reads it through a `covariate` leaf is refused by name. `value`\nmust be [`DeclaredValueType::Numeric`]: the issue's measurement model is Gaussian on an\nidentity or log scale.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "missingness": {
+          "$ref": "#/$defs/MissingnessDeclaration"
+        },
+        "value": {
+          "$ref": "#/$defs/DeclaredValueType"
+        }
+      },
+      "required": [
+        "id",
+        "value",
+        "missingness"
+      ],
+      "type": "object"
+    },
+    "MeasurementColumnBinding": {
+      "additionalProperties": false,
+      "description": "Binds one source column to a declared covariate measured with error (issue #212, Stage 2).\nEvery row that carries a measurement emits one `covariate_measurement` record: there is no\nchange detection, so an equal value on a later row is a second observation, never collapsed.\nWhich rows carry a measurement is either every row whose cell is not blank (a blank is then\nabsence, never a missing measurement) or, with `scheduled`, the rows a schedule column marks,\nwhose cells must each be a number or a declared missing code; a scheduled row's blank is an\nerror unless `\"\"` is a declared missing code, and an unscheduled row's value is an error.",
+      "properties": {
+        "column": {
+          "type": "string"
+        },
+        "declaration": {
+          "$ref": "#/$defs/MeasuredCovariateDeclaration"
+        },
+        "missing_codes": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Source code (including the empty cell, `\"\"`, with a schedule) to declared missing state.",
+          "type": "object"
+        },
+        "scheduled": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScheduledMeasurementRows"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "unit_conversion": {
+          "$ref": "#/$defs/MultiplicativeUnitConversion"
+        }
+      },
+      "required": [
+        "column",
+        "declaration",
+        "unit_conversion"
+      ],
+      "type": "object"
+    },
     "MissingnessDeclaration": {
       "description": "How a missing value is represented. There is no default: a declaration must say whether\nmissingness is impossible or which explicit missing states records may carry.",
       "oneOf": [
@@ -481,6 +540,23 @@
         "source_unit",
         "canonical_unit",
         "factor"
+      ],
+      "type": "object"
+    },
+    "ScheduledMeasurementRows": {
+      "additionalProperties": false,
+      "description": "The rows of a measurement column that carry a scheduled measurement: those whose `column`\ncell `mapping` reads as true.",
+      "properties": {
+        "column": {
+          "type": "string"
+        },
+        "mapping": {
+          "$ref": "#/$defs/BooleanStateMapping"
+        }
+      },
+      "required": [
+        "column",
+        "mapping"
       ],
       "type": "object"
     },
@@ -649,6 +725,13 @@
         }
       ],
       "default": null
+    },
+    "measurement_columns": {
+      "description": "Declared covariate measurement columns (issue #212, Stage 2): one `covariate_measurement`\nrecord per row that carries one.",
+      "items": {
+        "$ref": "#/$defs/MeasurementColumnBinding"
+      },
+      "type": "array"
     },
     "route_mappings": {
       "additionalProperties": {

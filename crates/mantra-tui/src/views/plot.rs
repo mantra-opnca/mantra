@@ -48,7 +48,8 @@ fn role_color(role: SeriesRole, theme: &Theme) -> Color {
         SeriesRole::Observed
         | SeriesRole::Iteration
         | SeriesRole::Eigenvalue
-        | SeriesRole::PopulationPredicted => theme.state(StateKind::Neutral),
+        | SeriesRole::PopulationPredicted
+        | SeriesRole::CovariateMeasurement => theme.state(StateKind::Neutral),
         SeriesRole::Predicted | SeriesRole::Other | SeriesRole::Estimate => theme.accent(),
         SeriesRole::Censored => theme.state(StateKind::Warn),
         SeriesRole::Excluded | SeriesRole::RejectedIteration | SeriesRole::Failed => {

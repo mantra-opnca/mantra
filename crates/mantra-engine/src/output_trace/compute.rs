@@ -1399,6 +1399,7 @@ fn event_state_name(event: &EventKind) -> &'static str {
         EventKind::ExcludedObservation { .. } => "excluded",
         EventKind::SeriesEvent { .. } => "series_event",
         EventKind::CovariateValue { .. } => "covariate_value",
+        EventKind::CovariateMeasurement { .. } => "covariate_measurement",
         EventKind::Reset { .. } => "reset",
         EventKind::OccasionSwitch { .. } => "occasion_switch",
         EventKind::AnalysisProbe { .. } => "analysis_probe",

@@ -18,6 +18,7 @@ fn role_of(record: &EventRecord) -> SeriesRole {
         EventKind::MissingObservation => SeriesRole::Missing,
         EventKind::ExcludedObservation { .. } => SeriesRole::Excluded,
         EventKind::Reset { .. } => SeriesRole::Reset,
+        EventKind::CovariateMeasurement { .. } => SeriesRole::CovariateMeasurement,
         EventKind::SeriesEvent { .. }
         | EventKind::CovariateValue { .. }
         | EventKind::OccasionSwitch { .. }
@@ -33,6 +34,7 @@ fn plotted_value(record: &EventRecord) -> Option<f64> {
         EventKind::Observation { value } => Some(*value),
         EventKind::CensoredObservation { lloq, uloq, .. } => lloq.or(*uloq),
         EventKind::ExcludedObservation { value, .. } => *value,
+        EventKind::CovariateMeasurement { value, .. } => *value,
         EventKind::AggregateObservation {
             value, lloq, uloq, ..
         } => value.or(*lloq).or(*uloq),
@@ -42,7 +44,7 @@ fn plotted_value(record: &EventRecord) -> Option<f64> {
     }
 }
 
-const TIMELINE_ROLES: [SeriesRole; 8] = [
+const TIMELINE_ROLES: [SeriesRole; 9] = [
     SeriesRole::Dose,
     SeriesRole::Observed,
     SeriesRole::Censored,
@@ -51,6 +53,7 @@ const TIMELINE_ROLES: [SeriesRole; 8] = [
     SeriesRole::Excluded,
     SeriesRole::Reset,
     SeriesRole::Event,
+    SeriesRole::CovariateMeasurement,
 ];
 
 fn selected<'a>(

@@ -281,6 +281,22 @@ pub(crate) fn stream<'a>(
     let build = || {
         #[cfg(test)]
         builds::record();
+        // A covariate measurement is lowered to its covariate's observation when its document is
+        // compiled (issue #212); one that reaches a kernel was never lowered, and executing it as
+        // anything would drop or misread it.
+        if let Some(record) = subject.events.iter().find(|record| {
+            matches!(
+                record.event,
+                mantra_data::EventKind::CovariateMeasurement { .. }
+            )
+        }) {
+            return Err(mantra_types::MantraError::Validation(format!(
+                "subject {} source row {}: a covariate_measurement record reached execution \
+unlowered; compile its event document (mantra_data::compile_event_document), which lowers it to \
+an observation of its covariate",
+                subject.subject.0, record.source_row
+            )));
+        }
         Ok(Arc::new(Kept::new(subject, build()?)))
     };
     let kept = match streams_of(subject) {

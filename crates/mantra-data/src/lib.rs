@@ -10,8 +10,8 @@ use std::collections::{BTreeMap, BTreeSet};
 pub mod declared_values;
 pub use declared_values::{
     CovariateDeclaration, DeclaredValueType, DoseTagDeclaration, DoseTagValue, EventDeclarations,
-    MissingnessDeclaration, SeriesDeclaration, SeriesValue, SummaryStatisticDeclaration,
-    SummaryStatisticValue,
+    MeasuredCovariateDeclaration, MissingnessDeclaration, SeriesDeclaration, SeriesValue,
+    SummaryStatisticDeclaration, SummaryStatisticValue,
 };
 
 pub const EVENTS_SCHEMA: &str = "mantra.events/v1alpha5";
@@ -206,6 +206,25 @@ pub enum EventKind {
     ExcludedObservation {
         value: Option<f64>,
         reason: String,
+    },
+    /// A measurement of a declared covariate process (issue #212, Stage 2): one observed value of
+    /// a covariate that the model describes by a trajectory measured with error, or an explicit
+    /// declared missing state for a scheduled measurement that was not taken. It is distinct from
+    /// a [`Self::SeriesEvent`] (a known value change, which the model reads as data) and from a
+    /// [`Self::CovariateValue`] (a value declared once): each record is its own observation, so
+    /// equal-valued repeats stay separate and nothing is inferred from a change or from time.
+    ///
+    /// A document carries it; a compiled population never does. [`compile_event_document`] lowers
+    /// each one to an observation-class record of the endpoint named by its covariate id — an
+    /// `Observation` for a value, a `MissingObservation` for a declared missing state — which the
+    /// model's FREM trajectory maps to its measurement endpoint, and the source row keeps the record's
+    /// provenance. The record names no endpoint itself.
+    CovariateMeasurement {
+        covariate: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        value: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        missing: Option<String>,
     },
 }
 
@@ -409,6 +428,25 @@ censoring limits"
                     None => direction.validate_limits(*lloq, *uloq),
                 }
             }
+            Self::CovariateMeasurement {
+                covariate,
+                value,
+                missing,
+            } => {
+                if covariate.trim().is_empty() {
+                    return Err(MantraError::Validation(
+                        "a covariate measurement must name its covariate".into(),
+                    ));
+                }
+                match (value, missing) {
+                    (Some(value), None) if value.is_finite() => Ok(()),
+                    (None, Some(state)) if !state.trim().is_empty() => Ok(()),
+                    _ => Err(MantraError::Validation(format!(
+                        "a measurement of covariate {covariate} carries exactly one of a finite \
+value or a declared missing state; a blank is never read as missing"
+                    ))),
+                }
+            }
             Self::ExcludedObservation { value, reason }
                 if value.is_some_and(|value| !value.is_finite()) || reason.trim().is_empty() =>
             {
@@ -421,8 +459,9 @@ censoring limits"
         }
     }
 
-    /// True for the five observation-class records: observed, censored, aggregate, missing and
-    /// excluded.
+    /// True for the observation-class records: observed, censored, aggregate, missing and
+    /// excluded, and a covariate measurement (issue #212), which is an observation of its
+    /// covariate's endpoint.
     pub fn is_observation(&self) -> bool {
         matches!(
             self,
@@ -431,6 +470,7 @@ censoring limits"
                 | Self::AggregateObservation { .. }
                 | Self::MissingObservation
                 | Self::ExcludedObservation { .. }
+                | Self::CovariateMeasurement { .. }
         )
     }
 
@@ -457,7 +497,9 @@ censoring limits"
 
     fn has_declared_values(&self) -> bool {
         match self {
-            Self::SeriesEvent { .. } | Self::CovariateValue { .. } => true,
+            Self::SeriesEvent { .. }
+            | Self::CovariateValue { .. }
+            | Self::CovariateMeasurement { .. } => true,
             Self::Dose { tags, .. } => !tags.is_empty(),
             Self::AggregateObservation { statistics, .. } => !statistics.is_empty(),
             _ => false,
@@ -488,6 +530,13 @@ impl EventRecord {
     fn validate(&self) -> Result<()> {
         self.event.validate()?;
         if let Some(endpoint) = &self.endpoint {
+            if matches!(self.event, EventKind::CovariateMeasurement { .. }) {
+                return Err(MantraError::Validation(format!(
+                    "subject {} source row {}: a covariate measurement names its covariate, not an \
+endpoint; the model maps the covariate to its measurement endpoint",
+                    self.subject.0, self.source_row
+                )));
+            }
             if !self.event.is_observation() {
                 return Err(MantraError::Validation(format!(
                     "subject {} source row {}: only observation records can name an endpoint",
@@ -541,6 +590,7 @@ impl<'de> Deserialize<'de> for EventRecord {
             "excluded_observation" => None,
             "series_event" => None,
             "covariate_value" => None,
+            "covariate_measurement" => None,
             "reset" => None,
             _ => {
                 return Err(serde::de::Error::custom(format!(
@@ -575,7 +625,7 @@ impl<'de> Deserialize<'de> for EventRecord {
                     ))
                 || (kind == "series_event"
                     && matches!(key.as_str(), "series" | "value" | "missing"))
-                || (kind == "covariate_value"
+                || (matches!(kind, "covariate_value" | "covariate_measurement")
                     && matches!(key.as_str(), "covariate" | "value" | "missing"))
                 || (kind == "reset" && key.as_str() == "compartments")
                 || (kind == "excluded_observation" && matches!(key.as_str(), "value" | "reason"))
@@ -623,6 +673,9 @@ pub struct CanonicalEventDocument {
     /// Declared time-invariant covariates (issue #60, Stage 1).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub covariates: Vec<CovariateDeclaration>,
+    /// Declared covariates measured with error (issue #212, Stage 2).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub measured_covariates: Vec<MeasuredCovariateDeclaration>,
     pub records: Vec<EventRecord>,
 }
 
@@ -679,6 +732,7 @@ impl CanonicalEventDocument {
             dose_tags: self.dose_tags.clone(),
             summary_statistics: self.summary_statistics.clone(),
             covariates: self.covariates.clone(),
+            measured_covariates: self.measured_covariates.clone(),
         }
     }
 }
@@ -696,6 +750,11 @@ fn validate_declared_values(declarations: &EventDeclarations, event: &EventKind)
             missing,
         } => declarations.validate_covariate_record(covariate, value.as_ref(), missing.as_deref()),
         EventKind::Dose { tags, .. } => declarations.validate_dose_tags(tags),
+        EventKind::CovariateMeasurement {
+            covariate,
+            value,
+            missing,
+        } => declarations.validate_measurement_record(covariate, *value, missing.as_deref()),
         EventKind::AggregateObservation { statistics, .. } => {
             declarations.validate_summary_statistics(statistics)
         }
@@ -833,6 +892,7 @@ pub fn load_event_document(bytes: &[u8]) -> Result<EventLoadResult> {
                 dose_tags: Vec::new(),
                 summary_statistics: Vec::new(),
                 covariates: Vec::new(),
+                measured_covariates: Vec::new(),
                 records: migrate_legacy_dose_events(records)?,
             };
             document.validate_version()?;
@@ -1169,7 +1229,15 @@ pub fn compile_events(records: &[EventRecord]) -> Result<SegmentedPopulation> {
 /// declarations, and compiles its records.
 pub fn compile_event_document(document: &CanonicalEventDocument) -> Result<SegmentedPopulation> {
     document.validate_version()?;
-    compile_records(&document.records, document.declarations())
+    let mut population = compile_records(&document.records, document.declarations())?;
+    // Lowered here, not in `compile_records`: CSV binding writes its document from the records
+    // `compile_records` returns, and that document keeps each measurement as a measurement.
+    for subject in &mut population.subjects {
+        let events = std::mem::take(&mut subject.events);
+        subject.events =
+            lower_covariate_measurements(&subject.subject, events, &population.declarations)?;
+    }
+    Ok(population)
 }
 
 fn compile_records(
@@ -1269,9 +1337,13 @@ every such record an explicit order",
                 // order on purpose (it "sorts immediately before the row's own record" per
                 // `docs/data-binding.md`), so sharing an order with its own row's action/
                 // observation is expected, not a user-authored duplicate.
+                let measurement = |record: &EventRecord| {
+                    matches!(record.event, EventKind::CovariateMeasurement { .. })
+                };
                 let same_row_declared_value = pair[0].source_row == pair[1].source_row
-                    && pair[0].event.is_declared_value_only()
-                        != pair[1].event.is_declared_value_only();
+                    && (pair[0].event.is_declared_value_only()
+                        != pair[1].event.is_declared_value_only()
+                        || measurement(&pair[0]) != measurement(&pair[1]));
                 if pair[0].order.is_some()
                     && pair[0].order == pair[1].order
                     && !same_row_declared_value
@@ -1301,6 +1373,69 @@ every such record an explicit order",
         total_records: records.len(),
         declarations,
     })
+}
+
+/// Lowers each covariate measurement (issue #212, Stage 2) to the observation-class record of
+/// the endpoint its covariate id names: a value to an `Observation`, a declared missing state to a
+/// `MissingObservation`, which adds no density. Time, order and source row are kept, so equal
+/// repeats stay separate records and each keeps its provenance. A response record that names a
+/// measured covariate's id as its endpoint is refused: only a measurement observes the covariate.
+fn lower_covariate_measurements(
+    subject: &SubjectId,
+    events: Vec<EventRecord>,
+    declarations: &EventDeclarations,
+) -> Result<Vec<EventRecord>> {
+    if declarations.measured_covariates.is_empty() {
+        return Ok(events);
+    }
+    events
+        .into_iter()
+        .map(|record| match &record.event {
+            EventKind::CovariateMeasurement {
+                covariate,
+                value,
+                missing: _,
+            } => {
+                let event = match value {
+                    Some(value) => EventKind::Observation { value: *value },
+                    None => EventKind::MissingObservation,
+                };
+                Ok(EventRecord {
+                    endpoint: Some(SemanticId(covariate.clone())),
+                    event,
+                    ..record
+                })
+            }
+            _ if record.event.is_observation()
+                && record.endpoint.as_ref().is_some_and(|endpoint| {
+                    declarations.measured_covariate(&endpoint.0).is_some()
+                }) =>
+            {
+                Err(MantraError::Validation(format!(
+                    "subject {} source row {}: an observation names endpoint {}, a measured \
+covariate; record a measurement of it as a covariate_measurement",
+                    subject.0,
+                    record.source_row,
+                    record
+                        .endpoint
+                        .as_ref()
+                        .map(|e| e.0.as_str())
+                        .unwrap_or_default()
+                )))
+            }
+            _ => Ok(record),
+        })
+        .collect()
+}
+
+/// True when an observation-class record of a compiled population is a covariate measurement
+/// (issue #212): its endpoint is a declared measured covariate's id.
+pub fn is_covariate_measurement(record: &EventRecord, declarations: &EventDeclarations) -> bool {
+    record.event.is_observation()
+        && record
+            .endpoint
+            .as_ref()
+            .is_some_and(|endpoint| declarations.measured_covariate(&endpoint.0).is_some())
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -1541,7 +1676,8 @@ impl EventPriorities {
             | EventKind::CensoredObservation { .. }
             | EventKind::AggregateObservation { .. }
             | EventKind::MissingObservation
-            | EventKind::ExcludedObservation { .. } => self.observation,
+            | EventKind::ExcludedObservation { .. }
+            | EventKind::CovariateMeasurement { .. } => self.observation,
             // Series events lowered from a row take that row's resolved order.
             EventKind::SeriesEvent { .. } => None,
             // Covariate values lowered from a row carry no order at all (issue #60, Stage 1):
@@ -1898,6 +2034,101 @@ impl CovariateColumnBinding {
     }
 }
 
+/// Binds one source column to a declared covariate measured with error (issue #212, Stage 2).
+/// Every row that carries a measurement emits one `covariate_measurement` record: there is no
+/// change detection, so an equal value on a later row is a second observation, never collapsed.
+/// Which rows carry a measurement is either every row whose cell is not blank (a blank is then
+/// absence, never a missing measurement) or, with `scheduled`, the rows a schedule column marks,
+/// whose cells must each be a number or a declared missing code; a scheduled row's blank is an
+/// error unless `""` is a declared missing code, and an unscheduled row's value is an error.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MeasurementColumnBinding {
+    pub column: String,
+    pub declaration: MeasuredCovariateDeclaration,
+    /// Source code (including the empty cell, `""`, with a schedule) to declared missing state.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub missing_codes: BTreeMap<String, String>,
+    pub unit_conversion: MultiplicativeUnitConversion,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scheduled: Option<ScheduledMeasurementRows>,
+}
+
+/// The rows of a measurement column that carry a scheduled measurement: those whose `column`
+/// cell `mapping` reads as true.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ScheduledMeasurementRows {
+    pub column: String,
+    pub mapping: BooleanStateMapping,
+}
+
+/// One parsed measurement cell: a converted value or a declared missing state.
+type MeasurementCell = (Option<f64>, Option<String>);
+
+impl MeasurementColumnBinding {
+    fn validate(&self) -> Result<()> {
+        let context = format!("measurement column '{}'", self.column);
+        let DeclaredValueType::Numeric { unit, .. } = &self.declaration.value else {
+            return Err(MantraError::Validation(format!(
+                "{context} binds a measured covariate, which must be numeric"
+            )));
+        };
+        self.unit_conversion.validate(&context)?;
+        if &self.unit_conversion.canonical_unit != unit {
+            return Err(MantraError::Validation(format!(
+                "{context} conversion canonical unit must equal the declared unit '{unit}'"
+            )));
+        }
+        if self.scheduled.is_none() && self.missing_codes.contains_key("") {
+            return Err(MantraError::Validation(format!(
+                "{context} declares the blank cell a missing state but no schedule: without one, \
+a blank is the absence of a measurement, and a missing measurement must be scheduled"
+            )));
+        }
+        if let Some(schedule) = &self.scheduled {
+            schedule.mapping.validate("measurement schedule")?;
+        }
+        validate_code_maps(
+            &context,
+            &BTreeMap::new(),
+            &self.missing_codes,
+            &[],
+            &self.declaration.missingness,
+        )
+    }
+
+    /// Parses one row's cell, given whether the row is scheduled (`None` without a schedule):
+    /// `None` where the row carries no measurement.
+    fn parse(&self, raw: &str, scheduled: Option<bool>) -> Result<Option<MeasurementCell>> {
+        let raw = raw.trim();
+        let context = format!("measurement column '{}'", self.column);
+        match scheduled {
+            Some(false) if raw.is_empty() => return Ok(None),
+            Some(false) => {
+                return Err(MantraError::Validation(format!(
+                    "{context} has a value on a row its schedule does not mark"
+                )))
+            }
+            None if raw.is_empty() => return Ok(None),
+            _ => {}
+        }
+        if let Some(state) = self.missing_codes.get(raw) {
+            return Ok(Some((None, Some(state.clone()))));
+        }
+        if raw.is_empty() {
+            return Err(MantraError::Validation(format!(
+                "{context} is blank on a scheduled row with no declared missing code for a blank"
+            )));
+        }
+        let value = parse_number(raw, &context, true)?.expect("required value");
+        Ok(Some((
+            Some(self.unit_conversion.apply(value, &context)?),
+            None,
+        )))
+    }
+}
+
 /// One series event emitted by binding, with the source rows whose unchanged values it covers.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -1973,6 +2204,10 @@ pub struct DataBindingProfile {
     /// subject's rows is a fatal binding error, not a lowered change.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub covariate_columns: Vec<CovariateColumnBinding>,
+    /// Declared covariate measurement columns (issue #212, Stage 2): one `covariate_measurement`
+    /// record per row that carries one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub measurement_columns: Vec<MeasurementColumnBinding>,
 }
 
 impl DataBindingProfile {
@@ -2040,6 +2275,11 @@ impl DataBindingProfile {
                 .iter()
                 .map(|binding| binding.declaration.clone())
                 .collect(),
+            measured_covariates: self
+                .measurement_columns
+                .iter()
+                .map(|binding| binding.declaration.clone())
+                .collect(),
         }
     }
 
@@ -2050,6 +2290,7 @@ impl DataBindingProfile {
                 if !self.series_columns.is_empty()
                     || !self.dose_tag_columns.is_empty()
                     || !self.covariate_columns.is_empty()
+                    || !self.measurement_columns.is_empty()
                 {
                     return Err(MantraError::Validation(
                         "series, dose-tag and covariate column bindings require \
@@ -2075,6 +2316,9 @@ mantra.data-binding/v1alpha2"
         for binding in &self.covariate_columns {
             binding.validate()?;
         }
+        for binding in &self.measurement_columns {
+            binding.validate()?;
+        }
         if self.id.trim().is_empty() || self.event_codes.is_empty() {
             return Err(MantraError::Validation(
                 "binding id and event_codes cannot be empty".into(),
@@ -2096,6 +2340,19 @@ mantra.data-binding/v1alpha2"
                 .iter()
                 .map(|binding| binding.column.as_str()),
         );
+        names.extend(
+            self.measurement_columns
+                .iter()
+                .map(|binding| binding.column.as_str()),
+        );
+        // A schedule column may mark the rows of several measurement columns, so it is checked
+        // against the other roles, not against itself.
+        let schedules: BTreeSet<&str> = self
+            .measurement_columns
+            .iter()
+            .filter_map(|binding| binding.scheduled.as_ref().map(|s| s.column.as_str()))
+            .collect();
+        names.extend(schedules.iter().copied());
         if names.iter().any(|name| name.trim().is_empty()) {
             return Err(MantraError::Validation(
                 "column names cannot be empty".into(),
@@ -2489,6 +2746,8 @@ pub fn event_state(event: &EventKind) -> &'static str {
         EventKind::ExcludedObservation { .. } => "excluded",
         EventKind::SeriesEvent { .. } => "series_event",
         EventKind::CovariateValue { .. } => "covariate_value",
+        EventKind::CovariateMeasurement { value: Some(_), .. } => "covariate_measured",
+        EventKind::CovariateMeasurement { value: None, .. } => "covariate_measurement_missing",
         EventKind::Reset { .. } => "reset",
         EventKind::OccasionSwitch { .. } => "occasion_switch",
         EventKind::AnalysisProbe { .. } => "analysis_probe",
@@ -2617,7 +2876,11 @@ pub fn bind_csv(profile: &DataBindingProfile, source: &[u8]) -> DataBindingOutco
                 .covariate_columns
                 .iter()
                 .map(|binding| binding.column.as_str()),
-        );
+        )
+        .chain(profile.measurement_columns.iter().flat_map(|binding| {
+            std::iter::once(binding.column.as_str())
+                .chain(binding.scheduled.as_ref().map(|s| s.column.as_str()))
+        }));
     for name in bound_columns {
         if !indices.contains_key(name) {
             return failed_outcome(
@@ -2665,6 +2928,7 @@ pub fn bind_csv(profile: &DataBindingProfile, source: &[u8]) -> DataBindingOutco
         };
         let mut row_series: Vec<(f64, usize, Option<SeriesCell>)> = Vec::new();
         let mut row_covariates: Vec<(f64, usize, SeriesCell)> = Vec::new();
+        let mut row_measurements: Vec<(f64, usize, MeasurementCell)> = Vec::new();
         let compiled = (|| -> Result<Vec<CompiledRowEvent>> {
             let subject = value_at(&record, &indices, &profile.columns.id)?.trim();
             if subject.is_empty() {
@@ -2688,6 +2952,22 @@ pub fn bind_csv(profile: &DataBindingProfile, source: &[u8]) -> DataBindingOutco
             for (index, binding) in profile.covariate_columns.iter().enumerate() {
                 let cell = binding.parse(value_at(&record, &indices, &binding.column)?)?;
                 row_covariates.push((time, index, cell));
+            }
+            for (index, binding) in profile.measurement_columns.iter().enumerate() {
+                let scheduled = binding
+                    .scheduled
+                    .as_ref()
+                    .map(|schedule| {
+                        schedule.mapping.parse(
+                            value_at(&record, &indices, &schedule.column)?.trim(),
+                            "measurement schedule",
+                        )
+                    })
+                    .transpose()?;
+                let raw = value_at(&record, &indices, &binding.column)?;
+                if let Some(cell) = binding.parse(raw, scheduled)? {
+                    row_measurements.push((time, index, cell));
+                }
             }
             let order = parse_number(
                 optional_value(&record, &indices, &profile.columns.order)?,
@@ -3024,6 +3304,27 @@ pub fn bind_csv(profile: &DataBindingProfile, source: &[u8]) -> DataBindingOutco
         for (time, index, cell) in row_covariates {
             covariate_cells.push((subject.clone(), time, source_row, index, cell));
         }
+        // A measurement takes its row's order and is pushed before the row's own records, so it
+        // sorts before them: a value measured on a dosing row was taken before the dose.
+        for (time, index, (value, missing)) in row_measurements {
+            let binding = &profile.measurement_columns[index];
+            derivations.entry(source_row).or_default().push(format!(
+                "covariate '{}' measurement emitted from column '{}'",
+                binding.declaration.id, binding.column
+            ));
+            records.push(EventRecord {
+                endpoint: None,
+                subject: subject.clone(),
+                time,
+                order: row_order,
+                source_row,
+                event: EventKind::CovariateMeasurement {
+                    covariate: binding.declaration.id.clone(),
+                    value,
+                    missing,
+                },
+            });
+        }
         for (event, time, order, _) in compiled {
             records.push(EventRecord {
                 endpoint: if event.is_observation() {
@@ -3208,6 +3509,7 @@ time-invariant (column '{}'); bind it as a series column instead if it genuinely
         dose_tags: population_declarations.dose_tags,
         summary_statistics: population_declarations.summary_statistics,
         covariates: population_declarations.covariates,
+        measured_covariates: population_declarations.measured_covariates,
         records,
     };
     let mut state_counts = BTreeMap::new();
@@ -4365,6 +4667,257 @@ s1,1,0,,2.0,0,0,,71.0
         assert!(outcome.report.diagnostics[0]
             .message
             .contains("differing values for covariate 'wt' bound as time-invariant"));
+    }
+
+    const MEASURED_DOCUMENT: &str = r#"{"schema_version":"mantra.events/v1alpha5",
+        "measured_covariates":[
+            {"id":"WT","value":{"type":"numeric","unit":"kg","lower":0.0},"missingness":{"policy":"explicit_states","states":["not_weighed"]}}
+        ],
+        "records":[
+            {"subject":"s1","time":0.0,"order":null,"source_row":0,"kind":"covariate_measurement","covariate":"WT","value":3.2},
+            {"subject":"s1","time":0.0,"order":null,"source_row":1,"kind":"covariate_measurement","covariate":"WT","value":3.2},
+            {"subject":"s1","time":1.0,"order":null,"source_row":2,"kind":"observation","endpoint":"CP","value":1.0},
+            {"subject":"s1","time":7.0,"order":null,"source_row":3,"kind":"covariate_measurement","covariate":"WT","value":3.2},
+            {"subject":"s1","time":14.0,"order":null,"source_row":4,"kind":"covariate_measurement","covariate":"WT","missing":"not_weighed"}
+        ]}"#;
+
+    /// Issue #212, Stage 2: each covariate measurement is its own observation of the covariate's
+    /// endpoint. Equal values at one time or at several stay separate records with their own
+    /// source rows, nothing is inferred from a change, and a declared missing state lowers to a
+    /// missing observation, never to nothing.
+    #[test]
+    fn covariate_measurements_lower_to_one_observation_each_and_keep_their_rows() {
+        let document = load_event_document(MEASURED_DOCUMENT.as_bytes())
+            .unwrap()
+            .document;
+        // The document itself keeps the measurements as measurements.
+        assert_eq!(
+            document
+                .records
+                .iter()
+                .filter(|r| matches!(r.event, EventKind::CovariateMeasurement { .. }))
+                .count(),
+            4
+        );
+        let population = compile_event_document(&document).unwrap();
+        let measured: Vec<(usize, f64, &EventKind)> = population.subjects[0]
+            .events
+            .iter()
+            .filter(|record| is_covariate_measurement(record, &population.declarations))
+            .map(|record| (record.source_row, record.time, &record.event))
+            .collect();
+        assert_eq!(
+            measured,
+            vec![
+                (0, 0.0, &EventKind::Observation { value: 3.2 }),
+                (1, 0.0, &EventKind::Observation { value: 3.2 }),
+                (3, 7.0, &EventKind::Observation { value: 3.2 }),
+                (4, 14.0, &EventKind::MissingObservation),
+            ]
+        );
+        assert!(population.subjects[0]
+            .events
+            .iter()
+            .all(|record| !matches!(record.event, EventKind::CovariateMeasurement { .. })));
+        let response = &population.subjects[0].events[2];
+        assert_eq!(response.endpoint, Some(SemanticId("CP".into())));
+        assert!(!is_covariate_measurement(
+            response,
+            &population.declarations
+        ));
+        // Compiled without its declarations, a measurement is refused.
+        let records = document.records.clone();
+        assert!(compile_events(&records).is_err());
+    }
+
+    #[test]
+    fn a_covariate_measurement_is_refused_where_its_declaration_does_not_admit_it() {
+        let refused = |find: &str, replace: &str, message: &str| {
+            let text = MEASURED_DOCUMENT.replacen(find, replace, 1);
+            let error = load_event_document(text.as_bytes())
+                .map(|loaded| compile_event_document(&loaded.document).map(|_| ()))
+                .and_then(|result| result)
+                .unwrap_err()
+                .to_string();
+            assert!(error.contains(message), "{find} -> {replace}: {error}");
+        };
+        refused(
+            r#""covariate":"WT","value":3.2},"#,
+            r#""covariate":"HT","value":3.2},"#,
+            "undeclared measured covariate 'HT'",
+        );
+        refused(
+            r#""value":3.2},"#,
+            r#""value":-1.0},"#,
+            "outside its declared bounds",
+        );
+        refused(
+            r#""missing":"not_weighed""#,
+            r#""missing":"scale_broken""#,
+            "undeclared missing state",
+        );
+        refused(
+            r#""value":3.2},"#,
+            r#""value":3.2,"missing":"not_weighed"},"#,
+            "exactly one of a finite value",
+        );
+        refused(
+            r#""covariate":"WT","value":3.2},"#,
+            r#""covariate":"WT"},"#,
+            "exactly one of a finite value",
+        );
+        refused(
+            r#""kind":"covariate_measurement","covariate":"WT","value":3.2},"#,
+            r#""kind":"covariate_measurement","endpoint":"WT","covariate":"WT","value":3.2},"#,
+            "unknown field endpoint in covariate_measurement",
+        );
+        refused(
+            r#""endpoint":"CP""#,
+            r#""endpoint":"WT""#,
+            "a measured covariate; record a measurement",
+        );
+        refused(
+            r#""measured_covariates":["#,
+            r#""covariates":[{"id":"WT","value":{"type":"numeric","unit":"kg"},"missingness":{"policy":"forbidden"}}],"measured_covariates":["#,
+            "one id has one meaning",
+        );
+        refused(
+            r#""type":"numeric","unit":"kg","lower":0.0"#,
+            r#""type":"categorical","levels":["a"]"#,
+            "must be numeric",
+        );
+        refused(
+            r#""value":3.2},"#,
+            r#""value":3.2,"lloq":1.0},"#,
+            "unknown field lloq",
+        );
+    }
+
+    fn measurement_profile(binding: serde_json::Value) -> Vec<u8> {
+        let mut profile: serde_json::Value = serde_json::from_slice(include_bytes!(
+            "../../../fixtures/one_compartment_oral.binding.json"
+        ))
+        .unwrap();
+        profile["columns"].as_object_mut().unwrap().remove("order");
+        profile["measurement_columns"] = serde_json::json!([binding]);
+        serde_json::to_vec(&profile).unwrap()
+    }
+
+    fn weight_binding(extra: serde_json::Value) -> serde_json::Value {
+        let mut binding = serde_json::json!({
+            "column": "WT",
+            "declaration": {
+                "id": "WT",
+                "value": {"type": "numeric", "unit": "kg", "lower": 0.0},
+                "missingness": {"policy": "explicit_states", "states": ["not_weighed"]}
+            },
+            "unit_conversion": {"source_unit": "g", "canonical_unit": "kg", "factor": 0.001}
+        });
+        for (key, value) in extra.as_object().unwrap() {
+            binding[key] = value.clone();
+        }
+        binding
+    }
+
+    /// Issue #212, Stage 2: a measurement column emits one record per row that carries a
+    /// measurement, converted to the declared unit, with no change detection; a blank without a
+    /// schedule is absence, and with one a scheduled blank needs a declared code.
+    #[test]
+    fn measurement_columns_emit_every_row_and_read_a_blank_only_through_a_schedule() {
+        let csv = "ID,TIME,EVID,AMT,DV,MDV,CENS,LLOQ,WT,WEIGHED
+s1,0,1,100,,1,0,,,0
+s1,1,0,,2.0,0,0,,3200,1
+s1,2,0,,1.5,0,0,,3200,1
+s1,3,0,,1.4,0,0,,,0
+s1,4,0,,1.2,0,0,,NW,1
+";
+        let unscheduled = serde_json::json!({"missing_codes": {"NW": "not_weighed"}});
+        let outcome = bind_csv_profile_bytes(
+            &measurement_profile(weight_binding(unscheduled)),
+            csv.as_bytes(),
+        );
+        assert_eq!(
+            outcome.report.status,
+            BindingReportStatus::Success,
+            "{:?}",
+            outcome.report.diagnostics
+        );
+        let document = outcome.document.unwrap();
+        assert_eq!(document.measured_covariates.len(), 1);
+        let emitted: Vec<(usize, Option<f64>, Option<String>)> = document
+            .records
+            .iter()
+            .filter_map(|record| match &record.event {
+                EventKind::CovariateMeasurement { value, missing, .. } => {
+                    Some((record.source_row, *value, missing.clone()))
+                }
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            emitted,
+            vec![
+                (1, Some(3.2), None),
+                (2, Some(3.2), None),
+                (4, None, Some("not_weighed".into()))
+            ]
+        );
+        let population = compile_event_document(&document).unwrap();
+        assert_eq!(
+            population.subjects[0]
+                .events
+                .iter()
+                .filter(|record| is_covariate_measurement(record, &population.declarations))
+                .count(),
+            3
+        );
+
+        // With a schedule, a scheduled blank is an error unless "" is a declared missing code.
+        let schedule = serde_json::json!({
+            "scheduled": {"column": "WEIGHED", "mapping": {"true_values": ["1"], "false_values": ["0"]}},
+            "missing_codes": {"NW": "not_weighed"}
+        });
+        let blank_scheduled = csv.replace("s1,4,0,,1.2,0,0,,NW,1", "s1,4,0,,1.2,0,0,,,1");
+        let outcome = bind_csv_profile_bytes(
+            &measurement_profile(weight_binding(schedule.clone())),
+            blank_scheduled.as_bytes(),
+        );
+        assert_eq!(outcome.report.status, BindingReportStatus::Failed);
+        assert!(outcome.report.diagnostics[0]
+            .message
+            .contains("blank on a scheduled row"));
+        let mut coded = schedule.clone();
+        coded["missing_codes"] = serde_json::json!({"": "not_weighed"});
+        let outcome = bind_csv_profile_bytes(
+            &measurement_profile(weight_binding(coded)),
+            blank_scheduled.as_bytes(),
+        );
+        assert_eq!(
+            outcome.report.status,
+            BindingReportStatus::Success,
+            "{:?}",
+            outcome.report.diagnostics
+        );
+        // A value on a row the schedule does not mark is an error.
+        let unscheduled_value = csv.replace("s1,3,0,,1.4,0,0,,,0", "s1,3,0,,1.4,0,0,,3300,0");
+        let outcome = bind_csv_profile_bytes(
+            &measurement_profile(weight_binding(schedule)),
+            unscheduled_value.as_bytes(),
+        );
+        assert_eq!(outcome.report.status, BindingReportStatus::Failed);
+        assert!(outcome.report.diagnostics[0]
+            .message
+            .contains("its schedule does not mark"));
+        // A blank declared missing without a schedule is refused when the profile is validated.
+        let blank_code = serde_json::json!({"missing_codes": {"": "not_weighed"}});
+        let outcome = bind_csv_profile_bytes(
+            &measurement_profile(weight_binding(blank_code)),
+            csv.as_bytes(),
+        );
+        assert_eq!(outcome.report.status, BindingReportStatus::Failed);
+        assert!(outcome.report.diagnostics[0]
+            .message
+            .contains("a missing measurement must be scheduled"));
     }
 
     fn categorical_covariate_profile() -> Vec<u8> {
@@ -5548,6 +6101,7 @@ s1,1,0,,,0,1,,,1,R\n";
             dose_tags: vec![],
             summary_statistics: vec![],
             covariates: vec![],
+            measured_covariates: vec![],
             records: vec![],
         };
         assert!(document

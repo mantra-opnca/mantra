@@ -221,6 +221,11 @@
           "type": "string"
         },
         {
+          "const": "covariate_measurement",
+          "description": "A measurement of a covariate process (issue #212), observed or a named missing one.",
+          "type": "string"
+        },
+        {
           "const": "rejected_iteration",
           "description": "An iteration whose step was rejected.",
           "type": "string"

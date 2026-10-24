@@ -430,7 +430,8 @@ per occasion group, not per (occasion, period) pair"
                     EventKind::OccasionSwitch { .. } => {}
                     EventKind::Dose { .. }
                     | EventKind::SeriesEvent { .. }
-                    | EventKind::CovariateValue { .. } => {
+                    | EventKind::CovariateValue { .. }
+                    | EventKind::CovariateMeasurement { .. } => {
                         unreachable!("lowered before this point")
                     }
                     EventKind::AnalysisProbe { side } => {
@@ -1609,7 +1610,8 @@ impl SecondOrderPass for OneCompartmentOccasionPass<'_> {
                 EventKind::OccasionSwitch { .. } => {}
                 EventKind::Dose { .. }
                 | EventKind::SeriesEvent { .. }
-                | EventKind::CovariateValue { .. } => {
+                | EventKind::CovariateValue { .. }
+                | EventKind::CovariateMeasurement { .. } => {
                     unreachable!("lowered before this point")
                 }
                 EventKind::AnalysisProbe { side } => {
@@ -2838,7 +2840,8 @@ fn occasion_aware_directed_third_order_pass(
                     EventKind::OccasionSwitch { .. } => {}
                     EventKind::Dose { .. }
                     | EventKind::SeriesEvent { .. }
-                    | EventKind::CovariateValue { .. } => {
+                    | EventKind::CovariateValue { .. }
+                    | EventKind::CovariateMeasurement { .. } => {
                         unreachable!("lowered before this point")
                     }
                     // TODO(issue #64 stage 1): wire a batched probe readout here; unreachable
