@@ -298,6 +298,9 @@
   "fixed-jet-tape-bench": {
    "class": "record"
   },
+  "frem-coverage-follow-up": {
+   "class": "core"
+  },
   "frem-exactness": {
    "class": "core"
   },

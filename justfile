@@ -922,6 +922,15 @@ frem-recovery:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/frem_evidence.py . --mode full
     python3 validation/scripts/render_frem.py . --page recovery --mode full
 
+# On demand (issue #212): a post-hoc follow-up of the full study, run after it missed a coverage
+# tolerance on `rich_complete` (B[ETA_V,WT], 84 of 100): the same scenario at 300 replicates (its
+# first 100 the main run's own), to tell an undercoverage from Monte Carlo noise. Labelled post hoc
+# on the page; it changes no verdict of the main run.
+frem-coverage-follow-up:
+    cargo build --release -p mantra-cli
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/frem_evidence.py . --mode full --follow-up rich_complete --replicates 300
+    python3 validation/scripts/render_frem.py . --page recovery --mode full
+
 # On demand (issue #212): FREM against Pharmpy's FREM post-processing at matched inputs,
 # validation/frem/pharmpy/README.md. Needs the PharmPy adapter's environment.
 frem-pharmpy:

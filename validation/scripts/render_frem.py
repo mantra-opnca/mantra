@@ -109,8 +109,9 @@ def recovery_blocks(report, mode):
     blocks["recovery"] = table(
         ["scenario", "estimand", "truth", "mean", "relative bias", "RMSE", "95% coverage", "verdict"],
         rows, left=2)
-    counts = table(["scenario", "replicates", "failed", "unconverged", "stress"], [
-        [s["scenario"], s["replicates"], s["failed"], s["unconverged"], "yes" if s["stress"] else ""]
+    counts = table(["scenario", "replicates", "failed", "unconverged", "base model unconverged", "stress"], [
+        [s["scenario"], s["replicates"], s["failed"], s["unconverged"], s.get("base_unconverged", ""),
+         "yes" if s["stress"] else ""]
         for s in report["scenarios"]])
     blocks["counts"] = counts
     ffem_rows = []
@@ -140,6 +141,19 @@ def recovery_blocks(report, mode):
               [[r["label"], g(r["ratio"], ".3f"), f"{r['low']:.3f} to {r['high']:.3f}"] for r in forest]),
     ])
     if mode == "full":
+        follow = Path(report["_root"]) / "validation/frem/reports/follow_up_rich_complete.json"
+        if follow.exists():
+            f = json.loads(follow.read_text())
+            scenario = f["scenarios"][0]
+            rows = [[name, g(e["truth"], ".4g"), g(e["relative_bias"], ".3f"), g(e.get("coverage"), ".3f"),
+                     e.get("coverage_replicates", "")]
+                    for name, e in scenario["estimands"].items() if e.get("coverage") is not None]
+            blocks["follow_up"] = (f"Post hoc: `{f['follow_up_of']}` at {f['replicates']} replicates "
+                                   f"(the first 100 are the main run's), revision `{f.get('head', '')[:12]}`, "
+                                   f"{scenario['failed']} failed, {scenario['unconverged']} unconverged.\n\n"
+                                   + table(["estimand", "truth", "relative bias", "95% coverage", "replicates"], rows))
+        else:
+            blocks["follow_up"] = "Not run."
         missed = [(s["scenario"], name) for s in report["scenarios"] for name, v in s.get("verdicts", {}).items()
                   if not all(v.values())]
         blocks["verdicts"] = ("Every declared tolerance holds." if not missed else
@@ -185,6 +199,7 @@ def main():
         fail("--page recovery needs --mode")
     layer = root / "validation/frem"
     report = json.loads(report_path(layer / "reports", "recovery", args.mode).read_text())
+    report["_root"] = str(root)
     blocks = recovery_blocks(report, args.mode)
     renderer = f"render_frem.py . --page recovery --mode {args.mode}"
     if args.check:

@@ -87,6 +87,7 @@
    "failed": 0,
    "failures": [],
    "unconverged": 0,
+   "base_unconverged": 0,
    "estimands": {
     "CL": {
      "truth": 4.0,
@@ -247,9 +248,9 @@
    },
    "stress": false,
    "runtime": {
-    "frem_fit_seconds_median": 0.9583504580077715,
-    "base_fit_seconds_median": 0.37886058300500736,
-    "frem_peak_rss_bytes_median": 34406400.0,
+    "frem_fit_seconds_median": 0.9437787909992039,
+    "base_fit_seconds_median": 0.3624530000379309,
+    "frem_peak_rss_bytes_median": 34504704.0,
     "base_peak_rss_bytes_median": 28164096.0
    }
   },
@@ -259,6 +260,7 @@
    "failed": 0,
    "failures": [],
    "unconverged": 0,
+   "base_unconverged": 0,
    "estimands": {
     "CL": {
      "truth": 4.0,
@@ -419,10 +421,10 @@
    },
    "stress": false,
    "runtime": {
-    "frem_fit_seconds_median": 0.8338695829734206,
-    "base_fit_seconds_median": 0.39574391598580405,
-    "frem_peak_rss_bytes_median": 34553856.0,
-    "base_peak_rss_bytes_median": 27967488.0
+    "frem_fit_seconds_median": 0.8613884169608355,
+    "base_fit_seconds_median": 0.3553924579755403,
+    "frem_peak_rss_bytes_median": 34619392.0,
+    "base_peak_rss_bytes_median": 28262400.0
    },
    "ffem": {
     "replicates": 3,

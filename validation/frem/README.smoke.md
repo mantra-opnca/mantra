@@ -68,10 +68,10 @@
 <!-- recovery:end -->
 
 <!-- counts:start -->
-| scenario | replicates | failed | unconverged | stress |
-|---|---:|---:|---:|---:|
-| rich_mcar | 3 | 0 | 0 |  |
-| rich_complete | 3 | 0 | 0 |  |
+| scenario | replicates | failed | unconverged | base model unconverged | stress |
+|---|---:|---:|---:|---:|---:|
+| rich_mcar | 3 | 0 | 0 | 0 |  |
+| rich_complete | 3 | 0 | 0 | 0 |  |
 <!-- counts:end -->
 
 <!-- ffem:start -->
@@ -83,8 +83,8 @@
 <!-- runtime:start -->
 | scenario | FREM fit (s, median) | base fit (s, median) | FREM peak RSS (MB) | base peak RSS (MB) |
 |---|---:|---:|---:|---:|
-| rich_mcar | 0.958 | 0.379 | 34 | 28 |
-| rich_complete | 0.834 | 0.396 | 35 | 28 |
+| rich_mcar | 0.944 | 0.362 | 35 | 28 |
+| rich_complete | 0.861 | 0.355 | 35 | 28 |
 <!-- runtime:end -->
 
 <!-- figures:start -->

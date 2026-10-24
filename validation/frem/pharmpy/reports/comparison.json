@@ -1,0 +1,167 @@
+{
+ "schema_version": "mantra.frem-pharmpy-comparison/v1alpha1",
+ "pharmpy_core": "2.2.0",
+ "subjects": 200,
+ "draws": 500,
+ "fit_converged": true,
+ "point": [
+  {
+   "quantity": "coefficient each CL~WT",
+   "mantra": 0.013695233650997557,
+   "pharmpy": 0.013695233650997557,
+   "difference": 0.0
+  },
+  {
+   "quantity": "coefficient each CL~AGE",
+   "mantra": -0.01142128203787126,
+   "pharmpy": -0.01142128203787126,
+   "difference": 0.0
+  },
+  {
+   "quantity": "coefficient each V~WT",
+   "mantra": 0.009706690014904918,
+   "pharmpy": 0.009706690014904918,
+   "difference": 0.0
+  },
+  {
+   "quantity": "coefficient each V~AGE",
+   "mantra": 0.0010916600844788275,
+   "pharmpy": 0.0010916600844788277,
+   "difference": -2.168404344971009e-19
+  },
+  {
+   "quantity": "coefficient all CL~WT",
+   "mantra": 0.016837246571894678,
+   "pharmpy": 0.016837246571894678,
+   "difference": 0.0
+  },
+  {
+   "quantity": "coefficient all CL~AGE",
+   "mantra": -0.017037897784796446,
+   "pharmpy": -0.01703789778479645,
+   "difference": 3.469446951953614e-18
+  },
+  {
+   "quantity": "coefficient all V~WT",
+   "mantra": 0.010128445751555724,
+   "pharmpy": 0.010128445751555722,
+   "difference": 1.734723475976807e-18
+  },
+  {
+   "quantity": "coefficient all V~AGE",
+   "mantra": -0.002287015143513863,
+   "pharmpy": -0.002287015143513863,
+   "difference": 0.0
+  },
+  {
+   "quantity": "unexplained sd CL given none",
+   "mantra": 0.29712944234276073,
+   "pharmpy": 0.29712944234276073,
+   "difference": 0.0
+  },
+  {
+   "quantity": "unexplained sd CL given WT",
+   "mantra": 0.23895973862817474,
+   "pharmpy": 0.23895973862817474,
+   "difference": 0.0
+  },
+  {
+   "quantity": "unexplained sd CL given AGE",
+   "mantra": 0.27621744213273813,
+   "pharmpy": 0.27621744213273813,
+   "difference": 0.0
+  },
+  {
+   "quantity": "unexplained sd CL given all",
+   "mantra": 0.1790567800434188,
+   "pharmpy": 0.17905678004341877,
+   "difference": 2.7755575615628914e-17
+  },
+  {
+   "quantity": "unexplained sd V given none",
+   "mantra": 0.2517175800606499,
+   "pharmpy": 0.2517175800606499,
+   "difference": 0.0
+  },
+  {
+   "quantity": "unexplained sd V given WT",
+   "mantra": 0.2183952617469404,
+   "pharmpy": 0.2183952617469404,
+   "difference": 0.0
+  },
+  {
+   "quantity": "unexplained sd V given AGE",
+   "mantra": 0.2514999081167832,
+   "pharmpy": 0.2514999081167832,
+   "difference": 0.0
+  },
+  {
+   "quantity": "unexplained sd V given all",
+   "mantra": 0.2173598686354123,
+   "pharmpy": 0.2173598686354123,
+   "difference": 0.0
+  }
+ ],
+ "effects": [
+  {
+   "quantity": "CL at WT 5th (55.01)",
+   "pharmpy_draw_mean": 0.7619091068925804,
+   "formula_draw_mean": 0.7619091068925804,
+   "at_estimate": 0.7601933418877203,
+   "difference": 0.0
+  },
+  {
+   "quantity": "CL at WT 95th (96.81)",
+   "pharmpy_draw_mean": 1.345489654899483,
+   "formula_draw_mean": 1.3454896548994817,
+   "at_estimate": 1.3477028397241668,
+   "difference": 1.3322676295501878e-15
+  },
+  {
+   "quantity": "CL at AGE 5th (27.81)",
+   "pharmpy_draw_mean": 1.1718647467591756,
+   "formula_draw_mean": 1.171864746759176,
+   "at_estimate": 1.1748866877747215,
+   "difference": -4.440892098500626e-16
+  },
+  {
+   "quantity": "CL at AGE 95th (59.3)",
+   "pharmpy_draw_mean": 0.8235561015359849,
+   "formula_draw_mean": 0.8235561015359849,
+   "at_estimate": 0.8199350497431392,
+   "difference": 0.0
+  },
+  {
+   "quantity": "V at WT 5th (55.01)",
+   "pharmpy_draw_mean": 0.8244359759959478,
+   "formula_draw_mean": 0.8244359759959484,
+   "at_estimate": 0.8233855652174591,
+   "difference": -6.661338147750939e-16
+  },
+  {
+   "quantity": "V at WT 95th (96.81)",
+   "pharmpy_draw_mean": 1.2347328278013323,
+   "formula_draw_mean": 1.2347328278013316,
+   "at_estimate": 1.2355253970527222,
+   "difference": 6.661338147750939e-16
+  },
+  {
+   "quantity": "V at AGE 5th (27.81)",
+   "pharmpy_draw_mean": 0.9854120340768271,
+   "formula_draw_mean": 0.9854120340768274,
+   "at_estimate": 0.9847130612998112,
+   "difference": -3.3306690738754696e-16
+  },
+  {
+   "quantity": "V at AGE 95th (59.3)",
+   "pharmpy_draw_mean": 1.0194614214947022,
+   "formula_draw_mean": 1.0194614214947026,
+   "at_estimate": 1.0191569379681087,
+   "difference": -4.440892098500626e-16
+  }
+ ],
+ "largest_point_difference": 2.7755575615628914e-17,
+ "largest_effect_difference": 1.3322676295501878e-15,
+ "head": "3075d4b1ed33010699dbadbe73fd34a8508fe68f",
+ "working_tree_dirty": false
+}

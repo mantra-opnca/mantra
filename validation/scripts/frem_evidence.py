@@ -54,6 +54,10 @@ parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
 parser.add_argument("root", nargs="?", default=".")
 evidence_tier.add_mode_argument(parser)
 parser.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 2))
+parser.add_argument("--follow-up", metavar="SCENARIO",
+                    help="a post-hoc follow-up: this one scenario only, with --replicates, written to "
+                         "reports/follow_up_<SCENARIO>.json and labelled post hoc (full mode only)")
+parser.add_argument("--replicates", type=int)
 args = parser.parse_args()
 ROOT = Path(args.root).resolve()
 MODE = args.mode
@@ -64,7 +68,7 @@ WORK = ROOT / "target/frem_evidence" / MODE
 for d in (REP, ASSETS, WORK):
     d.mkdir(parents=True, exist_ok=True)
 MANTRA = ROOT / "target/release/mantra"
-REPLICATES = 3 if SMOKE else 100
+REPLICATES = args.replicates or (3 if SMOKE else 100)
 SUBJECTS = 60 if SMOKE else 100
 
 DOSE = 100.0
@@ -303,7 +307,8 @@ def replicate(scenario, index):
         "standard_errors": errors,
         "seconds": seconds, "peak_rss_bytes": rss,
         "base_seconds": base_seconds, "base_peak_rss_bytes": base_rss,
-        "base_converged": base.returncode == 0,
+        "base_converged": base.returncode == 0
+        and bool(json.loads((work / "base.fit.json").read_text()).get("converged")),
     })
     if SCENARIOS[scenario]["missing"] == "none":
         model = ffem_model(json.loads((FIX / "base.model.json").read_text()))
@@ -379,6 +384,7 @@ def summarize(scenario, outcomes):
         "failures": [{"replicate": o["replicate"], "status": o["status"], "error": o.get("error")}
                      for o in outcomes if o["status"] != "ok"],
         "unconverged": sum(1 for o in ok if not o["converged"]),
+        "base_unconverged": sum(1 for o in ok if not o["base_converged"]),
         "estimands": estimands,
         "stress": bool(SCENARIOS[scenario].get("stress")),
         "runtime": {
@@ -527,7 +533,12 @@ def forest(report_path):
 
 
 def main():
-    scenarios = SMOKE_SCENARIOS if SMOKE else list(SCENARIOS)
+    if args.follow_up:
+        if SMOKE or args.follow_up not in SCENARIOS:
+            raise SystemExit("--follow-up takes a scenario of the full study")
+        scenarios = [args.follow_up]
+    else:
+        scenarios = SMOKE_SCENARIOS if SMOKE else list(SCENARIOS)
     tasks = [(s, r) for s in scenarios for r in range(REPLICATES)]
     results = {s: [] for s in scenarios}
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.workers) as pool:
@@ -541,8 +552,16 @@ def main():
         "truth": {"theta": THETA, "omega": OMEGA.tolist(), "mu": MU.tolist(), "estimands": truth()},
         "tolerances": TOLERANCES,
         "scenarios": [summarize(s, results[s]) for s in scenarios],
-        "support": support_matrix(),
+        "support": [] if args.follow_up else support_matrix(),
     }
+    if args.follow_up:
+        # Its replicates 0..99 are the main run's own (the seeds are per scenario and replicate):
+        # a follow-up adds replicates to a scenario, it does not redraw it.
+        report["post_hoc"] = True
+        report["follow_up_of"] = args.follow_up
+        evidence_provenance.stamp(report, ROOT)
+        write_json(REP / f"follow_up_{args.follow_up}.json", report)
+        return
     report["forest"] = forest(WORK / scenarios[0] / "r000" / "report.json")
     figures(report)
     if not SMOKE:

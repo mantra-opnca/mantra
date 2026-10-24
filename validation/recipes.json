@@ -670,6 +670,20 @@
    "reports": [],
    "seconds": 22.1
   },
+  "frem-pharmpy": {
+   "head": "3075d4b1ed33010699dbadbe73fd34a8508fe68f",
+   "reports": [
+    "validation/frem/pharmpy/reports/comparison.json"
+   ],
+   "seconds": 4.2
+  },
+  "frem-recovery": {
+   "head": "3075d4b1ed33010699dbadbe73fd34a8508fe68f",
+   "reports": [
+    "validation/frem/reports/recovery.json"
+   ],
+   "seconds": 240.9
+  },
   "generate-hidden-markov-grid": {
    "head": "15f349af55f9f8e7624ef962a6d1aead7bf3c2fb",
    "reports": [],
